@@ -24,12 +24,16 @@
 #
 #   turf   assets/ground/cave-turf-paint.webp: a cave's turf, the ground grass grows from where a cave has light enough
 #          (the caves' kit: cave-ground.js lays it where tools/make-cave-room.py says): the moss set in the meadow's own
-#          greens, a step deeper, nearly no leaves
+#          greens, a step deeper; no leaves, no twigs (no tree stands over it), a few patches of bare dark soil
+#   rockmoss   assets/ground/cave-rockmoss-paint.webp: the caves' kit's moss: cushions of moss on rock, the dark wet
+#          stone showing between them; no leaves, no twigs (the user, of the forest hall's moss laid in a cave with no
+#          trees: "อย่างมอสเนี้ย จะมีใบไม้ติดใส่ทำไม"). The forest hall's own, with its litter, is `moss`, untouched
 #
 #   python3 tools/make-forest-paint.py            (the path set; Termux: pip install numpy scipy pillow)
 #   python3 tools/make-forest-paint.py damp
 #   python3 tools/make-forest-paint.py moss
 #   python3 tools/make-forest-paint.py turf
+#   python3 tools/make-forest-paint.py rockmoss
 #
 # To change the colours: EARTH, LEAVES, MOSS, TWIG (each look's own, in LOOKS). To change how much of each: MOSS_SHARE,
 # LEAF_COUNT, TWIG_COUNT; how dark a leaf's shadow: SHADOW.
@@ -70,7 +74,14 @@ LOOKS = {
         LEAVES=(('#8f6a3e', 0.4), ('#7a5a36', 0.3), ('#8e9a4c', 0.3)),
         MOSS=('#4f7430', '#5f8936', '#719d3e', '#86b148', '#a0c658'),                      # deep .. lit: the meadow's own greens (#7a9b3c .. #a5c04b), a step deeper
         TWIG=('#3d2f22', '#6a5640'),
-        MOSS_SHARE=0.93, LEAF_COUNT=16, TWIG_COUNT=2, SHADOW=0.28),
+        MOSS_SHARE=0.95, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.28),
+    'rockmoss': dict(                                                 # the caves' kit's moss: cushions on rock, nothing fallen on them
+        out='cave-rockmoss-paint.webp', seed=61,
+        EARTH=('#22262a', '#2b3035', '#353b41', '#40474e', '#4c545c'),                     # the dark wet stone between the cushions
+        LEAVES=(('#7a5a36', 1.0),),
+        MOSS=('#2b4522', '#385728', '#476a2e', '#5a8036', '#759943'),                  # deep .. lit: a cushion's tones, a touch deeper than the forest hall's
+        TWIG=('#3d2f22', '#6a5640'),
+        MOSS_SHARE=0.9, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.3),
 }
 look = LOOKS[sys.argv[1] if len(sys.argv) > 1 else 'path']
 OUT = Path(__file__).resolve().parent.parent / 'assets/ground' / look['out']

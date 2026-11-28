@@ -30,9 +30,11 @@
 #   "ground": "cave"                     THE GROUND BY RULE: what lies on every natural floor of the room, said by a word from
 #                                         RULES (below: "bare": nothing; "cave": the caves' own: moss where a lamp's light
 #                                         falls and on a water's banks, gravel at the feet of faces and on scree; "grove":
-#                                         a cave where things grow: turf in the light, moss round it, fallen leaves in the
-#                                         dim; "ruins": old paving, broken, leaves blown to the walls' feet, moss). Any air
-#                                         piece may carry its own "ground" (a chamber that is a grove in a room of bare caves)
+#                                         a cave where things grow: turf in the light, moss nearly everywhere else;
+#                                         "ruins": old paving, broken, rubble where it is gone and at the walls' feet, moss
+#                                         right under a lamp). No rule lays fallen leaves: no trees stand in a room yet.
+#                                         Any air piece may carry its own "ground" (a chamber that is a grove in a room of
+#                                         bare caves)
 #   "grass": "green"                     THE GRASS: it grows by itself from the ground that grows it (GROUNDS' "grows": turf,
 #                                         thick; so paint turf where grass is wanted, and a way of earth through it is a way
 #                                         through the grass), never in water, on steep ground or on laid stone. The word is its
@@ -108,7 +110,9 @@
 # WHAT IS BAKED (NAME.json's "bin" says where each lies in NAME.bin):
 #   mesh     the rock, one mesh (marching cubes of the field, then the steps' faces): position, normal, the light baked on
 #            it (rgb: the lamps, with their shadows, and the dark's own light, less in corners; a: a step's own tone, 128 none),
-#            info (r: built stone; g: how open to the room; b: on a step, from its back, 0, to its edge, 255; a: 255 a step)
+#            info (r: laid stone or rock: a ramp across the laid stone's edge, 128 at the edge itself, 255 well inside the
+#            stone, 0 from 0.4 m outside it; g: how open to the room; b: on a step, from its back, 0, to its edge, 255;
+#            a: 255 a step)
 #   floor    the floor map with SPANS (cave-level.js' header): every column's stretches of air a metre high or more, their
 #            floors and roofs, "layers" of them; and, in a room with water, the water's surface over each span ("water":
 #            cm; -32768: none): what she wades and swims in. What lies on each span: "kinds" lists the kinds of ground
@@ -205,8 +209,8 @@ GROUNDS = {                   # what may lie on a natural floor, in the order it
     # sound like on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none)
     'gravel': dict(picture='cave-gravel-paint.webp', tile=2.4,  tint=[1.0, 1.02, 1.1],     ragged=0.3,  step='earth'),
     'paving': dict(picture='boss-slabs-paint.webp',  tile=2.38, tint='built', grey=0.187,  ragged=0.12, step='stone'),
-    'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),
-    'moss':   dict(picture='cave-moss-paint.webp',   tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),
+    'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
+    'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
     'turf':   dict(picture='cave-turf-paint.webp',   tile=3.6,  tint=[0.86, 0.9, 0.86],    ragged=0.35, step='grass', grows=1.0),
     'earth':  dict(picture='path-dirt.webp',         tile=2.6,  tint=[0.66, 0.68, 0.76],   ragged=0.3,  step='earth'),
     'sand':   dict(picture='path-sand.webp',         tile=2.3,  tint=[0.6, 0.63, 0.7],     ragged=0.2,  step='sand'),
@@ -486,9 +490,40 @@ for piece in D.get('waterways', []):
     if kind in BEDS:
         BEDS[kind](s)
 
-BUILT = np.zeros((NX, NY, NZ), np.float32)
 UNDER = 0.1                   # m: under its steps a slope's own stone lies this much lower (the steps cover it)
 STEPPED = []                  # the ways with steps: (path, wide, rise)
+LAID = []                     # the pieces of laid stone ("built"): (kind, its description)
+
+
+def stone_sd(kind, s, X, Y, Z):
+    # how far outside a piece of stone spots are (m; under 0: inside it): on the room's grid, or at any points
+    if kind == 'way':
+        out = None
+        for a, b, d, f, own in way_parts(s['path'] if 'path' in s else helix_path(s['helix']), X, Z, round_ends=False):
+            d = np.where(own, d, 1e3)
+            if float(s.get('steps', 0)) > 0 and sloped(a, b):
+                f = f - UNDER
+            sl = np.maximum(np.maximum(d - s['wide'] / 2, Y - f), (f - s.get('thick', 0.8)) - Y)
+            out = sl if out is None else np.minimum(out, sl)
+        return out
+    if kind == 'pillar':
+        cx, cz = s['at']
+        return np.maximum(np.maximum(np.hypot(X - cx, Z - cz) - s['r'], s['from'] - Y), Y - s['to'])
+    if kind == 'block':
+        bx0, by0, bz0, bx1, by1, bz1 = s['box']
+        return np.maximum(np.maximum(np.abs(X - (bx0 + bx1) / 2) - (bx1 - bx0) / 2, np.abs(Y - (by0 + by1) / 2) - (by1 - by0) / 2), np.abs(Z - (bz0 + bz1) / 2) - (bz1 - bz0) / 2)
+    raise SystemExit(f'no such stone: {kind}')
+
+
+def laid_sd(P):
+    # how far outside the room's laid stone points are (m; under 0: in it): each piece's own distance at the very
+    # point, so its edge against the rock is where it was drawn, to the centimetre (not read off the grid)
+    out = np.full(len(P), 9.0, np.float32)
+    for kind, s in LAID:
+        out = np.minimum(out, stone_sd(kind, s, P[:, 0], P[:, 1], P[:, 2]))
+    return out
+
+
 for piece in D.get('stone', []):
     (kind, s), = piece.items()
     if kind == 'way':
@@ -496,29 +531,18 @@ for piece in D.get('stone', []):
         rise = float(s.get('steps', 0))
         if rise > 0:
             STEPPED.append((path, s['wide'], rise))
-        head = slab = None
+        head = None
         for a, b, d, f, own in way_parts(path, GX, GZ, round_ends=False):
             d = np.where(own, d, 1e3)
             if rise > 0 and sloped(a, b):
                 f = f - UNDER
             h = np.maximum(np.maximum(d - (s['wide'] / 2 + 0.15), f - GY), GY - (f + s.get('room', 3.2)))
-            sl = np.maximum(np.maximum(d - s['wide'] / 2, GY - f), (f - s.get('thick', 0.8)) - GY)
             head = h if head is None else np.minimum(head, h)
-            slab = sl if slab is None else np.minimum(slab, sl)
         F = np.minimum(F, head)                      # the air over the way
-        sd = slab
-    elif kind == 'pillar':
-        cx, cz = s['at']
-        sd = np.maximum(np.maximum(np.hypot(GX - cx, GZ - cz) - s['r'], s['from'] - GY), GY - s['to'])
-        sd = np.broadcast_to(sd, F.shape)
-    elif kind == 'block':
-        bx0, by0, bz0, bx1, by1, bz1 = s['box']
-        sd = np.maximum(np.maximum(np.abs(GX - (bx0 + bx1) / 2) - (bx1 - bx0) / 2, np.abs(GY - (by0 + by1) / 2) - (by1 - by0) / 2), np.abs(GZ - (bz0 + bz1) / 2) - (bz1 - bz0) / 2)
-    else:
-        raise SystemExit(f'no such stone: {kind}')
+    sd = np.broadcast_to(stone_sd(kind, s, GX, GY, GZ), F.shape)
     F = np.maximum(F, -sd)                           # the stone itself
     if s.get('built'):
-        BUILT = np.maximum(BUILT, np.clip(1 - sd / 0.5, 0, 1))
+        LAID.append((kind, s))
 # the block's own faces are rock: the mesh is closed
 for ax in range(3):
     for side in (0, -1):
@@ -654,7 +678,10 @@ def light_on(P, Nn):
 
 
 light, open_to = light_on(verts, normals)
-built = np.maximum(np.clip(at_field(BUILT, verts - normals * 0.1), 0, 1), step_is)
+# laid stone or rock: how far outside the laid stone a point of the mesh is (taken a little inside the face: a piece's own
+# face is in it), kept as a straight ramp over 0.8 m, half at its very edge: read between the mesh's points it is the
+# edge as drawn, and cave-ground.js cuts it there, sharp
+built = np.maximum(np.clip(0.5 - laid_sd(verts - normals * 0.06) / 0.8, 0, 1), step_is)
 log(f'mesh: {len(verts)} points, {len(faces)} triangles ({nsteps} steps); light up to {light.max():.2f}')
 
 # ---------------------------------------------------------------- the floor map: every column's spans
@@ -852,11 +879,9 @@ def cave_ground(f):
 
 
 def grove_ground(f):
-    leaves = np.clip(np.maximum(1.15 - f['lum'] * 3.2 + f['patch'] * 0.9, f['foot'] * 1.4 - 0.3 + f['patch'] * 0.8), 0, 1)   # in the dim, and blown to the walls' feet
     return {
         'gravel': np.clip((f['tilt'] - 22) / 14 + f['rag'] * 0.3, 0, 1),
-        'leaves': leaves,
-        'moss': np.clip((f['lum'] - 0.08) * 4.0 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1) * (1 - 0.8 * leaves),
+        'moss': np.clip(0.62 + f['patch'] * 0.9 + f['lum'] * 1.6 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1),                # nearly everywhere, thinner in the dim
         'turf': np.clip((f['lum'] - 0.2) * 4.0 + f['rag'] * 0.3, 0, 1) * f['level'],                                         # where the light is strong, on level ground
         'sand': f['shore'],
     }
@@ -864,9 +889,8 @@ def grove_ground(f):
 
 def ruins_ground(f):
     return {
-        'gravel': np.clip(np.maximum(0.05 - f['patch'] * 2.2, (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1),                # rubble, where the paving is gone
-        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1),              # old slabs, in broken stretches
-        'leaves': np.clip(f['foot'] * 1.3 - 0.2 + f['rag'] * 0.4, 0, 1),                                                     # blown to the walls' feet
+        'gravel': np.clip(np.maximum(np.maximum(0.05 - f['patch'] * 2.2, f['foot'] * 1.2 - 0.35), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1),      # rubble: where the paving is gone, and fallen at the walls' feet
+        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # old slabs, in broken stretches
         'moss': np.clip((f['lum'] - 0.5) * 3.0 + f['rag'] * 0.25 + f['damp'] * 0.7, 0, 1),                                   # right under a lamp, and on a water's banks
         'sand': f['shore'],
     }
@@ -913,7 +937,7 @@ STEPS = ['stone'] + sorted({g['step'] for g in GROUNDS.values()} - {'stone'})   
 KINDS = []                                                                # the kinds this room has, as the game reads them
 if len(pts):
     up = np.array([0, 1, 0], np.float32)
-    slab = at_field(BUILT, pts - up * 0.15) > 0.5
+    slab = laid_sd(pts - up * 0.3) < 0                                    # (a span on laid stone: under its steps too)
     # ---- every span's facts
     rag = fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 9, 1.7, 2)
     GRAD = np.gradient(ndi.gaussian_filter(F, 0.8), CELL)                 # which way the rock rises, smoothed (what grows reads it too)
@@ -958,7 +982,7 @@ if len(pts):
     top = np.zeros(len(pts), np.uint8); topk = np.full(len(pts), -1)
     for ch, name in enumerate(used):
         g = GROUNDS[name]
-        (paint if ch < 3 else paint2)[where, ch if ch < 3 else ch - 3] = np.where(slab, 0, np.clip(amt[name], 0, 1) * 255)
+        (paint if ch < 3 else paint2)[where, ch if ch < 3 else ch - 3] = np.clip(amt[name], 0, 1) * 255      # (under laid stone too: not drawn there, but read smooth beside it the ground runs up to the stone's very edge)
         mean = np.asarray(Image.open(os.path.join(ROOT, 'assets', 'ground', g['picture'])).convert('RGB'), np.float32).reshape(-1, 3).mean(0) / 255
         KINDS.append({'name': name, 'picture': g['picture'], 'tile': g['tile'], 'tint': g['tint'], **({'grey': g['grey']} if 'grey' in g else {}),
                       'ragged': g['ragged'], 'step': g['step'], **({'grows': g['grows']} if g.get('grows') else {}),

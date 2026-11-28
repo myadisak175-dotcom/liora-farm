@@ -75,7 +75,7 @@ const vertexFor = ({ kinds, pars }) => {
   a = ${READ.shows(k)}; seen = a * left; left *= 1.0 - a;      // ${k.name}` + (k.grows ? `
   if (seen > 0.0) {
     vec3 c = ${READ.colour(k, i, small)};
-    float stands = ${k.grey ? '1.0' : `smoothstep(0.5, 0.78, dot(c, LUM) / max(dot(vec3(${(k.mean || [0.5, 0.5, 0.5]).map(num).join(', ')}) * uKT${i}, LUM), 1e-3))`};      // (none on its picture's bare dark patches)
+    float stands = ${k.grey ? '1.0' : `smoothstep(0.62, 0.86, dot(c, LUM) / max(dot(vec3(${(k.mean || [0.5, 0.5, 0.5]).map(num).join(', ')}) * uKT${i}, LUM), 1e-3))`};      // (none on its picture's bare dark patches)
     grow += seen * ${num(k.grows)} * stands; shade += c * seen; share += seen;
   }` : '')).join('');
   return /* glsl */`
