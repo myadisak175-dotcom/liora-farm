@@ -1,6 +1,6 @@
 {
  "title": "โถงทุ่งดอกไม้",
- "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 38 m up. Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; a great arch of rock from the roof down to the right wall's foot, walked under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
+ "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 38 m up. Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; a great arch of rock from the roof down into the right wall, well over her reach, walked under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
  "cell": 0.4,
  "bounds": [
   79.8,
@@ -15,10 +15,6 @@
  "folds": {
   "deep": 6.0,
   "wide": 22.0
- },
- "far": {
-  "from": 12.0,
-  "cell": 1.2
  },
  "air_cell": 2.0,
  "land": "meadow",
@@ -276,18 +272,18 @@
     "path": [
      [170, 37.5, 2],
      [160, 32.5, 10],
-     [149, 25.5, 17.5],
-     [139, 16.5, 24],
-     [131, 7.5, 29.5],
-     [126, -2.5, 33.5]
+     [149, 26.5, 17.5],
+     [139, 21.0, 25],
+     [131, 17.0, 32.5],
+     [125, 15.0, 41]
     ],
     "r": [
      8.0,
      6.0,
      4.8,
      4.2,
-     4.0,
-     5.2
+     4.2,
+     5.0
     ],
     "lumpy": 0.55
    }

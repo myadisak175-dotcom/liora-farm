@@ -23,8 +23,6 @@
 #   "rough": 0.45, "seed": 7             how far natural rock wanders from its drawn lines (walls and roofs)
 #   A GREAT HALL (a hundred metres long: since 29 Nov 2026, the room `meadow`) may also say:
 #   "folds": { "deep": 6, "wide": 22 }   its walls and roof in broad folds running up the walls (m: how deep, how far apart)
-#   "far": { "from": 12, "cell": 1.2 }   its far rock coarser: the mesh's points further than `from` metres from any footing
-#                                         (rock two metres across with a metre of air over it) gathered by cubes `cell` wide
 #   "air_cell": 2                        the light in its air kept every 2 m (1 without)
 #   "land": "rolling"                    THE LAND BY RULE: how every natural floor of the room lies. A word from LANDS (below:
 #                                         "flat", "rolling": the caves' own, "rough"), or { "kind": "rolling", "relief": 0.2 }
@@ -246,7 +244,7 @@ WOB = ROUGH * fbm(GX, GY, GZ, SEED, 3.2)             # a wall's wander (m)
 WOB2 = ROUGH * 0.8 * fbm(GX, GY, GZ, SEED + 50, 2.6)  # a roof's
 if D.get('folds'):            # a great hall's walls and roof: broad folds over that, running up the walls (m: how deep; how wide)
     FOLDS = float(D['folds'].get('deep', 4.0)) * fbm(GX, GY * 0.35, GZ, SEED + 90, float(D['folds'].get('wide', 18.0)), 3)
-    WOB = WOB + FOLDS; WOB2 = WOB2 + 0.7 * FOLDS
+    WOB = WOB + FOLDS; WOB2 = WOB2 + FOLDS            # (the same on both: where wall meets roof they move together)
 # the mouths: where the next room joins. Round each the rock is as drawn (no wander), so two rooms baked apart meet
 MOUTHS = D.get('mouths', [])
 OPEN = []                     # the mouths she walks through into another room ("to")
@@ -438,7 +436,16 @@ def hall_sd(s):
     e = np.sqrt((u / rx) ** 2 + (v / rz) ** 2)
     fl, top = s['floor'], s['roof']; walls = s.get('walls', 0.4 * (top - fl))
     roof = fl + walls + (top - fl - walls) * np.sqrt(np.clip(1 - e * e, 0, 1))
-    return np.maximum(np.maximum((e - 1) * min(rx, rz) + WOB, fl + ground(s, (1 - e) * min(rx, rz)) - GY), GY - roof + WOB2)
+    wall, over = (e - 1) * min(rx, rz) + WOB, GY - roof + WOB2
+    if D.get('folds'):
+        # (a great hall: its wall eased into its roof over a couple of metres. A dome stands upright where it meets the
+        # wall, so the two faces lie along one another there, each with its own wander: taken sharply, whichever was
+        # outermost changed from cell to cell and the rock stood in a row of fins along the join, seen on a bright
+        # green wall: the user's phone, 29 Nov 2026: "ทำไมเป็นรอยแบบนี้". Other rooms: as they were, to the byte)
+        both = 0.5 * (wall + over + np.sqrt((wall - over) ** 2 + 2.4 ** 2))
+    else:
+        both = np.maximum(wall, over)
+    return np.maximum(both, fl + ground(s, (1 - e) * min(rx, rz)) - GY)
 
 
 def tunnel_sd(s):
@@ -823,35 +830,6 @@ if OPEN:
     faces = faces[keep]
     used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
     verts, normals, faces = verts[used], normals[used], renum[faces]
-if D.get('far'):
-    # A GREAT HALL'S FAR ROCK IS COARSER ("far": { "from": 8, "cell": 1.2 }): its roof and high walls are most of its mesh
-    # and nobody comes near them. Every point of the mesh further than `from` metres from anywhere she could stand (rock
-    # with a metre of air over it, two metres of it across or more) is gathered with the others in its `cell` (a cube that wide) into one point, in their
-    # middle; the triangles that close up are dropped. Points nearer than that are not touched, and the far rock stays
-    # joined to them: no gap opens. (The rock's picture is laid by place, not by triangle: only its outline is coarser.)
-    near_m, cc = float(D['far'].get('from', 8.0)), float(D['far'].get('cell', 1.2))
-    stand = np.zeros(F.shape, bool)
-    stand[:, :-3, :] = (F[:, :-3, :] > 0) & (F[:, 1:-2, :] <= 0) & (F[:, 2:-1, :] <= 0) & (F[:, 3:, :] <= 0)
-    # (a footing is two metres of it or more: not a knob on a wall. Taken three cells thick, so a slope's footing is one piece)
-    stand = ndi.binary_erosion(ndi.maximum_filter1d(stand, 3, axis=1), structure=np.ones((3, 1, 3), bool), iterations=2)
-    away = ndi.distance_transform_edt(~ndi.maximum_filter(stand, size=2)[::2, ::2, ::2], sampling=CELL * 2).astype(np.float32)
-    far_v = ndi.map_coordinates(away, ((verts - ORG) / (CELL * 2)).T, order=1, mode='nearest') > near_m
-    key = np.floor((verts[far_v] - ORG) / cc).astype(np.int64)
-    _, inv = np.unique(key[:, 0] * 4000003 + key[:, 1] * 2003 + key[:, 2], return_inverse=True)
-    nc = int(inv.max()) + 1 if len(inv) else 0
-    cnt = np.bincount(inv, minlength=nc).astype(np.float32)[:, None]
-    cpos = np.stack([np.bincount(inv, verts[far_v][:, a], nc) for a in range(3)], 1) / cnt
-    cnrm = np.stack([np.bincount(inv, normals[far_v][:, a], nc) for a in range(3)], 1)
-    cnrm /= np.linalg.norm(cnrm, axis=1, keepdims=True) + 1e-9
-    n_near = int((~far_v).sum()); renum = np.empty(len(verts), np.int64)
-    renum[~far_v] = np.arange(n_near); renum[far_v] = n_near + inv
-    before = len(faces)
-    faces = renum[faces]
-    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
-    _, first = np.unique(np.sort(faces, 1), axis=0, return_index=True)      # (two that closed onto the same three points: one is kept)
-    faces = faces[np.sort(first)]
-    verts = np.concatenate([verts[~far_v], cpos]).astype(np.float32); normals = np.concatenate([normals[~far_v], cnrm]).astype(np.float32)
-    log(f'far rock (over {near_m} m from any footing, gathered by {cc} m): {before} triangles -> {len(faces)}')
 
 
 # ---------------------------------------------------------------- the steps: real ones, laid on a way's slopes
