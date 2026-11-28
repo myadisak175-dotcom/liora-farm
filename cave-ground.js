@@ -12,7 +12,8 @@
                 kind of ground its own tint by the kind's name: "moss": [r, g, b])
      new THREE.Mesh(geometry, ground.material)
        geometry: position, normal, aLight (rgb: the light baked on it; a: a step's own tone, 0.5 none),
-                 aInfo (r: laid stone, g: how open to the room, b: on a step, from its back, 0, to its edge, 1; a: 1 a step)
+                 aInfo (r: laid stone or rock: a ramp across the laid stone's edge, 0.5 at the edge itself; g: how open to
+                 the room, b: on a step, from its back, 0, to its edge, 1; a: 1 a step)
      ground.reads     for whatever grows from the ground (cave-grass.js): see THE GROUND READ BY WHAT GROWS, below
 
    One job: one material for the whole rock of any kit room (tools/make-cave-room.py bakes the mesh), so a room brings no
@@ -25,7 +26,8 @@
                     the room has), their edges ragged by the stone under them; read smooth from pictures of the paint,
                     not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
      laid stone     where the bake says built: blocks on its faces, slabs underfoot (the boss hall's two pictures, for
-                    their joints and patches only: the stone's colour is the look's `built`)
+                    their joints and patches only: the stone's colour is the look's `built`); its edge against the
+                    rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge)
      steps          the bake's real steps (a way with "steps"): each its own worn stone, a little lighter or darker than
                     the next, dark at its back under the step above, a light line along its edge
      the light      baked (the lamps with their shadows, the dark's own); the sprite's; a faint edge where the rock turns
@@ -206,7 +208,7 @@ varying vec4 vI;
 varying float vD, vTone;
 void main() {
   vec3 n = normalize(vN);
-  float built = smoothstep(0.35, 0.65, vI.r);
+  float built = smoothstep(0.47, 0.53, vI.r);      // (laid stone's edge against the rock: sharp, where it was drawn)
   vec2 pw = pow(abs(n.xz), vec2(4.0)); pw /= max(pw.x + pw.y, 1e-4);
   vec2 ua = vec2(vW.z, vW.y), ub = vec2(vW.x, vW.y);
   float up = smoothstep(0.5, 0.86, n.y), down = smoothstep(-0.3, -0.7, n.y);

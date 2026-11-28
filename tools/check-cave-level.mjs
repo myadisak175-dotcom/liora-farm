@@ -332,6 +332,7 @@ const groundAt = (M, x, z, y) => {
   let q = i * M.nz + j;
   if (M.fl[q] === NONE) return 'stone';
   for (let r = q + n; r < n * (M.layers || 1) && M.fl[r] !== NONE && M.fl[r] / 100 <= y + 0.6; r += n) q = r;
+  if (M.paint[q * 4 + 3] > 100) return 'stone';                           // (laid stone: whatever the paint's bytes say under it, none of it is drawn there)
   let top = 'stone';
   for (const k of M.kinds) if ((k.at < 3 ? M.paint[q * 4 + k.at] : M.paint2[q * 4 + k.at - 3]) > 128) top = k.name;
   return top;
