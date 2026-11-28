@@ -824,14 +824,17 @@ if (fn * normals[faces[:, 0]]).sum() < 0:
     faces = faces[:, ::-1]
 normals = normals.astype(np.float32)
 normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
-# SMOOTH: a room lit by a sky. The mesh's points are 0.4 m apart, and two things that are right to within that show as
-# rows of ripples up a brightly lit wall (the user's phone, the green hall, 29 Nov 2026: "ยังเหลือเป็นคลื่นอยู่เลย เราทำ SDF
-# ไม่ละเอียดเหรอ"). The rock itself is smooth there (lit flat, nothing shows), but (1) marching cubes' own normals come from
-# one cell's corners, and where a wall crosses the lattice at a slant they lean a few degrees this way and that from one
-# column of points to the next: by a light from one side, a comb; (2) a shadow's edge falls between two points, so along
-# a wall it is a row of teeth. So here the normals are the field's own slope, the field eased over a cell first (what
-# the light, the rim and the sprite's lamp read: the points stay where they are), and the baked light is eased over each
-# point's neighbours (light_on, below). A room without a sky: as it was, to the byte.
+# SMOOTH: a room lit by a sky. The user's phone, the green hall, 29 Nov 2026: rows of upright ripples on the lit walls
+# and teeth along a shadow's edge ("ยังเหลือเป็นคลื่นอยู่เลย เราทำ SDF ไม่ละเอียดเหรอ"). She was right in part. (1) Where a
+# hall's wall turns into its dome the field is far steeper and more curved than a cell can carry (hall_sd: the roof's
+# height falls metres in the last cell before the rim), so marching cubes sets each point a few centimetres off, one way
+# then the other, at every plane of the lattice the wall crosses: upright steps about a metre apart, the facing 5° either
+# way. Too small to see as shape (lit flat, nothing shows), but a light from one side makes a comb of them, and the rim
+# and the sprite's lamp read the same normals. (2) The light is kept at the mesh's points, 0.4 m apart: a shadow's edge
+# falls between two, so along a wall it is a row of teeth. So here the normals are the field's own slope, the field eased
+# over a cell first (the points stay where they are), and the baked light is eased over each point's neighbours
+# (light_on, below). A room without a sky: as it was, to the byte. (The cure in the rock itself, not done: the dome
+# written as a round field, one with the wall; it would move a hall's walls where its folds are deep.)
 SMOOTH = bool(SKIES)
 if SMOOTH:
     soft = ndi.gaussian_filter(F.astype(np.float32), 1.2)
