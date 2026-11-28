@@ -87,7 +87,16 @@
 #                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
 #                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
 #                                         water's beds are dug: a stream may run along its top in a bed of its own: a shelf
-#                                         a fall pours off)
+#                                         a fall pours off). Round, it reads as a pipe or a sausage; so a rib may be
+#                                         "shape": "ledge": LAYERED ROCK, flat on top ("path": the line of its top; "r": how
+#                                         far it reaches either side; "thick": how deep its rock goes, m, thick at a wall and
+#                                         thin at a lip), in layers about "layer" m thick ("vary": no two alike) lying along
+#                                         its top, the face leaning back "step" m a layer going down, each layer's edge
+#                                         broken on its own ("broken", m; "grain": how far apart its bends) and some a little
+#                                         out or back ("jut", m); its ends cut square, where drawn (end a shelf's line at the
+#                                         lip its fall pours off); its underside steps up a layer at a time where it thins
+#                                         ("steps": false: smoothly: an arch's, else the risers are the rungs of a ladder seen
+#                                         from under it). Its faces keep their edges (SHARP). ledge_sd says all
 #   "terrain": [ ... ]                   THE LAND BY HAND: pieces laid, in order, on a storey's ground as it is by then (after
 #                                         the air, before the stone: a way cuts through them). "floor": the height of the
 #                                         storey each lies on (the piece finds the real ground near it, rolls and all):
@@ -239,6 +248,18 @@ def fbm(px, py, pz, seed, period, octaves=3):
         lat = np.random.default_rng(seed + 101 * o).random((24, 24, 24)).astype(np.float32)
         c = np.stack(np.broadcast_arrays(px / period, py / period, pz / period)).astype(np.float32)
         out = out + amp * (ndi.map_coordinates(lat, c, order=1, mode='grid-wrap') - 0.5) * 2.0
+        tot += amp; amp *= 0.5; period *= 0.5
+    return (out / tot).astype(np.float32)
+
+
+def fbm_smooth(px, py, pz, seed, period, octaves=3):
+    # the same noise blended smoothly (cubic, not straight lines between its points): no creases on its lattice's planes,
+    # which on a ledge's sharp faces (SHARP) read as rungs. fbm itself is left as it was: every room bakes as before
+    out, amp, tot = 0.0, 1.0, 0.0
+    for o in range(octaves):
+        lat = np.random.default_rng(seed + 101 * o).random((24, 24, 24)).astype(np.float32)
+        c = np.stack(np.broadcast_arrays(px / period, py / period, pz / period)).astype(np.float32)
+        out = out + amp * (ndi.map_coordinates(lat, c, order=3, mode='grid-wrap') - 0.5) * 2.0
         tot += amp; amp *= 0.5; period *= 0.5
     return (out / tot).astype(np.float32)
 
@@ -615,9 +636,101 @@ def standing(s):
     F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -sd)
 
 
+def ledge_sd(s, X, Y, Z):
+    # A RIB AS A LEDGE OF LAYERED ROCK ("shape": "ledge"; since 29 Nov 2026). The round rib reads as a pipe, a sausage, a
+    # pillow (the user, of the green hall's shelf, its stream pouring out of the tube's end: "รูปทรงหินที่ยื่นออกมาดูตลกมาก";
+    # of the ways offered she chose rock in layers, flat on top, its underside stepping back into the wall it comes out of,
+    # thick there and thin at its lip). "path": the line of its TOP, flat across (a stream may run along it in a bed of its
+    # own; grass grows on it as on any floor); "r": how far it reaches either side of that line (its two ends cut square,
+    # their corners rounded, not round as a pipe's); "thick": how far down its rock goes there (m: thick where it leaves a
+    # wall, thin at a lip). Its rock lies in LEVEL layers about "layer" m thick, no two alike ("vary": by how much; the same
+    # planes all along it, whatever its line does: bedding, as rock is laid down), the face leaning back "step" m a layer
+    # going down, each layer's edge broken along itself on its own ("broken", m; "grain": how far apart its bends, m: so
+    # from below it is slabs stacked, not rings), some a little out or back of the rest ("jut", m); a layer's lower edge is eased back into the one under it.
+    # Its underside lies on a layer's plane, so where it thins along its line it steps up a layer at a time ("steps": false:
+    # smoothly, as "thick" says). "lumpy": the face's own small roughness. On it the mesh keeps its own normals, the layers' edges sharp (SHARP, below).
+    # -> how far outside it spots are (m)
+    path = np.array(s['path'], np.float32); n = len(path)
+    per = lambda v: np.array(v if isinstance(v, list) else [v] * n, np.float32)
+    rr = per(s['r']); th = per(s.get('thick', [2.0 * float(v) for v in rr]))
+    t = np.arange(n, dtype=np.float32); fine = np.linspace(0, n - 1, (n - 1) * 4 + 1)
+    ends = path[[0, -1]].copy()
+    path = np.stack([np.interp(fine, t, ndi.gaussian_filter1d(path[:, a], 0.6, mode='nearest')) for a in range(3)], 1)      # (its corners eased,
+    path[[0, -1]] = ends                                                                                                     # its ends where drawn: a lip a fall pours off)
+    rr, th = np.interp(fine, t, rr), np.interp(fine, t, th)
+    LH, VARY, STEP = float(s.get('layer', 1.4)), float(s.get('vary', 0.35)), float(s.get('step', 0.7))
+    BROKEN, GRAIN, JUT, LUMPY = float(s.get('broken', 0.6)), float(s.get('grain', 3.6)), float(s.get('jut', 0.35)), 0.25 * float(s.get('lumpy', 0.4))
+    salt = int(s.get('seed', 0)) + 7 * n
+    dice = lambda i: (np.sin(np.asarray(i, np.float64) * 12.9898 + salt * 0.731) * 43758.5453) % 1.0
+    # the layers: how deep under its top each one's upper plane lies (the same all along it), each layer its own thickness
+    depths, k = [0.0], 0
+    while depths[-1] < float(th.max()) + 2 * LH:
+        depths.append(depths[-1] + LH * (1 + VARY * (2 * float(dice(k)) - 1))); k += 1
+    depths = np.array(depths, np.float64)
+    low = float((path[:, 1] - th).min()) - 2 * LH
+    grid = X is GX
+    if grid:                                          # (only the grid round it is worked out)
+        m = float(rr.max()) + BROKEN + JUT + 2.0
+        i0, i1 = max(0, int((path[:, 0].min() - m - X0) / CELL)), min(NX, int((path[:, 0].max() + m - X0) / CELL) + 2)
+        j0, j1 = max(0, int((path[:, 2].min() - m - Z0) / CELL)), min(NZ, int((path[:, 2].max() + m - Z0) / CELL) + 2)
+        l0, l1 = max(0, int((low - Y0) / CELL)), min(NY, int((path[:, 1].max() + 2.0 - Y0) / CELL) + 2)
+        X, Y, Z = GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]
+    # seen from above: how far outside its reach each column is, and its top and depth there (the nearest stretch's)
+    side = top = deep = None
+    last = len(path) - 2
+    for k in range(last + 1):
+        a, b = path[k], path[k + 1]; dx, dz = float(b[0] - a[0]), float(b[2] - a[2]); L = max(math.hypot(dx, dz), 1e-3)
+        raw = ((X - a[0]) * dx + (Z - a[2]) * dz) / (L * L); u = np.clip(raw, 0, 1)
+        r = rr[k] + u * (rr[k + 1] - rr[k])
+        d = np.hypot(X - (a[0] + u * dx), Z - (a[2] + u * dz)) - r
+        over = np.maximum(-raw * L if k == 0 else -BIG, (raw - 1) * L if k == last else -BIG)
+        if k == 0 or k == last:                       # (an end cut square, its corners rounded)
+            lat = np.abs((X - a[0]) * dz - (Z - a[2]) * dx) / L
+            rc = np.minimum(0.9, 0.3 * r)
+            q1, q2 = lat - r + rc, over + rc
+            d = np.where(over > 0, np.hypot(np.maximum(q1, 0), np.maximum(q2, 0)) + np.minimum(np.maximum(q1, q2), 0) - rc, d)
+        tp, dp = a[1] + u * (b[1] - a[1]), th[k] + u * (th[k + 1] - th[k])
+        if side is None:
+            side, top, deep = d, tp, dp
+        else:
+            near = d < side
+            side, top, deep = np.where(near, d, side), np.where(near, tp, top), np.where(near, dp, deep)
+    # its layers lie along its top (a ledge's level, an arch's dipping with it: no stairs down a slope): over each spot the
+    # plane above it, eased at its layer's foot (a soft ceiling), so a layer's lower edge slopes back to the face of the
+    # one under it; each layer's own dice for its jut, its own broken edge
+    def layer_of(dp):
+        i = np.clip(np.searchsorted(depths, dp, side='right') - 1, 0, len(depths) - 2)      # depths[i] <= dp < depths[i + 1]
+        hi, lo = depths[i], depths[i + 1]
+        return i, hi, lo, np.clip((lo - dp) / (lo - hi), 0, 1)                             # (1 at its top, 0 at its foot)
+    i, hi, lo, f = layer_of(np.asarray(top - Y, np.float64))
+    e = np.clip(f / 0.22, 0, 1); e = e * e * (3 - 2 * e)
+    above = (lo + (hi - lo) * e).astype(np.float32)                                         # (how deep the plane over it lies)
+    own = lambda v: (v(i + 1) + (v(i) - v(i + 1)) * e).astype(np.float32)                  # (a layer's value, eased into the one under it)
+    jut = JUT * (2 * own(dice) - 1)
+    edge = BROKEN * fbm_smooth(X, own(lambda j: np.asarray(j, np.float64) * 7.3 + 0.37 * salt), Z, WORLD_SEED + 61 + salt, GRAIN, 3)
+    back = side + STEP * np.maximum(above, 0) / LH + jut - edge
+    # its underside on a layer's plane: stepping up a layer at a time where it thins along its line ("steps": false: as
+    # "thick" says, smoothly: an arch, whose risers seen from under it are the rungs of a ladder)
+    if s.get('steps', True):
+        i2, hi2, lo2, f2 = layer_of(np.asarray(deep, np.float64))
+        w = np.clip((1 - f2 - 0.3) / 0.4, 0, 1); w = w * w * (3 - 2 * w)
+        under = (top - (hi2 + (lo2 - hi2) * w)).astype(np.float32)
+    else:
+        under = (top - deep).astype(np.float32)
+    out = np.maximum(np.maximum(back, Y - top), under - Y)
+    out = out + LUMPY * fbm_smooth(X, Y, Z, WORLD_SEED + 67 + salt, 1.1, 2)
+    if grid:
+        full = np.full((NX, NY, NZ), BIG, np.float32)
+        full[i0:i1, l0:l1, j0:j1] = out
+        return full
+    return out.astype(np.float32)
+
+
 def rib_sd(s, X, Y, Z):
     # rock along a line through the air (an arch, a shelf, a root of the cave): round, as thick at each of the line's
-    # points as "r" says there, lumpy -> how far outside it spots are (m)
+    # points as "r" says there, lumpy -> how far outside it spots are (m). "shape": "ledge": in layers instead (ledge_sd)
+    if s.get('shape') == 'ledge':
+        return ledge_sd(s, X, Y, Z)
     path = np.array(s['path'], np.float32); r = s['r']; rr = np.array(r if isinstance(r, list) else [r] * len(path), np.float32)
     t = np.arange(len(path), dtype=np.float32); fine = np.linspace(0, len(path) - 1, (len(path) - 1) * 4 + 1)
     path = np.stack([np.interp(fine, t, ndi.gaussian_filter1d(path[:, a], 0.6, mode='nearest')) for a in range(3)], 1); rr = np.interp(fine, t, rr)      # (its corners eased)
@@ -842,6 +955,22 @@ if SMOOTH:
     size = np.linalg.norm(slope, axis=1)
     eased = -slope / (size[:, None] + 1e-9)
     ok = (size > 1e-3) & ((eased * normals).sum(1) > 0.3)        # (a blade thinner than the easing: its own normal kept)
+    # SHARP: a ledge of layered rock (ledge_sd) is edges meant to be seen, each layer's lit top and shaded face; eased,
+    # they blur into one smooth lump. Nor may the mesh keep its own normals there: on a sloping face (an arch's) they
+    # show the lattice's planes as rungs, the ripple SMOOTH cures. So on a ledge's face the normals are its own shape's
+    # slope (ledge_sd read either side of each point: sharp, and no lattice in them), fading into the room's over
+    # 0.15..0.5 m off its face (where it meets a wall or a roof). A room without a ledge: as it was, to the byte
+    LEDGES = [s for piece in D.get('terrain', []) + D.get('stone', []) for kind, s in piece.items() if kind == 'rib' and s.get('shape') == 'ledge']
+    if LEDGES:
+        lsd = lambda P: np.min([ledge_sd(s, P[:, 0], P[:, 1], P[:, 2]) for s in LEDGES], axis=0)
+        on = np.abs(lsd(verts)) < 0.5
+        Pn = verts[on]; h = 0.12
+        grad = np.stack([lsd(Pn + o) - lsd(Pn - o) for o in np.eye(3, dtype=np.float32) * h], 1)
+        own = grad / (np.linalg.norm(grad, axis=1, keepdims=True) + 1e-9)
+        k = np.zeros(len(verts), np.float32); k[on] = np.clip(1 - (np.abs(lsd(Pn)) - 0.15) / 0.35, 0, 1)
+        k *= ok
+        mixed = eased.copy(); mixed[on] = eased[on] + (own - eased[on]) * k[on, None]
+        eased = mixed / (np.linalg.norm(mixed, axis=1, keepdims=True) + 1e-9); del mixed, grad, own
     normals = np.where(ok[:, None], eased, normals).astype(np.float32); del slope, eased
 if OPEN:
     # at an open mouth the mesh ends on the plane (a cell's triangles never cross it: the plane is one of the lattice's);
