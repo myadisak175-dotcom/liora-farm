@@ -307,6 +307,12 @@ const PIECES = {
     return [Number.isFinite(g) && top - g > 0.4 * high, `it stands ${(top - g).toFixed(1)} m over the ground beside it (drawn ${high})`];
   },
   rib: (s, L) => {
+    if (s.shape === 'ledge') {                                           // (a ledge of layered rock: flat on top at its line's height, either side of the bed a stream may cut along its line)
+      const i = Math.floor(0.6 * (s.path.length - 1)), p = s.path[i], q = s.path[Math.min(i + 1, s.path.length - 1)], o = s.path[Math.max(i - 1, 0)];
+      const r = Array.isArray(s.r) ? s.r[i] : s.r, dx = q[0] - o[0], dz = q[2] - o[2], n = Math.hypot(dx, dz) || 1, side = 0.5 * r;
+      const tops = [-1, 1].map((k) => L.standAt(p[0] - k * side * dz / n, p[2] + k * side * dx / n, p[1] + 3));
+      return [tops.every((h) => Math.abs(h - p[1]) < 0.35), `its top at ${tops.map((h) => h.toFixed(2)).join(' and ')} either side of its line (drawn ${p[1]}), flat`];
+    }
     const i = Math.floor(0.6 * (s.path.length - 1)), p = s.path[i], r = Array.isArray(s.r) ? s.r[i] : s.r;      // (a point of its line: rock under it, to about its top; a stream may have cut its bed there)
     const top = L.standAt(p[0], p[2], p[1] + r + 3);
     return [Math.abs(top - (p[1] + r)) < 2.6, `its back at ${top.toFixed(1)} over a point of its line (drawn ${(p[1] + r).toFixed(1)})`];
