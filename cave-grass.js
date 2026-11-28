@@ -37,7 +37,11 @@
      it moves   a slow breath through the cave (a cave has no wind: `sway` is small) and each blade's own flutter; the
                 blades at her feet part
      far off    it sinks into the cave's dark with the ground; right in front of the lens a blade sinks away
-   Drawn in pieces of 6 m by 6 m a storey, so what is out of view is skipped.
+   Drawn in pieces of 6 m by 6 m a storey (18 m in a great hall: over 40 000 tufts), so what is out of view is skipped.
+   FAR OFF IT IS THINNER (since 29 Nov 2026: a great hall's meadow is a hundred thousand tufts): a piece further than
+   NEAR from the eye draws only a share of its tufts, down to THIN of them far away (any share of a piece's tufts is an
+   even scatter of it: they are kept in the order of their own dice). `update(dt, camera)` sets it; without a camera
+   every tuft is drawn, as before. The ground's own picture under the grass carries the colour where it is thin.
 
    A LOOK OF GRASS is a line in GRASSES: its tip's colour, how deep the dark between its roots is, a blade's height and
    width, how far apart a tuft's blades stand, how much it sways, and a light of its own (glow: 0 none).
@@ -175,6 +179,7 @@ void main() {
 
 const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 const CELL = 6, STOREY = 4;        // m: the pieces it is drawn in
+const NEAR = 24, THIN = 0.14;      // m: within this of the eye every tuft is drawn; the share of them drawn far away
 
 export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, kind = 'green', fog = null, fogDensity = 0.018 } = {}) {
   const look = GRASSES[kind] || GRASSES.green, reads = ground.reads;
@@ -198,14 +203,16 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
   const object = new THREE.Group();
   object.name = 'cave-grass';
   // the tufts by the piece of the room each stands in
-  const cells = new Map();
+  const cells = new Map(), great = n > 40000, cell = great ? CELL * 3 : CELL, storey = great ? STOREY * 2 : STOREY;
   for (let i = 0; i < n; i++) {
-    const key = Math.floor(root[i * 3] / CELL) + ',' + Math.floor(root[i * 3 + 1] / STOREY) + ',' + Math.floor(root[i * 3 + 2] / CELL);
+    const key = Math.floor(root[i * 3] / cell) + ',' + Math.floor(root[i * 3 + 1] / storey) + ',' + Math.floor(root[i * 3 + 2] / cell);
     let c = cells.get(key); if (!c) cells.set(key, c = []);
     c.push(i);
   }
-  const made = [];
+  const made = [], pieces = [];
+  const dice = (i) => rnd[i * 4 + 2] * 256 + rnd[i * 4];      // (a tuft's own: its phase and its turn)
   for (const ids of cells.values()) {
+    ids.sort((a, b) => dice(a) - dice(b) || a - b);          // (so the first so-many of a piece are an even scatter of it)
     const m = ids.length, r3 = new Float32Array(m * 3), r4 = new Uint8Array(m * 4), e4 = new Uint8Array(m * 4), l4 = new Uint8Array(m * 4);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     ids.forEach((i, k) => {
@@ -226,12 +233,21 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
     g.boundingSphere = new THREE.Sphere(mid, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + look.height * 2 + 0.3);
     const mesh = new THREE.Mesh(g, material);
     mesh.name = 'cave-grass-cell';
-    object.add(mesh); made.push(g);
+    object.add(mesh); made.push(g); pieces.push({ g, m, mid, r: g.boundingSphere.radius });
   }
+  const eye = new THREE.Vector3();
   return {
     object, uniforms, look,
     stats: { tufts: n, blades: n * BLADES.length, triangles: n * BLADES.length * 3, cells: made.length },
-    update(dt) { uniforms.uTime.value += dt; },
+    update(dt, camera = null) {
+      uniforms.uTime.value += dt;
+      if (!camera) return;
+      camera.getWorldPosition(eye);
+      for (const c of pieces) {                              // far off: a share of each piece's tufts
+        const d = eye.distanceTo(c.mid) - c.r, share = d <= NEAR ? 1 : Math.max(THIN, Math.pow(NEAR / d, 1.4));
+        c.g.instanceCount = Math.max(1, Math.ceil(c.m * share));
+      }
+    },
     setWalker(pos, r = 0.55) { uniforms.uWalker.value.set(pos.x, pos.y, pos.z, r); },
     dispose() { for (const g of made) g.dispose(); tuft.dispose(); material.dispose(); },
   };
