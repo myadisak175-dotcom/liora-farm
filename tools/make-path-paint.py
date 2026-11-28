@@ -28,21 +28,18 @@
 # whatever breaks this earth into pieces, so it breaks along the cracks that are drawn (broken-earth.js, the plant
 # boss's thicket).
 #
-# `gravel` writes assets/ground/cave-gravel-paint.webp: a cave's gravel, the stones that lie at the foot of a face and on
-# a slope of scree (the caves' kit: cave-ground.js lays it where tools/make-cave-room.py says). The same brush: the
-# ways' pebble, a dark dot with a light side, but many of them and larger, each its own grey, lying on one another over
-# dark damp grit (so of this one it is right that it reads as gravel).
+# (A cave's gravel was a look here too, until 29 Nov 2026: a thousand of the ways' pebbles. It read as noise in a cave.
+# The caves' earth, scree and sand are tools/make-cave-paint.py's now, which writes cave-gravel-paint.webp.)
 #
 #   python3 tools/make-path-paint.py            (Termux: pip install numpy scipy pillow)
 #   python3 tools/make-path-paint.py sand
 #   python3 tools/make-path-paint.py dry
-#   python3 tools/make-path-paint.py gravel     (a minute: every stone is laid over the whole picture)
 #
 # To change the colours: PALETTE, dark to light. To change how it is laid on: DABS, DAMP, PEBBLES, GRAINS, CRACKS (each look's own, in LOOKS;
 # a look may also say CLIP: between which tones the ground under the pebbles is kept, STONE: a pebble's own tone and how
 # much lighter its lit side, VARY: how far one pebble's tone is from another's, SHADOW: how dark the shadow it throws,
 # LIT: its lit side (how far toward the light, how long and wide of the pebble, the edge's two ends): a small round one
-# reads as a wet pebble's shine, a wide soft one as a stone's flat top).
+# reads as a wet pebble's shine, a wide soft one as a stone's flat top. No look says any of them now: the gravel did).
 import sys
 from pathlib import Path
 import numpy as np
@@ -73,14 +70,6 @@ LOOKS = {
         PEBBLES=(46, (3.0, 8.5)),
         GRAINS=[(170, (1.2, 2.4), 0.2), (190, (1.0, 2.0), -0.22)],
         CRACKS=(150, (2.4, 4.6), 0.3)),                                      # how many plates, how wide a crack (px), the share of each crack's length left out
-    'gravel': dict(                                                   # a cave's gravel
-        out='cave-gravel-paint.webp', seed=91,
-        PALETTE=['#33343a', '#515258', '#74757a', '#9a9a9b', '#c2c1bd'],      # the dark between the stones, damp grit, a stone's shaded side, a stone, its lit side
-        DABS=(200, (36, 150), (16, 46), (0.05, 0.12)),
-        DAMP=(6, (110, 220), 0.05),
-        CLIP=(0.14, 0.34),                                                   # (the grit under the stones: dark)
-        PEBBLES=(1100, (6.0, 32.0)), STONE=(0.36, 0.24), VARY=0.2, SHADOW=0.2, LIT=(0.26, 1.1, 0.95, 0.5, 0.92),      # (stones with flat tops, not shining pebbles)
-        GRAINS=[(500, (1.4, 3.0), 0.22), (300, (1.2, 2.4), -0.1)]),
 }
 look = LOOKS[sys.argv[1] if len(sys.argv) > 1 else 'path']
 OUT = Path(__file__).resolve().parent.parent / 'assets/ground' / look['out']
