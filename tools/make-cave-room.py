@@ -129,7 +129,10 @@
 #                                         does not have: it falls everywhere from one side (from: the way to it), shadowed
 #                                         only by what stands within `reach` metres toward it (a stone, a hill's far side, an
 #                                         arch, a wall's foot: not the roof far overhead). A second, faint, from the other
-#                                         side fills the shade
+#                                         side fills the shade. A room lit by a sky is BRIGHT, and a bright wall shows what
+#                                         a dark one hides, so in such a room the rock's normals are read from the field
+#                                         eased over a cell and the light baked on the rock is eased over each point's
+#                                         neighbours (SMOOTH, below: why)
 #   "ambient": [r, g, b]                 the dark's own light
 #   "look": { "built": [r, g, b], "fog": "#0a1420", ... }      the room's own colours (cave-ground.js, GROUND_LOOK: any of them;
 #                                         "rockTile": [along, up]: metres a repeat of the rock's picture, larger in a great hall;
@@ -192,7 +195,7 @@
 
 import json, math, os, sys
 import numpy as np
-from scipy import ndimage as ndi
+from scipy import ndimage as ndi, sparse
 from skimage import measure
 from PIL import Image, ImageDraw
 
@@ -821,6 +824,25 @@ if (fn * normals[faces[:, 0]]).sum() < 0:
     faces = faces[:, ::-1]
 normals = normals.astype(np.float32)
 normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
+# SMOOTH: a room lit by a sky. The user's phone, the green hall, 29 Nov 2026: rows of upright ripples on the lit walls
+# and teeth along a shadow's edge ("ยังเหลือเป็นคลื่นอยู่เลย เราทำ SDF ไม่ละเอียดเหรอ"). She was right in part. (1) Where a
+# hall's wall turns into its dome the field is far steeper and more curved than a cell can carry (hall_sd: the roof's
+# height falls metres in the last cell before the rim), so marching cubes sets each point a few centimetres off, one way
+# then the other, at every plane of the lattice the wall crosses: upright steps about a metre apart, the facing 5° either
+# way. Too small to see as shape (lit flat, nothing shows), but a light from one side makes a comb of them, and the rim
+# and the sprite's lamp read the same normals. (2) The light is kept at the mesh's points, 0.4 m apart: a shadow's edge
+# falls between two, so along a wall it is a row of teeth. So here the normals are the field's own slope, the field eased
+# over a cell first (the points stay where they are), and the baked light is eased over each point's neighbours
+# (light_on, below). A room without a sky: as it was, to the byte. (The cure in the rock itself, not done: the dome
+# written as a round field, one with the wall; it would move a hall's walls where its folds are deep.)
+SMOOTH = bool(SKIES)
+if SMOOTH:
+    soft = ndi.gaussian_filter(F.astype(np.float32), 1.2)
+    slope = np.stack([at_field(g, verts) for g in np.gradient(soft, CELL)], 1).astype(np.float32); del soft
+    size = np.linalg.norm(slope, axis=1)
+    eased = -slope / (size[:, None] + 1e-9)
+    ok = (size > 1e-3) & ((eased * normals).sum(1) > 0.3)        # (a blade thinner than the easing: its own normal kept)
+    normals = np.where(ok[:, None], eased, normals).astype(np.float32); del slope, eased
 if OPEN:
     # at an open mouth the mesh ends on the plane (a cell's triangles never cross it: the plane is one of the lattice's);
     # the next room's begins there, on the very same points
@@ -887,6 +909,7 @@ def way_steps(path, wide, rise):
 
 step_along = np.zeros(len(verts), np.float32); step_is = np.zeros(len(verts), np.float32); tone = np.full(len(verts), 0.5, np.float32)
 nsteps = 0
+rock_faces = faces                                   # (the rock's own, before the steps' faces: what SMOOTH eases the light over)
 for path, wide, rise in STEPPED:
     V, Nn, T, A, Tn = way_steps(path, wide, rise)
     if not V:
@@ -898,21 +921,40 @@ for path, wide, rise in STEPPED:
     nsteps += len(V) // 16
 
 
-def light_on(P, Nn):
+def over_mesh(times=2):
+    # SMOOTH: a function easing values at the mesh's points over each point's neighbours along the rock's triangles (a
+    # step's own points: left as they are), `times` over: about half a metre
+    e = np.concatenate([rock_faces[:, [0, 1]], rock_faces[:, [1, 2]], rock_faces[:, [2, 0]]]).astype(np.int64)
+    e = np.concatenate([e, e[:, ::-1]]); n = len(verts)
+    A = sparse.coo_matrix((np.ones(len(e), np.float32), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    A.data[:] = 1.0                                   # (an edge two triangles share: once)
+    A = A + sparse.identity(n, dtype=np.float32, format='csr')
+    A = (sparse.diags((1.0 / np.asarray(A.sum(1)).ravel()).astype(np.float32)) @ A).astype(np.float32)
+
+    def ease(v):
+        for _ in range(times):
+            v = A @ v
+        return v.astype(np.float32)
+    return ease
+
+
+def light_on(P, Nn, ease=None):
     # the light on points of the rock's face (Nn: their normals): how open to the room each is (corners and cracks: less),
-    # the dark's own light by that, and the lamps' -> (light, open)
+    # the dark's own light by that, and the lamps' -> (light, open). ease: the mesh's own points in a room lit by a sky
     op = np.ones(len(P), np.float32)
     for d, w in ((0.5, 0.5), (1.1, 0.3), (2.2, 0.2)):
         op -= w * np.clip((d + at_field(F, P + Nn * d)) / d, 0, 1)
     op = np.clip(op, 0.15, 1)
     lit = AMBIENT[None, :] * (0.35 + 0.65 * op)[:, None] + lamp_light(P, Nn) * (0.5 + 0.5 * op)[:, None]
+    if ease is not None:
+        lit, op = ease(lit), ease(op)
     if OPEN:                                          # (at an open mouth: the underground's own dim, the same from either room)
         k = at_mouth(P, 4.4)
         lit = lit + (MOUTH_LIGHT[None, :] - lit) * k[:, None]; op = op + (0.6 - op) * k
     return lit.astype(np.float32), op.astype(np.float32)
 
 
-light, open_to = light_on(verts, normals)
+light, open_to = light_on(verts, normals, over_mesh() if SMOOTH else None)
 # laid stone or rock: how far outside the laid stone a point of the mesh is (taken a little inside the face: a piece's own
 # face is in it), kept as a straight ramp over 0.8 m, half at its very edge: read between the mesh's points it is the
 # edge as drawn, and cave-ground.js cuts it there, sharp
