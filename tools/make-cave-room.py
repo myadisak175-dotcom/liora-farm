@@ -122,8 +122,11 @@
 #            there, for her steps
 #   water    the water as one mesh (cave-water.js draws it): its surface (every water that meets at one height is one
 #            sheet, cut to its shore per pixel by its depth), then the falls, then the foam at their feet ("parts"):
-#            position, info (depth under it in m, under 0 past the shore; the flow's x and z in m/s), uv (a fall: across,
-#            metres fallen; a foot: angle, how far out), the light baked on it
+#            position, info (the surface: depth under it in m, under 0 past the shore; the flow's x and z in m/s; its
+#            bed's slope, m per m, for the foam along the shore: eased to a beach's where the water is narrow, so a
+#            brook's foam stays a thin lip. A fall: how wide it is there, the way it runs, its whole
+#            length. A foot: 1, its middle's x and z, how far out it reaches), uv (a fall: across, metres fallen; a foot:
+#            angle, how far out), the light baked on it
 #   grass    the grass as tufts (cave-grass.js draws them): each one's foot on the rock (root), its own dice (rnd: turn,
 #            how tall / 2, phase, tint), how the ground slopes there in x and in z (lie), the light baked on it (light).
 #            Its colour and how tall it stands at its patch's edge are NOT baked: cave-grass.js reads the ground itself at
@@ -739,6 +742,22 @@ def ground_under(W, reach=4.0):
     return G, np.take_along_axis(F, li[:, None, :], axis=1)[:, 0, :] > 0
 
 
+def slope_of(D):
+    # how steeply a field over the columns changes (per m), from the columns that have it (nan: none), eased over a cell
+    # each way (read between the mesh's points, a slope that jumped from cell to cell would crease what is drawn by it)
+    ok = ~np.isnan(D); Zf = np.nan_to_num(D)
+    g2 = np.zeros(D.shape, np.float32)
+    for ax in (0, 1):
+        a, b = np.roll(Zf, 1, ax), np.roll(Zf, -1, ax)
+        oa, ob = np.roll(ok, 1, ax), np.roll(ok, -1, ax)
+        first = [slice(None)] * 2; first[ax] = 0; oa[tuple(first)] = False          # (what np.roll brought round is no neighbour)
+        last = [slice(None)] * 2; last[ax] = -1; ob[tuple(last)] = False
+        g = np.where(oa & ob, (b - a) / (2 * CELL), np.where(ob, (b - Zf) / CELL, np.where(oa, (Zf - a) / CELL, 0.0)))
+        g2 += np.where(ok, g, 0.0) ** 2
+    have = ndi.uniform_filter(ok.astype(np.float32), 3, mode='constant')
+    return np.where(ok, ndi.uniform_filter(np.where(ok, np.sqrt(g2), 0.0).astype(np.float32), 3, mode='constant') / np.maximum(have, 1e-6), 0.0)
+
+
 SHEETS = []                   # every water that meets at one height is one sheet: { W: its surface over the columns, flow }
 FALLS = []                    # (lip, foot, width, the way it was running)
 
@@ -801,12 +820,20 @@ for piece in D.get('waterways', []):
 
 water_map = np.full(K * N2, -32768, np.int16)             # the water's surface over each span (cm), for her level
 wet_by = np.full(len(pts), np.nan, np.float32)            # every span's floor under (+) or over (-) the water beside it (m)
-WV, WI, WUV, WT = [], [], [], []                          # the water's mesh: points, info (depth, flow x, flow z, 0), uv, triangles
+WV, WI, WUV, WT = [], [], [], []                          # the water's mesh: points, info (depth, flow x, flow z, its bed's slope), uv, triangles
 parts = {}
 for S in SHEETS:
     W = S['W']; G, wall = ground_under(W)
     depth = np.where(np.isnan(G), np.where(wall & ~np.isnan(W), 0.6, np.nan), W - G)      # (into a wall: as if deep; off an edge: none)
     real = ~np.isnan(G) & (depth > 0)
+    # the bed's slope, as the foam along the shore is to take it (cave-water.js lays its bands as wide on a steep bank as on
+    # a beach, the game's way: right for a pool, far too wide for a brook a metre across). So where the water is narrow
+    # the slope is eased to a beach's own, 0.12, and the foam there stays a thin lip at the very edge
+    steep = slope_of(W - G)                               # (the bed's own: a wall the water runs into is none of it)
+    rr = int(round(2.4 / CELL)); oy, ox = np.ogrid[-rr:rr + 1, -rr:rr + 1]
+    half = ndi.maximum_filter(ndi.distance_transform_edt(real) * CELL, footprint=ox * ox + oy * oy <= rr * rr)      # how far from a shore its middle is, hereabouts
+    wide = np.clip((half - 0.5) / 1.1, 0, 1); wide = wide * wide * (3 - 2 * wide)
+    steep = 0.12 + (steep - 0.12) * wide
     for sp in range(K):                                   # the spans it lies over (or beside: its shore)
         flv = fl_map[sp * N2:(sp + 1) * N2].reshape(NX, NZ)
         on = ~np.isnan(G) & (flv != -32768) & (np.abs(flv / 100.0 - G) < 0.6)
@@ -818,7 +845,7 @@ for S in SHEETS:
     ids = np.full((NX, NZ), -1, np.int64); ids[use] = len(WV) + np.arange(use.sum())
     ii, jj = np.nonzero(use)
     WV.extend(np.stack([X0 + ii * CELL, W[ii, jj], Z0 + jj * CELL], 1).tolist())
-    WI.extend(np.stack([np.clip(depth[ii, jj], -0.6, 4.0), S['flow'][ii, jj, 0], S['flow'][ii, jj, 1], np.zeros(len(ii))], 1).tolist())
+    WI.extend(np.stack([np.clip(depth[ii, jj], -0.6, 4.0), S['flow'][ii, jj, 0], S['flow'][ii, jj, 1], np.clip(steep[ii, jj], 0, 4.0)], 1).tolist())
     WUV.extend(np.stack([ii * CELL, jj * CELL], 1).tolist())
     qi, qj = np.nonzero(quad)
     a, b, c, d = ids[qi, qj], ids[qi + 1, qj], ids[qi, qj + 1], ids[qi + 1, qj + 1]
@@ -841,18 +868,20 @@ for lip, foot, w, (ux, uz) in FALLS:
         fell += 0.0 if prev is None else float(np.linalg.norm(c - prev)); prev = c
         half = w / 2 * (0.92 + 0.16 * t)
         for side in (-1, 1):
-            WV.append([c[0] + px * half * side, c[1], c[2] + pz * half * side]); WI.append([1.0, ux, uz, 0.0]); WUV.append([(side + 1) / 2, fell])
+            WV.append([c[0] + px * half * side, c[1], c[2] + pz * half * side]); WI.append([2 * half, ux, uz, 0.0]); WUV.append([(side + 1) / 2, fell])
         if k:
             q = base + 2 * k
             WT.extend([[q - 2, q - 1, q], [q - 1, q + 1, q]])
+    for q in range(base, len(WI)):
+        WI[q][3] = fell                                   # (the whole fall's length, at every point of it)
 parts['falls'] = [n0 * 3, (len(WT) - n0) * 3]
 n1 = len(WT)
 for lip, foot, w, (ux, uz) in FALLS:
     base = len(WV); R = max(0.9, w * 1.25); m = 18
-    WV.append([foot[0], foot[1] + 0.025, foot[2]]); WI.append([1.0, 0.0, 0.0, 0.0]); WUV.append([0.0, 0.0])
+    WV.append([foot[0], foot[1] + 0.025, foot[2]]); WI.append([1.0, foot[0], foot[2], R]); WUV.append([0.0, 0.0])
     for k in range(m + 1):
         an = 2 * math.pi * k / m
-        WV.append([foot[0] + R * math.cos(an), foot[1] + 0.025, foot[2] + R * math.sin(an)]); WI.append([1.0, 0.0, 0.0, 0.0]); WUV.append([k / m, 1.0])
+        WV.append([foot[0] + R * math.cos(an), foot[1] + 0.025, foot[2] + R * math.sin(an)]); WI.append([1.0, foot[0], foot[2], R]); WUV.append([k / m, 1.0])
         if k:
             WT.append([base, base + k + 1, base + k])
 parts['feet'] = [n1 * 3, (len(WT) - n1) * 3]
