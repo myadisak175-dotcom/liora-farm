@@ -262,7 +262,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2'];
+const KIT = ['test', 'test2', 'meadow'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -298,6 +298,18 @@ const PIECES = {
     let stops = 0;                                                       // (round its flank, at the floor's height: a face or a wall, not ground)
     for (let k = 0; k < 12; k++) if (L.footing(s.at[0] + 0.85 * rx * Math.cos(k * Math.PI / 6), s.at[1] + 0.85 * rz * Math.sin(k * Math.PI / 6), s.floor) !== 'ground') stops++;
     return [h > s.floor + 0.6 * ry && stops >= 8, `it stands ${(Math.min(h, s.floor + 2 * ry) - s.floor).toFixed(1)} m over the floor, its flank stops her on ${stops} sides of 12`];
+  },
+  standing: (s, L) => {
+    const r = Array.isArray(s.r) ? Math.max(...s.r) : (s.r ?? 0.45) * 1.3, high = s.high ?? 2.2, lean = s.lean || [0, 0];
+    let g = Infinity;                                                    // (the ground beside it: the lowest found two metres off, on four sides)
+    for (let k = 0; k < 4; k++) g = Math.min(g, L.standAt(s.at[0] + (r + 2) * Math.cos(k * Math.PI / 2), s.at[1] + (r + 2) * Math.sin(k * Math.PI / 2), s.floor + 12));
+    const top = L.standAt(s.at[0] + lean[0] * high * 0.5, s.at[1] + lean[1] * high * 0.5, s.floor + 12);
+    return [Number.isFinite(g) && top - g > 0.4 * high, `it stands ${(top - g).toFixed(1)} m over the ground beside it (drawn ${high})`];
+  },
+  rib: (s, L) => {
+    const i = Math.floor(0.6 * (s.path.length - 1)), p = s.path[i], r = Array.isArray(s.r) ? s.r[i] : s.r;      // (a point of its line: rock under it, to about its top; a stream may have cut its bed there)
+    const top = L.standAt(p[0], p[2], p[1] + r + 3);
+    return [Math.abs(top - (p[1] + r)) < 2.6, `its back at ${top.toFixed(1)} over a point of its line (drawn ${(p[1] + r).toFixed(1)})`];
   },
   pool: (s, L) => {
     const d = L.waterDepthAt(s.at[0], s.at[1], s.level), top = L.standAt(s.at[0], s.at[1], s.level) + d;
@@ -451,8 +463,8 @@ for (const name of KIT) {
       }
       let area = 0;                                                       // (the floor where a growing kind lies thick)
       for (let q = 0; q < n2 * (M.layers || 1); q++) if (M.fl[q] !== NONE && M.paint[q * 4 + 3] < 100 && grows.some((k) => amount(k, q) > 160)) area += M.cell * M.cell;
-      const per = area ? T / area : 0;
-      check(`${name}: grass "${want}", ${T} tufts`, T > 0 && off === 0 && laid === 0 && wet === 0 && bare <= 0.03 * T && per > 12 && per < 70,
+      const per = area ? T / area : 0, asked = (D.grass && D.grass.thick) || 1;      // (a room may ask for it thinner or thicker: "thick")
+      check(`${name}: grass "${want}", ${T} tufts`, T > 0 && off === 0 && laid === 0 && wet === 0 && bare <= 0.03 * T && per > 12 * asked && per < 70 * asked,
         `every one on a floor${off ? ' (NOT ' + off + ')' : ''}, ${T - bare} on ground that grows it (${grows.map((k) => k.name).join(', ')}), ${wet} in water, ${laid} on laid stone; about ${per.toFixed(0)} a m2 of the ${area.toFixed(0)} m2 where it lies thick`);
     }
   }

@@ -28,12 +28,16 @@
 #   rockmoss   assets/ground/cave-rockmoss-paint.webp: the caves' kit's moss: cushions of moss on rock, the dark wet
 #          stone showing between them; no leaves, no twigs (the user, of the forest hall's moss laid in a cave with no
 #          trees: "อย่างมอสเนี้ย จะมีใบไม้ติดใส่ทำไม"). The forest hall's own, with its litter, is `moss`, untouched
+#   lawn   assets/ground/cave-lawn-paint.webp: a great hall's meadow (the caves' kit, 29 Nov 2026: a green hall after the
+#          user's reference): the turf set with no bare soil in it at all (seen from a hill over a whole meadow, the
+#          turf's dark patches read as holes), in a sunlit green; grass grows from it as from turf
 #
 #   python3 tools/make-forest-paint.py            (the path set; Termux: pip install numpy scipy pillow)
 #   python3 tools/make-forest-paint.py damp
 #   python3 tools/make-forest-paint.py moss
 #   python3 tools/make-forest-paint.py turf
 #   python3 tools/make-forest-paint.py rockmoss
+#   python3 tools/make-forest-paint.py lawn
 #
 # To change the colours: EARTH, LEAVES, MOSS, TWIG (each look's own, in LOOKS). To change how much of each: MOSS_SHARE,
 # LEAF_COUNT, TWIG_COUNT; how dark a leaf's shadow: SHADOW.
@@ -75,6 +79,13 @@ LOOKS = {
         MOSS=('#4f7430', '#5f8936', '#719d3e', '#86b148', '#a0c658'),                      # deep .. lit: the meadow's own greens (#7a9b3c .. #a5c04b), a step deeper
         TWIG=('#3d2f22', '#6a5640'),
         MOSS_SHARE=0.95, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.28),
+    'lawn': dict(                                                     # a great hall's meadow: turf with no bare soil in it, in a sunlit green (the caves' kit)
+        out='cave-lawn-paint.webp', seed=79,
+        EARTH=('#3f4a22', '#4a5828', '#56662e', '#627534', '#6f843b'),
+        LEAVES=(('#8e9a4c', 1.0),),
+        MOSS=('#5c8a30', '#6c9e37', '#7fb23f', '#94c44a', '#abd65a'),                      # deep .. lit: the meadow's own greens
+        TWIG=('#3d2f22', '#6a5640'),
+        MOSS_SHARE=1.0, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.28),
     'rockmoss': dict(                                                 # the caves' kit's moss: cushions on rock, nothing fallen on them
         out='cave-rockmoss-paint.webp', seed=61,
         EARTH=('#22262a', '#2b3035', '#353b41', '#40474e', '#4c545c'),                     # the dark wet stone between the cushions

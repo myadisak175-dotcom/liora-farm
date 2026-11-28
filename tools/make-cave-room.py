@@ -21,8 +21,17 @@
 #   "title": "..."                       its name, as the page shows it
 #   "bounds": [x0, y0, z0, x1, y1, z1]   the block of rock the room is cut in        "cell": 0.4 (the grid)
 #   "rough": 0.45, "seed": 7             how far natural rock wanders from its drawn lines (walls and roofs)
+#   A GREAT HALL (a hundred metres long: since 29 Nov 2026, the room `meadow`) may also say:
+#   "folds": { "deep": 6, "wide": 22 }   its walls and roof in broad folds running up the walls (m: how deep, how far apart)
+#   "far": { "from": 12, "cell": 1.2 }   its far rock coarser: the mesh's points further than `from` metres from any footing
+#                                         (rock two metres across with a metre of air over it) gathered by cubes `cell` wide
+#   "air_cell": 2                        the light in its air kept every 2 m (1 without)
 #   "land": "rolling"                    THE LAND BY RULE: how every natural floor of the room lies. A word from LANDS (below:
 #                                         "flat", "rolling": the caves' own, "rough"), or { "kind": "rolling", "relief": 0.2 }
+#                                         "meadow": a great hall's: broad low HILLS BY RULE ("hills": how high, m; "hills_wide":
+#                                         from one to the next), by the place in the underground; level wherever a waterway
+#                                         is drawn (a stream winds between them; a pool's "flat": how far round it), the
+#                                         ground climbing far up into the walls' feet
 #                                         to change one figure: relief (m: how far the floor rolls up and down), skirt (m: how
 #                                         far it rises into the walls' feet), skirt_wide (m: from how far out). Any air piece
 #                                         may carry its own "land". Held level along ways of stone and at mouths, flatter
@@ -32,7 +41,9 @@
 #                                         falls and on a water's banks, gravel at the feet of faces and on scree; "grove":
 #                                         a cave where things grow: turf in the light, moss nearly everywhere else;
 #                                         "ruins": old paving, broken, rubble where it is gone and at the walls' feet, moss
-#                                         right under a lamp). No rule lays fallen leaves: no trees stand in a room yet.
+#                                         right under a lamp; "meadow": a great hall's: lawn (turf with no bare soil)
+#                                         wherever the ground is not steep, moss under it and on the steep, sand on a
+#                                         water's bed only). No rule lays fallen leaves: no trees stand in a room yet.
 #                                         Any air piece may carry its own "ground" (a chamber that is a grove in a room of
 #                                         bare caves)
 #   "grass": "green"                     THE GRASS: it grows by itself from the ground that grows it (GROUNDS' "grows": turf,
@@ -74,6 +85,11 @@
 #                                         she walks the slope under them (her feet within half a rise of a step's top)
 #     { "pillar": { "at": [x, z], "r": r, "from": y, "to": y, "built": true } }
 #     { "block":  { "box": [x0, y0, z0, x1, y1, z1], "built": true } }
+#     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
+#                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
+#                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
+#                                         water's beds are dug: a stream may run along its top in a bed of its own: a shelf
+#                                         a fall pours off)
 #   "terrain": [ ... ]                   THE LAND BY HAND: pieces laid, in order, on a storey's ground as it is by then (after
 #                                         the air, before the stone: a way cuts through them). "floor": the height of the
 #                                         storey each lies on (the piece finds the real ground near it, rolls and all):
@@ -89,6 +105,11 @@
 #     { "heights": { "picture": "file.png", "at": [x, z], "size": [w, d], "floor": y, "low": 0, "high": h } }
 #                                         DRAWN BY HAND: a grey picture laid on the ground, black "low", white "high" (m over
 #                                         the ground as it is; under 0 it digs)
+#     { "standing": { "at": [x, z], "r": 0.45 | [rx, rz], "high": 2.2, "floor": y, "lean": [dx, dz], "taper": 0.3, "turn": deg } }
+#                                         a standing stone: tall, thinner toward its round top, leaning (m a metre of
+#                                         height), its foot in the ground wherever the ground is there (she climbs it)
+#     on hills a piece's ground may lie far over its storey's drawn floor: "reach": [down, up] says how far it looks for it
+#     (mound, hollow, boulder: 1.2 each way without it; a standing stone: "up", 7)
 #   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow")
 #   "waterways": [ ... ]                 THE WATER, laid where the land can hold it (their beds are dug after the terrain and
 #                                         before the stone; the water itself is laid once all the rock is as it will be):
@@ -106,8 +127,19 @@
 #                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
 #                                         unless it is a bridge (its underside over the water); a painted way fords it
 #   "lights": [ { "lamp": { "at": [x, y, z], "colour": "blue" | "warm" | "teal" | "white" | [r, g, b], "reach": 8, "power": 1 } } ]
+#               { "sky":  { "from": [dx, dy, dz], "colour": ..., "power": 1, "reach": 16 } }      THE LIGHT OF A SKY the cave
+#                                         does not have: it falls everywhere from one side (from: the way to it), shadowed
+#                                         only by what stands within `reach` metres toward it (a stone, a hill's far side, an
+#                                         arch, a wall's foot: not the roof far overhead). A second, faint, from the other
+#                                         side fills the shade
 #   "ambient": [r, g, b]                 the dark's own light
-#   "look": { "built": [r, g, b], "fog": "#0a1420", ... }      the room's own colours (cave-ground.js, GROUND_LOOK: any of them)
+#   "look": { "built": [r, g, b], "fog": "#0a1420", ... }      the room's own colours (cave-ground.js, GROUND_LOOK: any of them;
+#                                         "rockTile": [along, up]: metres a repeat of the rock's picture, larger in a great hall;
+#                                         a kind of ground's own tint by its name: "lawn": [r, g, b])
+#   "flowers": "white"                   FLOWERS: drifts of them over the ground that grows grass (never in water, on steep
+#                                         ground or on laid stone). The word is their kind, from cave-flowers.js' FLOWERS; or
+#                                         { "kind": "white", "share": 0.5, "thick": 1.0, "drift": 9 } (share: how much of the
+#                                         growing ground the drifts cover; drift: how broad one is, m). Left out: none
 #   "paint": [ ... ]                     THE GROUND BY HAND: a kind from GROUNDS (below: "gravel", "paving", "leaves", "moss",
 #                                         "turf", "earth", "sand"; or "stone": nothing, the bare floor) laid, in order, over
 #                                         what the rule gave. Each says where in one of four ways:
@@ -153,7 +185,7 @@
 # ground with ground_at and lays or takes rock with put_rock / take_rock), a line in this header, and what it promises in
 # tools/check-cave-level.mjs (PIECES). TO ADD TO THE WATER: a new kind of water is a line in cave-water.js' WATERS; a new
 # waterway is a function in BEDS (if it digs) and in WATERWAYS (it lays its surface with lay), and its promise in PIECES.
-# TO ADD TO THE GROUND: a new kind is a line in GROUNDS and its picture in assets/ground/ (painted by tools/make-path-paint.py
+# TO ADD TO THE GROUND: a new kind is a line in GROUNDS and its picture in assets/ground/ (painted by tools/make-cave-paint.py
 # or tools/make-forest-paint.py: a new look there); a new word for a room's ground is a function in RULES (it reads a
 # span's FACTS: the light on it, its tilt, how near a face's foot, how near water). cave-ground.js draws whatever kinds a
 # room has: nothing to add there. TO ADD TO WHAT GROWS: a ground that grows grass says so in GROUNDS ("grows": how thick);
@@ -212,6 +244,9 @@ def fbm(px, py, pz, seed, period, octaves=3):
 
 WOB = ROUGH * fbm(GX, GY, GZ, SEED, 3.2)             # a wall's wander (m)
 WOB2 = ROUGH * 0.8 * fbm(GX, GY, GZ, SEED + 50, 2.6)  # a roof's
+if D.get('folds'):            # a great hall's walls and roof: broad folds over that, running up the walls (m: how deep; how wide)
+    FOLDS = float(D['folds'].get('deep', 4.0)) * fbm(GX, GY * 0.35, GZ, SEED + 90, float(D['folds'].get('wide', 18.0)), 3)
+    WOB = WOB + FOLDS; WOB2 = WOB2 + 0.7 * FOLDS
 # the mouths: where the next room joins. Round each the rock is as drawn (no wander), so two rooms baked apart meet
 MOUTHS = D.get('mouths', [])
 OPEN = []                     # the mouths she walks through into another room ("to")
@@ -275,7 +310,27 @@ LANDS = {                     # a room's land by a word (add one here and every 
     'flat':    {'relief': 0.0,  'skirt': 0.0,  'skirt_wide': 1.0},
     'rolling': {'relief': 0.14, 'skirt': 0.45, 'skirt_wide': 2.4},           # the caves' own: floors that roll a little and rise into the walls' feet
     'rough':   {'relief': 0.30, 'skirt': 0.80, 'skirt_wide': 3.0},
+    'meadow':  {'relief': 0.10, 'skirt': 3.2,  'skirt_wide': 10.0, 'hills': 2.6, 'hills_wide': 24.0},      # a great hall's: broad low hills (hills: how high, m; hills_wide: how far from one to the next), level by its water, the ground climbing far up into the walls' feet
 }
+HILLS = {}
+
+
+def hills_of(wide):
+    # broad hills over the columns, 0 (the drawn floor) .. 1 (a hill's top), by the place in the underground; level
+    # wherever a waterway is drawn (a stream winds between them, a pool lies in a flat), rising again a way off
+    if wide not in HILLS:
+        h = np.clip(0.5 + 1.25 * fbm(GX, GY[:, :1, :] * 0, GZ, WORLD_SEED + 21, wide, 2), 0, 1)
+        h = h * h * (3 - 2 * h)
+        for piece in D.get('waterways', []):
+            (kind, w), = piece.items()
+            if 'path' in w:
+                d = np.minimum.reduce([np.where(own, dd, BIG) for a, b, dd, f, own in way_parts(w['path'], GX, GZ)]) - w.get('wide', 1.6) / 2
+            else:
+                d = np.hypot(GX - w['at'][0], GZ - w['at'][1]) - w.get('flat', 5.0)
+            t = np.clip((d - 0.8) / (0.42 * wide), 0, 1)
+            h = h * (t * t * (3 - 2 * t))
+        HILLS[wide] = h.astype(np.float32)
+    return HILLS[wide]
 GROUNDS = {                   # what may lie on a natural floor, in the order it is laid (a later one lies over an earlier). Add one
     # here, with its picture, and every room may ask for it. picture: in assets/ground/; tile: metres a repeat; tint: its
     # colour under the cave's light (a word: the room's look of that name); grey: the picture is read for its light and
@@ -286,6 +341,7 @@ GROUNDS = {                   # what may lie on a natural floor, in the order it
     'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
     'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
     'turf':   dict(picture='cave-turf-paint.webp',   tile=3.6,  tint=[0.86, 0.9, 0.86],    ragged=0.35, step='grass', grows=1.0),
+    'lawn':   dict(picture='cave-lawn-paint.webp',   tile=4.2,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass', grows=1.0),      # (a great hall's meadow: turf with no bare soil; grass grows from it)
     'earth':  dict(picture='cave-earth-paint.webp',  tile=3.2,  tint=[1.0, 1.0, 1.0],      ragged=0.3,  step='earth'),
     'sand':   dict(picture='cave-sand-paint.webp',   tile=3.2,  tint=[0.94, 0.95, 1.0],    ragged=0.2,  step='sand'),
 }
@@ -369,7 +425,10 @@ def ground(s, inside, wide=None):
     # from them a column is), held level where the land is held
     L = land_of(s)
     w = L['skirt_wide'] if wide is None else min(L['skirt_wide'], wide)
-    return (L['relief'] * RELN + L['skirt'] * np.clip(1 - inside / max(w, 1e-3), 0, 1) ** 2) * EASE
+    g = (L['relief'] * RELN + L['skirt'] * np.clip(1 - inside / max(w, 1e-3), 0, 1) ** 2) * EASE
+    if L.get('hills'):
+        g = g + L['hills'] * hills_of(float(L.get('hills_wide', 24.0))) * EASE
+    return g
 
 
 def hall_sd(s):
@@ -464,13 +523,18 @@ def bell(s):
     return np.cos(np.clip(e, 0, 1) * math.pi) * 0.5 + 0.5, e < 1
 
 
+def reach_of(s):
+    # how far under and over a storey's drawn floor a piece looks for its ground ("reach": [down, up]; on hills: further up)
+    return s.get('reach', [1.2, 1.2])
+
+
 def mound(s):
-    G = ground_at(s['floor']); b, on = bell(s); on &= ~np.isnan(G)
+    G = ground_at(s['floor'], *reach_of(s)); b, on = bell(s); on &= ~np.isnan(G)
     put_rock(np.where(on, G + s['high'] * b, -BIG), s['floor'])
 
 
 def hollow(s):
-    G = ground_at(s['floor']); b, on = bell(s); on &= ~np.isnan(G)
+    G = ground_at(s['floor'], *reach_of(s)); b, on = bell(s); on &= ~np.isnan(G)
     take_rock(np.where(on, G - s['deep'] * b, BIG), s['floor'], on)
 
 
@@ -510,11 +574,60 @@ def boulder(s):
     if not LUMP:
         LUMP.append(fbm(GX, GY, GZ, WORLD_SEED + 3, 1.9))
     cx, cz = s['at']; r = s['r']; rx, ry, rz = r if isinstance(r, list) else (r, r, r)
-    G = ground_at(s['floor'])
+    G = ground_at(s['floor'], *reach_of(s))
     g = G[int(round((cx - X0) / CELL)), int(round((cz - Z0) / CELL))]
     cy = (s['floor'] if np.isnan(g) else float(g)) + ry * (1 - 2 * s.get('sunk', 0.3))
     e = np.sqrt(((GX - cx) / rx) ** 2 + ((GY - cy) / ry) ** 2 + ((GZ - cz) / rz) ** 2)
     F = np.maximum(F, -((e - 1) + s.get('lumpy', 0.35) * LUMP[0]) * min(rx, ry, rz))
+
+
+def standing(s):
+    # a standing stone: tall, a little thinner toward its top, leaning as it likes, its top round; its foot in the ground
+    global F
+    if not LUMP:
+        LUMP.append(fbm(GX, GY, GZ, WORLD_SEED + 3, 1.9))
+    cx, cz = s['at']; r = s.get('r', 0.45); rx, rz = r if isinstance(r, list) else (r * 1.3, r)
+    high = float(s.get('high', 2.2)); lx, lz = s.get('lean', [0, 0]); taper = float(s.get('taper', 0.3)); tn = math.radians(s.get('turn', 0))
+    G = ground_at(s['floor'], 1.5, float(s.get('up', 7.0)))
+    g = G[int(round((cx - X0) / CELL)), int(round((cz - Z0) / CELL))]
+    base = (s['floor'] if np.isnan(g) else float(g)) - 0.6; H = high + 0.6
+    m = max(rx, rz) + abs(lx) * H + abs(lz) * H + 1.0                     # (only the grid round it is touched)
+    i0, i1 = max(0, int((cx - m - X0) / CELL)), min(NX, int((cx + m - X0) / CELL) + 2)
+    j0, j1 = max(0, int((cz - m - Z0) / CELL)), min(NZ, int((cz + m - Z0) / CELL) + 2)
+    l0, l1 = max(0, int((base - 0.5 - Y0) / CELL)), min(NY, int((base + H + 1.0 - Y0) / CELL) + 2)
+    y = GY[:, l0:l1, :] - base
+    dx = GX[i0:i1] - (cx + lx * y); dz = GZ[:, :, j0:j1] - (cz + lz * y)
+    u, v = dx * math.cos(tn) + dz * math.sin(tn), -dx * math.sin(tn) + dz * math.cos(tn)
+    k = 1 - taper * np.clip(y / H, 0, 1); small = min(rx, rz)
+    cap = np.clip((y - (H - small)) / small, 0, None)                     # (its top: half a ball's rise)
+    e = np.sqrt((u / (rx * k)) ** 2 + (v / (rz * k)) ** 2 + cap ** 2)
+    sd = np.maximum((e - 1) * small * k + s.get('lumpy', 0.22) * LUMP[0][i0:i1, l0:l1, j0:j1] * small, -y)
+    F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -sd)
+
+
+def rib_sd(s, X, Y, Z):
+    # rock along a line through the air (an arch, a shelf, a root of the cave): round, as thick at each of the line's
+    # points as "r" says there, lumpy -> how far outside it spots are (m)
+    path = np.array(s['path'], np.float32); r = s['r']; rr = np.array(r if isinstance(r, list) else [r] * len(path), np.float32)
+    t = np.arange(len(path), dtype=np.float32); fine = np.linspace(0, len(path) - 1, (len(path) - 1) * 4 + 1)
+    path = np.stack([np.interp(fine, t, ndi.gaussian_filter1d(path[:, a], 0.6, mode='nearest')) for a in range(3)], 1); rr = np.interp(fine, t, rr)      # (its corners eased)
+    out = None
+    for a, b, ra, rb in zip(path[:-1], path[1:], rr[:-1], rr[1:]):
+        ab = b - a
+        k = np.clip(((X - a[0]) * ab[0] + (Y - a[1]) * ab[1] + (Z - a[2]) * ab[2]) / max(float(ab @ ab), 1e-6), 0, 1)
+        d = np.sqrt((X - a[0] - k * ab[0]) ** 2 + (Y - a[1] - k * ab[1]) ** 2 + (Z - a[2] - k * ab[2]) ** 2) - (ra + (rb - ra) * k)
+        out = d if out is None else np.minimum(out, d)
+    if X is GX:
+        if not LUMP:
+            LUMP.append(fbm(GX, GY, GZ, WORLD_SEED + 3, 1.9))
+        out = out + s.get('lumpy', 0.5) * LUMP[0] + 0.9 * s.get('lumpy', 0.5) * fbm(GX, GY, GZ, WORLD_SEED + 5, 7.0, 2)
+    return out
+
+
+def rib(s):
+    # (laid with the land, before the water's beds are dug: a stream may run along its top, in a bed of its own)
+    global F
+    F = np.maximum(F, -np.broadcast_to(rib_sd(s, GX, GY, GZ), F.shape))
 
 
 def heights(s):
@@ -526,7 +639,7 @@ def heights(s):
     take_rock(np.where(on & (off < -0.02), G + off, BIG), s['floor'], on & (off < -0.02))
 
 
-TERRAIN = {'mound': mound, 'hollow': hollow, 'slope': slope, 'ledge': ledge, 'boulder': boulder, 'heights': heights}
+TERRAIN = {'mound': mound, 'hollow': hollow, 'slope': slope, 'ledge': ledge, 'boulder': boulder, 'heights': heights, 'standing': standing, 'rib': rib}
 for piece in D.get('terrain', []):
     (kind, s), = piece.items()
     if kind not in TERRAIN:
@@ -583,6 +696,8 @@ def stone_sd(kind, s, X, Y, Z):
     if kind == 'pillar':
         cx, cz = s['at']
         return np.maximum(np.maximum(np.hypot(X - cx, Z - cz) - s['r'], s['from'] - Y), Y - s['to'])
+    if kind == 'rib':
+        return rib_sd(s, X, Y, Z)
     if kind == 'block':
         bx0, by0, bz0, bx1, by1, bz1 = s['box']
         return np.maximum(np.maximum(np.abs(X - (bx0 + bx1) / 2) - (bx1 - bx0) / 2, np.abs(Y - (by0 + by1) / 2) - (by1 - by0) / 2), np.abs(Z - (bz0 + bz1) / 2) - (bz1 - bz0) / 2)
@@ -642,8 +757,14 @@ def at_field(A, P, order=1):
 # ---------------------------------------------------------------- the light: the dark's own, and the lamps (with shadows)
 AMBIENT = np.array(D.get('ambient', [0.085, 0.11, 0.15]), np.float32)
 LAMPS = []
+SKIES = []                    # the light of a sky the cave does not have: from one side everywhere, shadowed only by what stands near
 for piece in D.get('lights', []):
     (kind, s), = piece.items()
+    if kind == 'sky':
+        v = np.array(s['from'], np.float32)
+        col = s.get('colour', 'white')
+        SKIES.append({'from': [float(c) for c in v / np.linalg.norm(v)], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 16)), 'power': float(s.get('power', 1))})
+        continue
     if kind != 'lamp':
         raise SystemExit(f'no such light: {kind}')
     col = s.get('colour', 'blue')
@@ -669,6 +790,18 @@ def lamp_light(P, Nn=None):
             sh = np.minimum(sh, np.clip(0.35 + 6.0 * (-at_field(F, start + Ld * t[:, None])) / np.maximum(t, 0.4), 0, 1))
         face = np.clip((Nn[lit] * Ld).sum(1) * 0.8 + 0.2, 0, 1) if Nn is not None else 1.0
         out[lit] += np.array(lamp['colour'], np.float32)[None, :] * (s[lit] * sh * face)[:, None]
+    for sky in SKIES:
+        # from one side, everywhere; its shadow walked `reach` metres toward it (what stands near shades a spot: a stone, a
+        # hill's far side, an arch, a wall's foot; the roof far overhead does not), fainter the further off the rock is
+        S = np.array(sky['from'], np.float32); n = int(math.ceil(sky['reach'] / 0.45))
+        start = P + (Nn * 0.3 if Nn is not None else 0)
+        sh = np.ones(len(P), np.float32)
+        for i in range(1, n + 1):
+            t = sky['reach'] * i / n
+            near = np.clip(0.35 + 5.0 * (-at_field(F, start + S[None, :] * t)) / max(t, 0.5), 0, 1)
+            sh = np.minimum(sh, 1 - (1 - near) * (1 - max(0.0, (t / sky['reach'] - 0.6) / 0.4)))
+        face = np.clip((Nn * S[None, :]).sum(1) * 0.75 + 0.25, 0, 1) if Nn is not None else 1.0
+        out += np.array(sky['colour'], np.float32)[None, :] * (sky['power'] * sh * face)[:, None]
     return out
 
 
@@ -690,6 +823,35 @@ if OPEN:
     faces = faces[keep]
     used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
     verts, normals, faces = verts[used], normals[used], renum[faces]
+if D.get('far'):
+    # A GREAT HALL'S FAR ROCK IS COARSER ("far": { "from": 8, "cell": 1.2 }): its roof and high walls are most of its mesh
+    # and nobody comes near them. Every point of the mesh further than `from` metres from anywhere she could stand (rock
+    # with a metre of air over it, two metres of it across or more) is gathered with the others in its `cell` (a cube that wide) into one point, in their
+    # middle; the triangles that close up are dropped. Points nearer than that are not touched, and the far rock stays
+    # joined to them: no gap opens. (The rock's picture is laid by place, not by triangle: only its outline is coarser.)
+    near_m, cc = float(D['far'].get('from', 8.0)), float(D['far'].get('cell', 1.2))
+    stand = np.zeros(F.shape, bool)
+    stand[:, :-3, :] = (F[:, :-3, :] > 0) & (F[:, 1:-2, :] <= 0) & (F[:, 2:-1, :] <= 0) & (F[:, 3:, :] <= 0)
+    # (a footing is two metres of it or more: not a knob on a wall. Taken three cells thick, so a slope's footing is one piece)
+    stand = ndi.binary_erosion(ndi.maximum_filter1d(stand, 3, axis=1), structure=np.ones((3, 1, 3), bool), iterations=2)
+    away = ndi.distance_transform_edt(~ndi.maximum_filter(stand, size=2)[::2, ::2, ::2], sampling=CELL * 2).astype(np.float32)
+    far_v = ndi.map_coordinates(away, ((verts - ORG) / (CELL * 2)).T, order=1, mode='nearest') > near_m
+    key = np.floor((verts[far_v] - ORG) / cc).astype(np.int64)
+    _, inv = np.unique(key[:, 0] * 4000003 + key[:, 1] * 2003 + key[:, 2], return_inverse=True)
+    nc = int(inv.max()) + 1 if len(inv) else 0
+    cnt = np.bincount(inv, minlength=nc).astype(np.float32)[:, None]
+    cpos = np.stack([np.bincount(inv, verts[far_v][:, a], nc) for a in range(3)], 1) / cnt
+    cnrm = np.stack([np.bincount(inv, normals[far_v][:, a], nc) for a in range(3)], 1)
+    cnrm /= np.linalg.norm(cnrm, axis=1, keepdims=True) + 1e-9
+    n_near = int((~far_v).sum()); renum = np.empty(len(verts), np.int64)
+    renum[~far_v] = np.arange(n_near); renum[far_v] = n_near + inv
+    before = len(faces)
+    faces = renum[faces]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    _, first = np.unique(np.sort(faces, 1), axis=0, return_index=True)      # (two that closed onto the same three points: one is kept)
+    faces = faces[np.sort(first)]
+    verts = np.concatenate([verts[~far_v], cpos]).astype(np.float32); normals = np.concatenate([normals[~far_v], cnrm]).astype(np.float32)
+    log(f'far rock (over {near_m} m from any footing, gathered by {cc} m): {before} triangles -> {len(faces)}')
 
 
 # ---------------------------------------------------------------- the steps: real ones, laid on a way's slopes
@@ -1019,7 +1181,15 @@ def ruins_ground(f):
     }
 
 
-RULES = {'bare': bare_ground, 'cave': cave_ground, 'grove': grove_ground, 'ruins': ruins_ground}
+def meadow_ground(f):
+    return {
+        'moss': np.clip(0.8 + f['patch'] * 0.5 + f['rag'] * 0.25 + f['damp'] * 0.5, 0, 1),                                   # everywhere under the turf: what a steep bank and a wall's foot show
+        'lawn': np.clip(0.95 + f['patch'] * 0.5 + f['rag'] * 0.3, 0, 1) * np.clip((36 - f['tilt']) / 10, 0, 1),              # wherever the ground is not steep (grass grows from it)
+        'sand': np.clip(f['shore'] * 2.0 - 1.0, 0, 1),                                                                       # on a water's bed only: the grass comes down to the water
+    }
+
+
+RULES = {'bare': bare_ground, 'cave': cave_ground, 'grove': grove_ground, 'ruins': ruins_ground, 'meadow': meadow_ground}
 
 
 # BY HAND. How much of a painted thing lies on every span (0..1), from where its entry says
@@ -1183,10 +1353,37 @@ if len(pts) and GRASS.get('kind', 'green') != 'none':
         lie8[:, :2] = (lean * 0.5 + 0.5) * 255
         lit8[:, :3] = np.clip(lit / LIGHT_SCALE * 255, 0, 255); lit8[:, 3] = 255
         grass = (P.astype(np.float32), rnd8, lie8, lit8)
-        log(f"grass ({GRASS.get('kind', 'green')}): {len(P)} tufts on {(thick > 0.5).sum() * CELL * CELL:.0f} m2 ({', '.join(grown)})")
+        log(f"grass ({GRASS.get('kind', 'green')}): {len(P)} tufts on {(thick > 0.5 * GRASS.get('thick', 1.0)).sum() * CELL * CELL:.0f} m2 ({', '.join(grown)})")
+
+FLOWERS = D.get('flowers', 'none')
+FLOWERS = {'kind': FLOWERS} if isinstance(FLOWERS, str) else dict(FLOWERS)
+BLOOMS = 15.0                 # flowers a square metre in the middle of a drift of them
+flowers = None
+if len(pts) and FLOWERS.get('kind', 'none') != 'none':
+    # WHERE they stand: on ground that grows grass (as the grass finds it), in drifts (the underground's own broad noise:
+    # carpets of them with green between, "share" of the growing ground under them), not in water, not on steep ground, not
+    # on laid stone. cave-flowers.js draws them: each a flower lying open on the grass, lit as the rock under it is
+    seen = {}; left = np.ones(len(pts), np.float32)
+    for name in reversed(list(GROUNDS)):
+        t = np.clip((amt[name] - 0.32) / 0.3, 0, 1); t = t * t * (3 - 2 * t)
+        seen[name] = t * left; left = left * (1 - t)
+    grows = sum(np.clip(seen[name] / 0.35, 0, 1) for name in GROUNDS if GROUNDS[name].get('grows'))
+    drift = 0.5 + 0.9 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 17, float(FLOWERS.get('drift', 9.0)), 2) + 0.25 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 19, 2.2, 2)
+    share = float(FLOWERS.get('share', 0.5))
+    thick = np.clip((drift - (1 - share)) / 0.14, 0, 1) * np.clip(grows, 0, 1) * FLOWERS.get('thick', 1.0)
+    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.05) / 0.12, 0, 1)) * np.clip((32 - f['tilt']) / 10, 0, 1) * ~slab
+    P, span, dice = scatter(thick, BLOOMS, 47)
+    if len(P):
+        N = -np.stack([at_field(c, P) for c in GRAD], 1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-6
+        lit, _ = light_on(P, N.astype(np.float32))
+        rnd8 = np.zeros((len(P), 4), np.uint8); lit8 = np.zeros((len(P), 4), np.uint8)
+        rnd8[:, 0] = dice[:, 0] * 255; rnd8[:, 1] = dice[:, 1] * 255; rnd8[:, 2] = dice[:, 2] * 255; rnd8[:, 3] = dice[:, 3] * 255      # turn, size, phase, tint
+        lit8[:, :3] = np.clip(lit / LIGHT_SCALE * 255, 0, 255); lit8[:, 3] = 255
+        flowers = (P.astype(np.float32), rnd8, lit8)
+        log(f"flowers ({FLOWERS.get('kind')}): {len(P)} on {(thick > 0.5).sum() * CELL * CELL:.0f} m2")
 
 # ---------------------------------------------------------------- the light in the air: 1 m cells
-VC = 1.0
+VC = float(D.get('air_cell', 1.0))      # (m: a great hall may say 2: its air's light changes slowly)
 VNX, VNY, VNZ = (int(math.ceil((b - a) / VC)) + 1 for a, b in ((X0, X1), (Y0, Y1), (Z0, Z1)))
 vx, vy, vz = np.meshgrid(X0 + np.arange(VNX) * VC, Y0 + np.arange(VNY) * VC, Z0 + np.arange(VNZ) * VC, indexing='ij')
 VP = np.stack([vx, vy, vz], -1).reshape(-1, 3).astype(np.float32)
@@ -1226,6 +1423,9 @@ if WT:
 grown = None
 if grass:
     grown = {'tufts': int(len(grass[0])), 'root': put(grass[0]), 'rnd': put(grass[1]), 'lie': put(grass[2]), 'light': put(grass[3])}
+bloom = None
+if flowers:
+    bloom = {'count': int(len(flowers[0])), 'root': put(flowers[0]), 'rnd': put(flowers[1]), 'light': put(flowers[2])}
 volume = {'nx': VNX, 'ny': VNY, 'nz': VNZ, 'x0': X0, 'y0': Y0, 'z0': Z0, 'cell': VC, 'data': put(vol8)}
 
 
@@ -1235,11 +1435,12 @@ def stand(p):
 
 out = {
     'kit': 1, 'name': NAME, 'title': D.get('title', NAME), 'about': D.get('about', '') + ' (made by tools/make-cave-room.py from tools/cave-rooms/' + NAME + '.json; read by cave-room.js)',
-    'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {})},
+    'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {}), **({'flowers': bloom} if bloom else {})},
     'bounds': [X0, Y0, Z0, X1, Y1, Z1], 'ambient': [float(v) for v in AMBIENT], 'lamps': LAMPS,
     'water': D.get('water', 'clear'), 'grass': GRASS.get('kind', 'green'), 'falls': [{'lip': list(a), 'foot': list(b), 'wide': w} for a, b, w, _ in FALLS],
     'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS, 'cell': CELL, 'margin': MARGIN,
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
+    **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)

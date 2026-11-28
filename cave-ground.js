@@ -60,6 +60,7 @@ export const GROUND_LOOK = {
   fog: '#0a1420', fogDensity: 0.018, rim: '#2b4d68',
   rock: [0.8, 0.85, 0.95], floor: [0.62, 0.66, 0.74],
   built: [0.62, 0.63, 0.66],                         // the colour of laid stone (old pale stone; the boss hall's: about 0.2, 0.22, 0.28)
+  rockTile: [13, 7],                                 // m: one repeat of the rock's painted picture, along a wall and up it (a great hall's: larger, or its walls show the repeat)
 };
 const NONE = -32768;
 
@@ -300,7 +301,7 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
   const read = {
     uCliff: { value: cliff }, uFloorP: { value: floorP }, ...(floorP2 ? { uFloorP2: { value: floorP2 } } : {}),
     uMapBox: { value: new THREE.Vector4(x0 - cell / 2, z0 - cell / 2, 1 / (nz * cell), 1 / (nx * cell)) }, uHalf: { value: 0.5 / nz },
-    uCliffTile: { value: new THREE.Vector2(1 / 13, 1 / 7) }, uFloorTint: { value: v3(look.floor) },
+    uCliffTile: { value: new THREE.Vector2(1 / look.rockTile[0], 1 / look.rockTile[1]) }, uFloorTint: { value: v3(look.floor) },
   };
   kinds.forEach((k, i) => { read['uK' + i] = { value: kindTex[i] }; read['uKT' + i] = { value: tintOf(k) }; });
   const uniforms = {
