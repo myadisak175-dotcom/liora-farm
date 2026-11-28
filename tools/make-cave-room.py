@@ -281,13 +281,13 @@ GROUNDS = {                   # what may lie on a natural floor, in the order it
     # colour under the cave's light (a word: the room's look of that name); grey: the picture is read for its light and
     # dark only (divided by this, its mean); ragged: how far its edge follows the stone under it; step: what her steps
     # sound like on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none)
-    'gravel': dict(picture='cave-gravel-paint.webp', tile=2.4,  tint=[1.0, 1.02, 1.1],     ragged=0.3,  step='earth'),
+    'gravel': dict(picture='cave-gravel-paint.webp', tile=3.2,  tint=[0.9, 0.92, 0.98],    ragged=0.3,  step='earth'),
     'paving': dict(picture='boss-slabs-paint.webp',  tile=2.38, tint='built', grey=0.187,  ragged=0.12, step='stone'),
     'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
     'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
     'turf':   dict(picture='cave-turf-paint.webp',   tile=3.6,  tint=[0.86, 0.9, 0.86],    ragged=0.35, step='grass', grows=1.0),
-    'earth':  dict(picture='path-dirt.webp',         tile=2.6,  tint=[0.66, 0.68, 0.76],   ragged=0.3,  step='earth'),
-    'sand':   dict(picture='path-sand.webp',         tile=2.3,  tint=[0.6, 0.63, 0.7],     ragged=0.2,  step='sand'),
+    'earth':  dict(picture='cave-earth-paint.webp',  tile=3.2,  tint=[1.0, 1.0, 1.0],      ragged=0.3,  step='earth'),
+    'sand':   dict(picture='cave-sand-paint.webp',   tile=3.2,  tint=[0.94, 0.95, 1.0],    ragged=0.2,  step='sand'),
 }
 BIG = 1e3
 
