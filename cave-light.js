@@ -8,6 +8,10 @@
                                                            // the game's dungeon, dungeon-in-game.js, lights her with it only
                                                            // while she is in there); true again: lit by it (as it begins)
      light.uniforms                                        // shared by every material it has patched (and by the rock's own)
+     light.use(other)                                      // from here on what it has patched is lit by ANOTHER light's
+                                                           // picture of the air (a room's own; cave-world.js: as she walks
+                                                           // from room to room, the one light on her reads the room she
+                                                           // is in); light.use(): its own again. The sprite's stays its own
 
    Out of doors every plant is lit by the sun and the hour (cloud-shadows.js multiplies every material by the hour's light).
    Under the ground there is no hour: the light is where it was baked (tools/make-cave-hall.py) — the shaft from the crack,
@@ -103,8 +107,14 @@ export function createCaveLight({ volume, scale = 4, sprite = '#ffe2b0', reach =
     uCaveOn: { value: 1 },
   };
   const done = new Set();
+  // its own picture of the air, kept apart from what it reads now (use)
+  const own = { vol: tex, box0: uniforms.uCaveBox0.value.clone(), boxS: uniforms.uCaveBoxS.value.clone(), scale };
   return {
-    uniforms, texture: tex,
+    uniforms, texture: tex, own,
+    use(other = null) {
+      const o = other ? other.own : own;
+      uniforms.uCaveVol.value = o.vol; uniforms.uCaveBox0.value.copy(o.box0); uniforms.uCaveBoxS.value.copy(o.boxS); uniforms.uCaveScale.value = o.scale;
+    },
     apply(root) {
       let n = 0;
       root.traverse(o => {

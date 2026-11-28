@@ -13,6 +13,9 @@
 //      her steps, and every thing painted by hand lies on top where it was drawn (and sounds as its kind does); its
 //      grass: every tuft stands on a floor, on ground that grows grass, out of the water and off laid stone, about as
 //      thick as the tool means it to.
+//   5. the kit's rooms joined at their open mouths (a mouth with "to": tools/make-cave-room.py; cave-world.js): the mouth
+//      is the same in both rooms; their rock meets point for point on its plane, with the same light; both rooms' floor
+//      maps say the same ground either side of it; and it can be walked through.
 // Run it after changing cave-level.js, and after baking a room (one of the first three: its name is in ROOMS; a room of
 // the kit: add its name to KIT).
 
@@ -38,7 +41,8 @@ function loadRoom(name) {
     ...(F.step !== undefined ? { step: new Uint8Array(bin, F.step, n), steps: F.steps } : {}),
     ...(F.water !== undefined ? { water: new Int16Array(bin, F.water, n) } : {}) };
   const G = L.bin.grass, grass = G ? { tufts: G.tufts, root: new Float32Array(bin, G.root, G.tufts * 3) } : null;
-  return { floorMap, layout: L, colliders: [], trunks: [], crowns: [], grass };
+  const Me = L.bin.mesh, mesh = Me && Me.pos !== undefined && Me.light !== undefined ? { n: Me.vertices, pos: new Float32Array(bin, Me.pos, Me.vertices * 3), light: new Uint8Array(bin, Me.light, Me.vertices * 4), info: new Uint8Array(bin, Me.info, Me.vertices * 4) } : null;
+  return { floorMap, layout: L, colliders: [], trunks: [], crowns: [], grass, mesh };
 }
 // the level as it read a room with one floor under every spot (cave-level.js until 28 Nov 2026, its own lines)
 function singleFloor(hall) {
@@ -258,7 +262,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test'];
+const KIT = ['test', 'test2'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -457,6 +461,54 @@ for (const name of KIT) {
     check(`${name}: mouth "${m.name}"`, level.footing(x, z, m.at[1]) === 'ground' && Math.abs(h - m.at[1]) < 0.1, `she stands level in it, at ${h.toFixed(2)} (drawn ${m.at[1]})`);
   });
   cameraCheck(name, hall, level, [...new Set(L.places.map((p) => p.y))]);
+}
+
+// ---------------------------------------------------------------- 5. the kit's rooms joined at their open mouths (cave-world.js puts them together)
+// two rooms baked apart meet with nothing to mend: the mouth is the same in both descriptions; each room's rock ends on
+// the mouth's plane, on the very same points as the other's, with the same light and the same marks on them; in the throat,
+// 0.8 m either side of the plane, both rooms' floor maps say the same ground; and walked through, each step answered by the
+// room on whose side of the plane it is, she is on ground at the mouth's height all the way
+const joined = new Set();
+for (const name of KIT) {
+  const A = loadRoom(name);
+  for (const m of (A.layout.mouths || []).filter((o) => o.open)) {
+    const pair = [name, m.to].sort().join(' + ');
+    if (joined.has(pair)) continue;
+    joined.add(pair);
+    if (!existsSync(join(ROOT, 'assets/caves', m.to + '.json'))) { check(`${pair}: the room beyond "${m.name}" is baked`, false, `no assets/caves/${m.to}.json`); continue; }
+    const B = loadRoom(m.to), back = (B.layout.mouths || []).find((o) => o.open && o.to === name && Math.hypot(o.at[0] - m.at[0], o.at[1] - m.at[1], o.at[2] - m.at[2]) < 1e-4);
+    check(`${pair}: the mouth is the same in both`, !!back && back.axis === m.axis && back.sign === -m.sign && (back.wide || 3.2) === (m.wide || 3.2) && (back.high || 3.2) === (m.high || 3.2) && A.layout.cell === B.layout.cell,
+      back ? `at ${m.at.join(', ')}, ${m.wide || 3.2} m wide, ${m.high || 3.2} m high; cells of ${A.layout.cell} m` : `${m.to} has no open mouth back to ${name} at ${m.at.join(', ')}`);
+    if (!back || !A.mesh || !B.mesh) continue;
+    const c = m.at[m.axis], onPlane = (R) => { const out = []; for (let i = 0; i < R.mesh.n; i++) if (Math.abs(R.mesh.pos[i * 3 + m.axis] - c) < 1e-3) out.push(i); return out; };
+    const pastIt = (R, sign) => { let n = 0; for (let i = 0; i < R.mesh.n; i++) if (sign * (R.mesh.pos[i * 3 + m.axis] - c) > 1e-3) n++; return n; };
+    const a = onPlane(A), b = onPlane(B);
+    let apart = 0, lit = 0, marks = 0, lone = 0;
+    for (const i of a) {
+      let best = Infinity, bj = -1;
+      for (const j of b) { const d = Math.hypot(A.mesh.pos[i * 3] - B.mesh.pos[j * 3], A.mesh.pos[i * 3 + 1] - B.mesh.pos[j * 3 + 1], A.mesh.pos[i * 3 + 2] - B.mesh.pos[j * 3 + 2]); if (d < best) { best = d; bj = j; } }
+      if (best > 1e-3) { lone++; continue; }
+      apart = Math.max(apart, best);
+      for (let q = 0; q < 4; q++) { lit = Math.max(lit, Math.abs(A.mesh.light[i * 4 + q] - B.mesh.light[bj * 4 + q])); marks = Math.max(marks, Math.abs(A.mesh.info[i * 4 + q] - B.mesh.info[bj * 4 + q])); }
+    }
+    check(`${pair}: the rock meets point for point on the plane`, a.length > 8 && a.length === b.length && lone === 0 && pastIt(A, m.sign) === 0 && pastIt(B, back.sign) === 0,
+      `${a.length} points of ${name}, ${b.length} of ${m.to}, each on one of the other's (within ${apart.toExponential(1)} m); none of either past the plane`);
+    check(`${pair}: the same light and marks on those points`, lone === 0 && lit === 0 && marks === 0, `light at most ${lit} apart (of 255), marks ${marks}`);
+    // the floors, either side of the plane
+    const LA = createCaveLevel(A), LB = createCaveLevel(B), y = m.at[1], w = (m.wide || 3.2) / 2 - 0.5;
+    const spot = (s, l) => (m.axis === 0 ? [c + m.sign * s, m.at[2] + l] : [m.at[0] + l, c + m.sign * s]);
+    // (the throat: 0.8 m either side of the plane the rock is the mouth's own in both bakes; further in, each room's is its own)
+    let n = 0, differ = 0, worst = 0, first = '';
+    for (let sd = -0.8; sd <= 0.8 + 1e-6; sd += 0.2) for (let l = -w; l <= w + 1e-6; l += 0.3) {
+      const [x, z] = spot(sd, l), ha = LA.standAt(x, z, y), hb = LB.standAt(x, z, y), ca = LA.ceilAt(x, z, y), cb = LB.ceilAt(x, z, y);
+      n++; worst = Math.max(worst, Math.abs(ha - hb));
+      if (LA.footing(x, z, y) !== LB.footing(x, z, y) || Math.abs(ha - hb) > 0.02 || Math.abs(ca - cb) > 0.02) { differ++; first = first || ` (first at ${sd.toFixed(1)} past, ${l.toFixed(1)} across: ${LA.footing(x, z, y)} / ${LB.footing(x, z, y)}, roofs ${ca.toFixed(2)} / ${cb.toFixed(2)})`; }
+    }
+    check(`${pair}: both rooms say the same ground in the throat, 0.8 m either side of the plane`, differ === 0, `${n} spots, floors within ${worst.toFixed(3)} m, the same footing and roof${first}`);
+    let steps = 0, off = 0;
+    for (let sd = -4; sd <= 4 + 1e-6; sd += 0.2) { const [x, z] = spot(sd, 0), L = sd <= 0 ? LA : LB; steps++; if (L.footing(x, z, y) !== 'ground' || Math.abs(L.standAt(x, z, y) - y) > 0.15) off++; }
+    check(`${pair}: walked through, 4 m to 4 m`, off === 0, `${steps} steps, each answered by the room on whose side it is: on ground at ${y} all the way`);
+  }
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall as it should be');
