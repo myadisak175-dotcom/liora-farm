@@ -40,7 +40,9 @@
 #
 # To change the colours: PALETTE, dark to light. To change how it is laid on: DABS, DAMP, PEBBLES, GRAINS, CRACKS (each look's own, in LOOKS;
 # a look may also say CLIP: between which tones the ground under the pebbles is kept, STONE: a pebble's own tone and how
-# much lighter its lit side, VARY: how far one pebble's tone is from another's, SHADOW: how dark the shadow it throws).
+# much lighter its lit side, VARY: how far one pebble's tone is from another's, SHADOW: how dark the shadow it throws,
+# LIT: its lit side (how far toward the light, how long and wide of the pebble, the edge's two ends): a small round one
+# reads as a wet pebble's shine, a wide soft one as a stone's flat top).
 import sys
 from pathlib import Path
 import numpy as np
@@ -77,7 +79,7 @@ LOOKS = {
         DABS=(200, (36, 150), (16, 46), (0.05, 0.12)),
         DAMP=(6, (110, 220), 0.05),
         CLIP=(0.14, 0.34),                                                   # (the grit under the stones: dark)
-        PEBBLES=(1400, (7.0, 26.0)), STONE=(0.40, 0.48), VARY=0.14, SHADOW=0.16,
+        PEBBLES=(1100, (6.0, 32.0)), STONE=(0.36, 0.24), VARY=0.2, SHADOW=0.2, LIT=(0.26, 1.1, 0.95, 0.5, 0.92),      # (stones with flat tops, not shining pebbles)
         GRAINS=[(500, (1.4, 3.0), 0.22), (300, (1.2, 2.4), -0.1)]),
 }
 look = LOOKS[sys.argv[1] if len(sys.argv) > 1 else 'path']
@@ -133,10 +135,11 @@ t = np.clip(t, *look.get('CLIP', (0.30, 0.78)))                       # (kept be
 # ---- 4. pebbles and grains
 n, size = PEBBLES
 stone, lighter = look.get('STONE', (0.12, 0.5)); vary = look.get('VARY'); shade = look.get('SHADOW', 0.10)
+toward, la, lb, e0, e1 = look.get('LIT', (0.45, 0.75, 0.6, 0.5, 1.0))
 for _ in range(n):
     cx, cy, a = rng.uniform(0, N), rng.uniform(0, N), rng.uniform(*size) / 2; ang = rng.uniform(0, np.pi)
     body = 1 - sm(0.7, 1.05, blob(cx, cy, a * rng.uniform(1.0, 1.5), a, ang))
-    lit = 1 - sm(0.5, 1.0, blob(cx - a * 0.45, cy - a * 0.45, a * 0.75, a * 0.6, ang))      # light from the upper left
+    lit = 1 - sm(e0, e1, blob(cx - a * toward, cy - a * toward, a * la, a * lb, ang))      # light from the upper left
     tone = stone + (rng.uniform(-vary, vary) if vary else 0.0)                              # (a look with VARY: each pebble its own tone)
     t = t * (1 - body) + body * (tone + lighter * lit)
     shadow = (1 - sm(0.6, 1.3, blob(cx + a * 0.7, cy + a * 0.8, a * 1.3, a * 1.0, ang))) * (1 - body)
