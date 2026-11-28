@@ -13,6 +13,11 @@
   it knows none of them. Vivi plays as in the game (player-moves.js: her run, climbing, the magic jump; the game's touch
   screen); the forest sprite floats at her shoulder and is a light where she goes. The buttons on the right put her at each
   of the room's places (at its own height: a room has floors over one another).
+  ROOMS JOINED (since 29 Nov 2026): the room asked for is where she starts; the rooms beyond its open mouths come up
+  while she plays and she walks through into them with no loading (cave-world.js puts them together: one level, her
+  camera through the mouth, one light on her). The title says which room she is in; the buttons list every room that is
+  up (the one she is in first; another room's places with a door). The test room's lower mouth opens to test2, a second
+  small room (a hall of old stone, two pillars, a ledge, a dark pool).
   The test room (its first piece: ground, laid stone, light): a hall with the way in; a round well with a stair of laid
   stone winding a turn and a half down round it, over itself; a bridge across the well; a tunnel from the well's floor under
   the hall to a lower chamber; a nook whose plan is a picture drawn by hand. Its land (the kit's second piece): floors that
@@ -90,7 +95,7 @@
   "./fang-hall-sounds.js": "./fang-hall-sounds.js?v=2",
   "./boss-hall-sounds.js": "./boss-hall-sounds.js?v=8",
   "./cave-level.js": "./cave-level.js?v=6",
-  "./cave-light.js": "./cave-light.js?v=2",
+  "./cave-light.js": "./cave-light.js?v=3",
   "./west-fringe.js": "./west-fringe.js?v=7",
   "./west-fringe-water.js": "./west-fringe-water.js?v=1",
   "./plant-boss.js": "./plant-boss.js?v=3",
@@ -196,6 +201,7 @@
   "./drought.js": "./drought.js?v=3",
   "./dark-mist.js": "./dark-mist.js?v=2",
   "./cave-room.js": "./cave-room.js?v=4",
+  "./cave-world.js": "./cave-world.js?v=1",
   "./cave-ground.js": "./cave-ground.js?v=4",
   "./cave-water.js": "./cave-water.js?v=2",
   "./cave-grass.js": "./cave-grass.js?v=2"
@@ -211,8 +217,7 @@
 <div id="wait">กำลังโหลดถ้ำ…<small id="step"></small></div>
 <script type="module">
 import * as THREE from 'three';
-import { createCaveRoom } from './cave-room.js';
-import { createCaveLevel } from './cave-level.js';
+import { createCaveWorld } from './cave-world.js';
 import { MADE as BOSS_MADE } from './boss-hall-sounds.js';
 import { loadPlayable } from './characters.js';
 import { CHARACTER_ANIM } from './character-anim.js';
@@ -245,13 +250,19 @@ const stepEl = document.getElementById('step');
 const onStep = async (t) => { stepEl.textContent = t + '…'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
 const noCave = (root) => root.traverse((o) => { for (const m of [].concat(o.material || [])) { m.userData = m.userData || {}; m.userData.noCave = true; } });
 
-// ---- the room (whichever is asked for), and the level she plays in it
-const room = await createCaveRoom({ name: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), onStep });
-scene.add(room.group);
-scene.background = new THREE.Color().setRGB(room.fogColor.x, room.fogColor.y, room.fogColor.z);
-document.getElementById('title').textContent = room.layout.title || room.name;
-document.title = room.layout.title || room.name;
-const level = createCaveLevel(room);
+// ---- the room she starts in (whichever is asked for) and, through its open mouths, the rooms beyond: one underground
+// (cave-world.js), and the level she plays in it
+let listPlaces = () => {};
+scene.background = new THREE.Color();
+const showRoom = (room) => {
+  scene.background.setRGB(room.fogColor.x, room.fogColor.y, room.fogColor.z);
+  document.getElementById('title').textContent = room.layout.title || room.name;
+  document.title = room.layout.title || room.name;
+};
+const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => listPlaces() });
+scene.add(world.group);
+showRoom(world.room);
+const level = world.level;
 
 // ---- her (Vivi), with the game's moves and their clips (as index.html: the vault, the magic jump, her way over a cliff's top)
 await onStep('ปลุก Vivi');
@@ -292,21 +303,26 @@ let lampOn = true;
 
 // ---- the cave's light on everything (once all is in the scene)
 await onStep('จุดแสงในถ้ำ');
-const patched = room.light.apply(scene);
+const patched = world.light.apply(scene);
 const spritePos = new THREE.Vector3();
-const lampAt = () => { body.getWorldPosition(spritePos); spritePos.y += 0.25; room.light.setSprite(spritePos, lampOn); halo.position.copy(spritePos); halo.visible = lampOn; };
+const lampAt = () => { body.getWorldPosition(spritePos); spritePos.y += 0.25; world.setSprite(spritePos, lampOn); halo.position.copy(spritePos); halo.visible = lampOn; };
 
-// ---- the buttons: each of the room's places (at its own height), and the sprite's light
+// ---- the buttons: each place of every room that is up (at its own height; the room she is in first, another room's
+// with a door), and the sprite's light. Made again whenever a room comes up or she walks into another
 const bar = document.getElementById('bar');
-level.places.forEach((p) => {
-  const b = document.createElement('button'); b.type = 'button';
-  b.textContent = `📍 ${p.name}`;
-  b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
-  bar.append(b);
-});
 const lampBtn = document.createElement('button'); lampBtn.type = 'button'; lampBtn.className = 'on'; lampBtn.textContent = '💡 แสงสไปรต์';
 lampBtn.onclick = () => { lampOn = !lampOn; lampBtn.classList.toggle('on', lampOn); };
-bar.append(lampBtn);
+listPlaces = () => {
+  bar.replaceChildren();
+  level.places.forEach((p) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = `${p.room === world.name ? '📍' : '🚪'} ${p.name}`;
+    b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
+    bar.append(b);
+  });
+  bar.append(lampBtn);
+};
+listPlaces();
 
 // ---- a frame
 function step(dt) {
@@ -314,7 +330,7 @@ function step(dt) {
   player.update(dt);
   updateAnimals(dt);                                         // (the sprite)
   circles.update(dt, camera);
-  room.update(dt, camera, player.position);
+  world.update(dt, camera, player.position);
   lampAt();
 }
 let fixedCam = null;
@@ -325,7 +341,7 @@ function draw() {
 
 // for a test (or the console): run(s) steps the game without drawing (then draws once); keys('KeyW', true) holds a key
 window.caveTrial = {
-  ready: false, held: false, player, level, room, hero, camera, renderer, scene, patched, sounds,
+  ready: false, held: false, player, level, world, get room() { return world.room; }, hero, camera, renderer, scene, patched, sounds,
   run(seconds, { fps = 30, show = true, each = null } = {}) { this.held = true; for (let u = 0; u < seconds - 1e-6; u += 1 / fps) { step(1 / fps); if (each) each(); } if (show) draw(); },
   place(i) { const p = level.places[i]; player.teleport(p.x, p.z, p.heading, p.y); },
   keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },

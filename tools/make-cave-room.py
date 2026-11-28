@@ -42,6 +42,20 @@
 #                                         room; or { "kind": "green", "thick": 1.0, "tall": 1.0 } to change how thick it stands
 #                                         and how tall
 #   "mouths": [ { "name": "...", "at": [x, y, z], "toward": angle, "wide": w, "high": h } ]   where the next room joins
+#                                         (toward: the way out of this room, degrees from +x round to +z). With
+#                                         "to": "ROOM" the mouth is OPEN: she walks through it into that room (cave-world.js
+#                                         puts the two together). An open mouth's promises, which the tool holds it to:
+#                                         it faces along an axis (0, 90, 180, 270) and its plane, across that, is one of
+#                                         the lattice's; the room's bounds run 2 m (MARGIN) past it (there the two rooms'
+#                                         floors and light overlap); the room beyond, if it is described yet, has the
+#                                         same mouth facing back ("to": this room; same "at", "wide", "high"). Round an
+#                                         open mouth the rock is the underground's own, not the room's: a straight throat
+#                                         of the mouth's width and height from 0.8 m inside the plane on, eased into the
+#                                         room's own rock over the 1.6 m before it, and past the plane nothing else; the
+#                                         light fades to the same dim (MOUTH_LIGHT) and the floor to bare rock there. So
+#                                         two rooms baked apart meet point for point, with nothing to tell where. Lead
+#                                         a tunnel of about the mouth's own size up to it; no water, no laid stone, no
+#                                         lamp within a few metres of it
 #   "air": [ ... ]                       taken out of the rock, in order:
 #     { "hall":   { "at": [x, z], "r": [rx, rz], "turn": 0, "floor": y, "roof": y, "walls": h } }    a round or long hall under a dome
 #     { "tunnel": { "path": [[x, y, z], ...], "wide": w, "high": h } }                     a passage along a line, its floor through the points
@@ -166,6 +180,16 @@ GY = (Y0 + np.arange(NY) * CELL).astype(np.float32)[None, :, None]
 GZ = (Z0 + np.arange(NZ) * CELL).astype(np.float32)[None, None, :]
 ROUGH = float(D.get('rough', 0.45))
 SEED = int(D.get('seed', 7))
+# ONE LATTICE for the whole underground: every room's grid lies on it, so two rooms that meet at a mouth have their
+# points of rock at the very same places there (it passes through LATTICE; the first room's bounds began at -1, -13.6, -1)
+LATTICE = (0.2, 0.0, 0.2)
+for _n, _v, _a in (('x', X0, LATTICE[0]), ('y', Y0, LATTICE[1]), ('z', Z0, LATTICE[2])):
+    _k = (_v - _a) / CELL
+    if abs(_k - round(_k)) > 1e-4:
+        raise SystemExit(f"the room's bounds begin at {_n} = {_v}, off the underground's lattice (rooms meet point for point only on one lattice): begin at {_a + math.floor(_k) * CELL:.1f} or {_a + math.ceil(_k) * CELL:.1f}")
+MARGIN = 2.0                  # m past an open mouth's plane that a room's floor map and light run (the next room's side)
+THROAT = 0.8                  # m inside the plane from which the rock is the mouth's own straight throat
+MOUTH_LIGHT = np.array([0.06, 0.078, 0.105], np.float32)      # the light on the rock at every open mouth, whichever rooms meet there
 LIGHT_SCALE = 4.0
 MIN_AIR = 1.0                 # m: a span lower than this is not baked
 COLOURS = {'blue': [0.42, 0.74, 1.0], 'warm': [1.0, 0.78, 0.5], 'teal': [0.32, 0.95, 0.84], 'white': [0.85, 0.95, 1.0]}
@@ -190,6 +214,53 @@ WOB = ROUGH * fbm(GX, GY, GZ, SEED, 3.2)             # a wall's wander (m)
 WOB2 = ROUGH * 0.8 * fbm(GX, GY, GZ, SEED + 50, 2.6)  # a roof's
 # the mouths: where the next room joins. Round each the rock is as drawn (no wander), so two rooms baked apart meet
 MOUTHS = D.get('mouths', [])
+OPEN = []                     # the mouths she walks through into another room ("to")
+for m in MOUTHS:
+    if not m.get('to'):
+        continue
+    way = {0: (0, 1), 90: (2, 1), 180: (0, -1), 270: (2, -1)}.get(float(m['toward']) % 360)
+    if way is None:
+        raise SystemExit(f"the open mouth \"{m['name']}\" faces {m['toward']}: an open mouth faces along an axis (0, 90, 180 or 270)")
+    ax, sg = way; lo, hi = (X0, X1) if ax == 0 else (Z0, Z1); here = m['at'][ax]; k = (here - lo) / CELL
+    if abs(k - round(k)) > 1e-4:
+        raise SystemExit(f"the open mouth \"{m['name']}\": its plane at {'x  z'[ax]} = {here} is between the lattice's: move it to {lo + math.floor(k) * CELL:.1f} or {lo + math.ceil(k) * CELL:.1f}")
+    if ((hi - here) if sg > 0 else (here - lo)) < MARGIN - 1e-4:
+        raise SystemExit(f"the open mouth \"{m['name']}\": the room's bounds must run {MARGIN} m past it (to {'x  z'[ax]} = {here + sg * MARGIN:.1f} or further): the two rooms' floors and light overlap there")
+    beyond = os.path.join(SRC, m['to'] + '.json')
+    if os.path.exists(beyond):
+        O = json.load(open(beyond, encoding='utf-8'))
+        back = [o for o in O.get('mouths', []) if o.get('to') == NAME and max(abs(a - b) for a, b in zip(o['at'], m['at'])) < 1e-4
+                and abs(o.get('wide', 3.2) - m.get('wide', 3.2)) < 1e-6 and abs(o.get('high', 3.2) - m.get('high', 3.2)) < 1e-6
+                and (float(o['toward']) - float(m['toward'])) % 360 == 180]
+        if not back:
+            raise SystemExit(f"the mouth \"{m['name']}\" opens to {m['to']}, whose description has no mouth back to {NAME} at the same spot, of the same width and height, facing the other way")
+        if float(O.get('cell', 0.4)) != CELL:
+            raise SystemExit(f"the mouth \"{m['name']}\" opens to {m['to']}, whose cells are {O.get('cell', 0.4)} m and not {CELL}: two rooms that meet have the same")
+    else:
+        log(f"  (the mouth \"{m['name']}\" opens to {m['to']}, which is not described yet: nothing to hold it against)")
+    m['open'] = True; m['axis'] = ax; m['sign'] = sg
+    OPEN.append(m)
+
+
+def mouth_near(m, X, Y, Z, own, wide, soft):
+    # how much a spot is an open mouth's (0..1): 1 from THROAT inside its plane and all past it; inside that, falling to 0
+    # `own` m inside the plane, and only round the mouth itself (within `wide` m of its opening, eased out over `soft`)
+    past = m['sign'] * ((X if m['axis'] == 0 else Z) - m['at'][m['axis']])
+    k = np.clip((past + own) / (own - THROAT), 0, 1); k = k * k * (3 - 2 * k)
+    across = np.abs((Z - m['at'][2]) if m['axis'] == 0 else (X - m['at'][0])) - m.get('wide', 3.2) / 2
+    updown = np.abs(Y - (m['at'][1] + m.get('high', 3.2) / 2)) - m.get('high', 3.2) / 2
+    r = np.clip(1 - (np.maximum(np.maximum(across, updown), 0) - wide) / soft, 0, 1); r = r * r * (3 - 2 * r)
+    return np.where(past >= 0, 1.0, k * r).astype(np.float32)
+
+
+def at_mouth(P, own):
+    # the same at points (n, 3): how much each is at an open mouth's threshold, from `own` m inside it
+    k = np.zeros(len(P), np.float32)
+    for m in OPEN:
+        k = np.maximum(k, mouth_near(m, P[:, 0], P[:, 1], P[:, 2], own, 1.0, 2.5))
+    return k
+
+
 for m in MOUTHS:
     mx, my, mz = m['at']; w, h = m.get('wide', 3.2), m.get('high', 3.2)
     t = np.clip((np.sqrt((GX - mx) ** 2 + (GY - (my + h / 2)) ** 2 + (GZ - mz) ** 2) - max(w, h) / 2 - 0.4) / 2.2, 0, 1)
@@ -546,6 +617,14 @@ for piece in D.get('stone', []):
     F = np.maximum(F, -sd)                           # the stone itself
     if s.get('built'):
         LAID.append((kind, s))
+# round an open mouth the rock is the underground's own (the same from whichever room it is baked): a straight throat of
+# the mouth's width and height, a tunnel's own section, eased into this room's rock before it; past the plane, nothing else
+for m in OPEN:
+    lat = np.abs((GZ - m['at'][2]) if m['axis'] == 0 else (GX - m['at'][0]))
+    w, h = m.get('wide', 3.2), m.get('high', 3.2)
+    roof = m['at'][1] + h * (1 - 0.3 * np.clip(lat / (w / 2), 0, 1) ** 2)
+    throat = np.maximum(np.maximum(lat - w / 2, m['at'][1] - GY), GY - roof)
+    F = (F + (throat - F) * mouth_near(m, GX, GY, GZ, THROAT + 1.6, 2.0, 2.0)).astype(np.float32)
 # the block's own faces are rock: the mesh is closed
 for ax in range(3):
     for side in (0, -1):
@@ -602,6 +681,15 @@ if (fn * normals[faces[:, 0]]).sum() < 0:
     faces = faces[:, ::-1]
 normals = normals.astype(np.float32)
 normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
+if OPEN:
+    # at an open mouth the mesh ends on the plane (a cell's triangles never cross it: the plane is one of the lattice's);
+    # the next room's begins there, on the very same points
+    mid = verts[faces].mean(1); keep = np.ones(len(faces), bool)
+    for m in OPEN:
+        keep &= m['sign'] * (mid[:, m['axis']] - m['at'][m['axis']]) <= 1e-4
+    faces = faces[keep]
+    used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
+    verts, normals, faces = verts[used], normals[used], renum[faces]
 
 
 # ---------------------------------------------------------------- the steps: real ones, laid on a way's slopes
@@ -677,7 +765,11 @@ def light_on(P, Nn):
     for d, w in ((0.5, 0.5), (1.1, 0.3), (2.2, 0.2)):
         op -= w * np.clip((d + at_field(F, P + Nn * d)) / d, 0, 1)
     op = np.clip(op, 0.15, 1)
-    return AMBIENT[None, :] * (0.35 + 0.65 * op)[:, None] + lamp_light(P, Nn) * (0.5 + 0.5 * op)[:, None], op
+    lit = AMBIENT[None, :] * (0.35 + 0.65 * op)[:, None] + lamp_light(P, Nn) * (0.5 + 0.5 * op)[:, None]
+    if OPEN:                                          # (at an open mouth: the underground's own dim, the same from either room)
+        k = at_mouth(P, 4.4)
+        lit = lit + (MOUTH_LIGHT[None, :] - lit) * k[:, None]; op = op + (0.6 - op) * k
+    return lit.astype(np.float32), op.astype(np.float32)
 
 
 light, open_to = light_on(verts, normals)
@@ -807,6 +899,8 @@ def stream_water(s):
     for m in MOUTHS:                                      # (a stream ending at a mouth is the next room's too)
         for end in (s['path'][0], s['path'][-1]):
             if math.hypot(end[0] - m['at'][0], end[2] - m['at'][2]) < 2.0 and abs(end[1] - m['at'][1]) < 1.5:
+                if m.get('open'):
+                    raise SystemExit(f"a stream ends at the open mouth \"{m['name']}\": water is not yet joined through an open mouth (end it in a pool short of the mouth)")
                 m['stream'] = {'level': end[1], 'wide': w}
     lay(W, flow)
 
@@ -1004,6 +1098,10 @@ if len(pts):
         a = lies_on(kind, s, rag) * (1 - f['shore'])
         for name in amt:
             amt[name] = np.maximum(amt[name], a) if name == kind else amt[name] * (1 - a)
+    if OPEN:                                          # (an open mouth's threshold is bare rock: the same from either room)
+        bare = 1 - at_mouth(pts, 2.6)
+        for name in amt:
+            amt[name] = amt[name] * bare
     # ---- baked: each kind the room has takes a byte of every span; what is underfoot (the topmost kind there)
     used = [name for name in GROUNDS if (amt[name] * ~slab).max() > 0.3]
     if len(used) > 7:
@@ -1093,6 +1191,8 @@ VNX, VNY, VNZ = (int(math.ceil((b - a) / VC)) + 1 for a, b in ((X0, X1), (Y0, Y1
 vx, vy, vz = np.meshgrid(X0 + np.arange(VNX) * VC, Y0 + np.arange(VNY) * VC, Z0 + np.arange(VNZ) * VC, indexing='ij')
 VP = np.stack([vx, vy, vz], -1).reshape(-1, 3).astype(np.float32)
 vol = AMBIENT[None, :] * 0.9 + lamp_light(VP)
+if OPEN:
+    vol = vol + (MOUTH_LIGHT[None, :] * 1.2 - vol) * at_mouth(VP, 4.4)[:, None]
 vol8 = np.zeros((VNX, VNY, VNZ, 4), np.uint8)
 vol8[..., :3] = np.clip(vol / LIGHT_SCALE * 255, 0, 255).reshape(VNX, VNY, VNZ, 3)
 vol8[..., 3] = 255
@@ -1138,7 +1238,7 @@ out = {
     'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {})},
     'bounds': [X0, Y0, Z0, X1, Y1, Z1], 'ambient': [float(v) for v in AMBIENT], 'lamps': LAMPS,
     'water': D.get('water', 'clear'), 'grass': GRASS.get('kind', 'green'), 'falls': [{'lip': list(a), 'foot': list(b), 'wide': w} for a, b, w, _ in FALLS],
-    'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS,
+    'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS, 'cell': CELL, 'margin': MARGIN,
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
