@@ -10,6 +10,7 @@
        fog, fogDensity   the room's own dark (or bright) far off
        haze       the room's mist in its clefts (cave-haze.js; null: none): the flowers veiled by it as the ground is
      room.group.add(flowers.object);  every frame: flowers.update(dt, camera)
+     flowers.follow(fn, box)          the ground dug by hand under them (cave-dig.js): as the grass's (cave-grass.js)
 
    One job: draw the flowers tools/make-cave-room.py scattered (a room's "flowers": the bake says WHERE: in drifts, on
    the ground that grows grass, not in water, not on steep ground; scatter(), as the grass). The user's reference for a
@@ -164,6 +165,26 @@ export function createCaveFlowers({ bin, flowers, scale = 4, sprite = null, kind
       for (const c of pieces) {                              // far off: a share of each piece's flowers
         const d = eye.distanceTo(c.mid) - c.r, share = d <= NEAR ? 1 : Math.max(THIN, Math.pow(NEAR / d, 1.2));
         c.g.instanceCount = Math.max(1, Math.ceil(c.m * share));
+      }
+    },
+    // the ground under them changed by hand (cave-dig.js): fn(x, y, z) -> the height a tuft's foot stands at now, or NaN
+    // where none stands any more (under water, in a stone); box [x0, x1, z0, z1]: only the pieces over it are asked (every
+    // piece moved before is put back first). fn null: all back where the bake put them
+    follow(fn, box = null) {
+      for (const c of pieces) {
+        const over = !!fn && (!box || (c.mid.x + c.r >= box[0] && c.mid.x - c.r <= box[1] && c.mid.z + c.r >= box[2] && c.mid.z - c.r <= box[3]));
+        if (!over && !c.moved) continue;
+        const at = c.g.attributes.iRoot, a = at.array;
+        if (!c.orig) c.orig = a.slice();
+        const o = c.orig;
+        let moved = false;
+        for (let i = 0; i < c.m; i++) {
+          let y = o[i * 3 + 1];
+          if (over) { const v = fn(o[i * 3], y, o[i * 3 + 2]); y = v === v ? v : y - 1000; }
+          if (y !== o[i * 3 + 1]) moved = true;
+          a[i * 3 + 1] = y;
+        }
+        c.moved = moved; at.needsUpdate = true;
       }
     },
     dispose() { for (const g of made) g.dispose(); quad.dispose(); material.dispose(); },

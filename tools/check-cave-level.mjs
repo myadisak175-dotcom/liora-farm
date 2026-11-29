@@ -17,6 +17,10 @@
 //   5. the kit's rooms joined at their open mouths (a mouth with "to": tools/make-cave-room.py; cave-world.js): the mouth
 //      is the same in both rooms; their rock meets point for point on its plane, with the same light; both rooms' floor
 //      maps say the same ground either side of it; and it can be walked through.
+//   6. water dug by hand (🌊 ขุดน้ำ: cave-dig.js, its rule cave-dig-field.js): a room's "dig" is handed on by the bake as it
+//      is in its description; dug in by the rule, it leaves every place on ground; and in every room of the kit, strokes of
+//      each kind dug by each place: her level read again over the dug columns only (cave-level.js' dug, as the game does it
+//      while she plays) answers as the level made anew from the dug map, spot for spot, her camera too.
 // Run it after changing cave-level.js, and after baking a room (one of the first three: its name is in ROOMS; a room of
 // the kit: add its name to KIT).
 
@@ -24,6 +28,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createCaveLevel } from '../cave-level.js';
+import { digField, digFloor, roomReader, okOp } from '../cave-dig-field.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOMS = ['fang-hall', 'cave-hall', 'boss-hall'];
@@ -641,6 +646,53 @@ for (const name of KIT) {
     for (let sd = -4; sd <= 4 + 1e-6; sd += 0.2) { const [x, z] = spot(sd, 0), L = sd <= 0 ? LA : LB; steps++; if (L.footing(x, z, y) !== 'ground' || Math.abs(L.standAt(x, z, y) - y) > 0.15) off++; }
     check(`${pair}: walked through, 4 m to 4 m`, off === 0, `${steps} steps, each answered by the room on whose side it is: on ground at ${y} all the way`);
   }
+}
+
+// ---------------------------------------------------------------- 6. water dug by hand (cave-dig.js; its rule: cave-dig-field.js)
+const copyMap = (M) => ({ ...M, fl: M.fl.slice(), water: M.water ? M.water.slice() : new Int16Array(M.fl.length).fill(NONE), paint: M.paint.slice(), ...(M.paint2 ? { paint2: M.paint2.slice() } : {}), ...(M.step ? { step: M.step.slice() } : {}) });
+for (const name of KIT) {
+  const room = loadRoom(name), L = room.layout, D = JSON.parse(readFileSync(join(ROOT, 'tools/cave-rooms', name + '.json'), 'utf8'));
+  const M = copyMap(room.floorMap), base = { ...M, fl: M.fl.slice(), water: M.water.slice() }, n = M.nx * M.nz;
+  if (D.dig || L.dig) {
+    check(`${name}: its "dig" handed on as it is`, JSON.stringify(D.dig || []) === JSON.stringify(L.dig || []), `${(D.dig || []).length} strokes in its description, ${(L.dig || []).length} in the bake`);
+    const bad = (L.dig || []).filter((o) => !okOp(o)).length, Fd = digField(base, L.dig || []), Md = copyMap(M);
+    digFloor(Md, Fd);
+    const lv = createCaveLevel({ ...room, floorMap: Md }), lost = L.places.filter((p) => lv.footing(p.x, p.z, p.y) !== 'ground' || Math.abs(lv.standAt(p.x, p.z, p.y) - p.y) > 0.3).map((p) => p.name);
+    check(`${name}: dug in, every place still on ground`, !bad && lost.length === 0, `${Fd.count} columns dug, ${Fd.stones.length} stones${bad ? `; ${bad} strokes the game would not dig` : ''}${lost.length ? '; not: ' + lost.join(', ') : ''}`);
+  }
+  // strokes of each kind by each place (as she would draw them), dug; her level read again over what changed, against made anew
+  const R = roomReader(M, L), ops = [];
+  L.places.forEach((p, i) => {
+    const a = (i * 2.4) % (2 * Math.PI), dx = Math.cos(a), dz = Math.sin(a), line = [];
+    for (let s = -5; s <= 5.01; s += 0.5) line.push([p.x + 2 * dz + dx * s, p.z - 2 * dx + dz * s + Math.sin(s * 0.6)]);
+    const k = ['stream', 'pool', 'fill', 'stone'][i % 4], op = R.makeOp(k, i % 3, k === 'stone' ? [line[10]] : k === 'pool' ? line.slice(6, 14) : line, p.y);
+    if (op) ops.push(op);
+    if (k === 'fill') { const st = R.makeOp('stream', 1, line, p.y); if (st) ops.splice(ops.length - 1, 0, st); }      // (a stream, then filled)
+  });
+  const level = createCaveLevel({ ...room, floorMap: M });
+  for (const p of L.places) for (let a = 0; a < 8; a++) level.cameraReach(p.x, p.y + 1.6, p.z, Math.cos(a * Math.PI / 4) * 0.8, 0.45, Math.sin(a * Math.PI / 4) * 0.8, 9);      // (its camera's slices made, before)
+  const F = digField(base, ops), { written } = digFloor(M, F);
+  let i0 = M.nx, i1 = -1, j0 = M.nz, j1 = -1;
+  for (const k of written) { const i = (k / M.nz) | 0, j = k % M.nz; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+  const readAgain = i1 >= 0 && level.dug(i0, i1, j0, j1), anew = createCaveLevel({ ...room, floorMap: M });
+  let spots = 0, differ = 0, first = '';
+  const ys = [...new Set(L.places.map((p) => p.y))];
+  for (let i = Math.max(1, i0 - 8); i <= Math.min(M.nx - 2, i1 + 8); i += 1) for (let j = Math.max(1, j0 - 8); j <= Math.min(M.nz - 2, j1 + 8); j += 1) {
+    const x = M.x0 + (i + 0.37) * M.cell, z = M.z0 + (j + 0.61) * M.cell;
+    for (const y0 of ys) for (const dy of [0, 1.2]) {
+      const y = y0 + dy, a = [level.standAt(x, z, y), level.footing(x, z, y), level.waterDepthAt(x, z, y), level.ceilAt(x, z, y), level.surfaceAt(x, z, y)];
+      const b = [anew.standAt(x, z, y), anew.footing(x, z, y), anew.waterDepthAt(x, z, y), anew.ceilAt(x, z, y), anew.surfaceAt(x, z, y)];
+      spots++;
+      if (!a.every((v, e) => same(v, b[e]))) { differ++; first = first || ` (first at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}: ${a.join(' ')} / ${b.join(' ')})`; }
+    }
+  }
+  let rays = 0, apart = 0;
+  for (const p of L.places) for (let a = 0; a < 8; a++) {
+    const dx = Math.cos(a * Math.PI / 4) * 0.8, dz = Math.sin(a * Math.PI / 4) * 0.8, dy = 0.45, l = Math.hypot(dx, dy, dz);
+    rays++; apart = Math.max(apart, Math.abs(level.cameraReach(p.x, p.y + 1.6, p.z, dx / l, dy / l, dz / l, 9) - anew.cameraReach(p.x, p.y + 1.6, p.z, dx / l, dy / l, dz / l, 9)));
+  }
+  check(`${name}: dug by hand, her level read again over the dug columns only answers as made anew`, readAgain && differ === 0 && apart < 1e-9,
+    `${ops.length} strokes (${[...new Set(ops.map((o) => o.k))].join(', ')}), ${written.length} columns written, ${F.count} touched; ${spots} spots each asked five things${differ ? `, ${differ} differ${first}` : ', all the same'}; her camera along ${rays} lines, at most ${apart.toExponential(1)} m apart`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall as it should be');
