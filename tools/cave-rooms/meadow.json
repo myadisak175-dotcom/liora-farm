@@ -1,13 +1,13 @@
 {
  "title": "โถงทุ่งดอกไม้",
- "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 38 m up. Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; arches of layered rock woven at several heights (after her picture, 29 Nov 2026): a great one from the roof down into the right wall, its twin from the roof down into the left wall, a third rising from the near right wall across the hall into the left one high up, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
+ "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
  "cell": 0.4,
  "bounds": [
   79.8,
   -4.8,
   -45.4,
   221.4,
-  44.4,
+  54.4,
   45.4
  ],
  "rough": 0.6,
@@ -55,7 +55,7 @@
      38.0
     ],
     "floor": 0,
-    "roof": 38,
+    "roof": 46,
     "walls": 11
    }
   },
@@ -276,7 +276,7 @@
   {
    "rib": {
     "shape": "ledge",
-    "path": [[170, 43.5, 2], [160, 37.0, 10], [149, 30.1, 17.5], [139, 24.15, 25], [131, 20.15, 32.5], [125, 18.75, 41]],
+    "path": [[170, 52, 2], [160, 46, 10], [149, 40, 17.5], [139, 33, 25], [131, 25.5, 32.5], [125, 22, 41]],
     "r": [8.8, 6.6, 5.3, 4.6, 4.6, 5.5],
     "thick": [12.0, 9.4, 8.0, 7.4, 7.4, 8.4],
     "steps": false,
@@ -291,9 +291,9 @@
   {
    "rib": {
     "shape": "ledge",
-    "path": [[103, 10, 33], [108, 17, 27], [114, 22.5, 19.5], [121, 26, 10.5], [128.5, 28, 1], [135, 29, -10], [140, 29.5, -20]],
-    "r": [6.0, 4.8, 4.0, 3.8, 3.8, 4.0, 4.6],
-    "thick": [8.0, 6.0, 4.8, 4.4, 4.4, 4.8, 5.6],
+    "path": [[119, 18, -39], [124, 22, -33.2], [131, 26, -25.1], [139, 28.5, -15.8], [147, 29.5, -6.6], [155, 29.5, 2.7], [163, 28, 12], [171, 25, 21.2], [178, 22, 29.3], [184, 18.5, 36.4]],
+    "r": [5.8, 4.8, 4.0, 3.7, 3.6, 3.6, 3.7, 4.0, 4.8, 5.8],
+    "thick": [8.0, 6.4, 5.2, 4.7, 4.5, 4.5, 4.7, 5.2, 6.4, 8.0],
     "steps": false,
     "layer": 1.2,
     "step": 0.45,
@@ -307,9 +307,9 @@
   {
    "rib": {
     "shape": "ledge",
-    "path": [[166, 40, -5], [156, 38.5, -11], [146.5, 35, -17.5], [138, 29, -24], [131.5, 21, -30], [127, 13, -36], [125, 9, -41]],
-    "r": [8.0, 6.0, 5.0, 4.6, 4.8, 5.4, 6.0],
-    "thick": [11.0, 8.5, 7.0, 6.5, 6.8, 7.5, 9.0],
+    "path": [[154.7, 12.5, -42.5], [154.1, 14.5, -35], [153.3, 16.5, -26], [152.6, 18, -17], [151.8, 18.8, -8], [151.1, 19, 1], [150.4, 18.8, 10], [149.6, 18, 19], [148.9, 16.5, 28], [148.3, 14.5, 35.5], [147.7, 12.5, 42]],
+    "r": [5.0, 4.2, 3.6, 3.3, 3.2, 3.2, 3.2, 3.3, 3.6, 4.2, 5.0],
+    "thick": [6.0, 5.0, 4.3, 3.9, 3.7, 3.6, 3.7, 3.9, 4.3, 5.0, 6.0],
     "steps": false,
     "layer": 1.1,
     "step": 0.45,
