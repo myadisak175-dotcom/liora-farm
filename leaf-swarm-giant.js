@@ -16,13 +16,15 @@
      blow    both fists raised over its head, held a moment, brought down on the ground before it
      combo   three in a row: a right hook, a left hook, and (after a breath) its right fist down on the ground
      delay   its right fist cocked behind its head and HELD, much longer than she expects, creeping at her; then all at once
-     rush    a deep crouch, a leap at her 5 m high: its arms flung up wide as it goes up, its hands meeting over its head
-             and clasped (its two fists one great hammer); hung a moment at the top with them drawn back over its head,
-             its body bent back like a bow; then down hard, the clasped fists whipped over and down on the ground where
-             she stood as it jumped
+     rush    a deep crouch, its arms swung forward as its legs push, a leap at her 5 m high: its arms on up over its head,
+             wide, its hands meeting there and clasped (its two fists one great hammer); hung a moment at the top, drawn
+             back, its elbows up beside its head and bent hard, the fists behind it, its body bent back like a bow; then
+             down hard in turn, as a whip goes: its body first, its upper arms swung over after it with its elbows still
+             bent (the fists trailing), then its elbows snapped straight, the fists down on the ground where she stood as
+             it jumped
      sweep   both arms out, a full turn on the spot with its fists low; then it staggers (a moment to strike it)
-   A key may hold its hands together (clasp): its arms' angles bring its fists near each other, and each arm is then
-   turned about its shoulder so that they meet (holdHands), whatever its springs do between keys.
+   A key may hold its hands together (clasp): each fist is sent to its side of the middle of the two, and each arm
+   reaches for it as an arm does, at its shoulder and its elbow (holdHands), whatever its springs do between keys.
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
@@ -148,18 +150,26 @@ const MOVES = {
       // crouched deep, arms swung back, its head up at her
       { at: 0, beat: 'ย่อตัว…', z: 0.72, track: 1.8, pull: PULL(1.6, 1.2, 1.5, 1.4, 1.2),
         pose: { ry: -1.25, rpitch: 0.48, sp: 0.34, cp: 0.38, hp: -0.75, aP: 0.75, bP: 0.75, aR: 0.45, bR: 0.45, aE: 0.35, bE: 0.35 } },
-      // up: its body flung open, its arms swung up over its head, its hands coming together
-      { at: 0.55, beat: 'กระโดด!', z: 0.66, track: 0, feet: 'air', leap: { to: 1.5, height: 5.0 }, pull: PULL(2.4, 1.6, 2.4, 2.2, 2),
-        pose: { ry: 0.2, rpitch: -0.12, sp: -0.1, cp: -0.15, hp: -0.4, aP: -2.6, bP: -2.6, aR: -0.6, bR: -0.6, aY: 1.0, bY: 1.0, aE: 0.75, bE: 0.75, aW: -0.2, bW: -0.2 } },
+      // its arms swung forward from behind it as its legs push (before its feet leave the ground, as a jump goes)...
+      { at: 0.4, beat: 'ย่อตัว…', z: 0.72, track: 0.8, pull: PULL(1.3, 1.2, 1.5, 2.2, 1.6),
+        pose: { ry: -0.95, rpitch: 0.36, sp: 0.24, cp: 0.24, hp: -0.7, aP: -1.8, bP: -1.8, aR: 0.55, bR: 0.55, aE: 1.45, bE: 1.45, aW: 0.1, bW: 0.1 } },
+      // ...up: its body flung open, its arms swung on up over its head, apart
+      { at: 0.55, beat: 'กระโดด!', z: 0.72, track: 0, feet: 'air', leap: { to: 1.5, height: 5.0 }, pull: PULL(1.3, 1.3, 1.5, 1.4, 1.3),
+        pose: { ry: 0.15, rpitch: 0.05, sp: 0, cp: -0.05, hp: -0.4, aP: -2.6, bP: -2.6, aR: -0.6, bR: -0.6, aY: 1.0, bY: 1.0, aE: 0.75, bE: 0.75, aW: -0.2, bW: -0.2 } },
       // its hands meet high over its head: clasped from here until it has struck
-      { at: 0.68, beat: 'กระโดด!', z: 0.7, track: 0, feet: 'air', clasp: 1, pull: PULL(1.6, 1.3, 1.8, 1.7, 1.5),
-        pose: { ry: 0.2, rpitch: -0.14, sp: -0.12, cp: -0.18, hp: -0.45, aP: -2.84, bP: -2.84, aR: -0.77, bR: -0.77, aY: 1.44, bY: 1.44, aE: 0.78, bE: 0.78, aW: -0.22, bW: -0.22 } },
-      // hung at the top, its clasped fists drawn back over its head, its body bent back like a bow
+      { at: 0.72, beat: 'กระโดด!', z: 0.7, track: 0, feet: 'air', clasp: 1, pull: PULL(1.6, 1.3, 1.8, 1.7, 1.5),
+        pose: { ry: 0.2, rpitch: -0.08, sp: -0.06, cp: -0.1, hp: -0.45, aP: -2.84, bP: -2.84, aR: -0.77, bR: -0.77, aY: 1.44, bY: 1.44, aE: 0.78, bE: 0.78, aW: -0.22, bW: -0.22 } },
+      // hung at the top, drawn back: its elbows up beside its head, bent hard, the clasped fists behind it; its body bent
+      // back like a bow
       { at: 0.98, beat: 'กระโดด!', z: 0.7, track: 0, feet: 'air', clasp: 1, pull: PULL(1.4, 1.2, 1.5, 1.4, 1.2),
-        pose: { ry: 0.15, rpitch: -0.22, sp: -0.16, cp: -0.24, hp: -0.55, aP: -2.8, bP: -2.8, aR: -0.75, bR: -0.75, aY: 1.44, bY: 1.44, aE: 0.9, bE: 0.9, aW: -0.32, bW: -0.32 } },
-      // coming down hard, its clasped fists whipped over its head and down with it
-      { at: 1.26, beat: 'ทุบ!', z: 0.66, track: 0, feet: 'air', clasp: 1, pull: PULL(3.0, 2, 3.6, 3.4, 3),
-        pose: { ry: -0.2, rpitch: 0.35, sp: 0.35, cp: 0.45, hp: -0.55, aP: -1.85, bP: -1.85, aR: -0.55, bR: -0.55, aY: 0, bY: 0, aE: 0.15, bE: 0.15, aW: -0.1, bW: -0.1 } },
+        pose: { ry: 0.15, rpitch: -0.16, sp: -0.12, cp: -0.18, hp: -0.5, aP: -2.51, bP: -2.51, aR: -1.05, bR: -1.05, aY: 0.91, bY: 0.91, aE: 1.55, bE: 1.55, aW: -0.4, bW: -0.4 } },
+      // down: its body first, folding forward; its upper arms after it, swung over and down, its elbows still bent, the
+      // clasped fists trailing behind them...
+      { at: 1.14, beat: 'ทุบ!', z: 0.7, track: 0, feet: 'air', clasp: 1, pull: PULL(1.5, 1.4, 1.5, 0.9, 0.9),
+        pose: { ry: -0.2, rpitch: 0.32, sp: 0.32, cp: 0.42, hp: -0.55, aP: -1.5, bP: -1.5, aR: -0.7, bR: -0.7, aY: 0.5, bY: 0.5, aE: 1.4, bE: 1.4, aW: -0.2, bW: -0.2 } },
+      // ...then its elbows snapped straight, the fists whipped down past its elbows to the ground
+      { at: 1.3, beat: 'ทุบ!', z: 0.68, track: 0, feet: 'air', clasp: 1, pull: PULL(2.2, 1.8, 2.2, 3.2, 2.8),
+        pose: { ry: -0.25, rpitch: 0.38, sp: 0.36, cp: 0.46, hp: -0.55, aP: -1.75, bP: -1.75, aR: -0.55, bR: -0.55, aY: 0, bY: 0, aE: 0.12, bE: 0.12, aW: -0.1, bW: -0.1 } },
       { at: 1.5, beat: 'ทุบ!', z: 0.6, track: 0, clasp: 1, pull: PULL(2.6, 2, 3, 3, 3),
         pose: { ry: -1.05, rpitch: 0.42, rz: 0.25, sp: 0.35, cp: 0.42, hp: -0.55, aP: -1.82, bP: -1.82, aR: -0.55, bR: -0.55, aY: 0, bY: 0, aE: 0.1, bE: 0.1, aW: -0.1, bW: -0.1 } },
       { at: 2.15, beat: 'ตั้งตัว', z: 0.7, track: 0.5, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
@@ -384,31 +394,42 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   // a point given at rest, where it is now with bone b
   const at = (b, p) => { const o = sub(p, piv[b]); return [0, 1, 2].map(r => PW[b * 3 + r] + RW[b * 9 + r * 3] * o[0] + RW[b * 9 + r * 3 + 1] * o[1] + RW[b * 9 + r * 3 + 2] * o[2]); };
   const fist = arm => at(FIST_BONE[arm], FIST[arm]);
-  // its hands held together, c of the way: each arm turned about its shoulder as it is (its elbow bent as it was), so its
-  // fist comes to its side of one point (GRIP apart, across its chest) that both reach as they are, the point nearest to
-  // where its fists are now. Its arms' key poses bring them near it; this makes them meet, whatever its springs do between keys
+  // its hands held together, c of the way: each fist sent to its side of the middle of the two (GRIP apart, across its
+  // chest), each arm reaching for it as an arm does, at its shoulder and its elbow (two bones: the elbow found between,
+  // bent the way its springs had it bent), so its elbows bend and straighten to bring its fists together. Its arms' key
+  // poses bring them near each other; this makes them meet, whatever its springs do between keys
   const Q = new Float64Array(9), QR = new Float64Array(9);
+  // bones b .. b + n - 1 turned about the point o, so that the way u comes to lie along the way v (the least turn)
+  function turnBones(b, n, o, u, v) {
+    const un = norm(u), vn = norm(v), w = cross(un, vn), sn = len(w);
+    if (sn < 1e-7) return;
+    const x = w[0] / sn, y = w[1] / sn, z = w[2] / sn, ang = Math.atan2(sn, dot(un, vn)), co = Math.cos(ang), si = Math.sin(ang), k = 1 - co;
+    Q[0] = co + x * x * k; Q[1] = x * y * k - z * si; Q[2] = x * z * k + y * si;
+    Q[3] = y * x * k + z * si; Q[4] = co + y * y * k; Q[5] = y * z * k - x * si;
+    Q[6] = z * x * k - y * si; Q[7] = z * y * k + x * si; Q[8] = co + z * z * k;
+    for (let j = b; j < b + n; j++) {
+      mul3(QR, Q, RW, 0, 0, j * 9); RW.set(QR, j * 9);
+      if (j === b) continue;
+      const o0 = PW[j * 3] - o[0], o1 = PW[j * 3 + 1] - o[1], o2 = PW[j * 3 + 2] - o[2];
+      for (let r = 0; r < 3; r++) PW[j * 3 + r] = o[r] + Q[r * 3] * o0 + Q[r * 3 + 1] * o1 + Q[r * 3 + 2] * o2;
+    }
+  }
   function holdHands(c) {
-    const fa = fist('a'), fb = fist('b'), sa = [PW[12], PW[13], PW[14]], sb = [PW[21], PW[22], PW[23]];
-    const across = sub(sa, sb), X = norm(across), half = len(across) / 2 - GRIP / 2, mid = scale(add(sa, sb), 0.5);
-    const r = (len(sub(fa, sa)) + len(sub(fb, sb))) / 2, rho = Math.sqrt(Math.max(0.01, r * r - half * half));
-    const m = sub(scale(add(fa, fb), 0.5), mid), mp = sub(m, scale(X, dot(m, X))), ml = len(mp);
-    const out = ml > 1e-4 ? scale(mp, 1 / ml) : [RW[19], RW[22], RW[25]];        // (none: over its head)
-    const p = add(mid, scale(out, rho));
-    for (const [b, s, f, sd] of [[4, sa, fa, 1], [7, sb, fb, -1]]) {
-      const u = norm(sub(f, s)), v = norm(sub(add(p, scale(X, sd * GRIP / 2)), s));
-      const w = cross(u, v), sn = len(w);
-      if (sn < 1e-6) continue;
-      const x = w[0] / sn, y = w[1] / sn, z = w[2] / sn, ang = Math.atan2(sn, dot(u, v)) * c, co = Math.cos(ang), si = Math.sin(ang), k = 1 - co;
-      Q[0] = co + x * x * k; Q[1] = x * y * k - z * si; Q[2] = x * z * k + y * si;
-      Q[3] = y * x * k + z * si; Q[4] = co + y * y * k; Q[5] = y * z * k - x * si;
-      Q[6] = z * x * k - y * si; Q[7] = z * y * k + x * si; Q[8] = co + z * z * k;
-      for (let j = b; j < b + 3; j++) {
-        mul3(QR, Q, RW, 0, 0, j * 9); RW.set(QR, j * 9);
-        if (j === b) continue;
-        const o0 = PW[j * 3] - s[0], o1 = PW[j * 3 + 1] - s[1], o2 = PW[j * 3 + 2] - s[2];
-        for (let r2 = 0; r2 < 3; r2++) PW[j * 3 + r2] = s[r2] + Q[r2 * 3] * o0 + Q[r2 * 3 + 1] * o1 + Q[r2 * 3 + 2] * o2;
-      }
+    const fa = fist('a'), fb = fist('b'), X = norm(sub([PW[12], PW[13], PW[14]], [PW[21], PW[22], PW[23]]));
+    const m = scale(add(fa, fb), 0.5);
+    for (const [b, f, sd, arm] of [[4, fa, 1, 'a'], [7, fb, -1, 'b']]) {
+      const goal = add(m, scale(X, sd * GRIP / 2)), t = add(f, scale(sub(goal, f), c));
+      const s = [PW[b * 3], PW[b * 3 + 1], PW[b * 3 + 2]], e = [PW[b * 3 + 3], PW[b * 3 + 4], PW[b * 3 + 5]];
+      const A = len(sub(e, s)), B = len(sub(f, e)), toT = sub(t, s);
+      const d = clamp(len(toT), Math.abs(A - B) + 0.02, A + B - 0.02), dn = norm(toT);
+      // (the elbow keeps to the side it was bent to; straight, to the side it bends away from)
+      let side = sub(sub(e, s), scale(dn, dot(sub(e, s), dn)));
+      if (len(side) < 1e-3) side = [-RW[b * 9 + 2], -RW[b * 9 + 5], -RW[b * 9 + 8]];
+      side = norm(sub(side, scale(dn, dot(side, dn))));
+      const x = (A * A - B * B + d * d) / (2 * d), h = Math.sqrt(Math.max(0, A * A - x * x));
+      const e2 = add(add(s, scale(dn, x)), scale(side, h));
+      turnBones(b, 3, s, sub(e, s), sub(e2, s));
+      turnBones(b + 1, 2, e2, sub(fist(arm), e2), sub(add(s, scale(dn, d)), e2));
     }
   }
 
