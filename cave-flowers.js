@@ -1,13 +1,14 @@
 /* ==========================================================================
    cave-flowers.js  —  the flowers of a room of the caves' kit: drifts of small flowers open over the grass
 
-     const flowers = createCaveFlowers({ bin, flowers, scale, sprite, kind, fog, fogDensity })
+     const flowers = createCaveFlowers({ bin, flowers, scale, sprite, kind, fog, fogDensity, haze })
        bin        the room's baked file (an ArrayBuffer)
        flowers    its json's bin.flowers: { count, root, rnd, light } (where each lies in the file)
        scale      what the baked light was divided by (bin.lightScale)
        sprite     { uSprPos, uSprCol }: the one light that moves (cave-light.js' uniforms, shared)
        kind       a word from FLOWERS (the room's "flowers")
        fog, fogDensity   the room's own dark (or bright) far off
+       haze       the room's mist in its clefts (cave-haze.js; null: none): the flowers veiled by it as the ground is
      room.group.add(flowers.object);  every frame: flowers.update(dt, camera)
 
    One job: draw the flowers tools/make-cave-room.py scattered (a room's "flowers": the bake says WHERE: in drifts, on

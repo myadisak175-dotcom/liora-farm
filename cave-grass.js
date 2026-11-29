@@ -1,13 +1,14 @@
 /* ==========================================================================
    cave-grass.js  —  the grass of a room of the caves' kit: the tufts its bake scattered, reading the ground they stand on
 
-     const grass = createCaveGrass({ bin, grass, ground, scale, sprite, kind, fog, fogDensity })
+     const grass = createCaveGrass({ bin, grass, ground, scale, sprite, kind, fog, fogDensity, haze })
        bin, grass   the room's baked file and where the tufts lie in it (NAME.json's bin.grass: tufts, root, rnd, lie, light)
        ground       the room's ground (cave-ground.js' createCaveGround): its `reads` is how this file reads it
        scale        what the baked light was divided by (bin.lightScale)
        sprite       { uSprPos, uSprCol }: the one light that moves (cave-light.js' uniforms, shared)
        kind         a word from GRASSES (the room's "grass")
        fog          the room's dark far off: its colour (a Vector3) and density, as the ground's
+       haze         the room's mist in its clefts (cave-haze.js; null: none): the blades veiled by it as the ground is
      scene.add(grass.object)
      every frame: grass.update(dt);  grass.setWalker(position)      // her feet: the blades there part
      grass.stats   { tufts, blades, triangles, cells }

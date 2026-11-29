@@ -20,11 +20,19 @@
    pixel, a slow picture of wisps creeping upward, so a patch is not a smooth ball (HAZE_FS). Mist in shade is a little
    darker than mist in the light.
 
-   What is not seen through it: the grass, the flowers, the water and the falls, the things in the room and her (the
-   patches hang on the walls over the grass; an eye inside one sees them clear: rare).
+   THE GRASS, THE FLOWERS AND THE WATER ARE SEEN THROUGH IT TOO (since 29 Nov 2026): each works out the same sum at its
+   own points (a blade's, a flower's, the water's and the falls') and veils itself by the same wisps
+   (createCaveGrass / createCaveFlowers / createCaveWater({ ..., haze }): the same uniforms, so one update moves all).
+   Before, only the rock was: the green hall's patches hang on its walls, over no grass; but the gate's gorge has mist
+   over its lawn, and where a patch sank to the floor the ground went grey under bright green blades, moss with no grass
+   on it grey all over, as if in a shadow (the user, her phone by its south pool: "อันนี้เป็นปัญหาเงาเหรอ"). The water's
+   own colour and what it adds (foam, sparks) are veiled; what shows through it is the rock's, veiled already.
+   What is not seen through it: the things in the room and her (near the eye, where it veils little).
    Its cost: HAZE_MAX patches at most each frame, the nearest of those in view (a patch out of view can veil nothing
-   seen; one far off fades out before it is dropped, so none goes out at once), each a few dozen sums at each of the
-   rock's points; one picture read twice at each pixel of rock.
+   seen; one far off fades out before it is dropped, so none goes out at once), each a few dozen sums at each point of
+   the rock, the grass, the flowers and the water, or a few compares where it lies wholly outside the box round the line
+   from the eye to the point (most do, for a blade near the eye: passed over, the sum the same); one picture read twice
+   at each pixel the mist lies on (none where it does not).
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -40,10 +48,14 @@ varying float vHaze;
 // how much of what lies far along the line from ro (rd: a step of a metre) is hidden by the patches: 0 none .. 1 all
 float hazeAlong(vec3 ro, vec3 rd, float far) {
   float tau = 0.0;
+  vec3 e = ro + rd * far, lo = min(ro, e), hi = max(ro, e);      // (the box round the line from the eye to the point)
   for (int i = 0; i < ${HAZE_MAX}; i++) {
     if (i >= uHazeN) break;
     vec4 a = uHazeA[i]; vec4 b = uHazeB[i];
     vec3 R = vec3(a.w, a.w * b.x, a.w);
+    // a patch wholly outside that box lies on no part of the line: passed at once (what it gave was nothing already: the
+    // same sum, less work; most patches are, for a blade of grass or a point of rock near the eye)
+    if (any(greaterThan(a.xyz - R, hi)) || any(lessThan(a.xyz + R, lo))) continue;
     vec3 o = (ro - a.xyz) / R, d = rd / R;                // (in the patch's own measure: its edge at 1)
     float A = dot(d, d), t0 = -dot(o, d) / A;            // t0: how far along the line it passes nearest the middle
     vec3 p = o + d * t0;

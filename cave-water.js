@@ -1,7 +1,7 @@
 /* ==========================================================================
    cave-water.js  —  the water of a room of the caves' kit: its pools, its streams, its falls
 
-     const water = await createCaveWater({ bin, mesh, scale, sprite, kind, fog, fogDensity })
+     const water = await createCaveWater({ bin, mesh, scale, sprite, kind, fog, fogDensity, haze })
        bin, mesh   the room's baked file and where its water lies in it (bin.water of the room's json: tools/make-cave-room.py)
        scale       what the baked light was divided by (bin.lightScale)
        sprite      { uSprPos, uSprCol }: the one light that moves (cave-light.js' uniforms, shared)
@@ -9,6 +9,8 @@
                    may also set how much of the game's net of light (net), shore foam (foamy) and churn under a fall
                    (churn: how far round its foot) it has, each 1 for the game's own
        cells       the anime cell picture, if the caller has one already (anime-cells.js); else one is made, once for all rooms
+       haze        the room's mist in its clefts (cave-haze.js; null: none): the water's own colour and what it adds veiled by
+                   it as the ground is (what shows through it is the ground's, veiled already)
      group.add(water.object);      every frame: water.update(dt)
      water.ripple(x, y, z, strength, radius, mode)      something touches the water at that height (her step, a splash)
 
