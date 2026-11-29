@@ -1124,6 +1124,15 @@ The user, of the new ways on her phone: "ตอนนี้มีปัญหา
 - **Checked**: every kit room baked again (`test2` byte for byte as before: no clumps, no grass); `node tools/check-cave-level.mjs` passes. Headless, before and after: close over the gate's way in (its dark holes and edges gone), the bridge's head, the green hall's doorway and its clumps; from her camera at the gate's way in, mid-bridge, the bridge's end, the doorway and by the green hall's stream (as it was); no errors.
 - **Not yet**: the moss on laid stone's tops is still in patches with hard edges (the bridge's deck mottled: its own system, `"overgrown"`), and a clump's edge in a way is soft rather than ragged (the paint is 0.4 m a square): hers to say. Her phone.
 
+## The caves' kit: its moss plain (`tools/make-forest-paint.py rockmoss`; since 29 Nov 2026; no JS changed)
+
+The user, her phone in the gate's gorge under the bridge, a slope of moss before her covered in dark blotches: "ทำไม texture ตรงนี้แปลกจัง". The kit's moss (`cave-rockmoss-paint.webp`, the kind `moss` and the moss on laid stone) was cushions of moss with the dark wet stone between them, a tenth of the picture, blue-grey, 3.6 m a repeat: from her camera, over a whole slope, they read as holes, the same spots again and again (as the turf's bare soil had over the green hall's meadow: why `lawn` has none). Not new: before today's ways they were there as they are (pictured: the slope the same in all three).
+
+- **Painted again with no bare stone** (`rockmoss`: `MOSS_SHARE` 1.0, its `EARTH` moss in shade where cushions part, not stone): moss only, its own cushions and lit tops, plain as she likes ("เราชอบเรียบๆ ไม่ชอบลายเยอะ"). Its mean colour now `#44662c`. The other looks of the tool give their files as before.
+- **Every kit room baked again**: each `.bin` byte for byte as before; only moss's mean colour in each `.json`. No JS changed, no `?v` (the picture keeps its name: a phone may show the old moss some minutes: a reload).
+- **What she sees**: the gorge's slopes and floor plain moss; the moss on the bridge's stones and the wall's tops still in patches, but all green now (no dark stone in them).
+- **Its cost**: none (draws and triangles as before at the gate's four views). The checker passes; headless before and after, the gorge from her camera upright, the bridge; no errors.
+
 ## Floating islands in the hill village's sky (`sky-islands.js`; a trial behind `?islands=1` at first, in the game for good since 28 Nov 2026, `?islands=0`: none)
 
 The user sent a picture of anime floating islands (a big one with a village and a lake on it, smaller ones round it, cliffs of tan and blue-grey rock tapering down under them, little rocks adrift) and asked whether a heightmap is needed ("ต้อง heightmap ไหม"); of putting a few in the sky where the village sees them first: "อยากค่ะ". No heightmap: they are only to be seen, never walked on. Without `?islands=1` nothing of them is loaded; only on the hill village.
