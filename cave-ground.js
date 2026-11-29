@@ -26,11 +26,13 @@
      natural rock   the cliffs' brush-painted rock (cliff-paint.webp) laid on from two sides, finer copies of it up close;
                     the roof the same rock from above, darker
      its floors     damp stone, and over it WHAT LIES THERE: the room's kinds of ground, each its own picture, laid one
-                    over another in the bake's order (gravel, old paving, fallen leaves, moss, turf, earth, sand: whichever
+                    over another in the bake's order (gravel, the ways' worn rock, fallen leaves, moss, turf, earth, sand: whichever
                     the room has), their edges ragged by the stone under them; read smooth from pictures of the paint,
                     not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
-     laid stone     where the bake says built: blocks on its faces, slabs underfoot (the boss hall's two pictures, for
-                    their joints and patches only: the stone's colour is the look's `built`); its edge against the
+     laid stone     where the bake says built: blocks on its faces (the boss hall's picture, for its joints and patches
+                    only: the stone's colour is the look's `built`); underfoot the ways' worn rock (WALK: the ground kind
+                    paving's own picture, in its own colour, as light as `built`); slabs where it faces straight down
+                    (the boss hall's other picture: an arch's crown, a lintel's underside); its edge against the
                     rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge)
      steps          the bake's real steps (a way with "steps"): each its own worn stone, a little lighter or darker than
                     the next, dark at its back under the step above, a light line along its edge
@@ -73,6 +75,11 @@ export const GROUND_LOOK = {
   built: [0.62, 0.63, 0.66],                         // the colour of laid stone (old pale stone; the boss hall's: about 0.2, 0.22, 0.28)
   rockTile: [13, 7],                                 // m: one repeat of the rock's painted picture, along a wall and up it (a great hall's: larger, or its walls show the repeat)
 };
+// what laid stone shows underfoot (a bridge's deck, a court, a landing): the ways' worn rock, the very picture of the
+// ground kind "paving" (tools/make-cave-room.py GROUNDS; made by tools/make-cave-rock-floor.py: keep the two alike), read
+// in its own colour divided by its mean light (norm), times the look's `built`. Until 29 Nov 2026: the boss hall's slabs
+// (the user, of the gate and the green hall: "Texture อิฐอะ อยู่บนสิ่งปลูกสร้างคือสวย พออยู่บนทางเดินไม่สวย")
+export const WALK = { picture: 'cave-rock-floor.webp', tile: 3.2, norm: 0.3923 };
 const NONE = -32768;
 
 const loadTex = (url) => new Promise((res) => {
@@ -103,7 +110,7 @@ export const READ = {
   // its picture's colour there, tinted (kind number i of the room's)
   colour: (k, i, read = plain) => {
     const tex = `${read(`uK${i}`, `xz * ${num(1 / k.tile)}`)}.rgb`;
-    return `${k.grey ? `vec3(dot(${tex}, LUM) / ${num(k.grey)})` : tex} * uKT${i}`;
+    return `${k.grey ? `vec3(dot(${tex}, LUM) / ${num(k.grey)})` : k.norm ? `(${tex} / ${num(k.norm)})` : tex} * uKT${i}`;
   },
   // what a shader that reads the ground declares
   pars: (kinds) => `
@@ -208,12 +215,12 @@ const fragmentFor = (kinds, haze, grown) => {
         a = ${READ.shows(k)} * onFloor;      // ${k.name}
         if (a > 0.0) ground = mix(ground, ${READ.colour(k, i)}, a);`).join('');
   return /* glsl */`
-uniform sampler2D uBlocks, uSlabs;${grown ? `
+uniform sampler2D uBlocks, uSlabs, uWalk;${grown ? `
 uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
 uniform vec3 uGrowTint;` : ''}
 uniform sampler2D uFloorH;                  // the sheets side by side: their floors' heights (m)
 ${READ.pars(kinds)}
-uniform vec2 uBuiltTile;                    // repeats a metre of the blocks, of the slabs
+uniform vec3 uBuiltTile;                    // repeats a metre of the blocks, of the slabs, of the worn rock underfoot
 uniform vec3 uTint, uBuilt, uFogCol, uRim;
 uniform float uFogD;
 uniform vec4 uSprPos;
@@ -263,7 +270,7 @@ void main() {
       alb = mix(alb, ground, up);
     }
   }
-  // ---- laid stone: a step; carved stone (a statue); or blocks on its faces, slabs underfoot
+  // ---- laid stone: a step; carved stone (a statue); or blocks on its faces, worn rock underfoot, slabs from below
   if (built > 0.002) {
     vec3 laid;
     float grow = 0.0;                              // (how much moss the bake says is on it)
@@ -279,10 +286,11 @@ void main() {
     } else {
       float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;
       float slabs = dot(texture2D(uSlabs, vW.xz * uBuiltTile.y).rgb, LUM) / 0.187;
+      vec3 walk = texture2D(uWalk, vW.xz * uBuiltTile.z).rgb / ${num(WALK.norm)};
       // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
       // the side, as a face is, its one height was one row of the blocks' picture: a joint's row, and the whole strip black)
       float under = smoothstep(-0.9, -0.985, n.y);
-      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs * (1.0 - 0.2 * under), max(up, under));
+      laid = uBuilt * mix(vec3(mix(blocks, blocks * 0.8, down)), mix(walk, vec3(slabs * (1.0 - 0.2 * under)), under / max(up + under, 1e-4)), max(up, under));
       grow = max((vTone - 0.75) * 4.0 - 1.0, 0.0);
     }${grown ? `
     if (grow > 0.02) {
@@ -314,7 +322,7 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
   // every picture once, though two kinds (or a kind and the laid stone) may share one
   const pictures = new Map();
   const picture = (file) => { if (!pictures.has(file)) pictures.set(file, loadTex(ground + file)); return pictures.get(file); };
-  const [cliff, blocks, slabs, ...kindTex] = await Promise.all(['cliff-paint.webp', 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', ...kinds.map((k) => k.picture)].map(picture));
+  const [cliff, blocks, slabs, walk, ...kindTex] = await Promise.all(['cliff-paint.webp', 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', WALK.picture, ...kinds.map((k) => k.picture)].map(picture));
   const moss = overgrown ? await picture('cave-rockmoss-paint.webp') : null;      // (an overgrown room: the moss on its laid stone)
   const { nx, nz, x0, z0, cell } = floor;
   const { H, P, P2, W, K, sheetOf } = sheetsOf(floor);
@@ -339,8 +347,8 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
   kinds.forEach((k, i) => { read['uK' + i] = { value: kindTex[i] }; read['uKT' + i] = { value: tintOf(k) }; });
   const uniforms = {
     ...read,
-    uScale: { value: scale }, uBlocks: { value: blocks }, uSlabs: { value: slabs }, uFloorH: { value: floorH },
-    uBuiltTile: { value: new THREE.Vector2(0.3, 0.42) }, uTint: { value: v3(look.rock) }, uBuilt: { value: v3(look.built) },
+    uScale: { value: scale }, uBlocks: { value: blocks }, uSlabs: { value: slabs }, uWalk: { value: walk }, uFloorH: { value: floorH },
+    uBuiltTile: { value: new THREE.Vector3(0.3, 0.42, 1 / WALK.tile) }, uTint: { value: v3(look.rock) }, uBuilt: { value: v3(look.built) },
     uFogCol: { value: fogCol }, uFogD: { value: look.fogDensity }, uRim: { value: hex3(look.rim) },
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) },
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
