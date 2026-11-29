@@ -11,6 +11,11 @@
      world.room                           the room she is in (cave-room.js'); world.rooms: every room that is up, by name
      world.settled()                      a promise: nothing is being fetched or built any more
      onRoom(room)                         she has walked into another room; onRooms(): a room came up or went
+     dress(room, name)                    (optional) the page's own changes to a room as it comes up, before her level is
+                                          read off it (water dug by hand: cave-dig.js); what it gives back is called when the
+                                          room is let go
+     world.relevel(name, box)             a room's floor map changed while it is up (over the columns box: [i0, i1, j0, j1]):
+                                          her level in it read off it again
 
    One job: to put rooms together. A room of the kit is baked alone, in the underground's one frame, and says where the
    next room joins: a mouth with "to" (tools/make-cave-room.py: an OPEN mouth. Both rooms' rock is the same straight
@@ -43,7 +48,7 @@ import { createCaveLight } from './cave-light.js';
 const AX = ['x', 'y', 'z'];
 const SMALL = 70;             // m from a mouth: from further off, the room beyond is drawn without its grass and flowers
 
-export async function createCaveWorld({ start = 'test', base = './assets/caves/', renderer = null, camera = null, onStep = async () => {}, onRoom = () => {}, onRooms = () => {} } = {}) {
+export async function createCaveWorld({ start = 'test', base = './assets/caves/', renderer = null, camera = null, onStep = async () => {}, onRoom = () => {}, onRooms = () => {}, dress = null } = {}) {
   const group = new THREE.Group();
   group.name = 'cave-world';
   const rooms = new Map();             // name -> { name, room, level, part, here, shown, plugs }
@@ -79,7 +84,8 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
     const job = (async () => {
       const room = await createCaveRoom({ name, base, onStep: step });
       if (gone) { room.dispose(); return null; }
-      const R = { name, room, level: createCaveLevel(room), part: partOf(room.layout), here: NaN, shown: false, plugs: [] };
+      const undress = dress ? await dress(room, name) : null;          // (the page's own changes to it, before her level is read off it)
+      const R = { name, room, level: createCaveLevel(room), part: partOf(room.layout), here: NaN, shown: false, plugs: [], undress };
       // the dark in each open mouth, until the room beyond is shown
       for (const m of openMouths(R)) {
         const w = (m.wide || 3.2) + 1.6, h = (m.high || 3.2) + 1.2;
@@ -97,7 +103,7 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
         try { await renderer.compileAsync(room.group, camera); } catch (e) { renderer.compile(room.group, camera); }
         room.group.visible = false;
       }
-      if (gone) { group.remove(room.group); room.dispose(); return null; }
+      if (gone) { group.remove(room.group); if (undress) undress(); room.dispose(); return null; }
       rooms.set(name, R);
       room.group.visible = true; R.shown = true;
       pending.delete(name);
@@ -112,6 +118,7 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
     rooms.delete(R.name);
     group.remove(R.room.group);
     for (const p of R.plugs) { p.geometry.dispose(); p.material.dispose(); }
+    if (R.undress) R.undress();
     R.room.dispose();
   }
   // what the level hands on as lists: every room's that is up (the same lists, refilled: the player and the sprite keep them)
@@ -229,6 +236,16 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
     get room() { return current.room; },
     get name() { return current.name; },
     settled: async () => { while (pending.size) await Promise.allSettled([...pending.values()]); },
+    // a room's floor map changed by the page (water dug by hand: cave-dig.js): her level in it read off it again, over the
+    // columns that changed ([i0, i1, j0, j1]) where it can (cave-level.js' dug), else made anew
+    relevel(name, box = null) {
+      const R = rooms.get(name);
+      if (!R) return false;
+      if (!(box && R.level.dug && R.level.dug(box[0], box[1], box[2], box[3]))) R.level = createCaveLevel(R.room);
+      R.here = NaN;
+      refresh();
+      return true;
+    },
     setSprite(p, on = true) { light.setSprite(p, on); for (const R of rooms.values()) R.room.light.setSprite(p, on); },
     update(dt, cam, walker) {
       if (walker) {

@@ -54,6 +54,8 @@
 //     level.cameraReach(ox, oy, oz, dx, dy, dz, far)
 //                                    her camera (player-camera.js): how far it may go from (ox, oy, oz), over her shoulders,
 //                                    along (dx, dy, dz), up to far, and still be in the room's air. See HER CAMERA, below
+//     level.dug(i0, i1, j0, j1)      the floor map changed over those columns while she plays (water dug by hand: cave-dig.js):
+//                                    read again there (false: it cannot; make the level anew)
 //     level.colliders, cameraTrunks, crowns, spawn, radius, layers
 //   level.places                     where the page's buttons put her: [{ name, x, z, heading, y }], the first where she begins
 //   A collider is [x, z, r] or, standing only between two heights, [x, z, r, low, high] (player-moves.js): in a room of
@@ -100,12 +102,18 @@ export function createCaveLevel(hall) {
   const { nx, nz, x0, z0, cell } = M;
   const n = nx * nz, K = M.layers || 1, N = K * n;
   const fl = new Float32Array(N), ce = new Float32Array(N), ok = new Uint8Array(N);
-  for (let i = 0; i < N; i++) {
-    const f = M.fl[i], c = M.ce[i];
-    fl[i] = f === NONE ? NaN : f / 100;
-    ce[i] = c === NONE ? NaN : c / 100;
-    ok[i] = f !== NONE && ce[i] - fl[i] >= ROOM && M.paint[i * 4 + 3] < 200 ? 1 : 0;      // (255: a wall's foot, a rock, a way closed)
-  }
+  // (all that follows is read off the floor map over a box of columns: every column now; and again, while she plays, over
+  // the columns where water was dug by hand: level.dug, below)
+  const cols = (i0, i1, j0, j1, fn) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) fn(i, j, i * nz + j); };
+  const readSpans = (i0, i1, j0, j1) => cols(i0, i1, j0, j1, (i, j, k) => {
+    for (let q = k; q < N; q += n) {
+      const f = M.fl[q], c = M.ce[q];
+      fl[q] = f === NONE ? NaN : f / 100;
+      ce[q] = c === NONE ? NaN : c / 100;
+      ok[q] = f !== NONE && ce[q] - fl[q] >= ROOM && M.paint[q * 4 + 3] < 200 ? 1 : 0;      // (255: a wall's foot, a rock, a way closed)
+    }
+  });
+  readSpans(0, nx - 1, 0, nz - 1);
   // the height a thing is asked at when none is given: the one last asked (hers)
   let here = L.spawn && typeof L.spawn.y === 'number' ? L.spawn.y : Infinity;
   const at = (y) => (y === undefined || y !== y ? here : (here = y));
@@ -121,9 +129,13 @@ export function createCaveLevel(hall) {
   // the first, and what asked was left to see that it was not hers: a face with air under a bulge of it then read as no
   // face where she was over the bulge's foot; and a notch in a face was taken for its top, a top with no room: a wall)
   const usable = new Uint8Array(N), notch = new Uint8Array(N);
-  for (let i = 0; i < N; i++) usable[i] = fl[i] === fl[i] && (ce[i] - fl[i] >= ROOM || M.paint[i * 4 + 3] >= 200) ? 1 : 0;
-  if (K > 1) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    for (let q = i * nz + j; q < N && fl[q] === fl[q]; q += n) {
+  const readUsable = (i0, i1, j0, j1) => cols(i0, i1, j0, j1, (i, j, k) => {
+    for (let q = k; q < N; q += n) usable[q] = fl[q] === fl[q] && (ce[q] - fl[q] >= ROOM || M.paint[q * 4 + 3] >= 200) ? 1 : 0;
+  });
+  readUsable(0, nx - 1, 0, nz - 1);
+  const readNotch = (i0, i1, j0, j1) => K > 1 && cols(i0, i1, j0, j1, (i, j, k) => {
+    for (let q = k; q < N; q += n) notch[q] = 0;
+    for (let q = k; q < N && fl[q] === fl[q]; q += n) {
       if (usable[q] || (M.water && M.water[q] !== NONE)) continue;      // (water in it: a passage of water, as it was)
       let by = 0;
       for (let a = Math.max(0, i - 1); a <= Math.min(nx - 1, i + 1) && !by; a++) for (let b = Math.max(0, j - 1); b <= Math.min(nz - 1, j + 1) && !by; b++) {
@@ -131,7 +143,8 @@ export function createCaveLevel(hall) {
       }
       notch[q] = by ? 0 : 1;
     }
-  }
+  });
+  readNotch(0, nx - 1, 0, nz - 1);
   const topFrom = (q) => { for (; q < N; q += n) { if (fl[q] !== fl[q]) return -1; if (usable[q]) return q; } return -1; };
   const spanAt = K === 1
     ? (k) => (fl[k] === fl[k] ? k : -1)
@@ -158,10 +171,11 @@ export function createCaveLevel(hall) {
   // it is), and so does her camera. A bridge's deck and an arch are thicker, or have no rock beside the span under them; the
   // floor over a tunnel has no open air beside it; a low bridge has too little under it: roofs, as before
   const roofOf = ce.slice();
-  if (K > 1) {
-    const covers = (c, lo, hi) => { for (let q = c; q < N; q += n) { const f = fl[q]; if (f !== f) return false; if (usable[q] && f <= lo && ce[q] >= hi) return true; } return false; };
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const k = i * nz + j, own = [];
+  const covers = (c, lo, hi) => { for (let q = c; q < N; q += n) { const f = fl[q]; if (f !== f) return false; if (usable[q] && f <= lo && ce[q] >= hi) return true; } return false; };
+  const readRoofs = (i0, i1, j0, j1) => cols(i0, i1, j0, j1, (i, j, k) => {
+    for (let q = k; q < N; q += n) roofOf[q] = ce[q];
+    if (K > 1) {
+      const own = [];
       for (let q = k; q < N && fl[q] === fl[q]; q += n) if (usable[q]) own.push(q);
       for (let s = own.length - 2; s >= 0; s--) {                       // (from the top down: a lip over a lip)
         const q = own[s], u = own[s + 1], lo = ce[q], hi = fl[u], mid = (fl[q] + Math.min(ce[q], fl[q] + ROOM)) / 2;
@@ -176,7 +190,8 @@ export function createCaveLevel(hall) {
         if (open && rock) roofOf[q] = roofOf[u];
       }
     }
-  }
+  });
+  if (K > 1) readRoofs(0, nx - 1, 0, nz - 1);
   // a face this near the rock (two columns: 0.9 m) leads into it: no face of hers, a wall (a boulder's skirt, a wall's foot).
   // A room of several floors (since 29 Nov 2026, the guardians' gate: a bridge's piers under its arches, its parapets): rock
   // is also a column whose air at this height is all under it (the span found there has its roof below this floor: a
@@ -187,8 +202,9 @@ export function createCaveLevel(hall) {
   // she takes hold of is one she can climb to a top, player-moves.js, so a hollow beside it need not make it a wall; with
   // these, half the gorge's walls at the guardians' gate were walls)
   const near = new Uint8Array(N);
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    for (let q = i * nz + j; q < N; q += n) {
+  const readNear = (i0, i1, j0, j1) => cols(i0, i1, j0, j1, (i, j, k) => {
+    for (let q = k; q < N; q += n) near[q] = 0;
+    for (let q = k; q < N; q += n) {
       if (fl[q] !== fl[q]) break;
       let by = 0;
       for (let a = Math.max(0, i - 2); a <= Math.min(nx - 1, i + 2) && !by; a++) for (let b = Math.max(0, j - 2); b <= Math.min(nz - 1, j + 2); b++) {
@@ -197,12 +213,14 @@ export function createCaveLevel(hall) {
       }
       near[q] = by;
     }
-  }
+  });
+  readNear(0, nx - 1, 0, nz - 1);
   const BARE = M.bare || 'grass';       // what is underfoot where no paint lies (the kit's rooms: 'stone'; the first three rooms' floors are moss)
   const pools = (L.pools || (L.pool ? [L.pool] : [])).map((p) => ({ x: p.c[0], z: p.c[1], r2: (p.r + 2.0) * (p.r + 2.0), level: p.level }));
   // the kit's water: its surface over each span (NaN: none)
   let wl = null;
-  if (M.water) { wl = new Float32Array(N); for (let i = 0; i < N; i++) wl[i] = M.water[i] === NONE ? NaN : M.water[i] / 100; }
+  const readWater = (i0, i1, j0, j1) => wl && cols(i0, i1, j0, j1, (i, j, k) => { for (let q = k; q < N; q += n) wl[q] = M.water[q] === NONE ? NaN : M.water[q] / 100; });
+  if (M.water) { wl = new Float32Array(N); readWater(0, nx - 1, 0, nz - 1); }
 
   // the floor at a spot, from the four columns round it: those in the rock left out (the rest weighed as they are near)
   // (none of them in the air: `none`)
@@ -351,10 +369,14 @@ export function createCaveLevel(hall) {
   };
 
   // ---- her camera's picture of the room: level slices, each made when the camera first comes to its height
-  let low = Infinity, high = -Infinity;
-  for (let i = 0; i < N; i++) if (fl[i] === fl[i]) { if (fl[i] < low) low = fl[i]; if (ce[i] > high) high = ce[i]; }
-  if (!(high > low)) { low = 0; high = 1; }
-  const slicesN = Math.ceil((high - low) / CAM_H) + 2, slices = new Array(slicesN).fill(null);
+  let low = Infinity, high = -Infinity, slicesN = 0, slices = [];
+  const reframe = () => {                       // (all its slices let go: each made again when the camera next comes to it)
+    low = Infinity; high = -Infinity;
+    for (let i = 0; i < N; i++) if (fl[i] === fl[i]) { if (fl[i] < low) low = fl[i]; if (ce[i] > high) high = ce[i]; }
+    if (!(high > low)) { low = 0; high = 1; }
+    slicesN = Math.ceil((high - low) / CAM_H) + 2; slices = new Array(slicesN).fill(null);
+  };
+  reframe();
   const dA = new Uint16Array(n), dB = new Uint16Array(n), solid = new Uint8Array(n);
   // how far each column is from the nearest one at 0 (two sweeps: 3 to the next column, 4 askew; the rest begin at FAR)
   const spread = (d) => {
@@ -437,8 +459,22 @@ export function createCaveLevel(hall) {
   const colliders = hall.colliders.slice();
   for (const g of L.gates || []) colliders.push(g.slice());            // (the crystals across the ways in and on)
 
+  // ---- WATER DUG BY HAND (since 30 Nov 2026, cave-dig.js: the room's floor map changed while she plays): the columns i0..i1,
+  // j0..j1 read again, and as far round them as what is read off a column looks (a notch and a lip, a column; a wall's foot,
+  // two more of what those read), her camera's slices let go. The same as the level made anew from the changed map (checked:
+  // tools/check-cave-level.mjs), in a few thousandths of a second where that is a tenth. false: it cannot (water where the room
+  // had none when it was made): make it anew
+  const dug = (i0, i1, j0, j1) => {
+    if (!wl && M.water) return false;
+    const box = (m) => [Math.max(0, i0 - m), Math.min(nx - 1, i1 + m), Math.max(0, j0 - m), Math.min(nz - 1, j1 + m)];
+    readSpans(...box(0)); readUsable(...box(0)); readWater(...box(0));
+    readNotch(...box(1)); readRoofs(...box(1)); readNear(...box(3));
+    reframe();
+    return true;
+  };
+
   return {
-    heightAt, standAt, footing, waterDepthAt, ceilAt, surfaceAt, confine, cameraReach,
+    heightAt, standAt, footing, waterDepthAt, ceilAt, surfaceAt, confine, cameraReach, dug,
     colliders, cameraTrunks: hall.trunks, crowns: hall.crowns,
     spawn: { x: L.spawn.x, z: L.spawn.z, yaw: L.spawn.yaw, y: L.spawn.y },
     radius: 1e4,
