@@ -9,8 +9,8 @@
 //   4. The kit's rooms (tools/make-cave-room.py): every place of a room stands on ground at its own height, every way of
 //      stone in its description is walked from end to end with her feet on its line, her camera at every place's height;
 //      every piece of its land and every waterway does what its kind promises (PIECES, below: a new kind gets its line
-//      there), and so do an arcade and a statue (STONES: a gate's bay is walked through, a bridge's bays are open
-//      under it, a statue is a wall to her), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
+//      there), and so do an arcade, a statue and a round (STONES: a gate's bay is walked through, a bridge's bays are open
+//      under it, a statue is a wall to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
 //      her steps, and every thing painted by hand lies on top where it was drawn (and sounds as its kind does); its
 //      grass: every tuft stands on a floor, on ground that grows grass, out of the water and off laid stone, about as
 //      thick as the tool means it to.
@@ -268,7 +268,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2', 'meadow', 'gate', 'court'];
+const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -308,6 +308,27 @@ const STONES = {
     // (a wall of niches only, a blind arcade or a great front whose door is shut: nothing of it is walked)
     if (!gates && !open && !shut && niches) return [true, `${niches} niche${niches === 1 ? '' : 's'}, none walked: a blind wall`];
     return [shut === 0 && gates + open > 0, `${gates} gate${gates === 1 ? '' : 's'} walked into, ${open} bay${open === 1 ? '' : 's'} open under it${first ? '; not: ' + first : ''}`];
+  },
+  // a round flight, a kerb, a basin (its faces laid crisp): she stands on every tread of it at its own height, round it
+  // (a round under a metre across is a stand for a candle: not walked)
+  round: (s, L) => {
+    const rings = s.rings.map((q) => [q[0], q[1], q[2] || 0]);
+    if (Math.max(...rings.map((q) => q[0])) < 1) return [true, 'a stand, not walked'];
+    const top = (r) => Math.max(s.from, ...rings.filter((q) => q[2] <= r && r <= q[0]).map((q) => q[1]));
+    const brk = [...new Set([0, ...rings.map((q) => q[0]), ...rings.map((q) => q[2])])].sort((a, b) => a - b);
+    let n = 0, off = 0, worst = 0, treads = 0;
+    for (let i = 0; i + 1 < brk.length; i++) {
+      const r = (brk[i] + brk[i + 1]) / 2, t = top(r);
+      if (t <= s.from + 1e-6 || brk[i + 1] - brk[i] < 0.3) continue;
+      if (brk[i + 1] - brk[i] < 0.8 && (brk[i] === 0 || top(brk[i] - 1e-4) < t) && top(brk[i + 1] + 1e-4) < t) continue;      // (a kerb's or a rim's top, falling away both sides: stepped over, not walked)
+      treads++;
+      for (let k = 0; k < 8; k++) {
+        const a = (k + 0.5) * Math.PI / 4, x = s.at[0] + r * Math.cos(a), z = s.at[1] + r * Math.sin(a), h = L.standAt(x, z, t + 0.3);
+        n++; worst = Math.max(worst, Math.abs(h - t));
+        if (L.footing(x, z, t + 0.3) === 'wall' || Math.abs(h - t) > 0.15) off++;
+      }
+    }
+    return [n > 0 && off === 0, `${treads} tread${treads === 1 ? '' : 's'}, ${n} spots round them, her feet within ${worst.toFixed(2)} m of their tops`];
   },
   // a giant statue: a wall to her (nowhere on it to stand, no face of it to climb)
   statue: (s, L) => {
@@ -398,7 +419,10 @@ const PIECES = {
     // ended in a pool at the pool's own level: one water with it, no sill of ground between them (from its end to the pool's
     // spot the water nowhere under 0.1 m deep; a sill only a few cm under the water is drawn as two shores, two waters)
     let joined = 0, sills = 0, least = 9;
-    for (const end of [s.path[0], s.path[s.path.length - 1]]) {
+    const p0 = s.path, nP = p0.length;
+    // (an end that is a fall's, its lip pouring over a rim or its foot landing in a pool, is not a stream ended in a pool: a
+    // fall's foot is held to its water above, as `missed`)
+    for (const end of [p0[0], p0[nP - 1]].filter((e, k) => worn || !(k === 0 ? falls(p0[0], p0[1]) : falls(p0[nP - 2], p0[nP - 1])))) {
       for (const p of ((D && D.waterways) || []).map((w) => w.pool).filter(Boolean)) {
         const run = Math.hypot(p.at[0] - end[0], p.at[1] - end[2]);
         if (Math.abs(end[1] - p.level) > 0.15 || run > 16 || !(L.waterDepthAt(end[0], end[2], p.level) > 0)) continue;
@@ -411,7 +435,7 @@ const PIECES = {
     const narrow = widths.length ? Math.min(...widths) : 0, broad = widths.length ? Math.max(...widths) : 0;
     const shaped = !worn || (broad >= 1.5 * narrow && narrow > 0 && long >= 1.03 * straight);
     const wornWords = worn ? `; worn: its water ${narrow.toFixed(1)} to ${broad.toFixed(1)} m wide, its line ${(long / Math.max(straight, 1e-6)).toFixed(2)} times the straight way, ${made.rapids.length} rapid${made.rapids.length === 1 ? '' : 's'}${shaped ? '' : ' (a ruled canal still: NOT as worn water lies)'}` : '';
-    return [n > 0 && dry === 0 && off === 0 && missed === 0 && sills === 0 && shaped, `water all along its line (${n} spots, up to ${most.toFixed(2)} m deep, its surface on the line)${wornWords}${fell ? `, ${fell} fall${fell > 1 ? 's' : ''} landing on water` : ''}${joined && !sills ? `, one water with ${joined === 1 ? 'the pool it ends in' : `the ${joined} pools it ends in`} (${least.toFixed(2)} m deep at the shallowest between)` : ''}${dry ? `; ${dry} spots dry` : ''}${off ? `; ${off} off its line` : ''}${missed ? `; ${missed} falls landing on no water` : ''}${sills ? `; a sill of ground between it and ${sills === 1 ? 'a pool' : `${sills} pools`} it ends in (${least.toFixed(2)} m under the water at the shallowest: two shores drawn, two waters)` : ''}`];
+    return [(n > 0 || fell > 0) && dry === 0 && off === 0 && missed === 0 && sills === 0 && shaped, `water all along its line (${n} spots, up to ${most.toFixed(2)} m deep, its surface on the line)${wornWords}${fell ? `, ${fell} fall${fell > 1 ? 's' : ''} landing on water` : ''}${joined && !sills ? `, one water with ${joined === 1 ? 'the pool it ends in' : `the ${joined} pools it ends in`} (${least.toFixed(2)} m deep at the shallowest between)` : ''}${dry ? `; ${dry} spots dry` : ''}${off ? `; ${off} off its line` : ''}${missed ? `; ${missed} falls landing on no water` : ''}${sills ? `; a sill of ground between it and ${sills === 1 ? 'a pool' : `${sills} pools`} it ends in (${least.toFixed(2)} m under the water at the shallowest: two shores drawn, two waters)` : ''}`];
   },
   heights: (s, L) => {
     const lo = s.low || 0, hi = s.high === undefined ? 1 : s.high; let most = -9, least = 9;
