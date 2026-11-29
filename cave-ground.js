@@ -1,7 +1,7 @@
 /* ==========================================================================
    cave-ground.js  —  the ground of a room of the caves' kit: its rock, its laid stone, and what lies on its floors
 
-     const ground = await createCaveGround({ floor, scale, sprite, look })
+     const ground = await createCaveGround({ floor, scale, sprite, look, haze })
        floor    the room's floor map (cave-level.js' header: spans; fl in cm) with what lies on it: `kinds` (the kinds of
                 ground this room has, as tools/make-cave-room.py baked them from its GROUNDS: name, picture, tile, tint,
                 grey, ragged, grows, mean, at), `paint` and, with more than three kinds, `paint2` (how much of each kind
@@ -10,6 +10,7 @@
        sprite   { uSprPos, uSprCol }: the one light that moves (cave-light.js' uniforms, shared)
        look     the room's own colours (GROUND_LOOK, below; a room's description may change any of them, and may give a
                 kind of ground its own tint by the kind's name: "moss": [r, g, b])
+       haze     the mist in the rock's clefts (cave-haze.js; null: none): the rock is drawn seen through it
      new THREE.Mesh(geometry, ground.material)
        geometry: position, normal, aLight (rgb: the light baked on it; a: a step's own tone, 0.5 none),
                  aInfo (r: laid stone or rock: a ramp across the laid stone's edge, 0.5 at the edge itself; g: how open to
@@ -31,8 +32,10 @@
      steps          the bake's real steps (a way with "steps"): each its own worn stone, a little lighter or darker than
                     the next, dark at its back under the step above, a light line along its edge
      the light      baked (the lamps with their shadows, the dark's own); the sprite's; a faint edge where the rock turns
-                    away from the eye; the dark of the cave far off
-   The water is cave-water.js', the grass cave-grass.js'; the mist and the things in a room are other files' (to come).
+                    away from the eye; the dark of the cave far off; the mist in a room's clefts (cave-haze.js), the
+                    rock seen through it
+   The water is cave-water.js', the grass cave-grass.js', a fall's spray cave-mist.js'; the things in a room are other
+   files' (to come).
 
    A KIND OF GROUND is not written here: the shader is made for the kinds the room's bake lists, so a new kind is a line
    in the tool's GROUNDS and a picture in assets/ground/ (a room may have seven at once: three in `paint`'s r, g, b, four
@@ -55,6 +58,7 @@
    the sheet whose floor is at its own height.
    ========================================================================== */
 import * as THREE from 'three';
+import { HAZE_VS, HAZE_FS } from './cave-haze.js';
 
 export const GROUND_LOOK = {
   fog: '#0a1420', fogDensity: 0.018, rim: '#2b4d68',
@@ -174,24 +178,25 @@ function sheetsOf(floor) {
   return { H, P, P2, W, K, sheetOf };
 }
 
-const VS = /* glsl */`
+const vertexFor = (haze) => /* glsl */`
 attribute vec4 aLight;
 attribute vec4 aInfo;
 uniform float uScale;
 varying vec3 vW, vN, vL;
 varying vec4 vI;
-varying float vD, vTone;
+varying float vD, vTone;${haze ? HAZE_VS : ''}
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
   vL = aLight.rgb * uScale; vTone = 0.75 + 0.5 * aLight.a; vI = aInfo;
   vec4 mv = viewMatrix * w;
-  vD = length(mv.xyz);
+  vD = length(mv.xyz);${haze ? `
+  vHaze = hazeAlong(cameraPosition, (w.xyz - cameraPosition) / max(vD, 1e-3), vD);` : ''}
   gl_Position = projectionMatrix * mv;
 }`;
 
 // the fragment shader for a room's kinds of ground: each laid over the ones before it, where its byte of the paint says
-const fragmentFor = (kinds) => {
+const fragmentFor = (kinds, haze) => {
   const lay = kinds.map((k, i) => `
         a = ${READ.shows(k)} * onFloor;      // ${k.name}
         if (a > 0.0) ground = mix(ground, ${READ.colour(k, i)}, a);`).join('');
@@ -206,7 +211,7 @@ uniform vec4 uSprPos;
 uniform vec3 uSprCol;
 varying vec3 vW, vN, vL;
 varying vec4 vI;
-varying float vD, vTone;
+varying float vD, vTone;${haze ? HAZE_FS : ''}
 void main() {
   vec3 n = normalize(vN);
   float built = smoothstep(0.47, 0.53, vI.r);      // (laid stone's edge against the rock: sharp, where it was drawn)
@@ -271,12 +276,13 @@ void main() {
   vec3 col = alb * L;
   vec3 vdir = normalize(cameraPosition - vW);
   col += uRim * pow(1.0 - max(dot(n, vdir), 0.0), 3.0) * (0.35 + 0.65 * vI.g) * (1.0 - 0.85 * up);
-  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));
+  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));${haze ? `
+  col = hazeOver(col, vW, L);` : ''}
   gl_FragColor = vec4(col, 1.0);
 }`;
 };
 
-export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null } = {}) {
+export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null } = {}) {
   look = { ...GROUND_LOOK, ...(look || {}) };
   const kinds = floor.kinds || [];
   // every picture once, though two kinds (or a kind and the laid stone) may share one
@@ -311,8 +317,9 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     uFogCol: { value: fogCol }, uFogD: { value: look.fogDensity }, uRim: { value: hex3(look.rim) },
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) },
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
+    ...(haze ? haze.uniforms : {}),                      // (the mist's own: shared, moved by haze.update)
   };
-  const material = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fragmentFor(kinds), uniforms, defines: { SHEETS: K } });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze), uniforms, defines: { SHEETS: K } });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   return {
     material, uniforms, fogColor: fogCol, sheets: K, kinds: kinds.map((k) => k.name),
