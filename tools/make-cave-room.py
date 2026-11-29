@@ -416,10 +416,11 @@ def hills_of(wide):
 GROUNDS = {                   # what may lie on a natural floor, in the order it is laid (a later one lies over an earlier). Add one
     # here, with its picture, and every room may ask for it. picture: in assets/ground/; tile: metres a repeat; tint: its
     # colour under the cave's light (a word: the room's look of that name); grey: the picture is read for its light and
-    # dark only (divided by this, its mean); ragged: how far its edge follows the stone under it; step: what her steps
-    # sound like on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none)
+    # dark only (divided by this, its mean); norm: read in its own colour, divided by this (its mean light), so its tint
+    # alone says how light it lies; ragged: how far its edge follows the stone under it; step: what her steps sound like
+    # on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none)
     'gravel': dict(picture='cave-gravel-paint.webp', tile=3.2,  tint=[0.9, 0.92, 0.98],    ragged=0.3,  step='earth'),
-    'paving': dict(picture='boss-slabs-paint.webp',  tile=2.38, tint='built', grey=0.187,  ragged=0.12, step='stone'),
+    'paving': dict(picture='cave-rock-floor.webp',   tile=3.2,  tint='built', norm=0.3923, ragged=0.12, step='stone'),      # (the ways: worn rock, the texture the user sent, as it is: tools/make-cave-rock-floor.py; cave-ground.js' WALK, the tops of laid stone, the same: keep the two alike)
     'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
     'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
     'turf':   dict(picture='cave-turf-paint.webp',   tile=3.6,  tint=[0.86, 0.9, 0.86],    ragged=0.35, step='grass', grows=1.0),
@@ -1673,7 +1674,7 @@ def grove_ground(f):
 def ruins_ground(f):
     return {
         'gravel': np.clip(np.maximum(np.maximum(0.05 - f['patch'] * 2.2, f['foot'] * 1.2 - 0.35), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1),      # rubble: where the paving is gone, and fallen at the walls' feet
-        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # old slabs, in broken stretches
+        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # the old way's worn rock, in broken stretches
         'moss': np.clip((f['lum'] - 0.5) * 3.0 + f['rag'] * 0.25 + f['damp'] * 0.7, 0, 1),                                   # right under a lamp, and on a water's banks
         'sand': f['shore'],
     }
@@ -1779,7 +1780,7 @@ if len(pts):
         g = GROUNDS[name]
         (paint if ch < 3 else paint2)[where, ch if ch < 3 else ch - 3] = np.clip(amt[name], 0, 1) * 255      # (under laid stone too: not drawn there, but read smooth beside it the ground runs up to the stone's very edge)
         mean = np.asarray(Image.open(os.path.join(ROOT, 'assets', 'ground', g['picture'])).convert('RGB'), np.float32).reshape(-1, 3).mean(0) / 255
-        KINDS.append({'name': name, 'picture': g['picture'], 'tile': g['tile'], 'tint': g['tint'], **({'grey': g['grey']} if 'grey' in g else {}),
+        KINDS.append({'name': name, 'picture': g['picture'], 'tile': g['tile'], 'tint': g['tint'], **({'grey': g['grey']} if 'grey' in g else {}), **({'norm': g['norm']} if 'norm' in g else {}),
                       'ragged': g['ragged'], 'step': g['step'], **({'grows': g['grows']} if g.get('grows') else {}),
                       'mean': [round(float(v), 4) for v in mean], 'at': ch})
         on = (amt[name] > 0.5) & ~slab
