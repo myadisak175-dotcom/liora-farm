@@ -196,7 +196,8 @@ const FOOT = [[1.25, 0.08], [-1.25, 0.08]], ANKLE = 0.32, STRAY = 0.5, WALK = 1.
 // its walk: a stride (both feet, one after the other) of STRIDE m: its left foot goes at 0, its right at half way, each in
 // the air SWING of the stride, lifted LIFT m at the most, set down AHEAD of the stride a little in front of its hip;
 // the body's sway is put a little ahead of the feet (LEAD of the stride), as its springs lag it
-const STRIDE = 2.8, SWING = 0.42, LIFT = 0.42, AHEAD = 0.29, LEAD = 0.04;
+const STRIDE = 2.8, SWING = 0.42, LIFT = 0.42, AHEAD = 0.29, LEAD = 0.04, FIRST = 0.7, PRE = 0.5 * 2.0 * FIRST * FIRST;
+const NARROW = 1.05;                                                  // (walking, its feet a little closer in under its hips than standing)
 // its leap: of the time in the air, the way up takes this share (the way down is quicker: it comes down hard)
 const UP = 0.62;
 
@@ -272,7 +273,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     core: new THREE.Vector3(), coreShow: 0, eyes: [{ at: new THREE.Vector3(), size: 0.2 }, { at: new THREE.Vector3(), size: 0.2 }], eyeOpen: 1,
     contacts: [0, 1, 2, 3, 4].map(() => ({ x: 0, z: 0, r: 1, k: 0 })),
     focus: new THREE.Vector3(0, 3.1, 0), onEvent: null,
-    reach: 0,                                                         // (how far its legs fell short of its feet this frame, m: for tests)
+    reach: 0, slide: 0,                                               // (how far its legs fell short of a foot in the air, how far a planted foot slid after its leg, this frame, m: for tests)
   };
   let clock = rnd() * 10, move = null, keys = null, hits = [], hitDone = [], leap = null, spinDone = 0, spinSpan = null, trailT = 0;
   const look = new THREE.Vector3(0, 1.5, 12);
@@ -338,6 +339,17 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       const a = len(sub(piv[t + 1], piv[t])), b = len(sub(piv[t + 2], piv[t + 1]));
       let dv = sub(foot, hipW), dd = len(dv);
       const dn = scale(dv, 1 / (dd || 1));
+      if (dd > a + b - 0.01 && feetMode !== 'air' && f.t < 0) {
+        // (a planted foot its leg cannot reach: drawn along the ground toward it, as far as it must; a slide is less seen
+        // than a foot in the air)
+        const gx = hipW[0] - foot[0], gz = hipW[2] - foot[2], gl = Math.hypot(gx, gz) || 1, R = a + b - 0.02;
+        const hy = hipW[1] - foot[1], flat = Math.sqrt(Math.max(0, R * R - hy * hy)), go = Math.max(0, gl - flat);
+        form.slide = Math.max(form.slide, go);
+        f.x += gx / gl * go; f.z += gz / gl * go;
+        foot = [f.x, heightAt(f.x, f.z) + ANKLE, f.z];
+        dv = sub(foot, hipW); dd = len(dv);
+        dn[0] = dv[0] / dd; dn[1] = dv[1] / dd; dn[2] = dv[2] / dd;
+      }
       if (dd > a + b - 0.01) { form.reach = Math.max(form.reach, dd - (a + b - 0.01)); dd = a + b - 0.01; foot = add(hipW, scale(dn, dd)); }      // (stretched: the foot comes up)
       if (dd < Math.abs(a - b) + 0.05) dd = Math.abs(a - b) + 0.05;
       const x = (a * a - b * b + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, a * a - x * x));
@@ -392,15 +404,27 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       }
     }
     if (gaitOn) {
+      const stride = (f, dur) => {
+        const sp = Math.hypot(vx, vz), ux = vx / (sp || 1), uz = vz / (sp || 1), ahead = AHEAD * STRIDE * clamp(sp / WALK, 0.35, 1);
+        const yaw = wrap(heading.yaw + heading.w * dur);
+        place(home, NARROW * Math.sign(FOOT[f.i][0]), 0, FOOT[f.i][1], at0.x + vx * dur, at0.z + vz * dur, yaw);
+        sendFoot(f, home[0] + ux * ahead, home[2] + uz * ahead, yaw, dur, LIFT);
+      };
       for (const f of feet) {
         const go = f.i === 0 ? 0 : 0.5;
         const crossed = go === 0 ? gait < gaitWas : gaitWas < go && gait >= go;
         if (!crossed || f.t >= 0) continue;
-        const sp = Math.hypot(vx, vz), dur = clamp(SWING * STRIDE / Math.max(sp, 1.0), 0.5, 0.85);
-        const ux = vx / (sp || 1), uz = vz / (sp || 1), ahead = AHEAD * STRIDE * clamp(sp / WALK, 0.35, 1);
-        const yaw = wrap(heading.yaw + heading.w * dur);
-        place(home, FOOT[f.i][0], 0, FOOT[f.i][1], at0.x + vx * dur, at0.z + vz * dur, yaw);
-        sendFoot(f, home[0] + ux * ahead, home[2] + uz * ahead, yaw, dur, LIFT);
+        stride(f, clamp(SWING * STRIDE / Math.max(Math.hypot(vx, vz), 1.0), 0.5, 0.85));
+      }
+      // (a foot left too far from its place by a turn or a push goes early, if the other is down: it comes down when its
+      // turn would have brought it down, so the stride keeps its time)
+      for (const f of feet) {
+        if (f.t >= 0 || feet[1 - f.i].t >= 0) continue;
+        place(home, NARROW * Math.sign(FOOT[f.i][0]), 0, FOOT[f.i][1], at0.x, at0.z, heading.yaw);
+        if (Math.hypot(f.x - home[0], f.z - home[2]) <= 1.05) continue;
+        const left = (((f.i === 0 ? 0 : 0.5) + SWING - gait) % 1 + 1) % 1;
+        stride(f, clamp(left * STRIDE / Math.max(Math.hypot(vx, vz), 1.0), 0.45, 1.0));
+        break;
       }
       return;
     }
@@ -432,7 +456,9 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     if (!keys) {
       if (!walking && dist > FAR) walking = true;
       if (walking && dist < NEAR) walking = false;
-      speed += clamp((walking ? WALK : 0) - speed, -2.5 * dt, 2.0 * dt);
+      // (facing well away from her, it turns where it stands first, and walks once it is round)
+      const off = Math.abs(wrap(want - heading.yaw)), goTo = walking ? WALK * (1 - smooth(0.25, 0.55, off)) : 0;
+      speed += clamp(goTo - speed, -2.5 * dt, 2.0 * dt);
       heading.toward(want, dt, walking ? 0.9 : 0.75);
     } else {
       speed += clamp(0 - speed, -3 * dt, 3 * dt);
@@ -448,7 +474,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     }
     // its leap: it lands where she stood as it jumped (a little short of her, so its fists come down on her)
     if (key && key.leap && !leap) {
-      const d = clamp(dist - 2.6, 3, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);
+      const d = clamp(dist - 2.6, 0, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);      // (right by her: straight up, and down on her)
       leap = { t0: key.at, t1: key.leap.to, x0: at0.x, z0: at0.z, x1: at0.x + ux * d, z1: at0.z + uz * d, h: key.leap.height };
       heading.set(want);
     }
@@ -476,9 +502,19 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     let gaitWas = gait;
     const goes = !keys && speed > 0.25;
     if (goes && !gaitOn) {
+      // its first step a long one, straight away, set down where it would be in its stride as its body gathers speed
+      // (2 m/s² for FIRST s: PRE m); the stride then taken up from there, so its other foot goes once its body has gone
+      // some way past it, as in its stride
       gaitOn = true;
       const ahead = ft => (ft.x - at0.x) * fx + (ft.z - at0.z) * fz;
-      gait = gaitWas = ahead(feet[0]) <= ahead(feet[1]) ? 0.999 : 0.499;
+      const first = ahead(feet[0]) <= ahead(feet[1]) ? feet[0] : feet[1];
+      gait = gaitWas = ((first.i === 0 ? 0 : 0.5) + SWING - PRE / STRIDE + 1) % 1;
+      if (first.t < 0) {
+        // (set down the way it will be going as it comes down: still turning a little toward her)
+        const yg = wrap(heading.yaw + clamp(wrap(want - heading.yaw), -0.5, 0.5)), gx = Math.sin(yg), gz = Math.cos(yg);
+        place(home, NARROW * Math.sign(FOOT[first.i][0]), 0, FOOT[first.i][1], at0.x + gx * PRE, at0.z + gz * PRE, yg);
+        sendFoot(first, home[0] + gx * AHEAD * STRIDE, home[2] + gz * AHEAD * STRIDE, yg, FIRST, LIFT);
+      }
     } else if (!goes) gaitOn = false;
     if (gaitOn) gait = (gait + speed * dt / STRIDE) % 1;
     walkW += ((gaitOn ? smooth(0.1, 0.9, speed / WALK) : 0) - walkW) * Math.min(1, dt * 6);
@@ -489,8 +525,8 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     const w = walkW, s0 = 1 - w;
     const idle = {
       // its hips over the foot it stands on, high and low with its steps, a little forward; turned with the leg that swings
-      rx: 0.16 * sway * s0 - 0.16 * sg * w, ry: BASE.ry - 0.15 * bob * s0 + (0.04 * high - 0.07) * w, rz: 0.04 * Math.sin(ph / 2 + 1.2) * s0 + 0.06 * w,
-      ryaw: 0.07 * Math.sin(ph / 2 + 0.6) * s0 + 0.09 * cg * w, rpitch: BASE.rpitch + 0.04 * bob * s0 + 0.07 * w, rroll: -0.045 * sway * s0 + 0.05 * sg * w,
+      rx: 0.16 * sway * s0 - 0.24 * sg * w, ry: BASE.ry - 0.15 * bob * s0 + (0.07 * high - 0.12) * w, rz: 0.04 * Math.sin(ph / 2 + 1.2) * s0 + 0.06 * w,
+      ryaw: 0.07 * Math.sin(ph / 2 + 0.6) * s0 + 0.1 * cg * w, rpitch: BASE.rpitch + 0.04 * bob * s0 + 0.07 * w, rroll: -0.045 * sway * s0 + 0.08 * sg * w,
       sp: BASE.sp + 0.03 * bob * s0, sy: -0.05 * Math.sin(ph / 2 + 0.3) * s0, sr: 0.03 * sway * s0 - 0.03 * sg * w,
       // its shoulders turned against its hips, its chest nodding with its steps
       cp: BASE.cp + 0.04 * Math.sin(ph + 0.5) * s0 + 0.03 * high * w, cy: -0.1 * Math.sin(ph / 2 + 0.4) * s0 - 0.13 * cg * w, cr: 0.05 * Math.sin(ph / 2 + 1.0) * s0 - 0.04 * sg * w,
@@ -525,7 +561,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     const n = Math.max(1, Math.ceil(dt / SUB)), h = dt / n;
     for (let i = 0; i < n; i++) for (const kk in ch) ch[kk].step(h);
     stepFeet(dt, vx, vz, dyaw, gaitWas);
-    form.reach = 0;
+    form.reach = 0; form.slide = 0;
     pose();
     form.grip = key && key.pull && key.pull.arm > 2 ? 1.7 : 1;
     form.puff = 0.05 * Math.sin(TAU * 0.27 * clock) + (glare ? 0.07 * smooth(0.45, 0.9, form.time) : 0) + (move === 'blow' && form.time < 0.62 ? 0.06 * smooth(0, 0.5, form.time) : 0);
