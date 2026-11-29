@@ -4,6 +4,9 @@
      const map = await createGameMap({ url: level.map, player, places, overlay: level.mapOverlay });      // places: teleportPlaces(level)
      every frame: map.update()
      map.hidden = true      put away, and back (false)
+     tools: [button, ...]   (optional) the page's own lesser switches, shown in the whole map's top bar beside its title
+                            (since 29 Nov 2026: the cave room's sprite light and its landscape button, off the screen's
+                            edge: "ซ่อนปุ่มรกๆ ข้างๆ ออกหน่อยค่ะ เอาลงแผนที่"). A button with the class "on" is shown lit
 
    One job: show where she is on a picture of the land, and take her to a place she picks on it.
    The picture is painted from the level's own plan (tools/make-hill-village-map.py); its .json says which part of the
@@ -38,7 +41,10 @@ const CSS = `
 #gmFull .pin.on { background:#ffb347; border-color:#fff; transform:scale(1.25); z-index:2; }
 #gmFull .who { position:absolute; left:0; top:0; width:0; height:0; pointer-events:none; z-index:3; }
 #gmFull .who .fan, #gmFull .who .me { left:0; top:0; }
-#gmFull .bar { position:absolute; left:max(10px,env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); display:flex; gap:8px; align-items:center; }
+#gmFull .bar { position:absolute; left:max(10px,env(safe-area-inset-left)); top:calc(8px + env(safe-area-inset-top)); display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  max-width:calc(100% - 76px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+#gmFull .bar button.opt { padding:8px 13px; border-radius:999px; border:0; background:#fffdf2f2; color:#16324a; font:700 13px system-ui; box-shadow:0 2px 8px #0004; touch-action:manipulation; }
+#gmFull .bar button.opt.on { background:#ffe7a6f7; }
 #gmFull .title { padding:8px 14px; border-radius:999px; background:#fffdf2f2; font-weight:700; box-shadow:0 2px 8px #0004; }
 #gmFull button.tool { width:40px; height:40px; border-radius:50%; border:0; background:#fffdf2f2; color:#16324a; font:700 18px system-ui; box-shadow:0 2px 8px #0004; touch-action:manipulation; }
 #gmFull .close { position:absolute; right:max(10px,env(safe-area-inset-right)); top:calc(8px + env(safe-area-inset-top)); }
@@ -56,7 +62,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 // overlay (optional): something the level draws onto the picture once, as it loads (the curse's pools: drought.js), called
 // with a canvas's 2d context, at (x, z) -> [px, py], and the picture's pixels to a metre
-export async function createGameMap({ url, player, places = [], onGo = null, overlay = null } = {}) {
+export async function createGameMap({ url, player, places = [], onGo = null, overlay = null, tools = [] } = {}) {
   const info = await (await fetch(url)).json();
   let src = new URL(info.file, new URL(url, location.href)).href;
   const ppm = info.width / (info.x1 - info.x0);                           // the picture's pixels to a metre
@@ -86,6 +92,7 @@ export async function createGameMap({ url, player, places = [], onGo = null, ove
   const pins = el('div', 'pins'), who = el('div', 'who'), fan = el('div', 'fan'), me = el('div', 'me');
   who.append(fan, me);
   const bar = el('div', 'bar'); bar.append(el('div', 'title', '🗺 แผนที่'));
+  for (const b of tools) { b.classList.add('opt'); bar.append(b); }       // (the page's own switches: moved here from wherever they were)
   const shut = el('button', 'tool close', '✕'), zoom = el('div', 'zoom'), plus = el('button', 'tool', '+'), minus = el('button', 'tool', '−'), home = el('button', 'tool', '◎');
   zoom.append(home, plus, minus);
   const card = el('div', 'card'), cardName = el('b'), go = el('button', '', 'ไปที่นี่');
