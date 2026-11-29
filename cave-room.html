@@ -40,6 +40,10 @@
   may turn the screen only while it is full screen: screen.orientation.lock, Android); ↕ แนวตั้ง turns it upright again, and
   out of full screen it is let go. An iPhone lets no page turn its screen: there it says how to turn it by hand (rotation
   lock off in the Control Centre, the phone turned); the page fits itself to either way.
+  HER SHADOW (29 Nov 2026, "ขอ เงาตัวละคร ค่ะ"; asked, she chose her own outline thrown along the light, as in the hill
+  village): the game's own (character-shadow.js), in a room lit by a sky only: along the room's strongest sky, so it lies
+  the way the stones' and the arches' shadows lie; fading where that sky does not reach her (in an arch's shade); as deep
+  and as cool as the room's own shade; across the tops of the grass and the flowers too (cave-hero-shadow.js).
   ?sound=0: no sound.
 -->
 <style>
@@ -222,7 +226,8 @@
   "./cave-grass.js": "./cave-grass.js?v=3",
   "./cave-flowers.js": "./cave-flowers.js?v=1",
   "./cave-mist.js": "./cave-mist.js?v=1",
-  "./cave-haze.js": "./cave-haze.js?v=2"
+  "./cave-haze.js": "./cave-haze.js?v=2",
+  "./cave-hero-shadow.js": "./cave-hero-shadow.js?v=1"
 } }
 </script>
 </head>
@@ -249,6 +254,7 @@ import { createStepSounds } from './step-sounds.js';
 import { createSpriteCompanion } from './sprite-companion.js';
 import { updateAnimals } from './stylized-animals.js';
 import { createGameMap } from './game-map.js';
+import { createCaveHeroShadow } from './cave-hero-shadow.js';
 
 const Q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
@@ -273,12 +279,14 @@ const noCave = (root) => root.traverse((o) => { for (const m of [].concat(o.mate
 // (cave-world.js), and the level she plays in it
 let listPlaces = () => {};
 let mapRoom = () => {};                                      // (the room's map: once she is up, below)
+let shadowRoom = () => {};                                   // (her shadow: once she is up, below)
 scene.background = new THREE.Color();
 const showRoom = (room) => {
   scene.background.setRGB(room.fogColor.x, room.fogColor.y, room.fogColor.z);
   document.getElementById('title').textContent = room.layout.title || room.name;
   document.title = room.layout.title || room.name;
   mapRoom(room.name);
+  shadowRoom(room);
 };
 const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => listPlaces() });
 scene.add(world.group);
@@ -321,6 +329,15 @@ halo.material.userData.noCave = true;
 halo.scale.setScalar(1.7); halo.renderOrder = 6;
 scene.add(halo);
 let lampOn = true;
+
+// ---- her shadow (the user: "ขอ เงาตัวละคร ค่ะ"): the game's own (character-shadow.js), thrown along the room's sky,
+// as strong as the sky reaching her feet, as deep as the room's own shade; the grass and the flowers take it
+// (cave-hero-shadow.js). A room lit by lamps only: none
+const heroShadow = createCaveHeroShadow({ hero, level });
+scene.add(heroShadow.object);
+noCave(heroShadow.object);                                  // (it darkens what is under it: no light of its own)
+shadowRoom = (room) => heroShadow.room(room);
+heroShadow.room(world.room);
 
 // ---- the cave's light on everything (once all is in the scene)
 await onStep('จุดแสงในถ้ำ');
@@ -439,12 +456,14 @@ function step(dt) {
   updateAnimals(dt);                                         // (the sprite)
   circles.update(dt, camera);
   world.update(dt, camera, player.position);
+  heroShadow.update(dt, player.position);
   lampAt();
   if (gameMap) gameMap.update();
 }
 let fixedCam = null;
 function draw() {
   if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); }
+  heroShadow.draw(renderer, player.position);                // (her picture from the sky, before the scene is drawn)
   renderer.render(scene, camera);
 }
 
@@ -457,12 +476,13 @@ window.caveTrial = {
   fix(...v) { fixedCam = v.length ? v : null; },
   lamp(on) { lampOn = on; lampBtn.classList.toggle('on', on); },
   draw, info() { return renderer.info.render; },
-  get gameMap() { return gameMap; }, fullBtn, turnBtn,
+  get gameMap() { return gameMap; }, fullBtn, turnBtn, heroShadow,
 };
 
 // ---- warm up every shader before she is shown, then go
 await onStep('เตรียมภาพ');
 step(1 / 60);
+heroShadow.warm(renderer, player.position);                  // (her shadow's picture and patch made once: their shaders too)
 try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
 document.getElementById('wait').remove();
 window.caveTrial.ready = true;
