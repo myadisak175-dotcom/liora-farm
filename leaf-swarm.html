@@ -4,73 +4,117 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#7fb4e6">
-<title>บอสฝูงใบไม้ — ท่าโจมตี</title>
+<title>บอสฝูงใบไม้ — ต่อสู้</title>
 <!--
-  leaf-swarm.html  —  a concept for a boss (29 Nov 2026, a page of its own: nothing of the game is changed by it):
+  leaf-swarm.html  —  a boss made of leaves (29 Nov 2026, a page of its own: nothing of the game is changed by it):
   thousands of leaves held together round a seed of light, taking one shape after another: a giant, a serpent, a
   whirlwind. Its blows made a souls game's the same day ("ทำ animation โจมตีเพิ่ม แบบ เกมส์ soul"; chosen: every kind,
   a combo, a blow held longer than she expects, at her from afar, all round it; on all three shapes; Vivi walked with the
-  stick, the boss turning after her).
+  stick, the boss turning after her). Then made a fight ("เล่นดูแล้วไม่เห็นจะ สนุก เป็นเพราะอะไร": it was half of one, she
+  could do nothing back nor lose anything; "เริ่มเลย" to both halves): her spells strike it, it has HP and takes its next
+  shape as its HP goes, it can be beaten; she has HP, its blows throw her down, and when hers is gone she starts over.
 
   Who does what: the boss's leaves (leaf-swarm.js), its shapes and their blows (leaf-swarm-forms.js: leaf-swarm-giant.js,
   leaf-swarm-serpent.js, leaf-swarm-storm.js), the dust it throws up (leaf-swarm-fx.js), it fighting by itself
-  (leaf-swarm-brain.js); her, the game's own player (player-moves.js: walk, the run gathering speed, the magic jump, the
-  blink). This page: the meadow, whether a blow reaches her (โดน!: only a word and her flash of red, nothing counted
-  against her), the camera kept on the boss, the buttons.
+  (leaf-swarm-brain.js), the fight's rules (leaf-swarm-fight.js: both HPs, what a blow costs, its shapes by its HP, the
+  end); her, the game's own player (player-moves.js: walk, the run gathering speed, the magic jump, the blink; her spells,
+  player-spells.js: the four casts, the lance, the spear rain), her body when a blow gets through (player-hurt.js). This
+  page: the meadow, whether a blow reaches her, the bars, the camera kept on the boss, the buttons, starting over.
 
-  Left: the stick. Right: drag the camera; กระโดด (Space), วาร์ป (E). Up top: its shapes; its five blows, one each
-  (⚔ โจมตี, 🔥 คอมโบ, ⏳ หน่วง, 💨 พุ่ง: the giant's is its leap, 💥 กระโดดทุบ; 🌀 กวาด); 🤖 it fighting by itself; 🎥 the
-  camera kept on it (looking up after it as it leaps or rises); ⏱ slower; 🍂 dry leaves.
-    ?form=giant|serpent|storm   the shape it starts in      ?n=4200   how many leaves      ?palette=dry   dry leaves
-    ?auto=0   it waits for the buttons      ?clean   no buttons or words (for pictures)
+  Left: the stick. Right: drag the camera; วาร์ป (E) · กระโดด (Space) · โจมตี (J: tapped, the four casts; held, the
+  lance; slid up, or the ฝนหอก badge, or R: the spear rain). Up top: her HP and its. 🛠: the old buttons (its shapes, its
+  five blows one each, 🤖 it fighting by itself, 🎥 the camera kept on it, ⏱ slower, 🍂 dry leaves).
+    ?form=giant|serpent|storm   the shape it starts in (its HP that shape's share)      ?n=4200   how many leaves
+    ?palette=dry   dry leaves      ?auto=0   it waits for the buttons      ?dev=1   the old buttons open
+    ?clean   no buttons, bars or words (for pictures)
 -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #7fb4e6; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { display: block; touch-action: none; }
-  #name { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); pointer-events: none;
-    font: 700 15px system-ui; color: #fff; text-shadow: 0 1px 6px #0009; }
-  #beat { position: fixed; left: 0; right: 0; top: 14%; text-align: center; pointer-events: none;
+  /* the bars: hers top left, its across the top */
+  .hp b { display: block; margin: 0 0 3px 2px; font: 800 12px system-ui; color: #fff; text-shadow: 0 1px 4px #000c; white-space: nowrap; }
+  .hp b em { font-style: normal; font-weight: 600; opacity: .85; margin-left: 6px; }
+  .hp .bar { position: relative; height: 10px; border-radius: 6px; background: #1b2516d0; border: 1.5px solid #ffffffd9; overflow: hidden; box-shadow: 0 1px 6px #0007; }
+  .hp .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: 0 50%; }
+  .hp .bar .lag { background: #fff2bf; }
+  .hp .bar s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ffffffb0; }
+  #her { position: fixed; z-index: 2; pointer-events: none; left: calc(10px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); width: min(40vw, 210px); }
+  #her .fill { background: linear-gradient(#b4f58c, #45a83c); }
+  #boss { position: fixed; z-index: 2; pointer-events: none; left: 50%; transform: translateX(-50%); top: calc(50px + env(safe-area-inset-top)); width: min(86vw, 520px); }
+  #boss .bar { height: 12px; }
+  #boss .fill { background: linear-gradient(#ffc27a, #cf4a24); }
+  .hp.hit .bar { border-color: #ff9d8a; }
+  #beat { position: fixed; left: 0; right: 0; top: 17%; text-align: center; pointer-events: none;
     font: 900 21px system-ui; color: #fff; text-shadow: 0 2px 8px #000c; min-height: 26px; }
-  #said { position: fixed; left: 0; right: 0; top: calc(14% + 32px); text-align: center; pointer-events: none; opacity: 0;
+  #said { position: fixed; left: 0; right: 0; top: calc(17% + 32px); text-align: center; pointer-events: none; opacity: 0;
     font: 900 24px system-ui; color: #ffd0c4; text-shadow: 0 2px 8px #000c; transition: opacity .3s; }
-  #bar { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 5px; z-index: 3; }
+  #said.good { color: #fff3a6; }
+  /* the old buttons, behind 🛠 */
+  #devBtn { position: fixed; z-index: 3; right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); border: 1px solid #ffffffaa;
+    border-radius: 999px; padding: 6px 10px; background: #2b3a55c8; color: #fff; font: 700 13px system-ui; touch-action: manipulation; }
+  body.dev #devBtn { background: #6a4c2b; }
+  #bar { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(92px + env(safe-area-inset-top)); display: none; flex-direction: column; align-items: flex-end; gap: 5px; z-index: 3; }
+  body.dev #bar { display: flex; }
   #bar .row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
   #bar button { border: 1px solid #ffffffaa; border-radius: 999px; padding: 6px 10px; background: #2b3a55c8; color: #fff; font: 700 12px system-ui; touch-action: manipulation; }
   #bar button.form { background: #3c5a2bd9; }
   #bar button.form.on { background: #8a6a3a; }
   #bar button.move { background: #8c3a2ad9; }
   #bar button.on { background: #6a4c2b; }
+  /* the stick and the buttons: the game's own (index.html): วาร์ป · กระโดด · โจมตี in a row along the bottom, ฝนหอก over the
+     attack while she holds the lance */
   #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; pointer-events: none; opacity: 0;
     background: rgba(255, 255, 255, .2); border: 2px solid rgba(255, 255, 255, .6); transition: opacity .12s; }
   #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
     background: rgba(255, 255, 255, .82); box-shadow: 0 2px 8px rgba(40, 60, 30, .25); }
-  .act { position: fixed; z-index: 4; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75); background: rgba(255, 255, 255, .24);
-    color: #fff; font: 700 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(40, 30, 60, .7); touch-action: none; user-select: none;
+  .act { position: fixed; z-index: 4; border-radius: 50%; color: #fff; font: 600 12px system-ui, sans-serif; touch-action: none; user-select: none;
     -webkit-user-select: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
-  .act.down { background: rgba(255, 255, 255, .5); }
-  .act svg { width: 24px; height: 24px; margin-bottom: -4px; }
-  /* the jump under the right thumb, the blink beside it */
-  #jumpBtn { right: max(16px, calc(env(safe-area-inset-right) + 8px)); bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px)); width: 80px; height: 80px; }
-  #jumpBtn svg { width: 30px; height: 30px; }
-  #blinkBtn { right: max(110px, calc(env(safe-area-inset-right) + 102px)); bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px)); width: 62px; height: 62px;
-    background: rgba(95, 230, 232, calc(.1 + .22 * var(--ready, 1))); border-color: rgba(200, 255, 255, calc(.35 + .5 * var(--ready, 1))); }
+  #atkBtn { right: max(18px, calc(env(safe-area-inset-right) + 10px)); bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px)); width: 78px; height: 78px;
+    border: 2px solid rgba(190, 235, 255, .9); background: rgba(116, 207, 255, .32); text-shadow: 0 1px 3px rgba(40, 60, 30, .6); }
+  #atkBtn svg { width: 26px; height: 26px; margin-bottom: -6px; }
+  #atkBtn.down { background: rgba(170, 225, 255, .55); }
+  #jumpBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 90px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 9px); width: 60px; height: 60px;
+    border: 2px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .24); text-shadow: 0 1px 3px rgba(40, 60, 30, .6); }
+  #jumpBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #jumpBtn.down { background: rgba(255, 255, 255, .5); }
+  #blinkBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 162px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 11px); width: 56px; height: 56px;
+    border: 2px solid rgba(214, 252, 255, .95); background: rgba(95, 230, 232, .3); text-shadow: 0 1px 3px rgba(20, 60, 80, .7); box-shadow: 0 0 12px rgba(95, 230, 232, .55); transition: opacity .1s; }
+  #blinkBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #blinkBtn.down { background: rgba(170, 248, 250, .55); }
+  #blinkBtn.wait { opacity: .5; box-shadow: none; }
+  #rainBtn { position: fixed; z-index: 4; right: max(18px, calc(env(safe-area-inset-right) + 10px)); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 83px); width: 78px; height: 32px;
+    border-radius: 16px; border: 2px solid rgba(214, 252, 255, .95); background: rgba(98, 235, 245, .42); color: #fff; font: 600 12px system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(20, 60, 80, .7); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    display: grid; place-items: center; padding: 0; box-shadow: 0 0 calc(8px + 18px * var(--near, 0)) rgba(98, 235, 245, .9);
+    opacity: 0; pointer-events: none; transform: translateY(18px) scale(.7); transition: opacity .16s, transform .16s; }
+  #rainBtn.on { opacity: 1; pointer-events: auto; transform: translateY(calc(-4px * var(--near, 0))) scale(calc(1 + .15 * var(--near, 0))); }
+  #rainBtn svg { width: 14px; height: 9px; margin-right: 3px; vertical-align: 1px; animation: rainNudge .7s ease-in-out infinite; }
+  @keyframes rainNudge { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-2px); } }
   #hint { position: fixed; left: calc(12px + env(safe-area-inset-left)); bottom: calc(118px + env(safe-area-inset-bottom)); max-width: 46%; pointer-events: none;
     font: 500 12px/1.5 system-ui; color: #fff; opacity: .92; text-shadow: 0 1px 4px #000a; transition: opacity .8s; }
+  /* the end of a fight, and the dark as it starts over */
+  #end { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; pointer-events: none; }
+  #end[hidden] { display: none; }
+  #end div { text-align: center; pointer-events: auto; }
+  #end h1 { margin: 0 0 14px; font: 900 44px system-ui; color: #fff; text-shadow: 0 3px 16px #000c; }
+  #end.won h1 { color: #fff3a6; }
+  #end button { padding: 12px 28px; border-radius: 999px; border: 2px solid #fff; background: #3c6a2ce6; color: #fff; font: 800 17px system-ui; touch-action: manipulation; }
+  #end:not([hidden]) ~ #tap { display: none; }
+  #fade { position: fixed; inset: 0; z-index: 7; background: #000; opacity: 0; pointer-events: none; transition: opacity .3s; }
   #tap { position: fixed; left: 0; right: 0; top: 64%; display: flex; justify-content: center; pointer-events: none; }
   #tap span { background: rgba(31, 134, 160, .9); color: #fff; font: 600 14px system-ui; padding: 10px 18px; border-radius: 999px; }
   #tap[hidden] { display: none; }
   #wait { position: fixed; left: 0; right: 0; top: 46%; text-align: center; color: #fff; font: 700 15px system-ui; text-shadow: 0 1px 6px #0008; pointer-events: none; white-space: pre-wrap; }
-  .clean #bar, .clean #name, .clean #beat, .clean #said, .clean #hint, .clean .act, .clean #tap { display: none !important; }
+  .clean #bar, .clean #devBtn, .clean .hp, .clean #beat, .clean #said, .clean #hint, .clean .act, .clean #rainBtn, .clean #tap, .clean #end { display: none !important; }
   @media (max-width: 640px) {                        /* a phone upright */
-    #beat { top: 17%; } #said { top: calc(17% + 32px); }
     #hint { max-width: 56%; font-size: 11px; }
     #bar button { padding: 6px 8px; font-size: 11px; }
   }
-  @media (max-height: 520px) {                       /* a phone on its side: the buttons up top, in rows */
-    #name { font-size: 14px; }
-    #bar { max-width: 62vw; gap: 4px; top: calc(6px + env(safe-area-inset-top)); }
+  @media (max-height: 520px) {                       /* a phone on its side: her bar and its side by side along the top */
+    #boss { top: calc(8px + env(safe-area-inset-top)); width: min(44vw, 460px); }
+    #bar { max-width: 62vw; gap: 4px; top: calc(40px + env(safe-area-inset-top)); }
     #bar button { padding: 4px 8px; font-size: 11px; }
-    #beat { top: 30%; } #said { top: calc(30% + 30px); }
+    #beat { top: 24%; } #said { top: calc(24% + 30px); }
     #hint { max-width: 34%; font-size: 11px; bottom: calc(96px + env(safe-area-inset-bottom)); }
   }
 </style>
@@ -79,7 +123,7 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
-  "./leaf-swarm.js": "./leaf-swarm.js?v=3",
+  "./leaf-swarm.js": "./leaf-swarm.js?v=4",
   "./leaf-swarm-forms.js": "./leaf-swarm-forms.js?v=2",
   "./leaf-swarm-fx.js": "./leaf-swarm-fx.js?v=2",
   "./leaf-swarm-kit.js": "./leaf-swarm-kit.js?v=1",
@@ -87,6 +131,7 @@
   "./leaf-swarm-serpent.js": "./leaf-swarm-serpent.js?v=2",
   "./leaf-swarm-storm.js": "./leaf-swarm-storm.js?v=1",
   "./leaf-swarm-brain.js": "./leaf-swarm-brain.js?v=2",
+  "./leaf-swarm-fight.js": "./leaf-swarm-fight.js?v=1",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4",
   "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1lite1cast1",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2",
@@ -102,7 +147,15 @@
   "./player-hurdle.js": "./player-hurdle.js?v=4",
   "./player-footsteps.js": "./player-footsteps.js?v=3",
   "./player-spells.js": "./player-spells.js?v=7",
+  "./player-hurt.js": "./player-hurt.js?v=1",
+  "./hurt-anim.js": "./hurt-anim.js?v=1",
+  "./spear-rain.js": "./spear-rain.js?v=1",
+  "./spear-rain-fx.js": "./spear-rain-fx.js?v=3",
+  "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+  "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
+  "./charge-hum.js": "./charge-hum.js?v=1",
   "./magic-combo.js": "./magic-combo.js?v=8",
+  "./magic-combo-fx.js": "./magic-combo-fx.js?v=8",
   "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
   "./magic-jump.js": "./magic-jump.js?v=16",
   "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
@@ -119,10 +172,12 @@
 </script>
 </head>
 <body>
-<div id="name">บอสฝูงใบไม้ · ท่าโจมตี</div>
+<div id="her" class="hp"><b>วีวี่</b><div class="bar"><i class="lag"></i><i class="fill"></i></div></div>
+<div id="boss" class="hp"><b>บอสฝูงใบไม้<em id="bossForm">ยักษ์</em></b><div class="bar"><i class="lag"></i><i class="fill"></i><s style="left: 33.333%"></s><s style="left: 66.667%"></s></div></div>
 <div id="beat"></div>
 <div id="said"></div>
-<div id="hint">จอยซ้ายเดิน · ลากจอขวาหมุนกล้อง<br>ดูท่าง้างให้ดี แล้วหลบ: วิ่งออก กระโดด หรือวาร์ป</div>
+<div id="hint">จอยซ้ายเดิน · ลากจอขวาหมุนกล้อง<br>ดูท่าง้างให้ดี หลบ แล้วร่ายเวทใส่มัน</div>
+<button id="devBtn" type="button">🛠</button>
 <div id="bar">
   <div class="row">
     <button class="form" data-form="giant" type="button">🗿 ยักษ์</button>
@@ -144,8 +199,12 @@
   </div>
 </div>
 <div id="stick"><i></i></div>
-<button id="blinkBtn" class="act" type="button" aria-label="วาร์ป"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><path d="M10.5 12h9M16 8.5l3.5 3.5-3.5 3.5" /></svg><br>วาร์ป</span></button>
+<button id="blinkBtn" class="act" type="button" aria-label="วาร์ป"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><br>วาร์ป</span></button>
 <button id="jumpBtn" class="act" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
+<button id="atkBtn" class="act" type="button" aria-label="โจมตี"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 17l.7 2 .2.1 2 .7-2 .7-.9 2.2-.7-2.2-2-.7 2-.7z"/></svg><br>โจมตี</span></button>
+<button id="rainBtn" type="button" aria-label="ฝนหอก"><span><svg viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l10-8 10 8"/></svg>ฝนหอก</span></button>
+<div id="end" hidden><div><h1></h1><button id="again" type="button">สู้อีกครั้ง</button></div></div>
+<div id="fade"></div>
 <div id="tap" hidden><span>แตะจอหนึ่งครั้งเพื่อเปิดเสียง</span></div>
 <div id="wait">กำลังโหลดวีวี่…</div>
 <script type="module">
@@ -160,19 +219,30 @@ import { CHARACTER_ANIM as MOCAP_ANIM } from './magic-jump-mocap-anim.js';
 import { CHARACTER_ANIM as FLOW_ANIM } from './magic-jump-flow-anim.js';
 import { CLIMB_TOP_ANIM } from './climb-top-anim.js';
 import { CHARACTER_ANIM as STOP_ANIM, BLINK_STOP } from './blink-stop-anim.js';
+import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { CHARACTER_ANIM as HURT_ANIM } from './hurt-anim.js';
+import { skyThrowClip } from './spear-rain-anim.js';
 import { createPlayer } from './player-moves.js';
+import { createHurt } from './player-hurt.js';
 import { createMagicCircles } from './magic-circle-fx.js';
+import { createMagicComboFx } from './magic-combo-fx.js';
+import { createSpearRain } from './spear-rain.js';
+import { createSpearRainFx } from './spear-rain-fx.js';
+import { createSpearRainSounds } from './spear-rain-sounds.js';
+import { createChargeHum } from './charge-hum.js';
 import { createStepSounds } from './step-sounds.js';
 import { createBlink } from './blink.js';
 import { createBlinkFx } from './blink-fx.js';
 import { createBlinkSounds } from './blink-sounds.js';
 import { createLeafSwarm } from './leaf-swarm.js';
-import { SWARM_FORMS } from './leaf-swarm-forms.js';
+import { SWARM_FORMS, SWARM_FORM_NAMES } from './leaf-swarm-forms.js';
 import { createSwarmFx } from './leaf-swarm-fx.js';
 import { createSwarmBrain } from './leaf-swarm-brain.js';
+import { createSwarmFight } from './leaf-swarm-fight.js';
 
 const Q = new URLSearchParams(location.search);
 if (Q.has('clean')) document.body.classList.add('clean');
+if (Q.get('dev') === '1') document.body.classList.add('dev');
 const phone = matchMedia('(pointer: coarse)').matches;
 const waitEl = document.getElementById('wait');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -204,7 +274,8 @@ const grass = G.createFluffyGrass({ map, heightAt: H, count: phone ? 70000 : 150
 scene.add(grass);
 const sun = new THREE.Vector3(-0.45, 0.78, 0.45).normalize();
 
-// ---- the boss (in the middle, facing her as she comes), what its blows throw up, and it fighting by itself
+// ---- the boss (in the middle, facing her as she comes), what its blows throw up, it fighting by itself (keeping its
+// shape: its HP takes it on to the next), and the fight's rules
 const start = SWARM_FORMS.includes(Q.get('form')) ? Q.get('form') : 'giant';
 const swarm = createLeafSwarm({ count: Math.max(500, Math.min(12000, +Q.get('n') || 4200)), seed: 3, form: start, palette: Q.get('palette') === 'dry' ? 'dry' : 'green', heightAt: H });
 scene.add(swarm.object);
@@ -212,13 +283,19 @@ swarm.setSun(sun);
 const fx = createSwarmFx({ heightAt: H });
 scene.add(fx.object);
 const brain = createSwarmBrain({ swarm });
-brain.on = Q.get('auto') !== '0';
+brain.every = 0;
+let autoOn = Q.get('auto') !== '0';
+brain.on = autoOn;
+const fight = createSwarmFight({ swarm, brain, heightAt: H });
+if (start !== 'giant') fight.toPhase(start);
 
-// ---- the light of her moves (her jump's circles, the blink's), drawn over the meadow
+// ---- the light of her moves (her jump's circles, the blink's, her spells': the combo's, the spear rain's), drawn over the meadow
 const fxScene = new THREE.Scene();
 const circles = createMagicCircles({ seed: 2 });
 const blinkFx = createBlinkFx();
-fxScene.add(circles.object, blinkFx.object);
+const comboFx = createMagicComboFx();
+const rainFx = createSpearRainFx();
+fxScene.add(circles.object, blinkFx.object, comboFx.object, rainFx.object);
 
 // ---- the camera: the game's (player-moves.js makes it), as wide as the game's; kept turned toward the boss (🎥), a
 // little off the line from her to it so she does not hide it, looking up at it as she comes near, and further up as it
@@ -227,18 +304,21 @@ const FOV = () => (innerWidth < innerHeight ? 70 : 55);
 const VIEW = { pitch: 0.14, low: -0.12, far: 15, near: 5, dist: 6.2, mid: 3.6, rise: 0.4, get side() { return innerWidth < innerHeight ? 0.1 : 0.26; } };
 const camera = new THREE.PerspectiveCamera(FOV(), innerWidth / innerHeight, 0.1, 600);
 
-// ---- her: the game's own player on this field (walk, the run gathering speed, the magic jump, the blink); the boss is
-// solid to her where its body is (colliders[0], moved with it each frame)
+// ---- her: the game's own player on this field (walk, the run gathering speed, the magic jump, the blink, her spells: the
+// boss given her to strike); her body when a blow gets through (player-hurt.js, in the slot her parry takes elsewhere);
+// the boss is solid to her where its body is (colliders[0], moved with it each frame)
 const SPAWN = { x: 0, z: 13, yaw: Math.PI };
 const colliders = [[0, 0, 1.7, -1e9, 1e9]];
 const level = { spawn: SPAWN, heightAt: H, waterDepthAt: () => 0, footing: () => 'ground', surfaceAt: () => 'grass', colliders, cameraTrunks: [], crowns: [], radius: 32 };
 const sounds = createStepSounds({ level, volume: 1 });
 const blinkHeard = createBlinkSounds({ context: () => sounds.context, set: 1 });
 const blink = createBlink({ fx: blinkFx, heard: blinkHeard, stop: BLINK_STOP });
-let player = null, hero = null;
+let player = null, hero = null, hurt = null;
 const size = () => (hero ? hero.height / 1.75 : 1);
 (async () => {
-  const anim = { ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips, ...STOP_ANIM.clips } };
+  const SKY_CLIP = skyThrowClip(COMBO_ANIM);
+  const anim = { ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips, ...STOP_ANIM.clips,
+    ...COMBO_ANIM.clips, ...(SKY_CLIP ? { mc_sky: SKY_CLIP } : {}), ...HURT_ANIM.clips } };
   const [{ VIVI_GLB: model }, springs] = await Promise.all([
     import('./vivi-data.js'),
     fetch('assets/characters/vivi.springs.json').then(r => (r.ok ? r.json() : null)).catch(() => null),
@@ -249,22 +329,29 @@ const size = () => (hero ? hero.height / 1.75 : 1);
   try { hero = await loadCharacter(model, anim); } finally { window.createImageBitmap = bitmap; }
   if (springs) hero.attachSprings(createSprings(hero.model, springs));
   hero.setSize(1.75 / hero.baseHeight);
-  player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), circles, sounds, blink, ramp: true, dash: false, roll: false });
+  hurt = createHurt({ character: hero });
+  hurt.onUp = () => { safeUntil = Math.max(safeUntil, time + 0.1); };
+  const spells = { comboFx, renderer, spearRain: createSpearRain, rainFx, targets: () => fight.targets(),
+    rainSounds: createSpearRainSounds({ context: () => sounds.context, volume: sounds.volume }),
+    hum: createChargeHum({ context: () => sounds.context, volume: sounds.volume }) };
+  player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), circles, sounds, spells, blink, guard: hurt, ramp: true, dash: false, roll: false });
   player.setView(SPAWN.yaw + Math.PI + VIEW.side, VIEW.pitch, VIEW.dist);
   blinkFx.prepare(hero);
   scene.add(player.object);
+  // (every shader made now, not as each thing is first seen)
+  try { renderer.compile(scene, camera); renderer.compile(fxScene, camera); } catch (e) { /* (it is made when first drawn) */ }
   waitEl.remove();
   brain.rest(2.0);
   window.__swarm.ready = true;
 })().catch(err => { waitEl.textContent = 'โหลดไม่ได้\n' + (err && err.message || err); console.error(err); });
 
 // ---- whether a blow reaches her: within its reach of where it lands (from her middle); a ring along the ground, if her
-// feet are near the ground; a volley of blades, its head as it flies. Not while she blinks; once struck, nothing more for
-// a moment. Only a word and her flash of red: nothing is counted against her
-const tally = { hits: 0 };
-let time = 0, hurt = 0, safeUntil = 0;
+// feet are near the ground; a volley of blades, its head as it flies. Not while she blinks, nor while she is thrown down
+// and getting up (hurt.safe); once struck, nothing more for a moment
+const tally = { hits: 0, strikes: 0 };
+let time = 0, flash = 0, safeUntil = 0;
 const volleys = [], rings = [];
-const mid = new THREE.Vector3();
+const mid = new THREE.Vector3(), from = new THREE.Vector3();
 function herMiddle() { const p = player.position; return mid.set(p.x, p.y + 0.9 * size(), p.z); }
 function reaches(e) {
   const m = herMiddle();
@@ -273,17 +360,28 @@ function reaches(e) {
   for (const q of pts) if (Math.hypot(m.x - q[0], m.y - q[1], m.z - q[2]) < r) return true;
   return false;
 }
-function struck() {
-  if (time < safeUntil || player.blinking) return;
-  safeUntil = time + 0.7; hurt = 1; tally.hits++;
-  say('โดน!');
+// where a blow of its comes from: it (where it stands), so she is knocked away from it and turns to it, whichever side of
+// her its fist or its head lands (a fist landing past her would throw her at it)
+const fromIt = () => from.set(swarm.place.x, 0, swarm.place.z);
+// a blow got through (from: where it came from): what it costs her (the fight's), her body (player-hurt.js: a flinch, or
+// thrown down; the last, down for good), her flash of red, the world stopped a moment, the camera jolted
+function struck(at, power) {
+  if (!player || fight.state !== 'fight' || time < safeUntil || player.blinking || (hurt && hurt.safe)) return;
+  const r = fight.struck(power);
+  if (!r) return;
+  safeUntil = time + 0.7; flash = 1; tally.hits++;
+  hitStop(r.heavy ? 0.07 : 0.045); shake(r.heavy ? 0.1 : 0.06);
+  markHit(herEl);
+  if (!r.last) say('โดน!');
+  if (player.spells && player.spells.active) player.spells.stop();
+  if (!player.airborne || r.last) hurt.take(at, { heavy: r.heavy, last: r.last, power });
 }
 swarm.onEvent = e => {
   fx.event(e);
-  if (!player) return;
-  if (e.type === 'volley') volleys.push({ o: e.at.clone(), d: e.dir.clone(), speed: e.speed, fly: e.fly, hurt: e.hurt, t: 0 });
-  else if (e.ring) rings.push({ x: e.at.x, z: e.at.z, R: e.radius, span: e.ring, t: 0, r: 0 });
-  else if (e.type === 'hit' || e.type === 'bite' || e.type === 'swing' || e.type === 'trail') { if (reaches(e)) struck(); }
+  if (!player || fight.state !== 'fight') return;
+  if (e.type === 'volley') volleys.push({ o: e.at.clone(), d: e.dir.clone(), speed: e.speed, fly: e.fly, hurt: e.hurt, power: e.power ?? 0.6, t: 0 });
+  else if (e.ring) rings.push({ x: e.at.x, z: e.at.z, R: e.radius, span: e.ring, power: e.power ?? 0.7, t: 0, r: 0 });
+  else if (e.type === 'hit' || e.type === 'bite' || e.type === 'swing' || e.type === 'trail') { if (reaches(e)) struck(fromIt(), e.power ?? 0.6); }
 };
 // a ring of blades running out along the ground (its front from its middle to R in `span` s, slowing): it strikes her as
 // its front passes her, if her feet are near the ground (she can jump it)
@@ -294,7 +392,7 @@ function runRings(dt) {
     g.t += dt;
     g.r = g.R * (1 - Math.pow(1 - Math.min(1, g.t / g.span), 2.6));
     const d = Math.hypot(p.x - g.x, p.z - g.z);
-    if (low && d >= was - 0.6 && d <= g.r + 0.6) struck();
+    if (low && d >= was - 0.6 && d <= g.r + 0.6) struck(from.set(g.x, p.y, g.z), g.power);
     if (g.t > g.span) rings.splice(i, 1);
   }
 }
@@ -307,21 +405,81 @@ function flyVolleys(dt) {
     // (its head, and the stream a little behind it)
     for (const back of [0, 1.2]) {
       const k = Math.max(0, s - back);
-      if (Math.hypot(m.x - (v.o.x + v.d.x * k), m.y - (v.o.y + v.d.y * k), m.z - (v.o.z + v.d.z * k)) < v.hurt) { struck(); break; }
+      from.set(v.o.x + v.d.x * k, v.o.y + v.d.y * k, v.o.z + v.d.z * k);
+      if (m.distanceTo(from) < v.hurt) { from.addScaledVector(v.d, -1); struck(from, v.power); break; }
     }
     if (v.t > v.fly) volleys.splice(i, 1);
   }
 }
 
+// ---- her casts strike it: its leaves knocked loose where they land, its heart flashing (leaf-swarm.js); for the harder
+// ones the world stops for an instant and the camera jolts (as on parry.html)
+fight.onStrike = (at, power, dir, kind) => {
+  swarm.struck(at, power, dir);
+  tally.strikes++;
+  markHit(bossEl);
+  if (kind !== 'rain' && power >= 1) { hitStop(Math.min(0.08, 0.025 + 0.01 * power)); shake(Math.min(0.09, 0.015 + 0.008 * power)); }
+};
+fight.onPhase = form => { say('ร่างต่อไป: ' + SWARM_FORM_NAMES[form] + '!', 1.4, 'good'); brain.rest(2.6); };
+let endT = -1;
+fight.onEnd = state => {
+  brain.on = false;
+  endT = state === 'won' ? 2.6 : 1.8;
+  if (state === 'won') say('ชนะ!', 1.6, 'good');
+  endEl.className = state;
+  endEl.querySelector('h1').textContent = state === 'won' ? 'ชนะแล้ว!' : 'แพ้…';
+  againBtn.textContent = state === 'won' ? 'สู้อีกครั้ง' : 'ลองใหม่';
+};
+// starting over: into the dark, both whole again (the giant coming up in the middle, she where she began), out of it
+let fading = false;
+function again() {
+  if (fading) return;
+  fading = true;
+  endEl.hidden = true; endT = -1;
+  fadeEl.style.opacity = 1;
+  setTimeout(() => {
+    fight.restart({ x: 0, z: 0, yaw: 0 });
+    volleys.length = 0; rings.length = 0;
+    if (hurt) hurt.stop();
+    if (player) { player.teleport(SPAWN.x, SPAWN.z, SPAWN.yaw); player.setView(SPAWN.yaw + Math.PI + VIEW.side, VIEW.pitch, VIEW.dist); }
+    safeUntil = time + 1.5; flash = 0;
+    brain.on = autoOn; showAuto(); mark();
+    setTimeout(() => { fadeEl.style.opacity = 0; fading = false; }, 380);
+  }, 330);
+}
+
+// ---- the action game's weight: the world stops for an instant, the camera jolts (the ground's own jolt, leaf-swarm-fx.js)
+let stopT = 0;
+function hitStop(s) { stopT = Math.max(stopT, s); }
+function shake(a) { fx.shake = Math.max(fx.shake, a / 0.16); }
+
 // ---- the buttons: pressed, not clicked (as the game's)
-function press(id, act) {
+function press(id, act, up = null) {
   const b = document.getElementById(id);
   b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.setPointerCapture) b.setPointerCapture(e.pointerId); b.classList.add('down'); if (player) act(); });
-  for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => b.classList.remove('down'));
+  for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { b.classList.remove('down'); if (player && up) up(); });
 }
 press('jumpBtn', () => player.jump());
 press('blinkBtn', () => player.blink());
+press('atkBtn', () => player.attack(), () => player.release());
+// the spear rain (ฝนหอก), as the game has it: while the attack button is down its finger may slide up off it; past 52 px the
+// lance she holds is thrown into the sky. The badge over the button while she holds the lance; tapped, the same
+const atkEl = document.getElementById('atkBtn'), rainBtn = document.getElementById('rainBtn');
+{
+  const FLICK = 52, near = v => rainBtn.style.setProperty('--near', Math.max(0, Math.min(1, v)).toFixed(2));
+  let finger = null, from0 = 0, gone = false;
+  atkEl.addEventListener('pointerdown', e => { finger = e.pointerId; from0 = e.clientY; gone = false; near(0); });
+  atkEl.addEventListener('pointermove', e => {
+    if (e.pointerId !== finger || gone || !player) return;
+    const up = from0 - e.clientY;
+    near(up / FLICK);
+    if (up >= FLICK) { gone = true; player.spells.skyward(); }
+  });
+  for (const ev of ['pointerup', 'pointercancel']) atkEl.addEventListener(ev, e => { if (e.pointerId === finger) { finger = null; near(0); } });
+  rainBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (player) player.spells.skyward(); });
+}
 const btn = id => document.getElementById(id);
+btn('devBtn').onclick = () => document.body.classList.toggle('dev');
 const formBtns = [...document.querySelectorAll('[data-form]')];
 // (the rush is the giant's leap: its button says so while it is the giant)
 const rushBtn = document.querySelector('[data-move="rush"]');
@@ -332,11 +490,11 @@ const mark = () => {
   if (f !== rushFor) { rushFor = f; rushBtn.textContent = f === 'giant' ? '💥 กระโดดทุบ' : '💨 พุ่ง'; }
 };
 mark();
-for (const b of formBtns) b.onclick = () => { swarm.change(b.dataset.form); brain.rest(2.4); mark(); };
-for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => { if (swarm.attack(b.dataset.move)) brain.rest(2.0); };
+for (const b of formBtns) b.onclick = () => { fight.toPhase(b.dataset.form); brain.rest(2.4); mark(); };
+for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => { if (fight.state === 'fight' && swarm.attack(b.dataset.move)) brain.rest(2.0); };
 let lock = Q.get('lock') !== '0', slow = 1;
 const showAuto = () => { btn('auto').textContent = brain.on ? '🤖 สู้เอง' : '🤖 พัก'; btn('auto').classList.toggle('on', brain.on); };
-btn('auto').onclick = () => { brain.on = !brain.on; brain.rest(1.0); showAuto(); };
+btn('auto').onclick = () => { if (fight.state !== 'fight') return; autoOn = brain.on = !brain.on; brain.rest(1.0); showAuto(); };
 showAuto();
 const showLock = () => { btn('lock').textContent = lock ? '🎥 ล็อก' : '🎥'; btn('lock').classList.toggle('on', lock); };
 btn('lock').onclick = () => { lock = !lock; showLock(); };
@@ -346,12 +504,38 @@ btn('slow').onclick = () => { slow = SLOWS[(SLOWS.indexOf(slow) + 1) % SLOWS.len
 const showPalette = () => { btn('palette').textContent = swarm.palette === 'green' ? '🍂 ใบแห้ง' : '🍃 ใบเขียว'; };
 btn('palette').onclick = () => { swarm.setPalette(swarm.palette === 'green' ? 'dry' : 'green'); showPalette(); };
 showPalette();
-addEventListener('keydown', e => { if (player && (e.code === 'KeyE' || e.code === 'KeyL') && !e.repeat) player.blink(); });
+const endEl = btn('end'), againBtn = btn('again'), fadeEl = btn('fade');
+againBtn.onclick = again;
+// keyboard: E or L the blink, R the spear rain (J the attack and Space the jump are her own keys: player-input.js)
+addEventListener('keydown', e => {
+  if (!player || e.repeat) return;
+  if (e.code === 'KeyE' || e.code === 'KeyL') player.blink();
+  else if (e.code === 'KeyR') player.spells.skyward();
+});
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.fov = FOV(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 const beatEl = btn('beat'), saidEl = btn('said'), tapEl = btn('tap'), blinkBtn = btn('blinkBtn');
 let saidT = 0;
-function say(text) { saidEl.textContent = text; saidEl.style.opacity = 1; saidT = 0.8; }
+function say(text, secs = 0.8, kind = '') { saidEl.textContent = text; saidEl.className = kind; saidEl.style.opacity = 1; saidT = secs; }
+
+// ---- the bars: what is left of each, and a pale piece of what was just lost that runs down after it
+const herEl = btn('her'), bossEl = btn('boss'), bossFormEl = btn('bossForm');
+const bars = [herEl, bossEl].map(el => ({ el, fill: el.querySelector('.fill'), lag: el.querySelector('.lag'), shown: 1, lagged: 1, hold: 0, hitT: 0 }));
+function markHit(el) { const b = bars.find(x => x.el === el); if (b) { b.hold = 0.45; b.hitT = 0.18; } }
+function showBars(dt) {
+  const k = [fight.her.hp / fight.her.max, fight.boss.hp / fight.boss.max];
+  bars.forEach((b, i) => {
+    b.shown = k[i];
+    if (b.lagged < b.shown) b.lagged = b.shown;
+    else if ((b.hold -= dt) <= 0) b.lagged = Math.max(b.shown, b.lagged - dt * 0.6);
+    b.fill.style.transform = `scaleX(${b.shown.toFixed(4)})`;
+    b.lag.style.transform = `scaleX(${b.lagged.toFixed(4)})`;
+    b.hitT -= dt;
+    b.el.classList.toggle('hit', b.hitT > 0);
+  });
+  const name = SWARM_FORM_NAMES[swarm.next()] || '';
+  if (bossFormEl.textContent !== name) bossFormEl.textContent = name;
+}
 
 // ---- every frame
 const eyes = new THREE.Vector3(SPAWN.x, 1.5, SPAWN.z);          // (where it looks: her eyes; before she is here, where she will be)
@@ -359,7 +543,9 @@ let shakeT = 0;
 const shakeOff = new THREE.Vector3();
 function step(dt) {
   const real = Math.max(0, Math.min(dt, 0.05));
-  dt = real * slow;
+  let k = slow;
+  if (stopT > 0) { stopT -= real; k *= 0.05; }
+  dt = real * k;
   time += dt;
   N.update(dt);
   if (player) {
@@ -368,18 +554,21 @@ function step(dt) {
     brain.update(dt, player.position);
   }
   swarm.update(dt, eyes);
-  // (its body is solid to her where it is; nothing while it is up off the ground)
+  fight.update(dt);
+  // (its body is solid to her where it is; nothing while it is up off the ground, nor once it is beaten)
   const b = swarm.body, c = colliders[0];
-  c[0] = b.x; c[1] = b.z; c[2] = Math.max(0.01, b.r); c[3] = b.r > 0 ? -1e9 : 1e9;
+  c[0] = b.x; c[1] = b.z; c[2] = Math.max(0.01, b.r); c[3] = b.r > 0 && !swarm.dead ? -1e9 : 1e9;
   fx.update(dt);
   circles.update(dt, camera);
   blinkFx.update(dt, camera);
+  showBars(real);
+  if (endT > 0 && (endT -= real) <= 0) endEl.hidden = false;
   if (!player) return;
   flyVolleys(dt); runRings(dt);
   grass.userData.setWalker(player.position, 0.55);
   // the camera kept on the boss (a slow drag of the look, as a hand would): from a little off the line from her to it,
-  // looking up at it the nearer she is
-  if (lock && real > 0) {
+  // looking up at it the nearer she is (not while she holds the lance: its own camera, over her shoulder)
+  if (lock && real > 0 && !player.spells.aiming && !swarm.dead) {
     const p = player.position, f = swarm.form.focus;
     const want = Math.atan2(p.x - f.x, p.z - f.z) + VIEW.side;
     let d = want - player.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -388,10 +577,11 @@ function step(dt) {
     const e = Math.min(1, real * (up > 0.05 ? 3.2 : 2.2));
     player.turnView(d * e, (VIEW.pitch + (VIEW.low - VIEW.pitch) * near - VIEW.rise * up - player.camPitch) * e);
   }
-  if (hurt > 0) { hurt = Math.max(0, hurt - dt / 0.35); hero.tint.set(1, 0.32, 0.3, hurt * 0.7); } else hero.tint.set(0, 0, 0, 0);
+  if (flash > 0) { flash = Math.max(0, flash - dt / 0.35); hero.tint.set(1, 0.32, 0.3, flash * 0.7); } else hero.tint.set(0, 0, 0, 0);
   if (saidT > 0 && (saidT -= real) <= 0) saidEl.style.opacity = 0;
-  beatEl.textContent = swarm.beat;
-  blinkBtn.style.setProperty('--ready', blink.ready ? 1 : 0.2);
+  beatEl.textContent = fight.state === 'fight' ? swarm.beat : '';
+  blinkBtn.classList.toggle('wait', !blink.ready);
+  rainBtn.classList.toggle('on', !!player.spells.skyReady);
   mark();
   const s = sounds.stats;
   tapEl.hidden = s.ready || !!s.failed;
@@ -410,12 +600,13 @@ setTimeout(() => { btn('hint').style.opacity = 0; }, 12000);
 
 // for tests (or the console): step the world by hand
 window.__swarm = {
-  ready: false, held: false, scene, camera, renderer, swarm, fx, brain, tally, H, colliders,
-  get player() { return player; }, get hero() { return hero; }, get time() { return time; }, volleys, rings,
+  ready: false, held: false, scene, fxScene, camera, renderer, swarm, fx, brain, fight, tally, H, colliders,
+  get player() { return player; }, get hero() { return hero; }, get hurt() { return hurt; }, get time() { return time; }, volleys, rings,
   run(seconds, { fps = 60, show = true, each = null } = {}) { this.held = true; for (let u = 0; u < seconds - 1e-6; u += 1 / fps) { if (each) each(time); step(1 / fps); } if (show) draw(1 / fps); },
   draw: () => draw(0),
-  attack: m => swarm.attack(m), change: f => swarm.change(f),
-  auto(on) { brain.on = !!on; showAuto(); }, lock(on) { lock = !!on; showLock(); },
+  attack: m => swarm.attack(m), change: f => fight.toPhase(f),
+  auto(on) { autoOn = brain.on = !!on; showAuto(); }, lock(on) { lock = !!on; showLock(); },
+  again, struck: (power = 0.8) => struck(swarm.form.core.clone(), power),
   info() { renderer.info.reset(); renderer.info.autoReset = false; draw(0); const r = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; renderer.info.autoReset = true; return r; },
 };
 
