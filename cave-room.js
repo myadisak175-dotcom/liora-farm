@@ -84,7 +84,7 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   let water = null;
   if (B.water) {
     await onStep('เติมน้ำ');
-    water = await createCaveWater({ bin, mesh: B.water, scale: B.lightScale, sprite: light.uniforms, kind: L.water || 'clear', fog: floorPaint.fogColor, fogDensity: look.fogDensity });
+    water = await createCaveWater({ bin, mesh: B.water, scale: B.lightScale, sprite: light.uniforms, kind: L.water || 'clear', fog: floorPaint.fogColor, fogDensity: look.fogDensity, haze });
     group.add(water.object);
   }
 
@@ -92,7 +92,7 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   let grass = null;
   if (B.grass && B.grass.tufts) {
     await onStep('ปลูกหญ้า');
-    grass = createCaveGrass({ bin, grass: B.grass, ground: floorPaint, scale: B.lightScale, sprite: light.uniforms, kind: L.grass || 'green', fog: floorPaint.fogColor, fogDensity: look.fogDensity });
+    grass = createCaveGrass({ bin, grass: B.grass, ground: floorPaint, scale: B.lightScale, sprite: light.uniforms, kind: L.grass || 'green', fog: floorPaint.fogColor, fogDensity: look.fogDensity, haze });
     group.add(grass.object);
   }
 
@@ -100,7 +100,7 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   let flowers = null;
   if (B.flowers && B.flowers.count) {
     await onStep('โปรยดอกไม้');
-    flowers = createCaveFlowers({ bin, flowers: B.flowers, scale: B.lightScale, sprite: light.uniforms, kind: L.flowers || 'white', fog: floorPaint.fogColor, fogDensity: look.fogDensity });
+    flowers = createCaveFlowers({ bin, flowers: B.flowers, scale: B.lightScale, sprite: light.uniforms, kind: L.flowers || 'white', fog: floorPaint.fogColor, fogDensity: look.fogDensity, haze });
     group.add(flowers.object);
   }
 

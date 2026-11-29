@@ -65,19 +65,25 @@ float hazeAlong(vec3 ro, vec3 rd, float far) {
 }`;
 
 // THE FRAGMENT SHADER'S PART: put before main(); at its end, the light on the point in L:  col = hazeOver(col, vW, L);
+// (or, where light is added over what shows through, as the water's: k = hazeK(vW); col = mix(col, hazeMist(L), k); add *= 1.0 - k;)
 export const HAZE_FS = /* glsl */`
 uniform vec3 uHazeCol;
 uniform float uHazeT;
 uniform sampler2D uHazeWisp;
 varying float vHaze;
-vec3 hazeOver(vec3 col, vec3 w, vec3 L) {
-  if (vHaze < 0.002) return col;
+// how much of the point at w the mist hides (0 .. 0.85): vHaze, torn into wisps (the mist torn, not a ball)
+float hazeK(vec3 w) {
+  if (vHaze < 0.002) return 0.0;
   vec2 q = vec2(w.x + w.z, w.y);
   float a = texture2D(uHazeWisp, q * 0.035 + vec2(0.0, -uHazeT * 0.008)).r;
   float b = texture2D(uHazeWisp, q * 0.08 + vec2(0.37, -uHazeT * 0.019)).r;
-  float k = vHaze * 1.7 * smoothstep(0.08, 0.88, 0.7 * a + 0.3 * b);        // (wisps: the mist torn, not a ball)
-  vec3 mist = uHazeCol * mix(0.8, 1.06, clamp(dot(L, vec3(0.3333)) * 0.9, 0.0, 1.0));
-  return mix(col, mist, clamp(k, 0.0, 0.85));
+  return clamp(vHaze * 1.7 * smoothstep(0.08, 0.88, 0.7 * a + 0.3 * b), 0.0, 0.85);
+}
+// the mist's own colour where the light on it is L (a little darker in shade)
+vec3 hazeMist(vec3 L) { return uHazeCol * mix(0.8, 1.06, clamp(dot(L, vec3(0.3333)) * 0.9, 0.0, 1.0)); }
+vec3 hazeOver(vec3 col, vec3 w, vec3 L) {
+  float k = hazeK(w);
+  return k > 0.0 ? mix(col, hazeMist(L), k) : col;
 }`;
 
 const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };

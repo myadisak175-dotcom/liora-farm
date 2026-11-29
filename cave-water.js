@@ -44,6 +44,7 @@ import { _internal } from './stylized-nature.js';
 import { WATER_LOOK, WATER_TUNE, loadFoamTexture } from './stylized-water.js';
 import { FALL_TUNE } from './stylized-waterfall.js';
 import { createAnimeCells } from './anime-cells.js';
+import { HAZE_VS, HAZE_FS } from './cave-haze.js';
 
 const { NOISE, rgb } = _internal;
 
@@ -65,22 +66,23 @@ let sharedCells = null;       // (one for every room: 256 x 256, made in a momen
 const RINGS = 6;
 const ringNames = (l) => Array.from({ length: RINGS }, (_, i) => 'uRing' + l + i).join(', ');
 
-const VS = /* glsl */`
+const vertexFor = (haze) => /* glsl */`
 attribute vec4 aInfo;
 attribute vec4 aLight;
 uniform float uScale;
 varying vec3 vW, vL;
 varying vec4 vI;
 varying vec2 vUv;
-varying float vD;
+varying float vD;${haze ? HAZE_VS : ''}
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vW = w.xyz; vI = aInfo; vUv = uv; vL = aLight.rgb * uScale;
   vec4 mv = viewMatrix * w;
-  vD = length(mv.xyz);
+  vD = length(mv.xyz);${haze ? `
+  vHaze = hazeAlong(cameraPosition, (w.xyz - cameraPosition) / max(vD, 1e-3), vD);      // (the mist in the room's clefts)` : ''}
   gl_Position = projectionMatrix * mv;
 }`;
-const FS = /* glsl */`
+const fragmentFor = (haze) => /* glsl */`
 ${NOISE}
 uniform sampler2D uFoamMap, uCells;
 uniform float uTime, uGlow, uSee, uClearK, uFogD, uFoamMapOn;
@@ -94,7 +96,7 @@ uniform vec4 ${ringNames('B')};      // how far its soft ring goes, how long it 
 varying vec3 vW, vL;
 varying vec4 vI;
 varying vec2 vUv;
-varying float vD;
+varying float vD;${haze ? HAZE_FS : ''}
 // the painted foam, sampled without a seam (the game's: stylized-water.js)
 float paintedFoam(vec2 uv) {
   vec2 a = fract(uv), b = fract(uv + vec2(0.47, 0.53));
@@ -296,11 +298,13 @@ void main() {
   alpha = max(foam * 0.96, pale);
 #endif
   float fogK = clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88);
-  col = mix(col, uFogCol, fogK);
+  col = mix(col, uFogCol, fogK);${haze ? `
+  float hazeV = hazeK(vW);      // (the mist: over the water's own colour and what it adds; what shows through is veiled already)
+  col = mix(col, hazeMist(vL), hazeV); add *= 1.0 - hazeV;` : ''}
   gl_FragColor = vec4(col * alpha + add * (1.0 - fogK), alpha);      // (light added over what shows through: the blend takes colour already times alpha)
 }`;
 
-export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kind = 'clear', fog = '#0a1420', fogDensity = 0.018, cells = null } = {}) {
+export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kind = 'clear', fog = '#0a1420', fogDensity = 0.018, cells = null, haze = null } = {}) {
   const look = typeof kind === 'string' ? (WATERS[kind] || WATERS.clear) : { ...WATERS.clear, ...kind };
   const foamTex = await loadFoamTexture();                 // (the game's one painted foam: shared by every water, not this one's to throw away)
   const blank = foamTex ? null : new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -329,10 +333,12 @@ export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kin
     // the cave's
     uFogCol: { value: typeof fog === 'string' ? hex3(fog) : fog }, uFogD: { value: fogDensity },
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) }, uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3() },
+
+    ...(haze ? haze.uniforms : {}),                        // (the room's mist: the same objects as the ground's)
   };
   for (let i = 0; i < RINGS; i++) { uniforms['uRingA' + i] = none(); uniforms['uRingB' + i] = { value: new THREE.Vector4() }; }
   const part = (n, side) => {
-    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms, defines: { PART: n }, transparent: true, premultipliedAlpha: true, depthWrite: false, side });
+    const m = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(haze), uniforms, defines: { PART: n }, transparent: true, premultipliedAlpha: true, depthWrite: false, side });
     m.userData.noCave = true;                              // (its light is its own: baked, and the sprite's read here)
     return m;
   };

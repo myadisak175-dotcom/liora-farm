@@ -50,6 +50,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { READ, num } from './cave-ground.js';
+import { HAZE_VS, HAZE_FS } from './cave-haze.js';
 
 export const GRASSES = {
   green: { tip: '#c6e26c', deep: [0.7, 0.9, 0.9], height: 0.3, width: 0.058, tuft: 0.11, sway: 0.4, glow: 0 },      // the meadow's own, under a roof
@@ -77,7 +78,7 @@ function tuftGeometry() {
 // much of each kind is seen there, melting into one another at a seam); the ones that grow grass give it its height; its
 // colour is the floor's own there, every kind that shows and the stone where none does
 const small = (s, uv) => `textureLod(${s}, ${uv}, uLod)`;      // (a picture read from a smaller copy of it)
-const vertexFor = ({ kinds, pars }) => {
+const vertexFor = ({ kinds, pars }, haze) => {
   const grows = kinds.map((k, i) => k.grows ? `
   if (gw${i} > 0.0) {      // ${k.name}
     float stands = ${k.grey ? '1.0' : `smoothstep(0.62, 0.86, dot(gc${i}, LUM) / max(dot(vec3(${(k.mean || [0.5, 0.5, 0.5]).map(num).join(', ')}) * uKT${i}, LUM), 1e-3))`};      // (none on its picture's bare dark patches)
@@ -98,7 +99,8 @@ uniform vec4 uWalker;      // x, y, z of whoever walks through the grass, w = ra
 uniform vec4 uSprPos;
 uniform vec3 uSprCol;
 varying vec3 vRoot, vMid, vTip;
-varying float vY, vD;
+varying float vY, vD;${haze ? `${HAZE_VS}
+varying vec3 vW, vHL;` : ''}
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise2(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -161,19 +163,23 @@ void main() {
   vMid = ground * L;
   vTip = mix(ground, mix(ground * 1.17, uTip, 0.3), amt) * L + uTip * uGlow * amt;
   vec4 mv = viewMatrix * vec4(p, 1.0);
-  vD = length(mv.xyz);
+  vD = length(mv.xyz);${haze ? `
+  vW = p; vHL = L;      // (the mist in the room's clefts: veiled as the ground under it is)
+  vHaze = hazeAlong(cameraPosition, (p - cameraPosition) / max(vD, 1e-3), vD);` : ''}
   gl_Position = projectionMatrix * mv;
 }`;
 };
-const FS = /* glsl */`
+const fragmentFor = (haze) => /* glsl */`
 uniform vec3 uFogCol;
 uniform float uFogD;
 varying vec3 vRoot, vMid, vTip;
-varying float vY, vD;
+varying float vY, vD;${haze ? `${HAZE_FS}
+varying vec3 vW, vHL;` : ''}
 void main() {
   vec3 col = mix(vRoot, vMid, smoothstep(0.0, 0.42, vY));
   col = mix(col, vTip, smoothstep(0.3, 1.0, vY));
-  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));
+  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));${haze ? `
+  col = hazeOver(col, vW, vHL);` : ''}
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -181,7 +187,7 @@ const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r
 const CELL = 6, STOREY = 4;        // m: the pieces it is drawn in
 const NEAR = 24, THIN = 0.14;      // m: within this of the eye every tuft is drawn; the share of them drawn far away
 
-export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, kind = 'green', fog = null, fogDensity = 0.018 } = {}) {
+export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, kind = 'green', fog = null, fogDensity = 0.018, haze = null } = {}) {
   const look = GRASSES[kind] || GRASSES.green, reads = ground.reads;
   const n = grass.tufts;
   const root = new Float32Array(bin, grass.root, n * 3), rnd = new Uint8Array(bin, grass.rnd, n * 4);
@@ -196,8 +202,9 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) },
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
     uFogCol: { value: fog || hex3('#0a1420') }, uFogD: { value: fogDensity },
+    ...(haze ? haze.uniforms : {}),                        // (the room's mist: the same objects as the ground's, so one update moves both)
   };
-  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(reads), fragmentShader: FS, uniforms, defines: { ...reads.defines }, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(reads, haze), fragmentShader: fragmentFor(haze), uniforms, defines: { ...reads.defines }, side: THREE.DoubleSide });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   const tuft = tuftGeometry();
   const object = new THREE.Group();

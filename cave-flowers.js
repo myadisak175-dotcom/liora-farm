@@ -25,6 +25,7 @@
    of its colour it keeps in the shade (a white flower is not grey in a shadow).
    ========================================================================== */
 import * as THREE from 'three';
+import { HAZE_VS, HAZE_FS } from './cave-haze.js';
 
 export const FLOWERS = {
   white: { petal: '#ffffff', heart: '#f4d758', size: 0.135, lift: 0.15, own: 0.3 },      // the reference's: small white stars
@@ -32,7 +33,7 @@ export const FLOWERS = {
   glow: { petal: '#c8fff1', heart: '#ffffff', size: 0.13, lift: 0.15, own: 0.7 },         // a little light of their own
 };
 
-const VS = /* glsl */`
+const vertexFor = (haze) => /* glsl */`
 attribute vec3 iRoot;      // where it stands
 attribute vec4 iRnd;       // turn, size, phase, tint (each 0..1)
 attribute vec4 iLight;     // rgb: the light baked on it
@@ -41,7 +42,8 @@ uniform vec4 uSprPos;
 uniform vec3 uSprCol;
 varying vec2 vUv;
 varying vec3 vL;
-varying float vD, vTint;
+varying float vD, vTint;${haze ? `${HAZE_VS}
+varying vec3 vW;` : ''}
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise2(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -69,15 +71,18 @@ void main() {
   L += uSprCol * (uSprPos.w > 0.0 ? (1.0 - smoothstep(0.0, 1.0, k)) / (1.0 + 9.0 * k * k) : 0.0);
   vL = L * (1.0 - uOwn) + vec3(uOwn) * (0.55 + 0.45 * min(dot(L, vec3(0.333)) * 1.4, 1.0));
   vec4 mv = viewMatrix * vec4(p, 1.0);
-  vD = length(mv.xyz);
+  vD = length(mv.xyz);${haze ? `
+  vW = p;      // (the mist in the room's clefts: veiled as the ground under it is)
+  vHaze = hazeAlong(cameraPosition, (p - cameraPosition) / max(vD, 1e-3), vD);` : ''}
   gl_Position = projectionMatrix * mv;
 }`;
-const FS = /* glsl */`
+const fragmentFor = (haze) => /* glsl */`
 uniform vec3 uPetal, uHeart, uFogCol;
 uniform float uFogD;
 varying vec2 vUv;
 varying vec3 vL;
-varying float vD, vTint;
+varying float vD, vTint;${haze ? `${HAZE_FS}
+varying vec3 vW;` : ''}
 void main() {
   float r = length(vUv), an = atan(vUv.y, vUv.x);
   float edge = mix(0.34, 1.0, pow(abs(cos(an * 2.5)), 0.7));        // five petals, each to a soft point
@@ -88,7 +93,8 @@ void main() {
   col *= 0.94 + 0.06 * vTint;                                       // (each a touch its own white)
   col *= mix(0.9, 1.0, smoothstep(0.0, 0.25, abs(sin(an * 2.5))));    // (a line of shade between two petals)
   col = min(col * vL, vec3(1.0));
-  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));
+  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));${haze ? `
+  col = hazeOver(col, vW, vL);` : ''}
   gl_FragColor = vec4(col, alpha);
 }`;
 
@@ -96,7 +102,7 @@ const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r
 const CELL = 18, STOREY = 8;       // m: the pieces they are drawn in
 const NEAR = 26, THIN = 0.3;       // m: within this of the eye every flower is drawn; the share of them drawn far away
 
-export function createCaveFlowers({ bin, flowers, scale = 4, sprite = null, kind = 'white', fog = null, fogDensity = 0.018 } = {}) {
+export function createCaveFlowers({ bin, flowers, scale = 4, sprite = null, kind = 'white', fog = null, fogDensity = 0.018, haze = null } = {}) {
   const look = FLOWERS[kind] || FLOWERS.white;
   const n = flowers.count;
   const root = new Float32Array(bin, flowers.root, n * 3), rnd = new Uint8Array(bin, flowers.rnd, n * 4), light = new Uint8Array(bin, flowers.light, n * 4);
@@ -106,8 +112,9 @@ export function createCaveFlowers({ bin, flowers, scale = 4, sprite = null, kind
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) },
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
     uFogCol: { value: fog || hex3('#0a1420') }, uFogD: { value: fogDensity },
+    ...(haze ? haze.uniforms : {}),                        // (the room's mist: the same objects as the ground's)
   };
-  const material = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms, side: THREE.DoubleSide, alphaToCoverage: true });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(haze), uniforms, side: THREE.DoubleSide, alphaToCoverage: true });
   material.userData.noCave = true;                       // (their light is their own: baked, and the sprite's read here)
   const quad = new THREE.BufferGeometry();
   quad.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0], 3));
