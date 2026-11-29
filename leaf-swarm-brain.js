@@ -19,7 +19,7 @@ import { SWARM_FORMS } from './leaf-swarm-forms.js';
 // what is left over to 100: nothing this time, it keeps coming)
 const CHOICE = {
   giant: { near: 6, far: 11,
-    close: { combo: 35, sweep: 30, blow: 20, delay: 15 }, mid: { delay: 30, blow: 30, rush: 20, combo: 20 }, away: { rush: 70 } },
+    close: { combo: 35, sweep: 30, blow: 20, delay: 15 }, mid: { rush: 30, delay: 25, blow: 25, combo: 20 }, away: { rush: 70 } },
   serpent: { near: 5, far: 11,
     close: { sweep: 40, combo: 30, blow: 30 }, mid: { blow: 30, combo: 30, delay: 25, sweep: 15 }, away: { rush: 70 } },
   storm: { near: 7, far: 12,
