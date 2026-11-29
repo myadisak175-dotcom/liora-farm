@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#7fb4e6">
+<title>บอสฝูงใบไม้ — คอนเซปต์</title>
+<!--
+  leaf-swarm.html  —  a concept for a boss: thousands of leaves held together round a seed of light, taking one shape
+  after another: a giant (its blow: both fists on the ground), a serpent (a strike), a whirlwind (a ring of blades
+  along the ground). leaf-swarm.js (the leaves), leaf-swarm-forms.js (the shapes), leaf-swarm-fx.js (the dust).
+  In a meadow, Vivi standing before it for its size. One job: see it. Nothing here goes into the game.
+    ?form=giant|serpent|storm   the shape it starts in      ?n=4200   how many leaves      ?palette=dry   dry leaves
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7fb4e6; font-family: system-ui, sans-serif; touch-action: none; }
+  canvas { display: block; }
+  #name { position: fixed; left: 0; right: 0; top: calc(10px + env(safe-area-inset-top)); text-align: center; pointer-events: none;
+    font: 700 17px system-ui; color: #fff; text-shadow: 0 1px 6px #0008; }
+  #name small { display: block; font: 500 12px system-ui; opacity: 0.92; margin-top: 3px; }
+  #beat { position: fixed; left: 0; right: 0; top: calc(58px + env(safe-area-inset-top)); text-align: center; pointer-events: none;
+    font: 800 15px system-ui; color: #fff; text-shadow: 0 1px 6px #000a; }
+  #ui { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 8px; }
+  .bar { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .bar button { border: 1px solid #ffffffaa; border-radius: 999px; padding: 9px 13px; background: #3b3147d9; color: #fff; font: 700 13px system-ui; touch-action: manipulation; }
+  .bar button.on { background: #8a6a3a; }
+  .bar button.go { background: #b4462c; }
+  .clean #ui, .clean #name, .clean #beat { display: none; }
+  @media (orientation: landscape) { #ui { flex-direction: row; justify-content: center; } #beat { top: calc(52px + env(safe-area-inset-top)); } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "./leaf-swarm.js": "./leaf-swarm.js?v=1",
+  "./leaf-swarm-forms.js": "./leaf-swarm-forms.js?v=1",
+  "./leaf-swarm-fx.js": "./leaf-swarm-fx.js?v=1"
+} }
+</script>
+</head>
+<body>
+<div id="name">บอสฝูงใบไม้ · คอนเซปต์<small>ใบไม้หลายพันใบรวมร่าง · แตะร่างเพื่อแปลง · ลากหมุนดูได้</small></div>
+<div id="beat"></div>
+<div id="ui">
+  <div class="bar">
+    <button data-form="giant">🗿 ยักษ์</button>
+    <button data-form="serpent">🐍 งู</button>
+    <button data-form="storm">🌪 พายุ</button>
+    <button id="attack" class="go">⚔ โจมตี</button>
+  </div>
+  <div class="bar">
+    <button id="auto" class="on">🔁 เล่นเอง</button>
+    <button id="speed">⏱ ×1</button>
+    <button id="palette">🍂 ใบแห้ง</button>
+    <button id="cam">🧍 มุมวีวี่</button>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as N from './stylized-nature.js';
+import * as G from './stylized-grassfield.js';
+import { createLeafSwarm } from './leaf-swarm.js';
+import { SWARM_FORMS } from './leaf-swarm-forms.js';
+import { createSwarmFx } from './leaf-swarm-fx.js';
+
+const Q = new URLSearchParams(location.search);
+if (Q.has('clean')) document.body.classList.add('clean');      // (no buttons or words: for pictures)
+const phone = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.75 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+// ---- the meadow: the game's sky, ground and grass (as the plant boss's pages have it)
+const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2f72c4'); gr.addColorStop(0.55, '#7fb4e6'); gr.addColorStop(1, '#dcecf5');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+const FAR = '#d6e8ef';
+scene.add(N.createAlphaFix());
+N.setHaze({ color: FAR, near: 45, far: 150, max: 0.65 });
+const ground = N.createGround({ radius: 120, flat: 30, hills: 1, far: FAR });
+scene.add(ground);
+const H = ground.userData.heightAt;
+const map = G.createGroundMap({ radius: 120, size: 768, seed: 4, heightAt: H, dirt: 0 });
+G.applyGroundMap(ground, map, { far: FAR });
+scene.add(G.createFluffyGrass({ map, heightAt: H, count: phone ? 70000 : 150000, radius: 30, far: FAR }));
+
+// ---- the boss and what its blows throw up
+const start = SWARM_FORMS.includes(Q.get('form')) ? Q.get('form') : 'giant';
+const swarm = createLeafSwarm({ count: Math.max(500, Math.min(12000, +Q.get('n') || 4200)), seed: 3, form: start, palette: Q.get('palette') === 'dry' ? 'dry' : 'green', heightAt: H });
+scene.add(swarm.object);
+const fx = createSwarmFx({ heightAt: H });
+scene.add(fx.object);
+const sun = new THREE.Vector3(-0.45, 0.78, 0.45).normalize();
+swarm.setSun(sun);
+swarm.onEvent = e => fx.event(e);
+
+// where she stands: before it, a little to one side, for its size
+const her = new THREE.Vector3(2.6, 0, 12.5);
+her.y = H(her.x, her.z);
+const herEyes = new THREE.Vector3(her.x, her.y + 1.5, her.z);
+let vivi = null;
+(async () => {
+  try {
+    const [{ loadCharacter }, { VIVI_GLB }, { CHARACTER_ANIM }] = await Promise.all([import('./stylized-character.js'), import('./vivi-data.js'), import('./character-anim.js')]);
+    vivi = await loadCharacter(VIVI_GLB, CHARACTER_ANIM);
+    if (vivi.setSize) vivi.setSize(1.75 / vivi.baseHeight);
+    vivi.play('idle');
+    vivi.object.position.copy(her);
+    vivi.object.rotation.y = Math.atan2(-her.x, -her.z);
+    scene.add(vivi.object);
+  } catch (err) {
+    // (no Vivi here: a pole as tall as she is, where she would stand)
+    console.warn('Vivi not loaded', err);
+    const pale = new THREE.MeshBasicMaterial({ color: 0xfff6e0 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.75, 10), pale);
+    pole.position.copy(her).add(new THREE.Vector3(0, 0.875, 0));
+    scene.add(pole);
+  }
+})();
+
+// ---- the camera: before it, standing back far enough for all of it (and her), or behind her
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 600);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.48; controls.minDistance = 5; controls.maxDistance = 90; controls.enablePan = false;
+let view = 'wide';
+const aim = new THREE.Vector3(0, 3, 0.8);
+function frame() {
+  const vHalf = THREE.MathUtils.degToRad(camera.fov / 2), hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+  const wide = camera.aspect > 1;
+  if (view === 'wide') {
+    // it fills the picture (upright), or it and her (on its side), sitting above the buttons
+    const w = wide ? 19 : 9, h = wide ? 10.5 : 11.5;
+    const d = Math.max((h / 2) / Math.tan(vHalf), (w / 2) / Math.tan(hHalf)) * 1.08;
+    aim.set(wide ? 0.8 : 0, wide ? 1.9 : 2.6, wide ? 3.2 : 1.2);
+    controls.target.copy(aim);
+    const el = 0.2, az = -0.42;
+    camera.position.set(aim.x + Math.sin(az) * Math.cos(el) * d, aim.y + Math.sin(el) * d, aim.z + Math.cos(az) * Math.cos(el) * d);
+  } else {
+    const back = new THREE.Vector3(her.x, 0, her.z).normalize();
+    aim.set(0, wide ? 2.2 : 3.0, 0);
+    controls.target.copy(aim);
+    camera.position.set(her.x + back.x * 6.5 + 1.2, her.y + (wide ? 3.6 : 3.2), her.z + back.z * 6.5);
+  }
+  controls.update();
+}
+frame();
+
+// ---- the buttons
+const btn = id => document.getElementById(id);
+const formBtns = [...document.querySelectorAll('[data-form]')];
+let auto = true, speed = 1, wait = 1.8, step = 0;
+const mark = () => { for (const b of formBtns) b.classList.toggle('on', b.dataset.form === swarm.next()); };
+mark();
+for (const b of formBtns) b.onclick = () => { swarm.change(b.dataset.form); mark(); wait = 2.2; step = 1; };
+btn('attack').onclick = () => { if (swarm.attack()) { wait = 1.2; step = 2; } };
+btn('auto').onclick = () => { auto = !auto; btn('auto').classList.toggle('on', auto); wait = 1.2; };
+btn('speed').onclick = () => { speed = speed === 1 ? 0.5 : speed === 0.5 ? 0.25 : 1; btn('speed').textContent = '⏱ ×' + (speed === 1 ? '1' : speed === 0.5 ? '½' : '¼'); };
+btn('palette').onclick = () => {
+  swarm.setPalette(swarm.palette === 'green' ? 'dry' : 'green');
+  btn('palette').textContent = swarm.palette === 'green' ? '🍂 ใบแห้ง' : '🍃 ใบเขียว';
+};
+if (swarm.palette === 'dry') btn('palette').textContent = '🍃 ใบเขียว';
+btn('cam').onclick = () => { view = view === 'wide' ? 'her' : 'wide'; btn('cam').textContent = view === 'wide' ? '🧍 มุมวีวี่' : '🎬 มุมกว้าง'; frame(); };
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); frame(); });
+
+// on its own: it sways a while, strikes, sways, changes to the next shape, and round again
+function autoplay(dt) {
+  if (!auto || swarm.state !== 'formed' || swarm.form.state !== 'idle') return;
+  wait -= dt;
+  if (wait > 0) return;
+  if (step % 2 === 0) { swarm.attack(); wait = 1.3; }
+  else { const i = SWARM_FORMS.indexOf(swarm.form.name); swarm.change(SWARM_FORMS[(i + 1) % SWARM_FORMS.length]); mark(); wait = 2.0; }
+  step++;
+}
+
+// ---- every frame
+const beatEl = btn('beat');
+const shakeOff = new THREE.Vector3();
+let shakeT = 0;
+function tick(dt) {
+  N.update(dt);
+  autoplay(dt);
+  swarm.update(dt, herEyes);
+  fx.update(dt, camera);
+  if (vivi) vivi.update(dt);
+  mark();
+  beatEl.textContent = swarm.beat;
+}
+function draw(dt) {
+  // the camera keeps its own angle and distance; what it looks at follows the shape a little
+  const f = swarm.form.focus;
+  const k = Math.min(1, dt * 1.5);
+  if (view === 'wide') controls.target.lerp(new THREE.Vector3(aim.x + f.x * 0.6, aim.y + (f.y - 3.1) * 0.5, aim.z + (f.z - 0.6) * 0.4), k);
+  controls.update();
+  shakeT += dt;
+  const s = fx.shake * 0.2;
+  shakeOff.set(Math.sin(shakeT * 71) * s, Math.sin(shakeT * 83 + 1) * s * 0.7, Math.sin(shakeT * 67 + 2) * s * 0.5);
+  camera.position.add(shakeOff);
+  renderer.render(scene, camera);
+  camera.position.sub(shakeOff);
+}
+const clock = new THREE.Clock();
+let manual = false;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (manual) return;
+  tick(dt * speed); draw(dt * speed);
+});
+// for tests: run it by hand, a fixed step at a time
+window.__swarm = {
+  scene, camera, controls, renderer, swarm, fx,
+  manual(on) { manual = on; auto = !on && auto; },
+  autoplay(on) { auto = on; },
+  run(seconds, fps = 30) { const n = Math.round(seconds * fps); for (let i = 0; i < n; i++) tick(1 / fps); draw(1 / fps); },
+  view(v) { view = v; frame(); },
+  info() { renderer.info.reset(); renderer.render(scene, camera); return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+  ready: () => !!vivi,
+};
+</script>
+</body>
+</html>
