@@ -5,9 +5,10 @@
        bin, mesh   the room's baked file and where its water lies in it (bin.water of the room's json: tools/make-cave-room.py)
        scale       what the baked light was divided by (bin.lightScale)
        sprite      { uSprPos, uSprCol }: the one light that moves (cave-light.js' uniforms, shared)
-       kind        the water's kind by a word (WATERS, below: "clear", "dark", "glow", "calm", "brook"), or its own colours; a kind
-                   may also set how much of the game's net of light (net), shore foam (foamy), churn under a fall
-                   (churn: how far round its foot) and white on its fast water (rush) it has, each 1 for the game's own
+       kind        the water's kind by a word (WATERS, below: "clear", "dark", "glow", "calm", "brook", "lava"), or its own
+                   colours; a kind may also set how much of the game's net of light (net), shore foam (foamy), churn under a
+                   fall (churn: how far round its foot), white on its fast water (rush), restless shimmer (shimmer), pace
+                   (pace: how fast everything on it moves) and give-back at a low angle (mirror) it has, each 1 for the game's own
        cells       the anime cell picture, if the caller has one already (anime-cells.js); else one is made, once for all rooms
        haze        the room's mist in its clefts (cave-haze.js; null: none): the water's own colour and what it adds veiled by
                    it as the ground is (what shows through it is the ground's, veiled already)
@@ -54,6 +55,8 @@ const { NOISE, rgb } = _internal;
 //   edge .. abyss   the colours by depth        foam, cell   its white, and the light net's colour
 //   clear           1: as clear as the game's (the bed shows at the shore); toward 0: less and less of the bed
 //   glow            light of its own (0: none)
+//   mist, mistThick what rises where its falls land (cave-mist.js), if not white spray: its colour, how thick (lava: smoke)
+//   embers          how many embers rise off it at once (cave-embers.js; lava's), in its foam's colour
 export const WATERS = {
   clear: { edge: '#66db9e', ...WATER_LOOK, clear: 1.0, glow: 0.0 },                                                                              // the game's own colours
   dark: { edge: '#2e6b62', shallow: '#2a6672', mid: '#143f54', deep: '#081d2e', abyss: '#050f1a', foam: '#d2e8ee', cell: '#86c6c4', clear: 0.4, glow: 0.0 },     // still and deep: little of the bed shows
@@ -67,6 +70,10 @@ export const WATERS = {
   // at the shore, the bed and her legs seen through it; its colours the game's ladder turned toward the caves' green; its
   // rapids whiter (rush)
   brook: { edge: '#8fe0bd', shallow: '#56c4ab', mid: '#2b9590', deep: '#1a6672', abyss: '#124a5c', foam: '#f2fbf6', cell: '#c2f3e2', clear: 1.0, glow: 0.0, net: 0.8, foamy: 0.8, churn: 0.85, rush: 1.3 },
+  // molten rock (the throne hall of fire, 30 Nov 2026: "ขอแบบจัดหนักจัดเต็มอลัง เล่นใหญ่เห็นแล้วต้องร้อง wow"): a dark crust
+  // over fire, the net of light its glowing cracks, carried at a crawl; its lip a bright molten rim; its falls a curtain of
+  // fire; its own light strong; nothing of its bed seen; thick: little shimmer, slow, giving back nothing of the dark
+  lava: { edge: '#ffd36a', shallow: '#ff6a1a', mid: '#c2360f', deep: '#7a1a08', abyss: '#3a0c04', foam: '#ffc23a', cell: '#ffb040', clear: 0.0, glow: 1.0, net: 2.4, foamy: 1.3, churn: 0.7, rush: 0.8, shimmer: 0.25, pace: 0.35, mirror: 0.15, mist: '#5a2a16', mistThick: 0.28, embers: 320 },
 };
 
 let sharedCells = null;       // (one for every room: 256 x 256, made in a moment)
@@ -95,6 +102,7 @@ uniform sampler2D uFoamMap, uCells;
 uniform float uTime, uGlow, uSee, uClearK, uFogD, uFoamMapOn;
 uniform float uCaustic, uCausticScale, uShimmer, uSpeed, uReflect, uClear, uFoamAmt, uGlint, uShore, uBrushScale, uStepRing, uRim, uCellAmt;      // the game's own (WATER_TUNE, FALL_TUNE)
 uniform float uNetK, uFoamK, uChurnK, uRushK;               // the kind's own share of them (net, foamy, churn, rush: 1 the game's)
+uniform float uShimK, uPaceK, uMirK;                        // (shimmer, pace, mirror: 1 the game's)
 uniform vec3 uEdge, uShallow, uMid, uDeep, uAbyss, uFoam, uCell, uFogCol;
 uniform vec4 uSprPos;
 uniform vec3 uSprCol;
@@ -155,25 +163,25 @@ void main() {
   float d = vI.x;
   if (d < -0.02) discard;
   vec2 xz = vW.xz, flow = vI.yz;
-  float speed = length(flow), t = uTime * uSpeed;
+  float speed = length(flow), t = uTime * uSpeed * uPaceK;
   vec3 V = normalize(cameraPosition - vW);
   float open = smoothstep(0.02, 0.3, d);
 
   // which way the surface faces: a fine restless shimmer, and small waves crossing one another (sines, not noise: no lattice)
-  vec2 shimmer = (vec2(noise2(xz * 2.6 + vec2(1.0, -t * 0.12)), noise2(xz * 2.6 + vec2(5.0, t * 0.1))) - 0.5) * 1.6 * uShimmer * open;
+  vec2 shimmer = (vec2(noise2(xz * 2.6 + vec2(1.0, -t * 0.12)), noise2(xz * 2.6 + vec2(5.0, t * 0.1))) - 0.5) * 1.6 * uShimmer * uShimK * open;
   vec2 pw = xz + vec2(noise2(xz * 0.7 + t * 0.05), noise2(xz * 0.7 + 9.0 - t * 0.05)) * 0.35;
   float a0 = dot(pw, vec2(0.97, 0.26)) * 19.0 + t * 1.9, a1 = dot(pw, vec2(-0.50, 0.87)) * 23.0 - t * 2.3;
   float a2 = dot(pw, vec2(0.20, -0.98)) * 29.0 + t * 2.9, a3 = dot(pw, vec2(-0.88, -0.47)) * 17.0 - t * 1.7;
   float a4 = dot(pw, vec2(0.65, -0.76)) * 33.0 + t * 3.1, a5 = dot(pw, vec2(-0.12, 0.99)) * 27.0 - t * 2.6;
   vec2 rip = vec2(0.97, 0.26) * cos(a0) + vec2(-0.50, 0.87) * cos(a1) + vec2(0.20, -0.98) * cos(a2)
            + vec2(-0.88, -0.47) * cos(a3) + vec2(0.65, -0.76) * cos(a4) + vec2(-0.12, 0.99) * cos(a5);
-  shimmer += rip * 0.075 * uShimmer * (1.0 - smoothstep(22.0, 55.0, vD)) * open;
+  shimmer += rip * 0.075 * uShimmer * uShimK * (1.0 - smoothstep(22.0, 55.0, vD)) * open;
   vec3 N = normalize(vec3(-shimmer.x, 1.0, -shimmer.y));
 
   // the net of light on the bed. Still water: it wanders slowly. A stream: carried at the water's own pace, two takes of
   // it half a cycle apart faded over one another (each runs a moment and begins again unseen), so it travels without end
   // and is never pulled out of shape, though the water runs faster in its middle than at its banks
-  float ph0 = fract(uTime * 0.4), ph1 = fract(uTime * 0.4 + 0.5), w0 = 1.0 - abs(2.0 * ph0 - 1.0);
+  float ph0 = fract(uTime * 0.4 * uPaceK), ph1 = fract(uTime * 0.4 * uPaceK + 0.5), w0 = 1.0 - abs(2.0 * ph0 - 1.0);
   vec2 bent = (vec2(noise2(xz * 0.5 + 2.0), noise2(xz * 0.5 + 9.0)) - 0.5) * 1.6 + N.xz * 0.5 - vec2(0.6, 0.8) * t * 0.035 * uCausticScale;
   float net = mix(lightNet((xz - flow * (ph1 - 0.5) * 2.5) * uCausticScale + bent, t), lightNet((xz - flow * (ph0 - 0.5) * 2.5) * uCausticScale + bent, t), w0);
   net = 0.3 + (net - 0.3) * mix(1.0, 1.0 / sqrt(w0 * w0 + (1.0 - w0) * (1.0 - w0)), clamp(speed * 3.0, 0.0, 1.0));      // (a blend is blander than either)
@@ -194,7 +202,7 @@ void main() {
 
   // what the surface gives back at a low angle: the dark overhead and the light that falls here (no sky to mirror)
   float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 3.0);
-  float mir = clamp(fres * uReflect * 2.4, 0.0, 0.6) * smoothstep(0.0, 0.15, d);
+  float mir = clamp(fres * uReflect * 2.4, 0.0, 0.6) * smoothstep(0.0, 0.15, d) * uMirK;
   col = mix(col, uFogCol * 0.8 + lit * 0.34, mir);
   alpha = mix(alpha, 1.0, mir * 0.75);
   // the sprite's light caught on the small waves
@@ -253,7 +261,7 @@ void main() {
   add *= shore;
 #elif PART == 1
   // ---- a fall: the game's falling sheet (stylized-waterfall.js), on a sheet the bake hung from the lip to the foot
-  float x = vUv.x, y = clamp(vUv.y / (vI.w > 0.0 ? vI.w : 3.0), 0.0, 1.0), t = uTime;
+  float x = vUv.x, y = clamp(vUv.y / (vI.w > 0.0 ? vI.w : 3.0), 0.0, 1.0), t = uTime * uPaceK;
   float edge = abs(x - 0.5) * 2.0;
   // ragged sides that wander as the water falls
   float wob = (noise2(vec2(y * 4.0 - t * 1.6, 1.0)) - 0.5) * 0.22 + (noise2(vec2(y * 13.0 - t * 3.0, 0.0)) - 0.5) * 0.08;
@@ -333,6 +341,7 @@ export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kin
     uFoam: { value: rgb(look.foam) }, uCell: { value: rgb(look.cell) },
     uSee: { value: 0.6 - 0.44 * look.clear }, uClearK: { value: 0.35 + 0.65 * look.clear }, uGlow: { value: look.glow },
     uNetK: { value: look.net ?? 1 }, uFoamK: { value: look.foamy ?? 1 }, uChurnK: { value: look.churn ?? 1 }, uRushK: { value: look.rush ?? 1 },
+    uShimK: { value: look.shimmer ?? 1 }, uPaceK: { value: look.pace ?? 1 }, uMirK: { value: look.mirror ?? 1 },
     // the game's own amounts, the very objects (its tuner moves this water too)
     uCaustic: WATER_TUNE.caustic, uCausticScale: WATER_TUNE.causticScale, uShimmer: WATER_TUNE.shimmer, uSpeed: WATER_TUNE.speed, uReflect: WATER_TUNE.reflect,
     uClear: WATER_TUNE.clear, uFoamAmt: WATER_TUNE.foam, uGlint: WATER_TUNE.glint, uShore: WATER_TUNE.shore, uBrushScale: WATER_TUNE.brushScale, uStepRing: WATER_TUNE.stepRing,

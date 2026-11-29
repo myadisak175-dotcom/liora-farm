@@ -188,7 +188,10 @@
 #                                         height), its foot in the ground wherever the ground is there (she climbs it)
 #     on hills a piece's ground may lie far over its storey's drawn floor: "reach": [down, up] says how far it looks for it
 #     (mound, hollow, boulder: 1.2 each way without it; a standing stone: "up", 7)
-#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow", "calm", "brook")
+#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow", "calm", "brook",
+#                                         "lava": molten rock, since 30 Nov 2026, the throne hall of fire: its light is the
+#                                         room's lamps', so hang warm lamps low over it, "orb": false; keep it under 1.7 m
+#                                         deep, or its cracks of fire sink out of sight; she swims in it as in any water)
 #   "waterways": [ ... ]                 THE WATER, laid where the land can hold it (their beds are dug after the terrain and
 #                                         before the stone; the water itself is laid once all the rock is as it will be):
 #     { "pool":   { "at": [x, z], "level": y } }                                           still water at a height: it fills
@@ -254,6 +257,9 @@
 #                                         a dark one hides, so in such a room the rock's normals are read from the field
 #                                         eased over a cell and the light baked on the rock is eased over each point's
 #                                         neighbours (SMOOTH, below: why)
+#   "smooth": true                       the same easing of the rock's normals and baked light in a room lit by lamps alone
+#                                         (a hall lit hard by fire, from below and from the side, shows the comb a sky
+#                                         shows: SMOOTH, below). Left out: a room without a sky as it was, to the byte
 #   "ambient": [r, g, b]                 the dark's own light
 #   "look": { "built": [r, g, b], "fog": "#0a1420", ... }      the room's own colours (cave-ground.js, GROUND_LOOK: any of them;
 #                                         "rockTile": [along, up]: metres a repeat of the rock's picture, larger in a great hall;
@@ -1558,7 +1564,9 @@ normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
 # over a cell first (the points stay where they are), and the baked light is eased over each point's neighbours
 # (light_on, below). A room without a sky: as it was, to the byte. (The cure in the rock itself, not done: the dome
 # written as a round field, one with the wall; it would move a hall's walls where its folds are deep.)
-SMOOTH = bool(SKIES)
+# A room lit by lamps alone may ask for it too ("smooth": true): a hall lit hard from below and from the side, by fire
+# (the throne hall, 30 Nov 2026), shows the same comb near each strong light. Left out: as it was, to the byte.
+SMOOTH = bool(SKIES) or bool(D.get('smooth'))
 if SMOOTH:
     soft = ndi.gaussian_filter(F.astype(np.float32), 1.2)
     slope = np.stack([at_field(g, verts) for g in np.gradient(soft, CELL)], 1).astype(np.float32); del soft

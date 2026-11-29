@@ -268,7 +268,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain'];
+const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain', 'throne'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -693,7 +693,11 @@ for (const name of KIT) {
         grown += sprouts(Mg, Fg, base, () => [100, 100, 100], L.grassSize).count;
       }
     }
-    check(`${name}: a way painted lies in its middle (but its clumps of grass), underfoot its own; 🧽 over it brings the room's own back`, way > 0 && wayOk === way && backOk === back,
+    // (a room with no kind of ground at all, its floors bare rock and laid stone: the throne hall of fire, its walks all laid
+    // stone over a lake of lava: there is nothing to paint in it, and the brush offers it only 🧽)
+    const bare = !kinds.length;
+    check(`${name}: a way painted lies in its middle (but its clumps of grass), underfoot its own; 🧽 over it brings the room's own back`, bare || (way > 0 && wayOk === way && backOk === back),
+      bare ? 'no kind of ground in the room (bare rock and laid stone): nothing to paint' :
       `${way} places' ways: ${wayOk} the room's paving to the middle; ${backOk} of ${back} as baked again under 🧽${growing.length && room.grass ? `; grass painted over them grew ${grown} tufts` : ''}${firstBad}`);
   }
   // strokes of each kind by each place (as she would draw them), dug and painted; her level read again over what changed,

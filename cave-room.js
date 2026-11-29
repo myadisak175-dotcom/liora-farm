@@ -9,7 +9,8 @@
      room.water (null in a dry room), room.ripple (the level hands her steps in the water to it)
      room.grass (null where none grows), room.flowers (null where the bake scattered none), room.mist (null where no fall is high),
      room.haze (null where the room has no mist in its clefts), room.fire (null where no lamp is a fire),
-     room.shafts (null where the room has no shafts of light), room.sky (null where no shaft is open to the sky)
+     room.shafts (null where the room has no shafts of light), room.sky (null where no shaft is open to the sky),
+     room.embers (null where its water throws up none: lava's do)
 
    As the hill village is laid out by one file from one description, so is every room of the caves from here on (the
    user: "ตอนนี้ต้องวางระบบไว้ก่อน เหมือนที่เราวางระบบ heightmap hill village"): a room is its description
@@ -19,7 +20,8 @@
      cave-water.js    its water: pools, streams, falls
      cave-grass.js    its grass: the tufts the bake scattered, reading the ground they stand on (as the meadow's does)
      cave-flowers.js  its flowers: drifts of them over the growing ground (a room with "flowers")
-     cave-mist.js     the mist a high fall throws up
+     cave-mist.js     the mist a high fall throws up (or the smoke: its water's kind says)
+     cave-embers.js   embers rising off its water, if its kind throws them up (lava)
      cave-haze.js     the mist in the rock's clefts (a room with "haze"): the rock drawn seen through it
      cave-fire.js     the fires that burn in it (a lamp that says "fire"): flames, their halos, sparks
      cave-shafts.js   the shafts of light in its air (a room with "shafts"): its sky's light seen slanting down
@@ -39,6 +41,7 @@ import { createCaveWater } from './cave-water.js';
 import { createCaveGrass } from './cave-grass.js';
 import { createCaveFlowers } from './cave-flowers.js';
 import { createCaveMist } from './cave-mist.js';
+import { createCaveEmbers } from './cave-embers.js';
 import { createCaveHaze } from './cave-haze.js';
 import { createCaveFire } from './cave-fire.js';
 import { createCaveShafts } from './cave-shafts.js';
@@ -110,8 +113,10 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   }
 
   // ---- the mist a high fall throws up
-  const mist = createCaveMist({ falls: L.falls || [], fog: floorPaint.fogColor, light: L.ambient });
+  const mist = createCaveMist({ falls: L.falls || [], fog: floorPaint.fogColor, light: L.ambient, tint: water ? water.look.mist : null, thick: water && water.look.mistThick !== undefined ? water.look.mistThick : 0.5 });
   if (mist) group.add(mist.object);
+  const embers = water ? createCaveEmbers({ bin, mesh: B.water, count: water.look.embers || 0, colour: water.look.foam }) : null;      // (lava's)
+  if (embers) group.add(embers.object);
 
   // ---- the lamps: a soft light in the air where each hangs (what they throw on the rock is baked); a lamp that is a
   // fire has its flame instead (cave-fire.js)
@@ -142,7 +147,7 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
 
   let clock = 0;
   return {
-    group, light, layout: L, rock, glow, water, grass, flowers, mist, haze, fire, shafts, sky, floorMap, colliders: (L.colliders || []).map((c) => c.slice()), crowns: [], trunks: [],
+    group, light, layout: L, rock, glow, water, grass, flowers, mist, embers, haze, fire, shafts, sky, floorMap, colliders: (L.colliders || []).map((c) => c.slice()), crowns: [], trunks: [],
     look, fogColor: floorPaint.fogColor, name: L.name,
     stats: { vertices: M.vertices, triangles: M.indices / 3, layers: floorMap.layers, lamps: lamps.length, fires: fire ? fire.stats.fires : 0, water: B.water ? B.water.indices / 3 : 0, ground: floorPaint.kinds, grass: grass ? grass.stats.tufts : 0, flowers: flowers ? flowers.stats.flowers : 0, haze: haze ? haze.stats.patches : 0, shafts: shafts ? shafts.stats.beams : 0, sky: sky ? sky.stats.openings : 0 },
     ...(water ? { ripple: (x, y, z, strength, radius, mode) => water.ripple(x, y, z, strength, radius, mode) } : {}),
@@ -153,11 +158,12 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
       if (grass) { grass.update(dt, camera); if (walker) grass.setWalker(walker); }
       if (flowers) flowers.update(dt, camera);
       if (mist) mist.update(dt);
+      if (embers) embers.update(dt);
       if (haze) haze.update(dt, camera);
       if (fire) fire.update(dt, camera);
       if (shafts) shafts.update(dt);
       if (sky) sky.update(dt);
     },
-    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glow) { glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); } },
+    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glow) { glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); } },
   };
 }
