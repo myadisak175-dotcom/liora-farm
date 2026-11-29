@@ -135,7 +135,10 @@
 #                                         where steeper. A stretch falling steeper than 1 in 1 is a FALL: water through the
 #                                         air from the stretch's first point (the lip) to its last (the foot, which must be
 #                                         on water). End a stream in a pool at the pool's own level and the two are one
-#                                         water. A stream ending at a mouth is handed on with it (the next room's begins there)
+#                                         water: no bank is raised in the pool's water, so draw its line on past the pool's
+#                                         shore, into water deeper than its bed (stopped at the shore, the round end of its
+#                                         bed stays a sill only a few cm under the water there). A stream ending at a mouth is
+#                                         handed on with it (the next room's begins there)
 #                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
 #                                         unless it is a bridge (its underside over the water); a painted way fords it
 #   "lights": [ { "lamp": { "at": [x, y, z], "colour": "blue" | "warm" | "teal" | "white" | [r, g, b], "reach": 8, "power": 1 } } ]
@@ -789,11 +792,41 @@ for piece in D.get('terrain', []):
 
 
 # ---------------------------------------------------------------- the waterways: their beds (dug now; the water is laid later)
+def ground_under(W, reach=4.0):
+    # under a water's surface W (over the columns; nan: none): the ground it lies on (the highest within reach under it, or
+    # just over it: a bank), and whether a column without such ground is rock at the water's height (a wall it runs into;
+    # else it is air: an edge it would run off)
+    G = np.full((NX, NZ), np.nan, np.float32)
+    for l in range(NY - 1):
+        a, b = F[:, l, :], F[:, l + 1, :]
+        y = Y0 + (l + a / np.maximum(a - b, 1e-6)) * CELL
+        G = np.where((a > 0) & (b <= 0) & (y <= W + 0.5) & (y >= W - reach), y, G)
+    li = np.clip(np.round((np.nan_to_num(W, nan=Y0) - Y0) / CELL), 0, NY - 1).astype(int)
+    return G, np.take_along_axis(F, li[:, None, :], axis=1)[:, 0, :] > 0
+
+
 STEEP = 1.0                   # a stream's stretch falling steeper than this (1 in 1) is a fall
 
 
 def falling(a, b):
     return a[1] - b[1] > max(0.5, STEEP * math.hypot(b[0] - a[0], b[2] - a[2]))
+
+
+# the pools as they lie before any bed is dug (the ground under each one's level, joined to its spot, and a little past its
+# shore): a stream's banks are raised nowhere in a pool's water at the stream's own height. A bank raised there stood 4 cm
+# out of the water all round a stream's end, a sill between the stream and the pool it was ended in (two waters, each with
+# its shore drawn); without it the stream runs on into the pool: one water
+POOLED = []
+for piece in D.get('waterways', []):
+    (kind, s), = piece.items()
+    if kind == 'pool':
+        level = float(s['level'])
+        G, _ = ground_under(np.full((NX, NZ), level, np.float32))
+        wet = G < level - 0.005
+        i, j = int(round((s['at'][0] - X0) / CELL)), int(round((s['at'][1] - Z0) / CELL))
+        if 0 <= i < NX and 0 <= j < NZ and wet[i, j]:
+            lab, _ = ndi.label(wet)
+            POOLED.append((level, ndi.binary_dilation(lab == lab[i, j], iterations=2)))
 
 
 def stream_bed(s):
@@ -807,7 +840,10 @@ def stream_bed(s):
         t = np.clip((d - w / 2) / bank, 0, 1); t = t * t * (3 - 2 * t)
         # its bed: deepest in the middle, level with the water at its sides; then its banks, eased into the ground as it is
         bed = np.where(d < w / 2, f - deep * (np.cos(np.clip(d / (w / 2), 0, 1) * math.pi) * 0.5 + 0.5), f + 0.04 + (G - f - 0.04) * t)
-        put_rock(np.where(on & (bed > G + 0.01), bed, -BIG), mid)
+        pooled = np.zeros((NX, NZ), bool)                 # (in a pool at its own height: no bank raised, it runs on into the pool)
+        for level, body in POOLED:
+            pooled |= body & (np.abs(f - level) < 0.15)
+        put_rock(np.where(on & (bed > G + 0.01) & ~pooled, bed, -BIG), mid)
         take_rock(np.where(on & (bed < G - 0.01), bed, BIG), mid, on & (bed < G - 0.01))
 
 
@@ -1152,19 +1188,6 @@ fl_map[where[raised]] = np.round(pts[raised, 1] * 100).astype(np.int16)
 
 
 # ---------------------------------------------------------------- the water: laid where the rock, as it now is, holds it
-def ground_under(W, reach=4.0):
-    # under a water's surface W (over the columns; nan: none): the ground it lies on (the highest within reach under it, or
-    # just over it: a bank), and whether a column without such ground is rock at the water's height (a wall it runs into;
-    # else it is air: an edge it would run off)
-    G = np.full((NX, NZ), np.nan, np.float32)
-    for l in range(NY - 1):
-        a, b = F[:, l, :], F[:, l + 1, :]
-        y = Y0 + (l + a / np.maximum(a - b, 1e-6)) * CELL
-        G = np.where((a > 0) & (b <= 0) & (y <= W + 0.5) & (y >= W - reach), y, G)
-    li = np.clip(np.round((np.nan_to_num(W, nan=Y0) - Y0) / CELL), 0, NY - 1).astype(int)
-    return G, np.take_along_axis(F, li[:, None, :], axis=1)[:, 0, :] > 0
-
-
 def slope_of(D):
     # how steeply a field over the columns changes (per m), from the columns that have it (nan: none), eased over a cell
     # each way (read between the mesh's points, a slope that jumped from cell to cell would crease what is drawn by it)
