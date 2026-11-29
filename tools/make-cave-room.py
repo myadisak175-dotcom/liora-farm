@@ -42,8 +42,8 @@
 #                                         a cave where things grow: turf in the light, moss nearly everywhere else;
 #                                         "ruins": old paving, broken, rubble where it is gone and at the walls' feet, moss
 #                                         right under a lamp; "meadow": a great hall's: lawn (turf with no bare soil)
-#                                         wherever the ground is not steep, moss under it and on the steep, sand on a
-#                                         water's bed only). No rule lays fallen leaves: no trees stand in a room yet.
+#                                         wherever the ground is not steep, down to the water, moss under it, on the steep
+#                                         and on a water's bed). No rule lays fallen leaves: no trees stand in a room yet.
 #                                         Any air piece may carry its own "ground" (a chamber that is a grove in a room of
 #                                         bare caves)
 #   "grass": "green"                     THE GRASS: it grows by itself from the ground that grows it (GROUNDS' "grows": turf,
@@ -122,7 +122,7 @@
 #                                         height), its foot in the ground wherever the ground is there (she climbs it)
 #     on hills a piece's ground may lie far over its storey's drawn floor: "reach": [down, up] says how far it looks for it
 #     (mound, hollow, boulder: 1.2 each way without it; a standing stone: "up", 7)
-#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow")
+#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow", "calm")
 #   "waterways": [ ... ]                 THE WATER, laid where the land can hold it (their beds are dug after the terrain and
 #                                         before the stone; the water itself is laid once all the rock is as it will be):
 #     { "pool":   { "at": [x, z], "level": y } }                                           still water at a height: it fills
@@ -1351,11 +1351,11 @@ def ruins_ground(f):
 
 
 def meadow_ground(f):
+    bed = np.clip(f['shore'] * 2.0 - 1.0, 0, 1)                                                                              # a water's bed (its shore over the water is the meadow's)
     return {
-        'moss': np.clip(0.8 + f['patch'] * 0.5 + f['rag'] * 0.25 + f['damp'] * 0.5, 0, 1),                                   # everywhere under the turf: what a steep bank and a wall's foot show
-        'lawn': np.clip(0.95 + f['patch'] * 0.5 + f['rag'] * 0.3, 0, 1) * np.clip((36 - f['tilt']) / 10, 0, 1),              # wherever the ground is not steep (grass grows from it)
-        'sand': np.clip(f['shore'] * 2.0 - 1.0, 0, 1),                                                                       # on a water's bed only: the grass comes down to the water
-    }
+        'moss': np.clip(0.8 + f['patch'] * 0.5 + f['rag'] * 0.25 + f['damp'] * 0.5, 0, 1),                                   # everywhere under the turf: what a steep bank and a wall's foot show, and a water's bed
+        'lawn': np.clip(0.95 + f['patch'] * 0.5 + f['rag'] * 0.3, 0, 1) * np.clip((36 - f['tilt']) / 10, 0, 1) * (1 - bed),  # wherever the ground is not steep (grass grows from it), down to the water
+    }                                                                                                                         # (no sand: under the water moss, dark, so the water is one green as in her picture, 29 Nov 2026)
 
 
 RULES = {'bare': bare_ground, 'cave': cave_ground, 'grove': grove_ground, 'ruins': ruins_ground, 'meadow': meadow_ground}
