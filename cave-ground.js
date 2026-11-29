@@ -74,6 +74,11 @@ export const GROUND_LOOK = {
   rockTile: [13, 7],                                 // m: one repeat of the rock's painted picture, along a wall and up it (a great hall's: larger, or its walls show the repeat)
 };
 const NONE = -32768;
+// A TRIAL (29 Nov 2026, to show the user before one is chosen; not for good): ?pave=GROUND[,TOP] on the page. GROUND: the
+// picture of assets/ground/trial/pave-GROUND.webp for the kind "paving" (the ways on the floor); TOP: for what laid stone
+// shows underfoot (a bridge's deck, a court), in place of the slabs. Each in colour, 3.2 m a repeat
+const PAVE = (() => { try { const v = new URLSearchParams(location.search).get('pave'); if (!v) return null; const [g, t] = v.split(','); return { ground: g, top: t || g }; } catch (e) { return null; } })();
+const PAVE_LUM = { 'flag-earth': 0.462, 'earth-rubble': 0.397, 'old-slabs': 0.545 };
 
 const loadTex = (url) => new Promise((res) => {
   new THREE.TextureLoader().load(url, (t) => {
@@ -203,12 +208,14 @@ void main() {
 }`;
 
 // the fragment shader for a room's kinds of ground: each laid over the ones before it, where its byte of the paint says
-const fragmentFor = (kinds, haze, grown) => {
+const fragmentFor = (kinds, haze, grown, pave) => {
   const lay = kinds.map((k, i) => `
         a = ${READ.shows(k)} * onFloor;      // ${k.name}
         if (a > 0.0) ground = mix(ground, ${READ.colour(k, i)}, a);`).join('');
   return /* glsl */`
-uniform sampler2D uBlocks, uSlabs;${grown ? `
+uniform sampler2D uBlocks, uSlabs;${pave ? `
+uniform sampler2D uPave;                    // (the trial: what laid stone shows underfoot)
+uniform float uPaveTile, uPaveLum;` : ''}${grown ? `
 uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
 uniform vec3 uGrowTint;` : ''}
 uniform sampler2D uFloorH;                  // the sheets side by side: their floors' heights (m)
@@ -281,8 +288,11 @@ void main() {
       float slabs = dot(texture2D(uSlabs, vW.xz * uBuiltTile.y).rgb, LUM) / 0.187;
       // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
       // the side, as a face is, its one height was one row of the blocks' picture: a joint's row, and the whole strip black)
-      float under = smoothstep(-0.9, -0.985, n.y);
-      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs * (1.0 - 0.2 * under), max(up, under));
+      float under = smoothstep(-0.9, -0.985, n.y);${pave ? `
+      vec3 top = texture2D(uPave, vW.xz * uPaveTile).rgb / uPaveLum;
+      vec3 flat_ = mix(top, vec3(slabs * (1.0 - 0.2 * under)), under / max(up + under, 1e-4));
+      laid = uBuilt * mix(vec3(mix(blocks, blocks * 0.8, down)), flat_, max(up, under));` : `
+      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs * (1.0 - 0.2 * under), max(up, under));`}
       grow = max((vTone - 0.75) * 4.0 - 1.0, 0.0);
     }${grown ? `
     if (grow > 0.02) {
@@ -310,12 +320,15 @@ void main() {
 
 export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null, overgrown = null } = {}) {
   look = { ...GROUND_LOOK, ...(look || {}) };
-  const kinds = floor.kinds || [];
+  let kinds = floor.kinds || [];
+  if (PAVE) kinds = kinds.map((k) => k.name !== 'paving' ? k : { ...k, picture: `trial/pave-${PAVE.ground}.webp`, tile: 3.2, grey: 0,
+    tint: (look.built || [1, 1, 1]).map((c) => c / (PAVE_LUM[PAVE.ground] || 0.45)) });
   // every picture once, though two kinds (or a kind and the laid stone) may share one
   const pictures = new Map();
   const picture = (file) => { if (!pictures.has(file)) pictures.set(file, loadTex(ground + file)); return pictures.get(file); };
   const [cliff, blocks, slabs, ...kindTex] = await Promise.all(['cliff-paint.webp', 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', ...kinds.map((k) => k.picture)].map(picture));
   const moss = overgrown ? await picture('cave-rockmoss-paint.webp') : null;      // (an overgrown room: the moss on its laid stone)
+  const paveTop = PAVE ? await picture(`trial/pave-${PAVE.top}.webp`) : null;
   const { nx, nz, x0, z0, cell } = floor;
   const { H, P, P2, W, K, sheetOf } = sheetsOf(floor);
   const floorH = new THREE.DataTexture(H, W, nx, THREE.RedFormat, THREE.FloatType);
@@ -346,8 +359,9 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
     ...(haze ? haze.uniforms : {}),                      // (the mist's own: shared, moved by haze.update)
     ...(moss ? { uMoss: { value: moss }, uGrowTint: { value: v3(overgrown.colour || look.moss || [0.8, 1, 0.8]) } } : {}),
+    ...(paveTop ? { uPave: { value: paveTop }, uPaveTile: { value: 1 / 3.2 }, uPaveLum: { value: PAVE_LUM[PAVE.top] || 0.45 } } : {}),
   };
-  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss), uniforms, defines: { SHEETS: K } });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss, !!paveTop), uniforms, defines: { SHEETS: K } });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   return {
     material, uniforms, fogColor: fogCol, sheets: K, kinds: kinds.map((k) => k.name),
