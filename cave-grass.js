@@ -12,6 +12,7 @@
      scene.add(grass.object)
      every frame: grass.update(dt);  grass.setWalker(position)      // her feet: the blades there part
      grass.follow(fn, box)        the ground dug by hand under it (cave-dig.js): each tuft's foot set again by fn, or hidden
+     grass.plant(tufts)           tufts grown where ground that grows grass was painted by hand (cave-dig.js); null: none
      grass.stats   { tufts, blades, triangles, cells }
 
    One job: draw any kit room's grass.
@@ -212,38 +213,44 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
   const object = new THREE.Group();
   object.name = 'cave-grass';
   // the tufts by the piece of the room each stands in
-  const cells = new Map(), great = n > 40000, cell = great ? CELL * 3 : CELL, storey = great ? STOREY * 2 : STOREY;
-  for (let i = 0; i < n; i++) {
-    const key = Math.floor(root[i * 3] / cell) + ',' + Math.floor(root[i * 3 + 1] / storey) + ',' + Math.floor(root[i * 3 + 2] / cell);
-    let c = cells.get(key); if (!c) cells.set(key, c = []);
-    c.push(i);
-  }
+  const great = n > 40000, cell = great ? CELL * 3 : CELL, storey = great ? STOREY * 2 : STOREY;
   const made = [], pieces = [];
-  const dice = (i) => rnd[i * 4 + 2] * 256 + rnd[i * 4];      // (a tuft's own: its phase and its turn)
-  for (const ids of cells.values()) {
-    ids.sort((a, b) => dice(a) - dice(b) || a - b);          // (so the first so-many of a piece are an even scatter of it)
-    const m = ids.length, r3 = new Float32Array(m * 3), r4 = new Uint8Array(m * 4), e4 = new Uint8Array(m * 4), l4 = new Uint8Array(m * 4);
-    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    ids.forEach((i, k) => {
-      for (let e = 0; e < 3; e++) { const v = root[i * 3 + e]; r3[k * 3 + e] = v; if (v < lo[e]) lo[e] = v; if (v > hi[e]) hi[e] = v; }
-      for (let e = 0; e < 4; e++) { r4[k * 4 + e] = rnd[i * 4 + e]; e4[k * 4 + e] = lie[i * 4 + e]; l4[k * 4 + e] = light[i * 4 + e]; }
-      e4[k * 4 + 2] = reads.sheetOf(root[i * 3], root[i * 3 + 1], root[i * 3 + 2]);      // (which of the ground's sheets its floor is on)
-    });
-    const g = new THREE.InstancedBufferGeometry();
-    g.index = tuft.index;
-    g.setAttribute('position', tuft.attributes.position);
-    g.setAttribute('aBlade', tuft.attributes.aBlade);
-    g.setAttribute('iRoot', new THREE.InstancedBufferAttribute(r3, 3));
-    g.setAttribute('iRnd', new THREE.InstancedBufferAttribute(r4, 4, true));
-    g.setAttribute('iLie', new THREE.InstancedBufferAttribute(e4, 4, true));
-    g.setAttribute('iLight', new THREE.InstancedBufferAttribute(l4, 4, true));
-    g.instanceCount = m;
-    const mid = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
-    g.boundingSphere = new THREE.Sphere(mid, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + look.height * 2 + 0.3);
-    const mesh = new THREE.Mesh(g, material);
-    mesh.name = 'cave-grass-cell';
-    object.add(mesh); made.push(g); pieces.push({ g, m, mid, r: g.boundingSphere.radius });
-  }
+  let planted = [];                                        // (tufts grown where ground that grows grass was painted by hand: plant())
+  const piecesOf = (n, root, rnd, lie, light, cell, storey) => {
+    const cells = new Map(), out = [];
+    for (let i = 0; i < n; i++) {
+      const key = Math.floor(root[i * 3] / cell) + ',' + Math.floor(root[i * 3 + 1] / storey) + ',' + Math.floor(root[i * 3 + 2] / cell);
+      let c = cells.get(key); if (!c) cells.set(key, c = []);
+      c.push(i);
+    }
+    const dice = (i) => rnd[i * 4 + 2] * 256 + rnd[i * 4];      // (a tuft's own: its phase and its turn)
+    for (const ids of cells.values()) {
+      ids.sort((a, b) => dice(a) - dice(b) || a - b);          // (so the first so-many of a piece are an even scatter of it)
+      const m = ids.length, r3 = new Float32Array(m * 3), r4 = new Uint8Array(m * 4), e4 = new Uint8Array(m * 4), l4 = new Uint8Array(m * 4);
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      ids.forEach((i, k) => {
+        for (let e = 0; e < 3; e++) { const v = root[i * 3 + e]; r3[k * 3 + e] = v; if (v < lo[e]) lo[e] = v; if (v > hi[e]) hi[e] = v; }
+        for (let e = 0; e < 4; e++) { r4[k * 4 + e] = rnd[i * 4 + e]; e4[k * 4 + e] = lie[i * 4 + e]; l4[k * 4 + e] = light[i * 4 + e]; }
+        e4[k * 4 + 2] = reads.sheetOf(root[i * 3], root[i * 3 + 1], root[i * 3 + 2]);      // (which of the ground's sheets its floor is on)
+      });
+      const g = new THREE.InstancedBufferGeometry();
+      g.index = tuft.index;
+      g.setAttribute('position', tuft.attributes.position);
+      g.setAttribute('aBlade', tuft.attributes.aBlade);
+      g.setAttribute('iRoot', new THREE.InstancedBufferAttribute(r3, 3));
+      g.setAttribute('iRnd', new THREE.InstancedBufferAttribute(r4, 4, true));
+      g.setAttribute('iLie', new THREE.InstancedBufferAttribute(e4, 4, true));
+      g.setAttribute('iLight', new THREE.InstancedBufferAttribute(l4, 4, true));
+      g.instanceCount = m;
+      const mid = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
+      g.boundingSphere = new THREE.Sphere(mid, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + look.height * 2 + 0.3);
+      const mesh = new THREE.Mesh(g, material);
+      mesh.name = 'cave-grass-cell';
+      object.add(mesh); out.push({ g, m, mid, r: g.boundingSphere.radius, mesh });
+    }
+    return out;
+  };
+  for (const p of piecesOf(n, root, rnd, lie, light, cell, storey)) { made.push(p.g); pieces.push(p); }
   const eye = new THREE.Vector3();
   return {
     object, uniforms, look,
@@ -252,7 +259,7 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
       uniforms.uTime.value += dt;
       if (!camera) return;
       camera.getWorldPosition(eye);
-      for (const c of pieces) {                              // far off: a share of each piece's tufts
+      for (const list of [pieces, planted]) for (const c of list) {       // far off: a share of each piece's tufts
         const d = eye.distanceTo(c.mid) - c.r, share = d <= NEAR ? 1 : Math.max(THIN, Math.pow(NEAR / d, 1.4));
         c.g.instanceCount = Math.max(1, Math.ceil(c.m * share));
       }
@@ -278,6 +285,14 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
       }
     },
     setWalker(pos, r = 0.55) { uniforms.uWalker.value.set(pos.x, pos.y, pos.z, r); },
-    dispose() { for (const g of made) g.dispose(); tuft.dispose(); material.dispose(); },
+    // tufts grown where ground that grows grass was laid by hand (cave-dig.js: as the bake lays them, { count, root, rnd,
+    // lie, light }), in place of the ones grown before; null: none. Drawn as the room's own are, in pieces of CELL m
+    plant(set) {
+      for (const p of planted) { object.remove(p.mesh); p.g.dispose(); }
+      planted = set && set.count ? piecesOf(set.count, set.root, set.rnd, set.lie, set.light, CELL, STOREY) : [];
+      return planted.length;
+    },
+    get planted() { return planted.reduce((s, p) => s + p.m, 0); },
+    dispose() { for (const g of made) g.dispose(); for (const p of planted) p.g.dispose(); tuft.dispose(); material.dispose(); },
   };
 }
