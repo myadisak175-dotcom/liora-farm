@@ -1,6 +1,6 @@
 {
  "title": "โถงทุ่งดอกไม้",
- "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 38 m up. Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; a great arch of rock from the roof down into the right wall, well over her reach, walked under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
+ "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 38 m up. Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; arches of layered rock woven at several heights (after her picture, 29 Nov 2026): a great one from the roof down into the right wall, its twin from the roof down into the left wall, a third rising from the near right wall across the hall into the left one high up, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
  "cell": 0.4,
  "bounds": [
   79.8,
@@ -162,7 +162,7 @@
   {"standing": {"at": [ 146.8, 17.6 ], "r": 0.79, "high": 3.6, "floor": 0, "turn": 100, "lean": [ -0.05, -0.13 ], "taper": 0.17}},
   {"standing": {"at": [ 152.5, 18.5 ], "r": 0.62, "high": 3.4, "floor": 0, "turn": 85, "lean": [ 0.01, 0.11 ], "taper": 0.21}},
   {"standing": {"at": [ 157.0, 19.8 ], "r": 0.56, "high": 2.2, "floor": 0, "turn": 80, "lean": [ 0.04, 0.03 ], "taper": 0.3}},
-  {"standing": {"at": [ 159.5, 21.7 ], "r": 0.42, "high": 2.1, "floor": 0, "turn": 15, "lean": [ -0.08, 0.04 ], "taper": 0.22}},
+  {"standing": {"at": [ 157.6, 23.4 ], "r": 0.42, "high": 2.1, "floor": 0, "turn": 15, "lean": [ -0.08, 0.04 ], "taper": 0.22}},
   {"standing": {"at": [ 146.3, -18.2 ], "r": 0.6, "high": 2.1, "floor": 0, "turn": 125, "lean": [ 0.1, 0.01 ], "taper": 0.3}},
   {"standing": {"at": [ 153.0, -18.1 ], "r": 0.53, "high": 2.6, "floor": 0, "turn": 130, "lean": [ 0.04, -0.12 ], "taper": 0.2}},
   {"standing": {"at": [ 156.0, -19.7 ], "r": 0.44, "high": 2.4, "floor": 0, "turn": 150, "lean": [ 0.09, 0.03 ], "taper": 0.36}},
@@ -276,14 +276,7 @@
   {
    "rib": {
     "shape": "ledge",
-    "path": [
-     [170, 43.5, 2],
-     [160, 37.0, 10],
-     [149, 30.1, 17.5],
-     [139, 24.15, 25],
-     [131, 20.15, 32.5],
-     [125, 18.75, 41]
-    ],
+    "path": [[170, 43.5, 2], [160, 37.0, 10], [149, 30.1, 17.5], [139, 24.15, 25], [131, 20.15, 32.5], [125, 18.75, 41]],
     "r": [8.8, 6.6, 5.3, 4.6, 4.6, 5.5],
     "thick": [12.0, 9.4, 8.0, 7.4, 7.4, 8.4],
     "steps": false,
@@ -293,6 +286,54 @@
     "grain": 6.0,
     "jut": 0.4,
     "lumpy": 0.5
+   }
+  },
+  {
+   "rib": {
+    "shape": "ledge",
+    "path": [[103, 10, 33], [108, 17, 27], [114, 22.5, 19.5], [121, 26, 10.5], [128.5, 28, 1], [135, 29, -10], [140, 29.5, -20]],
+    "r": [6.0, 4.8, 4.0, 3.8, 3.8, 4.0, 4.6],
+    "thick": [8.0, 6.0, 4.8, 4.4, 4.4, 4.8, 5.6],
+    "steps": false,
+    "layer": 1.2,
+    "step": 0.45,
+    "broken": 0.6,
+    "grain": 5.0,
+    "jut": 0.4,
+    "lumpy": 0.5,
+    "seed": 2
+   }
+  },
+  {
+   "rib": {
+    "shape": "ledge",
+    "path": [[166, 40, -5], [156, 38.5, -11], [146.5, 35, -17.5], [138, 29, -24], [131.5, 21, -30], [127, 13, -36], [125, 9, -41]],
+    "r": [8.0, 6.0, 5.0, 4.6, 4.8, 5.4, 6.0],
+    "thick": [11.0, 8.5, 7.0, 6.5, 6.8, 7.5, 9.0],
+    "steps": false,
+    "layer": 1.1,
+    "step": 0.45,
+    "broken": 0.6,
+    "grain": 5.0,
+    "jut": 0.4,
+    "lumpy": 0.5,
+    "seed": 3
+   }
+  },
+  {
+   "rib": {
+    "shape": "ledge",
+    "path": [[158.2, 2.3, -11.0], [158.8, 3.4, -3.0], [159.6, 4.3, 3.5], [160.2, 4.5, 8.3], [161.0, 4.2, 13.0], [161.8, 3.3, 18.0], [162.4, 2.5, 22.5]],
+    "r": [4.2, 3.0, 2.4, 2.2, 2.4, 3.0, 4.2],
+    "thick": [5.0, 3.4, 2.0, 1.7, 2.0, 3.4, 5.0],
+    "steps": false,
+    "layer": 0.8,
+    "step": 0.35,
+    "broken": 0.35,
+    "grain": 3.0,
+    "jut": 0.2,
+    "lumpy": 0.35,
+    "seed": 4
    }
   }
  ],
@@ -370,6 +411,13 @@
    "y": 0.14,
    "z": 21.0,
    "heading": -1.2
+  },
+  {
+   "name": "สะพานหิน",
+   "x": 160.4,
+   "y": 4.41,
+   "z": 8.6,
+   "heading": 2.3
   }
  ]
 }

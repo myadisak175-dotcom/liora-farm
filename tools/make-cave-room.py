@@ -96,7 +96,10 @@
 #                                         out or back ("jut", m); its ends cut square, where drawn (end a shelf's line at the
 #                                         lip its fall pours off); its underside steps up a layer at a time where it thins
 #                                         ("steps": false: smoothly: an arch's, else the risers are the rungs of a ladder seen
-#                                         from under it). Its faces keep their edges (SHARP). ledge_sd says all
+#                                         from under it). Its faces keep their edges (SHARP). "seed": a number of its own
+#                                         (two ledges with the same have the same layers and edges: give each its own). A
+#                                         ledge as a low arch from hill to hill, its ends in the ground, its top a little over
+#                                         theirs: a bridge she walks over (the green hall's). ledge_sd says all
 #   "terrain": [ ... ]                   THE LAND BY HAND: pieces laid, in order, on a storey's ground as it is by then (after
 #                                         the air, before the stone: a way cuts through them). "floor": the height of the
 #                                         storey each lies on (the piece finds the real ground near it, rolls and all):
@@ -643,8 +646,8 @@ def ledge_sd(s, X, Y, Z):
     # thick there and thin at its lip). "path": the line of its TOP, flat across (a stream may run along it in a bed of its
     # own; grass grows on it as on any floor); "r": how far it reaches either side of that line (its two ends cut square,
     # their corners rounded, not round as a pipe's); "thick": how far down its rock goes there (m: thick where it leaves a
-    # wall, thin at a lip). Its rock lies in LEVEL layers about "layer" m thick, no two alike ("vary": by how much; the same
-    # planes all along it, whatever its line does: bedding, as rock is laid down), the face leaning back "step" m a layer
+    # wall, thin at a lip). Its rock lies in layers about "layer" m thick along its top, no two alike ("vary": by how much;
+    # level under a level shelf, dipping with an arch: level layers on a slope were a staircase in the air), the face leaning back "step" m a layer
     # going down, each layer's edge broken along itself on its own ("broken", m; "grain": how far apart its bends, m: so
     # from below it is slabs stacked, not rings), some a little out or back of the rest ("jut", m); a layer's lower edge is eased back into the one under it.
     # Its underside lies on a layer's plane, so where it thins along its line it steps up a layer at a time ("steps": false:
