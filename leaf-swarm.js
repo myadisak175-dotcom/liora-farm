@@ -5,14 +5,19 @@
 
      createLeafSwarm({ count, seed, form, palette, heightAt }) -> swarm
        swarm.object                   add it to the scene (the leaves, its eyes, its heart, its shadows on the ground)
-       swarm.update(dt, look)         every frame; look (Vector3): who it looks at and strikes at
-       swarm.change(name)             breaks up and comes together as another form ('giant' | 'serpent' | 'storm')
-       swarm.attack() -> bool         the form's blow (false while it is busy or changing)
+       swarm.update(dt, look)         every frame; look (Vector3): her eyes (it turns after her, and strikes at her)
+       swarm.change(name)             breaks up and comes together as another form ('giant' | 'serpent' | 'storm'), where
+                                      it stood
+       swarm.attack(move) -> bool     one of the form's blows ('blow' | 'combo' | 'delay' | 'rush' | 'sweep'; false while
+                                      it is busy or changing)
        swarm.form                     the form it has (or is becoming), swarm.state: 'formed' | 'changing'
+       swarm.place, swarm.body        where it stands in the world {x, z}; what she cannot walk through {x, z, r} (r 0: none)
        swarm.beat                     what it is doing, in Thai, for the page
        swarm.setPalette(name)         'green' (the game's leaf tones, some tipped red as the plant boss's skirt) | 'dry'
        swarm.setSun(vec3)             the way toward the sun
-       swarm.onEvent(e)               set by whoever listens: { type: 'hit', at, radius, power } | { type: 'burst', at }
+       swarm.onEvent(e)               set by whoever listens: its blows ({ type: 'hit' | 'bite' | 'swing' | 'trail' |
+                                      'volley', at, near, dust, radius, hurt, power, move }; ring: s a ring of blades takes
+                                      to run out to radius), its footfalls ('step'), { type: 'burst', at } as it breaks up
        every frame also stylized-nature's update(dt): the leaves flutter on its time and wind
 
    How it changes shape (about 1.2 s, quick, never a slow drift: the animation standard)
@@ -21,7 +26,8 @@
      - the leaves whirl round in the air; then, from the lowest place of the new shape to the highest, each is caught by
        its place (the pull comes on over 0.2 s, so it swings in on a curve, runs a little past and settles)
      - the new shape is already moving as they arrive (it comes up as it is built), and its eyes open last
-   Struck by its own blow, the leaves nearest where it lands are knocked loose for a moment and come back.
+   Struck by its own blow, the leaves nearest where it lands are knocked loose for a moment and come back. A form may hold
+   some leaves harder than the rest (a volley thrown, a sweeping arm: their grip).
 
    Each leaf is lit as the body it is part of (the way out of the body there), only a little as the leaf itself: the
    anime trees' way, so the mass reads as one shape and not as a thousand glints. The game's flat tones, stepped by the
@@ -45,6 +51,7 @@ export const SWARM_PALETTES = {
 // the changing of shape: when it bursts, when the first and last leaf are caught, how long the catch takes
 const GATHER = 0.16, CATCH0 = 0.4, CATCH_SPAN = 0.48, CATCH = 0.2, CHANGE = CATCH0 + CATCH_SPAN + 0.06 + CATCH + 0.12;
 const HOLD = 24, DAMP = 0.6;                                        // a leaf held in its place: how fast it is pulled back, how much it runs past
+const HOLD_MAX = 80;                                                // (held no harder than this: its spring stays steady at 60 steps a second)
 
 // --------------------------------------------------------------------------
 // one leaf: a slender pointed blade folded along its midrib (18 triangles); the instance says where, which way, how big
@@ -241,8 +248,9 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   const forms = {};
   const get = name => {
     if (!forms[name]) {
-      const f = createSwarmForm(name, N, seed);
-      f.onEvent = e => { if (e.type === 'hit') swarm.onHit(e); swarm.onEvent?.(e); };
+      const f = createSwarmForm(name, N, seed, { heightAt });
+      // (a blow on the ground knocks loose the leaves where it lands; any blow makes all of it tremble)
+      f.onEvent = e => { if (e.type === 'hit') swarm.onHit(e); else if (e.power && e.type !== 'step' && e.type !== 'trail') stir = Math.max(stir, e.power * 0.6); swarm.onEvent?.(e); };
       forms[name] = f;
     }
     return forms[name];
@@ -262,7 +270,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
 
   // ---- where each leaf is, and where it is sent
   const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), grip = new Float32Array(N).fill(1), stun = new Float32Array(N), fdir = new Float32Array(N * 3);
-  const TP = new Float32Array(N * 3), TD = new Float32Array(N * 3), TS = new Float32Array(N * 3), TV = new Float32Array(N * 3), TA = new Float32Array(N), TZ = new Float32Array(N).fill(1), size = new Float32Array(N).fill(1);
+  const TP = new Float32Array(N * 3), TD = new Float32Array(N * 3), TS = new Float32Array(N * 3), TV = new Float32Array(N * 3), TA = new Float32Array(N), TZ = new Float32Array(N).fill(1), TG = new Float32Array(N).fill(1), size = new Float32Array(N).fill(1);
 
   // ---- drawn: one instanced mesh
   const blade = bladeGeometry();
@@ -331,7 +339,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   swarm.setPalette(palette);
 
   // start in place, already formed
-  swarm.form.write(TP, TD, TS, TV, TA, TZ);
+  swarm.form.write(TP, TD, TS, TV, TA, TZ, TG);
   pos.set(TP); fdir.set(TD); size.set(TZ);
 
   // (asked for in the middle of a blow, it changes as soon as the blow is over)
@@ -342,7 +350,9 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     change = { t: 0, from: swarm.form, to: get(name), burst: false };
     return true;
   };
-  swarm.attack = () => (change || pending ? false : swarm.form.attack());
+  swarm.attack = (move = 'blow') => (change || pending ? false : swarm.form.attack(move));
+  Object.defineProperty(swarm, 'place', { get: () => swarm.form.place });
+  Object.defineProperty(swarm, 'body', { get: () => swarm.form.body });
   swarm.next = () => pending || swarm.form.name;
   swarm.onHit = e => {
     // the leaves nearest where its blow lands are knocked loose and come back; all of it trembles
@@ -364,8 +374,8 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   // where each leaf is sent this frame (the form's place; drawn in on its heart while it gathers itself to change)
   function targets() {
     const f = swarm.form;
-    TZ.fill(1);
-    f.write(TP, TD, TS, TV, TA, TZ);
+    TZ.fill(1); TG.fill(1);
+    f.write(TP, TD, TS, TV, TA, TZ, TG);
     if (change && !change.burst) {
       const k = 0.17 * smooth(0, GATHER, change.t), c = f.core;
       for (let i = 0; i < N; i++) {
@@ -409,7 +419,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
       if (loose) g = grip[i] = smooth(CATCHAT[i], CATCHAT[i] + CATCH, change.t);
       const s = stun[i];
       const ge = g * (1 - s);
-      const w = w0 * ge, kk = w * w, cc = 2 * DAMP * w;
+      const w = Math.min(HOLD_MAX, w0 * TG[i]) * ge, kk = w * w, cc = 2 * DAMP * w;
       for (let k = 0; k < n; k++) {
         for (let c = 0; c < 3; c++) {
           let a = kk * (TP[i3 + c] - pos[i3 + c]) - cc * vel[i3 + c];
@@ -486,7 +496,8 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
         burst();
         change.burst = true;
         swarm.form = change.to;
-        swarm.form.enter();
+        const was = change.from;                                       // (it comes up where it stood, facing her as it faced)
+        swarm.form.enter({ x: was.place.x, z: was.place.z, yaw: was.heading });
       }
       if (change.t >= CHANGE) { change = null; grip.fill(1); }
     }
