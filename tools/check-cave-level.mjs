@@ -10,7 +10,7 @@
 //      stone in its description is walked from end to end with her feet on its line, her camera at every place's height;
 //      every piece of its land and every waterway does what its kind promises (PIECES, below: a new kind gets its line
 //      there), and so do an arcade, a statue, a moon maiden and a round (STONES: a gate's bay is walked through, a bridge's
-//      bays are open under it, a statue or a maiden is a wall to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
+//      bays are open under it, a statue, a warrior and a maiden are walls to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
 //      her steps, and every thing painted by hand lies on top where it was drawn (and sounds as its kind does); its
 //      grass: every tuft stands on a floor, on ground that grows grass, out of the water and off laid stone, about as
 //      thick as the tool means it to.
@@ -268,7 +268,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain', 'throne'];
+const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain', 'throne', 'walk', 'crypt'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -357,6 +357,13 @@ const STONES = {
     let walls = 0, n = 0;
     for (let a = 0; a < 12; a++) for (const r of [0.5, 1.5, 2.2]) { n++; const f = L.footing(s.at[0] + r * k * Math.cos(a * Math.PI / 6), s.at[1] + r * k * Math.sin(a * Math.PI / 6), y); if (f === 'wall') walls++; }
     return [walls === n, `a wall to her at ${walls} of ${n} spots in her gown`];
+  },
+  // a giant warrior: a wall to her too (its foot, its legs, its axe's head before it: nowhere on it to stand)
+  warrior: (s, L) => {
+    const k = (s.high || 19) / 19, y = s.floor + 0.2;
+    let walls = 0, n = 0;
+    for (let a = 0; a < 12; a++) for (const r of [0.5, 1.5, 2.5]) { n++; const f = L.footing(s.at[0] + r * k * Math.cos(a * Math.PI / 6), s.at[1] + r * k * Math.sin(a * Math.PI / 6), y); if (f === 'wall') walls++; }
+    return [walls === n, `a wall to her at ${walls} of ${n} spots on its foot`];
   },
 };
 const inOutline = (o, x, z) => { let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > z) !== (o[j][1] > z) && x < (o[j][0] - o[i][0]) * (z - o[i][1]) / (o[j][1] - o[i][1]) + o[i][0]) c = !c; return c; };
