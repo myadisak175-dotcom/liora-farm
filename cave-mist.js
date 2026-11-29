@@ -1,10 +1,12 @@
 /* ==========================================================================
    cave-mist.js  —  the mist a high fall throws up in a room of the caves' kit (the first piece of the kit's air)
 
-     const mist = createCaveMist({ falls, fog, light })
+     const mist = createCaveMist({ falls, fog, light, tint, thick })
        falls    the room's json "falls": [{ lip: [x, y, z], foot: [x, y, z], wide }] (tools/make-cave-room.py)
        fog      the room's far colour (a THREE.Vector3): the mist goes toward it, so it sits in the room's own air
        light    how bright the room's air is (the bake's "ambient", three numbers): a dark cave's mist is dim
+       tint     what rises from that water, if it is not white spray (its kind's "mist": cave-water.js WATERS; lava: a
+                thin warm smoke): its own colour, not the room's light. thick: how thick (0.5 left out, the spray's)
      mist is null when no fall of the room is high enough (TALL)
      room.group.add(mist.object);  every frame: mist.update(dt)
 
@@ -49,7 +51,7 @@ void main() {
   gl_FragColor = vec4(uCol * a, a);       // (colour already times alpha: laid over what is behind it)
 }`;
 
-export function createCaveMist({ falls = [], fog = null, light = [0.1, 0.12, 0.15] } = {}) {
+export function createCaveMist({ falls = [], fog = null, light = [0.1, 0.12, 0.15], tint = null, thick = 0.5 } = {}) {
   const tall = falls.filter((f) => f.lip[1] - f.foot[1] >= TALL);
   if (!tall.length) return null;
   const n = tall.length * PUFFS, foot = new Float32Array(n * 4), seed = new Float32Array(n * 4);
@@ -70,9 +72,10 @@ export function createCaveMist({ falls = [], fog = null, light = [0.1, 0.12, 0.1
   g.instanceCount = n;
   // as bright as the room's air lets it be, a step toward the room's far colour
   const bright = Math.min(1, 0.35 + 1.6 * (light[0] + light[1] + light[2]) / 3);
-  const col = new THREE.Vector3(1, 1, 1).multiplyScalar(bright);
+  const own = tint ? new THREE.Color(tint) : null;
+  const col = own ? new THREE.Vector3(own.r, own.g, own.b) : new THREE.Vector3(1, 1, 1).multiplyScalar(bright);
   if (fog) col.lerp(fog, 0.25);
-  const uniforms = { uTime: { value: 0 }, uCol: { value: col }, uThick: { value: 0.5 } };
+  const uniforms = { uTime: { value: 0 }, uCol: { value: col }, uThick: { value: thick } };
   const material = new THREE.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS, uniforms, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
