@@ -58,7 +58,7 @@ export const WATERS = {
   // one even green from its shore to its deep, as the stream in her picture of a green hall (29 Nov 2026: "น้ำดูไม่เป็นผืน
   // เดียวกันเลย"): a pool and the stream out of it the same water; little of the bed shows; the net of light faint, the
   // foam along the shore a thin lip, the churn under a fall close round its foot
-  calm: { edge: '#5aa592', shallow: '#3f998a', mid: '#358d80', deep: '#2f8378', abyss: '#2a7a71', foam: '#dff2ea', cell: '#8fd6c4', clear: 0.45, glow: 0.0, net: 0.35, foamy: 0.45, churn: 0.6 },
+  calm: { edge: '#4b8f80', shallow: '#348478', mid: '#2d7a72', deep: '#28706c', abyss: '#246868', foam: '#dff2ea', cell: '#8fd6c4', clear: 0.45, glow: 0.0, net: 0.35, foamy: 0.45, churn: 0.6 },
 };
 
 let sharedCells = null;       // (one for every room: 256 x 256, made in a moment)
