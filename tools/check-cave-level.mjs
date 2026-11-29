@@ -360,15 +360,30 @@ const PIECES = {
     }
     return [d > 0.1 && Math.abs(top - s.level) < 0.06, `${area.toFixed(0)} m2 of water at ${top.toFixed(2)} (drawn ${s.level}), up to ${deepest.toFixed(2)} m deep: she ${deepest >= 1.05 ? 'swims in its middle' : 'wades it'}`];
   },
-  stream: (s, L, D) => {
+  stream: (s, L, D, made) => {
     const falls = (a, b) => a[1] - b[1] > Math.max(0.5, Math.hypot(b[0] - a[0], b[2] - a[2]));
-    let n = 0, dry = 0, off = 0, most = 0, fell = 0, missed = 0;
-    for (let i = 1; i < s.path.length; i++) {
-      const a = s.path[i - 1], b = s.path[i], run = Math.hypot(b[0] - a[0], b[2] - a[2]);
-      if (falls(a, b)) { fell++; if (!(L.waterDepthAt(b[0], b[2], b[1]) > 0.05)) missed++; continue; }
+    // WORN BY ITS WATER (tools/make-cave-room.py's header): its line is the one the bake made of the drawn one (the room's
+    // json keeps it: "worn"); water all along THAT, counted wet where it runs round a stone standing in it; and what "worn"
+    // is for: it is no ruled canal (its water at its widest half as wide again as at its narrowest, or more; its line longer
+    // than the straight way between its ends)
+    const worn = !!s.worn;
+    if (worn && !made) return [false, 'worn, but the room\'s json keeps no line for it: bake the room again'];
+    const path = worn ? made.line : s.path, widths = [];
+    let n = 0, dry = 0, off = 0, most = 0, fell = 0, missed = 0, long = 0;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i], run = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      long += run;
+      if (!worn && falls(a, b)) { fell++; if (!(L.waterDepthAt(b[0], b[2], b[1]) > 0.05)) missed++; continue; }
       for (let u = 0.4; u <= run - 0.4; u += 0.3) {
-        const t = u / run, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, d = L.waterDepthAt(x, z, y);
-        n++; most = Math.max(most, d); if (!(d > 0.03)) dry++; else if (Math.abs(L.standAt(x, z, y) + d - y) > 0.1) off++;
+        const t = u / run, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t;
+        let d = L.waterDepthAt(x, z, y), sx = x, sz = z;
+        if (worn) {
+          const ax = -(b[2] - a[2]) / run, az = (b[0] - a[0]) / run;                 // (across its line)
+          if (!(d > 0.03)) for (const o of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) { const e = L.waterDepthAt(x + ax * o, z + az * o, y); if (e > 0.03) { d = e; sx = x + ax * o; sz = z + az * o; break; } }
+          let w = 0; for (const sg of [1, -1]) for (let o = sg > 0 ? 0 : 0.2; o <= 9; o += 0.2) { if (L.waterDepthAt(x + ax * o * sg, z + az * o * sg, y) > 0.02) w += 0.2; else break; }
+          if (w > 0.6) widths.push(w);
+        }
+        n++; most = Math.max(most, d); if (!(d > 0.03)) dry++; else if (Math.abs(L.standAt(sx, sz, y) + d - y) > 0.1) off++;
       }
     }
     // ended in a pool at the pool's own level: one water with it, no sill of ground between them (from its end to the pool's
@@ -383,7 +398,11 @@ const PIECES = {
         least = Math.min(least, shallow); if (!(shallow > 0.1)) sills++;
       }
     }
-    return [n > 0 && dry === 0 && off === 0 && missed === 0 && sills === 0, `water all along its line (${n} spots, up to ${most.toFixed(2)} m deep, its surface on the line)${fell ? `, ${fell} fall${fell > 1 ? 's' : ''} landing on water` : ''}${joined && !sills ? `, one water with ${joined === 1 ? 'the pool it ends in' : `the ${joined} pools it ends in`} (${least.toFixed(2)} m deep at the shallowest between)` : ''}${dry ? `; ${dry} spots dry` : ''}${off ? `; ${off} off its line` : ''}${missed ? `; ${missed} falls landing on no water` : ''}${sills ? `; a sill of ground between it and ${sills === 1 ? 'a pool' : `${sills} pools`} it ends in (${least.toFixed(2)} m under the water at the shallowest: two shores drawn, two waters)` : ''}`];
+    const straight = Math.hypot(path[path.length - 1][0] - path[0][0], path[path.length - 1][2] - path[0][2]);
+    const narrow = widths.length ? Math.min(...widths) : 0, broad = widths.length ? Math.max(...widths) : 0;
+    const shaped = !worn || (broad >= 1.5 * narrow && narrow > 0 && long >= 1.03 * straight);
+    const wornWords = worn ? `; worn: its water ${narrow.toFixed(1)} to ${broad.toFixed(1)} m wide, its line ${(long / Math.max(straight, 1e-6)).toFixed(2)} times the straight way, ${made.rapids.length} rapid${made.rapids.length === 1 ? '' : 's'}${shaped ? '' : ' (a ruled canal still: NOT as worn water lies)'}` : '';
+    return [n > 0 && dry === 0 && off === 0 && missed === 0 && sills === 0 && shaped, `water all along its line (${n} spots, up to ${most.toFixed(2)} m deep, its surface on the line)${wornWords}${fell ? `, ${fell} fall${fell > 1 ? 's' : ''} landing on water` : ''}${joined && !sills ? `, one water with ${joined === 1 ? 'the pool it ends in' : `the ${joined} pools it ends in`} (${least.toFixed(2)} m deep at the shallowest between)` : ''}${dry ? `; ${dry} spots dry` : ''}${off ? `; ${off} off its line` : ''}${missed ? `; ${missed} falls landing on no water` : ''}${sills ? `; a sill of ground between it and ${sills === 1 ? 'a pool' : `${sills} pools`} it ends in (${least.toFixed(2)} m under the water at the shallowest: two shores drawn, two waters)` : ''}`];
   },
   heights: (s, L) => {
     const lo = s.low || 0, hi = s.high === undefined ? 1 : s.high; let most = -9, least = 9;
@@ -471,7 +490,7 @@ for (const name of KIT) {
   (D.waterways || []).forEach((piece, n) => {
     const [kind, d] = Object.entries(piece)[0];
     if (!PIECES[kind]) { check(`${name}: water ${n + 1} (${kind})`, false, 'no line for this kind in PIECES'); return; }
-    const [kept, words] = PIECES[kind](d, level, D);
+    const [kept, words] = PIECES[kind](d, level, D, (JSON.parse(readFileSync(join(ROOT, 'assets/caves', name + '.json'), 'utf8')).worn || {})[n]);
     check(`${name}: water ${n + 1}, a ${kind}`, kept, words);
   });
   // the ground: the room's kinds each have a picture and a sound; every thing painted by hand lies where it was drawn
@@ -508,6 +527,20 @@ for (const name of KIT) {
       for (let q = i * M.nz + j; q < n2 * (M.layers || 1) && M.fl[q] !== NONE; q += n2) if (Math.abs(M.fl[q] / 100 - y) < 0.35) return q;
       return -1;
     };
+    // how much of the growing kinds is SEEN on a span, as the bake reckons it (tools/make-cave-room.py, lying(): each kind
+    // over the ones before it by its own paint; in a seam, where all fade at once, the stone's share goes to the kinds
+    // there by their paint, so what grows from one grows on into the seam). A tuft in a seam of turf and moss stands on
+    // little of turf's own paint and is still on ground that grows it: the paint's byte alone would call it bare
+    const seenGrowing = (q) => {
+      const ease = (v) => { const u = Math.min(1, Math.max(0, (v - 0.32) / 0.3)); return u * u * (3 - 2 * u); };
+      let left = 1, total = 0, own = 0, paint = 0;
+      for (let i = M.kinds.length - 1; i >= 0; i--) {
+        const k = M.kinds[i], a = amount(k, q) / 255, u = ease(a);
+        if (k.grows) { own += u * left; paint += a; }
+        left *= 1 - u; total += a;
+      }
+      return own + paint * left * ease(total) / Math.max(total, 1e-3);
+    };
     if (want === 'none') check(`${name}: grass: none asked, none baked`, !hall.grass);
     else if (!grows.length) check(`${name}: grass: no ground here grows it, none baked`, !hall.grass);
     else {
@@ -518,7 +551,7 @@ for (const name of KIT) {
         if (q < 0) { off++; continue; }
         if (M.paint[q * 4 + 3] > 100) laid++;
         if (M.water && M.water[q] !== NONE && M.water[q] / 100 > y + 0.03) wet++;
-        if (!grows.some((k) => amount(k, q) > 60)) bare++;
+        if (!grows.some((k) => amount(k, q) > 60) && seenGrowing(q) < 0.12) bare++;
       }
       let area = 0;                                                       // (the floor where a growing kind lies thick)
       for (let q = 0; q < n2 * (M.layers || 1); q++) if (M.fl[q] !== NONE && M.paint[q * 4 + 3] < 100 && grows.some((k) => amount(k, q) > 160)) area += M.cell * M.cell;

@@ -1,8 +1,8 @@
-# make-cave-paint.py  —  the caves' own ground, laid in with the game's brush: trodden earth, scree, sand
+# make-cave-paint.py  —  the caves' own ground, laid in with the game's brush: trodden earth, sand
 #
 # The caves' kit (tools/make-cave-room.py, GROUNDS; drawn by cave-ground.js) had three kinds of ground that were not
 # painted as the rest of the game is: its earth and sand were the old ways' pictures (path-dirt.webp, path-sand.webp: fine
-# speckle), its gravel a thousand soft round dots. Beside the cliffs' brush-painted rock, the moss and the turf they
+# speckle), its scree a thousand soft round dots. Beside the cliffs' brush-painted rock, the moss and the turf they
 # read as noise (the user, of the test room, 29 Nov 2026: "ไม่ชอบ texture พื้นเลย ไม่เข้ากับสไตล์ของเรา ต้องทำ texture
 # พื้นใหม่"). So here they are painted anew, the way the cliffs (make-cliff-paint.py), the ways (make-path-paint.py) and
 # the moss (make-forest-paint.py) are: few tones, broad shapes with a brush's wavering edge, light from the upper left,
@@ -11,17 +11,16 @@
 #            wet into wet in broad dabs, then a dry brush's flatter dabs over it, a tone lighter or darker, and its low
 #            lumps a touch lighter toward the light; a few stones trodden into it and a little grit. Quiet: it is a
 #            way to walk on
-#   gravel   assets/ground/cave-gravel-paint.webp  3.2 m a repeat. Scree at the foot of a face: chunks broken from the
-#            cave's own rock (the cliffs' colours, greyer), each a few flat planes (its top one tone, or two where a
-#            ridge crosses it; its sides lighter toward the light and darker away from it; a line of light along the
-#            top's lit edge), its shadow flat under it; a few big ones, small ones in the gaps between them, each its
-#            own tone and a touch warmer or cooler, the dark damp earth showing between
 #   sand     assets/ground/cave-sand-paint.webp    3.2 m a repeat. A cave water's bed and shore: pale buff sand laid
 #            in as the earth is, quieter, a few small stones
-# A stone here is 5 to 40 cm across: big enough to be read as a stone from where her camera is, on a phone (the old
-# gravel's were 2 to 10 cm: a few pixels each, so a stretch of it shimmered).
+# A stone here is 5 to 40 cm across: big enough to be read as a stone from where her camera is, on a phone.
 #
-#   python3 tools/make-cave-paint.py earth | gravel | sand | all      (Termux: pip install numpy scipy pillow)
+# NO SCREE. There was a third look, scree at the foot of a face (cave-gravel-paint.webp: chunks of the cave's rock, the
+# dark earth between). The user, 29 Nov 2026, of its picture: "ไม่เข้ากับ Design", "เอาออกจากเกมส์ไปเลย ไม่สวยไม่ใช้แล้ว".
+# The look, its picture and the kit's kind gravel are gone; where a room's rule laid it the rock is bare.
+# Don't bring it back unasked.
+#
+#   python3 tools/make-cave-paint.py earth | sand | all      (Termux: pip install numpy scipy pillow)
 #   then bake the rooms again (python3 tools/make-cave-room.py NAME): a room's json carries each picture's mean colour
 #
 # To change the colours: GROUND (dark to light) and STONE (a stone's deepest shade .. its brightest edge), each look's
@@ -45,15 +44,6 @@ LOOKS = {
         KEEP=(0.14, 0.9),                                                    # between which tones the ground is kept
         STONES=(6, (7, 15), 0.0), PEBBLES=(30, (2.0, 3.6)),                  # stones: how many, how big (px across / 2), how much they keep to drifts; pebbles: how many, how big
         LUMPS=0.035, SUNK=0.75, SHADOW=0.3),                                 # LUMPS: how much lighter a low rise's lit side; SUNK: how far its stones are trodden in (their colour brought toward the ground's); SHADOW: how dark a stone's shadow
-    'gravel': dict(
-        out='cave-gravel-paint.webp', seed=47,
-        GROUND=('#2b2622', '#372f29', '#443a31', '#52463a', '#605243'),      # the dark damp earth between the stones
-        STONE=('#57504a', '#766d62', '#978c7d', '#b5aa97', '#d2c7b1'),       # a stone's deepest shade .. its brightest edge: the cliffs' own rock (#75675a .. #d9c5a3), greyer
-        WASH=0.2, DABS=(150, (60, 170), (30, 80), (0.06, 0.15)),
-        DRY=(30, (50, 130), (24, 60), (0.05, 0.09)),
-        KEEP=(0.1, 0.8),
-        STONES=(300, (7, 50), 0.8), PEBBLES=(170, (2.2, 4.6)),
-        LUMPS=0.06, SUNK=0.0, SHADOW=0.5),
     'sand': dict(
         out='cave-sand-paint.webp', seed=53,
         GROUND=('#8f7f5e', '#a5936f', '#b9a67f', '#c9b790', '#d9c9a4'),      # wet in a hollow .. the palest, dry

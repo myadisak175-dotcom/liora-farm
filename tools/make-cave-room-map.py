@@ -42,7 +42,7 @@ SPECK = 3.0                                        # m2: a bit of a storey small
 NONE = -32768                                      # (the floor map's: no span here)
 MAPCOL = {                                         # a kind of ground on the map (the village map's own colours where it has the thing)
     'lawn': '#93cf55', 'turf': '#86c450', 'moss': '#5f9b4b', 'leaves': '#a07a45',
-    'earth': '#b88d58', 'sand': '#e4d29a', 'gravel': '#aaa18f', 'paving': '#d2c6a8',
+    'earth': '#b88d58', 'sand': '#e4d29a', 'paving': '#d2c6a8',
 }
 COL = {
     'edge': '#18232a', 'laid': '#dad0b8', 'pale': '#f6f3df',
@@ -182,6 +182,8 @@ def paint_room(name):
         if water is not None:
             wl = water[s]
             wet_c = has[s] & (wl != NONE)
+            if J.get('worn'):                               # (a worn water's surface is laid out past its bars: only where it is over the ground is water)
+                wet_c &= wl > fl[s] + 1
             if wet_c.any():
                 depth = lin(fill(np.where(wet_c, (wl - fl[s]) / 100, np.nan)))
                 wet = soft(wet_c) > 0.5

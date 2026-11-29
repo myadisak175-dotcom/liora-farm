@@ -29,7 +29,8 @@
 # boss's thicket).
 #
 # (A cave's gravel was a look here too, until 29 Nov 2026: a thousand of the ways' pebbles. It read as noise in a cave.
-# The caves' earth, scree and sand are tools/make-cave-paint.py's now, which writes cave-gravel-paint.webp.)
+# The caves' earth and sand are tools/make-cave-paint.py's now; the caves have no gravel at all since that day: taken
+# out of the game on the user's word.)
 #
 # `cave` writes assets/ground/cave-walk-paint.webp: the caves' ways (the kit's ground "paving", and laid stone underfoot:
 # tools/make-cave-room.py GROUNDS, cave-ground.js WALK). The ways' own picture, the very same brush and the same dice, in

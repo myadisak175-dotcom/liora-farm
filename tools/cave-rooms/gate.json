@@ -1,6 +1,6 @@
 {
  "title": "ประตูผู้พิทักษ์",
- "about": "ANCIENT RUINS, room 1 of two, east of the green hall through the mouth at its end (the user, 29 Nov 2026, with a reference picture: an old stone bridge on tall arches over a misty gorge, to a stair and a gate in a great wall, between two giant hooded statues each with both hands on a sword, two fires at the bridge's end: \"ทำค่ะ เอาห้องที่ 1 ขอให้ใกล้เคียงเรฟเลยนะคะ มีจุดให้สำรวจด้วยยิ่งดี\"). A cavern 66 m across, lit as the green hall is (ONE LOOK with it: they meet at a mouth; change both or neither). She comes in from the west onto a terrace of lawn and flowers; a gorge 15 m deep runs across the room north to south, its floor mossy under the bridge, mist hanging in it a few metres over the floor (not lying on it: a patch that sinks to the floor veils the ground round her, 29 Nov 2026); the bridge crosses it east on four round arches (a way of laid stone, 44 m; its parapets and the two broken pillars at its head are walls to her, bites out of its deck and parapets: she cannot fall off it); beyond it two fires on their stands, a flight of twenty steps up between the statues' plinths to the gate, a pointed arch in a great wall of laid stone that closes the cavern's east end, a statue 19 m high in an arched niche either side of it, blind arches beside and over them, a cornice, moss over all of it (overgrown). Through the gate a passage 14 m long to a door of stone, shut, a light in its seam: room 2 (the ruined temple's court) is to open there (take the two door blocks and the block behind their seam away, and put an open mouth in the passage). TO EXPLORE: an old stair down the gorge's west wall from the terrace's south end, under the bridge's first arch, to the gorge's floor; a stream of calm water from a fall high in the gorge's north end, through the bridge's third arch, to a pool in its south end; fallen blocks under the bridge; in the gorge's east wall, north of the bridge, a low passage to a hidden chamber under the gate's court, against the great wall's foundation, a shrine's niche lit in it. Everything of laid stone lies on half-lattice planes (x: multiples of 0.4, y: 0.2 past them, z: multiples of 0.4, the room's middle line z = 0): keep it so. Three kinds of ground only (paving, moss, lawn: a fourth costs every span four more bytes). Edit this file by hand.",
+ "about": "ANCIENT RUINS, room 1 of two, east of the green hall through the mouth at its end (the user, 29 Nov 2026, with a reference picture: an old stone bridge on tall arches over a misty gorge, to a stair and a gate in a great wall, between two giant hooded statues each with both hands on a sword, two fires at the bridge's end: \"ทำค่ะ เอาห้องที่ 1 ขอให้ใกล้เคียงเรฟเลยนะคะ มีจุดให้สำรวจด้วยยิ่งดี\"). A cavern 66 m across, lit as the green hall is (ONE LOOK with it: they meet at a mouth; change both or neither). She comes in from the west onto a terrace of lawn and flowers; a gorge 15 m deep runs across the room north to south, its floor mossy under the bridge, mist hanging in it a few metres over the floor (not lying on it: a patch that sinks to the floor veils the ground round her, 29 Nov 2026); the bridge crosses it east on four round arches (a way of laid stone, 44 m; its parapets and the two broken pillars at its head are walls to her, bites out of its deck and parapets: she cannot fall off it); beyond it two fires on their stands, a flight of twenty steps up between the statues' plinths to the gate, a pointed arch in a great wall of laid stone that closes the cavern's east end, a statue 19 m high in an arched niche either side of it, blind arches beside and over them, a cornice, moss over all of it (overgrown). Through the gate a passage 14 m long to a door of stone, shut, a light in its seam: room 2 (the ruined temple's court) is to open there (take the two door blocks and the block behind their seam away, and put an open mouth in the passage). TO EXPLORE: an old stair down the gorge's west wall from the terrace's south end, under the bridge's first arch, to the gorge's floor; a brook from a fall high in the gorge's north end, through the bridge's third arch, to a pool in its south end, WORN BY ITS WATER (the user, on the bridge, 29 Nov 2026, of the round pool and the ruled stream it was: \"แอ่งน้ำเล็กๆ กลมๆ ทางน้ำตรงๆ ไม่มีทราย ดูเป็นแม่น้ำที่ปลอมมาก\"; asked, she chose sand and shingle, a mountain brook with rapids, water clear in its shallows and dark in its deeps; of the shingle's picture, seen: \"ไม่เข้ากับ Design ... เอาออกจากเกมส์ไปเลย\", so there is none: sand, and bare rock at the rapids): the fall's pool and the end pool dig their own basins, the brook winds between them and comes down three rapids (0.5 m each: the gorge's floor, the tunnel's line, goes down with it, 1.65 m from the fall to the end pool; keep the two in step), its line hand-kept, held under the bridge's third arch; fallen blocks under the bridge; in the gorge's east wall, north of the bridge, a low passage to a hidden chamber under the gate's court, against the great wall's foundation, a shrine's niche lit in it. Everything of laid stone lies on half-lattice planes (x: multiples of 0.4, y: 0.2 past them, z: multiples of 0.4, the room's middle line z = 0): keep it so. Four kinds of ground (paving, moss, lawn, and the worn water's own sand: every span four more bytes than the green hall's three). Edit this file by hand.",
  "cell": 0.4,
  "bounds": [217.4, -22.0, -41.8, 301.4, 48.0, 41.8],
  "rough": 0.6,
@@ -9,7 +9,7 @@
  "air_cell": 2.0,
  "land": "rolling",
  "ground": "meadow",
- "water": "calm",
+ "water": "brook",
  "grass": {"kind": "green", "thick": 0.28, "tall": 0.6},
  "flowers": {"kind": "white", "share": 0.42},
  "overgrown": {"amount": 1.0, "hang": 1.8, "colour": [0.5, 0.72, 0.48]},
@@ -33,7 +33,8 @@
  ],
  "air": [
   {"hall": {"at": [259, 0], "r": [33, 34], "floor": 5, "roof": 46, "walls": 14}},
-  {"tunnel": {"path": [[256.5, -10, -24], [258.5, -10, -12], [255.5, -10, 0], [258, -10, 12], [255.5, -10, 24]], "wide": 30, "high": 22,
+  {"tunnel": {"path": [[256.5, -10, -24], [256.8, -10.5, -22.2], [258.5, -10.55, -12], [255.5, -10.58, 0], [256.42, -10.6, 4.4], [256.83, -11.1, 6.4], [258, -11.13, 12],
+                      [256.46, -11.15, 19.4], [256.08, -11.63, 21.2], [255.5, -11.65, 24]], "wide": 30, "high": 22,
               "land": {"kind": "meadow", "hills": 1.2, "hills_wide": 14, "skirt": 2.0, "skirt_wide": 6}}},
   {"tunnel": {"path": [[217.4, 5, 0], [230, 5, 0]], "wide": 6.4, "high": 6.4, "land": "flat", "ground": "bare"}},
   {"tunnel": {"path": [[282, 8.2, 0], [293, 8.2, 0]], "wide": 14, "high": 14, "land": "flat"}},
@@ -46,8 +47,6 @@
            "layer": 1.0, "step": 0.8, "broken": 0.6, "jut": 0.3, "lumpy": 0.4, "seed": 5}},
   {"slope": {"path": [[242.6, 5, 23.6], [244.9, -0.2, 12.0], [242.6, -5.6, 0.2], [243.4, -10.0, -10.0], [245.0, -10.0, -12.6]], "wide": 3.4, "fall": 3.2, "floor": -10}},
   {"slope": {"path": [[273.6, 5, 0], [280.0, 8.2, 0], [284.0, 8.2, 0]], "wide": 7.2, "fall": 6, "floor": 5}},
-  {"hollow": {"at": [256.5, 31.0], "r": [6.0, 5.0], "deep": 1.5, "floor": -10, "reach": [2.5, 3]}},
-  {"hollow": {"at": [258.6, -33.4], "r": [3.6, 3.2], "deep": 1.1, "floor": -10, "reach": [2.5, 3]}},
   {"standing": {"at": [232.4, -9.8], "r": 0.62, "high": 3.4, "floor": 5, "turn": 40, "lean": [0.06, -0.08], "taper": 0.25}},
   {"standing": {"at": [234.6, -12.6], "r": 0.5, "high": 2.3, "floor": 5, "turn": 110, "lean": [-0.09, 0.05], "taper": 0.3}},
   {"standing": {"at": [231.4, 12.4], "r": 0.7, "high": 3.8, "floor": 5, "turn": 75, "lean": [0.04, 0.1], "taper": 0.2}},
@@ -60,9 +59,19 @@
  ],
  "waterways": [
   {"stream": {"path": [[257.5, -2.0, -40.2], [258.3, -2.05, -35.2], [258.6, -10.35, -33.4]], "wide": 1.8, "deep": 0.2, "bank": 0.3}},
-  {"stream": {"path": [[258.7, -10.35, -31.6], [259.0, -10.35, -26], [259.6, -10.35, -14], [259.6, -10.35, 4], [257.6, -10.35, 16], [256.5, -10.35, 27.5]], "wide": 2.6, "deep": 0.3, "bank": 0.6}},
-  {"pool": {"at": [258.6, -33.4], "level": -10.35}},
-  {"pool": {"at": [256.5, 31.0], "level": -10.35}}
+  {"stream": {"path": [[258.0, -10.35, -31.0], [256.9, -10.35, -28.6], [256.3, -10.36, -24.4], [255.8, -10.86, -22.6], [253.6, -10.87, -18.8], [253.4, -10.88, -14.6],
+                       [255.8, -10.89, -11.2], [258.8, -10.9, -8.2], [259.7, -10.91, -4.2], [259.6, -10.92, 1.0], [259.3, -10.93, 4.4], [258.6, -11.43, 6.2],
+                       [257.6, -11.44, 10.0], [259.4, -11.46, 13.6], [261.6, -11.47, 16.4], [261.8, -11.48, 19.4], [260.8, -11.98, 21.0], [258.6, -11.98, 24.6],
+                       [257.2, -11.98, 28.0], [256.6, -11.98, 30.4]],
+              "wide": [3.0, 2.2, 2.6, 2.6, 3.4, 3.0, 2.6, 3.2, 2.8, 2.8, 2.6, 2.6, 3.6, 3.0, 2.8, 2.6, 2.6, 3.2, 3.6, 3.6], "deep": 0.6,
+              "worn": {"wander": 0.7, "bar": 2.3, "seed": 3, "hold": [[259.6, -0.4, 4.2]],
+                       "stones": [[255.0, -29.4, 1.0], [258.7, -27.9, 0.8], [251.5, -16.2, 0.85], [252.1, -18.7, 0.5], [255.8, -7.3, 0.7], [256.0, 9.0, 0.75], [263.2, 17.4, 0.8], [262.9, 15.3, 0.5]]}}},
+  {"pool": {"at": [258.6, -33.4], "level": -10.35,
+            "worn": {"mid": [258.3, -32.9], "r": [5.6, 4.2], "deep": 1.15, "lumpy": 0.3, "beach": 35, "shelf": 2.2, "deepest": [258.6, -33.8], "seed": 2,
+                     "stones": [[262.3, -35.4, 1.25], [254.3, -35.0, 1.0], [263.6, -31.2, 0.7]]}}},
+  {"pool": {"at": [256.5, 31.0], "level": -11.98,
+            "worn": {"mid": [256.3, 31.2], "r": [6.4, 4.6], "deep": 1.3, "lumpy": 0.32, "beach": 214, "shelf": 2.4, "deepest": [257.6, 32.2], "seed": 5,
+                     "stones": [[261.6, 33.6, 1.1], [251.3, 34.2, 0.8]]}}}
  ],
  "stone": [
   {"way": {"path": [[229.6, 5, 0], [273.6, 5, 0]], "wide": 5.6, "thick": 0.9, "room": 7.0, "built": true}},
@@ -115,9 +124,9 @@
   {"pillar": {"at": [277.6, 18.4], "r": 0.85, "from": 4.4, "to": 8.8, "built": true, "wall": true}},
   {"block": {"box": [279.2, 4.4, 16.4, 280.8, 5.4, 19.2], "built": true}},
   {"pillar": {"at": [277.2, -18.2], "r": 0.85, "from": 4.4, "to": 7.0, "built": true, "wall": true}},
-  {"block": {"box": [262.4, -10.8, -6.8, 264.4, -9.5, -5.2], "built": true}},
-  {"block": {"box": [265.2, -10.8, -4.8, 266.4, -9.8, -3.2], "built": true}},
-  {"block": {"box": [251.2, -10.8, 4.4, 252.8, -9.6, 6.4], "built": true}},
+  {"block": {"box": [262.4, -12.0, -6.8, 264.4, -10.05, -5.2], "built": true}},
+  {"block": {"box": [265.2, -12.0, -4.8, 266.4, -10.35, -3.2], "built": true}},
+  {"block": {"box": [251.2, -12.2, 4.4, 252.8, -9.95, 6.4], "built": true}},
 
   {"breach": {"at": [263.6, 5.3, -3.3], "r": [2.5, 1.7, 1.9], "seed": 1}},
   {"breach": {"at": [252.6, 5.2, 3.5], "r": [1.7, 1.4, 1.7], "seed": 2}},
@@ -154,9 +163,9 @@
   {"name": "ซุ้มประตูผู้พิทักษ์", "icon": "🗿", "x": 282.2, "y": 8.2, "z": 0, "heading": 1.5708},
   {"name": "บานประตูหิน", "icon": "🚪", "x": 293.6, "y": 8.2, "z": 0, "heading": 1.5708},
   {"name": "บันไดลงเหว", "icon": "🪜", "x": 240.4, "y": 5.0, "z": 24.4, "heading": 2.6},
-  {"name": "ใต้สะพาน", "icon": "🏛️", "x": 257.2, "y": -9.98, "z": 7.0, "heading": 3.1416},
-  {"name": "น้ำตกท้ายเหว", "icon": "💧", "x": 256.6, "y": -10.0, "z": -27.0, "heading": 3.1416},
+  {"name": "ใต้สะพาน", "icon": "🏛️", "x": 254.6, "y": -11.1, "z": 9.4, "heading": 2.6},
+  {"name": "น้ำตกท้ายเหว", "icon": "💧", "x": 252.8, "y": -9.72, "z": -27.2, "heading": 2.35},
   {"name": "ห้องลับใต้ประตู", "icon": "✨", "x": 279.6, "y": -10.0, "z": -17.2, "heading": 1.5708},
-  {"name": "แอ่งน้ำปลายเหว", "icon": "🫧", "x": 253.0, "y": -10.0, "z": 26.0, "heading": 0.4}
+  {"name": "แอ่งน้ำปลายเหว", "icon": "🫧", "x": 252.6, "y": -11.92, "z": 26.4, "heading": 0.5}
  ]
 }

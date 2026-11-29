@@ -38,9 +38,9 @@
 #                                         along painted ways
 #   "ground": "cave"                     THE GROUND BY RULE: what lies on every natural floor of the room, said by a word from
 #                                         RULES (below: "bare": nothing; "cave": the caves' own: moss where a lamp's light
-#                                         falls and on a water's banks, gravel at the feet of faces and on scree; "grove":
+#                                         falls and on a water's banks, bare rock at the feet of faces and on scree; "grove":
 #                                         a cave where things grow: turf in the light, moss nearly everywhere else;
-#                                         "ruins": old paving, broken, rubble where it is gone and at the walls' feet, moss
+#                                         "ruins": old paving, broken, bare stone where it is gone and at the walls' feet, moss
 #                                         right under a lamp; "meadow": a great hall's: lawn (turf with no bare soil)
 #                                         wherever the ground is not steep, down to the water, moss under it, on the steep
 #                                         and on a water's bed). No rule lays fallen leaves: no trees stand in a room yet.
@@ -151,7 +151,7 @@
 #                                         height), its foot in the ground wherever the ground is there (she climbs it)
 #     on hills a piece's ground may lie far over its storey's drawn floor: "reach": [down, up] says how far it looks for it
 #     (mound, hollow, boulder: 1.2 each way without it; a standing stone: "up", 7)
-#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow", "calm")
+#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow", "calm", "brook")
 #   "waterways": [ ... ]                 THE WATER, laid where the land can hold it (their beds are dug after the terrain and
 #                                         before the stone; the water itself is laid once all the rock is as it will be):
 #     { "pool":   { "at": [x, z], "level": y } }                                           still water at a height: it fills
@@ -170,6 +170,36 @@
 #                                         handed on with it (the next room's begins there)
 #                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
 #                                         unless it is a bridge (its underside over the water); a painted way fords it
+#     WORN BY ITS WATER (since 29 Nov 2026, the guardians' gate; the user, of its round pool and its ruled stream: "แอ่งน้ำ
+#                                         เล็กๆ กลมๆ ทางน้ำตรงๆ ไม่มีทราย ดูเป็นแม่น้ำที่ปลอมมาก"): a pool or a stream may say
+#                                         "worn": true (or { ... } to change a figure). It is then made as water makes a
+#                                         bed (the world above's own tools/water_shape.py), not pressed in to a rule. A
+#                                         room that says it nowhere bakes byte for byte as before.
+#       a worn STREAM                     its drawn line is a guide: its corners are rounded and it wanders up to
+#                                         "wander" m either side (not within r of a "hold": [[x, z, r], ...]: a bridge's
+#                                         arch it runs under; there it keeps the width drawn too). "wide" may be one
+#                                         width for each point of its line. It is wide and shallow on a riffle, narrow
+#                                         and deep in a pool ("deep": its pools, m), the pools at its bends, the deepest
+#                                         against the outer bank, cut steep; the inner side goes up slowly over the BAR
+#                                         it left there ("bar": how broad, m). Where its line SLOPES it is a RAPID: a
+#                                         narrow shallow chute, the water fast and white (cave-water.js: a stream that
+#                                         runs fast), foam where it lands, a scoured hole under it, stones beside and in
+#                                         it ("rule_stones": false: none by rule; "stones": [[x, z, r], ...]: more, by
+#                                         hand: laid after the bed is dug, so they stand in it). No stretch of it may be
+#                                         a fall: end it at the lip and begin another at the foot. Left out:
+#                                         { "wander": 0.8, "bar": 2.4, "seed": 1, "corners": 2, "shallow": 0.12 }
+#       a worn POOL                       digs its own basin (no hollow under it): "worn": { "r": [rx, rz], "deep": 1.1,
+#                                         "turn": deg, "mid": [x, z] (its basin's middle; left out: its spot), "lumpy":
+#                                         0.3 (how far its shore goes in and out of the oval: bays and points), "beach":
+#                                         deg (the side its beach lies on, an angle from its middle; left out: none),
+#                                         "shelf": 2.0 (m: how broad its shallows on that side), "deepest": [x, z],
+#                                         "seed": 1, "stones": [[x, z, r], ...] }. Its water is its own basin's only: it
+#                                         does not run on down a stream that leaves it over a rapid
+#       its ground is its own             whatever the room's rule: sand on its bars, its beach and the bed of its slow
+#                                         water and its riffles; bare rock, washed pale, under a rapid and on its banks;
+#                                         its stones bare, lighter than the room's rock, moss on their tops; what is wet
+#                                         (under the water and a hand over it) is darker. Nothing painted by hand lies
+#                                         over these. (No shingle: the kind gravel is gone from the game, GROUNDS below)
 #   "lights": [ { "lamp": { "at": [x, y, z], "colour": "blue" | "warm" | "teal" | "white" | [r, g, b], "reach": 8, "power": 1 } } ]
 #               a lamp may say "fire": size (m): A FIRE burns there (cave-fire.js draws its flame, at the lamp's own spot:
 #               set it a little over what it burns on, a block for a stand; its light is the lamp's, baked)
@@ -207,7 +237,7 @@
 #                                         she treads along a way's middle; "amount": how much of it. Baked at the mesh's
 #                                         points (grow, below); cave-ground.js lays the moss's own picture there, its edge
 #                                         ragged, tinted "colour". Left out: none, and the room bakes as before
-#   "paint": [ ... ]                     THE GROUND BY HAND: a kind from GROUNDS (below: "gravel", "paving", "leaves", "moss",
+#   "paint": [ ... ]                     THE GROUND BY HAND: a kind from GROUNDS (below: "paving", "leaves", "moss",
 #                                         "turf", "earth", "sand"; or "stone": nothing, the bare floor) laid, in order, over
 #                                         what the rule gave. Each says where in one of four ways:
 #     { "earth":  { "path": [[x, y, z], ...], "wide": w } }                                along a line (a trodden way: the land
@@ -406,7 +436,7 @@ def hills_of(wide):
         for piece in D.get('waterways', []):
             (kind, w), = piece.items()
             if 'path' in w:
-                d = np.minimum.reduce([np.where(own, dd, BIG) for a, b, dd, f, own in way_parts(w['path'], GX, GZ)]) - w.get('wide', 1.6) / 2
+                d = np.minimum.reduce([np.where(own, dd, BIG) for a, b, dd, f, own in way_parts(w['path'], GX, GZ)]) - float(np.max(w.get('wide', 1.6))) / 2
             else:
                 d = np.hypot(GX - w['at'][0], GZ - w['at'][1]) - w.get('flat', 5.0)
             t = np.clip((d - 0.8) / (0.42 * wide), 0, 1)
@@ -421,7 +451,9 @@ GROUNDS = {                   # what may lie on a natural floor, in the order it
     # on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none); clumps: painted by hand,
     # this share of it is left in clumps to what lay there before (a meadow's grass coming up in a way, as the hill
     # village's ways have it)
-    'gravel': dict(picture='cave-gravel-paint.webp', tile=3.2,  tint=[0.9, 0.92, 0.98],    ragged=0.3,  step='earth'),
+    # (no gravel: the kind and its picture, cave-gravel-paint.webp, were taken out of the game on 29 Nov 2026. The user, of
+    # the picture: "ไม่เข้ากับ Design ... เอาออกจากเกมส์ไปเลย ไม่สวยไม่ใช้แล้ว". Where a rule laid it the rock is bare now. Don't
+    # bring it back unasked)
     'paving': dict(picture='cave-walk-paint.webp',   tile=4.0,  tint='built', norm=0.4004, ragged=0.35, step='earth', clumps=0.12),      # (the ways: the hill village's ways' plain earth in the colours of the rock the user sent, tools/make-path-paint.py cave; its edge broken by the grass beside it as theirs is, clumps of it coming up in it. cave-ground.js' WALK, the tops of laid stone, the same: keep the two alike)
     'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
     'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
@@ -855,6 +887,198 @@ def falling(a, b):
     return a[1] - b[1] > max(0.5, STEEP * math.hypot(b[0] - a[0], b[2] - a[2]))
 
 
+# ---- WORN BY ITS WATER (the header's words). A pool that digs its own basin, a stream whose bed is made as water makes
+# one: tools/water_shape.py, the world above's (the hill village's streams, the west fringe's dry beds), laid on this
+# room's columns. What a worn water leaves for the rest of the bake: where its sand, its shingle and its stones lie, and
+# how high its water stands beside every column (what is wet is darker); the foam at the foot of each rapid
+WORN = [s for piece in D.get('waterways', []) for s in piece.values() if s.get('worn')]
+for _n, piece in enumerate(D.get('waterways', [])):
+    for s in piece.values():
+        if s.get('worn'):
+            s['_n'] = _n                                  # (its place in "waterways")
+SAND = np.zeros((NX, NZ), np.float32)                 # a worn water's sand at each column, 0..1 (its bars, its beach, its slow water's bed)
+BARE = np.zeros((NX, NZ), np.float32)                 # its bare rock (a rapid's bed and banks: washed, nothing lies on it)
+STONES = np.zeros((NX, NZ), np.float32)               # its stones (bare)
+WETLINE = np.full((NX, NZ), np.nan, np.float32)       # how high a worn water stands beside each column (nan: none near)
+CHURNS = []                                           # a rapid's foot: (x, y, z, how far its foam reaches)
+MADE = {}                                             # each worn stream's line as it was made, by its place in "waterways" (for the checker)
+OVER = 0.12                                           # m: a worn stream's water stands this far over its riffles' crests
+BAR_RISE = 0.085                                      # a bar's own slope (m a m): a beach's
+WET_DARK = 0.3                                        # how much darker wet ground is
+STONE_LIGHT = np.array([1.5, 1.08, 1.3], np.float32)  # a worn water's stones, their sides: the room's rock, lighter and greyer (washed; their tops keep the room's light, under their moss)
+if WORN:
+    sys.path.insert(0, HERE)
+    import water_shape as WS
+    XX = np.broadcast_to(X2, (NX, NZ)).astype(np.float64); ZZ = np.broadcast_to(Z2, (NX, NZ)).astype(np.float64)
+    WLAND = WS.Land(XX, ZZ, CELL)
+
+
+def worn_of(s):
+    return s['worn'] if isinstance(s['worn'], dict) else {}
+
+
+def river_stone(x, z, r, level):
+    # a stone of a worn water: squat, part in the bed (laid after the bed is dug: it stands in it), and bare
+    rx, ry, rz = r if isinstance(r, (list, tuple)) else (r * 1.15, r * 0.78, r)
+    boulder({'at': [x, z], 'r': [rx, ry, rz], 'floor': level - 0.15, 'reach': [1.7, 1.3], 'sunk': 0.36, 'lumpy': 0.42})
+    STONES[:] = np.maximum(STONES, np.clip((1.18 - np.hypot((XX - x) / rx, (ZZ - z) / rz)) / 0.3, 0, 1))
+
+
+def pool_shape(s):
+    # a worn pool's basin at every column: how far inside its shore (m; under 0: outside it), how much that side is its
+    # beach (0..1), how deep its water (m). Its shore is an oval gone in and out by the underground's own noise (bays and
+    # points); shallows all round, broad on its beach's side, narrow elsewhere; its deep where "deepest" says
+    v = worn_of(s); cx, cz = v.get('mid', s['at'])
+    r = v.get('r', 4.0); rx, rz = r if isinstance(r, list) else (r, r); rmin = min(rx, rz)
+    tn = math.radians(v.get('turn', 0)); seed = int(v.get('seed', 1))
+    dx, dz = XX - cx, ZZ - cz
+    a, b = dx * math.cos(tn) + dz * math.sin(tn), -dx * math.sin(tn) + dz * math.cos(tn)
+    n = fbm_smooth(XX.astype(np.float32), XX.astype(np.float32) * 0, ZZ.astype(np.float32), WORLD_SEED + 131 * seed, 0.85 * max(rx, rz), 2).astype(np.float64)
+    e = np.hypot(a / rx, b / rz) / np.clip(1 + float(v.get('lumpy', 0.3)) * 1.5 * n, 0.55, 1.6)
+    inside = (1 - e) * rmin
+    if 'beach' in v:
+        n2 = fbm_smooth(XX.astype(np.float32), XX.astype(np.float32) * 0, ZZ.astype(np.float32), WORLD_SEED + 137 * seed, 3.0, 2).astype(np.float64)
+        beach = np.clip(-0.1 + 1.15 * np.cos(np.arctan2(dz, dx) - math.radians(v['beach'])) + 0.3 * n2, 0, 1)
+    else:
+        beach = np.zeros((NX, NZ))
+    shelf = float(v.get('shelf', 2.0)) * (0.2 + 0.8 * beach)
+    deep = float(v.get('deep', 1.1)); px, pz = v.get('deepest', [cx, cz])
+    bowl = WS.sm(1.0, 0.2, np.hypot((XX - px) / (0.72 * rx), (ZZ - pz) / (0.72 * rz)))
+    dep = 0.2 * WS.sm(0, shelf, inside) + (deep - 0.2) * bowl * WS.sm(0.5 * shelf, 0.5 * shelf + 0.9, inside)
+    return inside, beach, dep
+
+
+def worn_pool(s):
+    level = float(s['level']); v = worn_of(s)
+    inside, beach, dep = pool_shape(s)
+    G = ground_at(level, 1.8, 2.2)
+    slope = 0.5 - 0.37 * beach                            # its bank: a beach's on that side, a cut bank's elsewhere
+    out = np.maximum(-inside, 0)
+    C = np.where(inside >= 0, level - dep, level + 0.03 + slope * out + 0.03 * out * out).astype(np.float32)
+    on = ~np.isnan(G) & (inside > -6.0)
+    cut = on & (C < G - 0.01) & (G < level + 2.2)
+    take_rock(np.where(cut, C, BIG), level + 1.4, cut)
+    low = on & (inside < 0) & (inside > -1.6) & (C > G + 0.01)             # (land lower than its water beside it: a low bank holds it)
+    put_rock(np.where(low, C, -BIG), level)
+    for x, z, r in v.get('stones', []):
+        river_stone(x, z, r, level)
+    # its own ground: sand on its beach and under its shallows (the rest of its shore is the room's own, down to the water)
+    bk = WS.sm(0.3, 0.6, beach); high = slope * out
+    sand = np.where(inside >= 0, WS.sm(1.0, 0.45, dep), bk * WS.sm(0.37, 0.2, high))
+    near = inside > -5.0
+    SAND[:] = np.maximum(SAND, np.where(near, sand, 0))
+    WETLINE[:] = np.where(near, np.fmax(WETLINE, level), WETLINE)
+    s['_inside'] = inside
+
+
+for piece in D.get('waterways', []):
+    (kind, s), = piece.items()
+    if kind == 'pool' and s.get('worn'):
+        worn_pool(s)
+
+
+def worn_line(s):
+    # a worn stream's line and what its water has made of it, kept on the piece (its bed is dug from it, its water laid on
+    # it): the drawn line rounded and wandering (WS.bed_line), riffles and pools along it (WS.profile), and the cave's
+    # own: the width drawn kept at a hold; a RAPID wherever the drawn line slopes
+    if '_made' in s:
+        return s['_made']
+    v = worn_of(s); path = s['path']
+    for a, b in zip(path[:-1], path[1:]):
+        if falling(a, b):
+            raise SystemExit(f'a worn stream may not fall ({a} to {b} is steeper than 1 in 1): end it at the lip and begin another stream at the foot')
+    rng = np.random.default_rng(7919 + int(v.get('seed', 1)))
+    P0 = np.array([[q[0], q[2]] for q in path], float)
+    s0 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P0, axis=0), axis=1))]
+    wide = s['wide']; wide = np.array(wide if isinstance(wide, list) else [wide] * len(path), float)
+    if len(wide) != len(path):
+        raise SystemExit(f'a worn stream\'s "wide" is one width, or one for each of its {len(path)} points (it has {len(wide)})')
+    hold = [tuple(h) for h in v.get('hold', [])]
+    Q, sq = WS.bed_line(rng, P0, float(v.get('wander', 0.8)), hold, corners=int(v.get('corners', 2)))
+    # where along the drawn line each of its points lies (the nearest spot of it): its water's height and its width there
+    u = np.zeros(len(Q)); best = np.full(len(Q), 1e9)
+    for k in range(len(P0) - 1):
+        a, ab = P0[k], P0[k + 1] - P0[k]; L2 = max(float(ab @ ab), 1e-9)
+        t = np.clip(((Q - a) @ ab) / L2, 0, 1); d = np.linalg.norm(Q - (a + t[:, None] * ab), axis=1)
+        nearer = d < best; best = np.where(nearer, d, best); u = np.where(nearer, s0[k] + t * math.sqrt(L2), u)
+    u = np.maximum.accumulate(u)
+    top = ndi.gaussian_filter1d(np.interp(u, s0, [q[1] for q in path]), 0.45 / WS.DS, mode='nearest')     # its water's surface along it (a rapid's head and foot rounded)
+    half = ndi.gaussian_filter1d(np.interp(u, s0, wide / 2), 1.0 / WS.DS, mode='nearest')
+    fall = np.clip(-np.gradient(top, sq), 0, None)                                                        # how steeply it runs down (m a m)
+    rapid = WS.sm(0.05, 0.13, ndi.gaussian_filter1d(fall, 0.3 / WS.DS, mode='nearest'))
+    pr = WS.profile(rng, Q, sq, half, float(s.get('deep', 0.55)), shallow=float(v.get('shallow', 0.12)))
+    held = np.zeros(len(Q))
+    for x, z, r in hold:
+        held = np.maximum(held, WS.sm(r * 1.6, r * 0.6, np.hypot(Q[:, 0] - x, Q[:, 1] - z)))
+    w = pr['w'] * (1 - held) + np.minimum(pr['w'], half) * held
+    w = w * (1 - 0.2 * rapid); dep = pr['dep'] * (1 - rapid) + 0.13 * rapid        # a rapid: a narrower, shallow chute
+    on = np.r_[0, (rapid > 0.5).astype(int), 0]; edges = np.flatnonzero(np.diff(on))
+    rapids = [(int(a_), int(b_) - 1) for a_, b_ in zip(edges[0::2], edges[1::2])]
+    for a_, b_ in rapids:                                                          # and under it the hole it scoured: deeper, a little wider
+        dep = dep + 0.3 * np.exp(-((sq - sq[b_] - 1.5) / 1.2) ** 2) * WS.sm(sq[b_] - 0.6, sq[b_] + 0.4, sq)
+        w = w * (1 + 0.26 * np.exp(-((sq - sq[b_] - 1.8) / 1.7) ** 2))
+    kn = pr['kn'] * (1 - rapid) * (1 - held)
+    pr.update(w=w, dep=dep, kn=kn, off=-kn * 0.42 * w)
+    s['_made'] = dict(P=pr, Q=Q, s=sq, top=top, half=half, fall=fall, rapid=rapid, rapids=rapids, held=held, bar=float(v.get('bar', 2.4)), rng=rng)
+    return s['_made']
+
+
+def worn_bed(s):
+    M = worn_line(s); pr, Q, sq = M['P'], M['Q'], M['s']
+    v = worn_of(s); N_, kn, w, off = pr['N'], pr['kn'], pr['w'], pr['off']
+    reach = float(w.max()) + M['bar'] + 3.0
+    m, Dm, Im = WLAND.near_line(Q, reach)
+    px, pz, d0, i = XX[m], ZZ[m], Dm[m], Im[m]
+    lev = M['top'] - OVER                                 # its riffles' crests
+    C, q, _ = WS.section(pr, px, pz, d0, i, lev)
+    # the bar: on a bend's inner side the ground goes up from the bed's edge as a beach does, as far as the bar is broad
+    # (broadest in the bend's middle, none to speak of at a rapid or a hold), then up the bank
+    side = np.where((px - Q[i, 0]) * N_[i, 0] + (pz - Q[i, 1]) * N_[i, 1] >= 0, 1.0, -1.0)
+    u_ = side * d0 - off[i]; su = np.where(u_ >= 0, 1.0, -1.0); g = -kn[i] * su
+    ws = np.maximum(w[i] - su * off[i], 0.3); out = np.clip(np.abs(u_) - ws, 0, None)
+    inner = np.clip(-g * 1.6, 0, 1)
+    rapx = ndi.maximum_filter1d(M['rapid'], int(2.6 / WS.DS), mode='nearest')      # a rapid, and a little above and below it
+    bw = M['bar'] * (0.2 + 0.8 * inner) * (0.3 + 0.7 * (1 - rapx[i])) * (1 - 0.75 * M['held'][i])
+    Cbar = lev[i] + BAR_RISE * np.minimum(out, bw) + 0.55 * np.clip(out - bw, 0, None)
+    C = np.where((q > 1) & (g <= 0), np.minimum(C, Cbar), C)
+    hi, lo = float(M['top'].max()), float(M['top'].min())
+    G = ground_at((hi + lo) / 2, 1.7 + (hi - lo) / 2, 1.9 + (hi - lo) / 2)
+    Cg = np.full((NX, NZ), BIG, np.float32); Cg[m] = C
+    Lv = np.full((NX, NZ), np.nan, np.float32); Lv[m] = M['top'][i]
+    Og = np.full((NX, NZ), BIG, np.float32); Og[m] = np.where(q > 1, out, 0)
+    on = m & ~np.isnan(G)
+    cut = on & (Cg < G - 0.01) & (G < Lv + 1.6)
+    take_rock(np.where(cut, Cg, BIG), hi + 0.6, cut)
+    pooled = np.zeros((NX, NZ), bool)                     # (in a pool at its own height: no bank raised, it runs on into the pool)
+    for level, body in POOLED:
+        pooled |= body & (np.abs(Lv - level) < 0.15)
+    # land lower than its water beside it, as far out as its water is laid (stream_water): a low bank holds it. (Beside a
+    # rapid the land may step down a little above or below where the water does: without this a film of water lay on the
+    # grass there)
+    h = np.minimum(Cg, Lv + 0.06)
+    low = on & (Og > 0) & (Og < M['bar'] + 1.6) & (h > G + 0.01) & ~pooled
+    put_rock(np.where(low, h, -BIG), (hi + lo) / 2)
+    # its stones: by rule at each rapid (one either side of its head, one small in the chute, one in the hole under it),
+    # and whatever was set by hand
+    stones = [tuple(st) for st in v.get('stones', [])]
+    if v.get('rule_stones', True):
+        rng = M['rng']
+        for a_, b_ in M['rapids']:
+            sd = 1.0 if rng.random() < 0.5 else -1.0; mid = (a_ + b_) // 2; lowr = min(b_ + int(1.3 / WS.DS), len(Q) - 1)
+            at = lambda k, s_, away, r: (float(Q[k, 0] + N_[k, 0] * s_ * away), float(Q[k, 1] + N_[k, 1] * s_ * away), r)
+            r1, r2, r3, r4 = rng.uniform(0.8, 1.05), rng.uniform(0.62, 0.9), rng.uniform(0.38, 0.46), rng.uniform(0.5, 0.68)
+            stones += [at(a_, sd, w[a_] + 0.6 * r1, r1), at(min(a_ + int(0.7 / WS.DS), b_), -sd, w[a_] + 0.55 * r2, r2),
+                       at(mid, -sd, 0.6 * w[mid], r3), at(lowr, sd, 0.85 * w[lowr], r4)]
+    for x, z, r in stones:
+        k = int(np.argmin(np.hypot(Q[:, 0] - x, Q[:, 1] - z)))
+        river_stone(x, z, r, float(M['top'][k]))
+    # its own ground: sand in its water and on its bars; bare rock under a rapid and on its banks
+    inbed = WS.sm(1.12, 0.92, q)
+    bar = WS.sm(0.1, 0.4, inner) * WS.sm(bw + 0.9, bw - 0.3, out) * (q > 1) * (1 - rapx[i])
+    rock = np.maximum(inbed, (q > 1) * WS.sm(1.7, 0.22, out)) * rapx[i]              # a rapid's bed and its banks: bare rock
+    sand = np.maximum(inbed, bar) * (1 - rock)
+    SAND[m] = np.maximum(SAND[m], sand); BARE[m] = np.maximum(BARE[m], rock)
+    WETLINE[m] = np.fmax(WETLINE[m], M['top'][i])
 # the pools as they lie before any bed is dug (the ground under each one's level, joined to its spot, and a little past its
 # shore): a stream's banks are raised nowhere in a pool's water at the stream's own height. A bank raised there stood 4 cm
 # out of the water all round a stream's end, a sill between the stream and the pool it was ended in (two waters, each with
@@ -873,6 +1097,8 @@ for piece in D.get('waterways', []):
 
 
 def stream_bed(s):
+    if s.get('worn'):
+        return worn_bed(s)
     w, deep, bank = s['wide'], s.get('deep', 0.25), s.get('bank', 0.7)
     for a, b, d, f, own in way_parts(s['path'], X2, Z2):
         if falling(a, b):
@@ -1416,6 +1642,15 @@ def light_on(P, Nn, ease=None):
 light, open_to = light_on(verts, normals, over_mesh() if SMOOTH else None)
 if FINE:
     light = light * shade[:, None]                    # (a carved thing's own dark: the hollow of a hood)
+if WORN:
+    # (by a worn water: the rock under it and a hand over it is wet, and darker: its sand, its shingle, its stones' feet)
+    _wl = WETLINE[np.clip(np.round((verts[:, 0] - X0) / CELL).astype(int), 0, NX - 1), np.clip(np.round((verts[:, 2] - Z0) / CELL).astype(int), 0, NZ - 1)]
+    _ov = verts[:, 1] - _wl
+    _st = ndi.map_coordinates(STONES, [(verts[:, 0] - X0) / CELL, (verts[:, 2] - Z0) / CELL], order=1, mode='nearest') * (np.abs(np.nan_to_num(_ov, nan=99.0)) < 2.2)
+    _st = _st * (1 - np.clip((normals[:, 1] - 0.6) / 0.3, 0, 1))          # (their sides: their tops are the room's own, under their moss)
+    _st = np.maximum(_st, ndi.map_coordinates(BARE, [(verts[:, 0] - X0) / CELL, (verts[:, 2] - Z0) / CELL], order=1, mode='nearest') * (np.abs(np.nan_to_num(_ov, nan=99.0)) < 1.2))      # (and a rapid's rock)
+    light = light * (1 + _st[:, None] * (STONE_LIGHT[None, :] - 1))
+    light = light * (1 - WET_DARK * np.where(np.isnan(_wl) | (_ov < -3.0), 0.0, np.clip(1 - (_ov - 0.03) / 0.17, 0, 1)))[:, None].astype(np.float32)
 # laid stone or rock: how far outside the laid stone a point of the mesh is (taken a little inside the face: a piece's own
 # face is in it), kept as a straight ramp over 0.8 m, half at its very edge: read between the mesh's points it is the
 # edge as drawn, and cave-ground.js cuts it there, sharp
@@ -1537,6 +1772,8 @@ def pool_water(s):
         raise SystemExit(f"the pool at {s['at']} lies on dry ground (the ground there is at {G[i, j]:.2f}, its level {level}): dig a hollow there, or raise its level")
     lab, _ = ndi.label(wet)
     body = lab == lab[i, j]
+    if s.get('worn'):
+        body &= s['_inside'] > -1.2                       # (not on down the stream that leaves it over a rapid)
     off = ndi.binary_dilation(np.isnan(G) & ~wall) & body        # (beside air with no ground under it: an edge)
     if off.any():
         a, b = np.argwhere(off)[0]
@@ -1546,6 +1783,29 @@ def pool_water(s):
 
 
 def stream_water(s):
+    if s.get('worn'):
+        # along its line as it was made: its surface as high as the line there, out past its bars (so the ground knows how
+        # high it stands beside them); it runs along its line, faster where steeper; foam at each rapid's foot
+        M = worn_line(s); pr, Q = M['P'], M['Q']
+        m, Dm, Im = WLAND.near_line(Q, float(pr['w'].max()) + M['bar'] + 3.0)
+        i, d0 = Im[m], Dm[m]
+        W = np.full((NX, NZ), np.nan, np.float32); W[m] = np.where(d0 < pr['w'][i] + M['bar'] + 1.2, M['top'][i], np.nan)
+        flow = np.zeros((NX, NZ, 2), np.float32)
+        k = np.clip(1 - (d0 - pr['w'][i]) / 0.5, 0, 1) * (0.45 + 6.0 * M['fall'][i])
+        flow[m, 0] = k * pr['T'][i, 0]; flow[m, 1] = k * pr['T'][i, 1]
+        for a_, b_ in M['rapids']:
+            f_ = min(b_ + int(0.3 / WS.DS), len(Q) - 1)
+            CHURNS.append((float(Q[f_, 0]), float(M['top'][f_]), float(Q[f_, 1]), float(0.45 + 0.55 * pr['w'][f_])))
+        for mth in MOUTHS:
+            for end in (s['path'][0], s['path'][-1]):
+                if math.hypot(end[0] - mth['at'][0], end[2] - mth['at'][2]) < 2.0 and abs(end[1] - mth['at'][1]) < 1.5:
+                    raise SystemExit(f"a worn stream ends at the mouth \"{mth['name']}\": end it in a pool short of the mouth")
+        step_ = max(1, int(1.0 / WS.DS)); pick = sorted(set(range(0, len(Q), step_)) | {len(Q) - 1})
+        MADE[str(s['_n'])] = {
+            'line': [[round(float(Q[k_, 0]), 2), round(float(M['top'][k_]), 3), round(float(Q[k_, 1]), 2)] for k_ in pick],
+            'rapids': [[round(float(Q[(a_ + b_) // 2, 0]), 2), round(float(M['top'][(a_ + b_) // 2]), 2), round(float(Q[(a_ + b_) // 2, 1]), 2)] for a_, b_ in M['rapids']]}
+        lay(W, flow)
+        return
     w, bank = s['wide'], s.get('bank', 0.7)
     W = np.full((NX, NZ), np.nan, np.float32); flow = np.zeros((NX, NZ, 2), np.float32)
     was = None
@@ -1641,6 +1901,14 @@ for lip, foot, w, (ux, uz) in FALLS:
         WV.append([foot[0] + R * math.cos(an), foot[1] + 0.025, foot[2] + R * math.sin(an)]); WI.append([1.0, foot[0], foot[2], R]); WUV.append([k / m, 1.0])
         if k:
             WT.append([base, base + k + 1, base + k])
+for x, y, z, R in CHURNS:                                 # (a rapid's foot: the same churn, as far as the rapid is wide)
+    base = len(WV); m = 14
+    WV.append([x, y + 0.025, z]); WI.append([1.0, x, z, R]); WUV.append([0.0, 0.0])
+    for k in range(m + 1):
+        an = 2 * math.pi * k / m
+        WV.append([x + R * math.cos(an), y + 0.025, z + R * math.sin(an)]); WI.append([1.0, x, z, R]); WUV.append([k / m, 1.0])
+        if k:
+            WT.append([base, base + k + 1, base + k])
 parts['feet'] = [n1 * 3, (len(WT) - n1) * 3]
 if SHEETS:
     log(f'water: {len(SHEETS)} sheets, {len(FALLS)} falls; {len(WV)} points, {len(WT)} triangles')
@@ -1655,18 +1923,16 @@ def bare_ground(f):
 
 
 def cave_ground(f):
-    gravel = np.clip(np.maximum(f['foot'] * (0.85 + 1.5 * f['patch']), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1)        # at the feet of faces, in stretches; on scree
+    scree = np.clip(np.maximum(f['foot'] * (0.85 + 1.5 * f['patch']), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1)         # at the feet of faces, in stretches; on scree: bare rock (gravel lay there until 29 Nov 2026)
     return {
-        'gravel': gravel,
-        'moss': np.clip((f['lum'] - 0.16) * 3.2 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1) * (1 - 0.85 * gravel),           # where a lamp's light falls, and on a water's banks; not on loose stones
-        'turf': np.clip((f['lum'] - 0.44) * 4.0 + f['rag'] * 0.3, 0, 1) * f['level'] * (1 - gravel),                         # right under a strong lamp (grass grows from it)
+        'moss': np.clip((f['lum'] - 0.16) * 3.2 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1) * (1 - 0.85 * scree),           # where a lamp's light falls, and on a water's banks; not on loose stones
+        'turf': np.clip((f['lum'] - 0.44) * 4.0 + f['rag'] * 0.3, 0, 1) * f['level'] * (1 - scree),                         # right under a strong lamp (grass grows from it)
         'sand': f['shore'],
     }
 
 
 def grove_ground(f):
     return {
-        'gravel': np.clip((f['tilt'] - 22) / 14 + f['rag'] * 0.3, 0, 1),
         'moss': np.clip(0.62 + f['patch'] * 0.9 + f['lum'] * 1.6 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1),                # nearly everywhere, thinner in the dim
         'turf': np.clip((f['lum'] - 0.2) * 4.0 + f['rag'] * 0.3, 0, 1) * f['level'],                                         # where the light is strong, on level ground
         'sand': f['shore'],
@@ -1675,7 +1941,6 @@ def grove_ground(f):
 
 def ruins_ground(f):
     return {
-        'gravel': np.clip(np.maximum(np.maximum(0.05 - f['patch'] * 2.2, f['foot'] * 1.2 - 0.35), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1),      # rubble: where the paving is gone, and fallen at the walls' feet
         'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # the old way's trodden ground, in broken stretches
         'moss': np.clip((f['lum'] - 0.5) * 3.0 + f['rag'] * 0.25 + f['damp'] * 0.7, 0, 1),                                   # right under a lamp, and on a water's banks
         'sand': f['shore'],
@@ -1783,12 +2048,29 @@ if len(pts):
     for w in said:
         for name, v in RULES[w](f).items():
             amt[name] += share[w] * v
+    # ---- a worn water's own ground, over the rule's whatever the rule: sand on its bars, its beach and its slow water's
+    # bed; bare rock under a rapid and on its banks; its stones bare (moss on their tops)
+    own = np.zeros(len(pts), np.float32)
+    if WORN:
+        ci, cj = (where % N2) // NZ, (where % N2) % NZ
+        by = np.abs(pts[:, 1] - np.nan_to_num(WETLINE[ci, cj], nan=1e6)) < 1.6          # (on its own storey: not a ledge or a bridge over it)
+        stone = np.where(by, STONES[ci, cj], 0)
+        w_sand, w_bare = (np.where(by, A[ci, cj], 0) * (1 - stone) for A in (SAND, BARE))
+        sand = np.clip(w_sand * 1.35 - 0.18 + rag * 0.45 * np.clip(w_sand * 5, 0, 1), 0, 1)
+        bare = np.clip(w_bare * 1.35 - 0.18 + rag * 0.3 * np.clip(w_bare * 5, 0, 1), 0, 1)
+        own = np.maximum(np.clip(np.maximum(sand, bare) * 1.7, 0, 1), stone).astype(np.float32)
+        for name in amt:
+            if name != 'sand':
+                amt[name] = (amt[name] * (1 - own)).astype(np.float32)
+        cap = stone * np.clip((34 - f['tilt']) / 10, 0, 1) * np.nan_to_num(np.clip((-wet_by - 0.1) / 0.12, 0, 1), nan=1.0)      # (moss on a stone's top, out of the water)
+        amt['moss'] = np.maximum(amt['moss'], cap).astype(np.float32)
+        amt['sand'] = (np.maximum(amt['sand'], sand) * (1 - bare)).astype(np.float32)
     # ---- by hand, over the rule's: each entry over what lay there before it (a water's bed and shore stay the water's own)
     for piece in D.get('paint', []):
         (kind, s), = piece.items()
         if kind != 'stone' and kind not in GROUNDS:
             raise SystemExit(f'no such ground to paint: {kind} (GROUNDS has: {", ".join(GROUNDS)}; "stone": the bare floor)')
-        a = lies_on(kind, s, rag) * (1 - f['shore'])
+        a = lies_on(kind, s, rag) * (1 - f['shore']) * (1 - own)
         if GROUNDS.get(kind, {}).get('clumps'):                           # (a way: clumps of the grass that lay there before left in it;
             grass = np.clip(sum(amt[n] for n in GROUNDS if GROUNDS[n].get('grows')) / 0.5, 0, 1)      # none where nothing grew: bare stone would show)
             a = a * (1 - clumps_of(GROUNDS[kind]['clumps']) * grass)
@@ -1866,6 +2148,9 @@ if len(pts) and GRASS.get('kind', 'green') != 'none':
     thick = sum(GROUNDS[name]['grows'] * np.clip(seen[name] / 0.35, 0, 1) for name in grown) * GRASS.get('thick', 1.0)
     thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.03) / 0.12, 0, 1)) * np.clip((38 - f['tilt']) / 10, 0, 1) * ~slab
     P, span, dice = scatter(thick, TUFTS, 31)
+    if WORN and len(P):                                   # (a worn water's banks go down slowly: a tuft dropped just under its water is left out)
+        _w = water_map[where[span]]; _dry = (_w == -32768) | (_w / 100.0 <= P[:, 1] + 0.02)
+        P, span, dice = P[_dry], span[_dry], dice[_dry]
     if len(P):
         # each tuft's own height: taller in clumps
         clump = fbm(P[:, 0], P[:, 1] * 0, P[:, 2], WORLD_SEED + 13, 1.6, 2)
@@ -1897,6 +2182,9 @@ if len(pts) and FLOWERS.get('kind', 'none') != 'none':
     thick = np.clip((drift - (1 - share)) / 0.14, 0, 1) * np.clip(grows, 0, 1) * FLOWERS.get('thick', 1.0)
     thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.05) / 0.12, 0, 1)) * np.clip((32 - f['tilt']) / 10, 0, 1) * ~slab
     P, span, dice = scatter(thick, BLOOMS, 47)
+    if WORN and len(P):
+        _w = water_map[where[span]]; _dry = (_w == -32768) | (_w / 100.0 <= P[:, 1] + 0.02)
+        P, span, dice = P[_dry], span[_dry], dice[_dry]
     if len(P):
         N = -np.stack([at_field(c, P) for c in GRAD], 1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-6
         lit, _ = light_on(P, N.astype(np.float32))
@@ -2032,7 +2320,7 @@ out = {
     'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {}), **({'flowers': bloom} if bloom else {})},
     'bounds': [X0, Y0, Z0, X1, Y1, Z1], 'ambient': [float(v) for v in AMBIENT], 'lamps': LAMPS,
     'water': D.get('water', 'clear'), 'grass': GRASS.get('kind', 'green'), 'falls': [{'lip': list(a), 'foot': list(b), 'wide': w} for a, b, w, _ in FALLS],
-    'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS, 'cell': CELL, 'margin': MARGIN,
+    **({'worn': MADE} if MADE else {}), 'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS, 'cell': CELL, 'margin': MARGIN,
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
