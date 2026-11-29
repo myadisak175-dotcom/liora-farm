@@ -1245,7 +1245,7 @@ The user, of the ruins zone, with two more reference pictures (a warm firelit th
 - **Not as the picture**: the water pours over the basin's rim all round into a ring pool (hers spills down the front steps into a pool on the floor: the kit lays no water down laid stone); the piers are plain (no clustered columns), the arches cut in walls (no vaults drawn); the opening is round, up a shaft (hers is a great pointed window); no moon seen (its light and its beams); the floor is plain paving (no wet reflections).
 - **Not yet**: the rest of the plan (the hall of fire north of the court, the crypt under it, the shortcut to the gate, the seals for the boss's door); sounds (the fountain, an echo); the upper basin is reached only by the magic jump (her climb out of the ring pool up the pedestal lets go); her eyes on it; a real phone.
 
-## The caves' kit: ancient ruins, a wing off the temple's court: the throne hall of fire (`cave-room.html?room=throne`; since 30 Nov 2026; trial rooms: nothing of the game is touched)
+## The caves' kit: ancient ruins, a wing off the temple's court: the throne hall of fire (`cave-room.html?room=throne`; since 30 Nov 2026, in `main` on her word: "Merge"; trial rooms: nothing of the game is touched)
 
 The user, of the plan's next room (north of the court: a hall of fire after the first of her two reference pictures, a firelit throne room of the dwarves: a raised dais and a throne, stairs, railings with glowing runes, braziers, tiers of alcoves, massive square pillars): "ต่อไปเลยค่ะ ขอแบบจัดหนักจัดเต็มอลัง เล่นใหญ่เห็นแล้วต้องร้อง wow".
 
