@@ -1719,6 +1719,19 @@ def lies_on(kind, s, rag):
     return np.where(on, np.clip(0.5 + (inside + rag * 0.4) / 0.6, 0, 1), 0).astype(np.float32)
 
 
+def lying(amt):
+    # how much of each kind is seen at each point, as cave-ground.js lays them (READ.layers, less the stone's ragged edge):
+    # each over the ones before it by its own paint; where all fade at once (a seam), the stone's share given to the kinds
+    # there by their paint, so what grows from one grows on into the seam
+    seen, left, total = {}, np.ones(len(pts), np.float32), np.zeros(len(pts), np.float32)
+    for name in reversed(list(GROUNDS)):
+        t = np.clip((amt[name] - 0.32) / 0.3, 0, 1); t = t * t * (3 - 2 * t)
+        seen[name] = t * left; left = left * (1 - t); total = total + amt[name]
+    s = np.clip((total - 0.32) / 0.3, 0, 1); s = s * s * (3 - 2 * s)
+    fill = left * s / np.maximum(total, 1e-3)
+    return {name: seen[name] + amt[name] * fill for name in GROUNDS}
+
+
 def clumps_of(share):
     # where a kind painted by hand leaves clumps of what lay there before: the underground's own noise (the same in every
     # room: a way across a mouth is broken alike on both sides), its highest `share` of it, each clump half a metre or so
@@ -1776,8 +1789,9 @@ if len(pts):
         if kind != 'stone' and kind not in GROUNDS:
             raise SystemExit(f'no such ground to paint: {kind} (GROUNDS has: {", ".join(GROUNDS)}; "stone": the bare floor)')
         a = lies_on(kind, s, rag) * (1 - f['shore'])
-        if GROUNDS.get(kind, {}).get('clumps'):                           # (a way: clumps of what lay there before left in it)
-            a = a * (1 - clumps_of(GROUNDS[kind]['clumps']))
+        if GROUNDS.get(kind, {}).get('clumps'):                           # (a way: clumps of the grass that lay there before left in it;
+            grass = np.clip(sum(amt[n] for n in GROUNDS if GROUNDS[n].get('grows')) / 0.5, 0, 1)      # none where nothing grew: bare stone would show)
+            a = a * (1 - clumps_of(GROUNDS[kind]['clumps']) * grass)
         for name in amt:
             amt[name] = np.maximum(amt[name], a) if name == kind else amt[name] * (1 - a)
     if OPEN:                                          # (an open mouth's threshold is bare rock: the same from either room)
@@ -1847,10 +1861,7 @@ if len(pts) and GRASS.get('kind', 'green') != 'none':
     # in water (thin at its very edge), not on steep ground, not on laid stone. As thick as that ground grows it wherever
     # a third of the ground or more is such ground; thinner only toward the patch's very edge. How TALL each stands
     # there, and its colour, the drawing reads from the ground itself (cave-grass.js): nothing of that is decided here
-    seen = {}; left = np.ones(len(pts), np.float32)
-    for name in reversed(list(GROUNDS)):
-        t = np.clip((amt[name] - 0.32) / 0.3, 0, 1); t = t * t * (3 - 2 * t)
-        seen[name] = t * left; left = left * (1 - t)
+    seen = lying(amt)
     grown = [name for name in GROUNDS if GROUNDS[name].get('grows')]
     thick = sum(GROUNDS[name]['grows'] * np.clip(seen[name] / 0.35, 0, 1) for name in grown) * GRASS.get('thick', 1.0)
     thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.03) / 0.12, 0, 1)) * np.clip((38 - f['tilt']) / 10, 0, 1) * ~slab
@@ -1879,10 +1890,7 @@ if len(pts) and FLOWERS.get('kind', 'none') != 'none':
     # WHERE they stand: on ground that grows grass (as the grass finds it), in drifts (the underground's own broad noise:
     # carpets of them with green between, "share" of the growing ground under them), not in water, not on steep ground, not
     # on laid stone. cave-flowers.js draws them: each a flower lying open on the grass, lit as the rock under it is
-    seen = {}; left = np.ones(len(pts), np.float32)
-    for name in reversed(list(GROUNDS)):
-        t = np.clip((amt[name] - 0.32) / 0.3, 0, 1); t = t * t * (3 - 2 * t)
-        seen[name] = t * left; left = left * (1 - t)
+    seen = lying(amt)
     grows = sum(np.clip(seen[name] / 0.35, 0, 1) for name in GROUNDS if GROUNDS[name].get('grows'))
     drift = 0.5 + 0.9 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 17, float(FLOWERS.get('drift', 9.0)), 2) + 0.25 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 19, 2.2, 2)
     share = float(FLOWERS.get('share', 0.5))
