@@ -31,9 +31,16 @@
 # (A cave's gravel was a look here too, until 29 Nov 2026: a thousand of the ways' pebbles. It read as noise in a cave.
 # The caves' earth, scree and sand are tools/make-cave-paint.py's now, which writes cave-gravel-paint.webp.)
 #
+# `cave` writes assets/ground/cave-walk-paint.webp: the caves' ways (the kit's ground "paving", and laid stone underfoot:
+# tools/make-cave-room.py GROUNDS, cave-ground.js WALK). The ways' own picture, the very same brush and the same dice, in
+# the colours of a rock texture the user sent (cliff_rocks_07: a grey rock, its sandy grit a warmer, paler grey), its
+# tones a little closer together: plain, as she asked (29 Nov 2026: "ทำเป็นดินแบบ seamless เหมือนโลกข้างบน แต่เปลี่ยนเป็น
+# สีแบบหินที่เราส่งให้ดู"; "เราชอบเรียบๆ ไม่ชอบลายเยอะ แค่สิ่งก่อสร้างก็ตาลายแล้ว").
+#
 #   python3 tools/make-path-paint.py            (Termux: pip install numpy scipy pillow)
 #   python3 tools/make-path-paint.py sand
 #   python3 tools/make-path-paint.py dry
+#   python3 tools/make-path-paint.py cave       (then bake every kit room again: python3 tools/make-cave-room.py NAME)
 #
 # To change the colours: PALETTE, dark to light. To change how it is laid on: DABS, DAMP, PEBBLES, GRAINS, CRACKS (each look's own, in LOOKS;
 # a look may also say CLIP: between which tones the ground under the pebbles is kept, STONE: a pebble's own tone and how
@@ -70,6 +77,13 @@ LOOKS = {
         PEBBLES=(46, (3.0, 8.5)),
         GRAINS=[(170, (1.2, 2.4), 0.2), (190, (1.0, 2.0), -0.22)],
         CRACKS=(150, (2.4, 4.6), 0.3)),                                      # how many plates, how wide a crack (px), the share of each crack's length left out
+    'cave': dict(                                                     # the caves' ways: the ways' earth in her rock's colours
+        out='cave-walk-paint.webp', seed=23,                                 # (the ways' own dice: the same brushwork as path-paint.webp)
+        PALETTE=['#4f4d4a', '#5d5b57', '#696762', '#787268', '#88827a'],      # a pebble's shadow, a damp hollow, the rock-grey ground itself, its sandy grit, the palest grains
+        DABS=(260, (36, 150), (16, 46), (0.08, 0.20)),
+        DAMP=(9, (110, 220), 0.09),
+        PEBBLES=(30, (4.0, 9.5)),
+        GRAINS=[(110, (1.2, 2.4), 0.2)]),
 }
 look = LOOKS[sys.argv[1] if len(sys.argv) > 1 else 'path']
 OUT = Path(__file__).resolve().parent.parent / 'assets/ground' / look['out']
