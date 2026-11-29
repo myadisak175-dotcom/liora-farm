@@ -14,14 +14,21 @@
   (tools/cave-rooms/NAME.json), baked by tools/make-cave-room.py, built by cave-room.js (its ground: cave-ground.js; its
   light: cave-light.js; her level in it, floors over one another too: cave-level.js). This page is the same for every room:
   it knows none of them. Vivi plays as in the game (player-moves.js: her run, climbing, the magic jump; the game's touch
-  screen); the forest sprite floats at her shoulder and is a light where she goes. The buttons on the right put her at each
-  of the room's places (at its own height: a room has floors over one another).
+  screen); the forest sprite floats at her shoulder and is a light where she goes.
+  THE SCREEN (since 29 Nov 2026, the user in the guardians' gate: "ซ่อนปุ่มรกๆ ข้างๆ ออกหน่อยค่ะ เอาลงแผนที่ เหลือแค่ปุ่มสกิล
+  กับเต็มจอ แล้วก็เอาปุ่มสกิลที่มีมาใส่ให้ครบค่ะ"): on it only her skills, as the game has them (index.html; as the forest
+  hall's page has them, cave-hall.html): วาร์ป · กระโดด · โจมตี in a row along the bottom (โจมตี tapped: four casts; held:
+  the lance, let go: thrown; slid up while held, or ฝนหอก over it: the spear rain), and ⛶ เต็มจอ at the top right. Every
+  other button is in the map (a tap on the small round map at the top): a pin on each of the room's places (at its own
+  height: a room has floors over one another), a door at each open mouth into the room beyond (once that room is up; an
+  arrow the way it leads),
+  and in its top bar 💡 แสงสไปรต์ and ↔ แนวนอน. Her skills' light shines as it does by night, as the magic jump's circles'
+  do in here.
   ROOMS JOINED (since 29 Nov 2026): the room asked for is where she starts; the rooms beyond its open mouths come up
   while she plays and she walks through into them with no loading (cave-world.js puts them together: one level, her
-  camera through the mouth, one light on her). The title says which room she is in; the buttons are the places of the
-  room she is in, and one door to each other room that is up (it puts her at that room's first place: since the great
-  rooms, the green hall and the guardians' gate, two rooms' places were more buttons than a phone's screen holds; a room's
-  other places are on its map once she is there). The test room's lower mouth opens to test2, a second
+  camera through the mouth, one light on her). The title says which room she is in; its map has the pins of the room she
+  is in and a door through each open mouth into the room beyond (it puts her just past the mouth, facing in: that room's
+  own map then has its places). The test room's lower mouth opens to test2, a second
   small room (a hall of old stone, two pillars, a ledge, a dark pool).
   The test room (its first piece: ground, laid stone, light): a hall with the way in; a round well with a stair of laid
   stone winding a turn and a half down round it, over itself; a bridge across the well; a tunnel from the well's floor under
@@ -35,10 +42,10 @@
   she is in, as the hill village's (game-map.js): a small round map at the top that follows her; a tap on it opens the
   whole room, a pin on each of its places (its "icon" in the room's description, else 📍), and ไปที่นี่ takes her there.
   The picture is painted from the room's bake by tools/make-cave-room-map.py (make-cave-room.py paints it again as it
-  bakes); a room without one shows no map. Into another room: that room's map. ⛶ เต็มจอ (on the right, after the places):
+  bakes); a room without one shows no map. Into another room: that room's map. ⛶ เต็มจอ (the top right):
   the browser's full screen where it has one (Android, iPad); an iPhone has none for a page, so there it says how to put
   the page on the home screen, from where it opens full screen as an app.
-  ↔ แนวนอน (the last button, 29 Nov 2026, "ขอโหมดแนวนอน"): the screen turned on its side by the page, in full screen (a page
+  ↔ แนวนอน (29 Nov 2026, "ขอโหมดแนวนอน"; in the map's top bar since that night): the screen turned on its side by the page, in full screen (a page
   may turn the screen only while it is full screen: screen.orientation.lock, Android); ↕ แนวตั้ง turns it upright again, and
   out of full screen it is let go. An iPhone lets no page turn its screen: there it says how to turn it by hand (rotation
   lock off in the Control Centre, the phone turned); the page fits itself to either way.
@@ -55,11 +62,11 @@
   #name { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); max-width: calc(50vw - 64px); pointer-events: none;
     font: 700 16px system-ui; color: #f2fbff; text-shadow: 0 1px 6px #000c; }
   #name small { display: block; font: 500 12px system-ui; opacity: 0.85; margin-top: 3px; }
-  #bar { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; flex-flow: column wrap-reverse; align-items: flex-end; gap: 6px; z-index: 3;
-    max-height: calc(100% - 110px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }      /* (a room of many places: a second column, never over the jump button) */
+  #bar { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 3; }
   #bar button { border: 1px solid #9fe9ff66; border-radius: 999px; padding: 7px 11px; background: #0c2730cc; color: #eafcff; font: 700 12px system-ui; touch-action: manipulation; text-align: left; }
   #bar button.on { background: #1d5a63e6; border-color: #b8f6ffcc; }
-  /* the stick and the jump button: the game's own (index.html) */
+  /* the stick and the buttons: the game's own (index.html): วาร์ป · กระโดด · โจมตี in a row along the bottom, ฝนหอก over the
+     attack while she holds the lance */
   #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; pointer-events: none; opacity: 0;
     background: rgba(255, 255, 255, .2); border: 2px solid rgba(255, 255, 255, .6); transition: opacity .12s; }
   #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
@@ -70,12 +77,35 @@
     -webkit-user-select: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
   #jumpBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
   #jumpBtn.down { background: rgba(255, 255, 255, .5); }
-  #hint { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 0 120px 0 24px; text-align: center; pointer-events: none;
+  #atkBtn { position: fixed; z-index: 4; right: max(18px, calc(env(safe-area-inset-right) + 10px)); bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+    width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgba(190, 235, 255, .9); background: rgba(116, 207, 255, .32);
+    color: #fff; font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(40, 60, 30, .6); touch-action: none; user-select: none;
+    -webkit-user-select: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
+  #atkBtn svg { width: 26px; height: 26px; margin-bottom: -6px; }
+  #atkBtn.down { background: rgba(170, 225, 255, .55); }
+  body.spells #jumpBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 90px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 9px); width: 60px; height: 60px; }
+  #rainBtn { position: fixed; z-index: 4; right: max(18px, calc(env(safe-area-inset-right) + 10px)); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 83px); width: 78px; height: 32px;
+    border-radius: 16px; border: 2px solid rgba(214, 252, 255, .95); background: rgba(98, 235, 245, .42); color: #fff; font: 600 12px system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(20, 60, 80, .7); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    display: grid; place-items: center; padding: 0; box-shadow: 0 0 calc(8px + 18px * var(--near, 0)) rgba(98, 235, 245, .9);
+    opacity: 0; pointer-events: none; transform: translateY(18px) scale(.7); transition: opacity .16s, transform .16s; }
+  #rainBtn.on { opacity: 1; pointer-events: auto; transform: translateY(calc(-4px * var(--near, 0))) scale(calc(1 + .15 * var(--near, 0))); }
+  #rainBtn svg { width: 14px; height: 9px; margin-right: 3px; vertical-align: 1px; animation: rainNudge .7s ease-in-out infinite; }
+  @keyframes rainNudge { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-2px); } }
+  #blinkBtn { position: fixed; z-index: 4; right: calc(max(24px, env(safe-area-inset-right) + 14px) + 76px); bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+    width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(214, 252, 255, .95); background: rgba(95, 230, 232, .3); color: #fff;
+    font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(20, 60, 80, .7); touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; box-shadow: 0 0 12px rgba(95, 230, 232, .55); transition: opacity .1s; }
+  #blinkBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #blinkBtn.down { background: rgba(170, 248, 250, .55); }
+  #blinkBtn.wait { opacity: .5; box-shadow: none; }
+  body.spells #blinkBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 162px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 11px); }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 0 250px 0 24px; text-align: center; pointer-events: none;
     font: 500 12px system-ui; color: #dff8ff; opacity: .85; text-shadow: 0 1px 4px #000c; }
   #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1420; color: #cdf3ff; font: 600 15px system-ui; z-index: 9; text-align: center; }
   #wait small { display: block; opacity: .7; font-weight: 500; margin-top: 6px; }
   @media (max-width: 640px) { #name small { display: none; } #hint { display: none; } }
-  @media (max-height: 520px) {                       /* a phone on its side: the buttons down the right edge, smaller */
+  @media (max-height: 520px) {                       /* a phone on its side: ⛶ smaller */
     #bar { gap: 4px; top: calc(6px + env(safe-area-inset-top)); }
     #bar button { padding: 5px 9px; font-size: 11px; }
     #name { font-size: 14px; }
@@ -168,7 +198,7 @@
   "./valley-level.js": "./valley-level.js?v=skin2j1rocks2o1t4",
   "./depths-level.js": "./depths-level.js?v=2j1rocks1t4",
   "./teleport-menu.js": "./teleport-menu.js?v=19",
-  "./game-map.js": "./game-map.js?v=4",
+  "./game-map.js": "./game-map.js?v=5",
   "./warp-ui.js": "./warp-ui.js?v=2j1",
   "./valley-edits.js": "./valley-edits.js?v=1",
   "./scene-editor.js": "./scene-editor.js?v=2",
@@ -239,7 +269,7 @@
 <div id="bar"></div>
 <div id="stick"><i></i></div>
 <button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
-<div id="hint">ซ้าย: เดิน วิ่ง · ขวา: หมุนกล้อง · กระโดดซ้ำกลางอากาศ: 4 ชั้น · ปุ่มขวาบน: ไปแต่ละจุด</div>
+<div id="hint">ซ้าย: เดิน วิ่ง · ขวา: หมุนกล้อง · กระโดดซ้ำกลางอากาศ: 4 ชั้น · แตะแผนที่: ไปแต่ละจุด</div>
 <div id="wait">กำลังโหลดถ้ำ…<small id="step"></small></div>
 <script type="module">
 import * as THREE from 'three';
@@ -258,6 +288,17 @@ import { createSpriteCompanion } from './sprite-companion.js';
 import { updateAnimals } from './stylized-animals.js';
 import { createGameMap } from './game-map.js';
 import { createCaveHeroShadow } from './cave-hero-shadow.js';
+import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { skyThrowClip } from './spear-rain-anim.js';
+import { createMagicComboFx } from './magic-combo-fx.js';
+import { createSpearRain } from './spear-rain.js';
+import { createSpearRainFx } from './spear-rain-fx.js';
+import { createSpearRainSounds } from './spear-rain-sounds.js';
+import { createChargeHum } from './charge-hum.js';
+import { createBlink } from './blink.js';
+import { createBlinkFx } from './blink-fx.js';
+import { createBlinkSounds } from './blink-sounds.js';
+import { BLINK_STOP, CHARACTER_ANIM as BLINK_ANIM } from './blink-stop-anim.js';
 
 const Q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
@@ -280,25 +321,28 @@ const noCave = (root) => root.traverse((o) => { for (const m of [].concat(o.mate
 
 // ---- the room she starts in (whichever is asked for) and, through its open mouths, the rooms beyond: one underground
 // (cave-world.js), and the level she plays in it
-let listPlaces = () => {};
-let mapRoom = () => {};                                      // (the room's map: once she is up, below)
+let refreshMap = () => {};                                   // (the room's map: once she is up, below)
 let shadowRoom = () => {};                                   // (her shadow: once she is up, below)
 scene.background = new THREE.Color();
 const showRoom = (room) => {
   scene.background.setRGB(room.fogColor.x, room.fogColor.y, room.fogColor.z);
   document.getElementById('title').textContent = room.layout.title || room.name;
   document.title = room.layout.title || room.name;
-  mapRoom(room.name);
+  refreshMap();
   shadowRoom(room);
 };
-const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => listPlaces() });
+const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => refreshMap() });
 scene.add(world.group);
 showRoom(world.room);
 const level = world.level;
 
-// ---- her (Vivi), with the game's moves and their clips (as index.html: the vault, the magic jump, her way over a cliff's top)
+// ---- her (Vivi), with the game's moves and their clips (as index.html: the vault, the magic jump's take-off and landing
+// and its moves in the air, her way over a cliff's top; her spells' moves on the ground, the lance hurled up for the spear
+// rain, her stop after a blink)
 await onStep('ปลุก Vivi');
-const PLAYER_ANIM = { ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips } };
+const SKY_CLIP = skyThrowClip(COMBO_ANIM);
+const PLAYER_ANIM = { ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips,
+  ...COMBO_ANIM.clips, ...(SKY_CLIP ? { mc_sky: SKY_CLIP } : {}), ...BLINK_ANIM.clips } };
 const hero = await loadPlayable('vivi', PLAYER_ANIM, { height: 1.75 });
 const circles = createMagicCircles({ seed: 2 });            // the magic jump's circles: their own light
 scene.add(circles.object);
@@ -307,12 +351,55 @@ if (circles.setNight) circles.setNight(true);
 // her steps (on bare rock and laid stone: the boss hall's takes), her jumps and landings, on the AudioContext her first touch wakes
 const soundVol = Q.has('sound') ? +Q.get('sound') : 1;
 const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol, own: { stone: [1, 2, 3, 4, 5, 6].map((i) => `boss/step-${i}.mp3?v=${BOSS_MADE}`) } }) : null;
-const player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), circles, sounds, ramp: true, dash: false, roll: false });
-scene.add(player.object);
-noCave(player.blob);
+// her skills, as the game has them (index.html; the forest hall's page, cave-hall.html): the magic combo and its light,
+// the spear rain (its light, its sound, the lance's hum), the blink (its light, its sound, her stop). Their light is their
+// own, and in here it shines as it does by night (as the magic jump's circles')
+const spellKit = { comboFx: createMagicComboFx(), renderer, spearRain: createSpearRain, rainFx: createSpearRainFx() };
+if (sounds) {
+  spellKit.rainSounds = createSpearRainSounds({ context: () => sounds.context, volume: sounds.volume });
+  spellKit.hum = createChargeHum({ context: () => sounds.context, volume: sounds.volume });
+}
+const blinkFx = createBlinkFx();
+const blink = createBlink({ fx: blinkFx, heard: sounds ? createBlinkSounds({ context: () => sounds.context, volume: sounds.volume }) : null, stop: BLINK_STOP });
+for (const fx of [spellKit.comboFx, spellKit.rainFx, blinkFx]) { if (fx.setNight) fx.setNight(true); }
+const player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), circles, sounds, spells: spellKit, blink, ramp: true, dash: false, roll: false });
+blinkFx.prepare(hero);                                       // (her meshes read now, for her afterimages, not as she first blinks)
+scene.add(player.object, spellKit.comboFx.object, spellKit.rainFx.object, blinkFx.object);
+noCave(player.blob); noCave(spellKit.comboFx.object); noCave(spellKit.rainFx.object); noCave(blinkFx.object);
+// the buttons, as the game's: วาร์ป · กระโดด · โจมตี in a row along the bottom; ฝนหอก over the attack while she holds the lance
+document.body.classList.add('spells');
 const jumpBtn = document.getElementById('jumpBtn');
 jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn.classList.add('down'); player.jump(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jumpBtn.addEventListener(ev, () => jumpBtn.classList.remove('down'));
+const blinkBtn = document.createElement('button'); blinkBtn.id = 'blinkBtn'; blinkBtn.type = 'button'; blinkBtn.setAttribute('aria-label', 'วาร์ป');
+blinkBtn.innerHTML = '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><br>วาร์ป</span>';
+document.body.append(blinkBtn);
+blinkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); blinkBtn.classList.add('down'); player.blink(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) blinkBtn.addEventListener(ev, () => blinkBtn.classList.remove('down'));
+const atkBtn = document.createElement('button'); atkBtn.id = 'atkBtn'; atkBtn.type = 'button'; atkBtn.setAttribute('aria-label', 'โจมตี');
+atkBtn.innerHTML = '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 17l.7 2 .2.1 2 .7-2 .7-.9 2.2-.7-2.2-2-.7 2-.7z"/></svg><br>โจมตี</span>';
+atkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); atkBtn.setPointerCapture(e.pointerId); atkBtn.classList.add('down'); player.attack(); });
+for (const ev of ['pointerup', 'pointercancel']) atkBtn.addEventListener(ev, () => { atkBtn.classList.remove('down'); player.release(); });
+document.body.append(atkBtn);
+// the spear rain (ฝนหอก): while the attack button is down its finger may slide up off it; past FLICK px the lance she holds
+// is thrown into the sky. The badge over the button shows where to slide to while she holds the lance; it may be tapped too
+const rainBtn = document.createElement('button'); rainBtn.id = 'rainBtn'; rainBtn.type = 'button'; rainBtn.setAttribute('aria-label', 'ฝนหอก');
+rainBtn.innerHTML = '<span><svg viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l10-8 10 8"/></svg>ฝนหอก</span>';
+{
+  const FLICK = 52, near = (v) => rainBtn.style.setProperty('--near', Math.max(0, Math.min(1, v)).toFixed(2));
+  let finger = null, from = 0, gone = false;
+  atkBtn.addEventListener('pointerdown', (e) => { finger = e.pointerId; from = e.clientY; gone = false; near(0); });
+  atkBtn.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== finger || gone) return;
+    const up = from - e.clientY;
+    near(up / FLICK);
+    if (up >= FLICK) { gone = true; player.spells.skyward(); }
+  });
+  for (const ev of ['pointerup', 'pointercancel']) atkBtn.addEventListener(ev, (e) => { if (e.pointerId === finger) { finger = null; near(0); } });
+  rainBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); player.spells.skyward(); });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat) player.spells.skyward(); });
+}
+document.body.append(rainBtn);
 
 // the sprite: it goes everywhere with her (sprite-companion.js), and here it is a light
 await onStep('ปลุกสไปรต์');
@@ -348,29 +435,12 @@ const patched = world.light.apply(scene);
 const spritePos = new THREE.Vector3();
 const lampAt = () => { body.getWorldPosition(spritePos); spritePos.y += 0.25; world.setSprite(spritePos, lampOn); halo.position.copy(spritePos); halo.visible = lampOn; };
 
-// ---- the buttons: each place of every room that is up (at its own height; the room she is in first, another room's
-// with a door), and the sprite's light. Made again whenever a room comes up or she walks into another
+// ---- the buttons off the screen's edge (the user: "ซ่อนปุ่มรกๆ ข้างๆ ออกหน่อยค่ะ เอาลงแผนที่ เหลือแค่ปุ่มสกิลกับเต็มจอ"):
+// on the screen only ⛶ เต็มจอ (top right) with her skills; the sprite's light and ↔ แนวนอน are in the map's top bar, the
+// places and the doors are pins on the map (below)
 const bar = document.getElementById('bar');
 const lampBtn = document.createElement('button'); lampBtn.type = 'button'; lampBtn.className = 'on'; lampBtn.textContent = '💡 แสงสไปรต์';
 lampBtn.onclick = () => { lampOn = !lampOn; lampBtn.classList.toggle('on', lampOn); };
-listPlaces = () => {
-  bar.replaceChildren();
-  const doors = new Map();                                  // (another room that is up: one door to it, its first place)
-  level.places.forEach((p) => {
-    if (p.room !== world.name) { if (!doors.has(p.room)) doors.set(p.room, p); return; }
-    const b = document.createElement('button'); b.type = 'button';
-    b.textContent = `📍 ${p.name}`;
-    b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
-    bar.append(b);
-  });
-  for (const p of doors.values()) {
-    const b = document.createElement('button'); b.type = 'button';
-    b.textContent = `🚪 ${p.title}`;
-    b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
-    bar.append(b);
-  }
-  bar.append(lampBtn, fullBtn, turnBtn);
-};
 // ⛶ full screen, as the game's (index.html): the Fullscreen API where the browser has it (Android, iPad); an iPhone has none
 // for a page, so there it says how to put the page on the home screen, from where it opens as an app, full screen
 const fullBtn = document.createElement('button'); fullBtn.type = 'button'; fullBtn.id = 'fullscreen';
@@ -439,26 +509,37 @@ const turnBtn = document.createElement('button'); turnBtn.type = 'button'; turnB
   document.addEventListener('webkitfullscreenchange', out);
   sync();
 }
-listPlaces();
+bar.replaceChildren(fullBtn);
 
 // ---- 🗺 the map of the room she is in, as the hill village's (game-map.js): a small round one at the top that follows her;
-// a tap on it opens the whole room, a pin on each of its places, and ไปที่นี่ takes her there. Its picture is the room's own
-// (tools/make-cave-room-map.py); a room without one shows none. Into another room: that room's map
-let gameMap = null, mapOf = null;
-mapRoom = async (name) => {
-  if (name === mapOf) return;
-  mapOf = name;
+// a tap on it opens the whole room: a pin on each of its places, and ไปที่นี่ takes her there; a door at each open mouth
+// whose room beyond is up (an arrow the way it leads), which puts her just through it, facing in; in its top bar the
+// sprite's light and ↔ แนวนอน.
+// Its picture is the room's own (tools/make-cave-room-map.py); a room without one shows none. Into another room, or when a
+// room beyond comes up or goes: made again (one at a time: each waits for the one before)
+let gameMap = null, mapKey = null, mapBuilt = Promise.resolve();
+const THROUGH = 1.6;                                         // m past a mouth's plane a door puts her (both rooms know 2 m either side)
+const doorsOf = (room) => (room.layout.mouths || []).filter((m) => m.open && m.to && world.rooms.get(m.to) && world.rooms.get(m.to).shown);
+const build = async () => {
+  const room = world.room, name = world.name, doors = doorsOf(room);
+  const key = name + '|' + doors.map((m) => m.to).join(',');
+  if (key === mapKey) return;
   let next = null;
   try {
-    const mine = level.places.filter((p) => (p.room || name) === name);
-    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player,
-      places: mine.map((p, i) => ({ key: `${name}-${i}`, label: `${p.icon || '📍'} ${p.name}`, x: p.x, z: p.z, yaw: p.heading, y: p.y })) });
+    const pins = level.places.filter((p) => (p.room || name) === name)
+      .map((p, i) => ({ key: `${name}-${i}`, label: `${p.icon || '📍'} ${p.name}`, x: p.x, z: p.z, yaw: p.heading, y: p.y }));
+    for (const m of doors) {                                 // (an arrow the way the mouth leads, north up: not a room's own 🚪 place beside it)
+      const dx = m.axis === 0 ? m.sign : 0, dz = m.axis === 2 ? m.sign : 0, arrow = dx > 0 ? '➡️' : dx < 0 ? '⬅️' : dz > 0 ? '⬇️' : '⬆️';
+      pins.push({ key: `${name}-door-${m.to}`, label: `${arrow} ${m.name}`, x: m.at[0] + dx * THROUGH, z: m.at[2] + dz * THROUGH, yaw: Math.atan2(dx, dz), y: m.at[1] });
+    }
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [lampBtn, turnBtn] });
   } catch (e) { console.warn('[cave-room] no map for', name); }
-  if (mapOf !== name) { if (next) next.dispose(); return; }  // (she walked on meanwhile)
   if (gameMap) gameMap.dispose();
-  gameMap = next;
+  gameMap = next; mapKey = key;
+  if (!next) bar.append(lampBtn, turnBtn);                   // (a room without a map: its switches stay on the screen's edge)
 };
-await mapRoom(world.name);
+refreshMap = () => (mapBuilt = mapBuilt.then(build, build));
+await refreshMap();
 
 // ---- a frame
 function step(dt) {
@@ -466,6 +547,9 @@ function step(dt) {
   player.update(dt);
   updateAnimals(dt);                                         // (the sprite)
   circles.update(dt, camera);
+  blinkFx.update(dt, camera);
+  blinkBtn.classList.toggle('wait', !blink.ready);           // (not again yet)
+  rainBtn.classList.toggle('on', !!player.spells.skyReady);  // (she holds the lance: it may be thrown up)
   world.update(dt, camera, player.position);
   heroShadow.update(dt, player.position);
   lampAt();
@@ -487,7 +571,7 @@ window.caveTrial = {
   fix(...v) { fixedCam = v.length ? v : null; },
   lamp(on) { lampOn = on; lampBtn.classList.toggle('on', on); },
   draw, info() { return renderer.info.render; },
-  get gameMap() { return gameMap; }, fullBtn, turnBtn, heroShadow,
+  get gameMap() { return gameMap; }, fullBtn, turnBtn, lampBtn, heroShadow, spellKit, blink, map: () => mapBuilt,
 };
 
 // ---- warm up every shader before she is shown, then go
