@@ -360,7 +360,7 @@ const PIECES = {
     }
     return [d > 0.1 && Math.abs(top - s.level) < 0.06, `${area.toFixed(0)} m2 of water at ${top.toFixed(2)} (drawn ${s.level}), up to ${deepest.toFixed(2)} m deep: she ${deepest >= 1.05 ? 'swims in its middle' : 'wades it'}`];
   },
-  stream: (s, L) => {
+  stream: (s, L, D) => {
     const falls = (a, b) => a[1] - b[1] > Math.max(0.5, Math.hypot(b[0] - a[0], b[2] - a[2]));
     let n = 0, dry = 0, off = 0, most = 0, fell = 0, missed = 0;
     for (let i = 1; i < s.path.length; i++) {
@@ -371,7 +371,19 @@ const PIECES = {
         n++; most = Math.max(most, d); if (!(d > 0.03)) dry++; else if (Math.abs(L.standAt(x, z, y) + d - y) > 0.1) off++;
       }
     }
-    return [n > 0 && dry === 0 && off === 0 && missed === 0, `water all along its line (${n} spots, up to ${most.toFixed(2)} m deep, its surface on the line)${fell ? `, ${fell} fall${fell > 1 ? 's' : ''} landing on water` : ''}${dry ? `; ${dry} spots dry` : ''}${off ? `; ${off} off its line` : ''}${missed ? `; ${missed} falls landing on no water` : ''}`];
+    // ended in a pool at the pool's own level: one water with it, no sill of ground between them (from its end to the pool's
+    // spot the water nowhere under 0.1 m deep; a sill only a few cm under the water is drawn as two shores, two waters)
+    let joined = 0, sills = 0, least = 9;
+    for (const end of [s.path[0], s.path[s.path.length - 1]]) {
+      for (const p of ((D && D.waterways) || []).map((w) => w.pool).filter(Boolean)) {
+        const run = Math.hypot(p.at[0] - end[0], p.at[1] - end[2]);
+        if (Math.abs(end[1] - p.level) > 0.15 || run > 16 || !(L.waterDepthAt(end[0], end[2], p.level) > 0)) continue;
+        joined++; let shallow = 9;
+        for (let u = 0; u <= run; u += 0.2) { const t = run ? u / run : 0; shallow = Math.min(shallow, L.waterDepthAt(end[0] + (p.at[0] - end[0]) * t, end[2] + (p.at[1] - end[2]) * t, p.level)); }   /* (run 0: a fall landing on the pool's very spot) */
+        least = Math.min(least, shallow); if (!(shallow > 0.1)) sills++;
+      }
+    }
+    return [n > 0 && dry === 0 && off === 0 && missed === 0 && sills === 0, `water all along its line (${n} spots, up to ${most.toFixed(2)} m deep, its surface on the line)${fell ? `, ${fell} fall${fell > 1 ? 's' : ''} landing on water` : ''}${joined && !sills ? `, one water with ${joined === 1 ? 'the pool it ends in' : `the ${joined} pools it ends in`} (${least.toFixed(2)} m deep at the shallowest between)` : ''}${dry ? `; ${dry} spots dry` : ''}${off ? `; ${off} off its line` : ''}${missed ? `; ${missed} falls landing on no water` : ''}${sills ? `; a sill of ground between it and ${sills === 1 ? 'a pool' : `${sills} pools`} it ends in (${least.toFixed(2)} m under the water at the shallowest: two shores drawn, two waters)` : ''}`];
   },
   heights: (s, L) => {
     const lo = s.low || 0, hi = s.high === undefined ? 1 : s.high; let most = -9, least = 9;
@@ -459,7 +471,7 @@ for (const name of KIT) {
   (D.waterways || []).forEach((piece, n) => {
     const [kind, d] = Object.entries(piece)[0];
     if (!PIECES[kind]) { check(`${name}: water ${n + 1} (${kind})`, false, 'no line for this kind in PIECES'); return; }
-    const [kept, words] = PIECES[kind](d, level);
+    const [kept, words] = PIECES[kind](d, level, D);
     check(`${name}: water ${n + 1}, a ${kind}`, kept, words);
   });
   // the ground: the room's kinds each have a picture and a sound; every thing painted by hand lies where it was drawn

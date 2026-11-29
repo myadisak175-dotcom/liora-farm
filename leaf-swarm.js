@@ -29,12 +29,13 @@
    Struck by its own blow, the leaves nearest where it lands are knocked loose for a moment and come back. A form may hold
    some leaves harder than the rest (a volley thrown, a sweeping arm: their grip).
 
-   Each leaf is lit as the body it is part of (the way out of the body there), only a little as the leaf itself: the
-   anime trees' way, so the mass reads as one shape and not as a thousand glints. The game's flat tones, stepped by the
-   light, with brush strokes along each leaf and a light midrib.
+   Each leaf is lit as the body it is part of (the way out of the body there), hardly at all as the leaf itself: the
+   anime trees' way, so the mass reads as one soft shape and not as a thousand glints. A leaf is short, plump and round
+   at its tip, its tip lifted a little off the body; it takes one of the game's flat tones, as a crown's leaves do, its
+   root a tone deeper under the leaf that lies over it; no midrib, no strokes along it.
    ========================================================================== */
 import * as THREE from 'three';
-import { mulberry32, uniforms as natureUniforms, NATURE_VCOMMON, NATURE_HAZEF, _internal as natureInternal } from './stylized-nature.js';
+import { mulberry32, uniforms as natureUniforms, NATURE_VCOMMON, NATURE_HAZEF } from './stylized-nature.js';
 import { createSwarmForm, SWARM_FORM_NAMES } from './leaf-swarm-forms.js';
 
 const TAU = Math.PI * 2;
@@ -54,10 +55,11 @@ const HOLD = 24, DAMP = 0.6;                                        // a leaf he
 const HOLD_MAX = 80;                                                // (held no harder than this: its spring stays steady at 60 steps a second)
 
 // --------------------------------------------------------------------------
-// one leaf: a slender pointed blade folded along its midrib (18 triangles); the instance says where, which way, how big
+// one leaf: short and plump with a round tip, cupped a little along its midrib (26 triangles: its outline has to be
+// round from as near as she fights it); the instance says where, which way, how big
 // --------------------------------------------------------------------------
 function bladeGeometry() {
-  const rows = [[0, 0.12], [0.1, 0.55], [0.32, 1.0], [0.56, 0.92], [0.78, 0.6], [1.0, 0]];        // along it, half its width there
+  const rows = [[0, 0.22], [0.06, 0.55], [0.2, 0.88], [0.42, 1.0], [0.64, 0.93], [0.82, 0.72], [0.94, 0.42], [1.0, 0]];        // along it, half its width there
   const pos = [], uv = [], idx = [];
   rows.forEach(([a, w], r) => {
     if (r === rows.length - 1) { pos.push(0, a, 0); uv.push(0, a); return; }
@@ -78,6 +80,8 @@ function bladeGeometry() {
 
 const VS = /* glsl */`
 ${NATURE_VCOMMON}
+#define CUP 0.26                     // how far its edges are bent back from its midrib (of its half width)
+#define LIFT 0.2                     // how far its tip is lifted off the body (of its length)
 uniform float uStir;                 // every leaf trembling (a blow has just landed)
 attribute vec2 aUv;                  // across it -1..1, along it 0..1
 attribute vec4 iPos;                 // its foot; w: how deep in the body's shade 0..1
@@ -85,7 +89,6 @@ attribute vec4 iDir;                 // the way it points; w: how loose it is (f
 attribute vec4 iSide;                // the way across it; w: how big the form wants it (1)
 attribute vec3 iVol;                 // the way out of the body there
 attribute vec4 iLeaf;                // its length, its half width (metres), its own dice 0..1, 1 if its tip is red
-varying vec3 vN;
 varying vec3 vVol;
 varying vec2 vUv;
 varying vec4 vLeaf;
@@ -98,15 +101,16 @@ void main() {
   float L = iLeaf.x * iSide.w, W = iLeaf.y * mix(1.0, iSide.w, 0.5), dice = iLeaf.z, fly = iDir.w;
   float x = position.x, a = position.y, a2 = a * a;
   float ph = dice * 6.2832;
-  // it droops (gravity across it), and flutters: a little held, a lot loose
+  // it droops a little (gravity across it), its tip lifts off the body (so the body's outline is tips, as a crown's is
+  // leaves), and it flutters: a little held, a lot loose
   vec3 g = vec3(0.0, -1.0, 0.0) + d * d.y;
+  vec3 out3 = normalize(iVol + vec3(0.0, 1e-4, 0.0));
   float fl = (0.035 + 0.025 * uWind) * (1.0 - fly) + 0.26 * fly + uStir * 0.16;
   float wave = sin(uTime * (4.0 + dice * 3.5) + ph + a * 2.4);
   float sway = cos(uTime * (3.1 + dice * 2.6) + ph * 1.3);
-  vec3 p = iPos.xyz + d * (a * L) + s * (x * W) - n * (abs(x) * W * 0.38)
-         + g * (0.22 * (1.0 - fly)) * L * a2
+  vec3 p = iPos.xyz + d * (a * L) + s * (x * W) - n * (abs(x) * W * CUP)
+         + (g * 0.12 + out3 * LIFT) * (1.0 - fly) * L * a2
          + n * (wave * fl * L * a2) + s * (sway * fl * 0.5 * L * a2);
-  vN = normalize(n + s * sign(x) * 0.38);
   vVol = iVol;
   vUv = aUv; vLeaf = iLeaf; vAo = iPos.w; vFly = fly;
   vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -115,25 +119,14 @@ void main() {
 }`;
 
 const FS = /* glsl */`
-${natureInternal.NOISE}
 ${NATURE_HAZEF}
 uniform vec3 uSun;
 uniform vec3 uL0, uL1, uL2, uL3, uL4, uR0, uR1, uR2, uRB;
-varying vec3 vN;
 varying vec3 vVol;
 varying vec2 vUv;
 varying vec4 vLeaf;
 varying float vAo;
 varying float vFly;
-float noise3(vec3 x) {                                                // (plant-boss.js's: the same numbers on every chip)
-  vec3 i = floor(x), f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  vec4 c = m289(vec4(i.x, i.x + 1.0, i.y, i.y + 1.0));
-  vec4 h = perm289(m289(perm289(c.xyxy) + c.zzww));
-  vec4 lo = perm289(m289(h + m289(i.z))), hi = perm289(m289(h + m289(i.z + 1.0)));
-  vec4 v = mix(lo, hi, f.z) * (1.0 / 289.0);
-  return mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y);
-}
 float edge(float e, float v) { return smoothstep(e - 0.012, e + 0.012, v); }
 vec3 leafTone(float v) {
   vec3 c = mix(uL0, uL1, edge(0.26, v));
@@ -142,29 +135,24 @@ vec3 leafTone(float v) {
   return mix(c, uL4, edge(0.83, v));
 }
 void main() {
-  vec3 n = normalize(vN);
   bool back = !gl_FrontFacing;
-  if (back) n = -n;
   vec3 vol = normalize(vVol + vec3(0.0, 1e-4, 0.0));
-  vec3 ln = normalize(mix(vol, n, 0.3));                              // (lit as the body is, a little as the leaf is)
-  float lam = dot(ln, uSun) * 0.5 + 0.5, sky = ln.y * 0.5 + 0.5;
+  // one tone to a leaf, as a crown's leaves have, lit as the body is there and not as the leaf itself lies; its root
+  // eased into the tone below where the round tip of the leaf over it shades it (soft, as the grass's blades are)
+  float lam = dot(vol, uSun) * 0.5 + 0.5, sky = vol.y * 0.5 + 0.5;
   float u = vUv.x, s = vUv.y, dice = vLeaf.z;
-  float st = noise3(vec3(u * 1.4, s * 3.4, dice * 37.0)) * 0.6 + noise3(vec3(u * 3.6, s * 8.5, dice * 37.0 + 5.0)) * 0.4;
-  float v = lam * 0.56 + sky * 0.15 + (st - 0.5) * 0.26 + (1.0 - abs(u)) * 0.05 + s * 0.07 - vAo * 0.36 + (dice - 0.5) * 0.14 + vFly * 0.07 - 0.03;
-  if (back) v -= 0.18;
-  vec3 col = leafTone(v);
-  float tip = 0.0;
+  float v = lam * 0.6 + sky * 0.16 - vAo * 0.3 + (dice - 0.5) * 0.09 + vFly * 0.07 + 0.03;
+  v = max(v, 0.3 + (dice - 0.5) * 0.05);                              // (deep in the shade a leaf still shows: only its root goes to the deepest tone)
+  if (back) v -= 0.1;
+  vec3 col = mix(leafTone(v - 0.17), leafTone(v), smoothstep(0.02, 0.62, s + u * u * 0.25));
   if (vLeaf.w > 0.5) {
-    // (the red comes farther down its edges than its midrib)
-    float t = s + u * u * 0.22 * s + (noise3(vec3(u * 1.1, s * 2.0, dice * 19.0 + 11.0)) - 0.5) * 0.14;
-    col = mix(col, uRB * (back ? 0.78 : 1.0), edge(0.78, t) * 0.75);
+    // (a blush on its round tip, eased in through gold)
+    float t = s - u * u * 0.1;
+    col = mix(col, uRB * (back ? 0.78 : 1.0), smoothstep(0.48, 0.7, t) * 0.75);
     vec3 red = mix(uR0, uR1, edge(0.36, v));
     red = mix(red, uR2, edge(0.62, v));
-    tip = edge(0.85, t);
-    col = mix(col, red, tip);
+    col = mix(col, red, smoothstep(0.64, 0.9, t));
   }
-  float rib = (1.0 - smoothstep(0.05, 0.11, abs(u))) * smoothstep(0.04, 0.15, s) * (1.0 - smoothstep(0.8, 0.97, s));
-  if (!back) col = mix(col, mix(leafTone(v + 0.2), uR2, tip), rib * 0.7);
   gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
 }`;
 
@@ -259,8 +247,8 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   // ---- each leaf: its own size and dice, and how it flies when loose
   const LEAF = new Float32Array(N * 4), KICK = new Float32Array(N * 4), CATCHAT = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    LEAF[i * 4] = 0.58 + 0.34 * Math.pow(rnd(), 1.3);
-    LEAF[i * 4 + 1] = 0.06 + 0.026 * rnd();
+    LEAF[i * 4] = 0.36 + 0.22 * Math.pow(rnd(), 1.3);
+    LEAF[i * 4 + 1] = 0.115 + 0.04 * rnd();
     LEAF[i * 4 + 2] = rnd();
     LEAF[i * 4 + 3] = 0;
     KICK.set([rnd(), rnd(), rnd(), rnd()], i * 4);
