@@ -262,7 +262,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2', 'meadow'];
+const KIT = ['test', 'test2', 'meadow', 'gate'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
