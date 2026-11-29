@@ -16,9 +16,13 @@
      blow    both fists raised over its head, held a moment, brought down on the ground before it
      combo   three in a row: a right hook, a left hook, and (after a breath) its right fist down on the ground
      delay   its right fist cocked behind its head and HELD, much longer than she expects, creeping at her; then all at once
-     rush    a deep crouch, a leap at her 5 m high (it lands where she stood as it jumped): up fast, hung a moment at the
-             top with its fists drawn back over its head, then down hard, both fists down as it lands
+     rush    a deep crouch, a leap at her 5 m high: its arms flung up wide as it goes up, its hands meeting over its head
+             and clasped (its two fists one great hammer); hung a moment at the top with them drawn back over its head,
+             its body bent back like a bow; then down hard, the clasped fists whipped over and down on the ground where
+             she stood as it jumped
      sweep   both arms out, a full turn on the spot with its fists low; then it staggers (a moment to strike it)
+   A key may hold its hands together (clasp): its arms' angles bring its fists near each other, and each arm is then
+   turned about its shoulder so that they meet (holdHands), whatever its springs do between keys.
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
@@ -144,17 +148,20 @@ const MOVES = {
       // crouched deep, arms swung back, its head up at her
       { at: 0, beat: 'ย่อตัว…', z: 0.72, track: 1.8, pull: PULL(1.6, 1.2, 1.5, 1.4, 1.2),
         pose: { ry: -1.25, rpitch: 0.48, sp: 0.34, cp: 0.38, hp: -0.75, aP: 0.75, bP: 0.75, aR: 0.45, bR: 0.45, aE: 0.35, bE: 0.35 } },
-      // up: its body flung open, both fists over its head
+      // up: its body flung open, its arms swung up over its head, its hands coming together
       { at: 0.55, beat: 'กระโดด!', z: 0.66, track: 0, feet: 'air', leap: { to: 1.5, height: 5.0 }, pull: PULL(2.4, 1.6, 2.4, 2.2, 2),
-        pose: { ry: 0.2, rpitch: -0.18, sp: -0.15, cp: -0.25, hp: -0.4, aP: -3.05, bP: -3.05, aR: -0.2, bR: -0.2, aE: 0.55, bE: 0.55, aW: 0.3, bW: 0.3 } },
-      // hung at the top, its fists drawn back further over its head
-      { at: 0.98, beat: 'กระโดด!', z: 0.7, track: 0, feet: 'air', pull: PULL(1.4, 1.2, 1.5, 1.4, 1.2),
-        pose: { ry: 0.15, rpitch: -0.28, sp: -0.2, cp: -0.32, hp: -0.55, aP: -3.25, bP: -3.25, aR: -0.25, bR: -0.25, aE: 0.7, bE: 0.7, aW: 0.4, bW: 0.4 } },
-      // coming down hard, the fists come with it
-      { at: 1.26, beat: 'ทุบ!', z: 0.66, track: 0, feet: 'air', pull: PULL(3.0, 2, 3.6, 3.4, 3),
-        pose: { ry: -0.2, rpitch: 0.35, sp: 0.35, cp: 0.45, hp: -0.55, aP: -1.6, bP: -1.6, aR: -0.15, bR: -0.15, aE: 0.12, bE: 0.12, aW: -0.1, bW: -0.1 } },
-      { at: 1.5, beat: 'ทุบ!', z: 0.6, track: 0, pull: PULL(2.6, 2, 3, 3, 3),
-        pose: { ry: -1.05, rpitch: 0.42, rz: 0.25, sp: 0.35, cp: 0.42, hp: -0.55, aP: -1.55, bP: -1.55, aR: -0.2, bR: -0.2, aE: 0.1, bE: 0.1 } },
+        pose: { ry: 0.2, rpitch: -0.12, sp: -0.1, cp: -0.15, hp: -0.4, aP: -2.6, bP: -2.6, aR: -0.6, bR: -0.6, aY: 1.0, bY: 1.0, aE: 0.75, bE: 0.75, aW: -0.2, bW: -0.2 } },
+      // its hands meet high over its head: clasped from here until it has struck
+      { at: 0.68, beat: 'กระโดด!', z: 0.7, track: 0, feet: 'air', clasp: 1, pull: PULL(1.6, 1.3, 1.8, 1.7, 1.5),
+        pose: { ry: 0.2, rpitch: -0.14, sp: -0.12, cp: -0.18, hp: -0.45, aP: -2.84, bP: -2.84, aR: -0.77, bR: -0.77, aY: 1.44, bY: 1.44, aE: 0.78, bE: 0.78, aW: -0.22, bW: -0.22 } },
+      // hung at the top, its clasped fists drawn back over its head, its body bent back like a bow
+      { at: 0.98, beat: 'กระโดด!', z: 0.7, track: 0, feet: 'air', clasp: 1, pull: PULL(1.4, 1.2, 1.5, 1.4, 1.2),
+        pose: { ry: 0.15, rpitch: -0.22, sp: -0.16, cp: -0.24, hp: -0.55, aP: -2.8, bP: -2.8, aR: -0.75, bR: -0.75, aY: 1.44, bY: 1.44, aE: 0.9, bE: 0.9, aW: -0.32, bW: -0.32 } },
+      // coming down hard, its clasped fists whipped over its head and down with it
+      { at: 1.26, beat: 'ทุบ!', z: 0.66, track: 0, feet: 'air', clasp: 1, pull: PULL(3.0, 2, 3.6, 3.4, 3),
+        pose: { ry: -0.2, rpitch: 0.35, sp: 0.35, cp: 0.45, hp: -0.55, aP: -1.85, bP: -1.85, aR: -0.55, bR: -0.55, aY: 0, bY: 0, aE: 0.15, bE: 0.15, aW: -0.1, bW: -0.1 } },
+      { at: 1.5, beat: 'ทุบ!', z: 0.6, track: 0, clasp: 1, pull: PULL(2.6, 2, 3, 3, 3),
+        pose: { ry: -1.05, rpitch: 0.42, rz: 0.25, sp: 0.35, cp: 0.42, hp: -0.55, aP: -1.82, bP: -1.82, aR: -0.55, bR: -0.55, aY: 0, bY: 0, aE: 0.1, bE: 0.1, aW: -0.1, bW: -0.1 } },
       { at: 2.15, beat: 'ตั้งตัว', z: 0.7, track: 0.5, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
       { at: 2.9, end: true },
     ],
@@ -198,8 +205,12 @@ const FOOT = [[1.25, 0.08], [-1.25, 0.08]], ANKLE = 0.32, STRAY = 0.5, WALK = 1.
 // the body's sway is put a little ahead of the feet (LEAD of the stride), as its springs lag it
 const STRIDE = 2.8, SWING = 0.42, LIFT = 0.42, AHEAD = 0.29, LEAD = 0.04, FIRST = 0.7, PRE = 0.5 * 2.0 * FIRST * FIRST;
 const NARROW = 1.05;                                                  // (walking, its feet a little closer in under its hips than standing)
-// its leap: of the time in the air, the way up takes this share (the way down is quicker: it comes down hard)
-const UP = 0.62;
+// its leap: of the time in the air, the way up takes this share (the way down is quicker: it comes down hard); its clasped
+// fists come down this far ahead of its middle (m), so it lands this far short of where she stood
+const UP = 0.62, SLAM = 4.1;
+// its hands held together (a key's clasp): its fists' middles this far apart (they press into one another), how fast its
+// hands come together and let go (1/s)
+const GRIP = 0.9, CLASP_IN = 11, CLASP_OUT = 5;
 
 export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   const rnd = mulberry32(seed * 7919 + 13);
@@ -262,6 +273,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   const at0 = { x: 0, z: 0 }, heading = new Heading(0, 1.1, 4.5);
   let lift = 0, speed = 0, walking = false;
   let gait = 0, gaitOn = false, walkW = 0;                         // its walk: how far through a stride (0..1), whether it is walking, how much
+  let clasp = 0;                                                     // how far its hands are held together (0..1)
   const feet = FOOT.map(([x, z], i) => ({ i, x, z, yaw: 0, fx: 0, fz: 0, fyaw: 0, tx: 0, tz: 0, tyaw: 0, t: -1, dur: 0.4, h: 0.4, side: i === 0 ? 1 : -1 }));
   let feetMode = 'plant';
 
@@ -290,7 +302,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   form.enter = (where = null) => {
     if (where) { at0.x = where.x; at0.z = where.z; heading.set(where.yaw ?? heading.yaw); }
     move = 'enter'; keys = ENTER.keys; hits = ENTER.hits; hitDone = []; leap = null; spinSpan = null;
-    form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant'; gaitOn = false; walkW = 0;
+    form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant'; gaitOn = false; walkW = 0; clasp = 0;
     plantAll();
   };
   form.attack = (name = 'blow') => {
@@ -320,6 +332,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       const o = sub(piv[b], piv[p]);
       for (let r = 0; r < 3; r++) PW[b * 3 + r] = PW[p * 3 + r] + RW[p * 9 + r * 3] * o[0] + RW[p * 9 + r * 3 + 1] * o[1] + RW[p * 9 + r * 3 + 2] * o[2];
     }
+    if (clasp > 0.001) holdHands(clasp);
     // the legs: each foot where it stands (or tucked under it in the air), the knee found between hip and foot, pointing
     // the way it faces
     const fwd = [RW[2], RW[5], RW[8]];
@@ -371,6 +384,33 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   // a point given at rest, where it is now with bone b
   const at = (b, p) => { const o = sub(p, piv[b]); return [0, 1, 2].map(r => PW[b * 3 + r] + RW[b * 9 + r * 3] * o[0] + RW[b * 9 + r * 3 + 1] * o[1] + RW[b * 9 + r * 3 + 2] * o[2]); };
   const fist = arm => at(FIST_BONE[arm], FIST[arm]);
+  // its hands held together, c of the way: each arm turned about its shoulder as it is (its elbow bent as it was), so its
+  // fist comes to its side of one point (GRIP apart, across its chest) that both reach as they are, the point nearest to
+  // where its fists are now. Its arms' key poses bring them near it; this makes them meet, whatever its springs do between keys
+  const Q = new Float64Array(9), QR = new Float64Array(9);
+  function holdHands(c) {
+    const fa = fist('a'), fb = fist('b'), sa = [PW[12], PW[13], PW[14]], sb = [PW[21], PW[22], PW[23]];
+    const across = sub(sa, sb), X = norm(across), half = len(across) / 2 - GRIP / 2, mid = scale(add(sa, sb), 0.5);
+    const r = (len(sub(fa, sa)) + len(sub(fb, sb))) / 2, rho = Math.sqrt(Math.max(0.01, r * r - half * half));
+    const m = sub(scale(add(fa, fb), 0.5), mid), mp = sub(m, scale(X, dot(m, X))), ml = len(mp);
+    const out = ml > 1e-4 ? scale(mp, 1 / ml) : [RW[19], RW[22], RW[25]];        // (none: over its head)
+    const p = add(mid, scale(out, rho));
+    for (const [b, s, f, sd] of [[4, sa, fa, 1], [7, sb, fb, -1]]) {
+      const u = norm(sub(f, s)), v = norm(sub(add(p, scale(X, sd * GRIP / 2)), s));
+      const w = cross(u, v), sn = len(w);
+      if (sn < 1e-6) continue;
+      const x = w[0] / sn, y = w[1] / sn, z = w[2] / sn, ang = Math.atan2(sn, dot(u, v)) * c, co = Math.cos(ang), si = Math.sin(ang), k = 1 - co;
+      Q[0] = co + x * x * k; Q[1] = x * y * k - z * si; Q[2] = x * z * k + y * si;
+      Q[3] = y * x * k + z * si; Q[4] = co + y * y * k; Q[5] = y * z * k - x * si;
+      Q[6] = z * x * k - y * si; Q[7] = z * y * k + x * si; Q[8] = co + z * z * k;
+      for (let j = b; j < b + 3; j++) {
+        mul3(QR, Q, RW, 0, 0, j * 9); RW.set(QR, j * 9);
+        if (j === b) continue;
+        const o0 = PW[j * 3] - s[0], o1 = PW[j * 3 + 1] - s[1], o2 = PW[j * 3 + 2] - s[2];
+        for (let r2 = 0; r2 < 3; r2++) PW[j * 3 + r2] = s[r2] + Q[r2 * 3] * o0 + Q[r2 * 3 + 1] * o1 + Q[r2 * 3 + 2] * o2;
+      }
+    }
+  }
 
   // ---- a foot sent from where it stands to (tx, tz), turned to tyaw, in dur s, lifted h at the most
   function sendFoot(f, tx, tz, tyaw, dur, h) {
@@ -472,9 +512,9 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       const span = Math.max(0.05, keyEnd(keys, key.at) - key.at), e = form.time - key.at;
       if (e < span) { const s = 2 * key.advance / span * (1 - e / span); vx += fx * s; vz += fz * s; }
     }
-    // its leap: it lands where she stood as it jumped (a little short of her, so its fists come down on her)
+    // its leap: it lands where she stood as it jumped (short of her, so its clasped fists come down on her)
     if (key && key.leap && !leap) {
-      const d = clamp(dist - 2.6, 0, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);      // (right by her: straight up, and down on her)
+      const d = clamp(dist - SLAM, 0, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);     // (right by her: straight up, and down on her)
       leap = { t0: key.at, t1: key.leap.to, x0: at0.x, z0: at0.z, x1: at0.x + ux * d, z1: at0.z + uz * d, h: key.leap.height };
       heading.set(want);
     }
@@ -542,6 +582,9 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       pull = key.pull; z = key.z ?? 0.62; tremble = key.tremble || 0; glare = key.glare || 0;
       if (!key.release) target = { ...idle, ...key.pose };
     }
+    // its hands held together where the key says (they come together quickly, and let go more slowly)
+    const claspTo = key && !key.release ? key.clasp || 0 : 0;
+    clasp += (claspTo - clasp) * (1 - Math.exp(-dt * (claspTo > clasp ? CLASP_IN : CLASP_OUT)));
     // its head looks at her (from its chest's frame), unless the move says where
     pose();
     if (!key || !key.pose || !('hp' in key.pose) || key.release) {
@@ -604,7 +647,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     const fa = fist('a'), fb = fist('b');
     C[3].x = fa[0]; C[3].z = fa[2]; C[3].r = 1; C[3].k = 0.7 * (1 - smooth(0.9, 2.4, fa[1] - gyF(fa)));
     C[4].x = fb[0]; C[4].z = fb[2]; C[4].r = 1; C[4].k = 0.7 * (1 - smooth(0.9, 2.4, fb[1] - gyF(fb)));
-    form.focus.set(PW[0], heightAt(at0.x, at0.z) + 3.1 + lift * 0.6, PW[2]);
+    form.focus.set(PW[0], heightAt(at0.x, at0.z) + 3.1 + lift, PW[2]);
     // (what she cannot walk through: its body, at her height; nothing while it is up in its leap)
     body.x = PW[0]; body.z = PW[2]; body.r = lift > 1.2 ? 0 : 1.7;
   };
