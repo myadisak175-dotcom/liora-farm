@@ -9,7 +9,9 @@
    Too far from her (12 m) it slides its coil toward her, and stops 8.5 m off.
 
    Its blows (each read by its wind-up, tracking her while it winds up, committed once it goes):
-     blow    drawn back into an S, held, a strike along the ground at her, jaws wide, snapping shut
+     blow    drawn back into an S, its coil gathered back under it, held a breath (still creeping back and up), then its
+             coil and after it its head thrown along the ground at her, jaws wide, snapping shut and pressed down where
+             they bit; drawn back up heavily (as all its strikes are: a heavy thing does not snap back)
      combo   three strikes in a row, ONE MOVEMENT: drawn back into an S on one side, across to her other side, straight
              back up that side into the S the other way and across again while it still draws back, swung up high to
              the middle (a longer breath, hood wide, still creeping back), then straight at her and further; its coil
@@ -66,14 +68,20 @@ const DRIVE = [0.55, 0.8, 0.92, 1, 1, 1, 1, 1, 1, 1];                    // (how
 const MOVES = {
   blow: {
     keys: [
-      { at: 0, beat: 'ถอยคอ ง้าง…', z: 0.72, pull: 0.75, hood: 1, jaw: 0.3, pts: DRAWN, aimDown: 0.5, track: 1.4 },
-      { at: 0.46, beat: 'ถอยคอ ง้าง…', z: 0.8, pull: 0.6, hood: 1.1, jaw: 0.38, tremble: 1, pts: DRAWN2, aimDown: 0.55, track: 0.5 },
-      { at: 0.58, beat: 'ฉก!', z: 0.66, pull: 2.4, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, aimDown: 0.25, head: 1.15, track: 0 },
-      { at: 0.76, beat: 'งับ!', z: 0.66, pull: 2.0, hood: 0.7, jaw: 0, strike: true, pts: STRIKE, reach: true, aimDown: 0.25, head: 1.15, track: 0 },
-      { at: 1.05, beat: 'ถอยกลับ', z: 0.68, pull: 0.85, release: true, track: 0.5 },
-      { at: 1.9, end: true },
+      // drawn back into an S, its coil gathered back under it (its weight on its tail), its hood spreading
+      { at: 0, beat: 'ถอยคอ ง้าง…', z: 0.85, pull: 0.55, hood: 1, jaw: 0.3, pts: DRAWN, face: true, drive: -0.5, aimDown: 0.5, track: 1.4 },
+      // held a breath, trembling, still creeping back and up (never quite still)
+      { at: 0.34, beat: 'ถอยคอ ง้าง…', z: 1.0, pull: 0.3, hood: 1.15, jaw: 0.4, tremble: 1, pts: HIGH, face: true, drive: -0.75, aimDown: 0.55, track: 0.5 },
+      // the strike: its coil first, then its head let go (fastest as it gets there), along the ground at her
+      { at: 0.6, beat: 'ฉก!', z: 0.66, pull: 0.45, hood: 0.8, jaw: 0.7, strike: true, pts: STRIKE, reach: true, drive: 1.0, aimDown: 0.25, head: 1.15, track: 0 },
+      { at: 0.67, beat: 'ฉก!', z: 0.64, pull: 0.85, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, drive: 1.0, aimDown: 0.25, head: 1.15, track: 0 },
+      // its jaws shut on her, its head pressed down where it bit
+      { at: 0.8, beat: 'งับ!', z: 0.8, pull: 0.9, hood: 0.75, jaw: 0, strike: true, pts: BITTEN, reach: true, drive: 0.85, aimDown: 0.4, head: 1.15, track: 0 },
+      // drawn back up, heavily (a heavy thing does not snap back)
+      { at: 1.12, beat: 'ถอยกลับ', z: 0.8, pull: 0.45, release: true, track: 0.5 },
+      { at: 1.95, end: true },
     ],
-    hits: [{ at: 0.76, kind: 'bite', radius: 2.2, hurt: 2.0, power: 0.8 }],
+    hits: [{ at: 0.8, kind: 'bite', radius: 2.2, hurt: 2.0, power: 0.8, thud: 0.8 }],
   },
   combo: {
     keys: [
@@ -95,7 +103,7 @@ const MOVES = {
       { at: 1.6, beat: 'ฉก!', z: 0.66, pull: 0.45, hood: 0.8, jaw: 0.7, strike: true, pts: STRIKE, reach: true, more: 1.2, drive: 1.1, aimDown: 0.22, head: 1.2, track: 0 },
       { at: 1.67, beat: 'ฉก!', z: 0.64, pull: 0.82, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, more: 1.2, drive: 1.1, aimDown: 0.22, head: 1.2, track: 0 },
       { at: 1.8, beat: 'งับ!', z: 0.8, pull: 0.9, hood: 0.75, jaw: 0, strike: true, pts: BITTEN, reach: true, more: 1.2, drive: 0.9, aimDown: 0.4, head: 1.2, track: 0 },
-      { at: 2.12, beat: 'ถอยกลับ', z: 0.68, pull: 0.85, release: true, track: 0.5 },
+      { at: 2.12, beat: 'ถอยกลับ', z: 0.8, pull: 0.45, release: true, track: 0.5 },          // (heavily, as the single strike's)
       { at: 2.9, end: true },
     ],
     hits: [{ at: 0.46, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 }, { at: 0.98, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 },
