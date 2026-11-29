@@ -115,7 +115,7 @@
   "./fang-hall.js": "./fang-hall.js?v=3",
   "./fang-hall-sounds.js": "./fang-hall-sounds.js?v=2",
   "./boss-hall-sounds.js": "./boss-hall-sounds.js?v=8",
-  "./cave-level.js": "./cave-level.js?v=6",
+  "./cave-level.js": "./cave-level.js?v=7",
   "./cave-light.js": "./cave-light.js?v=3",
   "./west-fringe.js": "./west-fringe.js?v=7",
   "./west-fringe-water.js": "./west-fringe-water.js?v=1",
@@ -222,7 +222,7 @@
   "./drought.js": "./drought.js?v=3",
   "./dark-mist.js": "./dark-mist.js?v=2",
   "./cave-room.js": "./cave-room.js?v=7",
-  "./cave-world.js": "./cave-world.js?v=1",
+  "./cave-world.js": "./cave-world.js?v=2",
   "./cave-ground.js": "./cave-ground.js?v=7",
   "./cave-fire.js": "./cave-fire.js?v=1",
   "./cave-water.js": "./cave-water.js?v=3",
@@ -473,7 +473,7 @@ function step(dt) {
 }
 let fixedCam = null;
 function draw() {
-  if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); }
+  if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); world.see(camera); }
   heroShadow.draw(renderer, player.position);                // (her picture from the sky, before the scene is drawn)
   renderer.render(scene, camera);
 }

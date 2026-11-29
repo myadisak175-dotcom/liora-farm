@@ -101,7 +101,8 @@
 #                                         A BITE OUT OF THE STONE (ruins: a deck's edge fallen away, a parapet gone, a
 #                                         cornice broken): whatever stone is there, laid or natural, is taken away inside
 #                                         a lump about that size, its face rough and broken. Put breaches after the
-#                                         pieces they bite; keep them off a way's middle (she walks there)
+#                                         pieces they bite; keep them off a way's middle (she walks there). A bite's own
+#                                         face is nowhere to stand: she is stopped at its rim, as at a wall
 #     { "statue": { "at": [x, z], "floor": y, "high": 19, "turn": deg, "seed": n, "fine": 0.2, "built": true } }
 #                                         A GIANT HOODED GUARDIAN (the user's reference, 29 Nov 2026): standing, its head
 #                                         bowed in its hood, both hands on the pommel of a sword planted before it; "turn":
@@ -127,6 +128,9 @@
 #                                         (two ledges with the same have the same layers and edges: give each its own). A
 #                                         ledge as a low arch from hill to hill, its ends in the ground, its top a little over
 #                                         theirs: a bridge she walks over (the green hall's). ledge_sd says all
+#     any piece of stone but a way may say "wall": true: TO HER IT IS A WALL (nowhere on it to stand, no face of it to
+#                                         climb): a bridge's parapet, a fire's stand. Without it a block's top is a floor
+#                                         and its face a face she climbs or vaults (a low one), as any ledge's
 #   "terrain": [ ... ]                   THE LAND BY HAND: pieces laid, in order, on a storey's ground as it is by then (after
 #                                         the air, before the stone: a way cuts through them). "floor": the height of the
 #                                         storey each lies on (the piece finds the real ground near it, rolls and all):
@@ -856,6 +860,7 @@ for piece in D.get('waterways', []):
 UNDER = 0.1                   # m: under its steps a slope's own stone lies this much lower (the steps cover it)
 STEPPED = []                  # the ways with steps: (path, wide, rise)
 LAID = []                     # the pieces of laid stone ("built"): (kind, its description)
+SHUT = []                     # the pieces that are walls to her ("wall": true; and what is carved finer: a statue)
 
 
 def bays_of(s):
@@ -1029,6 +1034,16 @@ def stone_sd(kind, s, X, Y, Z):
     raise SystemExit(f'no such stone: {kind}')
 
 
+def shut_sd(P):
+    # how far outside the pieces that are walls to her points are (m; 9: none). A fine piece stands INSET in the field, its
+    # own mesh that much further out: counted to there
+    out = np.full(len(P), 9.0, np.float32)
+    for kind, s in SHUT:
+        if (kind, s) not in FINE:
+            out = np.minimum(out, stone_sd(kind, s, P[:, 0], P[:, 1], P[:, 2]))
+    return np.minimum(out, fine_sd(P) - 0.25) if FINE else out
+
+
 def laid_sd(P):
     # how far outside the room's laid stone points are (m; under 0: in it): each piece's own distance at the very
     # point, so its edge against the rock is where it was drawn, to the centimetre (not read off the grid)
@@ -1070,12 +1085,14 @@ for piece in D.get('stone', []):
         j0, j1 = max(0, int((bz0 - Z0) / CELL)), min(NZ, int((bz1 - Z0) / CELL) + 2)
         sd = np.broadcast_to(stone_sd(kind, s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0))
         F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -(sd + INSET))
-        FINE.append((kind, s)); LAID.append((kind, s))
+        FINE.append((kind, s)); LAID.append((kind, s)); SHUT.append((kind, s))
         continue
     sd = np.broadcast_to(stone_sd(kind, s, GX, GY, GZ), F.shape)
     F = np.maximum(F, -sd)                           # the stone itself
     if s.get('built'):
         LAID.append((kind, s))
+    if s.get('wall') and kind != 'way':
+        SHUT.append((kind, s))
 # round an open mouth the rock is the underground's own (the same from whichever room it is baked): a straight throat of
 # the mouth's width and height, a tunnel's own section, eased into this room's rock before it; past the plane, nothing else
 for m in OPEN:
@@ -1745,8 +1762,10 @@ if len(pts):
         on = (amt[name] > 0.5) & ~slab
         top[on] = STEPS.index(g['step']); topk[on] = ch
     paint[where, 3] = np.where(slab, 150, 0)
-    if FINE:                                          # (what is carved finer: nowhere to stand: a wall to her)
-        paint[where, 3] = np.where(fine_sd(pts - up * 0.3) < 0.25, 255, paint[where, 3])
+    if SHUT:                                          # (a piece that is a wall to her: nowhere on it to stand)
+        paint[where, 3] = np.where(shut_sd(pts - up * 0.3) < 0, 255, paint[where, 3])
+    for b in BREACHES:                                # (a bite's own broken face: nowhere to stand; she is stopped at its rim)
+        paint[where, 3] = np.where(breach_sd(b, pts[:, 0], pts[:, 1], pts[:, 2]) < 0.3, 255, paint[where, 3])
     step[where] = top
     nat = max(int((~slab).sum()), 1)
     log(f"ground ({', '.join(said)}): " + ', '.join([f"{k['name']} {100 * (topk == k['at']).sum() / nat:.0f} %" for k in KINDS] + [f"bare stone {100 * ((topk < 0) & ~slab).sum() / nat:.0f} %"]))

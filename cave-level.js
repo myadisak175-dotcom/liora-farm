@@ -82,6 +82,7 @@ const SWIM = 1.05;            // water this deep she swims (player-moves.js' own
 const HEAD = 0.3;             // m round her the roof is looked for (the lowest of it)
 const UP = 0.6;               // m: a floor this much over her feet is still hers (a step, a slope's next column)
 const UNDER = 1.5;            // m of air she needs over a face's top to come up onto it (several floors: else a wall)
+const UNDER_FEET = 0.3;       // m: a span whose roof is this far under her feet is not hers: at her height that column is rock (several floors)
 // her camera's picture of the room (cameraReach)
 const CAM_H = 0.4;            // m between its slices
 const CAM_THIN = 3;           // columns (1.2 m): rock narrower than twice this is no wall to it
@@ -116,7 +117,12 @@ export function createCaveLevel(hall) {
       for (let i = k + n; i < N; i += n) { if (!(fl[i] <= y + UP)) break; q = i; }
       return q;
     };
-  // a face this near the rock (two columns: 0.9 m) leads into it: no face of hers, a wall (a boulder's skirt, a wall's foot)
+  // a face this near the rock (two columns: 0.9 m) leads into it: no face of hers, a wall (a boulder's skirt, a wall's foot).
+  // A room of several floors (since 29 Nov 2026, the guardians' gate: a bridge's piers under its arches, its parapets): rock
+  // is also a column whose air at this height is all under it (the span found there has its roof below this floor: a
+  // parapet on a bridge's deck, over the air under the bridge), and one whose top stands over this span's own roof (a pier
+  // under its arch, an arch's root on the floor: a face under an overhang, with no way on up it. Taken for a face she
+  // took hold of it and hung there: the green hall's first arch, 29 Nov 2026)
   const near = new Uint8Array(N);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     for (let q = i * nz + j; q < N; q += n) {
@@ -124,7 +130,7 @@ export function createCaveLevel(hall) {
       let by = 0;
       for (let a = Math.max(0, i - 2); a <= Math.min(nx - 1, i + 2) && !by; a++) for (let b = Math.max(0, j - 2); b <= Math.min(nz - 1, j + 2); b++) {
         const r = spanAt(a * nz + b, fl[q]);
-        if (r < 0 || !ok[r]) { by = 1; break; }
+        if (r < 0 || !ok[r] || (K > 1 && (ce[r] < fl[q] - UNDER_FEET || fl[r] > ce[q] - UNDER))) { by = 1; break; }
       }
       near[q] = by;
     }
@@ -137,16 +143,20 @@ export function createCaveLevel(hall) {
 
   // the floor at a spot, from the four columns round it: those in the rock left out (the rest weighed as they are near)
   // (none of them in the air: `none`)
+  // (several floors: a column whose air at her height is all under her feet, the span found there roofed over below them,
+  // is in the rock too: a parapet's column on a bridge, the air under the bridge beneath it. Counted, the floor beside it
+  // read as a drop through the stone, and she slid at it and hung on)
+  const mine = K === 1 ? (q) => q >= 0 : (q, y) => q >= 0 && !(ce[q] < y - UNDER_FEET);
   const floorOnly = (x, z, y, none) => {
     const fx = (x - x0) / cell, fz = (z - z0) / cell, i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return none;
     const u = fx - i, v = fz - j, k = i * nz + j;
     const a = spanAt(k, y), b = spanAt(k + nz, y), c = spanAt(k + 1, y), d = spanAt(k + nz + 1, y);
     let s = 0, w = 0, q;
-    if (a >= 0) { q = (1 - u) * (1 - v); s += fl[a] * q; w += q; }
-    if (b >= 0) { q = u * (1 - v); s += fl[b] * q; w += q; }
-    if (c >= 0) { q = (1 - u) * v; s += fl[c] * q; w += q; }
-    if (d >= 0) { q = u * v; s += fl[d] * q; w += q; }
+    if (mine(a, y)) { q = (1 - u) * (1 - v); s += fl[a] * q; w += q; }
+    if (mine(b, y)) { q = u * (1 - v); s += fl[b] * q; w += q; }
+    if (mine(c, y)) { q = (1 - u) * v; s += fl[c] * q; w += q; }
+    if (mine(d, y)) { q = u * v; s += fl[d] * q; w += q; }
     return w > 1e-6 ? s / w : none;
   };
   // ... and with the rock counted as far up
