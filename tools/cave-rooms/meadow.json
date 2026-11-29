@@ -1,6 +1,6 @@
 {
  "title": "โถงทุ่งดอกไม้",
- "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond, swinging across the meadow in loops between the stones' rows (her pick of two ways drawn for her, 29 Nov 2026, after \"ไม่คดเคี้ยวด้วย\"): all one level water, one even green as in her picture (\"น้ำดูไม่เป็นผืนเดียวกัน\"); standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds, mist hanging in patches in their clefts (her word, 29 Nov 2026: \"คล้ายหมอกตามซอกผา\"); the light of a sky from high on the far left, shadowed by what stands near (the arches too), a little muted, the far end hazier, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
+ "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond, swinging across the meadow in loops between the stones' rows (her pick of two ways drawn for her, 29 Nov 2026, after \"ไม่คดเคี้ยวด้วย\"): all one level water, one even green as in her picture (\"น้ำดูไม่เป็นผืนเดียวกัน\"), the stream's line drawn on past the pond's shore into its water, so no sill of ground stands between them (\"เหมือนมันดูแยกกันเลย\", 29 Nov 2026); standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds, mist hanging in patches in their clefts (her word, 29 Nov 2026: \"คล้ายหมอกตามซอกผา\"); the light of a sky from high on the far left, shadowed by what stands near (the arches too), a little muted, the far end hazier, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
  "cell": 0.4,
  "bounds": [
   79.8,
@@ -276,7 +276,9 @@
      [112.2, -0.4, 8.7],
      [110.9, -0.4, 10.2],
      [109.5, -0.4, 11.6],
-     [108.0, -0.4, 13.0]
+     [108.0, -0.4, 13.0],
+     [106.6, -0.4, 14.4],
+     [105.3, -0.4, 15.7]
     ],
     "wide": 3.0,
     "deep": 0.45,
