@@ -418,9 +418,11 @@ GROUNDS = {                   # what may lie on a natural floor, in the order it
     # colour under the cave's light (a word: the room's look of that name); grey: the picture is read for its light and
     # dark only (divided by this, its mean); norm: read in its own colour, divided by this (its mean light), so its tint
     # alone says how light it lies; ragged: how far its edge follows the stone under it; step: what her steps sound like
-    # on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none)
+    # on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none); clumps: painted by hand,
+    # this share of it is left in clumps to what lay there before (a meadow's grass coming up in a way, as the hill
+    # village's ways have it)
     'gravel': dict(picture='cave-gravel-paint.webp', tile=3.2,  tint=[0.9, 0.92, 0.98],    ragged=0.3,  step='earth'),
-    'paving': dict(picture='cave-rock-floor.webp',   tile=3.2,  tint='built', norm=0.3923, ragged=0.12, step='stone'),      # (the ways: worn rock, the texture the user sent, as it is: tools/make-cave-rock-floor.py; cave-ground.js' WALK, the tops of laid stone, the same: keep the two alike)
+    'paving': dict(picture='cave-walk-paint.webp',   tile=4.0,  tint='built', norm=0.4004, ragged=0.35, step='earth', clumps=0.12),      # (the ways: the hill village's ways' plain earth in the colours of the rock the user sent, tools/make-path-paint.py cave; its edge broken by the grass beside it as theirs is, clumps of it coming up in it. cave-ground.js' WALK, the tops of laid stone, the same: keep the two alike)
     'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
     'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
     'turf':   dict(picture='cave-turf-paint.webp',   tile=3.6,  tint=[0.86, 0.9, 0.86],    ragged=0.35, step='grass', grows=1.0),
@@ -1674,7 +1676,7 @@ def grove_ground(f):
 def ruins_ground(f):
     return {
         'gravel': np.clip(np.maximum(np.maximum(0.05 - f['patch'] * 2.2, f['foot'] * 1.2 - 0.35), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1),      # rubble: where the paving is gone, and fallen at the walls' feet
-        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # the old way's worn rock, in broken stretches
+        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # the old way's trodden ground, in broken stretches
         'moss': np.clip((f['lum'] - 0.5) * 3.0 + f['rag'] * 0.25 + f['damp'] * 0.7, 0, 1),                                   # right under a lamp, and on a water's banks
         'sand': f['shore'],
     }
@@ -1715,6 +1717,15 @@ def lies_on(kind, s, rag):
     else:
         raise SystemExit(f'a painted {kind} says nowhere to lie: give it "path", "at", "outline" or "picture"')
     return np.where(on, np.clip(0.5 + (inside + rag * 0.4) / 0.6, 0, 1), 0).astype(np.float32)
+
+
+def clumps_of(share):
+    # where a kind painted by hand leaves clumps of what lay there before: the underground's own noise (the same in every
+    # room: a way across a mouth is broken alike on both sides), its highest `share` of it, each clump half a metre or so
+    n = fbm_smooth(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 23, 0.9, 3)
+    g = np.mgrid[0:96, 0:96].reshape(2, -1).astype(np.float32) * 0.37      # (where to cut it: the same sample of the noise for every room)
+    cut = np.quantile(fbm_smooth(g[0], g[0] * 0, g[1], WORLD_SEED + 23, 0.9, 3), 1 - share)
+    return np.clip((n - cut) / 0.04, 0, 1)
 
 
 def rule_word(s=None):
@@ -1765,6 +1776,8 @@ if len(pts):
         if kind != 'stone' and kind not in GROUNDS:
             raise SystemExit(f'no such ground to paint: {kind} (GROUNDS has: {", ".join(GROUNDS)}; "stone": the bare floor)')
         a = lies_on(kind, s, rag) * (1 - f['shore'])
+        if GROUNDS.get(kind, {}).get('clumps'):                           # (a way: clumps of what lay there before left in it)
+            a = a * (1 - clumps_of(GROUNDS[kind]['clumps']))
         for name in amt:
             amt[name] = np.maximum(amt[name], a) if name == kind else amt[name] * (1 - a)
     if OPEN:                                          # (an open mouth's threshold is bare rock: the same from either room)

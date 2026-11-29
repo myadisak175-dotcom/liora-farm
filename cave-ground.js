@@ -26,11 +26,11 @@
      natural rock   the cliffs' brush-painted rock (cliff-paint.webp) laid on from two sides, finer copies of it up close;
                     the roof the same rock from above, darker
      its floors     damp stone, and over it WHAT LIES THERE: the room's kinds of ground, each its own picture, laid one
-                    over another in the bake's order (gravel, the ways' worn rock, fallen leaves, moss, turf, earth, sand: whichever
+                    over another in the bake's order (gravel, the ways' plain ground, fallen leaves, moss, turf, earth, sand: whichever
                     the room has), their edges ragged by the stone under them; read smooth from pictures of the paint,
                     not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
      laid stone     where the bake says built: blocks on its faces (the boss hall's picture, for its joints and patches
-                    only: the stone's colour is the look's `built`); underfoot the ways' worn rock (WALK: the ground kind
+                    only: the stone's colour is the look's `built`); underfoot the ways' plain ground (WALK: the ground kind
                     paving's own picture, in its own colour, as light as `built`); slabs where it faces straight down
                     (the boss hall's other picture: an arch's crown, a lintel's underside); its edge against the
                     rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge)
@@ -75,11 +75,12 @@ export const GROUND_LOOK = {
   built: [0.62, 0.63, 0.66],                         // the colour of laid stone (old pale stone; the boss hall's: about 0.2, 0.22, 0.28)
   rockTile: [13, 7],                                 // m: one repeat of the rock's painted picture, along a wall and up it (a great hall's: larger, or its walls show the repeat)
 };
-// what laid stone shows underfoot (a bridge's deck, a court, a landing): the ways' worn rock, the very picture of the
-// ground kind "paving" (tools/make-cave-room.py GROUNDS; made by tools/make-cave-rock-floor.py: keep the two alike), read
-// in its own colour divided by its mean light (norm), times the look's `built`. Until 29 Nov 2026: the boss hall's slabs
-// (the user, of the gate and the green hall: "Texture อิฐอะ อยู่บนสิ่งปลูกสร้างคือสวย พออยู่บนทางเดินไม่สวย")
-export const WALK = { picture: 'cave-rock-floor.webp', tile: 3.2, norm: 0.3923 };
+// what laid stone shows underfoot (a bridge's deck, a court, a landing): the ways' plain ground, the very picture of the
+// ground kind "paving" (tools/make-cave-room.py GROUNDS; painted by tools/make-path-paint.py cave: the hill village's ways'
+// brush in the colours of the rock the user sent: keep the two alike), read in its own colour divided by its mean light
+// (norm), times the look's `built`. Until 29 Nov 2026: the boss hall's slabs (the user, of the gate and the green hall:
+// "Texture อิฐอะ อยู่บนสิ่งปลูกสร้างคือสวย พออยู่บนทางเดินไม่สวย"; "เราชอบเรียบๆ ไม่ชอบลายเยอะ แค่สิ่งก่อสร้างก็ตาลายแล้ว")
+export const WALK = { picture: 'cave-walk-paint.webp', tile: 4.0, norm: 0.4004 };
 const NONE = -32768;
 
 const loadTex = (url) => new Promise((res) => {
@@ -270,7 +271,7 @@ void main() {
       alb = mix(alb, ground, up);
     }
   }
-  // ---- laid stone: a step; carved stone (a statue); or blocks on its faces, worn rock underfoot, slabs from below
+  // ---- laid stone: a step; carved stone (a statue); or blocks on its faces, the ways' ground underfoot, slabs from below
   if (built > 0.002) {
     vec3 laid;
     float grow = 0.0;                              // (how much moss the bake says is on it)
