@@ -14,7 +14,11 @@
 
    Its blows (a souls game's boss: each read by its wind-up, tracking her while it winds up, committed once it swings):
      blow    both fists raised over its head, held a moment, brought down on the ground before it
-     combo   three in a row: a right hook, a left hook, and (after a breath) its right fist down on the ground
+     combo   three in a row, ONE MOVEMENT (no blow stands before the next begins): a right hook (it steps in on its left
+             foot, its hips and chest turned into it, then its shoulder, then its elbow let go: the fist lands on her and
+             is dragged on across), the left hook thrown out of the first one's swing the same way off the other foot, the
+             right arm carried on round behind it and up over its head as it rises; a held breath; then it drops its
+             weight on a last step and the fist comes over the top onto the ground before it, elbow last
      delay   its right fist cocked behind its head and HELD, much longer than she expects, creeping at her; then all at once
      rush    a deep crouch, its arms swung forward as its legs push, a leap at her 5 m high: its arms on up over its head,
              wide, its hands meeting there and clasped (its two fists one great hammer); hung a moment at the top, drawn
@@ -76,6 +80,7 @@ const CH = {
   aP: 'arm', aR: 'arm', aY: 'arm', aE: 'fore', aW: 'hand', bP: 'arm', bR: 'arm', bY: 'arm', bE: 'fore', bW: 'hand',
 };
 const GW = { body: 13, head: 10, arm: 11, fore: 9, hand: 8 };
+const ARM = { aP: 'a', aR: 'a', aY: 'a', aE: 'a', aW: 'a', bP: 'b', bR: 'b', bY: 'b', bE: 'b', bW: 'b' };
 const BASE = {                                                         // how it stands (its sway is laid on this)
   rx: 0, ry: -0.12, rz: 0, ryaw: 0, rpitch: 0.1, rroll: 0, sp: 0.12, sy: 0, sr: 0, cp: 0.16, cy: 0, cr: 0, hp: 0, hy: 0, hr: 0,
   aP: -0.1, aR: 0.26, aY: 0.1, aE: 0.45, aW: 0.15, bP: -0.1, bR: 0.26, bY: 0.1, bE: 0.45, bW: 0.15,
@@ -84,9 +89,38 @@ const PULL = (b, h, a, f, d) => ({ body: b, head: h, arm: a, fore: f, hand: d })
 
 // ---- its blows. A key pose holds from its time on; the springs carry the body between them (z: how much it runs past;
 // pull: how much harder than usual each group pulls). track: how fast it turns after her meanwhile (0: committed);
-// advance: metres it goes forward over the key; spin: a turn of its own over the key; leap: its jump; feet: 'plant' (they
-// step to keep up), 'pivot' (turned on the spot with it), 'air'. Its blows land (hits): 'ground' when its fist reaches the
-// ground after `at` (or `wait` s after at the latest), 'swing' at `at`, 'land' as it comes down from its leap
+// advance: metres it goes forward over the key (or { to, min, max }: as far as brings her `to` m before it, between min
+// and max), pushed hardest at the key's start; with `over` (s), over that long, eased in and out, whatever keys follow;
+// spin: a turn of its own over the key; leap: its jump; feet: 'plant' (they step to keep up), 'hold' (planted: only a
+// key's own step moves one), 'pivot' (turned on the spot with it), 'air'; step: { foot (0 its left, 1 its right), lead,
+// dur, lift, power }: that foot set down `lead` m ahead of its place under where the key's push will bring its body, in
+// dur s, its weight coming down on it (power); unwind: an arm that has gone right round comes back a whole turn (the
+// same pose: so it does not wind back the long way after); grip: how hard its leaves hold to it (else by its arms' pull);
+// ease: { a, b }: one arm's pull apart from the other's (the arm that only follows the blow).
+// Its blows land (hits): 'ground' when its fist reaches the ground after `at` (or `wait` s after at the latest), 'swing'
+// at `at`, 'trail' all the while from at to until, as its fists (or its `arm`'s) sweep by, 'land' as it comes down from
+// its leap
+// the combo's poses: its body's (its weight back over its right leg; driven across to its left, to its right; risen to
+// its full height; dropped), and each arm's, fitted so its fists are where each blow wants them (it at 0, facing +z: a
+// fist cocked 6 m up behind its shoulder; down before it on its own side, 4.6 m out; dragged across low, through where
+// she stands, to its far side)
+const CB = {
+  back: { rx: -0.3, ry: -0.38, rz: -0.12, ryaw: -0.25, rpitch: 0.12, rroll: 0.05, sy: -0.12, cy: -0.4, cp: 0.1, sp: 0.1 },
+  left: { rx: 0.3, ry: -0.55, rz: 0.2, ryaw: 0.28, rpitch: 0.24, rroll: -0.05, sy: 0.15, cy: 0.45, cp: 0.28, sp: 0.16 },
+  right: { rx: -0.3, ry: -0.55, rz: 0.2, ryaw: -0.28, rpitch: 0.24, rroll: 0.05, sy: -0.15, cy: -0.45, cp: 0.28, sp: 0.16 },
+  up: { rx: -0.12, ry: -0.1, rz: -0.12, ryaw: -0.12, rpitch: -0.08, rroll: 0, sy: -0.08, cy: -0.28, cp: -0.24, sp: -0.08 },      // (no higher than its legs reach from where its feet stand: higher, and they are dragged in under it)
+  down: { rx: 0.1, ry: -0.82, rz: 0.25, ryaw: 0.1, rpitch: 0.32, rroll: 0, sy: 0.06, cy: 0.18, cp: 0.44, sp: 0.32 },
+  cockB: { bP: -1.98, bR: 1.13, bY: -0.06, bE: 1.57, bW: 0.3 }, cockA: { aP: -2.34, aR: 1.11, aY: -0.12, aE: 1.5, aW: 0.3 },
+  frontA: { aP: -0.23, aR: 0.11, aY: 0.45, aE: 1.61, aW: 0 },
+  atB: { bP: -0.57, bR: 0.63, bY: 0.44, bE: 0.7, bW: -0.05 }, atA: { aP: -0.57, aR: 0.63, aY: 0.44, aE: 0.7, aW: -0.05 },
+  throughB: { bP: -0.97, bR: 0.92, bY: -1.8, bE: 0.28, bW: 0 }, throughA: { aP: -0.97, aR: 0.92, aY: -1.8, aE: 0.28, aW: 0 },
+  lowB: { bP: 1.05, bR: 0.78, bY: -0.87, bE: 1.3, bW: 0.1 },              // (swung back low behind it, bent: clear of the ground)
+  overB: { bP: 4.0, bR: -0.08, bY: 0.3, bE: 1.0, bW: 0.35 },              // (on up behind it and over its head: the back way round)
+  lowFrontA: { aP: 0.28, aR: 0.13, aY: 0.06, aE: 1.06, aW: 0 },
+  groundB: { bP: 4.52, bR: 0.05, bY: -0.15, bE: 0.1, bW: -0.1 },          // (and on round, over the top and down before it)
+  backA: { aP: 1.23, aR: 1.4, aY: 0.42, aE: 1.49, aW: 0.1 },
+  close: { to: 4.6, min: 0.2, max: 1.0 },                                  // (each blow's step: as far as brings her 4.6 m before it)
+};
 const MOVES = {
   blow: {
     keys: [
@@ -103,28 +137,58 @@ const MOVES = {
   },
   combo: {
     keys: [
-      // a right hook: its body twisted right, the right arm drawn back out to its side
-      { at: 0, beat: 'คอมโบ 1…', z: 0.7, track: 1.8, pull: PULL(1.3, 1, 1.4, 1.3, 1.2),
-        pose: { ry: -0.25, rpitch: 0.12, cy: -0.5, cp: 0.12, sy: -0.15, bP: -1.25, bR: 0.35, bY: 1.15, bE: 0.95, bW: 0.2, aP: -0.7, aR: 0.35, aE: 1.1 } },
-      { at: 0.3, beat: 'ฮุก!', z: 0.62, track: 0, advance: 0.8, pull: PULL(2.6, 1.6, 3.2, 3.0, 2.6),
-        pose: { ry: -0.35, rpitch: 0.18, ryaw: 0.2, cy: 0.55, sy: 0.2, cp: 0.15, bP: -1.45, bR: 0.2, bY: -0.85, bE: 0.35, bW: -0.1, aP: -0.5, aR: 0.4, aE: 1.0 } },
-      // a left hook straight out of it
-      { at: 0.6, beat: 'คอมโบ 2…', z: 0.66, track: 1.6, pull: PULL(1.6, 1.2, 1.8, 1.6, 1.4),
-        pose: { ry: -0.3, rpitch: 0.15, ryaw: 0.2, cy: 0.6, sy: 0.2, aP: -1.25, aR: 0.35, aY: 1.1, aE: 0.95, bP: -0.8, bR: 0.3, bY: -0.2, bE: 0.9 } },
-      { at: 0.8, beat: 'ฮุก!', z: 0.62, track: 0, advance: 0.7, pull: PULL(2.6, 1.6, 3.2, 3.0, 2.6),
-        pose: { ry: -0.35, rpitch: 0.18, ryaw: -0.2, cy: -0.6, sy: -0.2, cp: 0.15, aP: -1.45, aR: 0.2, aY: -0.85, aE: 0.35, aW: -0.1, bP: -0.6, bR: 0.4, bE: 1.0 } },
-      // a breath, its right fist going up over its head (it turns to her again), and down on the ground
-      { at: 1.12, beat: 'คอมโบ 3…', z: 0.7, track: 1.4, pull: PULL(1.2, 1, 1.3, 1.2, 1.1),
-        pose: { ry: 0.08, rpitch: -0.06, cy: -0.25, cp: -0.22, sp: -0.08, hp: -0.3, bP: -3.0, bR: 0.15, bY: 0.2, bE: 0.7, bW: 0.3, aP: -0.6, aR: 0.55, aE: 0.7 } },
-      { at: 1.52, beat: 'ทุบ!', z: 0.68, track: 0, advance: 0.6, pull: PULL(2.6, 2, 3.3, 3.2, 3),
-        pose: { ry: -0.75, rpitch: 0.3, rz: 0.2, cy: 0.25, cp: 0.42, sp: 0.32, hp: -0.55, bP: -1.55, bR: 0.05, bY: -0.15, bE: 0.1, bW: -0.1, aP: -0.3, aR: 0.7, aE: 0.5 } },
-      { at: 2.15, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
-      { at: 2.9, end: true },
+      // 1, its right: winding up (still going back as it goes), its weight back over its right leg and turned that way,
+      // its right fist cocked high behind its shoulder (its elbow out), its left arm out before it
+      { at: 0, beat: 'คอมโบ 1…', z: 0.8, track: 1.6, feet: 'hold', pull: PULL(0.8, 1, 0.72, 0.75, 0.8),
+        pose: { ...CB.back, ...CB.cockB, ...CB.frontA } },
+      // it goes, from the ground up: a step with its left foot and its hips driven across, its fist left behind a moment...
+      { at: 0.48, beat: 'ฮุก!', z: 0.66, track: 0, feet: 'hold', advance: CB.close, over: 0.34, step: { foot: 0, lead: 0.35, dur: 0.3, lift: 0.3, power: 0.9 },
+        pull: PULL(1.0, 1, 0.9, 0.9, 0.9), grip: 1.5,
+        pose: { ...CB.left, ...CB.cockB, bE: 1.75, ...CB.cockA } },
+      // ...then its shoulder: its elbow before it, still bent...
+      { at: 0.56, beat: 'ฮุก!', z: 0.66, track: 0, feet: 'hold', pull: PULL(1.0, 1, 1.2, 0.8, 0.9), grip: 1.5,
+        pose: { ...CB.left, ...CB.atB, bE: 1.5, ...CB.cockA } },
+      // ...then its elbow lets go: its fist down before it, at her...
+      { at: 0.65, beat: 'ฮุก!', z: 0.66, track: 0, feet: 'hold', pull: PULL(1.0, 1, 1.2, 1.8, 1.4), grip: 1.5,
+        pose: { ...CB.left, ...CB.atB, ...CB.cockA } },
+      // ...and dragged on across, low, to its left (its left arm has come up behind it meanwhile: the next is wound up)
+      { at: 0.73, beat: 'ฮุก!', z: 0.62, track: 0, feet: 'hold', pull: PULL(0.9, 1, 1.15, 1.2, 1.2), grip: 1.5,
+        pose: { ...CB.left, ...CB.throughB, ...CB.cockA } },
+      // 2, its left, back the other way out of the first (no rest between): its right foot, its hips, its shoulder, its
+      // elbow; its right arm swung back low behind it as it turns
+      { at: 0.96, beat: 'ฮุก!', z: 0.66, track: 0, feet: 'hold', advance: CB.close, over: 0.34, step: { foot: 1, lead: 0.35, dur: 0.3, lift: 0.3, power: 0.9 },
+        pull: PULL(1.0, 1, 0.9, 0.9, 0.9), ease: { b: 0.7 }, grip: 1.5,
+        pose: { ...CB.right, ...CB.cockA, aE: 1.7, ...CB.lowB } },
+      { at: 1.04, beat: 'ฮุก!', z: 0.66, track: 0, feet: 'hold', pull: PULL(1.0, 1, 1.2, 0.8, 0.9), ease: { b: 0.55 }, grip: 1.5,
+        pose: { ...CB.right, ...CB.atA, aE: 1.5, ...CB.lowB } },
+      { at: 1.13, beat: 'ฮุก!', z: 0.66, track: 0, feet: 'hold', pull: PULL(1.0, 1, 1.2, 1.8, 1.4), ease: { b: 0.45 }, grip: 1.5,
+        pose: { ...CB.right, ...CB.atA, ...CB.lowB } },
+      { at: 1.21, beat: 'ฮุก!', z: 0.62, track: 0, feet: 'hold', pull: PULL(0.9, 1, 1.15, 1.2, 1.2), ease: { b: 0.6 }, grip: 1.5,
+        pose: { ...CB.right, ...CB.throughA, ...CB.lowB } },
+      // 3: still turning with it, its right arm goes on up behind it and over its head as it straightens, bent back (it
+      // turns to her again)...
+      { at: 1.4, beat: 'คอมโบ 3…', z: 0.78, track: 1.4, feet: 'hold', pull: PULL(0.7, 1, 0.72, 0.75, 0.8),
+        pose: { ...CB.up, ...CB.overB, ...CB.lowFrontA } },
+      // ...held a breath at the top, trembling, a little further back yet
+      { at: 1.8, beat: 'คอมโบ 3…', z: 0.85, track: 0.8, feet: 'hold', tremble: 1, pull: PULL(0.6, 0.8, 0.6, 0.6, 0.6),
+        pose: { ...CB.up, ry: -0.05, rpitch: -0.12, cp: -0.3, ...CB.overB, bE: 1.15, ...CB.lowFrontA } },
+      // and down: a step, its body dropped first, its arm over after it with the elbow still bent...
+      { at: 2.02, beat: 'ทุบ!', z: 0.66, track: 0, feet: 'hold', advance: CB.close, over: 0.3, step: { foot: 0, lead: 0.3, dur: 0.24, lift: 0.35, power: 1.1 },
+        pull: PULL(1.3, 1.4, 1.15, 0.9, 0.9), grip: 1.6,
+        pose: { ...CB.down, ...CB.overB, bP: 4.2, bE: 1.4, bW: 0.1, ...CB.backA } },
+      // ...then its elbow snapped straight: its fist on the ground
+      { at: 2.14, beat: 'ทุบ!', z: 0.66, track: 0, feet: 'hold', pull: PULL(1.5, 1.6, 1.7, 2.4, 2.2), grip: 1.7,
+        pose: { ...CB.down, ...CB.groundB, ...CB.backA } },
+      // (its arm has gone right round: the same arm a whole turn back)
+      { at: 2.42, beat: 'ทุบ!', z: 0.62, track: 0, feet: 'hold', unwind: true, pull: PULL(1.4, 1.2, 1.6, 1.6, 1.4),
+        pose: { ...CB.down, ...CB.groundB, bP: CB.groundB.bP - TAU, ...CB.backA } },
+      { at: 2.95, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: 3.7, end: true },
     ],
     hits: [
-      { at: 0.4, arm: 'b', kind: 'swing', radius: 2.6, hurt: 2.2, power: 0.55 },
-      { at: 0.9, arm: 'a', kind: 'swing', radius: 2.6, hurt: 2.2, power: 0.55 },
-      { at: 1.52, arm: 'b', kind: 'ground', radius: 4.5, hurt: 2.6, power: 0.85 },
+      { at: 0.7, until: 0.92, arm: 'b', kind: 'trail', radius: 2.6, hurt: 2.2, power: 0.55 },
+      { at: 1.18, until: 1.4, arm: 'a', kind: 'trail', radius: 2.6, hurt: 2.2, power: 0.55 },
+      { at: 2.14, arm: 'b', kind: 'ground', wait: 0.3, radius: 4.5, hurt: 2.6, power: 0.85 },
     ],
   },
   delay: {
@@ -298,6 +362,9 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     reach: 0, slide: 0,                                               // (how far its legs fell short of a foot in the air, how far a planted foot slid after its leg, this frame, m: for tests)
   };
   let clock = rnd() * 10, move = null, keys = null, hits = [], hitDone = [], leap = null, spinDone = 0, spinSpan = null, trailT = 0;
+  let keyWas = null, push = null;                                    // (the key it was in last frame; its push forward now: { t0, span, d, eased })
+  // an arm that has gone right round (its windmill) is the same arm a whole turn back: brought back, so it never unwinds
+  const unwind = () => { for (const k of ['aP', 'bP']) { const sp = ch[k]; while (sp.v > 2.0) sp.v -= TAU; while (sp.v < -4.3) sp.v += TAU; } };
   const look = new THREE.Vector3(0, 1.5, 12);
   const emit = e => form.onEvent?.(e);
   const body = form.body = { x: 0, z: 0, r: 1.7 };
@@ -311,13 +378,13 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   }
   form.enter = (where = null) => {
     if (where) { at0.x = where.x; at0.z = where.z; heading.set(where.yaw ?? heading.yaw); }
-    move = 'enter'; keys = ENTER.keys; hits = ENTER.hits; hitDone = []; leap = null; spinSpan = null;
+    move = 'enter'; keys = ENTER.keys; hits = ENTER.hits; hitDone = []; leap = null; spinSpan = null; keyWas = null; push = null; unwind();
     form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant'; gaitOn = false; walkW = 0; clasp = 0;
     plantAll();
   };
   form.attack = (name = 'blow') => {
     if (form.state !== 'idle' || !MOVES[name]) return false;
-    move = name; keys = MOVES[name].keys; hits = MOVES[name].hits; hitDone = hits.map(() => false); leap = null; spinSpan = null; trailT = 0;
+    move = name; keys = MOVES[name].keys; hits = MOVES[name].hits; hitDone = hits.map(() => false); leap = null; spinSpan = null; trailT = 0; keyWas = null; push = null; unwind();
     form.state = 'attack'; form.time = 0; form.move = name; speed = 0; walking = false;
     return true;
   };
@@ -434,8 +501,8 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   }
 
   // ---- a foot sent from where it stands to (tx, tz), turned to tyaw, in dur s, lifted h at the most
-  function sendFoot(f, tx, tz, tyaw, dur, h) {
-    f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; f.tx = tx; f.tz = tz; f.tyaw = tyaw; f.dur = dur; f.h = h; f.t = 0;
+  function sendFoot(f, tx, tz, tyaw, dur, h, pow = null) {
+    f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; f.tx = tx; f.tz = tz; f.tyaw = tyaw; f.dur = dur; f.h = h; f.t = 0; f.pow = pow;
   }
   // ---- its feet. In the air: tucked under it (pose). Turned on the spot (the sweep): each about its middle. Otherwise a
   // foot in the air goes on to where it was sent and comes down heavily; walking, the feet go one after the other in time
@@ -459,11 +526,12 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       if (f.t >= 1) {
         f.t = -1; f.x = f.tx; f.z = f.tz; f.yaw = f.tyaw;
         // (its weight comes down on it: its body dips, its chest after it, and it rolls a little over that foot)
-        const k = gaitOn ? 1 : 0.6;
+        const k = f.pow ?? (gaitOn ? 1 : 0.6);
         ch.ry.u -= 0.75 * k; ch.cp.u += 0.3 * k; ch.rroll.u -= 0.25 * f.side * k;
         emit({ type: 'step', at: new THREE.Vector3(f.x, heightAt(f.x, f.z), f.z), power: 0.35 * k });
       }
     }
+    if (feetMode === 'hold') return;
     if (gaitOn) {
       const stride = (f, dur) => {
         const sp = Math.hypot(vx, vz), ux = vx / (sp || 1), uz = vz / (sp || 1), ahead = AHEAD * STRIDE * clamp(sp / WALK, 0.35, 1);
@@ -528,10 +596,30 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     }
     const fx = Math.sin(heading.yaw), fz = Math.cos(heading.yaw);
     vx += fx * speed; vz += fz * speed;
-    if (key && key.advance) {
-      // (pushed hardest at the start of the key, and none at its end: advance metres over it in all)
-      const span = Math.max(0.05, keyEnd(keys, key.at) - key.at), e = form.time - key.at;
-      if (e < span) { const s = 2 * key.advance / span * (1 - e / span); vx += fx * s; vz += fz * s; }
+    // a key begun: its push forward, its step, an arm brought back a whole turn
+    let stepNow = null;
+    if (key !== keyWas) {
+      keyWas = key;
+      if (key && key.advance) {
+        const a = key.advance, d = typeof a === 'number' ? a : clamp(dist - a.to, a.min ?? 0, a.max ?? 1);
+        push = { t0: key.at, span: Math.max(0.05, key.over ?? keyEnd(keys, key.at) - key.at), d, eased: key.over !== undefined };
+      }
+      if (key && key.step) stepNow = key.step;
+      if (key && key.unwind) unwind();
+    }
+    if (push) {
+      const e = (form.time - push.t0) / push.span;
+      if (!keys || e >= 1) push = null;
+      else {
+        // (pushed hardest at its start, and none at its end; eased: gathering, then spent: d metres in all, either way)
+        const sp = push.d / push.span * (push.eased ? Math.PI / 2 * Math.sin(Math.PI * e) : 2 * (1 - e));
+        vx += fx * sp; vz += fz * sp;
+      }
+    }
+    if (stepNow) {
+      const f = feet[stepNow.foot], ahead = (push ? push.d : 0) + (stepNow.lead ?? 0.3);
+      place(home, FOOT[f.i][0], 0, FOOT[f.i][1] + ahead, at0.x, at0.z, heading.yaw);
+      sendFoot(f, home[0], home[2], heading.yaw, stepNow.dur ?? 0.3, stepNow.lift ?? 0.3, stepNow.power ?? 0.8);
     }
     // its leap: it lands where she stood as it jumped (short of her, so its clasped fists come down on her)
     if (key && key.leap && !leap) {
@@ -616,18 +704,19 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       target.hp = clamp(Math.atan2(-ly, Math.hypot(lx, lz)), -0.6, 0.65);
     }
     if (tremble) for (const kk of ['aP', 'bP', 'bE', 'cp']) target[kk] += Math.sin(clock * 61 + kk.length * 1.7) * 0.025;
+    const ease = key && !key.release ? key.ease : null;               // (one arm's pull apart from the other's: the arm that only follows)
     for (const kk in ch) {
       const s = ch[kk];
       s.to = target[kk] ?? BASE[kk];
       s.z = z;
-      s.k = pull ? (pull[CH[kk]] ?? 1) : 1;
+      s.k = (pull ? (pull[CH[kk]] ?? 1) : 1) * (ease && ARM[kk] ? ease[ARM[kk]] ?? 1 : 1);
     }
     const n = Math.max(1, Math.ceil(dt / SUB)), h = dt / n;
     for (let i = 0; i < n; i++) for (const kk in ch) ch[kk].step(h);
     stepFeet(dt, vx, vz, dyaw, gaitWas);
     form.reach = 0; form.slide = 0;
     pose();
-    form.grip = key && key.pull && key.pull.arm > 2 ? 1.7 : 1;
+    form.grip = key ? key.grip ?? (key.pull && key.pull.arm > 2 ? 1.7 : 1) : 1;
     form.puff = 0.05 * Math.sin(TAU * 0.27 * clock) + (glare ? 0.07 * smooth(0.45, 0.9, form.time) : 0) + (move === 'blow' && form.time < 0.62 ? 0.06 * smooth(0, 0.5, form.time) : 0);
     // ---- its blows land
     const gyF = a => heightAt(a[0], a[2]);
@@ -638,7 +727,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
         trailT -= dt;
         if (trailT <= 0) {
           trailT = 0.045;
-          const near = [fist('a'), fist('b')], dust = near.filter(p => p[1] - gyF(p) < 1.3);
+          const near = hd.arm ? [fist(hd.arm)] : [fist('a'), fist('b')], dust = near.filter(p => p[1] - gyF(p) < 1.3);
           emit({ type: 'trail', at: new THREE.Vector3(near[0][0], 0, near[0][2]), near, dust, radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
         }
         return;
