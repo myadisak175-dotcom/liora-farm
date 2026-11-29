@@ -83,6 +83,8 @@ const HEAD = 0.3;             // m round her the roof is looked for (the lowest 
 const UP = 0.6;               // m: a floor this much over her feet is still hers (a step, a slope's next column)
 const UNDER = 1.5;            // m of air she needs over a face's top to come up onto it (several floors: else a wall)
 const UNDER_FEET = 0.3;       // m: a span whose roof is this far under her feet is not hers: at her height that column is rock (several floors)
+const LIP = 3.5;              // m: rock between two spans of a column no thicker than this, jutting into the open from a face, is a lip (several floors)
+const LIP_UNDER = 3.0;        // m of air a lip stands over at least (the face under it)
 // her camera's picture of the room (cameraReach)
 const CAM_H = 0.4;            // m between its slices
 const CAM_THIN = 3;           // columns (1.2 m): rock narrower than twice this is no wall to it
@@ -108,21 +110,82 @@ export function createCaveLevel(hall) {
   let here = L.spawn && typeof L.spawn.y === 'number' ? L.spawn.y : Infinity;
   const at = (y) => (y === undefined || y !== y ? here : (here = y));
   // the span of column k that counts at a height (its place in fl and ce; -1: rock all the way): the highest whose floor
-  // is no more than UP over it; under them all, the lowest
+  // is no more than UP over it; under them all, the lowest.
+  // A room of several floors (since 29 Nov 2026, the guardians' gate: "ปรับเรื่องการปีนกำแพงให้ด้วยนะคะ จะได้สำรวจง่ายๆ เหมือนโลก
+  // ข้างบน"; its gorge's walls could be climbed at one spot and not at the next): AT A HEIGHT A COLUMN IS AIR OR ROCK WITH A
+  // TOP. Where that height is in its rock (over a span whose roof is under it), what counts is the top of that rock: the
+  // next span up, or rock to the top (-1). A crevice (a span with less than ROOM of air, not marked a wall) is never a top;
+  // and one up in a face (a notch, a bubble: no floor of a span she could stand in beside it at its own height, the floor
+  // map's columns seeing it 0.4 m apart) is rock to her at every height. One at a floor's own height (a low roof's edge, a
+  // passage of water) is as it was: hers there, and no room to stand. (Until then the span under her was handed back for
+  // the first, and what asked was left to see that it was not hers: a face with air under a bulge of it then read as no
+  // face where she was over the bulge's foot; and a notch in a face was taken for its top, a top with no room: a wall)
+  const usable = new Uint8Array(N), notch = new Uint8Array(N);
+  for (let i = 0; i < N; i++) usable[i] = fl[i] === fl[i] && (ce[i] - fl[i] >= ROOM || M.paint[i * 4 + 3] >= 200) ? 1 : 0;
+  if (K > 1) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    for (let q = i * nz + j; q < N && fl[q] === fl[q]; q += n) {
+      if (usable[q] || (M.water && M.water[q] !== NONE)) continue;      // (water in it: a passage of water, as it was)
+      let by = 0;
+      for (let a = Math.max(0, i - 1); a <= Math.min(nx - 1, i + 1) && !by; a++) for (let b = Math.max(0, j - 1); b <= Math.min(nz - 1, j + 1) && !by; b++) {
+        for (let r = a * nz + b; r < N && fl[r] === fl[r]; r += n) if (usable[r] && Math.abs(fl[r] - fl[q]) <= UP) { by = 1; break; }
+      }
+      notch[q] = by ? 0 : 1;
+    }
+  }
+  const topFrom = (q) => { for (; q < N; q += n) { if (fl[q] !== fl[q]) return -1; if (usable[q]) return q; } return -1; };
   const spanAt = K === 1
     ? (k) => (fl[k] === fl[k] ? k : -1)
     : (k, y) => {
-      if (fl[k] !== fl[k]) return -1;
-      let q = k;
-      for (let i = k + n; i < N; i += n) { if (!(fl[i] <= y + UP)) break; q = i; }
+      let q = -1;
+      for (let i = k; i < N; i += n) { if (fl[i] !== fl[i]) break; if (notch[i]) continue; if (!(fl[i] <= y + UP)) break; q = i; }
+      if (q < 0) return topFrom(k);                                     // (all over her: the lowest is the top of the rock she faces)
+      if (ce[q] < y - UNDER_FEET) return topFrom(q + n);                // (in its rock: the next span up is its top)
       return q;
     };
+  // ... and the water's, which does not mind what she may stand in: a stream in a passage too low for her
+  const waterSpan = K === 1 ? spanAt : (k, y) => {
+    if (fl[k] !== fl[k]) return -1;
+    let q = k;
+    for (let i = k + n; i < N; i += n) { if (!(fl[i] <= y + UP)) break; q = i; }
+    return q;
+  };
+  // A LIP (several floors; the same night): rock between two spans of a column no thicker than LIP, over a span of LIP_UNDER
+  // or more, with open air beside it over its whole height within a column, and rock beside the span under it within a
+  // column: a bulge of a face. The floor map's columns, 0.4 m apart, see air under such a bulge and air over it, and the
+  // gorge's walls are full of them (1.3 to 3.3 m of rock, a column out from the face): read as a roof, each made the face
+  // under it a wall. To the rules that make a face under a roof a wall (below), a lip is no roof: the roof over the span
+  // under it is the one over the span above it (roofOf). Her head still stops under it in the air (ceilAt reads the rock as
+  // it is), and so does her camera. A bridge's deck and an arch are thicker, or have no rock beside the span under them; the
+  // floor over a tunnel has no open air beside it; a low bridge has too little under it: roofs, as before
+  const roofOf = ce.slice();
+  if (K > 1) {
+    const covers = (c, lo, hi) => { for (let q = c; q < N; q += n) { const f = fl[q]; if (f !== f) return false; if (usable[q] && f <= lo && ce[q] >= hi) return true; } return false; };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const k = i * nz + j, own = [];
+      for (let q = k; q < N && fl[q] === fl[q]; q += n) if (usable[q]) own.push(q);
+      for (let s = own.length - 2; s >= 0; s--) {                       // (from the top down: a lip over a lip)
+        const q = own[s], u = own[s + 1], lo = ce[q], hi = fl[u], mid = (fl[q] + Math.min(ce[q], fl[q] + ROOM)) / 2;
+        if (!(hi - lo <= LIP) || ce[q] - fl[q] < LIP_UNDER) continue;
+        let open = false, rock = false;
+        for (let a = Math.max(0, i - 1); a <= Math.min(nx - 1, i + 1); a++) for (let b = Math.max(0, j - 1); b <= Math.min(nz - 1, j + 1); b++) {
+          if (a === i && b === j) continue;
+          const c = a * nz + b;
+          if (!open && covers(c, lo, hi)) open = true;
+          if (!rock && !covers(c, mid, mid)) rock = true;
+        }
+        if (open && rock) roofOf[q] = roofOf[u];
+      }
+    }
+  }
   // a face this near the rock (two columns: 0.9 m) leads into it: no face of hers, a wall (a boulder's skirt, a wall's foot).
   // A room of several floors (since 29 Nov 2026, the guardians' gate: a bridge's piers under its arches, its parapets): rock
   // is also a column whose air at this height is all under it (the span found there has its roof below this floor: a
   // parapet on a bridge's deck, over the air under the bridge), and one whose top stands over this span's own roof (a pier
   // under its arch, an arch's root on the floor: a face under an overhang, with no way on up it. Taken for a face she
-  // took hold of it and hung there: the green hall's first arch, 29 Nov 2026)
+  // took hold of it and hung there: the green hall's first arch, 29 Nov 2026). Not, in a room of several floors, a column
+  // whose air there is only too low to stand in (a hollow at a wall's foot, from the rock's folds: since 29 Nov 2026 a face
+  // she takes hold of is one she can climb to a top, player-moves.js, so a hollow beside it need not make it a wall; with
+  // these, half the gorge's walls at the guardians' gate were walls)
   const near = new Uint8Array(N);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     for (let q = i * nz + j; q < N; q += n) {
@@ -130,7 +193,7 @@ export function createCaveLevel(hall) {
       let by = 0;
       for (let a = Math.max(0, i - 2); a <= Math.min(nx - 1, i + 2) && !by; a++) for (let b = Math.max(0, j - 2); b <= Math.min(nz - 1, j + 2); b++) {
         const r = spanAt(a * nz + b, fl[q]);
-        if (r < 0 || !ok[r] || (K > 1 && (ce[r] < fl[q] - UNDER_FEET || fl[r] > ce[q] - UNDER))) { by = 1; break; }
+        if (r < 0 || (!ok[r] && (K === 1 || M.paint[r * 4 + 3] >= 200)) || (K > 1 && ce[r] < fl[q] - UNDER_FEET)) { by = 1; break; }
       }
       near[q] = by;
     }
@@ -147,11 +210,11 @@ export function createCaveLevel(hall) {
   // is in the rock too: a parapet's column on a bridge, the air under the bridge beneath it. Counted, the floor beside it
   // read as a drop through the stone, and she slid at it and hung on)
   const mine = K === 1 ? (q) => q >= 0 : (q, y) => q >= 0 && !(ce[q] < y - UNDER_FEET);
-  const floorOnly = (x, z, y, none) => {
+  const floorOnly = (x, z, y, none, pick = spanAt) => {
     const fx = (x - x0) / cell, fz = (z - z0) / cell, i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return none;
     const u = fx - i, v = fz - j, k = i * nz + j;
-    const a = spanAt(k, y), b = spanAt(k + nz, y), c = spanAt(k + 1, y), d = spanAt(k + nz + 1, y);
+    const a = pick(k, y), b = pick(k + nz, y), c = pick(k + 1, y), d = pick(k + nz + 1, y);
     let s = 0, w = 0, q;
     if (mine(a, y)) { q = (1 - u) * (1 - v); s += fl[a] * q; w += q; }
     if (mine(b, y)) { q = u * (1 - v); s += fl[b] * q; w += q; }
@@ -194,7 +257,7 @@ export function createCaveLevel(hall) {
     const fx = (x - x0) / cell, fz = (z - z0) / cell, i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return NaN;
     const u = fx - i, v = fz - j, k = i * nz + j;
-    const a = spanAt(k, y), b = spanAt(k + nz, y), c = spanAt(k + 1, y), d = spanAt(k + nz + 1, y);
+    const a = waterSpan(k, y), b = waterSpan(k + nz, y), c = waterSpan(k + 1, y), d = waterSpan(k + nz + 1, y);
     let s = 0, w = 0, q;
     if (a >= 0 && wl[a] === wl[a]) { q = (1 - u) * (1 - v); s += wl[a] * q; w += q; }
     if (b >= 0 && wl[b] === wl[b]) { q = u * (1 - v); s += wl[b] * q; w += q; }
@@ -203,7 +266,7 @@ export function createCaveLevel(hall) {
     return w > 1e-6 ? s / w : NaN;
   };
   // a pool is on one floor: on a floor over it or under it there is no water
-  const depthAt = wl ? (x, z, y) => { const w = waterAt(x, z, y); return w === w ? Math.max(0, w - floorOnly(x, z, y, w)) : 0; } : (x, z, y) => {
+  const depthAt = wl ? (x, z, y) => { const w = waterAt(x, z, y); return w === w ? Math.max(0, w - floorOnly(x, z, y, w, waterSpan)) : 0; } : (x, z, y) => {
     for (let i = 0; i < pools.length; i++) {
       const p = pools[i], dx = x - p.x, dz = z - p.z;
       if (dx * dx + dz * dz > p.r2) continue;
@@ -219,11 +282,28 @@ export function createCaveLevel(hall) {
     const k = i * nz + j;
     const a = spanAt(k, y), b = spanAt(k + nz, y), c = spanAt(k + 1, y), d = spanAt(k + nz + 1, y);
     if (a < 0 || b < 0 || c < 0 || d < 0 || !ok[a] || !ok[b] || !ok[c] || !ok[d]) return 'wall';
-    // (several floors) the highest of the four floors under the lowest of the four roofs with no room to come up: the
-    // top of rock she cannot come up onto from here (a tunnel's end, the floor above it over the rock)
-    if (K > 1 && Math.max(fl[a], fl[b], fl[c], fl[d]) > Math.min(ce[a], ce[b], ce[c], ce[d]) - UNDER) return 'wall';
+    // (several floors) the highest of the four floors under the roof over her with no room to come up: the top of rock she
+    // cannot come up onto from here (a tunnel's end, the floor above it over the rock). The roof over her: the highest of
+    // those over the columns round her that are air at her height (since 29 Nov 2026: the lowest of the four, until a
+    // hollow in a face beside her, its own roof low, made a wall of a face she was climbing in the open; at a tunnel's end,
+    // under an arch, all of those round her are roofed as low). None of them air at her height: she is in the rock
+    let openOver = Infinity;
+    if (K > 1) {
+      // (and of the twelve round those four: on a face she is at the rock, and the air she is in may begin a column out)
+      let open = -Infinity;
+      for (let a2 = Math.max(0, i - 1); a2 <= Math.min(nx - 1, i + 2); a2++) for (let b2 = Math.max(0, j - 1); b2 <= Math.min(nz - 1, j + 2); b2++) {
+        const q = spanAt(a2 * nz + b2, y);
+        if (q >= 0 && fl[q] <= y + UP && roofOf[q] > open) open = roofOf[q];
+      }
+      if (Math.max(fl[a], fl[b], fl[c], fl[d]) > open - UNDER) return 'wall';
+      openOver = open;
+    }
     if (depthAt(x, z, y) >= SWIM) return 'water';
     if (slopeAt(x, z, y) < CLIFF) return 'ground';
+    if (K > 1) {                                                        // (a hollow in a face beside her, roofed low: not hers)
+      const mine = (q) => near[q] && !(fl[q] <= y + UP && roofOf[q] < openOver - UNDER);
+      return mine(a) || mine(b) || mine(c) || mine(d) ? 'wall' : 'cliff';
+    }
     return near[a] || near[b] || near[c] || near[d] ? 'wall' : 'cliff';
   };
   const footing = (x, z, y) => footingAt(x, z, at(y));

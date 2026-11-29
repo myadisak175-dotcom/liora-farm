@@ -132,6 +132,7 @@ const CLIMB0 = 1.4;                           // m/s over the rock (1.7 at 1.75 
 const GRAB_WAIT = 0.12, GRAB_SHY = 0.5;       // s she pushes at a face before she takes hold; s after letting go before she will again
 const LEAP = 2.5, LEAP_T = 0.3, LEAP_COOL = 0.55;      // a jump on the rock: this many times her climbing pace for LEAP_T s; again after LEAP_COOL s
 const REACH0 = 1.6;                           // m over the rock from her feet to her hands (2.0 at 1.75 m): a top that near, she vaults over
+const FACE_FIT = 0.8, FACE_STUCK = 0.5, FACE_SHY = 1.6, SIDE_DEAD = 0.5;      // a cave's face (level.ceilAt): m in or out from her a climb finds the rock at her height; s she pushes up with nowhere to go before she lets go; s before she takes hold again; how much of the stick along the rock counts for nothing
 const VAULT_T = 0.62, VAULT_FROM = 0.08;      // over a top where her clips lack climb_top (the library's ClimbUp_1m): how long it takes (s), and how far into the clip it starts (s)
 const WALL_HH = 0.44, SPAN_HH = 1.80;         // the climbing clip's wall, in front of her root, and how far up it her hands reach from her root, in hips heights (tools/make-climb-anim.py)
 const HURDLE_WAIT = 0.1;                      // s she walks at a low thing before she goes over it (running: at once)
@@ -185,7 +186,7 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
   let lifting = false, circled = false, caught = false;      // (heard: a jump's feet still to leave the ground; a circle open under her last frame; the circle that catches a long fall, open)
   let edgeT = 0, edgeGrace = 0;               // how long she has pushed at a tall cliff's brink
   let shy = 0;                                // s after a slide that got her nowhere: edges are walls for a moment
-  let grabPush = false, faceAhead = false, grabT = 0, grabShy = 0, lipT = 0;      // pushing at a face this frame; for how long; s before she will take hold again
+  let grabPush = false, faceAhead = false, grabT = 0, grabShy = 0, lipT = 0, faceStuck = 0;      // pushing at a face this frame; for how long; s before she will take hold again
   let onRock = false, climbT = 0, leapT = 0, leapCool = 0, climbRate = 0;      // climbing: her feet have left the ground; for how long; a leap; the clip's rate
   const reachFrom = new THREE.Vector3();        // taking hold in the air: where she was, from where she is put on the rock (shown easing over)
   let climbW = 0, tilt = 0, nX = 0, nY = 1, nZ = 0, standOff = 0;      // how far she is laid against the rock (0..1), by what angle, the way out of the face, and how far the rock's bulges hold her off it (m)
@@ -319,8 +320,9 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
   // Is she going square at the edge she stands by (within 60 degrees of straight off it), not along it? The edge faces the
   // ground round her that she may not stand on
   function squareOn(dx, dz) {
-    let nx = 0, nz = 0;
-    for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI, sx = Math.sin(a), sz = Math.cos(a); if (footing(pos.x + sx * 0.4, pos.z + sz * 0.4) !== 'ground') { nx += sx; nz += sz; } }
+    let nx = 0, nz = 0, all = 0;
+    for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI, sx = Math.sin(a), sz = Math.cos(a); if (footing(pos.x + sx * 0.4, pos.z + sz * 0.4) !== 'ground') { nx += sx; nz += sz; all++; } }
+    if (all >= 15 && level.ceilAt) return true;                                // (a cave's stone with a top hardly bigger than her feet: every way is off it)
     const nl = Math.hypot(nx, nz);
     return nl > 1e-6 && (dx * nx + dz * nz) / nl >= 0.5;
   }
@@ -491,6 +493,81 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
     climbTopAt(ctPlan, vaultT, ctAt);
     pos.set(ctAt.x, ctAt.y, ctAt.z);
   }
+  // A CAVE'S FACE (a level with ceilAt: the caves' rooms; the hill village has none, and nothing of this is done there.
+  // Since 29 Nov 2026, the guardians' gate: "ปรับเรื่องการปีนกำแพงให้ด้วยนะคะ จะได้สำรวจง่ายๆ เหมือนโลกข้างบน"). A cave's floor map
+  // is columns 0.4 m apart, so its faces are steps between them, and a bulge of a face may stand out over her. Taken as
+  // the hill village's land, with each step over the ground as long as the rock's slope lets it be, she crept at a face's
+  // foot for seconds before she rose (the rock's slope is measured 0.35 m either way of her, and there it is the whole
+  // step: her steps were a few millimetres), and a bulge over her stopped her where she was. So on a cave's face she goes
+  // up or down by her climbing pace, along it by her pace, and is put where the rock is at that height: from (x, z), along
+  // the rock's way (ux, uz: into it), the first point from FACE_FIT m out where the floor at height y comes up past y,
+  // FACE_FIT m in at most (out: x, z); the first from air into rock, so ground rising behind her (a hillside) is passed
+  // over. 1: found; 0: no rock over that height in reach (the face's top is under it); -1: rock all the way, even
+  // FACE_FIT m out (a bulge too far over her)
+  function faceAt(x, z, ux, uz, y, out) {
+    const h = (t) => level.standAt(x + ux * t, z + uz * t, y) - y;
+    let air = NaN;                                                       // (the last point out there with air at that height)
+    for (let t = -FACE_FIT; t <= FACE_FIT + 1e-6; t += 0.1) {
+      if (!(h(t) > 0)) { air = t; continue; }
+      if (air !== air) continue;                                         // (ground over that height behind her: a hillside, not this face)
+      let lo = air, hi = t;
+      for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (h(m) > 0) hi = m; else lo = m; }
+      out.x = x + ux * lo; out.z = z + uz * lo;
+      return 1;
+    }
+    return air === air ? 0 : -1;
+  }
+  // the way the rock rises at (x, z) at height y (face.at, asked at a height not hers)
+  const upAt = { ux: 0, uz: 1, slope: 0 };
+  function riseAt(x, z, y) {
+    const E = 0.35, s = (a, b) => level.standAt(a, b, y);
+    const gx = (s(x + E, z) - s(x - E, z)) / (2 * E), gz = (s(x, z + E) - s(x, z - E)) / (2 * E), g = Math.hypot(gx, gz);
+    upAt.slope = g; if (g > 1e-5) { upAt.ux = gx / g; upAt.uz = gz / g; }
+    return upAt;
+  }
+  // A cave's face she may take hold of from the ground: one she can climb from here to a top she can stand on, straight
+  // up it (its top in her reach at once; or, 0.15 m at a time, onto the rock at each height, as she would, to where no
+  // rock stands over her and ground lies just in from the face). A face that goes nowhere (a bulge too far over her, into
+  // a roof, a notch) is a wall to her: she does not take hold, climb half way and have to let go. A face down from her
+  // feet (a brink with nothing below to hop down to) the same, down it, 0.15 m at a time, to a floor she steps off onto
+  // (a bulge below the brink, the rock going in under it: she stays at the brink, and may jump)
+  let simY = 0;
+  const simFace = createFace((x, z) => level.standAt(x, z, simY), (x, z) => level.footing(x, z, simY)), simTop = { x: 0, z: 0 };
+  function caveClimbable(k, want) {
+    if (!level.ceilAt) return true;
+    if (face.top(pos.x, pos.z, REACH0 * k, spot) >= 0) return true;
+    if (level.standAt(pos.x + Math.sin(want) * 0.6, pos.z + Math.cos(want) * 0.6, pos.y) < pos.y - 0.3) {      // (down)
+      let x = pos.x, z = pos.z, y = pos.y;
+      for (let i = 0; i < 320; i++) {
+        const at = riseAt(x, z, y), ux = at.ux, uz = at.uz, y1 = y - 0.15;
+        for (let out = 0.3; out > 0.05; out -= 0.1) {                      // (its foot, as she would step off it: climbStep)
+          const ox = x - ux * out, oz = z - uz * out, foot = level.standAt(ox, oz, y);
+          if (y1 <= foot + 0.06 && level.footing(ox, oz, foot) === 'ground') return true;
+        }
+        if (faceAt(x, z, ux, uz, y1, tmp) !== 1) return false;
+        const f = level.footing(tmp.x, tmp.z, y1);
+        if (f === 'water' || (f === 'ground' && i > 0)) return true;
+        if (f !== 'cliff' && f !== 'ground') return false;
+        x = tmp.x; z = tmp.z; y = y1;
+      }
+      return false;
+    }
+    // first onto the face she pushes at, along her way (where she stands the ground may rise some other way)
+    let x = pos.x, z = pos.z, y = pos.y + 0.15;
+    if (faceAt(x, z, Math.sin(want), Math.cos(want), y, tmp) !== 1) return false;
+    x = tmp.x; z = tmp.z;
+    for (let i = 0; i < 320; i++) {                                     // (48 m at most)
+      simY = y;
+      if (i % 4 === 3 && simFace.top(x, z, REACH0 * k, simTop) >= 0) return true;      // (its top in her reach, as she would go over it)
+      const at = riseAt(x, z, y), ux = at.ux, uz = at.uz, y1 = y + 0.15;
+      const got = faceAt(x, z, ux, uz, y1, tmp);
+      if (got !== 1) return got === 0 && simFace.top(x, z, REACH0 * k, simTop) >= 0;
+      const f = level.footing(tmp.x, tmp.z, y1);
+      if (f !== 'cliff' && f !== 'ground') return false;
+      x = tmp.x; z = tmp.z; y = y1;
+    }
+    return false;
+  }
   // climbing, she kicks off the rock (ux, uz: into it, over the ground) into a flight. false: her clips have no kick
   function kickOff(k, ux, uz) {
     me.heading = heading;
@@ -522,7 +599,50 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
     if (up > 0.3 && face.top(pos.x, pos.z, REACH0 * k, spot) >= 0) { startVault(k, dt); return; }
     const v = CLIMB * (leapT > 0 ? LEAP : 1);
     let moved = 0;
-    if (up !== 0 || side !== 0) {
+    if (level.ceilAt && (up !== 0 || side !== 0)) {
+      // a cave's face (faceAt, above): up or down by the step, along by the step, and onto the rock at that height; at
+      // its foot, off onto the floor. Where the step as the stick has it meets what she cannot be on (a wall beside her:
+      // a pillar's, a stair's), the step up alone, then the step along alone. Pushed up with nowhere to go, she holds on
+      // a moment, then lets go
+      // (a cave's walls turn this way and that in their folds, so a stick held at the rock reads a little along it at
+      // every fold, and over a few metres she drifts along the wall into what stops her: the stick's along, under half,
+      // counts for nothing here; more than that, for what it is over half)
+      side = Math.abs(side) < SIDE_DEAD ? 0 : Math.sign(side) * (Math.abs(side) - SIDE_DEAD) / (1 - SIDE_DEAD);
+      // (down at its foot: off onto the floor, out from the rock; at a narrow foot, between it and the next face, nearer)
+      if (up < 0) for (let out = 0.3; out > 0.05; out -= 0.1) {
+        const ox = pos.x - ux * out, oz = pos.z - uz * out, foot = level.standAt(ox, oz, pos.y);
+        if (pos.y + up * v * dt > foot + 0.06 || level.footing(ox, oz, foot) !== 'ground') continue;
+        reachFrom.set(reachFrom.x + pos.x - ox, 0, reachFrom.z + pos.z - oz);
+        pos.set(ox, foot, oz); mode = 'ground'; speed = 0; faceStuck = 0; return;
+      }
+      let done = false;
+      for (let pass = 0; pass < 3 && !done; pass++) {
+        const u = pass === 2 ? 0 : up, s = pass === 1 ? 0 : side;
+        if (pass > 0 && (up === 0 || side === 0)) continue;                     // (the stick straight up, down or along: nothing else to try)
+        const dy = u * v * dt, y1 = pos.y + dy;
+        if (faceAt(pos.x - uz * s * v * dt, pos.z + ux * s * v * dt, ux, uz, y1, tmp) <= 0) continue;
+        solids(tmp, k);
+        const f = level.footing(tmp.x, tmp.z, y1);
+        if (f !== 'cliff' && f !== 'ground' && f !== 'water') continue;
+        const across = Math.hypot(tmp.x - pos.x, tmp.z - pos.z);
+        done = true; moved = Math.hypot(across, dy);
+        if (across > 0.12) reachFrom.set(reachFrom.x + pos.x - tmp.x, 0, reachFrom.z + pos.z - tmp.z);      // (put onto the rock: her body follows)
+        pos.x = tmp.x; pos.z = tmp.z; pos.y = y1;
+        if (f === 'cliff') onRock = true;
+        else if (f === 'water') { swimIn(k, false); return; }
+        else if (onRock && dy <= 0) { pos.y = standAt(pos.x, pos.z); mode = 'ground'; speed = 0; faceStuck = 0; return; }
+      }
+      faceStuck = Math.abs(up) > 0.3 && moved < 0.2 * v * dt ? faceStuck + dt : 0;      // (pushed up or down, and gone nowhere)
+      if (faceStuck > FACE_STUCK) {
+        // (the face goes no further, up or down: she lets go, a hand's breadth out from the rock, and drops to its foot;
+        // she will not take hold again on the way down)
+        faceStuck = 0; grabShy = FACE_SHY;
+        const ox = pos.x - ux * 0.35, oz = pos.z - uz * 0.35;
+        if (level.footing(ox, oz, pos.y) !== 'wall') { reachFrom.set(reachFrom.x + pos.x - ox, 0, reachFrom.z + pos.z - oz); pos.x = ox; pos.z = oz; }
+        leave(0, k, false);
+        return;
+      }
+    } else if (up !== 0 || side !== 0) {
       face.step(pos.x, pos.z, up, side, v * dt, tmp);
       solids(tmp, k);
       const f = footing(tmp.x, tmp.z);
@@ -535,7 +655,7 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
       }
     }
     if (!onRock && climbT > 0.6) { mode = 'ground'; return; }                 // (she never got onto the rock)
-    pos.y += (standAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 16);
+    if (!level.ceilAt) pos.y += (standAt(pos.x, pos.z) - pos.y) * Math.min(1, dt * 16);      // (a cave's face: put at her height above)
     went = moved / dt; speed = 0;
     climbRate = moved > 1e-5 ? (up < -0.3 ? -1 : 1) * Math.min(1.7, Math.max(0.5, v * Math.hypot(up, side) / (character.speeds.climb || 1))) : 0;
     heading += wrap(Math.atan2(ux, uz) - heading) * Math.min(1, dt * 9);
@@ -902,6 +1022,7 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
     // pushing at a face (or stopped by one, at whatever angle): after a moment she takes hold of it
     if (faceAhead && pushing && went < 0.35 * WALK) grabPush = true;
     grabT = grabPush && mode === 'ground' ? grabT + dt : 0;
+    if (grabT >= GRAB_WAIT && !caveClimbable(k, want)) { grabT = 0; grabShy = GRAB_SHY; }      // (a cave's face that goes nowhere: a wall to her, asked again in a moment)
     if (grabT >= GRAB_WAIT) { grab(k, dt); return; }
     if (mode === 'air' && footing && pushing && grabShy <= 0 && air.upside < 0.3 && grabInAir(k, want, dt)) return;      // in the air, at once
     // her legs go at the pace she really goes: along a cliff's edge or round a trunk she goes slower than she means to
@@ -959,7 +1080,8 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
       if (deep) swimIn(k, true);
       else if (f === 'ground') touchDown(k, depth, true);
       else if (peakY - pos.y > (FAR0 + 6) * k) rescue(true);                  // a face that ran on into a far deeper one: not down there
-      else if (stuckT > 0.2 && f === 'cliff') grab();                         // nowhere to slide on to (the map's end below her): she holds on to the rock
+      else if (stuckT > 0.2 && f === 'cliff' && !level.ceilAt) grab();        // nowhere to slide on to (the map's end below her): she holds on to the rock
+      // (a cave's: its faces are steps between columns, and a slide stops on them; put on the ground beside, as below)
       else if (stuckT > 0.35 || slideT > 8) rescue();
     } else {
       const dy = ground - pos.y;
