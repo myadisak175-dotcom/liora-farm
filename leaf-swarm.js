@@ -1,0 +1,537 @@
+/* ==========================================================================
+   leaf-swarm.js  —  the leaf swarm boss: thousands of leaves that hold together round a seed of light and take one
+   shape after another (leaf-swarm-forms.js: a giant, a serpent, a whirlwind). One job: the leaves themselves: where
+   each is, how it flies from one shape to the next, and how it is drawn. One draw for all the leaves.
+
+     createLeafSwarm({ count, seed, form, palette, heightAt }) -> swarm
+       swarm.object                   add it to the scene (the leaves, its eyes, its heart, its shadows on the ground)
+       swarm.update(dt, look)         every frame; look (Vector3): her eyes (it turns after her, and strikes at her)
+       swarm.change(name)             breaks up and comes together as another form ('giant' | 'serpent' | 'storm'), where
+                                      it stood
+       swarm.attack(move) -> bool     one of the form's blows ('blow' | 'combo' | 'delay' | 'rush' | 'sweep'; false while
+                                      it is busy or changing)
+       swarm.form                     the form it has (or is becoming), swarm.state: 'formed' | 'changing'
+       swarm.place, swarm.body        where it stands in the world {x, z}; what she cannot walk through {x, z, r} (r 0: none)
+       swarm.beat                     what it is doing, in Thai, for the page
+       swarm.setPalette(name)         'green' (the game's leaf tones, some tipped red as the plant boss's skirt) | 'dry'
+       swarm.setSun(vec3)             the way toward the sun
+       swarm.onEvent(e)               set by whoever listens: its blows ({ type: 'hit' | 'bite' | 'swing' | 'trail' |
+                                      'volley', at, near, dust, radius, hurt, power, move }; ring: s a ring of blades takes
+                                      to run out to radius), its footfalls ('step'), { type: 'burst', at } as it breaks up
+       every frame also stylized-nature's update(dt): the leaves flutter on its time and wind
+
+   How it changes shape (about 1.2 s, quick, never a slow drift: the animation standard)
+     - 0 to 0.16 s: the shape draws in on its heart a little, its eyes go out (the breath before it)
+     - 0.16 s: it bursts: every leaf flung out from the heart and round it, the heart shows, bright
+     - the leaves whirl round in the air; then, from the lowest place of the new shape to the highest, each is caught by
+       its place (the pull comes on over 0.2 s, so it swings in on a curve, runs a little past and settles)
+     - the new shape is already moving as they arrive (it comes up as it is built), and its eyes open last
+   Struck by its own blow, the leaves nearest where it lands are knocked loose for a moment and come back. A form may hold
+   some leaves harder than the rest (a volley thrown, a sweeping arm: their grip).
+
+   Each leaf is lit as the body it is part of (the way out of the body there), hardly at all as the leaf itself: the
+   anime trees' way, so the mass reads as one soft shape and not as a thousand glints. A leaf is short, plump and round
+   at its tip, its tip lifted a little off the body; it takes one of the game's flat tones, as a crown's leaves do, its
+   root a tone deeper under the leaf that lies over it; no midrib, no strokes along it.
+   ========================================================================== */
+import * as THREE from 'three';
+import { mulberry32, uniforms as natureUniforms, NATURE_VCOMMON, NATURE_HAZEF } from './stylized-nature.js';
+import { createSwarmForm, SWARM_FORM_NAMES } from './leaf-swarm-forms.js';
+
+const TAU = Math.PI * 2;
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rgb = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+
+// the leaves' colours: five tones (deep -> lit), the tip's three and the band before it; how many leaves are tipped
+export const SWARM_PALETTES = {
+  green: { leaf: ['#2c4520', '#466533', '#728e3e', '#a6b822', '#dde43a'], tip: ['#9c3a34', '#d9553f', '#f2805a'], band: '#e2b23f', tipped: 0.1 },
+  dry: { leaf: ['#3e2a1a', '#6a4a2c', '#9a6d3a', '#c49456', '#e6c587'], tip: ['#6b3324', '#9a4a2e', '#c4703f'], band: '#d6a95a', tipped: 0.16 },
+};
+
+// the changing of shape: when it bursts, when the first and last leaf are caught, how long the catch takes
+const GATHER = 0.16, CATCH0 = 0.4, CATCH_SPAN = 0.48, CATCH = 0.2, CHANGE = CATCH0 + CATCH_SPAN + 0.06 + CATCH + 0.12;
+const HOLD = 24, DAMP = 0.6;                                        // a leaf held in its place: how fast it is pulled back, how much it runs past
+const HOLD_MAX = 80;                                                // (held no harder than this: its spring stays steady at 60 steps a second)
+
+// --------------------------------------------------------------------------
+// one leaf: short and plump with a round tip, cupped a little along its midrib (26 triangles: its outline has to be
+// round from as near as she fights it); the instance says where, which way, how big
+// --------------------------------------------------------------------------
+function bladeGeometry() {
+  const rows = [[0, 0.22], [0.06, 0.55], [0.2, 0.88], [0.42, 1.0], [0.64, 0.93], [0.82, 0.72], [0.94, 0.42], [1.0, 0]];        // along it, half its width there
+  const pos = [], uv = [], idx = [];
+  rows.forEach(([a, w], r) => {
+    if (r === rows.length - 1) { pos.push(0, a, 0); uv.push(0, a); return; }
+    for (const x of [-1, 0, 1]) { pos.push(x * w, a, 0); uv.push(x, a); }
+  });
+  for (let r = 0; r < rows.length - 2; r++) {
+    const o = r * 3, n = o + 3;
+    idx.push(o, o + 1, n, o + 1, n + 1, n, o + 1, o + 2, n + 1, o + 2, n + 2, n + 1);
+  }
+  const o = (rows.length - 2) * 3, tip = o + 3;
+  idx.push(o, o + 1, tip, o + 1, o + 2, tip);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+const VS = /* glsl */`
+${NATURE_VCOMMON}
+#define CUP 0.26                     // how far its edges are bent back from its midrib (of its half width)
+#define LIFT 0.2                     // how far its tip is lifted off the body (of its length)
+uniform float uStir;                 // every leaf trembling (a blow has just landed)
+attribute vec2 aUv;                  // across it -1..1, along it 0..1
+attribute vec4 iPos;                 // its foot; w: how deep in the body's shade 0..1
+attribute vec4 iDir;                 // the way it points; w: how loose it is (flying) 0..1
+attribute vec4 iSide;                // the way across it; w: how big the form wants it (1)
+attribute vec3 iVol;                 // the way out of the body there
+attribute vec4 iLeaf;                // its length, its half width (metres), its own dice 0..1, 1 if its tip is red
+varying vec3 vVol;
+varying vec2 vUv;
+varying vec4 vLeaf;
+varying float vAo;
+varying float vFly;
+void main() {
+  vec3 d = normalize(iDir.xyz);
+  vec3 s = normalize(iSide.xyz - d * dot(iSide.xyz, d) + vec3(1e-5, 0.0, 0.0));
+  vec3 n = cross(s, d);
+  float L = iLeaf.x * iSide.w, W = iLeaf.y * mix(1.0, iSide.w, 0.5), dice = iLeaf.z, fly = iDir.w;
+  float x = position.x, a = position.y, a2 = a * a;
+  float ph = dice * 6.2832;
+  // it droops a little (gravity across it), its tip lifts off the body (so the body's outline is tips, as a crown's is
+  // leaves), and it flutters: a little held, a lot loose
+  vec3 g = vec3(0.0, -1.0, 0.0) + d * d.y;
+  vec3 out3 = normalize(iVol + vec3(0.0, 1e-4, 0.0));
+  float fl = (0.035 + 0.025 * uWind) * (1.0 - fly) + 0.26 * fly + uStir * 0.16;
+  float wave = sin(uTime * (4.0 + dice * 3.5) + ph + a * 2.4);
+  float sway = cos(uTime * (3.1 + dice * 2.6) + ph * 1.3);
+  vec3 p = iPos.xyz + d * (a * L) + s * (x * W) - n * (abs(x) * W * CUP)
+         + (g * 0.12 + out3 * LIFT) * (1.0 - fly) * L * a2
+         + n * (wave * fl * L * a2) + s * (sway * fl * 0.5 * L * a2);
+  vVol = iVol;
+  vUv = aUv; vLeaf = iLeaf; vAo = iPos.w; vFly = fly;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  vHaze = hazeAt(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const FS = /* glsl */`
+${NATURE_HAZEF}
+uniform vec3 uSun;
+uniform vec3 uL0, uL1, uL2, uL3, uL4, uR0, uR1, uR2, uRB;
+varying vec3 vVol;
+varying vec2 vUv;
+varying vec4 vLeaf;
+varying float vAo;
+varying float vFly;
+float edge(float e, float v) { return smoothstep(e - 0.012, e + 0.012, v); }
+vec3 leafTone(float v) {
+  vec3 c = mix(uL0, uL1, edge(0.26, v));
+  c = mix(c, uL2, edge(0.43, v));
+  c = mix(c, uL3, edge(0.61, v));
+  return mix(c, uL4, edge(0.83, v));
+}
+void main() {
+  bool back = !gl_FrontFacing;
+  vec3 vol = normalize(vVol + vec3(0.0, 1e-4, 0.0));
+  // one tone to a leaf, as a crown's leaves have, lit as the body is there and not as the leaf itself lies; its root
+  // eased into the tone below where the round tip of the leaf over it shades it (soft, as the grass's blades are)
+  float lam = dot(vol, uSun) * 0.5 + 0.5, sky = vol.y * 0.5 + 0.5;
+  float u = vUv.x, s = vUv.y, dice = vLeaf.z;
+  float v = lam * 0.6 + sky * 0.16 - vAo * 0.3 + (dice - 0.5) * 0.09 + vFly * 0.07 + 0.03;
+  v = max(v, 0.3 + (dice - 0.5) * 0.05);                              // (deep in the shade a leaf still shows: only its root goes to the deepest tone)
+  if (back) v -= 0.1;
+  vec3 col = mix(leafTone(v - 0.17), leafTone(v), smoothstep(0.02, 0.62, s + u * u * 0.25));
+  if (vLeaf.w > 0.5) {
+    // (a blush on its round tip, eased in through gold)
+    float t = s - u * u * 0.1;
+    col = mix(col, uRB * (back ? 0.78 : 1.0), smoothstep(0.48, 0.7, t) * 0.75);
+    vec3 red = mix(uR0, uR1, edge(0.36, v));
+    red = mix(red, uR2, edge(0.62, v));
+    col = mix(col, red, smoothstep(0.64, 0.9, t));
+  }
+  gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
+}`;
+
+// its eyes: two slanted glowing slits, drawn over the leaves round them (pushed toward the eye a little)
+const EYE_VS = /* glsl */`
+attribute vec4 iEye;                 // where it is; w: how big
+attribute vec2 iLook;                // x: how open 0..1+, y: which side (+1 / -1)
+varying vec2 vQ;
+varying float vOpen;
+void main() {
+  vec4 c = viewMatrix * vec4(iEye.xyz, 1.0);
+  c.xyz += normalize(-c.xyz) * 0.5;                                  // (in front of the leaves that fringe it)
+  float tilt = 0.32 * iLook.y;
+  vec2 q = position.xy, r = vec2(q.x * cos(tilt) - q.y * sin(tilt), q.x * sin(tilt) + q.y * cos(tilt));
+  c.xy += r * iEye.w * 2.0;
+  vQ = q; vOpen = iLook.x;
+  gl_Position = projectionMatrix * c;
+}`;
+const EYE_FS = /* glsl */`
+uniform vec3 uEye0, uEye1, uEye2;
+varying vec2 vQ;
+varying float vOpen;
+void main() {
+  float open = clamp(vOpen, 0.0, 1.6);
+  // an almond, pointed at both ends, its lower lid curved up a little
+  float x = vQ.x / 0.4, hw = max(0.0, 1.0 - x * x) * 0.1 * open;
+  float y = vQ.y + 0.035 * (1.0 - x * x);
+  float d = abs(y) - hw;
+  float core = (1.0 - smoothstep(-0.008, 0.012, d)) * step(abs(x), 1.0) * step(0.05, open);
+  float hot = 1.0 - smoothstep(0.0, 0.55, abs(x));
+  float glow = exp(-length(vQ * vec2(1.0, 2.4)) * 7.0) * min(open, 1.2);
+  vec3 col = uEye0 * glow * 0.8 + mix(uEye1, uEye2, hot * (1.0 - smoothstep(0.0, hw + 0.001, abs(y)))) * core;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// its heart: a seed of light, bright when the leaves are away from it
+const CORE_VS = /* glsl */`
+uniform vec4 uCore;                  // where; w: how big
+varying vec2 vQ;
+void main() {
+  vec4 c = viewMatrix * vec4(uCore.xyz, 1.0);
+  c.xy += position.xy * uCore.w;
+  vQ = position.xy;
+  gl_Position = projectionMatrix * c;
+}`;
+const CORE_FS = /* glsl */`
+uniform vec3 uC0, uC1;
+uniform float uShow;
+varying vec2 vQ;
+void main() {
+  float d = length(vQ);
+  float seed = 1.0 - smoothstep(0.1, 0.13, length(vQ * vec2(1.0, 0.78)));
+  float glow = exp(-d * 5.0) * 0.9 + exp(-d * 14.0) * 0.6;
+  vec3 col = uC0 * glow + uC1 * seed;
+  gl_FragColor = vec4(col * uShow, 1.0);
+}`;
+
+// soft shadows where it touches the ground
+const SHADOW_VS = /* glsl */`
+attribute vec4 iSpot;                // x, y, z on the ground; w: how wide
+attribute float iDark;
+varying vec2 vQ;
+varying float vDark;
+void main() {
+  vQ = position.xy;
+  vDark = iDark;
+  vec3 p = iSpot.xyz + vec3(position.x, 0.0, position.y) * iSpot.w;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+const SHADOW_FS = /* glsl */`
+varying vec2 vQ;
+varying float vDark;
+void main() {
+  float d = length(vQ);
+  float a = (1.0 - smoothstep(0.15, 1.0, d)) * vDark * 0.42;
+  gl_FragColor = vec4(0.11, 0.13, 0.06, a);
+}`;
+
+export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palette = 'green', heightAt = () => 0 } = {}) {
+  const N = count, rnd = mulberry32(seed * 977 + 3);
+  const forms = {};
+  const get = name => {
+    if (!forms[name]) {
+      const f = createSwarmForm(name, N, seed, { heightAt });
+      // (a blow on the ground knocks loose the leaves where it lands; any blow makes all of it tremble)
+      f.onEvent = e => { if (e.type === 'hit') swarm.onHit(e); else if (e.power && e.type !== 'step' && e.type !== 'trail') stir = Math.max(stir, e.power * 0.6); swarm.onEvent?.(e); };
+      forms[name] = f;
+    }
+    return forms[name];
+  };
+
+  // ---- each leaf: its own size and dice, and how it flies when loose
+  const LEAF = new Float32Array(N * 4), KICK = new Float32Array(N * 4), CATCHAT = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    LEAF[i * 4] = 0.36 + 0.22 * Math.pow(rnd(), 1.3);
+    LEAF[i * 4 + 1] = 0.115 + 0.04 * rnd();
+    LEAF[i * 4 + 2] = rnd();
+    LEAF[i * 4 + 3] = 0;
+    KICK.set([rnd(), rnd(), rnd(), rnd()], i * 4);
+    CATCHAT[i] = CATCH0 + CATCH_SPAN * (i / N) + (rnd() - 0.5) * 0.08;
+  }
+  const tipDice = Float32Array.from({ length: N }, () => rnd());
+
+  // ---- where each leaf is, and where it is sent
+  const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), grip = new Float32Array(N).fill(1), stun = new Float32Array(N), fdir = new Float32Array(N * 3);
+  const TP = new Float32Array(N * 3), TD = new Float32Array(N * 3), TS = new Float32Array(N * 3), TV = new Float32Array(N * 3), TA = new Float32Array(N), TZ = new Float32Array(N).fill(1), TG = new Float32Array(N).fill(1), size = new Float32Array(N).fill(1);
+
+  // ---- drawn: one instanced mesh
+  const blade = bladeGeometry();
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.index = blade.index;
+  geo.setAttribute('position', blade.getAttribute('position'));
+  geo.setAttribute('aUv', blade.getAttribute('aUv'));
+  const dyn = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const aPos = dyn(4), aDir = dyn(4), aSide = dyn(4), aVol = dyn(3);
+  const aLeaf = new THREE.InstancedBufferAttribute(LEAF, 4);
+  geo.setAttribute('iPos', aPos); geo.setAttribute('iDir', aDir); geo.setAttribute('iSide', aSide); geo.setAttribute('iVol', aVol); geo.setAttribute('iLeaf', aLeaf);
+  geo.instanceCount = N;
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 1), 22);
+  const SUN = { value: new THREE.Vector3(-0.45, 0.78, 0.45).normalize() };
+  const U = { ...natureUniforms, uSun: SUN, uStir: { value: 0 } };
+  for (const k of ['uL0', 'uL1', 'uL2', 'uL3', 'uL4', 'uR0', 'uR1', 'uR2', 'uRB']) U[k] = { value: new THREE.Vector3() };
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide });
+  const leaves = new THREE.Mesh(geo, mat);
+  leaves.frustumCulled = false;
+
+  // ---- its eyes, its heart, its shadows
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const eyeGeo = new THREE.InstancedBufferGeometry();
+  eyeGeo.index = quad.index; eyeGeo.setAttribute('position', quad.getAttribute('position'));
+  const eAt = dyn(4), eLook = dyn(2);
+  eyeGeo.setAttribute('iEye', eAt); eyeGeo.setAttribute('iLook', eLook); eyeGeo.instanceCount = 2;
+  const eyes = new THREE.Mesh(eyeGeo, new THREE.ShaderMaterial({
+    uniforms: { uEye0: { value: rgb('#a8a22a') }, uEye1: { value: rgb('#ffe536') }, uEye2: { value: rgb('#fffbd0') } },
+    vertexShader: EYE_VS, fragmentShader: EYE_FS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  eyes.frustumCulled = false; eyes.renderOrder = 2;
+  const coreU = { uCore: { value: new THREE.Vector4(0, 3, 0, 1.6) }, uC0: { value: rgb('#d8e45a') }, uC1: { value: rgb('#fffbe0') }, uShow: { value: 0 } };
+  const core = new THREE.Mesh(quad.clone(), new THREE.ShaderMaterial({ uniforms: coreU, vertexShader: CORE_VS, fragmentShader: CORE_FS, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  core.frustumCulled = false; core.renderOrder = 2;
+  const MAXS = 8, shGeo = new THREE.InstancedBufferGeometry();
+  const disc = new THREE.PlaneGeometry(2, 2);
+  shGeo.index = disc.index; shGeo.setAttribute('position', disc.getAttribute('position'));
+  const sSpot = dyn(4), sDark = dyn(1);
+  shGeo.setAttribute('iSpot', sSpot); shGeo.setAttribute('iDark', sDark); shGeo.instanceCount = MAXS;
+  const shadows = new THREE.Mesh(shGeo, new THREE.ShaderMaterial({ vertexShader: SHADOW_VS, fragmentShader: SHADOW_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  shadows.frustumCulled = false; shadows.renderOrder = 1;
+
+  const object = new THREE.Group();
+  object.add(shadows, leaves, core, eyes);
+
+  // ---- the swarm
+  const swarm = {
+    object, form: get(form), state: 'formed', beat: '', onEvent: null, leaves,
+    count: N,
+  };
+  let change = null, pending = null;                                  // { t, from, burst }; a change asked for during a blow
+  const corePos = new THREE.Vector3().copy(swarm.form.core), coreVel = new THREE.Vector3();
+  let coreFlash = 0, eyeK = 1, stir = 0, clock = 0;
+  const look = new THREE.Vector3(0, 1.5, 12);
+
+  swarm.setPalette = name => {
+    const p = SWARM_PALETTES[name] || SWARM_PALETTES.green;
+    p.leaf.forEach((c, i) => U['uL' + i].value.copy(rgb(c)));
+    p.tip.forEach((c, i) => U['uR' + i].value.copy(rgb(c)));
+    U.uRB.value.copy(rgb(p.band));
+    for (let i = 0; i < N; i++) LEAF[i * 4 + 3] = tipDice[i] < p.tipped ? 1 : 0;
+    aLeaf.needsUpdate = true;
+    swarm.palette = name;
+  };
+  swarm.setSun = v => { SUN.value.copy(v).normalize(); };
+  swarm.setPalette(palette);
+
+  // start in place, already formed
+  swarm.form.write(TP, TD, TS, TV, TA, TZ, TG);
+  pos.set(TP); fdir.set(TD); size.set(TZ);
+
+  // (asked for in the middle of a blow, it changes as soon as the blow is over)
+  swarm.change = name => {
+    if (change || (name === swarm.form.name && !pending)) return false;
+    if (swarm.form.state === 'attack') { pending = name === swarm.form.name ? null : name; return true; }
+    pending = null;
+    change = { t: 0, from: swarm.form, to: get(name), burst: false };
+    return true;
+  };
+  swarm.attack = (move = 'blow') => (change || pending ? false : swarm.form.attack(move));
+  Object.defineProperty(swarm, 'place', { get: () => swarm.form.place });
+  Object.defineProperty(swarm, 'body', { get: () => swarm.form.body });
+  swarm.next = () => pending || swarm.form.name;
+  swarm.onHit = e => {
+    // the leaves nearest where its blow lands are knocked loose and come back; all of it trembles
+    stir = Math.max(stir, e.power);
+    if (!e.near) return;
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3;
+      for (const q of e.near) {
+        const dx = pos[i3] - q[0], dy = pos[i3 + 1] - q[1], dz = pos[i3 + 2] - q[2], d = Math.hypot(dx, dy, dz);
+        if (d > 1.6) continue;
+        const k = (1 - d / 1.6) * e.power, r = KICK[i * 4];
+        const l = d || 1;
+        vel[i3] += dx / l * (3 + 5 * r) * k; vel[i3 + 1] += (2.5 + 4 * KICK[i * 4 + 1]) * k; vel[i3 + 2] += dz / l * (3 + 5 * r) * k;
+        stun[i] = Math.max(stun[i], 0.85 * k + 0.15);
+      }
+    }
+  };
+
+  // where each leaf is sent this frame (the form's place; drawn in on its heart while it gathers itself to change)
+  function targets() {
+    const f = swarm.form;
+    TZ.fill(1); TG.fill(1);
+    f.write(TP, TD, TS, TV, TA, TZ, TG);
+    if (change && !change.burst) {
+      const k = 0.17 * smooth(0, GATHER, change.t), c = f.core;
+      for (let i = 0; i < N; i++) {
+        const i3 = i * 3;
+        TP[i3] += (c.x - TP[i3]) * k; TP[i3 + 1] += (c.y - TP[i3 + 1]) * k; TP[i3 + 2] += (c.z - TP[i3 + 2]) * k;
+      }
+    }
+  }
+
+  function burst() {
+    // every leaf flung out from the heart and round it
+    const c = swarm.form.core;
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3, k4 = i * 4;
+      const sp = Math.hypot(vel[i3], vel[i3 + 1], vel[i3 + 2]);
+      if (sp > 6) { const k = 6 / sp; vel[i3] *= k; vel[i3 + 1] *= k; vel[i3 + 2] *= k; }      // (a leaf already flying fast keeps only some of it)
+      let rx = pos[i3] - c.x, ry = pos[i3 + 1] - c.y, rz = pos[i3 + 2] - c.z;
+      const l = Math.hypot(rx, ry, rz) || 1;
+      rx /= l; ry /= l; rz /= l;
+      const out = 6 + 7 * KICK[k4], round = 4 + 4 * KICK[k4 + 1], up = 1 + 2.5 * KICK[k4 + 2];
+      const th = Math.hypot(rx, rz) || 1;
+      vel[i3] += rx * out - rz / th * round;
+      vel[i3 + 1] += ry * out * 0.6 + up;
+      vel[i3 + 2] += rz * out + rx / th * round;
+      grip[i] = 0;
+    }
+    coreFlash = 1;
+    swarm.onEvent?.({ type: 'burst', at: c.clone() });
+  }
+
+  // the leaves move on: held to their places by springs, or flying loose
+  const mid = new THREE.Vector3();
+  function move(dt) {
+    const f = swarm.form, w0 = HOLD * f.grip, loose = change && change.burst;
+    const pullK = loose ? 0.5 + 2.2 * smooth(GATHER, CATCH0 + 0.2, change.t) : 0;      // (flung out freely at first, then drawn in)
+    if (loose) mid.copy(change.from.core).add(f.core).multiplyScalar(0.5);
+    const n = Math.max(1, Math.ceil(dt / (1 / 60))), h = dt / n;
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3;
+      let g = grip[i];
+      if (loose) g = grip[i] = smooth(CATCHAT[i], CATCHAT[i] + CATCH, change.t);
+      const s = stun[i];
+      const ge = g * (1 - s);
+      const w = Math.min(HOLD_MAX, w0 * TG[i]) * ge, kk = w * w, cc = 2 * DAMP * w;
+      for (let k = 0; k < n; k++) {
+        for (let c = 0; c < 3; c++) {
+          let a = kk * (TP[i3 + c] - pos[i3 + c]) - cc * vel[i3 + c];
+          if (ge < 0.999) {
+            // loose: whirled round the middle, dragged by the air, drawn back toward it a little, falling a little
+            const free = 1 - ge;
+            let fa = -1.4 * vel[i3 + c];
+            if (loose) {
+              const dx = pos[i3] - mid.x, dz = pos[i3 + 2] - mid.z, pk = pullK;
+              if (c === 0) fa += -dz * 3.2 - dx * pk;
+              else if (c === 2) fa += dx * 3.2 - dz * pk;
+              else fa += (mid.y - pos[i3 + 1]) * pk * 0.8 - 1.5;
+            } else if (c === 1) fa -= 3;
+            a += fa * free;
+          }
+          vel[i3 + c] += a * h;
+        }
+        pos[i3] += vel[i3] * h; pos[i3 + 1] += vel[i3 + 1] * h; pos[i3 + 2] += vel[i3 + 2] * h;
+      }
+      // held, it never trails its place by more than half a metre
+      if (ge > 0.98) {
+        const dx = pos[i3] - TP[i3], dy = pos[i3 + 1] - TP[i3 + 1], dz = pos[i3 + 2] - TP[i3 + 2], d = Math.hypot(dx, dy, dz);
+        if (d > 0.55) { const k = 0.55 / d; pos[i3] = TP[i3] + dx * k; pos[i3 + 1] = TP[i3 + 1] + dy * k; pos[i3 + 2] = TP[i3 + 2] + dz * k; }
+      }
+      // (never under the ground)
+      const gy = heightAt(pos[i3], pos[i3 + 2]) + 0.05;
+      if (pos[i3 + 1] < gy) { pos[i3 + 1] = gy; if (vel[i3 + 1] < 0) vel[i3 + 1] *= -0.3; }
+      if (s > 0) stun[i] = Math.max(0, s - dt * 2.4);
+    }
+  }
+
+  // what is drawn: each leaf's way, between how it flies and how it lies in its place
+  function draw(dt) {
+    const P = aPos.array, D = aDir.array, S = aSide.array, V = aVol.array, c = corePos, t = clock, zk = Math.min(1, dt * 6);
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3, i4 = i * 4, ge = grip[i] * (1 - stun[i]), fly = 1 - ge;
+      P[i4] = pos[i3]; P[i4 + 1] = pos[i3 + 1]; P[i4 + 2] = pos[i3 + 2];
+      let dx = TD[i3], dy = TD[i3 + 1], dz = TD[i3 + 2], sx = TS[i3], sy = TS[i3 + 1], sz = TS[i3 + 2];
+      let vx = TV[i3], vy = TV[i3 + 1], vz = TV[i3 + 2], ao = TA[i];
+      if (fly > 0.001) {
+        // flying: it points along its way, tumbling
+        const sp = Math.hypot(vel[i3], vel[i3 + 1], vel[i3 + 2]);
+        if (sp > 0.6) { fdir[i3] = vel[i3] / sp; fdir[i3 + 1] = vel[i3 + 1] / sp; fdir[i3 + 2] = vel[i3 + 2] / sp; }
+        const k = KICK[i4 + 3], a = t * (3 + 5 * k) + k * 40, b = t * (2.3 + 4 * KICK[i4]) + k * 17;
+        let fx = fdir[i3] * 0.7 + Math.sin(a) * 0.7, fy = fdir[i3 + 1] * 0.7 + Math.cos(b) * 0.7, fz = fdir[i3 + 2] * 0.7 + Math.sin(a + b) * 0.7;
+        const qx = Math.cos(b), qy = Math.sin(a), qz = Math.cos(a - b);
+        let ex = fy * qz - fz * qy, ey = fz * qx - fx * qz, ez = fx * qy - fy * qx;
+        dx += (fx - dx) * fly; dy += (fy - dy) * fly; dz += (fz - dz) * fly;
+        sx += (ex - sx) * fly; sy += (ey - sy) * fly; sz += (ez - sz) * fly;
+        const ox = pos[i3] - c.x, oy = pos[i3 + 1] - c.y, oz = pos[i3 + 2] - c.z, ol = Math.hypot(ox, oy, oz) || 1;
+        vx += (ox / ol - vx) * fly; vy += (oy / ol - vy) * fly; vz += (oz / ol - vz) * fly;
+        ao += (0.12 - ao) * fly;
+        const sl = Math.hypot(sx, sy, sz);
+        if (sl < 0.05) { sx = -dz; sy = 0.3; sz = dx; }
+      }
+      P[i4 + 3] = ao;
+      D[i4] = dx; D[i4 + 1] = dy; D[i4 + 2] = dz; D[i4 + 3] = fly;
+      size[i] += (TZ[i] - size[i]) * zk;
+      S[i4] = sx; S[i4 + 1] = sy; S[i4 + 2] = sz; S[i4 + 3] = size[i];
+      V[i3] = vx; V[i3 + 1] = vy; V[i3 + 2] = vz;
+    }
+    aPos.needsUpdate = aDir.needsUpdate = aSide.needsUpdate = aVol.needsUpdate = true;
+  }
+
+  swarm.update = (dt, lookAt) => {
+    dt = Math.min(dt, 0.05);
+    clock += dt;
+    if (lookAt) look.copy(lookAt);
+    // changing shape: the old one gathers itself; then the new one is called up and the leaves are flung loose
+    if (pending && !change && swarm.form.state !== 'attack') swarm.change(pending);
+    if (change) {
+      change.t += dt;
+      if (!change.burst && change.t >= GATHER) {
+        burst();
+        change.burst = true;
+        swarm.form = change.to;
+        const was = change.from;                                       // (it comes up where it stood, facing her as it faced)
+        swarm.form.enter({ x: was.place.x, z: was.place.z, yaw: was.heading });
+      }
+      if (change.t >= CHANGE) { change = null; grip.fill(1); }
+    }
+    swarm.state = change ? 'changing' : 'formed';
+    swarm.form.update(dt, look);
+    targets();
+    move(dt);
+    // its heart goes where the form keeps it, on a spring; it shows when the leaves are away from it
+    // (formed, it is where the form keeps it; changing, it is carried on a spring from the old heart to the new)
+    if (change) {
+      const cw = 15;
+      coreVel.addScaledVector(swarm.form.core.clone().sub(corePos), cw * cw * dt).multiplyScalar(Math.max(0, 1 - 2 * 0.7 * cw * dt));
+      corePos.addScaledVector(coreVel, dt);
+    } else { corePos.copy(swarm.form.core); coreVel.set(0, 0, 0); }
+    let looseAll = 0;
+    if (change) { const t = change.t; looseAll = t < GATHER ? 0.5 * t / GATHER : 1 - smooth(CATCH0 + CATCH_SPAN * 0.6, CHANGE, t); }
+    coreFlash = Math.max(0, coreFlash - dt * 2.2);
+    const show = Math.max(swarm.form.coreShow, looseAll, coreFlash);
+    coreU.uCore.value.set(corePos.x, corePos.y, corePos.z, 1.3 + 1.4 * coreFlash);
+    coreU.uShow.value = show;
+    core.visible = show > 0.01;
+    // its eyes: out while it changes, open last as it comes together
+    const eyeTo = change ? (change.burst ? smooth(CHANGE - 0.3, CHANGE, change.t) : 0) : 1;
+    eyeK += (eyeTo - eyeK) * Math.min(1, dt * (eyeTo > eyeK ? 10 : 24));
+    const E = swarm.form.eyes;
+    for (let i = 0; i < 2; i++) {
+      const e = E[i];
+      if (e) { eAt.array.set([e.at.x, e.at.y, e.at.z, e.size], i * 4); eLook.array.set([swarm.form.eyeOpen * eyeK, i === 0 ? 1 : -1], i * 2); }
+      else eLook.array.set([0, 1], i * 2);
+    }
+    eAt.needsUpdate = eLook.needsUpdate = true;
+    eyes.visible = E.length > 0 && eyeK > 0.02;
+    // where it touches the ground
+    const C = swarm.form.contacts, built = change ? smooth(CATCH0, CHANGE, change.t) * (change.burst ? 1 : 0) + (change.burst ? 0 : 1 - smooth(0, GATHER, change.t)) : 1;
+    for (let i = 0; i < MAXS; i++) {
+      const q = C[i];
+      if (q) { sSpot.array.set([q.x, heightAt(q.x, q.z) + 0.03, q.z, q.r], i * 4); sDark.array[i] = q.k * built; }
+      else sDark.array[i] = 0;
+    }
+    sSpot.needsUpdate = sDark.needsUpdate = true;
+    stir = Math.max(0, stir - dt * 2.5);
+    U.uStir.value = stir;
+    draw(dt);
+    swarm.beat = change ? (change.burst ? (change.t < CATCH0 + 0.12 ? 'แตกฝูง!' : 'รวมร่าง → ' + SWARM_FORM_NAMES[swarm.form.name]) : 'รวมพลัง…') : swarm.form.beat;
+  };
+  swarm.formName = () => swarm.form.name;
+  swarm.triangles = () => N * (blade.index.count / 3);
+  return swarm;
+}

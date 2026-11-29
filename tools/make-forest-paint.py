@@ -7,6 +7,8 @@
 #          a step deeper, as earth is in a wood's shade), so a wood's floor and the ways read as one ground: asked for the
 #          same day ("ชุดที่มันเข้ากับพื้นดินทางเดินของเรา"); its leaves mostly near the earth's own tone, so it is quiet as the ways
 #          are; its moss a few dull patches, near the meadow's green
+#   moss   assets/ground/cave-moss-paint.webp: a cave's floor (the dungeon's forest hall, cave-hall.js; 28 Nov 2026: "หญ้า
+#          อาจจะให้ขึ้นเป็นมอส"): moss over nearly all of it, the dark earth between its cushions, a few leaves
 #   damp   assets/ground/forest-damp-paint.webp (?forest=damp): the first set, dark damp earth and deep moss. Too dark for
 #          the village's woods ("ดินเข้มเกินไป ดูเป็นโซนดิบชื้น"), and kept for a zone of its own: the ancient ruins, a
 #          damp jungle's floor ("แต่ว่าสวย เก็บไว้ใช้ต่อได้ เผื่อทำโซนโบราณสถาน")
@@ -20,8 +22,22 @@
 #   4. a few twigs, dark with a lighter top;
 #   5. a little grain of the paper.
 #
+#   turf   assets/ground/cave-turf-paint.webp: a cave's turf, the ground grass grows from where a cave has light enough
+#          (the caves' kit: cave-ground.js lays it where tools/make-cave-room.py says): the moss set in the meadow's own
+#          greens, a step deeper; no leaves, no twigs (no tree stands over it), a few patches of bare dark soil
+#   rockmoss   assets/ground/cave-rockmoss-paint.webp: the caves' kit's moss: cushions of moss on rock, the dark wet
+#          stone showing between them; no leaves, no twigs (the user, of the forest hall's moss laid in a cave with no
+#          trees: "อย่างมอสเนี้ย จะมีใบไม้ติดใส่ทำไม"). The forest hall's own, with its litter, is `moss`, untouched
+#   lawn   assets/ground/cave-lawn-paint.webp: a great hall's meadow (the caves' kit, 29 Nov 2026: a green hall after the
+#          user's reference): the turf set with no bare soil in it at all (seen from a hill over a whole meadow, the
+#          turf's dark patches read as holes), in a sunlit green; grass grows from it as from turf
+#
 #   python3 tools/make-forest-paint.py            (the path set; Termux: pip install numpy scipy pillow)
 #   python3 tools/make-forest-paint.py damp
+#   python3 tools/make-forest-paint.py moss
+#   python3 tools/make-forest-paint.py turf
+#   python3 tools/make-forest-paint.py rockmoss
+#   python3 tools/make-forest-paint.py lawn
 #
 # To change the colours: EARTH, LEAVES, MOSS, TWIG (each look's own, in LOOKS). To change how much of each: MOSS_SHARE,
 # LEAF_COUNT, TWIG_COUNT; how dark a leaf's shadow: SHADOW.
@@ -41,6 +57,13 @@ LOOKS = {
         MOSS=('#5b7634', '#67863a', '#759342', '#85a24b', '#98b459'),                      # deep .. lit: dull, near the meadow's own green
         TWIG=('#6b5236', '#a08460'),                                                       # a twig, and its lit top
         MOSS_SHARE=0.07, LEAF_COUNT=560, TWIG_COUNT=16, SHADOW=0.22),
+    'moss': dict(                                                     # a cave's floor: moss over nearly all of it (cave-hall.js)
+        out='cave-moss-paint.webp', seed=57,
+        EARTH=('#2f2a20', '#3a3326', '#463d2c', '#544833', '#62553c'),                     # damp dark earth where the moss leaves it
+        LEAVES=(('#7a5a36', 0.3), ('#8f6a3e', 0.3), ('#6a4c30', 0.25), ('#7e8a48', 0.15)),
+        MOSS=('#2f4a22', '#3d5c28', '#4c6f2e', '#5f8536', '#7a9e44'),                      # deep .. lit: a cushion's tones, its tops catching the light
+        TWIG=('#3d2f22', '#6a5640'),
+        MOSS_SHARE=0.84, LEAF_COUNT=40, TWIG_COUNT=4, SHADOW=0.3),
     'damp': dict(                                                     # dark damp earth: a jungle's floor (the ruins)
         out='forest-damp-paint.webp', seed=83,
         EARTH=('#3f2e22', '#4e3a2a', '#5d4632', '#6e5439', '#836545'),
@@ -49,6 +72,27 @@ LOOKS = {
         MOSS=('#36502a', '#435f2e', '#517034', '#62833c', '#789a48'),                      # deeper and duller than the meadow's (it lies in the shade)
         TWIG=('#4a3726', '#7d624a'),
         MOSS_SHARE=0.2, LEAF_COUNT=640, TWIG_COUNT=18, SHADOW=0.32),
+    'turf': dict(                                                     # a cave's turf: the ground under grass (the caves' kit)
+        out='cave-turf-paint.webp', seed=73,
+        EARTH=('#33301f', '#403a26', '#4d452c', '#5c5234', '#6b5f3c'),                     # dark soil where the turf leaves it
+        LEAVES=(('#8f6a3e', 0.4), ('#7a5a36', 0.3), ('#8e9a4c', 0.3)),
+        MOSS=('#4f7430', '#5f8936', '#719d3e', '#86b148', '#a0c658'),                      # deep .. lit: the meadow's own greens (#7a9b3c .. #a5c04b), a step deeper
+        TWIG=('#3d2f22', '#6a5640'),
+        MOSS_SHARE=0.95, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.28),
+    'lawn': dict(                                                     # a great hall's meadow: turf with no bare soil in it, in a sunlit green (the caves' kit)
+        out='cave-lawn-paint.webp', seed=79,
+        EARTH=('#3f4a22', '#4a5828', '#56662e', '#627534', '#6f843b'),
+        LEAVES=(('#8e9a4c', 1.0),),
+        MOSS=('#5c8a30', '#6c9e37', '#7fb23f', '#94c44a', '#abd65a'),                      # deep .. lit: the meadow's own greens
+        TWIG=('#3d2f22', '#6a5640'),
+        MOSS_SHARE=1.0, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.28),
+    'rockmoss': dict(                                                 # the caves' kit's moss: cushions on rock, nothing fallen on them
+        out='cave-rockmoss-paint.webp', seed=61,
+        EARTH=('#22262a', '#2b3035', '#353b41', '#40474e', '#4c545c'),                     # the dark wet stone between the cushions
+        LEAVES=(('#7a5a36', 1.0),),
+        MOSS=('#2b4522', '#385728', '#476a2e', '#5a8036', '#759943'),                  # deep .. lit: a cushion's tones, a touch deeper than the forest hall's
+        TWIG=('#3d2f22', '#6a5640'),
+        MOSS_SHARE=0.9, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.3),
 }
 look = LOOKS[sys.argv[1] if len(sys.argv) > 1 else 'path']
 OUT = Path(__file__).resolve().parent.parent / 'assets/ground' / look['out']

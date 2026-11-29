@@ -20,30 +20,26 @@
   #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
     background: rgba(255, 255, 255, .82); box-shadow: 0 2px 8px rgba(40, 60, 30, .25); }
   /* jump: under the right thumb, in the joystick's colours */
-  #jumpBtn, #dashBtn { position: fixed; right: max(24px, calc(env(safe-area-inset-right) + 14px)); bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+  #jumpBtn { position: fixed; right: max(24px, calc(env(safe-area-inset-right) + 14px)); bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
     z-index: 4; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .24);
     color: #fff; font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(40, 60, 30, .6); touch-action: none; user-select: none;
     -webkit-user-select: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
-  #jumpBtn svg, #dashBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
-  #jumpBtn.down, #dashBtn.down { background: rgba(255, 255, 255, .5); }
-  #jumpBtn[hidden], #dashBtn[hidden] { display: none; }
-  /* dash: beside the jump, a little smaller */
-  #dashBtn { right: calc(max(24px, env(safe-area-inset-right) + 14px) + 76px); width: 56px; height: 56px; }
-  /* her spells (player-spells.js; ?spell=0: without): the attack button under the right thumb, where the jump was; the
-     jump over the dash beside it; the roll and the barrier further in. All of them low: the buttons down the right edge
-     (the world's, the sound's) come down to some 100 px over the bottom of a phone on its side */
-  #atkBtn, #rollBtn, #barrierBtn { position: fixed; z-index: 4; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .24);
+  #jumpBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #jumpBtn.down { background: rgba(255, 255, 255, .5); }
+  #jumpBtn[hidden] { display: none; }
+  /* her spells (player-spells.js; ?spell=0: without): the attack button under the right thumb, where the jump was. Since
+     27 Nov 2026 (no dash, roll or barrier: "เอาบาเรียออก เอา พุ่ง ออก ... เอา กลิ้งออก") the buttons are one row along the
+     bottom, the user's choice ("แถวล่างแถวเดียว"): วาร์ป · กระโดด · โจมตี, each centred on the attack's middle. All of
+     them low: the buttons down the right edge (the world's, the sound's) come down to some 70 px over the bottom of the
+     user's phone on its side */
+  #atkBtn { position: fixed; z-index: 4; right: max(18px, calc(env(safe-area-inset-right) + 10px)); bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+    width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgba(190, 235, 255, .9); background: rgba(116, 207, 255, .32);
     color: #fff; font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(40, 60, 30, .6); touch-action: none; user-select: none;
     -webkit-user-select: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
-  #atkBtn svg, #rollBtn svg, #barrierBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
-  #atkBtn.down, #rollBtn.down, #barrierBtn.down { background: rgba(255, 255, 255, .5); }
-  #atkBtn[hidden], #rollBtn[hidden], #barrierBtn[hidden] { display: none; }
-  #atkBtn { right: max(18px, calc(env(safe-area-inset-right) + 10px)); bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px)); width: 78px; height: 78px;
-    background: rgba(116, 207, 255, .32); border-color: rgba(190, 235, 255, .9); }
-  #atkBtn svg { width: 26px; height: 26px; }
+  #atkBtn svg { width: 26px; height: 26px; margin-bottom: -6px; }
   #atkBtn.down { background: rgba(170, 225, 255, .55); }
-  body.spells #dashBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 96px); bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px)); width: 52px; height: 52px; }
-  body.spells #jumpBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 92px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 60px); width: 60px; height: 60px; }
+  #atkBtn[hidden] { display: none; }
+  body.spells #jumpBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 90px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 9px); width: 60px; height: 60px; }
   /* the spear rain (spear-rain.js; ?rain=0: without): while she holds the lance the attack button's finger slid up off it
      throws the lance into the sky. Its badge comes up over the attack button for as long (low: between it and the buttons
      down the right edge on a phone on its side); it may be tapped too. --near: how far the finger has come up to it (0..1) */
@@ -56,14 +52,9 @@
   #rainBtn[hidden] { display: none; }
   #rainBtn svg { width: 14px; height: 9px; margin-right: 3px; vertical-align: 1px; animation: rainNudge .7s ease-in-out infinite; }
   @keyframes rainNudge { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-2px); } }
-  #rollBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 162px); bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px)); width: 56px; height: 56px; }
-  #barrierBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 162px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 66px); width: 56px; height: 56px;
-    background: rgba(111, 203, 255, .26); }
-  #barrierBtn.wait { opacity: .45; }
-  /* her blink (blink.js; ?blink=0: without): วาร์ป, in its own cyan. Without the spells, beside the dash; with them, over the
-     barrier (on a phone on its side the world's button reaches in over the jump's column), and on a phone upright over
-     the attack (there the jump's column is where a warp stone's button comes up) */
-  #blinkBtn { position: fixed; z-index: 4; right: calc(max(24px, env(safe-area-inset-right) + 14px) + 140px); bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+  /* her blink (blink.js; ?blink=0: without): วาร์ป, in its own cyan. Without the spells, beside the jump; with them, beside
+     the jump in the row along the bottom (above), the furthest in */
+  #blinkBtn { position: fixed; z-index: 4; right: calc(max(24px, env(safe-area-inset-right) + 14px) + 76px); bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
     width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(214, 252, 255, .95); background: rgba(95, 230, 232, .3); color: #fff;
     font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(20, 60, 80, .7); touch-action: none; user-select: none; -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; box-shadow: 0 0 12px rgba(95, 230, 232, .55); transition: opacity .1s; }
@@ -71,10 +62,9 @@
   #blinkBtn.down { background: rgba(170, 248, 250, .55); }
   #blinkBtn.wait { opacity: .5; box-shadow: none; }
   #blinkBtn[hidden] { display: none; }
-  body.spells #blinkBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 162px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 132px); }
-  @media (orientation: portrait) { body.spells #blinkBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 11px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 124px); } }
-  #fps { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 8px; font-size: 11px; color: rgba(39, 52, 26, .75);
-    background: rgba(255, 255, 255, .62); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
+  body.spells #blinkBtn { right: calc(max(18px, env(safe-area-inset-right) + 10px) + 162px); bottom: calc(max(12px, env(safe-area-inset-bottom) + 6px) + 11px); }
+  #fps { position: fixed; left: max(6px, env(safe-area-inset-left)); top: 6px; z-index: 6; max-width: calc(50vw - 60px); font-size: 11px; line-height: 1.35;
+    color: rgba(30, 40, 20, .95); background: rgba(255, 255, 255, .85); padding: 3px 7px; border-radius: 8px; pointer-events: none; white-space: pre-line; }
   #style { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 34px; font: inherit; font-size: 12px; color: #fff;
     background: rgba(39, 52, 26, .72); border: 0; padding: 7px 13px; border-radius: 999px; }
   #tune, #skyBtn { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 70px; font: inherit; font-size: 12px; color: #fff;
@@ -117,8 +107,6 @@
   body:not(.dev) #timeRun { top:156px; }
   body:not(.dev) #fullscreen { top:198px; }
   /* ?curse=1: the curse trial's button, under full screen */
-  #towerBar { position: fixed; left: max(10px, env(safe-area-inset-left)); z-index: 4; display: flex; gap: 6px; }
-  #towerBar button { border: 1px solid #ffffffaa; border-radius: 999px; padding: 7px 11px; background: #5a2b55d9; color: #fff; font: 700 12px system-ui; touch-action: manipulation; }
   #curseBtn { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 264px; z-index: 4; font: inherit; font-size: 12px; color: #fff;
     background: rgba(70, 56, 92, .85); border: 0; padding: 9px 13px; border-radius: 999px; touch-action: manipulation; transform: translateY(env(safe-area-inset-top)); }
   body:not(.dev) #curseBtn { top: 240px; }
@@ -151,6 +139,9 @@
   body.sound #weightBtn { top: 390px; }
   body.sound:not(.dev) #weightBtn { top: 366px; }
   #loading small { position:absolute; bottom:max(12px, env(safe-area-inset-bottom)); left:12px; right:12px; text-align:center; font-size:10px; color:#8aa070; }
+  /* in the dungeon (dungeon-in-game.js): the village's own tools put away while she is in there (the map is the cave's) */
+  body.in-cave :is(#timeBtn, #timeRun, #tpBtn, #tpSheet, #warpBtn, #warpSheet, #charBtn, #charSheet, #editBtn, #rockEditBtn, #placeEditBtn, #pathBrushBtn,
+    #foliageEditBtn, #farmTools, #farmSay, #worldBtn, #curseBtn, #curseTuner, #weightBtn, #style, #tune, #skyBtn, #tuner, #skyTuner, #waterView, #splashTest, #animeBtn, #hint) { display: none !important; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -159,7 +150,7 @@
   "./water-droplets.js": "./water-droplets.js?v=crown6",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4",
-  "./anime-tree.js": "./anime-tree.js?v=dry5inv1",
+  "./anime-tree.js": "./anime-tree.js?v=dry5inv1fall1",
   "./frond-pine.js": "./frond-pine.js?v=brush1dry1",
   "./meadow-flowers.js": "./meadow-flowers.js?v=dry1",
   "./ground-cover.js": "./ground-cover.js?v=brush1dry1",
@@ -172,11 +163,21 @@
   "./blockout-level.js": "./blockout-level.js?v=5",
   "./pit-level.js": "./pit-level.js?v=6",
   "./village-level.js": "./village-level.js?v=4",
-  "./hill-village-level.js": "./hill-village-level.js?v=73",
+  "./hill-village-level.js": "./hill-village-level.js?v=79",
+  "./east-ruins.js": "./east-ruins.js?v=3",
   "./forest-floor.js": "./forest-floor.js?v=2",
   "./farm-soil.js": "./farm-soil.js?v=3",
   "./farm-debris.js": "./farm-debris.js?v=3",
-  "./farm-tools.js": "./farm-tools.js?v=1",
+  "./farm-tools.js": "./farm-tools.js?v=2",
+  "./old-farm.js": "./old-farm.js?v=2",
+  "./sky-islands.js": "./sky-islands.js?v=3",
+  "./cave-mouth.js": "./cave-mouth.js?v=4",
+  "./dungeon-in-game.js": "./dungeon-in-game.js?v=4",
+  "./fang-hall.js": "./fang-hall.js?v=3",
+  "./fang-hall-sounds.js": "./fang-hall-sounds.js?v=2",
+  "./boss-hall-sounds.js": "./boss-hall-sounds.js?v=8",
+  "./cave-level.js": "./cave-level.js?v=6",
+  "./cave-light.js": "./cave-light.js?v=2",
   "./west-fringe.js": "./west-fringe.js?v=7",
   "./west-fringe-water.js": "./west-fringe-water.js?v=1",
   "./plant-boss.js": "./plant-boss.js?v=3",
@@ -193,7 +194,7 @@
   "./npc-anim.js": "./npc-anim.js?v=2",
   "./goblin-trial.js": "./goblin-trial.js?v=1",
   "./goblin-anim.js": "./goblin-anim.js?v=1",
-  "./village-kit.js": "./village-kit.js?v=bridge3",
+  "./village-kit.js": "./village-kit.js?v=bridge3hole1",
   "./map-rim.js": "./map-rim.js?v=4",
   "./path-brush.js": "./path-brush.js?v=3",
   "./path-edits.js": "./path-edits.js?v=6",
@@ -206,11 +207,11 @@
   "./terrain-blocks.js": "./terrain-blocks.js?v=1",
   "./rock-editor.js": "./rock-editor.js?v=3",
   "./rocks-layout.js": "./rocks-layout.js?v=2",
-  "./stylized-terrain.js": "./stylized-terrain.js?v=rocks1o1p2sand1look1bways1dry3floor2",
+  "./stylized-terrain.js": "./stylized-terrain.js?v=rocks1o1p2sand1look1bways1dry3floor2lite1",
   "./stylized-sky.js": "./stylized-sky.js?v=alps1",
   "./volumetric-sky.js": "./volumetric-sky.js?v=tod3",
   "./stylized-animals.js": "./stylized-animals.js?v=foamphysics1",
-  "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1",
+  "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1lite1cast1",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2",
   "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
   "./character-springs.js": "./character-springs.js?v=2",
@@ -227,8 +228,8 @@
   "./hills-level.js": "./hills-level.js?v=rocks1t4",
   "./valley-level.js": "./valley-level.js?v=skin2j1rocks2o1t4",
   "./depths-level.js": "./depths-level.js?v=2j1rocks1t4",
-  "./teleport-menu.js": "./teleport-menu.js?v=18",
-  "./game-map.js": "./game-map.js?v=2",
+  "./teleport-menu.js": "./teleport-menu.js?v=19",
+  "./game-map.js": "./game-map.js?v=4",
   "./warp-ui.js": "./warp-ui.js?v=2j1",
   "./valley-edits.js": "./valley-edits.js?v=1",
   "./scene-editor.js": "./scene-editor.js?v=2",
@@ -237,7 +238,7 @@
   "./abyss-scene.js": "./abyss-scene.js?v=7",
   "./abyss-depths.js": "./abyss-depths.js?v=3j2",
   "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
-  "./player-moves.js": "./player-moves.js?v=32",
+  "./player-moves.js": "./player-moves.js?v=34",
   "./blink.js": "./blink.js?v=2",
   "./blink-fx.js": "./blink-fx.js?v=1",
   "./blink-sounds.js": "./blink-sounds.js?v=2",
@@ -251,30 +252,24 @@
   "./magic-combo.js": "./magic-combo.js?v=8",
   "./magic-combo-fx.js": "./magic-combo-fx.js?v=8",
   "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
-  "./barrier-fx.js": "./barrier-fx.js?v=2",
-  "./barrier-anim.js": "./barrier-anim.js?v=1",
-  "./barrier-reflect.js": "./barrier-reflect.js?v=6",
-  "./barrier-reflect-fx.js": "./barrier-reflect-fx.js?v=6",
-  "./barrier-reflect-sounds.js": "./barrier-reflect-sounds.js?v=2",
-  "./practice-towers.js": "./practice-towers.js?v=1",
   "./player-vault.js": "./player-vault.js?v=2",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
   "./climb-top-anim.js": "./climb-top-anim.js?v=1",
   "./vault-anim.js": "./vault-anim.js?v=1",
   "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
   "./magic-jump-flow-anim.js": "./magic-jump-flow-anim.js?v=2",
-  "./magic-jump.js": "./magic-jump.js?v=15",
+  "./magic-jump.js": "./magic-jump.js?v=16",
   "./magic-circle-fx.js": "./magic-circle-fx.js?v=6",
   "./player-input.js": "./player-input.js?v=5",
-  "./player-camera.js": "./player-camera.js?v=4",
+  "./player-camera.js": "./player-camera.js?v=5",
   "./player-climb.js": "./player-climb.js?v=2",
   "./player-hurdle.js": "./player-hurdle.js?v=4",
   "./player-footsteps.js": "./player-footsteps.js?v=3",
-  "./step-sounds.js": "./step-sounds.js?v=15",
+  "./step-sounds.js": "./step-sounds.js?v=18",
   "./ambience.js": "./ambience.js?v=8",
   "./ambience-places.js": "./ambience-places.js?v=7",
   "./music.js": "./music.js?v=6",
-  "./frame-measure.js": "./frame-measure.js?v=1",
+  "./frame-measure.js": "./frame-measure.js?v=2",
   "./sound-settings.js": "./sound-settings.js?v=2",
   "./picture-settings.js": "./picture-settings.js?v=1",
   "./stylized-buildings.js": "./stylized-buildings.js?v=bridge1guild1fence1",
@@ -411,6 +406,7 @@ renderer.setPixelRatio(renderDPR);
 renderer.setSize(innerWidth, innerHeight);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
+scene.matrixAutoUpdate = false;      // (it never moves: hill-village-level.js, STILL. Each thing that moves still works its own place out)
 scene.background = new THREE.Color(HAZE);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.12, 1400);
 const fit = () => {
@@ -446,6 +442,15 @@ const MAP = Q.get('map') || 'hillvillage';      // the game's map is the hill vi
 const buildLevel = { valley: buildValleyLevel, meadow: buildMeadowLevel, hills: buildHillsLevel, depths: buildDepthsLevel, rocks: buildRocksLevel, blockout: buildBlockoutLevel, pit: buildPitLevel, village: buildVillageLevel, hillvillage: buildHillVillageLevel }[MAP] || buildHillVillageLevel;      // ?map=hills or ?map=meadow for the other maps; ?map=depths&layer=1|2: a layer down the abyss (&view=stone-meadow: by the meadow's stone); ?map=rocks: the rock test map; ?map=village: the terraced village island; ?map=hillvillage: the hill village on a heightmap, its houses from the building kit (&look=flat: in flat colours; &cliff=strata: its cliffs in the valley's strata, not painted)
 const level = await buildLevel({ layer: +Q.get('layer') || 1, far: HAZE, deer: b64ToBuffer(DEER_GLB), onStep, grassCount: +Q.get('grass') || 150000, sun: sky.userData.sun ? sky.userData.sun.toArray() : undefined });
 scene.add(level.group);
+// ---- 🕳 the dungeon's mouth behind the big fall's middle strand (cave-mouth.js; in the game for good since 28 Nov 2026,
+// ?cave=0: none): a ledge between the ribs of rock there, the dark of a cave behind it; walking into the dark she is in the
+// dungeon, in this page (dungeon-in-game.js, below), and coming out of it she is on the ledge again. Made here, before her: the
+// ledge is the level's ground, and while she is in the dungeon the level she plays on is the cave's (through the mouth).
+// ?cave=0: nothing of it is loaded
+const caveMouth = Q.get('cave') !== '0' && MAP === 'hillvillage'
+  ? await (await import('./cave-mouth.js')).createCaveMouth({ level })
+  : null;
+if (caveMouth) scene.add(caveMouth.group);
 if (level.horizon && level.horizon.layers) {             // a map with far hills of its own (the hill village: mountains with snow on them) in place of the usual ones
   const old = scene.getObjectByName('distantMountains');
   if (old) { scene.remove(old); old.userData.dispose(); }
@@ -458,15 +463,16 @@ if (level.horizon && level.horizon.layers) {             // a map with far hills
 // their landing (magic-jump-flow-anim.js: magic-jump.js, step 'flow') and her way over a cliff's top (climb-top-anim.js:
 // player-climb-top.js)
 // and her spells' (player-spells.js, since 22 Nov 2026; ?spell=0: without, and nothing of them is loaded): the magic
-// combo's moves on the ground (magic-combo-game-anim.js: magic-combo.js) and the barrier's cast (barrier-anim.js: its
-// clip 'barrier' only; its idle is the library's, as hers is). Not with the old walker (?move=0)
+// combo's moves on the ground (magic-combo-game-anim.js: magic-combo.js). Not with the old walker (?move=0). (The barrier's
+// cast, barrier-anim.js, is not in the game since 27 Nov 2026: "เอาบาเรียออก"; it is on its own pages, barrier.html and
+// barrier-reflect.html)
 const spellsOn = Q.get('spell') !== '0' && Q.get('move') !== '0';
-const [COMBO_ANIM, BARRIER_ANIM] = spellsOn ? (await Promise.all([import('./magic-combo-game-anim.js'), import('./barrier-anim.js')])).map(m => m.CHARACTER_ANIM) : [null, null];
+const COMBO_ANIM = spellsOn ? (await import('./magic-combo-game-anim.js')).CHARACTER_ANIM : null;
 // ... and the spear rain's (since 23 Nov 2026; ?rain=0: without, and nothing of it is loaded): the lance hurled up into the
 // sky, mc_sky, made here out of the combo's own lance throw (spear-rain-anim.js)
 const rainOn = spellsOn && Q.get('rain') !== '0';
 const SKY_CLIP = rainOn ? (await import('./spear-rain-anim.js')).skyThrowClip(COMBO_ANIM) : null;
-const SPELL_CLIPS = spellsOn ? { ...COMBO_ANIM.clips, barrier: BARRIER_ANIM.clips.barrier, ...(SKY_CLIP ? { mc_sky: SKY_CLIP } : {}) } : {};
+const SPELL_CLIPS = spellsOn ? { ...COMBO_ANIM.clips, ...(SKY_CLIP ? { mc_sky: SKY_CLIP } : {}) } : {};
 // ... and her blink's (since 24 Nov 2026; ?blink=0: without, and nothing of it is loaded): her stop after it, blink_stop
 // (blink-stop-anim.js: Mixamo's Run To Stop, posed for her). Not with the old walker (?move=0) either
 const blinkOn = Q.get('blink') !== '0' && Q.get('move') !== '0';
@@ -494,7 +500,8 @@ const onTap = (cx, cy) => {                          // tap the water: a stone's
   level.tapWater(ray.ray.origin, ray.ray.direction);
 };
 if (Q.get('view') === 'water' && MAP !== 'valley') { level.spawn = { x: 17.5, z: -1, yaw: Math.PI / 2 }; }      // (the valley finds its own bank)
-// the player with the moves (player-moves.js: off a cliff's top, climbing, swimming, dash). ?move=0: the old walker
+// the player with the moves (player-moves.js: off a cliff's top, climbing, swimming; her run gathering speed by itself, in
+// the dash's place since 27 Nov 2026: "พุ่ง มันคือวิ่งเร็ว ทำให้ตัวละครค่อยๆ เพิ่มความเร็วแทน"). ?move=0: the old walker
 // (player.js) instead, to compare (it was the game's player until the moves were put in its place)
 const createPlayer = Q.get('move') === '0' ? createWalker : (await import('./player-moves.js')).createPlayer;
 // the magic jump's circles (magic-circle-fx.js): the jump (player-moves.js, magic-jump.js) says where they open; drawn here,
@@ -528,15 +535,13 @@ const music = sounds && Q.get('music') !== '0' ? (await import('./music.js')).cr
 const pictureSettings = (await import('./picture-settings.js')).createPictureSettings({ apply: v => applyPicture(v) });
 const soundSettings = sounds ? (await import('./sound-settings.js')).createSoundSettings({ sounds, air, music, base: soundVol, more: pictureSettings.section }) : null;
 // ---- ✨ her spells (player-spells.js says what she casts and when; player-moves.js where she may go meanwhile): the light
-// of the magic combo (magic-combo-fx.js) and the barrier (since 25 Nov 2026 the one that throws a blow back, in the old one's
-// place, her move the old one's: barrier-reflect.js its rules, barrier-reflect-fx.js what is seen, barrier-reflect-sounds.js
-// the sound of the clip it was made after, on the AudioContext her steps woke), drawn in the scene. They are put in it once
-// the cloud shadows and the curse have done their work on its materials (below): the light keeps its own
+// of the magic combo (magic-combo-fx.js), drawn in the scene. It is put in it once the cloud shadows and the curse have done
+// their work on its materials (below): the light keeps its own. (No barrier since 27 Nov 2026: "เอาบาเรียออก". It was
+// the one that throws a blow back, barrier-reflect.js, with its practice towers behind ?towers=1; both are on its own page,
+// barrier-reflect.html)
 const spellKit = spellsOn ? await (async () => {
-  const [{ createMagicComboFx }, { createReflectBarrier }, { createReflectBarrierFx }, { createReflectBarrierSounds }] = await Promise.all([import('./magic-combo-fx.js'), import('./barrier-reflect.js'), import('./barrier-reflect-fx.js'), import('./barrier-reflect-sounds.js')]);
-  const fx = createReflectBarrierFx({ heightAt: level.heightAt });
-  const heard = sounds ? createReflectBarrierSounds({ context: () => sounds.context, volume: sounds.volume }) : null;
-  const kit = { comboFx: createMagicComboFx(), barrier: { fx, heard, rules: createReflectBarrier({ fx, heard, heightAt: level.heightAt }) }, renderer };
+  const { createMagicComboFx } = await import('./magic-combo-fx.js');
+  const kit = { comboFx: createMagicComboFx(), renderer };
   // the spear rain (spear-rain.js: the move; spear-rain-fx.js: the lance going up, the seal, the spears;
   // spear-rain-sounds.js: its sound) and the hum
   // of the lance's circle while it is held (charge-hum.js; ?hum=0: without): heard on the AudioContext her steps woke
@@ -561,7 +566,9 @@ const blinkKit = BLINK_MODS ? (() => {
   const heard = sounds ? createBlinkSounds({ context: () => sounds.context, volume: sounds.volume }) : null;
   return { fx, heard, blink: createBlink({ fx, heard, stop: BLINK_STOP }) };
 })() : null;
-const player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), onTap, circles, weight: weighs && Q.get('weight') !== '0', sounds, spells: spellKit, blink: blinkKit ? blinkKit.blink : null });
+// (ramp: kept running she gathers speed up to a sprint's pace by herself; dash: false, roll: false: neither, nor their
+// buttons, since 27 Nov 2026, and no barrier is given her: "เอาบาเรียออก เอา พุ่ง ออก ... เอา กลิ้งออก")
+const player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), onTap, circles, weight: weighs && Q.get('weight') !== '0', sounds, spells: spellKit, blink: blinkKit ? blinkKit.blink : null, ramp: true, dash: false, roll: false });
 if (blinkKit) blinkKit.fx.prepare(hero);                 // (her meshes read now, for her afterimages, not as she first blinks)
 if (weighs && player.setWeight) {
   const btn = document.createElement('button');
@@ -573,27 +580,20 @@ if (weighs && player.setWeight) {
 }
 scene.add(player.object);
 level.addUnderwater(player.object);
-// ---- 🌱 her farm (a trial, ?farm=1): south of the road in, a step from where she starts, overgrown to begin with: cleared
-// with magic, dug, watered, rained on, given magic, the curse lifted off it (farm-tools.js: the tools, and the farm kept on
-// this device; ?farm=new: from the start again). Its ground and what lies on it are the level's (level.farm). Made before the
+// ---- 🌱 her farm, in the hero's old farm (in the game for good since 28 Nov 2026; ?oldfarm=0: neither, ?oldfarm=0&farm=1:
+// hers alone): south of the road in, where she starts, overgrown to begin with: cleared with magic, dug, watered, rained on,
+// given magic, the curse lifted off it (farm-tools.js: the tools, and the farm kept on this device; ?oldfarm=new or
+// ?farm=new: from the start again). Its ground and what lies on it are the level's (level.farm). Made before the
 // clouds' shade is given to the scene's materials (below), so its things have it; its splash is her spells' (or its own)
 if (level.farm) {
-  farmTools = await (await import('./farm-tools.js')).createFarmTools({ farm: level.farm, scene, player, camera, heightAt: level.heightAt, fx: spellKit ? spellKit.comboFx : null });
+  farmTools = await (await import('./farm-tools.js')).createFarmTools({ farm: level.farm, scene, player, camera, heightAt: level.heightAt, fx: spellKit ? spellKit.comboFx : null, ...(level.oldFarm ? level.oldFarm.tools : {}) });      // (the hero's old farm begins it: its old beds dug, its own save)
 }
 // the jump button: pressed, not clicked (a click waits for the finger to lift). Space does the same on a keyboard (player.js)
 const jumpBtn = document.getElementById('jumpBtn');
 jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); jumpBtn.classList.add('down'); player.jump(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jumpBtn.addEventListener(ev, () => jumpBtn.classList.remove('down'));
-// the dash button, beside it (only the player with the moves can dash: not with ?move=0). Shift does the same on a keyboard
-let dashBtn = null, dashLabel = null, climbing = false;
-if (player.dash) {
-  dashBtn = document.createElement('button'); dashBtn.id = 'dashBtn'; dashBtn.type = 'button'; dashBtn.setAttribute('aria-label', 'พุ่ง');
-  dashBtn.innerHTML = '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg><br><i style="font-style:normal">พุ่ง</i></span>';
-  dashLabel = dashBtn.querySelector('i');
-  jumpBtn.after(dashBtn);
-  dashBtn.addEventListener('pointerdown', e => { e.preventDefault(); dashBtn.classList.add('down'); player.dash(); });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) dashBtn.addEventListener(ev, () => dashBtn.classList.remove('down'));
-}
+// (no dash button since 27 Nov 2026: her run gathers speed by itself. On a rock face it was ปล่อย, letting her go: the
+// user chose no button for that, "ไม่ต้องมีปุ่ม": the jump with the stick pulled away kicks her off the rock, as it did)
 // the blink's button, วาร์ป (none with ?blink=0): pressed, not clicked; dimmed until it may be pressed again. E or L on a
 // keyboard (player-input.js)
 let blinkBtn = null;
@@ -604,8 +604,10 @@ if (blinkKit) {
   blinkBtn.addEventListener('pointerdown', e => { e.preventDefault(); blinkBtn.classList.add('down'); player.blink(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) blinkBtn.addEventListener(ev, () => blinkBtn.classList.remove('down'));
 }
-// her spells' buttons (player-spells.js): โจมตี (tapped: four casts; held: the lance, thrown as it is let go; on the run: the
-// leap), กลิ้ง (the roll; โจมตี in it: the rising cast), บาเรีย (the barrier). J, K, B on a keyboard (player-input.js)
+// her spells' button (player-spells.js): โจมตี (tapped: four casts; held: the lance, thrown as it is let go; on the run: the
+// leap). J on a keyboard (player-input.js). (Without กลิ้ง, the roll, and บาเรีย, the barrier, since 27 Nov 2026: "เอา
+// กลิ้งออก", "เอาบาเรียออก". The rising cast came out of the roll; a cast out of the blink is to take its place, later:
+// "วาร์ปแล้วร่ายเวททันทีที่โผล่")
 const spellBtns = [];
 if (spellKit && player.attack) {
   document.body.classList.add('spells');
@@ -617,8 +619,6 @@ if (spellKit && player.attack) {
     document.body.append(b); spellBtns.push(b);
     return b;
   };
-  make('barrierBtn', 'บาเรีย', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19a9 9 0 0 1 18 0"/><path d="M1.5 19h21"/><path d="M12 7.5c1.5 1.9 2.3 3.1 2.3 4.2a2.3 2.3 0 0 1-4.6 0c0-1.1.8-2.3 2.3-4.2z"/></svg>', () => player.barrier());
-  make('rollBtn', 'กลิ้ง', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg>', () => player.roll());
   make('atkBtn', 'โจมตี', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 17l.7 2 .2.1 2 .7-2 .7-.9 2.2-.7-2.2-2-.7 2-.7z"/></svg>', () => player.attack(), () => player.release());
   // the spear rain (ฝนหอก): while the attack button is down its finger may slide up off it; past FLICK px the lance she
   // holds is thrown into the sky (remembered a moment, so a quick press and slide throws it up as soon as she has it). The
@@ -643,7 +643,7 @@ if (spellKit && player.attack) {
     document.body.append(badge); spellBtns.push(badge);
   }
 }
-const barrierBtn = document.getElementById('barrierBtn'), rainBtn = document.getElementById('rainBtn');
+const rainBtn = document.getElementById('rainBtn');
 // her real shadow on the ground, thrown by the sun. The round blob under her feet takes over at night, when nothing casts one.
 const charShadow = createCharacterShadow({ character: hero, heightAt: level.heightAt, shade: level.map && level.map.cast ? { texture: level.map.cast, rect: level.map.rect } : null });
 scene.add(charShadow.object);
@@ -664,12 +664,19 @@ const bossTrial = Q.has('boss') && MAP === 'hillvillage'
 const spriteTrial = Q.has('sprite') && Q.get('sprite') !== '0' && MAP === 'hillvillage'
   ? await (await import('./sprite-trial.js')).createSpriteTrial({ level, scene, feet: () => player.position })
   : null;
+// ---- ☁️ floating islands in the hill village's sky, seen from the village (sky-islands.js: one mesh, grassy tops with trees
+// and houses, rock hanging under them, little rocks adrift, all slowly bobbing; in the game for good since 28 Nov 2026,
+// ?islands=0: none). Made here for the same reason as the boss. ?islands=0: nothing of them is loaded
+const skyIslands = Q.get('islands') !== '0' && MAP === 'hillvillage'
+  ? (await import('./sky-islands.js')).createSkyIslands()
+  : null;
+if (skyIslands) { scene.add(skyIslands.object); player.setView(level.spawn.yaw - Math.PI, -0.15); }      // (and the look tilted up a little to begin with: they are in the sky)
 // ---- 🌱 the forest sprite (สไปรต์ป่า) that goes with her, on every map (sprite-companion.js): it floats at her shoulder, catches up,
 // jumps when she does, is glad now and then, and is beside her again after a warp. ?sprite=0 leaves it out. Should its model
 // not load, the game goes on without it
 let sprite = null;
 if (Q.get('sprite') !== '0') {
-  try { sprite = await (await import('./sprite-companion.js')).createSpriteCompanion({ level, scene, player }); }
+  try { sprite = await (await import('./sprite-companion.js')).createSpriteCompanion({ level: caveMouth ? caveMouth.floating : level, scene, player }); }      // (over the cave's floor too, cave-mouth.js)
   catch (err) { console.warn('[sprite]', err); }
 }
 // ---- 👩 ?npc=1 (a trial): the first NPC (npc.js), from a model the user sent: she tends the west fields of the hill village,
@@ -811,7 +818,7 @@ if (Q.has('curse')) {
   curse.changed();                                       // the values remembered from last time
 }
 // her spells' light and water (above): into the scene now that its materials have been given the clouds' shade and the curse
-if (spellKit) scene.add(spellKit.comboFx.object, spellKit.barrier.fx.object);
+if (spellKit) scene.add(spellKit.comboFx.object);
 if (spellKit && spellKit.rainFx) scene.add(spellKit.rainFx.object);      // (the spear rain's, in the lance's own light)
 if (blinkKit) scene.add(blinkKit.fx.object);                              // (the blink's, in its own light too)
 if (farmTools && farmTools.fxObject) scene.add(farmTools.fxObject);      // (her farm's splash, when it has its own: no spells)
@@ -830,7 +837,7 @@ function applyPicture({ look, fps }) {
   const dpr = smooth ? Math.min(prettyDPR, 1) : prettyDPR;
   if (dpr !== renderDPR) setDPR(dpr);
   if (g.setDensity) g.setDensity(smooth ? 0.5 : 1);
-  if (sky.userData.setRate) sky.userData.setRate(smooth ? 0.5 : 1);
+  if (sky.userData.setRate) sky.userData.setRate((smooth ? 0.5 : 1) * (Q.get('far') === 'full' ? 1 : 0.5));      // (the clouds' picture made anew every 2 s at สวย, not 1: the sky is the furthest thing of all; ?far=full: as it was. hill-village-level.js, FAR, LIGHTER)
   const q = smooth ? Math.min(mirrorBest, 1) : mirrorBest;
   if (level.optics.quality !== q) { level.optics.setQuality(q); if (tunerPanel.repaintMirror) tunerPanel.repaintMirror(); }
   if (!paceFixed) pace = fps;
@@ -838,7 +845,13 @@ function applyPicture({ look, fps }) {
 if (pictureSettings && !measuring) pictureSettings.apply();      // (now, before the warm-up: the shaders made and the pictures sent are the ones it draws with. ?measure: the picture at its best, whatever is set)
 
 // ---- the frames as they come, for the readout (?dev=1): how many a second, and the hitches (frames longer than 50 ms; at 30,
-// 45 ms: a frame missed), how many in the last minute and the longest. Nothing is changed by them
+// 45 ms: a frame missed), how many in the last minute and the longest. Nothing is changed by them. And (27 Nov 2026, the
+// user's iPhone 17 Pro at 20 fps in play where ?measure=1 had found 59): how often the screen offers a frame (จอ), the gap
+// between the frames drawn (ห่าง), the page's own work for a frame (งาน, the middle one and the longest) and the drawing's
+// part of it (วาด), and what a frame draws, every pass counted (the mirror, her shadow's picture, the clouds, the screen)
+const gapT = [], workT = [], drawT = [];
+let drawn = [0, 0], rawT = 0;
+renderer.info.autoReset = false;
 const fpsEl = document.getElementById('fps');
 let hitches = [];                                    // ([when, how long] of each frame longer than 50 ms (at 30: 45 ms), the last minute's)
 let fpsN = 0, fpsT = 0, played = 0;                  // (played: seconds of play counted)
@@ -846,19 +859,137 @@ let fpsN = 0, fpsT = 0, played = 0;                  // (played: seconds of play
 // seconds (the browser calls animate on every one, drawn or not)
 let tick = 1000 / 60, tickMin = Infinity;
 const tickSeen = [];
+// (28 Nov 2026: on the iPhone 60 after a reload, ~20 after some minutes of play, 60 again after a reload or the screen off;
+// headless nothing grows: eight minutes of the game's own loop, its GL calls counted, its timers, what it keeps. So, with
+// ?dev=1 only, the game itself tells which of the places a frame can be held is the one, in one picture of the readout:)
+//   GPU n ms      how long after a frame is handed over the GPU has done it (a fence after the frame's last drawing)
+//   ส่งภาพ n ms   how long the page stays held after its own work for a frame, handing the picture on (a message posted as
+//                 the frame's work ends is only heard once the browser is free again)
+//   Safari        SAFARI'S OWN BRAKE. In Low Power Mode, or when iOS says the device's thermal state is serious, Safari
+//                 lines a page's repeating timers up on a grid of 30 ms (WebKit: Page::updateDOMTimerAlignmentInterval,
+//                 DOMTimer::defaultAlignmentIntervalInLowPowerOrThermallyMitigatedMode; 4 ms otherwise), so a page can
+//                 tell: a timer of 4 ms, sixteen times, every quarter minute. ปกติ: its ticks came 4 ms apart. เบรก: 30
+//                 apart, on that grid. When the page is too busy for either to show, the frames are held a moment and
+//                 it is tried again
+//   ชิป n ms (ดีสุด m) ×r   THE CHIP'S OWN SPEED: one fixed piece of GPU work, the same every time (a square of 256 drawn K
+//                 times over with a loop in every pixel; K found once, so that it takes some 24 ms on this device, and
+//                 kept with the shortest time ever seen: localStorage liora.chip), timed every quarter minute from when
+//                 the GPU has done what came before it. r times its best: the chip does the same work that much slower
+//   เล่น n นาที · geo · tex · ตกที่ m นาที   minutes since the page loaded, what three.js holds on the GPU, and the minute
+//                 the frames first fell (under 0.6 of the pace for five seconds running)
+const gpuT = [], sendT = [], gpuQ = [], gl2 = renderer.getContext(), devWatch = Q.has('dev') && !measuring, gpuWatch = devWatch && !!gl2.fenceSync;
+let gpuPolling = false, gpuDoneAt = 0, fenceKind = 'f', sendAt = 0, holdUntil = 0, held = false;
+const gpuLook = () => {
+  let same = false;                                                            // (two done between one look and the next: the second's own time is not known)
+  while (gpuQ.length) {
+    const [s, t, kind] = gpuQ[0];
+    if (gl2.getSyncParameter(s, gl2.SYNC_STATUS) !== gl2.SIGNALED) break;
+    const now = performance.now();
+    if (kind === 'p') chip.done(same ? -1 : now - Math.max(t, gpuDoneAt)); else if (kind === 'f') gpuT.push(now - t);      // ('x': the frame drawn behind a test of the chip: not counted)
+    gpuDoneAt = now; same = true; gl2.deleteSync(s); gpuQ.shift();
+  }
+  if (chip) chip.stale();
+};
+const gpuPoll = () => { gpuLook(); gpuPolling = gpuQ.length > 0; if (gpuPolling) setTimeout(gpuPoll, 4); };      // (every 4 ms: each look asks the GPU's process)
+const gpuFence = (kind = 'f') => {
+  if (!gpuWatch) return;
+  if (gpuQ.length > 8) { const old = gpuQ.shift(); gl2.deleteSync(old[0]); if (old[2] === 'p') chip.done(NaN); }      // (none left waiting for ever)
+  gpuQ.push([gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0), performance.now(), kind]); gl2.flush();
+  if (!gpuPolling) { gpuPolling = true; setTimeout(gpuPoll, 4); }
+};
+const sendCh = devWatch && typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
+if (sendCh) sendCh.port1.onmessage = e => {
+  if (e.data === 0 && sendAt) { sendT.push(performance.now() - sendAt); sendAt = 0; }
+  if (gpuWatch) gpuLook();
+  if (chip && chip.busy) sendCh.port2.postMessage(1);                          // (a test of the chip under way: looked at again and again until it is done)
+};
+const chip = gpuWatch ? (() => {
+  const KEY = 'liora.chip', rt = new THREE.WebGLRenderTarget(256, 256, { depthBuffer: false });
+  const geo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2));
+  const quad = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,      // (laid one over another, each one worked out: none can be skipped as hidden)
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'void main() { vec2 p = gl_FragCoord.xy * 0.013; float a = 0.0; for (int i = 0; i < 64; i++) { p = vec2(sin(p.x * 1.7 + p.y), cos(p.y * 1.3 - p.x)) + 0.01 * float(i); a += p.x * p.y; } gl_FragColor = vec4(vec3(fract(a) * 0.002), 1.0); }',
+  }));
+  quad.frustumCulled = false;
+  const sc = new THREE.Scene(), cam = new THREE.Camera(); sc.add(quad);
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { /* (none kept) */ }
+  let K = saved.k > 0 ? saved.k : 4, best = saved.k > 0 && saved.best > 0 ? saved.best : Infinity, settled = saved.k > 0;
+  let last = 0, warm = false, busy = false, began = 0, nextAt = performance.now() + 4000;
+  return {
+    get text() { return last ? `ชิป ${Math.round(last)} ms (ดีสุด ${Math.round(best)}) ×${(last / best).toFixed(1)}` : 'ชิป …'; },
+    get busy() { return busy; },
+    tick() {
+      if (busy || performance.now() < nextAt) return;
+      busy = true; began = performance.now(); geo.instanceCount = K;
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.setRenderTarget(target);
+      gpuFence('p'); fenceKind = 'x';
+      if (sendCh) sendCh.port2.postMessage(1);
+    },
+    stale() { if (busy && performance.now() - began > 3000) this.done(NaN); },      // (never heard of again: let go)
+    done(ms) {
+      busy = false; nextAt = performance.now() + 15000;
+      if (Number.isNaN(ms)) return;
+      if (!warm) { warm = true; nextAt = performance.now() + 500; return; }      // (the first: its shader was made in it)
+      if (!settled) {
+        if (ms < 24 && K < 4096) { K *= 2; nextAt = performance.now() + 500; return; }
+        settled = true; best = Infinity;
+      }
+      if (ms < 0) return;
+      last = ms; best = Math.min(best, ms);
+      try { localStorage.setItem(KEY, JSON.stringify({ k: K, best })); } catch (err) { /* (not kept) */ }
+    },
+  };
+})() : null;
+let brake = 'Safari …', brakeBusy = false, brakeAt = -1e9;
+const brakeTest = clean => {
+  brakeBusy = true;
+  const at = [], id = setInterval(() => {
+    at.push(performance.now());
+    if (at.length < 16) return;
+    clearInterval(id); holdUntil = 0;
+    const gaps = []; for (let i = 8; i < at.length; i++) gaps.push(at[i] - at[i - 1]);      // (a repeating timer is lined up from its sixth firing on)
+    // (on the grid no two firings running can come within 26 ms: a late one may be followed 5 ms on by one on time, never by two)
+    let two = Infinity; for (let i = 1; i < gaps.length; i++) two = Math.min(two, gaps[i] + gaps[i - 1]);
+    const onGrid = gaps.every(g => g > 24 && Math.abs(g - 30 * Math.round(g / 30)) <= 3);
+    if (two < 26) brake = `Safari ปกติ (${Math.round(two / 2)} ms)`;
+    else if (onGrid) brake = 'Safari เบรก: ร้อน/ประหยัดแบต (30 ms)';
+    else if (!clean) { holdUntil = performance.now() + 700; return brakeTest(true); }      // (too busy to tell: once more, the frames held meanwhile)
+    else brake = `Safari ? (${Math.round(two / 2)} ms)`;
+    brakeBusy = false;
+  }, 4);
+};
+let fellAt = 0, lowRun = 0;
+const loadedAt = performance.now();
 function tune(dt, raw = dt) {
   if (measuring) return;                             // (frame-measure.js times the frames itself)
-  fpsN++; fpsT += dt; played += dt;
+  fpsN++; fpsT += dt; rawT += raw; played += dt;
   if (raw > (pace === 30 ? 0.045 : 0.05)) hitches.push([played, raw]);
   if (fpsT < 1) return;
-  const mean = fpsN / fpsT;
+  const mean = fpsN / Math.max(rawT, 1e-3);            // (by the frames' own time: the time step is held to 50 ms, and 20 fps was the least it could show)
   tickSeen.push(tickMin); tickMin = Infinity; if (tickSeen.length > 5) tickSeen.shift();
-  tick = Math.min(1000 / 60, ...tickSeen);
-  fpsN = 0; fpsT = 0;
+  tick = Math.min(...tickSeen);
+  fpsN = 0; fpsT = 0; rawT = 0;
   hitches = hitches.filter(h => played - h[0] < 60);
+  const mid = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return Math.round(b[b.length >> 1]); };
+  const most = a => (a.length ? Math.round(Math.max(...a)) : 0);
+  const parts = `งาน ${mid(workT)} ms (สูงสุด ${most(workT)}) · วาด ${mid(drawT)} ms` + (devWatch ? `\nGPU ${gpuT.length ? mid(gpuT) : '?'} ms · ส่งภาพ ${sendT.length ? mid(sendT) : '?'} ms` : ''), gapMid = mid(gapT);
+  gapT.length = 0; workT.length = 0; drawT.length = 0; gpuT.length = 0; sendT.length = 0;
+  const mem = renderer.info.memory, nowT = performance.now();
+  if (devWatch) {
+    lowRun = mean < 0.6 * pace ? lowRun + 1 : 0;
+    if (!fellAt && lowRun >= 5) fellAt = (nowT - loadedAt) / 60000;
+    if (!brakeBusy && nowT - brakeAt > 15000 && nowT - loadedAt > 3000) { brakeAt = nowT; brakeTest(false); }
+  }
   const g = level.grass.userData;
-  fpsEl.textContent = Math.round(mean) + ' fps' + (fastMode ? ' / เป้าหมาย 120' : pace === 30 ? ' (ตั้ง 30)' : '') + (tick < 15 ? ' · จอ ' + Math.round(1000 / tick) + 'Hz' : '') + ' · ภาพ ' + Math.round(renderDPR / prettyDPR * 100) + '% · หญ้า ' + Math.round(g.density * 100) + '% · เงาน้ำ ' + ['ปิด', 'ประหยัด', 'เต็ม'][level.optics.quality]
-    + ' · กระตุก ' + hitches.length + '/นาที' + (hitches.length ? ' (นานสุด ' + Math.round(Math.max(...hitches.map(h => h[1])) * 1000) + ' ms)' : '');
+  fpsEl.textContent = Math.round(mean) + ' fps' + (fastMode ? ' / เป้าหมาย 120' : pace === 30 ? ' (ตั้ง 30)' : '') + ' · จอ ' + (Number.isFinite(tick) ? Math.round(1000 / tick) : '?') + 'Hz · ห่าง ' + gapMid + ' ms'
+    + '\n' + parts
+    + '\n' + drawn[0] + ' draw · ' + (drawn[1] / 1e6).toFixed(1) + 'M สามเหลี่ยม'
+    + '\nภาพ ' + Math.round(renderDPR / prettyDPR * 100) + '% · หญ้า ' + Math.round(g.density * 100) + '% · เงาน้ำ ' + ['ปิด', 'ประหยัด', 'เต็ม'][level.optics.quality]
+    + '\nกระตุก ' + hitches.length + '/นาที' + (hitches.length ? ' (นานสุด ' + Math.round(Math.max(...hitches.map(h => h[1])) * 1000) + ' ms)' : '')
+    + '\nเล่น ' + ((nowT - loadedAt) / 60000).toFixed(1) + ' นาที · ' + mem.geometries + ' geo · ' + mem.textures + ' tex' + (fellAt ? ' · ตกที่ ' + fellAt.toFixed(1) + ' นาที' : '')
+    + (devWatch ? '\n' + brake + (chip ? '\n' + chip.text : '') : '');
 }
 
 // ---- the scene editor: fix the ways and the plants by hand (only where the level can be edited)
@@ -934,69 +1065,65 @@ if (typeof level.map === 'string') try {                    // (only a level tha
 } catch (err) { console.warn('[map]', err); }
 // ---- 🌀 warp stones: by one, a button offers the others (the rim of the abyss and the stones down it)
 const warpUI = createWarpUI({ level, player });
+// ---- 🕳 the dungeon in the game (dungeon-in-game.js; ?cave=0: none): its first room, the fang hall, loaded into this page as she
+// comes near the big fall (its files only: some 4 MB), built behind a moment of dark the first time she walks into the dark
+// behind the fall, then kept; she, the sprite and her spells' light go in and out of it, and this page draws it instead of
+// the village while she is in there (frame, below). Out onto the ledge, the village at once
+const dungeon = caveMouth ? (await import('./dungeon-in-game.js')).createDungeonInGame({
+  renderer, camera, village: scene, player, mouth: caveMouth, sprite, sounds, shadows, map: gameMap,
+  carry: [player.object, circles.object, spellKit && spellKit.comboFx.object, spellKit && spellKit.rainFx && spellKit.rainFx.object, blinkKit && blinkKit.fx.object].filter(Boolean),
+  night: [circles, spellKit && spellKit.comboFx, spellKit && spellKit.rainFx, blinkKit && blinkKit.fx].filter(Boolean),
+  airVolume: () => (air ? air.volume : soundVol),
+}) : null;
 const farHills = scene.getObjectByName('distantMountains'); let lastZone = -1;
 if (farHills && level.horizon) { farHills.position.set(level.horizon.center[0], 0, level.horizon.center[1]); farHills.scale.setScalar(level.horizon.scale); }      // a long map: the far hills stand round its middle, further out
 
-// ---- 🛡 the barrier's weight, as on its trial page (barrier-reflect.html): the world stops for an instant as a blow lands on
-// it (0.05 s; one taken while it charges, 0.03) and as it bursts (0.08 s, once its ball of light is big and white: 0.05 s of
-// play after), and the camera jolts (player-spells.js). Its burst throws each blow back at whoever threw it: nothing in the
-// game throws one at her yet but the practice towers (below)
-let stopT = 0, stopLater = null, playT = 0, towers = null;
-const viewPx = new THREE.Vector2();
-const hitStop = (s, after = 0) => { if (after > 0) stopLater = { at: playT + after, s }; else stopT = Math.max(stopT, s); };
-if (spellKit) {
-  const rules = spellKit.barrier.rules;
-  rules.onStrike = ({ first }) => { hitStop(first ? 0.05 : 0.03); player.spells.jolt(first ? 0.9 : 0.7); };
-  rules.onReflect = ({ at, blows }) => { if (towers) towers.thrownBack({ at, blows }); hitStop(0.08, 0.05); player.spells.jolt(1.4); };
-}
-// ---- 🎯 ?towers=1 (a trial): three practice towers (practice-towers.js, as on the barrier's trial page: a crystal that throws
-// a bolt at her when asked; here it floats by itself, with no stone post to walk into) round where she is, to try the barrier
-// in the game. 🎯 the one most in view throws (F on a keyboard), 🎯×3 all three (G); away from them (25 m on), they stand
-// round her again where she is. Without it nothing of it is loaded
-if (spellKit && Q.has('towers') && Q.get('towers') !== '0') {
-  const { createPracticeTowers } = await import('./practice-towers.js');
-  const bar = spellKit.barrier;
-  towers = createPracticeTowers({ heightAt: level.heightAt, fx: bar.fx, barrier: bar.rules, heard: bar.heard, her: () => ({ feet: player.position, size: hero.height / 1.75 }), post: false });
-  const ahead = () => { const f = new THREE.Vector3(); camera.getWorldDirection(f); return Math.atan2(f.x, f.z); };
-  const round = () => { if (towers.near(player.position) > 25) towers.placeAround(player.position, ahead()); };
-  towers.placeAround(player.position, player.heading);
-  towers.onHit = () => player.spells.jolt(0.8);
-  scene.add(towers.object);
-  const box = document.createElement('div'); box.id = 'towerBar';
-  const add = (label, act) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); round(); act(); });
-    box.append(b);
-  };
-  add('🎯 ยิงใส่', () => towers.fireOne(camera));
-  add('🎯×3', () => towers.fireAll());
-  document.body.append(box);
-  const under = document.getElementById('charBtn');
-  box.style.top = `${Math.round((under ? under.getBoundingClientRect().bottom : 150) + 8)}px`;
-  addEventListener('keydown', e => {
-    if (e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || document.body).tagName)) return;
-    if (e.code === 'KeyF') { round(); towers.fireOne(camera); }
-    if (e.code === 'KeyG') { round(); towers.fireAll(); }
-  });
-}
+// (the barrier's weight, the world stopped an instant as a blow landed on it, and its practice towers, ?towers=1, went out
+// of the game with it on 27 Nov 2026: "เอาบาเรียออก". They are on its own page, barrier-reflect.html)
 
 const clock = new THREE.Clock();
 let moved = false;
 // an editor is open (the scene's, the rocks', move-things, the path brush): its own camera, and its own pace (below)
 const editing = () => !!((sceneEditor && sceneEditor.active) || (rockEditor && rockEditor.active) || (placeEditor && placeEditor.active) || (foliageEditor && foliageEditor.active) || (pathBrush && pathBrush.active));
+// the piece of music the hour calls for (or the curse's), music.js
+const musicWhen = () => (level.heard && level.heard.cursed ? 'curse' : (tod ? tod.daylight : 1) > 0.5 ? 'day' : 'night');
+// a frame drawn (the village's scene, or the dungeon's), and counted for the readout (?dev=1)
+function drawFrame(what, dt, raw) {
+  const d0 = performance.now();
+  renderer.render(what, camera);
+  drawT.push(performance.now() - d0);
+  gpuFence(fenceKind); fenceKind = 'f';                                          // (?dev=1: when the GPU has done this frame, for the readout)
+  drawn = [renderer.info.render.calls, renderer.info.render.triangles]; if (!measuring) renderer.info.reset();      // (every pass of the frame: autoReset is off, below; ?measure counts its own)
+  if (editing()) { fpsN = 0; fpsT = 0; rawT = 0; gapT.length = 0; workT.length = 0; drawT.length = 0; } else tune(dt, raw);      // (an editor draws fewer frames on purpose: not counted)
+}
+// in the dungeon (dungeon-in-game.js): her, the sprite, the circles and her spells' light, and the room; none of the
+// village is worked out or drawn meanwhile. Its air is let down to nothing (the room's own is heard: the fall from behind,
+// the cave's water, the drops), the music goes on, let down by the fall as it is out here
+function caveFrame(dt, raw) {
+  player.update(dt);
+  A.updateAnimals(dt);                                                    // (the sprite with her)
+  circles.update(dt, camera);
+  if (blinkKit) {
+    blinkKit.fx.update(dt, camera);
+    if (blinkKit.heard && sounds && blinkKit.heard.volume !== sounds.volume) blinkKit.heard.volume = sounds.volume;
+    if (blinkBtn) blinkBtn.classList.toggle('wait', !blinkKit.blink.ready);
+  }
+  if (rainBtn && player.spells) rainBtn.classList.toggle('on', player.spells.skyReady);
+  dungeon.update(dt);                                                     // (the room, its sounds, her camera kept in it, the way out)
+  if (music) music.update(dt, { when: musicWhen(), drowned: dungeon.drowned });
+  if (air) { air.under = 1; air.update(dt, player.position, { daylight: tod ? tod.daylight : 1, speed: 0, mode: player.mode }); }
+  drawFrame(dungeon.scene, dt, raw);
+}
 const frame = (dt = clock.getDelta()) => {
   const raw = Math.max(dt, 0);                       // (how long the frame really took: the tuner counts the hitches)
   dt = Math.min(raw, 0.05);
-  const real = dt;                                   // (the world's time is stopped a moment by a blow on the barrier: above)
-  if (stopLater && playT >= stopLater.at) { stopT = Math.max(stopT, stopLater.s); stopLater = null; }
-  if (stopT > 0) { stopT -= dt; dt *= 0.05; }
-  playT += dt;
   if (dprDue) { dprDue = false; renderer.setPixelRatio(renderDPR); fit(); }
+  if (dungeon && dungeon.busy) return;               // (the dungeon, going in or coming out: the screen is dark, nothing is drawn)
+  if (dungeon && dungeon.inside) { caveFrame(dt, raw); return; }
   N.update(dt);
   A.updateAnimals(dt);
   player.update(dt);
   if (farmTools) farmTools.update(dt, editing());                         // (her farm's bar: only near the farm, and not while an editor is open)
-  if (towers) towers.update(dt, playT);                                   // (the practice towers' bolts, after her: ?towers=1)
   if (npcs) npcs.update(dt);                                              // (after her: they turn to where she now is)
   if (goblin) goblin.update(dt);                                          // (after her too: it looks at where she now is)
   circles.setNight(!!tod && tod.daylight < 0.3);                          // (by night their light is let shine more)
@@ -1010,23 +1137,15 @@ const frame = (dt = clock.getDelta()) => {
     if (blinkBtn) blinkBtn.classList.toggle('wait', !blinkKit.blink.ready);      // (not again yet)
   }
   if (spellKit) {
-    // her spells (drawn by the player, player-spells.js): the combo's light and the barrier's shine more by night; the
-    // barrier's lines are drawn as fine as the picture is (it is made coarser when the phone struggles); it is heard as
-    // loud as her own sounds are set
-    const day = tod ? tod.daylight : 1, bar = spellKit.barrier;
+    // her spells (drawn by the player, player-spells.js): the combo's light shines more by night
+    const day = tod ? tod.daylight : 1;
     spellKit.comboFx.setNight(day < 0.3);
     if (spellKit.rainFx) spellKit.rainFx.setNight(day < 0.3);
-    bar.fx.setNight(day < 0.3);
-    if (bar.fx.busy) bar.fx.setView(renderer.getDrawingBufferSize(viewPx).y);
-    if (bar.heard && sounds && bar.heard.volume !== sounds.volume) bar.heard.volume = sounds.volume;
-    if (barrierBtn) barrierBtn.classList.toggle('wait', player.spells.barrierWait);      // (not again until it has gone)
     if (rainBtn) rainBtn.classList.toggle('on', player.spells.skyReady);                   // (she holds the lance: it may be thrown up)
   }
   if (jumpBtn.hidden !== editing()) jumpBtn.hidden = editing();          // an editor owns the screen: no jumping
   for (const b of spellBtns) if (b.hidden !== editing()) b.hidden = editing();
-  if (dashBtn && dashBtn.hidden !== editing()) dashBtn.hidden = editing();
   if (blinkBtn && blinkBtn.hidden !== editing()) blinkBtn.hidden = editing();
-  if (dashBtn && dashLabel && (player.mode === 'climb') !== climbing) { climbing = !climbing; dashLabel.textContent = climbing ? 'ปล่อย' : 'พุ่ง'; }      // (on a rock face the dash button lets go)
   if (sceneEditor && sceneEditor.active) sceneEditor.apply(camera);      // the scene editor looks straight down instead
   const rockEditing = rockEditor && rockEditor.active;
   if (rockEditing) rockEditor.apply(camera);                              // the rock editor's camera flies free of her
@@ -1048,6 +1167,8 @@ const frame = (dt = clock.getDelta()) => {
     player.blob.material.opacity = 1 - 0.65 * Math.min(1, Math.max(0, k));      // by day only a faint touch of dark where her feet meet the ground
   }
   if (sky.userData.update) sky.userData.update(renderer, dt);
+  if (skyIslands) skyIslands.update(dt);                                  // (the floating islands' slow bobbing)
+  if (caveMouth) caveMouth.update(dt, player);                            // (near the fall the dungeon begins to load; walking into the dark behind it, she is in it)
   if (tod) tod.update(dt);
   if (shadows) shadows.update();
   if (curse) curse.update(renderer);
@@ -1055,12 +1176,11 @@ const frame = (dt = clock.getDelta()) => {
   if (air) air.update(dt, player.position, { daylight: tod ? tod.daylight : 1, speed: player.speed, mode: player.mode });      // (what is heard from where she stands, at this hour, and the grass she goes through)
   if (music) {      // (a piece by the hour, or none in the cursed land; the air let down under it, not by a waterfall)
     const drowned = air ? air.drowned : 0;
-    music.update(dt, { when: level.heard && level.heard.cursed ? 'curse' : (tod ? tod.daylight : 1) > 0.5 ? 'day' : 'night', drowned });
+    music.update(dt, { when: musicWhen(), drowned });
     if (air) air.under = music.under * (1 - drowned);
-  }
+  } else if (air && air.under) air.under = 0;                            // (as it was, out of the dungeon)
   level.update(renderer, dt, scene, camera);
-  renderer.render(scene, camera);
-  if (editing()) { fpsN = 0; fpsT = 0; } else tune(real, raw);      // (an editor draws fewer frames on purpose: not counted)
+  drawFrame(scene, dt, raw);
   if (!moved && player.speed > 0.5) { moved = true; setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 2500); }
 };
 // No more frames than the target. A 120 Hz screen calls this 120 times a second, and drawing every one of them is work the
@@ -1078,12 +1198,21 @@ let lastTick = -1;
 const animate = t => {
   if (lastTick >= 0 && t - lastTick > 4) tickMin = Math.min(tickMin, t - lastTick);      // (the screen's frame: THE SCREEN'S OWN FRAME, above)
   lastTick = t;
+  if (devWatch) {                                                              // (?dev=1: SAFARI'S OWN BRAKE being looked for, the frames held a moment; the hold is not counted as a hitch)
+    if (gpuWatch) gpuLook();
+    if (performance.now() < holdUntil) { held = true; return; }
+    if (held) { held = false; clock.getDelta(); lastFrameAt = -1e9; }
+  }
   const gap = editing() ? (performance.now() - touchedAt < EDIT_LINGER ? EDIT_GAP : EDIT_IDLE_GAP) : frameGap();
   if (t - lastFrameAt < gap) return;
-  lastFrameAt = t; frame();
+  if (lastFrameAt > 0) gapT.push(t - lastFrameAt);
+  lastFrameAt = t;
+  if (chip && !editing()) chip.tick();                                         // (?dev=1: THE CHIP'S OWN SPEED, every quarter minute)
+  const c0 = performance.now(); frame(); workT.push(performance.now() - c0);
+  if (sendCh) { sendAt = performance.now(); sendCh.port2.postMessage(0); }     // (?dev=1: heard when the browser is free again: ส่งภาพ)
 };
 const syncVisibility = () => {
-  clock.getDelta(); fpsN = 0; fpsT = 0; lastTick = -1;
+  clock.getDelta(); fpsN = 0; fpsT = 0; rawT = 0; lastTick = -1; lastFrameAt = -1e9; gapT.length = 0;
   renderer.setAnimationLoop(!document.hidden && !Q.get('still') && !measuring ? animate : null);      // (measuring: frame-measure.js draws the frames)
 };
 document.addEventListener('visibilitychange', syncVisibility);
@@ -1112,7 +1241,7 @@ barEl.style.width = '100%';
 document.getElementById('loading').style.opacity = 0;
 setTimeout(() => document.getElementById('loading').remove(), 700);
 if (measuring) (await import('./frame-measure.js')).createFrameMeasure({ frame, renderer, scene, camera, level, player, sky, charShadow, setDPR, dpr: () => renderDPR, sounds });
-window.__game = { curse, bossTrial, spriteTrial, sprite, npcs, goblin, towers, farmTools, sounds, air, music, soundSettings, pictureSettings, spellKit, blinkKit, sceneEditor, rockEditor, placeEditor, foliageEditor, pathBrush, visitWater, THREE, N, scene, camera, renderer, level, player, get hero() { return hero; }, get vivi() { return hero; }, picker, frame, sky, shadows, tod, charShadow, warpUI, gameMap };
+window.__game = { curse, bossTrial, spriteTrial, sprite, npcs, goblin, farmTools, caveMouth, dungeon, sounds, air, music, soundSettings, pictureSettings, spellKit, blinkKit, sceneEditor, rockEditor, placeEditor, foliageEditor, pathBrush, visitWater, THREE, N, scene, camera, renderer, level, player, get hero() { return hero; }, get vivi() { return hero; }, picker, frame, sky, shadows, tod, charShadow, warpUI, gameMap };
 </script>
 </body>
 </html>

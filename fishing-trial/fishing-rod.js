@@ -27,3 +27,48 @@ export function createRod(){
   }
   return {update,reset};
 }
+
+// The line constrains the hanging float until release. In flight, its velocity
+// eases into a single landing point shared with the splash and the waiting float.
+export function createCastLine(releaseTime, duration) {
+  let bob,anchor,launch,end,speedX=0,speedY=0;
+  function reset(){bob=anchor=launch=end=null; speedX=speedY=0;}
+  function update(tip,initial,water,view,age,dt){
+    const startTime=Math.max(0,age-dt);
+    if(!bob){bob={...initial};anchor={...tip};}
+    const before=Math.max(0,Math.min(age,releaseTime)-startTime);
+    if(before>0){
+      const count=Math.max(1,Math.ceil(before*160)),h=before/count,length=view.s*.24;
+      for(let k=1;k<=count;k++){
+        const u=Math.min(1,k*h/Math.max(.0001,dt));
+        const ax=anchor.x+(tip.x-anchor.x)*u, ay=anchor.y+(tip.y-anchor.y)*u;
+        const oldX=bob.x,oldY=bob.y;
+        speedX*=Math.exp(-1.5*h);speedY=speedY*Math.exp(-1.5*h)+view.s*6.3*h;
+        bob.x+=speedX*h;bob.y+=speedY*h;
+        const dx=bob.x-ax,dy=bob.y-ay,dist=Math.hypot(dx,dy);
+        if(dist>length){bob.x=ax+dx*length/dist;bob.y=ay+dy*length/dist;}
+        speedX=(bob.x-oldX)/h;speedY=(bob.y-oldY)/h;
+      }
+    }
+    anchor={...tip};
+    if(age<releaseTime)return {position:bob,landX:water.x};
+    const flight=duration-releaseTime;
+    if(!launch){
+      launch={...bob};
+      end={x:Math.min(view.w*.935,Math.max(water.x,bob.x+view.s*.43)),y:water.y};
+      speedX=clamp(speedX,0,3*Math.max(0,end.x-bob.x)/flight);
+      speedY=clamp(speedY,-2*view.s,.13*view.s);
+    }
+    const u=clamp((age-releaseTime)/flight,0,1),u2=u*u,u3=u2*u;
+    const distance=end.x-launch.x,arrival=distance*.65;
+    const x=launch.x+distance*(3*u2-2*u3)+speedX*flight*(u3-2*u2+u)+arrival*(u3-u2);
+    const y=launch.y+speedY*flight*u+(end.y-launch.y-speedY*flight)*u2;
+    return {position:{x,y},landX:end.x};
+  }
+  function resize(sx,sy){
+    for(const p of [bob,anchor,launch,end])if(p){p.x*=sx;p.y*=sy;}
+    speedX*=sx;speedY*=sy;
+  }
+  reset();
+  return {update,reset,resize};
+}

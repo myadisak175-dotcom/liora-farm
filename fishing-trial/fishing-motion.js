@@ -2,7 +2,7 @@
 // A frame describes the right grip (forward, up, toward the camera), rod elevation,
 // hip travel and drop, forward torso lean, shoulder turn, and the reel handle.
 export const CAST_TIME = 1.56;
-export const RELEASE_TIME = .755;
+export const RELEASE_TIME = .752;
 export const LAND_TIME = 1.02;
 const tau = Math.PI * 2;
 const fields = ['reach','height','side','pitch','shift','drop','lean','turn','crank'];
@@ -41,7 +41,7 @@ function sample(keys, time) {
 // before the elbow travels, then the wrist turns over as the line runs out.
 const castKeys = [
   [0, rest],
-  [.16, [.36,.975,.13,.42,.012,.055,.09,-.08,0]],
+  [.16, [.310,1.02,.12,.42,.012,.055,.09,-.08,0]],
   [.36, [.15,1.115,.265,.53,-.050,.078,.015,-.39,0]],
   [.54, [-.078,1.225,.298,.72,-.103,.102,-.077,-.63,0]],
   [.64, [-.029,1.265,.291,.86,-.053,.093,-.028,-.36,0]],
@@ -59,10 +59,11 @@ const castDetails = [
   [.16,[.13,.16,.02,0,.07,0]],
   [.36,[1.52,.84,-.07,0,.20,.065]],
   [.54,[2.92,1,-.18,0,.39,.12]],
-  [.64,[2.98,1,.15,.035,.255,.14]],
-  [.705,[2.29,1,.50,.12,.095,.07]],
-  [RELEASE_TIME,[.95,1,.64,.19,-.04,-.075]],
-  [.86,[-.21,1,.47,.26,-.17,-.18]],
+  [.62,[2.80,1,.11,.035,.255,.14]],
+  [.687,[2.21,1,.425,.12,.095,.07]],
+  [RELEASE_TIME,[1.19,1,.64,.19,-.04,-.075]],
+  [.82,[.31,1,.54,.235,-.13,-.15]],
+  [.905,[-.19,1,.44,.26,-.17,-.18]],
   [1.035,[-.28,.95,.30,.21,-.17,-.07]],
   [1.24,[-.12,.53,.11,.09,-.07,.035]],
   [CAST_TIME,[0,0,0,0,0,0]]
@@ -131,3 +132,4 @@ export function actorBox(view) {
   const worldWidth=worldHeight*width/height, pixels=view.s/1.65;
   return {left:view.x+(centerX-worldWidth/2)*pixels,top:view.y-top*pixels,width:worldWidth*pixels,height:worldHeight*pixels};
 }
+

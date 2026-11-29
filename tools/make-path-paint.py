@@ -28,11 +28,18 @@
 # whatever breaks this earth into pieces, so it breaks along the cracks that are drawn (broken-earth.js, the plant
 # boss's thicket).
 #
+# (A cave's gravel was a look here too, until 29 Nov 2026: a thousand of the ways' pebbles. It read as noise in a cave.
+# The caves' earth, scree and sand are tools/make-cave-paint.py's now, which writes cave-gravel-paint.webp.)
+#
 #   python3 tools/make-path-paint.py            (Termux: pip install numpy scipy pillow)
 #   python3 tools/make-path-paint.py sand
 #   python3 tools/make-path-paint.py dry
 #
-# To change the colours: PALETTE, dark to light. To change how it is laid on: DABS, DAMP, PEBBLES, GRAINS, CRACKS (each look's own, in LOOKS).
+# To change the colours: PALETTE, dark to light. To change how it is laid on: DABS, DAMP, PEBBLES, GRAINS, CRACKS (each look's own, in LOOKS;
+# a look may also say CLIP: between which tones the ground under the pebbles is kept, STONE: a pebble's own tone and how
+# much lighter its lit side, VARY: how far one pebble's tone is from another's, SHADOW: how dark the shadow it throws,
+# LIT: its lit side (how far toward the light, how long and wide of the pebble, the edge's two ends): a small round one
+# reads as a wet pebble's shine, a wide soft one as a stone's flat top. No look says any of them now: the gravel did).
 import sys
 from pathlib import Path
 import numpy as np
@@ -113,16 +120,19 @@ n, size, dark = DAMP
 for _ in range(n):
     a = rng.uniform(*size) / 2; r = blob(rng.uniform(0, N), rng.uniform(0, N), a, a * rng.uniform(0.5, 0.9), rng.uniform(0, np.pi), waver * 1.6)
     t -= dark * (1 - sm(0.3, 1.0, r))
-t = np.clip(t, 0.30, 0.78)                                            # (kept between damp earth and dry: the pebbles and grains go beyond)
+t = np.clip(t, *look.get('CLIP', (0.30, 0.78)))                       # (kept between damp earth and dry: the pebbles and grains go beyond)
 # ---- 4. pebbles and grains
 n, size = PEBBLES
+stone, lighter = look.get('STONE', (0.12, 0.5)); vary = look.get('VARY'); shade = look.get('SHADOW', 0.10)
+toward, la, lb, e0, e1 = look.get('LIT', (0.45, 0.75, 0.6, 0.5, 1.0))
 for _ in range(n):
     cx, cy, a = rng.uniform(0, N), rng.uniform(0, N), rng.uniform(*size) / 2; ang = rng.uniform(0, np.pi)
     body = 1 - sm(0.7, 1.05, blob(cx, cy, a * rng.uniform(1.0, 1.5), a, ang))
-    lit = 1 - sm(0.5, 1.0, blob(cx - a * 0.45, cy - a * 0.45, a * 0.75, a * 0.6, ang))      # light from the upper left
-    t = t * (1 - body) + body * (0.12 + 0.5 * lit)
+    lit = 1 - sm(e0, e1, blob(cx - a * toward, cy - a * toward, a * la, a * lb, ang))      # light from the upper left
+    tone = stone + (rng.uniform(-vary, vary) if vary else 0.0)                              # (a look with VARY: each pebble its own tone)
+    t = t * (1 - body) + body * (tone + lighter * lit)
     shadow = (1 - sm(0.6, 1.3, blob(cx + a * 0.7, cy + a * 0.8, a * 1.3, a * 1.0, ang))) * (1 - body)
-    t -= 0.10 * shadow
+    t -= shade * shadow
 for n, size, tone in GRAINS:
     for _ in range(n):
         a = rng.uniform(*size)

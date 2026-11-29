@@ -1,0 +1,2029 @@
+#!/usr/bin/env python3
+# make-cave-room.py  —  ANY cave room baked from its description (the caves' kit, since 28 Nov 2026)
+#
+#   python3 tools/make-cave-room.py NAME        (pip install numpy scipy scikit-image pillow)
+#
+# reads   tools/cave-rooms/NAME.json            the room's description (below), and the pictures it names, beside it
+# writes  assets/caves/NAME.bin + NAME.json     what the game reads: cave-room.js draws it, cave-level.js is her level in it
+#         assets/maps/cave-room-NAME-map.*      its map, painted from what was just baked (tools/make-cave-room-map.py), so
+#                                               the map is always the room as it is
+#
+# As the hill village is written from one description (tools/make-hill-village-heightmap.py), so is a room: the user, of
+# the caves' floors, pictures, water and surroundings, each room's own until then: "ตอนนี้ต้องวางระบบไว้ก่อน เหมือนที่เราวาง
+# ระบบ heightmap hill village". A room is rock; its description takes air out of it, puts stone back, hangs lamps, and says
+# where she begins. Nothing here knows any one room. (The three rooms made before the kit, tools/make-cave-hall.py,
+# make-fang-hall.py, make-boss-hall.py, each with its own drawing code, are as they were: to be made anew on the kit.)
+#
+# ONE UNDERGROUND. Every room is described in the same frame (the game's own: metres, x east, z south, y up), so rooms lie
+# beside and under one another as they are written, and the land's roll is the underground's, not a room's (WORLD_SEED:
+# the same ground on both sides of a way between two rooms). Where a room is to meet the next it names a MOUTH: there
+# its floor is level and its walls are as drawn, to the centimetre, so the next room, baked by itself, fits.
+#
+# THE DESCRIPTION (metres; x east, z south, y up; angles in degrees, 0 toward +x, turning toward +z):
+#   "title": "..."                       its name, as the page shows it
+#   "bounds": [x0, y0, z0, x1, y1, z1]   the block of rock the room is cut in        "cell": 0.4 (the grid)
+#   "rough": 0.45, "seed": 7             how far natural rock wanders from its drawn lines (walls and roofs)
+#   A GREAT HALL (a hundred metres long: since 29 Nov 2026, the room `meadow`) may also say:
+#   "folds": { "deep": 6, "wide": 22 }   its walls and roof in broad folds running up the walls (m: how deep, how far apart)
+#   "air_cell": 2                        the light in its air kept every 2 m (1 without)
+#   "land": "rolling"                    THE LAND BY RULE: how every natural floor of the room lies. A word from LANDS (below:
+#                                         "flat", "rolling": the caves' own, "rough"), or { "kind": "rolling", "relief": 0.2 }
+#                                         "meadow": a great hall's: broad low HILLS BY RULE ("hills": how high, m; "hills_wide":
+#                                         from one to the next), by the place in the underground; level wherever a waterway
+#                                         is drawn (a stream winds between them; a pool's "flat": how far round it), the
+#                                         ground climbing far up into the walls' feet
+#                                         to change one figure: relief (m: how far the floor rolls up and down), skirt (m: how
+#                                         far it rises into the walls' feet), skirt_wide (m: from how far out). Any air piece
+#                                         may carry its own "land". Held level along ways of stone and at mouths, flatter
+#                                         along painted ways
+#   "ground": "cave"                     THE GROUND BY RULE: what lies on every natural floor of the room, said by a word from
+#                                         RULES (below: "bare": nothing; "cave": the caves' own: moss where a lamp's light
+#                                         falls and on a water's banks, gravel at the feet of faces and on scree; "grove":
+#                                         a cave where things grow: turf in the light, moss nearly everywhere else;
+#                                         "ruins": old paving, broken, rubble where it is gone and at the walls' feet, moss
+#                                         right under a lamp; "meadow": a great hall's: lawn (turf with no bare soil)
+#                                         wherever the ground is not steep, down to the water, moss under it, on the steep
+#                                         and on a water's bed). No rule lays fallen leaves: no trees stand in a room yet.
+#                                         Any air piece may carry its own "ground" (a chamber that is a grove in a room of
+#                                         bare caves)
+#   "grass": "green"                     THE GRASS: it grows by itself from the ground that grows it (GROUNDS' "grows": turf,
+#                                         thick; so paint turf where grass is wanted, and a way of earth through it is a way
+#                                         through the grass), never in water, on steep ground or on laid stone. The word is its
+#                                         kind, from cave-grass.js' GRASSES ("green", "pale", "glow"); "none": no grass in this
+#                                         room; or { "kind": "green", "thick": 1.0, "tall": 1.0 } to change how thick it stands
+#                                         and how tall
+#   "mouths": [ { "name": "...", "at": [x, y, z], "toward": angle, "wide": w, "high": h } ]   where the next room joins
+#                                         (toward: the way out of this room, degrees from +x round to +z). With
+#                                         "to": "ROOM" the mouth is OPEN: she walks through it into that room (cave-world.js
+#                                         puts the two together). An open mouth's promises, which the tool holds it to:
+#                                         it faces along an axis (0, 90, 180, 270) and its plane, across that, is one of
+#                                         the lattice's; the room's bounds run 2 m (MARGIN) past it (there the two rooms'
+#                                         floors and light overlap); the room beyond, if it is described yet, has the
+#                                         same mouth facing back ("to": this room; same "at", "wide", "high"). Round an
+#                                         open mouth the rock is the underground's own, not the room's: a straight throat
+#                                         of the mouth's width and height from 0.8 m inside the plane on, eased into the
+#                                         room's own rock over the 1.6 m before it, and past the plane nothing else; the
+#                                         light fades to the same dim (MOUTH_LIGHT) and the floor to bare rock there. So
+#                                         two rooms baked apart meet point for point, with nothing to tell where. Lead
+#                                         a tunnel of about the mouth's own size up to it; no water, no laid stone, no
+#                                         lamp within a few metres of it
+#   "air": [ ... ]                       taken out of the rock, in order:
+#     { "hall":   { "at": [x, z], "r": [rx, rz], "turn": 0, "floor": y, "roof": y, "walls": h } }    a round or long hall under a dome
+#     { "tunnel": { "path": [[x, y, z], ...], "wide": w, "high": h } }                     a passage along a line, its floor through the points
+#     { "shaft":  { "at": [x, z], "r": r, "floor": y, "roof": y } }                        a round well
+#     { "picture": { "plan": "NAME-plan.png", "at": [x, z], "size": [w, d], "floor": y | "file.png", "roof": y | "file.png",
+#                    "low": y, "high": y } }                                               DRAWN BY HAND: the plan's white is air (its
+#                                         left edge at x, its top at z, w by d metres); a floor or a roof that is a picture is
+#                                         grey for height: black "low", white "high"
+#   "stone": [ ... ]                     put back, in order ("built": true: laid stone, blocks and slabs; else natural rock):
+#     { "way":    { "path": [[x, y, z], ...]  or  "helix": { "at": [x, z], "r": r, "from": [angle, y], "to": [angle, y] },
+#                   "wide": w, "thick": t, "room": h, "built": true, "steps": 0.16 } }     a way of stone: a slab t thick under the
+#                                         line, the air over it cleared h high. Over air it is a bridge; a helix of more than a
+#                                         turn is a stair winding over itself. Keep it wider than 2.4 m (her camera goes
+#                                         through thinner rock) and its flights 3 m apart or more. "steps": where the line
+#                                         slopes, real steps of that rise are laid on it (level where it is level: a landing);
+#                                         she walks the slope under them (her feet within half a rise of a step's top)
+#     { "pillar": { "at": [x, z], "r": r, "from": y, "to": y, "built": true } }
+#     { "block":  { "box": [x0, y0, z0, x1, y1, z1], "built": true } }
+#     { "arcade": { "box": [x0, y0, z0, x1, y1, z1], "along": "x" | "z", "bays": [ ... ], "every": { ... }, "built": true } }
+#                                         A WALL WITH ARCHED OPENINGS (since 29 Nov 2026, the guardians' gate): the box is
+#                                         the wall, running "along" x or z; each bay is an opening through it:
+#                                         { "at": where along the wall its middle is, "wide": w, "sill": y (its foot; left
+#                                         out: open to the wall's foot), "spring": y (where its arch begins), "arch": "round"
+#                                         (a half circle, the default) | "pointed" (two arcs meeting, 0.87 w high) | "flat",
+#                                         "deep": [a, b] (only between a and b ACROSS the wall: a niche, not a way through) };
+#                                         "every": { "from": u, "step": d, "count": n, ...a bay's words }: a row of them.
+#                                         So one piece is a gate in a great wall, a row of windows, niches for statues, or
+#                                         (bays with no sill, the box narrow) a bridge's piers and arches: lay the bridge's
+#                                         deck on it as a way. Stone is put back in order: cut the air a gate leads into
+#                                         with an air piece a little larger than the bay, and the wall lines it
+#     { "breach": { "at": [x, y, z], "r": r | [rx, ry, rz], "lumpy": 0.45, "seed": n } }
+#                                         A BITE OUT OF THE STONE (ruins: a deck's edge fallen away, a parapet gone, a
+#                                         cornice broken): whatever stone is there, laid or natural, is taken away inside
+#                                         a lump about that size, its face rough and broken. Put breaches after the
+#                                         pieces they bite; keep them off a way's middle (she walks there). A bite's own
+#                                         face is nowhere to stand: she is stopped at its rim, as at a wall
+#     { "statue": { "at": [x, z], "floor": y, "high": 19, "turn": deg, "seed": n, "fine": 0.2, "built": true } }
+#                                         A GIANT HOODED GUARDIAN (the user's reference, 29 Nov 2026): standing, its head
+#                                         bowed in its hood, both hands on the pommel of a sword planted before it; "turn":
+#                                         the way it faces (0 toward +x, turning toward +z). CARVED FINER THAN THE ROOM'S
+#                                         CELLS: its own mesh at "fine" m (statue_sd, FINE below), laid on the room's; in
+#                                         the room's own rock it stands a little thinner, unseen inside that, so the floor
+#                                         map, her camera and the light's shadows know it. To her it is a wall (no face to
+#                                         climb: its hands and hood overhang). Stand it on a block; its back may be in a wall
+#     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
+#                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
+#                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
+#                                         water's beds are dug: a stream may run along its top in a bed of its own: a shelf
+#                                         a fall pours off). Round, it reads as a pipe or a sausage; so a rib may be
+#                                         "shape": "ledge": LAYERED ROCK, flat on top ("path": the line of its top; "r": how
+#                                         far it reaches either side; "thick": how deep its rock goes, m, thick at a wall and
+#                                         thin at a lip), in layers about "layer" m thick ("vary": no two alike) lying along
+#                                         its top, the face leaning back "step" m a layer going down, each layer's edge
+#                                         broken on its own ("broken", m; "grain": how far apart its bends) and some a little
+#                                         out or back ("jut", m); its ends cut square, where drawn (end a shelf's line at the
+#                                         lip its fall pours off); its underside steps up a layer at a time where it thins
+#                                         ("steps": false: smoothly: an arch's, else the risers are the rungs of a ladder seen
+#                                         from under it). Its faces keep their edges (SHARP). "seed": a number of its own
+#                                         (two ledges with the same have the same layers and edges: give each its own). A
+#                                         ledge as a low arch from hill to hill, its ends in the ground, its top a little over
+#                                         theirs: a bridge she walks over (the green hall's). ledge_sd says all
+#     any piece of stone but a way may say "wall": true: TO HER IT IS A WALL (nowhere on it to stand, no face of it to
+#                                         climb): a bridge's parapet, a fire's stand. Without it a block's top is a floor
+#                                         and its face a face she climbs or vaults (a low one), as any ledge's
+#   "terrain": [ ... ]                   THE LAND BY HAND: pieces laid, in order, on a storey's ground as it is by then (after
+#                                         the air, before the stone: a way cuts through them). "floor": the height of the
+#                                         storey each lies on (the piece finds the real ground near it, rolls and all):
+#     { "mound":   { "at": [x, z], "r": r | [rx, rz], "high": h, "floor": y } }            a rise she walks over
+#     { "hollow":  { "at": [x, z], "r": r | [rx, rz], "deep": d, "floor": y } }            a dip (a pool's bed, later)
+#     { "slope":   { "path": [[x, y, z], ...], "wide": w, "fall": 1.3, "floor": y } }      a ramp of rock up along a line, its
+#                                         sides falling away as scree (fall: how steeply)
+#     { "ledge":   { "outline": [[x, z], ...] | "plan": "file.png" + "at" + "size", "floor": y, "top": y, "broken": 0.5,
+#                    "lean": 0.12 } }     a shelf of rock with a face she climbs, its edge broken (m), its face leaning back
+#                                         (m a metre of height); one on another: tiers. Keep a pillar or a boulder 1.5 m or
+#                                         more from an edge she is to climb or step off (a face that near rock is a wall to her)
+#     { "boulder": { "at": [x, z], "r": r | [rx, ry, rz], "floor": y, "sunk": 0.3, "lumpy": 0.35 } }   a great stone, part in the ground
+#     { "heights": { "picture": "file.png", "at": [x, z], "size": [w, d], "floor": y, "low": 0, "high": h } }
+#                                         DRAWN BY HAND: a grey picture laid on the ground, black "low", white "high" (m over
+#                                         the ground as it is; under 0 it digs)
+#     { "standing": { "at": [x, z], "r": 0.45 | [rx, rz], "high": 2.2, "floor": y, "lean": [dx, dz], "taper": 0.3, "turn": deg } }
+#                                         a standing stone: tall, thinner toward its round top, leaning (m a metre of
+#                                         height), its foot in the ground wherever the ground is there (she climbs it)
+#     on hills a piece's ground may lie far over its storey's drawn floor: "reach": [down, up] says how far it looks for it
+#     (mound, hollow, boulder: 1.2 each way without it; a standing stone: "up", 7)
+#   "water": "clear"                     THE WATER'S KIND: a word from cave-water.js' WATERS ("clear", "dark", "glow", "calm")
+#   "waterways": [ ... ]                 THE WATER, laid where the land can hold it (their beds are dug after the terrain and
+#                                         before the stone; the water itself is laid once all the rock is as it will be):
+#     { "pool":   { "at": [x, z], "level": y } }                                           still water at a height: it fills
+#                                         the ground lower than its level round the spot, as far as the land holds it (so it
+#                                         takes a hollow's own shape). The tool stops if the spot is dry or the water would
+#                                         run off an edge
+#     { "stream": { "path": [[x, y, z], ...], "wide": w, "deep": 0.25, "bank": 0.7 } }     running water along a line, y its
+#                                         surface: a bed is dug under it (deep in its middle, level with the water at its
+#                                         sides, banks eased into the ground over `bank`), it flows down the line, faster
+#                                         where steeper. A stretch falling steeper than 1 in 1 is a FALL: water through the
+#                                         air from the stretch's first point (the lip) to its last (the foot, which must be
+#                                         on water). End a stream in a pool at the pool's own level and the two are one
+#                                         water: no bank is raised in the pool's water, so draw its line on past the pool's
+#                                         shore, into water deeper than its bed (stopped at the shore, the round end of its
+#                                         bed stays a sill only a few cm under the water there). A stream ending at a mouth is
+#                                         handed on with it (the next room's begins there)
+#                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
+#                                         unless it is a bridge (its underside over the water); a painted way fords it
+#   "lights": [ { "lamp": { "at": [x, y, z], "colour": "blue" | "warm" | "teal" | "white" | [r, g, b], "reach": 8, "power": 1 } } ]
+#               a lamp may say "fire": size (m): A FIRE burns there (cave-fire.js draws its flame, at the lamp's own spot:
+#               set it a little over what it burns on, a block for a stand; its light is the lamp's, baked)
+#               { "sky":  { "from": [dx, dy, dz], "colour": ..., "power": 1, "reach": 16, "shade": 1 } }  THE LIGHT OF A SKY
+#                                         the cave does not have: it falls everywhere from one side (from: the way to it),
+#                                         shadowed only by what stands within `reach` metres toward it (a stone, a hill's far
+#                                         side, an arch, a wall's foot: not the roof far overhead). A second, faint, from the
+#                                         other side fills the shade. "shade": how much of its light a shadow takes away (1,
+#                                         or left out: all of it; 0.55: a shadow keeps nearly half of it: lighter shadows, the
+#                                         lit ground as it was). A room lit by a sky is BRIGHT, and a bright wall shows what
+#                                         a dark one hides, so in such a room the rock's normals are read from the field
+#                                         eased over a cell and the light baked on the rock is eased over each point's
+#                                         neighbours (SMOOTH, below: why)
+#   "ambient": [r, g, b]                 the dark's own light
+#   "look": { "built": [r, g, b], "fog": "#0a1420", ... }      the room's own colours (cave-ground.js, GROUND_LOOK: any of them;
+#                                         "rockTile": [along, up]: metres a repeat of the rock's picture, larger in a great hall;
+#                                         a kind of ground's own tint by its name: "lawn": [r, g, b])
+#   "flowers": "white"                   FLOWERS: drifts of them over the ground that grows grass (never in water, on steep
+#                                         ground or on laid stone). The word is their kind, from cave-flowers.js' FLOWERS; or
+#                                         { "kind": "white", "share": 0.5, "thick": 1.0, "drift": 9 } (share: how much of the
+#                                         growing ground the drifts cover; drift: how broad one is, m). Left out: none
+#   "haze": { "patches": 16, "size": [3, 6], "low": 3, "high": 30, "rise": 1.4, "thick": 1, "colour": "#d6ece2" }
+#                                         MIST IN THE ROCK'S CLEFTS (since 29 Nov 2026, the green hall: "หมอกเป็นจุดๆ คล้าย
+#                                         หมอกตามซอกผา"): patches of mist laid by rule where the walls fold in round the air
+#                                         (a cleft, an arch's root, under a shelf), `low`..`high` m over the floor beside
+#                                         them, as many as "patches" (fewer where the room has fewer clefts), each "size" m
+#                                         across (a range), "rise" times as tall as wide; "thick": how thick at its middle;
+#                                         "at": [[x, y, z, r], ...] lays more by hand. cave-haze.js draws them in the rock's
+#                                         own shader (the rock seen through a patch: no card cut against the rock). Baked
+#                                         to NAME.json's "haze". Left out: none
+#   "overgrown": { "amount": 1, "hang": 2.4, "colour": [r, g, b] }
+#                                         MOSS ON LAID STONE (since 29 Nov 2026, the guardians' gate: old stone gone green):
+#                                         on the tops of walls, blocks and a statue's shoulders, hanging down their faces
+#                                         from every top edge as far as "hang" m (each stretch its own length), thin where
+#                                         she treads along a way's middle; "amount": how much of it. Baked at the mesh's
+#                                         points (grow, below); cave-ground.js lays the moss's own picture there, its edge
+#                                         ragged, tinted "colour". Left out: none, and the room bakes as before
+#   "paint": [ ... ]                     THE GROUND BY HAND: a kind from GROUNDS (below: "gravel", "paving", "leaves", "moss",
+#                                         "turf", "earth", "sand"; or "stone": nothing, the bare floor) laid, in order, over
+#                                         what the rule gave. Each says where in one of four ways:
+#     { "earth":  { "path": [[x, y, z], ...], "wide": w } }                                along a line (a trodden way: the land
+#                                         is flatter along it too)
+#     { "turf":   { "at": [x, z], "r": r | [rx, rz], "floor": y } }                        a round or long patch
+#     { "leaves": { "outline": [[x, z], ...], "floor": y } }                               inside a drawn outline
+#     { "moss":   { "picture": "file.png", "at": [x, z], "size": [w, d], "floor": y } }    DRAWN BY HAND: a grey picture laid on
+#                                         the floor (its left edge at x, its top at z), white: all of it, black: none
+#                                         "floor": the height of the storey it lies on (it takes the ground within 1.5 m of
+#                                         that; "reach" to change). A water's bed and shore stay the water's own
+#   "spawn": { "x", "y", "z", "yaw" }, "places": [ { "name", "x", "y", "z", "heading", "icon" } ]   ("icon": an emoji for
+#                                         the place's pin on the room's map, tools/make-cave-room-map.py; left out: 📍)
+#
+# WHAT IS BAKED (NAME.json's "bin" says where each lies in NAME.bin):
+#   mesh     the rock, one mesh (marching cubes of the field, then the steps' faces, then what is carved finer: statues):
+#            position, normal, the light baked on it (rgb: the lamps, with their shadows, and the dark's own light, less in
+#            corners; a: a step's or a carved thing's own tone, 128 none; on other laid stone in an overgrown room: how
+#            much moss, from 128, none, to 255),
+#            info (r: laid stone or rock: a ramp across the laid stone's edge, 128 at the edge itself, 255 well inside the
+#            stone, 0 from 0.4 m outside it; g: how open to the room; b: on a step, from its back, 0, to its edge, 255; on
+#            a carved thing: how much moss; a: 255 a step, 128 carved stone (worn, no joints), 0 the rest)
+#   floor    the floor map with SPANS (cave-level.js' header): every column's stretches of air a metre high or more, their
+#            floors and roofs, "layers" of them; and, in a room with water, the water's surface over each span ("water":
+#            cm; -32768: none): what she wades and swims in. What lies on each span: "kinds" lists the kinds of ground
+#            this room has (name, picture, tile: metres a repeat, tint, ragged, grows, mean: its picture's own mean
+#            colour, and "at": which byte holds how much of it lies there: 0..2 "paint"'s r, g, b; 3..6 "paint2"'s r, g,
+#            b, a, written only when a room has more than three kinds); "paint"'s a is 150 on laid stone; "step" (a byte a span, into "steps") is what is underfoot
+#            there, for her steps
+#   water    the water as one mesh (cave-water.js draws it): its surface (every water that meets at one height is one
+#            sheet, cut to its shore per pixel by its depth), then the falls, then the foam at their feet ("parts"):
+#            position, info (the surface: depth under it in m, under 0 past the shore; the flow's x and z in m/s; its
+#            bed's slope, m per m, for the foam along the shore: eased to a beach's where the water is narrow, so a
+#            brook's foam stays a thin lip. A fall: how wide it is there, the way it runs, its whole
+#            length. A foot: 1, its middle's x and z, how far out it reaches), uv (a fall: across, metres fallen; a foot:
+#            angle, how far out), the light baked on it
+#   grass    the grass as tufts (cave-grass.js draws them): each one's foot on the rock (root), its own dice (rnd: turn,
+#            how tall / 2, phase, tint), how the ground slopes there in x and in z (lie), the light baked on it (light).
+#            Its colour and how tall it stands at its patch's edge are NOT baked: cave-grass.js reads the ground itself at
+#            every tuft's foot (the very paint and pictures cave-ground.js draws), as the meadow's grass reads its ground
+#   volume   the light in the air, 1 m cells (cave-light.js: on her and on plants)
+# and NAME.json says the room's "land", its "water" and its "mouths" (each with the "stream" that ends in it, if one does),
+# and its "falls" (lip, foot, width: for what is heard and thrown up there, later).
+#
+# TO ADD TO THE LAND: a new word for a room's land is a line in LANDS; a new piece is a function in TERRAIN (it reads the
+# ground with ground_at and lays or takes rock with put_rock / take_rock), a line in this header, and what it promises in
+# tools/check-cave-level.mjs (PIECES). TO ADD TO THE WATER: a new kind of water is a line in cave-water.js' WATERS; a new
+# waterway is a function in BEDS (if it digs) and in WATERWAYS (it lays its surface with lay), and its promise in PIECES.
+# TO ADD TO THE GROUND: a new kind is a line in GROUNDS and its picture in assets/ground/ (painted by tools/make-cave-paint.py
+# or tools/make-forest-paint.py: a new look there); a new word for a room's ground is a function in RULES (it reads a
+# span's FACTS: the light on it, its tilt, how near a face's foot, how near water). cave-ground.js draws whatever kinds a
+# room has: nothing to add there. TO ADD TO WHAT GROWS: a ground that grows grass says so in GROUNDS ("grows": how thick);
+# a new look of grass is a line in cave-grass.js' GRASSES; anything else scattered over the floors by rule (ferns, stones,
+# mushrooms: the kit's next pieces) is laid with scatter(), as the grass is.
+
+import json, math, os, sys
+import numpy as np
+from scipy import ndimage as ndi, sparse
+from skimage import measure
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+NAME = sys.argv[1] if len(sys.argv) > 1 else 'test'
+SRC = os.path.join(HERE, 'cave-rooms')
+D = json.load(open(os.path.join(SRC, NAME + '.json'), encoding='utf-8'))
+
+CELL = float(D.get('cell', 0.4))
+X0, Y0, Z0, X1, Y1, Z1 = D['bounds']
+NX, NY, NZ = (int(round((b - a) / CELL)) + 1 for a, b in ((X0, X1), (Y0, Y1), (Z0, Z1)))
+GX = (X0 + np.arange(NX) * CELL).astype(np.float32)[:, None, None]
+GY = (Y0 + np.arange(NY) * CELL).astype(np.float32)[None, :, None]
+GZ = (Z0 + np.arange(NZ) * CELL).astype(np.float32)[None, None, :]
+ROUGH = float(D.get('rough', 0.45))
+SEED = int(D.get('seed', 7))
+# ONE LATTICE for the whole underground: every room's grid lies on it, so two rooms that meet at a mouth have their
+# points of rock at the very same places there (it passes through LATTICE; the first room's bounds began at -1, -13.6, -1)
+LATTICE = (0.2, 0.0, 0.2)
+for _n, _v, _a in (('x', X0, LATTICE[0]), ('y', Y0, LATTICE[1]), ('z', Z0, LATTICE[2])):
+    _k = (_v - _a) / CELL
+    if abs(_k - round(_k)) > 1e-4:
+        raise SystemExit(f"the room's bounds begin at {_n} = {_v}, off the underground's lattice (rooms meet point for point only on one lattice): begin at {_a + math.floor(_k) * CELL:.1f} or {_a + math.ceil(_k) * CELL:.1f}")
+MARGIN = 2.0                  # m past an open mouth's plane that a room's floor map and light run (the next room's side)
+THROAT = 0.8                  # m inside the plane from which the rock is the mouth's own straight throat
+MOUTH_LIGHT = np.array([0.06, 0.078, 0.105], np.float32)      # the light on the rock at every open mouth, whichever rooms meet there
+LIGHT_SCALE = 4.0
+MIN_AIR = 1.0                 # m: a span lower than this is not baked
+COLOURS = {'blue': [0.42, 0.74, 1.0], 'warm': [1.0, 0.78, 0.5], 'teal': [0.32, 0.95, 0.84], 'white': [0.85, 0.95, 1.0]}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+# ---------------------------------------------------------------- noise: the same value for the same spot
+def fbm(px, py, pz, seed, period, octaves=3):
+    out, amp, tot = 0.0, 1.0, 0.0
+    for o in range(octaves):
+        lat = np.random.default_rng(seed + 101 * o).random((24, 24, 24)).astype(np.float32)
+        c = np.stack(np.broadcast_arrays(px / period, py / period, pz / period)).astype(np.float32)
+        out = out + amp * (ndi.map_coordinates(lat, c, order=1, mode='grid-wrap') - 0.5) * 2.0
+        tot += amp; amp *= 0.5; period *= 0.5
+    return (out / tot).astype(np.float32)
+
+
+def fbm_smooth(px, py, pz, seed, period, octaves=3):
+    # the same noise blended smoothly (cubic, not straight lines between its points): no creases on its lattice's planes,
+    # which on a ledge's sharp faces (SHARP) read as rungs. fbm itself is left as it was: every room bakes as before
+    out, amp, tot = 0.0, 1.0, 0.0
+    for o in range(octaves):
+        lat = np.random.default_rng(seed + 101 * o).random((24, 24, 24)).astype(np.float32)
+        c = np.stack(np.broadcast_arrays(px / period, py / period, pz / period)).astype(np.float32)
+        out = out + amp * (ndi.map_coordinates(lat, c, order=3, mode='grid-wrap') - 0.5) * 2.0
+        tot += amp; amp *= 0.5; period *= 0.5
+    return (out / tot).astype(np.float32)
+
+
+WOB = ROUGH * fbm(GX, GY, GZ, SEED, 3.2)             # a wall's wander (m)
+WOB2 = ROUGH * 0.8 * fbm(GX, GY, GZ, SEED + 50, 2.6)  # a roof's
+if D.get('folds'):            # a great hall's walls and roof: broad folds over that, running up the walls (m: how deep; how wide)
+    FOLDS = float(D['folds'].get('deep', 4.0)) * fbm(GX, GY * 0.35, GZ, SEED + 90, float(D['folds'].get('wide', 18.0)), 3)
+    WOB = WOB + FOLDS; WOB2 = WOB2 + FOLDS            # (the same on both: where wall meets roof they move together)
+# the mouths: where the next room joins. Round each the rock is as drawn (no wander), so two rooms baked apart meet
+MOUTHS = D.get('mouths', [])
+OPEN = []                     # the mouths she walks through into another room ("to")
+for m in MOUTHS:
+    if not m.get('to'):
+        continue
+    way = {0: (0, 1), 90: (2, 1), 180: (0, -1), 270: (2, -1)}.get(float(m['toward']) % 360)
+    if way is None:
+        raise SystemExit(f"the open mouth \"{m['name']}\" faces {m['toward']}: an open mouth faces along an axis (0, 90, 180 or 270)")
+    ax, sg = way; lo, hi = (X0, X1) if ax == 0 else (Z0, Z1); here = m['at'][ax]; k = (here - lo) / CELL
+    if abs(k - round(k)) > 1e-4:
+        raise SystemExit(f"the open mouth \"{m['name']}\": its plane at {'x  z'[ax]} = {here} is between the lattice's: move it to {lo + math.floor(k) * CELL:.1f} or {lo + math.ceil(k) * CELL:.1f}")
+    if ((hi - here) if sg > 0 else (here - lo)) < MARGIN - 1e-4:
+        raise SystemExit(f"the open mouth \"{m['name']}\": the room's bounds must run {MARGIN} m past it (to {'x  z'[ax]} = {here + sg * MARGIN:.1f} or further): the two rooms' floors and light overlap there")
+    beyond = os.path.join(SRC, m['to'] + '.json')
+    if os.path.exists(beyond):
+        O = json.load(open(beyond, encoding='utf-8'))
+        back = [o for o in O.get('mouths', []) if o.get('to') == NAME and max(abs(a - b) for a, b in zip(o['at'], m['at'])) < 1e-4
+                and abs(o.get('wide', 3.2) - m.get('wide', 3.2)) < 1e-6 and abs(o.get('high', 3.2) - m.get('high', 3.2)) < 1e-6
+                and (float(o['toward']) - float(m['toward'])) % 360 == 180]
+        if not back:
+            raise SystemExit(f"the mouth \"{m['name']}\" opens to {m['to']}, whose description has no mouth back to {NAME} at the same spot, of the same width and height, facing the other way")
+        if float(O.get('cell', 0.4)) != CELL:
+            raise SystemExit(f"the mouth \"{m['name']}\" opens to {m['to']}, whose cells are {O.get('cell', 0.4)} m and not {CELL}: two rooms that meet have the same")
+    else:
+        log(f"  (the mouth \"{m['name']}\" opens to {m['to']}, which is not described yet: nothing to hold it against)")
+    m['open'] = True; m['axis'] = ax; m['sign'] = sg
+    OPEN.append(m)
+
+
+def mouth_near(m, X, Y, Z, own, wide, soft):
+    # how much a spot is an open mouth's (0..1): 1 from THROAT inside its plane and all past it; inside that, falling to 0
+    # `own` m inside the plane, and only round the mouth itself (within `wide` m of its opening, eased out over `soft`)
+    past = m['sign'] * ((X if m['axis'] == 0 else Z) - m['at'][m['axis']])
+    k = np.clip((past + own) / (own - THROAT), 0, 1); k = k * k * (3 - 2 * k)
+    across = np.abs((Z - m['at'][2]) if m['axis'] == 0 else (X - m['at'][0])) - m.get('wide', 3.2) / 2
+    updown = np.abs(Y - (m['at'][1] + m.get('high', 3.2) / 2)) - m.get('high', 3.2) / 2
+    r = np.clip(1 - (np.maximum(np.maximum(across, updown), 0) - wide) / soft, 0, 1); r = r * r * (3 - 2 * r)
+    return np.where(past >= 0, 1.0, k * r).astype(np.float32)
+
+
+def at_mouth(P, own):
+    # the same at points (n, 3): how much each is at an open mouth's threshold, from `own` m inside it
+    k = np.zeros(len(P), np.float32)
+    for m in OPEN:
+        k = np.maximum(k, mouth_near(m, P[:, 0], P[:, 1], P[:, 2], own, 1.0, 2.5))
+    return k
+
+
+for m in MOUTHS:
+    mx, my, mz = m['at']; w, h = m.get('wide', 3.2), m.get('high', 3.2)
+    t = np.clip((np.sqrt((GX - mx) ** 2 + (GY - (my + h / 2)) ** 2 + (GZ - mz) ** 2) - max(w, h) / 2 - 0.4) / 2.2, 0, 1)
+    t = (t * t * (3 - 2 * t)).astype(np.float32)
+    WOB *= t; WOB2 *= t
+# the underground's own land: its roll at every column, the same whichever room is baked (two rooms meet on one ground)
+WORLD_SEED = 1128
+X2, Z2 = GX[:, 0, :], GZ[:, 0, :]                                             # the columns, seen from above: (NX, 1), (1, NZ)
+RELN = np.clip(1.6 * fbm(GX, GY[:, :1, :] * 0, GZ, WORLD_SEED, 6.0), -1, 1)   # the roll, -1..1: (NX, 1, NZ)
+EDGE = np.clip(1.7 * fbm(GX, GY[:, :1, :] * 0, GZ, WORLD_SEED + 7, 2.6), -1, 1)[:, 0, :]      # how a ledge's edge breaks: (NX, NZ)
+LANDS = {                     # a room's land by a word (add one here and every room may ask for it)
+    'flat':    {'relief': 0.0,  'skirt': 0.0,  'skirt_wide': 1.0},
+    'rolling': {'relief': 0.14, 'skirt': 0.45, 'skirt_wide': 2.4},           # the caves' own: floors that roll a little and rise into the walls' feet
+    'rough':   {'relief': 0.30, 'skirt': 0.80, 'skirt_wide': 3.0},
+    'meadow':  {'relief': 0.10, 'skirt': 3.2,  'skirt_wide': 10.0, 'hills': 2.6, 'hills_wide': 24.0},      # a great hall's: broad low hills (hills: how high, m; hills_wide: how far from one to the next), level by its water, the ground climbing far up into the walls' feet
+}
+HILLS = {}
+
+
+def hills_of(wide):
+    # broad hills over the columns, 0 (the drawn floor) .. 1 (a hill's top), by the place in the underground; level
+    # wherever a waterway is drawn (a stream winds between them, a pool lies in a flat), rising again a way off
+    if wide not in HILLS:
+        h = np.clip(0.5 + 1.25 * fbm(GX, GY[:, :1, :] * 0, GZ, WORLD_SEED + 21, wide, 2), 0, 1)
+        h = h * h * (3 - 2 * h)
+        for piece in D.get('waterways', []):
+            (kind, w), = piece.items()
+            if 'path' in w:
+                d = np.minimum.reduce([np.where(own, dd, BIG) for a, b, dd, f, own in way_parts(w['path'], GX, GZ)]) - w.get('wide', 1.6) / 2
+            else:
+                d = np.hypot(GX - w['at'][0], GZ - w['at'][1]) - w.get('flat', 5.0)
+            t = np.clip((d - 0.8) / (0.42 * wide), 0, 1)
+            h = h * (t * t * (3 - 2 * t))
+        HILLS[wide] = h.astype(np.float32)
+    return HILLS[wide]
+GROUNDS = {                   # what may lie on a natural floor, in the order it is laid (a later one lies over an earlier). Add one
+    # here, with its picture, and every room may ask for it. picture: in assets/ground/; tile: metres a repeat; tint: its
+    # colour under the cave's light (a word: the room's look of that name); grey: the picture is read for its light and
+    # dark only (divided by this, its mean); ragged: how far its edge follows the stone under it; step: what her steps
+    # sound like on it (step-sounds.js' grounds); grows: how thick grass stands on it (0..1; left out: none)
+    'gravel': dict(picture='cave-gravel-paint.webp', tile=3.2,  tint=[0.9, 0.92, 0.98],    ragged=0.3,  step='earth'),
+    'paving': dict(picture='boss-slabs-paint.webp',  tile=2.38, tint='built', grey=0.187,  ragged=0.12, step='stone'),
+    'leaves': dict(picture='forest-damp-paint.webp', tile=3.6,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass'),      # (fallen leaves: only where trees stand; no rule lays them yet, paint them by hand)
+    'moss':   dict(picture='cave-rockmoss-paint.webp', tile=3.6, tint=[1.0, 1.0, 1.0],     ragged=0.35, step='grass'),      # (moss on rock: no leaves on it)
+    'turf':   dict(picture='cave-turf-paint.webp',   tile=3.6,  tint=[0.86, 0.9, 0.86],    ragged=0.35, step='grass', grows=1.0),
+    'lawn':   dict(picture='cave-lawn-paint.webp',   tile=4.2,  tint=[1.0, 1.0, 1.0],      ragged=0.35, step='grass', grows=1.0),      # (a great hall's meadow: turf with no bare soil; grass grows from it)
+    'earth':  dict(picture='cave-earth-paint.webp',  tile=3.2,  tint=[1.0, 1.0, 1.0],      ragged=0.3,  step='earth'),
+    'sand':   dict(picture='cave-sand-paint.webp',   tile=3.2,  tint=[0.94, 0.95, 1.0],    ragged=0.2,  step='sand'),
+}
+BIG = 1e3
+
+
+# ---------------------------------------------------------------- the pieces: each a distance, < 0 inside it
+def way_parts(path, X, Z, round_ends=True):
+    # a line's stretches, seen from above, at spots (X, Z): for each stretch (a, b, d, f, own): how far off the spot is, the
+    # line's height there, and whether the spot is that stretch's own (no nearer the stretch before or after: so where a
+    # level stretch meets a slope neither lies over the other, and a line may wind over itself). round_ends: the line's two
+    # ends reach half its width on (a tunnel's); without it they are cut square (a way of stone's)
+    segs = []
+    for a, b in zip(path[:-1], path[1:]):
+        dx, dz = b[0] - a[0], b[2] - a[2]
+        raw = ((X - a[0]) * dx + (Z - a[2]) * dz) / max(dx * dx + dz * dz, 1e-6)
+        t = np.clip(raw, 0, 1)
+        segs.append((a, b, np.hypot(X - (a[0] + t * dx), Z - (a[2] + t * dz)), a[1] + t * (b[1] - a[1]), raw))
+    out = []
+    for i, (a, b, d, f, raw) in enumerate(segs):
+        own = np.ones(np.shape(d), bool)
+        if i > 0:
+            own &= d <= segs[i - 1][2] + 1e-4
+        elif not round_ends:
+            own &= raw >= 0
+        if i + 1 < len(segs):
+            own &= d <= segs[i + 1][2] + 1e-4
+        elif not round_ends:
+            own &= raw <= 1
+        out.append((a, b, d, f, own))
+    return out
+
+
+def sloped(a, b):
+    return abs(b[1] - a[1]) > 0.04 * math.hypot(b[0] - a[0], b[2] - a[2])
+
+
+def helix_path(h):
+    cx, cz = h['at']; r = h['r']; (a0, ya), (a1, yb) = h['from'], h['to']
+    n = max(2, int(abs(a1 - a0) / 6) + 1)
+    return [[cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / (n - 1))), ya + (yb - ya) * i / (n - 1),
+             cz + r * math.sin(math.radians(a0 + (a1 - a0) * i / (n - 1)))] for i in range(n)]
+
+
+# ---------------------------------------------------------------- the land by rule: every natural floor's own lie
+def held(path, wide, soft=1.6, round_ends=True):
+    # 0 on a line's own floor (within half its width, at about its height), 1 away from it: the land is held level there
+    out = np.ones((NX, NY, NZ), np.float32)
+    for a, b, d, f, own in way_parts(path, GX, GZ, round_ends):
+        t = np.clip((np.where(own, d, BIG) - wide / 2 - 0.2) / soft, 0, 1)
+        v = np.clip((np.abs(GY - f) - 1.5) / 1.5, 0, 1)                   # (only the storey it is on)
+        out = np.minimum(out, np.maximum(t * t * (3 - 2 * t), v))
+    return out
+
+
+EASE = np.ones((NX, NY, NZ), np.float32)
+for piece in D.get('stone', []):
+    (kind, s), = piece.items()
+    if kind == 'way':
+        EASE = np.minimum(EASE, held(s['path'] if 'path' in s else helix_path(s['helix']), s['wide'], round_ends=False))
+for piece in D.get('paint', []):
+    (kind, s), = piece.items()
+    if 'path' in s:
+        EASE = np.minimum(EASE, 0.35 + 0.65 * held(s['path'], s['wide']))  # (a trodden way: flatter, not flat)
+for m in MOUTHS:
+    t = np.clip((np.hypot(GX - m['at'][0], GZ - m['at'][2]) - m.get('wide', 3.2) / 2) / 2.5, 0, 1)
+    EASE = np.minimum(EASE, np.maximum(t * t * (3 - 2 * t), np.clip((np.abs(GY - m['at'][1]) - 1.5) / 1.5, 0, 1)))
+
+
+def land_of(s):
+    v = s.get('land', D.get('land', 'rolling'))
+    v = {'kind': v} if isinstance(v, str) else dict(v)
+    kind = v.pop('kind', 'rolling')
+    if kind not in LANDS:
+        raise SystemExit(f'no such land: {kind} (LANDS has: {", ".join(LANDS)})')
+    return {**LANDS[kind], **v}
+
+
+def ground(s, inside, wide=None):
+    # how far over its drawn floor a piece's ground lies: the land's roll, and its rise toward the walls (inside: how far
+    # from them a column is), held level where the land is held
+    L = land_of(s)
+    w = L['skirt_wide'] if wide is None else min(L['skirt_wide'], wide)
+    g = (L['relief'] * RELN + L['skirt'] * np.clip(1 - inside / max(w, 1e-3), 0, 1) ** 2) * EASE
+    if L.get('hills'):
+        g = g + L['hills'] * hills_of(float(L.get('hills_wide', 24.0))) * EASE
+    return g
+
+
+def hall_sd(s):
+    cx, cz = s['at']; rx, rz = s['r']; t = math.radians(s.get('turn', 0))
+    dx, dz = GX - cx, GZ - cz
+    u, v = dx * math.cos(t) + dz * math.sin(t), -dx * math.sin(t) + dz * math.cos(t)
+    e = np.sqrt((u / rx) ** 2 + (v / rz) ** 2)
+    fl, top = s['floor'], s['roof']; walls = s.get('walls', 0.4 * (top - fl))
+    roof = fl + walls + (top - fl - walls) * np.sqrt(np.clip(1 - e * e, 0, 1))
+    wall, over = (e - 1) * min(rx, rz) + WOB, GY - roof + WOB2
+    if D.get('folds'):
+        # (a great hall: its wall eased into its roof over a couple of metres. A dome stands upright where it meets the
+        # wall, so the two faces lie along one another there, each with its own wander: taken sharply, whichever was
+        # outermost changed from cell to cell and the rock stood in a row of fins along the join, seen on a bright
+        # green wall: the user's phone, 29 Nov 2026: "ทำไมเป็นรอยแบบนี้". Other rooms: as they were, to the byte)
+        both = 0.5 * (wall + over + np.sqrt((wall - over) ** 2 + 2.4 ** 2))
+    else:
+        both = np.maximum(wall, over)
+    return np.maximum(both, fl + ground(s, (1 - e) * min(rx, rz)) - GY)
+
+
+def tunnel_sd(s):
+    out = None
+    for a, b, d, f, own in way_parts(s['path'], GX, GZ):
+        d = np.where(own, d, 1e3)
+        roof = f + s['high'] * (1 - 0.3 * np.clip(d / (s['wide'] / 2), 0, 1) ** 2)
+        sd = np.maximum(np.maximum(d - s['wide'] / 2 + WOB * 0.6, f + ground(s, s['wide'] / 2 - d, s['wide'] * 0.3) - GY), GY - roof + WOB2 * 0.5)
+        out = sd if out is None else np.minimum(out, sd)
+    return out
+
+
+def shaft_sd(s):
+    cx, cz = s['at']; d = np.hypot(GX - cx, GZ - cz)
+    return np.maximum(np.maximum(d - s['r'] + WOB, s['floor'] + ground(s, s['r'] - d) - GY), GY - s['roof'] + WOB2)
+
+
+def picture_on_grid(file, at, size):
+    # a drawn picture laid on the room's columns (0..1; outside it: 0)
+    im = np.asarray(Image.open(os.path.join(SRC, file)).convert('L'), np.float32) / 255.0
+    u = (GX[:, 0, 0] - at[0]) / size[0] * im.shape[1] - 0.5
+    v = (GZ[0, 0, :] - at[1]) / size[1] * im.shape[0] - 0.5
+    uu, vv = np.meshgrid(u, v, indexing='ij')
+    return ndi.map_coordinates(im, [vv, uu], order=1, mode='constant', cval=0.0)
+
+
+def picture_sd(s):
+    at, size = s['at'], s['size']
+    plan = picture_on_grid(s['plan'], at, size) > 0.5
+    lat = (ndi.distance_transform_edt(~plan) - ndi.distance_transform_edt(plan)).astype(np.float32) * CELL
+    lo, hi = s.get('low', 0.0), s.get('high', 1.0)
+    height = lambda v: (np.float32(v) if not isinstance(v, str) else lo + (hi - lo) * picture_on_grid(v, at, size))
+    fl, roof = height(s['floor']), height(s['roof'])
+    fl = fl[:, None, :] if isinstance(fl, np.ndarray) and fl.ndim == 2 else fl + ground(s, -lat[:, None, :])       # (a drawn floor lies as drawn)
+    roof = roof[:, None, :] if isinstance(roof, np.ndarray) and roof.ndim == 2 else roof
+    return np.maximum(np.maximum(lat[:, None, :] + WOB * 0.5, fl - GY), GY - roof + WOB2 * 0.5)
+
+
+AIR = {'hall': hall_sd, 'tunnel': tunnel_sd, 'shaft': shaft_sd, 'picture': picture_sd}
+
+# ---------------------------------------------------------------- the rock, everywhere (> 0 in rock), and where it is built
+log(f'{NAME}: {NX} x {NY} x {NZ} cells of {CELL} m')
+F = np.full((NX, NY, NZ), 50.0, np.float32)
+OWNER = np.full((NX, NY, NZ), -1, np.int16)          # which air piece a cell is deepest in (-1: none's): a piece's own "ground" goes by it
+for n, piece in enumerate(D['air']):
+    (kind, s), = piece.items()
+    sd = AIR[kind](s)
+    OWNER[sd < np.minimum(F, 0)] = n
+    F = np.minimum(F, sd)
+
+
+# ---------------------------------------------------------------- the land by hand: pieces laid on a storey's ground as it is
+def ground_at(floor, down=1.2, up=1.2):
+    # the ground of the storey drawn at `floor`: at every column the height where rock meets the air over it (the highest
+    # within reach of the drawn floor; nan: none there)
+    lo = max(0, int(math.floor((floor - down - Y0) / CELL))); hi = min(NY - 2, int(math.ceil((floor + up - Y0) / CELL)))
+    G = np.full((NX, NZ), np.nan, np.float32)
+    for l in range(lo, hi + 1):
+        a, b = F[:, l, :], F[:, l + 1, :]
+        G = np.where((a > 0) & (b <= 0), Y0 + (l + a / np.maximum(a - b, 1e-6)) * CELL, G)
+    return G
+
+
+def put_rock(h, floor, side=None, under=2.0):
+    # rock laid up to the heights h (over the columns; -BIG: none) on the storey at `floor`, and `under` below it (so it
+    # stands on what is there); side: how far inside the piece's own edge every point is (m), for a piece with a face
+    global F
+    body = np.minimum(h[:, None, :] - GY, GY - (floor - under))
+    F = np.maximum(F, body if side is None else np.minimum(body, side))
+
+
+def take_rock(h, floor, where):
+    # the ground dug down to the heights h where `where` (the storey's own ground only)
+    global F
+    F = np.minimum(F, np.where(where[:, None, :] & (GY < floor + 1.0), h[:, None, :] - GY, BIG))
+
+
+def bell(s):
+    # a round or long patch seen from above: 1 at its middle, 0 at its rim, level at both
+    cx, cz = s['at']; r = s['r']; rx, rz = r if isinstance(r, list) else (r, r)
+    e = np.hypot((X2 - cx) / rx, (Z2 - cz) / rz)
+    return np.cos(np.clip(e, 0, 1) * math.pi) * 0.5 + 0.5, e < 1
+
+
+def reach_of(s):
+    # how far under and over a storey's drawn floor a piece looks for its ground ("reach": [down, up]; on hills: further up)
+    return s.get('reach', [1.2, 1.2])
+
+
+def mound(s):
+    G = ground_at(s['floor'], *reach_of(s)); b, on = bell(s); on &= ~np.isnan(G)
+    put_rock(np.where(on, G + s['high'] * b, -BIG), s['floor'])
+
+
+def hollow(s):
+    G = ground_at(s['floor'], *reach_of(s)); b, on = bell(s); on &= ~np.isnan(G)
+    take_rock(np.where(on, G - s['deep'] * b, BIG), s['floor'], on)
+
+
+def slope(s):
+    G = ground_at(s['floor'], up=max(p[1] for p in s['path']) - s['floor'] + 0.8)
+    h = np.full((NX, NZ), -BIG, np.float32)
+    for a, b, d, f, own in way_parts(s['path'], X2, Z2):
+        h = np.maximum(h, np.where(own, f - s.get('fall', 1.3) * np.maximum(0, d - s['wide'] / 2), -BIG))
+    put_rock(np.where(~np.isnan(G) & (h > G + 0.02), h, -BIG), s['floor'])
+
+
+def inside_of(s):
+    # how far inside a drawn edge every column is (m; under 0: outside): an "outline" of points, or a "plan" picture (white inside)
+    if 'outline' in s:
+        ss = 4
+        im = Image.new('L', (NX * ss, NZ * ss), 0)
+        ImageDraw.Draw(im).polygon([(((x - X0) / CELL + 0.5) * ss, ((z - Z0) / CELL + 0.5) * ss) for x, z in s['outline']], fill=255)
+        m = np.asarray(im).T > 127
+        d = (ndi.distance_transform_edt(m) - ndi.distance_transform_edt(~m)) / ss * CELL
+        return d[ss // 2::ss, ss // 2::ss].astype(np.float32)
+    m = picture_on_grid(s['plan'], s['at'], s['size']) > 0.5
+    return ((ndi.distance_transform_edt(m) - ndi.distance_transform_edt(~m)) * CELL).astype(np.float32)
+
+
+def ledge(s):
+    top = s['top'] + 0.5 * land_of(s)['relief'] * RELN[:, 0, :]
+    # its face: the drawn edge broken along itself, wandering as the walls do, leaning back a little toward its top
+    side = (inside_of(s) + s.get('broken', 0.5) * EDGE)[:, None, :] + 0.6 * WOB - s.get('lean', 0.12) * np.maximum(GY - s['floor'], 0)
+    put_rock(top, s['floor'], side=side, under=s.get('under', 2.0))
+
+
+LUMP = []
+
+
+def boulder(s):
+    global F
+    if not LUMP:
+        LUMP.append(fbm(GX, GY, GZ, WORLD_SEED + 3, 1.9))
+    cx, cz = s['at']; r = s['r']; rx, ry, rz = r if isinstance(r, list) else (r, r, r)
+    G = ground_at(s['floor'], *reach_of(s))
+    g = G[int(round((cx - X0) / CELL)), int(round((cz - Z0) / CELL))]
+    cy = (s['floor'] if np.isnan(g) else float(g)) + ry * (1 - 2 * s.get('sunk', 0.3))
+    e = np.sqrt(((GX - cx) / rx) ** 2 + ((GY - cy) / ry) ** 2 + ((GZ - cz) / rz) ** 2)
+    F = np.maximum(F, -((e - 1) + s.get('lumpy', 0.35) * LUMP[0]) * min(rx, ry, rz))
+
+
+def standing(s):
+    # a standing stone: tall, a little thinner toward its top, leaning as it likes, its top round; its foot in the ground
+    global F
+    if not LUMP:
+        LUMP.append(fbm(GX, GY, GZ, WORLD_SEED + 3, 1.9))
+    cx, cz = s['at']; r = s.get('r', 0.45); rx, rz = r if isinstance(r, list) else (r * 1.3, r)
+    high = float(s.get('high', 2.2)); lx, lz = s.get('lean', [0, 0]); taper = float(s.get('taper', 0.3)); tn = math.radians(s.get('turn', 0))
+    G = ground_at(s['floor'], 1.5, float(s.get('up', 7.0)))
+    g = G[int(round((cx - X0) / CELL)), int(round((cz - Z0) / CELL))]
+    base = (s['floor'] if np.isnan(g) else float(g)) - 0.6; H = high + 0.6
+    m = max(rx, rz) + abs(lx) * H + abs(lz) * H + 1.0                     # (only the grid round it is touched)
+    i0, i1 = max(0, int((cx - m - X0) / CELL)), min(NX, int((cx + m - X0) / CELL) + 2)
+    j0, j1 = max(0, int((cz - m - Z0) / CELL)), min(NZ, int((cz + m - Z0) / CELL) + 2)
+    l0, l1 = max(0, int((base - 0.5 - Y0) / CELL)), min(NY, int((base + H + 1.0 - Y0) / CELL) + 2)
+    y = GY[:, l0:l1, :] - base
+    dx = GX[i0:i1] - (cx + lx * y); dz = GZ[:, :, j0:j1] - (cz + lz * y)
+    u, v = dx * math.cos(tn) + dz * math.sin(tn), -dx * math.sin(tn) + dz * math.cos(tn)
+    k = 1 - taper * np.clip(y / H, 0, 1); small = min(rx, rz)
+    cap = np.clip((y - (H - small)) / small, 0, None)                     # (its top: half a ball's rise)
+    e = np.sqrt((u / (rx * k)) ** 2 + (v / (rz * k)) ** 2 + cap ** 2)
+    sd = np.maximum((e - 1) * small * k + s.get('lumpy', 0.22) * LUMP[0][i0:i1, l0:l1, j0:j1] * small, -y)
+    F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -sd)
+
+
+def ledge_sd(s, X, Y, Z):
+    # A RIB AS A LEDGE OF LAYERED ROCK ("shape": "ledge"; since 29 Nov 2026). The round rib reads as a pipe, a sausage, a
+    # pillow (the user, of the green hall's shelf, its stream pouring out of the tube's end: "รูปทรงหินที่ยื่นออกมาดูตลกมาก";
+    # of the ways offered she chose rock in layers, flat on top, its underside stepping back into the wall it comes out of,
+    # thick there and thin at its lip). "path": the line of its TOP, flat across (a stream may run along it in a bed of its
+    # own; grass grows on it as on any floor); "r": how far it reaches either side of that line (its two ends cut square,
+    # their corners rounded, not round as a pipe's); "thick": how far down its rock goes there (m: thick where it leaves a
+    # wall, thin at a lip). Its rock lies in layers about "layer" m thick along its top, no two alike ("vary": by how much;
+    # level under a level shelf, dipping with an arch: level layers on a slope were a staircase in the air), the face leaning back "step" m a layer
+    # going down, each layer's edge broken along itself on its own ("broken", m; "grain": how far apart its bends, m: so
+    # from below it is slabs stacked, not rings), some a little out or back of the rest ("jut", m); a layer's lower edge is eased back into the one under it.
+    # Its underside lies on a layer's plane, so where it thins along its line it steps up a layer at a time ("steps": false:
+    # smoothly, as "thick" says). "lumpy": the face's own small roughness. On it the mesh keeps its own normals, the layers' edges sharp (SHARP, below).
+    # -> how far outside it spots are (m)
+    path = np.array(s['path'], np.float32); n = len(path)
+    per = lambda v: np.array(v if isinstance(v, list) else [v] * n, np.float32)
+    rr = per(s['r']); th = per(s.get('thick', [2.0 * float(v) for v in rr]))
+    t = np.arange(n, dtype=np.float32); fine = np.linspace(0, n - 1, (n - 1) * 4 + 1)
+    ends = path[[0, -1]].copy()
+    path = np.stack([np.interp(fine, t, ndi.gaussian_filter1d(path[:, a], 0.6, mode='nearest')) for a in range(3)], 1)      # (its corners eased,
+    path[[0, -1]] = ends                                                                                                     # its ends where drawn: a lip a fall pours off)
+    rr, th = np.interp(fine, t, rr), np.interp(fine, t, th)
+    LH, VARY, STEP = float(s.get('layer', 1.4)), float(s.get('vary', 0.35)), float(s.get('step', 0.7))
+    BROKEN, GRAIN, JUT, LUMPY = float(s.get('broken', 0.6)), float(s.get('grain', 3.6)), float(s.get('jut', 0.35)), 0.25 * float(s.get('lumpy', 0.4))
+    salt = int(s.get('seed', 0)) + 7 * n
+    dice = lambda i: (np.sin(np.asarray(i, np.float64) * 12.9898 + salt * 0.731) * 43758.5453) % 1.0
+    # the layers: how deep under its top each one's upper plane lies (the same all along it), each layer its own thickness
+    depths, k = [0.0], 0
+    while depths[-1] < float(th.max()) + 2 * LH:
+        depths.append(depths[-1] + LH * (1 + VARY * (2 * float(dice(k)) - 1))); k += 1
+    depths = np.array(depths, np.float64)
+    low = float((path[:, 1] - th).min()) - 2 * LH
+    grid = X is GX
+    if grid:                                          # (only the grid round it is worked out)
+        m = float(rr.max()) + BROKEN + JUT + 2.0
+        i0, i1 = max(0, int((path[:, 0].min() - m - X0) / CELL)), min(NX, int((path[:, 0].max() + m - X0) / CELL) + 2)
+        j0, j1 = max(0, int((path[:, 2].min() - m - Z0) / CELL)), min(NZ, int((path[:, 2].max() + m - Z0) / CELL) + 2)
+        l0, l1 = max(0, int((low - Y0) / CELL)), min(NY, int((path[:, 1].max() + 2.0 - Y0) / CELL) + 2)
+        X, Y, Z = GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]
+    # seen from above: how far outside its reach each column is, and its top and depth there (the nearest stretch's)
+    side = top = deep = None
+    last = len(path) - 2
+    for k in range(last + 1):
+        a, b = path[k], path[k + 1]; dx, dz = float(b[0] - a[0]), float(b[2] - a[2]); L = max(math.hypot(dx, dz), 1e-3)
+        raw = ((X - a[0]) * dx + (Z - a[2]) * dz) / (L * L); u = np.clip(raw, 0, 1)
+        r = rr[k] + u * (rr[k + 1] - rr[k])
+        d = np.hypot(X - (a[0] + u * dx), Z - (a[2] + u * dz)) - r
+        over = np.maximum(-raw * L if k == 0 else -BIG, (raw - 1) * L if k == last else -BIG)
+        if k == 0 or k == last:                       # (an end cut square, its corners rounded)
+            lat = np.abs((X - a[0]) * dz - (Z - a[2]) * dx) / L
+            rc = np.minimum(0.9, 0.3 * r)
+            q1, q2 = lat - r + rc, over + rc
+            d = np.where(over > 0, np.hypot(np.maximum(q1, 0), np.maximum(q2, 0)) + np.minimum(np.maximum(q1, q2), 0) - rc, d)
+        tp, dp = a[1] + u * (b[1] - a[1]), th[k] + u * (th[k + 1] - th[k])
+        if side is None:
+            side, top, deep = d, tp, dp
+        else:
+            near = d < side
+            side, top, deep = np.where(near, d, side), np.where(near, tp, top), np.where(near, dp, deep)
+    # its layers lie along its top (a ledge's level, an arch's dipping with it: no stairs down a slope): over each spot the
+    # plane above it, eased at its layer's foot (a soft ceiling), so a layer's lower edge slopes back to the face of the
+    # one under it; each layer's own dice for its jut, its own broken edge
+    def layer_of(dp):
+        i = np.clip(np.searchsorted(depths, dp, side='right') - 1, 0, len(depths) - 2)      # depths[i] <= dp < depths[i + 1]
+        hi, lo = depths[i], depths[i + 1]
+        return i, hi, lo, np.clip((lo - dp) / (lo - hi), 0, 1)                             # (1 at its top, 0 at its foot)
+    i, hi, lo, f = layer_of(np.asarray(top - Y, np.float64))
+    e = np.clip(f / 0.22, 0, 1); e = e * e * (3 - 2 * e)
+    above = (lo + (hi - lo) * e).astype(np.float32)                                         # (how deep the plane over it lies)
+    own = lambda v: (v(i + 1) + (v(i) - v(i + 1)) * e).astype(np.float32)                  # (a layer's value, eased into the one under it)
+    jut = JUT * (2 * own(dice) - 1)
+    edge = BROKEN * fbm_smooth(X, own(lambda j: np.asarray(j, np.float64) * 7.3 + 0.37 * salt), Z, WORLD_SEED + 61 + salt, GRAIN, 3)
+    back = side + STEP * np.maximum(above, 0) / LH + jut - edge
+    # its underside on a layer's plane: stepping up a layer at a time where it thins along its line ("steps": false: as
+    # "thick" says, smoothly: an arch, whose risers seen from under it are the rungs of a ladder)
+    if s.get('steps', True):
+        i2, hi2, lo2, f2 = layer_of(np.asarray(deep, np.float64))
+        w = np.clip((1 - f2 - 0.3) / 0.4, 0, 1); w = w * w * (3 - 2 * w)
+        under = (top - (hi2 + (lo2 - hi2) * w)).astype(np.float32)
+    else:
+        under = (top - deep).astype(np.float32)
+    out = np.maximum(np.maximum(back, Y - top), under - Y)
+    out = out + LUMPY * fbm_smooth(X, Y, Z, WORLD_SEED + 67 + salt, 1.1, 2)
+    if grid:
+        full = np.full((NX, NY, NZ), BIG, np.float32)
+        full[i0:i1, l0:l1, j0:j1] = out
+        return full
+    return out.astype(np.float32)
+
+
+def rib_sd(s, X, Y, Z):
+    # rock along a line through the air (an arch, a shelf, a root of the cave): round, as thick at each of the line's
+    # points as "r" says there, lumpy -> how far outside it spots are (m). "shape": "ledge": in layers instead (ledge_sd)
+    if s.get('shape') == 'ledge':
+        return ledge_sd(s, X, Y, Z)
+    path = np.array(s['path'], np.float32); r = s['r']; rr = np.array(r if isinstance(r, list) else [r] * len(path), np.float32)
+    t = np.arange(len(path), dtype=np.float32); fine = np.linspace(0, len(path) - 1, (len(path) - 1) * 4 + 1)
+    path = np.stack([np.interp(fine, t, ndi.gaussian_filter1d(path[:, a], 0.6, mode='nearest')) for a in range(3)], 1); rr = np.interp(fine, t, rr)      # (its corners eased)
+    out = None
+    for a, b, ra, rb in zip(path[:-1], path[1:], rr[:-1], rr[1:]):
+        ab = b - a
+        k = np.clip(((X - a[0]) * ab[0] + (Y - a[1]) * ab[1] + (Z - a[2]) * ab[2]) / max(float(ab @ ab), 1e-6), 0, 1)
+        d = np.sqrt((X - a[0] - k * ab[0]) ** 2 + (Y - a[1] - k * ab[1]) ** 2 + (Z - a[2] - k * ab[2]) ** 2) - (ra + (rb - ra) * k)
+        out = d if out is None else np.minimum(out, d)
+    if X is GX:
+        if not LUMP:
+            LUMP.append(fbm(GX, GY, GZ, WORLD_SEED + 3, 1.9))
+        out = out + s.get('lumpy', 0.5) * LUMP[0] + 0.9 * s.get('lumpy', 0.5) * fbm(GX, GY, GZ, WORLD_SEED + 5, 7.0, 2)
+    return out
+
+
+def rib(s):
+    # (laid with the land, before the water's beds are dug: a stream may run along its top, in a bed of its own)
+    global F
+    F = np.maximum(F, -np.broadcast_to(rib_sd(s, GX, GY, GZ), F.shape))
+
+
+def heights(s):
+    at, size = s['at'], s['size']
+    off = s.get('low', 0.0) + (s.get('high', 1.0) - s.get('low', 0.0)) * ndi.gaussian_filter(picture_on_grid(s['picture'], at, size), 0.7)
+    G = ground_at(s['floor'])
+    on = (X2 >= at[0]) & (X2 <= at[0] + size[0]) & (Z2 >= at[1]) & (Z2 <= at[1] + size[1]) & ~np.isnan(G)
+    put_rock(np.where(on & (off > 0.02), G + off, -BIG), s['floor'])
+    take_rock(np.where(on & (off < -0.02), G + off, BIG), s['floor'], on & (off < -0.02))
+
+
+TERRAIN = {'mound': mound, 'hollow': hollow, 'slope': slope, 'ledge': ledge, 'boulder': boulder, 'heights': heights, 'standing': standing, 'rib': rib}
+for piece in D.get('terrain', []):
+    (kind, s), = piece.items()
+    if kind not in TERRAIN:
+        raise SystemExit(f'no such terrain: {kind} (TERRAIN has: {", ".join(TERRAIN)})')
+    TERRAIN[kind](s)
+
+
+
+# ---------------------------------------------------------------- the waterways: their beds (dug now; the water is laid later)
+def ground_under(W, reach=4.0):
+    # under a water's surface W (over the columns; nan: none): the ground it lies on (the highest within reach under it, or
+    # just over it: a bank), and whether a column without such ground is rock at the water's height (a wall it runs into;
+    # else it is air: an edge it would run off)
+    G = np.full((NX, NZ), np.nan, np.float32)
+    for l in range(NY - 1):
+        a, b = F[:, l, :], F[:, l + 1, :]
+        y = Y0 + (l + a / np.maximum(a - b, 1e-6)) * CELL
+        G = np.where((a > 0) & (b <= 0) & (y <= W + 0.5) & (y >= W - reach), y, G)
+    li = np.clip(np.round((np.nan_to_num(W, nan=Y0) - Y0) / CELL), 0, NY - 1).astype(int)
+    return G, np.take_along_axis(F, li[:, None, :], axis=1)[:, 0, :] > 0
+
+
+STEEP = 1.0                   # a stream's stretch falling steeper than this (1 in 1) is a fall
+
+
+def falling(a, b):
+    return a[1] - b[1] > max(0.5, STEEP * math.hypot(b[0] - a[0], b[2] - a[2]))
+
+
+# the pools as they lie before any bed is dug (the ground under each one's level, joined to its spot, and a little past its
+# shore): a stream's banks are raised nowhere in a pool's water at the stream's own height. A bank raised there stood 4 cm
+# out of the water all round a stream's end, a sill between the stream and the pool it was ended in (two waters, each with
+# its shore drawn); without it the stream runs on into the pool: one water
+POOLED = []
+for piece in D.get('waterways', []):
+    (kind, s), = piece.items()
+    if kind == 'pool':
+        level = float(s['level'])
+        G, _ = ground_under(np.full((NX, NZ), level, np.float32))
+        wet = G < level - 0.005
+        i, j = int(round((s['at'][0] - X0) / CELL)), int(round((s['at'][1] - Z0) / CELL))
+        if 0 <= i < NX and 0 <= j < NZ and wet[i, j]:
+            lab, _ = ndi.label(wet)
+            POOLED.append((level, ndi.binary_dilation(lab == lab[i, j], iterations=2)))
+
+
+def stream_bed(s):
+    w, deep, bank = s['wide'], s.get('deep', 0.25), s.get('bank', 0.7)
+    for a, b, d, f, own in way_parts(s['path'], X2, Z2):
+        if falling(a, b):
+            continue
+        mid = (a[1] + b[1]) / 2
+        G = ground_at(mid, down=1.6, up=1.6)
+        on = own & (d < w / 2 + bank) & ~np.isnan(G)
+        t = np.clip((d - w / 2) / bank, 0, 1); t = t * t * (3 - 2 * t)
+        # its bed: deepest in the middle, level with the water at its sides; then its banks, eased into the ground as it is
+        bed = np.where(d < w / 2, f - deep * (np.cos(np.clip(d / (w / 2), 0, 1) * math.pi) * 0.5 + 0.5), f + 0.04 + (G - f - 0.04) * t)
+        pooled = np.zeros((NX, NZ), bool)                 # (in a pool at its own height: no bank raised, it runs on into the pool)
+        for level, body in POOLED:
+            pooled |= body & (np.abs(f - level) < 0.15)
+        put_rock(np.where(on & (bed > G + 0.01) & ~pooled, bed, -BIG), mid)
+        take_rock(np.where(on & (bed < G - 0.01), bed, BIG), mid, on & (bed < G - 0.01))
+
+
+BEDS = {'stream': stream_bed}
+for piece in D.get('waterways', []):
+    (kind, s), = piece.items()
+    if kind in BEDS:
+        BEDS[kind](s)
+
+UNDER = 0.1                   # m: under its steps a slope's own stone lies this much lower (the steps cover it)
+STEPPED = []                  # the ways with steps: (path, wide, rise)
+LAID = []                     # the pieces of laid stone ("built"): (kind, its description)
+SHUT = []                     # the pieces that are walls to her ("wall": true; and what is carved finer: a statue)
+
+
+def bays_of(s):
+    # an arcade's openings, one by one: its "bays", and a row of them from "every"
+    out = [dict(b) for b in s.get('bays', [])]
+    e = s.get('every')
+    if e:
+        out += [{**{k: v for k, v in e.items() if k not in ('from', 'step', 'count')}, 'at': e['from'] + e['step'] * n} for n in range(int(e['count']))]
+    return out
+
+
+def arcade_sd(s, X, Y, Z):
+    # A WALL WITH ARCHED OPENINGS (the header's "arcade"): the box, less every bay. A bay is its shaft (as wide as it says,
+    # from its sill up to where its arch springs) and its head over that: a half circle, two arcs meeting in a point, or
+    # none ("flat": the shaft ends square at its spring) -> how far outside the wall spots are (m)
+    bx0, by0, bz0, bx1, by1, bz1 = s['box']
+    U, T = (X, Z) if s.get('along', 'x') == 'x' else (Z, X)             # along the wall; across it
+    out = np.maximum(np.maximum(np.abs(X - (bx0 + bx1) / 2) - (bx1 - bx0) / 2, np.abs(Y - (by0 + by1) / 2) - (by1 - by0) / 2), np.abs(Z - (bz0 + bz1) / 2) - (bz1 - bz0) / 2)
+    for b in bays_of(s):
+        w, spring, sill = float(b['wide']), float(b['spring']), float(b.get('sill', by0 - 9.0))
+        du = np.abs(U - b['at'])
+        arch = b.get('arch', 'round')
+        lap = 0.0 if arch == 'flat' else 0.1                            # (shaft and head run into one another: no seam where the arch springs)
+        hole = np.maximum(np.maximum(du - w / 2, sill - Y), Y - spring - lap)
+        if arch == 'round':
+            hole = np.minimum(hole, np.maximum(np.hypot(du, Y - spring) - w / 2, spring - lap - Y))
+        elif arch == 'pointed':
+            hole = np.minimum(hole, np.maximum(np.hypot(du + w / 2, Y - spring) - w, spring - lap - Y))
+        elif arch != 'flat':
+            raise SystemExit(f'no such arch: {arch} (round, pointed, flat)')
+        if 'deep' in b:                                                 # (a niche: only so far across the wall)
+            hole = np.maximum(hole, np.maximum(b['deep'][0] - T, T - b['deep'][1]))
+        out = np.maximum(out, -hole)
+    return out
+
+
+# FINE: what is carved finer than the room's cells. A statue 19 m high is 48 cells: its hood a lump, its sword gone. So
+# such a thing has its own mesh, marching cubes of its own distance at "fine" m (0.2), laid on the room's mesh as the
+# steps are, its normals its own shape's slope; and in the room's field it stands INSET thinner, inside that mesh, for
+# everything that reads the field: the floor map (to her it is a wall), her camera, the shadows it throws, the light on it
+FINE = []                     # (kind, its description)
+INSET = 0.15
+
+
+def _ball(u, v, w, c, r):
+    # an egg: how far outside it (m, near enough)
+    q = np.sqrt(((u - c[0]) / r[0]) ** 2 + ((v - c[1]) / r[1]) ** 2 + ((w - c[2]) / r[2]) ** 2)
+    return (q - 1) * min(r)
+
+
+def _limb(u, v, w, a, b, ra, rb):
+    # a round limb from a to b, as thick as ra there and rb here
+    ab = [b[i] - a[i] for i in range(3)]
+    t = np.clip(((u - a[0]) * ab[0] + (v - a[1]) * ab[1] + (w - a[2]) * ab[2]) / max(sum(c * c for c in ab), 1e-6), 0, 1)
+    return np.sqrt((u - a[0] - t * ab[0]) ** 2 + (v - a[1] - t * ab[1]) ** 2 + (w - a[2] - t * ab[2]) ** 2) - (ra + (rb - ra) * t)
+
+
+def _slab(u, v, w, c, h, r=0.0):
+    # a box, its edges rounded r
+    qu, qv, qw = np.abs(u - c[0]) - (h[0] - r), np.abs(v - c[1]) - (h[1] - r), np.abs(w - c[2]) - (h[2] - r)
+    return np.sqrt(np.maximum(qu, 0) ** 2 + np.maximum(qv, 0) ** 2 + np.maximum(qw, 0) ** 2) + np.minimum(np.maximum(qu, np.maximum(qv, qw)), 0) - r
+
+
+def _join(a, b, k):
+    # two shapes run into one another over k m (no crease where they meet)
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+    return b + (a - b) * h - k * h * (1 - h)
+
+
+def statue_sd(s, X, Y, Z):
+    # A GIANT HOODED GUARDIAN (the header's "statue"), drawn 19 m high and scaled to "high": a robe falling in folds from
+    # broad shoulders under a mantle, a deep hood bowed forward with a hollow where a face would be, both arms down to
+    # the hands laid one on the other over the pommel of a sword planted point down before it, on a low foot of its own.
+    # u: across it, v: up from its floor, w: the way it faces -> how far outside it spots are (m)
+    k = float(s.get('high', 19.0)) / 19.0; t = math.radians(s.get('turn', 0)); cx, cz = s['at']
+    dx, dz = (X - cx) / k, (Z - cz) / k
+    u, w, v = -dx * math.sin(t) + dz * math.cos(t), dx * math.cos(t) + dz * math.sin(t), (Y - s['floor']) / k
+    au = np.abs(u)
+    # the robe: wider at its hem and at the shoulders than at the waist, squarish, its folds running down it
+    vv = [-1.0, 0.0, 4.0, 9.0, 12.2, 13.6]
+    hu = np.interp(v, vv, [3.45, 3.4, 3.05, 2.95, 3.7, 3.9]); hw = np.interp(v, vv, [2.6, 2.55, 2.3, 2.15, 2.3, 2.35])
+    ang = np.arctan2(w, u)
+    fold = (0.13 * np.cos(ang * 9 + 0.6) + 0.05 * np.cos(ang * 17 + 2.1)) * np.clip((11.0 - v) / 7.0, 0, 1)
+    q = (np.abs(u / hu) ** 3 + np.abs(w / hw) ** 3) ** (1 / 3.0)
+    d = np.maximum((q - 1) * np.minimum(hu, hw) - fold, np.maximum(v - 13.6, -1.0 - v))
+    # the mantle over the shoulders; the cowl falling onto it; the hood, bowed
+    d = _join(d, _ball(u, v, w, (0, 13.25, 0.1), (4.55, 1.75, 2.65)), 0.7)
+    d = _join(d, _limb(u, v, w, (0, 13.6, -0.25), (0, 16.0, 0.45), 2.95, 1.95), 0.8)
+    d = _join(d, _ball(u, v, w, (0, 16.15, 0.8), (1.95, 2.55, 2.15)), 0.6)
+    # its arms, down and forward to the hands; the hands, one on the other
+    for a, b, ra, rb in (((3.7, 12.7, 0.3), (3.95, 10.0, 0.85), 1.1, 0.95), ((3.95, 10.0, 0.85), (0.55, 7.35, 2.95), 0.9, 0.72)):
+        d = _join(d, _limb(au, v, w, a, b, ra, rb), 0.45)
+    d = _join(d, _ball(u, v, w, (0, 7.4, 3.05), (1.12, 0.78, 0.82)), 0.3)
+    # the sword: its pommel over the hands, the guard under them, the blade down to its point on the foot
+    d = np.minimum(d, _ball(u, v, w, (0, 8.5, 3.1), (0.52, 0.52, 0.52)))
+    d = np.minimum(d, _slab(u, v, w, (0, 6.4, 3.1), (2.15, 0.33, 0.42), 0.1))
+    half = 0.2 + 0.44 * np.clip((v - 0.3) / 1.6, 0, 1)                   # (the blade's point)
+    d = np.minimum(d, np.maximum(np.maximum(au - half, np.abs(w - 3.1) - (0.3 - 0.12 * np.clip(au / 0.64, 0, 1))), np.maximum(v - 6.4, 0.2 - v)))
+    # its own foot
+    d = np.minimum(d, _slab(u, v, w, (0, -0.25, 0.45), (3.95, 0.65, 3.5), 0.15))
+    # the hollow of the hood (where a face would be: nothing)
+    d = np.maximum(d, -_ball(u, v, w, (0, 15.7, 2.75), (1.08, 1.5, 1.35)))
+    # worn by a long time: its own roughness, by the place and its own dice
+    salt = int(s.get('seed', 0))
+    d = d + (0.075 * fbm_smooth(X, Y, Z, WORLD_SEED + 71 + salt, 1.5 * k, 2) + 0.03 * fbm_smooth(X, Y, Z, WORLD_SEED + 73 + salt, 0.45 * k, 2)) / k
+    return (d * k).astype(np.float32)
+
+
+def statue_shade(s, P):
+    # how much of its light a point of a statue keeps (1: all): the hollow of its hood is dark, as a hood's is
+    k = float(s.get('high', 19.0)) / 19.0; t = math.radians(s.get('turn', 0)); cx, cz = s['at']
+    dx, dz = (P[:, 0] - cx) / k, (P[:, 2] - cz) / k
+    u, w, v = -dx * math.sin(t) + dz * math.cos(t), dx * math.cos(t) + dz * math.sin(t), (P[:, 1] - s['floor']) / k
+    inside = np.clip(-_ball(u, v, w, (0, 15.7, 2.6), (1.2, 1.62, 1.5)) / 0.45 + 0.35, 0, 1)
+    return (1 - 0.8 * inside).astype(np.float32)
+
+
+def fine_box(kind, s, pad=0.0):
+    # the block of the room a fine piece is in: x0, y0, z0, x1, y1, z1
+    if kind == 'statue':
+        k = float(s.get('high', 19.0)) / 19.0; r = 5.6 * k + pad
+        return s['at'][0] - r, s['floor'] - 1.2 * k - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + 19.4 * k + pad, s['at'][1] + r
+    raise SystemExit(f'no such fine piece: {kind}')
+
+
+def fine_sd(P):
+    # how far outside the room's fine pieces points are (m; 9: none near)
+    out = np.full(len(P), 9.0, np.float32)
+    for kind, s in FINE:
+        x0, y0, z0, x1, y1, z1 = fine_box(kind, s, 0.6)
+        near = (P[:, 0] > x0) & (P[:, 0] < x1) & (P[:, 1] > y0) & (P[:, 1] < y1) & (P[:, 2] > z0) & (P[:, 2] < z1)
+        if near.any():
+            out[near] = np.minimum(out[near], stone_sd(kind, s, P[near, 0], P[near, 1], P[near, 2]))
+    return out
+
+
+BREACHES = []                 # the bites out of the stone ("breach")
+
+
+def breach_sd(s, X, Y, Z):
+    # a bite out of the stone: a lump, its face rough and broken -> how far outside the bite spots are (m)
+    r = s['r']; rx, ry, rz = r if isinstance(r, list) else (r, r, r); cx, cy, cz = s['at']; salt = int(s.get('seed', 0))
+    q = np.sqrt(((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 + ((Z - cz) / rz) ** 2)
+    lump = fbm(X, Y, Z, WORLD_SEED + 91 + salt, 1.5, 2) + 0.5 * fbm(X, Y, Z, WORLD_SEED + 93 + salt, 0.6, 2)
+    return ((q - 1) * min(rx, ry, rz) + float(s.get('lumpy', 0.45)) * lump).astype(np.float32)
+
+
+def stone_sd(kind, s, X, Y, Z):
+    # how far outside a piece of stone spots are (m; under 0: inside it): on the room's grid, or at any points
+    if kind == 'arcade':
+        return arcade_sd(s, X, Y, Z)
+    if kind == 'statue':
+        return statue_sd(s, X, Y, Z)
+    if kind == 'way':
+        out = None
+        for a, b, d, f, own in way_parts(s['path'] if 'path' in s else helix_path(s['helix']), X, Z, round_ends=False):
+            d = np.where(own, d, 1e3)
+            if float(s.get('steps', 0)) > 0 and sloped(a, b):
+                f = f - UNDER
+            sl = np.maximum(np.maximum(d - s['wide'] / 2, Y - f), (f - s.get('thick', 0.8)) - Y)
+            out = sl if out is None else np.minimum(out, sl)
+        return out
+    if kind == 'pillar':
+        cx, cz = s['at']
+        return np.maximum(np.maximum(np.hypot(X - cx, Z - cz) - s['r'], s['from'] - Y), Y - s['to'])
+    if kind == 'rib':
+        return rib_sd(s, X, Y, Z)
+    if kind == 'block':
+        bx0, by0, bz0, bx1, by1, bz1 = s['box']
+        return np.maximum(np.maximum(np.abs(X - (bx0 + bx1) / 2) - (bx1 - bx0) / 2, np.abs(Y - (by0 + by1) / 2) - (by1 - by0) / 2), np.abs(Z - (bz0 + bz1) / 2) - (bz1 - bz0) / 2)
+    raise SystemExit(f'no such stone: {kind}')
+
+
+def shut_sd(P):
+    # how far outside the pieces that are walls to her points are (m; 9: none). A fine piece stands INSET in the field, its
+    # own mesh that much further out: counted to there
+    out = np.full(len(P), 9.0, np.float32)
+    for kind, s in SHUT:
+        if (kind, s) not in FINE:
+            out = np.minimum(out, stone_sd(kind, s, P[:, 0], P[:, 1], P[:, 2]))
+    return np.minimum(out, fine_sd(P) - 0.25) if FINE else out
+
+
+def laid_sd(P):
+    # how far outside the room's laid stone points are (m; under 0: in it): each piece's own distance at the very
+    # point, so its edge against the rock is where it was drawn, to the centimetre (not read off the grid)
+    out = np.full(len(P), 9.0, np.float32)
+    for kind, s in LAID:
+        out = np.minimum(out, stone_sd(kind, s, P[:, 0], P[:, 1], P[:, 2]))
+    for s in BREACHES:                                # (a bite's own face is the laid stone's face there)
+        out = np.maximum(out, -breach_sd(s, P[:, 0], P[:, 1], P[:, 2]))
+    return out
+
+
+for piece in D.get('stone', []):
+    (kind, s), = piece.items()
+    if kind == 'way':
+        path = s['path'] if 'path' in s else helix_path(s['helix'])
+        rise = float(s.get('steps', 0))
+        if rise > 0:
+            STEPPED.append((path, s['wide'], rise))
+        head = None
+        for a, b, d, f, own in way_parts(path, GX, GZ, round_ends=False):
+            d = np.where(own, d, 1e3)
+            if rise > 0 and sloped(a, b):
+                f = f - UNDER
+            h = np.maximum(np.maximum(d - (s['wide'] / 2 + 0.15), f - GY), GY - (f + s.get('room', 3.2)))
+            head = h if head is None else np.minimum(head, h)
+        F = np.minimum(F, head)                      # the air over the way
+    if kind == 'breach':                             # (a bite: taken out of whatever is there, only the block round it worked out)
+        r = s['r']; rx, ry, rz = r if isinstance(r, list) else (r, r, r); cx, cy, cz = s['at']; m = 1.2
+        i0, i1 = max(0, int((cx - rx - m - X0) / CELL)), min(NX, int((cx + rx + m - X0) / CELL) + 2)
+        l0, l1 = max(0, int((cy - ry - m - Y0) / CELL)), min(NY, int((cy + ry + m - Y0) / CELL) + 2)
+        j0, j1 = max(0, int((cz - rz - m - Z0) / CELL)), min(NZ, int((cz + rz + m - Z0) / CELL) + 2)
+        F[i0:i1, l0:l1, j0:j1] = np.minimum(F[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
+        BREACHES.append(s)
+        continue
+    if kind == 'statue':                             # (a fine piece: in the field inset, only the block round it worked out)
+        bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
+        i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
+        l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
+        j0, j1 = max(0, int((bz0 - Z0) / CELL)), min(NZ, int((bz1 - Z0) / CELL) + 2)
+        sd = np.broadcast_to(stone_sd(kind, s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0))
+        F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -(sd + INSET))
+        FINE.append((kind, s)); LAID.append((kind, s)); SHUT.append((kind, s))
+        continue
+    sd = np.broadcast_to(stone_sd(kind, s, GX, GY, GZ), F.shape)
+    F = np.maximum(F, -sd)                           # the stone itself
+    if s.get('built'):
+        LAID.append((kind, s))
+    if s.get('wall') and kind != 'way':
+        SHUT.append((kind, s))
+# round an open mouth the rock is the underground's own (the same from whichever room it is baked): a straight throat of
+# the mouth's width and height, a tunnel's own section, eased into this room's rock before it; past the plane, nothing else
+for m in OPEN:
+    lat = np.abs((GZ - m['at'][2]) if m['axis'] == 0 else (GX - m['at'][0]))
+    w, h = m.get('wide', 3.2), m.get('high', 3.2)
+    roof = m['at'][1] + h * (1 - 0.3 * np.clip(lat / (w / 2), 0, 1) ** 2)
+    throat = np.maximum(np.maximum(lat - w / 2, m['at'][1] - GY), GY - roof)
+    F = (F + (throat - F) * mouth_near(m, GX, GY, GZ, THROAT + 1.6, 2.0, 2.0)).astype(np.float32)
+# the block's own faces are rock: the mesh is closed
+for ax in range(3):
+    for side in (0, -1):
+        sl = [slice(None)] * 3; sl[ax] = side
+        F[tuple(sl)] = np.maximum(F[tuple(sl)], 0.5)
+
+ORG = np.array([X0, Y0, Z0], np.float32)
+
+
+def at_field(A, P, order=1):
+    # a grid's value at points (n, 3)
+    return ndi.map_coordinates(A, ((P - ORG) / CELL).T, order=order, mode='nearest')
+
+
+# ---------------------------------------------------------------- the light: the dark's own, and the lamps (with shadows)
+AMBIENT = np.array(D.get('ambient', [0.085, 0.11, 0.15]), np.float32)
+LAMPS = []
+SKIES = []                    # the light of a sky the cave does not have: from one side everywhere, shadowed only by what stands near
+for piece in D.get('lights', []):
+    (kind, s), = piece.items()
+    if kind == 'sky':
+        v = np.array(s['from'], np.float32)
+        col = s.get('colour', 'white')
+        SKIES.append({'from': [float(c) for c in v / np.linalg.norm(v)], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 16)), 'power': float(s.get('power', 1)),
+                      **({'shade': float(s['shade'])} if 'shade' in s else {})})
+        continue
+    if kind != 'lamp':
+        raise SystemExit(f'no such light: {kind}')
+    col = s.get('colour', 'blue')
+    LAMPS.append({'at': [float(v) for v in s['at']], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 8)), 'power': float(s.get('power', 1)),
+                  **({'fire': float(s['fire'])} if s.get('fire') else {})})
+
+
+def lamp_light(P, Nn=None):
+    # the lamps' light at points: on a face (Nn: its normals) or in the air; each lamp's shadow walked through the rock
+    out = np.zeros((len(P), 3), np.float32)
+    for lamp in LAMPS:
+        L = np.array(lamp['at'], np.float32) - P
+        dist = np.linalg.norm(L, axis=1) + 1e-6
+        k = dist / (lamp['reach'] * 2.0)
+        s = np.clip(1 - np.clip(k, 0, 1) ** 2 * (3 - 2 * np.clip(k, 0, 1)), 0, 1) / (1 + 9 * k * k) * lamp['power']
+        lit = s > 0.004
+        if not lit.any():
+            continue
+        Pl, Ld, dl = P[lit], (L[lit] / dist[lit, None]), dist[lit]
+        sh = np.ones(len(Pl), np.float32)
+        start = Pl + (Nn[lit] * 0.3 if Nn is not None else 0)
+        for i in range(1, 33):                       # 32 steps from the point to the lamp: how near the rock comes to the line
+            t = dl * (i / 33.0)
+            sh = np.minimum(sh, np.clip(0.35 + 6.0 * (-at_field(F, start + Ld * t[:, None])) / np.maximum(t, 0.4), 0, 1))
+        face = np.clip((Nn[lit] * Ld).sum(1) * 0.8 + 0.2, 0, 1) if Nn is not None else 1.0
+        out[lit] += np.array(lamp['colour'], np.float32)[None, :] * (s[lit] * sh * face)[:, None]
+    for sky in SKIES:
+        # from one side, everywhere; its shadow walked `reach` metres toward it (what stands near shades a spot: a stone, a
+        # hill's far side, an arch, a wall's foot; the roof far overhead does not), fainter the further off the rock is
+        S = np.array(sky['from'], np.float32); n = int(math.ceil(sky['reach'] / 0.45))
+        start = P + (Nn * 0.3 if Nn is not None else 0)
+        sh = np.ones(len(P), np.float32)
+        for i in range(1, n + 1):
+            t = sky['reach'] * i / n
+            near = np.clip(0.35 + 5.0 * (-at_field(F, start + S[None, :] * t)) / max(t, 0.5), 0, 1)
+            sh = np.minimum(sh, 1 - (1 - near) * (1 - max(0.0, (t / sky['reach'] - 0.6) / 0.4)))
+        if 'shade' in sky:                           # (a shadow that keeps some of the light: lighter shadows)
+            sh = 1 - np.float32(sky['shade']) * (1 - sh)
+        face = np.clip((Nn * S[None, :]).sum(1) * 0.75 + 0.25, 0, 1) if Nn is not None else 1.0
+        out += np.array(sky['colour'], np.float32)[None, :] * (sky['power'] * sh * face)[:, None]
+    return out
+
+
+# ---------------------------------------------------------------- the mesh
+verts, faces, normals, _ = measure.marching_cubes(F, 0.0, spacing=(CELL, CELL, CELL))
+verts = (verts + ORG).astype(np.float32)
+# (faces wound so they face the air: against the field's rise)
+fn = np.cross(verts[faces[:, 1]] - verts[faces[:, 0]], verts[faces[:, 2]] - verts[faces[:, 0]])
+if (fn * normals[faces[:, 0]]).sum() < 0:
+    faces = faces[:, ::-1]
+normals = normals.astype(np.float32)
+normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
+# SMOOTH: a room lit by a sky. The user's phone, the green hall, 29 Nov 2026: rows of upright ripples on the lit walls
+# and teeth along a shadow's edge ("ยังเหลือเป็นคลื่นอยู่เลย เราทำ SDF ไม่ละเอียดเหรอ"). She was right in part. (1) Where a
+# hall's wall turns into its dome the field is far steeper and more curved than a cell can carry (hall_sd: the roof's
+# height falls metres in the last cell before the rim), so marching cubes sets each point a few centimetres off, one way
+# then the other, at every plane of the lattice the wall crosses: upright steps about a metre apart, the facing 5° either
+# way. Too small to see as shape (lit flat, nothing shows), but a light from one side makes a comb of them, and the rim
+# and the sprite's lamp read the same normals. (2) The light is kept at the mesh's points, 0.4 m apart: a shadow's edge
+# falls between two, so along a wall it is a row of teeth. So here the normals are the field's own slope, the field eased
+# over a cell first (the points stay where they are), and the baked light is eased over each point's neighbours
+# (light_on, below). A room without a sky: as it was, to the byte. (The cure in the rock itself, not done: the dome
+# written as a round field, one with the wall; it would move a hall's walls where its folds are deep.)
+SMOOTH = bool(SKIES)
+if SMOOTH:
+    soft = ndi.gaussian_filter(F.astype(np.float32), 1.2)
+    slope = np.stack([at_field(g, verts) for g in np.gradient(soft, CELL)], 1).astype(np.float32); del soft
+    size = np.linalg.norm(slope, axis=1)
+    eased = -slope / (size[:, None] + 1e-9)
+    ok = (size > 1e-3) & ((eased * normals).sum(1) > 0.3)        # (a blade thinner than the easing: its own normal kept)
+    # SHARP: a ledge of layered rock (ledge_sd) is edges meant to be seen, each layer's lit top and shaded face; eased,
+    # they blur into one smooth lump. Nor may the mesh keep its own normals there: on a sloping face (an arch's) they
+    # show the lattice's planes as rungs, the ripple SMOOTH cures. So on a ledge's face the normals are its own shape's
+    # slope (ledge_sd read either side of each point: sharp, and no lattice in them), fading into the room's over
+    # 0.15..0.5 m off its face (where it meets a wall or a roof). A room without a ledge: as it was, to the byte
+    LEDGES = [s for piece in D.get('terrain', []) + D.get('stone', []) for kind, s in piece.items() if kind == 'rib' and s.get('shape') == 'ledge']
+    if LEDGES:
+        lsd = lambda P: np.min([ledge_sd(s, P[:, 0], P[:, 1], P[:, 2]) for s in LEDGES], axis=0)
+        on = np.abs(lsd(verts)) < 0.5
+        Pn = verts[on]; h = 0.12
+        grad = np.stack([lsd(Pn + o) - lsd(Pn - o) for o in np.eye(3, dtype=np.float32) * h], 1)
+        own = grad / (np.linalg.norm(grad, axis=1, keepdims=True) + 1e-9)
+        k = np.zeros(len(verts), np.float32); k[on] = np.clip(1 - (np.abs(lsd(Pn)) - 0.15) / 0.35, 0, 1)
+        k *= ok
+        mixed = eased.copy(); mixed[on] = eased[on] + (own - eased[on]) * k[on, None]
+        eased = mixed / (np.linalg.norm(mixed, axis=1, keepdims=True) + 1e-9); del mixed, grad, own
+    normals = np.where(ok[:, None], eased, normals).astype(np.float32); del slope, eased
+    # LAID STONE in a room lit by a sky (since 29 Nov 2026, the guardians' gate): a wall's face is flat and its corners are
+    # corners. Eased, as the rock's are, a great wall is a pillow; left to the mesh, its faces show the lattice. So on laid
+    # stone the normals are its own shape's slope (each piece's own distance read either side of the point: flat on a face,
+    # turning at an edge, no lattice in them). A room without a sky, or without laid stone: as it was, to the byte
+    if LAID:
+        d0 = laid_sd(verts); on = d0 < 0.2
+        if on.any():
+            Pn = verts[on]; h = 0.05
+            grad = np.stack([laid_sd(Pn + o) - laid_sd(Pn - o) for o in np.eye(3, dtype=np.float32) * h], 1)
+            size = np.linalg.norm(grad, axis=1, keepdims=True)
+            k = (np.clip(1 - (d0[on] - 0.08) / 0.12, 0, 1) * (size[:, 0] > 1e-4))[:, None]
+            mixed = normals[on] + (grad / (size + 1e-9) - normals[on]) * k
+            normals[on] = (mixed / (np.linalg.norm(mixed, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
+            del grad, mixed
+if FINE:
+    # (inside a fine piece's own mesh the room's is not seen: taken out)
+    keep = fine_sd(verts[faces].mean(1)) > -0.02
+    faces = faces[keep]
+    used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
+    verts, normals, faces = verts[used], normals[used], renum[faces]
+if OPEN:
+    # at an open mouth the mesh ends on the plane (a cell's triangles never cross it: the plane is one of the lattice's);
+    # the next room's begins there, on the very same points
+    mid = verts[faces].mean(1); keep = np.ones(len(faces), bool)
+    for m in OPEN:
+        keep &= m['sign'] * (mid[:, m['axis']] - m['at'][m['axis']]) <= 1e-4
+    faces = faces[keep]
+    used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
+    verts, normals, faces = verts[used], normals[used], renum[faces]
+
+
+# ---------------------------------------------------------------- the steps: real ones, laid on a way's slopes
+def way_steps(path, wide, rise):
+    # the faces of the steps along one way: points, normals, triangles, along (0 a step's back .. 1 its edge), tone (a step's own)
+    P = np.array(path, np.float64)
+    run = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(P[:, 0]), np.diff(P[:, 2])))])
+    ss = np.arange(0.0, run[-1] + 1e-6, 0.05)
+    x, y, z = (np.interp(ss, run, P[:, k]) for k in range(3))
+    V, Nn, T, A, Tn = [], [], [], [], []
+    rnd = np.random.default_rng(SEED + 31)
+    half = wide / 2 + 0.06
+
+    def quad(c, n, along, tone):
+        # four corners in order round the face, wound to face n
+        c = np.array(c, np.float64); n = np.array(n, np.float64)
+        if np.dot(np.cross(c[1] - c[0], c[2] - c[0]), n) < 0:
+            c = c[::-1]; along = along[::-1]
+        i = len(V)
+        V.extend(c.tolist()); Nn.extend([n.tolist()] * 4); A.extend(along); Tn.extend([tone] * 4)
+        T.extend([[i, i + 1, i + 2], [i, i + 2, i + 3]])
+
+    slope = np.gradient(y, ss)
+    sloped = np.abs(slope) > 0.04
+    i = 0
+    while i < len(ss):
+        if not sloped[i]:
+            i += 1; continue
+        j = i
+        while j + 1 < len(ss) and sloped[j + 1] and (slope[j + 1] > 0) == (slope[i] > 0):
+            j += 1
+        # one flight, taken from its top down
+        idx = np.arange(i, j + 1) if y[i] > y[j] else np.arange(j, i - 1, -1)
+        fs, fy, fx, fz = np.abs(ss[idx] - ss[idx[0]]), y[idx], x[idx], z[idx]
+        n = max(1, int(round((fy[0] - fy[-1]) / rise)))
+        r = (fy[0] - fy[-1]) / n
+        at = np.interp(fy[0] - r * np.arange(n + 1), fy[::-1], fs[::-1])        # where the line has come down k rises
+        for k in range(n):
+            ends = []
+            for q in (at[k], at[k + 1]):
+                cx, cz = np.interp(q, fs, fx), np.interp(q, fs, fz)
+                tx, tz = np.interp(min(q + 0.1, fs[-1]), fs, fx) - np.interp(max(q - 0.1, 0), fs, fx), np.interp(min(q + 0.1, fs[-1]), fs, fz) - np.interp(max(q - 0.1, 0), fs, fz)
+                tl = math.hypot(tx, tz) or 1.0; tx, tz = tx / tl, tz / tl
+                ends.append(((cx - tz * half, cz + tx * half), (cx + tz * half, cz - tx * half), (tx, tz)))
+            (l0, r0, _), (l1, r1, (tx, tz)) = ends
+            top = fy[0] - r * k + 0.02
+            tone = float(0.5 + 0.22 * (rnd.random() - 0.5))
+            quad([[l0[0], top, l0[1]], [r0[0], top, r0[1]], [r1[0], top, r1[1]], [l1[0], top, l1[1]]], [0, 1, 0], [0.0, 0.0, 1.0, 1.0], tone)      # where she treads
+            quad([[l1[0], top, l1[1]], [r1[0], top, r1[1]], [r1[0], top - r - 0.02, r1[1]], [l1[0], top - r - 0.02, l1[1]]], [tx, 0, tz], [1.0, 1.0, 0.0, 0.0], tone)   # its front
+            for (p0, p1), sgn in (((l0, l1), -1.0), ((r0, r1), 1.0)):                # its two ends
+                quad([[p0[0], top, p0[1]], [p1[0], top, p1[1]], [p1[0], top - r - 0.4, p1[1]], [p0[0], top - r - 0.4, p0[1]]], [sgn * tz, 0, -sgn * tx], [0.6, 0.6, 0.6, 0.6], tone)
+        i = j + 1
+    return V, Nn, T, A, Tn
+
+
+step_along = np.zeros(len(verts), np.float32); step_is = np.zeros(len(verts), np.float32); tone = np.full(len(verts), 0.5, np.float32)
+nsteps = 0
+rock_faces = faces                                   # (the rock's own, before the steps' faces: what SMOOTH eases the light over)
+for path, wide, rise in STEPPED:
+    V, Nn, T, A, Tn = way_steps(path, wide, rise)
+    if not V:
+        continue
+    faces = np.concatenate([faces, np.array(T, faces.dtype) + len(verts)])
+    verts = np.concatenate([verts, np.array(V, np.float32)]); normals = np.concatenate([normals, np.array(Nn, np.float32)])
+    step_along = np.concatenate([step_along, np.array(A, np.float32)]); step_is = np.concatenate([step_is, np.ones(len(V), np.float32)])
+    tone = np.concatenate([tone, np.array(Tn, np.float32)])
+    nsteps += len(V) // 16
+
+
+# what is carved finer than the room's cells (FINE): each piece's own mesh, marching cubes of its own distance at its own
+# "fine" m; its normals its shape's slope; what of it is inside other rock (a statue's foot in its block, its back in a
+# wall) left out. Marked carved: cave-ground.js gives it worn stone with no joints
+carved = np.zeros(len(verts), np.float32); shade = np.ones(len(verts), np.float32)
+ncarved = 0
+for kind, s in FINE:
+    c = float(s.get('fine', 0.2))
+    bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s)
+    ax = [np.arange(a, b + c, c, dtype=np.float32) for a, b in ((bx0, bx1), (by0, by1), (bz0, bz1))]
+    S = np.broadcast_to(stone_sd(kind, s, ax[0][:, None, None], ax[1][None, :, None], ax[2][None, None, :]), (len(ax[0]), len(ax[1]), len(ax[2])))
+    V, T, _, _ = measure.marching_cubes(np.ascontiguousarray(-S), 0.0, spacing=(c, c, c))
+    V = (V + np.array([bx0, by0, bz0], np.float32)).astype(np.float32)
+    h = 0.04
+    Nn = np.stack([stone_sd(kind, s, *(V + o).T) - stone_sd(kind, s, *(V - o).T) for o in np.eye(3, dtype=np.float32) * h], 1)
+    Nn = (Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
+    fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    flip = (fn * Nn[T[:, 0]]).sum(1) < 0                                   # (each face wound to face the air)
+    T = np.where(flip[:, None], T[:, ::-1], T)
+    T = T[at_field(F, V[T].mean(1)) < 0.12]                               # (not what is inside other rock)
+    used = np.unique(T); renum = np.full(len(V), -1, np.int64); renum[used] = np.arange(len(used))
+    V, Nn, T = V[used], Nn[used], renum[T]
+    faces = np.concatenate([faces, T.astype(faces.dtype) + len(verts)])
+    verts = np.concatenate([verts, V]); normals = np.concatenate([normals, Nn])
+    step_along = np.concatenate([step_along, np.zeros(len(V), np.float32)]); step_is = np.concatenate([step_is, np.zeros(len(V), np.float32)])
+    tone = np.concatenate([tone, np.full(len(V), 0.5, np.float32)]); carved = np.concatenate([carved, np.ones(len(V), np.float32)])
+    shade = np.concatenate([shade, statue_shade(s, V) if kind == 'statue' else np.ones(len(V), np.float32)])
+    ncarved += len(T)
+
+
+def over_mesh(times=2):
+    # SMOOTH: a function easing values at the mesh's points over each point's neighbours along the rock's triangles (a
+    # step's own points: left as they are), `times` over: about half a metre
+    e = np.concatenate([rock_faces[:, [0, 1]], rock_faces[:, [1, 2]], rock_faces[:, [2, 0]]]).astype(np.int64)
+    e = np.concatenate([e, e[:, ::-1]]); n = len(verts)
+    A = sparse.coo_matrix((np.ones(len(e), np.float32), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    A.data[:] = 1.0                                   # (an edge two triangles share: once)
+    A = A + sparse.identity(n, dtype=np.float32, format='csr')
+    A = (sparse.diags((1.0 / np.asarray(A.sum(1)).ravel()).astype(np.float32)) @ A).astype(np.float32)
+
+    def ease(v):
+        for _ in range(times):
+            v = A @ v
+        return v.astype(np.float32)
+    return ease
+
+
+def light_on(P, Nn, ease=None):
+    # the light on points of the rock's face (Nn: their normals): how open to the room each is (corners and cracks: less),
+    # the dark's own light by that, and the lamps' -> (light, open). ease: the mesh's own points in a room lit by a sky
+    op = np.ones(len(P), np.float32)
+    for d, w in ((0.5, 0.5), (1.1, 0.3), (2.2, 0.2)):
+        op -= w * np.clip((d + at_field(F, P + Nn * d)) / d, 0, 1)
+    op = np.clip(op, 0.15, 1)
+    lit = AMBIENT[None, :] * (0.35 + 0.65 * op)[:, None] + lamp_light(P, Nn) * (0.5 + 0.5 * op)[:, None]
+    if ease is not None:
+        lit, op = ease(lit), ease(op)
+    if OPEN:                                          # (at an open mouth: the underground's own dim, the same from either room)
+        k = at_mouth(P, 4.4)
+        lit = lit + (MOUTH_LIGHT[None, :] - lit) * k[:, None]; op = op + (0.6 - op) * k
+    return lit.astype(np.float32), op.astype(np.float32)
+
+
+light, open_to = light_on(verts, normals, over_mesh() if SMOOTH else None)
+if FINE:
+    light = light * shade[:, None]                    # (a carved thing's own dark: the hollow of a hood)
+# laid stone or rock: how far outside the laid stone a point of the mesh is (taken a little inside the face: a piece's own
+# face is in it), kept as a straight ramp over 0.8 m, half at its very edge: read between the mesh's points it is the
+# edge as drawn, and cave-ground.js cuts it there, sharp
+built = np.maximum(np.maximum(np.clip(0.5 - laid_sd(verts - normals * 0.06) / 0.8, 0, 1), step_is), carved)
+# MOSS ON LAID STONE (a room with "overgrown"): how much at each of the mesh's points on laid stone. On what faces up: in
+# drifts (the underground's own noise), all of it but where she treads, along a way's middle. Down a face: from every top
+# edge over it (looked for straight up inside the face, a step at a time: the stone ends there), as far as "hang" m, each
+# stretch of the wall its own length, so it hangs in tongues. None under an arch or a soffit. A statue the same: its
+# shoulders, its hood, its arms, and down from them
+grow = np.zeros(len(verts), np.float32)
+OVERGROWN = D.get('overgrown')
+if OVERGROWN and LAID:
+    amount, hang = float(OVERGROWN.get('amount', 1.0)), float(OVERGROWN.get('hang', 2.4))
+    on = np.nonzero((built > 0.5) & (step_is < 0.5))[0]
+    Pg, Ng = verts[on], normals[on]
+    drift = fbm(Pg[:, 0], Pg[:, 1] * 0.6, Pg[:, 2], WORLD_SEED + 81, 3.1, 2)
+    fine = fbm(Pg[:, 0], Pg[:, 1], Pg[:, 2], WORLD_SEED + 83, 0.9, 2)
+    top = np.clip((Ng[:, 1] - 0.3) / 0.5, 0, 1)
+    worn = np.ones(len(Pg), np.float32)                   # (where she treads: thin along a way's middle)
+    for kind, w in LAID:
+        if kind != 'way':
+            continue
+        for a, b, d, f, own in way_parts(w['path'] if 'path' in w else helix_path(w['helix']), Pg[:, 0], Pg[:, 2], round_ends=False):
+            near = own & (np.abs(Pg[:, 1] - f) < 0.6)
+            worn = np.where(near, np.minimum(worn, np.clip((d - 0.24 * w['wide']) / (0.2 * w['wide']), 0.12, 1)), worn)
+    side = np.clip(1 - (np.abs(Ng[:, 1]) - 0.15) / 0.4, 0, 1)
+    inside = Pg - Ng * 0.3                                # (a hand's depth inside the face)
+    up_to = np.full(len(Pg), 99.0, np.float32)            # how far over the point its stone ends
+    for d in np.arange(0.3, hang + 0.31, 0.3):
+        q = inside.copy(); q[:, 1] += d
+        up_to = np.where((up_to > 90) & (laid_sd(q) > 0.03), d, up_to)
+    reach = hang * (0.12 + 0.88 * np.clip(0.5 + 1.1 * fbm(Pg[:, 0] * 1.0, Pg[:, 1] * 0.08, Pg[:, 2] * 1.0, WORLD_SEED + 85, 1.3, 2), 0, 1))
+    hung = np.clip(1 - up_to / np.maximum(reach, 0.25), 0, 1)
+    patch = np.clip((fbm(Pg[:, 0], Pg[:, 1] * 0.7, Pg[:, 2], WORLD_SEED + 87, 6.5, 2) - 0.16) / 0.3, 0, 1)      # (on a face: a patch here and there)
+    g = np.maximum(top * np.clip(0.44 + 1.0 * drift + 0.3 * fine, 0, 1) * worn, side * np.maximum(hung * np.clip(0.85 + 0.5 * drift + 0.35 * fine, 0, 1), 0.62 * patch * (0.8 + 0.4 * fine)))
+    grow[on] = np.clip(amount * g * np.clip(0.35 + 1.1 * open_to[on], 0, 1), 0, 1)
+    log(f"overgrown: moss on {100 * (grow[on] > 0.5).mean():.0f} % of the laid stone's points")
+log(f'mesh: {len(verts)} points, {len(faces)} triangles ({nsteps} steps{f", {ncarved} carved" if ncarved else ""}); light up to {light.max():.2f}')
+
+# ---------------------------------------------------------------- the floor map: every column's spans
+Yn = Y0 + np.arange(NY) * CELL
+cols = []
+K = 1
+for i in range(NX):
+    for j in range(NZ):
+        v = F[i, :, j]; air = v < 0; spans = []
+        l = 1
+        while l < NY - 1:
+            if air[l] and not air[l - 1]:
+                m = l
+                while m + 1 < NY and air[m + 1]:
+                    m += 1
+                fl = Yn[l - 1] + CELL * v[l - 1] / (v[l - 1] - v[l])
+                ce = Yn[m] + CELL * (-v[m]) / (v[m + 1] - v[m]) if m + 1 < NY else Yn[m]
+                if ce - fl >= MIN_AIR:
+                    spans.append((fl, ce))
+                l = m + 1
+            else:
+                l += 1
+        cols.append(spans); K = max(K, len(spans))
+N2 = NX * NZ
+fl_map = np.full(K * N2, -32768, np.int16); ce_map = np.full(K * N2, -32768, np.int16)
+pts, where = [], []
+for k, spans in enumerate(cols):
+    for s, (fl, ce) in enumerate(spans):
+        fl_map[s * N2 + k] = int(round(fl * 100)); ce_map[s * N2 + k] = int(round(ce * 100))
+        pts.append([X0 + (k // NZ) * CELL, fl, Z0 + (k % NZ) * CELL]); where.append(s * N2 + k)
+pts = np.array(pts, np.float32); where = np.array(where)
+# under steps she walks the slope through their middles (the stone itself lies UNDER lower, the steps up to a rise over it)
+raised = np.zeros(len(pts), bool)
+for path, wide, rise in STEPPED:
+    for a, b, d, f, own in way_parts(path, pts[:, 0], pts[:, 2], round_ends=False):
+        if not sloped(a, b):
+            continue
+        on = own & (d < wide / 2 + 0.1) & (np.abs(pts[:, 1] - (f - UNDER)) < 0.45) & ~raised
+        pts[on, 1] += UNDER + rise / 2
+        raised |= on
+fl_map[where[raised]] = np.round(pts[raised, 1] * 100).astype(np.int16)
+
+
+# ---------------------------------------------------------------- the water: laid where the rock, as it now is, holds it
+def slope_of(D):
+    # how steeply a field over the columns changes (per m), from the columns that have it (nan: none), eased over a cell
+    # each way (read between the mesh's points, a slope that jumped from cell to cell would crease what is drawn by it)
+    ok = ~np.isnan(D); Zf = np.nan_to_num(D)
+    g2 = np.zeros(D.shape, np.float32)
+    for ax in (0, 1):
+        a, b = np.roll(Zf, 1, ax), np.roll(Zf, -1, ax)
+        oa, ob = np.roll(ok, 1, ax), np.roll(ok, -1, ax)
+        first = [slice(None)] * 2; first[ax] = 0; oa[tuple(first)] = False          # (what np.roll brought round is no neighbour)
+        last = [slice(None)] * 2; last[ax] = -1; ob[tuple(last)] = False
+        g = np.where(oa & ob, (b - a) / (2 * CELL), np.where(ob, (b - Zf) / CELL, np.where(oa, (Zf - a) / CELL, 0.0)))
+        g2 += np.where(ok, g, 0.0) ** 2
+    have = ndi.uniform_filter(ok.astype(np.float32), 3, mode='constant')
+    return np.where(ok, ndi.uniform_filter(np.where(ok, np.sqrt(g2), 0.0).astype(np.float32), 3, mode='constant') / np.maximum(have, 1e-6), 0.0)
+
+
+SHEETS = []                   # every water that meets at one height is one sheet: { W: its surface over the columns, flow }
+FALLS = []                    # (lip, foot, width, the way it was running)
+
+
+def lay(W, flow=None):
+    for S in SHEETS:
+        both = ~np.isnan(S['W']) & ~np.isnan(W)
+        if both.any() and np.abs(S['W'][both] - W[both]).min() < 0.15:
+            S['W'] = np.fmax(S['W'], W)
+            if flow is not None:
+                S['flow'] += flow
+            return
+    SHEETS.append({'W': W, 'flow': np.zeros((NX, NZ, 2), np.float32) if flow is None else flow})
+
+
+def pool_water(s):
+    level = float(s['level'])
+    G, wall = ground_under(np.full((NX, NZ), level, np.float32))
+    wet = G < level - 0.005
+    i, j = int(round((s['at'][0] - X0) / CELL)), int(round((s['at'][1] - Z0) / CELL))
+    if not wet[i, j]:
+        raise SystemExit(f"the pool at {s['at']} lies on dry ground (the ground there is at {G[i, j]:.2f}, its level {level}): dig a hollow there, or raise its level")
+    lab, _ = ndi.label(wet)
+    body = lab == lab[i, j]
+    off = ndi.binary_dilation(np.isnan(G) & ~wall) & body        # (beside air with no ground under it: an edge)
+    if off.any():
+        a, b = np.argwhere(off)[0]
+        raise SystemExit(f"the pool at {s['at']} is not held: at its level ({level}) it runs off an edge at {X0 + a * CELL:.1f}, {Z0 + b * CELL:.1f}: lower its level, or raise the ground there")
+    lay(np.where(ndi.binary_dilation(body, iterations=2), level, np.nan).astype(np.float32))
+    log(f"  a pool at {s['at']}: {body.sum() * CELL * CELL:.0f} m2, up to {level - np.nanmin(np.where(body, G, np.nan)):.2f} m deep")
+
+
+def stream_water(s):
+    w, bank = s['wide'], s.get('bank', 0.7)
+    W = np.full((NX, NZ), np.nan, np.float32); flow = np.zeros((NX, NZ, 2), np.float32)
+    was = None
+    for a, b, d, f, own in way_parts(s['path'], X2, Z2):
+        run = max(math.hypot(b[0] - a[0], b[2] - a[2]), 1e-6); ux, uz = (b[0] - a[0]) / run, (b[2] - a[2]) / run
+        if falling(a, b):
+            FALLS.append((a, b, w, (ux, uz) if run > 0.25 or was is None else was))
+            continue
+        was = (ux, uz)
+        on = own & (d < w / 2 + bank + 0.4)
+        W = np.where(on, f, W)
+        k = np.where(on, np.clip(1 - (d - w / 2) / 0.5, 0, 1), 0) * (0.45 + 4.0 * max((a[1] - b[1]) / run, 0))      # (m/s: faster where steeper)
+        flow[..., 0] += k * ux; flow[..., 1] += k * uz
+    for m in MOUTHS:                                      # (a stream ending at a mouth is the next room's too)
+        for end in (s['path'][0], s['path'][-1]):
+            if math.hypot(end[0] - m['at'][0], end[2] - m['at'][2]) < 2.0 and abs(end[1] - m['at'][1]) < 1.5:
+                if m.get('open'):
+                    raise SystemExit(f"a stream ends at the open mouth \"{m['name']}\": water is not yet joined through an open mouth (end it in a pool short of the mouth)")
+                m['stream'] = {'level': end[1], 'wide': w}
+    lay(W, flow)
+
+
+WATERWAYS = {'pool': pool_water, 'stream': stream_water}
+for piece in D.get('waterways', []):
+    (kind, s), = piece.items()
+    if kind not in WATERWAYS:
+        raise SystemExit(f'no such waterway: {kind} (WATERWAYS has: {", ".join(WATERWAYS)})')
+    WATERWAYS[kind](s)
+
+water_map = np.full(K * N2, -32768, np.int16)             # the water's surface over each span (cm), for her level
+wet_by = np.full(len(pts), np.nan, np.float32)            # every span's floor under (+) or over (-) the water beside it (m)
+WV, WI, WUV, WT = [], [], [], []                          # the water's mesh: points, info (depth, flow x, flow z, its bed's slope), uv, triangles
+parts = {}
+for S in SHEETS:
+    W = S['W']; G, wall = ground_under(W)
+    depth = np.where(np.isnan(G), np.where(wall & ~np.isnan(W), 0.6, np.nan), W - G)      # (into a wall: as if deep; off an edge: none)
+    real = ~np.isnan(G) & (depth > 0)
+    # the bed's slope, as the foam along the shore is to take it (cave-water.js lays its bands as wide on a steep bank as on
+    # a beach, the game's way: right for a pool, far too wide for a brook a metre across). So where the water is narrow
+    # the slope is eased to a beach's own, 0.12, and the foam there stays a thin lip at the very edge
+    steep = slope_of(W - G)                               # (the bed's own: a wall the water runs into is none of it)
+    rr = int(round(2.4 / CELL)); oy, ox = np.ogrid[-rr:rr + 1, -rr:rr + 1]
+    half = ndi.maximum_filter(ndi.distance_transform_edt(real) * CELL, footprint=ox * ox + oy * oy <= rr * rr)      # how far from a shore its middle is, hereabouts
+    wide = np.clip((half - 0.5) / 1.1, 0, 1); wide = wide * wide * (3 - 2 * wide)
+    steep = 0.12 + (steep - 0.12) * wide
+    for sp in range(K):                                   # the spans it lies over (or beside: its shore)
+        flv = fl_map[sp * N2:(sp + 1) * N2].reshape(NX, NZ)
+        on = ~np.isnan(G) & (flv != -32768) & (np.abs(flv / 100.0 - G) < 0.6)
+        water_map[sp * N2:(sp + 1) * N2][on.reshape(-1)] = np.round(W[on] * 100).astype(np.int16)
+    have = ~np.isnan(depth)
+    quad = have[:-1, :-1] & have[1:, :-1] & have[:-1, 1:] & have[1:, 1:] & (real[:-1, :-1] | real[1:, :-1] | real[:-1, 1:] | real[1:, 1:])
+    use = np.zeros((NX, NZ), bool)
+    use[:-1, :-1] |= quad; use[1:, :-1] |= quad; use[:-1, 1:] |= quad; use[1:, 1:] |= quad
+    ids = np.full((NX, NZ), -1, np.int64); ids[use] = len(WV) + np.arange(use.sum())
+    ii, jj = np.nonzero(use)
+    WV.extend(np.stack([X0 + ii * CELL, W[ii, jj], Z0 + jj * CELL], 1).tolist())
+    WI.extend(np.stack([np.clip(depth[ii, jj], -0.6, 4.0), S['flow'][ii, jj, 0], S['flow'][ii, jj, 1], np.clip(steep[ii, jj], 0, 4.0)], 1).tolist())
+    WUV.extend(np.stack([ii * CELL, jj * CELL], 1).tolist())
+    qi, qj = np.nonzero(quad)
+    a, b, c, d = ids[qi, qj], ids[qi + 1, qj], ids[qi, qj + 1], ids[qi + 1, qj + 1]
+    WT.extend(np.stack([a, c, b], 1).tolist()); WT.extend(np.stack([b, c, d], 1).tolist())      # (wound to face up)
+parts['surface'] = [0, len(WT) * 3]
+# every span by a water: how far its floor is under or over it
+wm = water_map[where]
+wet_by = np.where(wm != -32768, wm / 100.0 - pts[:, 1], np.nan)
+# the falls: water through the air from a lip to a foot, and the foam where it lands
+n0 = len(WT)
+for lip, foot, w, (ux, uz) in FALLS:
+    hit = water_map.reshape(K, NX, NZ)[:, int(round((foot[0] - X0) / CELL)), int(round((foot[2] - Z0) / CELL))]
+    if not ((hit != -32768) & (np.abs(hit / 100.0 - foot[1]) < 0.3)).any():
+        raise SystemExit(f'the fall from {lip} lands at {foot}, where there is no water at that height: end it on a pool at the pool\'s level')
+    px, pz = -uz, ux; n = 12; base = len(WV); fell = 0.0; prev = None
+    hx, hz = foot[0] - lip[0], foot[2] - lip[2]
+    for k in range(n + 1):
+        t = k / n
+        c = np.array([lip[0] + hx * t, lip[1] - (lip[1] - foot[1]) * t * t, lip[2] + hz * t])       # (out at an even pace, down faster and faster)
+        fell += 0.0 if prev is None else float(np.linalg.norm(c - prev)); prev = c
+        half = w / 2 * (0.92 + 0.16 * t)
+        for side in (-1, 1):
+            WV.append([c[0] + px * half * side, c[1], c[2] + pz * half * side]); WI.append([2 * half, ux, uz, 0.0]); WUV.append([(side + 1) / 2, fell])
+        if k:
+            q = base + 2 * k
+            WT.extend([[q - 2, q - 1, q], [q - 1, q + 1, q]])
+    for q in range(base, len(WI)):
+        WI[q][3] = fell                                   # (the whole fall's length, at every point of it)
+parts['falls'] = [n0 * 3, (len(WT) - n0) * 3]
+n1 = len(WT)
+for lip, foot, w, (ux, uz) in FALLS:
+    base = len(WV); R = max(0.9, w * 1.25); m = 18
+    WV.append([foot[0], foot[1] + 0.025, foot[2]]); WI.append([1.0, foot[0], foot[2], R]); WUV.append([0.0, 0.0])
+    for k in range(m + 1):
+        an = 2 * math.pi * k / m
+        WV.append([foot[0] + R * math.cos(an), foot[1] + 0.025, foot[2] + R * math.sin(an)]); WI.append([1.0, foot[0], foot[2], R]); WUV.append([k / m, 1.0])
+        if k:
+            WT.append([base, base + k + 1, base + k])
+parts['feet'] = [n1 * 3, (len(WT) - n1) * 3]
+if SHEETS:
+    log(f'water: {len(SHEETS)} sheets, {len(FALLS)} falls; {len(WV)} points, {len(WT)} triangles')
+
+# ---------------------------------------------------------------- the ground: what lies on the floors
+# BY RULE. A rule reads every span's FACTS and says how much of each kind lies there (0..1; a kind it does not name: none):
+#   lum    the lamps' light on it            tilt   how steep it is (degrees)     level  1 on level ground, 0 past 16 degrees
+#   foot   1 at the foot of a face or a wall, 0 a metre and a half out            rag, patch   the underground's own noise, small and large
+#   shore  1 on a water's bed and up its shore                                    damp   1 at a water's edge, 0 a metre over it
+def bare_ground(f):
+    return {}
+
+
+def cave_ground(f):
+    gravel = np.clip(np.maximum(f['foot'] * (0.85 + 1.5 * f['patch']), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1)        # at the feet of faces, in stretches; on scree
+    return {
+        'gravel': gravel,
+        'moss': np.clip((f['lum'] - 0.16) * 3.2 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1) * (1 - 0.85 * gravel),           # where a lamp's light falls, and on a water's banks; not on loose stones
+        'turf': np.clip((f['lum'] - 0.44) * 4.0 + f['rag'] * 0.3, 0, 1) * f['level'] * (1 - gravel),                         # right under a strong lamp (grass grows from it)
+        'sand': f['shore'],
+    }
+
+
+def grove_ground(f):
+    return {
+        'gravel': np.clip((f['tilt'] - 22) / 14 + f['rag'] * 0.3, 0, 1),
+        'moss': np.clip(0.62 + f['patch'] * 0.9 + f['lum'] * 1.6 + f['rag'] * 0.25 + f['damp'] * 0.55, 0, 1),                # nearly everywhere, thinner in the dim
+        'turf': np.clip((f['lum'] - 0.2) * 4.0 + f['rag'] * 0.3, 0, 1) * f['level'],                                         # where the light is strong, on level ground
+        'sand': f['shore'],
+    }
+
+
+def ruins_ground(f):
+    return {
+        'gravel': np.clip(np.maximum(np.maximum(0.05 - f['patch'] * 2.2, f['foot'] * 1.2 - 0.35), (f['tilt'] - 20) / 14) + f['rag'] * 0.3, 0, 1),      # rubble: where the paving is gone, and fallen at the walls' feet
+        'paving': np.clip(1.0 + f['patch'] * 2.2 + f['rag'] * 0.3, 0, 1) * np.clip((22 - f['tilt']) / 8, 0, 1) * (1 - np.clip(f['foot'] * 1.2 - 0.35, 0, 1)),      # old slabs, in broken stretches
+        'moss': np.clip((f['lum'] - 0.5) * 3.0 + f['rag'] * 0.25 + f['damp'] * 0.7, 0, 1),                                   # right under a lamp, and on a water's banks
+        'sand': f['shore'],
+    }
+
+
+def meadow_ground(f):
+    bed = np.clip(f['shore'] * 2.0 - 1.0, 0, 1)                                                                              # a water's bed (its shore over the water is the meadow's)
+    return {
+        'moss': np.clip(0.8 + f['patch'] * 0.5 + f['rag'] * 0.25 + f['damp'] * 0.5, 0, 1),                                   # everywhere under the turf: what a steep bank and a wall's foot show, and a water's bed
+        'lawn': np.clip(0.95 + f['patch'] * 0.5 + f['rag'] * 0.3, 0, 1) * np.clip((36 - f['tilt']) / 10, 0, 1) * (1 - bed),  # wherever the ground is not steep (grass grows from it), down to the water
+    }                                                                                                                         # (no sand: under the water moss, dark, so the water is one green as in her picture, 29 Nov 2026)
+
+
+RULES = {'bare': bare_ground, 'cave': cave_ground, 'grove': grove_ground, 'ruins': ruins_ground, 'meadow': meadow_ground}
+
+
+# BY HAND. How much of a painted thing lies on every span (0..1), from where its entry says
+def lies_on(kind, s, rag):
+    if 'path' in s:                                                       # along a line, on that way's own floor
+        best = np.full(len(pts), 1e9, np.float32)
+        for a, b in zip(s['path'][:-1], s['path'][1:]):
+            ab = np.array([b[0] - a[0], b[2] - a[2]], np.float32)
+            t = np.clip(((pts[:, 0] - a[0]) * ab[0] + (pts[:, 2] - a[2]) * ab[1]) / max(float(ab @ ab), 1e-6), 0, 1)
+            d = np.hypot(pts[:, 0] - (a[0] + t * ab[0]), pts[:, 2] - (a[2] + t * ab[1]))
+            best = np.minimum(best, np.where(np.abs(pts[:, 1] - (a[1] + t * (b[1] - a[1]))) < 1.5, d, 1e9))
+        return np.clip(1.15 - (best + rag * 0.5) / (s['wide'] / 2), 0, 1)
+    if 'floor' not in s:
+        raise SystemExit(f'a painted {kind} that is not along a "path" says which storey it lies on: "floor": y')
+    on = np.abs(pts[:, 1] - s['floor']) < s.get('reach', 1.5)
+    ci, cj = (where % N2) // NZ, (where % N2) % NZ
+    if 'picture' in s:                                                    # a drawn picture: its grey is how much
+        return np.where(on, ndi.gaussian_filter(picture_on_grid(s['picture'], s['at'], s['size']), 0.6)[ci, cj], 0).astype(np.float32)
+    if 'outline' in s:                                                    # inside a drawn outline
+        inside = inside_of(s)[ci, cj]
+    elif 'at' in s:                                                       # a round or long patch
+        r = s['r']; rx, rz = r if isinstance(r, list) else (r, r)
+        inside = (1 - np.hypot((pts[:, 0] - s['at'][0]) / rx, (pts[:, 2] - s['at'][1]) / rz)) * min(rx, rz)
+    else:
+        raise SystemExit(f'a painted {kind} says nowhere to lie: give it "path", "at", "outline" or "picture"')
+    return np.where(on, np.clip(0.5 + (inside + rag * 0.4) / 0.6, 0, 1), 0).astype(np.float32)
+
+
+def rule_word(s=None):
+    word = (s or {}).get('ground', D.get('ground', 'cave'))
+    if word not in RULES:
+        raise SystemExit(f'no such ground: {word} (RULES has: {", ".join(RULES)})')
+    return word
+
+
+paint = np.zeros((K * N2, 4), np.uint8); paint2 = np.zeros((K * N2, 4), np.uint8); step = np.zeros(K * N2, np.uint8)
+STEPS = ['stone'] + sorted({g['step'] for g in GROUNDS.values()} - {'stone'})      # what "step"'s bytes name
+KINDS = []                                                                # the kinds this room has, as the game reads them
+if len(pts):
+    up = np.array([0, 1, 0], np.float32)
+    slab = laid_sd(pts - up * 0.3) < 0                                    # (a span on laid stone: under its steps too)
+    # ---- every span's facts
+    rag = fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 9, 1.7, 2)
+    GRAD = np.gradient(ndi.gaussian_filter(F, 0.8), CELL)                 # which way the rock rises, smoothed (what grows reads it too)
+    grad = np.stack([at_field(c, pts) for c in GRAD], 1)
+    tilt = np.degrees(np.arccos(np.clip(-grad[:, 1] / (np.linalg.norm(grad, axis=1) + 1e-6), -1, 1)))
+    clear = np.full(len(pts), 9.0, np.float32)                            # the air a metre up, 0.8 m out every way: how far from rock
+    for an in np.arange(8) * math.pi / 4:
+        clear = np.minimum(clear, -at_field(F, pts + np.array([0.8 * math.cos(an), 1.0, 0.8 * math.sin(an)], np.float32)))
+    f = dict(
+        lum=(lamp_light(pts + up * 0.3) * np.array([0.3, 0.59, 0.11], np.float32)).sum(1), rag=rag,
+        patch=fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 11, 5.5, 2),
+        tilt=tilt, level=np.clip((16 - tilt) / 8, 0, 1), foot=np.clip(1 - (clear + 0.5) / 1.2, 0, 1),
+        shore=np.nan_to_num(np.clip((wet_by + 0.22 + rag * 0.08) / 0.22, 0, 1), nan=0.0),
+        damp=np.nan_to_num(np.clip(1 + wet_by / 1.0, 0, 1) * (wet_by < 0), nan=0.0))
+    # ---- by rule: the room's word, or the word of the air piece a span is in (eased from one to the next over a metre)
+    words = [rule_word(next(iter(piece.values()))) for piece in D['air']]
+    said = sorted(set(words) | {rule_word()})
+    if len(said) == 1:
+        share = {said[0]: 1.0}
+    else:
+        near = ndi.distance_transform_edt(OWNER < 0, return_distances=False, return_indices=True)
+        whose = np.array([said.index(w) for w in words])[OWNER[tuple(near)]]          # every cell: the rule of the air nearest it
+        share = {w: at_field(ndi.gaussian_filter((whose == n).astype(np.float32), 1.5), pts + up * 0.4) for n, w in enumerate(said)}
+        tot = sum(share.values()) + 1e-6
+        share = {w: v / tot for w, v in share.items()}
+    amt = {name: np.zeros(len(pts), np.float32) for name in GROUNDS}
+    for w in said:
+        for name, v in RULES[w](f).items():
+            amt[name] += share[w] * v
+    # ---- by hand, over the rule's: each entry over what lay there before it (a water's bed and shore stay the water's own)
+    for piece in D.get('paint', []):
+        (kind, s), = piece.items()
+        if kind != 'stone' and kind not in GROUNDS:
+            raise SystemExit(f'no such ground to paint: {kind} (GROUNDS has: {", ".join(GROUNDS)}; "stone": the bare floor)')
+        a = lies_on(kind, s, rag) * (1 - f['shore'])
+        for name in amt:
+            amt[name] = np.maximum(amt[name], a) if name == kind else amt[name] * (1 - a)
+    if OPEN:                                          # (an open mouth's threshold is bare rock: the same from either room)
+        bare = 1 - at_mouth(pts, 2.6)
+        for name in amt:
+            amt[name] = amt[name] * bare
+    # ---- baked: each kind the room has takes a byte of every span; what is underfoot (the topmost kind there)
+    used = [name for name in GROUNDS if (amt[name] * ~slab).max() > 0.3]
+    if len(used) > 7:
+        raise SystemExit(f'this room has {len(used)} kinds of ground ({", ".join(used)}): a floor\'s paint holds 7')
+    top = np.zeros(len(pts), np.uint8); topk = np.full(len(pts), -1)
+    for ch, name in enumerate(used):
+        g = GROUNDS[name]
+        (paint if ch < 3 else paint2)[where, ch if ch < 3 else ch - 3] = np.clip(amt[name], 0, 1) * 255      # (under laid stone too: not drawn there, but read smooth beside it the ground runs up to the stone's very edge)
+        mean = np.asarray(Image.open(os.path.join(ROOT, 'assets', 'ground', g['picture'])).convert('RGB'), np.float32).reshape(-1, 3).mean(0) / 255
+        KINDS.append({'name': name, 'picture': g['picture'], 'tile': g['tile'], 'tint': g['tint'], **({'grey': g['grey']} if 'grey' in g else {}),
+                      'ragged': g['ragged'], 'step': g['step'], **({'grows': g['grows']} if g.get('grows') else {}),
+                      'mean': [round(float(v), 4) for v in mean], 'at': ch})
+        on = (amt[name] > 0.5) & ~slab
+        top[on] = STEPS.index(g['step']); topk[on] = ch
+    paint[where, 3] = np.where(slab, 150, 0)
+    if SHUT:                                          # (a piece that is a wall to her: nowhere on it to stand)
+        paint[where, 3] = np.where(shut_sd(pts - up * 0.3) < 0, 255, paint[where, 3])
+    for b in BREACHES:                                # (a bite's own broken face: nowhere to stand; she is stopped at its rim)
+        paint[where, 3] = np.where(breach_sd(b, pts[:, 0], pts[:, 1], pts[:, 2]) < 0.3, 255, paint[where, 3])
+    step[where] = top
+    nat = max(int((~slab).sum()), 1)
+    log(f"ground ({', '.join(said)}): " + ', '.join([f"{k['name']} {100 * (topk == k['at']).sum() / nat:.0f} %" for k in KINDS] + [f"bare stone {100 * ((topk < 0) & ~slab).sum() / nat:.0f} %"]))
+log(f'floor: {NX} x {NZ} columns, up to {K} spans a column ({len(pts)} spans)')
+
+# ---------------------------------------------------------------- what grows on the floors: scattered by rule
+def rand01(a, b, c, salt):
+    # a number 0..1 for a spot (three whole numbers) and a purpose: the same wherever and whenever it is asked
+    x = (a.astype(np.int64) * 73856093) ^ (b.astype(np.int64) * 19349663) ^ (c.astype(np.int64) * 83492791) ^ np.int64(salt * 2654435761)
+    x = x.astype(np.uint64)
+    x ^= x >> np.uint64(33); x *= np.uint64(0xff51afd7ed558ccd); x ^= x >> np.uint64(33); x *= np.uint64(0xc4ceb9fe1a85ec53); x ^= x >> np.uint64(33)
+    return ((x >> np.uint64(11)).astype(np.float64) / float(1 << 53)).astype(np.float32)
+
+
+def scatter(thick, per_m2, salt):
+    # things scattered over the floors: on every span `thick` (0..1 and over) of `per_m2` a square metre, each at a spot of
+    # its own in the span's cell, by the cell's place in the underground (so a room baked again grows them where they
+    # were), dropped onto the rock as it is there (one that finds no floor of its span under it, at a ledge's edge, is left out).
+    # -> their points (n, 3), each one's span (into pts), each one's own dice (n, 4; 0..1)
+    gi, gj, gy = (np.round(pts[:, a] / u).astype(np.int64) for a, u in ((0, CELL / 2), (2, CELL / 2), (1, 1.4)))
+    n = np.floor(thick * per_m2 * CELL * CELL + rand01(gi, gj, gy, salt)).astype(np.int64)
+    span = np.repeat(np.arange(len(pts)), n)
+    c = np.arange(len(span)) - np.repeat(np.cumsum(n) - n, n)             # (which of its span's each is)
+    dice = np.stack([rand01(gi[span], gj[span], gy[span] * 64 + c, salt + 1 + d) for d in range(6)], 1)
+    P = pts[span].copy()
+    P[:, 0] += (dice[:, 0] - 0.5) * CELL; P[:, 2] += (dice[:, 1] - 0.5) * CELL
+    e = np.array([0, 0.1, 0], np.float32)
+    for _ in range(3):
+        rise = (at_field(F, P - e) - at_field(F, P + e)) / 0.2
+        P[:, 1] += np.clip(at_field(F, P) / np.maximum(rise, 0.3), -0.2, 0.2)
+    ok = (np.abs(at_field(F, P)) < 0.02) & (np.abs(P[:, 1] - pts[span, 1]) < 0.25)     # (on rock, and on its own span's floor: not down a face beside it)
+    return P[ok], span[ok], dice[ok, 2:]
+
+
+GRASS = D.get('grass', 'green')
+GRASS = {'kind': GRASS} if isinstance(GRASS, str) else dict(GRASS)
+TUFTS = 40.0                  # tufts of grass a square metre where it stands thickest
+grass = None
+if len(pts) and GRASS.get('kind', 'green') != 'none':
+    # WHERE its tufts stand: on every span where a ground that grows grass shows (how much of each kind shows: what the
+    # kinds laid over it leave of it, as cave-ground.js lays a kind in: none under 0.32 of it, all of it past 0.62), not
+    # in water (thin at its very edge), not on steep ground, not on laid stone. As thick as that ground grows it wherever
+    # a third of the ground or more is such ground; thinner only toward the patch's very edge. How TALL each stands
+    # there, and its colour, the drawing reads from the ground itself (cave-grass.js): nothing of that is decided here
+    seen = {}; left = np.ones(len(pts), np.float32)
+    for name in reversed(list(GROUNDS)):
+        t = np.clip((amt[name] - 0.32) / 0.3, 0, 1); t = t * t * (3 - 2 * t)
+        seen[name] = t * left; left = left * (1 - t)
+    grown = [name for name in GROUNDS if GROUNDS[name].get('grows')]
+    thick = sum(GROUNDS[name]['grows'] * np.clip(seen[name] / 0.35, 0, 1) for name in grown) * GRASS.get('thick', 1.0)
+    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.03) / 0.12, 0, 1)) * np.clip((38 - f['tilt']) / 10, 0, 1) * ~slab
+    P, span, dice = scatter(thick, TUFTS, 31)
+    if len(P):
+        # each tuft's own height: taller in clumps
+        clump = fbm(P[:, 0], P[:, 1] * 0, P[:, 2], WORLD_SEED + 13, 1.6, 2)
+        tall = np.clip((0.66 + 0.9 * clump) * (0.8 + 0.4 * dice[:, 0]) * GRASS.get('tall', 1.0), 0.2, 2.0)
+        # the rock's own face there: its light (as the rock under it is lit), and how it slopes (a tuft's blades stand a
+        # hand apart)
+        N = -np.stack([at_field(c, P) for c in GRAD], 1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-6
+        lit, _ = light_on(P, N.astype(np.float32))
+        lean = np.clip(-N[:, [0, 2]] / np.maximum(N[:, 1:2], 0.3), -1, 1)
+        rnd8 = np.zeros((len(P), 4), np.uint8); lie8 = np.zeros((len(P), 4), np.uint8); lit8 = np.zeros((len(P), 4), np.uint8)
+        rnd8[:, 0] = dice[:, 1] * 255; rnd8[:, 1] = tall / 2 * 255; rnd8[:, 2] = dice[:, 2] * 255; rnd8[:, 3] = dice[:, 3] * 255
+        lie8[:, :2] = (lean * 0.5 + 0.5) * 255
+        lit8[:, :3] = np.clip(lit / LIGHT_SCALE * 255, 0, 255); lit8[:, 3] = 255
+        grass = (P.astype(np.float32), rnd8, lie8, lit8)
+        log(f"grass ({GRASS.get('kind', 'green')}): {len(P)} tufts on {(thick > 0.5 * GRASS.get('thick', 1.0)).sum() * CELL * CELL:.0f} m2 ({', '.join(grown)})")
+
+FLOWERS = D.get('flowers', 'none')
+FLOWERS = {'kind': FLOWERS} if isinstance(FLOWERS, str) else dict(FLOWERS)
+BLOOMS = 15.0                 # flowers a square metre in the middle of a drift of them
+flowers = None
+if len(pts) and FLOWERS.get('kind', 'none') != 'none':
+    # WHERE they stand: on ground that grows grass (as the grass finds it), in drifts (the underground's own broad noise:
+    # carpets of them with green between, "share" of the growing ground under them), not in water, not on steep ground, not
+    # on laid stone. cave-flowers.js draws them: each a flower lying open on the grass, lit as the rock under it is
+    seen = {}; left = np.ones(len(pts), np.float32)
+    for name in reversed(list(GROUNDS)):
+        t = np.clip((amt[name] - 0.32) / 0.3, 0, 1); t = t * t * (3 - 2 * t)
+        seen[name] = t * left; left = left * (1 - t)
+    grows = sum(np.clip(seen[name] / 0.35, 0, 1) for name in GROUNDS if GROUNDS[name].get('grows'))
+    drift = 0.5 + 0.9 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 17, float(FLOWERS.get('drift', 9.0)), 2) + 0.25 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 19, 2.2, 2)
+    share = float(FLOWERS.get('share', 0.5))
+    thick = np.clip((drift - (1 - share)) / 0.14, 0, 1) * np.clip(grows, 0, 1) * FLOWERS.get('thick', 1.0)
+    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.05) / 0.12, 0, 1)) * np.clip((32 - f['tilt']) / 10, 0, 1) * ~slab
+    P, span, dice = scatter(thick, BLOOMS, 47)
+    if len(P):
+        N = -np.stack([at_field(c, P) for c in GRAD], 1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-6
+        lit, _ = light_on(P, N.astype(np.float32))
+        rnd8 = np.zeros((len(P), 4), np.uint8); lit8 = np.zeros((len(P), 4), np.uint8)
+        rnd8[:, 0] = dice[:, 0] * 255; rnd8[:, 1] = dice[:, 1] * 255; rnd8[:, 2] = dice[:, 2] * 255; rnd8[:, 3] = dice[:, 3] * 255      # turn, size, phase, tint
+        lit8[:, :3] = np.clip(lit / LIGHT_SCALE * 255, 0, 255); lit8[:, 3] = 255
+        flowers = (P.astype(np.float32), rnd8, lit8)
+        log(f"flowers ({FLOWERS.get('kind')}): {len(P)} on {(thick > 0.5).sum() * CELL * CELL:.0f} m2")
+
+# ---------------------------------------------------------------- mist in the rock's clefts (a room with "haze")
+# The user, of the green hall's air (29 Nov 2026: "สวยแต่ไม่น่าไว้ใจ" as in Made in Abyss): not a fog over everything but
+# mist in patches, "คล้ายหมอกตามซอกผา", as it hangs in a cliff's clefts. So by rule: where the rock folds in round the air
+# (a cleft, the root of an arch, under a shelf), between `low` and `high` m over the ground, a patch of mist, none nearer
+# another than its size and the other's. A cleft is told by looking out level from a spot two metres off the wall: how
+# many of a dozen ways the rock is met within 6 m (a flat wall: those back toward it, under half; a cleft: its sides
+# too). Level, because a hall's wall turning into its roof is a hollow all round the hall: read up and down too, every
+# patch went there. Each patch is looked for at a height of its own (spread from `low` to `high`), so the mist hangs at
+# many heights, not in one band. The patches go to NAME.json's "haze"; cave-haze.js draws them inside the rock's own
+# shader (the rock behind a patch, seen through it), so no card is cut against the rock.
+HAZE = D.get('haze')
+haze_out = None
+if HAZE:
+    HZ = HAZE if isinstance(HAZE, dict) else {}
+    n_want = int(HZ.get('patches', 16)); size_lo, size_hi = (float(v) for v in HZ.get('size', [3.0, 6.0]))
+    low, high, rise = float(HZ.get('low', 3.0)), float(HZ.get('high', 30.0)), float(HZ.get('rise', 1.4))
+    cand = np.nonzero((step_is < 0.5) & (carved < 0.5) & (np.abs(normals[:, 1]) < 0.45))[0]
+    flat_n = normals[cand].copy(); flat_n[:, 1] = 0
+    flat_n /= np.linalg.norm(flat_n, axis=1, keepdims=True) + 1e-9
+    Q = verts[cand] + flat_n * 2.0
+    ok = at_field(F, Q) < -0.5                        # (two metres out is air)
+
+    def over_ground(p):
+        # how high a point in the air is over the floor of its span, and over the lowest floor of its column (nan, nan:
+        # in the rock, or off the map). Over the lowest: mist on an arch's back, by the roof, is not seen
+        i, j = int(round((p[0] - X0) / CELL)), int(round((p[2] - Z0) / CELL))
+        if not (0 <= i < NX and 0 <= j < NZ) or not cols[i * NZ + j]:
+            return np.nan, np.nan
+        spans = cols[i * NZ + j]
+        for fl, ce in spans:
+            if fl - 0.2 <= p[1] <= ce + 0.2:
+                return p[1] - fl, p[1] - spans[0][0]
+        return np.nan, np.nan
+    ways = [(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)]
+    met = np.zeros(len(Q), np.float32)
+    for dx, dz in ways:
+        hit = np.zeros(len(Q), bool)
+        for d in (1.5, 3.0, 4.5, 6.0):
+            hit |= at_field(F, Q + np.array([dx * d, 0, dz * d], np.float32)) > 0
+        met += hit
+    score = met / len(ways)
+    heights = np.array([over_ground(q) for q in Q])
+    rnd = np.random.default_rng(SEED + 73)
+    want = np.sort(low + (high - low) * (np.arange(n_want) + rnd.random(n_want)) / n_want)
+    rnd.shuffle(want)
+    patches = []
+    for target in want:
+        near = ok & (np.abs(heights[:, 0] - target) < 2.0) & (heights[:, 0] >= low) & (heights[:, 1] <= high + 2.0)
+        for o in np.nonzero(near)[0][np.argsort(-(score[near] + 0.08 * rnd.random(int(near.sum()))))]:
+            if score[o] < 0.5:
+                break
+            r = size_lo + (size_hi - size_lo) * float(rnd.random())
+            c = verts[cand[o]] + flat_n[o] * (0.55 * r)
+            if at_field(F, c[None, :])[0] > -0.3:
+                c = Q[o]
+            if any(math.dist(c, p[:3]) < r + p[3] for p in patches):
+                continue
+            patches.append([round(float(c[0]), 2), round(float(c[1]), 2), round(float(c[2]), 2), round(r, 2), rise])
+            break
+    for p in HZ.get('at', []):                        # (and any laid by hand: [x, y, z, r] or [x, y, z, r, rise])
+        patches.append([float(v) for v in p[:4]] + [float(p[4]) if len(p) > 4 else rise])
+    colour = HZ.get('colour', '#d6ece2')
+    haze_out = {'colour': colour, 'thick': float(HZ.get('thick', 1.0)), 'patches': patches}
+    log(f'haze: {len(patches)} patches of mist in the clefts (asked {n_want}), {low:g}..{high:g} m over the ground')
+
+# ---------------------------------------------------------------- the light in the air: 1 m cells
+VC = float(D.get('air_cell', 1.0))      # (m: a great hall may say 2: its air's light changes slowly)
+VNX, VNY, VNZ = (int(math.ceil((b - a) / VC)) + 1 for a, b in ((X0, X1), (Y0, Y1), (Z0, Z1)))
+vx, vy, vz = np.meshgrid(X0 + np.arange(VNX) * VC, Y0 + np.arange(VNY) * VC, Z0 + np.arange(VNZ) * VC, indexing='ij')
+VP = np.stack([vx, vy, vz], -1).reshape(-1, 3).astype(np.float32)
+vol = AMBIENT[None, :] * 0.9 + lamp_light(VP)
+if OPEN:
+    vol = vol + (MOUTH_LIGHT[None, :] * 1.2 - vol) * at_mouth(VP, 4.4)[:, None]
+vol8 = np.zeros((VNX, VNY, VNZ, 4), np.uint8)
+vol8[..., :3] = np.clip(vol / LIGHT_SCALE * 255, 0, 255).reshape(VNX, VNY, VNZ, 3)
+vol8[..., 3] = 255
+vol8 = np.ascontiguousarray(vol8.transpose(2, 1, 0, 3))      # (as a 3D picture is laid out: z, then y, then x)
+
+# ---------------------------------------------------------------- write
+blob = bytearray()
+
+
+def put(arr):
+    while len(blob) % 4:
+        blob.append(0)
+    at = len(blob); blob.extend(np.ascontiguousarray(arr).tobytes()); return at
+
+
+nrm8 = np.zeros((len(verts), 4), np.int8); nrm8[:, :3] = np.clip(np.round(normals * 127), -127, 127)
+light8 = np.zeros((len(verts), 4), np.uint8); light8[:, :3] = np.clip(light / LIGHT_SCALE * 255, 0, 255); light8[:, 3] = np.clip(tone * 255, 0, 255)
+info8 = np.zeros((len(verts), 4), np.uint8); info8[:, 0] = built * 255; info8[:, 1] = open_to * 255; info8[:, 2] = step_along * 255; info8[:, 3] = step_is * 255
+if FINE or grow.any():
+    # (carved stone: info's a 128, its moss in info's b; other laid stone's moss in the light's a, from 128, none, up)
+    plain = (step_is < 0.5) & (carved < 0.5)
+    light8[plain, 3] = np.clip(np.round(127.5 + 127.5 * grow[plain]), 0, 255)
+    info8[carved > 0.5, 3] = 128; info8[carved > 0.5, 2] = np.clip(grow[carved > 0.5] * 255, 0, 255)
+mesh = {'vertices': int(len(verts)), 'indices': int(faces.size), 'pos': put(verts), 'nrm': put(nrm8), 'light': put(light8), 'info': put(info8),
+        'idx': put(faces.astype(np.uint32).reshape(-1))}
+floor = {'nx': NX, 'nz': NZ, 'x0': X0, 'z0': Z0, 'cell': CELL, 'layers': K, 'floor': put(fl_map), 'ceil': put(ce_map), 'paint': put(paint),
+         **({'paint2': put(paint2)} if len(KINDS) > 3 else {}), 'kinds': KINDS, 'step': put(step), 'steps': STEPS}
+water = None
+if WT:
+    floor['water'] = put(water_map)
+    wv = np.array(WV, np.float32)
+    wl = AMBIENT[None, :] * 0.8 + lamp_light(wv + np.array([0, 0.05, 0], np.float32), np.tile(np.array([[0, 1, 0]], np.float32), (len(wv), 1)))
+    wl8 = np.zeros((len(wv), 4), np.uint8); wl8[:, :3] = np.clip(wl / LIGHT_SCALE * 255, 0, 255); wl8[:, 3] = 255
+    water = {'vertices': int(len(wv)), 'indices': int(len(WT) * 3), 'pos': put(wv), 'info': put(np.array(WI, np.float32)), 'uv': put(np.array(WUV, np.float32)),
+             'light': put(wl8), 'idx': put(np.array(WT, np.uint32).reshape(-1)), 'parts': parts}
+grown = None
+if grass:
+    grown = {'tufts': int(len(grass[0])), 'root': put(grass[0]), 'rnd': put(grass[1]), 'lie': put(grass[2]), 'light': put(grass[3])}
+bloom = None
+if flowers:
+    bloom = {'count': int(len(flowers[0])), 'root': put(flowers[0]), 'rnd': put(flowers[1]), 'light': put(flowers[2])}
+volume = {'nx': VNX, 'ny': VNY, 'nz': VNZ, 'x0': X0, 'y0': Y0, 'z0': Z0, 'cell': VC, 'data': put(vol8)}
+
+
+def stand(p):
+    return {**{k: v for k, v in p.items() if k not in ('y',)}, 'y': p['y']}
+
+
+out = {
+    'kit': 1, 'name': NAME, 'title': D.get('title', NAME), 'about': D.get('about', '') + ' (made by tools/make-cave-room.py from tools/cave-rooms/' + NAME + '.json; read by cave-room.js)',
+    'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {}), **({'flowers': bloom} if bloom else {})},
+    'bounds': [X0, Y0, Z0, X1, Y1, Z1], 'ambient': [float(v) for v in AMBIENT], 'lamps': LAMPS,
+    'water': D.get('water', 'clear'), 'grass': GRASS.get('kind', 'green'), 'falls': [{'lip': list(a), 'foot': list(b), 'wide': w} for a, b, w, _ in FALLS],
+    'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS, 'cell': CELL, 'margin': MARGIN,
+    'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
+    **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
+    **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
+}
+os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
+open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
+json.dump(out, open(os.path.join(ROOT, 'assets', 'caves', NAME + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+log(f'wrote assets/caves/{NAME}.bin ({len(blob) / 1e6:.2f} MB) + .json')
+# its map (tools/make-cave-room-map.py), from what was just written
+try:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('cave_room_map', os.path.join(ROOT, 'tools', 'make-cave-room-map.py'))
+    room_map = importlib.util.module_from_spec(spec); spec.loader.exec_module(room_map)
+    room_map.paint_room(NAME)
+except (Exception, SystemExit) as e:
+    log(f'its map was not painted ({e}): python3 tools/make-cave-room-map.py {NAME}')

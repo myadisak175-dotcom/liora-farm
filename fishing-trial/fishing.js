@@ -1,5 +1,5 @@
 // The lake's fishing loop. Drive it with press(), release() and update(dt) from any scene.
-import { CAST_TIME, LAND_TIME } from './fishing-motion.js?v=2';
+import { CAST_TIME, LAND_TIME } from './fishing-motion.js?v=3';
 
 export const FISH = [
   { id: 'silver', name: 'ปลาซิวเงิน', color: '#729a9c', fin: '#9ca088', belly: '#e9e5c2', pattern: 'stripe', min: 10, max: 22, weight: 32, strength: .82 },
@@ -83,3 +83,4 @@ export function createFishing({ random = Math.random, onChange = () => {}, onCat
     retrieve() { if (state.phase === 'wait' || state.phase === 'bite') enter('ready'); }
   };
 }
+

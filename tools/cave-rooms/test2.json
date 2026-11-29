@@ -1,0 +1,42 @@
+{
+  "title": "ห้องทดสอบห้องที่สอง",
+  "about": "The kit's second test room: joined to the first at its lower mouth, to try walking from room to room (not a room of the game). A throat from the mouth, a hall of old stone with two pillars and a ledge, a dark pool in a hollow.",
+  "cell": 0.4,
+  "bounds": [-27.0, -13.6, 1.0, 1.4, -2.0, 25.0],
+  "rough": 0.45,
+  "seed": 23,
+  "land": "rolling",
+  "ground": "ruins",
+  "grass": "none",
+  "water": "dark",
+  "mouths": [
+    {"name": "ทางกลับห้องแรก", "at": [-0.6, -10.5, 13], "toward": 0, "wide": 3.2, "high": 3.0, "to": "test"}
+  ],
+  "air": [
+    {"tunnel": {"path": [[-0.8, -10.5, 13], [-6.5, -10.5, 13]], "wide": 3.2, "high": 3.0}},
+    {"hall": {"at": [-14.5, 13], "r": [8.5, 7.5], "floor": -10.5, "roof": -3.6}}
+  ],
+  "terrain": [
+    {"hollow": {"at": [-17.5, 15.5], "r": 3.2, "deep": 1.3, "floor": -10.5}},
+    {"ledge": {"outline": [[-20.5, 6.6], [-12.5, 6.2], [-11.0, 9.0], [-19.5, 9.6]], "floor": -10.5, "top": -9.0, "broken": 0.4}}
+  ],
+  "waterways": [
+    {"pool": {"at": [-17.5, 15.5], "level": -10.8}}
+  ],
+  "stone": [
+    {"pillar": {"at": [-11.5, 16.8], "r": 0.6, "from": -11.0, "to": -3.0, "built": true}},
+    {"pillar": {"at": [-8.8, 9.8], "r": 0.6, "from": -11.0, "to": -3.0, "built": true}}
+  ],
+  "lights": [
+    {"lamp": {"at": [-13, -6.0, 13], "colour": "warm", "reach": 10, "power": 1.1}},
+    {"lamp": {"at": [-18.5, -7.4, 16.5], "colour": "teal", "reach": 7, "power": 0.9}}
+  ],
+  "paint": [
+    {"earth": {"path": [[-3.4, -10.5, 13], [-9, -10.5, 13], [-13.5, -10.5, 12.5]], "wide": 2.2}}
+  ],
+  "spawn": {"x": -9, "y": -10.5, "z": 13, "yaw": -1.5708},
+  "places": [
+    {"name": "ห้องที่สอง", "x": -9, "y": -10.5, "z": 13, "heading": -1.5708},
+    {"name": "ริมแอ่งน้ำมืด", "x": -14.4, "y": -10.5, "z": 14.2, "heading": -1.2}
+  ]
+}
