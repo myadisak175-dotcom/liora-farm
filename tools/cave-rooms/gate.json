@@ -1,6 +1,6 @@
 {
  "title": "ประตูผู้พิทักษ์",
- "about": "ANCIENT RUINS, room 1 of two, east of the green hall through the mouth at its end (the user, 29 Nov 2026, with a reference picture: an old stone bridge on tall arches over a misty gorge, to a stair and a gate in a great wall, between two giant hooded statues each with both hands on a sword, two fires at the bridge's end: \"ทำค่ะ เอาห้องที่ 1 ขอให้ใกล้เคียงเรฟเลยนะคะ มีจุดให้สำรวจด้วยยิ่งดี\"). A cavern 66 m across under a roof 41 m up, lit as the green hall is (one look: they meet at a mouth). She comes in from the west onto a terrace of lawn; a gorge 15 m deep runs across the room north to south, mist lying in it; the bridge crosses it east on four round arches (a way of laid stone, 44 m, broken parapets); beyond it a paved court, two fires on their stands, a flight of twenty steps up between the statues' plinths to the gate, a pointed arch in a great wall of laid stone that closes the cavern's east end, a statue 19 m high in an arched niche either side of it, blind arches beside and over them. Through the gate a passage 14 m long to a door of stone, shut, a light in its seam: room 2 (the ruined temple's court) is to open there. TO EXPLORE: an old stair down the gorge's west wall from the terrace's south end, under the bridge's first arch, to the gorge's floor (lawn, flowers, a stream of calm water from a fall in the north end to a pool in the south end, through the bridge's third arch); in the gorge's east wall, north of the bridge, a low passage to a hidden chamber under the gate's court, against the great wall's foundation, a shrine's niche in it. Moss over all the laid stone (overgrown). Edit this file by hand.",
+ "about": "ANCIENT RUINS, room 1 of two, east of the green hall through the mouth at its end (the user, 29 Nov 2026, with a reference picture: an old stone bridge on tall arches over a misty gorge, to a stair and a gate in a great wall, between two giant hooded statues each with both hands on a sword, two fires at the bridge's end: \"ทำค่ะ เอาห้องที่ 1 ขอให้ใกล้เคียงเรฟเลยนะคะ มีจุดให้สำรวจด้วยยิ่งดี\"). A cavern 66 m across, lit as the green hall is (ONE LOOK with it: they meet at a mouth; change both or neither). She comes in from the west onto a terrace of lawn and flowers; a gorge 15 m deep runs across the room north to south, its floor mossy under the bridge, mist lying on it; the bridge crosses it east on four round arches (a way of laid stone, 44 m; its parapets and the two broken pillars at its head are walls to her, bites out of its deck and parapets: she cannot fall off it); beyond it two fires on their stands, a flight of twenty steps up between the statues' plinths to the gate, a pointed arch in a great wall of laid stone that closes the cavern's east end, a statue 19 m high in an arched niche either side of it, blind arches beside and over them, a cornice, moss over all of it (overgrown). Through the gate a passage 14 m long to a door of stone, shut, a light in its seam: room 2 (the ruined temple's court) is to open there (take the two door blocks and the block behind their seam away, and put an open mouth in the passage). TO EXPLORE: an old stair down the gorge's west wall from the terrace's south end, under the bridge's first arch, to the gorge's floor; a stream of calm water from a fall high in the gorge's north end, through the bridge's third arch, to a pool in its south end; fallen blocks under the bridge; in the gorge's east wall, north of the bridge, a low passage to a hidden chamber under the gate's court, against the great wall's foundation, a shrine's niche lit in it. Everything of laid stone lies on half-lattice planes (x: multiples of 0.4, y: 0.2 past them, z: multiples of 0.4, the room's middle line z = 0): keep it so. Three kinds of ground only (paving, moss, lawn: a fourth costs every span four more bytes). Edit this file by hand.",
  "cell": 0.4,
  "bounds": [217.4, -22.0, -41.8, 301.4, 48.0, 41.8],
  "rough": 0.6,
@@ -14,10 +14,11 @@
  "flowers": {"kind": "white", "share": 0.42},
  "overgrown": {"amount": 1.0, "hang": 1.8, "colour": [0.5, 0.72, 0.48]},
  "haze": {
-  "patches": 12, "size": [3.5, 7], "low": 3, "high": 24, "rise": 1.8, "thick": 1.3, "colour": "#cde4d9",
+  "patches": 11, "size": [3.5, 7], "low": 3, "high": 24, "rise": 1.8, "thick": 1.35, "colour": "#cde4d9",
   "at": [
-   [248, -6.4, -15, 9, 0.5], [265, -6.0, -13, 8, 0.5], [250, -6.4, 13, 8.5, 0.5], [265, -6.0, 15, 8, 0.5],
-   [257, -5.2, -30, 9, 0.6], [256, -5.4, 31, 9, 0.6], [257, -7.0, 0, 7, 0.45]
+   [247, -7.2, -12, 8.5, 0.42], [263, -7.0, -11, 8.5, 0.42], [249, -7.2, 11, 8.5, 0.42], [264, -7.0, 12, 8.5, 0.42],
+   [256, -7.4, -1, 8, 0.4], [243, -6.6, 1, 6, 0.5], [269, -6.6, -1, 6, 0.5],
+   [257, -5.6, -24, 8, 0.55], [256, -5.8, 24, 8, 0.55]
   ]
  },
  "ambient": [0.22, 0.31, 0.31],
@@ -139,6 +140,7 @@
   {"lamp": {"at": [258.4, -4.2, -34.2], "colour": [0.9, 1.0, 0.95], "reach": 15, "power": 1.0}}
  ],
  "paint": [
+  {"moss": {"outline": [[239, -17], [243, -20.5], [248, -18], [252.5, -22.5], [257, -19.5], [262, -24], [266.5, -20], [270, -22.5], [273.5, -19], [274.5, -8], [272, 4], [274, 14], [273, 18.5], [269, 21.5], [264.5, 18.5], [260, 22.5], [255, 19], [250.5, 23], [246, 19.5], [242, 22], [239, 18], [237.5, 6], [240, -6]], "floor": -10, "reach": 2.6}},
   {"paving": {"path": [[222.6, 5, 0], [230.0, 5, 0]], "wide": 4.6}},
   {"paving": {"at": [272.9, 8.6], "r": [2.5, 5.2], "floor": 5}},
   {"paving": {"at": [272.9, -8.6], "r": [2.5, 5.2], "floor": 5}}
@@ -152,7 +154,7 @@
   {"name": "ซุ้มประตูผู้พิทักษ์", "icon": "🗿", "x": 282.2, "y": 8.2, "z": 0, "heading": 1.5708},
   {"name": "บานประตูหิน", "icon": "🚪", "x": 293.6, "y": 8.2, "z": 0, "heading": 1.5708},
   {"name": "บันไดลงเหว", "icon": "🪜", "x": 240.4, "y": 5.0, "z": 24.4, "heading": 2.6},
-  {"name": "ใต้สะพาน", "icon": "🏛️", "x": 251.0, "y": -9.39, "z": -3.0, "heading": 1.5708},
+  {"name": "ใต้สะพาน", "icon": "🏛️", "x": 257.2, "y": -9.98, "z": 7.0, "heading": 3.1416},
   {"name": "น้ำตกท้ายเหว", "icon": "💧", "x": 256.6, "y": -10.0, "z": -27.0, "heading": 3.1416},
   {"name": "ห้องลับใต้ประตู", "icon": "✨", "x": 279.6, "y": -10.0, "z": -17.2, "heading": 1.5708},
   {"name": "แอ่งน้ำปลายเหว", "icon": "🫧", "x": 253.0, "y": -10.0, "z": 26.0, "heading": 0.4}

@@ -274,12 +274,15 @@ void main() {
       // worn stone with no joints: the rock's own painted picture, large and fine, from the sides and from above
       float worn = mix(texture2D(uCliff, ua * 0.19 + 0.13).r * pw.x + texture2D(uCliff, ub * 0.19 + 0.13).r * pw.y, texture2D(uCliff, vW.xz * 0.19 + 0.13).r, up);
       float fine = mix(texture2D(uCliff, ua * 0.83 + 0.61).g * pw.x + texture2D(uCliff, ub * 0.83 + 0.61).g * pw.y, texture2D(uCliff, vW.xz * 0.83 + 0.61).g, up);
-      laid = uBuilt * (0.2 + 0.5 * worn + 0.4 * fine) * vTone * (1.0 - 0.2 * down);
+      laid = uBuilt * (0.15 + 0.46 * worn + 0.37 * fine) * vTone * (1.0 - 0.2 * down);
       grow = vI.b;
     } else {
       float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;
       float slabs = dot(texture2D(uSlabs, vW.xz * uBuiltTile.y).rgb, LUM) / 0.187;
-      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs, up);
+      // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
+      // the side, as a face is, its one height was one row of the blocks' picture: a joint's row, and the whole strip black)
+      float under = smoothstep(-0.9, -0.985, n.y);
+      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs * (1.0 - 0.2 * under), max(up, under));
       grow = max((vTone - 0.75) * 4.0 - 1.0, 0.0);
     }${grown ? `
     if (grow > 0.02) {
