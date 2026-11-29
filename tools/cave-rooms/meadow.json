@@ -1,6 +1,6 @@
 {
  "title": "โถงทุ่งดอกไม้",
- "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds; the light of a sky from the far left, shadowed by what stands near, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
+ "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond: all one level water; standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds, mist hanging in patches in their clefts (her word, 29 Nov 2026: \"คล้ายหมอกตามซอกผา\"); the light of a sky from high on the far left, shadowed by what stands near (the arches too), a little muted, the far end hazier, and a white lamp in the fall's passage; white flowers in drifts over the grass. Not joined to the other rooms. (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
  "cell": 0.4,
  "bounds": [
   79.8,
@@ -29,19 +29,25 @@
   "kind": "white",
   "share": 0.5
  },
- "ambient": [0.27, 0.37, 0.35],
+ "haze": {
+  "patches": 20,
+  "size": [3.5, 7],
+  "low": 3,
+  "high": 22,
+  "rise": 1.9,
+  "thick": 1.4,
+  "colour": "#cde4d9"
+ },
+ "ambient": [0.22, 0.31, 0.31],
  "look": {
-  "fog": "#a9dcc6",
-  "fogDensity": 0.013,
-  "rim": "#6fbf95",
-  "rock": [0.46, 0.86, 0.52],
-  "floor": [0.44, 0.78, 0.5],
-  "rockTile": [
-   26,
-   14
-  ],
-  "moss": [0.8, 1.05, 0.82],
-  "lawn": [0.64, 0.93, 1.2]
+  "fog": "#93c2b3",
+  "fogDensity": 0.015,
+  "rim": "#5aa684",
+  "rock": [0.45, 0.8, 0.55],
+  "floor": [0.43, 0.74, 0.5],
+  "rockTile": [26, 14],
+  "moss": [0.78, 0.98, 0.84],
+  "lawn": [0.62, 0.88, 1.1]
  },
  "air": [
   {
@@ -340,17 +346,17 @@
  "lights": [
   {
    "sky": {
-    "from": [0.38, 0.78, -0.5],
-    "colour": [0.98, 1.0, 0.9],
-    "power": 0.74,
-    "reach": 16
+    "from": [0.3, 0.88, -0.37],
+    "colour": [1.0, 0.97, 0.86],
+    "power": 0.78,
+    "reach": 28
    }
   },
   {
    "sky": {
-    "from": [-0.62, 0.45, 0.64],
-    "colour": [0.62, 0.9, 0.84],
-    "power": 0.3,
+    "from": [-0.55, 0.5, 0.67],
+    "colour": [0.52, 0.8, 0.88],
+    "power": 0.26,
     "reach": 5
    }
   },

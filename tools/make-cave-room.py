@@ -153,6 +153,15 @@
 #                                         ground or on laid stone). The word is their kind, from cave-flowers.js' FLOWERS; or
 #                                         { "kind": "white", "share": 0.5, "thick": 1.0, "drift": 9 } (share: how much of the
 #                                         growing ground the drifts cover; drift: how broad one is, m). Left out: none
+#   "haze": { "patches": 16, "size": [3, 6], "low": 3, "high": 30, "rise": 1.4, "thick": 1, "colour": "#d6ece2" }
+#                                         MIST IN THE ROCK'S CLEFTS (since 29 Nov 2026, the green hall: "หมอกเป็นจุดๆ คล้าย
+#                                         หมอกตามซอกผา"): patches of mist laid by rule where the walls fold in round the air
+#                                         (a cleft, an arch's root, under a shelf), `low`..`high` m over the floor beside
+#                                         them, as many as "patches" (fewer where the room has fewer clefts), each "size" m
+#                                         across (a range), "rise" times as tall as wide; "thick": how thick at its middle;
+#                                         "at": [[x, y, z, r], ...] lays more by hand. cave-haze.js draws them in the rock's
+#                                         own shader (the rock seen through a patch: no card cut against the rock). Baked
+#                                         to NAME.json's "haze". Left out: none
 #   "paint": [ ... ]                     THE GROUND BY HAND: a kind from GROUNDS (below: "gravel", "paving", "leaves", "moss",
 #                                         "turf", "earth", "sand"; or "stone": nothing, the bare floor) laid, in order, over
 #                                         what the rule gave. Each says where in one of four ways:
@@ -1534,6 +1543,71 @@ if len(pts) and FLOWERS.get('kind', 'none') != 'none':
         flowers = (P.astype(np.float32), rnd8, lit8)
         log(f"flowers ({FLOWERS.get('kind')}): {len(P)} on {(thick > 0.5).sum() * CELL * CELL:.0f} m2")
 
+# ---------------------------------------------------------------- mist in the rock's clefts (a room with "haze")
+# The user, of the green hall's air (29 Nov 2026: "สวยแต่ไม่น่าไว้ใจ" as in Made in Abyss): not a fog over everything but
+# mist in patches, "คล้ายหมอกตามซอกผา", as it hangs in a cliff's clefts. So by rule: where the rock folds in round the air
+# (a cleft, the root of an arch, under a shelf), between `low` and `high` m over the ground, a patch of mist, none nearer
+# another than its size and the other's. A cleft is told by looking out level from a spot two metres off the wall: how
+# many of a dozen ways the rock is met within 6 m (a flat wall: those back toward it, under half; a cleft: its sides
+# too). Level, because a hall's wall turning into its roof is a hollow all round the hall: read up and down too, every
+# patch went there. Each patch is looked for at a height of its own (spread from `low` to `high`), so the mist hangs at
+# many heights, not in one band. The patches go to NAME.json's "haze"; cave-haze.js draws them inside the rock's own
+# shader (the rock behind a patch, seen through it), so no card is cut against the rock.
+HAZE = D.get('haze')
+haze_out = None
+if HAZE:
+    HZ = HAZE if isinstance(HAZE, dict) else {}
+    n_want = int(HZ.get('patches', 16)); size_lo, size_hi = (float(v) for v in HZ.get('size', [3.0, 6.0]))
+    low, high, rise = float(HZ.get('low', 3.0)), float(HZ.get('high', 30.0)), float(HZ.get('rise', 1.4))
+    cand = np.nonzero((step_is < 0.5) & (np.abs(normals[:, 1]) < 0.45))[0]
+    flat_n = normals[cand].copy(); flat_n[:, 1] = 0
+    flat_n /= np.linalg.norm(flat_n, axis=1, keepdims=True) + 1e-9
+    Q = verts[cand] + flat_n * 2.0
+    ok = at_field(F, Q) < -0.5                        # (two metres out is air)
+
+    def over_ground(p):
+        # how high a point in the air is over the floor of its span, and over the lowest floor of its column (nan, nan:
+        # in the rock, or off the map). Over the lowest: mist on an arch's back, by the roof, is not seen
+        i, j = int(round((p[0] - X0) / CELL)), int(round((p[2] - Z0) / CELL))
+        if not (0 <= i < NX and 0 <= j < NZ) or not cols[i * NZ + j]:
+            return np.nan, np.nan
+        spans = cols[i * NZ + j]
+        for fl, ce in spans:
+            if fl - 0.2 <= p[1] <= ce + 0.2:
+                return p[1] - fl, p[1] - spans[0][0]
+        return np.nan, np.nan
+    ways = [(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)]
+    met = np.zeros(len(Q), np.float32)
+    for dx, dz in ways:
+        hit = np.zeros(len(Q), bool)
+        for d in (1.5, 3.0, 4.5, 6.0):
+            hit |= at_field(F, Q + np.array([dx * d, 0, dz * d], np.float32)) > 0
+        met += hit
+    score = met / len(ways)
+    heights = np.array([over_ground(q) for q in Q])
+    rnd = np.random.default_rng(SEED + 73)
+    want = np.sort(low + (high - low) * (np.arange(n_want) + rnd.random(n_want)) / n_want)
+    rnd.shuffle(want)
+    patches = []
+    for target in want:
+        near = ok & (np.abs(heights[:, 0] - target) < 2.0) & (heights[:, 0] >= low) & (heights[:, 1] <= high + 2.0)
+        for o in np.nonzero(near)[0][np.argsort(-(score[near] + 0.08 * rnd.random(int(near.sum()))))]:
+            if score[o] < 0.5:
+                break
+            r = size_lo + (size_hi - size_lo) * float(rnd.random())
+            c = verts[cand[o]] + flat_n[o] * (0.55 * r)
+            if at_field(F, c[None, :])[0] > -0.3:
+                c = Q[o]
+            if any(math.dist(c, p[:3]) < r + p[3] for p in patches):
+                continue
+            patches.append([round(float(c[0]), 2), round(float(c[1]), 2), round(float(c[2]), 2), round(r, 2), rise])
+            break
+    for p in HZ.get('at', []):                        # (and any laid by hand: [x, y, z, r] or [x, y, z, r, rise])
+        patches.append([float(v) for v in p[:4]] + [float(p[4]) if len(p) > 4 else rise])
+    colour = HZ.get('colour', '#d6ece2')
+    haze_out = {'colour': colour, 'thick': float(HZ.get('thick', 1.0)), 'patches': patches}
+    log(f'haze: {len(patches)} patches of mist in the clefts (asked {n_want}), {low:g}..{high:g} m over the ground')
+
 # ---------------------------------------------------------------- the light in the air: 1 m cells
 VC = float(D.get('air_cell', 1.0))      # (m: a great hall may say 2: its air's light changes slowly)
 VNX, VNY, VNZ = (int(math.ceil((b - a) / VC)) + 1 for a, b in ((X0, X1), (Y0, Y1), (Z0, Z1)))
@@ -1592,7 +1666,7 @@ out = {
     'water': D.get('water', 'clear'), 'grass': GRASS.get('kind', 'green'), 'falls': [{'lip': list(a), 'foot': list(b), 'wide': w} for a, b, w, _ in FALLS],
     'look': D.get('look', {}), 'land': D.get('land', 'rolling'), 'ground': D.get('ground', 'cave'), 'mouths': MOUTHS, 'cell': CELL, 'margin': MARGIN,
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
-    **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}),
+    **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)

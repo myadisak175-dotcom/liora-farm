@@ -1,0 +1,157 @@
+/* ==========================================================================
+   cave-haze.js  —  mist in the rock's clefts, in a room of the caves' kit (since 29 Nov 2026)
+
+     const haze = createCaveHaze({ haze })      // the room's json "haze" (tools/make-cave-room.py bakes it):
+                                                //   { colour, thick, patches: [[x, y, z, r, rise], ...] }
+                                                // null when the room has none
+     createCaveGround({ ..., haze })            // the rock is drawn seen through the mist (HAZE_VS, HAZE_FS, below)
+     every frame: haze.update(dt, camera)       // which patches are in view (HAZE_MAX at most), each drifting a little
+
+   One job. The user, of the green hall's air (29 Nov 2026; her picture of it Made in Abyss, "สวยแต่ไม่น่าไว้ใจ"): not
+   a fog over everything but mist in patches, "คล้ายหมอกตามซอกผา", as it hangs in a cliff's clefts. The tool lays the
+   patches by rule where the walls fold in round the air; this draws them.
+
+   A patch is a soft ball of mist, thick at its middle and nothing at its edge, `rise` times as tall as wide. It is NOT a
+   card: a card standing in a cleft is cut where it meets the rock, in a hard line. Instead the rock's own shader works
+   out, for each point of the rock, how much mist lies between the eye and that point (a ball's thickness along a line
+   is a sum in closed form), and veils the point by it. So the rock behind a patch is seen through it, nothing is cut
+   where mist meets rock, the mist is thickest where the eye looks through most of it, and an eye inside a patch is in
+   mist. It is worked out at the rock's points (0.4 m apart, finer than any patch: HAZE_VS), and over that, at every
+   pixel, a slow picture of wisps creeping upward, so a patch is not a smooth ball (HAZE_FS). Mist in shade is a little
+   darker than mist in the light.
+
+   What is not seen through it: the grass, the flowers, the water and the falls, the things in the room and her (the
+   patches hang on the walls over the grass; an eye inside one sees them clear: rare).
+   Its cost: HAZE_MAX patches at most each frame, the nearest of those in view (a patch out of view can veil nothing
+   seen; one far off fades out before it is dropped, so none goes out at once), each a few dozen sums at each of the
+   rock's points; one picture read twice at each pixel of rock.
+   ========================================================================== */
+import * as THREE from 'three';
+
+export const HAZE_MAX = 20;
+
+// THE VERTEX SHADER'S PART: put before main(); in main(), with the point in the world `w` and its distance from the eye
+// `d`:  vHaze = hazeAlong(cameraPosition, (w.xyz - cameraPosition) / d, d);
+export const HAZE_VS = /* glsl */`
+uniform vec4 uHazeA[${HAZE_MAX}];          // a patch's middle (xyz) and how wide (w: m, half across)
+uniform vec4 uHazeB[${HAZE_MAX}];          // x: how many times as tall as wide; y: how thick
+uniform int uHazeN;
+varying float vHaze;
+// how much of what lies far along the line from ro (rd: a step of a metre) is hidden by the patches: 0 none .. 1 all
+float hazeAlong(vec3 ro, vec3 rd, float far) {
+  float tau = 0.0;
+  for (int i = 0; i < ${HAZE_MAX}; i++) {
+    if (i >= uHazeN) break;
+    vec4 a = uHazeA[i]; vec4 b = uHazeB[i];
+    vec3 R = vec3(a.w, a.w * b.x, a.w);
+    vec3 o = (ro - a.xyz) / R, d = rd / R;
+    float A = dot(d, d), B = dot(o, d), C = dot(o, o) - 1.0;
+    float h = B * B - A * C;
+    if (h <= 0.0) continue;
+    h = sqrt(h);
+    float t1 = max((-B - h) / A, 0.0), t2 = min((-B + h) / A, far);
+    if (t2 <= t1) continue;
+    // the mist's thickness (1 - |o + d t|^2)^2 (soft to its edge) summed from t1 to t2, as a part of a line straight
+    // through its middle: with w = -A t^2 - 2B t - C, the sum of w^2
+    float c4 = A * A / 5.0, c3 = A * B, c2 = (4.0 * B * B + 2.0 * A * C) / 3.0, c1 = 2.0 * B * C, c0 = C * C;
+    float i2 = (((c4 * t2 + c3) * t2 + c2) * t2 + c1) * t2 * t2 + c0 * t2;
+    float i1 = (((c4 * t1 + c3) * t1 + c2) * t1 + c1) * t1 * t1 + c0 * t1;
+    tau += (i2 - i1) * b.y * 0.9375 / a.w;
+  }
+  return 1.0 - exp(-1.6 * tau);
+}`;
+
+// THE FRAGMENT SHADER'S PART: put before main(); at its end, the light on the point in L:  col = hazeOver(col, vW, L);
+export const HAZE_FS = /* glsl */`
+uniform vec3 uHazeCol;
+uniform float uHazeT;
+uniform sampler2D uHazeWisp;
+varying float vHaze;
+vec3 hazeOver(vec3 col, vec3 w, vec3 L) {
+  if (vHaze < 0.002) return col;
+  vec2 q = vec2(w.x + w.z, w.y);
+  float a = texture2D(uHazeWisp, q * 0.035 + vec2(0.0, -uHazeT * 0.008)).r;
+  float b = texture2D(uHazeWisp, q * 0.08 + vec2(0.37, -uHazeT * 0.019)).r;
+  float k = vHaze * 1.7 * smoothstep(0.08, 0.88, 0.7 * a + 0.3 * b);        // (wisps: the mist torn, not a ball)
+  vec3 mist = uHazeCol * mix(0.8, 1.06, clamp(dot(L, vec3(0.3333)) * 0.9, 0.0, 1.0));
+  return mix(col, mist, clamp(k, 0.0, 0.85));
+}`;
+
+const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
+const FADE = [120, 170];                  // m: a patch this far off fades to nothing (the room's own haze has it by then)
+
+// a soft picture of wisps that repeats without a seam: value noise, three octaves, its contrast drawn up
+function wispPicture(size = 128) {
+  let s = 2463534242;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const octaves = [[4, 1.0], [8, 0.5], [16, 0.25]].map(([n, amp]) => ({ n, amp, lat: Float32Array.from({ length: n * n }, rnd) }));
+  const data = new Uint8Array(size * size);
+  const ease = (t) => t * t * (3 - 2 * t);
+  let lo = Infinity, hi = -Infinity;
+  const raw = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let v = 0;
+    for (const { n, amp, lat } of octaves) {
+      const fx = (x / size) * n, fy = (y / size) * n, ix = Math.floor(fx), iy = Math.floor(fy);
+      const tx = ease(fx - ix), ty = ease(fy - iy);
+      const at = (i, j) => lat[((j % n) + n) % n * n + ((i % n) + n) % n];
+      const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * tx, bot = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * tx;
+      v += amp * (top + (bot - top) * ty);
+    }
+    raw[y * size + x] = v; lo = Math.min(lo, v); hi = Math.max(hi, v);
+  }
+  for (let i = 0; i < raw.length; i++) data[i] = Math.round(255 * ease((raw[i] - lo) / (hi - lo)));
+  const t = new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function createCaveHaze({ haze = null } = {}) {
+  if (!haze || !haze.patches || !haze.patches.length) return null;
+  const thick = haze.thick ?? 1.0;
+  // each patch drifts on its own: a little up and down, a little along, its size breathing (slow: a minute or so round)
+  const P = haze.patches.map((p, i) => ({ x: p[0], y: p[1], z: p[2], r: p[3], rise: p[4] || 1.4, ph: i * 2.399, sp: 0.7 + ((i * 0.618034) % 1) * 0.6 }));
+  const A = Array.from({ length: HAZE_MAX }, () => new THREE.Vector4());
+  const B = Array.from({ length: HAZE_MAX }, () => new THREE.Vector4());
+  const wisp = wispPicture();
+  const uniforms = {
+    uHazeA: { value: A }, uHazeB: { value: B }, uHazeN: { value: 0 },
+    uHazeCol: { value: Array.isArray(haze.colour) ? new THREE.Vector3(...haze.colour) : hex3(haze.colour || '#d6ece2') },
+    uHazeT: { value: 0 }, uHazeWisp: { value: wisp },
+  };
+  const frustum = new THREE.Frustum(), m = new THREE.Matrix4(), ball = new THREE.Sphere();
+  const near = [];
+  let t = 0;
+  return {
+    uniforms, stats: { patches: P.length },
+    get shown() { return uniforms.uHazeN.value; },
+    update(dt, camera) {
+      t += dt; uniforms.uHazeT.value = t;
+      if (!camera) return;
+      m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(m);
+      near.length = 0;
+      for (const p of P) {
+        const a = t * p.sp;
+        const x = p.x + 0.12 * p.r * Math.cos(a * 0.07 + p.ph * 1.7);
+        const y = p.y + 0.18 * p.r * Math.sin(a * 0.11 + p.ph);
+        const z = p.z + 0.12 * p.r * Math.sin(a * 0.06 + p.ph * 0.9);
+        const r = p.r * (1 + 0.07 * Math.sin(a * 0.17 + p.ph * 0.5));
+        ball.center.set(x, y, z); ball.radius = 1.3 * r * Math.max(1, p.rise);      // (a little wider: the eye turns between frames)
+        if (!frustum.intersectsSphere(ball)) continue;
+        near.push({ x, y, z, r, rise: p.rise, d: camera.position.distanceToSquared(ball.center) });
+      }
+      near.sort((u, v) => u.d - v.d);
+      const n = Math.min(HAZE_MAX, near.length);
+      for (let i = 0; i < n; i++) {
+        const q = near[i], far = Math.sqrt(q.d);
+        const fade = 1 - Math.min(1, Math.max(0, (far - FADE[0]) / (FADE[1] - FADE[0])));      // (far off: faded before it is dropped)
+        A[i].set(q.x, q.y, q.z, q.r); B[i].set(q.rise, thick * fade * fade * (3 - 2 * fade), 0, 0);
+      }
+      uniforms.uHazeN.value = n;
+    },
+    dispose() { wisp.dispose(); },
+  };
+}
