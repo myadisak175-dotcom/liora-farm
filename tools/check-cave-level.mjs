@@ -263,7 +263,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2', 'meadow', 'gate'];
+const KIT = ['test', 'test2', 'meadow', 'gate', 'court'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -286,10 +286,10 @@ const STONES = {
     const bays = [...(s.bays || [])];
     if (s.every) for (let k = 0; k < s.every.count; k++) bays.push({ ...s.every, at: s.every.from + s.every.step * k });
     const t0 = alongX ? z0 : x0, t1 = alongX ? z1 : x1;
-    let gates = 0, open = 0, shut = 0, first = '';
+    let gates = 0, open = 0, shut = 0, niches = 0, first = '';
     for (const b of bays) {
       const d0 = b.deep ? Math.max(b.deep[0], t0) : t0, d1 = b.deep ? Math.min(b.deep[1], t1) : t1;
-      if (b.deep && (b.deep[0] > t0 + 0.05 || b.deep[1] < t1 - 0.05) && !(b.sill !== undefined && d1 - d0 > 6)) continue;      // (a niche)
+      if (b.deep && (b.deep[0] > t0 + 0.05 || b.deep[1] < t1 - 0.05) && !(b.sill !== undefined && d1 - d0 > 6)) { niches++; continue; }      // (a niche)
       const spot = (t) => (alongX ? [b.at, t] : [t, b.at]);
       if (b.sill !== undefined) {                                       // a gate: on ground at its sill all the way through, room to stand
         let ok = true;
@@ -300,6 +300,8 @@ const STONES = {
         if (floor < b.spring - 1.5 && L.ceilAt(x, z, floor) > b.spring) open++; else { shut++; first = first || `the bay at ${b.at}: floor ${floor.toFixed(1)}, roof ${L.ceilAt(x, z, floor).toFixed(1)}`; }
       }
     }
+    // (a wall of niches only, a blind arcade or a great front whose door is shut: nothing of it is walked)
+    if (!gates && !open && !shut && niches) return [true, `${niches} niche${niches === 1 ? '' : 's'}, none walked: a blind wall`];
     return [shut === 0 && gates + open > 0, `${gates} gate${gates === 1 ? '' : 's'} walked into, ${open} bay${open === 1 ? '' : 's'} open under it${first ? '; not: ' + first : ''}`];
   },
   // a giant statue: a wall to her (nowhere on it to stand, no face of it to climb)
@@ -326,6 +328,8 @@ const PIECES = {
       const a = s.outline[i], b = s.outline[(i + 1) % s.outline.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (let u = 0; u < len; u += 0.3) if (L.footing(a[0] + (b[0] - a[0]) * u / len, a[1] + (b[1] - a[1]) * u / len, s.floor + 0.1) === 'cliff') face++;
     }
+    // (a terrace: kept exactly as drawn, "wander": 0, its edge inside a retaining wall of laid stone: no face of its own is promised)
+    if (s.wander === 0) return [top >= 6, `${(top * 0.16).toFixed(0)} m2 of top to stand on at ${s.top}; a terrace as drawn, its edge behind laid stone`];
     return [top >= 6 && face >= 3, `${(top * 0.16).toFixed(0)} m2 of top to stand on at ${s.top}, a face she may climb along ${(face * 0.3).toFixed(0)} m of its edge`];
   },
   boulder: (s, L) => {

@@ -1,0 +1,226 @@
+{
+ "title": "ลานวิหารร้าง",
+ "about": "ANCIENT RUINS, room 2 of two, east of the guardians' gate through the mouth past its gate (the user, 30 Nov 2026, with her second reference picture, a mossy ruined court seen from above: stairs down to a court with a round of paving in a pool of light, stairs up beyond it under a screen of five arches, a great front with a round window behind that in bright mist, tall piers and arches either side: \"มาออกแบบห้องถัดไปตามแผนที่วางไว้กันค่ะ ห้องนี้จะเป็นห้องก่อนถึงห้องบอส อยากให้ได้เหมือน ref มีที่ให้สำรวจค่ะ\"). A roofless temple in a cavern, lit as the gate and the green hall are (ONE LOOK with the gate: they meet at a mouth; change both or neither). She comes in from the west onto a BALCONY 4.8 m over the court (the picture's own view); a grand stair of thirty steps down to the LOWER COURT (lawn, a round of old paving in its middle with four broken pillars round it); the nave's side ARCADES north and south (three bays each) with an aisle behind each; twenty steps up, between the terrace's wings, to the UPPER TERRACE; the SCREEN of five arches across it; the inner court behind it in mist; twenty steps more to the door's terrace and THE GREAT FRONT that closes the cavern's east end: a round window lit from within over a tall pointed door of stone, shut, a light in its seam, two blue fires before it, a hooded guardian in a niche either side (the boss hall is to open there: take the door's three blocks away and put an open mouth in its passage, as the gate's door was opened for this room). TO EXPLORE: under the balcony, either side of the grand stair, an arched door into the UNDERCROFT (an old fire still burning in the north one, a lit niche in the south one); from the balcony's south end a stair up along the top of the nave's wall to the GALLERIES 12 m over the court: along the south arcade's top, across the screen's top (the whole room under her, the round window before her), along the north arcade's top, and down the long stair on its wall of two arches in the north aisle; in the south aisle a spring from the outer wall on the upper terrace, running to the terrace's edge and falling 3.5 m into a POOL she wades in. SHAFTS OF LIGHT slant down into the lower court along the room's sky (it shines from behind the screen: the screen and the great front stand dark against bright mist, the round window lit in the dark front, the court and the grand stair in the sun). Everything of laid stone lies on half-lattice planes (x: multiples of 0.4, y: 0.2 past them, z: multiples of 0.4, the room's middle line z = 0): keep it so. The terraces are ledges of natural rock kept exactly as drawn (\"wander\": 0), their edges 0.3 m inside retaining walls of laid stone: lawn grows on them (the upper terrace's outline is notched back to x 341.6 between the stair's cheeks: a way's own cut begins square at its first point, x 340.8, and the 0.3 m of ledge before it stood as a sheet of rock across the stair's foot). The outer walls are 3.2 m thick: her camera goes through rock of 2.4 m or less (cave-level.js, CAM_THIN), and behind them the cavern's own air lies in pockets. Three kinds of ground only (paving, moss, lawn: a fourth costs every span four more bytes). Edit this file by hand.",
+ "cell": 0.4,
+ "bounds": [297.4, -6.0, -33.8, 388.2, 50.0, 33.8],
+ "rough": 0.6,
+ "seed": 47,
+ "folds": {"deep": 4.0, "wide": 20.0},
+ "air_cell": 2.0,
+ "land": "rolling",
+ "ground": "meadow",
+ "water": "calm",
+ "grass": {"kind": "green", "thick": 0.28, "tall": 0.6},
+ "flowers": {"kind": "white", "share": 0.25},
+ "overgrown": {"amount": 1.0, "hang": 2.2, "colour": [0.5, 0.72, 0.48]},
+ "haze": {
+  "patches": 8, "size": [3.5, 7], "low": 4, "high": 26, "rise": 1.8, "thick": 1.3, "colour": "#cde4d9",
+  "at": [
+   [359, 10.5, 0, 8.5, 0.6], [362, 11.0, -11, 7, 0.6], [362, 11.0, 11, 7, 0.6],
+   [370, 22.0, -9, 6.5, 1.2]
+  ]
+ },
+ "shafts": [
+  {"to": [330.4, 3.4, 0.6], "wide": 4.2, "long": 36, "power": 1.0},
+  {"to": [326.0, 3.4, 5.6], "wide": 2.6, "long": 34, "power": 0.7},
+  {"to": [335.6, 3.4, 4.6], "wide": 2.2, "long": 33, "power": 0.6},
+  {"to": [322.4, 3.4, -1.6], "wide": 2.4, "long": 35, "power": 0.55},
+  {"to": [316.0, 5.4, 1.2], "wide": 3.0, "long": 34, "power": 0.6},
+  {"to": [328.4, 3.4, -3.6], "wide": 1.8, "long": 36, "power": 0.5}
+ ],
+ "ambient": [0.22, 0.31, 0.31],
+ "look": {
+  "fog": "#93c2b3", "fogDensity": 0.015, "rim": "#5aa684",
+  "rock": [0.45, 0.8, 0.55], "floor": [0.43, 0.74, 0.5], "rockTile": [26, 14],
+  "moss": [0.78, 0.98, 0.84], "lawn": [0.62, 0.88, 1.1],
+  "built": [0.5, 0.56, 0.5]
+ },
+ "mouths": [
+  {"name": "ทางกลับประตูผู้พิทักษ์", "at": [299.4, 8.2, 0], "toward": 180, "wide": 5.0, "high": 5.6, "to": "gate"}
+ ],
+ "air": [
+  {"hall": {"at": [344.6, 0], "r": [41.6, 23.6], "floor": 3.4, "roof": 46, "walls": 14,
+            "land": {"kind": "rolling", "relief": 0.07, "skirt": 1.0, "skirt_wide": 3.5}}},
+  {"tunnel": {"path": [[326.0, 3.4, 0], [352.0, 3.4, 0]], "wide": 44, "high": 24,
+              "land": {"kind": "rolling", "relief": 0.07, "skirt": 0.8, "skirt_wide": 3.0}}},
+  {"tunnel": {"path": [[297.4, 8.2, 0], [305.0, 8.2, 0]], "wide": 6.4, "high": 6.4, "land": "flat", "ground": "bare"}},
+  {"tunnel": {"path": [[306.4, 3.4, -10.0], [306.4, 3.4, 10.0]], "wide": 6.4, "high": 3.4, "land": "flat"}}
+ ],
+ "terrain": [
+  {"hollow": {"at": [337.2, 16.0], "r": [4.2, 2.6], "deep": 1.2, "floor": 3.4}},
+  {"ledge": {"outline": [[340.5, -30], [389, -30], [389, 30], [340.5, 30], [340.5, 3.3], [341.6, 3.3], [341.6, -3.3], [340.5, -3.3]], "floor": 3.4, "top": 6.6, "broken": 0, "lean": 0, "wander": 0, "land": "flat"}},
+  {"ledge": {"outline": [[369.3, -12.3], [389, -12.3], [389, 12.3], [369.3, 12.3]], "floor": 6.6, "top": 9.8, "broken": 0, "lean": 0, "wander": 0, "land": "flat"}},
+  {"slope": {"path": [[310.4, 8.2, 0], [320.0, 3.4, 0]], "wide": 7.2, "fall": 6, "floor": 3.4}},
+  {"slope": {"path": [[363.2, 6.6, 0], [369.6, 9.8, 0]], "wide": 5.6, "fall": 6, "floor": 6.6}},
+  {"boulder": {"at": [316.0, -15.6], "r": [1.9, 1.4, 1.6], "floor": 3.4, "reach": [2, 3]}},
+  {"boulder": {"at": [317.2, 16.4], "r": [1.5, 1.1, 1.3], "floor": 3.4, "reach": [2, 3]}},
+  {"standing": {"at": [319.0, 17.4], "r": 0.55, "high": 2.6, "floor": 3.4, "turn": 30, "lean": [0.07, -0.05], "taper": 0.28}}
+ ],
+ "waterways": [
+  {"stream": {"path": [[347.2, 6.5, 17.6], [341.6, 6.45, 16.0], [339.2, 3.0, 16.0]], "wide": 1.4, "deep": 0.2, "bank": 0.3}},
+  {"pool": {"at": [337.2, 16.0], "level": 3.0}}
+ ],
+ "stone": [
+  {"way": {"path": [[302.8, 8.2, 0], [310.4, 8.2, 0]], "wide": 20.8, "thick": 1.2, "room": 7.2, "built": true}},
+  {"way": {"path": [[310.4, 8.2, 0], [320.0, 3.4, 0]], "wide": 7.2, "thick": 0.9, "room": 7.0, "built": true, "steps": 0.16}},
+  {"way": {"path": [[340.8, 3.4, 0], [347.2, 6.6, 0], [363.2, 6.6, 0], [369.6, 9.8, 0], [379.2, 9.8, 0]], "wide": 5.6, "thick": 0.9, "room": 7.0, "built": true, "steps": 0.16}},
+
+  {"arcade": {"box": [309.6, 2.6, -10.0, 310.4, 8.2, 10.0], "along": "z", "built": true, "bays": [
+    {"at": 6.8, "wide": 3.2, "sill": 3.4, "spring": 5.0},
+    {"at": -6.8, "wide": 3.2, "sill": 3.4, "spring": 5.0}
+  ]}},
+  {"block": {"box": [309.6, 8.2, 4.4, 310.4, 9.4, 10.0], "built": true, "wall": true}},
+  {"block": {"box": [309.6, 8.2, -10.0, 310.4, 9.4, -4.4], "built": true, "wall": true}},
+  {"block": {"box": [310.4, 2.6, 3.6, 314.4, 8.6, 5.2], "built": true}},
+  {"block": {"box": [314.4, 2.6, 3.6, 318.4, 6.2, 5.2], "built": true}},
+  {"block": {"box": [310.4, 2.6, -5.2, 314.4, 8.6, -3.6], "built": true}},
+  {"block": {"box": [314.4, 2.6, -5.2, 318.4, 6.2, -3.6], "built": true}},
+
+  {"block": {"box": [302.8, 2.6, -13.2, 320.0, 15.4, -10.0], "built": true}},
+  {"block": {"box": [302.8, 2.6, 10.0, 320.0, 15.4, 13.2], "built": true}},
+  {"way": {"path": [[320.0, 15.4, 11.6], [305.6, 8.2, 11.6], [304.4, 8.2, 11.6]], "wide": 3.2, "thick": 0.9, "room": 7.6, "built": true, "steps": 0.16}},
+
+  {"arcade": {"box": [320.0, 2.6, -13.2, 350.4, 15.4, -10.0], "along": "x", "built": true, "bays": [
+    {"at": 323.4, "wide": 4.4, "spring": 9.8},
+    {"at": 330.2, "wide": 4.4, "spring": 9.8},
+    {"at": 337.0, "wide": 4.4, "spring": 9.8},
+    {"at": 345.6, "wide": 4.0, "sill": 6.6, "spring": 10.6}
+  ]}},
+  {"arcade": {"box": [320.0, 2.6, 10.0, 350.4, 15.4, 13.2], "along": "x", "built": true, "bays": [
+    {"at": 323.4, "wide": 4.4, "spring": 9.8},
+    {"at": 330.2, "wide": 4.4, "spring": 9.8},
+    {"at": 337.0, "wide": 4.4, "spring": 9.8},
+    {"at": 345.6, "wide": 4.0, "sill": 6.6, "spring": 10.6}
+  ]}},
+
+  {"arcade": {"box": [350.4, 6.2, -18.8, 353.6, 15.4, 18.8], "along": "z", "built": true,
+              "every": {"from": -8.0, "step": 4.0, "count": 5, "wide": 3.2, "sill": 6.6, "spring": 12.2},
+              "bays": [
+    {"at": 16.0, "wide": 4.0, "sill": 6.6, "spring": 11.0},
+    {"at": -16.0, "wide": 4.0, "sill": 6.6, "spring": 11.0}
+  ]}},
+
+  {"arcade": {"box": [322.0, 2.6, -18.8, 350.4, 15.4, -16.0], "along": "x", "built": true, "bays": [
+    {"at": 333.0, "wide": 3.2, "spring": 6.2},
+    {"at": 344.4, "wide": 3.2, "sill": 6.6, "spring": 10.6}
+  ]}},
+  {"way": {"path": [[322.0, 3.4, -17.4], [346.0, 15.4, -17.4], [350.4, 15.4, -17.4]], "wide": 2.8, "thick": 0.9, "room": 12.4, "built": true, "steps": 0.16}},
+
+  {"arcade": {"box": [308.0, 2.6, -22.0, 374.4, 19.4, -18.8], "along": "x", "built": true, "bays": [
+    {"at": 358.4, "wide": 4.4, "sill": 7.4, "spring": 13.0, "deep": [-19.8, -18.6]},
+    {"at": 366.0, "wide": 4.4, "sill": 7.4, "spring": 13.0, "deep": [-19.8, -18.6]}
+  ]}},
+  {"arcade": {"box": [308.0, 2.6, 18.8, 374.4, 19.4, 22.0], "along": "x", "built": true, "bays": [
+    {"at": 323.4, "wide": 4.4, "sill": 4.2, "spring": 9.8, "deep": [18.6, 19.8]},
+    {"at": 330.2, "wide": 4.4, "sill": 4.2, "spring": 9.8, "deep": [18.6, 19.8]},
+    {"at": 347.2, "wide": 2.4, "sill": 6.2, "spring": 8.2, "deep": [18.6, 20.4]},
+    {"at": 358.4, "wide": 4.4, "sill": 7.4, "spring": 13.0, "deep": [18.6, 19.8]},
+    {"at": 366.0, "wide": 4.4, "sill": 7.4, "spring": 13.0, "deep": [18.6, 19.8]}
+  ]}},
+
+  {"block": {"box": [340.0, 2.6, 2.8, 347.2, 7.4, 3.6], "built": true}},
+  {"block": {"box": [340.0, 2.6, -3.6, 347.2, 7.4, -2.8], "built": true}},
+  {"block": {"box": [340.0, 2.6, 3.6, 340.8, 7.0, 10.0], "built": true}},
+  {"block": {"box": [340.0, 2.6, -10.0, 340.8, 7.0, -3.6], "built": true}},
+  {"block": {"box": [340.0, 2.6, -16.0, 340.8, 7.0, -13.2], "built": true}},
+  {"block": {"box": [340.0, 2.6, 13.2, 340.8, 7.0, 15.2], "built": true}},
+  {"block": {"box": [340.0, 2.6, 16.8, 340.8, 7.0, 18.8], "built": true}},
+
+  {"block": {"box": [363.2, 6.2, 2.8, 366.4, 8.6, 3.6], "built": true}},
+  {"block": {"box": [366.4, 6.2, 2.8, 369.6, 10.2, 3.6], "built": true}},
+  {"block": {"box": [363.2, 6.2, -3.6, 366.4, 8.6, -2.8], "built": true}},
+  {"block": {"box": [366.4, 6.2, -3.6, 369.6, 10.2, -2.8], "built": true}},
+  {"block": {"box": [368.8, 6.2, 3.6, 369.6, 10.2, 12.8], "built": true}},
+  {"block": {"box": [368.8, 6.2, -12.8, 369.6, 10.2, -3.6], "built": true}},
+  {"block": {"box": [369.6, 6.2, 12.0, 374.4, 10.2, 12.8], "built": true}},
+  {"block": {"box": [369.6, 6.2, -12.8, 374.4, 10.2, -12.0], "built": true}},
+
+  {"arcade": {"box": [374.4, -5.4, -32.8, 387.2, 47.4, 32.8], "along": "z", "built": true, "bays": [
+    {"at": 0, "wide": 6.4, "sill": 9.8, "spring": 16.2, "arch": "pointed", "deep": [374.0, 380.0]},
+    {"at": 0, "wide": 13.6, "sill": 9.8, "spring": 26.2, "deep": [374.0, 376.0]},
+    {"at": 0, "wide": 7.2, "spring": 26.6, "arch": "circle", "deep": [374.0, 378.4]},
+    {"at": 16.4, "wide": 6.4, "sill": 8.2, "spring": 17.4, "deep": [374.0, 376.4]},
+    {"at": -16.4, "wide": 6.4, "sill": 8.2, "spring": 17.4, "deep": [374.0, 376.4]},
+    {"at": 16.4, "wide": 4.8, "sill": 24.2, "spring": 28.6, "deep": [374.0, 375.6]},
+    {"at": -16.4, "wide": 4.8, "sill": 24.2, "spring": 28.6, "deep": [374.0, 375.6]}
+  ]}},
+  {"rose": {"at": [376.3, 26.6, 0], "r": 3.7, "turn": 180, "spokes": 8, "thick": 0.5, "fine": 0.1, "seed": 1, "built": true}},
+  {"block": {"box": [379.2, 9.8, -3.2, 380.0, 22.2, -0.4], "built": true}},
+  {"block": {"box": [379.2, 9.8, 0.4, 380.0, 22.2, 3.2], "built": true}},
+  {"block": {"box": [379.6, 9.8, -0.4, 380.0, 22.2, 0.4], "built": true}},
+
+  {"block": {"box": [371.6, 6.2, 13.6, 376.4, 8.2, 19.2], "built": true}},
+  {"block": {"box": [371.6, 6.2, -19.2, 376.4, 8.2, -13.6], "built": true}},
+  {"statue": {"at": [375.2, 16.4], "floor": 8.2, "high": 10.4, "turn": 180, "seed": 3, "fine": 0.16}},
+  {"statue": {"at": [375.2, -16.4], "floor": 8.2, "high": 10.4, "turn": 180, "seed": 4, "fine": 0.16}},
+
+  {"block": {"box": [371.2, 9.4, 4.4, 372.8, 11.0, 6.0], "built": true, "wall": true}},
+  {"block": {"box": [371.2, 9.4, -6.0, 372.8, 11.0, -4.4], "built": true, "wall": true}},
+
+  {"pillar": {"at": [335.2, 5.2], "r": 0.8, "from": 3.0, "to": 5.4, "built": true, "wall": true}},
+  {"pillar": {"at": [325.6, 5.2], "r": 0.8, "from": 3.0, "to": 7.8, "built": true, "wall": true}},
+  {"pillar": {"at": [335.2, -5.2], "r": 0.8, "from": 3.0, "to": 9.0, "built": true, "wall": true}},
+  {"pillar": {"at": [325.6, -5.2], "r": 0.8, "from": 3.0, "to": 4.6, "built": true, "wall": true}},
+  {"block": {"box": [327.2, 3.0, -8.8, 329.2, 4.2, -7.6], "built": true}},
+  {"block": {"box": [336.4, 3.0, 7.2, 337.6, 4.0, 9.2], "built": true}},
+  {"block": {"box": [321.6, 3.0, 6.4, 323.2, 4.4, 7.6], "built": true}},
+  {"block": {"box": [356.4, 6.2, -7.6, 358.4, 7.6, -6.4], "built": true}},
+  {"block": {"box": [360.0, 6.2, 8.0, 361.2, 7.4, 10.0], "built": true}},
+
+  {"block": {"box": [305.2, 3.0, -7.6, 306.8, 4.2, -6.0], "built": true, "wall": true}},
+
+  {"block": {"box": [331.2, 15.4, -10.4, 341.6, 16.2, -10.0], "built": true, "wall": true}},
+  {"block": {"box": [343.6, 15.4, -10.4, 350.4, 16.2, -10.0], "built": true, "wall": true}},
+  {"block": {"box": [330.8, 15.4, -13.2, 350.4, 16.2, -12.8], "built": true, "wall": true}},
+  {"block": {"box": [320.0, 15.4, 10.0, 327.6, 16.2, 10.4], "built": true, "wall": true}},
+  {"block": {"box": [329.6, 15.4, 10.0, 344.0, 16.2, 10.4], "built": true, "wall": true}},
+  {"block": {"box": [346.0, 15.4, 10.0, 350.4, 16.2, 10.4], "built": true, "wall": true}},
+  {"block": {"box": [320.0, 15.4, 12.8, 350.4, 16.2, 13.2], "built": true, "wall": true}},
+  {"block": {"box": [350.4, 15.4, -10.0, 350.8, 16.2, -2.0], "built": true, "wall": true}},
+  {"block": {"box": [350.4, 15.4, 0.4, 350.8, 16.2, 10.0], "built": true, "wall": true}},
+  {"block": {"box": [350.4, 15.4, -16.0, 350.8, 16.2, -13.2], "built": true, "wall": true}},
+  {"block": {"box": [350.4, 15.4, 13.2, 350.8, 16.2, 18.8], "built": true, "wall": true}},
+  {"block": {"box": [353.2, 15.4, -18.8, 353.6, 16.2, -6.4], "built": true, "wall": true}},
+  {"block": {"box": [353.2, 15.4, -4.4, 353.6, 16.2, 18.8], "built": true, "wall": true}},
+
+  {"breach": {"at": [310.0, 9.2, 7.4], "r": [1.0, 1.1, 1.7], "seed": 1}},
+  {"breach": {"at": [325.6, 7.9, 5.2], "r": [1.2, 1.0, 1.2], "seed": 2}},
+  {"breach": {"at": [335.2, 9.1, -5.2], "r": [1.2, 1.1, 1.2], "seed": 3}},
+  {"breach": {"at": [326.8, 15.3, -11.6], "r": [3.2, 3.0, 2.2], "seed": 4}},
+  {"breach": {"at": [331.0, 19.6, 20.0], "r": [3.4, 2.4, 1.8], "seed": 6}},
+  {"breach": {"at": [347.0, 19.8, -20.0], "r": [4.0, 2.2, 1.8], "seed": 7}},
+  {"breach": {"at": [361.5, 19.6, 20.0], "r": [2.8, 1.9, 1.8], "seed": 8}},
+  {"breach": {"at": [351.0, 15.9, 5.6], "r": [0.8, 0.9, 1.6], "seed": 10}}
+ ],
+ "lights": [
+  {"sky": {"from": [0.6, 0.75, -0.25], "colour": [1.0, 0.97, 0.8], "power": 1.3, "reach": 30, "shade": 0.85}},
+  {"sky": {"from": [-0.62, 0.5, 0.45], "colour": [0.52, 0.8, 0.88], "power": 0.3, "reach": 5}},
+  {"lamp": {"at": [377.6, 26.6, 0], "colour": [0.82, 1.0, 0.86], "reach": 9, "power": 2.2}},
+  {"lamp": {"at": [378.8, 13.4, 0], "colour": [0.55, 0.85, 1.0], "reach": 9, "power": 1.3}},
+  {"lamp": {"at": [372.0, 11.9, 5.2], "colour": [0.42, 0.74, 1.0], "reach": 11, "power": 0.5, "fire": 1.8}},
+  {"lamp": {"at": [372.0, 11.9, -5.2], "colour": [0.42, 0.74, 1.0], "reach": 11, "power": 0.5, "fire": 1.8}},
+  {"lamp": {"at": [306.0, 5.0, -6.8], "colour": [1.0, 0.58, 0.27], "reach": 8, "power": 0.6, "fire": 1.2}},
+  {"lamp": {"at": [304.2, 5.2, 6.8], "colour": "teal", "reach": 7, "power": 1.1}},
+  {"lamp": {"at": [347.2, 7.4, 19.4], "colour": "teal", "reach": 6, "power": 1.0}}
+ ],
+ "paint": [
+  {"moss": {"outline": [[302.6, -10.4], [309.8, -10.4], [309.8, 10.4], [302.6, 10.4]], "floor": 3.4}},
+  {"paving": {"path": [[320.0, 3.4, 0], [340.8, 3.4, 0]], "wide": 4.6}},
+  {"paving": {"at": [330.4, 0], "r": 5.8, "floor": 3.4}},
+  {"moss": {"outline": [[335.1, 0.0], [334.87, 1.45], [334.2, 2.76], [333.16, 3.8], [331.85, 4.47], [330.4, 4.7], [328.95, 4.47], [327.64, 3.8], [326.6, 2.76], [325.93, 1.45], [325.7, 0.0], [325.93, -1.45], [326.6, -2.76], [327.64, -3.8], [328.95, -4.47], [330.4, -4.7], [331.85, -4.47], [333.16, -3.8], [334.2, -2.76], [334.87, -1.45], [335.1, -0.0], [334.0, -0.0], [333.82, -1.11], [333.31, -2.12], [332.52, -2.91], [331.51, -3.42], [330.4, -3.6], [329.29, -3.42], [328.28, -2.91], [327.49, -2.12], [326.98, -1.11], [326.8, 0.0], [326.98, 1.11], [327.49, 2.12], [328.28, 2.91], [329.29, 3.42], [330.4, 3.6], [331.51, 3.42], [332.52, 2.91], [333.31, 2.12], [333.82, 1.11], [334.0, 0.0]], "floor": 3.4}}
+ ],
+ "spawn": {"x": 302.6, "y": 8.2, "z": 0, "yaw": 1.5708},
+ "places": [
+  {"name": "ทางเข้าจากประตูผู้พิทักษ์", "icon": "🚪", "x": 302.6, "y": 8.2, "z": 0, "heading": 1.5708},
+  {"name": "ระเบียงทางเข้า", "icon": "👀", "x": 308.4, "y": 8.2, "z": 0, "heading": 1.5708},
+  {"name": "วงหินกลางลาน", "icon": "☀️", "x": 324.4, "y": 3.4, "z": 0, "heading": 1.5708},
+  {"name": "ซุ้มโค้งห้าช่อง", "icon": "🏛️", "x": 348.8, "y": 6.6, "z": 0, "heading": 1.5708},
+  {"name": "ลานชั้นใน", "icon": "🌫️", "x": 357.6, "y": 6.6, "z": 0, "heading": 1.5708},
+  {"name": "ประตูห้องบอส", "icon": "⚔️", "x": 373.6, "y": 9.8, "z": 0, "heading": 1.5708},
+  {"name": "ห้องใต้ระเบียง", "icon": "🔥", "x": 312.4, "y": 3.4, "z": -7.6, "heading": -1.5708},
+  {"name": "บันไดขึ้นระเบียงบน", "icon": "🪜", "x": 306.0, "y": 8.2, "z": 9.0, "heading": 0.6},
+  {"name": "บนซุ้มโค้ง", "icon": "🌉", "x": 352.0, "y": 15.4, "z": 0, "heading": -1.5708},
+  {"name": "บันไดริมกำแพงเหนือ", "icon": "🪜", "x": 320.4, "y": 3.4, "z": -15.0, "heading": 1.5708},
+  {"name": "น้ำตกข้างลาน", "icon": "💧", "x": 333.6, "y": 3.4, "z": 15.6, "heading": 1.5708}
+ ]
+}
