@@ -267,7 +267,8 @@
   "./cave-flowers.js": "./cave-flowers.js?v=2",
   "./cave-mist.js": "./cave-mist.js?v=1",
   "./cave-haze.js": "./cave-haze.js?v=3",
-  "./cave-hero-shadow.js": "./cave-hero-shadow.js?v=1"
+  "./cave-hero-shadow.js": "./cave-hero-shadow.js?v=1",
+  "./cave-water-tool.js": "./cave-water-tool.js?v=1"
 } }
 </script>
 </head>
@@ -520,6 +521,27 @@ const turnBtn = document.createElement('button'); turnBtn.type = 'button'; turnB
 }
 bar.replaceChildren(fullBtn, lampBtn);
 
+// ---- 🌊 ขุดน้ำ: she draws the room's water herself (cave-water-tool.js: on the room's map, or by dropping points where she
+// stands; a preview at once, and 📋 ส่งให้ Claude to have it baked). In the whole map's top bar; nothing of it is loaded
+// until she taps it. It is the tool of the room she was in when she opened it: in another room, made anew for that one
+let waterTool = null, waterFor = null, waterBusy = false;
+const waterBtn = document.createElement('button'); waterBtn.type = 'button'; waterBtn.id = 'waterBtn'; waterBtn.textContent = '🌊 ขุดน้ำ';
+waterBtn.setAttribute('aria-label', 'เปิดเครื่องมือขุดน้ำของห้องนี้');
+const openWater = async () => {
+  if (waterBusy) return; waterBusy = true;
+  try {
+    if (!waterTool || waterFor !== world.name) {
+      if (waterTool) waterTool.dispose();
+      const { createCaveWaterTool } = await import('./cave-water-tool.js');
+      waterTool = await createCaveWaterTool({ name: world.name, title: world.room.layout.title || world.name, floorMap: world.room.floorMap, player, scene });
+      waterFor = world.name;
+    }
+    if (gameMap) gameMap.close();
+    waterTool.open();
+  } catch (e) { console.warn('[cave-room] the water tool did not open', e); } finally { waterBusy = false; }
+};
+waterBtn.onclick = (e) => { e.stopPropagation(); openWater(); };
+
 // ---- 🗺 the map of the room she is in, as the hill village's (game-map.js): a small round one at the top that follows her;
 // a tap on it opens the whole room: a pin on each of its places, and ไปที่นี่ takes her there; a door at each open mouth
 // whose room beyond is up (an arrow the way it leads), which puts her just through it, facing in; in its top bar ↔ แนวนอน.
@@ -540,7 +562,7 @@ const build = async () => {
       const dx = m.axis === 0 ? m.sign : 0, dz = m.axis === 2 ? m.sign : 0, arrow = dx > 0 ? '➡️' : dx < 0 ? '⬅️' : dz > 0 ? '⬇️' : '⬆️';
       pins.push({ key: `${name}-door-${m.to}`, label: `${arrow} ${m.name}`, x: m.at[0] + dx * THROUGH, z: m.at[2] + dz * THROUGH, yaw: Math.atan2(dx, dz), y: m.at[1] });
     }
-    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn] });
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn] });
   } catch (e) { console.warn('[cave-room] no map for', name); }
   if (gameMap) gameMap.dispose();
   gameMap = next; mapKey = key;
@@ -581,6 +603,7 @@ window.caveTrial = {
   lamp(on) { lampOn = on; lampShow(); },
   draw, info() { return renderer.info.render; },
   get gameMap() { return gameMap; }, fullBtn, turnBtn, lampBtn, heroShadow, spellKit, blink, map: () => mapBuilt,
+  waterBtn, openWater, get waterTool() { return waterTool; },
 };
 
 // ---- warm up every shader before she is shown, then go
