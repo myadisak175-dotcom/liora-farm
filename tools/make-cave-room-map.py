@@ -182,6 +182,8 @@ def paint_room(name):
         if water is not None:
             wl = water[s]
             wet_c = has[s] & (wl != NONE)
+            if J.get('worn'):                               # (a worn water's surface is laid out past its bars: only where it is over the ground is water)
+                wet_c &= wl > fl[s] + 1
             if wet_c.any():
                 depth = lin(fill(np.where(wet_c, (wl - fl[s]) / 100, np.nan)))
                 wet = soft(wet_c) > 0.5
