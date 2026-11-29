@@ -1,0 +1,550 @@
+/* ==========================================================================
+   leaf-swarm-giant.js  —  the leaf swarm boss as a giant: a hunched figure of leaves 6 m high, long arms with fists like
+   boulders. One job: where each of its leaves should be this frame, and how it moves (leaf-swarm-forms.js hands it to the
+   swarm; leaf-swarm-kit.js is what it is built with).
+
+   It stands in the world: its middle at (place), facing (heading), and it turns after whom it looks at no faster than its
+   bulk allows. Its feet are planted where they stand and step to keep up as it turns, walks or is carried by a blow; each
+   footfall is heard in its weight (an event: a little dust, its body dipping). Too far from her (9 m) it walks at her,
+   and stops 6.5 m off.
+
+   Its blows (a souls game's boss: each read by its wind-up, tracking her while it winds up, committed once it swings):
+     blow    both fists raised over its head, held a moment, brought down on the ground before it
+     combo   three in a row: a right hook, a left hook, and (after a breath) its right fist down on the ground
+     delay   its right fist cocked behind its head and HELD, much longer than she expects, creeping at her; then all at once
+     rush    a crouch, a leap at her (it lands where she stood as it jumped), both fists down as it lands
+     sweep   both arms out, a full turn on the spot with its fists low; then it staggers (a moment to strike it)
+   ========================================================================== */
+import * as THREE from 'three';
+import { mulberry32 } from './stylized-nature.js';
+import {
+  TAU, clamp, smooth, mix, wrap, SUB, Spring, Heading, place, euler, mul3, frameTurn,
+  cross, dot, sub, add, scale, len, norm, order, hangDir, acrossDir, eggArea, keyAt, keyEnd,
+} from './leaf-swarm-kit.js';
+
+export const GIANT_MOVES = ['blow', 'combo', 'delay', 'rush', 'sweep'];
+
+const BONES = [                                                       // name, pivot (rest, metres; its middle on the ground, facing +z), parent
+  ['root', [0, 2.35, 0], -1], ['spine', [0, 2.95, -0.05], 0], ['chest', [0, 3.75, 0.05], 1], ['head', [0, 4.85, 0.5], 2],
+  ['armA', [1.55, 4.45, 0.2], 2], ['foreA', [2.05, 3.05, 0.35], 4], ['handA', [2.2, 1.75, 0.6], 5],
+  ['armB', [-1.55, 4.45, 0.2], 2], ['foreB', [-2.05, 3.05, 0.35], 7], ['handB', [-2.2, 1.75, 0.6], 8],
+  ['thighA', [0.85, 2.22, 0], 0], ['shinA', [1.12, 1.2, 0.24], 10], ['footA', [1.25, 0.32, 0.02], 11],
+  ['thighB', [-0.85, 2.22, 0], 0], ['shinB', [-1.12, 1.2, 0.24], 13], ['footB', [-1.25, 0.32, 0.02], 14],
+];
+// (A is its left, at +x; B its right)
+const FIST = { a: [2.22, 1.18, 0.72], b: [-2.22, 1.18, 0.72] };
+const FIST_BONE = { a: 6, b: 9 };
+// what the leaves cover: e: an egg (middle, radii), c: a tube (from, to, radii); the bone it moves with, and the bone it
+// eases into near its joint (wb: how much, at most)
+function shapes() {
+  const S = [
+    { e: [0, 2.42, -0.02], r: [0.98, 0.62, 0.84], bone: 0, open: true },                       // hips (none under them: the gap between its legs shows)
+    { e: [0, 3.05, 0.1], r: [1.15, 0.8, 0.96], bone: 1, blend: 0, wb: 0.5 },                    // belly
+    { e: [0, 3.95, 0.1], r: [1.62, 0.98, 1.1], bone: 2, blend: 1, wb: 0.4 },                    // chest
+    { e: [0, 5.18, 0.9], r: [0.74, 0.68, 0.8], bone: 3, blend: 2, wb: 0.3 },                    // head, sunk forward
+  ];
+  for (const sd of [1, -1]) {
+    const a = sd > 0 ? 4 : 7, t = sd > 0 ? 10 : 13;
+    S.push(
+      { e: [1.18 * sd, 4.45, 0.06], r: [0.8, 0.62, 0.74], bone: 2, blend: a, wb: 0.32 },          // the hump over a shoulder
+      { c: [[1.55 * sd, 4.45, 0.2], [2.05 * sd, 3.05, 0.35]], r: [0.62, 0.5], bone: a, blend: 2, wb: 0.45 },
+      { c: [[2.05 * sd, 3.05, 0.35], [2.2 * sd, 1.75, 0.6]], r: [0.52, 0.6], bone: a + 1, blend: a, wb: 0.5 },
+      { e: [2.22 * sd, 1.18, 0.72], r: [0.74, 0.74, 0.74], bone: a + 2, blend: a + 1, wb: 0.35, fist: true },
+      { c: [[0.85 * sd, 2.22, 0], [1.12 * sd, 1.2, 0.24]], r: [0.66, 0.54], bone: t, blend: 0, wb: 0.5 },
+      { c: [[1.12 * sd, 1.2, 0.24], [1.25 * sd, 0.32, 0.02]], r: [0.54, 0.46], bone: t + 1, blend: t, wb: 0.5 },
+      { e: [1.28 * sd, 0.24, 0.34], r: [0.54, 0.3, 0.78], bone: t + 2, blend: t + 1, wb: 0.3 },     // foot
+    );
+  }
+  return S;
+}
+
+// its springs: the body first, then the head and arms, the forearms and fists last
+const CH = {
+  rx: 'body', ry: 'body', rz: 'body', ryaw: 'body', rpitch: 'body', rroll: 'body',
+  sp: 'body', sy: 'body', sr: 'body', cp: 'body', cy: 'body', cr: 'body', hp: 'head', hy: 'head', hr: 'head',
+  aP: 'arm', aR: 'arm', aY: 'arm', aE: 'fore', aW: 'hand', bP: 'arm', bR: 'arm', bY: 'arm', bE: 'fore', bW: 'hand',
+};
+const GW = { body: 13, head: 10, arm: 11, fore: 9, hand: 8 };
+const BASE = {                                                         // how it stands (its sway is laid on this)
+  rx: 0, ry: -0.12, rz: 0, ryaw: 0, rpitch: 0.1, rroll: 0, sp: 0.12, sy: 0, sr: 0, cp: 0.16, cy: 0, cr: 0, hp: 0, hy: 0, hr: 0,
+  aP: -0.1, aR: 0.26, aY: 0.1, aE: 0.45, aW: 0.15, bP: -0.1, bR: 0.26, bY: 0.1, bE: 0.45, bW: 0.15,
+};
+const PULL = (b, h, a, f, d) => ({ body: b, head: h, arm: a, fore: f, hand: d });
+
+// ---- its blows. A key pose holds from its time on; the springs carry the body between them (z: how much it runs past;
+// pull: how much harder than usual each group pulls). track: how fast it turns after her meanwhile (0: committed);
+// advance: metres it goes forward over the key; spin: a turn of its own over the key; leap: its jump; feet: 'plant' (they
+// step to keep up), 'pivot' (turned on the spot with it), 'air'. Its blows land (hits): 'ground' when its fist reaches the
+// ground after `at` (or `wait` s after at the latest), 'swing' at `at`, 'land' as it comes down from its leap
+const MOVES = {
+  blow: {
+    keys: [
+      { at: 0, beat: 'ง้าง…', z: 0.72, track: 1.3, pull: PULL(0.95, 1, 1.15, 1.1, 1),
+        pose: { ry: 0.05, rz: -0.18, rpitch: -0.04, sp: -0.08, cp: -0.16, hp: -0.3, aP: -3.05, aR: -0.3, aY: 0.15, aE: 0.42, aW: 0.25, bP: -3.05, bR: -0.3, bY: 0.15, bE: 0.42, bW: 0.25 } },
+      { at: 0.5, beat: 'ง้าง…', z: 0.8, track: 0.3, pull: PULL(0.7, 0.8, 0.8, 0.8, 0.8), tremble: 1,
+        pose: { ry: 0.1, rz: -0.22, rpitch: -0.06, sp: -0.1, cp: -0.2, hp: -0.34, aP: -3.2, aR: -0.32, aY: 0.15, aE: 0.5, aW: 0.3, bP: -3.2, bR: -0.32, bY: 0.15, bE: 0.5, bW: 0.3 } },
+      { at: 0.62, beat: 'ทุบ!', z: 0.72, track: 0, pull: PULL(2.5, 2, 3.1, 3.2, 3),
+        pose: { ry: -0.72, rz: 0.28, rpitch: 0.3, sp: 0.3, cp: 0.26, hp: -0.6, aP: -1.5, aR: -0.2, aY: 0.0, aE: 0.12, aW: -0.1, bP: -1.5, bR: -0.2, bY: 0.0, bE: 0.12, bW: -0.1 } },
+      { at: 1.2, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: 2.0, end: true },
+    ],
+    hits: [{ at: 0.62, arm: 'both', kind: 'ground', radius: 6.5, hurt: 3.0, power: 1 }],
+  },
+  combo: {
+    keys: [
+      // a right hook: its body twisted right, the right arm drawn back out to its side
+      { at: 0, beat: 'คอมโบ 1…', z: 0.7, track: 1.8, pull: PULL(1.3, 1, 1.4, 1.3, 1.2),
+        pose: { ry: -0.25, rpitch: 0.12, cy: -0.5, cp: 0.12, sy: -0.15, bP: -1.25, bR: 0.35, bY: 1.15, bE: 0.95, bW: 0.2, aP: -0.7, aR: 0.35, aE: 1.1 } },
+      { at: 0.3, beat: 'ฮุก!', z: 0.62, track: 0, advance: 0.8, pull: PULL(2.6, 1.6, 3.2, 3.0, 2.6),
+        pose: { ry: -0.35, rpitch: 0.18, ryaw: 0.2, cy: 0.55, sy: 0.2, cp: 0.15, bP: -1.45, bR: 0.2, bY: -0.85, bE: 0.35, bW: -0.1, aP: -0.5, aR: 0.4, aE: 1.0 } },
+      // a left hook straight out of it
+      { at: 0.6, beat: 'คอมโบ 2…', z: 0.66, track: 1.6, pull: PULL(1.6, 1.2, 1.8, 1.6, 1.4),
+        pose: { ry: -0.3, rpitch: 0.15, ryaw: 0.2, cy: 0.6, sy: 0.2, aP: -1.25, aR: 0.35, aY: 1.1, aE: 0.95, bP: -0.8, bR: 0.3, bY: -0.2, bE: 0.9 } },
+      { at: 0.8, beat: 'ฮุก!', z: 0.62, track: 0, advance: 0.7, pull: PULL(2.6, 1.6, 3.2, 3.0, 2.6),
+        pose: { ry: -0.35, rpitch: 0.18, ryaw: -0.2, cy: -0.6, sy: -0.2, cp: 0.15, aP: -1.45, aR: 0.2, aY: -0.85, aE: 0.35, aW: -0.1, bP: -0.6, bR: 0.4, bE: 1.0 } },
+      // a breath, its right fist going up over its head (it turns to her again), and down on the ground
+      { at: 1.12, beat: 'คอมโบ 3…', z: 0.7, track: 1.4, pull: PULL(1.2, 1, 1.3, 1.2, 1.1),
+        pose: { ry: 0.08, rpitch: -0.06, cy: -0.25, cp: -0.22, sp: -0.08, hp: -0.3, bP: -3.0, bR: 0.15, bY: 0.2, bE: 0.7, bW: 0.3, aP: -0.6, aR: 0.55, aE: 0.7 } },
+      { at: 1.52, beat: 'ทุบ!', z: 0.68, track: 0, advance: 0.6, pull: PULL(2.6, 2, 3.3, 3.2, 3),
+        pose: { ry: -0.75, rpitch: 0.3, rz: 0.2, cy: 0.25, cp: 0.42, sp: 0.32, hp: -0.55, bP: -1.55, bR: 0.05, bY: -0.15, bE: 0.1, bW: -0.1, aP: -0.3, aR: 0.7, aE: 0.5 } },
+      { at: 2.15, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: 2.9, end: true },
+    ],
+    hits: [
+      { at: 0.4, arm: 'b', kind: 'swing', radius: 2.6, hurt: 2.2, power: 0.55 },
+      { at: 0.9, arm: 'a', kind: 'swing', radius: 2.6, hurt: 2.2, power: 0.55 },
+      { at: 1.52, arm: 'b', kind: 'ground', radius: 4.5, hurt: 2.6, power: 0.85 },
+    ],
+  },
+  delay: {
+    keys: [
+      // its right fist cocked behind its head, its body wound right
+      { at: 0, beat: 'ง้าง…', z: 0.7, track: 1.4, pull: PULL(1.0, 1, 1.15, 1.1, 1),
+        pose: { ry: 0.02, rpitch: -0.06, cy: -0.75, cp: -0.12, sy: -0.2, hp: -0.15, bP: -2.55, bR: 0.95, bY: 0.55, bE: 1.35, bW: 0.4, aP: -0.95, aR: 0.55, aE: 0.5 } },
+      // ...held, longer than she expects, creeping at her; trembling, its eyes burning
+      { at: 0.45, beat: 'ง้างค้าง…', z: 0.85, track: 0.45, advance: 0.5, tremble: 1, glare: 1, pull: PULL(0.6, 0.7, 0.6, 0.6, 0.6),
+        pose: { ry: 0.0, rpitch: -0.04, cy: -0.82, cp: -0.14, sy: -0.22, hp: -0.18, bP: -2.65, bR: 0.98, bY: 0.6, bE: 1.42, bW: 0.45, aP: -1.0, aR: 0.6, aE: 0.45 } },
+      // all at once: down across its body to the ground before it
+      { at: 1.75, beat: 'ฟาด!', z: 0.6, track: 0, advance: 0.9, pull: PULL(3.4, 2.4, 4.0, 3.8, 3.4),
+        pose: { ry: -0.62, rpitch: 0.32, ryaw: 0.3, cy: 0.85, sy: 0.25, cp: 0.45, sp: 0.3, hp: -0.55, bP: -1.1, bR: 0.25, bY: -0.75, bE: 0.12, bW: -0.15, aP: -0.2, aR: 0.8, aE: 0.4 } },
+      { at: 1.95, beat: 'ฟาด!', z: 0.66, track: 0, pull: PULL(1.4, 1.2, 1.4, 1.4, 1.2),
+        pose: { ry: -0.7, rpitch: 0.35, ryaw: 0.35, cy: 1.0, sy: 0.3, cp: 0.48, sp: 0.32, hp: -0.4, bP: -1.0, bR: 0.3, bY: -1.05, bE: 0.15, aP: 0.1, aR: 0.9, aE: 0.4 } },
+      { at: 2.45, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: 3.15, end: true },
+    ],
+    hits: [{ at: 1.75, arm: 'b', kind: 'ground', radius: 5, hurt: 3.0, power: 1, wait: 0.25 }],
+  },
+  rush: {
+    keys: [
+      // crouched, arms swung back, its head up at her
+      { at: 0, beat: 'ย่อตัว…', z: 0.72, track: 1.8, pull: PULL(1.6, 1.2, 1.5, 1.4, 1.2),
+        pose: { ry: -1.1, rpitch: 0.42, sp: 0.32, cp: 0.36, hp: -0.7, aP: 0.65, bP: 0.65, aR: 0.45, bR: 0.45, aE: 0.35, bE: 0.35 } },
+      // up: its body flung open, both fists over its head
+      { at: 0.5, beat: 'กระโดด!', z: 0.66, track: 0, feet: 'air', leap: { to: 1.32, height: 4.2 }, pull: PULL(2.4, 1.6, 2.4, 2.2, 2),
+        pose: { ry: 0.2, rpitch: -0.18, sp: -0.15, cp: -0.25, hp: -0.4, aP: -3.05, bP: -3.05, aR: -0.2, bR: -0.2, aE: 0.55, bE: 0.55, aW: 0.3, bW: 0.3 } },
+      // coming down, the fists come with it
+      { at: 1.16, beat: 'กระโดด!', z: 0.66, track: 0, feet: 'air', pull: PULL(3.0, 2, 3.4, 3.2, 3),
+        pose: { ry: -0.2, rpitch: 0.35, sp: 0.35, cp: 0.45, hp: -0.55, aP: -1.6, bP: -1.6, aR: -0.15, bR: -0.15, aE: 0.12, bE: 0.12, aW: -0.1, bW: -0.1 } },
+      { at: 1.32, beat: 'ทุบ!', z: 0.6, track: 0, pull: PULL(2.6, 2, 3, 3, 3),
+        pose: { ry: -1.05, rpitch: 0.42, rz: 0.25, sp: 0.35, cp: 0.42, hp: -0.55, aP: -1.55, bP: -1.55, aR: -0.2, bR: -0.2, aE: 0.1, bE: 0.1 } },
+      { at: 1.95, beat: 'ตั้งตัว', z: 0.7, track: 0.5, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: 2.7, end: true },
+    ],
+    hits: [{ at: 1.32, arm: 'both', kind: 'land', radius: 7, hurt: 3.6, power: 1.2 }],
+  },
+  sweep: {
+    keys: [
+      // wound right, low, both arms out to its sides
+      { at: 0, beat: 'เหวี่ยง…', z: 0.7, track: 1.4, pull: PULL(1.2, 1, 1.3, 1.2, 1.1),
+        pose: { ry: -0.5, rpitch: 0.12, ryaw: -0.4, cy: -0.85, sy: -0.25, hp: -0.1, aP: -0.35, bP: -0.35, aR: 0.95, bR: 0.95, aY: 0.1, bY: 0.1, aE: 0.15, bE: 0.15 } },
+      // a full turn on the spot, the fists low and far out
+      { at: 0.48, beat: 'กวาด!', z: 0.66, track: 0, feet: 'pivot', spin: TAU + 0.85, pull: PULL(2.2, 1.4, 2.4, 2.2, 2),
+        pose: { ry: -0.58, rpitch: 0.1, ryaw: 0.25, cy: 0.45, sy: 0.15, hp: 0.05, aP: -0.25, bP: -0.25, aR: 0.9, bR: 0.9, aY: -0.1, bY: -0.1, aE: 0.1, bE: 0.1 } },
+      // off balance: it staggers (her moment to strike it)
+      { at: 1.02, beat: 'เสียหลัก', z: 0.55, track: 0, pull: PULL(1.2, 0.9, 1.1, 1.0, 0.9),
+        pose: { ry: -0.78, rpitch: 0.38, rroll: 0.14, rx: 0.3, cy: 0.6, sp: 0.25, cp: 0.3, hp: 0.35, aP: -0.45, aR: 0.45, aE: 0.5, bP: 0.15, bR: 0.4, bE: 0.6 } },
+      { at: 1.75, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: 2.45, end: true },
+    ],
+    hits: [{ at: 0.48, kind: 'trail', until: 1.02, radius: 1.7, hurt: 1.8, power: 0.7 }],
+  },
+};
+// how it comes up when called into this shape: crouched, then up with its arms flung wide, then its sway
+const ENTER = {
+  keys: [
+    { at: 0, beat: '', z: 0.7, track: 0.3, pull: PULL(2.2, 2, 2, 2, 2),
+      pose: { ry: -1.35, rz: 0.1, rpitch: 0.55, sp: 0.4, cp: 0.42, hp: -0.1, aP: -0.55, aR: 0.95, aY: -0.2, aE: 0.9, aW: 0.4, bP: -0.55, bR: 0.95, bY: -0.2, bE: 0.9, bW: 0.4 } },
+    { at: 0.62, beat: '', z: 0.6, track: 0.6, pull: PULL(1.3, 1.1, 1.2, 1.1, 1),
+      pose: { ry: 0.12, rz: -0.05, rpitch: -0.12, sp: -0.12, cp: -0.26, hp: -0.45, aP: -0.55, aR: 1.25, aY: -0.35, aE: 0.55, aW: 0.3, bP: -0.55, bR: 1.25, bY: -0.35, bE: 0.55, bW: 0.3 } },
+    { at: 1.25, beat: '', z: 0.66, track: 1, pull: PULL(0.9, 1, 0.9, 0.9, 0.9), release: true },
+    { at: 1.9, end: true },
+  ],
+  hits: [],
+};
+
+// its feet: where they stand at rest (x, z of the ankle), how high the ankle is; how far off its place a foot may be
+// before it steps; how fast it walks; how near it stops
+const FOOT = [[1.25, 0.08], [-1.25, 0.08]], ANKLE = 0.32, STRAY = 0.45, WALK = 1.45, FAR = 9, NEAR = 6.5;
+
+export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
+  const rnd = mulberry32(seed * 7919 + 13);
+  const nb = BONES.length, piv = BONES.map(b => b[1]), par = BONES.map(b => b[2]);
+  // ---- its leaves' places
+  const sh = shapes();
+  const areas = sh.map(s => s.e ? eggArea(s.r) : 2 * Math.PI * (s.r[0] + s.r[1]) / 2 * len(sub(s.c[1], s.c[0])) + 2 * Math.PI * ((s.r[0] + s.r[1]) / 2) ** 2);
+  const total = areas.reduce((a, b) => a + b, 0);
+  const raw = [];
+  let left = count;
+  sh.forEach((s, si) => {
+    const n = si === sh.length - 1 ? left : Math.round(count * areas[si] / total);
+    left -= n;
+    for (let k = 0; k < n; k++) {
+      let p, nrm, along = 0, axisLen = 1;
+      const depth = 1.02 - 0.4 * Math.pow(rnd(), 1.5);               // (most at the outside, some deeper in, to fill)
+      if (s.e) {
+        let u = rnd() * 2 - 1;
+        if (s.open && u < -0.45) u = -0.45 + (u + 1) * 0.6;
+        const a = rnd() * TAU, q = Math.sqrt(1 - u * u);
+        const dir = [q * Math.cos(a), u, q * Math.sin(a)];
+        nrm = norm([dir[0] / s.r[0], dir[1] / s.r[1], dir[2] / s.r[2]]);
+        p = [s.e[0] + s.r[0] * dir[0] * depth, s.e[1] + s.r[1] * dir[1] * depth, s.e[2] + s.r[2] * dir[2] * depth];
+        along = len(sub(p, piv[s.bone])); axisLen = (s.r[0] + s.r[1] + s.r[2]) / 3 * 1.6;
+      } else {
+        const A = s.c[0], Bp = s.c[1], ax = sub(Bp, A), L = len(ax), t = norm(ax);
+        const r0 = Math.max(s.r[0], s.r[1]);
+        const uu = -r0 / L + rnd() * (1 + 2 * r0 / L);               // (past each end a little: the joint is round)
+        const uc = clamp(uu, 0, 1), rr = mix(s.r[0], s.r[1], uc);
+        const over = (uu < 0 ? -uu : uu > 1 ? uu - 1 : 0) * L;
+        const e1 = norm(cross(t, Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), e2 = cross(t, e1);
+        const a = rnd() * TAU, ring = Math.sqrt(Math.max(0, 1 - (over / rr) ** 2));
+        const radial = add(scale(e1, Math.cos(a)), scale(e2, Math.sin(a)));
+        nrm = norm(add(scale(radial, ring), scale(t, (uu < 0 ? -1 : uu > 1 ? 1 : 0) * (1 - ring))));
+        p = add(add(A, scale(ax, uc)), scale(nrm, rr * depth));
+        along = uc * L; axisLen = L * 0.45;
+      }
+      const d = hangDir(nrm, rnd, s.fist ? 0.62 : 0.45, s.fist ? 0.55 : 0.85);
+      const x = acrossDir(d, nrm, rnd);
+      const wb = s.blend !== undefined ? s.wb * (1 - smooth(0, axisLen, along)) : 0;
+      const under = smooth(-0.2, -0.9, nrm[1]);
+      const ao = clamp((1 - smooth(0.62, 1.02, depth)) * 0.75 + under * 0.25 + (1 - smooth(0.4, 2.4, p[1])) * 0.18, 0, 1);
+      raw.push({ p, n: nrm, d, s: x, ao, bone: s.bone, blend: s.blend ?? s.bone, w: wb, key: p[1] / 6.2 });
+    }
+  });
+  const ord = order(raw.map(r => r.key), rnd);
+  const BONE = new Int16Array(count * 2), W = new Float32Array(count), REST = new Float32Array(count * 6);
+  const DIR = new Float32Array(count * 3), SIDE = new Float32Array(count * 3), NRM = new Float32Array(count * 3), AO = new Float32Array(count);
+  ord.forEach((ri, i) => {
+    const r = raw[ri];
+    BONE[i * 2] = r.bone; BONE[i * 2 + 1] = r.blend; W[i] = r.w; AO[i] = r.ao;
+    const pa = piv[r.bone], pb = piv[r.blend];
+    REST.set([r.p[0] - pa[0], r.p[1] - pa[1], r.p[2] - pa[2], r.p[0] - pb[0], r.p[1] - pb[1], r.p[2] - pb[2]], i * 6);
+    DIR.set(r.d, i * 3); SIDE.set(r.s, i * 3); NRM.set(r.n, i * 3);
+  });
+
+  // ---- its springs, its place and heading, its feet
+  const ch = {};
+  for (const [k, g] of Object.entries(CH)) { ch[k] = new Spring(BASE[k], GW[g], 0.62); }
+  const at0 = { x: 0, z: 0 }, heading = new Heading(0, 1.1, 4.5);
+  let lift = 0, speed = 0, walking = false;
+  const feet = FOOT.map(([x, z], i) => ({ i, x, z, yaw: 0, fx: 0, fz: 0, fyaw: 0, tx: 0, tz: 0, tyaw: 0, t: -1, dur: 0.4, h: 0.4, side: i === 0 ? 1 : -1 }));
+  let feetMode = 'plant';
+
+  // ---- what it hands on each frame
+  const RW = new Float64Array(nb * 9), PW = new Float64Array(nb * 3), RL = new Float64Array(9), RH = new Float64Array(9);
+  const form = {
+    name: 'giant', count, height: 6.2, state: 'idle', time: 0, move: null, beat: '', grip: 1, puff: 0,
+    place: at0, get heading() { return heading.yaw; },
+    core: new THREE.Vector3(), coreShow: 0, eyes: [{ at: new THREE.Vector3(), size: 0.2 }, { at: new THREE.Vector3(), size: 0.2 }], eyeOpen: 1,
+    contacts: [0, 1, 2, 3, 4].map(() => ({ x: 0, z: 0, r: 1, k: 0 })),
+    focus: new THREE.Vector3(0, 3.1, 0), onEvent: null,
+  };
+  let clock = rnd() * 10, move = null, keys = null, hits = [], hitDone = [], leap = null, spinDone = 0, spinSpan = null, trailT = 0;
+  const look = new THREE.Vector3(0, 1.5, 12);
+  const emit = e => form.onEvent?.(e);
+  const body = form.body = { x: 0, z: 0, r: 1.7 };
+
+  function plantAll() {
+    const p = [0, 0, 0];
+    for (const f of feet) {
+      place(p, FOOT[f.i][0], 0, FOOT[f.i][1], at0.x, at0.z, heading.yaw);
+      f.x = p[0]; f.z = p[2]; f.yaw = heading.yaw; f.t = -1;
+    }
+  }
+  form.enter = (where = null) => {
+    if (where) { at0.x = where.x; at0.z = where.z; heading.set(where.yaw ?? heading.yaw); }
+    move = 'enter'; keys = ENTER.keys; hits = ENTER.hits; hitDone = []; leap = null; spinSpan = null;
+    form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant';
+    plantAll();
+  };
+  form.attack = (name = 'blow') => {
+    if (form.state !== 'idle' || !MOVES[name]) return false;
+    move = name; keys = MOVES[name].keys; hits = MOVES[name].hits; hitDone = hits.map(() => false); leap = null; spinSpan = null; trailT = 0;
+    form.state = 'attack'; form.time = 0; form.move = name; speed = 0; walking = false;
+    return true;
+  };
+
+  // ---- the bones where they are now, from the springs, its place and heading, and its feet
+  const hipW = [0, 0, 0], tmp3 = [0, 0, 0];
+  function pose() {
+    const v = k => ch[k].v;
+    const gy = heightAt(at0.x, at0.z);
+    euler(RH, 0, heading.yaw, 0);
+    euler(RL, v('rpitch'), v('ryaw'), v('rroll'));
+    mul3(RW, RH, RL, 0, 0, 0);
+    place(tmp3, piv[0][0] + v('rx'), piv[0][1] + v('ry'), piv[0][2] + v('rz'), at0.x, at0.z, heading.yaw);
+    PW[0] = tmp3[0]; PW[1] = gy + lift + tmp3[1]; PW[2] = tmp3[2];
+    const loc = { 1: [v('sp'), v('sy'), v('sr')], 2: [v('cp'), v('cy'), v('cr')], 3: [v('hp'), v('hy'), v('hr')],
+      4: [v('aP'), v('aY'), v('aR')], 5: [-v('aE'), 0, 0], 6: [-v('aW'), 0, 0],
+      7: [v('bP'), -v('bY'), -v('bR')], 8: [-v('bE'), 0, 0], 9: [-v('bW'), 0, 0] };
+    for (let b = 1; b <= 9; b++) {
+      const p = par[b], e = loc[b];
+      euler(RL, e[0], e[1], e[2]);
+      mul3(RW, RW, RL, b * 9, p * 9, 0);
+      const o = sub(piv[b], piv[p]);
+      for (let r = 0; r < 3; r++) PW[b * 3 + r] = PW[p * 3 + r] + RW[p * 9 + r * 3] * o[0] + RW[p * 9 + r * 3 + 1] * o[1] + RW[p * 9 + r * 3 + 2] * o[2];
+    }
+    // the legs: each foot where it stands (or tucked under it in the air), the knee found between hip and foot, pointing
+    // the way it faces
+    const fwd = [RW[2], RW[5], RW[8]];
+    for (const f of feet) {
+      const t = f.i === 0 ? 10 : 13, sd = f.side;
+      const hr = sub(piv[t], piv[0]);
+      for (let r = 0; r < 3; r++) hipW[r] = PW[r] + RW[r * 3] * hr[0] + RW[r * 3 + 1] * hr[1] + RW[r * 3 + 2] * hr[2];
+      let foot;
+      if (feetMode === 'air') {
+        const o = [sd * 0.2, -1.45, 0.42];
+        foot = [0, 1, 2].map(r => hipW[r] + RW[r * 3] * o[0] + RW[r * 3 + 1] * o[1] + RW[r * 3 + 2] * o[2]);
+      } else {
+        let fx = f.x, fz = f.z, up = 0;
+        if (f.t >= 0) { const e = smooth(0, 1, f.t); fx = mix(f.fx, f.tx, e); fz = mix(f.fz, f.tz, e); up = Math.sin(Math.PI * f.t) * f.h; }
+        foot = [fx, heightAt(fx, fz) + ANKLE + up, fz];
+      }
+      const a = len(sub(piv[t + 1], piv[t])), b = len(sub(piv[t + 2], piv[t + 1]));
+      let dv = sub(foot, hipW), dd = len(dv);
+      const dn = scale(dv, 1 / (dd || 1));
+      if (dd > a + b - 0.01) { dd = a + b - 0.01; foot = add(hipW, scale(dn, dd)); }      // (stretched: the foot comes up)
+      if (dd < Math.abs(a - b) + 0.05) dd = Math.abs(a - b) + 0.05;
+      const x = (a * a - b * b + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, a * a - x * x));
+      const pole0 = norm([fwd[0] + 0.22 * sd * Math.cos(heading.yaw), fwd[1], fwd[2] - 0.22 * sd * Math.sin(heading.yaw)]);
+      const pole = norm(sub(pole0, scale(dn, dot(pole0, dn))));
+      const knee = add(add(hipW, scale(dn, x)), scale(pole, h));
+      const restPole = norm([0.22 * sd, 0, 1]);
+      for (const [bi, A0, B0, A1, B1] of [[t, piv[t], piv[t + 1], hipW.slice(), knee], [t + 1, piv[t + 1], piv[t + 2], knee, foot]]) {
+        const ra = norm(sub(B0, A0)), rp = norm(sub(restPole, scale(ra, dot(restPole, ra))));
+        const ca = norm(sub(B1, A1)), cp = norm(sub(pole, scale(ca, dot(pole, ca))));
+        frameTurn(RW, bi * 9, ra, rp, ca, cp);
+        PW.set(A1, bi * 3);
+      }
+      const fy = feetMode === 'air' ? heading.yaw : f.t >= 0 ? f.fyaw + wrap(f.tyaw - f.fyaw) * smooth(0, 1, f.t) : f.yaw;
+      euler(RW, 0, fy, 0, (t + 2) * 9);
+      PW.set(foot, (t + 2) * 3);
+    }
+  }
+  // a point given at rest, where it is now with bone b
+  const at = (b, p) => { const o = sub(p, piv[b]); return [0, 1, 2].map(r => PW[b * 3 + r] + RW[b * 9 + r * 3] * o[0] + RW[b * 9 + r * 3 + 1] * o[1] + RW[b * 9 + r * 3 + 2] * o[2]); };
+  const fist = arm => at(FIST_BONE[arm], FIST[arm]);
+
+  // ---- its feet step to keep up with it: one at a time, the one furthest from where it should be (both, if it has been
+  // carried far); each lands heavily
+  function stepFeet(dt, vx, vz, dyaw) {
+    if (feetMode === 'air') return;
+    if (feetMode === 'pivot') {
+      // (turned on the spot with it: each foot about its middle)
+      const c = Math.cos(dyaw), s = Math.sin(dyaw);
+      const turn = (x, z) => { const dx = x - at0.x, dz = z - at0.z; return [at0.x + dx * c + dz * s, at0.z - dx * s + dz * c]; };
+      for (const f of feet) {
+        [f.x, f.z] = turn(f.x, f.z);
+        if (f.t >= 0) { [f.fx, f.fz] = turn(f.fx, f.fz); [f.tx, f.tz] = turn(f.tx, f.tz); }
+        f.yaw = wrap(f.yaw + dyaw); f.tyaw = wrap(f.tyaw + dyaw); f.fyaw = wrap(f.fyaw + dyaw);
+      }
+      return;
+    }
+    const home = [0, 0, 0];
+    for (const f of feet) if (f.t >= 0) {
+      f.t += dt / f.dur;
+      if (f.t >= 1) {
+        f.t = -1; f.x = f.tx; f.z = f.tz; f.yaw = f.tyaw;
+        ch.ry.u -= 0.55; ch.cp.u += 0.25;                              // (its weight comes down on it)
+        emit({ type: 'step', at: new THREE.Vector3(f.x, heightAt(f.x, f.z), f.z), power: 0.3 });
+      }
+    }
+    const errs = feet.map(f => {
+      place(home, FOOT[f.i][0], 0, FOOT[f.i][1], at0.x, at0.z, heading.yaw);
+      return { f, hx: home[0], hz: home[2], e: Math.hypot(f.x - home[0], f.z - home[2]) + Math.abs(wrap(f.yaw - heading.yaw)) * 0.9 };
+    }).sort((a, b) => b.e - a.e);
+    const busy = feet.filter(f => f.t >= 0).length;
+    for (const { f, hx, hz, e } of errs) {
+      if (f.t >= 0 || e < STRAY) continue;
+      if (busy > 0 && e < 1.4) continue;                               // (one at a time, unless it is being carried off)
+      f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw;
+      f.tx = hx + vx * 0.32; f.tz = hz + vz * 0.32; f.tyaw = heading.yaw;
+      const reach = Math.hypot(f.tx - f.x, f.tz - f.z);
+      f.dur = clamp(0.46 - 0.05 * Math.hypot(vx, vz), 0.3, 0.46);
+      f.h = 0.25 + 0.25 * Math.min(1, reach / 1.4);
+      f.t = 0;
+      break;
+    }
+  }
+
+  form.update = (dt, lookAt) => {
+    if (lookAt) look.copy(lookAt);
+    clock += dt; form.time += dt;
+    const k = keys ? keyAt(keys, form.time) : null;
+    if (k && k.end) { keys = null; move = null; form.state = 'idle'; form.move = null; feetMode = 'plant'; }
+    const key = keys ? keyAt(keys, form.time) : null;
+    // ---- where it goes: toward her when she is far (its walk); a blow's own going (forward, a leap, a turn)
+    const toX = look.x - at0.x, toZ = look.z - at0.z, dist = Math.hypot(toX, toZ);
+    const want = Math.atan2(toX, toZ);
+    const yaw0 = heading.yaw;
+    let vx = 0, vz = 0;
+    if (!keys) {
+      if (!walking && dist > FAR) walking = true;
+      if (walking && dist < NEAR) walking = false;
+      speed += clamp((walking ? WALK : 0) - speed, -2.5 * dt, 2.0 * dt);
+      heading.toward(want, dt, walking ? 0.9 : 0.75);
+    } else {
+      speed += clamp(0 - speed, -3 * dt, 3 * dt);
+      const tr = key.track ?? 0;
+      if (tr > 0) heading.toward(want, dt, tr); else heading.hold(dt);
+    }
+    const fx = Math.sin(heading.yaw), fz = Math.cos(heading.yaw);
+    vx += fx * speed; vz += fz * speed;
+    if (key && key.advance) {
+      // (pushed hardest at the start of the key, and none at its end: advance metres over it in all)
+      const span = Math.max(0.05, keyEnd(keys, key.at) - key.at), e = form.time - key.at;
+      if (e < span) { const s = 2 * key.advance / span * (1 - e / span); vx += fx * s; vz += fz * s; }
+    }
+    // its leap: it lands where she stood as it jumped (a little short of her, so its fists come down on her)
+    if (key && key.leap && !leap) {
+      const d = clamp(dist - 2.6, 3, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);
+      leap = { t0: key.at, t1: key.leap.to, x0: at0.x, z0: at0.z, x1: at0.x + ux * d, z1: at0.z + uz * d, h: key.leap.height };
+      heading.set(want);
+    }
+    feetMode = key ? (key.feet || 'plant') : 'plant';
+    if (leap) {
+      const s = clamp((form.time - leap.t0) / (leap.t1 - leap.t0), 0, 1);
+      at0.x = mix(leap.x0, leap.x1, s); at0.z = mix(leap.z0, leap.z1, s);
+      lift = 4 * leap.h * s * (1 - s);
+      if (s >= 1) { leap = null; lift = 0; feetMode = 'plant'; plantAll(); ch.ry.u -= 2.2; }
+    } else {
+      at0.x += vx * dt; at0.z += vz * dt;
+    }
+    // its turn of its own (the sweep): eased in and out over the key
+    if (key && key.spin) {
+      const span = keyEnd(keys, key.at) - key.at, s = smooth(0, 1, (form.time - key.at) / span);
+      if (spinSpan !== key) { spinSpan = key; spinDone = 0; }
+      const turned = key.spin * s;
+      heading.yaw = wrap(heading.yaw + turned - spinDone);
+      spinDone = turned;
+    }
+    const dyaw = wrap(heading.yaw - yaw0);
+    // ---- where each spring is sent: its sway (and its stride as it walks), or the move's key pose
+    const f = 0.85, ph = TAU * f * clock, sway = Math.sin(ph / 2), bob = 0.5 - 0.5 * Math.cos(ph);
+    const walkK = smooth(0.1, 0.9, speed / WALK);
+    const stepping = feet.find(ft => ft.t >= 0), st = stepping ? Math.sin(Math.PI * stepping.t) : 0, swing = stepping ? st * stepping.side : 0;
+    const idle = {
+      rx: 0.16 * sway * (1 - walkK) - 0.13 * swing * walkK, ry: BASE.ry - 0.15 * bob * (1 - walkK) + (0.08 * st - 0.06) * walkK, rz: 0.04 * Math.sin(ph / 2 + 1.2),
+      ryaw: 0.07 * Math.sin(ph / 2 + 0.6) * (1 - walkK) + 0.06 * swing * walkK, rpitch: BASE.rpitch + 0.04 * bob + 0.06 * walkK, rroll: -0.045 * sway * (1 - walkK) + 0.05 * swing * walkK,
+      sp: BASE.sp + 0.03 * bob, sy: -0.05 * Math.sin(ph / 2 + 0.3), sr: 0.03 * sway,
+      cp: BASE.cp + 0.04 * Math.sin(ph + 0.5), cy: -0.1 * Math.sin(ph / 2 + 0.4) * (1 - walkK) - 0.1 * swing * walkK, cr: 0.05 * Math.sin(ph / 2 + 1.0),
+      hp: 0, hy: 0, hr: 0.06 * Math.sin(ph / 2 + 2.0),
+      aP: -0.1 + 0.16 * Math.sin(ph / 2 + 0.8) * (1 - walkK) + 0.32 * swing * walkK, aR: BASE.aR + 0.05 * bob, aY: 0.1, aE: 0.45 + 0.12 * Math.sin(ph / 2 + 1.4), aW: 0.15,
+      bP: -0.1 - 0.16 * Math.sin(ph / 2 + 0.8) * (1 - walkK) - 0.32 * swing * walkK, bR: BASE.bR + 0.05 * bob, bY: 0.1, bE: 0.45 - 0.12 * Math.sin(ph / 2 + 1.4), bW: 0.15,
+    };
+    let target = idle, pull = null, z = 0.62, tremble = 0, glare = 0;
+    form.beat = walking ? 'ยักษ์ใบไม้ · เดินเข้าหา' : 'ยักษ์ใบไม้ · โยกตัว';
+    if (key) {
+      if (key.beat) form.beat = key.beat;
+      pull = key.pull; z = key.z ?? 0.62; tremble = key.tremble || 0; glare = key.glare || 0;
+      if (!key.release) target = { ...idle, ...key.pose };
+    }
+    // its head looks at her (from its chest's frame), unless the move says where
+    pose();
+    if (!key || !key.pose || !('hp' in key.pose) || key.release) {
+      const hp = [PW[9], PW[10], PW[11]], dv = norm([look.x - hp[0], look.y - hp[1], look.z - hp[2]]);
+      const c = RW.subarray(18, 27);
+      const lx = c[0] * dv[0] + c[3] * dv[1] + c[6] * dv[2], ly = c[1] * dv[0] + c[4] * dv[1] + c[7] * dv[2], lz = c[2] * dv[0] + c[5] * dv[1] + c[8] * dv[2];
+      target.hy = clamp(Math.atan2(lx, lz), -0.75, 0.75);
+      target.hp = clamp(Math.atan2(-ly, Math.hypot(lx, lz)), -0.6, 0.65);
+    }
+    if (tremble) for (const kk of ['aP', 'bP', 'bE', 'cp']) target[kk] += Math.sin(clock * 61 + kk.length * 1.7) * 0.025;
+    for (const kk in ch) {
+      const s = ch[kk];
+      s.to = target[kk] ?? BASE[kk];
+      s.z = z;
+      s.k = pull ? (pull[CH[kk]] ?? 1) : 1;
+    }
+    const n = Math.max(1, Math.ceil(dt / SUB)), h = dt / n;
+    for (let i = 0; i < n; i++) for (const kk in ch) ch[kk].step(h);
+    stepFeet(dt, vx, vz, dyaw);
+    pose();
+    form.grip = key && key.pull && key.pull.arm > 2 ? 1.7 : 1;
+    form.puff = 0.05 * Math.sin(TAU * 0.27 * clock) + (glare ? 0.07 * smooth(0.45, 0.9, form.time) : 0) + (move === 'blow' && form.time < 0.62 ? 0.06 * smooth(0, 0.5, form.time) : 0);
+    // ---- its blows land
+    const gyF = a => heightAt(a[0], a[2]);
+    hits.forEach((hd, i) => {
+      if (hitDone[i] || form.time < hd.at) return;
+      if (hd.kind === 'trail') {
+        if (form.time > hd.until) { hitDone[i] = true; return; }
+        trailT -= dt;
+        if (trailT <= 0) {
+          trailT = 0.045;
+          const near = [fist('a'), fist('b')], dust = near.filter(p => p[1] - gyF(p) < 1.3);
+          emit({ type: 'trail', at: new THREE.Vector3(near[0][0], 0, near[0][2]), near, dust, radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
+        }
+        return;
+      }
+      const arms = hd.arm === 'both' ? ['a', 'b'] : [hd.arm];
+      const near = arms.map(fist);
+      const low = Math.min(...near.map(p => p[1] - gyF(p)));
+      const ready = hd.kind === 'swing' || (hd.kind === 'land' ? !leap && form.time >= hd.at : low < 0.85 || form.time > hd.at + (hd.wait ?? 0.3));
+      if (!ready) return;
+      hitDone[i] = true;
+      const cx = near.reduce((s, p) => s + p[0], 0) / near.length, cz = near.reduce((s, p) => s + p[2], 0) / near.length;
+      const on = hd.kind === 'swing' ? near[0][1] : heightAt(cx, cz);
+      emit({ type: hd.kind === 'swing' ? 'swing' : 'hit', at: new THREE.Vector3(cx, on, cz), near, radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
+    });
+    // ---- where its heart is, its eyes, and where it touches the ground
+    const cc = at(2, [0, 3.85, 0.15]);
+    form.core.set(cc[0], cc[1], cc[2]);
+    const e1 = at(3, [0.28, 5.24, 1.55]), e2 = at(3, [-0.28, 5.24, 1.55]);
+    form.eyes[0].at.set(e1[0], e1[1], e1[2]); form.eyes[1].at.set(e2[0], e2[1], e2[2]);
+    form.eyeOpen = (Math.sin(clock * 0.9) > 0.985 ? 0.12 : 1) * (glare ? 1.45 : 1) * (move === 'blow' && form.time < 0.62 ? 1.35 : 1);
+    const C = form.contacts, airK = 1 - smooth(0.2, 3.5, lift);
+    for (const ft of feet) {
+      const p = [PW[(ft.i === 0 ? 12 : 15) * 3], PW[(ft.i === 0 ? 12 : 15) * 3 + 2]];
+      const c = C[ft.i]; c.x = p[0]; c.z = p[1]; c.r = 1.1; c.k = 0.8 * airK;
+    }
+    C[2].x = PW[0]; C[2].z = PW[2]; C[2].r = 2.6; C[2].k = 0.5 * (1 - smooth(0.2, 4, lift)) + 0.25;
+    const fa = fist('a'), fb = fist('b');
+    C[3].x = fa[0]; C[3].z = fa[2]; C[3].r = 1; C[3].k = 0.7 * (1 - smooth(0.9, 2.4, fa[1] - gyF(fa)));
+    C[4].x = fb[0]; C[4].z = fb[2]; C[4].r = 1; C[4].k = 0.7 * (1 - smooth(0.9, 2.4, fb[1] - gyF(fb)));
+    form.focus.set(PW[0], heightAt(at0.x, at0.z) + 3.1 + lift * 0.6, PW[2]);
+    // (what she cannot walk through: its body, at her height; nothing while it is up in its leap)
+    body.x = PW[0]; body.z = PW[2]; body.r = lift > 1.2 ? 0 : 1.7;
+  };
+
+  form.write = (P, D, S, V, A) => {
+    const puff = form.puff;
+    for (let i = 0; i < count; i++) {
+      const b = BONE[i * 2], c = BONE[i * 2 + 1], w = W[i], u = 1 - w, i3 = i * 3, i6 = i * 6;
+      const rb = b * 9, rc = c * 9;
+      const ox = REST[i6], oy = REST[i6 + 1], oz = REST[i6 + 2], qx = REST[i6 + 3], qy = REST[i6 + 4], qz = REST[i6 + 5];
+      const dx = DIR[i3], dy = DIR[i3 + 1], dz = DIR[i3 + 2], sx = SIDE[i3], sy = SIDE[i3 + 1], sz = SIDE[i3 + 2];
+      const nx = NRM[i3], ny = NRM[i3 + 1], nz = NRM[i3 + 2];
+      for (let r = 0; r < 3; r++) {
+        const a0 = RW[rb + r * 3], a1 = RW[rb + r * 3 + 1], a2 = RW[rb + r * 3 + 2];
+        const c0 = RW[rc + r * 3], c1 = RW[rc + r * 3 + 1], c2 = RW[rc + r * 3 + 2];
+        const vn = u * (a0 * nx + a1 * ny + a2 * nz) + w * (c0 * nx + c1 * ny + c2 * nz);
+        P[i3 + r] = u * (PW[b * 3 + r] + a0 * ox + a1 * oy + a2 * oz) + w * (PW[c * 3 + r] + c0 * qx + c1 * qy + c2 * qz) + vn * puff;
+        D[i3 + r] = u * (a0 * dx + a1 * dy + a2 * dz) + w * (c0 * dx + c1 * dy + c2 * dz);
+        S[i3 + r] = u * (a0 * sx + a1 * sy + a2 * sz) + w * (c0 * sx + c1 * sy + c2 * sz);
+        V[i3 + r] = vn;
+      }
+      A[i] = AO[i];
+    }
+  };
+  plantAll();
+  form.update(0, null);
+  return form;
+}
