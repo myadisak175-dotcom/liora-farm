@@ -1,6 +1,6 @@
 // The same fishing poses, rendered from Vivi’s rig, for browsers without WebGL.
-import { actorBox, actorFrame, takes } from './fishing-motion.js?v=2';
-import { atlas } from './fishing-frames.js?v=2';
+import { actorBox, actorFrame, takes } from './fishing-motion.js?v=3';
+import { atlas } from './fishing-frames.js?v=3';
 
 export function createSpriteAngler() {
   const images=new Map();
@@ -11,7 +11,7 @@ export function createSpriteAngler() {
   function request(name) {
     if(!images.has(name)) {
       const image=new Image();
-      image.src=new URL('./poses/'+name+'.png',import.meta.url).href;
+      image.src=new URL('./poses/'+name+'.png'+(name==='cast'?'?v=3':''),import.meta.url).href;
       images.set(name,image);
     }
     return images.get(name);
