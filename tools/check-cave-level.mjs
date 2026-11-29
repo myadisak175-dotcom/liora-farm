@@ -693,7 +693,11 @@ for (const name of KIT) {
         grown += sprouts(Mg, Fg, base, () => [100, 100, 100], L.grassSize).count;
       }
     }
-    check(`${name}: a way painted lies in its middle (but its clumps of grass), underfoot its own; 🧽 over it brings the room's own back`, way > 0 && wayOk === way && backOk === back,
+    // (a room with no kind of ground at all, its floors bare rock and laid stone: the throne hall of fire, its walks all laid
+    // stone over a lake of lava: there is nothing to paint in it, and the brush offers it only 🧽)
+    const bare = !kinds.length;
+    check(`${name}: a way painted lies in its middle (but its clumps of grass), underfoot its own; 🧽 over it brings the room's own back`, bare || (way > 0 && wayOk === way && backOk === back),
+      bare ? 'no kind of ground in the room (bare rock and laid stone): nothing to paint' :
       `${way} places' ways: ${wayOk} the room's paving to the middle; ${backOk} of ${back} as baked again under 🧽${growing.length && room.grass ? `; grass painted over them grew ${grown} tufts` : ''}${firstBad}`);
   }
   // strokes of each kind by each place (as she would draw them), dug and painted; her level read again over what changed,
