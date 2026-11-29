@@ -11,6 +11,7 @@
        haze         the room's mist in its clefts (cave-haze.js; null: none): the blades veiled by it as the ground is
      scene.add(grass.object)
      every frame: grass.update(dt);  grass.setWalker(position)      // her feet: the blades there part
+     grass.follow(fn, box)        the ground dug by hand under it (cave-dig.js): each tuft's foot set again by fn, or hidden
      grass.stats   { tufts, blades, triangles, cells }
 
    One job: draw any kit room's grass.
@@ -254,6 +255,26 @@ export function createCaveGrass({ bin, grass, ground, scale = 4, sprite = null, 
       for (const c of pieces) {                              // far off: a share of each piece's tufts
         const d = eye.distanceTo(c.mid) - c.r, share = d <= NEAR ? 1 : Math.max(THIN, Math.pow(NEAR / d, 1.4));
         c.g.instanceCount = Math.max(1, Math.ceil(c.m * share));
+      }
+    },
+    // the ground under them changed by hand (cave-dig.js): fn(x, y, z) -> the height a tuft's foot stands at now, or NaN
+    // where none stands any more (under water, in a stone); box [x0, x1, z0, z1]: only the pieces over it are asked (every
+    // piece moved before is put back first). fn null: all back where the bake put them
+    follow(fn, box = null) {
+      for (const c of pieces) {
+        const over = !!fn && (!box || (c.mid.x + c.r >= box[0] && c.mid.x - c.r <= box[1] && c.mid.z + c.r >= box[2] && c.mid.z - c.r <= box[3]));
+        if (!over && !c.moved) continue;
+        const at = c.g.attributes.iRoot, a = at.array;
+        if (!c.orig) c.orig = a.slice();
+        const o = c.orig;
+        let moved = false;
+        for (let i = 0; i < c.m; i++) {
+          let y = o[i * 3 + 1];
+          if (over) { const v = fn(o[i * 3], y, o[i * 3 + 2]); y = v === v ? v : y - 1000; }
+          if (y !== o[i * 3 + 1]) moved = true;
+          a[i * 3 + 1] = y;
+        }
+        c.moved = moved; at.needsUpdate = true;
       }
     },
     setWalker(pos, r = 0.55) { uniforms.uWalker.value.set(pos.x, pos.y, pos.z, r); },

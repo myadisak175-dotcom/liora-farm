@@ -53,6 +53,12 @@
   village): the game's own (character-shadow.js), in a room lit by a sky only: along the room's strongest sky, so it lies
   the way the stones' and the arches' shadows lie; fading where that sky does not reach her (in an arch's shade); as deep
   and as cool as the room's own shade; across the tops of the grass and the flowers too (cave-hero-shadow.js).
+  🌊 ขุดน้ำ (30 Nov 2026, the user, of the tool before it: "เครื่องมือใช้งานยากอะ ทำให้มันคล้ายๆ เครื่องมือเหมือนโลกข้างบนได้ไหม
+  เห็นผลตอนนั้นเลย เล่นไปด้วยแก้ไปด้วยพร้อมๆ กัน"): in the map's top bar. Water dug by hand into the room she is in, as the
+  world above's ways are painted (🖌 ทาทาง): the room seen from above, one finger digs, the room is dug as it lifts and she
+  plays in it at once; 🚶 ขุดตามเท้า digs behind her feet as she walks (cave-dig-brush.js; what a stroke does: cave-dig.js).
+  Her strokes are kept in the phone; a room's own (its description's "dig", sent by her and put in for good) are dug into
+  it by the same rule as it comes up, for everyone (the `dress` below), so what everyone gets is what she saw digging.
   ?sound=0: no sound.
 -->
 <style>
@@ -152,7 +158,7 @@
   "./fang-hall.js": "./fang-hall.js?v=3",
   "./fang-hall-sounds.js": "./fang-hall-sounds.js?v=2",
   "./boss-hall-sounds.js": "./boss-hall-sounds.js?v=8",
-  "./cave-level.js": "./cave-level.js?v=8",
+  "./cave-level.js": "./cave-level.js?v=9",
   "./cave-light.js": "./cave-light.js?v=3",
   "./west-fringe.js": "./west-fringe.js?v=7",
   "./west-fringe-water.js": "./west-fringe-water.js?v=1",
@@ -259,18 +265,20 @@
   "./drought.js": "./drought.js?v=3",
   "./dark-mist.js": "./dark-mist.js?v=2",
   "./cave-room.js": "./cave-room.js?v=10",
-  "./cave-world.js": "./cave-world.js?v=2",
+  "./cave-world.js": "./cave-world.js?v=3",
   "./cave-ground.js": "./cave-ground.js?v=11",
   "./cave-fire.js": "./cave-fire.js?v=1",
   "./cave-shafts.js": "./cave-shafts.js?v=1",
   "./cave-sky.js": "./cave-sky.js?v=1",
   "./cave-water.js": "./cave-water.js?v=5",
-  "./cave-grass.js": "./cave-grass.js?v=5",
-  "./cave-flowers.js": "./cave-flowers.js?v=2",
+  "./cave-grass.js": "./cave-grass.js?v=6",
+  "./cave-flowers.js": "./cave-flowers.js?v=3",
   "./cave-mist.js": "./cave-mist.js?v=1",
   "./cave-haze.js": "./cave-haze.js?v=3",
   "./cave-hero-shadow.js": "./cave-hero-shadow.js?v=1",
-  "./cave-water-tool.js": "./cave-water-tool.js?v=2"
+  "./cave-dig-field.js": "./cave-dig-field.js?v=1",
+  "./cave-dig.js": "./cave-dig.js?v=1",
+  "./cave-dig-brush.js": "./cave-dig-brush.js?v=1"
 } }
 </script>
 </head>
@@ -298,6 +306,8 @@ import { createSpriteCompanion } from './sprite-companion.js';
 import { updateAnimals } from './stylized-animals.js';
 import { createGameMap } from './game-map.js';
 import { createCaveHeroShadow } from './cave-hero-shadow.js';
+import { caveDigOf } from './cave-dig.js';
+import { createCaveDigBrush } from './cave-dig-brush.js';
 import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
 import { skyThrowClip } from './spear-rain-anim.js';
 import { createMagicComboFx } from './magic-combo-fx.js';
@@ -333,7 +343,6 @@ const noCave = (root) => root.traverse((o) => { for (const m of [].concat(o.mate
 // (cave-world.js), and the level she plays in it
 let refreshMap = () => {};                                   // (the room's map: once she is up, below)
 let shadowRoom = () => {};                                   // (her shadow: once she is up, below)
-let followWater = () => {};                                  // (🌊 ขุดน้ำ, if it is up: it goes with her into the next room; below)
 scene.background = new THREE.Color();
 const showRoom = (room) => {
   scene.background.setRGB(room.fogColor.x, room.fogColor.y, room.fogColor.z);
@@ -341,9 +350,11 @@ const showRoom = (room) => {
   document.title = room.layout.title || room.name;
   refreshMap();
   shadowRoom(room);
-  followWater();
 };
-const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => refreshMap() });
+// each room as it comes up: the water dug into it by hand (its own strokes, everyone's, and hers kept in this phone), by
+// the rule she digs with (cave-dig.js), before her level is read off it
+const dress = (room) => { const R = caveDigOf(room); if (R.any) R.apply(); return () => R.drop(); };
+const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => refreshMap(), dress });
 scene.add(world.group);
 showRoom(world.room);
 const level = world.level;
@@ -525,31 +536,13 @@ const turnBtn = document.createElement('button'); turnBtn.type = 'button'; turnB
 }
 bar.replaceChildren(fullBtn, lampBtn);
 
-// ---- 🌊 ขุดน้ำ: she draws the room's water herself (cave-water-tool.js: on the room's map, or by dropping points where she
-// stands; a preview at once, and 📋 ส่งให้ Claude to have it baked). In the whole map's top bar; nothing of it is loaded
-// until she taps it. It is the tool of the room she is IN: walked into another room with it up, it becomes that room's
-// (followWater: the same way of drawing, the same thing in hand; what she drew in the room behind her is kept there)
-let waterTool = null, waterFor = null, waterBusy = false;
+// ---- 🌊 ขุดน้ำ: water dug by hand into the room she is in, as the world above's ways are painted (cave-dig-brush.js): the
+// room from above, one finger digs, the room dug as it lifts; 🚶 ขุดตามเท้า digs behind her as she walks, from room to room.
+// In the whole map's top bar. What is dug shows on the room's map (drawn again when the editor closes)
 const waterBtn = document.createElement('button'); waterBtn.type = 'button'; waterBtn.id = 'waterBtn'; waterBtn.textContent = '🌊 ขุดน้ำ';
-waterBtn.setAttribute('aria-label', 'เปิดเครื่องมือขุดน้ำของห้องนี้');
-const openWater = async (mode = 'map', kind = null) => {
-  if (waterBusy) return; waterBusy = true;
-  try {
-    const name = world.name, room = world.room, title = room.layout.title || name, moved = !!waterTool && waterFor !== name;
-    if (!waterTool || moved) {
-      const { createCaveWaterTool } = await import('./cave-water-tool.js');
-      const next = await createCaveWaterTool({ name, title, floorMap: room.floorMap, player, scene });
-      if (waterTool) waterTool.dispose();                     // (the room behind her: its drawing is kept in the phone)
-      waterTool = next; waterFor = name;
-    }
-    if (kind) waterTool.kind = kind;
-    if (mode === 'walk') waterTool.walk(moved ? `🌊 ตอนนี้ขุดน้ำของห้อง ${title}` : undefined);
-    else { if (gameMap) gameMap.close(); waterTool.open(); }
-  } catch (e) { console.warn('[cave-room] the water tool did not open', e); } finally { waterBusy = false; }
-  if (waterTool && waterTool.active && waterFor !== world.name) followWater();      // (she walked on while it was being made)
-};
-followWater = () => { if (waterTool && waterTool.active && waterFor !== world.name) openWater(waterTool.isOpen ? 'map' : 'walk', waterTool.kind); };
-waterBtn.onclick = (e) => { e.stopPropagation(); openWater(); };
+waterBtn.setAttribute('aria-label', 'ขุดน้ำในห้องนี้ด้วยมือ');
+const brush = createCaveDigBrush({ world, camera, player, onChange: () => { mapKey = null; if (!brush.active) refreshMap(); } });
+waterBtn.onclick = (e) => { e.stopPropagation(); if (gameMap) gameMap.close(); brush.open(); };
 
 // ---- 🗺 the map of the room she is in, as the hill village's (game-map.js): a small round one at the top that follows her;
 // a tap on it opens the whole room: a pin on each of its places, and ไปที่นี่ takes her there; a door at each open mouth
@@ -571,7 +564,8 @@ const build = async () => {
       const dx = m.axis === 0 ? m.sign : 0, dz = m.axis === 2 ? m.sign : 0, arrow = dx > 0 ? '➡️' : dx < 0 ? '⬅️' : dz > 0 ? '⬇️' : '⬆️';
       pins.push({ key: `${name}-door-${m.to}`, label: `${arrow} ${m.name}`, x: m.at[0] + dx * THROUGH, z: m.at[2] + dz * THROUGH, yaw: Math.atan2(dx, dz), y: m.at[1] });
     }
-    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn] });
+    const dug = caveDigOf(room);                             // (what is dug by hand: on the picture, as it is in the room)
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn], overlay: dug.any ? (g, at, ppm) => dug.dig.paintMap(g, at, ppm) : null });
   } catch (e) { console.warn('[cave-room] no map for', name); }
   if (gameMap) gameMap.dispose();
   gameMap = next; mapKey = key;
@@ -590,6 +584,7 @@ function step(dt) {
   blinkFx.update(dt, camera);
   blinkBtn.classList.toggle('wait', !blink.ready);           // (not again yet)
   rainBtn.classList.toggle('on', !!player.spells.skyReady);  // (she holds the lance: it may be thrown up)
+  brush.apply();                                             // (🌊 ขุดน้ำ: its camera from above, or her feet as she digs walking)
   world.update(dt, camera, player.position);
   heroShadow.update(dt, player.position);
   lampAt();
@@ -612,7 +607,7 @@ window.caveTrial = {
   lamp(on) { lampOn = on; lampShow(); },
   draw, info() { return renderer.info.render; },
   get gameMap() { return gameMap; }, fullBtn, turnBtn, lampBtn, heroShadow, spellKit, blink, map: () => mapBuilt,
-  waterBtn, openWater, get waterTool() { return waterTool; },
+  waterBtn, brush, dugOf: (room = world.room) => caveDigOf(room),
 };
 
 // ---- warm up every shader before she is shown, then go

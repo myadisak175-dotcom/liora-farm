@@ -298,6 +298,13 @@
 #                                         that; "reach" to change). A water's bed and shore stay the water's own
 #   "spawn": { "x", "y", "z", "yaw" }, "places": [ { "name", "x", "y", "z", "heading", "icon" } ]   ("icon": an emoji for
 #                                         the place's pin on the room's map, tools/make-cave-room-map.py; left out: 📍)
+#   "dig": [ ... ]                       WATER DUG BY HAND (🌊 ขุดน้ำ in the game: cave-dig-brush.js; since 30 Nov 2026):
+#                                         the strokes she sends (📋 คัดลอกส่งให้ Claude gives the room's whole "dig"), pasted
+#                                         here AS THEY ARE. Not baked: handed on in NAME.json, and every phone digs them into
+#                                         the room as it comes up by the very rule she dug them with (cave-dig.js,
+#                                         cave-dig-field.js), so what everyone gets is what she saw. A stroke: { "id", "k":
+#                                         "stream" | "pool" | "fill" | "stone", "r", ... } (cave-dig.js' header). Change the
+#                                         room's land or water under them and they dig into what is there now: look again
 #
 # WHAT IS BAKED (NAME.json's "bin" says where each lies in NAME.bin):
 #   mesh     the rock, one mesh (marching cubes of the field, then the steps' faces, then what is carved finer: statues):
@@ -2490,6 +2497,21 @@ if D.get('shafts'):
     log(f"shafts: {len(SHAFTS['beams'])} of light, down the sky's way")
 
 
+# ---- water dug by hand (its strokes handed on as they are: cave-dig.js digs them in every phone)
+DIG = D.get('dig') or []
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+for _i, _s in enumerate(DIG):
+    _ok = isinstance(_s, dict) and _s.get('k') in ('stream', 'pool', 'fill', 'stone') and _num(_s.get('r')) and 0 < _s['r'] < 10 and isinstance(_s.get('id'), str)
+    if _ok and _s['k'] == 'stone':
+        _ok = isinstance(_s.get('at'), list) and len(_s['at']) == 3 and all(_num(v) for v in _s['at'])
+    elif _ok:
+        _ok = isinstance(_s.get('pts'), list) and 0 < len(_s['pts']) < 4000 and all(isinstance(p, list) and len(p) >= 3 and all(_num(v) for v in p) for p in _s['pts']) and (_s['k'] != 'pool' or _num(_s.get('w')))
+    if not _ok:
+        raise SystemExit(f'"dig": stroke {_i} is not one the game digs ({json.dumps(_s)[:120]})')
+if DIG:
+    log(f"dig: {len(DIG)} strokes dug by hand, handed on as they are ({', '.join(sorted(set(s['k'] for s in DIG)))})")
+
 # THE SKY OVER A SHAFT (a shaft that says "sky": true; since 30 Nov 2026, the moon fountain hall: the user's reference, a hall
 # open to a cloudy night sky): what cave-sky.js draws there, a disc of sky just under the rock that closes the shaft at the
 # room's top, as wide as the shaft is at that height (both found in the field as it is now: its walls and its top wander),
@@ -2529,6 +2551,7 @@ out = {
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
     **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}),
+    **({'dig': DIG} if DIG else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
