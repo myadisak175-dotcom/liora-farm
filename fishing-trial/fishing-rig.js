@@ -2,7 +2,7 @@
 // anatomical pole, then the end joint keeps its grip or its planted orientation.
 import * as THREE from 'three';
 
-const UP=new THREE.Vector3(0,1,0);
+const UP=new THREE.Vector3(0,1,0),identity=new THREE.Quaternion();
 const temp=new THREE.Vector3(), rotation=new THREE.Quaternion(), parentQ=new THREE.Quaternion();
 function setWorldRotation(bone,q) {
   bone.parent.getWorldQuaternion(parentQ);
@@ -55,7 +55,11 @@ export function createFishingRig(character) {
     return {goal:leg[2].getWorldPosition(new THREE.Vector3()).addScaledVector(forward,-sign*.038).addScaledVector(side,.018*sign),
       rotation:leg[2].getWorldQuaternion(new THREE.Quaternion())};
   });
-  const saved=[hips,spine,chest,neck,...arms.flat(),...legs.flat()].map(b=>({b,q:b.quaternion.clone(),p:b.position.clone()}));
+  const pivot=bone('R_ToeBase').getWorldPosition(new THREE.Vector3())
+    .sub(legs[0][2].getWorldPosition(new THREE.Vector3())).add(feet[0].goal);
+  const leftRest=arms[1][2].getWorldQuaternion(new THREE.Quaternion());
+  const hems=['L','R'].flatMap(s=>['Side','Back','Front'].map(n=>model.getObjectByName('J_Sec_'+s+'_Skirt'+n+'0'))).filter(Boolean);
+  const saved=[hips,spine,chest,neck,...arms.flat(),...legs.flat(),...hems].map(b=>({b,q:b.quaternion.clone(),p:b.position.clone()}));
   // Handle passes through the inside of the curled first knuckles, in hand-local metres.
   const palmOffsets=arms.map((arm,i)=>{
     const finger=bone((i===0?'R':'L')+'_Middle1');
@@ -71,6 +75,7 @@ export function createFishingRig(character) {
     const rest=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),sign*(n===1?.62:n===2?.90:.65));
     b.quaternion.slerp(rest,.72);
   }
+  const leftFingers=fist.filter(entry=>entry.sign===1).map(({b})=>({bone:b,closed:b.quaternion.clone()}));
   const grip=new THREE.Vector3(),axis=new THREE.Vector3(),reelHub=new THREE.Vector3(),knob=new THREE.Vector3();
   function pose(p) {
     for(const {b,q,p:position} of saved){b.quaternion.copy(q);b.position.copy(position);}
@@ -83,10 +88,18 @@ export function createFishingRig(character) {
       rotateWorld(joint,side,-p.lean*lean);
       rotateWorld(joint,UP,p.turn*turn);
     }
-    legs.forEach((leg,i)=>solveLimb(leg,feet[i].goal,point(.90,.57,i===0?.18:-.18),feet[i].rotation));
+    if(p.gaze) rotateWorld(neck,UP,p.gaze);
+    if(p.cloth) for(const hem of hems) rotateWorld(hem,side,p.cloth*.58);
+    legs.forEach((leg,i)=>{
+      const foot=feet[i], heel=i===0?p.heel:0;
+      if(!heel){solveLimb(leg,foot.goal,point(.90,.57,i===0?.18:-.18),foot.rotation);return;}
+      const roll=new THREE.Quaternion().setFromAxisAngle(side,-heel);
+      const ankle=foot.goal.clone().sub(pivot).applyQuaternion(roll).add(pivot);
+      solveLimb(leg,ankle,point(.90,.57,.18),roll.multiply(foot.rotation));
+    });
 
     // Roll the rod across the right palm. The left hand circles its own reel axle.
-    const azimuth=.10+p.turn*.31;
+    const azimuth=.10+p.turn*.31+p.sweep;
     const heading=forward.clone().multiplyScalar(Math.cos(azimuth)).addScaledVector(side,Math.sin(azimuth));
     axis.copy(heading).multiplyScalar(Math.cos(p.pitch)).addScaledVector(UP,Math.sin(p.pitch)).normalize();
     const cross=new THREE.Vector3().crossVectors(heading,UP).normalize();
@@ -96,7 +109,7 @@ export function createFishingRig(character) {
     const rightQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(handX,handY,handZ));
     const handle=point(p.reach,p.height,p.side);
     const wrist=(position,offset,q)=>position.clone().sub(offset.clone().multiplyScalar(character.size).applyQuaternion(q));
-    solveLimb(arms[0],wrist(handle,palmOffsets[0],rightQ),point(-.24,1.00,.64),rightQ);
+    solveLimb(arms[0],wrist(handle,palmOffsets[0],rightQ),point(-.24+p.lead,.99+Math.max(0,p.lead)*.56,.64),rightQ);
     grip.copy(arms[0][2].localToWorld(palmOffsets[0].clone()));
     // Read shaft direction back from the posed wrist, including any IK reach limit.
     axis.set(0,0,-1).applyQuaternion(arms[0][2].getWorldQuaternion(rotation)).normalize();
@@ -104,8 +117,16 @@ export function createFishingRig(character) {
     const leftTarget=reelHub.clone().addScaledVector(cross,-.075).addScaledVector(axis,.045*Math.cos(p.crank)).addScaledVector(radial,.045*Math.sin(p.crank));
     const leftX=handX.clone().negate(), leftY=new THREE.Vector3().crossVectors(handZ,leftX).normalize();
     const leftQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(leftX,leftY,handZ));
+    // The crank stays on the reel while her left hand balances the turn.
+    knob.copy(leftTarget);
+    if(p.open>0) {
+      const free=point(-.12+.10*p.sweep-.22*p.lead,.93+.038*p.sweep,-.28-.10*p.lead);
+      leftTarget.lerp(free,p.open);
+      leftQ.slerp(leftRest,p.open);
+    }
+    for(const {bone,closed} of leftFingers) bone.quaternion.copy(closed).slerp(identity,p.open*.79);
     solveLimb(arms[1],wrist(leftTarget,palmOffsets[1],leftQ),point(-.19,.91,-.59),leftQ);
-    knob.copy(arms[1][2].localToWorld(palmOffsets[1].clone()));
+    if(p.open===0) knob.copy(arms[1][2].localToWorld(palmOffsets[1].clone()));
     object.updateMatrixWorld(true);
     return {grip,axis,reelHub,knob};
   }
