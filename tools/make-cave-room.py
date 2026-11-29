@@ -66,11 +66,22 @@
 #                                         light fades to the same dim (MOUTH_LIGHT) and the floor to bare rock there. So
 #                                         two rooms baked apart meet point for point, with nothing to tell where. Lead
 #                                         a tunnel of about the mouth's own size up to it; no water, no laid stone, no
-#                                         lamp within a few metres of it
+#                                         lamp within a few metres of it. Two rooms that meet may LOOK OTHERWISE (their
+#                                         "look": since 30 Nov 2026, the blue moon fountain hall off the green temple's
+#                                         court): the room beyond's look goes with the mouth (NAME.json's mouths: "look"),
+#                                         and cave-ground.js eases each room's rock and fog into the other's over the 6 m
+#                                         before the plane, half and half on it: give the throat that much tunnel each side
 #   "air": [ ... ]                       taken out of the rock, in order:
 #     { "hall":   { "at": [x, z], "r": [rx, rz], "turn": 0, "floor": y, "roof": y, "walls": h } }    a round or long hall under a dome
 #     { "tunnel": { "path": [[x, y, z], ...], "wide": w, "high": h } }                     a passage along a line, its floor through the points
 #     { "shaft":  { "at": [x, z], "r": r, "floor": y, "roof": y } }                        a round well
+#                                         "wander": 0.3 (how much of the rock's wander its walls and its top take: an opening
+#                                         cut in a roof, smooth; left out: all of it, as any rock). "sky": true: OPEN TO THE
+#                                         SKY (since 30 Nov 2026, the moon fountain hall): cave-sky.js draws a night sky in
+#                                         it, a disc just under the rock that closes it at the room's top, as wide as it is
+#                                         there (NAME.json's "openings"), lit as the room's first sky. Run it from inside a
+#                                         hall's dome up to within 2 m of the room's bounds: the hole in the roof the
+#                                         hall's moonlight comes through (lay that sky's "from" and its "shafts" so)
 #     { "picture": { "plan": "NAME-plan.png", "at": [x, z], "size": [w, d], "floor": y | "file.png", "roof": y | "file.png",
 #                    "low": y, "high": y } }                                               DRAWN BY HAND: the plan's white is air (its
 #                                         left edge at x, its top at z, w by d metres); a floor or a roof that is a picture is
@@ -84,7 +95,21 @@
 #                                         slopes, real steps of that rise are laid on it (level where it is level: a landing);
 #                                         she walks the slope under them (her feet within half a rise of a step's top)
 #     { "pillar": { "at": [x, z], "r": r, "from": y, "to": y, "built": true } }
+#                                         "inner": r2: A RING, hollow inside r2 (since 30 Nov 2026, the moon fountain: a
+#                                         basin's rim, a kerb, a round step: rings side by side, each a step higher, are a
+#                                         round flight; the ground or what is laid inside a ring is its floor)
 #     { "block":  { "box": [x0, y0, z0, x1, y1, z1], "built": true } }
+#     { "round":  { "at": [x, z], "from": y, "rings": [[r, top, inner], ...], "built": true, "seed": n } }
+#                                         A ROUND FLIGHT, A KERB, A BASIN (since 30 Nov 2026, the moon fountain): rings round
+#                                         one middle, each from "from" up to its "top", between "inner" (0 or left out: a
+#                                         disc) and r; together one piece. Rings side by side, each a step higher, are a
+#                                         round flight of steps; a disc with a ring on its rim is a basin. LAID CRISP, as a
+#                                         way's steps are (round_faces: real treads and risers, each ring its own worn
+#                                         stone; a riser with nothing beside it runs down to "from": sink that under the
+#                                         floor round it): steps under the room's cells (0.3 m) stay steps, not a lumpy
+#                                         slope. In the field it stands as drawn (she walks up and down it); the room's
+#                                         own mesh round it is taken out (0.3 m), so keep other laid stone off it (a stand
+#                                         on its step: a small round of its own)
 #     { "arcade": { "box": [x0, y0, z0, x1, y1, z1], "along": "x" | "z", "bays": [ ... ], "every": { ... }, "built": true } }
 #                                         A WALL WITH ARCHED OPENINGS (since 29 Nov 2026, the guardians' gate): the box is
 #                                         the wall, running "along" x or z; each bay is an opening through it:
@@ -180,6 +205,8 @@
 #                                         shore, into water deeper than its bed (stopped at the shore, the round end of its
 #                                         bed stays a sill only a few cm under the water there). A stream ending at a mouth is
 #                                         handed on with it (the next room's begins there)
+#                                         "foot": 0.3: the foam where its falls land spreads only that share as far round
+#                                         (left out: 1; many falls side by side, a fountain's curtain: each foot's foam small)
 #                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
 #                                         unless it is a bridge (its underside over the water); a painted way fords it
 #     WORN BY ITS WATER (since 29 Nov 2026, the guardians' gate; the user, of its round pool and its ruled stream: "แอ่งน้ำ
@@ -215,6 +242,8 @@
 #   "lights": [ { "lamp": { "at": [x, y, z], "colour": "blue" | "warm" | "teal" | "white" | [r, g, b], "reach": 8, "power": 1 } } ]
 #               a lamp may say "fire": size (m): A FIRE burns there (cave-fire.js draws its flame, at the lamp's own spot:
 #               set it a little over what it burns on, a block for a stand; its light is the lamp's, baked)
+#               "orb": false: no soft light is drawn where it hangs (cave-room.js), only its light on the rock: light that
+#               comes off something else (the glow of a fountain's water, a seal's)
 #               { "sky":  { "from": [dx, dy, dz], "colour": ..., "power": 1, "reach": 16, "shade": 1 } }  THE LIGHT OF A SKY
 #                                         the cave does not have: it falls everywhere from one side (from: the way to it),
 #                                         shadowed only by what stands within `reach` metres toward it (a stone, a hill's far
@@ -402,6 +431,8 @@ for m in MOUTHS:
             raise SystemExit(f"the mouth \"{m['name']}\" opens to {m['to']}, whose description has no mouth back to {NAME} at the same spot, of the same width and height, facing the other way")
         if float(O.get('cell', 0.4)) != CELL:
             raise SystemExit(f"the mouth \"{m['name']}\" opens to {m['to']}, whose cells are {O.get('cell', 0.4)} m and not {CELL}: two rooms that meet have the same")
+        if O.get('look', {}) != D.get('look', {}):        # (it looks otherwise: cave-ground.js eases each room's look into the other's at the mouth)
+            m['look'] = O.get('look', {})
     else:
         log(f"  (the mouth \"{m['name']}\" opens to {m['to']}, which is not described yet: nothing to hold it against)")
     m['open'] = True; m['axis'] = ax; m['sign'] = sg
@@ -598,6 +629,9 @@ def tunnel_sd(s):
 
 def shaft_sd(s):
     cx, cz = s['at']; d = np.hypot(GX - cx, GZ - cz)
+    if 'wander' in s:                                 # (how much of the rock's wander its walls and its top take: an opening cut in a roof, smooth)
+        k = float(s['wander'])
+        return np.maximum(np.maximum(d - s['r'] + WOB * k, s['floor'] + ground(s, s['r'] - d) - GY), GY - s['roof'] + WOB2 * k)
     return np.maximum(np.maximum(d - s['r'] + WOB, s['floor'] + ground(s, s['r'] - d) - GY), GY - s['roof'] + WOB2)
 
 
@@ -1143,6 +1177,7 @@ for piece in D.get('waterways', []):
 
 UNDER = 0.1                   # m: under its steps a slope's own stone lies this much lower (the steps cover it)
 STEPPED = []                  # the ways with steps: (path, wide, rise)
+ROUNDS = []                   # the round flights, kerbs and basins ("round"): laid crisp, as a way's steps are
 LAID = []                     # the pieces of laid stone ("built"): (kind, its description)
 SHUT = []                     # the pieces that are walls to her ("wall": true; and what is carved finer: a statue)
 
@@ -1337,9 +1372,20 @@ def stone_sd(kind, s, X, Y, Z):
         return out
     if kind == 'pillar':
         cx, cz = s['at']
-        return np.maximum(np.maximum(np.hypot(X - cx, Z - cz) - s['r'], s['from'] - Y), Y - s['to'])
+        out = np.maximum(np.maximum(np.hypot(X - cx, Z - cz) - s['r'], s['from'] - Y), Y - s['to'])
+        if s.get('inner'):                            # (a ring: a basin's rim, a kerb, a round step)
+            out = np.maximum(out, s['inner'] - np.hypot(X - cx, Z - cz))
+        return out
     if kind == 'rib':
         return rib_sd(s, X, Y, Z)
+    if kind == 'round':                               # (a round flight, a kerb, a basin: rings round one middle, one piece)
+        cx, cz = s['at']; d = np.hypot(X - cx, Z - cz); out = None
+        for q in s['rings']:
+            ring = np.maximum(np.maximum(d - q[0], s['from'] - Y), Y - q[1])
+            if len(q) > 2 and q[2] > 0:
+                ring = np.maximum(ring, q[2] - d)
+            out = ring if out is None else np.minimum(out, ring)
+        return out
     if kind == 'block':
         bx0, by0, bz0, bx1, by1, bz1 = s['box']
         return np.maximum(np.maximum(np.abs(X - (bx0 + bx1) / 2) - (bx1 - bx0) / 2, np.abs(Y - (by0 + by1) / 2) - (by1 - by0) / 2), np.abs(Z - (bz0 + bz1) / 2) - (bz1 - bz0) / 2)
@@ -1403,6 +1449,8 @@ for piece in D.get('stone', []):
     F = np.maximum(F, -sd)                           # the stone itself
     if s.get('built'):
         LAID.append((kind, s))
+    if kind == 'round':
+        ROUNDS.append(s)
     if s.get('wall') and kind != 'way':
         SHUT.append((kind, s))
 # round an open mouth the rock is the underground's own (the same from whichever room it is baked): a straight throat of
@@ -1443,7 +1491,7 @@ for piece in D.get('lights', []):
         raise SystemExit(f'no such light: {kind}')
     col = s.get('colour', 'blue')
     LAMPS.append({'at': [float(v) for v in s['at']], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 8)), 'power': float(s.get('power', 1)),
-                  **({'fire': float(s['fire'])} if s.get('fire') else {})})
+                  **({'fire': float(s['fire'])} if s.get('fire') else {}), **({'orb': False} if s.get('orb') is False else {})})
 
 
 def lamp_light(P, Nn=None):
@@ -1546,6 +1594,15 @@ if FINE:
     faces = faces[keep]
     used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
     verts, normals, faces = verts[used], normals[used], renum[faces]
+if ROUNDS:
+    # (round a round flight the room's own mesh, its edges and corners a cell wide, is taken out: the flight's own faces,
+    # laid crisp below, stand there; its risers run down to its "from", under the floor round it, so no gap shows)
+    mid = verts[faces].mean(1); near = np.full(len(faces), 9.0, np.float32)
+    for s_ in ROUNDS:
+        near = np.minimum(near, stone_sd('round', s_, mid[:, 0], mid[:, 1], mid[:, 2]))
+    faces = faces[near > 0.3]
+    used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
+    verts, normals, faces = verts[used], normals[used], renum[faces]
 if OPEN:
     # at an open mouth the mesh ends on the plane (a cell's triangles never cross it: the plane is one of the lattice's);
     # the next room's begins there, on the very same points
@@ -1610,6 +1667,53 @@ def way_steps(path, wide, rise):
     return V, Nn, T, A, Tn
 
 
+def round_faces(s):
+    # a round piece's faces, laid crisp as a way's steps are: its profile (how high its top is at every distance from its
+    # middle: the highest of its rings there) revolved round its middle; every level stretch of it a tread (a flat ring, or
+    # a disc in the middle), every rise between two a riser (an upright band, down to its "from" where nothing is beside
+    # it) -> points, normals, triangles, along (on a tread 0 where a riser goes up from it, 1 at an edge it drops from; on a
+    # riser 1 at its top, 0 at its foot), tone (each tread and the riser up to it a stone of its own)
+    cx, cz = s['at']; lo = float(s['from']); R = [(float(q[0]), float(q[1]), float(q[2]) if len(q) > 2 else 0.0) for q in s['rings']]
+    top = lambda r: max([q[1] for q in R if q[2] <= r <= q[0]], default=lo)
+    brk = sorted({0.0} | {q[0] for q in R} | {q[2] for q in R})
+    seg = max(48, int(math.ceil(2 * math.pi * max(q[0] for q in R) / 0.45)))
+    an = np.linspace(0.0, 2 * math.pi, seg + 1); co, si = np.cos(an), np.sin(an)
+    V, Nn, T, A, Tn = [], [], [], [], []
+    rnd = np.random.default_rng(SEED + 37 + int(s.get('seed', 0)))
+
+    def band(p0, p1, n, a0, a1, tone):
+        i = len(V)
+        for k in range(seg + 1):
+            for (r, y), a in ((p0, a0), (p1, a1)):
+                V.append([cx + r * co[k], y, cz + r * si[k]]); Nn.append([n[0] * co[k], n[1], n[0] * si[k]]); A.append(a); Tn.append(tone)
+        for k in range(seg):
+            q = i + 2 * k
+            T.extend([[q, q + 1, q + 3], [q, q + 3, q + 2]])
+
+    tones = {}
+    for a, b in zip(brk[:-1], brk[1:]):                                  # the treads
+        t = top((a + b) / 2)
+        if t <= lo + 1e-6 or b - a < 1e-6:
+            continue
+        tones[(a, b)] = float(0.5 + 0.22 * (rnd.random() - 0.5))
+        inner, outer = top(a - 1e-4) if a > 0 else t, top(b + 1e-4)
+        band((a, t + 0.02), (b, t + 0.02), (0.0, 1.0), 0.0 if inner > t else 1.0, 0.0 if outer > t else 1.0, tones[(a, b)])
+    for r in brk:                                                        # the risers
+        if r <= 0:
+            continue
+        tl, tr = top(r - 1e-4), top(r + 1e-4)
+        if abs(tl - tr) < 1e-6:
+            continue
+        hi_, lo_ = max(tl, tr), min(tl, tr)
+        side = [k for k in tones if (k[1] == r if tl > tr else k[0] == r)]
+        band((r, hi_ + 0.02), (r, lo_ + 0.02 if lo_ > lo else lo), (1.0 if tl > tr else -1.0, 0.0), 1.0, 0.0, tones[side[0]] if side else 0.5)
+    V = np.array(V, np.float32); Nn = np.array(Nn, np.float32); T = np.array(T, np.int64)
+    fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    T = np.where(((fn * Nn[T[:, 0]]).sum(1) < 0)[:, None], T[:, ::-1], T)      # (each face wound to face its way out)
+    T = T[np.linalg.norm(fn, axis=1) > 1e-9]                            # (none of no size: a disc's middle)
+    return V, Nn, T, np.array(A, np.float32), np.array(Tn, np.float32)
+
+
 step_along = np.zeros(len(verts), np.float32); step_is = np.zeros(len(verts), np.float32); tone = np.full(len(verts), 0.5, np.float32)
 nsteps = 0
 rock_faces = faces                                   # (the rock's own, before the steps' faces: what SMOOTH eases the light over)
@@ -1622,6 +1726,12 @@ for path, wide, rise in STEPPED:
     step_along = np.concatenate([step_along, np.array(A, np.float32)]); step_is = np.concatenate([step_is, np.ones(len(V), np.float32)])
     tone = np.concatenate([tone, np.array(Tn, np.float32)])
     nsteps += len(V) // 16
+for s in ROUNDS:                                     # (a round piece's own faces, laid as steps are)
+    V, Nn, T, A, Tn = round_faces(s)
+    faces = np.concatenate([faces, T.astype(faces.dtype) + len(verts)])
+    verts = np.concatenate([verts, V]); normals = np.concatenate([normals, Nn])
+    step_along = np.concatenate([step_along, A]); step_is = np.concatenate([step_is, np.ones(len(V), np.float32)])
+    tone = np.concatenate([tone, Tn])
 
 
 # what is carved finer than the room's cells (FINE): each piece's own mesh, marching cubes of its own distance at its own
@@ -1797,6 +1907,7 @@ def slope_of(D):
 
 SHEETS = []                   # every water that meets at one height is one sheet: { W: its surface over the columns, flow }
 FALLS = []                    # (lip, foot, width, the way it was running)
+FEET = []                     # each fall's foam where it lands, how far round: a share of the usual (its stream's "foot": 1 left out)
 
 
 def lay(W, flow=None):
@@ -1859,7 +1970,7 @@ def stream_water(s):
     for a, b, d, f, own in way_parts(s['path'], X2, Z2):
         run = max(math.hypot(b[0] - a[0], b[2] - a[2]), 1e-6); ux, uz = (b[0] - a[0]) / run, (b[2] - a[2]) / run
         if falling(a, b):
-            FALLS.append((a, b, w, (ux, uz) if run > 0.25 or was is None else was))
+            FALLS.append((a, b, w, (ux, uz) if run > 0.25 or was is None else was)); FEET.append(float(s.get('foot', 1.0)))
             continue
         was = (ux, uz)
         on = own & (d < w / 2 + bank + 0.4)
@@ -1872,7 +1983,8 @@ def stream_water(s):
                 if m.get('open'):
                     raise SystemExit(f"a stream ends at the open mouth \"{m['name']}\": water is not yet joined through an open mouth (end it in a pool short of the mouth)")
                 m['stream'] = {'level': end[1], 'wide': w}
-    lay(W, flow)
+    if not np.isnan(W).all():                         # (a stream that is all fall, a basin brimming over its rim: no water of its own to lay)
+        lay(W, flow)
 
 
 WATERWAYS = {'pool': pool_water, 'stream': stream_water}
@@ -1940,8 +2052,8 @@ for lip, foot, w, (ux, uz) in FALLS:
         WI[q][3] = fell                                   # (the whole fall's length, at every point of it)
 parts['falls'] = [n0 * 3, (len(WT) - n0) * 3]
 n1 = len(WT)
-for lip, foot, w, (ux, uz) in FALLS:
-    base = len(WV); R = max(0.9, w * 1.25); m = 18
+for (lip, foot, w, (ux, uz)), k_ in zip(FALLS, FEET):
+    base = len(WV); R = max(0.9, w * 1.25) * k_; m = 18
     WV.append([foot[0], foot[1] + 0.025, foot[2]]); WI.append([1.0, foot[0], foot[2], R]); WUV.append([0.0, 0.0])
     for k in range(m + 1):
         an = 2 * math.pi * k / m
@@ -2378,6 +2490,35 @@ if D.get('shafts'):
     log(f"shafts: {len(SHAFTS['beams'])} of light, down the sky's way")
 
 
+# THE SKY OVER A SHAFT (a shaft that says "sky": true; since 30 Nov 2026, the moon fountain hall: the user's reference, a hall
+# open to a cloudy night sky): what cave-sky.js draws there, a disc of sky just under the rock that closes the shaft at the
+# room's top, as wide as the shaft is at that height (both found in the field as it is now: its walls and its top wander),
+# coloured by the room's first sky
+OPENINGS = []
+for piece in D['air']:
+    (kind, s), = piece.items()
+    if kind != 'shaft' or not s.get('sky'):
+        continue
+    cx, cz = s['at']; ic, jc = int(round((cx - X0) / CELL)), int(round((cz - Z0) / CELL)); R = int(math.ceil((s['r'] + 6) / CELL))
+    ia, ib, ja, jb = max(0, ic - R), min(NX, ic + R + 1), max(0, jc - R), min(NZ, jc + R + 1)
+    gx, gz = np.meshgrid(X0 + np.arange(ia, ib) * CELL, Z0 + np.arange(ja, jb) * CELL, indexing='ij')
+    mid = np.hypot(gx - cx, gz - cz) < s['r'] * 0.6                  # (its middle: the shaft itself)
+    air = F[ia:ib, :, ja:jb] < 0                                     # (x, y, z)
+    lo = int(round((s['floor'] - Y0) / CELL))
+    top = np.where(air[:, lo:, :].any(1), air.shape[1] - 1 - np.argmax(air[:, ::-1, :], 1), -1)     # (each column's highest air)
+    if not (top[mid] > lo).all():
+        raise SystemExit(f"the shaft at {s['at']} says \"sky\", but its middle is not air up to a top of its own")
+    l = int(top[mid].min()) - 1                                      # (the layer just under its lowest top)
+    lab, _ = ndi.label(air[:, l, :])
+    own = lab == lab[ic - ia, jc - ja]
+    if not own[ic - ia, jc - ja]:
+        raise SystemExit(f"the shaft at {s['at']} says \"sky\", but there is no air in its middle under its top")
+    r = float(np.hypot(gx - cx, gz - cz)[own].max()) + 0.6
+    OPENINGS.append({'at': [float(cx), round(float(Y0 + l * CELL), 2), float(cz)], 'r': round(r, 2), 'colour': (SKIES[0]['colour'] if SKIES else [0.75, 0.85, 1.0]),
+                     'from': (SKIES[0]['from'] if SKIES else [0.0, 1.0, 0.0])})
+    log(f"  the sky over the shaft at {s['at']}: a disc of {r:.1f} m round at {Y0 + l * CELL:.1f}")
+
+
 out = {
     'kit': 1, 'name': NAME, 'title': D.get('title', NAME), 'about': D.get('about', '') + ' (made by tools/make-cave-room.py from tools/cave-rooms/' + NAME + '.json; read by cave-room.js)',
     'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {}), **({'flowers': bloom} if bloom else {})},
@@ -2387,7 +2528,7 @@ out = {
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
-    **({'shafts': SHAFTS} if SHAFTS else {}),
+    **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)

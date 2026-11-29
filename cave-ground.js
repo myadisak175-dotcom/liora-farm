@@ -12,6 +12,10 @@
                 kind of ground its own tint by the kind's name: "moss": [r, g, b])
        haze     the mist in the rock's clefts (cave-haze.js; null: none): the rock is drawn seen through it
        overgrown  the room's json "overgrown" ({ colour }; left out: none): moss on its laid stone, where the bake says
+       mouths   the room's json "mouths" (left out: none). Where one is open to a room that LOOKS OTHERWISE (the bake hands
+                that room's "look" with it; since 30 Nov 2026, the blue moon fountain hall off the green temple's court),
+                this room's rock, floor, laid stone, rim and fog are eased into that room's over EASE m before the mouth's
+                plane, half and half on it: each room drawn so, the two meet with nothing to tell where
      new THREE.Mesh(geometry, ground.material)
        geometry: position, normal, aLight (rgb: the light baked on it; a: a step's or a carved thing's own tone, 0.5 none;
                  on other laid stone of an overgrown room: how much moss, from 0.5, none, to 1),
@@ -84,6 +88,7 @@ export const GROUND_LOOK = {
 // "Texture อิฐอะ อยู่บนสิ่งปลูกสร้างคือสวย พออยู่บนทางเดินไม่สวย"; "เราชอบเรียบๆ ไม่ชอบลายเยอะ แค่สิ่งก่อสร้างก็ตาลายแล้ว")
 export const WALK = { picture: 'cave-walk-paint.webp', tile: 4.0, norm: 0.4004 };
 const NONE = -32768;
+const EASE = 6.0;             // m before a mouth over which a room's look is eased into the next room's (half and half on its plane)
 
 const loadTex = (url) => new Promise((res) => {
   new THREE.TextureLoader().load(url, (t) => {
@@ -106,7 +111,7 @@ export const READ = {
   // the paint there
   paint: (kinds, at) => `vec4 pc = texture2D(uFloorP, ${at});${kinds.some((k) => k.at > 2) ? ` vec4 pd = texture2D(uFloorP2, ${at});` : ''}`,
   // the damp stone under everything, and what it does to an edge
-  stone: (read = plain) => `${read('uCliff', 'xz * uCliffTile.x * 1.9 + 0.11')}.rgb * uFloorTint * (0.6 + 0.8 * ${read('uCliff', 'xz * uCliffTile.x * 7.0 + 0.71')}.r)`,
+  stone: (read = plain, tint = 'uFloorTint') => `${read('uCliff', 'xz * uCliffTile.x * 1.9 + 0.11')}.rgb * ${tint} * (0.6 + 0.8 * ${read('uCliff', 'xz * uCliffTile.x * 7.0 + 0.71')}.r)`,
   rag: '(dot(stone, LUM) - 0.3) * 1.8',
   // how much of a kind shows at the spot (0: none of it; 1: all)
   shows: (k) => `smoothstep(0.32, 0.62, ${AT[k.at]} + rag * ${num(k.ragged)})`,
@@ -232,9 +237,18 @@ void main() {
 
 // the fragment shader for a room's kinds of ground: each laid over the ones before it, where its byte of the paint says
 // (READ.layers: melting into one another at a seam)
-const fragmentFor = (kinds, haze, grown) => {
+const fragmentFor = (kinds, haze, grown, mouths = 0) => {
+  const ease = Array.from({ length: mouths }, (_, i) => `
+  {                                                // a mouth to a room that looks otherwise: this room's look eased into that one's, half and half on its plane
+    float mIn = max(uM${i}A.z * (uM${i}A.y - mix(vW.z, vW.x, uM${i}A.x)), 0.0);
+    float mK = 0.5 * (1.0 - smoothstep(0.0, uM${i}A.w, mIn)) * (1.0 - smoothstep(uM${i}B.y, uM${i}B.y + 3.0, abs(mix(vW.x, vW.z, uM${i}A.x) - uM${i}B.x)))
+             * (1.0 - smoothstep(0.0, 3.0, max(uM${i}B.z - vW.y, vW.y - uM${i}B.w)));
+    kRock = mix(kRock, uM${i}Rock, mK); kFloor = mix(kFloor, uM${i}Floor, mK); kBuilt = mix(kBuilt, uM${i}Built, mK);
+    kFog = mix(kFog, uM${i}Fog, mK); kRim = mix(kRim, uM${i}Rim, mK); kFogD = mix(kFogD, uM${i}FogD, mK);
+  }`).join('');
   return /* glsl */`
-uniform sampler2D uBlocks, uSlabs, uWalk;${grown ? `
+uniform sampler2D uBlocks, uSlabs, uWalk;${mouths ? `
+${Array.from({ length: mouths }, (_, i) => `uniform vec4 uM${i}A, uM${i}B; uniform vec3 uM${i}Rock, uM${i}Floor, uM${i}Built, uM${i}Fog, uM${i}Rim; uniform float uM${i}FogD;`).join('\n')}` : ''}${grown ? `
 uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
 uniform vec3 uGrowTint;` : ''}
 uniform sampler2D uFloorH;                  // the sheets side by side: their floors' heights (m)
@@ -248,6 +262,8 @@ varying vec3 vW, vN, vL;
 varying vec4 vI;
 varying float vD, vTone;${haze ? HAZE_FS : ''}
 void main() {
+  vec3 kRock = uTint, kFloor = uFloorTint, kBuilt = uBuilt, kFog = uFogCol, kRim = uRim;      // (the room's look: eased at a mouth, below)
+  float kFogD = uFogD;${ease}
   vec3 n = normalize(vN);
   vec2 pw = pow(abs(n.xz), vec2(4.0)); pw /= max(pw.x + pw.y, 1e-4);
   vec2 ua = vec2(vW.z, vW.y), ub = vec2(vW.x, vW.y);
@@ -272,11 +288,11 @@ void main() {
       }
     }
     vec3 roof = texture2D(uCliff, vW.xz * uCliffTile.x * 1.4 + 0.37).rgb;
-    alb = mix(wall * uTint, roof * uTint * 0.9, down);
+    alb = mix(wall * kRock, roof * kRock * 0.9, down);
     if (up > 0.002) {
       // underfoot: damp stone, and over it what the bake's paint says lies there, each kind's edge ragged by the stone
       vec2 xz = vW.xz;
-      vec3 stone = ${READ.stone()};
+      vec3 stone = ${READ.stone(plain, 'kFloor')};
       vec3 ground = stone;
       // the sheet whose floor is at this height: its paint
       float u = (xz.y - uMapBox.y) * uMapBox.z, v = (xz.x - uMapBox.x) * uMapBox.w;
@@ -300,12 +316,12 @@ void main() {
     float grow = 0.0;                              // (how much moss the bake says is on it)
     if (vI.a > 0.75) {
       float worn = texture2D(uCliff, vW.xz * 0.23 + vW.y * 0.37).r, fine = texture2D(uCliff, vW.xz * 0.9 + vW.y * 0.61).g;
-      laid = uBuilt * (0.42 + 0.5 * worn + 0.4 * fine) * vTone * (0.5 + 0.5 * smoothstep(0.0, 0.32, vI.b)) + 0.07 * smoothstep(0.88, 1.0, vI.b);
+      laid = kBuilt * (0.42 + 0.5 * worn + 0.4 * fine) * vTone * (0.5 + 0.5 * smoothstep(0.0, 0.32, vI.b)) + 0.07 * smoothstep(0.88, 1.0, vI.b);
     } else if (vI.a > 0.25) {
       // worn stone with no joints: the rock's own painted picture, large and fine, from the sides and from above
       float worn = mix(texture2D(uCliff, ua * 0.19 + 0.13).r * pw.x + texture2D(uCliff, ub * 0.19 + 0.13).r * pw.y, texture2D(uCliff, vW.xz * 0.19 + 0.13).r, up);
       float fine = mix(texture2D(uCliff, ua * 0.83 + 0.61).g * pw.x + texture2D(uCliff, ub * 0.83 + 0.61).g * pw.y, texture2D(uCliff, vW.xz * 0.83 + 0.61).g, up);
-      laid = uBuilt * (0.15 + 0.46 * worn + 0.37 * fine) * vTone * (1.0 - 0.2 * down);
+      laid = kBuilt * (0.15 + 0.46 * worn + 0.37 * fine) * vTone * (1.0 - 0.2 * down);
       grow = vI.b;
     } else {
       float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;
@@ -314,7 +330,7 @@ void main() {
       // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
       // the side, as a face is, its one height was one row of the blocks' picture: a joint's row, and the whole strip black)
       float under = smoothstep(-0.9, -0.985, n.y);
-      laid = uBuilt * mix(vec3(mix(blocks, blocks * 0.8, down)), mix(walk, vec3(slabs * (1.0 - 0.2 * under)), under / max(up + under, 1e-4)), max(up, under));
+      laid = kBuilt * mix(vec3(mix(blocks, blocks * 0.8, down)), mix(walk, vec3(slabs * (1.0 - 0.2 * under)), under / max(up + under, 1e-4)), max(up, under));
       grow = max((vTone - 0.75) * 4.0 - 1.0, 0.0);
     }${grown ? `
     if (grow > 0.02) {
@@ -333,15 +349,16 @@ void main() {
   L += uSprCol * s * clamp(dot(n, d / max(dist, 1e-3)) * 0.65 + 0.35, 0.0, 1.0);
   vec3 col = alb * L;
   vec3 vdir = normalize(cameraPosition - vW);
-  col += uRim * pow(1.0 - max(dot(n, vdir), 0.0), 3.0) * (0.35 + 0.65 * vI.g) * (1.0 - 0.85 * up);
-  col = mix(col, uFogCol, clamp(1.0 - exp(-vD * uFogD), 0.0, 0.88));${haze ? `
+  col += kRim * pow(1.0 - max(dot(n, vdir), 0.0), 3.0) * (0.35 + 0.65 * vI.g) * (1.0 - 0.85 * up);
+  col = mix(col, kFog, clamp(1.0 - exp(-vD * kFogD), 0.0, 0.88));${haze ? `
   col = hazeOver(col, vW, L);` : ''}
   gl_FragColor = vec4(col, 1.0);
 }`;
 };
 
-export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null, overgrown = null } = {}) {
+export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null, overgrown = null, mouths = null } = {}) {
   look = { ...GROUND_LOOK, ...(look || {}) };
+  const other = (mouths || []).filter((m) => m.open && m.look);       // (the mouths to rooms that look otherwise)
   const kinds = floor.kinds || [];
   // every picture once, though two kinds (or a kind and the laid stone) may share one
   const pictures = new Map();
@@ -379,7 +396,16 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     ...(haze ? haze.uniforms : {}),                      // (the mist's own: shared, moved by haze.update)
     ...(moss ? { uMoss: { value: moss }, uGrowTint: { value: v3(overgrown.colour || look.moss || [0.8, 1, 0.8]) } } : {}),
   };
-  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss), uniforms, defines: { SHEETS: K } });
+  // a mouth to a room that looks otherwise: where it is (across which axis, its plane, which side is this room's, how far
+  // in its look is eased: EASE m), how wide and high round it, and that room's look
+  other.forEach((m, i) => {
+    const o = { ...GROUND_LOOK, ...m.look }, ax = m.axis === 0 ? 0 : 2, h = m.high || 3.2;
+    uniforms['uM' + i + 'A'] = { value: new THREE.Vector4(ax === 0 ? 1 : 0, m.at[ax], m.sign, EASE) };
+    uniforms['uM' + i + 'B'] = { value: new THREE.Vector4(m.at[ax === 0 ? 2 : 0], (m.wide || 3.2) / 2 + 1.5, m.at[1] - 1.5, m.at[1] + h + 2) };
+    uniforms['uM' + i + 'Rock'] = { value: v3(o.rock) }; uniforms['uM' + i + 'Floor'] = { value: v3(o.floor) }; uniforms['uM' + i + 'Built'] = { value: v3(o.built) };
+    uniforms['uM' + i + 'Fog'] = { value: hex3(o.fog) }; uniforms['uM' + i + 'Rim'] = { value: hex3(o.rim) }; uniforms['uM' + i + 'FogD'] = { value: o.fogDensity };
+  });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss, other.length), uniforms, defines: { SHEETS: K } });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   return {
     material, uniforms, fogColor: fogCol, sheets: K, kinds: kinds.map((k) => k.name),
