@@ -18,8 +18,10 @@
   of the room's places (at its own height: a room has floors over one another).
   ROOMS JOINED (since 29 Nov 2026): the room asked for is where she starts; the rooms beyond its open mouths come up
   while she plays and she walks through into them with no loading (cave-world.js puts them together: one level, her
-  camera through the mouth, one light on her). The title says which room she is in; the buttons list every room that is
-  up (the one she is in first; another room's places with a door). The test room's lower mouth opens to test2, a second
+  camera through the mouth, one light on her). The title says which room she is in; the buttons are the places of the
+  room she is in, and one door to each other room that is up (it puts her at that room's first place: since the great
+  rooms, the green hall and the guardians' gate, two rooms' places were more buttons than a phone's screen holds; a room's
+  other places are on its map once she is there). The test room's lower mouth opens to test2, a second
   small room (a hall of old stone, two pillars, a ledge, a dark pool).
   The test room (its first piece: ground, laid stone, light): a hall with the way in; a round well with a stair of laid
   stone winding a turn and a half down round it, over itself; a bridge across the well; a tunnel from the well's floor under
@@ -113,7 +115,7 @@
   "./fang-hall.js": "./fang-hall.js?v=3",
   "./fang-hall-sounds.js": "./fang-hall-sounds.js?v=2",
   "./boss-hall-sounds.js": "./boss-hall-sounds.js?v=8",
-  "./cave-level.js": "./cave-level.js?v=6",
+  "./cave-level.js": "./cave-level.js?v=7",
   "./cave-light.js": "./cave-light.js?v=3",
   "./west-fringe.js": "./west-fringe.js?v=7",
   "./west-fringe-water.js": "./west-fringe-water.js?v=1",
@@ -219,9 +221,10 @@
   "./curse-weather.js": "./curse-weather.js?v=3",
   "./drought.js": "./drought.js?v=3",
   "./dark-mist.js": "./dark-mist.js?v=2",
-  "./cave-room.js": "./cave-room.js?v=6",
-  "./cave-world.js": "./cave-world.js?v=1",
-  "./cave-ground.js": "./cave-ground.js?v=6",
+  "./cave-room.js": "./cave-room.js?v=7",
+  "./cave-world.js": "./cave-world.js?v=2",
+  "./cave-ground.js": "./cave-ground.js?v=7",
+  "./cave-fire.js": "./cave-fire.js?v=1",
   "./cave-water.js": "./cave-water.js?v=3",
   "./cave-grass.js": "./cave-grass.js?v=3",
   "./cave-flowers.js": "./cave-flowers.js?v=1",
@@ -352,12 +355,20 @@ const lampBtn = document.createElement('button'); lampBtn.type = 'button'; lampB
 lampBtn.onclick = () => { lampOn = !lampOn; lampBtn.classList.toggle('on', lampOn); };
 listPlaces = () => {
   bar.replaceChildren();
+  const doors = new Map();                                  // (another room that is up: one door to it, its first place)
   level.places.forEach((p) => {
+    if (p.room !== world.name) { if (!doors.has(p.room)) doors.set(p.room, p); return; }
     const b = document.createElement('button'); b.type = 'button';
-    b.textContent = `${p.room === world.name ? '📍' : '🚪'} ${p.name}`;
+    b.textContent = `📍 ${p.name}`;
     b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
     bar.append(b);
   });
+  for (const p of doors.values()) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = `🚪 ${p.title}`;
+    b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
+    bar.append(b);
+  }
   bar.append(lampBtn, fullBtn, turnBtn);
 };
 // ⛶ full screen, as the game's (index.html): the Fullscreen API where the browser has it (Android, iPad); an iPhone has none
@@ -462,7 +473,7 @@ function step(dt) {
 }
 let fixedCam = null;
 function draw() {
-  if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); }
+  if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); world.see(camera); }
   heroShadow.draw(renderer, player.position);                // (her picture from the sky, before the scene is drawn)
   renderer.render(scene, camera);
 }

@@ -1,7 +1,7 @@
 /* ==========================================================================
    cave-ground.js  —  the ground of a room of the caves' kit: its rock, its laid stone, and what lies on its floors
 
-     const ground = await createCaveGround({ floor, scale, sprite, look, haze })
+     const ground = await createCaveGround({ floor, scale, sprite, look, haze, overgrown })
        floor    the room's floor map (cave-level.js' header: spans; fl in cm) with what lies on it: `kinds` (the kinds of
                 ground this room has, as tools/make-cave-room.py baked them from its GROUNDS: name, picture, tile, tint,
                 grey, ragged, grows, mean, at), `paint` and, with more than three kinds, `paint2` (how much of each kind
@@ -11,10 +11,13 @@
        look     the room's own colours (GROUND_LOOK, below; a room's description may change any of them, and may give a
                 kind of ground its own tint by the kind's name: "moss": [r, g, b])
        haze     the mist in the rock's clefts (cave-haze.js; null: none): the rock is drawn seen through it
+       overgrown  the room's json "overgrown" ({ colour }; left out: none): moss on its laid stone, where the bake says
      new THREE.Mesh(geometry, ground.material)
-       geometry: position, normal, aLight (rgb: the light baked on it; a: a step's own tone, 0.5 none),
+       geometry: position, normal, aLight (rgb: the light baked on it; a: a step's or a carved thing's own tone, 0.5 none;
+                 on other laid stone of an overgrown room: how much moss, from 0.5, none, to 1),
                  aInfo (r: laid stone or rock: a ramp across the laid stone's edge, 0.5 at the edge itself; g: how open to
-                 the room, b: on a step, from its back, 0, to its edge, 1; a: 1 a step)
+                 the room, b: on a step, from its back, 0, to its edge, 1; on carved stone: how much moss; a: 1 a step,
+                 0.5 carved stone, 0 the rest)
      ground.reads     for whatever grows from the ground (cave-grass.js): see THE GROUND READ BY WHAT GROWS, below
 
    One job: one material for the whole rock of any kit room (tools/make-cave-room.py bakes the mesh), so a room brings no
@@ -31,6 +34,10 @@
                     rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge)
      steps          the bake's real steps (a way with "steps"): each its own worn stone, a little lighter or darker than
                     the next, dark at its back under the step above, a light line along its edge
+     carved stone   what the bake carved finer than the room's cells (a statue): worn stone with no joints
+     moss on it     an overgrown room (tools/make-cave-room.py's "overgrown"): the moss's own picture laid on the laid
+                    and carved stone where the bake says moss grows (on what faces up, hanging down the faces from
+                    their top edges), its edge ragged by the stone's own grain. A room without it: as it was
      the light      baked (the lamps with their shadows, the dark's own); the sprite's; a faint edge where the rock turns
                     away from the eye; the dark of the cave far off; the mist in a room's clefts (cave-haze.js), the
                     rock seen through it
@@ -196,12 +203,14 @@ void main() {
 }`;
 
 // the fragment shader for a room's kinds of ground: each laid over the ones before it, where its byte of the paint says
-const fragmentFor = (kinds, haze) => {
+const fragmentFor = (kinds, haze, grown) => {
   const lay = kinds.map((k, i) => `
         a = ${READ.shows(k)} * onFloor;      // ${k.name}
         if (a > 0.0) ground = mix(ground, ${READ.colour(k, i)}, a);`).join('');
   return /* glsl */`
-uniform sampler2D uBlocks, uSlabs;
+uniform sampler2D uBlocks, uSlabs;${grown ? `
+uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
+uniform vec3 uGrowTint;` : ''}
 uniform sampler2D uFloorH;                  // the sheets side by side: their floors' heights (m)
 ${READ.pars(kinds)}
 uniform vec2 uBuiltTile;                    // repeats a metre of the blocks, of the slabs
@@ -254,17 +263,34 @@ void main() {
       alb = mix(alb, ground, up);
     }
   }
-  // ---- laid stone: a step; or blocks on its faces, slabs underfoot
+  // ---- laid stone: a step; carved stone (a statue); or blocks on its faces, slabs underfoot
   if (built > 0.002) {
     vec3 laid;
-    if (vI.a > 0.5) {
+    float grow = 0.0;                              // (how much moss the bake says is on it)
+    if (vI.a > 0.75) {
       float worn = texture2D(uCliff, vW.xz * 0.23 + vW.y * 0.37).r, fine = texture2D(uCliff, vW.xz * 0.9 + vW.y * 0.61).g;
       laid = uBuilt * (0.42 + 0.5 * worn + 0.4 * fine) * vTone * (0.5 + 0.5 * smoothstep(0.0, 0.32, vI.b)) + 0.07 * smoothstep(0.88, 1.0, vI.b);
+    } else if (vI.a > 0.25) {
+      // worn stone with no joints: the rock's own painted picture, large and fine, from the sides and from above
+      float worn = mix(texture2D(uCliff, ua * 0.19 + 0.13).r * pw.x + texture2D(uCliff, ub * 0.19 + 0.13).r * pw.y, texture2D(uCliff, vW.xz * 0.19 + 0.13).r, up);
+      float fine = mix(texture2D(uCliff, ua * 0.83 + 0.61).g * pw.x + texture2D(uCliff, ub * 0.83 + 0.61).g * pw.y, texture2D(uCliff, vW.xz * 0.83 + 0.61).g, up);
+      laid = uBuilt * (0.15 + 0.46 * worn + 0.37 * fine) * vTone * (1.0 - 0.2 * down);
+      grow = vI.b;
     } else {
       float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;
       float slabs = dot(texture2D(uSlabs, vW.xz * uBuiltTile.y).rgb, LUM) / 0.187;
-      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs, up);
-    }
+      // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
+      // the side, as a face is, its one height was one row of the blocks' picture: a joint's row, and the whole strip black)
+      float under = smoothstep(-0.9, -0.985, n.y);
+      laid = uBuilt * mix(mix(blocks, blocks * 0.8, down), slabs * (1.0 - 0.2 * under), max(up, under));
+      grow = max((vTone - 0.75) * 4.0 - 1.0, 0.0);
+    }${grown ? `
+    if (grow > 0.02) {
+      // moss on it: its own picture, from above on what faces up, from the sides down a face; its edge ragged
+      vec3 moss = mix(texture2D(uMoss, ua * 0.2778).rgb * pw.x + texture2D(uMoss, ub * 0.2778).rgb * pw.y, texture2D(uMoss, vW.xz * 0.2778).rgb, up) * uGrowTint;
+      float grain = mix(dot(texture2D(uCliff, ua * 0.53 + 0.29).rgb, LUM) * pw.x + dot(texture2D(uCliff, ub * 0.53 + 0.29).rgb, LUM) * pw.y, dot(texture2D(uCliff, vW.xz * 0.53 + 0.29).rgb, LUM), up);
+      laid = mix(laid, moss, smoothstep(0.36, 0.58, grow + (grain - 0.33) * 0.9) * 0.92);
+    }` : ''}
     alb = built > 0.998 ? laid : mix(alb, laid, built);
   }
   // ---- the light: baked; the sprite's
@@ -282,13 +308,14 @@ void main() {
 }`;
 };
 
-export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null } = {}) {
+export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null, overgrown = null } = {}) {
   look = { ...GROUND_LOOK, ...(look || {}) };
   const kinds = floor.kinds || [];
   // every picture once, though two kinds (or a kind and the laid stone) may share one
   const pictures = new Map();
   const picture = (file) => { if (!pictures.has(file)) pictures.set(file, loadTex(ground + file)); return pictures.get(file); };
   const [cliff, blocks, slabs, ...kindTex] = await Promise.all(['cliff-paint.webp', 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', ...kinds.map((k) => k.picture)].map(picture));
+  const moss = overgrown ? await picture('cave-rockmoss-paint.webp') : null;      // (an overgrown room: the moss on its laid stone)
   const { nx, nz, x0, z0, cell } = floor;
   const { H, P, P2, W, K, sheetOf } = sheetsOf(floor);
   const floorH = new THREE.DataTexture(H, W, nx, THREE.RedFormat, THREE.FloatType);
@@ -318,8 +345,9 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) },
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
     ...(haze ? haze.uniforms : {}),                      // (the mist's own: shared, moved by haze.update)
+    ...(moss ? { uMoss: { value: moss }, uGrowTint: { value: v3(overgrown.colour || look.moss || [0.8, 1, 0.8]) } } : {}),
   };
-  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze), uniforms, defines: { SHEETS: K } });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss), uniforms, defines: { SHEETS: K } });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   return {
     material, uniforms, fogColor: fogCol, sheets: K, kinds: kinds.map((k) => k.name),

@@ -7,6 +7,7 @@
      world.light.apply(scene)             the cave's light on her and on what goes with her (cave-light.js): one light, which
                                           reads the room she is in
      every frame: world.update(dt, camera, walker); world.setSprite(position, on)
+     world.see(camera)                    what is drawn, worked out again for a camera set by hand (update does it for hers)
      world.room                           the room she is in (cave-room.js'); world.rooms: every room that is up, by name
      world.settled()                      a promise: nothing is being fetched or built any more
      onRoom(room)                         she has walked into another room; onRooms(): a room came up or went
@@ -24,6 +25,12 @@
                           ground from either
      her camera           goes on through an open mouth: where its line leaves a room by one, the next room takes it up
      her light            the one light patched onto her reads the room she is in; at a mouth both rooms' are the same
+     what is drawn        a room beyond a mouth is seen only THROUGH that mouth (since 29 Nov 2026, the green hall and
+                          the guardians' gate: two great rooms, each in the other's view from end to end). So each
+                          frame: where no mouth to it is in the camera's view, nothing of it is drawn; and from further
+                          off than SMALL m from the mouth, not its grass and flowers (through a door that far away they
+                          are a few pixels of the room's own far colour). Nothing she can see changes; the room she is
+                          in is always drawn whole
    Each room keeps its own ground, water, grass and look (cave-room.js builds it as it always did).
    Not here yet: water through a mouth; a room's things seen thinner from afar; rooms that differ in look meet with a
    visible change of fog and tint at the mouth (give two joined rooms one look, or a long dark throat).
@@ -34,6 +41,7 @@ import { createCaveLevel } from './cave-level.js';
 import { createCaveLight } from './cave-light.js';
 
 const AX = ['x', 'y', 'z'];
+const SMALL = 70;             // m from a mouth: from further off, the room beyond is drawn without its grass and flowers
 
 export async function createCaveWorld({ start = 'test', base = './assets/caves/', renderer = null, camera = null, onStep = async () => {}, onRoom = () => {}, onRooms = () => {} } = {}) {
   const group = new THREE.Group();
@@ -191,8 +199,33 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
     get layers() { let k = 1; for (const R of rooms.values()) k = Math.max(k, R.level.layers || 1); return k; },
   };
 
+  // ---- what is drawn: the room she is in; a room beyond, only where a mouth to it is in the camera's view (its opening
+  // and the throat round it: her camera may stand in it), or the camera itself has gone through into it
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), box = new THREE.Box3(), mid = new THREE.Vector3();
+  function see(cam) {
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const c = cam.position;
+    for (const R of rooms.values()) {
+      if (!R.shown) continue;
+      let seen = R === current || inPart(R, c.x, c.y, c.z), near = seen;
+      if (!seen) for (const m of openMouths(current)) {
+        if (m.to !== R.name) continue;
+        const w = (m.wide || 3.2) / 2 + 1.5, h = m.high || 3.2, along = 2.5;
+        box.min.set(m.at[0] - (m.axis === 0 ? along : w), m.at[1] - 1.5, m.at[2] - (m.axis === 0 ? w : along));
+        box.max.set(m.at[0] + (m.axis === 0 ? along : w), m.at[1] + h + 1.5, m.at[2] + (m.axis === 0 ? w : along));
+        if (!frustum.intersectsBox(box)) continue;
+        seen = true;
+        if (c.distanceTo(mid.set(m.at[0], m.at[1] + h / 2, m.at[2])) < SMALL) near = true;
+      }
+      R.room.group.visible = seen;
+      if (R.room.grass) R.room.grass.object.visible = near;
+      if (R.room.flowers) R.room.flowers.object.visible = near;
+    }
+  }
+
   return {
-    group, level, light, rooms,
+    group, level, light, rooms, see,
     get room() { return current.room; },
     get name() { return current.name; },
     settled: async () => { while (pending.size) await Promise.allSettled([...pending.values()]); },
@@ -203,6 +236,7 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
         if (R && R !== current) { current = R; light.use(R.room.light); around(); onRoom(R.room); }
       }
       for (const R of rooms.values()) if (R.shown) R.room.update(dt, cam, walker);
+      if (cam) see(cam);
     },
     dispose() { gone = true; for (const R of [...rooms.values()]) lower(R); light.dispose(); },
   };
