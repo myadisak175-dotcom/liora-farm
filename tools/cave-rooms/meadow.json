@@ -1,6 +1,6 @@
 {
  "title": "โถงทุ่งดอกไม้",
- "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond, swinging across the meadow in loops between the stones' rows (her pick of two ways drawn for her, 29 Nov 2026, after \"ไม่คดเคี้ยวด้วย\"): all one level water, one even green as in her picture (\"น้ำดูไม่เป็นผืนเดียวกัน\"), the stream's line drawn on past the pond's shore into its water, so no sill of ground stands between them (\"เหมือนมันดูแยกกันเลย\", 29 Nov 2026); standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds, mist hanging in patches in their clefts (her word, 29 Nov 2026: \"คล้ายหมอกตามซอกผา\"); the light of a sky from high on the far left, shadowed by what stands near (the arches too), a little muted, the far end hazier, and a white lamp in the fall's passage; white flowers in drifts over the grass. Since 29 Nov 2026 JOINED EAST to the guardians' gate (tools/cave-rooms/gate.json: ancient ruins, room 1): at the hall's east end an old doorway of laid stone (two pillars and a lintel, walls to her), old paving and a ramp up to it, a passage 5 m long to the open mouth at x 219.4 (the mound and the slope at the end of terrain fill what the mouth's level floor leaves of the hall's own rising ground there); the two rooms have ONE LOOK (fog, rim, rock, floor, built, overgrown: change both or neither), and three kinds of ground only (paving, moss, lawn: a fourth costs every span four more bytes). (Its description is written by a script kept with the session that made it: edit this file by hand from here on.)",
+ "about": "A trial of a GREAT hall after the user's reference picture (29 Nov 2026): a bright green cavern 132 m long and 76 m wide under a roof 46 m up (38 at first: raised for the arches in tiers). Broad low hills of lawn by rule (land: meadow), level by the water; a fall 20 m off a shelf of rock high in the far left wall into a pool, a stream winding from it down the hall's length between the hills to a pond, swinging across the meadow in loops between the stones' rows (her pick of two ways drawn for her, 29 Nov 2026, after \"ไม่คดเคี้ยวด้วย\"): all one level water, one even green as in her picture (\"น้ำดูไม่เป็นผืนเดียวกัน\"), the stream's line drawn on past the pond's shore into its water, so no sill of ground stands between them (\"เหมือนมันดูแยกกันเลย\", 29 Nov 2026); standing stones in rows and alone; arches of layered rock crossing in three tiers that never touch (after her picture, 29 Nov 2026): on top a great one from the roof down into the right wall, under it one across the hall from the near left wall to the far right wall, and lowest one across the hall from wall to wall under both, all well over her reach, walked under; a low arch of rock over the stream from hill to hill, a bridge she walks over and wades under; the walls in broad folds, mist hanging in patches in their clefts (her word, 29 Nov 2026: \"คล้ายหมอกตามซอกผา\"); the light of a sky from high on the far left, shadowed by what stands near (the arches too), a little muted, the far end hazier, and a white lamp in the fall's passage; white flowers in drifts over the grass. Since 29 Nov 2026 JOINED EAST to the guardians' gate (tools/cave-rooms/gate.json: ancient ruins, room 1): at the hall's east end an old doorway of laid stone (two pillars and a lintel, walls to her), old paving and a ramp up to it, a passage 5 m long to the open mouth at x 219.4 (the mound and the slope at the end of terrain fill what the mouth's level floor leaves of the hall's own rising ground there); the two rooms have ONE LOOK (fog, rim, rock, floor, built, overgrown: change both or neither), and three kinds of ground only (paving, moss, lawn: a fourth costs every span four more bytes). (Its description is written by a script kept with the session that made it: edit this file by hand from here on.) ITS WATER WORN (30 Nov 2026; the user, of the tool that lets her draw a room's water, cave-water-tool.js: \"ขอให้เครื่องมือนี้ใช้ได้ทั้งโลกใต้ดินเลยได้ไหม\"; asked, she chose the hall's own water made hers to shape, clear in its shallows and dark in its deeps): the stream and both pools say \"worn\" (the two hollows gone: each pool digs its own basin), the stream's points one in two of what they were (4 m apart: the bake rounds its line), held under the bridge; \"water\": \"brook\", as the gate's. The fall's stream on its shelf is as it was (a fall cannot be worn). What she sends from the tool is pasted over \"waterways\".",
  "cell": 0.4,
  "bounds": [
   79.8,
@@ -19,7 +19,7 @@
  "air_cell": 2.0,
  "land": "meadow",
  "ground": "meadow",
- "water": "calm",
+ "water": "brook",
  "grass": {
   "kind": "green",
   "thick": 0.28,
@@ -119,39 +119,6 @@
     ]
    }
   },
-  {
-   "hollow": {
-    "at": [
-     186.5,
-     -14.5
-    ],
-    "r": 7.5,
-    "deep": 1.7,
-    "floor": 0,
-    "reach": [
-     1.5,
-     4
-    ]
-   }
-  },
-  {
-   "hollow": {
-    "at": [
-     104.0,
-     17.0
-    ],
-    "r": [
-     7.5,
-     6.5
-    ],
-    "deep": 1.5,
-    "floor": 0,
-    "reach": [
-     1.5,
-     4
-    ]
-   }
-  },
   {"standing": {"at": [ 106.9, -15.4 ], "r": 0.55, "high": 2.4, "floor": 0, "turn": 75, "lean": [ 0.04, 0.09 ], "taper": 0.25}},
   {"standing": {"at": [ 109.8, -12.6 ], "r": 0.75, "high": 3.9, "floor": 0, "turn": 15, "lean": [ -0.1, 0.02 ], "taper": 0.25}},
   {"standing": {"at": [ 114.1, -11.8 ], "r": 0.51, "high": 2.4, "floor": 0, "turn": 5, "lean": [ -0.1, 0.11 ], "taper": 0.3}},
@@ -220,97 +187,61 @@
    "stream": {
     "path": [
      [184.0, -0.4, -11.0],
-     [182.8, -0.4, -9.4],
      [181.5, -0.4, -7.8],
-     [180.2, -0.4, -6.3],
      [178.9, -0.4, -4.8],
-     [177.9, -0.4, -3.1],
      [177.4, -0.4, -1.1],
-     [177.1, -0.4, 0.9],
      [176.4, -0.4, 2.7],
-     [175.3, -0.4, 4.4],
      [173.9, -0.4, 5.8],
-     [172.1, -0.4, 6.7],
      [170.1, -0.4, 7.1],
-     [168.1, -0.4, 7.3],
      [166.1, -0.4, 7.4],
-     [164.1, -0.4, 7.8],
      [162.2, -0.4, 8.2],
      [160.2, -0.4, 8.3],
      [158.2, -0.4, 8.0],
-     [156.2, -0.4, 7.5],
      [154.4, -0.4, 6.8],
-     [153.3, -0.4, 5.1],
      [152.4, -0.4, 3.3],
-     [151.6, -0.4, 1.5],
      [151.2, -0.4, -0.5],
-     [151.4, -0.4, -2.5],
      [151.5, -0.4, -4.5],
-     [151.1, -0.4, -6.5],
      [149.9, -0.4, -8.1],
-     [148.3, -0.4, -9.2],
      [146.4, -0.4, -9.9],
-     [144.4, -0.4, -10.0],
      [142.6, -0.4, -9.2],
-     [141.0, -0.4, -8.1],
      [139.1, -0.4, -7.3],
-     [137.1, -0.4, -7.2],
      [135.2, -0.4, -7.8],
-     [133.6, -0.4, -9.0],
      [132.3, -0.4, -10.5],
-     [131.1, -0.4, -12.1],
      [130.1, -0.4, -13.9],
-     [129.1, -0.4, -15.6],
      [127.6, -0.4, -16.9],
-     [125.7, -0.4, -17.3],
      [123.8, -0.4, -16.6],
-     [122.3, -0.4, -15.2],
      [121.4, -0.4, -13.4],
-     [121.2, -0.4, -11.4],
      [121.7, -0.4, -9.5],
-     [122.8, -0.4, -7.8],
      [123.8, -0.4, -6.1],
-     [124.6, -0.4, -4.3],
      [125.0, -0.4, -2.3],
-     [125.2, -0.4, -0.3],
      [125.2, -0.4, 1.7],
-     [124.4, -0.4, 3.5],
      [123.0, -0.4, 4.9],
-     [121.3, -0.4, 6.0],
      [119.5, -0.4, 6.7],
-     [117.5, -0.4, 6.5],
      [115.5, -0.4, 6.5],
-     [113.6, -0.4, 7.3],
      [112.2, -0.4, 8.7],
-     [110.9, -0.4, 10.2],
      [109.5, -0.4, 11.6],
-     [108.0, -0.4, 13.0],
      [106.6, -0.4, 14.4],
      [105.3, -0.4, 15.7]
     ],
-    "wide": 3.0,
-    "deep": 0.45,
-    "bank": 0.9
+    "wide": [3.6, 3.4, 3.3, 3.5, 2.5, 2.4, 2.8, 2.7, 3.0, 3.0, 3.0, 3.0, 2.4, 2.4, 3.3, 3.2, 3.6, 3.4, 2.4, 2.7, 2.6, 2.8, 3.7, 3.4, 3.1, 3.0, 2.4, 2.7, 3.2, 3.2, 3.8, 3.2, 2.5, 2.8, 2.4, 3.6],
+    "deep": 0.5,
+    "worn": {"wander": 0.5, "bar": 2.0, "seed": 4, "hold": [[160.2, 8.3, 4.5]]}
    }
   },
   {
    "pool": {
-    "at": [
-     186.5,
-     -14.5
-    ],
+    "at": [186.5, -14.5],
     "level": -0.4,
-    "flat": 10
+    "flat": 10,
+    "worn": {"mid": [186.5, -14.5], "r": [7.2, 6.4], "turn": 20, "deep": 1.5, "lumpy": 0.3, "beach": 200, "shelf": 2.2, "deepest": [187.8, -16.0], "seed": 6, "stones": [[192.3, -10.6, 1.0], [180.6, -18.4, 0.9], [193.2, -17.0, 0.7]]}
    }
   },
   {
    "pool": {
-    "at": [
-     104.0,
-     17.0
-    ],
+    "at": [104.0, 17.0],
     "level": -0.4,
-    "flat": 10
+    "flat": 10,
+    "worn": {"mid": [104.0, 17.0], "r": [7.0, 6.0], "deep": 1.4, "lumpy": 0.28, "beach": 30, "shelf": 2.4, "deepest": [102.8, 17.8], "seed": 9, "stones": [[98.0, 20.4, 0.9], [100.4, 11.8, 0.7]]}
    }
   }
  ],
