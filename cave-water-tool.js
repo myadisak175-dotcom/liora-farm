@@ -510,6 +510,7 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   img.onload = draw;
 
   const api = {
+    room: name,                                                          // (whose water this is)
     open() { walking = false; hud.classList.remove('open'); root.classList.add('open'); mesh.visible = true; view.x = player.position.x; view.z = player.position.z; settle(M, rimLow); lay(); panel(); draw(); },
     walk(note = 'เดินไปตรงที่อยากให้น้ำผ่าน แล้วกด 📍 วางตรงนี้') { walking = true; root.classList.remove('open'); hud.classList.add('open'); mesh.visible = true; if (tool === 'pick') tool = 'stream'; if (tool === 'stream' && !act) act = M.streams[M.streams.length - 1] || null; settle(M, rimLow); lay(); hudText(); say(note); },
     close() { walking = false; root.classList.remove('open'); hud.classList.remove('open'); sheet.classList.remove('open'); mesh.visible = false; },
