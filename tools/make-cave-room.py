@@ -139,11 +139,13 @@
 #                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
 #                                         unless it is a bridge (its underside over the water); a painted way fords it
 #   "lights": [ { "lamp": { "at": [x, y, z], "colour": "blue" | "warm" | "teal" | "white" | [r, g, b], "reach": 8, "power": 1 } } ]
-#               { "sky":  { "from": [dx, dy, dz], "colour": ..., "power": 1, "reach": 16 } }      THE LIGHT OF A SKY the cave
-#                                         does not have: it falls everywhere from one side (from: the way to it), shadowed
-#                                         only by what stands within `reach` metres toward it (a stone, a hill's far side, an
-#                                         arch, a wall's foot: not the roof far overhead). A second, faint, from the other
-#                                         side fills the shade. A room lit by a sky is BRIGHT, and a bright wall shows what
+#               { "sky":  { "from": [dx, dy, dz], "colour": ..., "power": 1, "reach": 16, "shade": 1 } }  THE LIGHT OF A SKY
+#                                         the cave does not have: it falls everywhere from one side (from: the way to it),
+#                                         shadowed only by what stands within `reach` metres toward it (a stone, a hill's far
+#                                         side, an arch, a wall's foot: not the roof far overhead). A second, faint, from the
+#                                         other side fills the shade. "shade": how much of its light a shadow takes away (1,
+#                                         or left out: all of it; 0.55: a shadow keeps nearly half of it: lighter shadows, the
+#                                         lit ground as it was). A room lit by a sky is BRIGHT, and a bright wall shows what
 #                                         a dark one hides, so in such a room the rock's normals are read from the field
 #                                         eased over a cell and the light baked on the rock is eased over each point's
 #                                         neighbours (SMOOTH, below: why)
@@ -901,7 +903,8 @@ for piece in D.get('lights', []):
     if kind == 'sky':
         v = np.array(s['from'], np.float32)
         col = s.get('colour', 'white')
-        SKIES.append({'from': [float(c) for c in v / np.linalg.norm(v)], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 16)), 'power': float(s.get('power', 1))})
+        SKIES.append({'from': [float(c) for c in v / np.linalg.norm(v)], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 16)), 'power': float(s.get('power', 1)),
+                      **({'shade': float(s['shade'])} if 'shade' in s else {})})
         continue
     if kind != 'lamp':
         raise SystemExit(f'no such light: {kind}')
@@ -938,6 +941,8 @@ def lamp_light(P, Nn=None):
             t = sky['reach'] * i / n
             near = np.clip(0.35 + 5.0 * (-at_field(F, start + S[None, :] * t)) / max(t, 0.5), 0, 1)
             sh = np.minimum(sh, 1 - (1 - near) * (1 - max(0.0, (t / sky['reach'] - 0.6) / 0.4)))
+        if 'shade' in sky:                           # (a shadow that keeps some of the light: lighter shadows)
+            sh = 1 - np.float32(sky['shade']) * (1 - sh)
         face = np.clip((Nn * S[None, :]).sum(1) * 0.75 + 0.25, 0, 1) if Nn is not None else 1.0
         out += np.array(sky['colour'], np.float32)[None, :] * (sky['power'] * sh * face)[:, None]
     return out
