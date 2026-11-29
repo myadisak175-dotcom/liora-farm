@@ -2,7 +2,10 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ถ้ำ Loria">
 <meta name="theme-color" content="#0a1420">
 <title>ห้องของระบบถ้ำ</title>
 <!--
@@ -26,11 +29,19 @@
   Its water (the third piece): a brook from a spring at the hall's north wall, forded by the trodden way, into a pool in
   the hollow; a fall into that pool out of a passage high in the wall; a deeper pool on the well's floor (she swims in its
   middle). No mist or things yet (the kit's next piece), no map.
+  THE MAP AND FULL SCREEN (29 Nov 2026, the user in the green hall: "ขอโหมดเต็มจอ พร้อมกับทำแผนที่ค่ะ"): the map of the room
+  she is in, as the hill village's (game-map.js): a small round map at the top that follows her; a tap on it opens the
+  whole room, a pin on each of its places (its "icon" in the room's description, else 📍), and ไปที่นี่ takes her there.
+  The picture is painted from the room's bake by tools/make-cave-room-map.py (make-cave-room.py paints it again as it
+  bakes); a room without one shows no map. Into another room: that room's map. ⛶ เต็มจอ (the last button on the right):
+  the browser's full screen where it has one (Android, iPad); an iPhone has none for a page, so there it says how to put
+  the page on the home screen, from where it opens full screen as an app.
   ?sound=0: no sound.
 -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1420; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { display: block; touch-action: none; }
+  html:fullscreen, html:-webkit-full-screen { width: 100%; height: 100%; }
   #name { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); max-width: calc(50vw - 64px); pointer-events: none;
     font: 700 16px system-ui; color: #f2fbff; text-shadow: 0 1px 6px #000c; }
   #name small { display: block; font: 500 12px system-ui; opacity: 0.85; margin-top: 3px; }
@@ -233,6 +244,7 @@ import { createMagicCircles } from './magic-circle-fx.js';
 import { createStepSounds } from './step-sounds.js';
 import { createSpriteCompanion } from './sprite-companion.js';
 import { updateAnimals } from './stylized-animals.js';
+import { createGameMap } from './game-map.js';
 
 const Q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
@@ -256,11 +268,13 @@ const noCave = (root) => root.traverse((o) => { for (const m of [].concat(o.mate
 // ---- the room she starts in (whichever is asked for) and, through its open mouths, the rooms beyond: one underground
 // (cave-world.js), and the level she plays in it
 let listPlaces = () => {};
+let mapRoom = () => {};                                      // (the room's map: once she is up, below)
 scene.background = new THREE.Color();
 const showRoom = (room) => {
   scene.background.setRGB(room.fogColor.x, room.fogColor.y, room.fogColor.z);
   document.getElementById('title').textContent = room.layout.title || room.name;
   document.title = room.layout.title || room.name;
+  mapRoom(room.name);
 };
 const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/[^\w-]/g, ''), renderer, camera, onStep, onRoom: showRoom, onRooms: () => listPlaces() });
 scene.add(world.group);
@@ -323,9 +337,57 @@ listPlaces = () => {
     b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
     bar.append(b);
   });
-  bar.append(lampBtn);
+  bar.append(lampBtn, fullBtn);
 };
+// ⛶ full screen, as the game's (index.html): the Fullscreen API where the browser has it (Android, iPad); an iPhone has none
+// for a page, so there it says how to put the page on the home screen, from where it opens as an app, full screen
+const fullBtn = document.createElement('button'); fullBtn.type = 'button'; fullBtn.id = 'fullscreen';
+{
+  const active = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const sync = () => {
+    fullBtn.textContent = active() ? '⛶ ออกจากเต็มจอ' : '⛶ เต็มจอ';
+    fullBtn.setAttribute('aria-pressed', String(!!active()));
+    fullBtn.setAttribute('aria-label', active() ? 'ออกจากโหมดเต็มจอ' : 'เปิดโหมดเต็มจอ');
+    dispatchEvent(new Event('resize'));
+  };
+  fullBtn.onclick = async () => {
+    try {
+      if (active()) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) await exit.call(document);
+      } else {
+        const root = document.documentElement;
+        const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (!enter) { alert('บน iPhone: เปิดหน้านี้ใน Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอน "ถ้ำ Loria" จะเล่นเต็มจอแบบแอป หมุนจอได้ทั้งแนวตั้งและแนวนอน'); return; }
+        await enter.call(root);
+      }
+    } catch (e) { fullBtn.textContent = 'แตะเพื่อลองเต็มจออีกครั้ง'; }
+  };
+  sync();
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) fullBtn.hidden = true;     // (opened from the home screen: full screen already)
+  document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
+}
 listPlaces();
+
+// ---- 🗺 the map of the room she is in, as the hill village's (game-map.js): a small round one at the top that follows her;
+// a tap on it opens the whole room, a pin on each of its places, and ไปที่นี่ takes her there. Its picture is the room's own
+// (tools/make-cave-room-map.py); a room without one shows none. Into another room: that room's map
+let gameMap = null, mapOf = null;
+mapRoom = async (name) => {
+  if (name === mapOf) return;
+  mapOf = name;
+  let next = null;
+  try {
+    const mine = level.places.filter((p) => (p.room || name) === name);
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player,
+      places: mine.map((p, i) => ({ key: `${name}-${i}`, label: `${p.icon || '📍'} ${p.name}`, x: p.x, z: p.z, yaw: p.heading, y: p.y })) });
+  } catch (e) { console.warn('[cave-room] no map for', name); }
+  if (mapOf !== name) { if (next) next.dispose(); return; }  // (she walked on meanwhile)
+  if (gameMap) gameMap.dispose();
+  gameMap = next;
+};
+await mapRoom(world.name);
 
 // ---- a frame
 function step(dt) {
@@ -335,6 +397,7 @@ function step(dt) {
   circles.update(dt, camera);
   world.update(dt, camera, player.position);
   lampAt();
+  if (gameMap) gameMap.update();
 }
 let fixedCam = null;
 function draw() {
@@ -351,6 +414,7 @@ window.caveTrial = {
   fix(...v) { fixedCam = v.length ? v : null; },
   lamp(on) { lampOn = on; lampBtn.classList.toggle('on', on); },
   draw, info() { return renderer.info.render; },
+  get gameMap() { return gameMap; }, fullBtn,
 };
 
 // ---- warm up every shader before she is shown, then go

@@ -5,6 +5,8 @@
 #
 # reads   tools/cave-rooms/NAME.json            the room's description (below), and the pictures it names, beside it
 # writes  assets/caves/NAME.bin + NAME.json     what the game reads: cave-room.js draws it, cave-level.js is her level in it
+#         assets/maps/cave-room-NAME-map.*      its map, painted from what was just baked (tools/make-cave-room-map.py), so
+#                                               the map is always the room as it is
 #
 # As the hill village is written from one description (tools/make-hill-village-heightmap.py), so is a room: the user, of
 # the caves' floors, pictures, water and surroundings, each room's own until then: "ตอนนี้ต้องวางระบบไว้ก่อน เหมือนที่เราวาง
@@ -173,7 +175,8 @@
 #                                         the floor (its left edge at x, its top at z), white: all of it, black: none
 #                                         "floor": the height of the storey it lies on (it takes the ground within 1.5 m of
 #                                         that; "reach" to change). A water's bed and shore stay the water's own
-#   "spawn": { "x", "y", "z", "yaw" }, "places": [ { "name", "x", "y", "z", "heading" } ]
+#   "spawn": { "x", "y", "z", "yaw" }, "places": [ { "name", "x", "y", "z", "heading", "icon" } ]   ("icon": an emoji for
+#                                         the place's pin on the room's map, tools/make-cave-room-map.py; left out: 📍)
 #
 # WHAT IS BAKED (NAME.json's "bin" says where each lies in NAME.bin):
 #   mesh     the rock, one mesh (marching cubes of the field, then the steps' faces): position, normal, the light baked on
@@ -1672,3 +1675,11 @@ os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
 json.dump(out, open(os.path.join(ROOT, 'assets', 'caves', NAME + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 log(f'wrote assets/caves/{NAME}.bin ({len(blob) / 1e6:.2f} MB) + .json')
+# its map (tools/make-cave-room-map.py), from what was just written
+try:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('cave_room_map', os.path.join(ROOT, 'tools', 'make-cave-room-map.py'))
+    room_map = importlib.util.module_from_spec(spec); spec.loader.exec_module(room_map)
+    room_map.paint_room(NAME)
+except (Exception, SystemExit) as e:
+    log(f'its map was not painted ({e}): python3 tools/make-cave-room-map.py {NAME}')
