@@ -44,18 +44,21 @@ float hazeAlong(vec3 ro, vec3 rd, float far) {
     if (i >= uHazeN) break;
     vec4 a = uHazeA[i]; vec4 b = uHazeB[i];
     vec3 R = vec3(a.w, a.w * b.x, a.w);
-    vec3 o = (ro - a.xyz) / R, d = rd / R;
-    float A = dot(d, d), B = dot(o, d), C = dot(o, o) - 1.0;
-    float h = B * B - A * C;
-    if (h <= 0.0) continue;
-    h = sqrt(h);
-    float t1 = max((-B - h) / A, 0.0), t2 = min((-B + h) / A, far);
-    if (t2 <= t1) continue;
-    // the mist's thickness (1 - |o + d t|^2)^2 (soft to its edge) summed from t1 to t2, as a part of a line straight
-    // through its middle: with w = -A t^2 - 2B t - C, the sum of w^2
-    float c4 = A * A / 5.0, c3 = A * B, c2 = (4.0 * B * B + 2.0 * A * C) / 3.0, c1 = 2.0 * B * C, c0 = C * C;
-    float i2 = (((c4 * t2 + c3) * t2 + c2) * t2 + c1) * t2 * t2 + c0 * t2;
-    float i1 = (((c4 * t1 + c3) * t1 + c2) * t1 + c1) * t1 * t1 + c0 * t1;
+    vec3 o = (ro - a.xyz) / R, d = rd / R;                // (in the patch's own measure: its edge at 1)
+    float A = dot(d, d), t0 = -dot(o, d) / A;            // t0: how far along the line it passes nearest the middle
+    vec3 p = o + d * t0;
+    float m = dot(p, p) - 1.0;                           // below 0: the line goes through the patch
+    if (m >= 0.0) continue;
+    float s = sqrt(-m / A);                              // half its way through, in metres along the line
+    float u1 = max(-s, -t0), u2 = min(s, far - t0);      // from the eye (or where it goes in) to the rock (or out)
+    if (u2 <= u1) continue;
+    // the mist's thickness (1 - |p + d u|^2)^2 = (A u^2 + m)^2 (soft to its edge), summed from u1 to u2, as a part of
+    // a line straight through its middle. Summed about the line's nearest point to the middle, so every number stays
+    // small: summed from the eye, a patch 50 m off made numbers in the millions whose difference was the mist, and a
+    // phone's single precision turned that into noise that flickered as the patch drifted (29 Nov 2026)
+    float k4 = A * A / 5.0, k2 = 2.0 * A * m / 3.0, k0 = m * m;
+    float i2 = u2 * (k0 + u2 * u2 * (k2 + u2 * u2 * k4));
+    float i1 = u1 * (k0 + u1 * u1 * (k2 + u1 * u1 * k4));
     tau += (i2 - i1) * b.y * 0.9375 / a.w;
   }
   return 1.0 - exp(-1.6 * tau);
@@ -130,6 +133,7 @@ export function createCaveHaze({ haze = null } = {}) {
     update(dt, camera) {
       t += dt; uniforms.uHazeT.value = t;
       if (!camera) return;
+      camera.updateMatrixWorld();                       // (the eye as moved this frame: three.js works it out only as it draws)
       m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(m);
       near.length = 0;
