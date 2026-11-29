@@ -25,9 +25,11 @@
 #   turf   assets/ground/cave-turf-paint.webp: a cave's turf, the ground grass grows from where a cave has light enough
 #          (the caves' kit: cave-ground.js lays it where tools/make-cave-room.py says): the moss set in the meadow's own
 #          greens, a step deeper; no leaves, no twigs (no tree stands over it), a few patches of bare dark soil
-#   rockmoss   assets/ground/cave-rockmoss-paint.webp: the caves' kit's moss: cushions of moss on rock, the dark wet
-#          stone showing between them; no leaves, no twigs (the user, of the forest hall's moss laid in a cave with no
-#          trees: "อย่างมอสเนี้ย จะมีใบไม้ติดใส่ทำไม"). The forest hall's own, with its litter, is `moss`, untouched
+#   rockmoss   assets/ground/cave-rockmoss-paint.webp: the caves' kit's moss: cushions of moss lying close, no leaves, no
+#          twigs (the user, of the forest hall's moss laid in a cave with no trees: "อย่างมอสเนี้ย จะมีใบไม้ติดใส่ทำไม").
+#          No bare stone between them since 29 Nov 2026: a tenth of it was the dark wet stone, and from her camera, a
+#          slope of moss repeating every 3.6 m, those patches read as holes ("ทำไม texture ตรงนี้แปลกจัง": as the turf's
+#          bare soil did over a meadow, the lawn's reason). The forest hall's own, with its litter, is `moss`, untouched
 #   lawn   assets/ground/cave-lawn-paint.webp: a great hall's meadow (the caves' kit, 29 Nov 2026: a green hall after the
 #          user's reference): the turf set with no bare soil in it at all (seen from a hill over a whole meadow, the
 #          turf's dark patches read as holes), in a sunlit green; grass grows from it as from turf
@@ -88,11 +90,11 @@ LOOKS = {
         MOSS_SHARE=1.0, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.28),
     'rockmoss': dict(                                                 # the caves' kit's moss: cushions on rock, nothing fallen on them
         out='cave-rockmoss-paint.webp', seed=61,
-        EARTH=('#22262a', '#2b3035', '#353b41', '#40474e', '#4c545c'),                     # the dark wet stone between the cushions
+        EARTH=('#24391d', '#2b4522', '#335025', '#3b5b29', '#43672c'),                     # under the cushions where they part: moss in shade, not stone
         LEAVES=(('#7a5a36', 1.0),),
         MOSS=('#2b4522', '#385728', '#476a2e', '#5a8036', '#759943'),                  # deep .. lit: a cushion's tones, a touch deeper than the forest hall's
         TWIG=('#3d2f22', '#6a5640'),
-        MOSS_SHARE=0.9, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.3),
+        MOSS_SHARE=1.0, LEAF_COUNT=0, TWIG_COUNT=0, SHADOW=0.3),
 }
 look = LOOKS[sys.argv[1] if len(sys.argv) > 1 else 'path']
 OUT = Path(__file__).resolve().parent.parent / 'assets/ground' / look['out']
