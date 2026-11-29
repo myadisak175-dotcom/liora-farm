@@ -108,8 +108,8 @@
 #                                         stone; a riser with nothing beside it runs down to "from": sink that under the
 #                                         floor round it): steps under the room's cells (0.3 m) stay steps, not a lumpy
 #                                         slope. In the field it stands as drawn (she walks up and down it); the room's
-#                                         own mesh round it is taken out (0.3 m), so keep other laid stone off it (a stand
-#                                         on its step: a small round of its own)
+#                                         own mesh is made without it (FM, since 30 Nov 2026: it was cut away round it,
+#                                         and a dark ring of the void showed at its foot), the floor running on under it
 #     { "arcade": { "box": [x0, y0, z0, x1, y1, z1], "along": "x" | "z", "bays": [ ... ], "every": { ... }, "built": true } }
 #                                         A WALL WITH ARCHED OPENINGS (since 29 Nov 2026, the guardians' gate): the box is
 #                                         the wall, running "along" x or z; each bay is an opening through it:
@@ -138,6 +138,17 @@
 #                                         the room's own rock it stands a little thinner, unseen inside that, so the floor
 #                                         map, her camera and the light's shadows know it. To her it is a wall (no face to
 #                                         climb: its hands and hood overhang). Stand it on a block; its back may be in a wall
+#     { "maiden": { "at": [x, z], "floor": y, "high": 26, "turn": deg, "seed": n, "fine": 0.2, "built": true } }
+#                                         A GIANT MOON MAIDEN (since 30 Nov 2026, the moon cathedral; the user: four giant moon
+#                                         statues, "แบบใหม่ ไม่ซ้ำผู้พิทักษ์คลุมผ้าเดิม"): a tall woman robed to the ground, her
+#                                         gown in long folds trailing behind her, a sash at her waist, a veil over her head and
+#                                         down her back, her face lifted; both arms raised over her head, the wide sleeves
+#                                         falling back, her hands holding up a crescent moon by its sides, its horns up (the
+#                                         moon's boat). The moon itself is light: hang a lamp with its orb in the crescent's
+#                                         cradle (maiden_moon gives the spot: high 26, turn t at x, z, floor y: the cradle is
+#                                         25.4 m up, 0.9 m out in front of her, scaled with "high"). Carved finer than the
+#                                         room's cells as a statue is (maiden_sd, FINE below); to her a wall, as a statue is.
+#                                         On a low round foot of her own (3.7 m round her middle, 0.45 over her floor)
 #     { "warrior": { "at": [x, z], "floor": y, "high": 19, "turn": deg, "seed": n, "fine": 0.2, "built": true } }
 #                                         A GIANT WARRIOR KING OF THE DWARVES (since 30 Nov 2026, the walk down to the crypt;
 #                                         the user's reference: giant dwarves in armour; of a first, squat one: "ดูเตี้ยไป
@@ -225,6 +236,12 @@
 #                                         handed on with it (the next room's begins there)
 #                                         "foot": 0.3: the foam where its falls land spreads only that share as far round
 #                                         (left out: 1; many falls side by side, a fountain's curtain: each foot's foam small)
+#                                         "curtain": [x, z]: its fall is one of a CURTAIN (since 30 Nov 2026, the moon
+#                                         cathedral: a basin brimming over all round, drawn as falls side by side, showed a
+#                                         dark seam between every two, each fall's own ragged sides): no ragged sides and
+#                                         no pale band down them, its pattern read round the middle it falls round, so the
+#                                         falls of one round join as one sheet (a seam only where the round's way round
+#                                         begins again, toward -x). Make each a little wider than the way round between them
 #                                         Under 1.05 m she wades, over it she swims. A way of stone across a stream dams it
 #                                         unless it is a bridge (its underside over the water); a painted way fords it
 #     WORN BY ITS WATER (since 29 Nov 2026, the guardians' gate; the user, of its round pool and its ruled stream: "แอ่งน้ำ
@@ -261,7 +278,8 @@
 #               a lamp may say "fire": size (m): A FIRE burns there (cave-fire.js draws its flame, at the lamp's own spot:
 #               set it a little over what it burns on, a block for a stand; its light is the lamp's, baked)
 #               "orb": false: no soft light is drawn where it hangs (cave-room.js), only its light on the rock: light that
-#               comes off something else (the glow of a fountain's water, a seal's)
+#               comes off something else (the glow of a fountain's water, a seal's); "orb": 4.5: its soft light that many metres across
+#               (1.5 left out: a lamp; larger: a moon held up in a crescent, a seal's light, since 30 Nov 2026)
 #               { "sky":  { "from": [dx, dy, dz], "colour": ..., "power": 1, "reach": 16, "shade": 1 } }  THE LIGHT OF A SKY
 #                                         the cave does not have: it falls everywhere from one side (from: the way to it),
 #                                         shadowed only by what stands within `reach` metres toward it (a stone, a hill's far
@@ -357,9 +375,9 @@
 #            sheet, cut to its shore per pixel by its depth), then the falls, then the foam at their feet ("parts"):
 #            position, info (the surface: depth under it in m, under 0 past the shore; the flow's x and z in m/s; its
 #            bed's slope, m per m, for the foam along the shore: eased to a beach's where the water is narrow, so a
-#            brook's foam stays a thin lip. A fall: how wide it is there, the way it runs, its whole
-#            length. A foot: 1, its middle's x and z, how far out it reaches), uv (a fall: across, metres fallen; a foot:
-#            angle, how far out), the light baked on it
+#            brook's foam stays a thin lip. A fall: how wide it is there (under 0: one of a curtain), the way it runs, its
+#            whole length. A foot: 1, its middle's x and z, how far out it reaches), uv (a fall: across, 0..1, or in a
+#            curtain metres round its middle; metres fallen; a foot: angle, how far out), the light baked on it
 #   grass    the grass as tufts (cave-grass.js draws them): each one's foot on the rock (root), its own dice (rnd: turn,
 #            how tall / 2, phase, tint), how the ground slopes there in x and in z (lie), the light baked on it (light).
 #            Its colour and how tall it stands at its patch's edge are NOT baked: cave-grass.js reads the ground itself at
@@ -1339,6 +1357,82 @@ def statue_shade(s, P):
     return (1 - 0.8 * inside).astype(np.float32)
 
 
+MAIDEN_TILT = math.radians(22.0)          # how far her face is lifted toward the moon she holds up
+
+
+def maiden_frame(s, X, Y, Z):
+    # a moon maiden's own frame, drawn 26 m high: u across her (to her left), v up from her floor, w the way she faces
+    k = float(s.get('high', 26.0)) / 26.0; t = math.radians(s.get('turn', 0)); cx, cz = s['at']
+    dx, dz = (X - cx) / k, (Z - cz) / k
+    return k, -dx * math.sin(t) + dz * math.cos(t), dx * math.cos(t) + dz * math.sin(t), (Y - s['floor']) / k
+
+
+def maiden_moon(s):
+    # the spot in a moon maiden's crescent's cradle where its lamp (the moon itself) hangs: [x, y, z]
+    k = float(s.get('high', 26.0)) / 26.0; t = math.radians(s.get('turn', 0)); cx, cz = s['at']
+    u, v, w = 0.0, 25.4, 0.9
+    return [cx + k * (w * math.cos(t) - u * math.sin(t)), s['floor'] + k * v, cz + k * (w * math.sin(t) + u * math.cos(t))]
+
+
+def maiden_sd(s, X, Y, Z):
+    # A GIANT MOON MAIDEN (the header's "maiden"), drawn 26 m high and scaled to "high": her gown, wide at its hem and
+    # trailing behind her, narrow at the waist under a sash, its folds running down and turning a little as they fall;
+    # her shoulders; her neck and her head lifted toward the moon, a veil over it falling down her back (her face bare: a
+    # smooth face, a nose, no more: she is seen from far below); her arms raised, wide sleeves fallen back from them and
+    # hanging from her elbows; her hands holding the crescent by its sides: two circles, the inner one higher, make it, its
+    # horns up; her own round foot. -> how far outside her spots are (m)
+    k, u, w, v = maiden_frame(s, X, Y, Z)
+    au = np.abs(u)
+    # the gown: half widths across and front to back by height; its train behind her on the floor
+    vv = [-0.2, 1.0, 4.5, 8.5, 10.6, 12.6, 14.4, 15.9, 16.9]
+    hu = np.interp(v, vv, [3.4, 3.1, 2.6, 2.2, 2.05, 1.32, 1.58, 1.85, 1.05])
+    hw = np.interp(v, vv, [2.8, 2.55, 2.05, 1.7, 1.55, 1.02, 1.32, 1.12, 0.8])
+    hw = hw + np.where(w < 0, 1.7 * np.clip((2.8 - v) / 2.8, 0, 1) ** 1.6, 0.0)
+    ang = np.arctan2(w, u)
+    fold = (0.18 * np.cos(ang * 11 + 0.5 + 0.06 * v) + 0.07 * np.cos(ang * 23 + 1.7 - 0.05 * v)) * np.clip((11.6 - v) / 7.5, 0, 1) \
+        + 0.05 * np.cos(ang * 15 + 0.9) * np.clip((v - 12.9) / 1.0, 0, 1) * np.clip((16.3 - v) / 1.4, 0, 1)
+    q = (np.abs(u / hu) ** 2.6 + np.abs(w / hw) ** 2.6) ** (1 / 2.6)
+    gown = (q - 1) * np.minimum(hu, hw)
+    d = np.maximum(gown - fold, np.maximum(v - 16.9, -0.2 - v))
+    # the sash at her waist, its knot and two ends hanging in front
+    d = np.minimum(d, np.maximum(np.abs(v - 12.6) - 0.28, gown - 0.18))
+    d = _join(d, _ball(u, v, w, (0.3, 12.55, 1.16), (0.38, 0.34, 0.26)), 0.15)
+    for x0, x1 in ((0.15, 0.05), (0.55, 0.85)):
+        d = _join(d, _limb(u, v, w, (x0 + 0.15, 12.35, 1.2), (x1 + 0.15, 8.4, 1.66 + 0.25 * x1), 0.19, 0.12), 0.12)
+    # her shoulders, her neck
+    d = _join(d, _ball(u, v, w, (0, 16.2, 0.0), (1.95, 0.85, 1.12)), 0.55)
+    d = _join(d, _limb(u, v, w, (0, 16.6, 0.05), (0, 17.95, 0.3), 0.55, 0.47), 0.3)
+    # her head, lifted: its own frame turned back about her ear's line
+    dv, dw = v - 18.95, w - 0.35
+    hv, hw2 = dv * math.cos(MAIDEN_TILT) - dw * math.sin(MAIDEN_TILT), dv * math.sin(MAIDEN_TILT) + dw * math.cos(MAIDEN_TILT)
+    head = _ball(u, hv, hw2, (0, 0, 0), (0.86, 1.16, 0.98))
+    head = _join(head, _ball(u, hv, hw2, (0, -0.1, 0.95), (0.12, 0.3, 0.16)), 0.08)              # (her nose)
+    veil = np.maximum(_ball(u, hv, hw2, (0, 0.14, -0.14), (1.1, 1.38, 1.22)), hw2 - 0.4 - 0.1 * np.clip(-hv, 0, 1))
+    d = _join(d, np.minimum(head, veil), 0.3)
+    # the veil down her back, wider as it falls, its lower edge curving up at its sides
+    hvw = 1.0 + 0.14 * np.clip(18.6 - v, 0, 9.0)
+    wv = -0.95 - 0.05 * np.clip(18.6 - v, 0, 9.0)
+    sheet = np.maximum(np.maximum(np.abs(w - wv) - 0.3, au - hvw), np.maximum(9.4 + 0.4 * (au / np.maximum(hvw, 0.1)) ** 2 - v, v - 18.6))
+    d = _join(d, sheet, 0.5)
+    # her arms, raised: upper arm in its sleeve, forearm, hand; the sleeve hanging from the elbow
+    for a, b, ra, rb, kk in (((1.72, 16.3, 0.0), (2.55, 19.4, 0.5), 0.68, 0.56, 0.4),
+                              ((2.55, 19.4, 0.5), (1.75, 22.25, 0.85), 0.44, 0.36, 0.28),
+                              ((2.72, 19.5, 0.3), (2.98, 16.5, -0.25), 0.55, 0.24, 0.3)):
+        d = _join(d, _limb(au, v, w, a, b, ra, rb), kk)
+    d = _join(d, _ball(au, v, w, (1.62, 22.55, 0.9), (0.42, 0.56, 0.36)), 0.18)
+    # the crescent she holds up: inside the outer circle, outside the inner (higher) one; a stone so thick, its edges eased
+    c2 = np.maximum(np.hypot(u, v - 24.9) - 2.85, 2.5 - np.hypot(u, v - 25.45))
+    th = np.abs(w - 0.9) - 0.36
+    moon = np.hypot(np.maximum(c2 + 0.1, 0), np.maximum(th + 0.1, 0)) + np.minimum(np.maximum(c2 + 0.1, th + 0.1), 0) - 0.1
+    d = np.minimum(d, moon)
+    # her own round foot
+    d = np.minimum(d, np.maximum(np.hypot(u, w + 0.3) - 3.7, np.maximum(v - 0.45, -0.9 - v)))
+    # worn by a long time: its own roughness, by the place and its own dice
+    salt = int(s.get('seed', 0))
+    d = d + (0.06 * fbm_smooth(X, Y, Z, WORLD_SEED + 77 + salt, 1.5 * k, 2) + 0.025 * fbm_smooth(X, Y, Z, WORLD_SEED + 79 + salt, 0.45 * k, 2)) / k
+    return (d * k).astype(np.float32)
+
+
 def _warrior_frame(s, X, Y, Z):
     # a warrior's own frame: its scale k (it is drawn 19 high), and u across it (toward its right hand; "mirror": its
     # left), v up from its floor, w the way it faces
@@ -1530,6 +1624,9 @@ def fine_box(kind, s, pad=0.0):
     if kind == 'rose':
         r = float(s.get('r', 3.7)) + 0.3 + pad
         return s['at'][0] - r, s['at'][1] - r, s['at'][2] - r, s['at'][0] + r, s['at'][1] + r, s['at'][2] + r
+    if kind == 'maiden':
+        k = float(s.get('high', 26.0)) / 26.0; r = 4.9 * k + pad
+        return s['at'][0] - r, s['floor'] - 1.0 * k - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + 27.4 * k + pad, s['at'][1] + r
     raise SystemExit(f'no such fine piece: {kind}')
 
 
@@ -1561,6 +1658,8 @@ def stone_sd(kind, s, X, Y, Z):
         return arcade_sd(s, X, Y, Z)
     if kind == 'statue':
         return statue_sd(s, X, Y, Z)
+    if kind == 'maiden':
+        return maiden_sd(s, X, Y, Z)
     if kind == 'warrior':
         return warrior_sd(s, X, Y, Z)
     if kind == 'rose':
@@ -1606,19 +1705,32 @@ def shut_sd(P):
     return np.minimum(out, fine_sd(P) - 0.25) if FINE else out
 
 
-def laid_sd(P):
+def laid_sd(P, rounds=True):
     # how far outside the room's laid stone points are (m; under 0: in it): each piece's own distance at the very
-    # point, so its edge against the rock is where it was drawn, to the centimetre (not read off the grid)
+    # point, so its edge against the rock is where it was drawn, to the centimetre (not read off the grid). rounds=False:
+    # not counting the round pieces (the room's mesh is made without them, FM: the floor at a stand's foot is floor)
     out = np.full(len(P), 9.0, np.float32)
     for kind, s in LAID:
+        if kind == 'round' and not rounds:
+            continue
         out = np.minimum(out, stone_sd(kind, s, P[:, 0], P[:, 1], P[:, 2]))
     for s in BREACHES:                                # (a bite's own face is the laid stone's face there)
         out = np.maximum(out, -breach_sd(s, P[:, 0], P[:, 1], P[:, 2]))
     return out
 
 
+# FM: the field the room's own mesh is made from, when it has round pieces (since 30 Nov 2026, the moon cathedral). A
+# round piece's faces are its own (round_faces, laid crisp); in the room's mesh it was a lumpy thing of cells, so that was
+# cut away round it (0.3 m), and the floor with it: a hole round the foot of every stand, kerb and pier, dark as the void
+# under the floor (a jagged dark ring at each, close up). So the room's mesh is made from the field as it would be without
+# them (the same field, every other piece laid in it as in F): the floor runs on under a round piece, hidden by its own
+# faces. Everything else reads F, with them: where she walks, the water, the light and its shadows. A room without a
+# round piece: no FM, as it was, to the byte
+FM = None
 for piece in D.get('stone', []):
     (kind, s), = piece.items()
+    if kind == 'round' and FM is None:
+        FM = F.copy()
     if kind == 'way':
         path = s['path'] if 'path' in s else helix_path(s['helix'])
         rise = float(s.get('steps', 0))
@@ -1632,25 +1744,33 @@ for piece in D.get('stone', []):
             h = np.maximum(np.maximum(d - (s['wide'] / 2 + 0.15), f - GY), GY - (f + s.get('room', 3.2)))
             head = h if head is None else np.minimum(head, h)
         F = np.minimum(F, head)                      # the air over the way
+        if FM is not None:
+            FM = np.minimum(FM, head)
     if kind == 'breach':                             # (a bite: taken out of whatever is there, only the block round it worked out)
         r = s['r']; rx, ry, rz = r if isinstance(r, list) else (r, r, r); cx, cy, cz = s['at']; m = 1.2
         i0, i1 = max(0, int((cx - rx - m - X0) / CELL)), min(NX, int((cx + rx + m - X0) / CELL) + 2)
         l0, l1 = max(0, int((cy - ry - m - Y0) / CELL)), min(NY, int((cy + ry + m - Y0) / CELL) + 2)
         j0, j1 = max(0, int((cz - rz - m - Z0) / CELL)), min(NZ, int((cz + rz + m - Z0) / CELL) + 2)
         F[i0:i1, l0:l1, j0:j1] = np.minimum(F[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
+        if FM is not None:
+            FM[i0:i1, l0:l1, j0:j1] = np.minimum(FM[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
         BREACHES.append(s)
         continue
-    if kind in ('statue', 'warrior', 'rose'):        # (a fine piece: in the field inset, only the block round it worked out)
+    if kind in ('statue', 'warrior', 'rose', 'maiden'):      # (a fine piece: in the field inset, only the block round it worked out)
         bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
         i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
         l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
         j0, j1 = max(0, int((bz0 - Z0) / CELL)), min(NZ, int((bz1 - Z0) / CELL) + 2)
         sd = np.broadcast_to(stone_sd(kind, s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0))
         F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -(sd + INSETS.get(kind, INSET)))
+        if FM is not None:
+            FM[i0:i1, l0:l1, j0:j1] = np.maximum(FM[i0:i1, l0:l1, j0:j1], -(sd + INSETS.get(kind, INSET)))
         FINE.append((kind, s)); LAID.append((kind, s)); SHUT.append((kind, s))
         continue
     sd = np.broadcast_to(stone_sd(kind, s, GX, GY, GZ), F.shape)
     F = np.maximum(F, -sd)                           # the stone itself
+    if FM is not None and kind != 'round':
+        FM = np.maximum(FM, -sd)
     if s.get('built'):
         LAID.append((kind, s))
     if kind == 'round':
@@ -1664,12 +1784,18 @@ for m in OPEN:
     w, h = m.get('wide', 3.2), m.get('high', 3.2)
     roof = m['at'][1] + h * (1 - 0.3 * np.clip(lat / (w / 2), 0, 1) ** 2)
     throat = np.maximum(np.maximum(lat - w / 2, m['at'][1] - GY), GY - roof)
-    F = (F + (throat - F) * mouth_near(m, GX, GY, GZ, THROAT + 1.6, 2.0, 2.0)).astype(np.float32)
+    near_ = mouth_near(m, GX, GY, GZ, THROAT + 1.6, 2.0, 2.0)
+    F = (F + (throat - F) * near_).astype(np.float32)
+    if FM is not None:
+        FM = (FM + (throat - FM) * near_).astype(np.float32)
+    del near_
 # the block's own faces are rock: the mesh is closed
 for ax in range(3):
     for side in (0, -1):
         sl = [slice(None)] * 3; sl[ax] = side
         F[tuple(sl)] = np.maximum(F[tuple(sl)], 0.5)
+        if FM is not None:
+            FM[tuple(sl)] = np.maximum(FM[tuple(sl)], 0.5)
 
 ORG = np.array([X0, Y0, Z0], np.float32)
 
@@ -1695,7 +1821,8 @@ for piece in D.get('lights', []):
         raise SystemExit(f'no such light: {kind}')
     col = s.get('colour', 'blue')
     LAMPS.append({'at': [float(v) for v in s['at']], 'colour': COLOURS[col] if isinstance(col, str) else col, 'reach': float(s.get('reach', 8)), 'power': float(s.get('power', 1)),
-                  **({'fire': float(s['fire'])} if s.get('fire') else {}), **({'orb': False} if s.get('orb') is False else {})})
+                  **({'fire': float(s['fire'])} if s.get('fire') else {}), **({'orb': False} if s.get('orb') is False else {}),
+                  **({'orb': float(s['orb'])} if type(s.get('orb')) in (int, float) else {})})
 
 
 def lamp_light(P, Nn=None):
@@ -1735,7 +1862,7 @@ def lamp_light(P, Nn=None):
 
 
 # ---------------------------------------------------------------- the mesh
-verts, faces, normals, _ = measure.marching_cubes(F, 0.0, spacing=(CELL, CELL, CELL))
+verts, faces, normals, _ = measure.marching_cubes(F if FM is None else FM, 0.0, spacing=(CELL, CELL, CELL))
 verts = (verts + ORG).astype(np.float32)
 # (faces wound so they face the air: against the field's rise)
 fn = np.cross(verts[faces[:, 1]] - verts[faces[:, 0]], verts[faces[:, 2]] - verts[faces[:, 0]])
@@ -1758,7 +1885,7 @@ normals /= np.linalg.norm(normals, axis=1, keepdims=True) + 1e-9
 # (the throne hall, 30 Nov 2026), shows the same comb near each strong light. Left out: as it was, to the byte.
 SMOOTH = bool(SKIES) or bool(D.get('smooth'))
 if SMOOTH:
-    soft = ndi.gaussian_filter(F.astype(np.float32), 1.2)
+    soft = ndi.gaussian_filter((F if FM is None else FM).astype(np.float32), 1.2)
     slope = np.stack([at_field(g, verts) for g in np.gradient(soft, CELL)], 1).astype(np.float32); del soft
     size = np.linalg.norm(slope, axis=1)
     eased = -slope / (size[:, None] + 1e-9)
@@ -1785,10 +1912,11 @@ if SMOOTH:
     # stone the normals are its own shape's slope (each piece's own distance read either side of the point: flat on a face,
     # turning at an edge, no lattice in them). A room without a sky, or without laid stone: as it was, to the byte
     if LAID:
-        d0 = laid_sd(verts); on = d0 < 0.2
+        rr_ = FM is None
+        d0 = laid_sd(verts, rr_); on = d0 < 0.2
         if on.any():
             Pn = verts[on]; h = 0.05
-            grad = np.stack([laid_sd(Pn + o) - laid_sd(Pn - o) for o in np.eye(3, dtype=np.float32) * h], 1)
+            grad = np.stack([laid_sd(Pn + o, rr_) - laid_sd(Pn - o, rr_) for o in np.eye(3, dtype=np.float32) * h], 1)
             size = np.linalg.norm(grad, axis=1, keepdims=True)
             k = (np.clip(1 - (d0[on] - 0.08) / 0.12, 0, 1) * (size[:, 0] > 1e-4))[:, None]
             mixed = normals[on] + (grad / (size + 1e-9) - normals[on]) * k
@@ -1801,12 +1929,13 @@ if FINE:
     used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
     verts, normals, faces = verts[used], normals[used], renum[faces]
 if ROUNDS:
-    # (round a round flight the room's own mesh, its edges and corners a cell wide, is taken out: the flight's own faces,
-    # laid crisp below, stand there; its risers run down to its "from", under the floor round it, so no gap shows)
+    # (the room's mesh is made without its round pieces (FM): what of it is well inside one is hidden by its own faces,
+    # laid crisp below (the floor under a kerb, a basin, a stand): taken out. Its risers run down to its "from", under
+    # the floor round it, and the floor runs on to them)
     mid = verts[faces].mean(1); near = np.full(len(faces), 9.0, np.float32)
     for s_ in ROUNDS:
         near = np.minimum(near, stone_sd('round', s_, mid[:, 0], mid[:, 1], mid[:, 2]))
-    faces = faces[near > 0.3]
+    faces = faces[near > -0.25]
     used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
     verts, normals, faces = verts[used], normals[used], renum[faces]
 if OPEN:
@@ -1988,14 +2117,41 @@ def over_mesh(times=2):
     return ease
 
 
-def light_on(P, Nn, ease=None):
+def fill_hidden(hidden, times=8):
+    # FM: the room's mesh runs on under its round pieces. Its points hidden in one (the floor under a stand's foot, a wall
+    # behind a pier) are in the rock (F) and dark, and that dark ran out over the floor round the foot, between the mesh's
+    # points and in the easing: a dark diamond round every foot. So a hidden point takes its light from its seen
+    # neighbours along the rock's triangles, filled in from the edge inward -> a function doing that to values
+    e = np.concatenate([rock_faces[:, [0, 1]], rock_faces[:, [1, 2]], rock_faces[:, [2, 0]]]).astype(np.int64)
+    e = np.concatenate([e, e[:, ::-1]]); n = len(verts)
+    A = sparse.coo_matrix((np.ones(len(e), np.float32), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    A.data[:] = 1.0
+
+    def fill(v):
+        v = v.copy(); known = (~hidden).astype(np.float32)
+        for _ in range(times):
+            den = A @ known
+            todo = (known == 0) & (den > 0)
+            if not todo.any():
+                break
+            num = A @ (v * (known[:, None] if v.ndim == 2 else known))
+            v[todo] = num[todo] / (den[todo, None] if v.ndim == 2 else den[todo])
+            known[todo] = 1.0
+        return v.astype(np.float32)
+    return fill
+
+
+def light_on(P, Nn, ease=None, fill=None):
     # the light on points of the rock's face (Nn: their normals): how open to the room each is (corners and cracks: less),
-    # the dark's own light by that, and the lamps' -> (light, open). ease: the mesh's own points in a room lit by a sky
+    # the dark's own light by that, and the lamps' -> (light, open). ease: the mesh's own points in a room lit by a sky;
+    # fill: hidden points' light from their seen neighbours (fill_hidden), before it is eased
     op = np.ones(len(P), np.float32)
     for d, w in ((0.5, 0.5), (1.1, 0.3), (2.2, 0.2)):
         op -= w * np.clip((d + at_field(F, P + Nn * d)) / d, 0, 1)
     op = np.clip(op, 0.15, 1)
     lit = AMBIENT[None, :] * (0.35 + 0.65 * op)[:, None] + lamp_light(P, Nn) * (0.5 + 0.5 * op)[:, None]
+    if fill is not None:
+        lit, op = fill(lit), fill(op)
     if ease is not None:
         lit, op = ease(lit), ease(op)
     if OPEN:                                          # (at an open mouth: the underground's own dim, the same from either room)
@@ -2004,7 +2160,13 @@ def light_on(P, Nn, ease=None):
     return lit.astype(np.float32), op.astype(np.float32)
 
 
-light, open_to = light_on(verts, normals, over_mesh() if SMOOTH else None)
+HIDDEN = None
+if FM is not None:                                   # (the rock's own points hidden in a round piece: fill_hidden)
+    _rsd = np.full(len(verts), 9.0, np.float32)
+    for s_ in ROUNDS:
+        _rsd = np.minimum(_rsd, stone_sd('round', s_, verts[:, 0], verts[:, 1], verts[:, 2]))
+    HIDDEN = (step_is == 0) & (carved == 0) & (_rsd < -0.02); del _rsd
+light, open_to = light_on(verts, normals, over_mesh() if SMOOTH else None, fill_hidden(HIDDEN) if HIDDEN is not None and HIDDEN.any() else None)
 if FINE:
     light = light * shade[:, None]                    # (a carved thing's own dark: the hollow of a hood)
 if WORN:
@@ -2019,7 +2181,8 @@ if WORN:
 # laid stone or rock: how far outside the laid stone a point of the mesh is (taken a little inside the face: a piece's own
 # face is in it), kept as a straight ramp over 0.8 m, half at its very edge: read between the mesh's points it is the
 # edge as drawn, and cave-ground.js cuts it there, sharp
-built = np.maximum(np.maximum(np.clip(0.5 - laid_sd(verts - normals * 0.06) / 0.8, 0, 1), step_is), carved)
+# (a round piece's own faces are steps; the room's mesh under and round it (FM) is the floor's, not laid stone)
+built = np.maximum(np.maximum(np.clip(0.5 - laid_sd(verts - normals * 0.06, FM is None) / 0.8, 0, 1), step_is), carved)
 # MOSS ON LAID STONE (a room with "overgrown"): how much at each of the mesh's points on laid stone. On what faces up: in
 # drifts (the underground's own noise), all of it but where she treads, along a way's middle. Down a face: from every top
 # edge over it (looked for straight up inside the face, a step at a time: the stone ends there), as far as "hang" m, each
@@ -2116,6 +2279,7 @@ def slope_of(D):
 SHEETS = []                   # every water that meets at one height is one sheet: { W: its surface over the columns, flow }
 FALLS = []                    # (lip, foot, width, the way it was running)
 FEET = []                     # each fall's foam where it lands, how far round: a share of the usual (its stream's "foot": 1 left out)
+CURTAINS = []                 # each fall's curtain: the middle it falls round ([x, z]), or None (its stream's "curtain")
 
 
 def lay(W, flow=None):
@@ -2179,6 +2343,10 @@ def stream_water(s):
         run = max(math.hypot(b[0] - a[0], b[2] - a[2]), 1e-6); ux, uz = (b[0] - a[0]) / run, (b[2] - a[2]) / run
         if falling(a, b):
             FALLS.append((a, b, w, (ux, uz) if run > 0.25 or was is None else was)); FEET.append(float(s.get('foot', 1.0)))
+            cur = s.get('curtain')
+            if cur is not None and not (isinstance(cur, list) and len(cur) == 2 and all(type(v) in (int, float) for v in cur)):
+                raise SystemExit(f'a stream\'s "curtain" is the middle its falls fall round, [x, z]: not {cur}')
+            CURTAINS.append(None if cur is None else (float(cur[0]), float(cur[1])))
             continue
         was = (ux, uz)
         on = own & (d < w / 2 + bank + 0.4)
@@ -2240,19 +2408,26 @@ wm = water_map[where]
 wet_by = np.where(wm != -32768, wm / 100.0 - pts[:, 1], np.nan)
 # the falls: water through the air from a lip to a foot, and the foam where it lands
 n0 = len(WT)
-for lip, foot, w, (ux, uz) in FALLS:
+for (lip, foot, w, (ux, uz)), cur in zip(FALLS, CURTAINS):
     hit = water_map.reshape(K, NX, NZ)[:, int(round((foot[0] - X0) / CELL)), int(round((foot[2] - Z0) / CELL))]
     if not ((hit != -32768) & (np.abs(hit / 100.0 - foot[1]) < 0.3)).any():
         raise SystemExit(f'the fall from {lip} lands at {foot}, where there is no water at that height: end it on a pool at the pool\'s level')
     px, pz = -uz, ux; n = 12; base = len(WV); fell = 0.0; prev = None
     hx, hz = foot[0] - lip[0], foot[2] - lip[2]
+    if cur is not None:                               # (one of a curtain: across it, metres round its middle, at its lip's distance)
+        a_mid = math.atan2(lip[2] - cur[1], lip[0] - cur[0]); r_mid = math.hypot(lip[0] - cur[0], lip[2] - cur[1])
     for k in range(n + 1):
         t = k / n
         c = np.array([lip[0] + hx * t, lip[1] - (lip[1] - foot[1]) * t * t, lip[2] + hz * t])       # (out at an even pace, down faster and faster)
         fell += 0.0 if prev is None else float(np.linalg.norm(c - prev)); prev = c
         half = w / 2 * (0.92 + 0.16 * t)
         for side in (-1, 1):
-            WV.append([c[0] + px * half * side, c[1], c[2] + pz * half * side]); WI.append([2 * half, ux, uz, 0.0]); WUV.append([(side + 1) / 2, fell])
+            p_ = [c[0] + px * half * side, c[1], c[2] + pz * half * side]
+            if cur is None:
+                WV.append(p_); WI.append([2 * half, ux, uz, 0.0]); WUV.append([(side + 1) / 2, fell])
+            else:
+                d_ = (math.atan2(p_[2] - cur[1], p_[0] - cur[0]) - a_mid + math.pi) % (2 * math.pi) - math.pi
+                WV.append(p_); WI.append([-2 * half, ux, uz, 0.0]); WUV.append([(a_mid + d_) * r_mid, fell])
         if k:
             q = base + 2 * k
             WT.extend([[q - 2, q - 1, q], [q - 1, q + 1, q]])

@@ -31,8 +31,8 @@
      cave-level.js    where she may stand, climb, wade, swim; her camera
      (to come, the kit's next pieces: its air and things — mist by storey, lamps that wake, ferns, crystals,
      mushrooms, fangs, ruins' pieces; its map with a picture a storey)
-   This file itself: reads the bake, makes the rock's mesh, and shows where each lamp hangs (a soft light in the air:
-   the lamps' light on the rock is baked). The three rooms made before the kit (fang-hall.js, cave-hall.js, boss-hall.js)
+   This file itself: reads the bake, makes the rock's mesh, and shows where each lamp hangs (a soft light in the air,
+   1.5 m across or as big as the lamp's "orb" says: a moon held up in a crescent; the lamps' light on the rock is baked). The three rooms made before the kit (fang-hall.js, cave-hall.js, boss-hall.js)
    are as they were, each with its own code: to be made anew on the kit.
    ========================================================================== */
 import * as THREE from 'three';
@@ -132,22 +132,29 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   const glyphs = createCaveGlyphs({ glyphs: L.glyphs || null, fogDensity: look.fogDensity });      // (its magic circles)
   if (glyphs) group.add(glyphs.object);
   const lamps = (L.lamps || []).filter((l) => !l.fire && l.orb !== false);      // (a lamp that says "orb": false: only its light, baked)
-  let glow = null;
+  // (a lamp's "orb" may be its size, m: a moon held up in a crescent, a seal's light. Each size its own points, one draw;
+  // a room whose lamps say none draws one, as before)
+  const ORB = 1.5, sizes = [...new Set(lamps.map((l) => (typeof l.orb === 'number' ? l.orb : ORB)))];
+  const glows = [];
   if (lamps.length) {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const cx = c.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.NoColorSpace;
-    const pos = new Float32Array(lamps.length * 3), col = new Float32Array(lamps.length * 3);
-    lamps.forEach((l, i) => { pos.set(l.at, i * 3); col.set(l.colour.map((v) => v * 0.9 + 0.1), i * 3); });
-    const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    glow = new THREE.Points(lg, new THREE.PointsMaterial({ map: tex, size: 1.5, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.name = 'cave-lamps'; glow.frustumCulled = false; glow.renderOrder = 5;
-    group.add(glow);
+    for (const size of sizes) {
+      const these = lamps.filter((l) => (typeof l.orb === 'number' ? l.orb : ORB) === size);
+      const pos = new Float32Array(these.length * 3), col = new Float32Array(these.length * 3);
+      these.forEach((l, i) => { pos.set(l.at, i * 3); col.set(l.colour.map((v) => v * 0.9 + 0.1), i * 3); });
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const pts = new THREE.Points(lg, new THREE.PointsMaterial({ map: tex, size, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      pts.name = 'cave-lamps'; pts.frustumCulled = false; pts.renderOrder = 5; pts.userData.size = size;
+      group.add(pts); glows.push(pts);
+    }
   }
+  const glow = glows[0] || null;
 
   let clock = 0;
   return {
@@ -157,7 +164,7 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
     ...(water ? { ripple: (x, y, z, strength, radius, mode) => water.ripple(x, y, z, strength, radius, mode) } : {}),
     update(dt, camera, walker) {
       clock += dt;
-      if (glow) glow.material.size = 1.5 + 0.08 * Math.sin(clock * 1.7);
+      for (const pts of glows) pts.material.size = pts.userData.size * (1 + 0.053 * Math.sin(clock * 1.7));      // (1.5 + 0.08 sin: as it was)
       if (water) water.update(dt);
       if (grass) { grass.update(dt, camera); if (walker) grass.setWalker(walker); }
       if (flowers) flowers.update(dt, camera);
@@ -169,6 +176,6 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
       if (sky) sky.update(dt);
       if (glyphs) glyphs.update(dt);
     },
-    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glyphs) glyphs.dispose(); if (glow) { glow.geometry.dispose(); glow.material.map.dispose(); glow.material.dispose(); } },
+    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glyphs) glyphs.dispose(); for (const pts of glows) { pts.geometry.dispose(); pts.material.dispose(); } if (glow) glow.material.map.dispose(); },
   };
 }
