@@ -19,8 +19,8 @@
   against her), the camera kept on the boss, the buttons.
 
   Left: the stick. Right: drag the camera; กระโดด (Space), วาร์ป (E). Up top: its shapes; its five blows, one each
-  (⚔ โจมตี, 🔥 คอมโบ, ⏳ หน่วง, 💨 พุ่ง, 🌀 กวาด); 🤖 it fighting by itself; 🎥 the camera kept on it; ⏱ slower; 🍂 dry
-  leaves.
+  (⚔ โจมตี, 🔥 คอมโบ, ⏳ หน่วง, 💨 พุ่ง: the giant's is its leap, 💥 กระโดดทุบ; 🌀 กวาด); 🤖 it fighting by itself; 🎥 the
+  camera kept on it (looking up after it as it leaps or rises); ⏱ slower; 🍂 dry leaves.
     ?form=giant|serpent|storm   the shape it starts in      ?n=4200   how many leaves      ?palette=dry   dry leaves
     ?auto=0   it waits for the buttons      ?clean   no buttons or words (for pictures)
 -->
@@ -83,10 +83,10 @@
   "./leaf-swarm-forms.js": "./leaf-swarm-forms.js?v=2",
   "./leaf-swarm-fx.js": "./leaf-swarm-fx.js?v=2",
   "./leaf-swarm-kit.js": "./leaf-swarm-kit.js?v=1",
-  "./leaf-swarm-giant.js": "./leaf-swarm-giant.js?v=1",
+  "./leaf-swarm-giant.js": "./leaf-swarm-giant.js?v=2",
   "./leaf-swarm-serpent.js": "./leaf-swarm-serpent.js?v=1",
   "./leaf-swarm-storm.js": "./leaf-swarm-storm.js?v=1",
-  "./leaf-swarm-brain.js": "./leaf-swarm-brain.js?v=1",
+  "./leaf-swarm-brain.js": "./leaf-swarm-brain.js?v=2",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4",
   "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1lite1cast1",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2",
@@ -221,9 +221,10 @@ const blinkFx = createBlinkFx();
 fxScene.add(circles.object, blinkFx.object);
 
 // ---- the camera: the game's (player-moves.js makes it), as wide as the game's; kept turned toward the boss (🎥), a
-// little off the line from her to it so she does not hide it, looking up at it as she comes near
+// little off the line from her to it so she does not hide it, looking up at it as she comes near, and further up as it
+// goes up (the giant's leap, the whirlwind hung in the air), as far as the camera looks up
 const FOV = () => (innerWidth < innerHeight ? 70 : 55);
-const VIEW = { pitch: 0.14, low: -0.12, far: 15, near: 5, dist: 6.2, get side() { return innerWidth < innerHeight ? 0.1 : 0.26; } };
+const VIEW = { pitch: 0.14, low: -0.12, far: 15, near: 5, dist: 6.2, mid: 3.6, rise: 0.4, get side() { return innerWidth < innerHeight ? 0.1 : 0.26; } };
 const camera = new THREE.PerspectiveCamera(FOV(), innerWidth / innerHeight, 0.1, 600);
 
 // ---- her: the game's own player on this field (walk, the run gathering speed, the magic jump, the blink); the boss is
@@ -322,7 +323,14 @@ press('jumpBtn', () => player.jump());
 press('blinkBtn', () => player.blink());
 const btn = id => document.getElementById(id);
 const formBtns = [...document.querySelectorAll('[data-form]')];
-const mark = () => { for (const b of formBtns) b.classList.toggle('on', b.dataset.form === swarm.next()); };
+// (the rush is the giant's leap: its button says so while it is the giant)
+const rushBtn = document.querySelector('[data-move="rush"]');
+let rushFor = '';
+const mark = () => {
+  for (const b of formBtns) b.classList.toggle('on', b.dataset.form === swarm.next());
+  const f = swarm.form.name;
+  if (f !== rushFor) { rushFor = f; rushBtn.textContent = f === 'giant' ? '💥 กระโดดทุบ' : '💨 พุ่ง'; }
+};
 mark();
 for (const b of formBtns) b.onclick = () => { swarm.change(b.dataset.form); brain.rest(2.4); mark(); };
 for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => { if (swarm.attack(b.dataset.move)) brain.rest(2.0); };
@@ -375,9 +383,10 @@ function step(dt) {
     const p = player.position, f = swarm.form.focus;
     const want = Math.atan2(p.x - f.x, p.z - f.z) + VIEW.side;
     let d = want - player.camYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    const near = THREE.MathUtils.clamp((VIEW.far - Math.hypot(p.x - f.x, p.z - f.z)) / (VIEW.far - VIEW.near), 0, 1);
-    const e = Math.min(1, real * 2.2);
-    player.turnView(d * e, (VIEW.pitch + (VIEW.low - VIEW.pitch) * near - player.camPitch) * e);
+    const far = Math.hypot(p.x - f.x, p.z - f.z), near = THREE.MathUtils.clamp((VIEW.far - far) / (VIEW.far - VIEW.near), 0, 1);
+    const up = THREE.MathUtils.clamp((f.y - p.y - VIEW.mid) / Math.max(far, 2.5), 0, 1.2);      // (how far over its usual middle it is, for how near)
+    const e = Math.min(1, real * (up > 0.05 ? 3.2 : 2.2));
+    player.turnView(d * e, (VIEW.pitch + (VIEW.low - VIEW.pitch) * near - VIEW.rise * up - player.camPitch) * e);
   }
   if (hurt > 0) { hurt = Math.max(0, hurt - dt / 0.35); hero.tint.set(1, 0.32, 0.3, hurt * 0.7); } else hero.tint.set(0, 0, 0, 0);
   if (saidT > 0 && (saidT -= real) <= 0) saidEl.style.opacity = 0;
