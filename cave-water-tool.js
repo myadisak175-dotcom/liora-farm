@@ -3,7 +3,9 @@
 
      const tool = await createCaveWaterTool({ name, title, floorMap, player, scene, say });
      tool.open()            the room's map, full screen: draw on it
-     tool.walk()            back in the room, a small bar at the top: 📍 วางตรงนี้ puts a point where she stands
+     tool.walk(note)        back in the room, a small bar at the top: 📍 วางตรงนี้ puts a point where she stands (note: what to
+                            tell her instead of how to use it; the page's, when the tool has followed her into another room)
+     tool.kind              what she has in hand: 'pick' | 'stream' | 'pool' | 'stone' (read, or set)
      tool.update()          every frame (cheap: only moves her mark while the map is open)
      tool.close()           put away (what she drew stays, kept in the phone)
      tool.active            true while its map or its bar is up
@@ -508,11 +510,14 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   img.onload = draw;
 
   const api = {
+    room: name,                                                          // (whose water this is)
     open() { walking = false; hud.classList.remove('open'); root.classList.add('open'); mesh.visible = true; view.x = player.position.x; view.z = player.position.z; settle(M, rimLow); lay(); panel(); draw(); },
-    walk() { walking = true; root.classList.remove('open'); hud.classList.add('open'); mesh.visible = true; if (tool === 'pick') tool = 'stream'; if (tool === 'stream' && !act) act = M.streams[M.streams.length - 1] || null; lay(); hudText(); say('เดินไปตรงที่อยากให้น้ำผ่าน แล้วกด 📍 วางตรงนี้'); },
+    walk(note = 'เดินไปตรงที่อยากให้น้ำผ่าน แล้วกด 📍 วางตรงนี้') { walking = true; root.classList.remove('open'); hud.classList.add('open'); mesh.visible = true; if (tool === 'pick') tool = 'stream'; if (tool === 'stream' && !act) act = M.streams[M.streams.length - 1] || null; settle(M, rimLow); lay(); hudText(); say(note); },
     close() { walking = false; root.classList.remove('open'); hud.classList.remove('open'); sheet.classList.remove('open'); mesh.visible = false; },
     update() { /* (nothing moves by itself: the map is drawn when she touches it) */ },
     get active() { return root.classList.contains('open') || walking; },
+    get kind() { return tool; },
+    set kind(v) { if (['pick', 'stream', 'pool', 'stone'].includes(v)) { tool = v; if (root.classList.contains('open')) panel(); hudText(); } },
     get isOpen() { return root.classList.contains('open'); },
     dispose() { api.close(); removeEventListener('resize', onSize); scene.remove(mesh); geo.dispose(); mat.dispose(); root.remove(); hud.remove(); sheet.remove(); toast.remove(); },
     // for tests
