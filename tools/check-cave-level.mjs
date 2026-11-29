@@ -9,8 +9,8 @@
 //   4. The kit's rooms (tools/make-cave-room.py): every place of a room stands on ground at its own height, every way of
 //      stone in its description is walked from end to end with her feet on its line, her camera at every place's height;
 //      every piece of its land and every waterway does what its kind promises (PIECES, below: a new kind gets its line
-//      there), and so do an arcade, a statue and a round (STONES: a gate's bay is walked through, a bridge's bays are open
-//      under it, a statue is a wall to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
+//      there), and so do an arcade, a statue, a moon maiden and a round (STONES: a gate's bay is walked through, a bridge's
+//      bays are open under it, a statue or a maiden is a wall to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
 //      her steps, and every thing painted by hand lies on top where it was drawn (and sounds as its kind does); its
 //      grass: every tuft stands on a floor, on ground that grows grass, out of the water and off laid stone, about as
 //      thick as the tool means it to.
@@ -310,25 +310,39 @@ const STONES = {
     return [shut === 0 && gates + open > 0, `${gates} gate${gates === 1 ? '' : 's'} walked into, ${open} bay${open === 1 ? '' : 's'} open under it${first ? '; not: ' + first : ''}`];
   },
   // a round flight, a kerb, a basin (its faces laid crisp): she stands on every tread of it at its own height, round it
-  // (a round under a metre across is a stand for a candle: not walked)
-  round: (s, L) => {
+  // (a round under a metre across is a stand for a candle: not walked). What of a tread other stone covers is not walked
+  // (since 30 Nov 2026, the moon cathedral: a pier's foot half in its wall, a capital in the rib over it, a drum's floor
+  // under the drum stacked on it): a spot with no air over the tread, in the floor map's spans (M)
+  round: (s, L, M) => {
     const rings = s.rings.map((q) => [q[0], q[1], q[2] || 0]);
     if (Math.max(...rings.map((q) => q[0])) < 1) return [true, 'a stand, not walked'];
+    if (s.wall) {                                                         // (a wall to her, as any piece that says so: a pier's shaft and its foot)
+      const R = Math.max(...rings.map((q) => q[0])), top = Math.max(...rings.map((q) => q[1]));
+      let walls = 0, n = 0, covered = 0;
+      for (let k = 0; k < 8; k++) {
+        const a = (k + 0.5) * Math.PI / 4, x = s.at[0] + 0.6 * R * Math.cos(a), z = s.at[1] + 0.6 * R * Math.sin(a), y = Math.min(top, s.from + 1.2) - 0.1;
+        if (M && !airAt(M, x, z, y + 0.4) && L.footing(x, z, y) !== 'wall') { covered++; continue; }
+        n++; if (L.footing(x, z, y) === 'wall') walls++;
+      }
+      return [walls === n, `a wall to her at ${walls} of ${n} spots in it${covered ? `; ${covered} covered by other stone` : ''}`];
+    }
     const top = (r) => Math.max(s.from, ...rings.filter((q) => q[2] <= r && r <= q[0]).map((q) => q[1]));
     const brk = [...new Set([0, ...rings.map((q) => q[0]), ...rings.map((q) => q[2])])].sort((a, b) => a - b);
-    let n = 0, off = 0, worst = 0, treads = 0;
+    let n = 0, off = 0, worst = 0, treads = 0, covered = 0;
     for (let i = 0; i + 1 < brk.length; i++) {
       const r = (brk[i] + brk[i + 1]) / 2, t = top(r);
       if (t <= s.from + 1e-6 || brk[i + 1] - brk[i] < 0.3) continue;
       if (brk[i + 1] - brk[i] < 0.8 && (brk[i] === 0 || top(brk[i] - 1e-4) < t) && top(brk[i + 1] + 1e-4) < t) continue;      // (a kerb's or a rim's top, falling away both sides: stepped over, not walked)
       treads++;
       for (let k = 0; k < 8; k++) {
-        const a = (k + 0.5) * Math.PI / 4, x = s.at[0] + r * Math.cos(a), z = s.at[1] + r * Math.sin(a), h = L.standAt(x, z, t + 0.3);
+        const a = (k + 0.5) * Math.PI / 4, x = s.at[0] + r * Math.cos(a), z = s.at[1] + r * Math.sin(a);
+        if (M && !airAt(M, x, z, t + 0.3)) { covered++; continue; }
+        const h = L.standAt(x, z, t + 0.3);
         n++; worst = Math.max(worst, Math.abs(h - t));
         if (L.footing(x, z, t + 0.3) === 'wall' || Math.abs(h - t) > 0.15) off++;
       }
     }
-    return [n > 0 && off === 0, `${treads} tread${treads === 1 ? '' : 's'}, ${n} spots round them, her feet within ${worst.toFixed(2)} m of their tops`];
+    return [(n > 0 || covered > 0) && off === 0, `${treads} tread${treads === 1 ? '' : 's'}, ${n} spots round them, her feet within ${worst.toFixed(2)} m of their tops${covered ? `; ${covered} spots covered by other stone, not walked` : ''}`];
   },
   // a giant statue: a wall to her (nowhere on it to stand, no face of it to climb)
   statue: (s, L) => {
@@ -336,6 +350,13 @@ const STONES = {
     let walls = 0, n = 0;
     for (let a = 0; a < 12; a++) for (const r of [0.5, 1.5, 2.2]) { n++; const f = L.footing(s.at[0] + r * k * Math.cos(a * Math.PI / 6), s.at[1] + r * k * Math.sin(a * Math.PI / 6), y); if (f === 'wall') walls++; }
     return [walls === n, `a wall to her at ${walls} of ${n} spots in its robe`];
+  },
+  // a giant moon maiden (drawn 26 m high): a wall to her, as a statue is
+  maiden: (s, L) => {
+    const k = (s.high || 26) / 26, y = s.floor + 0.2;
+    let walls = 0, n = 0;
+    for (let a = 0; a < 12; a++) for (const r of [0.5, 1.5, 2.2]) { n++; const f = L.footing(s.at[0] + r * k * Math.cos(a * Math.PI / 6), s.at[1] + r * k * Math.sin(a * Math.PI / 6), y); if (f === 'wall') walls++; }
+    return [walls === n, `a wall to her at ${walls} of ${n} spots in her gown`];
   },
 };
 const inOutline = (o, x, z) => { let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[i][1] > z) !== (o[j][1] > z) && x < (o[j][0] - o[i][0]) * (z - o[i][1]) / (o[j][1] - o[i][1]) + o[i][0]) c = !c; return c; };
@@ -445,6 +466,13 @@ const PIECES = {
     return [(hi <= 0 || most > 0.6 * hi) && (lo >= 0 || least < 0.6 * lo), `the ground under its picture from ${least.toFixed(2)} to ${most.toFixed(2)} m over the floor (drawn ${lo} to ${hi})`];
   },
 };
+// whether a spot is in the air of a kit room's floor map (inside one of its column's spans, the nearest column)
+const airAt = (M, x, z, y) => {
+  const i = Math.round((x - M.x0) / M.cell), j = Math.round((z - M.z0) / M.cell), n = M.nx * M.nz;
+  if (i < 0 || j < 0 || i >= M.nx || j >= M.nz) return false;
+  for (let q = i * M.nz + j; q < n * (M.layers || 1) && M.fl[q] !== NONE; q += n) if (M.fl[q] / 100 <= y && y <= M.ce[q] / 100) return true;
+  return false;
+};
 // what lies on top at a spot of a kit room's floor (tools/make-cave-room.py, GROUNDS): the last of the room's kinds with
 // more than half there; 'stone': none (the bare floor, or laid stone)
 const groundAt = (M, x, z, y) => {
@@ -511,7 +539,7 @@ for (const name of KIT) {
   (D.stone || []).forEach((piece, n) => {
     const [kind, d] = Object.entries(piece)[0];
     if (!STONES[kind]) return;
-    const [kept, words] = STONES[kind](d, level);
+    const [kept, words] = STONES[kind](d, level, hall.floorMap);
     check(`${name}: stone ${n + 1}, ${kind === 'arcade' ? 'an arcade' : 'a ' + kind}`, kept, words);
   });
   (D.terrain || []).forEach((piece, n) => {

@@ -28,7 +28,10 @@
                    further out that slides in and out), as wide on a steep bank as on a beach; white streaks only where a
                    stream runs fast; winking sparks; a splash's ring of foam that opens and tears, a step's soft ring
      a fall        clear turquoise at its sides, bluer in its middle, a pale band down each side, long pale cells and
-                   white streaks sliding down it, whiter toward its foot, ragged sides that wander
+                   white streaks sliding down it, whiter toward its foot, ragged sides that wander. ONE OF A CURTAIN (its
+                   width baked under 0: falls side by side round a brimming basin, since 30 Nov 2026): no sides and no
+                   bands, all of it its middle, and its pattern laid by its uv.x, metres round the middle it falls round,
+                   so the falls of one round join as one sheet
      its foot      a sheet of white foam carried outwards, its gaps widening until it tears into threads
    What is the cave's own: its light (nothing is brighter than what falls on it: the baked light, and the sprite's, of
    which the water itself takes half, its colours being bright ones made for daylight; "glow" water gives a little of its
@@ -261,14 +264,15 @@ void main() {
   add *= shore;
 #elif PART == 1
   // ---- a fall: the game's falling sheet (stylized-waterfall.js), on a sheet the bake hung from the lip to the foot
-  float x = vUv.x, y = clamp(vUv.y / (vI.w > 0.0 ? vI.w : 3.0), 0.0, 1.0), t = uTime * uPaceK;
+  bool curtain = vI.x < 0.0;                                                      // (one of a curtain: no sides, its uv.x metres round)
+  float x = curtain ? 0.5 : vUv.x, y = clamp(vUv.y / (vI.w > 0.0 ? vI.w : 3.0), 0.0, 1.0), t = uTime * uPaceK;
   float edge = abs(x - 0.5) * 2.0;
   // ragged sides that wander as the water falls
   float wob = (noise2(vec2(y * 4.0 - t * 1.6, 1.0)) - 0.5) * 0.22 + (noise2(vec2(y * 13.0 - t * 3.0, 0.0)) - 0.5) * 0.08;
   float side = 1.0 - smoothstep(0.8 + wob, 0.97 + wob, edge);
   if (side < 0.01) discard;
   float fallP = y + y * y * 1.4;                                                  // (it speeds up: all is stretched toward the foot)
-  vec2 fp = vec2(x * vI.x, fallP * 14.0);                                        // (across in metres; down, as on the game's own fall)
+  vec2 fp = vec2(curtain ? vUv.x : x * vI.x, fallP * 14.0);                      // (across in metres; down, as on the game's own fall)
   float s1 = noise2(vec2(fp.x * 1.7, fp.y * 0.22 - t * 2.4));
   float s2 = noise2(vec2(fp.x * 4.3 + 7.0, fp.y * 0.45 - t * 3.8));
   // clear turquoise where it is thin (lip, sides), deeper blue where it is thick
@@ -278,7 +282,7 @@ void main() {
   vec3 litF = L * 1.2 + 0.1 + uGlow;                                              // (falling water catches what light there is)
   col = body;
   // long pale cells sliding down inside it, and a band of light down each side
-  vec2 cs = texture2D(uCells, vec2(fp.x * 0.11, fp.y * 0.012 - t * 0.14)).rg;
+  vec2 cs = texture2D(uCells, vec2(fp.x * (curtain ? 0.33 : 0.11), fp.y * 0.012 - t * 0.14)).rg;      // (a curtain is short: its cells drawn thinner, so they are long)
   float cell = 1.0 - smoothstep(0.24, 0.29, cs.r + (s2 - 0.5) * 0.06);
   col = mix(col, mix(col, uShallow * 1.12, 0.6) + 0.05, cell * uCellAmt * smoothstep(0.02, 0.2, y));
   float band = smoothstep(0.6, 0.66, edge - wob * 0.7 + (s1 - 0.5) * 0.14);
