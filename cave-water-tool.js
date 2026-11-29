@@ -162,6 +162,11 @@ const CSS = `
 #cwt .top .x { margin-left:auto; pointer-events:auto; }
 #cwt .dock { position:absolute; left:0; right:0; bottom:0; padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); background:#0d1f26ee; border-top:1px solid #9fe9ff33;
   display:flex; flex-direction:column; gap:6px; max-height:52vh; overflow-y:auto; touch-action:pan-y; }
+@media (orientation: landscape) {
+  #cwt .dock { left:auto; top:0; width:min(46vw, 400px); max-height:none; border-top:0; border-left:1px solid #9fe9ff33; padding-top:calc(52px + env(safe-area-inset-top)); }
+  #cwt .top { right:min(46vw, 400px); } #cwt .top .x { position:fixed; right:max(10px,env(safe-area-inset-right)); top:calc(8px + env(safe-area-inset-top)); z-index:2; }
+  #cwt label { flex-basis:100%; }
+}
 #cwt .row, #cwtWalk { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 #cwt button, #cwtWalk button, #cwtSheet button { border:1px solid #9fe9ff66; border-radius:999px; padding:8px 12px; background:#0c2730; color:#eafcff; font:700 13px system-ui; touch-action:manipulation; }
 #cwt button.on, #cwtWalk button.on { background:#1d6d7a; border-color:#c9f8ff; }
@@ -172,13 +177,13 @@ const CSS = `
 #cwt input[type=range] { flex:1 1 auto; min-width:60px; height:30px; accent-color:#58d6ee; touch-action:pan-x; }
 #cwt .what { font:700 12px system-ui; color:#ffe9a8; flex:1 1 100%; }
 #cwt .note { font:500 11px system-ui; opacity:.8; flex:1 1 100%; }
-#cwtWalk { position:fixed; left:50%; transform:translateX(-50%); top:calc(8px + env(safe-area-inset-top)); z-index:5; display:none; padding:6px 8px; border-radius:16px; background:#0d1f26dd; border:1px solid #9fe9ff55;
-  max-width:calc(100vw - 150px); justify-content:center; }
-#cwtWalk.open { display:flex; } #cwtWalk button { padding:7px 10px; font-size:12px; } #cwtWalk i { font:600 11px system-ui; color:#ffe9a8; font-style:normal; flex:1 1 100%; text-align:center; }
+#cwtWalk { position:fixed; left:calc(8px + env(safe-area-inset-left)); top:calc(40px + env(safe-area-inset-top)); z-index:5; display:none; padding:6px 8px; border-radius:16px; background:#0d1f26dd; border:1px solid #9fe9ff55;
+  max-width:min(300px, calc(100vw - 124px)); justify-content:flex-start; }
+#cwtWalk.open { display:flex; } #cwtWalk button { padding:7px 10px; font-size:12px; } #cwtWalk i { font:600 11px system-ui; color:#ffe9a8; font-style:normal; flex:1 1 100%; }
 #cwtSheet { position:fixed; inset:0; z-index:50; display:none; background:#06131acc; padding:calc(16px + env(safe-area-inset-top)) 14px 16px; font:13px system-ui; color:#eafcff; }
 #cwtSheet.open { display:flex; flex-direction:column; gap:10px; }
 #cwtSheet textarea { flex:1 1 auto; min-height:120px; border-radius:10px; border:1px solid #9fe9ff66; background:#0c2730; color:#dff; font:12px ui-monospace,monospace; padding:10px; -webkit-user-select:text; user-select:text; }
-#cwtSay { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(120px + env(safe-area-inset-bottom)); z-index:60; padding:8px 14px; border-radius:999px; background:#102c35f2; border:1px solid #9fe9ff88; color:#fff;
+#cwtSay { position:fixed; left:50%; transform:translateX(-50%); top:calc(150px + env(safe-area-inset-top)); z-index:60; padding:8px 14px; border-radius:999px; background:#102c35f2; border:1px solid #9fe9ff88; color:#fff;
   font:700 13px system-ui; pointer-events:none; opacity:0; transition:opacity .25s; max-width:86vw; text-align:center; }
 #cwtSay.on { opacity:1; }
 `;
@@ -190,7 +195,7 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   const floorsAt = (x, z) => {
     const i = Math.round((x - F.x0) / F.cell), j = Math.round((z - F.z0) / F.cell), out = [];
     if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) return out;
-    for (let q = i * F.nz + j; q < n2 * F.layers && F.fl[q] !== NONE; q += n2) out.push(F.water && F.water[q] !== NONE && F.water[q] > F.fl[q] ? [F.fl[q] / 100, F.water[q] / 100 + T.under] : [F.fl[q] / 100, F.fl[q] / 100]);
+    for (let q = i * F.nz + j; q < n2 * F.layers && F.fl[q] !== NONE; q += n2) out.push(F.water && F.water[q] !== NONE && F.water[q] > F.fl[q] ? [F.fl[q] / 100, F.water[q] / 100 + T.under, F.water[q] / 100] : [F.fl[q] / 100, F.fl[q] / 100, null]);
     return out;
   };
   const near = (x, z, y) => { let best = null; for (const f of floorsAt(x, z)) if (!best || Math.abs(f[0] - y) < Math.abs(best[0] - y)) best = f; return best; };
@@ -226,7 +231,7 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   const btn = (text, fn, cls = '') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = (e) => { e.stopPropagation(); fn(); }; return b; };
   const root = el('div'); root.id = 'cwt';
   const cv = el('canvas'), ctx = cv.getContext('2d'), top = el('div', 'top'), head = el('div'), dock = el('div', 'dock');
-  head.append(el('b', '', `🌊 ขุดน้ำ · ${title}`), el('small', '', 'สีฟ้าสด = ที่วาด (ตัวอย่าง) · น้ำจริงเปลี่ยนเมื่อส่งให้ Claude อบ'));
+  head.append(el('b', '', `🌊 ขุดน้ำ · ${title}`), el('small', '', 'สีฟ้าสด = ที่วาด (ตัวอย่าง) · น้ำจริงเปลี่ยนเมื่อส่งให้ Claude อบ' + (M.fixed.length ? ' · เส้นประ = น้ำแบบเดิม แก้ที่นี่ไม่ได้' : '')));
   top.append(head, btn('✕', () => api.close(), 'x'));
   root.append(cv, top, dock);
   const hud = el('div'); hud.id = 'cwtWalk';
@@ -241,15 +246,17 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   const geo = new THREE.BufferGeometry();
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; scene.add(mesh);
-  const C = { water: [0.25, 0.85, 1.0, 0.62], rapid: [1, 1, 1, 0.85], pool: [0.2, 0.62, 1.0, 0.6], sand: [0.95, 0.86, 0.6, 0.7], stone: [0.62, 0.62, 0.6, 0.95], post: [1.0, 0.72, 0.2, 0.95], pick: [1.0, 0.95, 0.3, 1] };
+  const C = { old: [0.25, 0.85, 1.0, 0.3], oldPool: [0.2, 0.62, 1.0, 0.3], water: [0.25, 0.85, 1.0, 0.62], rapid: [1, 1, 1, 0.85], pool: [0.2, 0.62, 1.0, 0.6], sand: [0.95, 0.86, 0.6, 0.7], stone: [0.62, 0.62, 0.6, 0.95], post: [1.0, 0.72, 0.2, 0.95], pick: [1.0, 0.95, 0.3, 1] };
   function lay() {
     const pos = [], col = [], LIFT = 0.07;
     const tri = (a, b, c, k) => { pos.push(...a, ...b, ...c); col.push(...k, ...k, ...k); };
-    const on = (x, z, f, up = LIFT) => { const g = floorNear(x, z, f); return [x, (g ?? f) + up, z]; };
+    // a spot of the preview: on the rock there, or on the baked water where there is some; where the nearest floor is
+    // another storey's (past a gorge's brink, in a wall), it keeps its own height
+    const on = (x, z, f, up = LIFT) => { const g = near(x, z, f); return [x, (!g || Math.abs(g[0] - f) > 1.8 ? f : g[2] != null ? g[2] - up + 0.03 : g[0]) + up, z]; };
     for (const s of M.streams) {
       const R = ribbon(s);
       for (let k = 0; k + 1 < R.length; k++) {
-        const a = R[k], b = R[k + 1], c = a.rapid && k % 2 === 0 ? C.rapid : C.water;
+        const a = R[k], b = R[k + 1], c = a.rapid && k % 2 === 0 ? C.rapid : s.n != null ? C.old : C.water;
         const a0 = on(a.x - a.nx * a.w / 2, a.z - a.nz * a.w / 2, a.f), a1 = on(a.x + a.nx * a.w / 2, a.z + a.nz * a.w / 2, a.f), b0 = on(b.x - b.nx * b.w / 2, b.z - b.nz * b.w / 2, b.f), b1 = on(b.x + b.nx * b.w / 2, b.z + b.nz * b.w / 2, b.f);
         const am = on(a.x, a.z, a.f), bm = on(b.x, b.z, b.f);              // (its middle too: the ribbon bends over a bank)
         tri(a0, am, b0, c); tri(am, bm, b0, c); tri(am, a1, bm, c); tri(a1, b1, bm, c);
@@ -266,7 +273,8 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
       for (let k = 0; k < N; k++) {
         const a = ring[k], b = ring[(k + 1) % N], ang = Math.atan2(a[1] - p.z, a[0] - p.x), sandy = be != null && Math.cos(ang - be * Math.PI / 180) > 0.55;
         const ha = on((a[0] + p.x) / 2, (a[1] + p.z) / 2, p.f), hb = on((b[0] + p.x) / 2, (b[1] + p.z) / 2, p.f), ea = on(a[0], a[1], p.f), eb = on(b[0], b[1], p.f);
-        tri(mid, ha, hb, C.pool); tri(ha, ea, hb, sandy ? C.sand : C.pool); tri(ea, eb, hb, sandy ? C.sand : C.pool);
+        const blue = p.n != null ? C.oldPool : C.pool;
+        tri(mid, ha, hb, blue); tri(ha, ea, hb, sandy ? C.sand : blue); tri(ea, eb, hb, sandy ? C.sand : blue);
       }
     }
     for (const o of M.stones) {
@@ -281,8 +289,11 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   // ---- the map: world <-> screen (north up), her finger
   const view = { x: player.position.x, z: player.position.z, s: 9 };       // the world spot at the screen's middle; px a metre
   const W = () => cv.clientWidth, H = () => cv.clientHeight;
-  const toS = (x, z) => [(x - view.x) * view.s + W() / 2, (z - view.z) * view.s + H() / 2];
-  const toW = (sx, sy) => [(sx - W() / 2) / view.s + view.x, (sy - H() / 2) / view.s + view.z];
+  // the map's middle: in the part of the screen the dock leaves free (upright: the dock takes the lower part; on its
+  // side: the right). A fixed spot either way, so the map never jumps as the dock grows
+  const mid = () => (W() > H() ? [(W() - dock.offsetWidth) / 2, H() / 2] : [W() / 2, H() * 0.34]);
+  const toS = (x, z) => { const m = mid(); return [(x - view.x) * view.s + m[0], (z - view.z) * view.s + m[1]]; };
+  const toW = (sx, sy) => { const m = mid(); return [(sx - m[0]) / view.s + view.x, (sy - m[1]) / view.s + view.z]; };
   function draw() {
     if (!root.classList.contains('open')) return;
     const dpr = Math.min(devicePixelRatio || 1, 2), w = W(), h = H();
@@ -292,7 +303,8 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
     if (img.complete && img.naturalWidth) ctx.drawImage(img, ix, iy, (mapInfo.x1 - mapInfo.x0) * view.s, (mapInfo.z1 - mapInfo.z0) * view.s);
     ctx.lineJoin = ctx.lineCap = 'round';
     for (const f of M.fixed) {                                            // a water this tool leaves alone: grey, dashed
-      const s = Object.values(f.piece)[0]; if (!s.path) continue;
+      const s = Object.values(f.piece)[0];
+      if (!s.path) { if (s.at) { const [x, y] = toS(s.at[0], s.at[s.at.length - 1]); ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); } continue; }
       ctx.beginPath(); s.path.forEach((p, i) => { const [x, y] = toS(p[0], p[2]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
       ctx.setLineDash([6, 6]); ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
     }
@@ -401,7 +413,8 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
       btn('💧 แอ่งน้ำ', pickTool('pool'), tool === 'pool' ? 'on' : ''), btn('🪨 หิน', pickTool('stone'), tool === 'stone' ? 'on' : ''), btn('↩ ย้อน', back));
     if (sel && sel.s) {
       const s = sel.s, i = sel.i, p = s.pts[i], L = levelsOf(s);
-      row(el('div', 'what', `จุดที่ ${i + 1}/${s.pts.length} ของลำธาร · ระดับน้ำ ${L[i].toFixed(2)} ม.${i === 0 ? ' · ต้นน้ำ' : i === s.pts.length - 1 ? ' · ปลายน้ำ' : ''}`));
+      const under = (landNear(p.x, p.z, p.f) ?? p.f) - L[i];                // (how far the water lies under the land beside it)
+      row(el('div', 'what', `จุดที่ ${i + 1}/${s.pts.length} ของลำธาร${i === 0 ? ' · ต้นน้ำ' : i === s.pts.length - 1 ? ' · ปลายน้ำ' : ''} · น้ำต่ำกว่าพื้น ${Math.max(0, under).toFixed(2)} ม.${under > 1.2 ? ' ⚠ ตลิ่งจะสูง' : under < 0.05 ? ' ⚠ น้ำจะปริ่มพื้น' : ''}`));
       row(slider('กว้างตรงนี้', T.w, p.w, ' ม.', (v) => { p.w = v; }));
       if (i + 1 < s.pts.length) row(slider('แก่งหลังจุดนี้', T.dy, clamp(p.dy, 0, T.dy[1]), ' ม.', (v) => { rapidAt(s, i, v); }));
       row(btn('➕ แทรกจุดถัดไป', () => { const q = s.pts[i + 1]; if (!q) { say('จุดนี้เป็นจุดสุดท้าย แตะบนแผนที่เพื่อต่อสาย'); return; } snap(); s.pts.splice(i + 1, 0, { x: r2((p.x + q.x) / 2), z: r2((p.z + q.z) / 2), f: (p.f + q.f) / 2, w: r2((p.w + q.w) / 2), dy: r2(p.dy / 2) }); p.dy = r2(p.dy / 2); sel = { s, i: i + 1 }; changed(); }),
@@ -412,7 +425,7 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
         btn('🗑 ลบทั้งสาย', () => { snap(); M.streams.splice(M.streams.indexOf(s), 1); act = null; sel = null; changed(); }, 'bad'));
     } else if (sel && sel.p) {
       const p = sel.p;
-      row(el('div', 'what', `แอ่งน้ำ · ระดับน้ำ ${p.level != null ? p.level.toFixed(2) : '-'} ม. (ลากที่ 💧 เพื่อย้าย)`));
+      row(el('div', 'what', 'แอ่งน้ำ (ลากที่ 💧 เพื่อย้าย) · ระดับน้ำคิดให้เองจากพื้นรอบแอ่งหรือจากลำธารที่ไหลลงมา'));
       row(slider('ยาว', T.r, p.a, ' ม.', (v) => { p.a = v; if (p.n == null) p.level = null; }), slider('กว้าง', T.r, p.b, ' ม.', (v) => { p.b = v; if (p.n == null) p.level = null; }));
       row(slider('หมุน', T.turn, p.worn.turn ?? 0, '°', (v) => { p.worn.turn = v; }), slider('ลึก', T.deep, p.worn.deep ?? 1.1, ' ม.', (v) => { p.worn.deep = v; }));
       row(slider('หาดทรายฝั่ง', T.beach, p.worn.beach ?? 0, '°', (v) => { p.worn.beach = v; }), btn('🗑 ลบแอ่ง', () => { snap(); M.pools.splice(M.pools.indexOf(p), 1); sel = null; changed(); }, 'bad'));
@@ -452,7 +465,7 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
   // ---- her finger on the map: a tap puts or picks; a drag moves what is under it, or the map; two fingers zoom
   const fingers = new Map(); let drag = null, pinch = null;
   const hit = (sx, sy) => {
-    let best = null, bd = 24;
+    let best = null, bd = tool === 'pick' ? 24 : 14;                      // (with a tool that puts things down she must touch a mark squarely to pick it: a tap beside one puts)
     for (const s of M.streams) s.pts.forEach((p, i) => { const [x, y] = toS(p.x, p.z), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = { s, i }; } });
     for (const o of M.stones) { const [x, y] = toS(o.x, o.z), d = Math.hypot(x - sx, y - sy) - Math.max(0, o.r * view.s - 10); if (d < bd) { bd = d; best = { o }; } }
     for (const p of M.pools) { const [x, y] = toS(p.x, p.z), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = { p }; } }
@@ -504,7 +517,7 @@ export async function createCaveWaterTool({ name, title = name, floorMap, player
     dispose() { api.close(); removeEventListener('resize', onSize); scene.remove(mesh); geo.dispose(); mat.dispose(); root.remove(); hud.remove(); sheet.remove(); toast.remove(); },
     // for tests
     _state: () => ({ M, sel: index(sel), act: M.streams.indexOf(act), tool, dirty, view, undo: undo.length, mark, triangles: geo.getAttribute('position') ? geo.getAttribute('position').count / 3 : 0 }),
-    _toScreen: toS, _put: put, _tool: (t) => { tool = t; panel(); hudText(); }, _new: () => { act = null; sel = null; tool = 'stream'; }, _send: send, _waterways: () => toRoom(JSON.parse(JSON.stringify(M)), rimLow),
+    _toScreen: toS, _put: put, _view: (x, z, s) => { view.x = x; view.z = z; if (s) view.s = s; draw(); }, _tool: (t) => { tool = t; panel(); hudText(); }, _new: () => { act = null; sel = null; tool = 'stream'; }, _send: send, _waterways: () => toRoom(JSON.parse(JSON.stringify(M)), rimLow),
     _floors: floorsAt,
   };
   return api;
