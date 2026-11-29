@@ -54,7 +54,7 @@ const MOVES = {
       { at: 1.05, beat: 'ถอยกลับ', z: 0.68, pull: 0.85, release: true, track: 0.5 },
       { at: 1.9, end: true },
     ],
-    hits: [{ at: 0.76, kind: 'bite', radius: 2.2, power: 0.8 }],
+    hits: [{ at: 0.76, kind: 'bite', radius: 2.2, hurt: 2.0, power: 0.8 }],
   },
   combo: {
     keys: [
@@ -71,7 +71,7 @@ const MOVES = {
       { at: 1.95, beat: 'ถอยกลับ', z: 0.68, pull: 0.85, release: true, track: 0.5 },
       { at: 2.75, end: true },
     ],
-    hits: [{ at: 0.4, kind: 'bite', radius: 2.0, power: 0.55 }, { at: 0.86, kind: 'bite', radius: 2.0, power: 0.55 }, { at: 1.62, kind: 'bite', radius: 2.2, power: 0.85 }],
+    hits: [{ at: 0.4, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 }, { at: 0.86, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 }, { at: 1.62, kind: 'bite', radius: 2.2, hurt: 2.1, power: 0.85 }],
   },
   delay: {
     keys: [
@@ -82,7 +82,7 @@ const MOVES = {
       { at: 2.5, beat: 'ถอยกลับ', z: 0.68, pull: 0.8, release: true, track: 0.4 },
       { at: 3.25, end: true },
     ],
-    hits: [{ at: 2.12, kind: 'plunge', radius: 3.5, power: 1 }],
+    hits: [{ at: 2.12, kind: 'plunge', radius: 3.5, hurt: 2.6, power: 1 }],
   },
   rush: {
     keys: [
@@ -92,17 +92,17 @@ const MOVES = {
       { at: 1.1, beat: 'ขดกลับ', z: 0.66, pull: 0.85, release: true, track: 0.6 },
       { at: 2.2, end: true },
     ],
-    hits: [{ at: 0.84, kind: 'bite', radius: 2.4, power: 1 }],
+    hits: [{ at: 0.84, kind: 'bite', radius: 2.4, hurt: 2.3, power: 1 }],
   },
   sweep: {
     keys: [
-      { at: 0, beat: 'ง้างหาง…', z: 0.72, pull: 0.9, hood: 1.0, jaw: 0.3, pts: NECK_UP, sweep: { from: -1.4, to: -1.4 }, aimDown: 0.6, track: 1.4 },
-      { at: 0.45, beat: 'ฟาดหาง!', z: 0.66, pull: 1.6, hood: 1.0, jaw: 0.5, pts: NECK_UP, sweep: { from: -1.4, to: -1.4 + TAU - 0.25 }, aimDown: 0.6, track: 0 },
+      { at: 0, beat: 'ง้างหาง…', z: 0.72, pull: 0.9, tail: 2.2, hood: 1.0, jaw: 0.3, pts: NECK_UP, sweep: { from: -1.4, to: -1.4 }, aimDown: 0.6, track: 1.4 },
+      { at: 0.45, beat: 'ฟาดหาง!', z: 0.66, pull: 1.6, tail: 3.2, hood: 1.0, jaw: 0.5, pts: NECK_UP, sweep: { from: -1.4, to: -1.4 + TAU - 0.25 }, aimDown: 0.6, track: 0 },
       { at: 1.08, beat: 'ฟาดหาง!', z: 0.7, pull: 1.0, hood: 0.8, jaw: 0.2, pts: NECK_UP, aimDown: 0.5, track: 0 },
       { at: 1.3, beat: 'ถอยกลับ', z: 0.68, pull: 0.8, release: true, track: 0.5 },
       { at: 2.0, end: true },
     ],
-    hits: [{ at: 0.45, kind: 'trail', until: 1.08, radius: 1.6, power: 0.7 }],
+    hits: [{ at: 0.45, kind: 'trail', until: 1.08, radius: 1.6, hurt: 1.6, power: 0.7 }],
   },
 };
 const ENTER = {
@@ -172,9 +172,9 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
     place: at0, get heading() { return heading.yaw; },
     core: new THREE.Vector3(), coreShow: 0, eyes: [{ at: new THREE.Vector3(), size: 0.17 }, { at: new THREE.Vector3(), size: 0.17 }], eyeOpen: 1,
     contacts: [{ x: 0, z: 0, r: 3.1, k: 0.75 }, { x: 0, z: 0, r: 1.2, k: 0 }],
-    focus: new THREE.Vector3(0, 2.5, 1.2), onEvent: null,
+    focus: new THREE.Vector3(0, 2.5, 1.2), onEvent: null, body: { x: 0, z: 0, r: 2.3 },
   };
-  let clock = rnd() * 10, move = null, keys = null, hits = [], hitDone = [], hoodWait = 3, hoodHold = 0, speed = 0, sliding = false, lunge = null, trailT = 0, committed = null;
+  let clock = rnd() * 10, move = null, keys = null, hits = [], hitDone = [], hoodWait = 3, hoodHold = 0, speed = 0, sliding = false, lunge = null, trailT = 0, committed = null, reachK = 1;
   const look = new THREE.Vector3(0, 1.5, 12);
   const emit = e => form.onEvent?.(e);
   form.enter = (where = null) => {
@@ -185,7 +185,7 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
   };
   form.attack = (name = 'blow') => {
     if (form.state !== 'idle' || !MOVES[name]) return false;
-    move = name; keys = MOVES[name].keys; hits = MOVES[name].hits; hitDone = hits.map(() => false); lunge = null; committed = null; trailT = 0;
+    move = name; keys = MOVES[name].keys; hits = MOVES[name].hits; hitDone = hits.map(() => false); lunge = null; committed = null; trailT = 0; reachK = 1;
     form.state = 'attack'; form.time = 0; form.move = name; speed = 0; sliding = false;
     return true;
   };
@@ -260,7 +260,9 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
       if (tr > 0) heading.toward(want, dt, tr); else heading.hold(dt);
     }
     if (key && key.lunge && !lunge) {
-      const d = clamp(dist - 6.2, 2, 10);
+      // its head to land just before her: its body carried so far, or (nearer than its reach) its reach drawn in
+      const reach = dist - 0.4, d = clamp(reach - 5.5, 0, 10);
+      reachK = clamp(reach / 5.5, 0.35, 1);
       lunge = { t0: key.at, t1: key.lunge.to, x0: at0.x, z0: at0.z, x1: at0.x + toX / (dist || 1) * d, z1: at0.z + toZ / (dist || 1) * d };
     }
     if (lunge) {
@@ -310,6 +312,7 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
             const k = +i;
             let x = p[0], y = p[1], zz = p[2];
             if (key.reach && k >= 10) zz = mix(p[2], p[2] * sc, (k - 9) / 4);
+            if (key.pts === LUNGE) zz *= reachK;                            // (launched at her from nearer than its length: it reaches no further than her)
             if (key.reach || ang) { const c = Math.cos(key.reach ? herA : ang), s = Math.sin(key.reach ? herA : ang); const x2 = x * c + zz * s; zz = -x * s + zz * c; x = x2; }
             tgt[k] = [x, y, zz];
           }
@@ -327,12 +330,12 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
           for (let k = 11; k <= 13; k++) tgt[k][0] += (k === 11 ? sw2 : sw) * (k - 10) / 3;
         }
         if (key.sweep) {
-          // its tail out along the ground round it: an arc behind the line of its tip
+          // its tail out along the ground round it, as a whip goes: its body ahead, its tip trailing behind
           const span = Math.max(0.05, keyEnd(keys, key.at) - key.at), e = smooth(0, 1, (form.time - key.at) / span);
           const th = mix(key.sweep.from, key.sweep.to, e);
           const R = [6.8, 5.9, 5.0, 4.1, 3.3, 2.7, 2.3, 2.0];
           for (let k = 0; k <= 7; k++) {
-            const a = th - k * 0.2;
+            const a = th - (7 - k) * 0.2;
             tgt[k] = [Math.sin(a) * R[k], k === 0 ? 0.22 : 0.45 + 0.02 * k, Math.cos(a) * R[k] - 0.6];
           }
         }
@@ -350,7 +353,8 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
     for (let k = 0; k < SN; k++) {
       place(W3, tgt[k][0], tgt[k][1], tgt[k][2], at0.x, at0.z, heading.yaw);
       W3[1] += heightAt(W3[0], W3[2]);
-      for (let c = 0; c < 3; c++) { const s = pts[k][c]; s.to = W3[c]; s.z = z; s.k = pull; }
+      const tk = key && !key.release && key.tail && k <= 7 ? key.tail : 1;      // (its tail held harder while it sweeps: it keeps up)
+      for (let c = 0; c < 3; c++) { const s = pts[k][c]; s.to = W3[c]; s.z = z; s.k = pull * tk; }
     }
     hood.to = hoodTo; jaw.to = jawTo;
     jaw.k = strike ? 2 : 1;
@@ -371,13 +375,13 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
         if (trailT <= 0) {
           trailT = 0.04;
           const near = [0.0, 0.06, 0.14].map(s => { const [k, t] = frameAt(s); return lerp3(C, k, t); });
-          emit({ type: 'trail', at: new THREE.Vector3(near[0][0], 0, near[0][2]), near, radius: hd.radius, power: hd.power, move });
+          emit({ type: 'trail', at: new THREE.Vector3(near[0][0], 0, near[0][2]), near, dust: [near[0]], radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
         }
         return;
       }
       hitDone[i] = true;
       const gy = heightAt(head[0], head[2]);
-      emit({ type: hd.kind === 'plunge' ? 'hit' : 'bite', at: new THREE.Vector3(head[0], hd.kind === 'plunge' ? gy : head[1], head[2]), near: [head], radius: hd.radius, power: hd.power, move });
+      emit({ type: hd.kind === 'plunge' ? 'hit' : 'bite', at: new THREE.Vector3(head[0], hd.kind === 'plunge' ? gy : head[1], head[2]), near: [head], radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
     });
     // ---- its heart sits in its throat: its open jaws show it
     const [ck, ct] = frameAt(0.93), cc = lerp3(C, ck, ct);
@@ -396,7 +400,7 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
     form.contacts[0].x = sx / nC; form.contacts[0].z = sz / nC;
     form.contacts[1].x = head[0]; form.contacts[1].z = head[2]; form.contacts[1].k = 0.7 * (1 - smooth(1.2, 3.2, head[1] - heightAt(head[0], head[2])));
     form.focus.set(sx / nC, heightAt(at0.x, at0.z) + 2.4, sz / nC);
-    form.body = { x: sx / nC, z: sz / nC, r: 2.3 };
+    form.body.x = sx / nC; form.body.z = sz / nC;
   };
 
   form.write = (P, D, S, V, A, Z) => {

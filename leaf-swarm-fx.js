@@ -5,14 +5,17 @@
 
      createSwarmFx({ heightAt }) -> fx
        fx.object                 add it to the scene
-       fx.event(e)               the swarm's events: { type: 'hit', at, radius, power, near } | { type: 'burst', at }
+       fx.event(e)               the swarm's events: { type: 'hit', at, radius, power, near } (a ring and puffs) |
+                                 { type: 'trail', dust } (a puff where what sweeps the ground touches it) |
+                                 { type: 'step', at, power } (a puff at a footfall, the ground jolts a little) |
+                                 { type: 'burst', at } (a faint gust); the rest throw nothing up
        fx.update(dt, camera)     every frame
        fx.shake                  how hard the ground jolts now (0..1), for the camera
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
 
-const RINGS = 4, PUFFS = 28;
+const RINGS = 4, PUFFS = 48;
 const rgb = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
 const RING_VS = /* glsl */`
@@ -115,6 +118,11 @@ export function createSwarmFx({ heightAt = () => 0 } = {}) {
       fx.shake = Math.max(fx.shake, 0.55 * e.power + 0.15);
     } else if (e.type === 'burst') {
       ring(e.at.x, e.at.z, 5.5, 0.35, 0.5, 0);
+    } else if (e.type === 'trail') {
+      for (const q of e.dust || []) puff(q[0] + (rnd() - 0.5) * 0.6, q[2] + (rnd() - 0.5) * 0.6, 0.9, 1.1, 0.55 + rnd() * 0.25);
+    } else if (e.type === 'step') {
+      for (let i = 0; i < 3; i++) puff(e.at.x + (rnd() - 0.5) * 0.9, e.at.z + (rnd() - 0.5) * 0.9, 0.75, 1.3, 0.5 + rnd() * 0.25);
+      fx.shake = Math.max(fx.shake, 0.18 * (e.power ?? 0.3));
     }
   };
   fx.update = dt => {

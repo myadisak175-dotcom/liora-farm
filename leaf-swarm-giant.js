@@ -88,7 +88,7 @@ const MOVES = {
       { at: 1.2, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
       { at: 2.0, end: true },
     ],
-    hits: [{ at: 0.62, arm: 'both', kind: 'ground', radius: 6.5, power: 1 }],
+    hits: [{ at: 0.62, arm: 'both', kind: 'ground', radius: 6.5, hurt: 3.0, power: 1 }],
   },
   combo: {
     keys: [
@@ -111,9 +111,9 @@ const MOVES = {
       { at: 2.9, end: true },
     ],
     hits: [
-      { at: 0.4, arm: 'b', kind: 'swing', radius: 2.6, power: 0.55 },
-      { at: 0.9, arm: 'a', kind: 'swing', radius: 2.6, power: 0.55 },
-      { at: 1.52, arm: 'b', kind: 'ground', radius: 4.5, power: 0.85 },
+      { at: 0.4, arm: 'b', kind: 'swing', radius: 2.6, hurt: 2.2, power: 0.55 },
+      { at: 0.9, arm: 'a', kind: 'swing', radius: 2.6, hurt: 2.2, power: 0.55 },
+      { at: 1.52, arm: 'b', kind: 'ground', radius: 4.5, hurt: 2.6, power: 0.85 },
     ],
   },
   delay: {
@@ -132,7 +132,7 @@ const MOVES = {
       { at: 2.45, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
       { at: 3.15, end: true },
     ],
-    hits: [{ at: 1.75, arm: 'b', kind: 'ground', radius: 5, power: 1, wait: 0.25 }],
+    hits: [{ at: 1.75, arm: 'b', kind: 'ground', radius: 5, hurt: 3.0, power: 1, wait: 0.25 }],
   },
   rush: {
     keys: [
@@ -150,7 +150,7 @@ const MOVES = {
       { at: 1.95, beat: 'ตั้งตัว', z: 0.7, track: 0.5, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
       { at: 2.7, end: true },
     ],
-    hits: [{ at: 1.32, arm: 'both', kind: 'land', radius: 7, power: 1.2 }],
+    hits: [{ at: 1.32, arm: 'both', kind: 'land', radius: 7, hurt: 3.6, power: 1.2 }],
   },
   sweep: {
     keys: [
@@ -166,7 +166,7 @@ const MOVES = {
       { at: 1.75, beat: 'ตั้งตัว', z: 0.7, track: 0.4, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
       { at: 2.45, end: true },
     ],
-    hits: [{ at: 0.48, kind: 'trail', until: 1.02, radius: 1.7, power: 0.7 }],
+    hits: [{ at: 0.48, kind: 'trail', until: 1.02, radius: 1.7, hurt: 1.8, power: 0.7 }],
   },
 };
 // how it comes up when called into this shape: crouched, then up with its arms flung wide, then its sway
@@ -261,6 +261,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   let clock = rnd() * 10, move = null, keys = null, hits = [], hitDone = [], leap = null, spinDone = 0, spinSpan = null, trailT = 0;
   const look = new THREE.Vector3(0, 1.5, 12);
   const emit = e => form.onEvent?.(e);
+  const body = form.body = { x: 0, z: 0, r: 1.7 };
 
   function plantAll() {
     const p = [0, 0, 0];
@@ -488,8 +489,8 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
         trailT -= dt;
         if (trailT <= 0) {
           trailT = 0.045;
-          const near = [fist('a'), fist('b')];
-          emit({ type: 'trail', at: new THREE.Vector3(near[0][0], 0, near[0][2]), near, radius: hd.radius, power: hd.power, move });
+          const near = [fist('a'), fist('b')], dust = near.filter(p => p[1] - gyF(p) < 1.3);
+          emit({ type: 'trail', at: new THREE.Vector3(near[0][0], 0, near[0][2]), near, dust, radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
         }
         return;
       }
@@ -501,7 +502,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       hitDone[i] = true;
       const cx = near.reduce((s, p) => s + p[0], 0) / near.length, cz = near.reduce((s, p) => s + p[2], 0) / near.length;
       const on = hd.kind === 'swing' ? near[0][1] : heightAt(cx, cz);
-      emit({ type: hd.kind === 'swing' ? 'swing' : 'hit', at: new THREE.Vector3(cx, on, cz), near, radius: hd.radius, power: hd.power, move });
+      emit({ type: hd.kind === 'swing' ? 'swing' : 'hit', at: new THREE.Vector3(cx, on, cz), near, radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
     });
     // ---- where its heart is, its eyes, and where it touches the ground
     const cc = at(2, [0, 3.85, 0.15]);
@@ -519,6 +520,8 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
     C[3].x = fa[0]; C[3].z = fa[2]; C[3].r = 1; C[3].k = 0.7 * (1 - smooth(0.9, 2.4, fa[1] - gyF(fa)));
     C[4].x = fb[0]; C[4].z = fb[2]; C[4].r = 1; C[4].k = 0.7 * (1 - smooth(0.9, 2.4, fb[1] - gyF(fb)));
     form.focus.set(PW[0], heightAt(at0.x, at0.z) + 3.1 + lift * 0.6, PW[2]);
+    // (what she cannot walk through: its body, at her height; nothing while it is up in its leap)
+    body.x = PW[0]; body.z = PW[2]; body.r = lift > 1.2 ? 0 : 1.7;
   };
 
   form.write = (P, D, S, V, A) => {
