@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { loadCharacter } from '../stylized-character.js';
 import { CHARACTER_ANIM } from './fishing-anim.js';
-import { actorFrame, actorBox } from './fishing-motion.js?v=2';
-import { createFishingRig } from './fishing-rig.js?v=2';
+import { actorFrame, actorBox } from './fishing-motion.js?v=3';
+import { createFishingRig } from './fishing-rig.js?v=3';
 
 export async function loadAngler(canvas) {
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
@@ -47,3 +47,4 @@ export async function loadAngler(canvas) {
     throw error;
   }
 }
+

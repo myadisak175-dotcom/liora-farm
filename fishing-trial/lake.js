@@ -1,6 +1,6 @@
 // Mobile/keyboard input, catch records and the local game clock.
-import {createFishing,FISH} from './fishing.js?v=2';
-import {createScenery} from './scenery.js?v=2';
+import {createFishing,FISH} from './fishing.js?v=3';
+import {createScenery} from './scenery.js?v=3';
 import {fishPlate} from './fish-art.js';
 const $=id=>document.getElementById(id);
 const icons={
@@ -64,10 +64,11 @@ window.addEventListener('keydown',e=>{if(book.open||e.repeat||keyboard)return;co
 window.addEventListener('keyup',e=>{if(e.code==='Space'&&keyboard){e.preventDefault();keyboard=false;fishing.release();}});
 function clearInput(){keyboard=false;pointer=null;fishing.release();}
 window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);
-const modelCanvas=$('avatar');import('./angler.js?v=2').then(m=>m.loadAngler(modelCanvas)).then(ch=>{scenery.attach(ch);modelCanvas.dataset.ready='true';}).catch(err=>{modelCanvas.hidden=true;scenery.prepareSprites();console.info('Using rendered Vivi poses',err.message);});
+const modelCanvas=$('avatar');import('./angler.js?v=3').then(m=>m.loadAngler(modelCanvas)).then(ch=>{scenery.attach(ch);modelCanvas.dataset.ready='true';}).catch(err=>{modelCanvas.hidden=true;scenery.prepareSprites();console.info('Using rendered Vivi poses',err.message);});
 window.addEventListener('resize',()=>scenery.resize());
 let last=performance.now(),elapsed=0,display='';
 function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(!document.hidden&&!book.open){elapsed+=dt;fishing.update(dt);const s=fishing.state;scenery.update(s,elapsed,dt);
   if(s.phase==='reel'){const t=Math.round(s.tension*100),p=Math.round(s.progress*100);$('distance').textContent=p+'%';$('stress').textContent=t+'%';$('progressBar').style.transform='scaleX('+s.progress+')';$('tensionBar').style.transform='scaleX('+s.tension+')';$('tensionBar').parentNode.classList.toggle('hot',t>=70);const newText=t>=70?'ปล่อยนิ้วให้สายคลาย':s.running?'ปลากำลังดิ้น ระวังสายตึง':'ปลาเริ่มอ่อนแรง กดค้างเพื่อกรอ';if(display!==newText){$('hint').textContent=newText;display=newText;}}else display='';}
   requestAnimationFrame(tick);}
 requestAnimationFrame(tick);
+
