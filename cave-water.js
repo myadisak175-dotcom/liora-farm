@@ -5,7 +5,9 @@
        bin, mesh   the room's baked file and where its water lies in it (bin.water of the room's json: tools/make-cave-room.py)
        scale       what the baked light was divided by (bin.lightScale)
        sprite      { uSprPos, uSprCol }: the one light that moves (cave-light.js' uniforms, shared)
-       kind        the water's kind by a word (WATERS, below), or its own colours
+       kind        the water's kind by a word (WATERS, below: "clear", "dark", "glow", "calm"), or its own colours; a kind
+                   may also set how much of the game's net of light (net), shore foam (foamy) and churn under a fall
+                   (churn: how far round its foot) it has, each 1 for the game's own
        cells       the anime cell picture, if the caller has one already (anime-cells.js); else one is made, once for all rooms
      group.add(water.object);      every frame: water.update(dt)
      water.ripple(x, y, z, strength, radius, mode)      something touches the water at that height (her step, a splash)
@@ -53,6 +55,10 @@ export const WATERS = {
   clear: { edge: '#66db9e', ...WATER_LOOK, clear: 1.0, glow: 0.0 },                                                                              // the game's own colours
   dark: { edge: '#2e6b62', shallow: '#2a6672', mid: '#143f54', deep: '#081d2e', abyss: '#050f1a', foam: '#d2e8ee', cell: '#86c6c4', clear: 0.4, glow: 0.0 },     // still and deep: little of the bed shows
   glow: { edge: '#a5f7d5', shallow: '#86f2e2', mid: '#3ccadb', deep: '#1d83b4', abyss: '#17689a', foam: '#f6fffb', cell: '#d6fff5', clear: 1.0, glow: 0.2 },     // faintly its own light
+  // one even green from its shore to its deep, as the stream in her picture of a green hall (29 Nov 2026: "น้ำดูไม่เป็นผืน
+  // เดียวกันเลย"): a pool and the stream out of it the same water; little of the bed shows; the net of light faint, the
+  // foam along the shore a thin lip, the churn under a fall close round its foot
+  calm: { edge: '#5aa592', shallow: '#3f998a', mid: '#358d80', deep: '#2f8378', abyss: '#2a7a71', foam: '#dff2ea', cell: '#8fd6c4', clear: 0.45, glow: 0.0, net: 0.35, foamy: 0.45, churn: 0.6 },
 };
 
 let sharedCells = null;       // (one for every room: 256 x 256, made in a moment)
@@ -79,6 +85,7 @@ ${NOISE}
 uniform sampler2D uFoamMap, uCells;
 uniform float uTime, uGlow, uSee, uClearK, uFogD, uFoamMapOn;
 uniform float uCaustic, uCausticScale, uShimmer, uSpeed, uReflect, uClear, uFoamAmt, uGlint, uShore, uBrushScale, uStepRing, uRim, uCellAmt;      // the game's own (WATER_TUNE, FALL_TUNE)
+uniform float uNetK, uFoamK, uChurnK;                       // the kind's own share of them (net, foamy, churn: 1 the game's)
 uniform vec3 uEdge, uShallow, uMid, uDeep, uAbyss, uFoam, uCell, uFogCol;
 uniform vec4 uSprPos;
 uniform vec3 uSprCol;
@@ -161,7 +168,7 @@ void main() {
   vec2 bent = (vec2(noise2(xz * 0.5 + 2.0), noise2(xz * 0.5 + 9.0)) - 0.5) * 1.6 + N.xz * 0.5 - vec2(0.6, 0.8) * t * 0.035 * uCausticScale;
   float net = mix(lightNet((xz - flow * (ph1 - 0.5) * 2.5) * uCausticScale + bent, t), lightNet((xz - flow * (ph0 - 0.5) * 2.5) * uCausticScale + bent, t), w0);
   net = 0.3 + (net - 0.3) * mix(1.0, 1.0 / sqrt(w0 * w0 + (1.0 - w0) * (1.0 - w0)), clamp(speed * 3.0, 0.0, 1.0));      // (a blend is blander than either)
-  float caustic = smoothstep(0.45, 1.0, net) * smoothstep(0.05, 0.3, d) * (1.0 - smoothstep(0.9, 1.7, d));
+  float caustic = smoothstep(0.45, 1.0, net) * smoothstep(0.05, 0.3, d) * (1.0 - smoothstep(0.9, 1.7, d)) * uNetK;
 
   // the water's own colour, thicker with depth (soft painted bands): the depth ladder
   float dn = d + (noise2(xz * 0.55) - 0.5) * 0.22 + (noise2(xz * 1.9) - 0.5) * 0.07;
@@ -211,7 +218,7 @@ void main() {
     vec2 shoreUV = xz * uBrushScale + vec2(0.0, edgeDepth * 2.8 - t * 0.038) + vec2(broad, detail) * 0.035;
     float shoreBrush = mix(broken, smoothstep(0.08, 0.65, paintedFoam(shoreUV)), uFoamMapOn);
     float foam = contact * (0.45 + 0.55 * shoreBrush) * (0.5 + 0.5 * broken) + pulse * shoreBrush * 0.25 + wash * (0.06 + 0.10 * broken) * (0.4 + 0.6 * surge);
-    white = max(white, min(0.9, foam * shoreMask * uFoamAmt));
+    white = max(white, min(0.9, foam * shoreMask * uFoamAmt * uFoamK));
   }
   // white streaks where a stream runs fast (a steep stretch), carried as the net is
   float fast = smoothstep(0.6, 1.5, speed) * open;
@@ -272,7 +279,7 @@ void main() {
   // ---- its foot: the game's churn (stylized-water.js), a sheet of white foam carried outwards from where the water
   // lands, with gaps of every size that widen as it travels until it tears into threads and flecks
   vec2 p = vW.xz - vI.yz;
-  float R = max(vI.w, 0.001), r = length(p) / R;
+  float R = max(vI.w * uChurnK, 0.001), r = length(p) / R;
   vec2 e = p * (5.0 / R), dir = p / max(length(p), 0.001);                        // (laid out as on a fall whose churn is five metres across)
   float sp = mix(1.6, 0.35, smoothstep(0.0, 1.0, r));
   float f1 = fract(uTime * 0.25), f2 = fract(uTime * 0.25 + 0.5), w1 = 1.0 - abs(2.0 * f1 - 1.0);
@@ -314,6 +321,7 @@ export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kin
     uEdge: { value: rgb(look.edge) }, uShallow: { value: rgb(look.shallow) }, uMid: { value: rgb(look.mid) }, uDeep: { value: rgb(look.deep) }, uAbyss: { value: rgb(look.abyss) },
     uFoam: { value: rgb(look.foam) }, uCell: { value: rgb(look.cell) },
     uSee: { value: 0.6 - 0.44 * look.clear }, uClearK: { value: 0.35 + 0.65 * look.clear }, uGlow: { value: look.glow },
+    uNetK: { value: look.net ?? 1 }, uFoamK: { value: look.foamy ?? 1 }, uChurnK: { value: look.churn ?? 1 },
     // the game's own amounts, the very objects (its tuner moves this water too)
     uCaustic: WATER_TUNE.caustic, uCausticScale: WATER_TUNE.causticScale, uShimmer: WATER_TUNE.shimmer, uSpeed: WATER_TUNE.speed, uReflect: WATER_TUNE.reflect,
     uClear: WATER_TUNE.clear, uFoamAmt: WATER_TUNE.foam, uGlint: WATER_TUNE.glint, uShore: WATER_TUNE.shore, uBrushScale: WATER_TUNE.brushScale, uStepRing: WATER_TUNE.stepRing,
