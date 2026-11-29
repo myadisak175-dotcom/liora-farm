@@ -10,7 +10,11 @@
 
    Its blows (each read by its wind-up, tracking her while it winds up, committed once it goes):
      blow    drawn back into an S, held, a strike along the ground at her, jaws wide, snapping shut
-     combo   three strikes in a row: one to her right, one to her left, and (after a longer breath) one straight at her
+     combo   three strikes in a row, ONE MOVEMENT: drawn back into an S on one side, across to her other side, straight
+             back up that side into the S the other way and across again while it still draws back, swung up high to
+             the middle (a longer breath, hood wide, still creeping back), then straight at her and further; its coil
+             gathered back before each and carried forward behind it (its weight), its head let go a moment after its
+             coil (fastest as it gets there, never a jump on the screen), pressed down where the last one bit
      delay   reared up 7 m, hood spread, swaying slowly, slowly... then down on her from above
      rush    coiled low, then its whole body launched at her along the ground (its tail last), a bite at the end, and it
              coils again where it landed
@@ -39,11 +43,26 @@ const COIL_LOW = { 9: [-0.45, 0.9, -0.9], 10: [-0.2, 1.3, 0.2], 11: [0.1, 1.5, 1
 const LUNGE = { 0: [0.3, 0.2, -9.6], 1: [-0.2, 0.4, -8.4], 2: [0.25, 0.55, -7.2], 3: [-0.2, 0.6, -6.0], 4: [0.2, 0.62, -4.8], 5: [-0.15, 0.62, -3.6],
   6: [0.1, 0.62, -2.5], 7: [-0.05, 0.62, -1.5], 8: [0.0, 0.66, -0.6], 9: [0.0, 0.8, 0.5], 10: [0.0, 0.9, 1.9], 11: [0.0, 1.0, 3.2], 12: [0.0, 1.0, 4.4], 13: [0.0, 0.95, 5.5] };
 const NECK_UP = { 9: [-0.5, 1.8, -1.8], 10: [-0.3, 3.4, -1.8], 11: [0.0, 5.0, -1.6], 12: [0.0, 6.0, -1.0], 13: [0.0, 6.2, -0.1] };
+// its combo's: drawn back into an S on one side of the line to her (S_R: its neck bowed out to its left, its head back
+// to its right: it goes from there across to her other side), the same mirrored, and drawn up high for the last one
+const mirror = pts => Object.fromEntries(Object.entries(pts).map(([k, p]) => [k, [-p[0], p[1], p[2]]]));
+const S_R = { 9: [-0.3, 1.35, -1.5], 10: [0.75, 2.45, -1.3], 11: [0.6, 3.65, -1.15], 12: [-0.65, 4.45, -0.6], 13: [-1.45, 4.5, 0.3] };
+const S_L = mirror(S_R);
+const HIGH = { 9: [-0.6, 1.45, -1.75], 10: [-0.4, 2.85, -1.75], 11: [0.1, 4.3, -1.75], 12: [0.1, 5.5, -1.25], 13: [0.0, 5.8, -0.4] };
+// bitten: its head pressed down where it landed, its neck sagging behind it
+const BITTEN = { 8: [0.1, 0.62, -1.7], 9: [-0.3, 1.0, -0.5], 10: [-0.15, 1.55, 1.0], 11: [0.0, 1.8, 2.9], 12: [0.0, 1.6, 4.9], 13: [0.0, 1.3, 6.5] };
+const DRIVE = [0.55, 0.8, 0.92, 1, 1, 1, 1, 1, 1, 1];                    // (how much of a key's drive each point of its coil takes: its tail's tip the least)
 
 // ---- its blows. A key's points hold from its time on (the springs carry the body there). track: how fast it turns after
 // her (0: committed); aim: its head's way off the line to her (rad); reach: its strike drawn out to where she is;
-// lunge: its whole body launched at her; sweep: its tail swung round; sway: its raised neck swaying slowly. Its blows land
-// (hits): 'bite' where its head is at `at`, 'plunge' where its head comes down, 'trail' along its tail while it sweeps
+// lunge: its whole body launched at her; sweep: its tail swung round; sway: its raised neck swaying slowly; face: its
+// points turned to the line to her (as a strike's are, but not drawn out); drive: its coil carried so many metres toward
+// her (back from her: under 0), the weight behind a strike: each point of it follows on its own spring, its tail last.
+// Its blows land (hits): 'bite' where its head is at `at` (thud: the ground jolts with it, dust under its head),
+// 'plunge' where its head comes down, 'trail' along its tail while it sweeps.
+// THE COMBO IS ONE MOVEMENT: a key is sent before the one before it has settled (the springs keep what speed they have),
+// so its head never stands between two strikes; a strike is held no harder than pull ~1 (its head some 60 m/s at its
+// fastest: over a metre a frame at 60 would be a jump on the screen).
 const MOVES = {
   blow: {
     keys: [
@@ -58,20 +77,29 @@ const MOVES = {
   },
   combo: {
     keys: [
-      { at: 0, beat: 'คอมโบ 1…', z: 0.72, pull: 1.1, hood: 0.9, jaw: 0.3, pts: DRAWN_LOW, aimDown: 0.45, track: 2 },
-      { at: 0.26, beat: 'ฉก!', z: 0.66, pull: 2.6, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, aim: 0.38, aimDown: 0.25, head: 1.1, track: 0 },
-      { at: 0.4, beat: 'งับ!', z: 0.66, pull: 2.2, hood: 0.7, jaw: 0, strike: true, pts: STRIKE, reach: true, aim: 0.38, aimDown: 0.25, head: 1.1, track: 0 },
-      { at: 0.5, beat: 'คอมโบ 2…', z: 0.7, pull: 1.6, hood: 0.9, jaw: 0.35, pts: DRAWN_LOW, aimDown: 0.45, track: 2.2 },
-      { at: 0.72, beat: 'ฉก!', z: 0.66, pull: 2.6, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, aim: -0.38, aimDown: 0.25, head: 1.1, track: 0 },
-      { at: 0.86, beat: 'งับ!', z: 0.66, pull: 2.2, hood: 0.7, jaw: 0, strike: true, pts: STRIKE, reach: true, aim: -0.38, aimDown: 0.25, head: 1.1, track: 0 },
-      // a longer breath, drawn up higher: the third comes straight at her and reaches further
-      { at: 0.96, beat: 'คอมโบ 3…', z: 0.72, pull: 0.9, hood: 1.2, jaw: 0.4, tremble: 1, pts: DRAWN2, aimDown: 0.55, track: 1.6 },
-      { at: 1.44, beat: 'ฉก!', z: 0.64, pull: 2.8, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, more: 1.2, aimDown: 0.22, head: 1.2, track: 0 },
-      { at: 1.62, beat: 'งับ!', z: 0.66, pull: 2.2, hood: 0.7, jaw: 0, strike: true, pts: STRIKE, reach: true, more: 1.2, aimDown: 0.22, head: 1.2, track: 0 },
-      { at: 1.95, beat: 'ถอยกลับ', z: 0.68, pull: 0.85, release: true, track: 0.5 },
-      { at: 2.75, end: true },
+      // gathered back to its right, its coil drawn in; across to her left side (its coil goes first, then its head is
+      // let go: fastest as it gets there); the bite: its jaws shut as it lands
+      { at: 0, beat: 'คอมโบ 1…', z: 0.8, pull: 0.7, hood: 0.9, jaw: 0.3, pts: S_R, face: true, drive: -0.45, aimDown: 0.45, track: 2 },
+      { at: 0.27, beat: 'ฉก!', z: 0.66, pull: 0.45, hood: 0.8, jaw: 0.7, strike: true, pts: STRIKE, reach: true, aim: 0.38, drive: 0.7, aimDown: 0.25, head: 1.1, track: 0 },
+      { at: 0.34, beat: 'ฉก!', z: 0.66, pull: 0.9, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, aim: 0.38, drive: 0.7, aimDown: 0.25, head: 1.1, track: 0 },
+      { at: 0.46, beat: 'งับ!', z: 0.66, pull: 0.9, hood: 0.7, jaw: 0, strike: true, pts: STRIKE, reach: true, aim: 0.38, drive: 0.7, aimDown: 0.25, head: 1.1, track: 0 },
+      // straight back up that side into the S the other way (not waited for: the second goes while it still draws back)
+      { at: 0.53, beat: 'คอมโบ 2…', z: 0.74, pull: 0.62, hood: 0.95, jaw: 0.35, pts: S_L, face: true, drive: -0.45, aimDown: 0.45, track: 2.2 },
+      { at: 0.79, beat: 'ฉก!', z: 0.66, pull: 0.45, hood: 0.8, jaw: 0.7, strike: true, pts: STRIKE, reach: true, aim: -0.38, drive: 0.7, aimDown: 0.25, head: 1.1, track: 0 },
+      { at: 0.86, beat: 'ฉก!', z: 0.66, pull: 0.9, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, aim: -0.38, drive: 0.7, aimDown: 0.25, head: 1.1, track: 0 },
+      { at: 0.98, beat: 'งับ!', z: 0.66, pull: 0.9, hood: 0.7, jaw: 0, strike: true, pts: STRIKE, reach: true, aim: -0.38, drive: 0.7, aimDown: 0.25, head: 1.1, track: 0 },
+      // a longer breath: swung up to the middle, hood wide, and still creeping back and up while it waits
+      { at: 1.05, beat: 'คอมโบ 3…', z: 0.78, pull: 0.55, hood: 1.2, jaw: 0.4, pts: DRAWN2, face: true, drive: -0.6, aimDown: 0.55, track: 1.6 },
+      { at: 1.33, beat: 'คอมโบ 3…', z: 1.0, pull: 0.3, hood: 1.3, jaw: 0.45, tremble: 1, pts: HIGH, face: true, drive: -0.75, aimDown: 0.6, track: 1.2 },
+      // the third straight at her and further, its whole coil behind it; its head pressed down where it bit
+      { at: 1.6, beat: 'ฉก!', z: 0.66, pull: 0.45, hood: 0.8, jaw: 0.7, strike: true, pts: STRIKE, reach: true, more: 1.2, drive: 1.1, aimDown: 0.22, head: 1.2, track: 0 },
+      { at: 1.67, beat: 'ฉก!', z: 0.64, pull: 0.82, hood: 0.7, jaw: 1, strike: true, pts: STRIKE, reach: true, more: 1.2, drive: 1.1, aimDown: 0.22, head: 1.2, track: 0 },
+      { at: 1.8, beat: 'งับ!', z: 0.8, pull: 0.9, hood: 0.75, jaw: 0, strike: true, pts: BITTEN, reach: true, more: 1.2, drive: 0.9, aimDown: 0.4, head: 1.2, track: 0 },
+      { at: 2.12, beat: 'ถอยกลับ', z: 0.68, pull: 0.85, release: true, track: 0.5 },
+      { at: 2.9, end: true },
     ],
-    hits: [{ at: 0.4, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 }, { at: 0.86, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 }, { at: 1.62, kind: 'bite', radius: 2.2, hurt: 2.1, power: 0.85 }],
+    hits: [{ at: 0.46, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 }, { at: 0.98, kind: 'bite', radius: 2.0, hurt: 1.9, power: 0.55 },
+      { at: 1.8, kind: 'bite', radius: 2.2, hurt: 2.1, power: 0.85, thud: 0.9 }],
   },
   delay: {
     keys: [
@@ -296,7 +324,7 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
     hoodWait -= dt;
     if (!keys && hoodWait < 0 && hoodHold <= 0) { hoodHold = 1.3; hoodWait = 4 + rnd() * 3; }
     if (hoodHold > 0) { hoodHold -= dt; hoodTo = 1; jawTo = 0.22; }
-    let aimYaw = 0;
+    let aimYaw = null;                                                 // (the way its head is turned, when a key says: else at her)
     if (key) {
       if (key.beat) form.beat = key.beat;
       pull = key.pull; z = key.z; tremble = key.tremble || 0; strike = !!key.strike;
@@ -308,15 +336,21 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
           // her by its aim
           const herZ = Math.hypot(her.lx, her.lz), herA = Math.atan2(her.lx, her.lz) + ang;
           const sc = key.reach ? clamp((herZ - 1.0 + (key.more || 0)) / 6.6, 0.45, 1.25) : 1;
+          const turn = key.reach || key.face ? herA : ang;
           for (const [i, p] of Object.entries(key.pts)) {
             const k = +i;
             let x = p[0], y = p[1], zz = p[2];
             if (key.reach && k >= 10) zz = mix(p[2], p[2] * sc, (k - 9) / 4);
             if (key.pts === LUNGE) zz *= reachK;                            // (launched at her from nearer than its length: it reaches no further than her)
-            if (key.reach || ang) { const c = Math.cos(key.reach ? herA : ang), s = Math.sin(key.reach ? herA : ang); const x2 = x * c + zz * s; zz = -x * s + zz * c; x = x2; }
+            if (turn) { const c = Math.cos(turn), s = Math.sin(turn); const x2 = x * c + zz * s; zz = -x * s + zz * c; x = x2; }
             tgt[k] = [x, y, zz];
           }
-          aimYaw = key.reach ? herA : ang;
+          aimYaw = key.reach ? herA : ang || null;
+        }
+        if (key.drive) {
+          // its coil carried toward her (or back from her): the weight behind a strike
+          const a = Math.atan2(her.lx, her.lz) + ang, dx = Math.sin(a) * key.drive, dz = Math.cos(a) * key.drive;
+          for (let k = 0; k <= 9; k++) { tgt[k][0] += dx * DRIVE[k]; tgt[k][2] += dz * DRIVE[k]; }
         }
         if (key.plunge) {
           // down on her from above: its head to where she was, its neck arched over behind it
@@ -346,7 +380,7 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
     const h = tgt[13];
     const herL = [her.lx, her.y - heightAt(at0.x, at0.z), her.lz];
     let aim = norm([herL[0] - h[0], herL[1] - h[1], herL[2] - h[2]]);
-    if (aimYaw && !key?.plunge) { const c = Math.cos(aimYaw), s = Math.sin(aimYaw); aim = norm([s * 0.85, -0.1, c * 0.85]); }
+    if (aimYaw !== null && !key?.plunge) { const c = Math.cos(aimYaw), s = Math.sin(aimYaw); aim = norm([s * 0.85, -0.1, c * 0.85]); }
     aim = norm([aim[0] * 0.85, aim[1] * 0.85 - aimDown, aim[2] * 0.85]);
     tgt[14] = add(h, scale(aim, headLen));
     // ---- the points carried there in the world (each over the ground where it is)
@@ -382,6 +416,7 @@ export function createSerpent(count, seed, { heightAt = () => 0 } = {}) {
       hitDone[i] = true;
       const gy = heightAt(head[0], head[2]);
       emit({ type: hd.kind === 'plunge' ? 'hit' : 'bite', at: new THREE.Vector3(head[0], hd.kind === 'plunge' ? gy : head[1], head[2]), near: [head], radius: hd.radius, hurt: hd.hurt, power: hd.power, move });
+      if (hd.thud) emit({ type: 'step', at: new THREE.Vector3(head[0], gy, head[2]), power: hd.thud });
     });
     // ---- its heart sits in its throat: its open jaws show it
     const [ck, ct] = frameAt(0.93), cc = lerp3(C, ck, ct);
