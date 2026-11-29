@@ -28,7 +28,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createCaveLevel } from '../cave-level.js';
-import { digField, digFloor, roomReader, okOp } from '../cave-dig-field.js';
+import { digField, digFloor, roomReader, okOp, sprouts, clumpAt } from '../cave-dig-field.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOMS = ['fang-hall', 'cave-hall', 'boss-hall'];
@@ -648,30 +648,70 @@ for (const name of KIT) {
   }
 }
 
-// ---------------------------------------------------------------- 6. water dug by hand (cave-dig.js; its rule: cave-dig-field.js)
+// ---------------------------------------------------------------- 6. water dug and ground painted by hand (cave-dig.js; its rule: cave-dig-field.js)
 const copyMap = (M) => ({ ...M, fl: M.fl.slice(), water: M.water ? M.water.slice() : new Int16Array(M.fl.length).fill(NONE), paint: M.paint.slice(), ...(M.paint2 ? { paint2: M.paint2.slice() } : {}), ...(M.step ? { step: M.step.slice() } : {}) });
 for (const name of KIT) {
   const room = loadRoom(name), L = room.layout, D = JSON.parse(readFileSync(join(ROOT, 'tools/cave-rooms', name + '.json'), 'utf8'));
-  const M = copyMap(room.floorMap), base = { ...M, fl: M.fl.slice(), water: M.water.slice() }, n = M.nx * M.nz;
+  const M = copyMap(room.floorMap), base = copyMap(M), n = M.nx * M.nz;
   if (D.dig || L.dig) {
     check(`${name}: its "dig" handed on as it is`, JSON.stringify(D.dig || []) === JSON.stringify(L.dig || []), `${(D.dig || []).length} strokes in its description, ${(L.dig || []).length} in the bake`);
     const bad = (L.dig || []).filter((o) => !okOp(o)).length, Fd = digField(base, L.dig || []), Md = copyMap(M);
-    digFloor(Md, Fd);
+    digFloor(Md, Fd, undefined, base);
     const lv = createCaveLevel({ ...room, floorMap: Md }), lost = L.places.filter((p) => lv.footing(p.x, p.z, p.y) !== 'ground' || Math.abs(lv.standAt(p.x, p.z, p.y) - p.y) > 0.3).map((p) => p.name);
     check(`${name}: dug in, every place still on ground`, !bad && lost.length === 0, `${Fd.count} columns dug, ${Fd.stones.length} stones${bad ? `; ${bad} strokes the game would not dig` : ''}${lost.length ? '; not: ' + lost.join(', ') : ''}`);
   }
-  // strokes of each kind by each place (as she would draw them), dug; her level read again over what changed, against made anew
-  const R = roomReader(M, L), ops = [];
+  // what painting does where it is whole: underfoot the kind painted (a way: the room's paving's), and 🧽 over it the room's
+  // own back, paint and all; grass grown where the growing ground was painted over ground that grew none (as thick as the
+  // room's own: its json's grassSize)
+  {
+    const Rp = roomReader(M, L), kinds = M.kinds || [], growing = kinds.filter((k) => k.grows);
+    const paving = kinds.find((k) => k.name === 'paving'), grew = (q) => growing.reduce((s, k2) => s + (k2.at <= 2 ? base.paint[q * 4 + k2.at] : base.paint2 ? base.paint2[q * 4 + k2.at - 3] : 0), 0) / 255;
+    let way = 0, wayOk = 0, back = 0, backOk = 0, grown = 0, firstBad = '';
+    for (const p of L.places) {
+      const line = [[p.x - 1.5, p.z + 0.3], [p.x, p.z], [p.x + 1.5, p.z - 0.3]];
+      const w = Rp.makeOp('paint', 2, line, p.y, null, 'paving'), e = Rp.makeOp('paint', 2, line, p.y, null, 'base');
+      if (!w || !e || !paving) continue;
+      const i = Math.round((p.x - M.x0) / M.cell), j = Math.round((p.z - M.z0) / M.cell), k = i * M.nz + j;
+      const Mw = copyMap(base), Fw = digField(base, [w]);
+      digFloor(Mw, Fw, undefined, base);
+      const q = Fw.span[k] * n + k;
+      if (Fw.span[k] < 0 || base.paint[q * 4 + 3] >= 128) continue;          // (laid stone, or not this place's floor: as baked)
+      way++;
+      const pv = paving.at <= 2 ? Mw.paint[q * 4 + paving.at] : Mw.paint2[q * 4 + paving.at - 3], under = (Mw.steps || [])[Mw.step[q]];
+      const clump = clumpAt(M.x0 + i * M.cell, M.z0 + j * M.cell) > 0.02 && grew(q) > 0.05;      // (a clump of the grass that grew there: left)
+      if ((pv >= 200 || clump) && (pv < 128 || under === paving.step)) wayOk++; else firstBad = firstBad || ` (a way at ${p.name}: paving ${pv}, underfoot ${under})`;
+      const Me = copyMap(base), Fe = digField(base, [w, e]);
+      digFloor(Me, Fe, undefined, base);
+      back++;
+      let same = Me.step[q] === base.step[q];
+      for (let b = 0; b < 4; b++) same = same && Math.abs(Me.paint[q * 4 + b] - base.paint[q * 4 + b]) <= 1;
+      if (base.paint2) for (let b = 0; b < 4; b++) same = same && Math.abs(Me.paint2[q * 4 + b] - base.paint2[q * 4 + b]) <= 1;
+      if (same) backOk++; else firstBad = firstBad || ` (🧽 at ${p.name}: not as baked)`;
+      if (growing.length && room.grass) {
+        const gOp = Rp.makeOp('paint', 2, line, p.y, null, 'grow'), Mg = copyMap(base), Fg = digField(base, [w, gOp]);
+        digFloor(Mg, Fg, undefined, base);
+        grown += sprouts(Mg, Fg, base, () => [100, 100, 100], L.grassSize).count;
+      }
+    }
+    check(`${name}: a way painted lies in its middle (but its clumps of grass), underfoot its own; 🧽 over it brings the room's own back`, way > 0 && wayOk === way && backOk === back,
+      `${way} places' ways: ${wayOk} the room's paving to the middle; ${backOk} of ${back} as baked again under 🧽${growing.length && room.grass ? `; grass painted over them grew ${grown} tufts` : ''}${firstBad}`);
+  }
+  // strokes of each kind by each place (as she would draw them), dug and painted; her level read again over what changed,
+  // against made anew
+  const R = roomReader(M, L), ops = [], ON = ['paving', 'grow', 'moss', 'sand', 'base'];
   L.places.forEach((p, i) => {
     const a = (i * 2.4) % (2 * Math.PI), dx = Math.cos(a), dz = Math.sin(a), line = [];
     for (let s = -5; s <= 5.01; s += 0.5) line.push([p.x + 2 * dz + dx * s, p.z - 2 * dx + dz * s + Math.sin(s * 0.6)]);
     const k = ['stream', 'pool', 'fill', 'stone'][i % 4], op = R.makeOp(k, i % 3, k === 'stone' ? [line[10]] : k === 'pool' ? line.slice(6, 14) : line, p.y);
     if (op) ops.push(op);
     if (k === 'fill') { const st = R.makeOp('stream', 1, line, p.y); if (st) ops.splice(ops.length - 1, 0, st); }      // (a stream, then filled)
+    const across = line.map(([x, z], e) => [x - 1.5 * dz + 0.0 * e, z + 1.5 * dx]);                                   // (painted beside and over it)
+    const pt = R.makeOp('paint', (i + 1) % 3, across, p.y, null, ON[i % ON.length]);
+    if (pt) ops.push(pt);
   });
   const level = createCaveLevel({ ...room, floorMap: M });
   for (const p of L.places) for (let a = 0; a < 8; a++) level.cameraReach(p.x, p.y + 1.6, p.z, Math.cos(a * Math.PI / 4) * 0.8, 0.45, Math.sin(a * Math.PI / 4) * 0.8, 9);      // (its camera's slices made, before)
-  const F = digField(base, ops), { written } = digFloor(M, F);
+  const F = digField(base, ops), { written } = digFloor(M, F, undefined, base);
   let i0 = M.nx, i1 = -1, j0 = M.nz, j1 = -1;
   for (const k of written) { const i = (k / M.nz) | 0, j = k % M.nz; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
   const readAgain = i1 >= 0 && level.dug(i0, i1, j0, j1), anew = createCaveLevel({ ...room, floorMap: M });

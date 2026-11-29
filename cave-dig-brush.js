@@ -1,46 +1,77 @@
-// cave-dig-brush.js  —  🌊 ขุดน้ำ: water dug by hand into the room of the caves she is in, as the world above's ways are
-// painted (path-brush.js), on a phone or with a mouse. Since 30 Nov 2026 (the user, of the tool before it, which drew a
-// room's water on its map and sent it to be baked: "เครื่องมือใช้งานยากอะ ทำให้มันคล้ายๆ เครื่องมือเหมือนโลกข้างบนได้ไหม
+// cave-dig-brush.js  —  🌊 ขุดน้ำ and 🖌 ทาทาง: the room of the caves she is in dug and painted by hand, as the world above's
+// ways are painted (path-brush.js), on a phone or with a mouse. Water dug since 30 Nov 2026 (the user, of the tool before it,
+// which drew a room's water on its map and sent it to be baked: "เครื่องมือใช้งานยากอะ ทำให้มันคล้ายๆ เครื่องมือเหมือนโลกข้างบนได้ไหม
 // เห็นผลตอนนั้นเลย เล่นไปด้วยแก้ไปด้วยพร้อมๆ กัน"; asked, she chose four brushes, "ใส่มาเลยตามเห็นสมควร", what everyone gets
-// EXACTLY what she sees while digging, and the old tool taken out).
+// EXACTLY what she sees while digging, and the old tool taken out). The ground painted the same day (the user: "ต่อไปก็
+// เครื่องมือสำหรับทาทางค่ะ แนวๆ โลกข้างบน"; asked, she chose every brush offered and "ตามเห็นสมควร", a button of its own
+// beside 🌊 ขุดน้ำ opening this same editor, the two switched inside it, and grass growing for real where she paints it).
 //
 // One job: the brush. What a stroke does to a room is cave-dig.js' (its rule: cave-dig-field.js); this file only takes her
-// strokes and hands them to it. It shows at once: the room is dug as her finger lifts, and she walks, wades and swims in it.
+// strokes and hands them to it. It shows at once: the room is dug or painted as her finger lifts, and she walks, wades and
+// swims in it.
 //
 //   the camera     looks down at the room from above (its roof is not drawn from outside it: the rock is drawn only from
 //                  the room's side): two fingers move it, come nearer or go back, and twist it round (the wheel zooms)
-//   one finger     digs along where it goes, from where it touches down to where it lifts
+//   one finger     digs (or paints) along where it goes, from where it touches down to where it lifts
+//   🌊 ขุดน้ำ | 🖌 ทาทาง   which the brushes under them are (the page's two buttons open the editor at either)
+//   🌊 ขุดน้ำ
 //   〰 ลำธาร       water running the way she drew it, down from where it starts (never uphill: where the ground rises it is
 //                  dug deeper), into whatever water it reaches
 //   💧 แอ่งน้ำ     water standing level, any shape she draws: as high as the water it touches, else a little under its rim
 //   🌱 ถมดิน       ground brought back: a water dug before (the room's own too) filled in, grass ground over it
 //   🪨 หิน          stones laid along where she drags (one where she taps), in the water or on its banks; she climbs them
+//   🖌 ทาทาง       what lies on the floor, laid over what the room was baked with (a brush for a kind of ground the room has
+//                  not is not shown: what the bake laid there is all a room's floor can show)
+//   🟫 ทางเดิน     a way: the room's paving, as wide as the world above's and ragged at its edge as the bake lays one, the
+//                  grass that grew there left in clumps in it
+//   🌿 หญ้า        the room's ground that grows grass (its lawn, its turf): tufts come up on it at once, as thick and as tall
+//                  as the room's own (where none grew before)
+//   🍀 มอส  🏖 ทราย  🟤 ดิน   a patch of that kind
+//   🧽 ลบ          the room's own ground as it was baked, back (what was painted taken away; a water dug stays: 🌱 ถมดิน)
 //   เล็ก / กลาง / ใหญ่   how wide (cave-dig-field.js' DIG.sizes)
-//   🚶 ขุดตามเท้า   the editor steps aside and she plays on: what she has in hand is dug behind her feet as she walks
-//                  (LAG m behind: she is not dropped into it at every step), dug again every AGAIN m more of it; ⏹ หยุด ends
-//                  it. Walked into another room, what is behind her is that room's and a new stroke begins in the next
-//   ↶ ย้อน         back one stroke (a drag of stones is one); what Claude has put into a room for good is not undone here
-//   ⋯              the strokes as text, to send to Claude (📋 คัดลอกส่งให้ Claude: the room's "dig", to go into its
-//                  description, tools/cave-rooms/NAME.json, as it is), or pasted back in; or this phone's strokes taken away
-//   Every stroke is kept in this phone at once (cave-dig.js' keepDig): nothing to save. The room's map shows what is dug
-//   (the page draws it again as the editor closes).
+//   🚶 ขุดตามเท้า / ทาตามเท้า   the editor steps aside and she plays on: what she has in hand is dug behind her feet as she
+//                  walks (LAG m behind: she is not dropped into it at every step; painted right to her feet), dug again every
+//                  AGAIN m more of it (as the world above's). ⏹ หยุด ends it. Walked into another room, what is behind her is
+//                  that room's and a new stroke begins in the next
+//   ↶ ย้อน         back one stroke, dug or painted (a drag of stones is one); what Claude has put into a room for good is
+//                  not undone here
+//   ⋯              the strokes as text, to send to Claude (📋 คัดลอกส่งให้ Claude: the room's "dig", dug and painted, to go
+//                  into its description, tools/cave-rooms/NAME.json, as it is), or pasted back in; or this phone's taken away
+//   Every stroke is kept in this phone at once (cave-dig.js' keepDig): nothing to save. The room's map shows what is dug and
+//   painted (the page draws it again as the editor closes).
 //
 //   const brush = createCaveDigBrush({ world, camera, player, onChange })     world: cave-world.js'; onChange(name): a
 //                                     room's strokes changed (the page draws its map again)
-//   brush.open(); brush.close(); brush.walk()      brush.active: the editor is up (its camera); brush.walking
+//   brush.open(mode); brush.close(); brush.walk(mode)   mode 'dig' | 'paint' (left out: as it was); brush.active: the editor
+//                                     is up (its camera); brush.walking; brush.mode; brush.kind (the brush in hand, of either)
 //   each frame, after the player has set the camera and before the world is drawn: brush.apply()
 
 import * as THREE from 'three';
-import { DIG, caveDigOf, okOp } from './cave-dig.js';
+import { DIG, PAINT_WAY, caveDigOf, okOp } from './cave-dig.js';
 
+const MODES = [['dig', '🌊 ขุดน้ำ'], ['paint', '🖌 ทาทาง']];
 const KINDS = [['stream', '〰 ลำธาร'], ['pool', '💧 แอ่งน้ำ'], ['fill', '🌱 ถมดิน'], ['stone', '🪨 หิน']];
+// what a paint stroke lays ("on", cave-dig-field.js): a kind of ground by its name ('grow': the room's growing one), 'base'
+// the room's own as baked
+const PAINTS = [['paving', '🟫 ทางเดิน'], ['grow', '🌿 หญ้า'], ['moss', '🍀 มอส'], ['sand', '🏖 ทราย'], ['earth', '🟤 ดิน'], ['base', '🧽 ลบ']];
 const SIZES = ['เล็ก', 'กลาง', 'ใหญ่'];
-const DONE = { stream: 'ขุดลำธารแล้ว', pool: 'ขุดแอ่งน้ำแล้ว', fill: 'ถมดินแล้ว', stone: 'วางหินแล้ว' };
-const WALKING = { stream: '🚶 เดินไปตรงไหน ลำธารก็ไหลตามหลังไป', pool: '🚶 เดินไปตรงไหน แอ่งน้ำก็ขุดตามไป', fill: '🚶 เดินไปตรงไหน ดินก็ถมตามไป', stone: '🚶 เดินไปตรงไหน หินก็วางตามไป' };
-const INK = { stream: 'rgba(84,196,236,0.62)', pool: 'rgba(52,140,214,0.6)', fill: 'rgba(120,196,84,0.62)', stone: 'rgba(170,176,166,0.85)' };
+const DONE = {
+  stream: 'ขุดลำธารแล้ว', pool: 'ขุดแอ่งน้ำแล้ว', fill: 'ถมดินแล้ว', stone: 'วางหินแล้ว',
+  paving: 'ทาทางเดินแล้ว', grow: 'ทาหญ้าแล้ว', moss: 'ทามอสแล้ว', sand: 'ทาทรายแล้ว', earth: 'ทาดินแล้ว', base: 'ลบกลับเป็นพื้นเดิมแล้ว',
+};
+const WALKING = {
+  stream: '🚶 เดินไปตรงไหน ลำธารก็ไหลตามหลังไป', pool: '🚶 เดินไปตรงไหน แอ่งน้ำก็ขุดตามไป', fill: '🚶 เดินไปตรงไหน ดินก็ถมตามไป', stone: '🚶 เดินไปตรงไหน หินก็วางตามไป',
+  paving: '🚶 เดินไปตรงไหน ทางเดินก็ทาตามไป', grow: '🚶 เดินไปตรงไหน หญ้าก็ขึ้นตามไป', moss: '🚶 เดินไปตรงไหน มอสก็ขึ้นตามไป',
+  sand: '🚶 เดินไปตรงไหน ทรายก็ทาตามไป', earth: '🚶 เดินไปตรงไหน ดินก็ทาตามไป', base: '🚶 เดินไปตรงไหน ก็ลบกลับเป็นพื้นเดิม',
+};
+const INK = {
+  stream: 'rgba(84,196,236,0.62)', pool: 'rgba(52,140,214,0.6)', fill: 'rgba(120,196,84,0.62)', stone: 'rgba(170,176,166,0.85)',
+  paving: 'rgba(226,208,170,0.72)', grow: 'rgba(120,196,84,0.62)', moss: 'rgba(84,150,72,0.66)', sand: 'rgba(238,220,164,0.72)',
+  earth: 'rgba(184,141,88,0.68)', base: 'rgba(255,255,255,0.42)',
+};
 const STEP = 0.5;          // m between a stroke's points
-const LAG = 1.2;           // m: walking, the stroke is dug this far behind her feet
-const AGAIN = 2.0;         // m: walking, the stroke so far dug again every this much more of it
+const LAG = 1.2;           // m: walking, a dug stroke is dug this far behind her feet (a painted one right to them)
+const AGAIN = 2.0;         // m: walking, the stroke so far dug (painted) again every this much more of it
 const FOG = 0.3;           // the rooms' far dark, while the editor looks down from above: this much of it (put back as it closes)
 const CSS = `
 #digBrush { position:fixed; inset:0; z-index:60; touch-action:none; user-select:none; -webkit-user-select:none; font:600 13px system-ui, sans-serif; color:#10304a; pointer-events:none; }
@@ -54,20 +85,30 @@ const CSS = `
 #digBrush button.on, #digWalkBar button.on { background:#1f7fc0; color:#fff; }
 #digBrush button.go, #digWalkBar button.go { background:#18a058; color:#fff; }
 #digBrush button.warn { background:#fff0f0; color:#b3261e; }
+#digBrush .row.modes { flex-wrap:nowrap; align-self:center; gap:2px; padding:3px; border-radius:999px; background:#dfe8ee; }
+#digBrush .row.modes button { border-color:transparent; background:transparent; box-shadow:none; padding:8px 16px; }
+#digBrush .row.modes button.on { background:#10304a; color:#fff; }
 #digBrush .hint, #digWalkBar .hint { align-self:center; max-width:94%; padding:6px 12px; border-radius:12px; background:#0c2433cc; color:#fff; font:500 13px system-ui, sans-serif; text-align:center; }
 #digBrush .panel { pointer-events:auto; width:min(100%, 460px); padding:10px 12px; border-radius:16px; background:#fffffff0; box-shadow:0 4px 18px #0004; display:flex; flex-direction:column; gap:8px; }
 #digBrush .sheet { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92%, 380px); max-height:80%; overflow:auto; padding:14px; border-radius:16px; background:#fffffffa; box-shadow:0 8px 30px #0006; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; pointer-events:auto; }
 #digBrush .sheet p { width:100%; margin:0 0 4px; text-align:center; font-weight:500; }
 #digBrush .sheet textarea { width:100%; height:120px; font:12px monospace; }
 #digWalkBar { position:fixed; top:auto; bottom:calc(112px + env(safe-area-inset-bottom)); z-index:61; align-items:center; }
-@media (max-height: 520px) { #digWalkBar { bottom:calc(96px + env(safe-area-inset-bottom)); } #digWalkBar button { padding:6px 10px; } }
+@media (max-height: 520px) { #digWalkBar { bottom:calc(96px + env(safe-area-inset-bottom)); } #digWalkBar button { padding:6px 10px; } #digBrush .panel { padding:8px 10px; gap:6px; } #digBrush .panel button { padding:7px 11px; } }
 body.digPainting > :not(#digBrush):not(canvas):not(script):not(style) { visibility:hidden !important; }
 `;
 
 export function createCaveDigBrush({ world, camera, player, onChange = () => {} }) {
   if (!document.getElementById('digBrushCss')) { const st = document.createElement('style'); st.id = 'digBrushCss'; st.textContent = CSS; document.head.append(st); }
   const here = () => caveDigOf(world.room);
-  let kind = 'stream', size = 1, active = false, walking = false, sheet = null;
+  let mode = 'dig', kind = 'stream', paintKind = PAINT_WAY, size = 1, active = false, walking = false, sheet = null;
+  const cur = () => (mode === 'paint' ? paintKind : kind);                 // (the brush in hand)
+  // the paint brushes this room has: a kind of ground the bake laid in it (its growing one only where it grows grass), and 🧽
+  const paints = () => {
+    const room = world.room, kinds = (room && room.floorMap && room.floorMap.kinds) || [], has = (name) => kinds.some((k) => k.name === name);
+    return PAINTS.filter(([k]) => k === 'base' || (k === 'grow' ? kinds.some((x) => x.grows) && !!room.grass : has(k)));
+  };
+  const fitPaint = () => { const P = paints(); if (!P.some(([k]) => k === paintKind)) paintKind = P[0][0]; };
 
   // ---- a room's strokes changed: dug into it again from the room as baked, her level read off it again, kept in this phone
   const dug = (R, name, extra = null) => {
@@ -84,7 +125,7 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
   };
   const undo = () => {
     const R = here(), name = world.name;
-    if (!R.mine.length) return say(R.baked.length ? 'ที่เหลือใส่ไว้ถาวรแล้ว ย้อนจากตรงนี้ไม่ได้ (ใช้ 🌱 ถมดิน ทับได้)' : 'ไม่มีอะไรให้ย้อนแล้ว');
+    if (!R.mine.length) return say(R.baked.length ? 'ที่เหลือใส่ไว้ถาวรแล้ว ย้อนจากตรงนี้ไม่ได้ (ใช้ 🌱 ถมดิน หรือ 🧽 ลบ ทับได้)' : 'ไม่มีอะไรให้ย้อนแล้ว');
     const last = R.mine.pop();
     if (last.g) while (R.mine.length && R.mine[R.mine.length - 1].g === last.g) R.mine.pop();      // (a drag of stones: all of it)
     dug(R, name); keep(R); onChange(name);
@@ -124,7 +165,7 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
   root.append(cv, head, foot);
   const walkBar = document.createElement('div'); walkBar.id = 'digWalkBar';
   const walkHint = document.createElement('div'); walkHint.className = 'hint';
-  const row = (kids) => { const r = document.createElement('div'); r.className = 'row'; r.append(...kids); return r; };
+  const row = (kids, cls = '') => { const r = document.createElement('div'); r.className = cls ? 'row ' + cls : 'row'; r.append(...kids); return r; };
   const btn = (label, fn, cls = '') => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls;
     b.onpointerdown = (e) => e.stopPropagation(); b.onclick = (e) => { e.stopPropagation(); fn(); };
@@ -155,7 +196,7 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
     return p ? [p.x, p.y, p.z] : null;
   };
 
-  // ---- fingers: one digs, two move / zoom / twist the view
+  // ---- fingers: one digs (paints), two move / zoom / twist the view
   const fingers = new Map();
   let stroke = null, pinch = null;
   const local = (e) => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -201,8 +242,8 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
   cv.addEventListener('wheel', (e) => { cam.dist *= 1 + e.deltaY * 0.0012; }, { passive: true });
 
   // ---- a stroke made: stones every so far along it (one where she taps), any other thing one stroke
-  const radius = () => DIG.sizes[kind][size];
   const gap = () => 2 * DIG.sizes.stone[size] * DIG.STONE.wide + 0.5;
+  const needsWater = () => mode === 'dig' && (kind === 'stream' || kind === 'pool');
   const stonesAlong = (R, pts) => {             // (pts: [x, y, z] where her finger went; one drag of stones undone as one)
     const ops = [], group = 'g' + Date.now().toString(36);
     let left = 0;
@@ -215,47 +256,54 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
     return ops;
   };
   const finish = (pts) => {
-    if (!pts.length) return say('ตรงนี้ขุดไม่ได้ (ลากบนพื้นของห้องนี้)');
+    const paint = mode === 'paint';
+    if (!pts.length) return say(paint ? 'ตรงนี้ทาไม่ได้ (ลากบนพื้นของห้องนี้)' : 'ตรงนี้ขุดไม่ได้ (ลากบนพื้นของห้องนี้)');
     const R = here(), name = world.name;
-    if (kind !== 'fill' && kind !== 'stone' && !R.dig.canWater) return say('ห้องนี้ยังไม่มีน้ำให้ขุด');
+    if (needsWater() && !R.dig.canWater) return say('ห้องนี้ยังไม่มีน้ำให้ขุด');
     let ops = [];
-    if (kind === 'stone') ops = stonesAlong(R, pts);
-    else { const op = R.dig.makeOp(kind, size, pts.map((p) => [p[0], p[2]]), pts[0][1]); if (op) ops = [op]; }
-    if (!ops.length) return say('ตรงนี้ขุดไม่ได้');
+    const line = pts.map((p) => [p[0], p[2]]);
+    if (paint) { fitPaint(); const op = R.dig.makeOp('paint', size, line, pts[0][1], null, paintKind); if (op) ops = [op]; }
+    else if (kind === 'stone') ops = stonesAlong(R, pts);
+    else { const op = R.dig.makeOp(kind, size, line, pts[0][1]); if (op) ops = [op]; }
+    if (!ops.length) return say(paint ? 'ตรงนี้ทาไม่ได้' : 'ตรงนี้ขุดไม่ได้');
     add(R, name, ops);
-    say(DONE[kind] + ' (เก็บในเครื่องนี้แล้ว)');
+    say(DONE[cur()] + ' (เก็บในเครื่องนี้แล้ว)');
     panel();
   };
 
-  // ---- 🚶 dug behind her as she walks: the editor steps aside, a small bar stays
+  // ---- 🚶 dug (painted) behind her as she walks: the editor steps aside, a small bar stays
   let walk = null;
   const begin = () => {
+    if (mode === 'paint') fitPaint();
     const R = here(), p = player.position;
-    walk = { R, name: world.name, pts: [[p.x, p.z]], y: p.y, was: R.dig.snapshot(), done: 0, stones: [], group: 'g' + Date.now().toString(36), run: 0 };
+    walk = { R, name: world.name, mode, pts: [[p.x, p.z]], y: p.y, was: R.dig.snapshot(), done: 0, stones: [], group: 'g' + Date.now().toString(36), run: 0 };
   };
-  const behind = () => {                         // the trail so far, less the last LAG m of it (and how long that is)
-    const P = walk.pts;
-    let len = 0, cut = P.length;
-    for (let i = P.length - 1; i > 0; i--) { len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (len >= LAG) { cut = i; break; } }
-    if (len < LAG) cut = 0;
+  const behind = () => {                         // the trail so far, less the last LAG m of it when it is dug (and how long that is)
+    const P = walk.pts, lag = walk.mode === 'paint' ? 0 : LAG;
+    let cut = P.length;
+    if (lag > 0) {
+      let len = 0;
+      cut = 0;
+      for (let i = P.length - 1; i > 0; i--) { len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (len >= lag) { cut = i; break; } }
+    }
     let run = 0;
     for (let i = 1; i < cut; i++) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
     return { pts: P.slice(0, cut), run };
   };
   const walkOps = (pts) => {
-    if (kind === 'stone') return walk.stones;
+    if (walk.mode === 'dig' && kind === 'stone') return walk.stones;
     if (!pts.length) return [];
-    const op = walk.R.dig.makeOp(kind, size, pts, walk.y, walk.was);
+    const op = walk.mode === 'paint' ? walk.R.dig.makeOp('paint', size, pts, walk.y, walk.was, paintKind) : walk.R.dig.makeOp(kind, size, pts, walk.y, walk.was);
     return op ? [op] : [];
   };
   const followFeet = () => {
     if (!walk) return;
-    if (world.name !== walk.name) { end(); begin(); return; }      // (into another room: what is behind her is that room's)
+    if (world.name !== walk.name) { end(); begin(); walkUI(); return; }      // (into another room: what is behind her is that room's)
     const p = player.position, P = walk.pts, l = P[P.length - 1];
     if (!walk.R.dig.inPart(p.x, p.z) || Math.hypot(p.x - l[0], p.z - l[1]) < STEP) return;
     P.push([p.x, p.z]);
     const B = behind();
-    if (kind === 'stone') {                        // (a stone each so far: laid where she was LAG m ago, kept as it was laid)
+    if (walk.mode === 'dig' && kind === 'stone') {            // (a stone each so far: laid where she was LAG m ago, kept as it was laid)
       if (!B.pts.length || B.run - walk.run < (walk.stones.length ? gap() : 0)) return;
       const at = B.pts[B.pts.length - 1], op = walk.R.dig.makeOp('stone', size, [at], player.position.y, walk.was);
       walk.run = B.run;
@@ -276,7 +324,7 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
     walk = null;
   };
   const startWalk = () => {
-    if (kind !== 'fill' && kind !== 'stone' && !here().dig.canWater) return say('ห้องนี้ยังไม่มีน้ำให้ขุด');
+    if (needsWater() && !here().dig.canWater) return say('ห้องนี้ยังไม่มีน้ำให้ขุด');
     walking = true; begin();
     closeSheet(); root.remove(); document.body.classList.remove('digPainting'); thin(false);
     document.body.append(walkBar); walkUI();
@@ -289,27 +337,38 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
     if (active) { document.body.append(root); document.body.classList.add('digPainting'); thin(true); lookAtHer(); fit(); panel(); }
   };
   const walkUI = () => {
-    walkHint.textContent = WALKING[kind];
+    walkHint.textContent = WALKING[cur()];
     walkBar.replaceChildren(walkHint, row([
       ...kindButtons(),
-      ...SIZES.map((name, i) => btn(name, () => setSize(i), size === i ? 'on' : '')),
+      ...sizeButtons(),
       btn('⏹ หยุด', stopWalk, 'go'),
     ]));
     stop(walkBar);
   };
-  const setKind = (k) => { if (walking) { end(); kind = k; begin(); walkUI(); } else { kind = k; panel(); } };
-  const setSize = (i) => { if (walking) { end(); size = i; begin(); walkUI(); } else { size = i; panel(); } };
+  const choose = (k) => { if (PAINTS.some(([n]) => n === k)) { mode = 'paint'; paintKind = k; } else { mode = 'dig'; kind = k; } };
+  const setKind = (k) => { if (walking) { end(); choose(k); begin(); walkUI(); } else { choose(k); if (active) panel(); } };
+  const setMode = (m) => {
+    if (m !== 'dig' && m !== 'paint') return;
+    if (walking) { end(); mode = m; begin(); walkUI(); return; }
+    mode = m; said = '';
+    if (active) panel();
+  };
+  const setSize = (i) => { if (walking) { end(); size = i; begin(); walkUI(); } else { size = i; if (active) panel(); } };
 
   // ---- words
   let sayTimer = 0, said = '';
-  const say = (text) => { said = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { said = ''; showHint(); }, 3200); showHint(); if (walking) walkHint.textContent = text || WALKING[kind]; };
-  const showHint = () => { hint.textContent = said || 'นิ้วเดียวลากเพื่อขุด · สองนิ้วเลื่อน ซูม และบิดเพื่อหมุน'; if (walking && !said) walkHint.textContent = WALKING[kind]; };
+  const say = (text) => { said = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => { said = ''; showHint(); }, 3200); showHint(); if (walking) walkHint.textContent = text || WALKING[cur()]; };
+  const showHint = () => {
+    hint.textContent = said || (mode === 'paint' ? 'นิ้วเดียวลากเพื่อทา · สองนิ้วเลื่อน ซูม และบิดเพื่อหมุน' : 'นิ้วเดียวลากเพื่อขุด · สองนิ้วเลื่อน ซูม และบิดเพื่อหมุน');
+    if (walking && !said) walkHint.textContent = WALKING[cur()];
+  };
 
   // ---- the buttons
-  const kindButtons = () => KINDS.map(([k, name]) => btn(name, () => setKind(k), kind === k ? 'on' : ''));
+  const kindButtons = () => (mode === 'paint' ? (fitPaint(), paints()) : KINDS).map(([k, name]) => btn(name, () => setKind(k), cur() === k ? 'on' : ''));
+  const sizeButtons = () => SIZES.map((name, i) => btn(name, () => setSize(i), size === i ? 'on' : ''));
   const top = () => {
     head.replaceChildren(row([
-      btn('✕ ออก', close), btn('↶ ย้อน', undo), btn('🚶 ขุดตามเท้า', startWalk),
+      btn('✕ ออก', close), btn('↶ ย้อน', undo), btn(mode === 'paint' ? '🚶 ทาตามเท้า' : '🚶 ขุดตามเท้า', startWalk),
       Object.assign(document.createElement('span'), { className: 'grow' }), btn('⋯', more),
     ]), hint);
     showHint();
@@ -317,13 +376,13 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
   const panel = () => {
     top();
     const p = stop(document.createElement('div')); p.className = 'panel';
-    p.append(row(kindButtons()), row(SIZES.map((name, i) => btn(name, () => setSize(i), size === i ? 'on' : ''))));
+    p.append(row(MODES.map(([m, name]) => btn(name, () => setMode(m), mode === m ? 'on' : '')), 'modes'), row(kindButtons()), row(sizeButtons()));
     foot.replaceChildren(p);
   };
   const more = () => {
     const R = here(), name = world.name, out = document.createElement('textarea');
     out.value = JSON.stringify({ room: name, dig: R.all() });
-    openSheet(`ที่ขุดในห้อง ${world.room.layout.title || name} เป็นข้อความ: คัดลอกส่งให้ Claude เพื่อใส่ลงห้องถาวรให้ทุกคน (เหมือนที่เห็นตอนขุดทุกอย่าง) หรือวางข้อมูลที่เคยคัดลอกไว้`, [
+    openSheet(`ที่ขุดและทาในห้อง ${world.room.layout.title || name} เป็นข้อความ: คัดลอกส่งให้ Claude เพื่อใส่ลงห้องถาวรให้ทุกคน (เหมือนที่เห็นตอนขุดและทาทุกอย่าง) หรือวางข้อมูลที่เคยคัดลอกไว้`, [
       out,
       btn('📋 คัดลอกส่งให้ Claude', () => {
         out.select(); const done = () => say('คัดลอกแล้ว ส่งให้ Claude ได้เลย');
@@ -332,30 +391,34 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
       btn('ใช้ข้อมูลนี้', () => {
         let v = null; try { v = JSON.parse(out.value); } catch { /* not ours */ }
         const ops = v && Array.isArray(v.dig) ? v.dig : null;
-        if (!ops || !ops.every(okOp)) return say('ข้อความนี้ไม่ใช่ข้อมูลที่ขุด');
+        if (!ops || !ops.every(okOp)) return say('ข้อความนี้ไม่ใช่ข้อมูลที่ขุดหรือทา');
         if (v.room && v.room !== name) return say(`ข้อมูลนี้เป็นของห้อง ${v.room} (ไปที่ห้องนั้นก่อน)`);
         const ids = new Set(R.baked.map((o) => o.id));
         R.mine = ops.filter((o) => !ids.has(o.id));
         dug(R, name); keep(R); onChange(name); closeSheet(); say('ใช้ข้อมูลนี้แล้ว');
       }),
-      btn('ลบที่ขุดในเครื่องนี้ทั้งหมด', () => {
-        if (!R.mine.length) return say('ห้องนี้ไม่มีที่ขุดในเครื่องนี้');
-        if (!window.confirm('ลบที่ขุดในห้องนี้ (ที่เก็บในเครื่องนี้) ทั้งหมด?')) return;
+      btn('ลบที่ขุดและทาในเครื่องนี้ทั้งหมด', () => {
+        if (!R.mine.length) return say('ห้องนี้ไม่มีที่ขุดหรือทาในเครื่องนี้');
+        if (!window.confirm('ลบที่ขุดและทาในห้องนี้ (ที่เก็บในเครื่องนี้) ทั้งหมด?')) return;
         R.mine = []; dug(R, name); keep(R); onChange(name); closeSheet(); say('ลบแล้ว');
       }, 'warn'),
     ]);
   };
 
-  // ---- the stroke under the finger, before it is down, as wide as it will be
+  // ---- the stroke under the finger, before it is down, as wide as it will show
+  const shown = () => {                          // m: half of how wide it will show
+    if (mode === 'paint') { const way = paintKind === PAINT_WAY, r = DIG.sizes[way ? 'way' : 'patch'][size]; return way ? r * (DIG.WAY - DIG.SEEN) : r; }
+    return kind === 'stone' ? DIG.sizes.stone[size] * DIG.STONE.wide : DIG.sizes[kind][size];
+  };
   const v3 = new THREE.Vector3();
   const toScreen = (x, y, z) => { v3.set(x, y + 0.05, z).project(camera); return [(v3.x * 0.5 + 0.5) * W, (-v3.y * 0.5 + 0.5) * Hh]; };
   const draw = () => {
     g.clearRect(0, 0, W, Hh);
     if (!stroke || !stroke.pts.length) return;
-    const pts = stroke.pts, r = kind === 'stone' ? DIG.sizes.stone[size] * DIG.STONE.wide : radius(), [ax, ay] = toScreen(pts[0][0], pts[0][1], pts[0][2]);
+    const pts = stroke.pts, r = shown(), [ax, ay] = toScreen(pts[0][0], pts[0][1], pts[0][2]);
     const [bx, by] = toScreen(pts[0][0] + r, pts[0][1], pts[0][2]), px = Math.max(3, Math.hypot(bx - ax, by - ay));
-    g.strokeStyle = g.fillStyle = INK[kind];
-    if (kind === 'stone') {
+    g.strokeStyle = g.fillStyle = INK[cur()];
+    if (mode === 'dig' && kind === 'stone') {
       let left = 0;
       pts.forEach((p, i) => {
         if (i) left -= Math.hypot(p[0] - pts[i - 1][0], p[2] - pts[i - 1][2]);
@@ -373,15 +436,16 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
   };
 
   // ---- open / close
-  const open = () => {
-    if (active) return;
+  const open = (m = null) => {
     if (walking) stopWalk();
+    if (m === 'dig' || m === 'paint') { mode = m; said = ''; }
+    if (active) { panel(); return; }
     lookAtHer();
     document.body.append(root);
     document.body.classList.add('digPainting');
     thin(true); fit(); active = true; panel();
     const R = here();
-    say(R.mine.length ? `ขุดไว้แล้ว ${R.mine.length} ครั้ง (เก็บในเครื่องนี้)` : '');
+    say(R.mine.length ? `ขุดและทาไว้แล้ว ${R.mine.length} ครั้ง (เก็บในเครื่องนี้)` : '');
   };
   const close = () => {
     if (walking) stopWalk();
@@ -396,13 +460,15 @@ export function createCaveDigBrush({ world, camera, player, onChange = () => {} 
   return {
     get active() { return active && !walking; },
     get walking() { return walking; },
-    get kind() { return kind; }, set kind(k) { if (KINDS.some(([n]) => n === k)) { if (walking) setKind(k); else { kind = k; if (active) panel(); } } },
+    get mode() { return mode; }, set mode(m) { setMode(m); },
+    get kind() { return cur(); }, set kind(k) { if (KINDS.some(([n]) => n === k) || PAINTS.some(([n]) => n === k)) setKind(k); },
     get size() { return size; }, set size(i) { setSize(Math.max(0, Math.min(2, i | 0))); },
-    open, close, walk: () => { if (!walking) startWalk(); }, stopWalk,
+    paints: () => paints().map(([k]) => k),
+    open, close, walk: (m = null) => { if (m) setMode(m); if (!walking) startWalk(); }, stopWalk,
     apply() { if (walking) { followFeet(); return; } if (!active) return; place(); draw(); },
     // (for tests)
-    _state: () => ({ kind, size, active, walking, cam: { ...cam }, room: world.name, mine: here().mine.length, baked: here().baked.length, walk: walk && walk.pts.length }),
-    _stroke: (pts, k = kind, s = size) => { kind = k; size = s; const y = pts.length && pts[0].length > 2 ? pts[0][1] : player.position.y; finish(pts.map((p) => (p.length > 2 ? [...p] : [p[0], y, p[1]]))); },
+    _state: () => ({ mode, kind, paintKind, size, active, walking, cam: { ...cam }, room: world.name, mine: here().mine.length, baked: here().baked.length, walk: walk && walk.pts.length }),
+    _stroke: (pts, k = cur(), s = size) => { choose(k); size = s; const y = pts.length && pts[0].length > 2 ? pts[0][1] : player.position.y; finish(pts.map((p) => (p.length > 2 ? [...p] : [p[0], y, p[1]]))); },
     _undo: undo, _say: () => (walking ? walkHint.textContent : hint.textContent), _more: more, _cam: cam,
   };
 }
