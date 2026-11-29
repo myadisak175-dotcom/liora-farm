@@ -33,9 +33,13 @@
   she is in, as the hill village's (game-map.js): a small round map at the top that follows her; a tap on it opens the
   whole room, a pin on each of its places (its "icon" in the room's description, else 📍), and ไปที่นี่ takes her there.
   The picture is painted from the room's bake by tools/make-cave-room-map.py (make-cave-room.py paints it again as it
-  bakes); a room without one shows no map. Into another room: that room's map. ⛶ เต็มจอ (the last button on the right):
+  bakes); a room without one shows no map. Into another room: that room's map. ⛶ เต็มจอ (on the right, after the places):
   the browser's full screen where it has one (Android, iPad); an iPhone has none for a page, so there it says how to put
   the page on the home screen, from where it opens full screen as an app.
+  ↔ แนวนอน (the last button, 29 Nov 2026, "ขอโหมดแนวนอน"): the screen turned on its side by the page, in full screen (a page
+  may turn the screen only while it is full screen: screen.orientation.lock, Android); ↕ แนวตั้ง turns it upright again, and
+  out of full screen it is let go. An iPhone lets no page turn its screen: there it says how to turn it by hand (rotation
+  lock off in the Control Centre, the phone turned); the page fits itself to either way.
   ?sound=0: no sound.
 -->
 <style>
@@ -337,7 +341,7 @@ listPlaces = () => {
     b.onclick = () => player.teleport(p.x, p.z, p.heading, p.y);
     bar.append(b);
   });
-  bar.append(lampBtn, fullBtn);
+  bar.append(lampBtn, fullBtn, turnBtn);
 };
 // ⛶ full screen, as the game's (index.html): the Fullscreen API where the browser has it (Android, iPad); an iPhone has none
 // for a page, so there it says how to put the page on the home screen, from where it opens as an app, full screen
@@ -367,6 +371,45 @@ const fullBtn = document.createElement('button'); fullBtn.type = 'button'; fullB
   if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) fullBtn.hidden = true;     // (opened from the home screen: full screen already)
   document.addEventListener('fullscreenchange', sync);
   document.addEventListener('webkitfullscreenchange', sync);
+}
+// ↔ แนวนอน (the user: "ขอโหมดแนวนอน"): the page turns the screen on its side. A page may turn it only while it is full
+// screen (screen.orientation.lock: Android), so it goes full screen first; ↕ แนวตั้ง turns it upright again, and out of
+// full screen the browser lets the turn go. An iPhone lets no page turn its screen: there it says how to turn it by hand
+const turnBtn = document.createElement('button'); turnBtn.type = 'button'; turnBtn.id = 'landscape';
+{
+  const so = screen.orientation;
+  const active = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let side = false;                                                    // (on its side by this button)
+  const sync = () => {
+    turnBtn.textContent = side ? '↕ แนวตั้ง' : '↔ แนวนอน';
+    turnBtn.setAttribute('aria-pressed', String(side));
+    turnBtn.setAttribute('aria-label', side ? 'กลับเป็นจอแนวตั้ง' : 'หมุนจอเป็นแนวนอน');
+  };
+  const byHand = () => alert(apple
+    ? 'บน iPhone หน้าเว็บหมุนจอเองไม่ได้: ปัดเปิดศูนย์ควบคุม ปิดล็อกการหมุนจอ (รูปกุญแจ) แล้วหมุนเครื่องเป็นแนวนอน ปุ่มต่างๆ จะจัดที่ให้เอง'
+    : 'เครื่องนี้ไม่ให้หน้าเว็บหมุนจอเอง: เปิด "หมุนอัตโนมัติ" ในแถบด่วน แล้วหมุนเครื่องเป็นแนวนอน ปุ่มต่างๆ จะจัดที่ให้เอง');
+  turnBtn.onclick = async () => {
+    const want = side ? 'portrait' : 'landscape';
+    let entered = false;
+    try {
+      const root = document.documentElement, enter = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!so || !so.lock || !enter) throw new Error('no turning here');
+      if (!active()) { await enter.call(root); entered = true; }
+      await so.lock(want);
+      side = want === 'landscape';
+    } catch (e) {
+      if (entered) { try { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (_) {} }
+      if (side) { try { so.unlock(); } catch (_) {} }
+      side = false;
+      if (want === 'landscape') byHand();
+    }
+    sync();
+  };
+  const out = () => { if (!active() && side) { side = false; sync(); } };      // (out of full screen: the turn is let go)
+  document.addEventListener('fullscreenchange', out);
+  document.addEventListener('webkitfullscreenchange', out);
+  sync();
 }
 listPlaces();
 
@@ -414,7 +457,7 @@ window.caveTrial = {
   fix(...v) { fixedCam = v.length ? v : null; },
   lamp(on) { lampOn = on; lampBtn.classList.toggle('on', on); },
   draw, info() { return renderer.info.render; },
-  get gameMap() { return gameMap; }, fullBtn,
+  get gameMap() { return gameMap; }, fullBtn, turnBtn,
 };
 
 // ---- warm up every shader before she is shown, then go
