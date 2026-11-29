@@ -90,7 +90,9 @@
 #                                         the wall, running "along" x or z; each bay is an opening through it:
 #                                         { "at": where along the wall its middle is, "wide": w, "sill": y (its foot; left
 #                                         out: open to the wall's foot), "spring": y (where its arch begins), "arch": "round"
-#                                         (a half circle, the default) | "pointed" (two arcs meeting, 0.87 w high) | "flat",
+#                                         (a half circle, the default) | "pointed" (two arcs meeting, 0.87 w high) | "flat"
+#                                         | "circle" (A ROUND WINDOW, since 30 Nov 2026, the temple's court: no shaft and no
+#                                         sill, a whole circle "wide" across, its middle at "spring"),
 #                                         "deep": [a, b] (only between a and b ACROSS the wall: a niche, not a way through) };
 #                                         "every": { "from": u, "step": d, "count": n, ...a bay's words }: a row of them.
 #                                         So one piece is a gate in a great wall, a row of windows, niches for statues, or
@@ -111,6 +113,13 @@
 #                                         the room's own rock it stands a little thinner, unseen inside that, so the floor
 #                                         map, her camera and the light's shadows know it. To her it is a wall (no face to
 #                                         climb: its hands and hood overhang). Stand it on a block; its back may be in a wall
+#     { "rose":   { "at": [x, y, z], "r": 3.7, "turn": deg, "spokes": 8, "thick": 0.5, "fine": 0.1, "seed": n, "built": true } }
+#                                         A ROUND WINDOW'S TRACERY (since 30 Nov 2026, the temple's court; her reference's round
+#                                         window): a ring, a hub, spokes between them and a small ring between each two
+#                                         spokes, one stone thick, standing upright at "at" (its middle), "r" to the ring's
+#                                         outside, facing "turn". CARVED FINER THAN THE ROOM'S CELLS, as a statue is (its
+#                                         bars are a quarter of a metre: FINE below). Stand it in the mouth of an arcade's
+#                                         "circle" bay a little smaller than itself, a lamp in the niche behind it
 #     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
 #                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
 #                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
@@ -139,9 +148,12 @@
 #     { "slope":   { "path": [[x, y, z], ...], "wide": w, "fall": 1.3, "floor": y } }      a ramp of rock up along a line, its
 #                                         sides falling away as scree (fall: how steeply)
 #     { "ledge":   { "outline": [[x, z], ...] | "plan": "file.png" + "at" + "size", "floor": y, "top": y, "broken": 0.5,
-#                    "lean": 0.12 } }     a shelf of rock with a face she climbs, its edge broken (m), its face leaning back
+#                    "lean": 0.12, "wander": 0.6 } }     a shelf of rock with a face she climbs, its edge broken (m), its face leaning back
 #                                         (m a metre of height); one on another: tiers. Keep a pillar or a boulder 1.5 m or
-#                                         more from an edge she is to climb or step off (a face that near rock is a wall to her)
+#                                         more from an edge she is to climb or step off (a face that near rock is a wall to her).
+#                                         "wander": how much of the walls' own wander its edge takes (0.6 left out; 0 with
+#                                         "broken": 0 and "lean": 0: its edge exactly as drawn, a terrace to stand behind a
+#                                         retaining wall of laid stone, in a room whose "folds" would move it by metres)
 #     { "boulder": { "at": [x, z], "r": r | [rx, ry, rz], "floor": y, "sunk": 0.3, "lumpy": 0.35 } }   a great stone, part in the ground
 #     { "heights": { "picture": "file.png", "at": [x, z], "size": [w, d], "floor": y, "low": 0, "high": h } }
 #                                         DRAWN BY HAND: a grey picture laid on the ground, black "low", white "high" (m over
@@ -230,6 +242,13 @@
 #                                         "at": [[x, y, z, r], ...] lays more by hand. cave-haze.js draws them in the rock's
 #                                         own shader (the rock seen through a patch: no card cut against the rock). Baked
 #                                         to NAME.json's "haze". Left out: none
+#   "shafts": [ { "to": [x, y, z], "wide": 3, "long": 34, "power": 1 } ]
+#                                         SHAFTS OF LIGHT in the air (since 30 Nov 2026, the temple's court; a room lit by a
+#                                         sky only): each a beam "wide" m across that lands at "to", coming "long" m down the
+#                                         way the room's first sky shines (so it ends in ground that sky lights: land them
+#                                         where the bake is sunlit, clear of what stands toward the sky), "power": how bright.
+#                                         Baked to NAME.json's "shafts" (from, to, wide, power; the sky's colour);
+#                                         cave-shafts.js draws them. Left out: none
 #   "overgrown": { "amount": 1, "hang": 2.4, "colour": [r, g, b] }
 #                                         MOSS ON LAID STONE (since 29 Nov 2026, the guardians' gate: old stone gone green):
 #                                         on the tops of walls, blocks and a statue's shoulders, hanging down their faces
@@ -688,7 +707,7 @@ def inside_of(s):
 def ledge(s):
     top = s['top'] + 0.5 * land_of(s)['relief'] * RELN[:, 0, :]
     # its face: the drawn edge broken along itself, wandering as the walls do, leaning back a little toward its top
-    side = (inside_of(s) + s.get('broken', 0.5) * EDGE)[:, None, :] + 0.6 * WOB - s.get('lean', 0.12) * np.maximum(GY - s['floor'], 0)
+    side = (inside_of(s) + s.get('broken', 0.5) * EDGE)[:, None, :] + s.get('wander', 0.6) * WOB - s.get('lean', 0.12) * np.maximum(GY - s['floor'], 0)
     put_rock(top, s['floor'], side=side, under=s.get('under', 2.0))
 
 
@@ -1154,8 +1173,10 @@ def arcade_sd(s, X, Y, Z):
             hole = np.minimum(hole, np.maximum(np.hypot(du, Y - spring) - w / 2, spring - lap - Y))
         elif arch == 'pointed':
             hole = np.minimum(hole, np.maximum(np.hypot(du + w / 2, Y - spring) - w, spring - lap - Y))
+        elif arch == 'circle':                                          # (a round window: no shaft; its middle at "spring")
+            hole = np.hypot(du, Y - spring) - w / 2
         elif arch != 'flat':
-            raise SystemExit(f'no such arch: {arch} (round, pointed, flat)')
+            raise SystemExit(f'no such arch: {arch} (round, pointed, circle, flat)')
         if 'deep' in b:                                                 # (a niche: only so far across the wall)
             hole = np.maximum(hole, np.maximum(b['deep'][0] - T, T - b['deep'][1]))
         out = np.maximum(out, -hole)
@@ -1243,11 +1264,35 @@ def statue_shade(s, P):
     return (1 - 0.8 * inside).astype(np.float32)
 
 
+def rose_sd(s, X, Y, Z):
+    # A ROUND WINDOW'S TRACERY (the header's "rose"): a ring, a hub (a ring and its boss), spokes from the hub to the ring
+    # and a small ring between each two spokes, all one stone thick, upright. u: across it, v: up from its middle,
+    # w: the way it faces -> how far outside it spots are (m)
+    cx, cy, cz = s['at']; r = float(s.get('r', 3.7)); n = int(s.get('spokes', 8)); t = math.radians(s.get('turn', 0))
+    dx, dz = X - cx, Z - cz
+    u, w, v = -dx * math.sin(t) + dz * math.cos(t), dx * math.cos(t) + dz * math.sin(t), Y - cy
+    rho = np.hypot(u, v); ang = np.arctan2(v, u)
+    bar = float(s.get('bar', 0.13)) * r / 3.7                               # (half a bar's width)
+    d = np.abs(rho - (r - 2.2 * bar)) - 2.2 * bar                           # the ring
+    d = np.minimum(d, np.abs(rho - 0.22 * r) - bar)                         # the hub
+    d = np.minimum(d, rho - 0.07 * r)                                       # its boss
+    step = 2 * math.pi / n
+    a = (ang + step / 2) % step - step / 2                                  # (the angle from the nearest spoke)
+    d = np.minimum(d, np.maximum(np.maximum(rho * np.abs(np.sin(a)) - bar, 0.22 * r - rho), rho - (r - 2.2 * bar)))
+    b = ang % step - step / 2                                               # (from the middle between two spokes)
+    d = np.minimum(d, np.abs(np.hypot(rho * np.cos(b) - 0.66 * r, rho * np.sin(b)) - 0.2 * r) - 0.8 * bar)
+    d = np.maximum(d, np.abs(w) - float(s.get('thick', 0.5)) / 2)
+    return (d + 0.03 * fbm_smooth(X, Y, Z, WORLD_SEED + 75 + int(s.get('seed', 0)), 0.6, 2)).astype(np.float32)
+
+
 def fine_box(kind, s, pad=0.0):
     # the block of the room a fine piece is in: x0, y0, z0, x1, y1, z1
     if kind == 'statue':
         k = float(s.get('high', 19.0)) / 19.0; r = 5.6 * k + pad
         return s['at'][0] - r, s['floor'] - 1.2 * k - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + 19.4 * k + pad, s['at'][1] + r
+    if kind == 'rose':
+        r = float(s.get('r', 3.7)) + 0.3 + pad
+        return s['at'][0] - r, s['at'][1] - r, s['at'][2] - r, s['at'][0] + r, s['at'][1] + r, s['at'][2] + r
     raise SystemExit(f'no such fine piece: {kind}')
 
 
@@ -1279,6 +1324,8 @@ def stone_sd(kind, s, X, Y, Z):
         return arcade_sd(s, X, Y, Z)
     if kind == 'statue':
         return statue_sd(s, X, Y, Z)
+    if kind == 'rose':
+        return rose_sd(s, X, Y, Z)
     if kind == 'way':
         out = None
         for a, b, d, f, own in way_parts(s['path'] if 'path' in s else helix_path(s['helix']), X, Z, round_ends=False):
@@ -1343,7 +1390,7 @@ for piece in D.get('stone', []):
         F[i0:i1, l0:l1, j0:j1] = np.minimum(F[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
         BREACHES.append(s)
         continue
-    if kind == 'statue':                             # (a fine piece: in the field inset, only the block round it worked out)
+    if kind in ('statue', 'rose'):                   # (a fine piece: in the field inset, only the block round it worked out)
         bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
         i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
         l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
@@ -1583,7 +1630,7 @@ for path, wide, rise in STEPPED:
 carved = np.zeros(len(verts), np.float32); shade = np.ones(len(verts), np.float32)
 ncarved = 0
 for kind, s in FINE:
-    c = float(s.get('fine', 0.2))
+    c = float(s.get('fine', 0.1 if kind == 'rose' else 0.2))
     bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s)
     ax = [np.arange(a, b + c, c, dtype=np.float32) for a, b in ((bx0, bx1), (by0, by1), (bz0, bz1))]
     S = np.broadcast_to(stone_sd(kind, s, ax[0][:, None, None], ax[1][None, :, None], ax[2][None, None, :]), (len(ax[0]), len(ax[1]), len(ax[2])))
@@ -2019,6 +2066,9 @@ KINDS = []                                                                # the 
 if len(pts):
     up = np.array([0, 1, 0], np.float32)
     slab = laid_sd(pts - up * 0.3) < 0                                    # (a span on laid stone: under its steps too)
+    bitten = np.zeros(len(pts), bool)                                     # (a span on a bite's own broken face: the stone's, nothing grows there)
+    for b in BREACHES:
+        bitten |= breach_sd(b, pts[:, 0], pts[:, 1], pts[:, 2]) < 0.3
     # ---- every span's facts
     rag = fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 9, 1.7, 2)
     GRAD = np.gradient(ndi.gaussian_filter(F, 0.8), CELL)                 # which way the rock rises, smoothed (what grows reads it too)
@@ -2146,7 +2196,7 @@ if len(pts) and GRASS.get('kind', 'green') != 'none':
     seen = lying(amt)
     grown = [name for name in GROUNDS if GROUNDS[name].get('grows')]
     thick = sum(GROUNDS[name]['grows'] * np.clip(seen[name] / 0.35, 0, 1) for name in grown) * GRASS.get('thick', 1.0)
-    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.03) / 0.12, 0, 1)) * np.clip((38 - f['tilt']) / 10, 0, 1) * ~slab
+    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.03) / 0.12, 0, 1)) * np.clip((38 - f['tilt']) / 10, 0, 1) * ~slab * ~bitten
     P, span, dice = scatter(thick, TUFTS, 31)
     if WORN and len(P):                                   # (a worn water's banks go down slowly: a tuft dropped just under its water is left out)
         _w = water_map[where[span]]; _dry = (_w == -32768) | (_w / 100.0 <= P[:, 1] + 0.02)
@@ -2180,7 +2230,7 @@ if len(pts) and FLOWERS.get('kind', 'none') != 'none':
     drift = 0.5 + 0.9 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 17, float(FLOWERS.get('drift', 9.0)), 2) + 0.25 * fbm(pts[:, 0], pts[:, 1] * 0, pts[:, 2], WORLD_SEED + 19, 2.2, 2)
     share = float(FLOWERS.get('share', 0.5))
     thick = np.clip((drift - (1 - share)) / 0.14, 0, 1) * np.clip(grows, 0, 1) * FLOWERS.get('thick', 1.0)
-    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.05) / 0.12, 0, 1)) * np.clip((32 - f['tilt']) / 10, 0, 1) * ~slab
+    thick = thick * np.where(np.isnan(wet_by), 1.0, np.clip((-wet_by - 0.05) / 0.12, 0, 1)) * np.clip((32 - f['tilt']) / 10, 0, 1) * ~slab * ~bitten
     P, span, dice = scatter(thick, BLOOMS, 47)
     if WORN and len(P):
         _w = water_map[where[span]]; _dry = (_w == -32768) | (_w / 100.0 <= P[:, 1] + 0.02)
@@ -2315,6 +2365,19 @@ def stand(p):
     return {**{k: v for k, v in p.items() if k not in ('y',)}, 'y': p['y']}
 
 
+# SHAFTS OF LIGHT (a room with "shafts", lit by a sky): each beam along that sky, from "long" m up it to a little under
+# where it lands
+SHAFTS = None
+if D.get('shafts'):
+    if not SKIES:
+        raise SystemExit('this room has "shafts" but no sky: a shaft of light comes down the way a sky shines')
+    toward = np.array(SKIES[0]['from'], np.float64)
+    SHAFTS = {'colour': SKIES[0]['colour'], 'beams': [
+        [round(float(v), 2) for v in (*(np.array(b['to']) + toward * float(b.get('long', 34.0))), *(np.array(b['to']) - toward * 1.5))] + [float(b.get('wide', 3.0)), float(b.get('power', 1.0))]
+        for b in D['shafts']]}
+    log(f"shafts: {len(SHAFTS['beams'])} of light, down the sky's way")
+
+
 out = {
     'kit': 1, 'name': NAME, 'title': D.get('title', NAME), 'about': D.get('about', '') + ' (made by tools/make-cave-room.py from tools/cave-rooms/' + NAME + '.json; read by cave-room.js)',
     'bin': {'mesh': mesh, 'floor': floor, 'volume': volume, 'lightScale': LIGHT_SCALE, **({'water': water} if water else {}), **({'grass': grown} if grown else {}), **({'flowers': bloom} if bloom else {})},
@@ -2324,6 +2387,7 @@ out = {
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
+    **({'shafts': SHAFTS} if SHAFTS else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
