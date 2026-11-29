@@ -26,7 +26,7 @@
      natural rock   the cliffs' brush-painted rock (cliff-paint.webp) laid on from two sides, finer copies of it up close;
                     the roof the same rock from above, darker
      its floors     damp stone, and over it WHAT LIES THERE: the room's kinds of ground, each its own picture, laid one
-                    over another in the bake's order (gravel, the ways' plain ground, fallen leaves, moss, turf, earth, sand: whichever
+                    over another in the bake's order (the ways' plain ground, fallen leaves, moss, turf, earth, sand: whichever
                     the room has), their edges ragged by the stone under them, melting into one another where they meet
                     (READ.layers: the damp stone shows only where little is painted); read smooth from pictures of the
                     paint, not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)

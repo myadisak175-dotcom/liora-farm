@@ -49,7 +49,7 @@
 //     level.surfaceAt(x, z, y)       what is underfoot, for her steps (step-sounds.js): 'grass' (moss, fallen leaves: soft),
 //                                    'earth', 'sand', 'stone' (the faces, their edges, the stones' tops). Where no paint
 //                                    lies: floorMap.bare ('stone' in the kit's rooms, cave-room.js), else 'grass'. A room
-//                                    with floorMap.step: what that says (gravel 'earth', turf 'grass', old paving 'stone')
+//                                    with floorMap.step: what that says (earth 'earth', turf 'grass', old paving 'stone')
 //     level.confine(p, from)         a step onto a face or into a wall: along its edge, or stopped (the hill village's own)
 //     level.cameraReach(ox, oy, oz, dx, dy, dz, far)
 //                                    her camera (player-camera.js): how far it may go from (ox, oy, oz), over her shoulders,

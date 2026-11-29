@@ -42,7 +42,7 @@ SPECK = 3.0                                        # m2: a bit of a storey small
 NONE = -32768                                      # (the floor map's: no span here)
 MAPCOL = {                                         # a kind of ground on the map (the village map's own colours where it has the thing)
     'lawn': '#93cf55', 'turf': '#86c450', 'moss': '#5f9b4b', 'leaves': '#a07a45',
-    'earth': '#b88d58', 'sand': '#e4d29a', 'gravel': '#aaa18f', 'paving': '#d2c6a8',
+    'earth': '#b88d58', 'sand': '#e4d29a', 'paving': '#d2c6a8',
 }
 COL = {
     'edge': '#18232a', 'laid': '#dad0b8', 'pale': '#f6f3df',

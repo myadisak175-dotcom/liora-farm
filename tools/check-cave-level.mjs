@@ -527,6 +527,20 @@ for (const name of KIT) {
       for (let q = i * M.nz + j; q < n2 * (M.layers || 1) && M.fl[q] !== NONE; q += n2) if (Math.abs(M.fl[q] / 100 - y) < 0.35) return q;
       return -1;
     };
+    // how much of the growing kinds is SEEN on a span, as the bake reckons it (tools/make-cave-room.py, lying(): each kind
+    // over the ones before it by its own paint; in a seam, where all fade at once, the stone's share goes to the kinds
+    // there by their paint, so what grows from one grows on into the seam). A tuft in a seam of turf and moss stands on
+    // little of turf's own paint and is still on ground that grows it: the paint's byte alone would call it bare
+    const seenGrowing = (q) => {
+      const ease = (v) => { const u = Math.min(1, Math.max(0, (v - 0.32) / 0.3)); return u * u * (3 - 2 * u); };
+      let left = 1, total = 0, own = 0, paint = 0;
+      for (let i = M.kinds.length - 1; i >= 0; i--) {
+        const k = M.kinds[i], a = amount(k, q) / 255, u = ease(a);
+        if (k.grows) { own += u * left; paint += a; }
+        left *= 1 - u; total += a;
+      }
+      return own + paint * left * ease(total) / Math.max(total, 1e-3);
+    };
     if (want === 'none') check(`${name}: grass: none asked, none baked`, !hall.grass);
     else if (!grows.length) check(`${name}: grass: no ground here grows it, none baked`, !hall.grass);
     else {
@@ -537,7 +551,7 @@ for (const name of KIT) {
         if (q < 0) { off++; continue; }
         if (M.paint[q * 4 + 3] > 100) laid++;
         if (M.water && M.water[q] !== NONE && M.water[q] / 100 > y + 0.03) wet++;
-        if (!grows.some((k) => amount(k, q) > 60)) bare++;
+        if (!grows.some((k) => amount(k, q) > 60) && seenGrowing(q) < 0.12) bare++;
       }
       let area = 0;                                                       // (the floor where a growing kind lies thick)
       for (let q = 0; q < n2 * (M.layers || 1); q++) if (M.fl[q] !== NONE && M.paint[q * 4 + 3] < 100 && grows.some((k) => amount(k, q) > 160)) area += M.cell * M.cell;
