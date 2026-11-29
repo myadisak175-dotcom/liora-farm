@@ -20,11 +20,19 @@
    pixel, a slow picture of wisps creeping upward, so a patch is not a smooth ball (HAZE_FS). Mist in shade is a little
    darker than mist in the light.
 
-   What is not seen through it: the grass, the flowers, the water and the falls, the things in the room and her (the
-   patches hang on the walls over the grass; an eye inside one sees them clear: rare).
+   THE GRASS, THE FLOWERS AND THE WATER ARE SEEN THROUGH IT TOO (since 29 Nov 2026): each works out the same sum at its
+   own points (a blade's, a flower's, the water's and the falls') and veils itself by the same wisps
+   (createCaveGrass / createCaveFlowers / createCaveWater({ ..., haze }): the same uniforms, so one update moves all).
+   Before, only the rock was: the green hall's patches hang on its walls, over no grass; but the gate's gorge has mist
+   over its lawn, and where a patch sank to the floor the ground went grey under bright green blades, moss with no grass
+   on it grey all over, as if in a shadow (the user, her phone by its south pool: "อันนี้เป็นปัญหาเงาเหรอ"). The water's
+   own colour and what it adds (foam, sparks) are veiled; what shows through it is the rock's, veiled already.
+   What is not seen through it: the things in the room and her (near the eye, where it veils little).
    Its cost: HAZE_MAX patches at most each frame, the nearest of those in view (a patch out of view can veil nothing
-   seen; one far off fades out before it is dropped, so none goes out at once), each a few dozen sums at each of the
-   rock's points; one picture read twice at each pixel of rock.
+   seen; one far off fades out before it is dropped, so none goes out at once), each a few dozen sums at each point of
+   the rock, the grass, the flowers and the water, or a few compares where it lies wholly outside the box round the line
+   from the eye to the point (most do, for a blade near the eye: passed over, the sum the same); one picture read twice
+   at each pixel the mist lies on (none where it does not).
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -40,10 +48,14 @@ varying float vHaze;
 // how much of what lies far along the line from ro (rd: a step of a metre) is hidden by the patches: 0 none .. 1 all
 float hazeAlong(vec3 ro, vec3 rd, float far) {
   float tau = 0.0;
+  vec3 e = ro + rd * far, lo = min(ro, e), hi = max(ro, e);      // (the box round the line from the eye to the point)
   for (int i = 0; i < ${HAZE_MAX}; i++) {
     if (i >= uHazeN) break;
     vec4 a = uHazeA[i]; vec4 b = uHazeB[i];
     vec3 R = vec3(a.w, a.w * b.x, a.w);
+    // a patch wholly outside that box lies on no part of the line: passed at once (what it gave was nothing already: the
+    // same sum, less work; most patches are, for a blade of grass or a point of rock near the eye)
+    if (any(greaterThan(a.xyz - R, hi)) || any(lessThan(a.xyz + R, lo))) continue;
     vec3 o = (ro - a.xyz) / R, d = rd / R;                // (in the patch's own measure: its edge at 1)
     float A = dot(d, d), t0 = -dot(o, d) / A;            // t0: how far along the line it passes nearest the middle
     vec3 p = o + d * t0;
@@ -65,19 +77,25 @@ float hazeAlong(vec3 ro, vec3 rd, float far) {
 }`;
 
 // THE FRAGMENT SHADER'S PART: put before main(); at its end, the light on the point in L:  col = hazeOver(col, vW, L);
+// (or, where light is added over what shows through, as the water's: k = hazeK(vW); col = mix(col, hazeMist(L), k); add *= 1.0 - k;)
 export const HAZE_FS = /* glsl */`
 uniform vec3 uHazeCol;
 uniform float uHazeT;
 uniform sampler2D uHazeWisp;
 varying float vHaze;
-vec3 hazeOver(vec3 col, vec3 w, vec3 L) {
-  if (vHaze < 0.002) return col;
+// how much of the point at w the mist hides (0 .. 0.85): vHaze, torn into wisps (the mist torn, not a ball)
+float hazeK(vec3 w) {
+  if (vHaze < 0.002) return 0.0;
   vec2 q = vec2(w.x + w.z, w.y);
   float a = texture2D(uHazeWisp, q * 0.035 + vec2(0.0, -uHazeT * 0.008)).r;
   float b = texture2D(uHazeWisp, q * 0.08 + vec2(0.37, -uHazeT * 0.019)).r;
-  float k = vHaze * 1.7 * smoothstep(0.08, 0.88, 0.7 * a + 0.3 * b);        // (wisps: the mist torn, not a ball)
-  vec3 mist = uHazeCol * mix(0.8, 1.06, clamp(dot(L, vec3(0.3333)) * 0.9, 0.0, 1.0));
-  return mix(col, mist, clamp(k, 0.0, 0.85));
+  return clamp(vHaze * 1.7 * smoothstep(0.08, 0.88, 0.7 * a + 0.3 * b), 0.0, 0.85);
+}
+// the mist's own colour where the light on it is L (a little darker in shade)
+vec3 hazeMist(vec3 L) { return uHazeCol * mix(0.8, 1.06, clamp(dot(L, vec3(0.3333)) * 0.9, 0.0, 1.0)); }
+vec3 hazeOver(vec3 col, vec3 w, vec3 L) {
+  float k = hazeK(w);
+  return k > 0.0 ? mix(col, hazeMist(L), k) : col;
 }`;
 
 const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
