@@ -1,6 +1,6 @@
 /* ==========================================================================
-   cave-dig-field.js  —  THE RULE for water dug by hand into a room of the caves' kit: what a list of strokes makes of
-   a room's floor map (since 30 Nov 2026). Pure (no three.js, no page): cave-dig.js digs a room with it, on her phone as
+   cave-dig-field.js  —  THE RULE for water dug and ground painted by hand into a room of the caves' kit: what a list of
+   strokes makes of a room's floor map (since 30 Nov 2026). Pure (no three.js, no page): cave-dig.js digs a room with it, on her phone as
    she draws and on every phone as a room comes up; tools/check-cave-level.mjs runs it to check what a room's "dig" makes.
    What a stroke is and what each does: cave-dig.js' header.
 
@@ -9,18 +9,33 @@
                                      touched (field.touched[0 .. field.count)), the floor it is on (span), its ground as
                                      baked and now (G0, G), a stone's top over it (S; NaN none), its water now (W; NaN none), its flow, sand, ...; field.stones,
                                      field.churns. A field handed in is used again (what it touched last time cleared first)
-     digFloor(M, field [, put])      the field written into a floor map (cave-room.js' floorMap: what cave-level.js and
+     digFloor(M, field [, put, base])   the field written into a floor map (cave-room.js' floorMap: what cave-level.js and
                                      cave-ground.js read): its floors (a stone's top where one lies), its water, what is
-                                     underfoot, the paint of what lies there. put(array, index, value): how each is written
-                                     (cave-dig.js keeps what was there, to put it back). -> { wet, written: [column, ...] }
+                                     underfoot, the paint of what lies there (every stroke's, in their order: field.paint).
+                                     put(array, index, value): how each is written (cave-dig.js keeps what was there, to put
+                                     it back); base: the room's paint and steps as baked (what 🧽 brings back). -> { wet,
+                                     written: [column, ...] }
+     sprouts(M, field, base, light, size)   grass where a growing ground was painted (or filled) over ground that grew
+                                     none: its tufts ({ count, root, rnd, lie, light }: cave-grass.js' plant), scattered as
+                                     the bake scatters the room's own (TUFTS a m2 where the paint lies whole, by each cell's
+                                     place in the underground: every phone grows them where hers did), none in water, on a
+                                     stone, on laid stone or on steep ground. light(column) -> [r, g, b]: the rock's baked
+                                     light there (0..255); size: the room's grass' { thick, tall } (its json's grassSize)
      roomReader(M, layout)           a room read: floorNear, waterNear, inPart, pick, makeOp (cave-dig.js' header says each)
-     DIG, DIG_KINDS, okOp(op)        the rule's numbers, the strokes' kinds, a stroke's shape checked
+     DIG, DIG_KINDS, PAINT_WAY, okOp(op)   the rule's numbers, the strokes' kinds, what a painted way lays, a stroke's shape
+                                     checked; wander(x, z), clumpAt(x, z): the underground's own noise a painted edge and a
+                                     way's clumps follow
    ========================================================================== */
 const NONE = -32768;
 
 export const DIG = {
   // her brushes' sizes (m): a stream's and a pool's half width at the surface, a fill's, a stone's
-  sizes: { stream: [0.7, 1.1, 1.7], pool: [1.5, 2.4, 3.6], fill: [0.9, 1.6, 2.6], stone: [0.35, 0.6, 0.95] },
+  sizes: { stream: [0.7, 1.1, 1.7], pool: [1.5, 2.4, 3.6], fill: [0.9, 1.6, 2.6], stone: [0.35, 0.6, 0.95],
+    way: [1.03, 1.62, 2.35], patch: [1.0, 1.6, 2.4] },            // (ground painted by hand: a way's r, so that it shows as wide as the world above's, 0.7 / 1.1 / 1.6 m either side (r (WAY - SEEN)); a patch's)
+  WAY: 1.15, WAY_RAG: 0.5, PATCH_RAG: 0.4, PATCH_EDGE: 0.6,       // a painted way's and patch's edge (as the bake lays a hand-painted one: tools/make-cave-room.py lies_on)
+  SEEN: 0.47,                                                     // how much of a kind's paint shows it half (cave-ground.js lays a kind in from 0.32 to 0.62 of it): where a stroke's edge is seen
+  CLUMPS: 0.12,                                                   // a way: this share of it left in clumps to the grass that lay there (the bake's paving "clumps")
+  GROW_FULL: 0.35, TUFTS: 40, TUFT_TILT: 0.78,                    // grass where a growing ground was painted: full from this much of it, tufts a m2 there, none steeper (the bake's)
   DROP: 0.22, FALL: 0.008,                       // a stream's water: under the ground it starts on; how much it falls a metre at least
   D0: 0.08, SLOPE: 0.5, DEEP: 1.6,               // the water's depth: at the shore, more a metre in, at most
   BANK: 0.55, OUT: 4.0,                          // its banks: up this much a metre out from r (from D0 under its level), how far out they are cut
@@ -34,11 +49,32 @@ export const DIG = {
   RAPID: 0.2, RAPID_FULL: 0.6,                   // m a stream's water falls within 2 m: a rapid; its churn at its widest from this drop
   MARGIN: 8.5,                                   // m round a stroke worked out again when it is laid (its banks, how deep the water is)
 };
-export const DIG_KINDS = ['stream', 'pool', 'fill', 'stone'];
+export const DIG_KINDS = ['stream', 'pool', 'fill', 'stone', 'paint'];
+// what a paint stroke may lay ("on"): a kind of ground the room has (its floor map's kinds), or 'base': the room's own ground
+// as baked, back. 'paving' is a way (a way's width and edge); the rest are patches
+export const PAINT_WAY = 'paving';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 export const okOp = (o) => !!o && typeof o === 'object' && DIG_KINDS.includes(o.k) && num(o.r) && o.r > 0 && o.r < 10 &&
   (o.k === 'stone' ? Array.isArray(o.at) && o.at.length === 3 && o.at.every(num)
-    : Array.isArray(o.pts) && o.pts.length > 0 && o.pts.length < 4000 && o.pts.every((p) => Array.isArray(p) && p.length >= 3 && p.every(num)) && (o.k !== 'pool' || num(o.w)));
+    : Array.isArray(o.pts) && o.pts.length > 0 && o.pts.length < 4000 && o.pts.every((p) => Array.isArray(p) && p.length >= 3 && p.every(num)) && (o.k !== 'pool' || num(o.w)) &&
+      (o.k !== 'paint' || (typeof o.on === 'string' && /^[a-z]+$/.test(o.on))));
+
+// ---- the underground's own wander, for a painted edge and a way's clumps: smooth value noise by the place in the world
+// (the same on every phone, and across a mouth on both rooms), -1..1
+const hash2 = (i, j, s) => { let h = (Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) + Math.imul(s | 0, 2246822519)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+const vnoise = (x, z, s) => {
+  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+  const p = hash2(i, j, s), q = hash2(i + 1, j, s), r = hash2(i, j + 1, s), w = hash2(i + 1, j + 1, s);
+  return (p + (q - p) * a) * (1 - b) + (r + (w - r) * a) * b;
+};
+export const wander = (x, z, s = 9, scale = 1.7) => { const f = 1 / scale; return (vnoise(x * f, z * f, s) * 0.67 + vnoise(x * f * 2.03 + 17.1, z * f * 2.03 - 9.3, s + 1) * 0.33) * 2 - 1; };
+// a way's clumps: the highest CLUMPS of the underground's noise (its cut found once, from a fixed sample of it), each clump
+// half a metre or so; 0..1
+let clumpCut = null;
+export const clumpAt = (x, z) => {
+  if (clumpCut === null) { const s = []; for (let i = 0; i < 96; i++) for (let j = 0; j < 96; j++) s.push(wander(i * 0.37, j * 0.37, 23, 0.9)); s.sort((a, b) => a - b); clumpCut = s[Math.floor(s.length * (1 - DIG.CLUMPS))]; }
+  return Math.min(1, Math.max(0, (wander(x, z, 23, 0.9) - clumpCut) / 0.04));
+};
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const cm = (v) => Math.round(v * 100) / 100;
@@ -84,6 +120,7 @@ export function makeField(n) {
     n, count: 0, touched: new Int32Array(1024), span: new Int8Array(n).fill(-1),
     G0: f32(), G: f32(), S: f32(), baseW: f32(), lev: f32(), W: f32(), fx: f32(), fz: f32(), sand: f32(), filled: f32(), wetW: f32(), e: f32(),
     wet: new Uint8Array(n), stone: new Uint8Array(n), moss: new Uint8Array(n), stones: [], churns: [],
+    paint: new Map(),           // column -> what the strokes laid on its floor, in the order they were made: [on, amount, clump]
   };
 }
 export function digField(base, ops, F = null) {
@@ -93,7 +130,8 @@ export function digField(base, ops, F = null) {
     const k = F.touched[t];
     F.span[k] = -1; F.wet[k] = 0; F.stone[k] = 0; F.moss[k] = 0; F.sand[k] = 0; F.filled[k] = 0; F.fx[k] = 0; F.fz[k] = 0; F.e[k] = 0;
   }
-  F.count = 0; F.stones = []; F.churns = [];
+  F.count = 0; F.stones = []; F.churns = []; F.paint.clear();
+  const lay = (k, on, a, clump = 0) => { if (!(a > 0.004)) return; let l = F.paint.get(k); if (!l) F.paint.set(k, (l = [])); l.push([on, Math.min(1, a), clump]); };
   const nearest = (k, y) => {                  // the floor of column k nearest height y (within STOREY): its span, or -1
     let best = DIG.STOREY, at = -1;
     for (let s = 0; s < K; s++) { const f = fl[s * n + k]; if (f === NONE) break; const d = Math.abs(f / 100 - y); if (d < best) { best = d; at = s; } }
@@ -174,7 +212,7 @@ export function digField(base, ops, F = null) {
       const e = r - d, bed = lv - Math.min(DIG.DEEP, DIG.D0 + DIG.SLOPE * e);
       F.e[k] = e;
       if (bed < F.G[k]) F.G[k] = bed;
-      F.sand[k] = 1; F.wetW[k] = lv;
+      F.sand[k] = 1; F.wetW[k] = lv; lay(k, 'sand', 1);
     }
     // its banks (the dry ground out to OUT m past r): from D0 under its level at r, up BANK a metre further out (its shore
     // line, where the water is gone, a few centimetres past r); higher ground cut down to that, lower ground within LEVEE
@@ -186,7 +224,7 @@ export function digField(base, ops, F = null) {
       if (o <= DIG.LEVEE && F.G[k] < bank && F.G[k] > lv - DIG.LEVEE_UNDER) F.G[k] = bank;
       else if (F.G[k] > bank) F.G[k] = bank;
       if (o <= 2.5) F.wetW[k] = F.wetW[k] === F.wetW[k] ? Math.max(F.wetW[k], lv) : lv;
-      if (o < DIG.BEACH) F.sand[k] = Math.max(F.sand[k], 1 - o / DIG.BEACH);
+      if (o < DIG.BEACH) { F.sand[k] = Math.max(F.sand[k], 1 - o / DIG.BEACH); lay(k, 'sand', 1 - o / DIG.BEACH); }
     }
   };
 
@@ -202,7 +240,25 @@ export function digField(base, ops, F = null) {
       const kk = sm(r, r - edge, L.dist[c]), f = along(pts, L, c, 3);
       if (f > F.G[k]) F.G[k] += (f - F.G[k]) * kk;
       if (kk > 0.5) { F.wet[k] = 0; F.lev[k] = NaN; F.fx[k] = 0; F.fz[k] = 0; F.e[k] = 0; F.wetW[k] = NaN; }
-      F.sand[k] *= 1 - kk; F.filled[k] = Math.max(F.filled[k], kk);
+      F.sand[k] *= 1 - kk; F.filled[k] = Math.max(F.filled[k], kk); lay(k, 'grow', kk);
+    }
+  };
+
+  // ground painted by hand: a way (its width and edge as the bake lays a hand-painted way's, clumps of the grass that lay
+  // there left in it) or a patch of a kind, or the room's own ground back ('base')
+  const paint = (op) => {
+    const pts = op.pts, r = op.r, way = op.on === PAINT_WAY;
+    const win = windowOf(pts, r + 1.0);
+    if (!win.w || !win.h) return;
+    const L = nearLine(pts, win), m = win.w * win.h;
+    for (let c = 0; c < m; c++) {
+      const d = L.dist[c];
+      if (d > r + 1.0) continue;
+      const i = win.i0 + ((c / win.h) | 0), j = win.j0 + (c % win.h), k = i * nz + j, x = x0 + i * cell, z = z0 + j * cell;
+      const rag = wander(x, z);
+      const a = way ? (DIG.WAY - (d + rag * DIG.WAY_RAG) / r) : (0.5 + ((r - d) + rag * DIG.PATCH_RAG) / DIG.PATCH_EDGE);
+      if (!(a > 0.004) || !touch(k, along(pts, L, c, 1))) continue;
+      lay(k, op.on, Math.min(1, a), way ? clumpAt(x, z) : 0);
     }
   };
 
@@ -231,6 +287,7 @@ export function digField(base, ops, F = null) {
     if (!okOp(op)) continue;
     if (op.k === 'stream' || op.k === 'pool') water(op);
     else if (op.k === 'fill') fill(op);
+    else if (op.k === 'paint') paint(op);
   }
   for (const op of ops) if (okOp(op) && op.k === 'stone') stone(op);
 
@@ -255,7 +312,7 @@ export function digField(base, ops, F = null) {
   }
   for (let t = 0; t < F.count; t++) {
     const k = F.touched[t];
-    if (F.stone[k] && !(F.S[k] < F.W[k] + 0.05)) F.moss[k] = 1;      // (a stone's top out of the water: moss)
+    if (F.stone[k] && !(F.S[k] < F.W[k] + 0.05)) { F.moss[k] = 1; lay(k, 'moss', 1); }      // (a stone's top out of the water: moss)
   }
   // a rapid: where a stream's water falls RAPID within 2 m, the churn at its foot
   for (const op of ops) {
@@ -281,27 +338,26 @@ export function digField(base, ops, F = null) {
 
 
 // ---- the field written into a floor map: floors (a stone's top: she stands on it), water (the strokes', and their surface
-// past the shore; none where the ground was brought back), what is underfoot, and the paint of what lies there: sand on a
-// water's bed and up its shore, the room's growing ground (its lawn, its turf) where it was filled, moss on a stone's top
-// out of the water. A room with none of those kinds: the nearest it has
-export function digFloor(M, F, put = (a, i, v) => { a[i] = v; }) {
+// past the shore; none where the ground was brought back), and what lies on the floor: every stroke's paint laid in the
+// order the strokes were made, over the room's own as baked (a water's sand on its bed and up its shore; the room's growing
+// ground where it was filled; moss on a stone's top out of the water; a kind painted by hand; 'base': the room's own back),
+// and what is underfoot then (the topmost kind with more than half of it lying there, as the bake says it; on laid stone
+// as baked). A room with none of the kinds a stroke lays: the nearest it has ('grow': its growing ground; 'sand': its sand,
+// earth or paving); a kind it has not at all is not laid. `base`: the room's own paint and steps as baked (for 'base')
+export function digFloor(M, F, put = (a, i, v) => { a[i] = v; }, base = null) {
   const n = M.nx * M.nz, kinds = M.kinds || [], named = (name) => kinds.find((k) => k.name === name) || null;
   const SAND = named('sand') || named('earth') || named('paving'), GROW = kinds.find((k) => k.grows) || named('moss'), MOSS = named('moss') || GROW;
+  const growing = kinds.filter((k) => k.grows);
+  const kindOf = (on) => (on === 'sand' ? SAND : on === 'grow' ? GROW : on === 'moss' ? MOSS : named(on));
   const steps = M.steps || [], stepOf = (kind) => (kind ? Math.max(0, steps.indexOf(kind.step)) : 0);
-  const paintSet = (q, kind, amount) => {     // (a kind's amount at span q set, the others eased off by it)
-    if (!kind) return;
-    for (const k2 of kinds) {
-      const a = k2.at, arr = a <= 2 ? M.paint : M.paint2, i = a <= 2 ? q * 4 + a : q * 4 + a - 3;
-      if (!arr) continue;
-      const v = arr[i], want = k2 === kind ? Math.max(v, Math.round(amount * 255)) : Math.round(v * (1 - amount));
-      if (want !== v) put(arr, i, want);
-    }
-  };
+  const byte = (q, k2) => { const a = k2.at, arr = a <= 2 ? M.paint : M.paint2; return arr ? arr[a <= 2 ? q * 4 + a : q * 4 + a - 3] : 0; };
+  const setByte = (q, k2, v) => { const a = k2.at, arr = a <= 2 ? M.paint : M.paint2; if (!arr) return; const i = a <= 2 ? q * 4 + a : q * 4 + a - 3; v = Math.max(0, Math.min(255, Math.round(v))); if (arr[i] !== v) put(arr, i, v); };
+  const grownAt = (q) => { let s = 0; for (const k2 of growing) s += byte(q, k2); return Math.min(1, s / 255 / 0.5); };
   let wet = 0;
   const written = [];
   for (let t = 0; t < F.count; t++) {
-    const k = F.touched[t], q = F.span[k] * n + k;
-    const changed = Math.abs(F.G[k] - F.G0[k]) > 0.004 || F.wet[k] === 2 || F.filled[k] > 0 || F.sand[k] > 0 || F.stone[k] || (F.W[k] === F.W[k] && F.wet[k] !== 1);
+    const k = F.touched[t], q = F.span[k] * n + k, laid = F.paint.get(k);
+    const changed = Math.abs(F.G[k] - F.G0[k]) > 0.004 || F.wet[k] === 2 || F.filled[k] > 0 || F.stone[k] || (F.W[k] === F.W[k] && F.wet[k] !== 1) || !!laid;
     if (!changed) continue;
     written.push(k);
     put(M.fl, q, Math.max(-32767, Math.min(32767, Math.round(topOf(F, k) * 100))));
@@ -310,11 +366,21 @@ export function digFloor(M, F, put = (a, i, v) => { a[i] = v; }) {
       else if (F.wet[k] === 0 && F.filled[k] > 0.5 && M.water[q] !== NONE) put(M.water, q, NONE);
     }
     if (F.wet[k] === 2) wet++;
-    if (F.filled[k] > 0) paintSet(q, GROW, F.filled[k]);
-    if (F.sand[k] > 0) paintSet(q, SAND, F.sand[k]);
-    if (F.moss[k]) paintSet(q, MOSS, 1);
-    if (M.step) {
-      const want = F.moss[k] ? stepOf(MOSS) : F.sand[k] > 0.5 ? stepOf(SAND) : F.filled[k] > 0.5 ? stepOf(GROW) : M.step[q];
+    if (laid) for (const [on, amount, clump] of laid) {
+      if (on === 'base') {                       // (the room's own ground as baked, back by this much)
+        if (!base) continue;
+        for (const k2 of kinds) { const a = k2.at, arr = a <= 2 ? base.paint : base.paint2; if (arr) setByte(q, k2, byte(q, k2) + ((arr[a <= 2 ? q * 4 + a : q * 4 + a - 3]) - byte(q, k2)) * amount); }
+        continue;
+      }
+      const kind = kindOf(on);
+      if (!kind) continue;
+      const a = clump > 0 ? amount * (1 - clump * grownAt(q)) : amount;          // (a way's clumps: the grass that lay there before, left)
+      for (const k2 of kinds) setByte(q, k2, k2 === kind ? Math.max(byte(q, k2), a * 255) : byte(q, k2) * (1 - a));
+    }
+    if (M.step && !(M.paint[q * 4 + 3] >= 128)) {          // (what is underfoot: the topmost kind lying there, as the bake says it)
+      let want = laid || F.filled[k] > 0 ? 0 : M.step[q];
+      if (laid || F.filled[k] > 0) for (const k2 of kinds) if (byte(q, k2) >= 128) want = stepOf(k2);
+      if (base && base.step && laid && laid.some(([on]) => on === 'base') && !kinds.some((k2) => byte(q, k2) >= 128)) want = base.step[q];
       if (want !== M.step[q]) put(M.step, q, want);
     }
   }
@@ -375,9 +441,10 @@ export function roomReader(M, L) {
 
   // ---- a stroke as she drew it, made a stroke to keep (on the room as it is now; `was`: the room's floors and water as
   // they were before a stroke still being drawn, so it is worked out on the room without itself)
-  function makeOp(kind, size, points, y, was = null) {
-    if (!DIG_KINDS.includes(kind)) return null;
-    const r = DIG.sizes[kind][Math.max(0, Math.min(2, size | 0))], fl = was ? was.fl : M.fl, wa = was ? was.water : M.water;
+  function makeOp(kind, size, points, y, was = null, on = null) {
+    if (!DIG_KINDS.includes(kind) || (kind === 'paint' && !on)) return null;
+    const sz = Math.max(0, Math.min(2, size | 0)), r = kind === 'paint' ? DIG.sizes[on === PAINT_WAY ? 'way' : 'patch'][sz] : DIG.sizes[kind][sz];
+    const fl = was ? was.fl : M.fl, wa = was ? was.water : M.water;
     const P = [];
     let yPrev = y;
     for (const [x, z] of points) {
@@ -390,6 +457,7 @@ export function roomReader(M, L) {
     const id = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
     if (kind === 'stone') return { id, k: 'stone', r, at: P[0].map(cm), turn: cm(Math.random() * Math.PI), seed: 1 + Math.floor(Math.random() * 97) };
     if (P.length === 1) P.push([P[0][0] + 0.3, P[0][1], P[0][2] + 0.1]);          // (a touch: a dab)
+    if (kind === 'paint') return { id, k: 'paint', on, r, pts: P.map((p) => p.map(cm)) };
     if (kind === 'stream') {
       let lv = NaN;
       for (let i = 0; i < P.length; i++) {
@@ -449,4 +517,45 @@ export function roomReader(M, L) {
   }
 
   return { floorNear, waterNear, inPart, pick, makeOp };
+}
+
+// ---- GRASS WHERE A GROWING GROUND WAS LAID BY HAND (the user, of painting grass in the caves: "งอกจริงตามที่ทา"): on every
+// column whose growing ground the strokes brought up past what the bake laid, tufts for the part of it that is new, as the
+// bake scatters a room's own (tools/make-cave-room.py scatter: TUFTS a m2 at its thickest, each cell's number and each
+// tuft's spot and dice by the cell's place in the underground)
+const rnd3 = (a, b, c, s) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791) ^ Math.imul(s | 0, 2654435761)) | 0; h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+export function sprouts(M, F, base, light, size = null) {
+  const thick = size && num(size.thick) ? size.thick : 1, tallBy = size && num(size.tall) ? size.tall : 1;
+  const { nx, nz, x0, z0, cell } = M, n = nx * nz, kinds = M.kinds || [], growing = kinds.filter((k) => k.grows);
+  const grown = (P1, P2, q) => { let s = 0; for (const k2 of growing) { const a = k2.at, arr = a <= 2 ? P1 : P2; if (arr) s += (k2.grows || 1) * arr[a <= 2 ? q * 4 + a : q * 4 + a - 3]; } return Math.min(1, s / 255 / DIG.GROW_FULL); };
+  const out = { root: [], rnd: [], lie: [], light: [] };
+  if (!growing.length || !base) return { count: 0, root: new Float32Array(0), rnd: new Uint8Array(0), lie: new Uint8Array(0), light: new Uint8Array(0) };
+  const topAt = (k, y) => (F.span[k] >= 0 && Math.abs(F.G0[k] - y) < 1.0 ? topOf(F, k) : NaN);
+  for (let t = 0; t < F.count; t++) {
+    const k = F.touched[t], q = F.span[k] * n + k;
+    if (!F.paint.has(k) && !(F.filled[k] > 0)) continue;
+    if (F.stone[k] || M.paint[q * 4 + 3] >= 128) continue;
+    const extra = grown(M.paint, M.paint2, q) - grown(base.paint, base.paint2, q);
+    if (!(extra > 0.05)) continue;
+    const i = (k / nz) | 0, j = k % nz, y = topOf(F, k);
+    if (F.W[k] === F.W[k] && F.W[k] > y - 0.03) continue;
+    const xs = (a, b) => (a === a && b === b ? (a - b) : NaN);
+    let hx = i > 0 && i < nx - 1 ? xs(topAt(k + nz, F.G0[k]), topAt(k - nz, F.G0[k])) / (2 * cell) : 0;
+    let hz = j > 0 && j < nz - 1 ? xs(topAt(k + 1, F.G0[k]), topAt(k - 1, F.G0[k])) / (2 * cell) : 0;
+    if (hx !== hx) hx = 0; if (hz !== hz) hz = 0;
+    if (Math.hypot(hx, hz) > DIG.TUFT_TILT) continue;
+    const x = x0 + i * cell, z = z0 + j * cell, gi = Math.round(x / (cell / 2)), gj = Math.round(z / (cell / 2)), gy = Math.round(y / 1.4);
+    const count = Math.floor(extra * thick * DIG.TUFTS * cell * cell + rnd3(gi, gj, gy, 31));
+    const L = light(k);
+    for (let c = 0; c < count; c++) {
+      const d = [0, 1, 2, 3, 4, 5].map((e) => rnd3(gi, gj, gy * 64 + c, 32 + e));
+      const dx = (d[0] - 0.5) * cell, dz = (d[1] - 0.5) * cell, px = x + dx, pz = z + dz;
+      const clump = wander(px, pz, 13, 1.6) * 0.5, tall = Math.min(2, Math.max(0.2, (0.66 + 0.9 * clump) * (0.8 + 0.4 * d[2]) * tallBy));
+      out.root.push(px, y + hx * dx + hz * dz, pz);
+      out.rnd.push(Math.round(d[3] * 255), Math.round(tall / 2 * 255), Math.round(d[4] * 255), Math.round(d[5] * 255));
+      out.lie.push(Math.round((Math.max(-1, Math.min(1, hx)) * 0.5 + 0.5) * 255), Math.round((Math.max(-1, Math.min(1, hz)) * 0.5 + 0.5) * 255), 0, 0);
+      out.light.push(L[0], L[1], L[2], 255);
+    }
+  }
+  return { count: out.root.length / 3, root: new Float32Array(out.root), rnd: new Uint8Array(out.rnd), lie: new Uint8Array(out.lie), light: new Uint8Array(out.light) };
 }

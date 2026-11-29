@@ -1,13 +1,14 @@
 /* ==========================================================================
-   cave-dig.js  —  water DUG BY HAND into a room of the caves' kit, there at once (since 30 Nov 2026)
+   cave-dig.js  —  water DUG and ground PAINTED BY HAND into a room of the caves' kit, there at once (since 30 Nov 2026)
 
      const dig = createCaveDig(room)          a room of the kit (cave-room.js), as built
      dig.set(ops)                             these strokes dug into it (all of them, from the room as baked: set([]) is the
                                               room as baked again). Then the page makes its level again (cave-world.js:
                                               world.relevel(name)): she walks, wades and swims in it at once
-     dig.makeOp(kind, size, points, y)        a stroke as she drew it (points [[x, z], ...] where her finger or her feet went;
-                                              y: the floor's height at the first) made a stroke to keep: its water's levels
-                                              worked out on the room as it is now (null: nothing of it in the room)
+     dig.makeOp(kind, size, points, y, was, on)   a stroke as she drew it (points [[x, z], ...] where her finger or her feet
+                                              went; y: the floor's height at the first; on: what a 'paint' stroke lays) made a
+                                              stroke to keep: its water's levels worked out on the room as it is now (was: the
+                                              room as it was before a stroke still being drawn; null: nothing of it in the room)
      dig.pick(origin, direction)              where a line of sight first meets a floor of the room ({ x, y, z } or null)
      dig.floorNear(x, z, y), waterNear(...)   the room's floor (its water) at a spot, on the floor nearest that height (NaN: none)
      dig.inPart(x, z)                         whether a spot is the room's own to dig (not at an open mouth: the room beyond
@@ -22,7 +23,9 @@
    she sees while digging. So this file is the one rule for both: her phone digs her strokes with it as she draws them,
    and a room's description keeps the strokes she sends ("dig": tools/make-cave-room.py hands them on in the room's json
    as they are), which every phone digs with it as the room comes up. Nothing is dug twice: a stroke kept in her phone
-   whose id the room's json has is the room's now (cave-room.html leaves it out).
+   whose id the room's json has is the room's now (cave-room.html leaves it out). The same day, of the world above's
+   🖌 ทาทาง again: "ต่อไปก็เครื่องมือสำหรับทาทางค่ะ แนวๆ โลกข้างบน" (every brush offered, "ตามเห็นสมควร", grass growing for
+   real where she paints it): a stroke may paint the ground too, kept and sent in the same list, by the same rule.
 
    A STROKE (what is kept and sent; numbers to the centimetre):
      { id, k: 'stream', r, pts: [[x, y, z, w], ...] }   water that runs the way it was drawn: r its half width at the
@@ -32,6 +35,10 @@
      { id, k: 'fill',   r, pts: [[x, y, z, f], ...] }    ground brought back (and any water there taken away): f the height
                                                          it is filled to there
      { id, k: 'stone',  r, at: [x, y, z], turn, seed }   a stone, in water or on its bank
+     { id, k: 'paint',  on, r, pts: [[x, y, z], ...] }   ground painted along it: on 'paving' a way (r: as the world above's
+                                                         ways' half widths), 'grow' the room's growing ground (its lawn, its
+                                                         turf), or another of its kinds by name ('moss', 'sand', 'earth'): a
+                                                         patch r out; 'base' the room's own ground as baked, back
    Its water's levels, when it is drawn (makeOp), on the room as it is then: a stream starts at the water it starts in, or
    DROP under the ground; at every point it is no higher than the point before less FALL a metre (it runs the way it was
    drawn, never uphill: where the ground rises it is dug deeper) and no higher than the water it comes into or DROP under
@@ -52,6 +59,12 @@
      fill         the ground up to its height (never down), its last FILL_EDGE m easing into the ground round it; the water
                   there gone (the room's own too); the ground there the room's growing kind (its lawn)
      stone        a stone, most of it out of the ground (up), its top moss where it is out of the water; she climbs on it
+     paint        what lies on the floor along it, laid over what is there (the strokes' paint in the order they were made,
+                  over the room's own as baked): a way's middle wholly the room's paving, its edge ragged as the bake lays a
+                  hand-painted way (WAY, WAY_RAG: the underground's own wander), clumps of the grass that grew there left in
+                  it (CLUMPS); a patch whole to r, eased out over PATCH_EDGE; 'base' eases the paint back to the room's own.
+                  What is underfoot follows (the topmost kind lying there, as the bake says it; on laid stone as baked).
+                  Nothing of the floor's height or water changes: her level is not read again for it
    Then its water as the room's own is drawn (cave-water.js' look, the room's kind, the same materials): its surface over
    every column it covers and RING columns past its shore (under the bank: the ground hides it, the shore is where they
    meet), its flow along a stream (faster where it falls: white water), foam at the foot of a rapid (RAPID m down within
@@ -59,15 +72,18 @@
    WHAT CHANGES IN THE ROOM: its rock's floor (the mesh's points lowered or raised where its floor is: their light darker
    where wet), its floor map (floors, water, what is underfoot, the ground's paint), the ground's pictures of its floors
    (cave-ground.js: the paint over each floor and its height), its water, the grass and flowers (moved with the ground;
-   gone under water, on sand, in a stone: cave-grass.js, cave-flowers.js follow()). Every stroke is undone by set() with it
-   left out: the room keeps what it was baked with, and every change is laid over it again from that.
-   Not done here: grass grown again on ground brought back (it is the lawn's picture until the room is baked again with
-   grass there); a stroke through an open mouth (the room beyond is its own); water falling over an edge.
+   gone under water, in a stone, where the ground that grows them was painted over (the flowers), cave-grass.js,
+   cave-flowers.js follow(); grass grown where the ground that grows it was laid by hand, filled or painted, over ground
+   that grew none: as the bake scatters a room's own, as thick and as tall, cave-dig-field.js sprouts, cave-grass.js
+   plant()). Every stroke is undone by set() with it left out: the room keeps what it was baked with, and every change is
+   laid over it again from that.
+   Not done here: flowers on ground painted (only the bake strews them); a stroke through an open mouth (the room beyond is
+   its own); water falling over an edge.
    ========================================================================== */
 import * as THREE from 'three';
 
-import { DIG, okOp, makeField, digField, digFloor, topOf, roomReader } from './cave-dig-field.js';
-export { DIG, DIG_KINDS, okOp, digField, digFloor } from './cave-dig-field.js';
+import { DIG, okOp, makeField, digField, digFloor, topOf, roomReader, sprouts } from './cave-dig-field.js';
+export { DIG, DIG_KINDS, PAINT_WAY, okOp, digField, digFloor } from './cave-dig-field.js';
 
 const NONE = -32768;
 // ---- kept in this phone, a room's
@@ -108,7 +124,10 @@ const cm = (v) => Math.round(v * 100) / 100;
 export function createCaveDig(room) {
   const M = room.floorMap, { nx, nz, x0, z0, cell } = M, n = nx * nz, K = M.layers || 1, N = K * n;
   if (!M.water) M.water = new Int16Array(N).fill(NONE);
-  const base = { nx, nz, x0, z0, cell, layers: K, fl: M.fl.slice(), water: M.water.slice() };
+  const base = { nx, nz, x0, z0, cell, layers: K, fl: M.fl.slice(), water: M.water.slice(),      // (the room as baked: what every set() digs into, and what 🧽 brings back)
+    paint: M.paint.slice(), paint2: M.paint2 ? M.paint2.slice() : null, step: M.step ? M.step.slice() : null };
+  const growing = (M.kinds || []).filter((k) => k.grows);
+  const grownAt = (q) => { let s = 0; for (const k2 of growing) { const a = k2.at, arr = a <= 2 ? M.paint : M.paint2; if (arr) s += arr[a <= 2 ? q * 4 + a : q * 4 + a - 3]; } return s / 255; };
   const L = room.layout, field = makeField(n);
   // the ground's pictures of its floors (cave-ground.js: each floor a sheet, side by side)
   const U = room.rock.material.uniforms, texH = U.uFloorH.value, texP = U.uFloorP.value, texP2 = U.uFloorP2 ? U.uFloorP2.value : null;
@@ -199,7 +218,7 @@ export function createCaveDig(room) {
 
     // ---- its floor map: floors, water, what is underfoot, the ground's paint (the rule's own: digFloor); and the ground's
     // pictures of them
-    const { wet, written } = digFloor(M, F, put);
+    const { wet, written } = digFloor(M, F, put, base);
     let ia = nx, ib = -1, ja = nz, jb = -1;
     for (const k of written) {
       const i = (k / nz) | 0, j = k % nz, q = F.span[k] * n + k, tx = sheetOf(k, F.G0[k]);
@@ -299,11 +318,15 @@ export function createCaveDig(room) {
       if (F.stone[k]) return NaN;
       const y = y0 + (F.G[k] - F.G0[k]);
       if (F.W[k] === F.W[k] && F.W[k] - y > 0.03) return NaN;
-      if (F.sand[k] > (flowers ? 0.35 : 0.6)) return NaN;
+      if (grownAt(F.span[k] * n + k) < (flowers ? 0.4 : 0.1)) return NaN;          // (a way or sand painted over the grass: the grass reads that itself; the flowers go)
       return y;
     };
     const area = ib >= 0 ? [x0 + ia * cell - cell, x0 + ib * cell + cell, z0 + ja * cell - cell, z0 + jb * cell + cell] : null;
     if (room.grass && room.grass.follow) room.grass.follow(area ? follow(false) : null, area);
+    if (room.grass && room.grass.plant) {                    // (grass where a growing ground was laid by hand over ground that grew none)
+      const S = F.count ? sprouts(M, F, base, (k) => lightAt(k).map((v) => Math.max(0, Math.min(255, Math.round(v)))), L.grassSize) : null;
+      room.grass.plant(S && S.count ? S : null); stats.sprouts = S ? S.count : 0;
+    }
     if (room.flowers && room.flowers.follow) room.flowers.follow(area ? follow(true) : null, area);
 
     Object.assign(stats, { ops: ops.length, columns: F.count, water: wet, stones: F.stones.length, ms: Math.round(performance.now() - t0) });
@@ -437,14 +460,14 @@ export function createCaveDig(room) {
   const MAPCOL = { lawn: '#93cf55', turf: '#86c450', moss: '#5f9b4b', earth: '#b88d58', sand: '#e4d29a', paving: '#d2c6a8' };
   const SHALLOW = hex('#8fdaf2'), DEEPC = hex('#3b98cf'), STONEC = '#9aa39b';
   function paintMap(g, at, ppm) {
-    const F = field, s = cell * ppm + 0.6, kinds = M.kinds || [], GROW = kinds.find((k) => k.grows) || kinds.find((k) => k.name === 'moss');
+    const F = field, s = cell * ppm + 0.6, kinds = M.kinds || [];
+    const top = (q) => { let best = null; for (const k2 of kinds) { const a = k2.at, arr = a <= 2 ? M.paint : M.paint2; if (arr && arr[a <= 2 ? q * 4 + a : q * 4 + a - 3] >= 128) best = k2; } return best; };
     for (let t = 0; t < F.count; t++) {
-      const k = F.touched[t], i = (k / nz) | 0, j = k % nz, [px, py] = at(x0 + i * cell, z0 + j * cell);
+      const k = F.touched[t], i = (k / nz) | 0, j = k % nz, [px, py] = at(x0 + i * cell, z0 + j * cell), laid = F.paint.get(k);
       let col = null;
       if (F.stone[k]) col = STONEC;
       else if (F.wet[k] === 2 && F.W[k] > F.G[k]) { const q = sm(0.05, 1.1, F.W[k] - F.G[k]); col = `rgb(${SHALLOW.map((c, e) => Math.round(c + (DEEPC[e] - c) * q)).join(',')})`; }
-      else if (F.filled[k] > 0.5) col = MAPCOL[GROW && GROW.name] || MAPCOL.lawn;
-      else if (F.sand[k] > 0.5) col = MAPCOL.sand;
+      else if (laid || F.filled[k] > 0.5) { const kk = top(F.span[k] * n + k); col = kk ? MAPCOL[kk.name] || null : '#8d9590'; }      // (what lies there now; none: the bare rock)
       if (!col) continue;
       g.fillStyle = col; g.fillRect(px - s / 2, py - s / 2, s, s);
     }
