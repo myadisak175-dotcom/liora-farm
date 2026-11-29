@@ -18,12 +18,12 @@
   THE SCREEN (since 29 Nov 2026, the user in the guardians' gate: "ซ่อนปุ่มรกๆ ข้างๆ ออกหน่อยค่ะ เอาลงแผนที่ เหลือแค่ปุ่มสกิล
   กับเต็มจอ แล้วก็เอาปุ่มสกิลที่มีมาใส่ให้ครบค่ะ"): on it only her skills, as the game has them (index.html; as the forest
   hall's page has them, cave-hall.html): วาร์ป · กระโดด · โจมตี in a row along the bottom (โจมตี tapped: four casts; held:
-  the lance, let go: thrown; slid up while held, or ฝนหอก over it: the spear rain), and ⛶ เต็มจอ at the top right. Every
-  other button is in the map (a tap on the small round map at the top): a pin on each of the room's places (at its own
-  height: a room has floors over one another), a door at each open mouth into the room beyond (once that room is up; an
-  arrow the way it leads),
-  and in its top bar 💡 แสงสไปรต์ and ↔ แนวนอน. Her skills' light shines as it does by night, as the magic jump's circles'
-  do in here.
+  the lance, let go: thrown; slid up while held, or ฝนหอก over it: the spear rain); the small round map in the top right
+  corner, as the hill village's, and under it ⛶ เต็มจอ and 💡 แสงสไปรต์ (the sprite's light on and off: "เอาแผนที่ไป
+  ข้างๆ มุมๆ หน่อย ขอปุ่มเปิดปิดไฟ Sprite ด้วย"). Every other button is in the map (a tap on the small round map): a pin on
+  each of the room's places (at its own height: a room has floors over one another), a door at each open mouth into the
+  room beyond (once that room is up; an arrow the way it leads), and in its top bar ↔ แนวนอน. Her skills' light shines as
+  it does by night, as the magic jump's circles' do in here.
   ROOMS JOINED (since 29 Nov 2026): the room asked for is where she starts; the rooms beyond its open mouths come up
   while she plays and she walks through into them with no loading (cave-world.js puts them together: one level, her
   camera through the mouth, one light on her). The title says which room she is in; its map has the pins of the room she
@@ -62,9 +62,15 @@
   #name { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); max-width: calc(50vw - 64px); pointer-events: none;
     font: 700 16px system-ui; color: #f2fbff; text-shadow: 0 1px 6px #000c; }
   #name small { display: block; font: 500 12px system-ui; opacity: 0.85; margin-top: 3px; }
-  #bar { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 3; }
+  /* the small round map in the top right corner, as the hill village's (index.html); ⛶ เต็มจอ and 💡 แสงสไปรต์ under it
+     (the user: "เอาแผนที่ไปข้างๆ มุมๆ หน่อย ขอปุ่มเปิดปิดไฟ Sprite ด้วย") */
+  body #gmMini { left: auto; margin-left: 0; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); }
+  #bar { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(116px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 3; }
+  body.mapless #bar { top: calc(8px + env(safe-area-inset-top)); }
   #bar button { border: 1px solid #9fe9ff66; border-radius: 999px; padding: 7px 11px; background: #0c2730cc; color: #eafcff; font: 700 12px system-ui; touch-action: manipulation; text-align: left; }
   #bar button.on { background: #1d5a63e6; border-color: #b8f6ffcc; }
+  #bar #lampBtn.on { background: #6a5418e8; border-color: #ffe6a0dd; color: #fff7dc; box-shadow: 0 0 10px #ffd86a55; }      /* (the sprite's light: lit warm when on, dim when off) */
+  #bar #lampBtn:not(.on) { opacity: .62; }
   /* the stick and the buttons: the game's own (index.html): วาร์ป · กระโดด · โจมตี in a row along the bottom, ฝนหอก over the
      attack while she holds the lance */
   #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; pointer-events: none; opacity: 0;
@@ -106,7 +112,8 @@
   #wait small { display: block; opacity: .7; font-weight: 500; margin-top: 6px; }
   @media (max-width: 640px) { #name small { display: none; } #hint { display: none; } }
   @media (max-height: 520px) {                       /* a phone on its side: ⛶ smaller */
-    #bar { gap: 4px; top: calc(6px + env(safe-area-inset-top)); }
+    #bar { gap: 4px; top: calc(114px + env(safe-area-inset-top)); }
+    body.mapless #bar { top: calc(6px + env(safe-area-inset-top)); }
     #bar button { padding: 5px 9px; font-size: 11px; }
     #name { font-size: 14px; }
     #name small { display: none; }
@@ -436,11 +443,13 @@ const spritePos = new THREE.Vector3();
 const lampAt = () => { body.getWorldPosition(spritePos); spritePos.y += 0.25; world.setSprite(spritePos, lampOn); halo.position.copy(spritePos); halo.visible = lampOn; };
 
 // ---- the buttons off the screen's edge (the user: "ซ่อนปุ่มรกๆ ข้างๆ ออกหน่อยค่ะ เอาลงแผนที่ เหลือแค่ปุ่มสกิลกับเต็มจอ"):
-// on the screen only ⛶ เต็มจอ (top right) with her skills; the sprite's light and ↔ แนวนอน are in the map's top bar, the
-// places and the doors are pins on the map (below)
+// on the screen only her skills, the small map in the top right corner and under it ⛶ เต็มจอ and 💡 แสงสไปรต์ (her: "ขอปุ่ม
+// เปิดปิดไฟ Sprite ด้วย"); ↔ แนวนอน is in the map's top bar, the places and the doors are pins on the map (below)
 const bar = document.getElementById('bar');
-const lampBtn = document.createElement('button'); lampBtn.type = 'button'; lampBtn.className = 'on'; lampBtn.textContent = '💡 แสงสไปรต์';
-lampBtn.onclick = () => { lampOn = !lampOn; lampBtn.classList.toggle('on', lampOn); };
+const lampBtn = document.createElement('button'); lampBtn.type = 'button'; lampBtn.id = 'lampBtn'; lampBtn.className = 'on'; lampBtn.textContent = '💡 แสงสไปรต์';
+const lampShow = () => { lampBtn.classList.toggle('on', lampOn); lampBtn.setAttribute('aria-pressed', String(lampOn)); lampBtn.setAttribute('aria-label', lampOn ? 'ปิดแสงสไปรต์' : 'เปิดแสงสไปรต์'); };
+lampBtn.onclick = () => { lampOn = !lampOn; lampShow(); };
+lampShow();
 // ⛶ full screen, as the game's (index.html): the Fullscreen API where the browser has it (Android, iPad); an iPhone has none
 // for a page, so there it says how to put the page on the home screen, from where it opens as an app, full screen
 const fullBtn = document.createElement('button'); fullBtn.type = 'button'; fullBtn.id = 'fullscreen';
@@ -509,12 +518,11 @@ const turnBtn = document.createElement('button'); turnBtn.type = 'button'; turnB
   document.addEventListener('webkitfullscreenchange', out);
   sync();
 }
-bar.replaceChildren(fullBtn);
+bar.replaceChildren(fullBtn, lampBtn);
 
 // ---- 🗺 the map of the room she is in, as the hill village's (game-map.js): a small round one at the top that follows her;
 // a tap on it opens the whole room: a pin on each of its places, and ไปที่นี่ takes her there; a door at each open mouth
-// whose room beyond is up (an arrow the way it leads), which puts her just through it, facing in; in its top bar the
-// sprite's light and ↔ แนวนอน.
+// whose room beyond is up (an arrow the way it leads), which puts her just through it, facing in; in its top bar ↔ แนวนอน.
 // Its picture is the room's own (tools/make-cave-room-map.py); a room without one shows none. Into another room, or when a
 // room beyond comes up or goes: made again (one at a time: each waits for the one before)
 let gameMap = null, mapKey = null, mapBuilt = Promise.resolve();
@@ -532,11 +540,12 @@ const build = async () => {
       const dx = m.axis === 0 ? m.sign : 0, dz = m.axis === 2 ? m.sign : 0, arrow = dx > 0 ? '➡️' : dx < 0 ? '⬅️' : dz > 0 ? '⬇️' : '⬆️';
       pins.push({ key: `${name}-door-${m.to}`, label: `${arrow} ${m.name}`, x: m.at[0] + dx * THROUGH, z: m.at[2] + dz * THROUGH, yaw: Math.atan2(dx, dz), y: m.at[1] });
     }
-    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [lampBtn, turnBtn] });
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn] });
   } catch (e) { console.warn('[cave-room] no map for', name); }
   if (gameMap) gameMap.dispose();
   gameMap = next; mapKey = key;
-  if (!next) bar.append(lampBtn, turnBtn);                   // (a room without a map: its switches stay on the screen's edge)
+  if (!next) bar.append(turnBtn);                            // (a room without a map: ↔ stays on the screen's edge, the bar at the top)
+  document.body.classList.toggle('mapless', !next);
 };
 refreshMap = () => (mapBuilt = mapBuilt.then(build, build));
 await refreshMap();
@@ -569,7 +578,7 @@ window.caveTrial = {
   place(i) { const p = level.places[i]; player.teleport(p.x, p.z, p.heading, p.y); },
   keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },
   fix(...v) { fixedCam = v.length ? v : null; },
-  lamp(on) { lampOn = on; lampBtn.classList.toggle('on', on); },
+  lamp(on) { lampOn = on; lampShow(); },
   draw, info() { return renderer.info.render; },
   get gameMap() { return gameMap; }, fullBtn, turnBtn, lampBtn, heroShadow, spellKit, blink, map: () => mapBuilt,
 };
