@@ -138,6 +138,21 @@
 #                                         the room's own rock it stands a little thinner, unseen inside that, so the floor
 #                                         map, her camera and the light's shadows know it. To her it is a wall (no face to
 #                                         climb: its hands and hood overhang). Stand it on a block; its back may be in a wall
+#     { "warrior": { "at": [x, z], "floor": y, "high": 19, "turn": deg, "seed": n, "fine": 0.2, "built": true } }
+#                                         A GIANT WARRIOR KING OF THE DWARVES (since 30 Nov 2026, the walk down to the crypt;
+#                                         the user's reference: giant dwarves in armour; of a first, squat one: "ดูเตี้ยไป
+#                                         ไม่อลังการ"): heroic in build, standing guard, its great double axe planted head down
+#                                         before it, both fists on the haft under the pommel; its great round shield on its
+#                                         back behind its shoulders and head; a cloak to its foot; a horned helm with a crown
+#                                         of points, a great beard in three braids, great shoulder plates, a skirt of plates,
+#                                         a tabard. "high" is to its horns' tips; it is 10 m across at "high" 19 (its foot
+#                                         9.6 wide, from 3.3 m behind "at" to 3.9 m before it; its shield 2.2 m behind its
+#                                         back). Carved finer than the room's cells, as a statue is, and a wall to her; in the
+#                                         room's own rock it stands INSETS["warrior"] thinner (its armour meets itself in sharp
+#                                         creases: the coarse rock kept further in, or it shows through them). Its own mesh
+#                                         is wound as skimage winds it (a face in a crease, by its own corner, can be
+#                                         wrong: a hole). warrior_sd says all. At "high" 28 give "fine" 0.25 (a third fewer
+#                                         triangles than 0.2, its edges still clean); under 14, a finer "fine"
 #     { "rose":   { "at": [x, y, z], "r": 3.7, "turn": deg, "spokes": 8, "thick": 0.5, "fine": 0.1, "seed": n, "built": true } }
 #                                         A ROUND WINDOW'S TRACERY (since 30 Nov 2026, the temple's court; her reference's round
 #                                         window): a ring, a hub, spokes between them and a small ring between each two
@@ -284,6 +299,16 @@
 #                                         where the bake is sunlit, clear of what stands toward the sky), "power": how bright.
 #                                         Baked to NAME.json's "shafts" (from, to, wide, power; the sky's colour);
 #                                         cave-shafts.js draws them. Left out: none
+#   "glyphs": [ { "at": [x, y, z], "r": 11, "colour": [r, g, b], "spin": 0.4, "runes": 28, "seed": n, "power": 1,
+#                 "beams": [[x, y, z], ...], "orb": [x, y, z] } ]
+#                                         MAGIC CIRCLES GLOWING ON A FLOOR (since 30 Nov 2026, the crypt amid the falls of
+#                                         fire): each at "at" (its middle, on the floor), "r" m to its outer ring: rings, a
+#                                         band of runes ("runes": how many; "seed": which), a star, a ring of dots, its rune
+#                                         band turning "spin" turns a minute and its star the other way, a pulse running out
+#                                         from its middle; "beams": from each of those points a beam to "orb" (left out: 2.5 m
+#                                         over its middle), where an ember glows. Handed on as they are to NAME.json's
+#                                         "glyphs" (cave-glyph.js draws them); the light they throw on the stone is a lamp
+#                                         of the room's own: give it one at each circle's middle, its colour. Left out: none
 #   "overgrown": { "amount": 1, "hang": 2.4, "colour": [r, g, b] }
 #                                         MOSS ON LAID STONE (since 29 Nov 2026, the guardians' gate: old stone gone green):
 #                                         on the tops of walls, blocks and a statue's shoulders, hanging down their faces
@@ -1238,6 +1263,7 @@ def arcade_sd(s, X, Y, Z):
 # everything that reads the field: the floor map (to her it is a wall), her camera, the shadows it throws, the light on it
 FINE = []                     # (kind, its description)
 INSET = 0.15
+INSETS = {'warrior': 0.3}      # (a warrior's armour meets itself in sharp creases: the room's coarse rock kept further in)
 
 
 def _ball(u, v, w, c, r):
@@ -1313,6 +1339,165 @@ def statue_shade(s, P):
     return (1 - 0.8 * inside).astype(np.float32)
 
 
+def _warrior_frame(s, X, Y, Z):
+    # a warrior's own frame: its scale k (it is drawn 19 high), and u across it (toward its right hand; "mirror": its
+    # left), v up from its floor, w the way it faces
+    k = float(s.get('high', 19.0)) / 19.0; t = math.radians(s.get('turn', 0)); cx, cz = s['at']
+    dx, dz = (X - cx) / k, (Z - cz) / k
+    u, w, v = -dx * math.sin(t) + dz * math.cos(t), dx * math.cos(t) + dz * math.sin(t), (Y - s['floor']) / k
+    return k, (-u if s.get('mirror') else u), v, w
+
+
+def warrior_sd(s, X, Y, Z):
+    # A GIANT WARRIOR KING OF THE DWARVES (the header's "warrior"; the user's reference, 30 Nov 2026: a walk between giant
+    # dwarves in armour; of a first, squat one: "ดูเตี้ยไป ไม่อลังการ"), drawn 19 m high to its horns' tips and scaled to
+    # "high". Heroic in build and standing guard: its great axe planted head down before it, both fists on the haft
+    # under the pommel, elbows out; its great round shield on its back behind its shoulders and head; a cloak from its
+    # shoulders to its foot, in folds. A horned helm (a brow band, a nasal, cheek guards, a ridge over it); a heavy brow,
+    # deep eyes, a great nose; a great beard down its chest in three braids, a moustache falling into it; a breastplate
+    # (a line round the chest); great shoulder plates (a dome, a rolled rim, a comb by the neck, a lame under it); a belt,
+    # its buckle a plate between two bosses; a skirt of plates in two rows, open at the front; knee cops with a fan;
+    # greaves with a keel; pointed sabatons. The axe's head is double (two crescent blades, a boss at its eye), its
+    # blades' tips on its foot. On a low foot of its own.
+    # u: across it, v: up from its floor, w: the way it faces -> how far outside it spots are (m)
+    k, u, v, w = _warrior_frame(s, X, Y, Z)
+    au = np.abs(u)
+    # its sabatons, pointed; its greaves, a keel down each shin; its knee cops, a fan on the outer side; its thighs
+    d = _join(_slab(au, v, w, (1.3, 0.85, 0.42), (0.7, 0.46, 1.28), 0.34), _limb(au, v, w, (1.3, 0.74, 0.9), (1.32, 0.6, 2.12), 0.52, 0.28), 0.2)
+    shin = _join(_limb(au, v, w, (1.3, 1.0, 0.25), (1.25, 4.9, 0.15), 0.7, 0.88), _ball(au, v, w, (1.25, 3.5, -0.1), (0.82, 1.45, 0.86)), 0.3)
+    shin = shin - 0.1 * np.clip(1 - np.abs(au - 1.27) / 0.18, 0, 1) * np.clip(w * 2.0, 0, 1)
+    d = _join(d, shin, 0.15)
+    d = _join(d, _ball(au, v, w, (1.27, 5.18, 0.5), (0.8, 0.72, 0.64)), 0.1)
+    d = np.minimum(d, _slab(au, v, w, (1.95, 5.18, 0.3), (0.14, 0.56, 0.52), 0.08))
+    d = _join(d, _limb(au, v, w, (1.26, 5.4, 0.12), (1.2, 8.7, 0.0), 0.98, 1.14), 0.12)
+    # a skirt of plates in two rows (the upper over the lower), ten round it, open at the front between the legs
+    ang = np.arctan2(w, u); rad = np.hypot(u, w)
+    vs = [6.6, 8.0, 8.1, 9.4]
+    hu = np.interp(v, vs, [2.58, 2.28, 2.42, 2.0]); hw = np.interp(v, vs, [1.9, 1.66, 1.76, 1.52])
+    q = (np.abs(u / hu) ** 2.6 + np.abs(w / hw) ** 2.6) ** (1 / 2.6)
+    seam = np.clip(1 - np.abs((ang + math.pi / 10) % (math.pi / 5) - math.pi / 10) * rad / 0.1, 0, 1)
+    skirt = np.maximum((q - 1) * np.minimum(hu, hw) + 0.07 * seam, np.maximum(v - 9.5, 6.6 - v))
+    skirt = np.maximum(skirt, -np.maximum(au - (0.34 - 0.03 * (v - 6.6)), np.maximum(-w, v - 7.8)))
+    d = _join(d, skirt, 0.1)
+    # the belt, its buckle a plate between two bosses; the waist; the breastplate (a line round its chest), the gorget
+    q = (np.abs(u / 1.86) ** 2.6 + np.abs(w / 1.5) ** 2.6) ** (1 / 2.6)
+    d = _join(d, np.maximum((q - 1) * 1.5, np.abs(v - 9.52) - 0.34), 0.06)
+    d = _join(d, _slab(u, v, w, (0, 9.52, 1.5), (0.95, 0.42, 0.16), 0.1), 0.04)
+    d = np.minimum(d, _ball(au, v, w, (0.95, 9.52, 1.62), (0.26, 0.26, 0.2)))
+    for a_ in (0.62, 0.95, 1.25):                                         # (studs round the belt)
+        d = np.minimum(d, _ball(au, v, w, (1.86 * math.cos(a_), 9.52, 1.5 * math.sin(a_) + 0.05), (0.16, 0.16, 0.16)))
+    tab = np.maximum(np.abs(w - (1.42 + 0.05 * np.cos(u * 4.0))) - 0.12, np.maximum(au - (0.78 - 0.04 * (9.2 - v)), np.maximum(v - 9.2, (4.9 + 0.55 * au) - v)))
+    d = _join(d, tab, 0.08)
+    vt = [9.7, 10.6, 11.5, 12.5, 13.3, 13.9]
+    hu = np.interp(v, vt, [1.78, 1.74, 2.02, 2.28, 2.2, 1.6]); hw = np.interp(v, vt, [1.4, 1.38, 1.56, 1.74, 1.62, 1.2])
+    q = (np.abs(u / hu) ** 2.5 + np.abs(w / hw) ** 2.5) ** (1 / 2.5)
+    line = np.clip(1 - np.abs(v - (11.75 + 0.18 * u * u)) / 0.07, 0, 1) * (au > 0.8)
+    d = _join(d, np.maximum((q - 1) * np.minimum(hu, hw) + 0.05 * line, np.maximum(v - 13.9, 9.7 - v)), 0.15)
+    d = _join(d, _limb(u, v, w, (0, 13.5, 0.0), (0, 14.4, 0.1), 1.08, 0.98), 0.12)
+    # great shoulder plates: a dome over each shoulder, a rolled rim round its edge, a comb standing up by the neck, a
+    # lame under it
+    rr = np.hypot(au - 2.85, w / 1.04)
+    dome = np.maximum(_ball(au, v, w, (2.85, 12.55, 0.0), (1.92, 1.05, 1.98)), 12.05 - v)
+    dome = np.minimum(dome, np.hypot(rr - 1.66, v - 12.07) - 0.15)
+    dome = np.minimum(dome, np.maximum(rr - np.interp(v, [11.45, 11.48, 11.98], [1.72, 1.74, 1.5]), np.maximum(11.45 - v, v - 11.98)))
+    dome = np.minimum(dome, np.maximum(rr - np.interp(v, [10.9, 10.93, 11.43], [1.6, 1.62, 1.4]), np.maximum(10.9 - v, v - 11.43)))
+    dome = dome - 0.1 * np.clip(1 - np.abs(w) / 0.16, 0, 1) * np.clip((v - 12.3) / 0.35, 0, 1)
+    d = _join(d, dome, 0.08)
+    d = np.minimum(d, np.maximum(_slab(au, v, w, (1.92, 14.05, 0.0), (0.14, 0.55, 1.1), 0.1), _ball(au, v, w, (2.4, 13.3, 0.0), (1.25, 1.35, 1.2))))
+    # its arms: out at the elbow, forward and in to its fists on the axe's haft; elbow cops, the gauntlets' flared cuffs
+    for a, b, ra, rb in (((2.75, 12.85, 0.0), (3.0, 10.55, 0.95), 0.76, 0.66), ((3.0, 10.55, 0.95), (0.86, 11.15, 2.05), 0.6, 0.53)):
+        d = _join(d, _limb(au, v, w, a, b, ra, rb), 0.12)
+    d = _join(d, _ball(au, v, w, (3.1, 10.5, 0.82), (0.64, 0.6, 0.64)), 0.06)
+    d = np.minimum(d, _limb(au, v, w, (3.42, 10.45, 0.7), (3.7, 10.3, 0.55), 0.4, 0.08))
+    d = _join(d, _limb(au, v, w, (1.18, 11.06, 1.88), (0.98, 11.12, 1.98), 0.68, 0.7), 0.05)
+    d = _join(d, _slab(au, v, w, (0.46, 11.24, 2.22), (0.44, 0.52, 0.52), 0.2), 0.06)
+    # its head: a heavy brow drawn down to the middle, cheekbones, a great nose, deep eyes
+    d = _join(d, _ball(u, v, w, (0, 15.3, 0.25), (0.9, 1.06, 0.96)), 0.15)
+    d = _join(d, _limb(au, v, w, (0.0, 15.62, 1.06), (0.72, 15.8, 0.86), 0.2, 0.16), 0.1)
+    d = _join(d, _ball(au, v, w, (0.46, 15.18, 0.92), (0.32, 0.22, 0.26)), 0.1)
+    d = _join(d, _limb(u, v, w, (0, 15.56, 1.08), (0, 15.0, 1.35), 0.16, 0.27), 0.08)
+    d = np.minimum(d, _ball(u, v, w, (0, 14.96, 1.3), (0.32, 0.25, 0.25)))
+    d = np.maximum(d, -_ball(au, v, w, (0.36, 15.42, 1.06), (0.2, 0.13, 0.12)))
+    # the helm: a dome, open at the face, down its nape; its brow band, a ridge over it, its nasal, its cheek guards; great
+    # horns sweeping out and up from its sides, ringed at their roots
+    helm = _ball(u, v, w, (0, 15.95, 0.2), (1.07, 1.28, 1.14))
+    helm = np.maximum(helm, (15.66 - 1.0 * np.clip((0.35 - w) / 1.2, 0, 1)) - v)
+    helm = helm - 0.09 * np.clip(1 - au / 0.13, 0, 1) * (v > 16.3)
+    helm = np.minimum(helm, np.maximum(np.maximum(_ball(u, v, w, (0, 15.95, 0.2), (1.16, 1.36, 1.23)), np.abs(v - 15.78) - 0.15), -0.45 - w))
+    helm = np.minimum(helm, _limb(u, v, w, (0, 15.86, 1.15), (0, 15.1, 1.4), 0.12, 0.1))
+    for a_ in (-1.0, -0.5, 0.0, 0.5, 1.0):                                # (a crown of points on its band, before)
+        cu, cw = 1.2 * math.sin(a_), 0.2 + 1.27 * math.cos(a_)
+        helm = np.minimum(helm, _limb(u, v, w, (cu, 15.85, cw), (cu * 1.02, 16.5, cw * 0.98 + 0.02), 0.17, 0.03))
+    helm = np.minimum(helm, _slab(au, v, w, (0.95, 15.12, 0.52), (0.13, 0.55, 0.42), 0.07))
+    horn = None
+    for a, b, ra, rb in (((1.0, 16.3, 0.15), (1.78, 16.55, 0.35), 0.4, 0.32), ((1.78, 16.55, 0.35), (2.38, 17.2, 0.4), 0.32, 0.25),
+                         ((2.38, 17.2, 0.4), (2.6, 18.08, 0.26), 0.25, 0.16), ((2.6, 18.08, 0.26), (2.5, 18.9, 0.04), 0.16, 0.05)):
+        h = _limb(au, v, w, a, b, ra, rb)
+        horn = h if horn is None else _join(horn, h, 0.08)
+    horn = np.minimum(horn, _limb(au, v, w, (1.02, 16.3, 0.15), (1.25, 16.37, 0.2), 0.46, 0.46))
+    d = _join(d, np.minimum(helm, horn), 0.06)
+    # the great beard: from the cheeks down its chest between its arms (strands down it), in three braids ringed at their
+    # ends; a moustache falling into it
+    beard = _join(_ball(u, v, w, (0, 14.45, 0.98), (0.98, 0.7, 0.62)), _ball(au, v, w, (0.84, 15.0, 0.55), (0.3, 0.62, 0.42)), 0.25)
+    beard = _join(beard, _ball(u, v, w, (0, 13.4, 1.42), (1.2, 1.0, 0.56)), 0.45)
+    beard = _join(beard, _ball(u, v, w, (0, 12.25, 1.76), (1.18, 1.05, 0.44)), 0.45)
+    beard = _join(beard, _ball(u, v, w, (0, 11.3, 1.8), (0.95, 0.75, 0.38)), 0.4)
+    for x0, top in ((0.0, 10.95), (0.62, 11.05)):
+        for i in range(3):
+            beard = _join(beard, _ball(au, v, w, (x0 + (0.04 if i % 2 else -0.03), top - 0.42 * i, 1.86 - 0.03 * i), (0.27 - 0.02 * i, 0.27, 0.23)), 0.12)
+    beard = beard - 0.035 * np.cos(u * 16.0 + 0.6 * v + 0.8 * np.sin(v * 1.7))
+    for x0, top in ((0.0, 9.78), (0.62, 9.88)):
+        beard = np.minimum(beard, _limb(au, v, w, (x0, top, 1.8), (x0, top - 0.3, 1.8), 0.26, 0.26))
+        beard = np.minimum(beard, np.maximum(_limb(au, v, w, (x0, top - 0.32, 1.8), (x0, top - 0.85, 1.8), 0.15, 0.24), (top - 0.78) - v))
+    beard = np.minimum(beard, _limb(au, v, w, (0.1, 14.86, 1.26), (0.72, 14.42, 1.12), 0.17, 0.12))
+    beard = np.minimum(beard, _limb(au, v, w, (0.72, 14.42, 1.12), (0.88, 13.82, 1.04), 0.12, 0.08))
+    d = _join(d, beard, 0.12)
+    # its cloak: from the shoulders behind it down to its foot, flaring as it falls, its sides wrapping forward, in folds
+    hwc = 2.1 + 0.11 * np.clip(13.4 - v, 0, 13)
+    ws = -1.3 - 0.05 * np.clip(13.4 - v, 0, 13) + 0.6 * np.clip(au / hwc, 0, 1) ** 2 + 0.18 * np.cos(u * 2.4 + 0.3) * np.clip((12.5 - v) / 8.0, 0, 1)
+    d = _join(d, np.maximum(np.abs(w - ws) - 0.24, np.maximum(au - hwc, np.maximum(v - 13.5, 0.42 - v))), 0.12)
+    # worn by a long time (its armour keeps its edges; its axe and shield less still)
+    salt = int(s.get('seed', 0))
+    n2 = fbm_smooth(X, Y, Z, WORLD_SEED + 79 + salt, 0.45 * k, 2)
+    d = d + (0.025 * fbm_smooth(X, Y, Z, WORLD_SEED + 77 + salt, 1.5 * k, 2) + 0.012 * n2) / k
+    # the great axe planted head down before it: the haft from its foot to the pommel over its fists, bands on it; the
+    # double head, two crescent blades out either side, their tips on its foot, a boss at its eye
+    hz = 2.24
+    r = np.hypot(u, w - hz)
+    axe = np.maximum(r - 0.26, np.maximum(v - 11.75, 0.45 - v))
+    axe = np.minimum(axe, _ball(u, v, w, (0, 12.02, hz), (0.4, 0.36, 0.4)))
+    axe = np.minimum(axe, np.maximum(r - 0.33, np.abs(v - 11.72) - 0.1))
+    for vb in (5.6, 8.4):
+        axe = np.minimum(axe, np.maximum(r - 0.32, np.abs(v - vb) - 0.13))
+    axe = np.minimum(axe, np.maximum(r - 0.4, np.abs(v - 2.65) - 1.0))
+    b, c = v - 2.65, w - hz
+    blade = np.maximum(np.maximum(au - (3.2 - 0.1 * b * b), 0.3 - au), np.abs(b) - (0.5 + 0.1 * au + 0.13 * au * au))
+    blade = np.maximum(blade, np.abs(c) - (0.32 - 0.04 * au))
+    blade = blade - 0.05 * np.clip(1 - np.abs(np.hypot(au - 0.3, b) - 1.35) / 0.08, 0, 1) * (np.abs(c) > 0.1)
+    axe = np.minimum(axe, blade)
+    axe = np.minimum(axe, _ball(u, v, w, (0, 2.65, hz), (0.5, 0.5, 0.52)))
+    # the great round shield on its back, its face out behind it: domed, its rim, two rings, its boss
+    sc, R = 11.2, 4.3
+    ax = -(w + 1.78)                                                       # (out of its face, behind it)
+    rs = np.hypot(u, v - sc)
+    dome = 0.5 * (1 - (rs / R) ** 2)
+    shield = np.maximum(np.maximum(ax - (0.24 + dome), (dome - 0.24) - ax), rs - R)
+    shield = np.minimum(shield, np.hypot(rs - (R - 0.22), ax - 0.26) - 0.28)
+    shield = np.minimum(shield, 0.6 * (np.sqrt((rs / 1.0) ** 2 + ((ax - 0.72) / 0.6) ** 2) - 1))
+    shield = shield - 0.08 * (np.clip(1 - np.abs(rs - 2.8) / 0.11, 0, 1) + np.clip(1 - np.abs(rs - 1.65) / 0.09, 0, 1)) * (ax > 0)
+    d = np.minimum(d, np.minimum(axe, shield) + 0.012 * n2 / k)
+    # its own foot
+    d = np.minimum(d, _slab(u, v, w, (0, -0.25, 0.3), (4.8, 0.65, 3.6), 0.15))
+    return (d * k).astype(np.float32)
+
+
+def warrior_shade(s, P):
+    # how much of its light a point of a warrior keeps (1: all): its eyes, deep under its brow, are dark
+    k, u, v, w = _warrior_frame(s, P[:, 0], P[:, 1], P[:, 2])
+    inside = np.clip(-_ball(np.abs(u), v, w, (0.36, 15.44, 1.0), (0.26, 0.18, 0.2)) / 0.15 + 0.2, 0, 1)
+    return (1 - 0.55 * inside).astype(np.float32)
+
+
 def rose_sd(s, X, Y, Z):
     # A ROUND WINDOW'S TRACERY (the header's "rose"): a ring, a hub (a ring and its boss), spokes from the hub to the ring
     # and a small ring between each two spokes, all one stone thick, upright. u: across it, v: up from its middle,
@@ -1339,6 +1524,9 @@ def fine_box(kind, s, pad=0.0):
     if kind == 'statue':
         k = float(s.get('high', 19.0)) / 19.0; r = 5.6 * k + pad
         return s['at'][0] - r, s['floor'] - 1.2 * k - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + 19.4 * k + pad, s['at'][1] + r
+    if kind == 'warrior':
+        k = float(s.get('high', 19.0)) / 19.0; r = 6.6 * k + pad
+        return s['at'][0] - r, s['floor'] - 1.2 * k - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + 19.2 * k + pad, s['at'][1] + r
     if kind == 'rose':
         r = float(s.get('r', 3.7)) + 0.3 + pad
         return s['at'][0] - r, s['at'][1] - r, s['at'][2] - r, s['at'][0] + r, s['at'][1] + r, s['at'][2] + r
@@ -1373,6 +1561,8 @@ def stone_sd(kind, s, X, Y, Z):
         return arcade_sd(s, X, Y, Z)
     if kind == 'statue':
         return statue_sd(s, X, Y, Z)
+    if kind == 'warrior':
+        return warrior_sd(s, X, Y, Z)
     if kind == 'rose':
         return rose_sd(s, X, Y, Z)
     if kind == 'way':
@@ -1450,13 +1640,13 @@ for piece in D.get('stone', []):
         F[i0:i1, l0:l1, j0:j1] = np.minimum(F[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
         BREACHES.append(s)
         continue
-    if kind in ('statue', 'rose'):                   # (a fine piece: in the field inset, only the block round it worked out)
+    if kind in ('statue', 'warrior', 'rose'):        # (a fine piece: in the field inset, only the block round it worked out)
         bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
         i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
         l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
         j0, j1 = max(0, int((bz0 - Z0) / CELL)), min(NZ, int((bz1 - Z0) / CELL) + 2)
         sd = np.broadcast_to(stone_sd(kind, s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0))
-        F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -(sd + INSET))
+        F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -(sd + INSETS.get(kind, INSET)))
         FINE.append((kind, s)); LAID.append((kind, s)); SHUT.append((kind, s))
         continue
     sd = np.broadcast_to(stone_sd(kind, s, GX, GY, GZ), F.shape)
@@ -1767,6 +1957,8 @@ for kind, s in FINE:
     Nn = (Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
     fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
     flip = (fn * Nn[T[:, 0]]).sum(1) < 0                                   # (each face wound to face the air)
+    if kind == 'warrior':          # (skimage winds every face the same way: so the most of them say which; by its own corner a
+        flip[:] = flip.mean() > 0.5   # face in a crease can be wrong, a hole in the stone; the older pieces bake as before)
     T = np.where(flip[:, None], T[:, ::-1], T)
     T = T[at_field(F, V[T].mean(1)) < 0.12]                               # (not what is inside other rock)
     used = np.unique(T); renum = np.full(len(V), -1, np.int64); renum[used] = np.arange(len(used))
@@ -1775,7 +1967,7 @@ for kind, s in FINE:
     verts = np.concatenate([verts, V]); normals = np.concatenate([normals, Nn])
     step_along = np.concatenate([step_along, np.zeros(len(V), np.float32)]); step_is = np.concatenate([step_is, np.zeros(len(V), np.float32)])
     tone = np.concatenate([tone, np.full(len(V), 0.5, np.float32)]); carved = np.concatenate([carved, np.ones(len(V), np.float32)])
-    shade = np.concatenate([shade, statue_shade(s, V) if kind == 'statue' else np.ones(len(V), np.float32)])
+    shade = np.concatenate([shade, statue_shade(s, V) if kind == 'statue' else warrior_shade(s, V) if kind == 'warrior' else np.ones(len(V), np.float32)])
     ncarved += len(T)
 
 
@@ -2506,6 +2698,21 @@ if D.get('shafts'):
     log(f"shafts: {len(SHAFTS['beams'])} of light, down the sky's way")
 
 
+# MAGIC CIRCLES (a room with "glyphs"): handed on as they are; cave-glyph.js draws them (their light on the stone: a lamp of
+# the room's own at each one's middle)
+GLYPHS = None
+if D.get('glyphs'):
+    GLYPHS = []
+    for g in D['glyphs']:
+        if not (isinstance(g.get('at'), list) and len(g['at']) == 3 and float(g.get('r', 0)) > 0):
+            raise SystemExit('a glyph needs "at": [x, y, z] (its middle, on the floor) and "r" (m, to its outer ring)')
+        for b in g.get('beams', []):
+            if not (isinstance(b, list) and len(b) == 3):
+                raise SystemExit("a glyph's beam is where it starts: [x, y, z] (it runs to the glyph's orb)")
+        GLYPHS.append({k: g[k] for k in ('at', 'r', 'colour', 'spin', 'runes', 'seed', 'power', 'beams', 'orb') if k in g})
+    log(f"glyphs: {len(GLYPHS)} magic circle{'s' if len(GLYPHS) != 1 else ''}, {sum(len(g.get('beams', [])) for g in GLYPHS)} beams")
+
+
 # ---- water dug and ground painted by hand (its strokes handed on as they are: cave-dig.js digs them in every phone)
 DIG = D.get('dig') or []
 def _num(v):
@@ -2562,7 +2769,7 @@ out = {
     'spawn': stand(D['spawn']), 'places': [stand(p) for p in D.get('places', [])],
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
-    **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}),
+    **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}), **({'glyphs': GLYPHS} if GLYPHS else {}),
     **({'dig': DIG} if DIG else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
