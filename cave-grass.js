@@ -73,19 +73,16 @@ function tuftGeometry() {
   return g;
 }
 
-// the vertex shader for a room's ground: at a tuft's foot the ground is read as cave-ground.js reads it (READ), from the
-// kind laid last down to the first: how much of each shows there; the ones that grow grass give it its height; every one
-// that shows, and the stone under them all, its colour, as the floor is drawn there
+// the vertex shader for a room's ground: at a tuft's foot the ground is read as cave-ground.js reads it (READ.layers: how
+// much of each kind is seen there, melting into one another at a seam); the ones that grow grass give it its height; its
+// colour is the floor's own there, every kind that shows and the stone where none does
 const small = (s, uv) => `textureLod(${s}, ${uv}, uLod)`;      // (a picture read from a smaller copy of it)
 const vertexFor = ({ kinds, pars }) => {
-  const lay = kinds.map((k, i) => [k, i]).reverse().map(([k, i]) => `
-  a = ${READ.shows(k)}; seen = a * left; left *= 1.0 - a;      // ${k.name}
-  if (seen > 0.0) {
-    vec3 c = ${READ.colour(k, i, small)};` + (k.grows ? `
-    float stands = ${k.grey ? '1.0' : `smoothstep(0.62, 0.86, dot(c, LUM) / max(dot(vec3(${(k.mean || [0.5, 0.5, 0.5]).map(num).join(', ')}) * uKT${i}, LUM), 1e-3))`};      // (none on its picture's bare dark patches)
-    grow += seen * ${num(k.grows)} * stands;` : '') + `
-    shade += c * seen;
-  }`).join('');
+  const grows = kinds.map((k, i) => k.grows ? `
+  if (gw${i} > 0.0) {      // ${k.name}
+    float stands = ${k.grey ? '1.0' : `smoothstep(0.62, 0.86, dot(gc${i}, LUM) / max(dot(vec3(${(k.mean || [0.5, 0.5, 0.5]).map(num).join(', ')}) * uKT${i}, LUM), 1e-3))`};      // (none on its picture's bare dark patches)
+    grow += gw${i} * ${num(k.grows)} * stands;
+  }` : '').join('');
   return /* glsl */`
 ${pars}
 attribute vec4 aBlade;     // this blade inside its tuft: offset x, offset z, height factor, turn
@@ -114,10 +111,9 @@ void main() {
   float sheet = floor(iLie.z * 255.0 + 0.5);
   ${READ.paint(kinds, READ.where)}
   vec3 stone = ${READ.stone(small)};
-  float rag = ${READ.rag}, a, seen, left = 1.0, grow = 0.0;
-  vec3 shade = vec3(0.0);${lay}
+  float rag = ${READ.rag}, grow = 0.0;${READ.layers(kinds, small)}${grows}
   if (grow <= 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }      // (nothing grows here: folded away)
-  vec3 ground = shade + stone * left;      // (the floor's own colour there: what lies on it, the stone where nothing does)
+  vec3 ground = gcol;      // (the floor's own colour there: what lies on it, the stone where little does)
   // ---- the tuft
   float turn = iRnd.x * 2.0 - 1.0, tall = iRnd.y * 2.0, phase = iRnd.z;
   // this blade's own root inside the tuft, on the ground as it slopes there

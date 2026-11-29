@@ -27,13 +27,15 @@
                     the roof the same rock from above, darker
      its floors     damp stone, and over it WHAT LIES THERE: the room's kinds of ground, each its own picture, laid one
                     over another in the bake's order (gravel, the ways' plain ground, fallen leaves, moss, turf, earth, sand: whichever
-                    the room has), their edges ragged by the stone under them; read smooth from pictures of the paint,
-                    not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
+                    the room has), their edges ragged by the stone under them, melting into one another where they meet
+                    (READ.layers: the damp stone shows only where little is painted); read smooth from pictures of the
+                    paint, not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
      laid stone     where the bake says built: blocks on its faces (the boss hall's picture, for its joints and patches
                     only: the stone's colour is the look's `built`); underfoot the ways' plain ground (WALK: the ground kind
                     paving's own picture, in its own colour, as light as `built`); slabs where it faces straight down
                     (the boss hall's other picture: an arch's crown, a lintel's underside); its edge against the
-                    rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge)
+                    rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge), but
+                    where its top lies level with the floor beside it the two melt over a hand's breadth
      steps          the bake's real steps (a way with "steps"): each its own worn stone, a little lighter or darker than
                     the next, dark at its back under the step above, a light line along its edge
      carved stone   what the bake carved finer than the room's cells (a statue): worn stone with no joints
@@ -112,6 +114,24 @@ export const READ = {
   colour: (k, i, read = plain) => {
     const tex = `${read(`uK${i}`, `xz * ${num(1 / k.tile)}`)}.rgb`;
     return `${k.grey ? `vec3(dot(${tex}, LUM) / ${num(k.grey)})` : k.norm ? `(${tex} / ${num(k.norm)})` : tex} * uKT${i}`;
+  },
+  // how the kinds lie on one another at the spot, from the last laid down to the first: each over what is under it, as
+  // much as it shows. Where they all fade at once (a seam: two kinds meeting, each fading out by itself) the stone under
+  // them is NOT let through: that share goes to the kinds there, by how much of each the paint says lies there, so they
+  // melt into one another (until 29 Nov 2026 a dark line of damp stone showed between them: the user, "รอยต่อแต่ละ
+  // texture มันไม่ blend กัน"). The stone shows only where little is painted. After it, in scope: gw{i} (how much of kind
+  // i is seen there; they and gbare sum to 1), gc{i} (its colour; read only where it lies), gbare, gcol (the ground's
+  // colour there, the stone's share in it). (tools/make-cave-room.py's lying() is the same, for where grass grows)
+  layers: (kinds, read = plain) => {
+    const per = kinds.map((k, i) => [k, i]).reverse().map(([k, i]) => `
+  float gm${i} = ${AT[k.at]}, gw${i} = 0.0; vec3 gc${i} = vec3(0.0);      // ${k.name}
+  ga = ${READ.shows(k)}; gw${i} = ga * gleft; gleft *= 1.0 - ga; gtotal += gm${i};
+  if (gw${i} > 0.0 || gm${i} > 0.004) { gc${i} = ${READ.colour(k, i, read)}; gcol += gc${i} * gw${i}; gpool += gc${i} * gm${i}; }`).join('');
+    return `
+  float ga, gleft = 1.0, gtotal = 0.0; vec3 gcol = vec3(0.0), gpool = vec3(0.0);${per}
+  float gbare = gleft * (1.0 - smoothstep(0.32, 0.62, gtotal + rag * 0.3));
+  float gfill = (gleft - gbare) / max(gtotal, 1e-3);
+  gcol += gpool * gfill + stone * gbare;${kinds.map((k, i) => ` gw${i} += gm${i} * gfill;`).join('')}`;
   },
   // what a shader that reads the ground declares
   pars: (kinds) => `
@@ -211,10 +231,8 @@ void main() {
 }`;
 
 // the fragment shader for a room's kinds of ground: each laid over the ones before it, where its byte of the paint says
+// (READ.layers: melting into one another at a seam)
 const fragmentFor = (kinds, haze, grown) => {
-  const lay = kinds.map((k, i) => `
-        a = ${READ.shows(k)} * onFloor;      // ${k.name}
-        if (a > 0.0) ground = mix(ground, ${READ.colour(k, i)}, a);`).join('');
   return /* glsl */`
 uniform sampler2D uBlocks, uSlabs, uWalk;${grown ? `
 uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
@@ -231,10 +249,14 @@ varying vec4 vI;
 varying float vD, vTone;${haze ? HAZE_FS : ''}
 void main() {
   vec3 n = normalize(vN);
-  float built = smoothstep(0.47, 0.53, vI.r);      // (laid stone's edge against the rock: sharp, where it was drawn)
   vec2 pw = pow(abs(n.xz), vec2(4.0)); pw /= max(pw.x + pw.y, 1e-4);
   vec2 ua = vec2(vW.z, vW.y), ub = vec2(vW.x, vW.y);
   float up = smoothstep(0.5, 0.86, n.y), down = smoothstep(-0.3, -0.7, n.y);
+  // laid stone's edge against the rock: sharp, where it was drawn; but where its top lies level with the floor beside it
+  // (a bridge's deck, a court, meeting the way) the two melt over a hand's breadth or so (29 Nov 2026: underfoot they are
+  // one picture now, and a sharp line showed where they met). Its steps and its carved stone stay sharp
+  float soft = mix(0.03, 0.16, up * (1.0 - step(0.25, vI.a)));
+  float built = smoothstep(0.5 - soft, 0.5 + soft, vI.r);
   vec3 alb;
   if (built < 0.998) {
     // ---- natural rock
@@ -266,7 +288,8 @@ void main() {
       float onFloor = 1.0 - smoothstep(0.5, 1.1, best);
       if (onFloor > 0.0) {
         ${READ.paint(kinds, READ.where)}
-        float rag = ${READ.rag}, a;${lay}
+        float rag = ${READ.rag};${READ.layers(kinds)}
+        ground = mix(stone, gcol, onFloor);
       }
       alb = mix(alb, ground, up);
     }
