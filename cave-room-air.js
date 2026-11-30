@@ -20,8 +20,7 @@
 //   torch      only near a fire (a lamp that says "fire": a torch, a brazier, a candle): a big one heard further and
 //              louder than a candle; many near her are one layer, from where the loudest of them are, no louder than
 //              the nearest and a bit
-// Her steps on a kit room's stone and its trodden ways are her take too (assets/audio/cave/step-N.mp3: the page gives
-// them to step-sounds.js, own.stone and own.earth, fetched with ?v=MADE).
+// Her steps are not here: on a kit room's stone and its trodden ways they are the game's own step on earth (cave-room.html).
 //
 // A PLACE IS HEARD AS A PLACE, as in the village (ambience-places.js' own rule): from where it is at its loudest out to
 // where it is gone, falling off as the square of the way there; how far she is from it counts height too (a brook at a
@@ -31,8 +30,6 @@
 // Nothing here was heard as it was made: only measured. To tune by ear: the numbers below.
 
 import { createAmbience } from './ambience.js';
-
-export const MADE = 1;                 // raised whenever tools/make-cave-sounds.py makes her steps again (phones keep the old)
 
 const CAVE = 0.4;                                                         // the cave's air, all round (the village's wind is 0.6; this air is low,
                                                                           // where her soft step on stone is: louder, it hid her steps)

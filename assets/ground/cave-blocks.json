@@ -7,7 +7,9 @@
   "value": 1.18,
   "vary": 0.16,
   "stain": 0.1,
-  "streak": 0.0
+  "streak": 0.0,
+  "under": 0.86,
+  "soot": 0.08
  },
  "fire": {
   "picture": "cave-blocks-fire-paint.webp",
@@ -17,7 +19,9 @@
   "value": 0.6,
   "vary": 0.24,
   "stain": 0.26,
-  "streak": 0.14
+  "streak": 0.14,
+  "under": 0.66,
+  "soot": 0.34
  },
  "ruin": {
   "picture": "cave-blocks-ruin-paint.webp",
@@ -27,7 +31,9 @@
   "value": 0.92,
   "vary": 0.2,
   "stain": 0.22,
-  "streak": 0.16
+  "streak": 0.16,
+  "under": 0.76,
+  "soot": 0.26
  },
  "rubble": {
   "picture": "cave-blocks-rubble-paint.webp",
@@ -37,6 +43,8 @@
   "value": 0.92,
   "vary": 0.22,
   "stain": 0.16,
-  "streak": 0.08
+  "streak": 0.08,
+  "under": 0.8,
+  "soot": 0.18
  }
 }
