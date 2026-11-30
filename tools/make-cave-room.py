@@ -1759,6 +1759,7 @@ FIGURES = {}                  # a figure's mesh and its distance, by name (the h
 FIG_CELL = 1 / 192            # (its distance's grid, in its own frame: 1 high; at 27 m, 14 cm)
 FIG_PAD = 0.1                 # (how far round its box the grid runs, in its own frame)
 FIG_BAND = 3                  # (within this many of the grid's cells of its faces its distance is the nearest strewn point's)
+FIG_UNDER = 1.0               # (m: how far its foot runs on under its floor, unseen: figure_sd)
 
 
 def figure_of(name):
@@ -1854,15 +1855,22 @@ def figure_at(s, p):
 
 def figure_sd(s, X, Y, Z):
     # A STATUE MODELLED ELSEWHERE (the header's "figure"): how far outside it spots are (m), read off its own grid (past
-    # the grid: the grid's edge and how far past it)
+    # the grid: the grid's edge and how far past it). Its foot runs on under its floor, unseen, FIG_UNDER m (as a statue's
+    # foot is drawn down into its floor): just over its floor and under it, its foot's own cross-section there. What is a
+    # wall to her is read a little under the floor (the floor map's spans, 0.3 m down): without that, the floor between
+    # the room's rock (INSET in) and its own face was a floor, and she walked into its foot (on the stair of the moon's
+    # summit, where its foot is low)
     G = figure_of(s['name']); H, ex, ez = figure_frame(s)
     X, Y, Z = np.broadcast_arrays(X, Y, Z); shape = X.shape
     dx, dz = (X.ravel() - s['at'][0]) / H, (Z.ravel() - s['at'][1]) / H
-    q = np.stack([dx * ex[0] + dz * ex[1], (Y.ravel() - s['floor']) / H, dx * ez[0] + dz * ez[1]], 1).astype(np.float32)
+    v = (Y.ravel() - s['floor']) / H
+    low = v < 2 * FIG_CELL
+    q = np.stack([dx * ex[0] + dz * ex[1], np.where(low, 2 * FIG_CELL, v), dx * ez[0] + dz * ez[1]], 1).astype(np.float32)
     n = np.array(G['sd'].shape, np.float32)
     f = (q - G['lo']) / FIG_CELL
     fc = np.clip(f, 0, n - 1)
     d = ndi.map_coordinates(G['sd'], fc.T, order=1, mode='nearest') + np.linalg.norm(f - fc, axis=1) * FIG_CELL
+    d = np.where(low, np.maximum(d, -v - FIG_UNDER / H), d)              # (past FIG_UNDER under it: no more of it)
     return (d * H).reshape(shape).astype(np.float32)
 
 
