@@ -1,6 +1,6 @@
 {
  "title": "มหาวิหารจันทรา",
- "about": "ANCIENT RUINS, a wing off the temple's court, south of it through its south aisle's wall: THE MOON CATHEDRAL (มหาวิหารจันทรา), built anew on 30 Nov 2026 where the moon fountain hall of #202 stood, through the same door (the user, of the throne hall of fire: \"เทอ ต้องทำโถงจันทราให้อลังการกว่า อย่าไปยอม\"; asked, she chose: rebuilt where it is; a hall about 80 x 140 m under a vault 75 m high; a great fountain whose water steps down in tiers, falls from high by a great rose window; four giant moon statues of a new design; clustered piers and a corridor of arches receding out of sight, after her reference picture of a gothic hall round a glowing pool: \"เทอ จัดมาเลย อย่าไปยอมมัน\"). From the court's door a passage to the mouth and a pointed door onto THE BALCONY, 12 m over the hall (braziers either side of the stair's head), the whole nave before her; a GRAND STAIR 20 m wide down into THE NAVE, 36 m wide, its arcades of pointed arches either side (tall blind windows over them, a great round arch at the crossing) and a shaft on every pier up to where the vault springs, its ribs a pointed arch across every bay; behind the arcades THE AISLES, candles in niches all along their outer walls. At THE CROSSING the vault is broken open to the night sky (a shaft up through the rock, the moon's beams down onto the water) over THE FOUNTAIN OF THE MOON: three drums of laid stone in a kerbed basin, each brimming over all round into the one below (its falls a curtain: \"curtain\" on each stream), glowing (\"water\": \"glow\"), candles round its kerb; and at the crossing's four corners THE MOON GODDESSES, the user's own statue (since 30 Nov 2026: her model, made lighter by tools/make-cave-figure.mjs, stone \"figure\" moon-goddess, in place of the moon maidens and their plinths: \"เอาแทนโมเดลในโถงจันทร์ทั้งหมด\"), 28 m high on their own octagonal feet on the nave's floor, each holding up a crescent with the moon in it (a lamp with a large orb at the crescent's cradle, where the bake says it is). South of the crossing a second grand stair up to THE TERRACE (braziers at its foot and head, wisps of moonlight over its sides), and either side of it the water stepping down in terraced falls from pools at the terrace's corners, where two SILVER FALLS come down 52 m from spouts high in the south wall beside THE GREAT ROSE WINDOW of the moon, 18 m across and lit from behind. Under the rose a pointed portal into THE CORRIDOR OF ARCHES, seven pointed frames receding, candles at their feet, to THE SHRINE OF THE MOON'S SEAL: the altar in the corridor's last bay, behind it a pointed portal through the shrine's wall (a small rose window lit from behind over it) into a passage to the mouth up to THE STAIR OF THE MOON (spire.json: since 30 Nov 2026; the user: \"ของเราเป็นบันไดวนขึ้นไป\"; that room looks otherwise, its look carried by this mouth: change its look, bake this room again). The hall's air is drawn by hand (fountain-plan.png, fountain-vault.png: the nave under a pointed vault, the aisles lower, the transepts at the crossing), so its walls are square and laid stone. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4, the axis x 330.2 one of them; y: 0.2 past them): keep it so. A basin's rim is 1.2 m wide (narrower than three cells, the grid reads its edge low and the pool runs out): keep it so. The court's mouth carries this room's look (its fog...): change the look here, bake the court again. The json was written by a script the first time: edit it by hand now.",
+ "about": "ANCIENT RUINS, a wing off the temple's court, south of it through its south aisle's wall: THE MOON CATHEDRAL (มหาวิหารจันทรา), built anew on 30 Nov 2026 where the moon fountain hall of #202 stood, through the same door (the user, of the throne hall of fire: \"เทอ ต้องทำโถงจันทราให้อลังการกว่า อย่าไปยอม\"; asked, she chose: rebuilt where it is; a hall about 80 x 140 m under a vault 75 m high; a great fountain whose water steps down in tiers, falls from high by a great rose window; four giant moon statues of a new design; clustered piers and a corridor of arches receding out of sight, after her reference picture of a gothic hall round a glowing pool: \"เทอ จัดมาเลย อย่าไปยอมมัน\"). From the court's door a passage to the mouth and a pointed door onto THE BALCONY, 12 m over the hall (braziers either side of the stair's head), the whole nave before her; a GRAND STAIR 20 m wide down into THE NAVE, 36 m wide, its arcades of pointed arches either side (tall blind windows over them, a great round arch at the crossing) and a shaft on every pier up to where the vault springs, its ribs a pointed arch across every bay; behind the arcades THE AISLES, candles in niches all along their outer walls. At THE CROSSING the vault is broken open to the night sky (a shaft up through the rock, the moon's beams down onto the water) over THE FOUNTAIN OF THE MOON: three drums of laid stone in a kerbed basin, each brimming over all round into the one below (its falls a curtain: \"curtain\" on each stream), glowing (\"water\": \"glow\"), candles round its kerb; and a WALK ALL ROUND IT 4.5 m wide, between its kerb and the goddesses' feet (the maidens' plinths when it was made) and the arcades (since 30 Nov 2026; the user, there: \"น้ำพุมันใหญ่ไป ขวางทางเดินอะ เดินไม่ได้ ปรับให้มีทางเดินหน่อยค่ะ\": its kerb was 17.8 m round, 0.4 m from the plinths' corners with a candle in the gap, so the only way past was the aisles; now the kerb 13.6, the drums 9.8, 6.0 and 3.4, each as high as it was, its falls 25, 17 and 12 round them, the pools, the water's glow, the candles (on the walk's inner edge) and the moon's beams onto the water laid again in their old order: keep a walk of 4 m or more if the fountain changes); and at the crossing's four corners THE MOON GODDESSES, the user's own statue (since 30 Nov 2026: her model, made lighter by tools/make-cave-figure.mjs, stone \"figure\" moon-goddess, in place of the moon maidens and their plinths: \"เอาแทนโมเดลในโถงจันทร์ทั้งหมด\"), 28 m high on their own octagonal feet on the nave's floor, each holding up a crescent with the moon in it (a lamp with a large orb at the crescent's cradle, where the bake says it is). South of the crossing a second grand stair up to THE TERRACE (braziers at its foot and head, wisps of moonlight over its sides), and either side of it the water stepping down in terraced falls from pools at the terrace's corners, where two SILVER FALLS come down 52 m from spouts high in the south wall beside THE GREAT ROSE WINDOW of the moon, 18 m across and lit from behind. Under the rose a pointed portal into THE CORRIDOR OF ARCHES, seven pointed frames receding, candles at their feet, to THE SHRINE OF THE MOON'S SEAL: the altar in the corridor's last bay, behind it a pointed portal through the shrine's wall (a small rose window lit from behind over it) into a passage to the mouth up to THE STAIR OF THE MOON (spire.json: since 30 Nov 2026; the user: \"ของเราเป็นบันไดวนขึ้นไป\"; that room looks otherwise, its look carried by this mouth: change its look, bake this room again). The hall's air is drawn by hand (fountain-plan.png, fountain-vault.png: the nave under a pointed vault, the aisles lower, the transepts at the crossing), so its walls are square and laid stone. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4, the axis x 330.2 one of them; y: 0.2 past them): keep it so. A basin's rim is 1.2 m wide (narrower than three cells, the grid reads its edge low and the pool runs out): keep it so. The court's mouth carries this room's look (its fog...): change the look here, bake the court again. The json was written by a script the first time: edit it by hand now.",
  "cell": 0.4,
  "bounds": [
   288.2,
@@ -69,9 +69,9 @@
   },
   {
    "to": [
-    322.6,
+    324.1,
     -5.26,
-    107.0
+    107.99
    ],
    "wide": 3.0,
    "long": 66.0,
@@ -89,9 +89,9 @@
   },
   {
    "to": [
-    324.2,
+    325.37,
     -8.05,
-    124.4
+    121.99
    ],
    "wide": 2.4,
    "long": 68.0,
@@ -279,7 +279,7 @@
    "pool": {
     "at": [
      330.2,
-     97.3
+     100.9
     ],
     "level": -8.05
    }
@@ -288,7 +288,7 @@
    "pool": {
     "at": [
      330.2,
-     102.3
+     104.7
     ],
     "level": -5.26
    }
@@ -297,7 +297,7 @@
    "pool": {
     "at": [
      330.2,
-     106.4
+     107.9
     ],
     "level": -1.86
    }
@@ -315,17 +315,17 @@
    "stream": {
     "path": [
      [
-      334.73,
+      333.53,
       2.58,
-      113.03
+      112.89
      ],
      [
-      335.81,
+      334.21,
       -1.86,
-      113.28
+      113.07
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -337,17 +337,17 @@
    "stream": {
     "path": [
      [
-      333.84,
+      332.64,
       2.58,
-      114.9
+      114.44
      ],
      [
-      334.7,
+      333.13,
       -1.86,
-      115.59
+      114.93
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -359,17 +359,17 @@
    "stream": {
     "path": [
      [
-      332.22,
+      331.09,
       2.58,
-      116.19
+      115.33
      ],
      [
-      332.69,
+      331.27,
       -1.86,
-      117.18
+      116.01
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -381,17 +381,17 @@
    "stream": {
     "path": [
      [
-      330.2,
+      329.31,
       2.58,
-      116.65
+      115.33
      ],
      [
-      330.2,
+      329.13,
       -1.86,
-      117.75
+      116.01
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -403,17 +403,17 @@
    "stream": {
     "path": [
      [
-      328.18,
+      327.76,
       2.58,
-      116.19
+      114.44
      ],
      [
-      327.71,
+      327.27,
       -1.86,
-      117.18
+      114.93
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -425,17 +425,17 @@
    "stream": {
     "path": [
      [
-      326.56,
+      326.87,
       2.58,
-      114.9
+      112.89
      ],
      [
-      325.7,
+      326.19,
       -1.86,
-      115.59
+      113.07
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -447,17 +447,17 @@
    "stream": {
     "path": [
      [
-      325.67,
+      326.87,
       2.58,
-      113.03
+      111.11
      ],
      [
-      324.59,
+      326.19,
       -1.86,
-      113.28
+      110.93
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -469,17 +469,17 @@
    "stream": {
     "path": [
      [
-      325.67,
+      327.76,
       2.58,
-      110.97
+      109.56
      ],
      [
-      324.59,
+      327.27,
       -1.86,
-      110.72
+      109.07
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -491,17 +491,17 @@
    "stream": {
     "path": [
      [
-      326.56,
+      329.31,
       2.58,
-      109.1
+      108.67
      ],
      [
-      325.7,
+      329.13,
       -1.86,
-      108.41
+      107.99
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -513,17 +513,17 @@
    "stream": {
     "path": [
      [
-      328.18,
+      331.09,
       2.58,
-      107.81
+      108.67
      ],
      [
-      327.71,
+      331.27,
       -1.86,
-      106.82
+      107.99
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -535,17 +535,17 @@
    "stream": {
     "path": [
      [
-      330.2,
+      332.64,
       2.58,
-      107.35
+      109.56
      ],
      [
-      330.2,
+      333.13,
       -1.86,
-      106.25
+      109.07
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -557,17 +557,17 @@
    "stream": {
     "path": [
      [
-      332.22,
+      333.53,
       2.58,
-      107.81
+      111.11
      ],
      [
-      332.69,
+      334.21,
       -1.86,
-      106.82
+      110.93
      ]
     ],
-    "wide": 2.9,
+    "wide": 2.4,
     "foot": 0.3,
     "curtain": [
      330.2,
@@ -579,58 +579,14 @@
    "stream": {
     "path": [
      [
-      333.84,
-      2.58,
-      109.1
-     ],
-     [
-      334.7,
-      -1.86,
-      108.41
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      334.73,
-      2.58,
-      110.97
-     ],
-     [
-      335.81,
-      -1.86,
-      110.72
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      337.84,
+      336.02,
       -1.82,
-      113.81
+      113.64
      ],
      [
-      338.91,
+      337.08,
       -5.26,
-      114.06
+      113.94
      ]
     ],
     "wide": 2.9,
@@ -645,14 +601,14 @@
    "stream": {
     "path": [
      [
-      337.02,
+      335.04,
       -1.82,
-      115.89
+      115.63
      ],
      [
-      337.97,
+      335.92,
       -5.26,
-      116.43
+      116.3
      ]
     ],
     "wide": 2.9,
@@ -667,14 +623,14 @@
    "stream": {
     "path": [
      [
-      335.65,
+      333.4,
       -1.82,
-      117.65
+      117.14
      ],
      [
-      336.41,
+      333.98,
       -5.26,
-      118.45
+      118.07
      ]
     ],
     "wide": 2.9,
@@ -689,14 +645,14 @@
    "stream": {
     "path": [
      [
-      333.83,
+      331.33,
       -1.82,
-      118.96
+      117.94
      ],
      [
-      334.34,
+      331.53,
       -5.26,
-      119.93
+      119.03
      ]
     ],
     "wide": 2.9,
@@ -711,14 +667,14 @@
    "stream": {
     "path": [
      [
-      331.73,
+      329.1,
       -1.82,
-      119.7
+      117.95
      ],
      [
-      331.94,
+      328.9,
       -5.26,
-      120.78
+      119.03
      ]
     ],
     "wide": 2.9,
@@ -733,36 +689,14 @@
    "stream": {
     "path": [
      [
-      329.49,
+      327.03,
       -1.82,
-      119.82
+      117.15
      ],
      [
-      329.4,
+      326.45,
       -5.26,
-      120.91
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      327.32,
-      -1.82,
-      119.3
-     ],
-     [
-      326.92,
-      -5.26,
-      120.33
+      118.09
      ]
     ],
     "wide": 2.9,
@@ -779,12 +713,12 @@
      [
       325.38,
       -1.82,
-      118.2
+      115.66
      ],
      [
-      324.7,
+      324.5,
       -5.26,
-      119.06
+      116.32
      ]
     ],
     "wide": 2.9,
@@ -799,14 +733,14 @@
    "stream": {
     "path": [
      [
-      323.83,
+      324.38,
       -1.82,
-      116.59
+      113.67
      ],
      [
-      322.94,
+      323.33,
       -5.26,
-      117.23
+      113.97
      ]
     ],
     "wide": 2.9,
@@ -821,14 +755,14 @@
    "stream": {
     "path": [
      [
-      322.8,
+      324.17,
       -1.82,
-      114.61
+      111.46
      ],
      [
-      321.76,
+      323.08,
       -5.26,
-      114.97
+      111.36
      ]
     ],
     "wide": 2.9,
@@ -843,14 +777,14 @@
    "stream": {
     "path": [
      [
-      322.36,
+      324.78,
       -1.82,
-      112.41
+      109.32
      ],
      [
-      321.26,
+      323.79,
       -5.26,
-      112.47
+      108.83
      ]
     ],
     "wide": 2.9,
@@ -865,14 +799,14 @@
    "stream": {
     "path": [
      [
-      322.56,
+      326.11,
       -1.82,
-      110.19
+      107.54
      ],
      [
-      321.49,
+      325.37,
       -5.26,
-      109.94
+      106.73
      ]
     ],
     "wide": 2.9,
@@ -887,14 +821,14 @@
    "stream": {
     "path": [
      [
-      323.38,
+      328.0,
       -1.82,
-      108.11
+      106.36
      ],
      [
-      322.43,
+      327.6,
       -5.26,
-      107.57
+      105.34
      ]
     ],
     "wide": 2.9,
@@ -909,14 +843,36 @@
    "stream": {
     "path": [
      [
-      324.75,
+      330.19,
+      -1.82,
+      105.95
+     ],
+     [
+      330.18,
+      -5.26,
+      104.85
+     ]
+    ],
+    "wide": 2.9,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      332.37,
       -1.82,
       106.35
      ],
      [
-      323.99,
+      332.77,
       -5.26,
-      105.55
+      105.33
      ]
     ],
     "wide": 2.9,
@@ -931,14 +887,14 @@
    "stream": {
     "path": [
      [
-      326.57,
+      334.27,
       -1.82,
-      105.04
+      107.52
      ],
      [
-      326.06,
+      335.0,
       -5.26,
-      104.07
+      106.7
      ]
     ],
     "wide": 2.9,
@@ -953,14 +909,14 @@
    "stream": {
     "path": [
      [
-      328.67,
+      335.61,
       -1.82,
-      104.3
+      109.29
      ],
      [
-      328.46,
+      336.59,
       -5.26,
-      103.22
+      108.8
      ]
     ],
     "wide": 2.9,
@@ -975,146 +931,476 @@
    "stream": {
     "path": [
      [
-      330.91,
+      336.22,
       -1.82,
-      104.18
+      111.43
      ],
      [
-      331.0,
+      337.32,
       -5.26,
+      111.32
+     ]
+    ],
+    "wide": 2.9,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      339.97,
+      -5.22,
+      113.23
+     ],
+     [
+      341.06,
+      -8.05,
+      113.37
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      339.36,
+      -5.22,
+      115.63
+     ],
+     [
+      340.38,
+      -8.05,
+      116.03
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      338.17,
+      -5.22,
+      117.79
+     ],
+     [
+      339.06,
+      -8.05,
+      118.44
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      336.48,
+      -5.22,
+      119.59
+     ],
+     [
+      337.18,
+      -8.05,
+      120.44
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      334.39,
+      -5.22,
+      120.91
+     ],
+     [
+      334.86,
+      -8.05,
+      121.91
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      332.05,
+      -5.22,
+      121.68
+     ],
+     [
+      332.25,
+      -8.05,
+      122.76
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      329.58,
+      -5.22,
+      121.83
+     ],
+     [
+      329.51,
+      -8.05,
+      122.93
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      327.16,
+      -5.22,
+      121.37
+     ],
+     [
+      326.82,
+      -8.05,
+      122.41
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      324.92,
+      -5.22,
+      120.32
+     ],
+     [
+      324.33,
+      -8.05,
+      121.25
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      323.02,
+      -5.22,
+      118.74
+     ],
+     [
+      322.22,
+      -8.05,
+      119.5
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      321.57,
+      -5.22,
+      116.75
+     ],
+     [
+      320.6,
+      -8.05,
+      117.28
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      320.66,
+      -5.22,
+      114.45
+     ],
+     [
+      319.59,
+      -8.05,
+      114.72
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      320.35,
+      -5.22,
+      112.0
+     ],
+     [
+      319.25,
+      -8.05,
+      112.0
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      320.66,
+      -5.22,
+      109.55
+     ],
+     [
+      319.59,
+      -8.05,
+      109.28
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      321.57,
+      -5.22,
+      107.25
+     ],
+     [
+      320.6,
+      -8.05,
+      106.72
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      323.02,
+      -5.22,
+      105.26
+     ],
+     [
+      322.22,
+      -8.05,
+      104.5
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      324.92,
+      -5.22,
+      103.68
+     ],
+     [
+      324.33,
+      -8.05,
+      102.75
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      327.16,
+      -5.22,
+      102.63
+     ],
+     [
+      326.82,
+      -8.05,
+      101.59
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      329.58,
+      -5.22,
+      102.17
+     ],
+     [
+      329.51,
+      -8.05,
+      101.07
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      332.05,
+      -5.22,
+      102.32
+     ],
+     [
+      332.25,
+      -8.05,
+      101.24
+     ]
+    ],
+    "wide": 3.1,
+    "foot": 0.3,
+    "curtain": [
+     330.2,
+     112.0
+    ]
+   }
+  },
+  {
+   "stream": {
+    "path": [
+     [
+      334.39,
+      -5.22,
       103.09
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      333.08,
-      -1.82,
-      104.7
      ],
      [
-      333.48,
-      -5.26,
-      103.67
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      335.02,
-      -1.82,
-      105.8
-     ],
-     [
-      335.7,
-      -5.26,
-      104.94
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      336.57,
-      -1.82,
-      107.41
-     ],
-     [
-      337.46,
-      -5.26,
-      106.77
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      337.6,
-      -1.82,
-      109.39
-     ],
-     [
-      338.64,
-      -5.26,
-      109.03
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      338.04,
-      -1.82,
-      111.59
-     ],
-     [
-      339.14,
-      -5.26,
-      111.53
-     ]
-    ],
-    "wide": 2.9,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      342.99,
-      -5.22,
-      113.26
-     ],
-     [
-      344.08,
+      334.86,
       -8.05,
-      113.37
+      102.09
      ]
     ],
     "wide": 3.1,
@@ -1129,14 +1415,14 @@
    "stream": {
     "path": [
      [
-      342.5,
+      336.48,
       -5.22,
-      115.73
+      104.41
      ],
      [
-      343.55,
+      337.18,
       -8.05,
-      116.05
+      103.56
      ]
     ],
     "wide": 3.1,
@@ -1151,14 +1437,14 @@
    "stream": {
     "path": [
      [
-      341.53,
+      338.17,
       -5.22,
-      118.06
+      106.21
      ],
      [
-      342.5,
+      339.06,
       -8.05,
-      118.58
+      105.56
      ]
     ],
     "wide": 3.1,
@@ -1173,14 +1459,14 @@
    "stream": {
     "path": [
      [
-      340.13,
+      339.36,
       -5.22,
-      120.15
+      108.37
      ],
      [
-      340.98,
+      340.38,
       -8.05,
-      120.85
+      107.97
      ]
     ],
     "wide": 3.1,
@@ -1195,606 +1481,12 @@
    "stream": {
     "path": [
      [
-      338.35,
+      339.97,
       -5.22,
-      121.93
+      110.77
      ],
      [
-      339.05,
-      -8.05,
-      122.78
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      336.26,
-      -5.22,
-      123.33
-     ],
-     [
-      336.78,
-      -8.05,
-      124.3
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      333.93,
-      -5.22,
-      124.3
-     ],
-     [
-      334.25,
-      -8.05,
-      125.35
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      331.46,
-      -5.22,
-      124.79
-     ],
-     [
-      331.57,
-      -8.05,
-      125.88
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      328.94,
-      -5.22,
-      124.79
-     ],
-     [
-      328.83,
-      -8.05,
-      125.88
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      326.47,
-      -5.22,
-      124.3
-     ],
-     [
-      326.15,
-      -8.05,
-      125.35
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      324.14,
-      -5.22,
-      123.33
-     ],
-     [
-      323.62,
-      -8.05,
-      124.3
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      322.05,
-      -5.22,
-      121.93
-     ],
-     [
-      321.35,
-      -8.05,
-      122.78
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      320.27,
-      -5.22,
-      120.15
-     ],
-     [
-      319.42,
-      -8.05,
-      120.85
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      318.87,
-      -5.22,
-      118.06
-     ],
-     [
-      317.9,
-      -8.05,
-      118.58
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      317.9,
-      -5.22,
-      115.73
-     ],
-     [
-      316.85,
-      -8.05,
-      116.05
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      317.41,
-      -5.22,
-      113.26
-     ],
-     [
-      316.32,
-      -8.05,
-      113.37
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      317.41,
-      -5.22,
-      110.74
-     ],
-     [
-      316.32,
-      -8.05,
-      110.63
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      317.9,
-      -5.22,
-      108.27
-     ],
-     [
-      316.85,
-      -8.05,
-      107.95
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      318.87,
-      -5.22,
-      105.94
-     ],
-     [
-      317.9,
-      -8.05,
-      105.42
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      320.27,
-      -5.22,
-      103.85
-     ],
-     [
-      319.42,
-      -8.05,
-      103.15
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      322.05,
-      -5.22,
-      102.07
-     ],
-     [
-      321.35,
-      -8.05,
-      101.22
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      324.14,
-      -5.22,
-      100.67
-     ],
-     [
-      323.62,
-      -8.05,
-      99.7
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      326.47,
-      -5.22,
-      99.7
-     ],
-     [
-      326.15,
-      -8.05,
-      98.65
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      328.94,
-      -5.22,
-      99.21
-     ],
-     [
-      328.83,
-      -8.05,
-      98.12
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      331.46,
-      -5.22,
-      99.21
-     ],
-     [
-      331.57,
-      -8.05,
-      98.12
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      333.93,
-      -5.22,
-      99.7
-     ],
-     [
-      334.25,
-      -8.05,
-      98.65
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      336.26,
-      -5.22,
-      100.67
-     ],
-     [
-      336.78,
-      -8.05,
-      99.7
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      338.35,
-      -5.22,
-      102.07
-     ],
-     [
-      339.05,
-      -8.05,
-      101.22
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      340.13,
-      -5.22,
-      103.85
-     ],
-     [
-      340.98,
-      -8.05,
-      103.15
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      341.53,
-      -5.22,
-      105.94
-     ],
-     [
-      342.5,
-      -8.05,
-      105.42
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      342.5,
-      -5.22,
-      108.27
-     ],
-     [
-      343.55,
-      -8.05,
-      107.95
-     ]
-    ],
-    "wide": 3.1,
-    "foot": 0.3,
-    "curtain": [
-     330.2,
-     112.0
-    ]
-   }
-  },
-  {
-   "stream": {
-    "path": [
-     [
-      342.99,
-      -5.22,
-      110.74
-     ],
-     [
-      344.08,
+      341.06,
       -8.05,
       110.63
      ]
@@ -4431,9 +4123,9 @@
     "from": -9.0,
     "rings": [
      [
-      17.8,
-      -7.699999999999999,
-      16.6
+      13.6,
+      -7.7,
+      12.4
      ]
     ],
     "built": true,
@@ -4449,14 +4141,14 @@
     "from": -9.0,
     "rings": [
      [
-      12.8,
+      9.8,
       -6.0,
       0
      ],
      [
-      12.8,
-      -5.199999999999999,
-      11.600000000000001
+      9.8,
+      -5.2,
+      8.6
      ]
     ],
     "built": true,
@@ -4469,17 +4161,17 @@
      330.2,
      112.0
     ],
-    "from": -6.3999999999999995,
+    "from": -6.4,
     "rings": [
      [
-      7.8,
-      -2.5999999999999996,
+      6.0,
+      -2.6,
       0
      ],
      [
-      7.8,
-      -1.7999999999999998,
-      6.6
+      6.0,
+      -1.8,
+      4.8
      ]
     ],
     "built": true,
@@ -4495,14 +4187,14 @@
     "from": -3.0,
     "rings": [
      [
-      4.6,
-      1.8000000000000007,
+      3.4,
+      1.8,
       0
      ],
      [
-      4.6,
-      2.5999999999999996,
-      3.3999999999999995
+      3.4,
+      2.6,
+      2.2
      ]
     ],
     "built": true,
@@ -4512,8 +4204,8 @@
   {
    "round": {
     "at": [
-     347.75,
-     119.27
+     343.41,
+     117.47
     ],
     "from": -8.8,
     "rings": [
@@ -4535,8 +4227,8 @@
   {
    "round": {
     "at": [
-     337.47,
-     129.55
+     335.67,
+     125.21
     ],
     "from": -8.8,
     "rings": [
@@ -4558,8 +4250,8 @@
   {
    "round": {
     "at": [
-     322.93,
-     129.55
+     324.73,
+     125.21
     ],
     "from": -8.8,
     "rings": [
@@ -4581,8 +4273,8 @@
   {
    "round": {
     "at": [
-     312.65,
-     119.27
+     316.99,
+     117.47
     ],
     "from": -8.8,
     "rings": [
@@ -4604,8 +4296,8 @@
   {
    "round": {
     "at": [
-     312.65,
-     104.73
+     316.99,
+     106.53
     ],
     "from": -8.8,
     "rings": [
@@ -4627,8 +4319,8 @@
   {
    "round": {
     "at": [
-     322.93,
-     94.45
+     324.73,
+     98.79
     ],
     "from": -8.8,
     "rings": [
@@ -4650,8 +4342,8 @@
   {
    "round": {
     "at": [
-     337.47,
-     94.45
+     335.67,
+     98.79
     ],
     "from": -8.8,
     "rings": [
@@ -4673,8 +4365,8 @@
   {
    "round": {
     "at": [
-     347.75,
-     104.73
+     343.41,
+     106.53
     ],
     "from": -8.8,
     "rings": [
@@ -6611,7 +6303,7 @@
   {
    "lamp": {
     "at": [
-     335.8,
+     334.3,
      -1.1,
      112.0
     ],
@@ -6628,9 +6320,9 @@
   {
    "lamp": {
     "at": [
-     333.0,
+     332.25,
      -1.1,
-     116.85
+     115.55
     ],
     "colour": [
      0.42,
@@ -6645,9 +6337,9 @@
   {
    "lamp": {
     "at": [
-     327.4,
+     328.15,
      -1.1,
-     116.85
+     115.55
     ],
     "colour": [
      0.42,
@@ -6662,7 +6354,7 @@
   {
    "lamp": {
     "at": [
-     324.6,
+     326.1,
      -1.1,
      112.0
     ],
@@ -6679,9 +6371,9 @@
   {
    "lamp": {
     "at": [
-     327.4,
+     328.15,
      -1.1,
-     107.15
+     108.45
     ],
     "colour": [
      0.42,
@@ -6696,9 +6388,9 @@
   {
    "lamp": {
     "at": [
-     333.0,
+     332.25,
      -1.1,
-     107.15
+     108.45
     ],
     "colour": [
      0.42,
@@ -6713,7 +6405,7 @@
   {
    "lamp": {
     "at": [
-     339.9,
+     337.6,
      -4.4,
      112.0
     ],
@@ -6730,9 +6422,9 @@
   {
    "lamp": {
     "at": [
-     337.06,
+     335.43,
      -4.4,
-     118.86
+     117.23
     ],
     "colour": [
      0.42,
@@ -6749,7 +6441,7 @@
     "at": [
      330.2,
      -4.4,
-     121.7
+     119.4
     ],
     "colour": [
      0.42,
@@ -6764,9 +6456,9 @@
   {
    "lamp": {
     "at": [
-     323.34,
+     324.97,
      -4.4,
-     118.86
+     117.23
     ],
     "colour": [
      0.42,
@@ -6781,7 +6473,7 @@
   {
    "lamp": {
     "at": [
-     320.5,
+     322.8,
      -4.4,
      112.0
     ],
@@ -6798,9 +6490,9 @@
   {
    "lamp": {
     "at": [
-     323.34,
+     324.97,
      -4.4,
-     105.14
+     106.77
     ],
     "colour": [
      0.42,
@@ -6817,7 +6509,7 @@
     "at": [
      330.2,
      -4.4,
-     102.3
+     104.6
     ],
     "colour": [
      0.42,
@@ -6832,9 +6524,9 @@
   {
    "lamp": {
     "at": [
-     337.06,
+     335.43,
      -4.4,
-     105.14
+     106.77
     ],
     "colour": [
      0.42,
@@ -6849,7 +6541,7 @@
   {
    "lamp": {
     "at": [
-     344.9,
+     341.3,
      -7.2,
      112.0
     ],
@@ -6866,9 +6558,9 @@
   {
    "lamp": {
     "at": [
-     342.93,
+     339.81,
      -7.2,
-     119.35
+     117.55
     ],
     "colour": [
      0.42,
@@ -6883,9 +6575,9 @@
   {
    "lamp": {
     "at": [
-     337.55,
+     335.75,
      -7.2,
-     124.73
+     121.61
     ],
     "colour": [
      0.42,
@@ -6902,7 +6594,7 @@
     "at": [
      330.2,
      -7.2,
-     126.7
+     123.1
     ],
     "colour": [
      0.42,
@@ -6917,9 +6609,9 @@
   {
    "lamp": {
     "at": [
-     322.85,
+     324.65,
      -7.2,
-     124.73
+     121.61
     ],
     "colour": [
      0.42,
@@ -6934,9 +6626,9 @@
   {
    "lamp": {
     "at": [
-     317.47,
+     320.59,
      -7.2,
-     119.35
+     117.55
     ],
     "colour": [
      0.42,
@@ -6951,7 +6643,7 @@
   {
    "lamp": {
     "at": [
-     315.5,
+     319.1,
      -7.2,
      112.0
     ],
@@ -6968,9 +6660,9 @@
   {
    "lamp": {
     "at": [
-     317.47,
+     320.59,
      -7.2,
-     104.65
+     106.45
     ],
     "colour": [
      0.42,
@@ -6985,9 +6677,9 @@
   {
    "lamp": {
     "at": [
-     322.85,
+     324.65,
      -7.2,
-     99.27
+     102.39
     ],
     "colour": [
      0.42,
@@ -7004,7 +6696,7 @@
     "at": [
      330.2,
      -7.2,
-     97.3
+     100.9
     ],
     "colour": [
      0.42,
@@ -7019,9 +6711,9 @@
   {
    "lamp": {
     "at": [
-     337.55,
+     335.75,
      -7.2,
-     99.27
+     102.39
     ],
     "colour": [
      0.42,
@@ -7036,9 +6728,9 @@
   {
    "lamp": {
     "at": [
-     342.93,
+     339.81,
      -7.2,
-     104.65
+     106.45
     ],
     "colour": [
      0.42,
@@ -7053,9 +6745,9 @@
   {
    "lamp": {
     "at": [
-     347.75,
+     343.41,
      -7.02,
-     119.27
+     117.47
     ],
     "colour": [
      1.0,
@@ -7070,9 +6762,9 @@
   {
    "lamp": {
     "at": [
-     337.47,
+     335.67,
      -7.02,
-     129.55
+     125.21
     ],
     "colour": [
      1.0,
@@ -7087,9 +6779,9 @@
   {
    "lamp": {
     "at": [
-     322.93,
+     324.73,
      -7.02,
-     129.55
+     125.21
     ],
     "colour": [
      1.0,
@@ -7104,9 +6796,9 @@
   {
    "lamp": {
     "at": [
-     312.65,
+     316.99,
      -7.02,
-     119.27
+     117.47
     ],
     "colour": [
      1.0,
@@ -7121,9 +6813,9 @@
   {
    "lamp": {
     "at": [
-     312.65,
+     316.99,
      -7.02,
-     104.73
+     106.53
     ],
     "colour": [
      1.0,
@@ -7138,9 +6830,9 @@
   {
    "lamp": {
     "at": [
-     322.93,
+     324.73,
      -7.02,
-     94.45
+     98.79
     ],
     "colour": [
      1.0,
@@ -7155,9 +6847,9 @@
   {
    "lamp": {
     "at": [
-     337.47,
+     335.67,
      -7.02,
-     94.45
+     98.79
     ],
     "colour": [
      1.0,
@@ -7172,9 +6864,9 @@
   {
    "lamp": {
     "at": [
-     347.75,
+     343.41,
      -7.02,
-     104.73
+     106.53
     ],
     "colour": [
      1.0,
