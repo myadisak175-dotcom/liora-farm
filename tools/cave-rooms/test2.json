@@ -7,6 +7,7 @@
   "seed": 23,
   "land": "rolling",
   "ground": "ruins",
+  "blocks": "rubble",
   "grass": "none",
   "water": "dark",
   "mouths": [

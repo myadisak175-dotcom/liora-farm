@@ -9,6 +9,7 @@
  "air_cell": 2.0,
  "land": "rolling",
  "ground": "meadow",
+ "blocks": "ruin",
  "water": "calm",
  "grass": {"kind": "green", "thick": 0.28, "tall": 0.6},
  "flowers": {"kind": "white", "share": 0.25},

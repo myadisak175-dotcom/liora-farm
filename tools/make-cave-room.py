@@ -385,6 +385,14 @@
 #                                         saw. A stroke: { "id", "k": "stream" | "pool" | "fill" | "stone" | "paint", "r", ... }
 #                                         (cave-dig.js' header; a "paint" one says "on": what it lays). Change the room's land,
 #                                         water or kinds of ground under them and they dig into what is there now: look again
+#   "blocks": "moon" | "fire" | "ruin" | "rubble"   WHAT ITS LAID STONE IS MADE OF (since 30 Nov 2026: the user, of the one
+#                                         picture on every room's laid stone: "ดู ซ้ำ กัน ไหม"): a set of blocks painted by
+#                                         tools/make-cave-blocks.py (its header says each), handed on as it is; cave-ground.js
+#                                         lays it on and gives every block of every repeat a tone of its own. moon: the moon
+#                                         zone's pale large blocks; fire: the fire zone's dark burnt ones; ruin: old worn
+#                                         blocks for the ruins; rubble: rough stones, for small rooms and secret ways. Rooms
+#                                         joined at a mouth may wear different sets (keep laid stone off a mouth, as ever).
+#                                         Left out: the boss hall's blocks, as before
 #
 # WHAT IS BAKED (NAME.json's "bin" says where each lies in NAME.bin):
 #   mesh     the rock, one mesh (marching cubes of the field, then the steps' faces, then what is carved finer: statues):
@@ -3002,6 +3010,15 @@ for _i, _s in enumerate(DIG):
 if DIG:
     log(f"dig: {len(DIG)} strokes dug and painted by hand, handed on as they are ({', '.join(sorted(set(s['k'] for s in DIG)))})")
 
+# ---- what its laid stone is made of (a set of blocks: tools/make-cave-blocks.py painted it; cave-ground.js lays it on)
+BLOCKS = D.get('blocks')
+if BLOCKS is not None:
+    _sets = os.path.join(ROOT, 'assets', 'ground', 'cave-blocks.json')
+    _known = json.load(open(_sets, encoding='utf-8')) if os.path.exists(_sets) else {}
+    if not (isinstance(BLOCKS, str) and BLOCKS in _known):
+        raise SystemExit(f'"blocks": no set of blocks called {BLOCKS!r} (tools/make-cave-blocks.py paints them: {", ".join(_known) or "none yet"})')
+    log(f"blocks: {BLOCKS}, handed on")
+
 # THE SKY OVER A SHAFT (a shaft that says "sky": true; since 30 Nov 2026, the moon fountain hall: the user's reference, a hall
 # open to a cloudy night sky): what cave-sky.js draws there, a disc of sky just under the rock that closes the shaft at the
 # room's top, as wide as the shaft is at that height (both found in the field as it is now: its walls and its top wander),
@@ -3043,7 +3060,7 @@ out = {
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
     **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}), **({'glyphs': GLYPHS} if GLYPHS else {}),
-    **({'runes': RUNES} if RUNES else {}), **({'dig': DIG} if DIG else {}),
+    **({'runes': RUNES} if RUNES else {}), **({'dig': DIG} if DIG else {}), **({'blocks': BLOCKS} if BLOCKS else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
