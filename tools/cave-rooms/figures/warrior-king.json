@@ -1,0 +1,31 @@
+{
+ "name": "warrior-king",
+ "about": "made by tools/make-cave-figure.mjs from warrior-king.fbx: 1 high, its foot's middle at x = z = 0, its lowest at y = 0, facing +z; read by tools/make-cave-room.py",
+ "source": {
+  "file": "warrior-king.fbx",
+  "triangles": 50000,
+  "high": 1.0912
+ },
+ "vertices": 20584,
+ "triangles": 14976,
+ "crease": 40,
+ "error": 0.00158,
+ "box": [
+  -0.2746,
+  0,
+  -0.1942,
+  0.2742,
+  0.9997,
+  0.2201
+ ],
+ "foot": 0.2362,
+ "reach": 0.2784,
+ "cradle": {
+  "at": [
+   0.0008,
+   1.0742,
+   0.0237
+  ],
+  "r": 0.1443
+ }
+}
