@@ -9,7 +9,7 @@
 //   4. The kit's rooms (tools/make-cave-room.py): every place of a room stands on ground at its own height, every way of
 //      stone in its description is walked from end to end with her feet on its line, her camera at every place's height;
 //      every piece of its land and every waterway does what its kind promises (PIECES, below: a new kind gets its line
-//      there), and so do an arcade, a statue, a moon maiden and a round (STONES: a gate's bay is walked through, a bridge's
+//      there), and so do its rails (a wall to her all along them) and an arcade, a statue, a moon maiden, a pinnacle and a round (STONES: a gate's bay is walked through, a bridge's
 //      bays are open under it, a statue, a warrior and a maiden are walls to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
 //      her steps, and every thing painted by hand lies on top where it was drawn (and sounds as its kind does); its
 //      grass: every tuft stands on a floor, on ground that grows grass, out of the water and off laid stone, about as
@@ -268,7 +268,7 @@ const about = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 // ---------------------------------------------------------------- 4. the kit's rooms (tools/make-cave-room.py): what their descriptions promise
 // every place stands on ground at its own height; every way of stone in the description can be walked from end to end
 // (a bridge, a stair winding over itself), her feet on its line; her camera at every place's height
-const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain', 'throne', 'walk', 'crypt'];
+const KIT = ['test', 'test2', 'meadow', 'gate', 'court', 'fountain', 'throne', 'walk', 'crypt', 'spire'];
 // what each kind of piece of the land promises (tools/make-cave-room.py, TERRAIN): (its description, the level) -> [kept, in words]
 const walked = (L, path, ends = 0.6) => {
   const runs = [0]; for (let i = 1; i < path.length; i++) runs.push(runs[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
@@ -357,6 +357,13 @@ const STONES = {
     let walls = 0, n = 0;
     for (let a = 0; a < 12; a++) for (const r of [0.5, 1.5, 2.2]) { n++; const f = L.footing(s.at[0] + r * k * Math.cos(a * Math.PI / 6), s.at[1] + r * k * Math.sin(a * Math.PI / 6), y); if (f === 'wall') walls++; }
     return [walls === n, `a wall to her at ${walls} of ${n} spots in her gown`];
+  },
+  // a pinnacle: a wall to her (nowhere on it to stand, no face of it to climb), round its shaft just over its foot
+  spire: (s, L) => {
+    const r = (s.r || 0.9) * 0.6, y = s.from + 0.6;
+    let walls = 0, n = 0;
+    for (let a = 0; a < 8; a++) { n++; if (L.footing(s.at[0] + r * Math.cos(a * Math.PI / 4), s.at[1] + r * Math.sin(a * Math.PI / 4), y) === 'wall') walls++; }
+    return [walls === n, `a wall to her at ${walls} of ${n} spots round its shaft`];
   },
   // a giant warrior: a wall to her too (its foot, its legs, its axe's head before it: nowhere on it to stand)
   warrior: (s, L) => {
@@ -542,6 +549,27 @@ for (const name of KIT) {
       if (f !== 'ground' || Math.abs(h - y) > 0.3) { off++; if (!first) first = `${f} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)} (floor ${h.toFixed(2)})`; }
     }
     check(`${name}: way ${n + 1} (${w.helix ? 'winding' : 'straight'}, ${len.toFixed(0)} m) is walked end to end`, off === 0 && steps > 0, `${steps} spots, her feet within ${worst.toFixed(2)} m of its line${first ? '; first off: ' + first : ''}`);
+    // its rails (since 30 Nov 2026, the stair of the moon): a wall to her all along them, on the side they are on, over its
+    // line; where they have a gap she walks off it that way (another way leaves it there)
+    if (w.rails) {
+      const R = w.rails, th = R.thick || 0.8, sides = R.side === 'both' ? [-1, 1] : [R.side === 'right' ? 1 : -1], gaps = R.gaps || [];
+      let walls = 0, n2 = 0, open = 0, held = 0, firstR = '';
+      for (let u = 1.0, i = 1; u <= len - 1.0; u += 0.8) {
+        while (runs[i] < u) i++;
+        const t = (u - runs[i - 1]) / Math.max(runs[i] - runs[i - 1], 1e-6), a = path[i - 1], b = path[i];
+        const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t;
+        const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l;      // (her right)
+        const inGap = gaps.some(([g0, g1]) => u > g0 + 0.6 && u < g1 - 0.6), nearGap = gaps.some(([g0, g1]) => u > g0 - 1.2 && u < g1 + 1.2);
+        for (const sg of sides) {
+          const off = w.wide / 2 - th / 2, px = x + sg * rx * off, pz = z + sg * rz * off, f = level.footing(px, pz, y + 0.3);
+          if (inGap) { open++; if (f !== 'wall') held++; continue; }
+          if (nearGap) continue;
+          n2++; if (f === 'wall') walls++; else if (!firstR) firstR = `${f} at ${px.toFixed(1)}, ${y.toFixed(1)}, ${pz.toFixed(1)}`;
+        }
+      }
+      check(`${name}: way ${n + 1}'s rails (${R.side || 'both'})`, walls === n2 && n2 > 0 && held === open,
+        `a wall to her at ${walls} of ${n2} spots along them${gaps.length ? `; their gaps open at ${held} of ${open} spots` : ''}${firstR ? '; not: ' + firstR : ''}`);
+    }
   });
   (D.stone || []).forEach((piece, n) => {
     const [kind, d] = Object.entries(piece)[0];
