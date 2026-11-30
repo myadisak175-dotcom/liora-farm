@@ -371,6 +371,19 @@
 #                                         throw on the stone is a lamp of the room's own (its colour, "orb": false). Lay them
 #                                         on laid stone's flat faces (a buttress, a facade); a way passing over one hides it
 #                                         where its stone is. Left out: none
+#   "atoms": [ { "at": [x, y, z], "r": 2.6, "ring": 8.4, "rings": 3, "tilt": 62, "colour": [r, g, b], "spin": 1, "seed": n,
+#                "power": 1 } ]
+#                                         AN ORB OF MAGIC POWER HANGING IN THE AIR, ITS CIRCLES TURNING ROUND IT CROSSED LIKE
+#                                         AN ATOM'S (since 30 Nov 2026, the stair of the moon, in place of its great moon; the
+#                                         user: "ลูกบอลเวทมนตร์พลังงาน ที่มีวงเวทหมุนไขว้เหมือนนิวเคลียร์อะตอม"): the orb "r" m
+#                                         round at "at", white-hot at its heart; "rings" magic circles round it, "ring" m to
+#                                         their outer edge, each a band of runes between lines on a plane of its own leaning
+#                                         "tilt" degrees from level, the planes turned evenly round the upright so that they
+#                                         cross, each turning in its plane, the whole slowly turning ("spin": turns a minute
+#                                         of a spark round its circle). Handed on as they are to NAME.json's "atoms"
+#                                         (cave-atom.js draws them); the light it throws on the stone is a lamp of the room's
+#                                         own at its middle ("orb": false). Hang it in the air, clear of the rock by more than
+#                                         "ring". Left out: none
 #   "overgrown": { "amount": 1, "hang": 2.4, "colour": [r, g, b] }
 #                                         MOSS ON LAID STONE (since 29 Nov 2026, the guardians' gate: old stone gone green):
 #                                         on the tops of walls, blocks and a statue's shoulders, hanging down their faces
@@ -3159,6 +3172,20 @@ if D.get('runes'):
     log(f"runes: {len(RUNES)} band{'s' if len(RUNES) != 1 else ''}, {sum(float(g['high']) for g in RUNES):.0f} m of them")
 
 
+# ORBS OF MAGIC POWER (a room with "atoms"): handed on as they are; cave-atom.js draws them (their light on the stone: a
+# lamp of the room's own at each one's middle)
+ATOMS = None
+if D.get('atoms'):
+    ATOMS = []
+    for g in D['atoms']:
+        if not (isinstance(g.get('at'), list) and len(g['at']) == 3 and float(g.get('r', 0)) > 0):
+            raise SystemExit('an orb of power ("atoms") needs "at": [x, y, z] (its middle, in the air) and "r" (m: the orb\'s own radius)')
+        if float(g.get('ring', 3.2 * float(g['r']))) <= float(g['r']):
+            raise SystemExit('an orb of power\'s "ring" (m: its circles\' radius) must be larger than its "r"')
+        ATOMS.append({k: g[k] for k in ('at', 'r', 'ring', 'rings', 'tilt', 'colour', 'spin', 'seed', 'power') if k in g})
+    log(f"atoms: {len(ATOMS)} orb{'s' if len(ATOMS) != 1 else ''} of power, {sum(int(g.get('rings', 3)) for g in ATOMS)} circles round them")
+
+
 # ---- water dug and ground painted by hand (its strokes handed on as they are: cave-dig.js digs them in every phone)
 DIG = D.get('dig') or []
 def _num(v):
@@ -3226,6 +3253,7 @@ out = {
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
     **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}), **({'glyphs': GLYPHS} if GLYPHS else {}),
     **({'runes': RUNES} if RUNES else {}), **({'dig': DIG} if DIG else {}), **({'blocks': BLOCKS} if BLOCKS else {}),
+    **({'atoms': ATOMS} if ATOMS else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
