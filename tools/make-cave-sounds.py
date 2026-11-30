@@ -1,15 +1,12 @@
 # make-cave-sounds.py  —  what is heard in the caves' kit rooms, made from the user's own ElevenLabs takes
 #
 # Writes assets/audio/ambience/cave-N.mp3, cavewater-N.mp3, torch-N.mp3 and their three layers into
-# assets/audio/ambience.json (every other layer there kept as it is), and her steps on a cave's stone,
-# assets/audio/cave/step-N.mp3. Run from the repository's root:
+# assets/audio/ambience.json (every other layer there kept as it is). Run from the repository's root:
 #
 #   python3 tools/make-cave-sounds.py  SOURCE_DIR
 #
 #   SOURCE_DIR  her takes as she downloaded them (30 Nov 2026; ElevenLabs' sound effects, v3; README has the words each
 #               was asked for with), named here for what they are. They are not kept in the repository.
-#                 dirt.mp3        one soft footstep on packed dirt (2 s: the step at 0.25 s), her steps since 30 Nov 2026 evening
-#                 step.mp3        one soft footstep on a cave's stone floor (2 s: the step at 0.35 s, then its echo): her steps before
 #                 cavern-1.mp3 .. cavern-3.mp3   a vast cavern's air: a low wind in great chambers, drops echoing far off (30 s each)
 #                 calm.mp3        a calmer cave: a soft steady rush as of water far off, a drop now and then (25 s)
 #                 torch-1.mp3 .. torch-4.mp3     a torch burning, close: its flutter, small crackles (30 s each)
@@ -38,17 +35,10 @@
 #              (TORCH_SOFT). Mono.
 #   Each loop levelled as tools/make-ambience.py levels the air's (LEVEL, PLAIN, CEILING: the same numbers), so a cave's
 #   layers sit with the village's. A loop's end need not meet its start: ambience.js fades each playing into the next.
-#   step-1 .. step-6   her one step, six ways: only the step itself (not what rang on after it: long steps were not
-#              wanted in the boss hall, "เสียงยาว"), each take a little lower or higher and duller or brighter than
-#              the others (STEPS), its start eased in over STEP_ATTACK, 2 dB softer to the ear than her other
-#              footfalls (STEP_LOUD). Which take (STEP_TAKE): first her step on stone; she asked for a soft low thud
-#              ("อยากได้เสียงเดินเบา ทุ้มต่ำ เหมือนเสียงตุบๆๆ") and it was played a quarter slower with its click cut
-#              off; then she had a new take made, a step on packed dirt ("สร้างเสียงใหม่ ... อยากได้แบบเดินบนพื้นดิน"),
-#              and chose it ("เอาอันนี้"): low by itself (its middle ~225 Hz, three quarters under 200), so played
-#              near its own pitch, only its highest grit softened. step-sounds.js plays them where a kit room's
-#              floor is stone or a trodden way (cave-room.html gives them to it: own.stone, own.earth).
-# Nothing here was heard as it was made: only measured. To tune by ear: the numbers below, then run it again and raise
-# MADE in cave-room-air.js (her steps are fetched with ?v=MADE; phones keep the old ones otherwise).
+#   Her steps underground are not made here: they are the game's own step on earth (step-sounds.js), as the user chose
+#   (30 Nov 2026: her takes of a step on stone, as a low thud, then a new take of a step on dirt, were made here for a
+#   while, then "ไม่สวย เอาเสียงเดินบนดินของโลกข้างบนมาใช้แทนดีกว่า"; cave-room.html says so).
+# Nothing here was heard as it was made: only measured. To tune by ear: the numbers below, then run it again.
 
 import sys, os, json, subprocess
 import numpy as np
@@ -58,10 +48,6 @@ LEVEL = -30.0             # dB, A-weighted: every loop's loudness where it is lo
 PLAIN = -20.0             # dB: no loop's plain level where it is loud over this           }
 CEILING = -2.0            # dB: no loop's peak over this                                   }
 STEREO_RATE, MONO_RATE = '96k', '64k'
-STEP_LOUD = -35.0         # dB, A-weighted, a step's loudest 50 ms: 2 dB under her footfalls in the pack as they are to the
-                          # ear (-32 to -34; it was -33 until she asked for it soft: "เบา"). Weighted, not plain: levelled
-                          # plain, as the boss hall's are, so low a step comes out far under them to the ear
-STEP_CEILING = -1.5
 
 SPLIT_LOW, SPLIT_FULL = 450.0, 900.0      # Hz: nothing under the first is touched; from the second up, all of a drop is taken
 SPLIT_OVER = 2.2          # times its pitch's steady level: what stands this far above it is a drop
@@ -79,11 +65,6 @@ WATER_SECS = 21.0
 WATER = [(1.0, 'cavern-1', 2.5), (3.6, 'cavern-3', 2.5)]
 # near a fire: (the torch take, from s, seconds): where its flame holds steady
 TORCH = [('torch-1', 3.0, 13.5), ('torch-3', 1.0, 14.5), ('torch-4', 8.0, 17.0)]
-# her step: which take, where the step begins in it (a few ms before the foot is down), and each of the six: (seconds of
-# the take kept, played at this rate, nothing over this Hz). The take on stone was 'step' from 0.340, as it came at rates
-# 0.92 to 1.06 up to 5.5–8 kHz, then as a thud at 0.69–0.80 up to 620–760 Hz
-STEP_TAKE, STEP_FROM, STEP_FADE, STEP_ATTACK = 'dirt', 0.243, 0.08, 0.003
-STEPS = [(0.200, 1.00, 3000), (0.215, 0.95, 2600), (0.190, 1.05, 3400), (0.205, 0.97, 2800), (0.195, 1.03, 3200), (0.220, 0.92, 2400)]
 
 db = lambda v: 20 * np.log10(max(float(v), 1e-12))
 amp = lambda d: 10 ** (d / 20)
@@ -171,10 +152,10 @@ def main():
         sys.exit('usage: python3 tools/make-cave-sounds.py SOURCE_DIR')
     src = sys.argv[1]
     take = lambda name: os.path.join(src, name + '.mp3')
-    for name in [STEP_TAKE, 'calm'] + sorted({c[0] for c in CAVE} | {w[1] for w in WATER} | {t[0] for t in TORCH}):
+    for name in ['calm'] + sorted({c[0] for c in CAVE} | {w[1] for w in WATER} | {t[0] for t in TORCH}):
         if not os.path.isfile(take(name)): sys.exit('not found: ' + take(name))
-    air_dir, step_dir = os.path.join('assets', 'audio', 'ambience'), os.path.join('assets', 'audio', 'cave')
-    os.makedirs(air_dir, exist_ok=True); os.makedirs(step_dir, exist_ok=True)
+    air_dir = os.path.join('assets', 'audio', 'ambience')
+    os.makedirs(air_dir, exist_ok=True)
     layers, total = {'cave': [], 'cavewater': [], 'torch': []}, 0
     print('%-10s %-12s %6s %8s %7s %6s %6s' % ('layer', 'loop', 'secs', 'gain', 'loud', 'peak', 'kB'))
 
@@ -222,24 +203,7 @@ def main():
         json.dump(meta, f, separators=(',', ':'))
         f.write('\n')
 
-    # ---- her steps
-    print('\n%-10s %6s %6s %8s %7s %6s %5s' % ('step', 'secs', 'rate', 'gain', 'loud', 'peak', 'kB'))
-    n50 = int(0.05 * SR)
-    for i, (secs, rate, lp) in enumerate(STEPS):
-        chain = 'asetrate=%d,aresample=%d,highpass=f=60:poles=2,lowpass=f=%d:poles=2,lowpass=f=%d:poles=2' % (round(SR * rate), SR, lp, lp)
-        y = read(take(STEP_TAKE), STEP_FROM, secs, chain).mean(axis=1)
-        fi, fo = int(STEP_ATTACK * SR), min(len(y) // 2, int(STEP_FADE * SR))
-        y[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2; y[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2
-        w = a_weighted(np.concatenate([np.zeros(SR // 4), y, np.zeros(SR // 4)]))      # (room either side: the weighting is done round a loop)
-        c = np.concatenate(([0.0], np.cumsum(w * w)))
-        loud = np.sqrt(np.max((c[n50:] - c[:-n50]) / n50))
-        g = min(amp(STEP_LOUD) / loud, amp(STEP_CEILING) / np.abs(y).max())
-        mp3 = os.path.join(step_dir, 'step-%d.mp3' % (i + 1))
-        write(mp3, (y * g)[:, None])
-        back = read(mp3, ch=1).mean(axis=1)
-        size = os.path.getsize(mp3); total += size
-        print('%-10s %6.3f %6.2f %+7.1fdB %6.1fdB %5.1fdB %5.1f' % ('step-%d' % (i + 1), len(y) / SR, rate, db(g), db(loud * g), db(np.abs(back).max()), size / 1000))
-    print('\n%.2f MB in all (a layer is fetched only when it is first heard; her steps as the page comes up)' % (total / 1e6))
+    print('\n%.2f MB in all (a layer is fetched only when it is first heard)' % (total / 1e6))
 
 
 if __name__ == '__main__':
