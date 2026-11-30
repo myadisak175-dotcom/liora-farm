@@ -1435,6 +1435,24 @@ The user sent her own model of the hooded guardian (an `.fbx`: a tall figure rob
 - **Checked**: `node tools/check-cave-level.mjs` passes (each guardian a wall at 36 of 36 spots on its foot). Headless with the game's player, walking and jumping at each from the stair's top and from the plinth's front: stopped at the robe, on the plinth. Pictures before and after from the same views (the bridge, the fires, under each guardian, at its hood face on, from its side, from the stair). No errors.
 - **Not yet**: her eyes on it in the game; a real phone. The temple's court still has the kit's own two guardians (10.4 m, by its great front).
 
+## The caves' kit: her guardians in the throne hall of fire and the crypt too, with no moss (`tools/cave-rooms/throne.json`, `crypt.json`; since 30 Nov 2026; trial rooms: nothing of the game is touched)
+
+The user, the night her guardian went into the gate: "มัน ต้อง อยู่ ใน โถง ไฟด้วย ใช่ไหม แต่แค่ ไม่มี ตะไคร่ขึ้น". Asked which rooms of the fire zone, she chose both.
+
+- **The throne hall** (`throne.json`, baked again): its two hooded guardians in the lava, either side of the bridge (the kit's `statue`, seeds 11 and 12) → `figure` `guardian`, 17 m, on the same plinths, facing the way in, `"hollows": 0.6`. Their foot reaches 3.7 by 2.9 m from their middles; the plinths are 4.4 m round.
+- **The crypt** (`crypt.json`, baked again): its four hooded guardians round the sarcophagus (seeds 21 to 24) → `figure` `guardian`, 13 m, on the same plinths, facing the circle, `"hollows": 0.6`. Turned 45°, their foot reaches 2.8 m along x and z; the plinths are 3.6 m round.
+  - **The red beams start at her guardian's clasped hands**: the glyph's `beams`, 8.19 m over the plinth and 1.69 m before its middle (the point (0, 0.63, 0.13) in the figure's own frame, marked on her model first).
+  - The kit statue's beams started 5.06 m up and 2.09 m out. Now they come down a little to the ember and the orb of fire, which stay where they were.
+  - The four red lamps that light the guardians' fronts stay as they were.
+- **No moss**: neither room is `overgrown`. Her guardian wears each room's own carved stone (the fire zone's look) and its own dark (`"hollows"`): the hood dark, the folds deep.
+- **Lighter**: the throne hall 643 134 → 632 728 triangles, its file 18.42 → 18.80 MB. The crypt 670 299 → 640 004 triangles, its file 22.47 → 23.01 MB.
+- **Frames**, every pass counted, the heaviest of 3 after 4, both phone ways, at every place of the throne hall, the crypt, the walk and the court: **the same draws everywhere**.
+  - −0.010 M triangles wherever the throne hall is drawn; −0.030 M wherever the crypt is drawn; −0.041 M at the walk's door, which sees both: 60 draws, 2.764 → 2.723 M on its side, the heaviest of these rooms.
+  - The throne hall's way in: 53 draws, 2.363 → 2.352 M. The crypt's lookouts on its side: 53 draws, 2.120 → 2.089 M. The court's บนซุ้มโค้ง on its side: 320 draws, 2.421 → 2.411 M.
+- **Checked**: `node tools/check-cave-level.mjs` passes (each of the six a wall at 36 of 36 spots on its foot). Headless with the game's player in the crypt, walking and jumping at two guardians from the circle: she goes up onto the plinth and stops at the robe. Pictures before and after: the throne hall from the balcony, from the bridge and at a hood; the crypt from the bridge, across the circle at a far guardian, close under one, and from the circle's south with the beams. No errors.
+- **#218** (`cave-atom-gimbal`, a draft in another session) changes the crypt's orb (its `"tilt"`, other lines of `crypt.json`): whichever lands second keeps both and bakes `crypt` again.
+- **Not yet**: her eyes on it in the game; a real phone. The temple's court's two kit guardians (10.4 m) are still the kit's own (offered).
+
 ## Floating islands in the hill village's sky (`sky-islands.js`; a trial behind `?islands=1` at first, in the game for good since 28 Nov 2026, `?islands=0`: none)
 
 The user sent a picture of anime floating islands (a big one with a village and a lake on it, smaller ones round it, cliffs of tan and blue-grey rock tapering down under them, little rocks adrift) and asked whether a heightmap is needed ("ต้อง heightmap ไหม"); of putting a few in the sky where the village sees them first: "อยากค่ะ". No heightmap: they are only to be seen, never walked on. Without `?islands=1` nothing of them is loaded; only on the hill village.
