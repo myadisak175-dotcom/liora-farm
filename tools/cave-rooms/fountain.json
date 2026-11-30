@@ -15,6 +15,7 @@
  "air_cell": 2.0,
  "land": "flat",
  "ground": "bare",
+ "blocks": "moon",
  "water": "glow",
  "grass": "none",
  "haze": {

@@ -1,7 +1,7 @@
 /* ==========================================================================
    cave-ground.js  —  the ground of a room of the caves' kit: its rock, its laid stone, and what lies on its floors
 
-     const ground = await createCaveGround({ floor, scale, sprite, look, haze, overgrown })
+     const ground = await createCaveGround({ floor, scale, sprite, look, haze, overgrown, blocks })
        floor    the room's floor map (cave-level.js' header: spans; fl in cm) with what lies on it: `kinds` (the kinds of
                 ground this room has, as tools/make-cave-room.py baked them from its GROUNDS: name, picture, tile, tint,
                 grey, ragged, grows, mean, at), `paint` and, with more than three kinds, `paint2` (how much of each kind
@@ -16,6 +16,8 @@
                 that room's "look" with it; since 30 Nov 2026, the blue moon fountain hall off the green temple's court),
                 this room's rock, floor, laid stone, rim and fog are eased into that room's over EASE m before the mouth's
                 plane, half and half on it: each room drawn so, the two meet with nothing to tell where
+       blocks   the room's json "blocks" (left out: none): the set of blocks its laid stone is made of (tools/make-cave-blocks.py:
+                moon, fire, ruin, rubble; assets/ground/cave-blocks.json). None: the boss hall's picture, as before
      new THREE.Mesh(geometry, ground.material)
        geometry: position, normal, aLight (rgb: the light baked on it; a: a step's or a carved thing's own tone, 0.5 none;
                  on other laid stone of an overgrown room: how much moss, from 0.5, none, to 1),
@@ -34,8 +36,8 @@
                     the room has), their edges ragged by the stone under them, melting into one another where they meet
                     (READ.layers: the damp stone shows only where little is painted); read smooth from pictures of the
                     paint, not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
-     laid stone     where the bake says built: blocks on its faces (the boss hall's picture, for its joints and patches
-                    only: the stone's colour is the look's `built`); underfoot the ways' plain ground (WALK: the ground kind
+     laid stone     where the bake says built: blocks on its faces (the room's set, below; or the boss hall's picture, for
+                    its joints and patches only: the stone's colour is the look's `built`); underfoot the ways' plain ground (WALK: the ground kind
                     paving's own picture, in its own colour, as light as `built`); slabs where it faces straight down
                     (the boss hall's other picture: an arch's crown, a lintel's underside); its edge against the
                     rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge), but
@@ -51,6 +53,18 @@
                     rock seen through it
    The water is cave-water.js', the grass cave-grass.js', a fall's spray cave-mist.js'; the things in a room are other
    files' (to come).
+
+   A SET OF BLOCKS (since 30 Nov 2026; the user, of the one picture on every kit room's laid stone, which came round every
+   3.3 m and showed a great wall as a grid of the very same blocks: "ดู ซ้ำ กัน ไหม"; she chose sets of their own for the
+   zones, and the repeat broken). A room's description says which ("blocks": tools/make-cave-room.py hands it on), and the
+   set is a picture and a map (tools/make-cave-blocks.py, which says how each is painted): the picture is laid on the
+   faces from the two sides as the old one is, its light only; the map says which block a spot is in and which repeat of
+   the picture that block's own copy lies in (one that runs over the picture's edge is one block, not two), so every
+   block of every repeat takes a tone of its own (blockTone: its number and its repeat, hashed; "vary"). A great wall
+   shows the same shapes, never the same blocks light and dark again. Over that, soft dark patches metres across and
+   upright streaks down the wall ("stain", "streak"), read from the rock's own painted picture, blurred, over tens of
+   metres: they never come round with the blocks. The set's "value" sets how light its stone is against the look's
+   `built`. Its numbers are in assets/ground/cave-blocks.json (the tool writes them). A room that says none: as before.
 
    A KIND OF GROUND is not written here: the shader is made for the kinds the room's bake lists, so a new kind is a line
    in the tool's GROUNDS and a picture in assets/ground/ (a room may have seven at once: three in `paint`'s r, g, b, four
@@ -96,6 +110,19 @@ const loadTex = (url) => new Promise((res) => {
     t.anisotropy = 4; t.needsUpdate = true; res(t);
   }, undefined, () => res(null));
 });
+// a set's map (which block a spot is in): read as it is, never blended (a blend of two blocks' numbers is a third's)
+const loadMap = (url) => new Promise((res) => {
+  new THREE.TextureLoader().load(url, (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace;
+    t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; res(t);
+  }, undefined, () => res(null));
+});
+// the sets of blocks (tools/make-cave-blocks.py writes them): fetched once for every room
+const SETS = new Map();
+const blockSets = (ground) => {
+  if (!SETS.has(ground)) SETS.set(ground, fetch(ground + 'cave-blocks.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+  return SETS.get(ground);
+};
 const hex3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
 export const num = (v) => { const s = String(+(+v).toFixed(5)); return /[.e]/.test(s) ? s : s + '.0'; };      // a figure as a shader reads one
 
@@ -237,7 +264,7 @@ void main() {
 
 // the fragment shader for a room's kinds of ground: each laid over the ones before it, where its byte of the paint says
 // (READ.layers: melting into one another at a seam)
-const fragmentFor = (kinds, haze, grown, mouths = 0) => {
+const fragmentFor = (kinds, haze, grown, mouths = 0, set = false) => {
   const ease = Array.from({ length: mouths }, (_, i) => `
   {                                                // a mouth to a room that looks otherwise: this room's look eased into that one's, half and half on its plane
     float mIn = max(uM${i}A.z * (uM${i}A.y - mix(vW.z, vW.x, uM${i}A.x)), 0.0);
@@ -250,7 +277,19 @@ const fragmentFor = (kinds, haze, grown, mouths = 0) => {
 uniform sampler2D uBlocks, uSlabs, uWalk;${mouths ? `
 ${Array.from({ length: mouths }, (_, i) => `uniform vec4 uM${i}A, uM${i}B; uniform vec3 uM${i}Rock, uM${i}Floor, uM${i}Built, uM${i}Fog, uM${i}Rim; uniform float uM${i}FogD;`).join('\n')}` : ''}${grown ? `
 uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
-uniform vec3 uGrowTint;` : ''}
+uniform vec3 uGrowTint;` : ''}${set ? `
+uniform sampler2D uBlockMap;                // a set of blocks: which block a spot is in (r), its copy's repeat from here (g, b)
+uniform vec4 uBlockSet;                     // x: 1 / its size (m); y: its light against the room's (its value over its picture's mean); z: how far a block's tone strays
+uniform vec2 uBlockStain;                   // x: soft dark patches metres across; y: upright streaks down a wall
+float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+// every block of every repeat a tone of its own: by its number and the repeat its own copy lies in
+float blockTone(vec2 q) {
+  vec3 m = texture2D(uBlockMap, q).rgb * 255.0;
+  if (m.r < 0.5) return 1.0;                                   // (a joint)
+  vec2 home = floor(q) + floor(m.gb / 100.0 + 0.5) - 1.0;
+  vec3 k = vec3(m.r, home);
+  return 1.0 + uBlockSet.z * (hash13(k) + hash13(k + 17.31) - 1.0);       // (two dice: most blocks near the middle, a few far)
+}` : ''}
 uniform sampler2D uFloorH;                  // the sheets side by side: their floors' heights (m)
 ${READ.pars(kinds)}
 uniform vec3 uBuiltTile;                    // repeats a metre of the blocks, of the slabs, of the worn rock underfoot
@@ -324,7 +363,14 @@ void main() {
       laid = kBuilt * (0.15 + 0.46 * worn + 0.37 * fine) * vTone * (1.0 - 0.2 * down);
       grow = vI.b;
     } else {
-      float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;
+${set ? `      // the room's set of blocks: each block its own tone; soft stains metres across and streaks down the wall over them,
+      // read from the rock's painted picture blurred (its small copies) over tens of metres: they never come round with it
+      vec2 qa = ua * uBlockSet.x, qb = ub * uBlockSet.x;
+      float blocks = (dot(texture2D(uBlocks, qa).rgb, LUM) * blockTone(qa) * pw.x + dot(texture2D(uBlocks, qb).rgb, LUM) * blockTone(qb) * pw.y) * uBlockSet.y;
+      float blot = texture2D(uCliff, ua * 0.043 + 0.31, 3.0).g * pw.x + texture2D(uCliff, ub * 0.043 + 0.71, 3.0).g * pw.y;      // ('patch' is a word GLSL keeps)
+      float streak = texture2D(uCliff, vec2(ua.x * 0.33, ua.y * 0.021) + 0.13, 1.5).b * pw.x + texture2D(uCliff, vec2(ub.x * 0.33, ub.y * 0.021) + 0.57, 1.5).b * pw.y;
+      blocks *= 1.0 - uBlockStain.x * (1.0 - smoothstep(0.5, 0.63, blot)) - uBlockStain.y * smoothstep(0.53, 0.66, streak);` : `
+      float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;`}
       float slabs = dot(texture2D(uSlabs, vW.xz * uBuiltTile.y).rgb, LUM) / 0.187;
       vec3 walk = texture2D(uWalk, vW.xz * uBuiltTile.z).rgb / ${num(WALK.norm)};
       // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
@@ -356,14 +402,18 @@ void main() {
 }`;
 };
 
-export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null, overgrown = null, mouths = null } = {}) {
+export async function createCaveGround({ ground = './assets/ground/', floor, scale = 4, sprite = null, look = null, haze = null, overgrown = null, mouths = null, blocks: setName = null } = {}) {
   look = { ...GROUND_LOOK, ...(look || {}) };
   const other = (mouths || []).filter((m) => m.open && m.look);       // (the mouths to rooms that look otherwise)
   const kinds = floor.kinds || [];
+  // the room's set of blocks (none: the boss hall's picture, as before)
+  const set = setName ? (await blockSets(ground))[setName] || null : null;
+  if (setName && !set) console.warn(`cave-ground: no set of blocks called "${setName}" in ${ground}cave-blocks.json: the old blocks instead`);
+  const blockMap = set ? await loadMap(ground + set.map) : null;
   // every picture once, though two kinds (or a kind and the laid stone) may share one
   const pictures = new Map();
   const picture = (file) => { if (!pictures.has(file)) pictures.set(file, loadTex(ground + file)); return pictures.get(file); };
-  const [cliff, blocks, slabs, walk, ...kindTex] = await Promise.all(['cliff-paint.webp', 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', WALK.picture, ...kinds.map((k) => k.picture)].map(picture));
+  const [cliff, blocks, slabs, walk, ...kindTex] = await Promise.all(['cliff-paint.webp', set ? set.picture : 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', WALK.picture, ...kinds.map((k) => k.picture)].map(picture));
   const moss = overgrown ? await picture('cave-rockmoss-paint.webp') : null;      // (an overgrown room: the moss on its laid stone)
   const { nx, nz, x0, z0, cell } = floor;
   const { H, P, P2, W, K, sheetOf } = sheetsOf(floor);
@@ -395,6 +445,11 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
     ...(haze ? haze.uniforms : {}),                      // (the mist's own: shared, moved by haze.update)
     ...(moss ? { uMoss: { value: moss }, uGrowTint: { value: v3(overgrown.colour || look.moss || [0.8, 1, 0.8]) } } : {}),
+    ...(set && blockMap ? {
+      uBlockMap: { value: blockMap },
+      uBlockSet: { value: new THREE.Vector4(1 / set.size, (set.value ?? 1) / set.norm, set.vary ?? 0.15, 0) },
+      uBlockStain: { value: new THREE.Vector2(set.stain ?? 0.15, set.streak ?? 0) },
+    } : {}),
   };
   // a mouth to a room that looks otherwise: where it is (across which axis, its plane, which side is this room's, how far
   // in its look is eased: EASE m), how wide and high round it, and that room's look
@@ -405,11 +460,11 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     uniforms['uM' + i + 'Rock'] = { value: v3(o.rock) }; uniforms['uM' + i + 'Floor'] = { value: v3(o.floor) }; uniforms['uM' + i + 'Built'] = { value: v3(o.built) };
     uniforms['uM' + i + 'Fog'] = { value: hex3(o.fog) }; uniforms['uM' + i + 'Rim'] = { value: hex3(o.rim) }; uniforms['uM' + i + 'FogD'] = { value: o.fogDensity };
   });
-  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss, other.length), uniforms, defines: { SHEETS: K } });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss, other.length, !!(set && blockMap)), uniforms, defines: { SHEETS: K } });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   return {
     material, uniforms, fogColor: fogCol, sheets: K, kinds: kinds.map((k) => k.name),
     reads: { kinds, uniforms: read, pars: READ.pars(kinds), defines: { SHEETS: K }, sheetOf },
-    dispose() { material.dispose(); for (const t of made) t.dispose(); for (const p of pictures.values()) p.then((t) => t && t.dispose()); },
+    dispose() { material.dispose(); for (const t of made) t.dispose(); if (blockMap) blockMap.dispose(); for (const p of pictures.values()) p.then((t) => t && t.dispose()); },
   };
 }

@@ -19,6 +19,7 @@
  "air_cell": 2.0,
  "land": "meadow",
  "ground": "meadow",
+ "blocks": "ruin",
  "water": "brook",
  "grass": {
   "kind": "green",
