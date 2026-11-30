@@ -1,6 +1,6 @@
 {
  "title": "ทางนักรบยักษ์",
- "about": "ANCIENT RUINS, below the throne hall of fire: THE WALK OF THE GIANT WARRIORS, the way down to the crypt amid the falls of fire (the user, 30 Nov 2026, of the throne hall: \"ต่อยอดได้นะ อาจจะเพิ่มทางลงมาข้างล่าง แล้วไปจบที่สุสานกลางน้ำตกเพลิง คงอลังการน่าดู\", with two reference pictures; asked, she chose the way down from behind the throne, through a door under the seal; a long walk down between giant statues over a chasm of lava, arches receding; new statues, warriors in armour with shields and axes; \"อย่าลืมทำให้มันอลังการงานสร้างไปเลยนะ\", and of a first, squat warrior: \"ดูเตี้ยไป ไม่อลังการ\"). From the throne hall's mouth a passage to a door in the south wall, onto THE WARRIORS' BALCONY, wide, braziers at its corners; from there THE CAUSEWAY goes down the length of a nave 53 m wide and 120 m long over a chasm of lava (its bed 27.4 m under the door), in flights of steps (deep stone beams flying over the lava) and four landings, each on a great arch over the lava; at every landing A PAIR OF GIANT WARRIOR KINGS (28 m high, horned helms, great beards, their great axes planted head down before them, their shields on their backs; her own warrior king since 1 Dec 2026: the figure `warrior-king`, her model, tools/cave-rooms/figures/warrior-king.fbx, made by tools/make-cave-figure.mjs at 15 000 triangles of her 50 000 (its surface moved 0.16 % of its height at most), 28 m to its top, carved stone, no moss, its hollows dark (\"hollows\": 0.6), seen by its own faces alone (\"own\": true, 1 Dec 2026: the floor runs on whole under its foot; cut away to its filled shape, it showed holes beside its boots and under its cloak, black teeth: \"ช่วยแก้งาน ตรง พื้น ที่ โมเดลใหม่ เหยียบได้ ไหม เห็น เป็น หลายจุดมากพื้นมันทะลุ\"), stood 0.4 m further toward the way in than the kit's were so its cloak's hem stays on its pier (its foot reaches 5.2 m behind its middle, the pier 5.0 m behind the kit's): \"เอา นี่ไป วางโถงผู้พิทักษ์ก่อน ลงไป สุสานค่ะ\", \"ปรัยtextureด้วย นะคะ\", \"อย่าลืมลด ขนาดไฟล์นะ\"; until then the kit's `warrior`, seeds 1 to 8) stands on piers rising out of the lava either side of the way (walls to her, \"wall\": true, since 1 Dec 2026: she is never on them, and her warrior's foot is open beside its boots under its cloak, where the kit's was solid), facing the way in, braziers before their feet, and behind each a FALL OF LAVA pours 48 m down the cave's wall out of a cleft, off a shelf of layered rock (each warrior seen against fire); between the pairs FOUR COLOSSAL POINTED ARCHES across the nave, 40 m wide, rising out of the lava to the vault, a fire in a niche in each of their piers; at the far end THE CRYPT'S WALL: its door in a great pointed frame, the seal of the crypt high over it (a round window, its tracery lit red from behind), the lava pouring from two spouts 46 m down into the chasm either side. Every edge over the lava is a wall to her (parapets: \"wall\": true). Embers rise off the lava, smoke where the falls land. Its look is the throne hall's and the crypt's (one look: the mouths between them show no seam): change it in all three or none. The nave's air is drawn by hand (walk-plan.png, walk-vault.png: a rectangle under a round vault 42 m high), its walls the cave's own rock. Laid stone lies on half-lattice planes (x and z: multiples of 0.4; y: 0.2 past them): keep it so. The json was written by a script the first time: edit it by hand now.",
+ "about": "ANCIENT RUINS, below the throne hall of fire: THE WALK OF THE GIANT WARRIORS, the way down to the crypt amid the falls of fire (the user, 30 Nov 2026, of the throne hall: \"ต่อยอดได้นะ อาจจะเพิ่มทางลงมาข้างล่าง แล้วไปจบที่สุสานกลางน้ำตกเพลิง คงอลังการน่าดู\", with two reference pictures; asked, she chose the way down from behind the throne, through a door under the seal; a long walk down between giant statues over a chasm of lava, arches receding; new statues, warriors in armour with shields and axes; \"อย่าลืมทำให้มันอลังการงานสร้างไปเลยนะ\", and of a first, squat warrior: \"ดูเตี้ยไป ไม่อลังการ\"). From the throne hall's mouth a passage to a door in the south wall, onto THE WARRIORS' BALCONY, wide, braziers at its corners; from there THE CAUSEWAY goes down the length of a nave 53 m wide and 120 m long over a chasm of lava (its bed 27.4 m under the door), in flights of steps (deep stone beams flying over the lava) and four landings, each on a great arch over the lava; at every landing A PAIR OF GIANT WARRIOR KINGS (28 m high, horned helms, great beards, their great axes planted head down before them, their shields on their backs; her own warrior king since 1 Dec 2026: the figure `warrior-king`, her model, tools/cave-rooms/figures/warrior-king.fbx, made by tools/make-cave-figure.mjs at 15 000 triangles of her 50 000 (its surface moved 0.16 % of its height at most), 28 m to its top, carved stone, no moss, its hollows dark (\"hollows\": 0.6), seen by its own faces alone (since 1 Dec 2026, the room's mesh run on whole under its foot: cut away to its filled shape, it showed holes beside its boots and under its cloak, black teeth: \"ช่วยแก้งาน ตรง พื้น ที่ โมเดลใหม่ เหยียบได้ ไหม เห็น เป็น หลายจุดมากพื้นมันทะลุ\"; first by its word \"own\", then for every fine piece of the kit), stood 0.4 m further toward the way in than the kit's were so its cloak's hem stays on its pier (its foot reaches 5.2 m behind its middle, the pier 5.0 m behind the kit's): \"เอา นี่ไป วางโถงผู้พิทักษ์ก่อน ลงไป สุสานค่ะ\", \"ปรัยtextureด้วย นะคะ\", \"อย่าลืมลด ขนาดไฟล์นะ\"; until then the kit's `warrior`, seeds 1 to 8) stands on piers rising out of the lava either side of the way (walls to her, \"wall\": true, since 1 Dec 2026: she is never on them, and her warrior's foot is open beside its boots under its cloak, where the kit's was solid), facing the way in, braziers before their feet, and behind each a FALL OF LAVA pours 48 m down the cave's wall out of a cleft, off a shelf of layered rock (each warrior seen against fire); between the pairs FOUR COLOSSAL POINTED ARCHES across the nave, 40 m wide, rising out of the lava to the vault, a fire in a niche in each of their piers; at the far end THE CRYPT'S WALL: its door in a great pointed frame, the seal of the crypt high over it (a round window, its tracery lit red from behind), the lava pouring from two spouts 46 m down into the chasm either side. Every edge over the lava is a wall to her (parapets: \"wall\": true). Embers rise off the lava, smoke where the falls land. Its look is the throne hall's and the crypt's (one look: the mouths between them show no seam): change it in all three or none. The nave's air is drawn by hand (walk-plan.png, walk-vault.png: a rectangle under a round vault 42 m high), its walls the cave's own rock. Laid stone lies on half-lattice planes (x and z: multiples of 0.4; y: 0.2 past them): keep it so. The json was written by a script the first time: edit it by hand now.",
  "cell": 0.4,
  "bounds": [
   300.2,
@@ -3210,7 +3210,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3267,7 +3266,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3324,7 +3322,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3381,7 +3378,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3438,7 +3434,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3495,7 +3490,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3552,7 +3546,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },
@@ -3609,7 +3602,6 @@
     "high": 28,
     "turn": 90,
     "hollows": 0.6,
-    "own": true,
     "built": true
    }
   },

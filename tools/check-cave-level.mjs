@@ -21,6 +21,8 @@
 //      is in its description; dug in by the rule, it leaves every place on ground; and in every room of the kit, strokes of
 //      each kind dug by each place: her level read again over the dug columns only (cave-level.js' dug, as the game does it
 //      while she plays) answers as the level made anew from the dug map, spot for spot, her camera too.
+//   7. the kit's rooms whole: their rock has no hole one sees the void through (where the bake cut it round what was laid
+//      there, a round piece, until 1 Dec 2026 every fine piece too, what was laid covers the cut).
 // Run it after changing cave-level.js, and after baking a room (one of the first three: its name is in ROOMS; a room of
 // the kit: add its name to KIT).
 
@@ -815,6 +817,115 @@ for (const name of KIT) {
   }
   check(`${name}: dug by hand, her level read again over the dug columns only answers as made anew`, readAgain && differ === 0 && apart < 1e-9,
     `${ops.length} strokes (${[...new Set(ops.map((o) => o.k))].join(', ')}), ${written.length} columns written, ${F.count} touched; ${spots} spots each asked five things${differ ? `, ${differ} differ${first}` : ', all the same'}; her camera along ${rays} lines, at most ${apart.toExponential(1)} m apart`);
+}
+
+// ---------------------------------------------------------------- 7. the kit's rooms whole: no hole one sees the void through
+// The room's own rock (its mesh's faces with info a = 0: not a step, not carved) is one closed skin between the cave's air
+// (the side its faces face) and the rock. Where the bake cut it (round a round piece; until 1 Dec 2026 round every fine
+// piece too) it has edges with a face on one side only. Just past such an edge, a finger off the missing face's air
+// side: if that is in the cave's air, what was laid there does not cover the cut, and through it one sees into the rock's
+// inside, black (the user, of the floor at her warrior kings' feet: "เห็นเป็นหลายจุดมากพื้นมันทะลุ"). Whether a spot is
+// in the air: rays from it in 14 ways, the first face each meets seen from its front (in the air) or from its back
+// (inside something). An open mouth's plane is open: the next room's rock begins there.
+function meshOf(name) {
+  const L = JSON.parse(readFileSync(join(ROOT, 'assets/caves', name + '.json'), 'utf8'));
+  const buf = readFileSync(join(ROOT, 'assets/caves', name + '.bin'));
+  const bin = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), M = L.bin.mesh;
+  return { L, pos: new Float32Array(bin, M.pos, M.vertices * 3), idx: new Uint32Array(bin, M.idx, M.indices), info: new Uint8Array(bin, M.info, M.vertices * 4) };
+}
+function faceGrid(pos, idx, cs = 1.0) {
+  // the faces in cells of cs m, for rays
+  const m = idx.length / 3, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (let v = 0; v < pos.length / 3; v++) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], pos[v * 3 + a] - 0.01); hi[a] = Math.max(hi[a], pos[v * 3 + a] + 0.01); }
+  const n = [0, 1, 2].map((a) => Math.max(1, Math.ceil((hi[a] - lo[a]) / cs))), at = (a, x) => Math.min(n[a] - 1, Math.max(0, Math.floor((x - lo[a]) / cs)));
+  const box = new Int32Array(m * 6), start = new Int32Array(n[0] * n[1] * n[2] + 1);
+  const each = (t, f) => { for (let i = box[t * 6]; i <= box[t * 6 + 3]; i++) for (let j = box[t * 6 + 1]; j <= box[t * 6 + 4]; j++) for (let k = box[t * 6 + 2]; k <= box[t * 6 + 5]; k++) f((i * n[1] + j) * n[2] + k); };
+  for (let t = 0; t < m; t++) {
+    for (let a = 0; a < 3; a++) {
+      const p0 = pos[idx[t * 3] * 3 + a], p1 = pos[idx[t * 3 + 1] * 3 + a], p2 = pos[idx[t * 3 + 2] * 3 + a];
+      box[t * 6 + a] = at(a, Math.min(p0, p1, p2)); box[t * 6 + 3 + a] = at(a, Math.max(p0, p1, p2));
+    }
+    each(t, (c) => start[c + 1]++);
+  }
+  for (let c = 1; c < start.length; c++) start[c] += start[c - 1];
+  const list = new Int32Array(start[start.length - 1]), fill = start.slice(0, -1);
+  for (let t = 0; t < m; t++) each(t, (c) => { list[fill[c]++] = t; });
+  const nrm = new Float32Array(m * 3);
+  for (let t = 0; t < m; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    nrm[t * 3] = uy * vz - uz * vy; nrm[t * 3 + 1] = uz * vx - ux * vz; nrm[t * 3 + 2] = ux * vy - uy * vx;
+  }
+  return { pos, idx, lo, n, cs, start, list, nrm, mark: new Int32Array(m).fill(-1), ray: 0 };
+}
+function firstFace(G, o, d, tmax) {
+  // the first face a ray from o along d meets within tmax: seen from its front (true), its back (false), none (null)
+  const { pos, idx, lo, n, cs, start, list, nrm, mark } = G, id = ++G.ray, p = [0, 1, 2].map((a) => (o[a] - lo[a]) / cs);
+  if (p.some((x, a) => x < 0 || x >= n[a])) return null;
+  const ijk = p.map(Math.floor), tD = d.map((x) => (Math.abs(x) < 1e-12 ? 1e30 : cs / Math.abs(x)));
+  const tM = p.map((x, a) => (Math.abs(d[a]) < 1e-12 ? 1e30 : ((d[a] > 0 ? ijk[a] + 1 - x : x - ijk[a]) * cs) / Math.abs(d[a])));
+  let best = tmax, bt = -1;
+  for (;;) {
+    const c = (ijk[0] * n[1] + ijk[1]) * n[2] + ijk[2];
+    for (let q = start[c]; q < start[c + 1]; q++) {
+      const t = list[q]; if (mark[t] === id) continue; mark[t] = id;
+      const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, cc = idx[t * 3 + 2] * 3;
+      const e1x = pos[b] - pos[a], e1y = pos[b + 1] - pos[a + 1], e1z = pos[b + 2] - pos[a + 2], e2x = pos[cc] - pos[a], e2y = pos[cc + 1] - pos[a + 1], e2z = pos[cc + 2] - pos[a + 2];
+      const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz;
+      if (Math.abs(det) < 1e-12) continue;
+      const sx = o[0] - pos[a], sy = o[1] - pos[a + 1], sz = o[2] - pos[a + 2], u = (sx * px + sy * py + sz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
+      if (v < 0 || u + v > 1) continue;
+      const tt = (e2x * qx + e2y * qy + e2z * qz) / det;
+      if (tt > 1e-4 && tt < best) { best = tt; bt = t; }
+    }
+    const a = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : (tM[1] < tM[2] ? 1 : 2);
+    if ((bt >= 0 && best <= tM[a]) || tM[a] > tmax) break;
+    ijk[a] += d[a] > 0 ? 1 : -1;
+    if (ijk[a] < 0 || ijk[a] >= n[a]) break;
+    tM[a] += tD[a];
+  }
+  return bt < 0 ? null : d[0] * nrm[bt * 3] + d[1] * nrm[bt * 3 + 1] + d[2] * nrm[bt * 3 + 2] < 0;
+}
+const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) WAYS.push([a, b, c].map((x) => x / Math.sqrt(3)));
+const inTheAir = (G, q) => { let air = 0, inside = 0; for (const d of WAYS) { const f = firstFace(G, q, d, 60); if (f === true) air++; else if (f === false) inside++; } return air > inside; };
+for (const name of KIT) {
+  const { L, pos, idx, info } = meshOf(name), m = idx.length / 3;
+  const rock = (t) => info[idx[t * 3] * 4 + 3] === 0 && info[idx[t * 3 + 1] * 4 + 3] === 0 && info[idx[t * 3 + 2] * 4 + 3] === 0;
+  // its rock's edges with a face on one side only (its points one by place: a figure's own normals split its points)
+  const byPlace = new Map(), weld = new Int32Array(pos.length / 3);
+  for (let v = 0; v < weld.length; v++) {
+    const k = `${Math.round(pos[v * 3] * 2000)},${Math.round(pos[v * 3 + 1] * 2000)},${Math.round(pos[v * 3 + 2] * 2000)}`;
+    let w = byPlace.get(k); if (w === undefined) { w = byPlace.size; byPlace.set(k, w); } weld[v] = w;
+  }
+  const N = byPlace.size, keys = [];
+  for (let t = 0; t < m; t++) if (rock(t)) for (let e = 0; e < 3; e++) { const a = weld[idx[t * 3 + e]], b = weld[idx[t * 3 + (e + 1) % 3]]; keys.push(Math.min(a, b) * N + Math.max(a, b)); }
+  const sorted = Float64Array.from(keys).sort(), once = new Set();
+  for (let i = 0; i < sorted.length;) { let j = i; while (j < sorted.length && sorted[j] === sorted[i]) j++; if (j - i === 1) once.add(sorted[i]); i = j; }
+  const G = faceGrid(pos, idx), mouths = (L.mouths || []).filter((o) => o.open);
+  let open = 0, onMouth = 0, holes = 0, metres = 0, first = '';
+  for (let t = 0; t < m; t++) {
+    if (!rock(t)) continue;
+    for (let e = 0; e < 3; e++) {
+      const va = idx[t * 3 + e], vb = idx[t * 3 + (e + 1) % 3], a = weld[va], b = weld[vb];
+      if (!once.has(Math.min(a, b) * N + Math.max(a, b))) continue;
+      open++;
+      const A = [0, 1, 2].map((k) => pos[va * 3 + k]), B = [0, 1, 2].map((k) => pos[vb * 3 + k]), mid = A.map((x, k) => (x + B[k]) / 2);
+      if (mouths.some((o) => Math.abs(mid[o.axis] - o.at[o.axis]) < 2e-3)) { onMouth++; continue; }
+      const c = [0, 1, 2].map((k) => (pos[idx[t * 3] * 3 + k] + pos[idx[t * 3 + 1] * 3 + k] + pos[idx[t * 3 + 2] * 3 + k]) / 3);
+      const nl = Math.hypot(G.nrm[t * 3], G.nrm[t * 3 + 1], G.nrm[t * 3 + 2]) || 1, nn = [0, 1, 2].map((k) => G.nrm[t * 3 + k] / nl);
+      const ed = B.map((x, k) => x - A[k]);
+      let d = [nn[1] * ed[2] - nn[2] * ed[1], nn[2] * ed[0] - nn[0] * ed[2], nn[0] * ed[1] - nn[1] * ed[0]];
+      const dl = Math.hypot(...d) || 1; d = d.map((x) => x / dl);
+      if (d.reduce((s, x, k) => s + x * (c[k] - mid[k]), 0) > 0) d = d.map((x) => -x);           // (away from its one face)
+      const q = mid.map((x, k) => x + 0.02 * d[k] + 0.02 * nn[k]);
+      if (inTheAir(G, q)) { holes++; metres += Math.hypot(...ed); first = first || ` (the first by ${mid.map((x) => x.toFixed(1)).join(', ')})`; }
+    }
+  }
+  check(`${name}: its rock whole, no hole one sees the void through`, holes === 0,
+    `${open} edges of its rock with a face on one side, ${onMouth} on its open mouths${holes ? `, ${holes} open to the air: ${metres.toFixed(1)} m of edge${first}` : ', none open to the air'}`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall as it should be');
