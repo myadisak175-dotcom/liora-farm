@@ -37,7 +37,9 @@
 #
 # To change a set: its line in SETS (how it is painted) and in LOOK (how it is laid on: value, how light it is against the
 # room's own stone colour; vary, how far one block's tone strays from the next; stain, soft dark patches metres across;
-# streak, upright stains run down a wall). Then run this, and look (no room needs baking again for that).
+# streak, upright stains run down a wall; under, how light what faces down is against the faces (an arch's soffit, a
+# bridge's or a balcony's underside: the set seen from below, cave-ground.js); soot, more of the soft dark patches there:
+# smoke and damp gather under stone). Then run this, and look (no room needs baking again for that).
 import json
 import sys
 from pathlib import Path
@@ -74,10 +76,10 @@ SETS = {
                    washes=(34, (160, 420), (50, 140), (0.06, 0.12)), grain=0.05, soft=1.6),
 }
 LOOK = {                       # how cave-ground.js lays each on (see the header)
-    'moon':   {'value': 1.18, 'vary': 0.16, 'stain': 0.10, 'streak': 0.0},
-    'fire':   {'value': 0.6,  'vary': 0.24, 'stain': 0.26, 'streak': 0.14},
-    'ruin':   {'value': 0.92, 'vary': 0.2, 'stain': 0.22, 'streak': 0.16},
-    'rubble': {'value': 0.92, 'vary': 0.22, 'stain': 0.16, 'streak': 0.08},
+    'moon':   {'value': 1.18, 'vary': 0.16, 'stain': 0.10, 'streak': 0.0,  'under': 0.86, 'soot': 0.08},
+    'fire':   {'value': 0.6,  'vary': 0.24, 'stain': 0.26, 'streak': 0.14, 'under': 0.66, 'soot': 0.34},
+    'ruin':   {'value': 0.92, 'vary': 0.2, 'stain': 0.22, 'streak': 0.16, 'under': 0.76, 'soot': 0.26},
+    'rubble': {'value': 0.92, 'vary': 0.22, 'stain': 0.16, 'streak': 0.08, 'under': 0.8, 'soot': 0.18},
 }
 LUM = np.array([0.2126, 0.7152, 0.0722])
 
