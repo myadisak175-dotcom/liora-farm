@@ -371,19 +371,22 @@
 #                                         throw on the stone is a lamp of the room's own (its colour, "orb": false). Lay them
 #                                         on laid stone's flat faces (a buttress, a facade); a way passing over one hides it
 #                                         where its stone is. Left out: none
-#   "atoms": [ { "at": [x, y, z], "r": 2.6, "ring": 8.4, "rings": 3, "tilt": 62, "colour": [r, g, b], "spin": 1, "seed": n,
+#   "atoms": [ { "at": [x, y, z], "r": 2.6, "ring": 8.4, "rings": 3, "turn": 3, "colour": [r, g, b], "spin": 1, "seed": n,
 #                "power": 1 } ]
-#                                         AN ORB OF MAGIC POWER HANGING IN THE AIR, ITS CIRCLES TURNING ROUND IT CROSSED LIKE
-#                                         AN ATOM'S (since 30 Nov 2026, the stair of the moon, in place of its great moon; the
-#                                         user: "ลูกบอลเวทมนตร์พลังงาน ที่มีวงเวทหมุนไขว้เหมือนนิวเคลียร์อะตอม"): the orb "r" m
-#                                         round at "at", white-hot at its heart; "rings" magic circles round it, "ring" m to
-#                                         their outer edge, each a band of runes between lines on a plane of its own leaning
-#                                         "tilt" degrees from level, the planes turned evenly round the upright so that they
-#                                         cross, each turning in its plane, the whole slowly turning ("spin": turns a minute
-#                                         of a spark round its circle). Handed on as they are to NAME.json's "atoms"
+#                                         AN ORB OF MAGIC POWER HANGING IN THE AIR, ITS CIRCLES TURNING ROUND IT ON AXLES LIKE
+#                                         A MACHINE'S (since 30 Nov 2026, the stair of the moon, in place of its great moon;
+#                                         the user: "ลูกบอลเวทมนตร์พลังงาน ที่มีวงเวทหมุนไขว้เหมือนนิวเคลียร์อะตอม", then "หมุนไขว้
+#                                         กันไปมา เหมือนเครื่องจักร"): the orb "r" m round at "at", white-hot at its heart;
+#                                         "rings" magic circles round it (1 to 4), one inside another as a gyroscope's
+#                                         gimbals, the outermost "ring" m to its outer edge turning on the upright, each
+#                                         inside it on an axle across the one round it, faster, the next the other way
+#                                         ("turn": turns a minute of the outermost), crossing as they go; each a band of
+#                                         runes between lines ("spin": turns a minute of its runes round it; a spark runs
+#                                         round twenty times as fast). Handed on as they are to NAME.json's "atoms"
 #                                         (cave-atom.js draws them); the light it throws on the stone is a lamp of the room's
-#                                         own at its middle ("orb": false). Hang it in the air, clear of the rock by more than
-#                                         "ring". Left out: none
+#                                         own at its middle ("orb": false). Hang it in the air, clear of the rock and
+#                                         anything under it by more than "ring" (its outermost circle stands upright: it
+#                                         reaches "ring" straight down). Left out: none
 #   "overgrown": { "amount": 1, "hang": 2.4, "colour": [r, g, b] }
 #                                         MOSS ON LAID STONE (since 29 Nov 2026, the guardians' gate: old stone gone green):
 #                                         on the tops of walls, blocks and a statue's shoulders, hanging down their faces
@@ -3182,7 +3185,7 @@ if D.get('atoms'):
             raise SystemExit('an orb of power ("atoms") needs "at": [x, y, z] (its middle, in the air) and "r" (m: the orb\'s own radius)')
         if float(g.get('ring', 3.2 * float(g['r']))) <= float(g['r']):
             raise SystemExit('an orb of power\'s "ring" (m: its circles\' radius) must be larger than its "r"')
-        ATOMS.append({k: g[k] for k in ('at', 'r', 'ring', 'rings', 'tilt', 'colour', 'spin', 'seed', 'power') if k in g})
+        ATOMS.append({k: g[k] for k in ('at', 'r', 'ring', 'rings', 'turn', 'colour', 'spin', 'seed', 'power') if k in g})
     log(f"atoms: {len(ATOMS)} orb{'s' if len(ATOMS) != 1 else ''} of power, {sum(int(g.get('rings', 3)) for g in ATOMS)} circles round them")
 
 
