@@ -204,7 +204,15 @@
 #                                         floor map, her camera and the shadows know it; to her it is a wall. It brings its
 #                                         own foot: stand it on the floor, not on a block. Its json's "cradle" is the middle
 #                                         of what it holds up (the moon goddess: her crescent's): the bake says where that is
-#                                         in the room, for the lamp of the moon
+#                                         in the room, for the lamp of the moon. "hollows": 0.6 (since 30 Nov 2026, her
+#                                         guardian at the guardians' gate: "ทำ texture แบบเก่าๆ เหมือนกัน มีตะไคร่เกาะ"): ITS
+#                                         OWN DARK, its hood's hollow and its deep creases dark as old stone is there (the
+#                                         room's light never knows them: figure_shade); wholly shut in, it loses that share
+#                                         of its light. Left out: none (the moon goddesses). In an overgrown room it takes the
+#                                         room's moss as laid stone does (its moss looks for its tops a finger's depth inside
+#                                         its faces, FIG_DEEP: its folds are thin). A model that is a skin with air inside it
+#                                         (her guardian, open at its hood's face) is stone all through to her: figure_of
+#                                         fills a hollow its own stone walls in (FIG_WALLED)
 #     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
 #                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
 #                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
@@ -1773,6 +1781,11 @@ FIG_CELL = 1 / 192            # (its distance's grid, in its own frame: 1 high; 
 FIG_PAD = 0.1                 # (how far round its box the grid runs, in its own frame)
 FIG_BAND = 3                  # (within this many of the grid's cells of its faces its distance is the nearest strewn point's)
 FIG_UNDER = 1.0               # (m: how far its foot runs on under its floor, unseen: figure_sd)
+FIG_WALLED = 0.05             # (a hollow walled in inside it is made stone when it is this share of its own stone or more)
+FIG_DEEP = 0.08               # (m: in an overgrown room, how far inside a figure's face its moss looks for where its stone
+                              # ends over it. A wall's is a hand's depth, 0.3 m; a figure's pleats and a cloak's hem are
+                              # thinner than that, so every fold "ended" just over itself and moss ran down the whole
+                              # length of every fold, in stripes: the guardians' gate, her guardian, 30 Nov 2026)
 
 
 def figure_of(name):
@@ -1847,10 +1860,34 @@ def figure_of(name):
     del G
     dist = dist.reshape(shape); far = ~np.isfinite(dist)
     dist[far] = ((FIG_BAND - 0.5) * FIG_CELL + ndi.distance_transform_edt(far, sampling=FIG_CELL))[far]
-    sd = np.where(inside | hollow, -dist, dist).astype(np.float32)
+    # A HOLLOW INSIDE IT, OPEN TO THE AIR AT ONE PLACE (since 30 Nov 2026, her guardian: a closed skin with nothing but air
+    # inside, reached through its hood's face; the bake read it as air, and she walked into its robe): to her, her camera
+    # and the light a statue is stone all through. Air with its stone along all six ways out of it (along x, y and z, both
+    # ways; under it, the floor) is stone, where it is a hollow of FIG_WALLED of its own stone or more (small pockets, as
+    # between the moon goddess's arms, stay as they were); what sees out along any of them stays air (its hood's face, a
+    # fold). Its faces are all kept (a few may be seen). In that stone and near it, how far inside a spot is comes from the
+    # grid (how far to the air) where its nearest face is much nearer than that: the hollow's own wall, inside the stone now
+    solid = inside | hollow
+    walled = (np.arange(shape[1]) >= np.searchsorted(g[1], 0.0))[None, :, None] & ~solid
+    for a in range(3):
+        c = np.cumsum(solid, axis=a, dtype=np.int32)
+        walled &= (np.take(c, [-1], axis=a) - c) > 0                         # (its stone further along)
+        if a != 1:
+            walled &= (c - solid) > 0                                       # (and back along: under it, the floor)
+    lab, nlab = ndi.label(walled)
+    big = np.nonzero(np.bincount(lab.ravel())[1:] >= FIG_WALLED * solid.sum())[0] + 1
+    walled = np.isin(lab, big) if len(big) else np.zeros_like(walled)
+    del lab
+    if walled.any():
+        solid = solid | walled
+        deep = (ndi.distance_transform_edt(solid) - 0.5) * FIG_CELL
+        near = ndi.binary_dilation(walled, iterations=FIG_BAND + 2) & solid
+        dist = np.where(near & (deep > dist + FIG_CELL), deep, dist)
+    sd = np.where(solid, -dist, dist).astype(np.float32)
     FIGURES[name] = {'P': P, 'N': N, 'T': T[seen], 'J': J, 'sd': sd, 'lo': lo.astype(np.float32)}
     log(f'figure {name}: {int(seen.sum())} triangles ({m - int(seen.sum())} of a hollow under its foot left out); its distance on a grid of '
-        f'{" x ".join(str(v) for v in shape)} ({int(((votes == 1) | (votes == 2)).sum())} spots where one line of three disagreed; {int(hollow.sum())} in the hollow)')
+        f'{" x ".join(str(v) for v in shape)} ({int(((votes == 1) | (votes == 2)).sum())} spots where one line of three disagreed; {int(hollow.sum())} in the hollow'
+        f'{f"; {int(walled.sum())} of air walled in inside it made stone" if walled.any() else ""})')
     return FIGURES[name]
 
 
@@ -1894,6 +1931,51 @@ def figure_mesh(s):
     V = (G['P'].astype(np.float64) @ R.T * H + np.array([s['at'][0], s['floor'], s['at'][1]])).astype(np.float32)
     Nn = (G['N'].astype(np.float64) @ R.T).astype(np.float32)
     return V, Nn, G['T'].copy()
+
+
+FIG_RAYS = 24                 # (a figure's hollows: rays from each of its points over the half of the sky its face looks into)
+FIG_RAY = 3.0                 # (m, at 19 m high: how far a ray looks for its own stone)
+FIG_SHUT = 1.6                # (how its light falls off with the share of its rays that meet it: figure_shade)
+
+
+def figure_shade(s, P, Nn):
+    # A FIGURE'S OWN DARK (its "hollows", the header's "figure"; since 30 Nov 2026, her guardian at the guardians' gate:
+    # the hollow of its hood dark, as the kit's hooded statue's is, and old stone dark in its creases): how shut in each
+    # point is by its own shape, which the room's rock never knows (carved at 0.4 m, the figure in it 0.3 m thinner: a
+    # hood, a fold, the gap under an arm are gone there). FIG_RAYS rays from just off its face over the half of the sky the
+    # face looks into (more of them near straight out, as light falls), each followed along its own distance a sphere at
+    # a time, to FIG_RAY m; of the share that meets its stone, raised to FIG_SHUT (a face that sees a little of itself, as
+    # a broad fold of a cloak does, keeps nearly all its light; the shut in, a hood's hollow, a deep crease, lose most of
+    # it), "hollows" is the share of its light it loses (wholly shut in: "hollows" itself). Its own shape only: the floor
+    # and the room's rock are the room's light's. Left out, 0: all of its light (the moon goddesses, as before)
+    k = float(s.get('hollows', 0.0))
+    if k <= 0:
+        return np.ones(len(P), np.float32)
+    sc = float(s.get('high', 24.0)) / 19.0
+    reach, lift, near = FIG_RAY * sc, 0.08 * sc, 0.03 * sc      # (a ray starts `lift` off the face along its normal: a ray
+    i = np.arange(FIG_RAYS) + 0.5                                # skimming its own flat face would meet it at once)
+    r = np.sqrt(i / FIG_RAYS); a = i * math.pi * (3 - math.sqrt(5))                  # (a spiral over the half sky, by the cosine)
+    local = np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - r * r)], 1)
+    n = Nn.astype(np.float64); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    t = np.where(np.abs(n[:, 1:2]) < 0.9, np.cross(n, [0.0, 1.0, 0.0]), np.cross(n, [1.0, 0.0, 0.0]))
+    t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
+    b = np.cross(n, t)
+    O = P.astype(np.float64) + n * lift
+    met = np.zeros(len(P), np.float32)
+    for lx, ly, lz in local:
+        D = t * lx + b * ly + n * lz
+        far = np.zeros(len(P)); hit = np.zeros(len(P), bool); go = np.ones(len(P), bool)
+        for _ in range(24):
+            if not go.any():
+                break
+            q = O[go] + D[go] * far[go, None]
+            d = figure_sd(s, q[:, 0], q[:, 1], q[:, 2])
+            idx = np.nonzero(go)[0]
+            hit[idx[d < near]] = True
+            far[idx] += np.maximum(d, near)
+            go[idx] = (d >= near) & (far[idx] < reach)
+        met += hit
+    return (1.0 - k * (met / FIG_RAYS) ** FIG_SHUT).astype(np.float32)
 
 
 def stone_sd(kind, s, X, Y, Z):
@@ -2362,7 +2444,7 @@ for kind, s in FINE:
     verts = np.concatenate([verts, V]); normals = np.concatenate([normals, Nn])
     step_along = np.concatenate([step_along, np.zeros(len(V), np.float32)]); step_is = np.concatenate([step_is, np.zeros(len(V), np.float32)])
     tone = np.concatenate([tone, np.full(len(V), 0.5, np.float32)]); carved = np.concatenate([carved, np.ones(len(V), np.float32)])
-    shade = np.concatenate([shade, statue_shade(s, V) if kind == 'statue' else warrior_shade(s, V) if kind == 'warrior' else np.ones(len(V), np.float32)])
+    shade = np.concatenate([shade, statue_shade(s, V) if kind == 'statue' else warrior_shade(s, V) if kind == 'warrior' else figure_shade(s, V, Nn) if kind == 'figure' else np.ones(len(V), np.float32)])
     ncarved += len(T)
 
 
@@ -2477,7 +2559,10 @@ if OVERGROWN and LAID:
             near = own & (np.abs(Pg[:, 1] - f) < 0.6)
             worn = np.where(near, np.minimum(worn, np.clip((d - 0.24 * w['wide']) / (0.2 * w['wide']), 0.12, 1)), worn)
     side = np.clip(1 - (np.abs(Ng[:, 1]) - 0.15) / 0.4, 0, 1)
-    inside = Pg - Ng * 0.3                                # (a hand's depth inside the face)
+    hand = np.full(len(Pg), 0.3, np.float32)              # (a hand's depth inside the face; a figure's: FIG_DEEP)
+    for i0_, i1_, _ in LIT_AT:
+        hand[(on >= i0_) & (on < i1_)] = FIG_DEEP
+    inside = Pg - Ng * hand[:, None]
     up_to = np.full(len(Pg), 99.0, np.float32)            # how far over the point its stone ends
     for d in np.arange(0.3, hang + 0.31, 0.3):
         q = inside.copy(); q[:, 1] += d
