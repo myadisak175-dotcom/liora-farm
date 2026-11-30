@@ -212,16 +212,16 @@
 #                                         room's moss as laid stone does (its moss looks for its tops a finger's depth inside
 #                                         its faces, FIG_DEEP: its folds are thin). A model that is a skin with air inside it
 #                                         (her guardian, open at its hood's face) is stone all through to her: figure_of
-#                                         fills a hollow its own stone walls in (FIG_WALLED). "own": true (since 1 Dec 2026,
-#                                         her warrior king in the walk): SEEN BY ITS OWN FACES ALONE. The room's mesh is made
-#                                         without it (FM), so the floor runs on whole under its foot and between its boots;
-#                                         its own faces are kept wherever the room without it has air (its cloak's inside, its
-#                                         legs behind its boots). Without it the room's mesh was cut away to its filled shape
-#                                         (its walled air, its foot's cross-section run down to the floor: figure_sd), where
-#                                         its own faces do not reach the floor: holes in the floor beside its boots, under its
-#                                         cloak's hem and round its weapon's point, the void under them black, in teeth (her
-#                                         phone: "เห็นเป็นหลายจุดมากพื้นมันทะลุ"). To her, her camera, the water and the light it
-#                                         is as without (F). Left out: as before, to the byte
+#                                         fills a hollow its own stone walls in (FIG_WALLED). Its own faces are kept wherever
+#                                         the room without its fine pieces has air (its cloak's inside, its legs behind its
+#                                         boots): it may stand open to the floor (her warrior king's slot between its boots)
+#   EVERY FINE PIECE (a statue, a moon maiden, a warrior, a rose, a pinnacle, a figure) IS SEEN BY ITS OWN FACES ALONE (since
+#                                         1 Dec 2026, the user: "มีหลายจุดเลยที่เป็นแบบนี้ จะแก้ต้นเหตุยังไง"): the room's own mesh
+#                                         is made without it (FM), so the floor, a plinth's top, a wall behind it run on whole
+#                                         under and behind it, and nothing of the room's mesh is cut away round it. (It was cut
+#                                         away to the piece's distance, a triangle of the room's cells at a time, a figure's to
+#                                         its filled shape: holes into the void, black, in teeth round every foot, a rose's rim.)
+#                                         "own": true, the word her warrior kings said first for this, is read as nothing now
 #     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
 #                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
 #                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
@@ -1363,8 +1363,10 @@ def arcade_sd(s, X, Y, Z):
 # FINE: what is carved finer than the room's cells. A statue 19 m high is 48 cells: its hood a lump, its sword gone. So
 # such a thing has its own mesh, marching cubes of its own distance at "fine" m (0.2), laid on the room's mesh as the
 # steps are, its normals its own shape's slope; and in the room's field it stands INSET thinner, inside that mesh, for
-# everything that reads the field: the floor map (to her it is a wall), her camera, the shadows it throws, the light on it
+# everything that reads the field: the floor map (to her it is a wall), her camera, the shadows it throws, the light on it.
+# The room's own mesh is made without it (FM): the floor and the walls run on whole under and behind it
 FINE = []                     # (kind, its description)
+FINE_KINDS = ('statue', 'warrior', 'rose', 'maiden', 'spire', 'figure')      # (each seen by its own faces alone: FM, below)
 INSET = 0.15
 INSETS = {'warrior': 0.3, 'figure': 0.3}      # (a warrior's armour meets itself in sharp creases, a figure's distance is read off a grid: the room's coarse rock kept further in)
 
@@ -1721,12 +1723,12 @@ def fine_box(kind, s, pad=0.0):
     raise SystemExit(f'no such fine piece: {kind}')
 
 
-def fine_sd(P, seen=False):
-    # how far outside the room's fine pieces points are (m; 9: none near). seen=True: only those the room's mesh is cut
-    # away inside (not a figure seen by its own faces alone, "own": the room's mesh runs on under it)
+def fine_sd(P, closed=False):
+    # how far outside the room's fine pieces points are (m; 9: none near). closed=True: only those shut all round by their
+    # own faces (carved from their own distance: not a figure, whose faces may leave its filled shape open, a cloak's hem)
     out = np.full(len(P), 9.0, np.float32)
     for kind, s in FINE:
-        if seen and kind == 'figure' and s.get('own'):
+        if closed and kind == 'figure':
             continue
         x0, y0, z0, x1, y1, z1 = fine_box(kind, s, 0.6)
         near = (P[:, 0] > x0) & (P[:, 0] < x1) & (P[:, 1] > y0) & (P[:, 1] < y1) & (P[:, 2] > z0) & (P[:, 2] < z1)
@@ -2057,11 +2059,11 @@ def shut_sd(P):
 def laid_sd(P, rounds=True):
     # how far outside the room's laid stone points are (m; under 0: in it): each piece's own distance at the very
     # point, so its edge against the rock is where it was drawn, to the centimetre (not read off the grid). rounds=False:
-    # not counting the round pieces (the room's mesh is made without them, FM: the floor at a stand's foot is floor), nor
-    # a figure seen by its own faces alone ("own": not in FM either)
+    # the laid stone of the room's own mesh (FM): not counting the round pieces nor the fine ones (the room's mesh is
+    # made without them: the floor at a stand's foot, under a statue, behind a round window's tracery is floor or wall)
     out = np.full(len(P), 9.0, np.float32)
     for kind, s in LAID:
-        if not rounds and (kind == 'round' or (kind == 'figure' and s.get('own'))):
+        if not rounds and (kind == 'round' or kind in FINE_KINDS):
             continue
         out = np.minimum(out, stone_sd(kind, s, P[:, 0], P[:, 1], P[:, 2]))
     for s in BREACHES:                                # (a bite's own face is the laid stone's face there)
@@ -2075,12 +2077,22 @@ def laid_sd(P, rounds=True):
 # under the floor (a jagged dark ring at each, close up). So the room's mesh is made from the field as it would be without
 # them (the same field, every other piece laid in it as in F): the floor runs on under a round piece, hidden by its own
 # faces. Everything else reads F, with them: where she walks, the water, the light and its shadows. A room without a
-# round piece: no FM, as it was, to the byte. A figure seen by its own faces alone ("own", since 1 Dec 2026) is left out
-# of FM the same way: the floor runs on under its foot
+# round piece: no FM, as it was, to the byte.
+# EVERY FINE PIECE TOO (a statue, a moon maiden, a warrior, a round window's tracery, a pinnacle, a figure: FINE_KINDS),
+# since 1 Dec 2026. The room's mesh was made with each in it (INSET thinner) and then cut away, a triangle at a time,
+# wherever a triangle's middle was inside the piece's distance; its own faces were to cover the cut. They never quite
+# did: a triangle of the room's 0.4 m cells across the piece's edge went whole, its outer part with it, and a figure's
+# distance is its filled shape (its walled air, its foot's cross-section run down to the floor), wider at the floor than
+# its own faces. So round the foot of every one, holes into the void, black, in teeth: 540 m of the rock's edge open to
+# the air in the six rooms that had them (the user, of her warrior kings' feet: "เห็นเป็นหลายจุดมากพื้นมันทะลุ"; then "มี
+# หลายจุดเลยที่เป็นแบบนี้ จะแก้ต้นเหตุยังไง"). So none of them is in FM: the floor, a plinth's top, the wall behind a statue's
+# back and round a window's tracery run on whole under and behind it, and nothing of the room's mesh is cut away round
+# it; its own faces end a little inside the room's rock (below). To her, her camera, the water and the light it is in F
+# as before (INSET thinner). tools/check-cave-level.mjs looks for any hole of the kind in every room of the kit
 FM = None
 for piece in D.get('stone', []):
     (kind, s), = piece.items()
-    if (kind == 'round' or (kind == 'figure' and s.get('own'))) and FM is None:
+    if (kind == 'round' or kind in FINE_KINDS) and FM is None:
         FM = F.copy()
     if kind == 'way':
         path = s['path'] if 'path' in s else helix_path(s['helix'])
@@ -2107,15 +2119,13 @@ for piece in D.get('stone', []):
             FM[i0:i1, l0:l1, j0:j1] = np.minimum(FM[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
         BREACHES.append(s)
         continue
-    if kind in ('statue', 'warrior', 'rose', 'maiden', 'spire', 'figure'):      # (a fine piece: in the field inset, only the block round it worked out)
+    if kind in FINE_KINDS:                           # (a fine piece: in the field inset, only the block round it worked out; not in FM)
         bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
         i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
         l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
         j0, j1 = max(0, int((bz0 - Z0) / CELL)), min(NZ, int((bz1 - Z0) / CELL) + 2)
         sd = np.broadcast_to(stone_sd(kind, s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0))
         F[i0:i1, l0:l1, j0:j1] = np.maximum(F[i0:i1, l0:l1, j0:j1], -(sd + INSETS.get(kind, INSET)))
-        if FM is not None and not (kind == 'figure' and s.get('own')):      # (one seen by its own faces alone: not in the room's mesh)
-            FM[i0:i1, l0:l1, j0:j1] = np.maximum(FM[i0:i1, l0:l1, j0:j1], -(sd + INSETS.get(kind, INSET)))
         FINE.append((kind, s)); LAID.append((kind, s)); SHUT.append((kind, s))
         continue
     sd = np.broadcast_to(stone_sd(kind, s, GX, GY, GZ), F.shape)
@@ -2275,22 +2285,14 @@ if SMOOTH:
             mixed = normals[on] + (grad / (size + 1e-9) - normals[on]) * k
             normals[on] = (mixed / (np.linalg.norm(mixed, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
             del grad, mixed
-if FINE:
-    # (inside a fine piece's own mesh the room's is not seen: taken out)
-    keep = fine_sd(verts[faces].mean(1), seen=True) > -0.02
-    faces = faces[keep]
-    used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
-    verts, normals, faces = verts[used], normals[used], renum[faces]
-if ROUNDS:
-    # (the room's mesh is made without its round pieces (FM): what of it is well inside one is hidden by its own faces,
-    # laid crisp below (the floor under a kerb, a basin, a stand): taken out. Its risers run down to its "from", under
-    # the floor round it, and the floor runs on to them)
-    mid = verts[faces].mean(1); near = np.full(len(faces), 9.0, np.float32)
-    for s_ in ROUNDS:
-        near = np.minimum(near, stone_sd('round', s_, mid[:, 0], mid[:, 1], mid[:, 2]))
-    faces = faces[near > -0.25]
-    used = np.unique(faces); renum = np.full(len(verts), -1, np.int64); renum[used] = np.arange(len(used))
-    verts, normals, faces = verts[used], normals[used], renum[faces]
+# (THE ROOM'S OWN MESH IS NEVER CUT, since 1 Dec 2026, but at an open mouth's plane, below: a closed skin between its air
+# and its rock. What is laid on it, the steps, the round pieces' treads and risers, the fine pieces' own faces, only adds
+# faces over it; what of it they hide stays, unseen, its light taken from its seen neighbours (fill_hidden). It was cut
+# away round a round piece where a triangle's middle was 0.25 m inside it, and round a fine piece to its distance: a
+# triangle across the piece's edge went whole, and where the piece's faces did not reach as far, one saw through into the
+# rock's inside, black: round every statue's and figure's foot, a rose's rim, a pier's shaft where it stands on its base.
+# Kept, what is hidden costs 1 % more of the cathedral's triangles, and a cut that knows a hidden triangle for sure is
+# more than a cell can say. tools/check-cave-level.mjs looks for any hole in every room of the kit)
 if OPEN:
     # at an open mouth the mesh ends on the plane (a cell's triangles never cross it: the plane is one of the lattice's);
     # the next room's begins there, on the very same points
@@ -2447,8 +2449,10 @@ for kind, s in FINE:
         if kind == 'warrior':          # (skimage winds every face the same way: so the most of them say which; by its own corner a
             flip[:] = flip.mean() > 0.5   # face in a crease can be wrong, a hole in the stone; the older pieces bake as before)
         T = np.where(flip[:, None], T[:, ::-1], T)
-    alone = kind == 'figure' and s.get('own')       # (seen by its own faces alone: read off the room without it, FM)
-    T = T[at_field(FM if alone else F, V[T].mean(1)) < 0.12]               # (not what is inside other rock)
+    # (not what is inside other rock. A figure's read off the room without the fine pieces, FM: in F it is its own filled
+    # shape, inset, and its faces inside that, its cloak's inside, its legs behind its boots, were taken away with it.
+    # One carved from its own distance is read off F, as it was: its faces are that distance's own)
+    T = T[at_field(FM if kind == 'figure' else F, V[T].mean(1)) < 0.12]
     used = np.unique(T); renum = np.full(len(V), -1, np.int64); renum[used] = np.arange(len(used))
     V, Nn, T = V[used], Nn[used], renum[T]
     if kind == 'figure':     # (its faces are large where it is plain: a point at its foot, on the floor, is dark, and was
@@ -2527,10 +2531,12 @@ def light_on(P, Nn, ease=None, fill=None):
 
 
 HIDDEN = None
-if FM is not None:                                   # (the rock's own points hidden in a round piece: fill_hidden)
+if FM is not None:                                   # (the rock's own points hidden in a round piece or a fine one shut all round: fill_hidden)
     _rsd = np.full(len(verts), 9.0, np.float32)
     for s_ in ROUNDS:
         _rsd = np.minimum(_rsd, stone_sd('round', s_, verts[:, 0], verts[:, 1], verts[:, 2]))
+    if FINE:                                         # (not a figure's: under its cloak's hem the floor is seen, and its dark is its own)
+        _rsd = np.minimum(_rsd, fine_sd(verts, closed=True))
     HIDDEN = (step_is == 0) & (carved == 0) & (_rsd < -0.02); del _rsd
 _at = verts
 if LIT_AT:
