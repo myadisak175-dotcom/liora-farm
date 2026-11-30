@@ -1,6 +1,6 @@
 {
  "title": "บันไดวนสู่จันทรา",
- "about": "ANCIENT RUINS, up from the moon cathedral through its shrine: THE STAIR OF THE MOON (บันไดวนสู่จันทรา), made on 30 Nov 2026 (the user, with a reference picture of a gothic city under the earth, of the way down to the crypt another session had made: \"ของเราเป็นบันไดวนขึ้นไป เก๋ๆ ดีมะ\"; asked, she chose: the way in behind the moon seal's altar at the end of the cathedral's corridor of arches; a stair up the cavern's wall, a bridge to a tower in the middle, a stair winding round the tower to its top; the top open to the night sky with a great full moon and a magic circle; emerald runes on the piers, warm lamps in the niches, silver moonlight from above). A round cavern 80 m across and 150 m high under a dome narrowing to an opening to the sky (a shaft that says \"sky\"; it said \"moon\" too until 30 Nov 2026: the orb of power hangs there now). From the cathedral's mouth a passage to a pointed door in THE NORTH FRONT (a rose window over it, lit from behind; fires in tall niches either side; a row of lit niches) onto THE BALCONY, 10 m over THE PLAZA: a landing before it and two flights down along its front to the plaza, where THE MAGIC CIRCLE glows emerald before the tower in the moon's light (fires round it, rubble, fallen blocks). From the balcony's west end THE WALL STAIR (a way 6.4 m wide, its rail on the open side, a gallery cut into the rock over it, fires on its rail) climbs round the wall past THE WEST FRONT and THE SOUTH FRONT, each a front of laid stone in a tall recess of the rock (rows of lit niches down to the plaza, a doorway with a fire at the landing, emerald runes up it, two pinnacles on it), to THE EAST FRONT, where THE BRIDGE (rails both sides, fires at its ends) leaves on one great pointed arch for THE TOWER in the middle: a square tower of laid stone, a great niche at the foot of each face, buttresses at its corners with emerald runes up their whole height, its STAIR winding round it ONCE (two turns up to 127.4 m until 30 Nov 2026; the user, at the top: \"หอคอย เดินวน สูง ไป ค่ะ ไม่ต้องขึ้นไปสูงขนาดนั้นก็ได้\": one turn now, 6 m a flight, the wall stair's own slope; a landing at every corner, a fire on the rail at each, lit niches beside every flight, rows of tall niches carried on up between them) up through a stairwell onto THE SUMMIT (87.4 m), open to the sky under the shaft: THE CRYPT OF THE MOON GODDESSES (the user, of its circle's beams: \"ทำ คล้ายๆ ห้องสุสานลาวา มี รูป ปั้น ยืนทั้งสี่ ยิงแสงมา ที่ หีบ ศพ รูป ปั้น ของ โถง จันทรา\"): four moon goddesses 10.6 m high (the cathedral's own: the user's statue, stone \"figure\" moon-goddess, since 30 Nov 2026 in place of four moon maidens on plinths) on their own octagonal feet at the corners of the moon's magic circle, silver, facing in, each holding up her crescent with its moon (a lamp), a beam from each moon down to an ember over THE SARCOPHAGUS in the middle, on a dais of two round steps, candles at its corners, the circle's glow lighting the goddesses from before their feet (the summit's middle is 328.6, 1.6 m west of the tower's: the stairwell takes its east 4 m); and over all, where the great moon hung in the sky until 30 Nov 2026, THE ORB OF POWER (the user: \"ดวง จันทร์ เปลี่ยนเป็น ลูกบอลเวท มนตร์ พลังงาน ที่มีวงเวท หมุน ไขว้เหมือน นิวเคลียร์อะตอม\"): an orb of magic energy hanging 33.6 m over the summit, under the opening, its three circles of runes turning round it crossed like an atom's (an \"atoms\" of the kit: cave-atom.js), its light a lamp at its middle; the sky over the opening has no moon now. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4, the cavern's middle 330.2, 269.0 one of the lattice's own; y: 0.2 past them): keep it so. The wall stair's outer edge runs 2.2 m into the rock (its walls wander with their folds): keep it so, or the rock opens beside it. Its landings are level the whole width of the fronts (a fill block between the landing's curve and the front). The cathedral's mouth carries this room's look (its fog...): change the look here, bake the cathedral again. The json was written by a script the first time: edit it by hand now.",
+ "about": "ANCIENT RUINS, up from the moon cathedral through its shrine: THE STAIR OF THE MOON (บันไดวนสู่จันทรา), made on 30 Nov 2026 (the user, with a reference picture of a gothic city under the earth, of the way down to the crypt another session had made: \"ของเราเป็นบันไดวนขึ้นไป เก๋ๆ ดีมะ\"; asked, she chose: the way in behind the moon seal's altar at the end of the cathedral's corridor of arches; a stair up the cavern's wall, a bridge to a tower in the middle, a stair winding round the tower to its top; the top open to the night sky with a great full moon and a magic circle; emerald runes on the piers, warm lamps in the niches, silver moonlight from above). A round cavern 80 m across and 150 m high under a dome narrowing to an opening to the sky (a shaft that says \"sky\"; it said \"moon\" too until 30 Nov 2026: the orb of power hangs there now). From the cathedral's mouth a passage to a pointed door in THE NORTH FRONT (a rose window over it, lit from behind; fires in tall niches either side; a row of lit niches) onto THE BALCONY, 10 m over THE PLAZA: a landing before it and two flights down along its front to the plaza, where THE MAGIC CIRCLE glows emerald before the tower in the moon's light (fires round it, rubble, fallen blocks). From the balcony's west end THE WALL STAIR (a way 6.4 m wide, its rail on the open side, a gallery cut into the rock over it, fires on its rail) climbs round the wall past THE WEST FRONT and THE SOUTH FRONT, each a front of laid stone in a tall recess of the rock (rows of lit niches down to the plaza, a doorway with a fire at the landing, emerald runes up it, two pinnacles on it), to THE EAST FRONT, where THE BRIDGE (rails both sides, fires at its ends) leaves on one great pointed arch for THE TOWER in the middle: a square tower of laid stone, a great niche at the foot of each face, buttresses at its corners with emerald runes up their whole height, its STAIR winding round it ONCE (two turns up to 127.4 m until 30 Nov 2026; the user, at the top: \"หอคอย เดินวน สูง ไป ค่ะ ไม่ต้องขึ้นไปสูงขนาดนั้นก็ได้\": one turn now, 6 m a flight, the wall stair's own slope; a landing at every corner, a fire on the rail at each, lit niches beside every flight, rows of tall niches carried on up between them) up through a stairwell onto THE SUMMIT (87.4 m), open to the sky under the shaft: THE CRYPT OF THE MOON GODDESSES (the user, of its circle's beams: \"ทำ คล้ายๆ ห้องสุสานลาวา มี รูป ปั้น ยืนทั้งสี่ ยิงแสงมา ที่ หีบ ศพ รูป ปั้น ของ โถง จันทรา\"): four moon goddesses 10.6 m high (the cathedral's own: the user's statue, stone \"figure\" moon-goddess, since 30 Nov 2026 in place of four moon maidens on plinths) on their own octagonal feet at the corners of the moon's magic circle, silver, facing in, each holding up her crescent with its moon (a lamp), a beam from each moon down to where they meet over THE SARCOPHAGUS in the middle (an ember there, and since 30 Nov 2026 a small orb of power, \"atoms\": the user, \"ลูกบอลเวทที่ทำอะ เอาไว้บนสุสานด้วยได้ไหม ตรงที่แสงมาประกบกัน\"; 0.75 m round, its circles 2.4 m round, 6 m over the floor, so its circles clear the sarcophagus by a metre; the meeting point and its lamp raised there from 4 m), on a dais of two round steps, candles at its corners, the circle's glow lighting the goddesses from before their feet (the summit's middle is 328.6, 1.6 m west of the tower's: the stairwell takes its east 4 m); and over all, where the great moon hung in the sky until 30 Nov 2026, THE ORB OF POWER (the user: \"ดวง จันทร์ เปลี่ยนเป็น ลูกบอลเวท มนตร์ พลังงาน ที่มีวงเวท หมุน ไขว้เหมือน นิวเคลียร์อะตอม\"): an orb of magic energy hanging 33.6 m over the summit, under the opening, its three circles of runes turning round it crossed like an atom's (an \"atoms\" of the kit: cave-atom.js), its light a lamp at its middle; the sky over the opening has no moon now. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4, the cavern's middle 330.2, 269.0 one of the lattice's own; y: 0.2 past them): keep it so. The wall stair's outer edge runs 2.2 m into the rock (its walls wander with their folds): keep it so, or the rock opens beside it. Its landings are level the whole width of the fronts (a fill block between the landing's curve and the front). The cathedral's mouth carries this room's look (its fog...): change the look here, bake the cathedral again. The json was written by a script the first time: edit it by hand now.",
  "cell": 0.4,
  "bounds": [
   282.2,
@@ -7605,7 +7605,7 @@
    "lamp": {
     "at": [
      328.6,
-     91.4,
+     93.4,
      269.0
     ],
     "colour": [
@@ -7614,7 +7614,7 @@
      1.0
     ],
     "reach": 12,
-    "power": 0.8,
+    "power": 1.05,
     "orb": false
    }
   },
@@ -7797,7 +7797,7 @@
    ],
    "orb": [
     328.6,
-    91.4,
+    93.4,
     269.0
    ]
   }
@@ -8542,6 +8542,25 @@
    ],
    "spin": 0.6,
    "seed": 5,
+   "power": 1.0
+  },
+  {
+   "at": [
+    328.6,
+    93.4,
+    269.0
+   ],
+   "r": 0.75,
+   "ring": 2.4,
+   "rings": 3,
+   "tilt": 62,
+   "colour": [
+    0.72,
+    0.88,
+    1.0
+   ],
+   "spin": 0.7,
+   "seed": 11,
    "power": 1.0
   }
  ]
