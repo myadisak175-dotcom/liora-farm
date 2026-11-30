@@ -11,7 +11,7 @@
      room.haze (null where the room has no mist in its clefts), room.fire (null where no lamp is a fire),
      room.shafts (null where the room has no shafts of light), room.sky (null where no shaft is open to the sky),
      room.embers (null where its water throws up none: lava's do), room.glyphs (null where no magic circle glows on its floors),
-     room.runes (null where no band of runes glows up its stone)
+     room.runes (null where no band of runes glows up its stone), room.atoms (null where no orb of power hangs in its air)
 
    As the hill village is laid out by one file from one description, so is every room of the caves from here on (the
    user: "ตอนนี้ต้องวางระบบไว้ก่อน เหมือนที่เราวางระบบ heightmap hill village"): a room is its description
@@ -29,6 +29,7 @@
      cave-sky.js      the sky seen up a shaft that is open to it (a room with "openings": a hall's roof with a hole in it)
      cave-glyph.js    magic circles glowing on its floors and the beams that feed them (a room with "glyphs")
      cave-runes.js    bands of runes glowing up its faces of stone (a room with "runes")
+     cave-atom.js     orbs of magic power hanging in its air, their circles turning round them crossed (a room with "atoms")
      cave-light.js    its light on her and on plants (a picture of the air)
      cave-level.js    where she may stand, climb, wade, swim; her camera
      (to come, the kit's next pieces: its air and things — mist by storey, lamps that wake, ferns, crystals,
@@ -51,6 +52,7 @@ import { createCaveShafts } from './cave-shafts.js';
 import { createCaveSky } from './cave-sky.js';
 import { createCaveGlyphs } from './cave-glyph.js';
 import { createCaveRunes } from './cave-runes.js';
+import { createCaveAtoms } from './cave-atom.js';
 
 export const ROOM_LOOK = { ...GROUND_LOOK };
 
@@ -136,6 +138,8 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   if (glyphs) group.add(glyphs.object);
   const runes = createCaveRunes({ runes: L.runes || null, fogDensity: look.fogDensity });      // (its bands of runes)
   if (runes) group.add(runes.object);
+  const atoms = createCaveAtoms({ atoms: L.atoms || null, fogDensity: look.fogDensity });      // (its orbs of power)
+  if (atoms) group.add(atoms.object);
   const lamps = (L.lamps || []).filter((l) => !l.fire && l.orb !== false);      // (a lamp that says "orb": false: only its light, baked)
   // (a lamp's "orb" may be its size, m: a moon held up in a crescent, a seal's light. Each size its own points, one draw;
   // a room whose lamps say none draws one, as before)
@@ -163,9 +167,9 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
 
   let clock = 0;
   return {
-    group, light, layout: L, rock, glow, water, grass, flowers, mist, embers, haze, fire, shafts, sky, glyphs, runes, floorMap, colliders: (L.colliders || []).map((c) => c.slice()), crowns: [], trunks: [],
+    group, light, layout: L, rock, glow, water, grass, flowers, mist, embers, haze, fire, shafts, sky, glyphs, runes, atoms, floorMap, colliders: (L.colliders || []).map((c) => c.slice()), crowns: [], trunks: [],
     look, fogColor: floorPaint.fogColor, name: L.name,
-    stats: { vertices: M.vertices, triangles: M.indices / 3, layers: floorMap.layers, lamps: lamps.length, fires: fire ? fire.stats.fires : 0, water: B.water ? B.water.indices / 3 : 0, ground: floorPaint.kinds, grass: grass ? grass.stats.tufts : 0, flowers: flowers ? flowers.stats.flowers : 0, haze: haze ? haze.stats.patches : 0, shafts: shafts ? shafts.stats.beams : 0, sky: sky ? sky.stats.openings : 0, glyphs: glyphs ? glyphs.stats.circles : 0, runes: runes ? runes.stats.bands : 0 },
+    stats: { vertices: M.vertices, triangles: M.indices / 3, layers: floorMap.layers, lamps: lamps.length, fires: fire ? fire.stats.fires : 0, water: B.water ? B.water.indices / 3 : 0, ground: floorPaint.kinds, grass: grass ? grass.stats.tufts : 0, flowers: flowers ? flowers.stats.flowers : 0, haze: haze ? haze.stats.patches : 0, shafts: shafts ? shafts.stats.beams : 0, sky: sky ? sky.stats.openings : 0, glyphs: glyphs ? glyphs.stats.circles : 0, runes: runes ? runes.stats.bands : 0, atoms: atoms ? atoms.stats.orbs : 0 },
     ...(water ? { ripple: (x, y, z, strength, radius, mode) => water.ripple(x, y, z, strength, radius, mode) } : {}),
     update(dt, camera, walker) {
       clock += dt;
@@ -181,7 +185,8 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
       if (sky) sky.update(dt);
       if (glyphs) glyphs.update(dt);
       if (runes) runes.update(dt);
+      if (atoms) atoms.update(dt);
     },
-    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glyphs) glyphs.dispose(); if (runes) runes.dispose(); for (const pts of glows) { pts.geometry.dispose(); pts.material.dispose(); } if (glow) glow.material.map.dispose(); },
+    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glyphs) glyphs.dispose(); if (runes) runes.dispose(); if (atoms) atoms.dispose(); for (const pts of glows) { pts.geometry.dispose(); pts.material.dispose(); } if (glow) glow.material.map.dispose(); },
   };
 }
