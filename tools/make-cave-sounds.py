@@ -37,11 +37,15 @@
 #              (TORCH_SOFT). Mono.
 #   Each loop levelled as tools/make-ambience.py levels the air's (LEVEL, PLAIN, CEILING: the same numbers), so a cave's
 #   layers sit with the village's. A loop's end need not meet its start: ambience.js fades each playing into the next.
-#   step-1 .. step-6   her one step, six ways: only the step itself and the first of its echo (STEP_SECS: the echo rang
-#              on for a second, and long steps were not wanted in the boss hall, "เสียงยาว"), each take a little
-#              lower or higher and duller or brighter than the others (STEPS), as loud to the ear as her other
-#              footfalls (STEP_LOUD). step-sounds.js plays them where a kit room's floor is stone or a trodden way
-#              (cave-room.html gives them to it: own.stone, own.earth).
+#   step-1 .. step-6   her one step, six ways: only the step itself and the first of its echo (the echo rang on for a
+#              second, and long steps were not wanted in the boss hall, "เสียงยาว"), each take a little lower or
+#              higher and duller or brighter than the others (STEPS). A SOFT LOW THUD (30 Nov 2026, the user, having
+#              heard the step as it came, in the game: "อยากได้เสียงเดินเบา ทุ้มต่ำ เหมือนเสียงตุบๆๆ"): played a
+#              quarter slower (lower and longer together, as a tape played slow), nothing kept over ~700 Hz (its tap
+#              was a click up there), its start eased in over STEP_ATTACK, and 2 dB softer to the ear than her other
+#              footfalls (STEP_LOUD). Most of it now lies between 100 and 400 Hz: a phone's speaker gives what is
+#              over 200 of that, headphones all of it. step-sounds.js plays them where a kit room's floor is stone
+#              or a trodden way (cave-room.html gives them to it: own.stone, own.earth).
 # Nothing here was heard as it was made: only measured. To tune by ear: the numbers below, then run it again and raise
 # MADE in cave-room-air.js (her steps are fetched with ?v=MADE; phones keep the old ones otherwise).
 
@@ -53,8 +57,9 @@ LEVEL = -30.0             # dB, A-weighted: every loop's loudness where it is lo
 PLAIN = -20.0             # dB: no loop's plain level where it is loud over this           }
 CEILING = -2.0            # dB: no loop's peak over this                                   }
 STEREO_RATE, MONO_RATE = '96k', '64k'
-STEP_LOUD = -33.0         # dB, A-weighted, a step's loudest 50 ms: as her footfalls in the pack are to the ear (-32 to -34;
-                          # levelled plain, as the boss hall's are, this low soft step came out 3.5 dB under them to the ear)
+STEP_LOUD = -35.0         # dB, A-weighted, a step's loudest 50 ms: 2 dB under her footfalls in the pack as they are to the
+                          # ear (-32 to -34; it was -33 until she asked for it soft: "เบา"). Weighted, not plain: levelled
+                          # plain, as the boss hall's are, so low a step comes out far under them to the ear
 STEP_CEILING = -1.5
 
 SPLIT_LOW, SPLIT_FULL = 450.0, 900.0      # Hz: nothing under the first is touched; from the second up, all of a drop is taken
@@ -73,10 +78,10 @@ WATER_SECS = 21.0
 WATER = [(1.0, 'cavern-1', 2.5), (3.6, 'cavern-3', 2.5)]
 # near a fire: (the torch take, from s, seconds): where its flame holds steady
 TORCH = [('torch-1', 3.0, 13.5), ('torch-3', 1.0, 14.5), ('torch-4', 8.0, 17.0)]
-# her step: where it begins in the take (9 ms before the foot is down), and each of the six: (seconds kept, played
-# at this rate, nothing over this Hz)
-STEP_FROM, STEP_FADE = 0.340, 0.10
-STEPS = [(0.24, 1.00, 7000), (0.26, 0.95, 6000), (0.22, 1.06, 8000), (0.25, 0.98, 6500), (0.23, 1.03, 7500), (0.27, 0.92, 5500)]
+# her step: where it begins in the take (9 ms before the foot is down), and each of the six: (seconds of the take kept,
+# played at this rate, nothing over this Hz). As it came (until she asked for a thud): rates 0.92 to 1.06, 5.5 to 8 kHz
+STEP_FROM, STEP_FADE, STEP_ATTACK = 0.340, 0.10, 0.004
+STEPS = [(0.170, 0.75, 700), (0.180, 0.71, 650), (0.160, 0.80, 760), (0.175, 0.73, 680), (0.165, 0.78, 730), (0.185, 0.69, 620)]
 
 db = lambda v: 20 * np.log10(max(float(v), 1e-12))
 amp = lambda d: 10 ** (d / 20)
@@ -219,10 +224,10 @@ def main():
     print('\n%-10s %6s %6s %8s %7s %6s %5s' % ('step', 'secs', 'rate', 'gain', 'loud', 'peak', 'kB'))
     n50 = int(0.05 * SR)
     for i, (secs, rate, lp) in enumerate(STEPS):
-        chain = 'asetrate=%d,aresample=%d,highpass=f=90:poles=2,lowpass=f=%d:poles=2' % (round(SR * rate), SR, lp)
+        chain = 'asetrate=%d,aresample=%d,highpass=f=60:poles=2,lowpass=f=%d:poles=2,lowpass=f=%d:poles=2' % (round(SR * rate), SR, lp, lp)
         y = read(take('step'), STEP_FROM, secs, chain).mean(axis=1)
-        fi, fo = int(0.001 * SR), min(len(y) // 2, int(STEP_FADE * SR))
-        y[:fi] *= np.linspace(0, 1, fi); y[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2
+        fi, fo = int(STEP_ATTACK * SR), min(len(y) // 2, int(STEP_FADE * SR))
+        y[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2; y[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2
         w = a_weighted(np.concatenate([np.zeros(SR // 4), y, np.zeros(SR // 4)]))      # (room either side: the weighting is done round a loop)
         c = np.concatenate(([0.0], np.cumsum(w * w)))
         loud = np.sqrt(np.max((c[n50:] - c[:-n50]) / n50))
