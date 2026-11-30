@@ -1,6 +1,6 @@
 {
  "title": "สุสานกลางน้ำตกเพลิง",
- "about": "ANCIENT RUINS, at the foot of the walk of the giant warriors: THE CRYPT AMID THE FALLS OF FIRE (the user, 30 Nov 2026: \"ไปจบที่สุสานกลางน้ำตกเพลิง คงอลังการน่าดู\", with her reference picture: a square platform in a sea of lava, a magic circle glowing on it, four hooded statues round it with red beams, pillars at its corners, bridges, lava falling all round; asked, she chose it as that picture: \"ลานวงเวทแบบรูปที่สอง\"). A great round cavern 88 m across under a dome 64 m over the platform, its floor a sea of lava; EIGHT FALLS OF LAVA pour into it all round out of clefts high in its wall (between the bridges; highest to the north, over the sealed door; lowest either side of the way in). From the walk's mouth a passage to a portal in a frame on the cavern's side, A BALCONY, then A BRIDGE on three arches to THE PLATFORM, a square of laid stone 36 m across out of the lava, a tier round its foot, parapets round it; on it THE MAGIC CIRCLE glowing red (cave-glyph.js: rings, runes, a star, turning), and in its middle a DAIS of two round steps, THE SARCOPHAGUS on it, candles at its corners; at the platform's corners FOUR HOODED GUARDIANS on plinths facing it, a red beam from the hands of each to an ember that hangs over the sarcophagus, and there THE ORB OF FIRE (since 30 Nov 2026, the user: \"ลูกบอลเวทที่ทำอะ เอาไว้บนสุสานด้วยได้ไหม ตรงที่แสงมาประกบกัน\": the stair of the moon's orb of power, \"atoms\", fiery, 1 m round, its three circles 3.2 m round crossed as an atom's, 5 m over the sarcophagus; its light the lamp at the ember); four OBELISKS in the lava at the platform's corners, banded, a great fire on each; small circles at the four bridges' ends. Bridges east and west to LOOKOUTS against the cavern's wall (a shrine in a wall of laid stone at the back of each), north to THE SEALED DOOR: a façade with the door shut by a slab of stone in a great frame, a round window of fire over it (the way on: not yet). Every edge over the lava is a wall to her (parapets: \"wall\": true). Embers rise off the lava, smoke where the falls land. Its look is the throne hall's and the walk's (one look: the mouths between them show no seam): change it in all three or none. Laid stone lies on half-lattice planes (x and z: multiples of 0.4; y: 0.2 past them): keep it so. The json was written by a script the first time: edit it by hand now.",
+ "about": "ANCIENT RUINS, at the foot of the walk of the giant warriors: THE CRYPT AMID THE FALLS OF FIRE (the user, 30 Nov 2026: \"ไปจบที่สุสานกลางน้ำตกเพลิง คงอลังการน่าดู\", with her reference picture: a square platform in a sea of lava, a magic circle glowing on it, four hooded statues round it with red beams, pillars at its corners, bridges, lava falling all round; asked, she chose it as that picture: \"ลานวงเวทแบบรูปที่สอง\"). A great round cavern 88 m across under a dome 64 m over the platform, its floor a sea of lava; EIGHT FALLS OF LAVA pour into it all round out of clefts high in its wall (between the bridges; highest to the north, over the sealed door; lowest either side of the way in). From the walk's mouth a passage to a portal in a frame on the cavern's side, A BALCONY, then A BRIDGE on three arches to THE PLATFORM, a square of laid stone 36 m across out of the lava, a tier round its foot, parapets round it; on it THE MAGIC CIRCLE glowing red (cave-glyph.js: rings, runes, a star, turning), and in its middle a DAIS of two round steps, THE SARCOPHAGUS on it, candles at its corners; at the platform's corners FOUR HOODED GUARDIANS on plinths facing it (her own guardian since 30 Nov 2026: the figure `guardian`, 13 m, no moss, its hood dark: \"มัน ต้อง อยู่ ใน โถง ไฟด้วย ใช่ไหม แต่แค่ ไม่มี ตะไคร่ขึ้น\"; until then the kit's `statue`, seeds 21 to 24), a red beam from the hands of each (her guardian's clasped hands, 8.19 m over its plinth, 1.69 m before its middle: the glyph's `beams`; the kit statue's were 5.06 m up, 2.09 m out) to an ember that hangs over the sarcophagus, and there THE ORB OF FIRE (since 30 Nov 2026, the user: \"ลูกบอลเวทที่ทำอะ เอาไว้บนสุสานด้วยได้ไหม ตรงที่แสงมาประกบกัน\": the stair of the moon's orb of power, \"atoms\", fiery, 1 m round, its three circles 3.2 m round crossed as an atom's, 5 m over the sarcophagus; its light the lamp at the ember); four OBELISKS in the lava at the platform's corners, banded, a great fire on each; small circles at the four bridges' ends. Bridges east and west to LOOKOUTS against the cavern's wall (a shrine in a wall of laid stone at the back of each), north to THE SEALED DOOR: a façade with the door shut by a slab of stone in a great frame, a round window of fire over it (the way on: not yet). Every edge over the lava is a wall to her (parapets: \"wall\": true). Embers rise off the lava, smoke where the falls land. Its look is the throne hall's and the walk's (one look: the mouths between them show no seam): change it in all three or none. Laid stone lies on half-lattice planes (x and z: multiples of 0.4; y: 0.2 past them): keep it so. The json was written by a script the first time: edit it by hand now.",
  "cell": 0.4,
  "bounds": [
   284.2,
@@ -1287,7 +1287,8 @@
    }
   },
   {
-   "statue": {
+   "figure": {
+    "name": "guardian",
     "at": [
      320.0,
      -292.0
@@ -1295,8 +1296,7 @@
     "floor": -20.6,
     "high": 13.0,
     "turn": -45.0,
-    "seed": 21,
-    "fine": 0.15,
+    "hollows": 0.6,
     "built": true
    }
   },
@@ -1314,7 +1314,8 @@
    }
   },
   {
-   "statue": {
+   "figure": {
+    "name": "guardian",
     "at": [
      346.0,
      -292.0
@@ -1322,8 +1323,7 @@
     "floor": -20.6,
     "high": 13.0,
     "turn": -135.0,
-    "seed": 22,
-    "fine": 0.15,
+    "hollows": 0.6,
     "built": true
    }
   },
@@ -1341,7 +1341,8 @@
    }
   },
   {
-   "statue": {
+   "figure": {
+    "name": "guardian",
     "at": [
      320.0,
      -318.0
@@ -1349,8 +1350,7 @@
     "floor": -20.6,
     "high": 13.0,
     "turn": 45.0,
-    "seed": 23,
-    "fine": 0.15,
+    "hollows": 0.6,
     "built": true
    }
   },
@@ -1368,7 +1368,8 @@
    }
   },
   {
-   "statue": {
+   "figure": {
+    "name": "guardian",
     "at": [
      346.0,
      -318.0
@@ -1376,8 +1377,7 @@
     "floor": -20.6,
     "high": 13.0,
     "turn": 135.0,
-    "seed": 24,
-    "fine": 0.15,
+    "hollows": 0.6,
     "built": true
    }
   },
@@ -4047,24 +4047,24 @@
    "power": 1.15,
    "beams": [
     [
-     321.48,
-     -15.54,
-     -293.48
+     321.2,
+     -12.41,
+     -293.2
     ],
     [
-     344.52,
-     -15.54,
-     -293.48
+     344.8,
+     -12.41,
+     -293.2
     ],
     [
-     321.48,
-     -15.54,
-     -316.52
+     321.2,
+     -12.41,
+     -316.8
     ],
     [
-     344.52,
-     -15.54,
-     -316.52
+     344.8,
+     -12.41,
+     -316.8
     ]
    ],
    "orb": [
