@@ -21,7 +21,8 @@
 
    How it reaches every material without editing the kits (the same way as cloud-shadows.js): every plant material of the
    kit fades into the haze through `vHaze = hazeAt(<view position>)`; after each of those this adds `vCave = caveAt(...)`;
-   a skinned character has no haze and is found by three's <project_vertex> chunk. In the fragment: what the material drew,
+   a skinned character has no haze and is found by three's <project_vertex> chunk: she is lit STEADY (caveSteady, 1 Dec
+   2026: "ขอ สะอาด คงที่"): the air's light tints her a little and moves her within 0.74..1.02, never multiplied in whole. In the fragment: what the material drew,
    less the haze laid over it, times vCave, plus the haze again (far plants melt into the cave's dark, lit or not).
    A material with userData.noCave (the crystals, the shaft, the sprite: they light themselves) is left alone.
    Mobile-safe: one texture read per vertex, no loops, no uniform arrays.
@@ -43,6 +44,25 @@ vec3 caveAt(vec3 viewPos) {
   float d = distance(w, uSprPos.xyz) / max(uSprPos.w, 1e-3);
   float s = uSprPos.w > 0.0 ? (1.0 - smoothstep(0.0, 1.0, d)) / (1.0 + 9.0 * d * d) : 0.0;
   return c + uSprCol * s;
+}
+// a character (her): steady, as in Genshin (the user, 1 Dec 2026: "ขอ สะอาด คงที่"). The air's light only tints her a
+// little and moves her brightness within a narrow band; it is never multiplied in as it is (a lava hall's light is 2-3x,
+// and her own shader has already lit her: white). STEADY: x darkest (no light at all), y brightest, z how much of the
+// air's colour she takes, w how much the sprite's light lifts her
+const vec4 STEADY = vec4(0.74, 1.02, 0.28, 0.1);
+vec3 caveSteady(vec3 viewPos) {
+  if (uCaveOn < 0.5) return vec3(1.0);
+  vec3 w = cameraPosition + viewPos * mat3(viewMatrix);
+  vec3 c = texture(uCaveVol, clamp((w - uCaveBox0) * uCaveBoxS, 0.0, 1.0)).rgb * uCaveScale;
+  float L = dot(c, vec3(0.299, 0.587, 0.114));
+  vec3 hue = clamp(c / max(L, 1e-3), vec3(0.6), vec3(1.5));
+  hue /= dot(hue, vec3(0.299, 0.587, 0.114));
+  hue = mix(vec3(1.0), hue, STEADY.z * smoothstep(0.02, 0.3, L));
+  float b = mix(STEADY.x, STEADY.y, 1.0 - exp(-1.6 * L));
+  float d = distance(w, uSprPos.xyz) / max(uSprPos.w, 1e-3);
+  float s = uSprPos.w > 0.0 ? (1.0 - smoothstep(0.0, 1.0, d)) / (1.0 + 9.0 * d * d) : 0.0;
+  b = min(b + STEADY.w * min(s, 1.0), STEADY.y);
+  return min(hue * b, vec3(1.08));
 }
 `;
 const FRAG = /* glsl */`
@@ -76,7 +96,7 @@ function patch(mat, uniforms) {
     vs = out + vs.slice(at);
     hazed = fs.includes('uHaze') && fs.includes('vHaze');
   } else if (vs.includes('#include <project_vertex>')) {
-    vs = beforeEnd(vs, '\n  vCave = caveAt(mvPosition.xyz);\n');
+    vs = beforeEnd(vs, '\n  vCave = caveSteady(mvPosition.xyz);\n');      // a character: steady (caveSteady)
   } else return false;
   fs = beforeEnd(fs, hazed
     ? '\n  { vec3 cH = uHaze * vHaze; gl_FragColor.rgb = (gl_FragColor.rgb - cH) * vCave + cH; }\n'
