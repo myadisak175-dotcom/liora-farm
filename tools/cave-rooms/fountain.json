@@ -1,6 +1,6 @@
 {
  "title": "มหาวิหารจันทรา",
- "about": "ANCIENT RUINS, a wing off the temple's court, south of it through its south aisle's wall: THE MOON CATHEDRAL (มหาวิหารจันทรา), built anew on 30 Nov 2026 where the moon fountain hall of #202 stood, through the same door (the user, of the throne hall of fire: \"เทอ ต้องทำโถงจันทราให้อลังการกว่า อย่าไปยอม\"; asked, she chose: rebuilt where it is; a hall about 80 x 140 m under a vault 75 m high; a great fountain whose water steps down in tiers, falls from high by a great rose window; four giant moon statues of a new design; clustered piers and a corridor of arches receding out of sight, after her reference picture of a gothic hall round a glowing pool: \"เทอ จัดมาเลย อย่าไปยอมมัน\"). From the court's door a passage to the mouth and a pointed door onto THE BALCONY, 12 m over the hall (braziers either side of the stair's head), the whole nave before her; a GRAND STAIR 20 m wide down into THE NAVE, 36 m wide, its arcades of pointed arches either side (tall blind windows over them, a great round arch at the crossing) and a shaft on every pier up to where the vault springs, its ribs a pointed arch across every bay; behind the arcades THE AISLES, candles in niches all along their outer walls. At THE CROSSING the vault is broken open to the night sky (a shaft up through the rock, the moon's beams down onto the water) over THE FOUNTAIN OF THE MOON: three drums of laid stone in a kerbed basin, each brimming over all round into the one below (its falls a curtain: \"curtain\" on each stream), glowing (\"water\": \"glow\"), candles round its kerb; and at the crossing's four corners THE MOON MAIDENS, statues 26 m high on their plinths (stone \"maiden\"), each holding up a crescent with the moon in it (a lamp with a large orb). South of the crossing a second grand stair up to THE TERRACE (braziers at its foot and head, wisps of moonlight over its sides), and either side of it the water stepping down in terraced falls from pools at the terrace's corners, where two SILVER FALLS come down 52 m from spouts high in the south wall beside THE GREAT ROSE WINDOW of the moon, 18 m across and lit from behind. Under the rose a pointed portal into THE CORRIDOR OF ARCHES, seven pointed frames receding, candles at their feet, to THE SHRINE OF THE MOON'S SEAL: a small rose window lit from behind over an altar in a niche. The hall's air is drawn by hand (fountain-plan.png, fountain-vault.png: the nave under a pointed vault, the aisles lower, the transepts at the crossing), so its walls are square and laid stone. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4, the axis x 330.2 one of them; y: 0.2 past them): keep it so. A basin's rim is 1.2 m wide (narrower than three cells, the grid reads its edge low and the pool runs out): keep it so. The court's mouth carries this room's look (its fog...): change the look here, bake the court again. The json was written by a script the first time: edit it by hand now.",
+ "about": "ANCIENT RUINS, a wing off the temple's court, south of it through its south aisle's wall: THE MOON CATHEDRAL (มหาวิหารจันทรา), built anew on 30 Nov 2026 where the moon fountain hall of #202 stood, through the same door (the user, of the throne hall of fire: \"เทอ ต้องทำโถงจันทราให้อลังการกว่า อย่าไปยอม\"; asked, she chose: rebuilt where it is; a hall about 80 x 140 m under a vault 75 m high; a great fountain whose water steps down in tiers, falls from high by a great rose window; four giant moon statues of a new design; clustered piers and a corridor of arches receding out of sight, after her reference picture of a gothic hall round a glowing pool: \"เทอ จัดมาเลย อย่าไปยอมมัน\"). From the court's door a passage to the mouth and a pointed door onto THE BALCONY, 12 m over the hall (braziers either side of the stair's head), the whole nave before her; a GRAND STAIR 20 m wide down into THE NAVE, 36 m wide, its arcades of pointed arches either side (tall blind windows over them, a great round arch at the crossing) and a shaft on every pier up to where the vault springs, its ribs a pointed arch across every bay; behind the arcades THE AISLES, candles in niches all along their outer walls. At THE CROSSING the vault is broken open to the night sky (a shaft up through the rock, the moon's beams down onto the water) over THE FOUNTAIN OF THE MOON: three drums of laid stone in a kerbed basin, each brimming over all round into the one below (its falls a curtain: \"curtain\" on each stream), glowing (\"water\": \"glow\"), candles round its kerb; and at the crossing's four corners THE MOON MAIDENS, statues 26 m high on their plinths (stone \"maiden\"), each holding up a crescent with the moon in it (a lamp with a large orb). South of the crossing a second grand stair up to THE TERRACE (braziers at its foot and head, wisps of moonlight over its sides), and either side of it the water stepping down in terraced falls from pools at the terrace's corners, where two SILVER FALLS come down 52 m from spouts high in the south wall beside THE GREAT ROSE WINDOW of the moon, 18 m across and lit from behind. Under the rose a pointed portal into THE CORRIDOR OF ARCHES, seven pointed frames receding, candles at their feet, to THE SHRINE OF THE MOON'S SEAL: the altar in the corridor's last bay, behind it a pointed portal through the shrine's wall (a small rose window lit from behind over it) into a passage to the mouth up to THE STAIR OF THE MOON (spire.json: since 30 Nov 2026; the user: \"ของเราเป็นบันไดวนขึ้นไป\"; that room looks otherwise, its look carried by this mouth: change its look, bake this room again). The hall's air is drawn by hand (fountain-plan.png, fountain-vault.png: the nave under a pointed vault, the aisles lower, the transepts at the crossing), so its walls are square and laid stone. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4, the axis x 330.2 one of them; y: 0.2 past them): keep it so. A basin's rim is 1.2 m wide (narrower than three cells, the grid reads its edge low and the pool runs out): keep it so. The court's mouth carries this room's look (its fog...): change the look here, bake the court again. The json was written by a script the first time: edit it by hand now.",
  "cell": 0.4,
  "bounds": [
   288.2,
@@ -148,6 +148,18 @@
    "wide": 5.0,
    "high": 5.6,
    "to": "court"
+  },
+  {
+   "name": "ทางขึ้นบันไดวน",
+   "at": [
+    330.2,
+    6.2,
+    216.2
+   ],
+   "toward": 90,
+   "wide": 5.6,
+   "high": 7.2,
+   "to": "spire"
   }
  ],
  "air": [
@@ -238,6 +250,26 @@
     "wide": 13.2,
     "high": 25.0,
     "land": "flat"
+   }
+  },
+  {
+   "tunnel": {
+    "path": [
+     [
+      330.2,
+      6.2,
+      207.2
+     ],
+     [
+      330.2,
+      6.2,
+      218.2
+     ]
+    ],
+    "wide": 5.6,
+    "high": 7.6,
+    "land": "flat",
+    "ground": "bare"
    }
   }
  ],
@@ -5947,7 +5979,7 @@
      {
       "at": 330.2,
       "wide": 6.8,
-      "spring": 14.600000000000001,
+      "spring": 19.4,
       "arch": "circle",
       "deep": [
        206.0,
@@ -5956,14 +5988,10 @@
      },
      {
       "at": 330.2,
-      "wide": 3.6,
+      "wide": 4.4,
       "sill": 6.2,
-      "spring": 7.800000000000001,
-      "arch": "pointed",
-      "deep": [
-       206.0,
-       206.8
-      ]
+      "spring": 9.8,
+      "arch": "pointed"
      }
     ]
    }
@@ -5972,7 +6000,7 @@
    "rose": {
     "at": [
      330.2,
-     14.600000000000001,
+     19.4,
      206.6
     ],
     "r": 3.2,
@@ -5989,10 +6017,10 @@
     "box": [
      328.4,
      6.2,
-     204.4,
+     201.6,
      332.0,
      7.4,
-     205.6
+     202.4
     ],
     "built": true
    }
@@ -6000,8 +6028,8 @@
   {
    "round": {
     "at": [
-     327.4,
-     205.0
+     326.6,
+     205.2
     ],
     "from": 6.0,
     "rings": [
@@ -6023,8 +6051,8 @@
   {
    "round": {
     "at": [
-     333.0,
-     205.0
+     333.8,
+     205.2
     ],
     "from": 6.0,
     "rings": [
@@ -7961,7 +7989,7 @@
    "lamp": {
     "at": [
      330.2,
-     14.600000000000001,
+     19.4,
      207.3
     ],
     "colour": [
@@ -7977,9 +8005,9 @@
   {
    "lamp": {
     "at": [
-     327.4,
+     326.6,
      7.68,
-     205.0
+     205.2
     ],
     "colour": [
      1.0,
@@ -7994,9 +8022,9 @@
   {
    "lamp": {
     "at": [
-     333.0,
+     333.8,
      7.68,
-     205.0
+     205.2
     ],
     "colour": [
      1.0,
@@ -8101,6 +8129,29 @@
     ],
     "floor": -8.6
    }
+  },
+  {
+   "paving": {
+    "outline": [
+     [
+      327.6,
+      209.2
+     ],
+     [
+      332.8,
+      209.2
+     ],
+     [
+      332.8,
+      215.8
+     ],
+     [
+      327.6,
+      215.8
+     ]
+    ],
+    "floor": 6.2
+   }
   }
  ],
  "spawn": {
@@ -8189,6 +8240,14 @@
    "y": -8.6,
    "z": 150.0,
    "heading": 3.1416
+  },
+  {
+   "name": "ประตูบันไดวน",
+   "icon": "🌙",
+   "x": 330.2,
+   "y": 6.2,
+   "z": 205.2,
+   "heading": 0
   }
  ]
 }

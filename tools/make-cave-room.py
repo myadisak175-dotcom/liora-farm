@@ -81,7 +81,12 @@
 #                                         it, a disc just under the rock that closes it at the room's top, as wide as it is
 #                                         there (NAME.json's "openings"), lit as the room's first sky. Run it from inside a
 #                                         hall's dome up to within 2 m of the room's bounds: the hole in the roof the
-#                                         hall's moonlight comes through (lay that sky's "from" and its "shafts" so)
+#                                         hall's moonlight comes through (lay that sky's "from" and its "shafts" so).
+#                                         "moon": 9: A GREAT MOON in that sky (since 30 Nov 2026, the stair of the moon: "ยอดเปิด
+#                                         ฟ้า พระจันทร์ใหญ่"), full, 9 degrees from its middle to its rim, the way the room's first
+#                                         sky's light comes from (its "from"): far off, so it stays where it is in the sky as
+#                                         she moves and is seen only where that way runs up through the opening. Its light on
+#                                         the room is that sky's, baked
 #     { "picture": { "plan": "NAME-plan.png", "at": [x, z], "size": [w, d], "floor": y | "file.png", "roof": y | "file.png",
 #                    "low": y, "high": y } }                                               DRAWN BY HAND: the plan's white is air (its
 #                                         left edge at x, its top at z, w by d metres); a floor or a roof that is a picture is
@@ -94,6 +99,14 @@
 #                                         through thinner rock) and its flights 3 m apart or more. "steps": where the line
 #                                         slopes, real steps of that rise are laid on it (level where it is level: a landing);
 #                                         she walks the slope under them (her feet within half a rise of a step's top)
+#                                         "rails": { "side": "left" | "right" | "both", "high": 1.1, "thick": 0.8, "gaps": [[a, b], ...] }:
+#                                         A WAY'S RAILS (since 30 Nov 2026, the stair of the moon): a low wall of the way's own
+#                                         stone along its edge, inside its width, on her left or her right as she walks it from
+#                                         its first point toward its last (or both), its top "high" m over the way's line as the
+#                                         line rises and falls, "thick" m through. To her a wall (nowhere on it to stand: she is
+#                                         held at it walking and jumping). "gaps": stretches with none, in metres along the line
+#                                         from its first point (where another way leaves it, a bridge from a landing). A stair
+#                                         winding up a wall or round a tower over a drop: rails on its open side
 #     { "pillar": { "at": [x, z], "r": r, "from": y, "to": y, "built": true } }
 #                                         "inner": r2: A RING, hollow inside r2 (since 30 Nov 2026, the moon fountain: a
 #                                         basin's rim, a kerb, a round step: rings side by side, each a step higher, are a
@@ -171,6 +184,13 @@
 #                                         outside, facing "turn". CARVED FINER THAN THE ROOM'S CELLS, as a statue is (its
 #                                         bars are a quarter of a metre: FINE below). Stand it in the mouth of an arcade's
 #                                         "circle" bay a little smaller than itself, a lamp in the niche behind it
+#     { "spire":  { "at": [x, z], "from": y, "high": 10, "r": 0.9, "sides": 8, "shaft": 0.4, "fine": 0.2, "built": true } }
+#                                         A PINNACLE (since 30 Nov 2026, the stair of the moon; the user's reference: gothic
+#                                         spires rising into a light from above): a foot, an upright shaft of "sides" faces (8:
+#                                         octagonal, 4: square) "r" m from its middle to a face, "shaft" of its height, a band
+#                                         round its top, then a spire tapering to a point at "from" + "high". Carved finer than
+#                                         the room's cells, as a statue is (spire_sd, FINE below), and a wall to her. Stand it on
+#                                         a buttress, a parapet's corner, a gable
 #     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
 #                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
 #                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
@@ -327,6 +347,16 @@
 #                                         over its middle), where an ember glows. Handed on as they are to NAME.json's
 #                                         "glyphs" (cave-glyph.js draws them); the light they throw on the stone is a lamp
 #                                         of the room's own: give it one at each circle's middle, its colour. Left out: none
+#   "runes": [ { "at": [x, y, z], "turn": deg, "high": 20, "wide": 0.7, "colour": [r, g, b], "seed": n, "power": 1, "rise": 0.5 } ]
+#                                         BANDS OF RUNES GLOWING UP A FACE OF STONE (since 30 Nov 2026, the stair of the moon; the
+#                                         user's reference: tall piers written all over with glowing green runes): each a band
+#                                         "wide" m across standing upright on a flat face, its foot's middle at "at" (on the
+#                                         face), facing "turn" (0 toward +x, turning toward +z: the way out of the face), "high"
+#                                         m tall: a column of runes between two lines, light running up it ("rise": how fast).
+#                                         Handed on as they are to NAME.json's "runes" (cave-runes.js draws them); the light they
+#                                         throw on the stone is a lamp of the room's own (its colour, "orb": false). Lay them
+#                                         on laid stone's flat faces (a buttress, a facade); a way passing over one hides it
+#                                         where its stone is. Left out: none
 #   "overgrown": { "amount": 1, "hang": 2.4, "colour": [r, g, b] }
 #                                         MOSS ON LAID STONE (since 29 Nov 2026, the guardians' gate: old stone gone green):
 #                                         on the tops of walls, blocks and a statue's shoulders, hanging down their faces
@@ -1627,6 +1657,9 @@ def fine_box(kind, s, pad=0.0):
     if kind == 'maiden':
         k = float(s.get('high', 26.0)) / 26.0; r = 4.9 * k + pad
         return s['at'][0] - r, s['floor'] - 1.0 * k - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + 27.4 * k + pad, s['at'][1] + r
+    if kind == 'spire':
+        r = float(s.get('r', 0.9)) * 1.42 + 0.5 + pad
+        return s['at'][0] - r, s['from'] - 0.4 - pad, s['at'][1] - r, s['at'][0] + r, s['from'] + float(s.get('high', 10.0)) + 0.4 + pad, s['at'][1] + r
     raise SystemExit(f'no such fine piece: {kind}')
 
 
@@ -1652,6 +1685,51 @@ def breach_sd(s, X, Y, Z):
     return ((q - 1) * min(rx, ry, rz) + float(s.get('lumpy', 0.45)) * lump).astype(np.float32)
 
 
+def rails_sd(s, X, Y, Z):
+    # A WAY'S RAILS (the header's way "rails"): along each stretch of its line, a band "thick" m wide inside the way's edge,
+    # on her left or right as she walks it from its first point (her right is (-dz, dx) of the stretch's way), from down in
+    # the way's own stone up to "high" m over the line; none in its "gaps" (metres along the line) -> how far outside it (m)
+    R = s['rails']; high = float(R.get('high', 1.1)); thick = float(R.get('thick', 0.8)); gaps = R.get('gaps', [])
+    side = R.get('side', 'both'); sides = (-1.0, 1.0) if side == 'both' else ((1.0,) if side == 'right' else (-1.0,))
+    if side not in ('left', 'right', 'both'):
+        raise SystemExit(f'a way\'s rails are on its "left", its "right" or "both", not "{side}"')
+    path = s['path'] if 'path' in s else helix_path(s['helix'])
+    hw, rise, under = s['wide'] / 2, float(s.get('steps', 0)), s.get('thick', 0.8)
+    out, run = None, 0.0
+    for a, b, d, f, own in way_parts(path, X, Z, round_ends=False):
+        dx, dz = b[0] - a[0], b[2] - a[2]; L = max(math.hypot(dx, dz), 1e-6)
+        lat = ((X - a[0]) * (-dz) + (Z - a[2]) * dx) / L                # how far to her right of the stretch's line
+        d = np.where(own, d, 1e3)
+        lo = f - (UNDER if rise > 0 and sloped(a, b) else 0.0) - under
+        base = np.maximum(np.maximum(d - hw, (hw - thick) - d), np.maximum(Y - (f + high), lo - Y))
+        if gaps:
+            along = run + np.clip(((X - a[0]) * dx + (Z - a[2]) * dz) / (L * L), 0, 1) * L
+            for g0, g1 in gaps:
+                base = np.maximum(base, np.minimum(along - g0, g1 - along))
+        for sg in sides:
+            sd = np.maximum(base, -sg * lat)
+            out = sd if out is None else np.minimum(out, sd)
+        run += L
+    return out
+
+
+def spire_sd(s, X, Y, Z):
+    # A PINNACLE (the header's "spire"): its foot, an upright shaft of "sides" faces, a band round the shaft's top, a spire
+    # tapering from there to a point -> how far outside it spots are (m)
+    cx, cz = s['at']; lo = float(s['from']); high = float(s.get('high', 10.0)); r = float(s.get('r', 0.9))
+    hs = high * float(s.get('shaft', 0.4))
+    u, w, v = np.abs(X - cx), np.abs(Z - cz), Y - lo
+    q = np.maximum(u, w)
+    if int(s.get('sides', 8)) != 4:
+        q = np.maximum(q, (u + w) * 0.70710678)
+    foot = np.maximum(q - (r + 0.22), np.maximum(-v, v - 0.5))
+    shaft = np.maximum(q - r, np.maximum(-v, v - hs))
+    band = np.maximum(q - (r + 0.16), np.maximum((hs - 0.42) - v, v - (hs - 0.06)))
+    k = (high - hs) / math.hypot(high - hs, r)                          # (the taper's slope: a distance across it)
+    taper = np.maximum((q - r * (high - v) / (high - hs)) * k, np.maximum((hs - 0.06) - v, v - high))
+    return np.minimum(np.minimum(foot, shaft), np.minimum(band, taper)).astype(np.float32)
+
+
 def stone_sd(kind, s, X, Y, Z):
     # how far outside a piece of stone spots are (m; under 0: inside it): on the room's grid, or at any points
     if kind == 'arcade':
@@ -1664,6 +1742,10 @@ def stone_sd(kind, s, X, Y, Z):
         return warrior_sd(s, X, Y, Z)
     if kind == 'rose':
         return rose_sd(s, X, Y, Z)
+    if kind == 'spire':
+        return spire_sd(s, X, Y, Z)
+    if kind == 'rails':                               # (a way's rails alone: what of it is a wall to her)
+        return rails_sd(s, X, Y, Z)
     if kind == 'way':
         out = None
         for a, b, d, f, own in way_parts(s['path'] if 'path' in s else helix_path(s['helix']), X, Z, round_ends=False):
@@ -1672,6 +1754,8 @@ def stone_sd(kind, s, X, Y, Z):
                 f = f - UNDER
             sl = np.maximum(np.maximum(d - s['wide'] / 2, Y - f), (f - s.get('thick', 0.8)) - Y)
             out = sl if out is None else np.minimum(out, sl)
+        if s.get('rails'):
+            out = np.minimum(out, rails_sd(s, X, Y, Z))
         return out
     if kind == 'pillar':
         cx, cz = s['at']
@@ -1756,7 +1840,7 @@ for piece in D.get('stone', []):
             FM[i0:i1, l0:l1, j0:j1] = np.minimum(FM[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
         BREACHES.append(s)
         continue
-    if kind in ('statue', 'warrior', 'rose', 'maiden'):      # (a fine piece: in the field inset, only the block round it worked out)
+    if kind in ('statue', 'warrior', 'rose', 'maiden', 'spire'):      # (a fine piece: in the field inset, only the block round it worked out)
         bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
         i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
         l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
@@ -1777,6 +1861,8 @@ for piece in D.get('stone', []):
         ROUNDS.append(s)
     if s.get('wall') and kind != 'way':
         SHUT.append((kind, s))
+    if kind == 'way' and s.get('rails'):             # (a way's rails: a wall to her, the way itself a floor)
+        SHUT.append(('rails', s))
 # round an open mouth the rock is the underground's own (the same from whichever room it is baked): a straight throat of
 # the mouth's width and height, a tunnel's own section, eased into this room's rock before it; past the plane, nothing else
 for m in OPEN:
@@ -2888,6 +2974,18 @@ if D.get('glyphs'):
     log(f"glyphs: {len(GLYPHS)} magic circle{'s' if len(GLYPHS) != 1 else ''}, {sum(len(g.get('beams', [])) for g in GLYPHS)} beams")
 
 
+# BANDS OF RUNES (a room with "runes"): handed on as they are; cave-runes.js draws them (their light on the stone: a lamp
+# of the room's own beside them)
+RUNES = None
+if D.get('runes'):
+    RUNES = []
+    for g in D['runes']:
+        if not (isinstance(g.get('at'), list) and len(g['at']) == 3 and float(g.get('high', 0)) > 0):
+            raise SystemExit('a band of runes needs "at": [x, y, z] (its foot\'s middle, on the face) and "high" (m)')
+        RUNES.append({k: g[k] for k in ('at', 'turn', 'high', 'wide', 'colour', 'seed', 'power', 'rise') if k in g})
+    log(f"runes: {len(RUNES)} band{'s' if len(RUNES) != 1 else ''}, {sum(float(g['high']) for g in RUNES):.0f} m of them")
+
+
 # ---- water dug and ground painted by hand (its strokes handed on as they are: cave-dig.js digs them in every phone)
 DIG = D.get('dig') or []
 def _num(v):
@@ -2929,7 +3027,7 @@ for piece in D['air']:
         raise SystemExit(f"the shaft at {s['at']} says \"sky\", but there is no air in its middle under its top")
     r = float(np.hypot(gx - cx, gz - cz)[own].max()) + 0.6
     OPENINGS.append({'at': [float(cx), round(float(Y0 + l * CELL), 2), float(cz)], 'r': round(r, 2), 'colour': (SKIES[0]['colour'] if SKIES else [0.75, 0.85, 1.0]),
-                     'from': (SKIES[0]['from'] if SKIES else [0.0, 1.0, 0.0])})
+                     'from': (SKIES[0]['from'] if SKIES else [0.0, 1.0, 0.0]), **({'moon': float(s['moon'])} if s.get('moon') else {})})
     log(f"  the sky over the shaft at {s['at']}: a disc of {r:.1f} m round at {Y0 + l * CELL:.1f}")
 
 
@@ -2945,7 +3043,7 @@ out = {
     **({'flowers': FLOWERS.get('kind')} if bloom else {}), **({'skies': SKIES} if SKIES else {}), **({'haze': haze_out} if haze_out else {}),
     **({'overgrown': {'colour': OVERGROWN.get('colour', [0.8, 1.0, 0.8])}} if OVERGROWN and grow.any() else {}),
     **({'shafts': SHAFTS} if SHAFTS else {}), **({'openings': OPENINGS} if OPENINGS else {}), **({'glyphs': GLYPHS} if GLYPHS else {}),
-    **({'dig': DIG} if DIG else {}),
+    **({'runes': RUNES} if RUNES else {}), **({'dig': DIG} if DIG else {}),
 }
 os.makedirs(os.path.join(ROOT, 'assets', 'caves'), exist_ok=True)
 open(os.path.join(ROOT, 'assets', 'caves', NAME + '.bin'), 'wb').write(blob)
