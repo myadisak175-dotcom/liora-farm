@@ -65,7 +65,7 @@
   WHAT IS HEARD (30 Nov 2026, the user, with her own ElevenLabs takes: "ช่วยเลเยอร์เสียงให้เข้ากับบรรยากาศด้วยนะ บางจุดมีน้ำก็มี
   เสียงน้ำ บางจุดไม่มีก็ไม่ต้องใส่ ... ใกล้ไฟก็ให้ได้ยินไฟ"): the cave's air all round, water only near water (a fall of water:
   the game's own waterfall), a fire only near a fire (cave-room-air.js), and her steps on stone and on the trodden ways
-  her own take of a step on a cave's floor. ?sound=0: no sound.
+  the game's own step on earth, as in the world above ("เอาเสียงเดินบนดินของโลกข้างบนมาใช้แทนดีกว่า"). ?sound=0: no sound.
 -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1420; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -288,7 +288,7 @@
   "./cave-dig-field.js": "./cave-dig-field.js?v=2",
   "./cave-dig.js": "./cave-dig.js?v=2",
   "./cave-dig-brush.js": "./cave-dig-brush.js?v=2",
-  "./cave-room-air.js": "./cave-room-air.js?v=1"
+  "./cave-room-air.js": "./cave-room-air.js?v=4"
 } }
 </script>
 </head>
@@ -302,7 +302,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { createCaveWorld } from './cave-world.js';
-import { createCaveRoomAir, MADE as CAVE_MADE } from './cave-room-air.js';
+import { createCaveRoomAir } from './cave-room-air.js';
 import { loadPlayable } from './characters.js';
 import { CHARACTER_ANIM } from './character-anim.js';
 import { VAULT_ANIM } from './vault-anim.js';
@@ -382,11 +382,12 @@ scene.add(circles.object);
 noCave(circles.object);
 if (circles.setNight) circles.setNight(true);
 // her steps, her jumps and landings, on the AudioContext her first touch wakes. On bare rock, laid stone and the trodden
-// ways (their ground is 'earth' to her feet, and the pack's footfall there was a step on dirt: "ไม่ค่อยชอบเสียงดินบนพื้นใน
-// ดันเจียนเลย"): her own take of a soft step on a cave's stone floor (tools/make-cave-sounds.py; the boss hall's until 30 Nov 2026)
+// ways: the game's own step on earth, as the world above's ways sound (the user, 30 Nov 2026, having heard her takes made
+// for it, a step on stone, a low thud, a step on dirt: "ไม่สวย เอาเสียงเดินบนดินของโลกข้างบนมาใช้แทนดีกว่า"): stone is told
+// to step-sounds.js as earth. Grass, sand and water as the game's own.
 const soundVol = Q.has('sound') ? +Q.get('sound') : 1;
-const caveSteps = [1, 2, 3, 4, 5, 6].map((i) => `cave/step-${i}.mp3?v=${CAVE_MADE}`);
-const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol, own: { stone: caveSteps, earth: caveSteps } }) : null;
+const earthy = { surfaceAt: (x, z, y) => { const g = level.surfaceAt(x, z, y); return g === 'stone' ? 'earth' : g; } };
+const sounds = soundVol > 0 ? createStepSounds({ level: earthy, volume: soundVol }) : null;
 // the air about her (cave-room-air.js): the cave's own all round, water only near water, a fire only near a fire
 const air = sounds ? createCaveRoomAir({ context: () => sounds.context, volume: soundVol, world, camera }) : null;
 // her skills, as the game has them (index.html; the forest hall's page, cave-hall.html): the magic combo and its light,
