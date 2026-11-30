@@ -38,8 +38,9 @@
                     paint, not from the mesh's corners (FLOORS OVER ONE ANOTHER, below)
      laid stone     where the bake says built: blocks on its faces (the room's set, below; or the boss hall's picture, for
                     its joints and patches only: the stone's colour is the look's `built`); underfoot the ways' plain ground (WALK: the ground kind
-                    paving's own picture, in its own colour, as light as `built`); slabs where it faces straight down
-                    (the boss hall's other picture: an arch's crown, a lintel's underside); its edge against the
+                    paving's own picture, in its own colour, as light as `built`); where it faces down (an arch's
+                    soffit, a bridge's or a balcony's underside) the room's set seen from below (a room without a set:
+                    the boss hall's slabs, as before, where it faces straight down); its edge against the
                     rock is cut sharp where it was drawn (what lies on the floor beside it runs up to that edge), but
                     where its top lies level with the floor beside it the two melt over a hand's breadth
      steps          the bake's real steps (a way with "steps"): each its own worn stone, a little lighter or darker than
@@ -65,6 +66,14 @@
    upright streaks down the wall ("stain", "streak"), read from the rock's own painted picture, blurred, over tens of
    metres: they never come round with the blocks. The set's "value" sets how light its stone is against the look's
    `built`. Its numbers are in assets/ground/cave-blocks.json (the tool writes them). A room that says none: as before.
+   ITS UNDERSIDES (since 30 Nov 2026; the user, shown that every zone's undersides still wore the boss hall's one picture
+   of square slabs, a ceiling grid coming round every 2.4 m, and asked to design them: "1 น่าทำ ออกแบบให้หน่อยได้ไหม"):
+   what faces down wears the same set, seen from below, each block its own tone as on the walls, its soft stains a little
+   more ("soot": smoke and damp gather under stone) and the whole a little darker ("under"). Under an arch its courses
+   run along the arch, as the side's courses do: which way an underside curves is read from how its normal turns from
+   pixel to pixel (an arch spanning along x turns its normal's x: its courses along z; a flat underside: along x). As a
+   face turns down the side's courses fade into these over 40..50 degrees, so an arch's crown is never one row of the
+   picture stretched across it (the slabs were laid there for that, and only where it faced straight down).
 
    A KIND OF GROUND is not written here: the shader is made for the kinds the room's bake lists, so a new kind is a line
    in the tool's GROUNDS and a picture in assets/ground/ (a room may have seven at once: three in `paint`'s r, g, b, four
@@ -274,13 +283,14 @@ const fragmentFor = (kinds, haze, grown, mouths = 0, set = false) => {
     kFog = mix(kFog, uM${i}Fog, mK); kRim = mix(kRim, uM${i}Rim, mK); kFogD = mix(kFogD, uM${i}FogD, mK);
   }`).join('');
   return /* glsl */`
-uniform sampler2D uBlocks, uSlabs, uWalk;${mouths ? `
+uniform sampler2D uBlocks, uWalk;${set ? '' : `
+uniform sampler2D uSlabs;`}${mouths ? `
 ${Array.from({ length: mouths }, (_, i) => `uniform vec4 uM${i}A, uM${i}B; uniform vec3 uM${i}Rock, uM${i}Floor, uM${i}Built, uM${i}Fog, uM${i}Rim; uniform float uM${i}FogD;`).join('\n')}` : ''}${grown ? `
 uniform sampler2D uMoss;                    // an overgrown room: the moss on its laid stone
 uniform vec3 uGrowTint;` : ''}${set ? `
 uniform sampler2D uBlockMap;                // a set of blocks: which block a spot is in (r), its copy's repeat from here (g, b)
 uniform vec4 uBlockSet;                     // x: 1 / its size (m); y: its light against the room's (its value over its picture's mean); z: how far a block's tone strays
-uniform vec2 uBlockStain;                   // x: soft dark patches metres across; y: upright streaks down a wall
+uniform vec4 uBlockStain;                   // x: soft dark patches metres across; y: upright streaks down a wall; z: how light what faces down is; w: more patches under it
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 // every block of every repeat a tone of its own: by its number and the repeat its own copy lies in
 float blockTone(vec2 q) {
@@ -306,7 +316,13 @@ void main() {
   vec3 n = normalize(vN);
   vec2 pw = pow(abs(n.xz), vec2(4.0)); pw /= max(pw.x + pw.y, 1e-4);
   vec2 ua = vec2(vW.z, vW.y), ub = vec2(vW.x, vW.y);
-  float up = smoothstep(0.5, 0.86, n.y), down = smoothstep(-0.3, -0.7, n.y);
+  float up = smoothstep(0.5, 0.86, n.y), down = smoothstep(-0.3, -0.7, n.y);${set ? `
+  // which way an underside curves: an arch spanning along x turns its normal's x fastest (a metre on), and its courses
+  // run along z; a flat underside turns neither (its courses along x). Read from the pixel's neighbours, out of any branch
+  vec3 dnx = dFdx(n), dny = dFdy(n);
+  float foot = max(length(dFdx(vW)) + length(dFdy(vW)), 1e-4);
+  float turnX = (abs(dnx.x) + abs(dny.x)) / foot, turnZ = (abs(dnx.z) + abs(dny.z)) / foot;
+  float along = smoothstep(0.015, 0.05, turnX + turnZ) * turnX / max(turnX + turnZ, 1e-5);` : ''}
   // laid stone's edge against the rock: sharp, where it was drawn; but where its top lies level with the floor beside it
   // (a bridge's deck, a court, meeting the way) the two melt over a hand's breadth or so (29 Nov 2026: underfoot they are
   // one picture now, and a sharp line showed where they met). Its steps and its carved stone stay sharp
@@ -369,14 +385,30 @@ ${set ? `      // the room's set of blocks: each block its own tone; soft stains
       float blocks = (dot(texture2D(uBlocks, qa).rgb, LUM) * blockTone(qa) * pw.x + dot(texture2D(uBlocks, qb).rgb, LUM) * blockTone(qb) * pw.y) * uBlockSet.y;
       float blot = texture2D(uCliff, ua * 0.043 + 0.31, 3.0).g * pw.x + texture2D(uCliff, ub * 0.043 + 0.71, 3.0).g * pw.y;      // ('patch' is a word GLSL keeps)
       float streak = texture2D(uCliff, vec2(ua.x * 0.33, ua.y * 0.021) + 0.13, 1.5).b * pw.x + texture2D(uCliff, vec2(ub.x * 0.33, ub.y * 0.021) + 0.57, 1.5).b * pw.y;
-      blocks *= 1.0 - uBlockStain.x * (1.0 - smoothstep(0.5, 0.63, blot)) - uBlockStain.y * smoothstep(0.53, 0.66, streak);` : `
-      float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;`}
+      blocks *= 1.0 - uBlockStain.x * (1.0 - smoothstep(0.5, 0.63, blot)) - uBlockStain.y * smoothstep(0.53, 0.66, streak);
+      // what faces down (an arch's soffit, a bridge's or a balcony's underside, a stair seen from below): the same set seen
+      // from below, its courses along the arch where the underside curves (\`along\`), each block its own tone, its soft
+      // stains a little more (the set's soot: smoke and damp gather under stone), the whole as light as the set's "under";
+      // as a face turns down the side's courses fade into these (over 40..50 degrees), so an arch's crown is never one row
+      // of the picture stretched across it
+      float hb = pow(max(-n.y, 0.0), 8.0), wb = hb / max(hb + pow(abs(n.x), 8.0) + pow(abs(n.z), 8.0), 1e-6);
+      float below = 0.0;
+      if (wb > 0.002) {
+        vec2 qx = vW.xz * uBlockSet.x, qz = vW.zx * uBlockSet.x;
+        below = dot(texture2D(uBlocks, qx).rgb, LUM) * blockTone(qx);
+        if (along > 0.002) below = mix(below, dot(texture2D(uBlocks, qz).rgb, LUM) * blockTone(qz), along);
+        float blotB = texture2D(uCliff, vW.xz * 0.043 + 0.47, 3.0).g;
+        below *= uBlockSet.y * (1.0 - (uBlockStain.x + uBlockStain.w) * (1.0 - smoothstep(0.5, 0.63, blotB)));
+      }
+      vec3 walk = texture2D(uWalk, vW.xz * uBuiltTile.z).rgb / ${num(WALK.norm)};
+      laid = kBuilt * mix(vec3(mix(mix(blocks, blocks * uBlockStain.z, down), below * uBlockStain.z, wb)), walk, up);` : `
+      float blocks = (dot(texture2D(uBlocks, ua * uBuiltTile.x).rgb, LUM) * pw.x + dot(texture2D(uBlocks, ub * uBuiltTile.x).rgb, LUM) * pw.y) / 0.245;
       float slabs = dot(texture2D(uSlabs, vW.xz * uBuiltTile.y).rgb, LUM) / 0.187;
       vec3 walk = texture2D(uWalk, vW.xz * uBuiltTile.z).rgb / ${num(WALK.norm)};
       // (what faces straight down, an arch's crown, a lintel's underside: slabs seen from below, as underfoot. Read from
       // the side, as a face is, its one height was one row of the blocks' picture: a joint's row, and the whole strip black)
       float under = smoothstep(-0.9, -0.985, n.y);
-      laid = kBuilt * mix(vec3(mix(blocks, blocks * 0.8, down)), mix(walk, vec3(slabs * (1.0 - 0.2 * under)), under / max(up + under, 1e-4)), max(up, under));
+      laid = kBuilt * mix(vec3(mix(blocks, blocks * 0.8, down)), mix(walk, vec3(slabs * (1.0 - 0.2 * under)), under / max(up + under, 1e-4)), max(up, under));`}
       grow = max((vTone - 0.75) * 4.0 - 1.0, 0.0);
     }${grown ? `
     if (grow > 0.02) {
@@ -413,7 +445,9 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
   // every picture once, though two kinds (or a kind and the laid stone) may share one
   const pictures = new Map();
   const picture = (file) => { if (!pictures.has(file)) pictures.set(file, loadTex(ground + file)); return pictures.get(file); };
-  const [cliff, blocks, slabs, walk, ...kindTex] = await Promise.all(['cliff-paint.webp', set ? set.picture : 'boss-blocks-paint.webp', 'boss-slabs-paint.webp', WALK.picture, ...kinds.map((k) => k.picture)].map(picture));
+  const useSet = !!(set && blockMap);
+  const [cliff, blocks, walk, ...kindTex] = await Promise.all(['cliff-paint.webp', useSet ? set.picture : 'boss-blocks-paint.webp', WALK.picture, ...kinds.map((k) => k.picture)].map(picture));
+  const slabs = useSet ? null : await picture('boss-slabs-paint.webp');      // (a room with a set wears it underneath too)
   const moss = overgrown ? await picture('cave-rockmoss-paint.webp') : null;      // (an overgrown room: the moss on its laid stone)
   const { nx, nz, x0, z0, cell } = floor;
   const { H, P, P2, W, K, sheetOf } = sheetsOf(floor);
@@ -438,17 +472,17 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
   kinds.forEach((k, i) => { read['uK' + i] = { value: kindTex[i] }; read['uKT' + i] = { value: tintOf(k) }; });
   const uniforms = {
     ...read,
-    uScale: { value: scale }, uBlocks: { value: blocks }, uSlabs: { value: slabs }, uWalk: { value: walk }, uFloorH: { value: floorH },
+    uScale: { value: scale }, uBlocks: { value: blocks }, ...(slabs ? { uSlabs: { value: slabs } } : {}), uWalk: { value: walk }, uFloorH: { value: floorH },
     uBuiltTile: { value: new THREE.Vector3(0.3, 0.42, 1 / WALK.tile) }, uTint: { value: v3(look.rock) }, uBuilt: { value: v3(look.built) },
     uFogCol: { value: fogCol }, uFogD: { value: look.fogDensity }, uRim: { value: hex3(look.rim) },
     uSprPos: sprite ? sprite.uSprPos : { value: new THREE.Vector4(0, -999, 0, 0) },
     uSprCol: sprite ? sprite.uSprCol : { value: new THREE.Vector3(0, 0, 0) },
     ...(haze ? haze.uniforms : {}),                      // (the mist's own: shared, moved by haze.update)
     ...(moss ? { uMoss: { value: moss }, uGrowTint: { value: v3(overgrown.colour || look.moss || [0.8, 1, 0.8]) } } : {}),
-    ...(set && blockMap ? {
+    ...(useSet ? {
       uBlockMap: { value: blockMap },
       uBlockSet: { value: new THREE.Vector4(1 / set.size, (set.value ?? 1) / set.norm, set.vary ?? 0.15, 0) },
-      uBlockStain: { value: new THREE.Vector2(set.stain ?? 0.15, set.streak ?? 0) },
+      uBlockStain: { value: new THREE.Vector4(set.stain ?? 0.15, set.streak ?? 0, set.under ?? 0.8, set.soot ?? 0) },
     } : {}),
   };
   // a mouth to a room that looks otherwise: where it is (across which axis, its plane, which side is this room's, how far
@@ -460,7 +494,7 @@ export async function createCaveGround({ ground = './assets/ground/', floor, sca
     uniforms['uM' + i + 'Rock'] = { value: v3(o.rock) }; uniforms['uM' + i + 'Floor'] = { value: v3(o.floor) }; uniforms['uM' + i + 'Built'] = { value: v3(o.built) };
     uniforms['uM' + i + 'Fog'] = { value: hex3(o.fog) }; uniforms['uM' + i + 'Rim'] = { value: hex3(o.rim) }; uniforms['uM' + i + 'FogD'] = { value: o.fogDensity };
   });
-  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss, other.length, !!(set && blockMap)), uniforms, defines: { SHEETS: K } });
+  const material = new THREE.ShaderMaterial({ vertexShader: vertexFor(haze), fragmentShader: fragmentFor(kinds, haze, !!moss, other.length, useSet), uniforms, defines: { SHEETS: K } });
   material.userData.noCave = true;                       // (its light is its own: baked, and the sprite's read here)
   return {
     material, uniforms, fogColor: fogCol, sheets: K, kinds: kinds.map((k) => k.name),
