@@ -41,6 +41,16 @@
    ONE SET OF NUMBERS: the colours of the "clear" kind are the game's (WATER_LOOK), the amounts are the game's own
    uniforms (WATER_TUNE, FALL_TUNE: the very objects, so the game's water tuner moves this water too), the painted foam
    is the game's one picture. A change to the game's water's LINES is not followed by itself: bring it here by hand.
+   ITS FALLS HIDE WHAT IS FAR BEHIND THEM (since 30 Nov 2026; the user, at the moon cathedral's fountain: "เหมือนจะมีบัก
+   ภาพทะลุนะ"): the water is drawn see-through and writes no depth, all of a room's in one mesh in the order the bake laid
+   it, so a fall far behind (the terraced falls by the south stair, 30 to 50 m behind the fountain) was drawn OVER a
+   nearer fall laid before it, and the mist and the lamps' glow (drawn after the water) over every fall: through the
+   fountain's curtain the far falls showed as pale boxes. So the falls are drawn once more before anything, into depth
+   alone (FALL_DEPTH_VS, FALL_DEPTH_FS), where a fall is at least two thirds of itself by the very fades its colour has
+   (the sides of a fall that is no curtain, its lip, its foot), and that depth lies FALL_BEHIND metres further from the
+   eye than the fall, at the same place on the screen: what is further behind it than that is not drawn there; a fall's
+   own spray, smoke and foam round its foot, within a few metres of it, and a curtain's falls over one another, show
+   as they did. Each fall's own colour, and the water's own shader, as it was.
    Not here: the game's "anime" water (WATER_TUNE.anime), its picture of what is under and its mirror (two more drawings
    of the room), waves that travel, the foam trail of wading, drops, spray and mist (the air and things: another piece).
    Mobile-safe: no uniform arrays, no loops; two pictures (the painted foam, the anime cells).
@@ -323,6 +333,38 @@ void main() {
   gl_FragColor = vec4(col * alpha + add * (1.0 - fogK), alpha);      // (light added over what shows through: the blend takes colour already times alpha)
 }`;
 
+// ITS FALLS HIDE WHAT IS FAR BEHIND THEM (the header): into depth alone, FALL_BEHIND m further from the eye than the fall
+// (each point moved along its own line from the eye: the same place on the screen; a point behind the eye left as it is),
+// only where the fall hides what is behind it, by the very fades its colour has (its sides, if it is no curtain; its lip;
+// its foot). Its alpha is that times at least 0.75 (thin water at its lip and sides): so at FALL_HIDES of it, it is at
+// least half of what is seen there. FALL_BEHIND: past a fall's own spray and smoke (a tall fall's puffs drift out some
+// 2 widths from its foot: cave-mist.js), short of what stands far behind it (the terraced falls, 30 m and more)
+const FALL_HIDES = 0.67, FALL_BEHIND = 8.0;
+const FALL_DEPTH_VS = /* glsl */`
+attribute vec4 aInfo;
+varying vec4 vI;
+varying vec2 vUv;
+void main() {
+  vI = aInfo; vUv = uv;
+  vec4 mv = viewMatrix * (modelMatrix * vec4(position, 1.0));
+  if (mv.z < 0.0) mv.xyz *= 1.0 + ${FALL_BEHIND.toFixed(1)} / -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const FALL_DEPTH_FS = /* glsl */`
+${NOISE}
+uniform float uTime, uPaceK;
+varying vec4 vI;
+varying vec2 vUv;
+void main() {
+  bool curtain = vI.x < 0.0;
+  float x = curtain ? 0.5 : vUv.x, y = clamp(vUv.y / (vI.w > 0.0 ? vI.w : 3.0), 0.0, 1.0), t = uTime * uPaceK;
+  float edge = abs(x - 0.5) * 2.0;
+  float wob = (noise2(vec2(y * 4.0 - t * 1.6, 1.0)) - 0.5) * 0.22 + (noise2(vec2(y * 13.0 - t * 3.0, 0.0)) - 0.5) * 0.08;
+  float side = 1.0 - smoothstep(0.8 + wob, 0.97 + wob, edge);
+  if (side * smoothstep(0.0, 0.03, y) * (1.0 - smoothstep(0.95, 1.0, y)) < ${FALL_HIDES.toFixed(2)}) discard;
+  gl_FragColor = vec4(0.0);
+}`;
+
 export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kind = 'clear', fog = '#0a1420', fogDensity = 0.018, cells = null, haze = null } = {}) {
   const look = typeof kind === 'string' ? (WATERS[kind] || WATERS.clear) : { ...WATERS.clear, ...kind };
   const foamTex = await loadFoamTexture();                 // (the game's one painted foam: shared by every water, not this one's to throw away)
@@ -366,6 +408,20 @@ export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kin
   ['surface', 'falls', 'feet'].forEach((name, i) => { const [start, count] = mesh.parts[name] || [0, 0]; if (count) g.addGroup(start, count, i); });
   const object = new THREE.Mesh(g, materials);
   object.name = 'cave-water'; object.renderOrder = 3;
+  // its falls drawn first into depth alone, behind themselves (the header): the same points and the bake's own index
+  // (digging changes only what is drawn of the surface: cave-dig.js), before all that is solid
+  let depth = null;
+  const [f0, fn] = mesh.parts.falls || [0, 0];
+  if (fn) {
+    const dg = new THREE.BufferGeometry();
+    for (const name of Object.keys(g.attributes)) dg.setAttribute(name, g.attributes[name]);
+    dg.setIndex(g.index); dg.setDrawRange(f0, fn); dg.boundingSphere = g.boundingSphere;
+    const dm = new THREE.ShaderMaterial({ vertexShader: FALL_DEPTH_VS, fragmentShader: FALL_DEPTH_FS, uniforms, side: THREE.DoubleSide, colorWrite: false });
+    dm.userData.noCave = true;
+    depth = new THREE.Mesh(dg, dm);
+    depth.name = 'cave-water-falls-depth'; depth.renderOrder = -1;
+    object.add(depth);
+  }
   let next = 0;
   return {
     object, uniforms, look,
@@ -379,6 +435,6 @@ export async function createCaveWater({ bin, mesh, scale = 4, sprite = null, kin
       uniforms['uRingB' + next].value.set(0.35 + 0.45 * Math.min(strength, 2.5) + radius, splash ? 0.9 + 0.8 * foam : step ? 0.9 : 1.2, foam, 0);
       next = (next + 1) % RINGS;
     },
-    dispose() { g.dispose(); for (const m of materials) m.dispose(); if (blank) blank.dispose(); },
+    dispose() { g.dispose(); for (const m of materials) m.dispose(); if (depth) { depth.geometry.dispose(); depth.material.dispose(); } if (blank) blank.dispose(); },
   };
 }
