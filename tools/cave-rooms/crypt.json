@@ -19,6 +19,7 @@
  "air_cell": 2.0,
  "land": "flat",
  "ground": "bare",
+ "blocks": "fire",
  "water": "lava",
  "grass": "none",
  "smooth": true,

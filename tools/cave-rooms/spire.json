@@ -19,6 +19,7 @@
  },
  "land": "flat",
  "ground": "ruins",
+ "blocks": "moon",
  "water": "clear",
  "grass": "none",
  "haze": {

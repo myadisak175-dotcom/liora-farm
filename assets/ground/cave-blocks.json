@@ -1,0 +1,42 @@
+{
+ "moon": {
+  "picture": "cave-blocks-moon-paint.webp",
+  "map": "cave-blocks-moon-map.png",
+  "size": 5.6,
+  "norm": 0.6199,
+  "value": 1.18,
+  "vary": 0.16,
+  "stain": 0.1,
+  "streak": 0.0
+ },
+ "fire": {
+  "picture": "cave-blocks-fire-paint.webp",
+  "map": "cave-blocks-fire-map.png",
+  "size": 5.0,
+  "norm": 0.4112,
+  "value": 0.6,
+  "vary": 0.24,
+  "stain": 0.26,
+  "streak": 0.14
+ },
+ "ruin": {
+  "picture": "cave-blocks-ruin-paint.webp",
+  "map": "cave-blocks-ruin-map.png",
+  "size": 5.0,
+  "norm": 0.4905,
+  "value": 0.92,
+  "vary": 0.2,
+  "stain": 0.22,
+  "streak": 0.16
+ },
+ "rubble": {
+  "picture": "cave-blocks-rubble-paint.webp",
+  "map": "cave-blocks-rubble-map.png",
+  "size": 4.0,
+  "norm": 0.4183,
+  "value": 0.92,
+  "vary": 0.22,
+  "stain": 0.16,
+  "streak": 0.08
+ }
+}

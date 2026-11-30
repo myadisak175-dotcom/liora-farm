@@ -88,7 +88,7 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(bin, M.idx, M.indices), 1));
   g.computeBoundingSphere();
   const haze = createCaveHaze({ haze: L.haze });          // (the mist in its clefts: the rock is drawn seen through it)
-  const floorPaint = await createCaveGround({ ground, floor: floorMap, scale: B.lightScale, sprite: light.uniforms, look, haze, overgrown: L.overgrown || null, mouths: L.mouths || null });
+  const floorPaint = await createCaveGround({ ground, floor: floorMap, scale: B.lightScale, sprite: light.uniforms, look, haze, overgrown: L.overgrown || null, mouths: L.mouths || null, blocks: L.blocks || null });
   const rock = new THREE.Mesh(g, floorPaint.material);
   rock.name = 'cave-rock';
   group.add(rock);

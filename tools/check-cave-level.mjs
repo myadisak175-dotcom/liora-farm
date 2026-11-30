@@ -595,6 +595,13 @@ for (const name of KIT) {
     const noStep = M.kinds.filter((k) => !SOUNDS.includes(k.step) || !(M.steps || []).includes(k.step)).map((k) => k.name);
     check(`${name}: ground "${L.ground}", ${M.kinds.length} kinds on its floors`, M.kinds.length <= 7 && noPic.length === 0 && noStep.length === 0 && !!M.step,
       M.kinds.map((k) => `${k.name} (${k.step})`).join(', ') + (noPic.length ? '; no picture: ' + noPic.join(', ') : '') + (noStep.length ? '; no sound: ' + noStep.join(', ') : ''));
+    // its laid stone's set of blocks (tools/make-cave-blocks.py): the set there, its picture and its map (cave-ground.js)
+    if (L.blocks) {
+      const sets = JSON.parse(readFileSync(join(ROOT, 'assets/ground/cave-blocks.json'), 'utf8')), set = sets[L.blocks];
+      const files = set ? [set.picture, set.map].filter((f) => !existsSync(join(ROOT, 'assets/ground', f))) : [];
+      check(`${name}: blocks "${L.blocks}"`, !!set && files.length === 0 && set.size > 0 && set.norm > 0,
+        set ? `${set.size} m a repeat, its picture and its map there${files.length ? '; missing: ' + files.join(', ') : ''}` : 'no such set in cave-blocks.json');
+    }
     (D.paint || []).forEach((piece, n) => {
       const [kind, d] = Object.entries(piece)[0], step = kind === 'stone' ? 'stone' : (M.kinds.find((k) => k.name === kind) || {}).step;
       // (looked for on dry natural ground it reaches: a water's bed and shore are the water's own, laid stone is stone)
