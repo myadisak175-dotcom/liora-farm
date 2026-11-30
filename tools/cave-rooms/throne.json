@@ -1,6 +1,6 @@
 {
  "title": "โถงบัลลังก์เพลิง",
- "about": "ANCIENT RUINS, a wing off the temple's court, north of it through its north aisle's wall under the long stair (the user, 30 Nov 2026, of the plan's next room, after her first reference picture of the two, a firelit throne room of the dwarves: a raised dais and a throne, stairs, railings with glowing runes, braziers, tiers of alcoves, massive square pillars: \"ต่อไปเลยค่ะ ขอแบบจัดหนักจัดเต็มอลัง เล่นใหญ่เห็นแล้วต้องร้อง wow\"). A hall carved out of the rock round a lake of molten rock (\"water\": \"lava\", 4.4 m under the walks, so it is seen from them), under a vault lost in the dark: from the court's door a passage to the mouth, a pointed doorway onto THE BALCONY, braziers at the head of THE BRIDGE, five round arches over the lava, its railings lit with runes, a pylon with a fire on every pier; either side of it two hooded GUARDIANS standing in the lava facing the way in; THE ISLAND, a plinth of laid stone, and on it THE DAIS in three tiers and THE THRONE; behind it a stair down the island's back to A LANDING AT THE LAVA'S EDGE between the two falls; over that THE SEAL OF FIRE, a great round window high in the north wall lit from behind, and either side of it the lava pouring from a pointed spout 40 m up into the lake. Either side of the lake the NAVE'S ARCADES, square piers 3.6 m thick rising out of the lava, pointed arches 30 m high, small arches over them, a fire half way up each pier; behind them THE TERRACES along the outer walls, tiers of alcoves over them the whole length (walk-in ones at the terrace, fires in the second tier); side bridges from the terraces to the island through the arcades (a round: balcony, bridge, island, side bridge, terrace); a long stair up each outer wall to THE GALLERY over the doorway, the whole hall seen from there. Every edge over the lava is a wall to her (parapets: \"wall\": true), so she never stands in it. Embers rise off the lava, a thin smoke where the falls land (the kind lava's own: cave-water.js). The court's mouth carries this room's look (its rim, its fog...): change the look here, bake the court again. The hall's air is drawn by hand (throne-plan.png, throne-vault.png: a rectangle under a round vault 56 m high), so its corners are square and its walls are laid stone. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4; y: 0.2 past them): keep it so. The json was written by a script the first time: edit it by hand now. THE WAY DOWN TO THE CRYPT (30 Nov 2026, the user: \"ต่อยอดได้นะ อาจจะเพิ่มทางลงมาข้างล่าง แล้วไปจบที่สุสานกลางน้ำตกเพลิง\"; asked, she chose it from behind the throne, through a door under the seal): from the landing at the lava's edge a short bridge over the lava to a door in a pointed frame under the seal of fire, braziers either side of it; behind it a passage to an open mouth at z -127.8 into the walk of the giant warriors (walk.json). The walk and the crypt have this room's look: change it in all three or none.",
+ "about": "ANCIENT RUINS, a wing off the temple's court, north of it through its north aisle's wall under the long stair (the user, 30 Nov 2026, of the plan's next room, after her first reference picture of the two, a firelit throne room of the dwarves: a raised dais and a throne, stairs, railings with glowing runes, braziers, tiers of alcoves, massive square pillars: \"ต่อไปเลยค่ะ ขอแบบจัดหนักจัดเต็มอลัง เล่นใหญ่เห็นแล้วต้องร้อง wow\"). A hall carved out of the rock round a lake of molten rock (\"water\": \"lava\", 4.4 m under the walks, so it is seen from them), under a vault lost in the dark: from the court's door a passage to the mouth, a pointed doorway onto THE BALCONY, braziers at the head of THE BRIDGE, five round arches over the lava, its railings lit with runes, a pylon with a fire on every pier; either side of it two hooded GUARDIANS standing in the lava facing the way in (her own guardian since 30 Nov 2026: the figure `guardian`, 17 m, on the same plinths, no moss, its hood dark: \"มัน ต้อง อยู่ ใน โถง ไฟด้วย ใช่ไหม แต่แค่ ไม่มี ตะไคร่ขึ้น\"; until then the kit's `statue`, seeds 11 and 12); THE ISLAND, a plinth of laid stone, and on it THE DAIS in three tiers and THE THRONE; behind it a stair down the island's back to A LANDING AT THE LAVA'S EDGE between the two falls; over that THE SEAL OF FIRE, a great round window high in the north wall lit from behind, and either side of it the lava pouring from a pointed spout 40 m up into the lake. Either side of the lake the NAVE'S ARCADES, square piers 3.6 m thick rising out of the lava, pointed arches 30 m high, small arches over them, a fire half way up each pier; behind them THE TERRACES along the outer walls, tiers of alcoves over them the whole length (walk-in ones at the terrace, fires in the second tier); side bridges from the terraces to the island through the arcades (a round: balcony, bridge, island, side bridge, terrace); a long stair up each outer wall to THE GALLERY over the doorway, the whole hall seen from there. Every edge over the lava is a wall to her (parapets: \"wall\": true), so she never stands in it. Embers rise off the lava, a thin smoke where the falls land (the kind lava's own: cave-water.js). The court's mouth carries this room's look (its rim, its fog...): change the look here, bake the court again. The hall's air is drawn by hand (throne-plan.png, throne-vault.png: a rectangle under a round vault 56 m high), so its corners are square and its walls are laid stone. Everything of laid stone lies on half-lattice planes (x and z: multiples of 0.4; y: 0.2 past them): keep it so. The json was written by a script the first time: edit it by hand now. THE WAY DOWN TO THE CRYPT (30 Nov 2026, the user: \"ต่อยอดได้นะ อาจจะเพิ่มทางลงมาข้างล่าง แล้วไปจบที่สุสานกลางน้ำตกเพลิง\"; asked, she chose it from behind the throne, through a door under the seal): from the landing at the lava's edge a short bridge over the lava to a door in a pointed frame under the seal of fire, braziers either side of it; behind it a passage to an open mouth at z -127.8 into the walk of the giant warriors (walk.json). The walk and the crypt have this room's look: change it in all three or none.",
  "cell": 0.4,
  "bounds": [
   298.2,
@@ -2104,7 +2104,8 @@
    }
   },
   {
-   "statue": {
+   "figure": {
+    "name": "guardian",
     "at": [
      322.8,
      -65.2
@@ -2112,8 +2113,7 @@
     "floor": 0.6,
     "high": 17,
     "turn": 90,
-    "seed": 11,
-    "fine": 0.2,
+    "hollows": 0.6,
     "built": true
    }
   },
@@ -2131,7 +2131,8 @@
    }
   },
   {
-   "statue": {
+   "figure": {
+    "name": "guardian",
     "at": [
      343.2,
      -65.2
@@ -2139,8 +2140,7 @@
     "floor": 0.6,
     "high": 17,
     "turn": 90,
-    "seed": 12,
-    "fine": 0.2,
+    "hollows": 0.6,
     "built": true
    }
   },
