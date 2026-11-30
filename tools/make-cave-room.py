@@ -191,6 +191,20 @@
 #                                         round its top, then a spire tapering to a point at "from" + "high". Carved finer than
 #                                         the room's cells, as a statue is (spire_sd, FINE below), and a wall to her. Stand it on
 #                                         a buttress, a parapet's corner, a gable
+#     { "figure": { "name": "moon-goddess", "at": [x, z], "floor": y, "high": 27, "turn": deg, "built": true } }
+#                                         A STATUE MODELLED ELSEWHERE (since 30 Nov 2026, the moon cathedral; the user's own
+#                                         model of the moon goddess: "ทำให้เบาลง ... เอาแทนโมเดลในโถงจันทร์ทั้งหมด"): the mesh
+#                                         in tools/cave-rooms/figures/NAME.bin + .json, made from her file by
+#                                         tools/make-cave-figure.mjs (fewer triangles; 1 high, its foot's middle at x = z = 0,
+#                                         facing +z), stood at "at" on "floor", "high" m to its top, facing "turn" (0 toward
+#                                         +x, turning toward +z). ITS OWN TRIANGLES are laid on the room's mesh as they are
+#                                         (crisp, as many as the tool left: not carved again at "fine"), carved stone as a
+#                                         statue is; in the room's rock it stands INSET thinner by its own distance (worked
+#                                         out from its mesh at bake, on a grid of 1/256 of its height: figure_of), so the
+#                                         floor map, her camera and the shadows know it; to her it is a wall. It brings its
+#                                         own foot: stand it on the floor, not on a block. Its json's "cradle" is the middle
+#                                         of what it holds up (the moon goddess: her crescent's): the bake says where that is
+#                                         in the room, for the lamp of the moon
 #     { "rib":    { "path": [[x, y, z], ...], "r": r | [r at each point], "lumpy": 0.5 } }     natural rock along a line
 #                                         through the air, round and lumpy: an arch from the roof to a wall's foot, a root of
 #                                         the cave (walked under). Also a piece of "terrain" (then it is laid before the
@@ -1319,7 +1333,7 @@ def arcade_sd(s, X, Y, Z):
 # everything that reads the field: the floor map (to her it is a wall), her camera, the shadows it throws, the light on it
 FINE = []                     # (kind, its description)
 INSET = 0.15
-INSETS = {'warrior': 0.3}      # (a warrior's armour meets itself in sharp creases: the room's coarse rock kept further in)
+INSETS = {'warrior': 0.3, 'figure': 0.3}      # (a warrior's armour meets itself in sharp creases, a figure's distance is read off a grid: the room's coarse rock kept further in)
 
 
 def _ball(u, v, w, c, r):
@@ -1668,6 +1682,9 @@ def fine_box(kind, s, pad=0.0):
     if kind == 'spire':
         r = float(s.get('r', 0.9)) * 1.42 + 0.5 + pad
         return s['at'][0] - r, s['from'] - 0.4 - pad, s['at'][1] - r, s['at'][0] + r, s['from'] + float(s.get('high', 10.0)) + 0.4 + pad, s['at'][1] + r
+    if kind == 'figure':
+        H = float(s.get('high', 24.0)); r = figure_of(s['name'])['J']['reach'] * H + 0.3 + pad
+        return s['at'][0] - r, s['floor'] - 0.3 - pad, s['at'][1] - r, s['at'][0] + r, s['floor'] + H + 0.3 + pad, s['at'][1] + r
     raise SystemExit(f'no such fine piece: {kind}')
 
 
@@ -1738,6 +1755,126 @@ def spire_sd(s, X, Y, Z):
     return np.minimum(np.minimum(foot, shaft), np.minimum(band, taper)).astype(np.float32)
 
 
+FIGURES = {}                  # a figure's mesh and its distance, by name (the header's "figure")
+FIG_CELL = 1 / 192            # (its distance's grid, in its own frame: 1 high; at 27 m, 14 cm)
+FIG_PAD = 0.1                 # (how far round its box the grid runs, in its own frame)
+FIG_BAND = 3                  # (within this many of the grid's cells of its faces its distance is the nearest strewn point's)
+
+
+def figure_of(name):
+    # a figure (tools/cave-rooms/figures/NAME.bin + .json, made by tools/make-cave-figure.mjs): its points, normals and
+    # triangles in its own frame (1 high, its foot's middle at x = z = 0, facing +z), and HOW FAR OUTSIDE IT every spot
+    # of a grid round it is. Inside: where a line through the spot crosses its faces an odd number of times, along x, y
+    # and z (two of the three say so: a crease where faces meet badly fools one line, not all); and what of the outside
+    # its foot shuts in, standing on the floor (a hollow under its foot, as a model made to be printed has: the moon
+    # goddess's): its own, and the faces of the hollow left out (never seen). How far: near its faces, from the nearest of
+    # points strewn over them (FIG_CELL / 3 apart: within 3 cm at 27 m); further, the grid's own distance to there
+    # (ndimage's, within a cell: nothing out there needs more)
+    if name in FIGURES:
+        return FIGURES[name]
+    from scipy.spatial import cKDTree
+    base = os.path.join(SRC, 'figures', name)
+    if not os.path.exists(base + '.json'):
+        raise SystemExit(f'no figure "{name}": make it with node tools/make-cave-figure.mjs {name} (its file in tools/cave-rooms/figures/)')
+    J = json.load(open(base + '.json', encoding='utf-8')); b = np.fromfile(base + '.bin', np.uint8)
+    n, m = J['vertices'], J['triangles']
+    P = np.frombuffer(b, np.float32, n * 3, 0).reshape(n, 3).copy()
+    N = np.frombuffer(b, np.float32, n * 3, n * 12).reshape(n, 3).copy()
+    T = np.frombuffer(b, np.uint32, m * 3, n * 24).reshape(m, 3).astype(np.int64)
+    lo = np.array(J['box'][:3], np.float64) - FIG_PAD; hi = np.array(J['box'][3:], np.float64) + FIG_PAD
+    g = [lo[a] + np.arange(int(math.ceil((hi[a] - lo[a]) / FIG_CELL)) + 1) * FIG_CELL for a in range(3)]
+    shape = tuple(len(q) for q in g)
+    A, B, C = P[T[:, 0]].astype(np.float64), P[T[:, 1]].astype(np.float64), P[T[:, 2]].astype(np.float64)
+    # inside or out: lines along each axis through the grid's spots (a hair off them, so none runs along an edge)
+    votes = np.zeros(shape, np.int8)
+    for a in range(3):
+        b_, c_ = [q for q in range(3) if q != a]
+        gb, gc = g[b_] + 1.37e-7, g[c_] + 2.91e-7
+        tb = np.stack([A[:, b_], B[:, b_], C[:, b_]], 1); tc = np.stack([A[:, c_], B[:, c_], C[:, c_]], 1); ta = np.stack([A[:, a], B[:, a], C[:, a]], 1)
+        i0 = np.clip(np.searchsorted(gb, tb.min(1)), 0, len(gb)); i1 = np.clip(np.searchsorted(gb, tb.max(1), 'right'), 0, len(gb))
+        k0 = np.clip(np.searchsorted(gc, tc.min(1)), 0, len(gc)); k1 = np.clip(np.searchsorted(gc, tc.max(1), 'right'), 0, len(gc))
+        cnt = np.maximum(i1 - i0, 0) * np.maximum(k1 - k0, 0)
+        tri = np.repeat(np.arange(m), cnt); off = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+        wi = (i1 - i0)[tri]; ii = i0[tri] + off % wi; kc = k0[tri] + off // wi
+        pb, pc = gb[ii], gc[kc]
+        b0, b1, b2 = tb[tri].T; c0, c1, c2 = tc[tri].T
+        den = (b1 - b0) * (c2 - c0) - (b2 - b0) * (c1 - c0)
+        good = np.abs(den) > 1e-14; den = np.where(good, den, 1.0)
+        w1 = ((pb - b0) * (c2 - c0) - (b2 - b0) * (pc - c0)) / den
+        w2 = ((b1 - b0) * (pc - c0) - (pb - b0) * (c1 - c0)) / den
+        hit = good & (w1 >= 0) & (w2 >= 0) & (w1 + w2 <= 1)
+        at = (ta[tri, 0] * (1 - w1 - w2) + ta[tri, 1] * w1 + ta[tri, 2] * w2)[hit]
+        ev = np.zeros((len(gb), len(g[a]) + 1, len(gc)), np.int32)
+        np.add.at(ev, (ii[hit], np.searchsorted(g[a], at), kc[hit]), 1)
+        odd = (np.cumsum(ev, 1)[:, :-1] % 2).astype(np.int8)                 # (crossings before each spot along the line)
+        votes += np.moveaxis(odd, (0, 1, 2), (b_, a, c_))
+    inside = votes >= 2
+    # what of the outside it shuts in on the floor (under the floor counts as shut): air not reached from the grid's sides or top
+    shut = inside.copy(); shut[:, :np.searchsorted(g[1], 0.0), :] = True
+    lab, _ = ndi.label(~shut)
+    reached = np.unique(np.concatenate([lab[0].ravel(), lab[-1].ravel(), lab[:, -1].ravel(), lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
+    hollow = (lab > 0) & ~np.isin(lab, reached)
+    # the hollow's faces: a cell over them (on the side they face) is in it
+    fn = np.cross(B - A, C - A); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+    q = ((A + B + C) / 3 + fn * FIG_CELL - lo) / FIG_CELL
+    seen = ndi.map_coordinates(hollow.astype(np.float32), q.T, order=1, mode='nearest') < 0.5
+    A, B, C = A[seen], B[seen], C[seen]
+    # points strewn over its faces, each face as finely as its longest edge needs
+    k = np.maximum(1, np.ceil(np.max([np.linalg.norm(B - A, axis=1), np.linalg.norm(C - B, axis=1), np.linalg.norm(A - C, axis=1)], 0) / (FIG_CELL / 3))).astype(np.int64)
+    pts = []
+    for kk in np.unique(k):
+        i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1), indexing='ij'); ok = i + j <= kk
+        wa, wb = (i[ok] / kk)[None, :, None], (j[ok] / kk)[None, :, None]
+        sel = k == kk
+        pts.append((A[sel][:, None] * (1 - wa - wb) + B[sel][:, None] * wa + C[sel][:, None] * wb).reshape(-1, 3))
+    tree = cKDTree(np.concatenate(pts))
+    G = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3)
+    dist, _ = tree.query(G, distance_upper_bound=FIG_BAND * FIG_CELL, workers=-1)
+    del G
+    dist = dist.reshape(shape); far = ~np.isfinite(dist)
+    dist[far] = ((FIG_BAND - 0.5) * FIG_CELL + ndi.distance_transform_edt(far, sampling=FIG_CELL))[far]
+    sd = np.where(inside | hollow, -dist, dist).astype(np.float32)
+    FIGURES[name] = {'P': P, 'N': N, 'T': T[seen], 'J': J, 'sd': sd, 'lo': lo.astype(np.float32)}
+    log(f'figure {name}: {int(seen.sum())} triangles ({m - int(seen.sum())} of a hollow under its foot left out); its distance on a grid of '
+        f'{" x ".join(str(v) for v in shape)} ({int(((votes == 1) | (votes == 2)).sum())} spots where one line of three disagreed; {int(hollow.sum())} in the hollow)')
+    return FIGURES[name]
+
+
+def figure_frame(s):
+    # a figure's place: its height, and the way its own +x (across it: its left) and +z (the way it faces) lie in the room
+    t = math.radians(s.get('turn', 0))
+    return float(s.get('high', 24.0)), (math.sin(t), -math.cos(t)), (math.cos(t), math.sin(t))
+
+
+def figure_at(s, p):
+    # a point of a figure's own frame (1 high) -> where it is in the room, [x, y, z]
+    H, ex, ez = figure_frame(s)
+    return [s['at'][0] + H * (p[0] * ex[0] + p[2] * ez[0]), s['floor'] + H * p[1], s['at'][1] + H * (p[0] * ex[1] + p[2] * ez[1])]
+
+
+def figure_sd(s, X, Y, Z):
+    # A STATUE MODELLED ELSEWHERE (the header's "figure"): how far outside it spots are (m), read off its own grid (past
+    # the grid: the grid's edge and how far past it)
+    G = figure_of(s['name']); H, ex, ez = figure_frame(s)
+    X, Y, Z = np.broadcast_arrays(X, Y, Z); shape = X.shape
+    dx, dz = (X.ravel() - s['at'][0]) / H, (Z.ravel() - s['at'][1]) / H
+    q = np.stack([dx * ex[0] + dz * ex[1], (Y.ravel() - s['floor']) / H, dx * ez[0] + dz * ez[1]], 1).astype(np.float32)
+    n = np.array(G['sd'].shape, np.float32)
+    f = (q - G['lo']) / FIG_CELL
+    fc = np.clip(f, 0, n - 1)
+    d = ndi.map_coordinates(G['sd'], fc.T, order=1, mode='nearest') + np.linalg.norm(f - fc, axis=1) * FIG_CELL
+    return (d * H).reshape(shape).astype(np.float32)
+
+
+def figure_mesh(s):
+    # a figure's own triangles stood in the room: its points, their normals, its triangles (wound to face the air)
+    G = figure_of(s['name']); H, ex, ez = figure_frame(s)
+    R = np.array([[ex[0], 0, ez[0]], [0, 1, 0], [ex[1], 0, ez[1]]], np.float64)      # (its x, y, z -> the room's: a turn, not a mirror)
+    V = (G['P'].astype(np.float64) @ R.T * H + np.array([s['at'][0], s['floor'], s['at'][1]])).astype(np.float32)
+    Nn = (G['N'].astype(np.float64) @ R.T).astype(np.float32)
+    return V, Nn, G['T'].copy()
+
+
 def stone_sd(kind, s, X, Y, Z):
     # how far outside a piece of stone spots are (m; under 0: inside it): on the room's grid, or at any points
     if kind == 'arcade':
@@ -1752,6 +1889,8 @@ def stone_sd(kind, s, X, Y, Z):
         return rose_sd(s, X, Y, Z)
     if kind == 'spire':
         return spire_sd(s, X, Y, Z)
+    if kind == 'figure':
+        return figure_sd(s, X, Y, Z)
     if kind == 'rails':                               # (a way's rails alone: what of it is a wall to her)
         return rails_sd(s, X, Y, Z)
     if kind == 'way':
@@ -1848,7 +1987,7 @@ for piece in D.get('stone', []):
             FM[i0:i1, l0:l1, j0:j1] = np.minimum(FM[i0:i1, l0:l1, j0:j1], np.broadcast_to(breach_sd(s, GX[i0:i1], GY[:, l0:l1], GZ[:, :, j0:j1]), (i1 - i0, l1 - l0, j1 - j0)))
         BREACHES.append(s)
         continue
-    if kind in ('statue', 'warrior', 'rose', 'maiden', 'spire'):      # (a fine piece: in the field inset, only the block round it worked out)
+    if kind in ('statue', 'warrior', 'rose', 'maiden', 'spire', 'figure'):      # (a fine piece: in the field inset, only the block round it worked out)
         bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s, 0.4)
         i0, i1 = max(0, int((bx0 - X0) / CELL)), min(NX, int((bx1 - X0) / CELL) + 2)
         l0, l1 = max(0, int((by0 - Y0) / CELL)), min(NY, int((by1 - Y0) / CELL) + 2)
@@ -2168,24 +2307,36 @@ for s in ROUNDS:                                     # (a round piece's own face
 # wall) left out. Marked carved: cave-ground.js gives it worn stone with no joints
 carved = np.zeros(len(verts), np.float32); shade = np.ones(len(verts), np.float32)
 ncarved = 0
+LIT_AT = []                                          # (a figure's points: where their light is taken, (from, to, points))
 for kind, s in FINE:
-    c = float(s.get('fine', 0.1 if kind == 'rose' else 0.2))
-    bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s)
-    ax = [np.arange(a, b + c, c, dtype=np.float32) for a, b in ((bx0, bx1), (by0, by1), (bz0, bz1))]
-    S = np.broadcast_to(stone_sd(kind, s, ax[0][:, None, None], ax[1][None, :, None], ax[2][None, None, :]), (len(ax[0]), len(ax[1]), len(ax[2])))
-    V, T, _, _ = measure.marching_cubes(np.ascontiguousarray(-S), 0.0, spacing=(c, c, c))
-    V = (V + np.array([bx0, by0, bz0], np.float32)).astype(np.float32)
-    h = 0.04
-    Nn = np.stack([stone_sd(kind, s, *(V + o).T) - stone_sd(kind, s, *(V - o).T) for o in np.eye(3, dtype=np.float32) * h], 1)
-    Nn = (Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
-    fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-    flip = (fn * Nn[T[:, 0]]).sum(1) < 0                                   # (each face wound to face the air)
-    if kind == 'warrior':          # (skimage winds every face the same way: so the most of them say which; by its own corner a
-        flip[:] = flip.mean() > 0.5   # face in a crease can be wrong, a hole in the stone; the older pieces bake as before)
-    T = np.where(flip[:, None], T[:, ::-1], T)
+    if kind == 'figure':                             # (a figure modelled elsewhere: its own triangles as they are)
+        V, Nn, T = figure_mesh(s)
+        log(f"figure {s['name']} at {s['at'][0]:.1f}, {s['at'][1]:.1f}: its cradle at " + ', '.join(f'{v:.2f}' for v in figure_at(s, figure_of(s['name'])['J']['cradle']['at'])))
+    else:
+        c = float(s.get('fine', 0.1 if kind == 'rose' else 0.2))
+        bx0, by0, bz0, bx1, by1, bz1 = fine_box(kind, s)
+        ax = [np.arange(a, b + c, c, dtype=np.float32) for a, b in ((bx0, bx1), (by0, by1), (bz0, bz1))]
+        S = np.broadcast_to(stone_sd(kind, s, ax[0][:, None, None], ax[1][None, :, None], ax[2][None, None, :]), (len(ax[0]), len(ax[1]), len(ax[2])))
+        V, T, _, _ = measure.marching_cubes(np.ascontiguousarray(-S), 0.0, spacing=(c, c, c))
+        V = (V + np.array([bx0, by0, bz0], np.float32)).astype(np.float32)
+        h = 0.04
+        Nn = np.stack([stone_sd(kind, s, *(V + o).T) - stone_sd(kind, s, *(V - o).T) for o in np.eye(3, dtype=np.float32) * h], 1)
+        Nn = (Nn / (np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9)).astype(np.float32)
+        fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+        flip = (fn * Nn[T[:, 0]]).sum(1) < 0                               # (each face wound to face the air)
+        if kind == 'warrior':          # (skimage winds every face the same way: so the most of them say which; by its own corner a
+            flip[:] = flip.mean() > 0.5   # face in a crease can be wrong, a hole in the stone; the older pieces bake as before)
+        T = np.where(flip[:, None], T[:, ::-1], T)
     T = T[at_field(F, V[T].mean(1)) < 0.12]                               # (not what is inside other rock)
     used = np.unique(T); renum = np.full(len(V), -1, np.int64); renum[used] = np.arange(len(used))
     V, Nn, T = V[used], Nn[used], renum[T]
+    if kind == 'figure':     # (its faces are large where it is plain: a point at its foot, on the floor, is dark, and was
+        # the whole of a step's side with it. So each point's light is taken at the middle of its faces round it, by their size)
+        ar = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)[:, None] / 2
+        S = np.zeros((len(V), 3), np.float64); W = np.zeros((len(V), 1), np.float64)
+        for c_ in range(3):
+            np.add.at(S, T[:, c_], ar * V[T].mean(1)); np.add.at(W, T[:, c_], ar)
+        LIT_AT.append((len(verts), len(verts) + len(V), (S / np.maximum(W, 1e-12)).astype(np.float32)))
     faces = np.concatenate([faces, T.astype(faces.dtype) + len(verts)])
     verts = np.concatenate([verts, V]); normals = np.concatenate([normals, Nn])
     step_along = np.concatenate([step_along, np.zeros(len(V), np.float32)]); step_is = np.concatenate([step_is, np.zeros(len(V), np.float32)])
@@ -2260,7 +2411,13 @@ if FM is not None:                                   # (the rock's own points hi
     for s_ in ROUNDS:
         _rsd = np.minimum(_rsd, stone_sd('round', s_, verts[:, 0], verts[:, 1], verts[:, 2]))
     HIDDEN = (step_is == 0) & (carved == 0) & (_rsd < -0.02); del _rsd
-light, open_to = light_on(verts, normals, over_mesh() if SMOOTH else None, fill_hidden(HIDDEN) if HIDDEN is not None and HIDDEN.any() else None)
+_at = verts
+if LIT_AT:
+    _at = verts.copy()
+    for i0_, i1_, S_ in LIT_AT:
+        _at[i0_:i1_] = S_
+light, open_to = light_on(_at, normals, over_mesh() if SMOOTH else None, fill_hidden(HIDDEN) if HIDDEN is not None and HIDDEN.any() else None)
+del _at
 if FINE:
     light = light * shade[:, None]                    # (a carved thing's own dark: the hollow of a hood)
 if WORN:

@@ -9,8 +9,8 @@
 //   4. The kit's rooms (tools/make-cave-room.py): every place of a room stands on ground at its own height, every way of
 //      stone in its description is walked from end to end with her feet on its line, her camera at every place's height;
 //      every piece of its land and every waterway does what its kind promises (PIECES, below: a new kind gets its line
-//      there), and so do its rails (a wall to her all along them) and an arcade, a statue, a moon maiden, a pinnacle and a round (STONES: a gate's bay is walked through, a bridge's
-//      bays are open under it, a statue, a warrior and a maiden are walls to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
+//      there), and so do its rails (a wall to her all along them) and an arcade, a statue, a moon maiden, a figure, a pinnacle and a round (STONES: a gate's bay is walked through, a bridge's
+//      bays are open under it, a statue, a warrior, a maiden and a figure are walls to her, a round flight's treads are stood on), and she stands level at every mouth; its ground: every kind on its floors has a picture and a sound for
 //      her steps, and every thing painted by hand lies on top where it was drawn (and sounds as its kind does); its
 //      grass: every tuft stands on a floor, on ground that grows grass, out of the water and off laid stone, about as
 //      thick as the tool means it to.
@@ -364,6 +364,14 @@ const STONES = {
     let walls = 0, n = 0;
     for (let a = 0; a < 8; a++) { n++; if (L.footing(s.at[0] + r * Math.cos(a * Math.PI / 4), s.at[1] + r * Math.sin(a * Math.PI / 4), y) === 'wall') walls++; }
     return [walls === n, `a wall to her at ${walls} of ${n} spots round its shaft`];
+  },
+  // a statue modelled elsewhere (the moon goddess): a wall to her at its own foot, all round, out to most of its foot
+  // ("foot" in its json, tools/cave-rooms/figures/NAME.json: how far its foot reaches from its middle, 1 high)
+  figure: (s, L) => {
+    const J = JSON.parse(readFileSync(join(ROOT, 'tools/cave-rooms/figures', s.name + '.json'), 'utf8')), r0 = J.foot * (s.high || 24), y = s.floor + 0.2;
+    let walls = 0, n = 0;
+    for (let a = 0; a < 12; a++) for (const r of [0.1, 0.4, 0.7]) { n++; const f = L.footing(s.at[0] + r * r0 * Math.cos(a * Math.PI / 6), s.at[1] + r * r0 * Math.sin(a * Math.PI / 6), y); if (f === 'wall') walls++; }
+    return [walls === n, `a wall to her at ${walls} of ${n} spots on its foot`];
   },
   // a giant warrior: a wall to her too (its foot, its legs, its axe's head before it: nowhere on it to stand)
   warrior: (s, L) => {
