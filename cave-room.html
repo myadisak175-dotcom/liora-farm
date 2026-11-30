@@ -62,7 +62,10 @@
   🖌 ทาทาง (30 Nov 2026, the user: "ต่อไปก็เครื่องมือสำหรับทาทางค่ะ แนวๆ โลกข้างบน"; asked, she chose a button of its own
   beside 🌊 ขุดน้ำ opening the same editor, the two switched inside it): the ground painted by hand, a way, grass (it grows
   there at once), moss, sand, or the room's own back; kept, sent and laid in for everyone with the strokes dug.
-  ?sound=0: no sound.
+  WHAT IS HEARD (30 Nov 2026, the user, with her own ElevenLabs takes: "ช่วยเลเยอร์เสียงให้เข้ากับบรรยากาศด้วยนะ บางจุดมีน้ำก็มี
+  เสียงน้ำ บางจุดไม่มีก็ไม่ต้องใส่ ... ใกล้ไฟก็ให้ได้ยินไฟ"): the cave's air all round, water only near water (a fall of water:
+  the game's own waterfall), a fire only near a fire (cave-room-air.js), and her steps on stone and on the trodden ways
+  her own take of a step on a cave's floor. ?sound=0: no sound.
 -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1420; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -284,7 +287,8 @@
   "./cave-hero-shadow.js": "./cave-hero-shadow.js?v=1",
   "./cave-dig-field.js": "./cave-dig-field.js?v=2",
   "./cave-dig.js": "./cave-dig.js?v=2",
-  "./cave-dig-brush.js": "./cave-dig-brush.js?v=2"
+  "./cave-dig-brush.js": "./cave-dig-brush.js?v=2",
+  "./cave-room-air.js": "./cave-room-air.js?v=1"
 } }
 </script>
 </head>
@@ -298,7 +302,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { createCaveWorld } from './cave-world.js';
-import { MADE as BOSS_MADE } from './boss-hall-sounds.js';
+import { createCaveRoomAir, MADE as CAVE_MADE } from './cave-room-air.js';
 import { loadPlayable } from './characters.js';
 import { CHARACTER_ANIM } from './character-anim.js';
 import { VAULT_ANIM } from './vault-anim.js';
@@ -377,9 +381,14 @@ const circles = createMagicCircles({ seed: 2 });            // the magic jump's 
 scene.add(circles.object);
 noCave(circles.object);
 if (circles.setNight) circles.setNight(true);
-// her steps (on bare rock and laid stone: the boss hall's takes), her jumps and landings, on the AudioContext her first touch wakes
+// her steps, her jumps and landings, on the AudioContext her first touch wakes. On bare rock, laid stone and the trodden
+// ways (their ground is 'earth' to her feet, and the pack's footfall there was a step on dirt: "ไม่ค่อยชอบเสียงดินบนพื้นใน
+// ดันเจียนเลย"): her own take of a soft step on a cave's stone floor (tools/make-cave-sounds.py; the boss hall's until 30 Nov 2026)
 const soundVol = Q.has('sound') ? +Q.get('sound') : 1;
-const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol, own: { stone: [1, 2, 3, 4, 5, 6].map((i) => `boss/step-${i}.mp3?v=${BOSS_MADE}`) } }) : null;
+const caveSteps = [1, 2, 3, 4, 5, 6].map((i) => `cave/step-${i}.mp3?v=${CAVE_MADE}`);
+const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol, own: { stone: caveSteps, earth: caveSteps } }) : null;
+// the air about her (cave-room-air.js): the cave's own all round, water only near water, a fire only near a fire
+const air = sounds ? createCaveRoomAir({ context: () => sounds.context, volume: soundVol, world, camera }) : null;
 // her skills, as the game has them (index.html; the forest hall's page, cave-hall.html): the magic combo and its light,
 // the spear rain (its light, its sound, the lance's hum), the blink (its light, its sound, her stop). Their light is their
 // own, and in here it shines as it does by night (as the magic jump's circles')
@@ -550,7 +559,7 @@ const waterBtn = document.createElement('button'); waterBtn.type = 'button'; wat
 waterBtn.setAttribute('aria-label', 'ขุดน้ำในห้องนี้ด้วยมือ');
 const paintBtn = document.createElement('button'); paintBtn.type = 'button'; paintBtn.id = 'paintBtn'; paintBtn.textContent = '🖌 ทาทาง';
 paintBtn.setAttribute('aria-label', 'ทาทางและพื้นในห้องนี้ด้วยมือ');
-const brush = createCaveDigBrush({ world, camera, player, onChange: () => { mapKey = null; if (!brush.active) refreshMap(); } });
+const brush = createCaveDigBrush({ world, camera, player, onChange: (name) => { mapKey = null; if (!brush.active) refreshMap(); if (air) air.changed(name || world.name); } });
 waterBtn.onclick = (e) => { e.stopPropagation(); if (gameMap) gameMap.close(); brush.open('dig'); };
 paintBtn.onclick = (e) => { e.stopPropagation(); if (gameMap) gameMap.close(); brush.open('paint'); };
 
@@ -599,6 +608,7 @@ function step(dt) {
   heroShadow.update(dt, player.position);
   lampAt();
   if (gameMap) gameMap.update();
+  if (air) air.update(dt, player.position);
 }
 let fixedCam = null;
 function draw() {
@@ -609,7 +619,7 @@ function draw() {
 
 // for a test (or the console): run(s) steps the game without drawing (then draws once); keys('KeyW', true) holds a key
 window.caveTrial = {
-  ready: false, held: false, player, level, world, get room() { return world.room; }, hero, camera, renderer, scene, patched, sounds,
+  ready: false, held: false, player, level, world, get room() { return world.room; }, hero, camera, renderer, scene, patched, sounds, air,
   run(seconds, { fps = 30, show = true, each = null } = {}) { this.held = true; for (let u = 0; u < seconds - 1e-6; u += 1 / fps) { step(1 / fps); if (each) each(); } if (show) draw(); },
   place(i) { const p = level.places[i]; player.teleport(p.x, p.z, p.heading, p.y); },
   keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },

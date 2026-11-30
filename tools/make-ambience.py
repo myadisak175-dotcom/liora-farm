@@ -24,6 +24,8 @@
 #      that one. Its level over each 50 ms is brought most of the way (STEADY[layer]) to its level over 1.5 s round it, by
 #      no more than STEADY_MOST dB, all of it worked out round the loop so that its end still meets its start.
 #   3. Made small: MP3, STEREO_RATE for the stereo ones, MONO_RATE for the mono ones.
+# A layer in ambience.json that is not made here (the caves' cave, cavewater, torch: tools/make-cave-sounds.py, from
+# other takes) is kept as it is.
 # How loud each layer then plays, and when, is ambience.js's and the page's to say.
 
 import sys, os, json, subprocess
@@ -169,7 +171,11 @@ def main():
             size = os.path.getsize(mp3); total += size
             meta['layers'][layer].append({'file': 'ambience/%s.mp3' % name, 'secs': round(len(y) / SR, 3), 'once': True})
             print('%-9s %-9s %6.2f %7.1fdB %+7.1fdB %6.1fdB %5.1fdB %5.0f  once (cut %.2f..%.2f s of %.2f)' % (layer, name, len(y) / SR, db(top), db(g), ONCE_LEVEL, db(np.abs(y * g).max()), size / 1000, a / SR, b / SR, len(m) / SR))
-    with open(os.path.join('assets', 'audio', 'ambience.json'), 'w') as f:
+    path = os.path.join('assets', 'audio', 'ambience.json')
+    if os.path.isfile(path):      # (a layer made by another tool: kept)
+        with open(path) as f:
+            for layer, loops in json.load(f).get('layers', {}).items(): meta['layers'].setdefault(layer, loops)
+    with open(path, 'w') as f:
         json.dump(meta, f, separators=(',', ':'))
         f.write('\n')
     print('\n%d loops, %.1f MB in all (each is fetched only when its layer is first heard)' % (sum(len(v) for v in meta['layers'].values()), total / 1e6))
