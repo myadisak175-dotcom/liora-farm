@@ -21,8 +21,8 @@
 //              louder than a candle; many near her are one layer, from where the loudest of them are, no louder than
 //              the nearest and a bit
 // Her steps on a kit room's stone and its trodden ways are her take too (assets/audio/cave/step-N.mp3: the page gives
-// them to step-sounds.js, own.stone and own.earth, fetched with ?v=MADE): made a soft low thud since she heard them in
-// the game ("อยากได้เสียงเดินเบา ทุ้มต่ำ เหมือนเสียงตุบๆๆ": tools/make-cave-sounds.py).
+// them to step-sounds.js, own.stone and own.earth, fetched with ?v=MADE): a soft low step on packed dirt since she
+// asked for a thud ("อยากได้เสียงเดินเบา ทุ้มต่ำ เหมือนเสียงตุบๆๆ") and chose a new take of it (tools/make-cave-sounds.py).
 //
 // A PLACE IS HEARD AS A PLACE, as in the village (ambience-places.js' own rule): from where it is at its loudest out to
 // where it is gone, falling off as the square of the way there; how far she is from it counts height too (a brook at a
@@ -33,7 +33,7 @@
 
 import { createAmbience } from './ambience.js';
 
-export const MADE = 2;                 // raised whenever tools/make-cave-sounds.py makes her steps again (phones keep the old)
+export const MADE = 3;                 // raised whenever tools/make-cave-sounds.py makes her steps again (phones keep the old)
 
 const CAVE = 0.4;                                                         // the cave's air, all round (the village's wind is 0.6; this air is low,
                                                                           // where her soft step on stone is: louder, it hid her steps)
