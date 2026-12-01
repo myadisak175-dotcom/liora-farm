@@ -13,7 +13,7 @@
      face.object        add it (meadow-serpent.js puts it in the swarm's object: shown, hidden and warmed with it)
      face.update(dt)    every frame, after the swarm's
 
-   ITS EYES: each a glaring almond of light lying on the step of its skull under its brow (HEAD_EYE), its lid low and
+   ITS EYES: each a glaring almond of light lying on the floor of its socket under its brow (HEAD_EYE), its lid low and
    flat, its inner corner low (from in front an angry V), white-mint at its middle through bright green to deep green at
    its edge, a snake's slit in it; a soft glow round it, and a faint vapour of light rising off it (brighter as it
    rears, roars and spreads its hood). Hidden behind its head from the other side, as an eye is.
@@ -73,7 +73,7 @@ varying float vSeed;
 void main() {
   vec4 mv = viewMatrix * vec4(position, 1.0);
   if (aGlow > 0.5) {
-    mv.xyz += normalize(-mv.xyz) * 0.3;                              // (before the brow over it)
+    mv.xyz += normalize(-mv.xyz) * 0.8;                              // (out of its socket, before the brow over it)
     mv.xy += aQ;
   }
   vQ = aQ; vGlow = aGlow; vSeed = aSeed;
@@ -109,7 +109,7 @@ void main() {
   }
   // its glow round it, and a faint vapour of light rising off it (added)
   float d = length(vQ * vec2(0.9, 1.25));
-  float glow = exp(-d * 2.7) * 0.6 * o * (1.0 + 0.6 * uFlare);
+  float glow = exp(-d * 2.7) * 0.45 * o * (1.0 + 0.6 * uFlare);      // (soft: the dark of its socket shows round its eye)
   float y = vQ.y, sway = 0.22 * sin(y * 2.3 + uTime * 1.4 + vSeed);
   float n = noise(vec2(vQ.x * 2.2 + vSeed, y * 1.5 - uTime * 1.1));
   float wisp = exp(-abs(vQ.x - sway * smoothstep(0.0, 1.5, y)) * 3.4) * smoothstep(0.05, 0.5, y) * (1.0 - smoothstep(0.8, 2.3, y)) * (0.35 + 0.65 * n) * 0.34 * o * (1.0 + uFlare);

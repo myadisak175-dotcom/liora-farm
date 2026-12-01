@@ -11,7 +11,8 @@
                                                           the room's light comes from
      head.object        add it (meadow-serpent.js puts it in the swarm's object: shown, hidden and warmed with it)
      head.update(dt)    every frame, after the swarm's
-     headLip(x) -> [half width, height] of its lips' line x m back from its snout; HEAD_EYE: where an eye lies on it;
+     headLip(x) -> [half width, height] of its lips' line x m back from its snout; HEAD_EYE: where an eye lies (on the
+     floor of its socket: SOCKET);
      headRig(F, x, jaw, O, M), headPoint(F, x, u, b, jaw, out): form.face's rig and point for a place of this shape (its
      shape's own measure laid at its size: HEAD_SIZE)
 
@@ -20,7 +21,10 @@
    A wedge: a blunt snout a metre and a half across, widening in a step under its brows to cheeks four metres across
    behind its eyes (so from in front both eyes show, on the step); its skull's roof rising from its snout over its brow
    to its crown; a ridge of a brow over each eye, low at its snout and high and far out behind, overhanging the eye (from
-   in front an angry V); its lower jaw slimmer, its chin sharp; a web of skin at each corner of its mouth, lit from inside
+   in front an angry V); UNDER EACH BROW ITS EYE'S SOCKET (SOCKET; her, of its eyes lying on the flat of its skull the
+   night it was sculpted: "ช่วงตา ทำ ให้ดู เป็น เบ้าตา"): a hollow in its side wall, low and narrow toward its snout, tall
+   and deep behind, darker than its darkest scale, its eye deep in it on its floor, a cheekbone standing out under it;
+   its lower jaw slimmer, its chin sharp; a web of skin at each corner of its mouth, lit from inside
    when it opens. ITS HORNS, swept back: a great horn from the end of each brow, two lesser under it down the edge of its
    skull, one at the corner of its jaw, a pair nearer its crown; fins down the middle of its skull that run on into the
    crest of spikes down its spine (leaf-swarm-coil.js: CREST); thorns on its brows and under its chin.
@@ -79,12 +83,42 @@ const at = (tab, x) => {
   while (x > XS[i + 1]) i++;
   return tab[i] + (tab[i + 1] - tab[i]) * (x - XS[i]) / (XS[i + 1] - XS[i]);
 };
+// ---- its eyes' sockets: a hollow in its skull's side wall under each brow, its eye on its floor (her, of its eyes
+// lying on the flat of its skull: "ช่วงตา ทำ ให้ดู เป็น เบ้าตา อะ อันนี้ ดูไม่ เป็น เบ้าตา"). Rows along it: m back; how far up
+// its side wall (0 its cheek's line .. 1 its temple's) its upper rim, its floor's upper edge, its floor's lower edge,
+// its lower rim; how deep its floor is there (m). Its first and last rows are its corners (shut: nothing deep): low and
+// narrow toward its snout, tall and deep behind, so it slants up and back as a glare does. `in`: the way into its head
+// from that wall [back, up, out]; `lip`: how far its lower rim stands out of the wall (m: a cheekbone under its eye).
+// Its eye lies on its floor: HEAD_EYE is worked out from this
+export const SOCKET = { rows: [[2.2, 0.42, 0.42, 0.42, 0.42, 0], [2.6, 0.84, 0.76, 0.2, 0.08, 0.2], [3.3, 0.98, 0.92, 0.14, 0.04, 0.27], [3.65, 0.66, 0.66, 0.66, 0.66, 0]], in: [0.68, -0.04, -0.73], lip: 0.06 };
+// (rows put in between the drawn ones, on the straight lines between them, so its shape is as drawn: the sockets'
+// corners are at two such)
+for (const x of SOCKET.rows.map(r => r[0])) {
+  if (XS.includes(x)) continue;
+  let i = 0;
+  while (XS[i + 1] < x) i++;
+  const q = (x - XS[i]) / (XS[i + 1] - XS[i]);
+  for (const t of Object.values(HEAD)) if (Array.isArray(t)) t.splice(i + 1, 0, t[i] + (t[i + 1] - t[i]) * q);
+  XS.splice(i + 1, 0, x);
+}
 // its lips' line x m back from its snout: [half its mouth's width, its height]
 export function headLip(x) { return [at(HEAD.lipB, x), at(HEAD.lipU, x)]; }
-// an eye, on the step of its skull under its brow (its right; its left: b and the ways' last number turned about): its
-// middle; the way along it toward its outer corner, its up, the way out of its head there [back, up, out]; half its
-// length, half its height (m)
-export const HEAD_EYE = { x: 2.95, u: 0.5, b: 1.545, along: [0.724, 0.16, 0.671], up: [0.02, 1, -0.04], out: [-0.68, 0.04, 0.73], half: 0.47, tall: 0.19 };
+// an eye, on the floor of its socket under its brow (its right; its left: b and the ways' last number turned about):
+// its middle (the middle of the socket's floor); the way along it toward its outer corner (the floor's own, rising
+// toward its outer end), its up (the floor's), the way out of its head there [back, up, out]; half its length, half
+// its height (m: smaller than the floor it lies on, so the dark of the hollow shows all round it)
+export const HEAD_EYE = (() => {
+  const IN = SOCKET.in, [r1, r2] = SOCKET.rows.filter(r => r[5] > 0);
+  // (a point of the socket's floor [back, up, out]: its row, how far up the wall)
+  const P = (r, f) => { const c = [at(HEAD.cheekB, r[0]), at(HEAD.cheekU, r[0])], t = [at(HEAD.templeB, r[0]), at(HEAD.templeU, r[0])];
+    return [r[0] + IN[0] * r[5], c[1] + (t[1] - c[1]) * f + IN[1] * r[5], c[0] + (t[0] - c[0]) * f + IN[2] * r[5]]; };
+  const mid = (a, b) => a.map((v, k) => (v + b[k]) / 2), sub = (a, b) => a.map((v, k) => v - b[k]), norm = (a) => { const l = Math.hypot(...a); return a.map(v => v / l); };
+  const a = mid(P(r1, r1[2]), P(r1, r1[3])), b = mid(P(r2, r2[2]), P(r2, r2[3])), c = mid(a, b);
+  const along = norm(sub(b, a)), up = norm(mid(sub(P(r1, r1[2]), P(r1, r1[3])), sub(P(r2, r2[2]), P(r2, r2[3]))));
+  let out = norm([along[1] * up[2] - along[2] * up[1], along[2] * up[0] - along[0] * up[2], along[0] * up[1] - along[1] * up[0]]);
+  if (out[2] < 0) out = out.map(v => -v);
+  return { x: c[0], u: c[1], b: c[2], along, up, out, half: 0.42, tall: 0.16 };
+})();
 // its brows: the ridge's line [x, b, u] and how big it is there
 const BROW = [[2.05, 0.74, 0.70, 0.3], [2.6, 1.2, 0.78, 0.78], [3.3, 1.84, 1.04, 1], [3.95, 2.04, 1.16, 0.85]];
 // its horns: root (x, u, b), the way it points [back, up, out], its length, half its width and half its thickness at its
@@ -139,7 +173,8 @@ function sculpt() {
       const mid = v3.mul(v3.add(v3.add(a0, b0), v3.add(a1, b1)), 0.25);
       if (!given && v3.dot(n, v3.sub(mid, inside(mid))) < 0) n = v3.mul(n, -1);
       for (const k of [I[i][0], I[i][1], I[i + 1][0], I[i + 1][1]]) addN(k, n);
-      const t = v3.cross(v3.sub(b0, a0), v3.sub(b1, a0));
+      let t = v3.cross(v3.sub(b0, a0), v3.sub(b1, a0));
+      if (v3.len(t) < 1e-9) t = v3.cross(v3.sub(b1, a0), v3.sub(a1, a0));      // (a row shut to a point: by its other half)
       if (v3.dot(t, n) >= 0) idx.push(I[i][0], I[i][1], I[i + 1][1], I[i][0], I[i + 1][1], I[i + 1][0]);
       else idx.push(I[i][0], I[i + 1][1], I[i][1], I[i][0], I[i + 1][0], I[i + 1][1]);
     }
@@ -168,12 +203,28 @@ function sculpt() {
       const L0 = [H.lipB[i], H.lipU[i]], C = [H.cheekB[i], H.cheekU[i]], T = [H.templeB[i], H.templeU[i]], S = [H.shB[i], H.shU[i]], K = [0, H.topU[i]];
       const dl = d2(L0, C) || 1, L1 = [L0[0] + (C[0] - L0[0]) / dl * H.band, L0[1] + (C[1] - L0[1]) / dl * H.band];
       const lS = d2(K, S), lT = lS + d2(S, T), lC = lT + d2(T, C), lL1 = lC + d2(C, L1), lL0 = lL1 + H.band;
-      return { x, L0, L1, C, T, S, K, lS, lT, lC, lL1, lL0, lip: x <= 3.9 ? 1 : x <= 4.5 ? 0.6 : 0, eye: x === 2.6 || x === 3.3 ? 0.5 : x === 2.2 || x === 3.9 ? 0.16 : 0 };
+      const so = SOCKET.rows.find(r => r[0] === x) || null;
+      return { x, L0, L1, C, T, S, K, lS, lT, lC, lL1, lL0, lip: x <= 3.9 ? 1 : x <= 4.5 ? 0.6 : 0, so, fa: so ? so[1] : 0.5, fb: so ? so[4] : 0.5, open: so && so[5] > 0 ? 1 : 0 };
     });
+    // (a point of its side wall, so far up it from its cheek's line to its temple's; how far round it is)
+    const W = (r, f) => [r.C[0] + (r.T[0] - r.C[0]) * f, r.C[1] + (r.T[1] - r.C[1]) * f], lW = (r, f) => r.lC + (r.lT - r.lC) * f;
     const U = (r, q, l, o = {}) => pt(r.x, q[1], sd * q[0], { uv: [r.x, sd * l], ...o });
     ribbon(up.map(r => [U(r, r.L0, r.lL0, { glow: r.lip }), U(r, r.L1, r.lL1)]), upIn);
     ribbon(up.map(r => [U(r, r.L1, r.lL1), U(r, r.C, r.lC)]), upIn);
-    ribbon(up.map(r => [U(r, r.C, r.lC, { ao: r.eye }), U(r, r.T, r.lT, { ao: r.eye })]), upIn);
+    // (its side wall in two, under and over its eye's socket: one line everywhere else)
+    // (its lower rim stands out of the wall where the socket is open: so far out, as pt's f, u and b)
+    const IN = SOCKET.in, lipAt = (r) => { const q = W(r, r.fb), l = SOCKET.lip * r.open; return [-IN[1] * l + q[1], sd * (q[0] - IN[2] * l), IN[0] * l]; };
+    ribbon(up.map(r => { const l = lipAt(r); return [U(r, r.C, r.lC), pt(r.x, l[0], l[1], { f: l[2], uv: [r.x, sd * lW(r, r.fb)] })]; }), upIn);
+    ribbon(up.map(r => [U(r, W(r, r.fa), lW(r, r.fa), { ao: 0.3 * r.open }), U(r, r.T, r.lT)]), upIn);
+    // ---- its eye's socket, in that wall: its roof under its brow (in the dark), its floor (its eye lies on it; the
+    // dark of the hollow, a little of its eye's light), the ledge under its eye (its rim catches the light). Shut to a
+    // point at its corners; its floor slopes down into it from its inner corner and stands steep at its outer
+    const so = up.filter(r => r.so);
+    const SP = (r, f, deep, o) => { const q = W(r, f), d = r.so[5] * deep; return pt(r.x, q[1] + IN[1] * d, sd * (q[0] + IN[2] * d), { f: -IN[0] * d, kind: 3, ...o }); };
+    const SL = (r, o) => { const l = lipAt(r); return pt(r.x, l[0], l[1], { f: l[2], kind: 3, ...o }); };
+    ribbon(so.map(r => [SP(r, r.so[1], 0, { ao: 0.75 }), SP(r, r.so[2], 1, { ao: 1 })]), (m) => [m[0], m[1] + 0.5, m[2]]);
+    ribbon(so.map(r => [SP(r, r.so[2], 1, { ao: 1, glow: 1 }), SP(r, r.so[3], 1, { ao: 1, glow: 1 })]), upIn);
+    ribbon(so.map(r => [SP(r, r.so[3], 1, { ao: 0.85 }), SL(r, { ao: 0.0 })]), (m) => [m[0], m[1] - 0.5, m[2]]);
     ribbon(up.map(r => [U(r, r.T, r.lT), U(r, r.S, r.lS)]), upIn);
     ribbon(up.map(r => [U(r, r.S, r.lS), U(r, r.K, 0)]), upIn);
     // ---- its lower jaw: the edge of its lip (a little inside its top lip's; behind the corners of its mouth, the
@@ -190,7 +241,7 @@ function sculpt() {
     ribbon(low.map(r => [Lw(r, r.J, r.lJ), Lw(r, r.E, r.lE)]), lowIn);
     ribbon(low.map(r => [Lw(r, r.E, r.lE), Lw(r, r.Bt, 0)]), lowIn);
     // ---- the web of skin at the corner of its mouth, from its top lip to its bottom (folded shut: no size)
-    const web = [6, 7, 8, 9].map(i => [pt(XS[i], H.lipU[i], sd * H.lipB[i], { kind: 2 }), pt(XS[i], XS[i] > H.corner ? H.lipU[i] : H.lipU[i] - 0.03, sd * H.lipB[i] * (XS[i] > H.corner ? 1 : 0.97), { jw: -1, kind: 2 })]);
+    const web = XS.map((x, i) => i).filter(i => XS[i] >= 3.3 && XS[i] <= 5.1).map(i => [pt(XS[i], H.lipU[i], sd * H.lipB[i], { kind: 2 }), pt(XS[i], XS[i] > H.corner ? H.lipU[i] : H.lipU[i] - 0.03, sd * H.lipB[i] * (XS[i] > H.corner ? 1 : 0.97), { jw: -1, kind: 2 })]);
     ribbon(web, null, [0, 0, sd]);
     // ---- its brow: a ridge over its eye, its outer edge overhanging
     const br = BROW.map(([x, b, u, k]) => ({ x, b, u, k,
@@ -243,7 +294,7 @@ const HEAD_VS = /* glsl */`
 uniform float uFogD;
 attribute vec3 aNormal;
 attribute vec2 aUv;                  // m back from its snout; m round it from its middle line (its lower jaw's past 9)
-attribute vec4 aLook;                // how much it takes its mouth's glow; how deep in shade; along a horn 0..1 (-1: not one); 0 shell, 1 horn, 2 web
+attribute vec4 aLook;                // how much it takes its mouth's glow (a socket: its eye's); how deep in shade; along a horn 0..1 (-1: not one); 0 shell, 1 horn, 2 web, 3 its eye's socket
 varying vec3 vN;
 varying vec2 vUv;
 varying vec4 vLook;
@@ -278,7 +329,12 @@ void main() {
   float lam = dot(n, uSun) * 0.5 + 0.5, sky = n.y * 0.5 + 0.5, under = max(-n.y, 0.0);
   float v = lam * 0.6 + sky * 0.16 + 0.03 + 0.22 * under * under + 0.14 * max(dot(n, uFwd), 0.0) - ao * 0.34;      // (and a little from before it: the planes of its face read from where she stands)
   vec3 col;
-  if (kind > 1.5) {
+  if (kind > 2.5) {
+    // its eye's socket: a hollow under its brow, the deeper in it the darker, darker than its darkest scale; the ledge
+    // under its eye lit as the rest of it at its rim; a little of its eye's light on its floor
+    col = mix(tone(max(v, 0.1)), uD0 * 0.36, smoothstep(0.2, 0.9, ao));
+    col = mix(col, uG0 * 0.6, glow * 0.14 * min(g, 1.2));
+  } else if (kind > 1.5) {
     // the web at its mouth's corner: dark skin, the glow of its mouth through it
     lit = 0.45 * smoothstep(0.1, 0.8, uOpen) * g;
     col = mix(uD0, uG0, lit);
