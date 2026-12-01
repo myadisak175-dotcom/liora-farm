@@ -41,6 +41,9 @@
   THE LEAF SERPENT (?serpent=1, a trial since 1 Dec 2026, the user: "ทำแบบเล่นใหญ่อลังการกว่า god of war"): in the green hall,
   a serpent of leaves coiled round its arches wakes as she comes near, in a scene of its own, and then the camera is the
   boss's, as God of War's (meadow-serpent.js, leaf-swarm-coil.js, boss-camera.js); 🐍 in the map's bar plays it again.
+  THE SAME SERPENT AS A MODEL (?serpent=model, a trial since 1 Dec 2026, the user, sending her own sculpt of its head: "อยาก
+  ลองตัวโมเดลดู ว่าจะดูดีกว่าเดิมไหม"): her head's model and a body made in code instead of its leaves, on the same coil
+  (leaf-serpent-model.js); its moves from her sheet in the map's bar: 〰 เลื้อย, 😮 อ้าปาก, 💥 พ่นพลัง (leaf-serpent-breath-fx.js).
   THE MAP AND FULL SCREEN (29 Nov 2026, the user in the green hall: "ขอโหมดเต็มจอ พร้อมกับทำแผนที่ค่ะ"): the map of the room
   she is in, as the hill village's (game-map.js): a small round map at the top that follows her; a tap on it opens the
   whole room, a pin on each of its places (its "icon" in the room's description, else 📍), and ไปที่นี่ takes her there.
@@ -299,8 +302,10 @@
   "./leaf-swarm-giant.js": "./leaf-swarm-giant.js?v=3",
   "./leaf-swarm-serpent.js": "./leaf-swarm-serpent.js?v=2",
   "./leaf-swarm-storm.js": "./leaf-swarm-storm.js?v=1",
-  "./leaf-swarm-coil.js": "./leaf-swarm-coil.js?v=1",
-  "./meadow-serpent.js": "./meadow-serpent.js?v=1",
+  "./leaf-swarm-coil.js": "./leaf-swarm-coil.js?v=3",
+  "./meadow-serpent.js": "./meadow-serpent.js?v=3",
+  "./leaf-serpent-model.js": "./leaf-serpent-model.js?v=1",
+  "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=1",
   "./boss-camera.js": "./boss-camera.js?v=1"
 } }
 </script>
@@ -484,10 +489,10 @@ heroShadow.room(world.room);
 // ---- the leaf serpent coiled round the green hall's arches, its coming out and the boss's camera (?serpent=1, a trial:
 // meadow-serpent.js; only where the green hall is up)
 let serpent = null;
-if (Q.get('serpent') === '1' && world.rooms.get('meadow')) {
+if ((Q.get('serpent') === '1' || Q.get('serpent') === 'model') && world.rooms.get('meadow')) {
   await onStep('ปลุกงูใบไม้');
   const { createMeadowSerpent } = await import('./meadow-serpent.js');
-  serpent = createMeadowSerpent({ world, scene, camera, player });
+  serpent = await createMeadowSerpent({ world, scene, camera, player, look: Q.get('serpent') === 'model' ? 'model' : 'leaves' });
 }
 
 // ---- the cave's light on everything (once all is in the scene)
@@ -608,7 +613,7 @@ const build = async () => {
       pins.push({ key: `${name}-door-${m.to}`, label: `${arrow} ${m.name}`, x: m.at[0] + dx * THROUGH, z: m.at[2] + dz * THROUGH, yaw: Math.atan2(dx, dz), y: m.at[1] });
     }
     const dug = caveDigOf(room);                             // (what is dug by hand: on the picture, as it is in the room)
-    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn, paintBtn, ...(serpent ? [serpent.replayBtn] : [])], overlay: dug.any ? (g, at, ppm) => dug.dig.paintMap(g, at, ppm) : null });
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn, paintBtn, ...(serpent ? [serpent.replayBtn, ...(Q.get('serpent') === 'model' ? serpent.moveBtns : [])] : [])], overlay: dug.any ? (g, at, ppm) => dug.dig.paintMap(g, at, ppm) : null });
   } catch (e) { console.warn('[cave-room] no map for', name); }
   if (gameMap) gameMap.dispose();
   gameMap = next; mapKey = key;

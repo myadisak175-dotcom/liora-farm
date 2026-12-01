@@ -17,6 +17,18 @@
        form.wake()      wakes (once asleep); form.sleep(): moss again; form.skip(): awake at once
        form.asleep, form.waking (s into its waking, or -1), form.head (Vector3: the middle of its head), form.attach (where its
                         neck leaves the rock), form.coils (Vector3: the middle of its coils)
+     form.attack(name)  awake and not already in one: its moves from the creature sheet (1 Dec 2026, for the model look:
+                        leaf-serpent-model.js; the leaves can do them too), each to the animation standard: a breath of
+                        anticipation, the move, its weight let out after it. COIL_MOVES says when.
+                          'slither'  its coils slide along the rock toward its head and its neck reaches out toward her
+                                     (form.slide: metres slid), then back
+                          'charge'   it rears back, its jaws wide, its hood out, the light in its throat gathering
+                                     (form.charge 0..1), held trembling, then let go
+                          'breath'   the charge, then it snaps its head at her and breathes its light out at where she
+                                     stood (form.beam 0..1; events 'breath' and 'breath-end'), and settles
+     form.frames        { rock, neck }: its middle line's frames (n, L, C, T, U, B: on the rock, fixed; along its neck,
+                        this frame's), form.dims its lengths, form.jaw and form.hood its springs (for a look drawn as one
+                        body: leaf-serpent-model.js), form.aim and form.mouth (its head's way and its mouth, this frame)
      perch (the page's: tools/cave-rooms/meadow.json's arches, meadow-serpent.js):
        arches   [{ path, r, thick }]: rock it winds round, a "rib" with "shape": "ledge" (path: the line of its top; r: how
                 far it reaches either side; thick: how deep its rock goes; a number or one at each point)
@@ -31,7 +43,13 @@ import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
 import { TAU, clamp, smooth, mix, bump, wrap, SUB, Spring, Heading, cross, dot, sub, add, scale, len, norm } from './leaf-swarm-kit.js';
 
-export const COIL_MOVES = [];
+export const COIL_MOVES = ['slither', 'charge', 'breath'];
+// its moves, s from form.attack(name): each a breath of anticipation, the move, and its weight let out after
+export const COIL_MOVE = {
+  slither: { dip: 0.45, out: 2.7, hold: 3.5, back: 6.2, reach: 9 },          // draws in, slides 9 m toward her, holds, slides back
+  charge: { dip: 0.28, up: 1.05, hold: 2.3, end: 3.2 },                      // dips, rears with its jaws wide, holds trembling, settles
+  breath: { dip: 0.28, up: 1.05, snap: 1.55, on: 1.68, off: 3.05, end: 4.3 },  // the charge cut short by a snap at her; its light from on to off
+};
 // its waking, s from form.wake(): its coils swell out of the moss from its tail on; its neck pours down and its head is
 // made; its eyes open; it rears, roars, settles
 export const COIL_WAKE = { peel0: 1.2, peel1: 6.0, pour0: 5.8, pour1: 8.4, eyes: 8.8, rear: 9.7, roar: 10.6, settle: 12.4, end: 13.6 };
@@ -223,9 +241,10 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
   const aimS = [new Spring(0, 5, 0.8), new Spring(-0.2, 5, 0.8), new Spring(1, 5, 0.8)];
   const heading = new Heading(Math.atan2(-ahead0[0], -ahead0[2]), 0.55, 1.6);
   const look = new THREE.Vector3(attach.x - ahead0[0] * 20, attach.y - 11, attach.z - ahead0[2] * 20);
+  let reach = 0;                                                         // m its neck reaches further out toward her (the slither: form.slide)
   const neckAt = (k, out) => {                                           // where the k-th of its neck hangs at rest (its way out: heading)
-    const q = NECK[k], ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw);
-    out[0] = attach.x + ahead0[0] * q[0] + ox * q[1]; out[1] = attach.y + q[2]; out[2] = attach.z + ahead0[2] * q[0] + oz * q[1];
+    const q = NECK[k], ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw), r = reach * (k + 1) / NK;
+    out[0] = attach.x + ahead0[0] * q[0] + ox * (q[1] + r); out[1] = attach.y + q[2] - 0.22 * r; out[2] = attach.z + ahead0[2] * q[0] + oz * (q[1] + r);
     return out;
   };
   const W3 = [0, 0, 0];
@@ -304,6 +323,9 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     core: new THREE.Vector3(), coreShow: 0, coreSize: 2.4, eyes: [{ at: new THREE.Vector3(), size: 0.6 }, { at: new THREE.Vector3(), size: 0.6 }], eyeOpen: 0,
     contacts: [{ x: 0, z: 0, r: 3.6, k: 0 }], focus: new THREE.Vector3(), onEvent: null, body: { x: attach.x, z: attach.z, r: 0 },
     head: new THREE.Vector3(), attach: attach.clone(), coils: new THREE.Vector3(...coilMid), length: L0,
+    // (for a look drawn as one body, leaf-serpent-model.js: its frames, lengths and springs; its moves' state)
+    frames: { rock: S, neck: N }, dims: { LS, LN0, L0, HEAD, R_BODY, GAP, sA, hood: SNOUT.hood, hoodW: SNOUT.hoodW, jawAt: SNOUT.jaw },
+    jaw: 0, hood: 0, slide: 0, charge: 0, beam: 0, clock: 0, aim: new THREE.Vector3(0, 0, 1), mouth: new THREE.Vector3(), busy: false,
     get asleep() { return form.state === 'asleep'; }, get waking() { return form.state === 'enter' ? form.time : -1; },
   };
   let clock = rnd() * 10, hoodWait = 3, hoodHold = 0, roared = false, woke = false;
@@ -318,7 +340,16 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
   form.pourAt = t => Math.min(1, mix(sA, 1 + 2.5 / L0, smooth(COIL_WAKE.pour0, COIL_WAKE.pour1, t)));
   form.at = (s, out = new THREE.Vector3()) => { frameOf(clamp(s, 0, 1), fr); return out.set(fr.C[0], fr.C[1], fr.C[2]); };
   form.sA = sA;                                         // (the swarm brings it up awake: a change of shape, or a fight begun again)
-  form.attack = () => false;
+  // ---- its moves (COIL_MOVE): one at a time, awake
+  let move = null;
+  const lockLook = new THREE.Vector3(), slideS = new Spring(0, 2.6, 0.92), glowS = new Spring(0, 7, 0.8);
+  form.attack = (name) => {
+    if (form.state !== 'idle' || move || !COIL_MOVE[name]) return false;
+    move = { name, t: 0, fired: new Set() };
+    form.busy = true;
+    return true;
+  };
+  form.stop = () => { move = null; form.busy = false; form.beam = 0; };
   settle();
 
   form.update = (dt, lookAt) => {
@@ -341,11 +372,51 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
       if (t >= W.roar && t < W.settle - 0.4) tremble = 1;
       if (!woke && t >= W.eyes) { woke = true; emit({ type: 'wake', at: form.head.clone() }); }
       if (!roared && t >= W.roar + 0.05) { roared = true; emit({ type: 'roar', at: form.head.clone(), power: 0.9 }); }
+    } else if (!sleeping && move) {
+      // ---- a move (COIL_MOVE): anticipation, the move, its weight let out
+      move.t += dt;
+      const m = move.t, K = COIL_MOVE[move.name], once = (k, at, e) => { if (m >= at && !move.fired.has(k)) { move.fired.add(k); emit(e()); } };
+      if (move.name === 'slither') {
+        form.beat = 'งูใบไม้ · เลื้อยไปตามซุ้ม';
+        slideS.to = m < K.dip ? -1.2 : m < K.hold ? K.reach : 0;
+        rear = 0.3 * bump(m, K.dip * 0.6, 0.25); hoodTo = m < K.back ? 0.75 : 0.35; jawTo = 0.12;
+        once('go', K.dip, () => ({ type: 'slither', at: form.head.clone(), power: 0.4 }));
+        if (m >= K.back) move = null;
+      } else {
+        const breath = move.name === 'breath', snapAt = breath ? K.snap : Infinity;
+        const up = smooth(K.dip, K.up, m), down = breath ? 0 : smooth(K.hold, K.end, m);
+        // the dip before it rears: its head forward and down a little, its jaws just parting
+        thrust = 0.35 * bump(m, K.dip * 0.55, 0.13);
+        rear = up * (1 - down);
+        jawTo = m < K.dip ? 0.12 : mix(1, 0.06, down);
+        hoodTo = mix(0.35, 1.45, up) * (1 - down) + 0.35 * down;
+        glowS.to = m < K.dip ? 0 : mix(1, 0, down);
+        if (m >= K.up && m < (breath ? snapAt : K.hold)) tremble = 0.6;
+        form.beat = m < K.dip ? 'งูใบไม้ · ง้าง…' : 'งูใบไม้ · อ้าปาก เตรียมพ่น';
+        once('charge', K.dip, () => ({ type: 'charge', at: form.mouth.clone(), power: 0.5 }));
+        if (breath && m >= snapAt) {
+          // the snap at where she stood as it began, its light out of its jaws, then its weight let out
+          if (!move.fired.has('lock')) { move.fired.add('lock'); lockLook.copy(look); }
+          const snap = smooth(snapAt, snapAt + 0.16, m), rel = smooth(K.off, K.end, m);
+          rear = mix(1, 0.18, snap) * (1 - rel);
+          thrust = snap * (1 - rel) * (0.92 + 0.08 * Math.sin(m * 31));
+          jawTo = mix(1, 0.06, smooth(K.off, K.off + 0.5, m));
+          hoodTo = mix(1.45, 0.35, rel);
+          glowS.to = m < K.off ? 1 : 0;
+          form.beam = m >= K.on && m < K.off ? Math.min(1, (m - K.on) / 0.08, (K.off - m) / 0.12) : 0;
+          if (m >= K.on && m < K.off) { tremble = 0.35; form.beat = 'งูใบไม้ · พ่นพลัง!'; }
+          once('on', K.on, () => ({ type: 'breath', at: form.mouth.clone(), dir: form.aim.clone(), power: 1 }));
+          once('off', K.off, () => ({ type: 'breath-end', at: form.mouth.clone() }));
+        }
+        if (m >= K.end) move = null;
+      }
+      if (!move) { form.busy = false; form.beam = 0; glowS.to = 0; slideS.to = 0; }
     } else if (!sleeping) {
       hoodWait -= dt;
       if (hoodWait < 0 && hoodHold <= 0) { hoodHold = 1.6; hoodWait = 5 + rnd() * 4; }
       if (hoodHold > 0) { hoodHold -= dt; hoodTo = 1; jawTo = 0.2; form.beat = 'งูใบไม้ · แผ่แม่เบี้ย'; }
     }
+    if (sleeping || form.state === 'enter') { move = null; form.busy = false; form.beam = 0; glowS.to = 0; slideS.to = 0; }
     const ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw);
     for (let k = 0; k < NK; k++) {
       neckAt(k, W3);
@@ -361,17 +432,23 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     hood.to = hoodTo; jaw.to = jawTo;
     // its head looks at her, down a little (no further round than its neck allows)
     const hb = neck[NK - 1].map(sp => sp.v);
-    let aim = norm([look.x - hb[0], look.y - hb[1], look.z - hb[2]]);
+    const at = move && move.fired.has('lock') ? lockLook : look;
+    let aim = norm([at.x - hb[0], at.y - hb[1], at.z - hb[2]]);
     const flat = Math.hypot(aim[0], aim[2]) || 1, off = wrap(Math.atan2(aim[0], aim[2]) - heading.yaw), yaw = heading.yaw + clamp(off, -1.0, 1.0);
     aim = norm([Math.sin(yaw) * flat, clamp(aim[1] - 0.12 + 0.3 * rear - 0.1 * thrust, -0.5, 0.25), Math.cos(yaw) * flat]);
     aimS.forEach((sp, c) => { sp.to = aim[c]; });
     const n = Math.max(1, Math.ceil(dt / SUB)), hs = dt / n;
-    for (let i = 0; i < n; i++) { for (const p of neck) for (const sp of p) sp.step(hs); hood.step(hs); jaw.step(hs); for (const sp of aimS) sp.step(hs); }
+    for (let i = 0; i < n; i++) { for (const p of neck) for (const sp of p) sp.step(hs); hood.step(hs); jaw.step(hs); for (const sp of aimS) sp.step(hs); slideS.step(hs); glowS.step(hs); }
+    reach = slideS.v; form.slide = reach; form.charge = clamp(glowS.v, 0, 1.2);
     if (sleeping) settle();
     const am = norm(aimS.map(sp => sp.v));
     const hv = neck[NK - 1].map(sp => sp.v);
     tip[0] = hv[0] + am[0] * HEAD; tip[1] = hv[1] + am[1] * HEAD; tip[2] = hv[2] + am[2] * HEAD;
     neckCurve();
+    form.jaw = jaw.v; form.hood = hood.v; form.clock = clock;
+    form.aim.set(am[0], am[1], am[2]);
+    { const e = N.n - 1, u = [N.U[e * 3], N.U[e * 3 + 1], N.U[e * 3 + 2]];
+      form.mouth.set(tip[0] - am[0] * 1.4 - u[0] * 0.35, tip[1] - am[1] * 1.4 - u[1] * 0.35, tip[2] - am[2] * 1.4 - u[2] * 0.35); }
     form.grip = 1;
     form.puff = 0.06 * Math.sin(TAU * 0.25 * clock);
     // ---- its head, eyes and heart (in its throat: its open jaws show it)
