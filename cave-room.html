@@ -38,6 +38,9 @@
   Its water (the third piece): a brook from a spring at the hall's north wall, forded by the trodden way, into a pool in
   the hollow; a fall into that pool out of a passage high in the wall; a deeper pool on the well's floor (she swims in its
   middle). No mist or things yet (the kit's next piece), no map.
+  THE LEAF SERPENT (?serpent=1, a trial since 1 Dec 2026, the user: "ทำแบบเล่นใหญ่อลังการกว่า god of war"): in the green hall,
+  a serpent of leaves coiled round its arches wakes as she comes near, in a scene of its own, and then the camera is the
+  boss's, as God of War's (meadow-serpent.js, leaf-swarm-coil.js, boss-camera.js); 🐍 in the map's bar plays it again.
   THE MAP AND FULL SCREEN (29 Nov 2026, the user in the green hall: "ขอโหมดเต็มจอ พร้อมกับทำแผนที่ค่ะ"): the map of the room
   she is in, as the hill village's (game-map.js): a small round map at the top that follows her; a tap on it opens the
   whole room, a pin on each of its places (its "icon" in the room's description, else 📍), and ไปที่นี่ takes her there.
@@ -289,7 +292,16 @@
   "./cave-dig-field.js": "./cave-dig-field.js?v=2",
   "./cave-dig.js": "./cave-dig.js?v=2",
   "./cave-dig-brush.js": "./cave-dig-brush.js?v=2",
-  "./cave-room-air.js": "./cave-room-air.js?v=4"
+  "./cave-room-air.js": "./cave-room-air.js?v=4",
+  "./leaf-swarm.js": "./leaf-swarm.js?v=5",
+  "./leaf-swarm-forms.js": "./leaf-swarm-forms.js?v=3",
+  "./leaf-swarm-kit.js": "./leaf-swarm-kit.js?v=1",
+  "./leaf-swarm-giant.js": "./leaf-swarm-giant.js?v=3",
+  "./leaf-swarm-serpent.js": "./leaf-swarm-serpent.js?v=2",
+  "./leaf-swarm-storm.js": "./leaf-swarm-storm.js?v=1",
+  "./leaf-swarm-coil.js": "./leaf-swarm-coil.js?v=1",
+  "./meadow-serpent.js": "./meadow-serpent.js?v=1",
+  "./boss-camera.js": "./boss-camera.js?v=1"
 } }
 </script>
 </head>
@@ -469,6 +481,15 @@ noCave(heroShadow.object);                                  // (it darkens what 
 shadowRoom = (room) => heroShadow.room(room);
 heroShadow.room(world.room);
 
+// ---- the leaf serpent coiled round the green hall's arches, its coming out and the boss's camera (?serpent=1, a trial:
+// meadow-serpent.js; only where the green hall is up)
+let serpent = null;
+if (Q.get('serpent') === '1' && world.rooms.get('meadow')) {
+  await onStep('ปลุกงูใบไม้');
+  const { createMeadowSerpent } = await import('./meadow-serpent.js');
+  serpent = createMeadowSerpent({ world, scene, camera, player });
+}
+
 // ---- the cave's light on everything (once all is in the scene)
 await onStep('จุดแสงในถ้ำ');
 const patched = world.light.apply(scene);
@@ -563,6 +584,7 @@ const paintBtn = document.createElement('button'); paintBtn.type = 'button'; pai
 paintBtn.setAttribute('aria-label', 'ทาทางและพื้นในห้องนี้ด้วยมือ');
 const brush = createCaveDigBrush({ world, camera, player, onChange: (name) => { mapKey = null; if (!brush.active) refreshMap(); if (air) air.changed(name || world.name); } });
 waterBtn.onclick = (e) => { e.stopPropagation(); if (gameMap) gameMap.close(); brush.open('dig'); };
+if (serpent) serpent.replayBtn.onclick = (e) => { e.stopPropagation(); if (gameMap) gameMap.close(); serpent.replay(); };      // (🐍: the leaf serpent's coming out again)
 paintBtn.onclick = (e) => { e.stopPropagation(); if (gameMap) gameMap.close(); brush.open('paint'); };
 
 // ---- 🗺 the map of the room she is in, as the hill village's (game-map.js): a small round one at the top that follows her;
@@ -586,7 +608,7 @@ const build = async () => {
       pins.push({ key: `${name}-door-${m.to}`, label: `${arrow} ${m.name}`, x: m.at[0] + dx * THROUGH, z: m.at[2] + dz * THROUGH, yaw: Math.atan2(dx, dz), y: m.at[1] });
     }
     const dug = caveDigOf(room);                             // (what is dug by hand: on the picture, as it is in the room)
-    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn, paintBtn], overlay: dug.any ? (g, at, ppm) => dug.dig.paintMap(g, at, ppm) : null });
+    next = await createGameMap({ url: `./assets/maps/cave-room-${name}-map.json`, player, places: pins, tools: [turnBtn, waterBtn, paintBtn, ...(serpent ? [serpent.replayBtn] : [])], overlay: dug.any ? (g, at, ppm) => dug.dig.paintMap(g, at, ppm) : null });
   } catch (e) { console.warn('[cave-room] no map for', name); }
   if (gameMap) gameMap.dispose();
   gameMap = next; mapKey = key;
@@ -600,6 +622,7 @@ await refreshMap();
 function step(dt) {
   dt = Math.min(dt, 0.05);
   player.update(dt);
+  if (serpent) serpent.update(dt);                           // (the leaf serpent: after her, as it may take the camera)
   updateAnimals(dt);                                         // (the sprite)
   circles.update(dt, camera);
   blinkFx.update(dt, camera);
@@ -629,13 +652,14 @@ window.caveTrial = {
   lamp(on) { lampOn = on; lampShow(); },
   draw, info() { return renderer.info.render; },
   get gameMap() { return gameMap; }, fullBtn, turnBtn, lampBtn, heroShadow, spellKit, blink, map: () => mapBuilt,
-  waterBtn, paintBtn, brush, dugOf: (room = world.room) => caveDigOf(room),
+  waterBtn, paintBtn, brush, dugOf: (room = world.room) => caveDigOf(room), serpent,
 };
 
 // ---- warm up every shader before she is shown, then go
 await onStep('เตรียมภาพ');
 step(1 / 60);
 heroShadow.warm(renderer, player.position);                  // (her shadow's picture and patch made once: their shaders too)
+if (serpent) serpent.warm();                                 // (its eyes, heart and shadow shown once: made now, not as it wakes)
 try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
 document.getElementById('wait').remove();
 window.caveTrial.ready = true;

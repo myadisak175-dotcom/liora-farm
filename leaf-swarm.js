@@ -3,7 +3,11 @@
    shape after another (leaf-swarm-forms.js: a giant, a serpent, a whirlwind). One job: the leaves themselves: where
    each is, how it flies from one shape to the next, and how it is drawn. One draw for all the leaves.
 
-     createLeafSwarm({ count, seed, form, palette, heightAt }) -> swarm
+     createLeafSwarm({ count, seed, form, palette, heightAt, formOpts, fog }) -> swarm
+       formOpts                       what a shape needs of its own (the coil's perch: leaf-swarm-coil.js)
+       fog { colour, density }        a cave room's fog on its leaves, as the room's rock has it (cave-ground.js: colour
+                                      raw [r, g, b] or a Vector3, density a metre); without it the game's haze
+                                      (stylized-nature.js)
        swarm.object                   add it to the scene (the leaves, its eyes, its heart, its shadows on the ground)
        swarm.update(dt, look)         every frame; look (Vector3): her eyes (it turns after her, and strikes at her)
        swarm.change(name)             breaks up and comes together as another form ('giant' | 'serpent' | 'storm'), where
@@ -91,6 +95,7 @@ ${NATURE_VCOMMON}
 #define CUP 0.26                     // how far its edges are bent back from its midrib (of its half width)
 #define LIFT 0.2                     // how far its tip is lifted off the body (of its length)
 uniform float uStir;                 // every leaf trembling (a blow has just landed)
+uniform float uFogD;                 // (with SWARM_FOG: a cave room's fog, a metre)
 attribute vec2 aUv;                  // across it -1..1, along it 0..1
 attribute vec4 iPos;                 // its foot; w: how deep in the body's shade 0..1
 attribute vec4 iDir;                 // the way it points; w: how loose it is (flying) 0..1
@@ -122,7 +127,11 @@ void main() {
   vVol = iVol;
   vUv = aUv; vLeaf = iLeaf; vAo = iPos.w; vFly = fly;
   vec4 mv = viewMatrix * vec4(p, 1.0);
+#ifdef SWARM_FOG
+  vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);       // (a cave room's own fog: cave-ground.js)
+#else
   vHaze = hazeAt(mv.xyz);
+#endif
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -239,12 +248,12 @@ void main() {
   gl_FragColor = vec4(0.11, 0.13, 0.06, a);
 }`;
 
-export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palette = 'green', heightAt = () => 0 } = {}) {
+export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palette = 'green', heightAt = () => 0, formOpts = null, fog = null } = {}) {
   const N = count, rnd = mulberry32(seed * 977 + 3);
   const forms = {};
   const get = name => {
     if (!forms[name]) {
-      const f = createSwarmForm(name, N, seed, { heightAt });
+      const f = createSwarmForm(name, N, seed, { heightAt, ...(formOpts || {}) });
       // (a blow on the ground knocks loose the leaves where it lands; any blow makes all of it tremble)
       f.onEvent = e => { if (e.type === 'hit') swarm.onHit(e); else if (e.power && e.type !== 'step' && e.type !== 'trail') stir = Math.max(stir, e.power * 0.6); swarm.onEvent?.(e); };
       forms[name] = f;
@@ -282,9 +291,10 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   geo.instanceCount = N;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 1), 22);
   const SUN = { value: new THREE.Vector3(-0.45, 0.78, 0.45).normalize() };
-  const U = { ...natureUniforms, uSun: SUN, uStir: { value: 0 } };
+  const U = { ...natureUniforms, uSun: SUN, uStir: { value: 0 }, uFogD: { value: fog ? fog.density : 0 } };
+  if (fog) { const c = fog.colour; U.uHaze = { value: c.isVector3 ? c.clone() : new THREE.Vector3(c[0], c[1], c[2]) }; }      // (its own: the game's haze stays as it is)
   for (const k of ['uL0', 'uL1', 'uL2', 'uL3', 'uL4', 'uR0', 'uR1', 'uR2', 'uRB']) U[k] = { value: new THREE.Vector3() };
-  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide });
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, defines: fog ? { SWARM_FOG: 1 } : {} });
   const leaves = new THREE.Mesh(geo, mat);
   leaves.frustumCulled = false;
 
@@ -580,7 +590,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     if (change) { const t = change.t; looseAll = t < GATHER ? 0.5 * t / GATHER : 1 - smooth(CATCH0 + CATCH_SPAN * 0.6, CHANGE, t); }
     coreFlash = Math.max(0, coreFlash - dt * 2.2);
     const show = fallen ? Math.min(1, coreFlash) : Math.max(swarm.form.coreShow, looseAll, coreFlash);
-    coreU.uCore.value.set(corePos.x, corePos.y, corePos.z, 1.3 + 1.4 * coreFlash);
+    coreU.uCore.value.set(corePos.x, corePos.y, corePos.z, 1.3 * (swarm.form.coreSize || 1) + 1.4 * coreFlash);      // (a great shape's heart a bigger glow: form.coreSize)
     coreU.uShow.value = show;
     core.visible = show > 0.01;
     // its eyes: out while it changes, open last as it comes together
