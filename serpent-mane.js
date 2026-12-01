@@ -1,7 +1,8 @@
 /* ==========================================================================
-   serpent-mane.js  —  the leaf serpent's whiskers and mane (1 Dec 2026; the user, with her pictures of dark sea dragons,
-   streamers off their heads and down their necks: "แนวๆ นี้อะ พอ ทำได้ไหม"; asked, she chose "หนวดกับแผงคอพลิ้ว" with the
-   rest). One job: strands hanging off its head and neck, flowing after it.
+   serpent-mane.js  —  the leaf serpent's mane (1 Dec 2026; the user, with her pictures of dark sea dragons, streamers
+   off their heads and down their necks: "แนวๆ นี้อะ พอ ทำได้ไหม"; asked, she chose "หนวดกับแผงคอพลิ้ว" with the rest. It had
+   two long whiskers off its snout that evening; they went when she chose her first picture's head for it, which has
+   none: serpent-head.js). One job: strands streaming off the back of its head and down its neck, flowing after it.
 
      const mane = createSerpentMane({ form, fog })   form: the coil (form.face.surface: where a strand's root is on its
                                                      body this frame; form.grownAt: how much of it is there); fog: the
@@ -9,11 +10,12 @@
      mane.object        add it (meadow-serpent.js puts it in the swarm's object: shown, hidden and warmed with it)
      mane.update(dt)    every frame, after the swarm's
 
-   ITS STRANDS (STRANDS): a long whisker from each side of its snout, back and out along its head; two frills behind
-   each eye; and its mane, two rows down each side of its crest from behind its head along its neck, longest behind its
-   head. Each is a line of points from its root: each point follows the one before it a little late, the tip latest, so
-   the strand trails as the head turns and swings; it streams the way it lies (back along the body and out from it, a
-   little up or level: hanging down they read as legs), its tip sagging a little, a wave running out along it. Drawn as one ribbon each, turned to the camera, tapering to a
+   ITS STRANDS (STRANDS): two frills either side behind its skull, under its horns; and its mane, two rows down each
+   side of its crest from behind its head along its neck, longest behind its head. All rooted on its neck's scales (the
+   collar behind its skull on). Each is a line of points from its root: each point follows the one before it a little
+   late, the tip latest, so the strand trails as the head turns and swings; it streams the way it lies (back along the
+   body and out from it, a little up or level: hanging down they read as legs), its tip sagging a little, a wave
+   running out along it. Drawn as one ribbon each, turned to the camera, tapering to a
    point: dark as its scales, its last third glowing green (the glow of its belly and its spikes' tips). It grows out as
    the body under it is made (its neck pouring down, its head made at its end) and is gone while it sleeps.
    ========================================================================== */
@@ -29,12 +31,11 @@ const mix = (a, b, t) => a + (b - a) * t;
 // (they stream back along it, as a sea dragon's do in her pictures, never hanging down: hung, they read as legs)
 const STRANDS = [];
 for (const side of [1, -1]) {
-  STRANDS.push({ x: 0.9, a: side * 1.55, len: 7.0, w: 0.15, hang: [1.0, 0.5, -0.12], wave: 0.55, seed: side * 1.3 });        // whisker
-  STRANDS.push({ x: 4.5, a: side * 1.35, len: 4.6, w: 0.24, hang: [1.0, 0.8, 0.0], wave: 0.6, seed: side * 4.1 });           // frills
-  STRANDS.push({ x: 5.2, a: side * 1.05, len: 4.2, w: 0.22, hang: [1.0, 0.7, -0.05], wave: 0.6, seed: side * 5.3 });
+  STRANDS.push({ x: 5.8, a: side * 1.5, len: 4.4, w: 0.24, hang: [1.0, 0.7, 0.0], wave: 0.6, seed: side * 4.1 });            // frills
+  STRANDS.push({ x: 5.95, a: side * 1.1, len: 4.2, w: 0.22, hang: [1.0, 0.6, -0.05], wave: 0.6, seed: side * 5.3 });
   for (let i = 0; i < 18; i++) {                                                                                         // mane
     const q = i / 17;
-    STRANDS.push({ x: mix(5.8, 17.2, q) + (i & 1) * 0.2, a: side * (i & 1 ? 0.62 : 0.4), len: mix(4.4, 2.6, q) * (i & 1 ? 0.8 : 1), w: mix(0.2, 0.13, q), hang: [1.0, 0.6, -0.05], wave: 0.7, seed: side * 7 + i * 1.7 });
+    STRANDS.push({ x: mix(6.1, 17.2, q) + (i & 1) * 0.2, a: side * (i & 1 ? 0.62 : 0.4), len: mix(4.4, 2.6, q) * (i & 1 ? 0.8 : 1), w: mix(0.2, 0.13, q), hang: [1.0, 0.6, -0.05], wave: 0.7, seed: side * 7 + i * 1.7 });
   }
 }
 const K = 12;                                         // points along a strand
@@ -106,15 +107,14 @@ export function createSerpentMane({ form, fog = null } = {}) {
     object: mesh,
     update(dt) {
       time += dt;
-      const shown = F.shown;
-      mesh.visible = shown > 0.01 || form.grownAt(1 - 6 / form.length) > 0.01;
+      mesh.visible = form.grownAt(1 - 5.8 / form.length) > 0.01;
       if (!mesh.visible) { chains.forEach((c) => { c.ready = false; }); return; }
       uniforms.uGlow.value = form.glowK ?? 1;
       const A = P.array, Dd = D.array, Wa = Wd.array;
       STRANDS.forEach((st, r) => {
         const ch = chains[r], Q = ch.P;
         // how much of it there is: grown out as the body under it is made
-        const grow = st.x < 6 ? shown : form.grownAt(1 - st.x / form.length);
+        const grow = form.grownAt(1 - st.x / form.length);
         F.surface(st.x, st.a, 0.98, root, nrm);
         F.frame(st.x, fr);
         const T = fr.T, h = st.hang;

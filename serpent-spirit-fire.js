@@ -11,12 +11,81 @@
    WISPS of them at a time, each kindled somewhere along its body (on its back or its sides, never on its belly where it
    lies on the rock, nor where it is not yet there), burning a second or two: it grows up off the body, curling and
    licking, each of its points following the one before it a little late so it trails as the body moves; then it lifts
-   off and goes out, and another is kindled elsewhere. The game's anime flame, the very one of its eyes (serpent-face.js:
-   FIRE_VS, FIRE_FS), greener than theirs and seen through: a ghost of a fire. None on its head. Brighter as its fire
-   flares (form.glowK).
+   off and goes out, and another is kindled elsewhere. An anime flame (FIRE_VS, FIRE_FS: a strip along its points turned
+   to the camera, flat bands from its bright middle to its deep green edge, licking outward and breaking into tongues at
+   its end; it was its eyes' fire that afternoon, before its eyes were made small and sharp), seen through: a ghost of a
+   fire. None on its head. Brighter as it rears, roars and spreads its hood (form.glowK).
    ========================================================================== */
 import * as THREE from 'three';
-import { FIRE_VS, FIRE_FS } from './serpent-face.js';
+
+const NOISE = /* glsl */`
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) { return noise(p) * 0.6 + noise(p * 2.1 + 1.7) * 0.3 + noise(p * 4.3 + 3.1) * 0.1; }`;
+const HAZE_V = /* glsl */`
+uniform float uFogD;
+varying float vHaze;`;
+const HAZE_AT = 'vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);';      // (the room's fog: as its leaves')
+// ---- a flame: a strip along its points, turned to face the camera (aFade: how much of it shows)
+const FIRE_VS = /* glsl */`
+${HAZE_V}
+uniform float uFront;                // (m it is drawn toward the camera: in front of the leaves it streams past)
+attribute vec3 aDir;                 // the way along it there
+attribute float aW;                  // its half width there (m)
+attribute float aU;                  // along it 0 (its root) .. 1 (its end)
+attribute float aSide;               // -1 / 1
+attribute float aSeed;
+attribute float aHot;
+attribute float aFade;
+varying vec2 vUv;
+varying float vSeed;
+varying float vHot;
+varying float vFade;
+void main() {
+  vec3 toCam = normalize(cameraPosition - position);
+  vec3 sv = cross(aDir, toCam);
+  float l = length(sv);
+  sv = l > 1e-3 ? sv / l : vec3(0.0, 1.0, 0.0);
+  vec3 wp = position + sv * aSide * aW + toCam * uFront;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vUv = vec2(aU, aSide); vSeed = aSeed; vHot = aHot; vFade = aFade;
+  ${HAZE_AT}
+  gl_Position = projectionMatrix * mv;
+}`;
+const FIRE_FS = /* glsl */`
+uniform float uTime;
+uniform vec3 uCore, uBright, uMid, uEdge, uGlow, uHaze;
+varying vec2 vUv;
+varying float vSeed;
+varying float vHot;
+varying float vFade;
+varying float vHaze;
+${NOISE}
+void main() {
+  float u = vUv.x, v = vUv.y;
+  float n = fbm(vec2(u * 3.2 - uTime * 2.5 + vSeed, v * 1.1 + vSeed * 1.7));
+  float m = fbm(vec2(u * 6.5 - uTime * 3.7 + vSeed * 2.3, v * 2.2 - vSeed));
+  // its body: pinched at its root, full, narrowing to its end; its edge licking outward along it, breaking
+  // into tongues toward its end
+  float w = (0.5 + 0.5 * smoothstep(0.0, 0.16, u)) * (1.0 - u * 0.9);
+  float edge = w - abs(v) + (n - 0.5) * (0.3 + 0.55 * u);
+  edge -= smoothstep(0.38, 1.0, u) * m * 0.62;
+  float aa = fwidth(edge) + 1e-4;
+  float k = smoothstep(-aa, aa, edge);
+  float b = edge / max(w, 0.08), ab = fwidth(b) + 1e-4;
+  vec3 col = uEdge;
+  col = mix(col, uMid, smoothstep(0.13 - ab, 0.13 + ab, b));
+  col = mix(col, uBright, smoothstep(0.33 - ab, 0.33 + ab, b));
+  col = mix(col, uCore, smoothstep(0.58 - ab, 0.58 + ab, b) * (1.0 - 0.65 * u));
+  // a glow round it (added), brighter near its root
+  float glow = exp(min(edge, 0.0) * 6.0) * (1.0 - k) * 0.4 * (1.0 - u) * vHot;
+  col = mix(col, uHaze, vHaze * 0.35);
+  gl_FragColor = vec4(col * k + uGlow * glow * (1.0 - vHaze * 0.6), k) * vFade;
+}`;
 
 const rgb = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -24,8 +93,8 @@ const mix = (a, b, t) => a + (b - a) * t;
 const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 // how many burn at once; points along one; how long one burns (s), how tall (m), how wide (half, m); how much of it shows;
-// none on its head (its eyes' fire is there: one rising off it read as a horn), so far back from its snout (m); its
-// bands (greener than its eyes' fire: no white heart, a ghost of a fire)
+// none on its head (one rising off it read as a horn), so far back from its snout (m); its bands (no white heart: a
+// ghost of a fire)
 export const SPIRIT_FIRE = { wisps: 30, K: 9, life: [1.3, 2.4], tall: [2.0, 3.6], wide: [0.34, 0.58], show: 0.62, behind: 7.5,
   bands: { core: '#9dffc6', bright: '#4cf097', mid: '#1fc46c', edge: '#0b7a40', glow: '#2dff8a' } };
 
