@@ -23,7 +23,8 @@
    to its crown; a ridge of a brow over each eye, low at its snout and high and far out behind, overhanging the eye (from
    in front an angry V); UNDER EACH BROW ITS EYE'S SOCKET (SOCKET; her, of its eyes lying on the flat of its skull the
    night it was sculpted: "ช่วงตา ทำ ให้ดู เป็น เบ้าตา"): a hollow in its side wall, low and narrow toward its snout, tall
-   and deep behind, darker than its darkest scale, its eye deep in it on its floor, a cheekbone standing out under it;
+   and deep behind, darker than its darkest scale, its eye deep in it on its floor (a coal of fire: serpent-face.js), a
+   cheekbone standing out under it;
    its lower jaw slimmer, its chin sharp; a web of skin at each corner of its mouth, lit from inside
    when it opens. ITS HORNS, swept back: a great horn from the end of each brow, two lesser under it down the edge of its
    skull, one at the corner of its jaw, a pair nearer its crown; fins down the middle of its skull that run on into the
@@ -105,8 +106,9 @@ for (const x of SOCKET.rows.map(r => r[0])) {
 export function headLip(x) { return [at(HEAD.lipB, x), at(HEAD.lipU, x)]; }
 // an eye, on the floor of its socket under its brow (its right; its left: b and the ways' last number turned about):
 // its middle (the middle of the socket's floor); the way along it toward its outer corner (the floor's own, rising
-// toward its outer end), its up (the floor's), the way out of its head there [back, up, out]; half its length, half
-// its height (m: smaller than the floor it lies on, so the dark of the hollow shows all round it)
+// toward its outer end), its up (the floor's), the way out of its head there [back, up, out]; half the length and half
+// the height of its picture on that floor (m: the coal of fire burning in the hollow, serpent-face.js; a little bigger
+// than the floor: the socket's own walls hide what is past it)
 export const HEAD_EYE = (() => {
   const IN = SOCKET.in, [r1, r2] = SOCKET.rows.filter(r => r[5] > 0);
   // (a point of the socket's floor [back, up, out]: its row, how far up the wall)
@@ -117,7 +119,7 @@ export const HEAD_EYE = (() => {
   const along = norm(sub(b, a)), up = norm(mid(sub(P(r1, r1[2]), P(r1, r1[3])), sub(P(r2, r2[2]), P(r2, r2[3]))));
   let out = norm([along[1] * up[2] - along[2] * up[1], along[2] * up[0] - along[0] * up[2], along[0] * up[1] - along[1] * up[0]]);
   if (out[2] < 0) out = out.map(v => -v);
-  return { x: c[0], u: c[1], b: c[2], along, up, out, half: 0.42, tall: 0.16 };
+  return { x: c[0], u: c[1], b: c[2], along, up, out, half: 0.58, tall: 0.29 };
 })();
 // its brows: the ridge's line [x, b, u] and how big it is there
 const BROW = [[2.05, 0.74, 0.70, 0.3], [2.6, 1.2, 0.78, 0.78], [3.3, 1.84, 1.04, 1], [3.95, 2.04, 1.16, 0.85]];
