@@ -481,6 +481,9 @@ export function createCoil(count, seed, { heightAt = () => 0, perch, solid = fal
     want = len(want) < 1e-3 ? uh : norm(want);
     let twist = Math.atan2(dot(cross(uh, want), th), dot(uh, want));
     if (twistPrev !== null) twist += TAU * Math.round((twistPrev - twist) / TAU);
+    // (its heading kept within its limit, its roll stays within some 200° either way: turnWithin. Should anything carry it
+    // on past three quarters of a turn, it is taken back to the least: never wound up)
+    if (Math.abs(twist) > 1.5 * Math.PI) twist = wrap(twist);
     twistPrev = twist;
     const fHead = Math.max(0.3, (L - HEAD) / L);
     for (let f = 0; f < n; f++) {
@@ -633,6 +636,36 @@ export function createCoil(count, seed, { heightAt = () => 0, perch, solid = fal
   };
   form.stop = () => { move = null; form.busy = false; form.beam = 0; };
   settle();
+  // ---- solid: its head turns after her within TURN.lim of the way it hangs at rest (Z: away from where its body leaves
+  // the rock, where its neck hangs untwisted), never on round and round. Turned after her round and round (the Heading,
+  // as the leaves' still is), its neck wound itself up like a wrung cloth, its roll being carried on from frame to frame
+  // (the user, walking her round it: "เวลาพาน้องเดินวน ละตัวบิดเลย น่าสงสาร"; three times round, 1 083°): its body leaves
+  // the rock on its back under the low arch, so its neck must roll half a turn to look the way it was going, and a whole
+  // turn more each time round. Now: within the limit its neck rolls at most some 150° either way; she behind it, past the
+  // limit, it looks round over its shoulder (as far as its head turns); once she is well round on its other side
+  // (TURN.keep past it) it swings its neck back round through the front to her, quicker (TURN.swing) and lifting it a
+  // little as it goes (form.swing 0..1). form.breathe (0..1: how full its breath is; set by whoever draws it,
+  // leaf-serpent-model.js) lifts its neck a little as it breathes in.
+  const TURN = { lim: 150 * Math.PI / 180, keep: 12 * Math.PI / 180, swing: 2.3, lift: 1.1, breath: 0.42 };
+  const Z = heading.yaw;
+  let rel = 0, relW = 0;
+  form.breathe = 0; form.swing = 0;
+  function turnWithin(dt, sleeping) {
+    if (sleeping) relW *= Math.max(0, 1 - dt * 8);
+    else {
+      const want = wrap(Math.atan2(look.x - attach.x, look.z - attach.z) - Z), side = rel >= 0 ? 1 : -1;
+      let to = want;
+      if (Math.abs(want) > TURN.lim) to = side * TURN.lim;                                  // (behind it: as far round as it goes)
+      else if (Math.abs(want) > TURN.lim - TURN.keep && want * side < 0) to = rel;          // (only just round its other side: not yet)
+      const k = Math.abs(to - rel) > 1.2 ? TURN.swing : 1;                                  // (a long way to go: back round through the front)
+      const goal = clamp((to - rel) * 3.2, -heading.rate * k, heading.rate * k);
+      relW += clamp(goal - relW, -heading.accel * dt * k, heading.accel * dt * k);
+    }
+    rel += relW * dt;
+    if (rel > TURN.lim) { rel = TURN.lim; relW = Math.min(0, relW); } else if (rel < -TURN.lim) { rel = -TURN.lim; relW = Math.max(0, relW); }
+    heading.yaw = wrap(Z + rel); heading.w = relW;
+    form.swing = smooth(heading.rate * 1.05, heading.rate * TURN.swing * 0.8, Math.abs(relW));
+  }
 
   form.update = (dt, lookAt) => {
     if (lookAt) look.copy(lookAt);
@@ -641,7 +674,8 @@ export function createCoil(count, seed, { heightAt = () => 0, perch, solid = fal
     if (form.state === 'enter' && form.time >= COIL_WAKE.end) form.state = 'idle';
     const W = COIL_WAKE, t = form.state === 'idle' ? W.end + 1 : form.time, sleeping = form.state === 'asleep';
     // its head turns after her, heavily (when it is awake)
-    if (!sleeping) heading.toward(Math.atan2(look.x - attach.x, look.z - attach.z), dt, 1); else heading.hold(dt);
+    if (solid) turnWithin(dt, sleeping);                                // (solid: within its limit: see turnWithin)
+    else if (!sleeping) heading.toward(Math.atan2(look.x - attach.x, look.z - attach.z), dt, 1); else heading.hold(dt);
     // ---- its neck: hanging toward her, swaying; rearing and roaring as it wakes
     const w = TAU * 0.11 * clock;
     // (the leaves: its mouth a little open as it hangs there, breathing: her picture's; solid: shut, as her sheet's)
@@ -714,7 +748,8 @@ export function createCoil(count, seed, { heightAt = () => 0, perch, solid = fal
     weaveS.to = weave; shiverS.to = solid ? tremble : 0;
     const ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw), lx = Math.cos(heading.yaw), lz = -Math.sin(heading.yaw);
     // (solid, at rest: wider, in slower curves that run down its neck; the leaves' sway as it was)
-    const swayA = solid ? 1.25 : 0.9, bobA = solid ? 0.45 : 0.35, swayK = solid ? 0.62 : 0.5;
+    // (solid: its bob less, its breath lifting it instead: turnWithin)
+    const swayA = solid ? 1.25 : 0.9, bobA = solid ? 0.24 : 0.35, swayK = solid ? 0.62 : 0.5;
     for (let k = 0; k < NK; k++) {
       neckAt(k, W3);
       const q = (k + 1) / NK, sw = q * q;
@@ -729,6 +764,8 @@ export function createCoil(count, seed, { heightAt = () => 0, perch, solid = fal
       let along = (-3.8 * rear + 2.6 * thrust) * q * q, up = (3.4 * rear - 0.6 * thrust) * q * q;
       // (solid: rearing, its whole neck lifted, not its head alone: it rises in one curve from the rock, no U at its bottom)
       if (solid) up += 3.4 * rear * RISE * (q - q * q);
+      // (solid: lifted a little as it breathes in, and as it swings its neck back round to her: turnWithin)
+      if (solid) up += TURN.breath * form.breathe * q + TURN.lift * form.swing * 4 * (q - q * q);
       W3[0] += ox * along; W3[2] += oz * along; W3[1] += up;
       if (tremble && !solid) { W3[0] += Math.sin(clock * 53 + k) * 0.05 * q; W3[1] += Math.sin(clock * 61 + k * 2) * 0.05 * q; }
       for (let c = 0; c < 3; c++) neck[k][c].to = W3[c];

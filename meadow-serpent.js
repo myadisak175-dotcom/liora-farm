@@ -124,6 +124,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
     swarm = { object: model.object, form: coil, model, update: (dt, at) => model.update(dt, at), setSun: (v) => model.setSun(v),
       set onEvent(f) { model.onEvent = f; }, get onEvent() { return model.onEvent; } };
     swarm.setSun(sun);
+    if (sounds) model.breathFrom = () => sounds.breathTime;              // (its breath seen in time with the breath she hears)
   } else {
     swarm = createLeafSwarm({ count: S.count, seed: 7, form: 'coil', palette: 'green', scales: 'spirit', heightAt: floor0, formOpts: { perch: MEADOW_PERCH }, fog });
     swarm.setSun(new THREE.Vector3(sky[0], sky[1], sky[2]));
