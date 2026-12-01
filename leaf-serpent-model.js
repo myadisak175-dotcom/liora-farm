@@ -27,8 +27,11 @@
    its tail (aX) and where it lies round it (its position, in the frame there: along, out, across): the vertex shader
    lays it on the coil's middle line, read from a picture of frames (FRAMES) written each frame.
    ASLEEP its coils are moss: pressed flat on the rock in a band, dark; WAKING they swell out of it from the low arch back
-   to its tail (the coil's own times: COIL_WAKE), and its neck slides out of the rock with its head at its front (the
-   leaves' pour). AS IT MOVES (the coil laid `solid`: leaf-swarm-coil.js) its scales rattle as it strains (form.shiver),
+   to its tail (the coil's own times: COIL_WAKE), then its neck pours down out of the rock as the leaves' does, and its
+   head grows out of the end of its neck (POUR: the coil's own pour). Nothing slides along its neck as it comes: every
+   part of it comes out where it lies, drawn into the pour's front beyond it and grown to its whole girth over the
+   POUR.grow metres behind it (the user, of its head slid out of the end of its body as it first was: "ไม่เป็นเนื้อ
+   เดียวกับลำตัว ไม่สมูทเลย"; she chose "ไหลแบบงูใบไม้"). AS IT MOVES (the coil laid `solid`: leaf-swarm-coil.js) its scales rattle as it strains (form.shiver),
    a squeeze runs back along its coils as it roars, charges or breathes (form.pulse), its vines shiver. Its flames
    (เปลวพลัง) burn at the tips of the big leaves behind its head and of its tail's fan.
    ========================================================================== */
@@ -52,6 +55,15 @@ const COL = {
 };
 // its kinds of part (aPart.x)
 const K = { TUBE: 0, PLATE: 1, PETAL: 2, HEART: 3, VINE: 4, VLEAF: 5, FIN: 6 };
+// waking, its neck pours down out of the rock as the coil's own pour (leaf-swarm-coil.js: POUR_END, POURED; shot 3 of its
+// coming out follows that front, meadow-serpent.js): the front goes from where its neck leaves the rock to `end` m past
+// its snout (all of it there) over COIL_WAKE.pour0 .. pour1; each part grown to its whole girth over the `grow` m behind it
+const POUR = { end: 3.7, grow: 2.5 };
+// its head: how much later than its middle a point of it grows out, by how far it is from its middle (m: up to `core`
+// none, then `k` a metre, at most `most`; its middle `y` m over its neck's line). Every point of it is whole by the time
+// the front is `end` past its snout (its snout's tip last: 0.07 + 2.5 < 3.7)
+const HEAD_LAG = { y: 0.4, core: 1.5, k: 0.9, most: 3.0 };
+const headLagJS = (x, y) => Math.min(Math.max(Math.hypot(x, y - HEAD_LAG.y) - HEAD_LAG.core, 0) * HEAD_LAG.k, HEAD_LAG.most);
 
 // --------------------------------------------------------------------------- its body's rest shape
 // how thick it is at x metres from its tail (L its whole length, LN0 its neck and head): the leaves' own profile (tail,
@@ -263,7 +275,7 @@ vec3 litBy(vec3 n, vec3 alb, float inside) {
 }`;
 const FRAMES = /* glsl */`
 uniform sampler2D uFrames;           // FW x 3: its middle line's points (+ how much it lies on the rock), along, out
-uniform float uLtot, uLS, uNeckL, uNeckRest, uSlide, uHide, uLbody, uHeadL;
+uniform float uLtot, uLS, uNeckL, uNeckRest, uSlide, uLbody, uHeadL, uFront, uGrow;
 vec3 fC, fT, fU, fB; float fTouch;
 void frameAt(float arc) {
   float f = clamp(arc / uLtot, 0.0, 1.0) * float(${FW - 1});
@@ -275,13 +287,11 @@ void frameAt(float arc) {
   fU = normalize(fU - fT * dot(fU, fT));
   fB = cross(fT, fU);
 }
-// how far along its path a point x metres from its tail is drawn: its coils slid (the slither), its neck drawn back
-// into the rock while it pours out (waking). Past the rock: its head kept to the last uHeadL metres of the path as it is
-// (it is rigid: the coil keeps them straight), its neck alone stretched or drawn in to fill the rest
-float pathArc(float x, out float gone) {
+// how far along its path a point x metres from its tail is drawn: its coils slid (the slither). Past the rock: its head
+// kept to the last uHeadL metres of the path as it is (it is rigid: the coil keeps them straight), its neck alone
+// stretched or drawn in to fill the rest
+float pathArc(float x) {
   float a = x + uSlide;
-  gone = 0.0;
-  if (x > uLS) { a -= uHide; gone = step(a, uLS - 0.4); }
   if (a < uLS) return a;
   float n = a - uLS, part = uNeckRest - uHeadL;
   return n < part ? uLS + n * (uNeckL - uHeadL) / part : uLS + uNeckL - (uNeckRest - n);
@@ -296,8 +306,11 @@ attribute vec4 aPart, aHang;
 attribute vec3 color;
 varying vec3 vN, vCol; varying vec4 vPart; varying float vK, vHaze, vX, vGlow;
 void main() {
-  float kind = aPart.x, gone;
-  float arc = pathArc(aX, gone);
+  float kind = aPart.x;
+  // ---- its neck pouring down out of the rock (waking): beyond the pour's front not there yet (drawn into the front),
+  // grown to its whole girth over the uGrow metres behind it, every part where it lies (nothing slides along its neck)
+  float grow = aX > uLS ? clamp((uFront - aX) / uGrow, 0.0, 1.0) : 1.0;
+  float arc = pathArc(aX > uLS ? min(aX, uFront) : aX);
   frameAt(arc);
   vec3 off = position;                                      // (along, out, across: in the frame there)
   float rock = 1.0 - step(uLS, arc);
@@ -319,6 +332,7 @@ void main() {
       + uShiver * 0.085 * sin(uTime * (27.0 + fract(aPart.w * 5.7) * 9.0) + aPart.w * 40.0 + aX * 1.7));      // (straining: its scales rattle)
   }
   off.yz *= 1.0 + 0.5 * sq;
+  off *= grow;                                              // (pouring out: drawn into its middle line ahead of the front)
   vec3 p = fC - fU * sq + fT * off.x + fU * off.y + fB * off.z;
   vec3 n = normalize(fT * normal.x + fU * normal.y + fB * normal.z);
   // ---- a vine: hangs straight down from where it is tied, swaying; drawn up where its outside does not face down
@@ -343,7 +357,6 @@ void main() {
       p = fC + (p - fC) * k + fU * 1.2 * (1.0 - k);
     }
   }
-  if (gone > 0.5) p = fC;                                   // (its neck still inside the rock)
   vN = n; vCol = color; vPart = aPart; vK = k; vX = aX;
   vGlow = (kind > 5.5 || aPart.w > 9.0) ? smoothstep(0.45, 1.0, aPart.y) : 0.0;
   vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -384,8 +397,11 @@ void main() {
 const HEAD_VS = /* glsl */`
 attribute float aJaw; attribute float aKind;
 attribute vec4 aTip;                  // (its normals again, all four numbers: at a tooth's tip the fourth is its length)
-uniform float uJaw, uFogD, uToothMax; uniform vec3 uHinge;
+uniform float uJaw, uFogD, uToothMax, uFrontZ, uGrow; uniform vec3 uHinge;
 varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
+float headLag(vec3 p) {
+  return min(max(length(vec2(p.x, p.y - ${HEAD_LAG.y.toFixed(3)})) - ${HEAD_LAG.core.toFixed(3)}, 0.0) * ${HEAD_LAG.k.toFixed(3)}, ${HEAD_LAG.most.toFixed(3)});
+}
 void main() {
   vec3 p = position, nn = normal.xyz;
   // a tooth's tip is drawn back into its gum while its mouth is shut, and out as its jaws part
@@ -397,6 +413,12 @@ void main() {
   vec3 nr = vec3(nn.x, nn.y * c - nn.z * s, nn.y * s + nn.z * c);
   p = mix(p, pr, aJaw); nn = normalize(mix(nn, nr, aJaw));
   vUv = uv; vL = p; vKind = aKind;
+  // growing out of the end of its neck as the pour comes (its neck's own rule): beyond the front drawn into its middle
+  // line there (its snout at z 0, the back of its skull at -6.2), grown to its whole size over the uGrow metres behind it;
+  // what stands out from its skull (its horns, the big leaves behind it) unfolding out of it after, the further out the
+  // later (HEAD_LAG), so nothing stands up out of its neck before its head is there
+  float g = clamp((uFrontZ - p.z - headLag(p)) / uGrow, 0.0, 1.0);
+  p = vec3(p.xy * g, min(p.z, uFrontZ));
   vN = normalize(mat3(modelMatrix) * nn);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);
@@ -518,7 +540,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const haze = fog ? (fog.colour.isVector3 ? fog.colour.clone() : new THREE.Vector3(...fog.colour)) : new THREE.Vector3(0.6, 0.7, 0.75);
   const common = { uSun: SUN, uHaze: { value: haze }, uFogD: { value: fog ? fog.density : 0 }, uTime: natureUniforms.uTime, uWind: natureUniforms.uWind, uFlame: { value: 1 } };
   const V3 = k => ({ value: meta.eyes.map(e => new THREE.Vector3(...e[k])) });
-  const headU = { ...common, uMap: { value: map }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector3(...meta.hinge) }, uToothMax: { value: meta.toothMax },
+  const headU = { ...common, uMap: { value: map }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector3(...meta.hinge) }, uToothMax: { value: meta.toothMax }, uFrontZ: { value: -1e4 }, uGrow: { value: POUR.grow },
     uEyeAt: V3('at'), uEyeAlong: V3('along'), uEyeUp: V3('up'), uEyeOut: V3('out'), uEyeTop: V3('top'), uEyeBottom: V3('bottom'),
     uEyeDome: { value: meta.eyes.map(e => new THREE.Vector4(...e.dome)) }, uEyeSize: { value: meta.eyes.map(e => new THREE.Vector2(e.half, e.tall)) },
     uEyeOpen: { value: 0 }, uEyeGlow: { value: 0 }, uCore: { value: 0 }, uThroat: { value: new THREE.Vector3(...meta.throat) } };
@@ -530,7 +552,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const tex = new THREE.DataTexture(frames, FW, 3, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
   const bodyU = { ...common, uFrames: { value: tex }, uLtot: { value: 1 }, uLS: { value: dims.LS }, uNeckL: { value: dims.LN0 }, uNeckRest: { value: dims.LN0 }, uHeadL: { value: meta.head },
-    uSlide: { value: 0 }, uHide: { value: 0 }, uLbody: { value: dims.L0 }, uT: { value: 0 }, uAsleep: { value: 1 }, uClock: { value: 0 }, uHood: { value: 0.35 },
+    uSlide: { value: 0 }, uFront: { value: dims.LS }, uGrow: { value: POUR.grow }, uLbody: { value: dims.L0 }, uT: { value: 0 }, uAsleep: { value: 1 }, uClock: { value: 0 }, uHood: { value: 0.35 },
     uGap: { value: dims.GAP }, uPeel0: { value: COIL_WAKE.peel0 }, uPeel1: { value: COIL_WAKE.peel1 }, uMoss: { value: new THREE.Vector3(...COL.moss) },
     uShiver: { value: 0 }, uPulse: { value: 99 } };
   const body = new THREE.Mesh(built.geometry, new THREE.ShaderMaterial({ uniforms: bodyU, vertexShader: BODY_VS, fragmentShader: BODY_FS }));
@@ -586,7 +608,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     return lerpFrame(NK, clamp((arc - LS) / NK.L, 0, 1) * (NK.n - 1), F0, null);
   };
   const pathArc = (x) => {
-    const a = x + bodyU.uSlide.value - (x > dims.LS ? bodyU.uHide.value : 0);
+    const a = x + bodyU.uSlide.value;
     if (a < dims.LS) return a;
     const n = a - dims.LS, rest = bodyU.uNeckRest.value, part = rest - meta.head;
     return n < part ? dims.LS + n * (NK.L - meta.head) / part : dims.LS + NK.L - (rest - n);
@@ -599,9 +621,9 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   serpent.update = (dt, look) => {
     form.update(dt, look);
     const W = COIL_WAKE, asleep = form.asleep, t = form.state === 'idle' ? 1e3 : form.time;
-    // its neck: drawn back into the rock until it pours out (the leaves' pour: its head comes down at its front)
-    const pour = asleep ? 0 : form.state === 'idle' ? 1 : smooth(W.pour0, W.pour1, t);
-    bodyU.uHide.value = (1 - pour) * dims.LN0;
+    // its neck pouring down out of the rock, its head growing out of its end (POUR: the coil's own pour; m from its tail)
+    const front = asleep ? dims.LS : dims.LS + (dims.L0 + POUR.end - dims.LS) * (form.state === 'idle' ? 1 : smooth(W.pour0, W.pour1, t));
+    bodyU.uFront.value = front; headU.uFrontZ.value = front - dims.L0;
     bodyU.uSlide.value = form.slide;
     bodyU.uNeckRest.value = dims.LN0 + form.slide;                         // (slid out, more of it in its neck; drawn in, less)
     bodyU.uT.value = t; bodyU.uAsleep.value = asleep ? 1 : 0; bodyU.uClock.value = form.clock; bodyU.uHood.value = form.hood;
@@ -615,7 +637,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     vU.addScaledVector(vT, -vU.dot(vT)).normalize(); vB.crossVectors(vU, vT);          // (her model's +x: U x T)
     hm.makeBasis(vB, vU, vT).setPosition(vP);
     head.matrix.copy(hm); head.matrixWorldNeedsUpdate = true;
-    head.visible = !asleep && pour > 0.02;
+    head.visible = !asleep && front - dims.L0 > meta.bounds[0][2] + 0.01;            // (once the front has reached its rearmost leaf)
     // its jaw (the coil's spring: 1 is wide), a little more than the leaves' so the throat shows; its eyes; its throat
     headU.uJaw.value = clamp(form.jaw - 0.07, 0, 1.15) * 0.66 + (form.shiver || 0) * 0.012 * Math.sin(form.clock * 37);
     // its eyes: open as the coil says, and a blink now and then while it is still (not as it gathers its breath or breathes)
@@ -635,9 +657,11 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     // ---- its flames: at the head's tips (its frame) and its tail fan's tips (its tail's frame)
     let k = 0;
     head.updateMatrixWorld();
+    const fz = headU.uFrontZ.value;
     for (const f of meta.flames) {
-      vQ.set(f.at[0], f.at[1], f.at[2]).applyMatrix4(hm); vP.set(f.dir[0], f.dir[1], f.dir[2]).transformDirection(hm);
-      iAt.array.set([vQ.x + vP.x * 0.35, vQ.y + vP.y * 0.35, vQ.z + vP.z * 0.35, (1.1 + f.reach * 0.6) * (head.visible ? 1 : 0)], k * 4);
+      const g = clamp((fz - f.at[2] - headLagJS(f.at[0], f.at[1])) / POUR.grow, 0, 1);      // (its leaf grown out as its head grows: HEAD_VS)
+      vQ.set(f.at[0] * g, f.at[1] * g, Math.min(f.at[2], fz)).applyMatrix4(hm); vP.set(f.dir[0], f.dir[1], f.dir[2]).transformDirection(hm);
+      iAt.array.set([vQ.x + vP.x * 0.35, vQ.y + vP.y * 0.35, vQ.z + vP.z * 0.35, (1.1 + f.reach * 0.6) * g * (head.visible ? 1 : 0)], k * 4);
       iDir.array[k * 4] = vP.x; iDir.array[k * 4 + 1] = vP.y; iDir.array[k * 4 + 2] = vP.z; k++;
     }
     const tailArc = pathArc(0.6), tk = form.asleep ? 0 : smooth(W.peel1 - 1.2, W.peel1, t);
