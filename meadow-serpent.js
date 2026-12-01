@@ -23,12 +23,10 @@
    twice round the middle tier north-east of where the two cross, off its underside across onto the low tier, over its
    top and down its west side; its neck hangs from under it and its head turns after her. Asleep it is moss on the arch:
    a band of the swarm's own leaves (the game's greens, one in ten tipped red) lying flat where its coils will be. Awake
-   (since 1 Dec 2026, her pictures of dark dragons glowing green) its leaves are a dragon's scales: dark, in rows, glowing
-   green down its belly, a crest of spikes down its spine (the SWARM_SCALES 'spirit' tones), in the room's fog. Its head
-   is not leaves (her first picture's, sculpted: serpent-head.js), with its face on it (serpent-face.js: its small
-   glowing eyes, the glow in its mouth, its fangs); its mane (serpent-mane.js) and the green spirit fire on its body
-   (serpent-spirit-fire.js): all in the swarm's object, shown, hidden and warmed with it. The model's look (look 'model')
-   is none of these: her head's model and its body made in code (leaf-serpent-model.js), on the same coil, laid solid.
+   its leaves are as its first version had them (the same greens, scattered along it and round it), in the room's fog;
+   its head the same leaves laid in order (since 2 Dec 2026: serpent-leaf-head.js), its eyes the swarm's golden ones in
+   their sockets. The model's look (look 'model') is not leaves: her head's model and its body made in code
+   (leaf-serpent-model.js), on the same coil, laid solid.
 
    ITS COMING OUT (once, as she first comes within 30 m of where its neck hangs; again with 🐍 in the map's bar): her
    hands are held (the stick let go, the screen's buttons and her keys not heard), black bars close in from above and
@@ -48,10 +46,6 @@ import { COIL_WAKE, createCoil } from './leaf-swarm-coil.js';
 import { createSerpentModel } from './leaf-serpent-model.js';
 import { createBreathFx } from './leaf-serpent-breath-fx.js';
 import { createBossCamera } from './boss-camera.js';
-import { createSerpentHead } from './serpent-head.js';
-import { createSerpentFace } from './serpent-face.js';
-import { createSerpentMane } from './serpent-mane.js';
-import { createSpiritFire } from './serpent-spirit-fire.js';
 import { update as natureUpdate } from './stylized-nature.js';
 
 // the green hall's arches, as tools/cave-rooms/meadow.json lays them ("stone": the middle tier, then the low tier): a
@@ -73,7 +67,7 @@ export const MEADOW_PERCH = {
   ],
 };
 export const MEADOW_SERPENT = {
-  count: 4900,            // its leaves: as many as lay its scales at the size she liked (6 800 while its head was leaves too)
+  count: 6800,            // its leaves (its body's as its first version laid them; its head's the same many as it had there)
   name: 'งูใบไม้', title: 'ผู้เฝ้าโถงทุ่งดอกไม้',      // (its name on the screen as it roars)
   near: 30,               // m from where its neck hangs: it wakes as she first comes this near
   fight: [40, 48],        // m: the boss's camera within the first, let go past the second (the hall's ends: 55 and 58 m)
@@ -112,7 +106,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   const fog = { colour: room.fogColor, density: (L.look && L.look.fogDensity) || 0.015 };
   const sky = (L.skies && L.skies[0]) ? L.skies[0].from : [0.3, 0.88, -0.37];
   const sun = new THREE.Vector3(sky[0], sky[1], sky[2]);
-  let swarm, head = null, face = null, mane = null, spirit = null;
+  let swarm;
   if (look === 'model') {
     // (the same coil, drawn as one body: her head's model, its body made in code; laid solid: its neck smooth, nothing
     // shaking it)
@@ -122,15 +116,8 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
       set onEvent(f) { model.onEvent = f; }, get onEvent() { return model.onEvent; } };
     swarm.setSun(sun);
   } else {
-    swarm = createLeafSwarm({ count: S.count, seed: 7, form: 'coil', palette: 'green', scales: 'spirit', heightAt: floor0, formOpts: { perch: MEADOW_PERCH }, fog });
+    swarm = createLeafSwarm({ count: S.count, seed: 7, form: 'coil', palette: 'green', heightAt: floor0, formOpts: { perch: MEADOW_PERCH }, fog });
     swarm.setSun(new THREE.Vector3(sky[0], sky[1], sky[2]));
-    // its head, sculpted, and its face on it: its eyes, the glow in its mouth, its fangs (in the room's fog and light, as
-    // its leaves); its mane; the spirit fire on its body
-    head = createSerpentHead({ form: swarm.form, fog, sun });
-    face = createSerpentFace({ form: swarm.form, fog, sun });
-    mane = createSerpentMane({ form: swarm.form, fog });
-    spirit = createSpiritFire({ form: swarm.form, fog });
-    swarm.object.add(head.object, face.object, mane.object, spirit.object);
   }
   // its breath (either look)
   const breath = createBreathFx({ heightAt: floor0 });
@@ -261,7 +248,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
     return b;
   });
   const api = {
-    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath,
+    swarm, form, bossCam, replayBtn, moveBtns, breath,
     get scene() { return sc; },
     get fighting() { return fight; },
     update(dt) {
@@ -272,7 +259,6 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
       eyes.copy(player.position); eyes.y += 1.5;
       swarm.update(dt, eyes);
-      if (head) { head.update(dt); face.update(dt); mane.update(dt); spirit.update(dt); }
       breath.update(dt, form);
       shake = Math.max(0, shake - dt * 0.75);
       const dh = Math.hypot(player.position.x - anchor.x, player.position.z - anchor.z);
