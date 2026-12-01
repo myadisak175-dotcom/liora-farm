@@ -5,7 +5,7 @@
    to open, and its body made in code). One job: the serpent's look as one body: her head, a body built here, drawn along
    the coil's frames each frame (leaf-swarm-coil.js moves it: the same perch, waking, neck and moves as the leaves).
 
-     const serpent = await createSerpentModel({ form, fog, sun })     form: createCoil(...) (leaf-swarm-coil.js)
+     const serpent = await createSerpentModel({ form, fog, sun })     form: createCoil(..., { solid: true }) (leaf-swarm-coil.js)
      serpent.object          add it to the scene: its body, its head, its flames
      serpent.update(dt, look) every frame: the coil moved (look: her eyes), then drawn where it is
      serpent.onEvent(e)      set by whoever listens: the coil's events (its waking, its roar, its moves)
@@ -13,17 +13,24 @@
      serpent.warm()          every piece shown once (its shaders made before the page's warm-up)
 
    HER HEAD (assets/models/leaf-serpent-head.*, made by tools/make-leaf-serpent-head.py from her .fbx): 6.2 m from the back
-   of its skull to its snout, as the leaves' head (HEAD in leaf-swarm-coil.js), placed at the end of the coil's neck along
-   the chord of its last 6.2 m; its jaw turned about its hinge by the coil's jaw spring, its eyes lit as they open, the
-   light in its throat as it charges. ITS BODY, made here after her sheet's pieces: a tube with cream plates under its belly
-   (the sculpt's own under its jaw), its back and sides covered in leaf plates as her head's are (creased down the middle,
-   thick, pointed, lying back toward its tail, in rows that interlock), white flowers among them, vines hanging where its
-   coils pass under the rock, and its tail a fan of three leaves. Every point of it knows how far along it is from its tail
-   (aX) and where it lies round it (its position, in the frame there: along, out, across): the vertex shader lays it on
-   the coil's middle line, read from a picture of frames (FRAMES) written each frame.
+   of its skull to its snout, as the leaves' head, RIGID on the last 6.2 m of the coil's path (the coil keeps them
+   straight for a solid look; its neck alone stretches or draws in: pathArc); its jaw turned about its hinge by the coil's
+   jaw spring, its teeth drawn back into its gums while its mouth is shut (a tooth's tip carries its length: aTip), the
+   light in its throat as its jaws open and as it charges. ITS EYES are drawn here, not painted (the user, of a painted
+   pair: "texture ตรงตายังผิด"): the file says where each eyeball is on her sculpt (its frame, its outline's upper and
+   lower edges, how it domes) and the picture only darkens its socket; the head's shader draws on it a burning amber eye
+   within a dark line, a slit pupil, a glint, sharp from however near; opening with the coil's eyeOpen, and a blink now
+   and then (BLINK) while it is still. ITS BODY, made here after her sheet's pieces: a tube with cream plates under its
+   belly (the sculpt's own under its jaw), its back and sides covered in leaf plates as her head's are (creased down the
+   middle, thick, pointed, lying back toward its tail, in rows that interlock), white flowers among them, vines hanging
+   where its coils pass under the rock, and its tail a fan of leaves. Every point of it knows how far along it is from
+   its tail (aX) and where it lies round it (its position, in the frame there: along, out, across): the vertex shader
+   lays it on the coil's middle line, read from a picture of frames (FRAMES) written each frame.
    ASLEEP its coils are moss: pressed flat on the rock in a band, dark; WAKING they swell out of it from the low arch back
    to its tail (the coil's own times: COIL_WAKE), and its neck slides out of the rock with its head at its front (the
-   leaves' pour). Its flames (เปลวพลัง) burn at the tips of the big leaves behind its head and of its tail's fan.
+   leaves' pour). AS IT MOVES (the coil laid `solid`: leaf-swarm-coil.js) its scales rattle as it strains (form.shiver),
+   a squeeze runs back along its coils as it roars, charges or breathes (form.pulse), its vines shiver. Its flames
+   (เปลวพลัง) burn at the tips of the big leaves behind its head and of its tail's fan.
    ========================================================================== */
 import * as THREE from 'three';
 import { COIL_WAKE } from './leaf-swarm-coil.js';

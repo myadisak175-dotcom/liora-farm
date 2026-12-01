@@ -13,19 +13,27 @@ long, its snout +z, up +y):
   2. Its mouth: a cavity taken out of it (manifold3d): a slit along its mouth's line (MOUTH, from its snout to its corners
      at Z_CORNER; GAP each side), deepening inside into a palate (DOME) and a floor (BOWL) LIP in from its sides; the
      jaw's weight of each point (1 under the line in front of its corners, eased out behind them under its throat), its
-     HINGE across. Teeth (cones along both jaws, a fang a side) and a tongue on its floor, made here.
+     HINGE across. Teeth made here, cones on its gums in two rows (ZT: twelve a side above with a long fang second from
+     the front, eleven a side below between them); each tooth's tip carries its length (a normal's fourth number, a share
+     of TOOTH_MAX), so the game draws it back into its gum while its mouth is shut. A tongue on its floor, broad at its
+     root, grooved down its middle, forked at its end.
   3. What the full sculpt says at each point: how thick it is there (rays in), its AO (rays out), its curvature; its
      horns (grown from their tips while the sculpt stays a round tube, gaps filled); how far out along a plate each
-     point is from its thick core.
+     point is from its thick core; ITS EYEBALLS (grown from the outermost point near EYE_SEED while the sculpt stays
+     round, EYE_ROUND: the creases of its lids stop it; each one's frame, outline and dome measured); its nostrils (the
+     pits sculpted in its snout near NOSTRIL, where the sculpt is shut in).
   4. Normals split where it creases (50 degrees: the lips, the cut); an atlas (xatlas, TEX px).
   5. Its picture: the game's leaf tones (as the leaves' swarm) on its plates and skin, tips light, folds dark, a little
      olive on its thick skin; cream under its jaw and throat with plates across; an orange lip along its mouth's line;
-     wood on its horns; amber eyes with slit pupils (EYE), dark nostrils (NOSTRIL); the tips of its big leaves behind its
-     head and at its sides burning (เปลวพลัง); inside its mouth dark red, ridged above, darker toward its throat; white
-     teeth, a pink tongue. Its alpha is 1 - how much it glows (WebP keeps colour only under what is opaque).
+     wood on its horns; its eye sockets dark (the eyes themselves are not painted: the game draws them, in the frames
+     this writes, so they are sharp from as near as the camera goes: the user, of a painted one, "texture ตรงตายังผิด");
+     its nostrils dark; the tips of its big leaves behind its head and at its sides burning (เปลวพลัง); inside its mouth
+     her sheet's warm orange (the user, of the first one's dark red: "texture ในปากก็ยังไม่สวย"), lighter on its gums,
+     deeper and darker toward its throat, soft ridges across its palate; ivory teeth, yellower at their gums; a coral
+     tongue, darker down its groove. Its alpha is 1 - how much it glows (WebP keeps colour only under what is opaque).
   6. The game's files, in metres (HEAD_M from the back of its skull to its snout, the coil's HEAD), its snout at 0, along -z:
-     positions, normals, uv, the jaw's weight, what each point is (skin, inside its mouth, tooth, tongue), triangles; and
-     where its hinge, eyes, throat and flame tips are (the .json).
+     positions, normals (and a tooth's length), uv, the jaw's weight, what each point is (skin, inside its mouth, tooth,
+     tongue), triangles; and where its hinge, eyes (frame, outline, dome), throat and flame tips are (the .json).
 
 Usage (from the repo folder):
   pip install numpy scipy pillow trimesh embreex manifold3d fast-simplification xatlas
