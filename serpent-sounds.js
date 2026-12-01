@@ -63,7 +63,7 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
   const playing = [];                     // { src, gain } still sounding
   let next = 0;                           // the next cue not yet played
   // while it is awake: its breath (a loop, always running, its gain eased), its soft hiss, both through one panner
-  let pan = null, breath = null, breathK = 0, armed = false, hisses = 0, heard = 0;
+  let pan = null, breath = null, breathK = 0, armed = false, hisses = 0, heard = 0, sideNow = 0;
 
   function ready() {
     if (loading) return;
@@ -169,7 +169,8 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
         side = (dx * rx + dz * rz) / (dh * rl) * L.side * clamp(d / L.sideFrom, 0, 1);
       }
       const now = ctx.currentTime;
-      pan.pan.setTargetAtTime(clamp(side, -1, 1), now, 0.1);
+      sideNow = clamp(side, -1, 1);
+      pan.pan.setTargetAtTime(sideNow, now, 0.1);
       // its breath, eased in and out
       breathK = clamp(breathK + (awake ? 1 : -1) * dt / L.breath.ease, 0, 1);
       heard = L.breath.loud * reach(d, L.breath.near, L.breath.far) * breathK;
@@ -181,6 +182,6 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
     },
     get volume() { return vol; },
     set volume(v) { vol = v; if (out) out.gain.value = v; },
-    get stats() { return { loaded: [...takes.keys()], playing: playing.length, next, context: !!ctx, breath: +heard.toFixed(3), hisses }; },
+    get stats() { return { loaded: [...takes.keys()], playing: playing.length, next, context: !!ctx, breath: +heard.toFixed(3), side: +sideNow.toFixed(3), hisses }; },
   };
 }
