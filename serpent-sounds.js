@@ -1,18 +1,19 @@
 /* ==========================================================================
    serpent-sounds.js  —  the leaf serpent heard (meadow-serpent.js, cave-room.html?serpent=…): its coming out, and while
-   it is awake its breath and, as it opens its mouth, a soft hiss
+   it is awake its breath and, as it opens its mouth, a low growl
    (2 Dec 2026; the user, of the model serpent's scene: "หาเสียงอะไรมาใส่ให้มันดูเข้ากันดี"; asked, she chose its
    coming out for that round, its voice a snake's hiss and a dragon's low roar both, the takes made with ElevenLabs. Then:
-   "ขณะเล่นเกมอยากให้มีเสียงงูหายใจ ตอนเปิดปากก็ขู่เบา"). One job: its takes, played as it does what they are for.
+   "ขณะเล่นเกมอยากให้มีเสียงงูหายใจ ตอนเปิดปากก็ขู่เบา"; having heard the soft hiss: "เอาเสียงขู่ออกดีกว่า เปลี่ยนเป็นเสียง
+   คำรามต่ำๆ เวลาอ้าปาก"). One job: its takes, played as it does what they are for.
 
      const ss = createSerpentSounds({ context: () => sounds.context, volume })   // the page's AudioContext (step-sounds.js')
      ss.tick()       every frame: once there is an AudioContext (her first touch), its takes are fetched and made ready
      ss.start()      its scene begins (t = 0): nothing of it played yet
      ss.at(t)        every frame of its scene, t its waking's own clock (form.waking): each take whose time has come
      ss.stop(fade)   its scene cut short (ข้าม ▸▸, a move pressed): what still plays dies away over `fade` s
-     ss.live(dt, form, ear, camera, here)   every frame: its breath and its soft hiss while it is awake (SERPENT_LIVE);
+     ss.live(dt, form, ear, camera, here)   every frame: its breath and its low growl while it is awake (SERPENT_LIVE);
                      ear: her feet (Vector3), here: its hall is up (false: silent)
-     ss.volume = 0.8      ss.stats (for a test, or the console: what is loaded, what has played, its breath and hisses)
+     ss.volume = 0.8      ss.stats (for a test, or the console: what is loaded, what has played, its breath and growls)
 
    ITS TAKES (assets/audio/serpent/, made by tools/make-serpent-sounds.py: each sound her two ElevenLabs takes laid
    together, "ชอบหมดเลย เอามาเลเยอร์กันน่าจะดี"; each starts where it is first heard, so its time below is when it is
@@ -32,9 +33,11 @@
    (cave-room-air.js' own rule): at its loudest within `near` m of her, falling off as the square of the way out to `far`,
    a little to her left or right as the camera sees it.
      breath      its breath, round and round (a loop of her take): eased in as its scene ends, out as it sleeps
-     hiss-soft   a soft hiss as its jaws open past `open` (form.jaw: as it spreads its hood every 5 to 9 s, as it opens its
-                 mouth to charge 😮 or to breathe 💥); not again until they have shut under `shut`; each a little higher
-                 or lower than the last
+     growl-low   a low growl as its jaws open past `open` (form.jaw: as it spreads its hood every 5 to 9 s, as it opens its
+                 mouth to charge 😮 or to breathe 💥); not again until they have shut under `shut`. Her two takes of the
+                 growl that ends its scene, each cut to 2.8 s (a growl every 5 to 9 s at full length would be one long
+                 growl), the one then the other, played a little lower (`rate`), each a little higher or lower than that
+                 (`pitch`). (The soft hiss it had first is gone: she heard it and asked for this.)
    ========================================================================== */
 import { COIL_WAKE as W } from './leaf-swarm-coil.js';
 
@@ -50,11 +53,11 @@ export const SERPENT_CUES = [
 // while it is awake (above): how near it is at its loudest and how far it is heard (m, from its head to her ears), how loud
 export const SERPENT_LIVE = {
   breath: { near: 8, far: 40, loud: 0.55, ease: 1.2 },
-  hiss: { near: 8, far: 45, loud: 0.6, open: 0.48, shut: 0.38, pitch: 0.06 },
+  growl: { near: 8, far: 45, loud: 0.75, open: 0.48, shut: 0.38, rate: 0.94, pitch: 0.04 },
   side: 0.7, sideFrom: 4,                 // how far to one side it can be heard; within so many m of it, less and less to a side
 };
 export const MADE = 2;                    // (tools/make-serpent-sounds.py: raise it when the takes are made again, so phones fetch them anew)
-const LIVE_TAKES = ['breath', 'hiss-soft'];
+const LIVE_TAKES = ['breath', 'growl-low-1', 'growl-low-2'];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function createSerpentSounds({ context, volume = 1, base = './assets/audio/serpent/' } = {}) {
@@ -63,7 +66,7 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
   const playing = [];                     // { src, gain } still sounding
   let next = 0;                           // the next cue not yet played
   // while it is awake: its breath (a loop, always running, its gain eased), its soft hiss, both through one panner
-  let pan = null, breath = null, breathK = 0, armed = false, hisses = 0, heard = 0, sideNow = 0;
+  let pan = null, breath = null, breathK = 0, armed = false, growls = 0, heard = 0, sideNow = 0;
 
   function ready() {
     if (loading) return;
@@ -102,14 +105,14 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
     src.start(ctx.currentTime + 0.02, a + Math.random() * (z - a));                 // (from anywhere in it)
     breath = { src, gain: g };
   }
-  function hissSoft(k) {
-    const buf = takes.get('hiss-soft');
+  function growlLow(k) {
+    const buf = takes.get(`growl-low-${1 + (growls % 2)}`);                         // (the one take, then the other)
     if (!buf) return;
-    const L = SERPENT_LIVE.hiss, src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = buf; src.playbackRate.value = 1 + (Math.random() * 2 - 1) * L.pitch;
+    const L = SERPENT_LIVE.growl, src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf; src.playbackRate.value = L.rate * (1 + (Math.random() * 2 - 1) * L.pitch);
     g.gain.value = L.loud * k; src.connect(g); g.connect(pan);
     src.start(ctx.currentTime + 0.01);
-    hisses++;
+    growls++;
   }
   // how much of a place is heard d m from it, as cave-room-air.js has it: all within near, none past far, the square between
   const reach = (d, near, far) => { const k = 1 - clamp((d - near) / (far - near), 0, 1); return k * k; };
@@ -175,13 +178,13 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
       breathK = clamp(breathK + (awake ? 1 : -1) * dt / L.breath.ease, 0, 1);
       heard = L.breath.loud * reach(d, L.breath.near, L.breath.far) * breathK;
       if (breath) breath.gain.gain.setTargetAtTime(heard, now, 0.08);
-      // a soft hiss as its jaws open (not again until they have shut)
+      // a low growl as its jaws open (not again until they have shut)
       if (!awake) armed = false;
-      else if (armed && form.jaw > L.hiss.open) { armed = false; hissSoft(reach(d, L.hiss.near, L.hiss.far)); }
-      if (awake && form.jaw < L.hiss.shut) armed = true;
+      else if (armed && form.jaw > L.growl.open) { armed = false; growlLow(reach(d, L.growl.near, L.growl.far)); }
+      if (awake && form.jaw < L.growl.shut) armed = true;
     },
     get volume() { return vol; },
     set volume(v) { vol = v; if (out) out.gain.value = v; },
-    get stats() { return { loaded: [...takes.keys()], playing: playing.length, next, context: !!ctx, breath: +heard.toFixed(3), side: +sideNow.toFixed(3), hisses }; },
+    get stats() { return { loaded: [...takes.keys()], playing: playing.length, next, context: !!ctx, breath: +heard.toFixed(3), side: +sideNow.toFixed(3), growls }; },
   };
 }

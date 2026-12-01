@@ -19,7 +19,7 @@
                             💥 พ่นพลัง (leaf-swarm-coil.js: COIL_MOVE); asleep, it is woken at once first
      serpent.breath         its breath's look (leaf-serpent-breath-fx.js), seen with either look
    sounds (optional): serpent-sounds.js' player, its coming out heard in time with it, and while it is awake its
-                          breath and, as it opens its mouth, a soft hiss (since 2 Dec 2026);
+                          breath and, as it opens its mouth, a low growl (since 2 Dec 2026);
                           serpent.sounds (for a test, or the console)
 
    WHERE IT LIES. The leaf swarm boss (leaf-swarm.js) in its coiled shape (leaf-swarm-coil.js) on the hall's arches:
@@ -273,7 +273,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
     update(dt) {
       // (the green hall let go, two rooms away: nothing of it shown, nothing moved)
       const up = world.rooms.has('meadow');
-      if (sounds) sounds.live(dt, form, player.position, camera, up);   // (its breath and soft hiss while it is awake; its takes fetched once there is sound)
+      if (sounds) sounds.live(dt, form, player.position, camera, up);   // (its breath and low growl while it is awake; its takes fetched once there is sound)
       swarm.object.visible = up; breath.object.visible = up;
       if (!up && !sc) { if (bossCam.weight > 0) bossCam.update(dt, { focus: form.head, anchor, on: false }); return; }
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
