@@ -304,13 +304,14 @@
   "./leaf-swarm-serpent.js": "./leaf-swarm-serpent.js?v=2",
   "./leaf-swarm-storm.js": "./leaf-swarm-storm.js?v=1",
   "./leaf-swarm-coil.js": "./leaf-swarm-coil.js?v=5",
-  "./meadow-serpent.js": "./meadow-serpent.js?v=5",
+  "./meadow-serpent.js": "./meadow-serpent.js?v=6",
   "./serpent-head.js": "./serpent-head.js?v=2",
   "./serpent-face.js": "./serpent-face.js?v=4",
   "./serpent-mane.js": "./serpent-mane.js?v=2",
   "./serpent-spirit-fire.js": "./serpent-spirit-fire.js?v=3",
   "./leaf-serpent-model.js": "./leaf-serpent-model.js?v=3",
   "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=1",
+  "./serpent-sounds.js": "./serpent-sounds.js?v=1",
   "./boss-camera.js": "./boss-camera.js?v=1"
 } }
 </script>
@@ -497,7 +498,9 @@ let serpent = null;
 if ((Q.get('serpent') === '1' || Q.get('serpent') === 'model') && world.rooms.get('meadow')) {
   await onStep('ปลุกงูใบไม้');
   const { createMeadowSerpent } = await import('./meadow-serpent.js');
-  serpent = await createMeadowSerpent({ world, scene, camera, player, look: Q.get('serpent') === 'model' ? 'model' : 'leaves' });
+  // its coming out heard (serpent-sounds.js: her ElevenLabs takes), on the AudioContext her steps wake
+  const serpentSounds = sounds ? (await import('./serpent-sounds.js')).createSerpentSounds({ context: () => sounds.context, volume: soundVol }) : null;
+  serpent = await createMeadowSerpent({ world, scene, camera, player, look: Q.get('serpent') === 'model' ? 'model' : 'leaves', sounds: serpentSounds });
 }
 
 // ---- the cave's light on everything (once all is in the scene)

@@ -18,6 +18,8 @@
      serpent.moveBtns       its moves from its sheet, for the map's bar (the model's trial): 〰 เลื้อย, 😮 อ้าปาก,
                             💥 พ่นพลัง (leaf-swarm-coil.js: COIL_MOVE); asleep, it is woken at once first
      serpent.breath         its breath's look (leaf-serpent-breath-fx.js), seen with either look
+   sounds (optional): serpent-sounds.js' player, its coming out heard in time with it (since 2 Dec 2026);
+                          serpent.sounds (for a test, or the console)
 
    WHERE IT LIES. The leaf swarm boss (leaf-swarm.js) in its coiled shape (leaf-swarm-coil.js) on the hall's arches:
    twice round the middle tier north-east of where the two cross, off its underside across onto the low tier, over its
@@ -97,7 +99,7 @@ const STYLE = `
   body.cine canvas { pointer-events: none; }
 `;
 
-export async function createMeadowSerpent({ world, scene, camera, player, look = 'leaves' }) {
+export async function createMeadowSerpent({ world, scene, camera, player, look = 'leaves', sounds = null }) {
   const S = MEADOW_SERPENT, W = COIL_WAKE;
   const R = world.rooms.get('meadow');
   const room = R.room, L = room.layout;
@@ -175,6 +177,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   const flat = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
   function begin() {
     sc = { t: 0, shot: 0 }; shotNow = -1; seen = true;
+    if (sounds) sounds.start();                                          // (its sounds from the first: serpent-sounds.js)
     dispatchEvent(new Event('blur'));                                    // (the stick and the keys let go: player-input.js)
     document.body.classList.add('cine');
     const p = player.position;
@@ -185,6 +188,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   function end() {
     if (!sc) return;
     sc = null;
+    if (sounds && form.state !== 'idle') sounds.stop(0.5);              // (cut short: what still plays dies away; run to its end, its growl rings on)
     document.body.classList.remove('cine');
     if (form.state !== 'idle') form.skip();
     // the fight's camera takes up from the last shot as it is
@@ -234,6 +238,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   function sceneStep(dt) {
     sc.t += dt;
     const t = form.waking >= 0 ? form.waking : sc.t;
+    if (sounds) sounds.at(t);
     const sh = t < S.shots[0] ? 0 : t < S.shots[1] ? 1 : t < S.shots[2] ? 2 : 3;
     sc.shot = sh;
     shotAt(sh, t, cp, ct);
@@ -261,12 +266,13 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
     return b;
   });
   const api = {
-    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath,
+    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath, sounds,
     get scene() { return sc; },
     get fighting() { return fight; },
     update(dt) {
       // (the green hall let go, two rooms away: nothing of it shown, nothing moved)
       const up = world.rooms.has('meadow');
+      if (sounds) sounds.tick();                                         // (its takes fetched once there is sound)
       swarm.object.visible = up; breath.object.visible = up;
       if (!up && !sc) { if (bossCam.weight > 0) bossCam.update(dt, { focus: form.head, anchor, on: false }); return; }
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
