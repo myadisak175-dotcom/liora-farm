@@ -3,8 +3,10 @@
    shape after another (leaf-swarm-forms.js: a giant, a serpent, a whirlwind). One job: the leaves themselves: where
    each is, how it flies from one shape to the next, and how it is drawn. One draw for all the leaves.
 
-     createLeafSwarm({ count, seed, form, palette, heightAt, formOpts, fog }) -> swarm
+     createLeafSwarm({ count, seed, form, palette, heightAt, formOpts, fog, scales }) -> swarm
        formOpts                       what a shape needs of its own (the coil's perch: leaf-swarm-coil.js)
+       scales                         the tones of a form's scales (SWARM_SCALES: 'spirit'); only a form that hands its
+                                      leaves a kind (form.look) has any
        fog { colour, density }        a cave room's fog on its leaves, as the room's rock has it (cave-ground.js: colour
                                       raw [r, g, b] or a Vector3, density a metre); without it the game's haze
                                       (stylized-nature.js)
@@ -45,6 +47,14 @@
    anime trees' way, so the mass reads as one soft shape and not as a thousand glints. A leaf is short, plump and round
    at its tip, its tip lifted a little off the body; it takes one of the game's flat tones, as a crown's leaves do, its
    root a tone deeper under the leaf that lies over it; no midrib, no strokes along it.
+
+   A FORM'S OWN KIND OF LEAF (since 1 Dec 2026, for the coiled serpent: leaf-swarm-coil.js): a form may hand each leaf a
+   kind, form.look (4 numbers a leaf; form.lookChanged when it has changed them), drawn as iKind: how much it glows; how
+   much it is a scale (flat on the body, stiff, dark: the SWARM_SCALES tones, its root a tone deeper where the scale before
+   it lies over it); a spike (slender, sharp, standing as it is laid; its tip glows as much as it glows); its length (m,
+   before its size; 0: its own), and then none of it left as it shrinks away.
+   A scale that glows is bright where it comes out from under the one before it and dark at its edge (its outline), as the
+   plates of a dragon's belly; form.glowK how bright (1). A form that hands none: every leaf as above, exactly.
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32, uniforms as natureUniforms, NATURE_VCOMMON, NATURE_HAZEF } from './stylized-nature.js';
@@ -59,6 +69,11 @@ const rgb = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h
 export const SWARM_PALETTES = {
   green: { leaf: ['#2c4520', '#466533', '#728e3e', '#a6b822', '#dde43a'], tip: ['#9c3a34', '#d9553f', '#f2805a'], band: '#e2b23f', tipped: 0.1 },
   dry: { leaf: ['#3e2a1a', '#6a4a2c', '#9a6d3a', '#c49456', '#e6c587'], tip: ['#6b3324', '#9a4a2e', '#c4703f'], band: '#d6a95a', tipped: 0.16 },
+};
+// a form's scales (its leaves of the kind "scale", form.look): five tones, deep -> lit; their glow: deep, bright, its heart.
+// spirit: dark green near black, glowing green (the user's pictures of dark dragons glowing green, 1 Dec 2026)
+export const SWARM_SCALES = {
+  spirit: { scale: ['#0e1c15', '#15291f', '#1f3a2b', '#2c513a', '#41734f'], glow: ['#13a35b', '#4cf39a', '#dcffeb'] },
 };
 
 // the changing of shape: when it bursts, when the first and last leaf are caught, how long the catch takes
@@ -102,30 +117,39 @@ attribute vec4 iDir;                 // the way it points; w: how loose it is (f
 attribute vec4 iSide;                // the way across it; w: how big the form wants it (1)
 attribute vec3 iVol;                 // the way out of the body there
 attribute vec4 iLeaf;                // its length, its half width (metres), its own dice 0..1, 1 if its tip is red
+attribute vec4 iKind;                // (a form's own, else 0) how much it glows; how much a scale; a spike; its length (m; 0: its own)
 varying vec3 vVol;
 varying vec2 vUv;
 varying vec4 vLeaf;
+varying vec4 vKind;
 varying float vAo;
 varying float vFly;
 void main() {
   vec3 d = normalize(iDir.xyz);
   vec3 s = normalize(iSide.xyz - d * dot(iSide.xyz, d) + vec3(1e-5, 0.0, 0.0));
   vec3 n = cross(s, d);
-  float L = iLeaf.x * iSide.w, W = iLeaf.y * mix(1.0, iSide.w, 0.5), dice = iLeaf.z, fly = iDir.w;
+  // (a scale: wider for its length, flat on the body, stiff; a spike: slender, standing as it is laid, its tip curving
+  // back along its side; a leaf of neither: exactly as it always was)
+  float sc = iKind.y, sp = iKind.z, stiff = max(sc, sp);
+  float baseL = iKind.w > 0.0 ? iKind.w : iLeaf.x, baseW = iKind.w > 0.0 ? iKind.w * mix(0.27, 0.36, sc) : iLeaf.y;
+  float L = baseL * iSide.w, W = baseW * mix(1.0, iSide.w, 0.5) * mix(1.0, 0.36, sp), dice = iLeaf.z, fly = iDir.w;
+  if (iKind.w > 0.0) W *= min(1.0, iSide.w * 4.0);                  // (a form's own leaf: none of it left as it shrinks away)
   float x = position.x, a = position.y, a2 = a * a;
   float ph = dice * 6.2832;
+  float pinch = mix(1.0, 1.45 * pow(max(1.0 - a, 0.0), 0.75), sp);   // (a spike widest at its root, sharp at its tip)
   // it droops a little (gravity across it), its tip lifts off the body (so the body's outline is tips, as a crown's is
   // leaves), and it flutters: a little held, a lot loose
   vec3 g = vec3(0.0, -1.0, 0.0) + d * d.y;
   vec3 out3 = normalize(iVol + vec3(0.0, 1e-4, 0.0));
-  float fl = (0.035 + 0.025 * uWind) * (1.0 - fly) + 0.26 * fly + uStir * 0.16;
+  float fl = (0.035 + 0.025 * uWind) * (1.0 - fly) * mix(1.0, 0.25, stiff) + 0.26 * fly + uStir * 0.16;
   float wave = sin(uTime * (4.0 + dice * 3.5) + ph + a * 2.4);
   float sway = cos(uTime * (3.1 + dice * 2.6) + ph * 1.3);
-  vec3 p = iPos.xyz + d * (a * L) + s * (x * W) - n * (abs(x) * W * CUP)
-         + (g * 0.12 + out3 * LIFT) * (1.0 - fly) * L * a2
+  vec3 p = iPos.xyz + d * (a * L) + s * (x * W * pinch) - n * (abs(x) * W * pinch * CUP * (1.0 - 0.6 * sc) * (1.0 - sp))
+         + (g * 0.12 * mix(1.0, 0.25, stiff) + out3 * LIFT * mix(1.0, 0.3, sc) * (1.0 - sp)) * (1.0 - fly) * L * a2
+         + s * (sp * 0.16 * L * a2)
          + n * (wave * fl * L * a2) + s * (sway * fl * 0.5 * L * a2);
   vVol = iVol;
-  vUv = aUv; vLeaf = iLeaf; vAo = iPos.w; vFly = fly;
+  vUv = aUv; vLeaf = iLeaf; vKind = iKind; vAo = iPos.w; vFly = fly;
   vec4 mv = viewMatrix * vec4(p, 1.0);
 #ifdef SWARM_FOG
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);       // (a cave room's own fog: cave-ground.js)
@@ -139,9 +163,12 @@ const FS = /* glsl */`
 ${NATURE_HAZEF}
 uniform vec3 uSun;
 uniform vec3 uL0, uL1, uL2, uL3, uL4, uR0, uR1, uR2, uRB;
+uniform vec3 uD0, uD1, uD2, uD3, uD4, uG0, uG1, uG2;   // (a form's scales: SWARM_SCALES)
+uniform float uGlow;
 varying vec3 vVol;
 varying vec2 vUv;
 varying vec4 vLeaf;
+varying vec4 vKind;
 varying float vAo;
 varying float vFly;
 float edge(float e, float v) { return smoothstep(e - 0.012, e + 0.012, v); }
@@ -150,6 +177,12 @@ vec3 leafTone(float v) {
   c = mix(c, uL2, edge(0.43, v));
   c = mix(c, uL3, edge(0.61, v));
   return mix(c, uL4, edge(0.83, v));
+}
+vec3 scaleTone(float v) {
+  vec3 c = mix(uD0, uD1, edge(0.26, v));
+  c = mix(c, uD2, edge(0.43, v));
+  c = mix(c, uD3, edge(0.61, v));
+  return mix(c, uD4, edge(0.83, v));
 }
 void main() {
   bool back = !gl_FrontFacing;
@@ -162,15 +195,37 @@ void main() {
   v = max(v, 0.3 + (dice - 0.5) * 0.05);                              // (deep in the shade a leaf still shows: only its root goes to the deepest tone)
   if (back) v -= 0.1;
   vec3 col = mix(leafTone(v - 0.17), leafTone(v), smoothstep(0.02, 0.62, s + u * u * 0.25));
-  if (vLeaf.w > 0.5) {
+  float sc = vKind.y, lit = 0.0;
+  if (vLeaf.w > 0.5 && sc < 1.0) {
     // (a blush on its round tip, eased in through gold)
     float t = s - u * u * 0.1;
-    col = mix(col, uRB * (back ? 0.78 : 1.0), smoothstep(0.48, 0.7, t) * 0.75);
+    col = mix(col, uRB * (back ? 0.78 : 1.0), smoothstep(0.48, 0.7, t) * 0.75 * (1.0 - sc));
     vec3 red = mix(uR0, uR1, edge(0.36, v));
     red = mix(red, uR2, edge(0.62, v));
-    col = mix(col, red, smoothstep(0.64, 0.9, t));
+    col = mix(col, red, smoothstep(0.64, 0.9, t) * (1.0 - sc));
   }
-  gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
+  if (sc > 0.0) {
+    // a scale: dark, its root a tone deeper where the scale before it lies over it (so each shows its edge)
+    col = mix(col, mix(scaleTone(v - 0.2), scaleTone(v), smoothstep(0.3, 0.62, s + u * u * 0.3)), sc);
+    float sp = vKind.z * sc, gw = sp > 0.0 ? 0.0 : vKind.x * sc * uGlow;
+    if (gw > 0.0) {
+      // glowing: bright where it comes out from under the scale before it, its heart toward its root; dark at its edge
+      float e = min(1.0 - abs(u), (1.0 - s) * 2.6), ae = fwidth(e) + 1e-4;
+      float h = (1.0 - s) * 0.8 + (1.0 - abs(u)) * 0.45, ah = fwidth(h) + 1e-4;
+      vec3 g = mix(uG0, uG1, smoothstep(0.62 - ah, 0.62 + ah, h));
+      g = mix(g, uG2, smoothstep(0.98 - ah, 0.98 + ah, h) * 0.75);
+      lit = gw * smoothstep(0.13 - ae, 0.13 + ae, e);
+      col = mix(col, g, lit);
+    }
+    if (sp > 0.0 && vKind.x > 0.0) {
+      // a spike's tip glowing (as much as it glows)
+      vec3 g = mix(uG0, uG1, edge(0.84, s));
+      float k = edge(0.66, s) * vKind.x * sc * min(uGlow, 1.3);
+      col = mix(col, g, k);
+      lit = max(lit, k);
+    }
+  }
+  gl_FragColor = vec4(mix(col, uHaze, vHaze * (1.0 - 0.55 * lit)), 1.0);
 }`;
 
 // its eyes: two slanted glowing slits, drawn over the leaves round them (pushed toward the eye a little)
@@ -248,7 +303,7 @@ void main() {
   gl_FragColor = vec4(0.11, 0.13, 0.06, a);
 }`;
 
-export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palette = 'green', heightAt = () => 0, formOpts = null, fog = null } = {}) {
+export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palette = 'green', heightAt = () => 0, formOpts = null, fog = null, scales = 'spirit' } = {}) {
   const N = count, rnd = mulberry32(seed * 977 + 3);
   const forms = {};
   const get = name => {
@@ -287,13 +342,19 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   const dyn = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
   const aPos = dyn(4), aDir = dyn(4), aSide = dyn(4), aVol = dyn(3);
   const aLeaf = new THREE.InstancedBufferAttribute(LEAF, 4);
+  const aKind = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4);       // (a form's own kind of leaf: form.look; else none)
   geo.setAttribute('iPos', aPos); geo.setAttribute('iDir', aDir); geo.setAttribute('iSide', aSide); geo.setAttribute('iVol', aVol); geo.setAttribute('iLeaf', aLeaf);
+  geo.setAttribute('iKind', aKind);
   geo.instanceCount = N;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 1), 22);
   const SUN = { value: new THREE.Vector3(-0.45, 0.78, 0.45).normalize() };
   const U = { ...natureUniforms, uSun: SUN, uStir: { value: 0 }, uFogD: { value: fog ? fog.density : 0 } };
   if (fog) { const c = fog.colour; U.uHaze = { value: c.isVector3 ? c.clone() : new THREE.Vector3(c[0], c[1], c[2]) }; }      // (its own: the game's haze stays as it is)
   for (const k of ['uL0', 'uL1', 'uL2', 'uL3', 'uL4', 'uR0', 'uR1', 'uR2', 'uRB']) U[k] = { value: new THREE.Vector3() };
+  const SC = SWARM_SCALES[scales] || SWARM_SCALES.spirit;
+  SC.scale.forEach((c, i) => { U['uD' + i] = { value: rgb(c) }; });
+  SC.glow.forEach((c, i) => { U['uG' + i] = { value: rgb(c) }; });
+  U.uGlow = { value: 1 };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, defines: fog ? { SWARM_FOG: 1 } : {} });
   const leaves = new THREE.Mesh(geo, mat);
   leaves.frustumCulled = false;
@@ -349,6 +410,16 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   // start in place, already formed
   swarm.form.write(TP, TD, TS, TV, TA, TZ, TG);
   pos.set(TP); fdir.set(TD); size.set(TZ);
+  // a form's own kind of leaf (form.look: as the form hands them; none: every leaf as it always was)
+  let kindOf = null;
+  const kinds = () => {
+    const f = swarm.form;
+    if (f.look) {
+      if (f.lookChanged || kindOf !== f) { aKind.array.set(f.look); aKind.needsUpdate = true; f.lookChanged = false; kindOf = f; }
+    } else if (kindOf) { aKind.array.fill(0); aKind.needsUpdate = true; kindOf = null; }
+    U.uGlow.value = f.glowK ?? 1;
+  };
+  kinds();
 
   // (asked for in the middle of a blow, it changes as soon as the blow is over)
   swarm.change = name => {
@@ -578,6 +649,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     }
     swarm.state = change ? 'changing' : 'formed';
     if (!fallen) { swarm.form.update(dt, look); targets(); }      // (beaten: its shape is still; its leaves fall)
+    kinds();
     move(dt);
     // its heart goes where the form keeps it, on a spring; it shows when the leaves are away from it
     // (formed, it is where the form keeps it; changing, it is carried on a spring from the old heart to the new)

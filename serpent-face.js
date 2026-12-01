@@ -10,26 +10,29 @@
      face.object        add it (meadow-serpent.js puts it in the swarm's object: shown, hidden and warmed with it)
      face.update(dt)    every frame, after the swarm's
 
-   ITS EYES: each a glaring almond of white-gold fire with a snake's slit in it, its lid low and flat, slanted along the
+   ITS EYES: each a glaring almond of white-mint fire with a snake's slit in it, its lid low and flat, slanted along the
    way its fire streams (from in front an angry V). Out of its outer corner its fire streams back, out and up (two
-   tongues to an eye): anime flames, flat bands from white-gold down its middle through gold and orange to red at its
-   edge, licking outward, breaking into tongues at its end. Each point of a tongue follows the one before it a little
-   late, so it trails when the head turns; it flares as it rears and roars, and when its hood spreads.
-   ITS MOUTH: its roof and its floor, moving with its jaws, glowing as embers through its lips when shut; open, a
-   furnace: dark red at its lips, orange, gold, white-gold down its throat.
+   tongues to an eye): anime flames, flat bands from white-mint down its middle through bright green and green to deep
+   green at its edge, licking outward, breaking into tongues at its end. Each point of a tongue follows the one before it
+   a little late, so it trails when the head turns; it flares as it rears and roars, and when its hood spreads.
+   ITS MOUTH: its roof and its floor, moving with its jaws, glowing green through its lips when shut; open, deep green at
+   its lips, green, white-mint down its throat (her picture: a dark dragon's mouth glowing green).
    ITS FANGS: a great pair hanging from the front of its upper jaw over its lower lip, a pair from its lower jaw, a row
-   of small ones along each; ivory, lit by the room's light and, at their roots, by the fire in its mouth.
+   of small ones along each; bone white, lit by the room's light and, at their roots, by the glow in its mouth.
+   (It was gold, orange and red, 1 Dec 2026, until she sent her pictures of dark dragons glowing green the same evening.)
+   FIRE_VS and FIRE_FS are the game's anime flame for this serpent: serpent-spirit-fire.js draws its spirit fire with them.
    ========================================================================== */
 import * as THREE from 'three';
 
 const rgb = h => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
-// its fire (her choice: "ทอง-ส้ม-แดง"): white-gold down its middle, gold, orange, red at its edge; the glow round it
-export const FACE_FIRE = { core: '#fff7d6', gold: '#ffd03f', orange: '#ff8a26', red: '#dc3a1b', glow: '#ff7a22', slit: '#5a0c06' };
+// its fire: green (her choice, with her pictures of dark dragons glowing green: "เปลวไฟเขียว"; it was gold, orange and red):
+// white-mint down its middle, bright green, green, deep green at its edge; the glow round it; an eye's slit
+export const FACE_FIRE = { core: '#effff5', bright: '#a4ffc8', mid: '#3fe08a', edge: '#0e9a52', glow: '#2dff8a', slit: '#032a16' };
 // the inside of its mouth, coolest to hottest
-const EMBERS = ['#2e0806', '#701610', '#c42f15', '#ff7420', '#ffbd3c', '#fff1bd'];
-const DEEP = ['#3a5530', '#2a3f1f'];                 // (the shade among its leaves, its floor's and its roof's: their outsides, seen through its leaves)
-const IVORY = ['#f4ebd2', '#b8a684'];                 // its fangs: lit, in shade
+const EMBERS = ['#04170e', '#0a3a22', '#12753f', '#2ccf70', '#a0ffc4', '#effff5'];
+const DEEP = ['#14281d', '#0c1a13'];                 // (the shade among its scales, its floor's and its roof's: their outsides, seen through its leaves)
+const IVORY = ['#f2f0e4', '#a5a998'];                 // its fangs: lit, in shade
 // its eyes' fire: two tongues to an eye; len, half width (m), how much more it rises, its own dice
 const TONGUES = [{ len: 4.4, w: 0.8, up: -0.02, seed: 0.0 }, { len: 2.8, w: 0.52, up: 0.22, seed: 3.7 }];
 const K = 12;                                         // points along a tongue
@@ -79,7 +82,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const EYE_FS = /* glsl */`
-uniform vec3 uCore, uGold, uOrange, uRed, uSlit, uGlow, uHaze;
+uniform vec3 uCore, uBright, uMid, uEdge, uSlit, uGlow, uHaze;
 varying vec2 vQ;
 varying float vOpen;
 varying float vHaze;
@@ -92,8 +95,8 @@ void main() {
   float inside = min(top - y, y - bot);                              // (m inside its edge)
   float aa = fwidth(inside) + 1e-4;
   float k = smoothstep(-aa, aa, inside) * step(0.02, open);
-  vec3 col = mix(uRed, uOrange, smoothstep(0.012 - aa, 0.012 + aa, inside));
-  col = mix(col, uGold, smoothstep(0.04 - aa, 0.04 + aa, inside));
+  vec3 col = mix(uEdge, uMid, smoothstep(0.012 - aa, 0.012 + aa, inside));
+  col = mix(col, uBright, smoothstep(0.04 - aa, 0.04 + aa, inside));
   col = mix(col, uCore, smoothstep(0.08 - aa, 0.08 + aa, inside) * (1.0 - 0.5 * abs(x)));
   // a snake's slit, upright in it
   float sl = abs(vQ.x + 0.05) - 0.045 * smoothstep(0.0, 0.22, inside + 0.05);
@@ -105,35 +108,39 @@ void main() {
   gl_FragColor = vec4(col * k + glow * (1.0 - k) * (1.0 - vHaze * 0.6), k);
 }`;
 
-// ---- its eyes' fire: a strip along each tongue's points, turned to face the camera
-const FIRE_VS = /* glsl */`
+// ---- its eyes' fire: a strip along each tongue's points, turned to face the camera (aFade: how much of it shows, 1)
+export const FIRE_VS = /* glsl */`
 ${HAZE_V}
+uniform float uFront;                // (m it is drawn toward the camera: in front of the leaves it streams past)
 attribute vec3 aDir;                 // the way along it there
 attribute float aW;                  // its half width there (m)
 attribute float aU;                  // along it 0 (its eye) .. 1 (its end)
 attribute float aSide;               // -1 / 1
 attribute float aSeed;
 attribute float aHot;
+attribute float aFade;
 varying vec2 vUv;
 varying float vSeed;
 varying float vHot;
+varying float vFade;
 void main() {
   vec3 toCam = normalize(cameraPosition - position);
   vec3 sv = cross(aDir, toCam);
   float l = length(sv);
   sv = l > 1e-3 ? sv / l : vec3(0.0, 1.0, 0.0);
-  vec3 wp = position + sv * aSide * aW + toCam * 0.45;               // (in front of the leaves it streams past)
+  vec3 wp = position + sv * aSide * aW + toCam * uFront;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vUv = vec2(aU, aSide); vSeed = aSeed; vHot = aHot;
+  vUv = vec2(aU, aSide); vSeed = aSeed; vHot = aHot; vFade = aFade;
   ${HAZE_AT}
   gl_Position = projectionMatrix * mv;
 }`;
-const FIRE_FS = /* glsl */`
+export const FIRE_FS = /* glsl */`
 uniform float uTime;
-uniform vec3 uCore, uGold, uOrange, uRed, uGlow, uHaze;
+uniform vec3 uCore, uBright, uMid, uEdge, uGlow, uHaze;
 varying vec2 vUv;
 varying float vSeed;
 varying float vHot;
+varying float vFade;
 varying float vHaze;
 ${NOISE}
 void main() {
@@ -148,14 +155,14 @@ void main() {
   float aa = fwidth(edge) + 1e-4;
   float k = smoothstep(-aa, aa, edge);
   float b = edge / max(w, 0.08), ab = fwidth(b) + 1e-4;
-  vec3 col = uRed;
-  col = mix(col, uOrange, smoothstep(0.13 - ab, 0.13 + ab, b));
-  col = mix(col, uGold, smoothstep(0.33 - ab, 0.33 + ab, b));
+  vec3 col = uEdge;
+  col = mix(col, uMid, smoothstep(0.13 - ab, 0.13 + ab, b));
+  col = mix(col, uBright, smoothstep(0.33 - ab, 0.33 + ab, b));
   col = mix(col, uCore, smoothstep(0.58 - ab, 0.58 + ab, b) * (1.0 - 0.65 * u));
   // a glow round it (added), brighter near its eye
   float glow = exp(min(edge, 0.0) * 6.0) * (1.0 - k) * 0.4 * (1.0 - u) * vHot;
   col = mix(col, uHaze, vHaze * 0.35);
-  gl_FragColor = vec4(col * k + uGlow * glow * (1.0 - vHaze * 0.6), k);
+  gl_FragColor = vec4(col * k + uGlow * glow * (1.0 - vHaze * 0.6), k) * vFade;
 }`;
 
 // ---- the inside of its mouth: embers
@@ -262,7 +269,7 @@ export function createSerpentFace({ form, fog = null, sun = new THREE.Vector3(0.
   if (!F) throw new Error('serpent-face: its form has no face');
   const haze = fog ? (fog.colour.isVector3 ? fog.colour.clone() : new THREE.Vector3(fog.colour[0], fog.colour[1], fog.colour[2])) : new THREE.Vector3(0.6, 0.7, 0.6);
   const fogD = { value: fog ? fog.density : 0 }, uHaze = { value: haze }, uTime = { value: 0 };
-  const fire = { uCore: { value: rgb(FACE_FIRE.core) }, uGold: { value: rgb(FACE_FIRE.gold) }, uOrange: { value: rgb(FACE_FIRE.orange) }, uRed: { value: rgb(FACE_FIRE.red) }, uGlow: { value: rgb(FACE_FIRE.glow) } };
+  const fire = { uCore: { value: rgb(FACE_FIRE.core) }, uBright: { value: rgb(FACE_FIRE.bright) }, uMid: { value: rgb(FACE_FIRE.mid) }, uEdge: { value: rgb(FACE_FIRE.edge) }, uGlow: { value: rgb(FACE_FIRE.glow) } };
   const glowing = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const dyn = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); return a; };
 
@@ -278,15 +285,16 @@ export function createSerpentFace({ form, fog = null, sun = new THREE.Vector3(0.
   // ---- its eyes' fire: two tongues to an eye
   const NT = 2 * TONGUES.length, fireGeo = new THREE.BufferGeometry();
   const fP = dyn(NT * K * 2, 3), fD = dyn(NT * K * 2, 3), fW = dyn(NT * K * 2, 1), fH = dyn(NT * K * 2, 1);
-  const fU = new Float32Array(NT * K * 2), fS = new Float32Array(NT * K * 2), fSeed = new Float32Array(NT * K * 2), fIdx = [];
+  const fU = new Float32Array(NT * K * 2), fS = new Float32Array(NT * K * 2), fSeed = new Float32Array(NT * K * 2), fIdx = [], fF = new Float32Array(NT * K * 2).fill(1);
   for (let r = 0; r < NT; r++) {
     for (let k = 0; k < K; k++) for (let s = 0; s < 2; s++) { const v = (r * K + k) * 2 + s; fU[v] = k / (K - 1); fS[v] = s ? 1 : -1; fSeed[v] = TONGUES[r % TONGUES.length].seed + (r >= TONGUES.length ? 11.3 : 0); }
     for (let k = 0; k < K - 1; k++) { const a = (r * K + k) * 2; fIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   fireGeo.setAttribute('position', fP); fireGeo.setAttribute('aDir', fD); fireGeo.setAttribute('aW', fW); fireGeo.setAttribute('aHot', fH);
   fireGeo.setAttribute('aU', new THREE.BufferAttribute(fU, 1)); fireGeo.setAttribute('aSide', new THREE.BufferAttribute(fS, 1)); fireGeo.setAttribute('aSeed', new THREE.BufferAttribute(fSeed, 1));
+  fireGeo.setAttribute('aFade', new THREE.BufferAttribute(fF, 1));
   fireGeo.setIndex(fIdx);
-  const fireMesh = new THREE.Mesh(fireGeo, new THREE.ShaderMaterial({ uniforms: { ...fire, uTime, uHaze, uFogD: fogD }, vertexShader: FIRE_VS, fragmentShader: FIRE_FS, side: THREE.DoubleSide, ...glowing }));
+  const fireMesh = new THREE.Mesh(fireGeo, new THREE.ShaderMaterial({ uniforms: { ...fire, uTime, uHaze, uFogD: fogD, uFront: { value: 0.45 } }, vertexShader: FIRE_VS, fragmentShader: FIRE_FS, side: THREE.DoubleSide, ...glowing }));
   fireMesh.frustumCulled = false; fireMesh.renderOrder = 3;
   const chains = Array.from({ length: NT }, () => ({ P: new Float64Array(K * 3), ready: false, last: [0, 0, 0] }));
 
@@ -311,7 +319,7 @@ export function createSerpentFace({ form, fog = null, sun = new THREE.Vector3(0.
   for (let f = 0; f < NF; f++) { gT.set(unit.tip, f * unit.n); for (const i of unit.idx) gIdx.push(f * unit.n + i); }
   fangGeo.setAttribute('position', gP); fangGeo.setAttribute('aNormal', gN); fangGeo.setAttribute('aTip', new THREE.BufferAttribute(gT, 1));
   fangGeo.setIndex(gIdx);
-  const fangU = { uSun: { value: sun.clone().normalize() }, uLit: { value: rgb(IVORY[0]) }, uShade: { value: rgb(IVORY[1]) }, uWarm: { value: rgb(FACE_FIRE.orange) }, uOpen: { value: 0 }, uHaze, uFogD: fogD };
+  const fangU = { uSun: { value: sun.clone().normalize() }, uLit: { value: rgb(IVORY[0]) }, uShade: { value: rgb(IVORY[1]) }, uWarm: { value: rgb(FACE_FIRE.mid) }, uOpen: { value: 0 }, uHaze, uFogD: fogD };
   const fangs = new THREE.Mesh(fangGeo, new THREE.ShaderMaterial({ uniforms: fangU, vertexShader: FANG_VS, fragmentShader: FANG_FS }));
   fangs.frustumCulled = false;
 
