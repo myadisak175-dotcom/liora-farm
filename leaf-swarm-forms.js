@@ -4,9 +4,11 @@
      leaf-swarm-giant.js     a hunched giant of leaves 6 m high, fists like boulders
      leaf-swarm-serpent.js   a great snake of leaves, its front raised like a cobra's, a hood that spreads
      leaf-swarm-storm.js     a whirlwind of leaves 8.5 m high
-   (leaf-swarm-kit.js: what they are built with.)
+   (leaf-swarm-kit.js: what they are built with.) And one shape that is not in the fight's turn of three, a place's own:
+     leaf-swarm-coil.js      a great snake of leaves coiled round arches of rock, its neck hanging, its head over the ground
+                             (it needs its perch: createSwarmForm('coil', count, seed, { heightAt, perch }))
 
-     createSwarmForm(name, count, seed, { heightAt }) -> form
+     createSwarmForm(name, count, seed, { heightAt, ...a shape's own }) -> form
        form.place {x, z}, form.heading       where it stands in the world, the way it faces (it turns after her)
        form.enter(where)                     comes up (where: { x, z, yaw }: in the place of the shape it was)
        form.attack(move) -> bool             one of SWARM_MOVES (false while it is busy)
@@ -26,16 +28,18 @@
 import { createGiant, GIANT_MOVES } from './leaf-swarm-giant.js';
 import { createSerpent, SERPENT_MOVES } from './leaf-swarm-serpent.js';
 import { createStorm, STORM_MOVES } from './leaf-swarm-storm.js';
+import { createCoil, COIL_MOVES } from './leaf-swarm-coil.js';
 
 export const SWARM_FORMS = ['giant', 'serpent', 'storm'];
-export const SWARM_FORM_NAMES = { giant: 'ยักษ์', serpent: 'งู', storm: 'พายุ' };
+export const SWARM_FORM_NAMES = { giant: 'ยักษ์', serpent: 'งู', storm: 'พายุ', coil: 'งูรัดซุ้ม' };
 export const SWARM_MOVES = ['blow', 'combo', 'delay', 'rush', 'sweep'];
 export const SWARM_MOVE_NAMES = { blow: 'โจมตี', combo: 'คอมโบ', delay: 'หน่วงจังหวะ', rush: 'พุ่งเข้าหา', sweep: 'กวาดรอบตัว' };
-export const FORM_MOVES = { giant: GIANT_MOVES, serpent: SERPENT_MOVES, storm: STORM_MOVES };
+export const FORM_MOVES = { giant: GIANT_MOVES, serpent: SERPENT_MOVES, storm: STORM_MOVES, coil: COIL_MOVES };
 
 export function createSwarmForm(name, count, seed = 1, opts = {}) {
   if (name === 'giant') return createGiant(count, seed, opts);
   if (name === 'serpent') return createSerpent(count, seed, opts);
   if (name === 'storm') return createStorm(count, seed, opts);
+  if (name === 'coil') return createCoil(count, seed, opts);
   throw new Error('no such form: ' + name);
 }
