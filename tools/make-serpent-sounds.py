@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""make-serpent-sounds.py — the leaf serpent's coming out, heard: her ElevenLabs takes made into the game's files.
+"""make-serpent-sounds.py — the leaf serpent heard: her ElevenLabs takes made into the game's files.
 
-  python3 tools/make-serpent-sounds.py --rumble A.mp3 B.mp3 --leaves C.mp3 D.mp3@5.8 --grind ... --hiss ... --roar ... --growl ...
-  → assets/audio/serpent/{rumble,leaves,grind,hiss,roar,growl}.mp3   (one left out: its file is left as it is)
+  python3 tools/make-serpent-sounds.py --rumble A.mp3 B.mp3 --leaves C.mp3 D.mp3@5.8 --grind E.mp3 --hiss ... --roar ...
+                                       --growl ... --breath F.mp3 --hiss-soft G.mp3
+  → assets/audio/serpent/{rumble,leaves,grind,hiss,roar,growl,breath,hiss-soft}.mp3   (one left out: its file is left as it is)
 
-(2 Dec 2026; the user: "หาเสียงอะไรมาใส่ให้มันดูเข้ากันดี". Six sounds made with ElevenLabs' sound effects for her,
-two takes of each; she liked every one: "ชอบหมดเลย เอามาเลเยอร์กันน่าจะดี". So each sound is ITS TAKES LAID TOGETHER.)
+(2 Dec 2026; the user: "หาเสียงอะไรมาใส่ให้มันดูเข้ากันดี". Six sounds for its coming out made with ElevenLabs' sound
+effects for her, two takes of each; she liked every one: "ชอบหมดเลย เอามาเลเยอร์กันน่าจะดี". So a sound given two takes is
+ITS TAKES LAID TOGETHER. Then, of the stone, its first take alone: "เอาเสียงหินตอนเปิดตัว อันนี้ดีกว่า". Then, for while
+it is awake: "ขณะเล่นเกมอยากให้มีเสียงงูหายใจ ตอนเปิดปากก็ขู่เบา": its breath, made a loop (LOOPS), and a soft hiss; of
+two takes of each she sent one.)
 Her takes are not kept in the repository (as the caves' and the boss hall's: tools/make-cave-sounds.py).
 (needs ffmpeg with libmp3lame, numpy and scipy)
 
@@ -15,7 +19,9 @@ WHAT IS DONE to each sound
   2. Its takes brought to one loudness (their loudest 0.1 s), laid together from their first sound, the first a little
      to the left and the second a little to the right (SPREAD): one beast heard wide, not two.
   3. Under LOW Hz taken off (a phone gives nothing there, and it only eats the room the rest could be loud in), faded
-     in and out (no click).
+     in and out (no click). One in LOOPS is not faded: its tail cut where it has died away (TAIL dB under its loudest)
+     and its last XFADE s laid over its first (equal power), so its end runs on into its start; serpent-sounds.js plays
+     it round and round from the first sound in the mp3 to its last (it skips the silence an mp3 has at its ends).
   4. Levelled as the boss hall's sounds are (tools/make-boss-sounds.py): its loudest 0.1 s brought to LOUD dB (plain,
      not weighted), turned down if its peak would be over CEILING (one in SOFT: its peaks rounded off instead); decoded
      again and made quieter if the mp3 came out over it. How loud each plays in the scene is serpent-sounds.js' (SERPENT_CUES: the mix, to tune by ear).
@@ -27,13 +33,16 @@ Nothing here was heard as it was made: only measured.
 import argparse, os, subprocess, sys
 import numpy as np
 
-NAMES = ['rumble', 'leaves', 'grind', 'hiss', 'roar', 'growl']
+NAMES = ['rumble', 'leaves', 'grind', 'hiss', 'roar', 'growl', 'breath', 'hiss-soft']
+LOOPS = {'breath'}
+XFADE = 1.5                # s: a loop's end laid over its start
+TAIL = 30                  # dB under its loudest: where a loop's tail is cut
 SR = 44100
-ONSET = {'rumble': 34, 'leaves': 30, 'grind': 30, 'hiss': 26, 'roar': 22, 'growl': 28}    # dB under its loudest
+ONSET = {'rumble': 34, 'leaves': 30, 'grind': 30, 'hiss': 26, 'roar': 22, 'growl': 28, 'breath': 34, 'hiss-soft': 30}    # dB under its loudest
 KEEP = 0.03                # s
 SPREAD = 0.8               # the far side of each take (1: none)
 LOW = 35                   # Hz
-LOUD = {'rumble': -14.0, 'leaves': -17.0, 'grind': -19.0, 'hiss': -14.0, 'roar': -13.0, 'growl': -14.0}   # dB, its loudest 0.1 s
+LOUD = {'rumble': -14.0, 'leaves': -17.0, 'grind': -19.0, 'hiss': -14.0, 'roar': -13.0, 'growl': -14.0, 'breath': -16.0, 'hiss-soft': -16.0}   # dB, its loudest 0.1 s
 SOFT = {'leaves': -3.0, 'grind': -3.0, 'roar': -2.0}   # brought to its level, its peaks then rounded off toward this (dB):
                           # a crackle stood 18 to 23 dB over its loudest 0.1 s, so held under CEILING the grind came out
                           # 11 dB quieter than the rest; its level a little lower than the others' (LOUD), so the rounding
@@ -96,9 +105,16 @@ def make(name, specs):
     for x in layers:
         y[:len(x)] += x
     y = highpass(y, LOW)
-    fi, fo = int(0.008 * SR), min(int(0.15 * SR), n // 4)
-    y[:fi] *= np.linspace(0, 1, fi)[:, None]
-    y[n - fo:] *= np.linspace(1, 0, fo)[:, None]
+    if name in LOOPS:
+        lv, hop = levels(y)
+        y = y[:int(np.nonzero(lv >= lv.max() - TAIL)[0][-1]) * hop + int(0.1 * SR)]          # (its tail, died away, cut)
+        X = int(XFADE * SR); a = np.linspace(0, np.pi / 2, X)
+        y[:X] = y[:X] * np.sin(a)[:, None] + y[-X:] * np.cos(a)[:, None]                  # (its end laid over its start)
+        y = y[:-X]; n = len(y)
+    else:
+        fi, fo = int(0.008 * SR), min(int(0.15 * SR), n // 4)
+        y[:fi] *= np.linspace(0, 1, fi)[:, None]
+        y[n - fo:] *= np.linspace(1, 0, fo)[:, None]
     g = LOUD[name] - loudest(y)
     peak = 20 * np.log10(np.abs(y).max() + 1e-12)
     if name in SOFT:                                                              # (tools/make-boss-sounds.py's own rounding)
@@ -125,14 +141,14 @@ def make(name, specs):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='the leaf serpent\'s coming out: her takes laid together')
+    ap = argparse.ArgumentParser(description='the leaf serpent heard: her takes made into the game\'s files')
     for nm in NAMES:
-        ap.add_argument(f'--{nm}', nargs='+', metavar='TAKE[@FROM]')
+        ap.add_argument(f'--{nm}', nargs='+', metavar='TAKE[@FROM]', dest=nm.replace('-', '_'))
     a = ap.parse_args()
     done = False
     for nm in NAMES:
-        if getattr(a, nm):
-            make(nm, getattr(a, nm)); done = True
+        if getattr(a, nm.replace('-', '_')):
+            make(nm, getattr(a, nm.replace('-', '_'))); done = True
     if not done:
         ap.print_help(); sys.exit(1)
 
