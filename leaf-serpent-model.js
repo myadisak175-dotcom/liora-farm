@@ -25,7 +25,17 @@
    middle, thick, pointed, lying back toward its tail, in rows that interlock, on to its tail's tip), white flowers among
    them, vines hanging where its coils pass under the rock, and its tail ending in a tuft of long leaves swept back as her
    sheet's tail (TUFT; the user, of its tail as it first was, a bare pale stub and a flat yellow fan: "เก็บ texture ตรงหาง
-   อีกนิดค่ะ ยังดูไม่สวย"). Every triangle of it is wound to face out (its material draws front faces only): as first made
+   อีกนิดค่ะ ยังดูไม่สวย"). ALIVE (2 Dec 2026; the user, in play: "อยากให้ลำตัวน้องมีอนิเมชั่นขยับได้ด้วยตอนเล่น ... อยากให้ดู
+   มีชีวิตจริงๆ ดูหายใจได้"; LIFE says how much of each): awake, IT BREATHES in time with the breath she hears
+   (serpent-breath.js: its rhythm, from her take; serpent.breathFrom, the page's, hands it the sound's own clock): its
+   chest swells, its neck and its coils nearest it most, its plates lifting off it as gills, its neck lifted a little as
+   it breathes in (form.breathe: leaf-swarm-coil.js), a squeeze running along its coils with each breath, and as it
+   breathes out a soft mist out of its nostrils; its coils creep a little along the rock in slow waves, now bunching now
+   stretching, as a snake's body never quite still; where its body is slung from one arch to the next it sways with its
+   weight; its tail's end hangs off the arch, curling and swaying, and flicks now and then; its eyes look at her (each
+   pupil after her, before its head is round: GAZE); its forked tongue flicks out past its snout now and then (TONGUE),
+   more often when she is near. As it charges its light its chest swells full. Asleep, none of it: moss.
+   Every triangle of it is wound to face out (its material draws front faces only): as first made
    they faced in, so its tube was seen from inside (its far wall, its cream belly, through the near one: the pale stub)
    and its flowers were never drawn. Every point of it knows how far along it is from
    its tail (aX) and where it lies round it (its position, in the frame there: along, out, across): the vertex shader
@@ -42,6 +52,7 @@
 import * as THREE from 'three';
 import { COIL_WAKE } from './leaf-swarm-coil.js';
 import { mulberry32, uniforms as natureUniforms } from './stylized-nature.js';
+import { createSerpentBreath, BREATH } from './serpent-breath.js';
 
 const FW = 1024;                                 // the frames' picture: points along its middle line
 const TAU = Math.PI * 2;
@@ -69,6 +80,25 @@ const POUR = { end: 3.7, grow: 2.5 };
 // the front is `end` past its snout (its snout's tip last: 0.07 + 2.5 < 3.7)
 const HEAD_LAG = { y: 0.4, core: 1.5, k: 0.9, most: 3.0 };
 const headLagJS = (x, y) => Math.min(Math.max(Math.hypot(x, y - HEAD_LAG.y) - HEAD_LAG.core, 0) * HEAD_LAG.k, HEAD_LAG.most);
+// ALIVE (see the top): how much of each, awake
+const LIFE = {
+  // its breath: its chest (m back from its snout: full from `chest[1]` to `chest[2]`, none before `chest[0]` or past
+  // `chest[3]`) wider across by `wide` and deeper by `deep` (of its girth) at a full breath, its plates' tips lifted `plate` m
+  chest: [6.6, 10.0, 34.0, 60.0], wide: 0.14, deep: 0.075, plate: 0.13,
+  // its coils creeping along the rock: m either way, a wave every `period` s, `wave` m long; none within `still` m of
+  // where its neck leaves the rock, nor at its tail's end
+  creep: 0.17, period: 7.0, wave: 26.0, still: 9.0,
+  sling: 0.16,                                 // m: where it is slung from one arch to the next, its sway
+  // its tail's last `tail` m off the arch: hanging `hang` m and swinging `swing` m at its end; a flick every `flick` s
+  tail: 7.0, hang: 0.9, swing: 0.8, flick: [7, 14],
+};
+// its tongue: flicked out `reach` m past its snout (its root stays in its mouth), out in `out` s, quivering `hold` s, in in
+// `back` s (twice running, `gap` s apart, `twice` of the time); every `every` s (`near` when she is within `close` m);
+// not with its mouth open, in a move, or as it comes out
+const TONGUE = { reach: 2.2, out: 0.09, hold: 0.24, back: 0.12, gap: 0.07, every: [3.5, 8], near: [2, 4.5], close: 16, twice: 0.4 };
+// its eyes after her: how far each pupil goes along its eye (of its half length) and up it (of its height), how quickly,
+// and how often it darts to her again
+const GAZE = { along: 0.3, up: 0.16, rate: 22, dart: [0.35, 1.6] };
 
 // --------------------------------------------------------------------------- its body's rest shape
 // how thick it is at x metres from its tail (L its whole length, LN0 its neck and head): the leaves' own profile (tail,
@@ -355,16 +385,23 @@ const BODY_VS = /* glsl */`
 ${FRAMES}
 uniform float uTime, uWind, uT, uAsleep, uClock, uHood, uFogD, uGap;
 uniform float uPeel0, uPeel1, uShiver, uPulse;
+uniform float uAlive, uBreath, uBreathT, uFlick;           // (alive: 0 asleep .. 1 awake; its breath: 0 out .. 1 in; s into its take; its tail's flick)
 attribute float aX, aR;
 attribute vec4 aPart, aHang;
 attribute vec3 color;
 varying vec3 vN, vCol; varying vec4 vPart; varying float vK, vHaze, vX, vGlow;
+// its coils creeping along the rock (LIFE): m along its path at arc
+float creepAt(float arc) {
+  return uAlive * ${LIFE.creep.toFixed(3)} * sin(6.2832 * uClock / ${LIFE.period.toFixed(2)} - arc * ${(6.2832 / LIFE.wave).toFixed(4)})
+    * smoothstep(0.0, 3.0, arc) * (1.0 - smoothstep(uLS - ${LIFE.still.toFixed(1)}, uLS - 2.0, arc));
+}
 void main() {
   float kind = aPart.x;
   // ---- its neck pouring down out of the rock (waking): beyond the pour's front not there yet (drawn into the front),
   // grown to its whole girth over the uGrow metres behind it, every part where it lies (nothing slides along its neck)
   float grow = aX > uLS ? clamp((uFront - aX) / uGrow, 0.0, 1.0) : 1.0;
   float arc = pathArc(aX > uLS ? min(aX, uFront) : aX);
+  if (arc < uLS) arc += creepAt(arc);                       // (awake: its coils creep along the rock in slow waves)
   frameAt(arc);
   vec3 off = position;                                      // (along, out, across: in the frame there)
   float rock = 1.0 - step(uLS, arc);
@@ -372,23 +409,38 @@ void main() {
   float jit = fract(aPart.w * 7.13) - 0.5;
   float tw = mix(uPeel0, uPeel1 - 0.9, 1.0 - clamp(arc / uLS, 0.0, 1.0)) + jit * 0.3;
   float k = uAsleep > 0.5 ? 0.0 : (rock > 0.5 ? smoothstep(tw, tw + 0.85, uT) : 1.0);
-  // ---- its coils squeezing round the rock (a slow wave along them), its hood spread
-  float sq = rock * 0.12 * pow(max(0.0, sin(6.2832 * 0.09 * uClock - arc * 0.11)), 2.0);
+  // ---- its coils squeezing round the rock (a slow wave along them, once a breath, toward its neck as it breathes in),
+  // its hood spread
+  float sq = rock * 0.12 * pow(max(0.0, sin(6.2832 * uBreathT / ${BREATH.loop.toFixed(2)} - arc * 0.11 + 2.0)), 2.0);
   // (a roar, a charge, a breath: a squeeze sent back along its coils from where its neck leaves the rock, its weight)
   float pc = uLS - uPulse * 24.0;
   sq += rock * 0.34 * exp(-pow((arc - pc) / 3.2, 2.0)) * exp(-uPulse * 0.32) * step(uPulse, 6.0);
   float fromSnout = uLbody - aX;
   float hb = exp(-pow((fromSnout - 8.4) / 1.9, 2.0)) * clamp(uHood - 0.3, 0.0, 1.2);
   off.z *= 1.0 + 0.55 * hb; off.y *= 1.0 - 0.12 * hb;
-  if (kind > 0.5 && kind < 1.5) {                          // (a plate: its tip lifted out as the hood spreads, and stirring)
+  // ---- its breath: its chest swells, wider than deeper (LIFE.chest: its neck from behind its head back along its coils)
+  float chest = smoothstep(${LIFE.chest[0].toFixed(1)}, ${LIFE.chest[1].toFixed(1)}, fromSnout) * (1.0 - smoothstep(${LIFE.chest[2].toFixed(1)}, ${LIFE.chest[3].toFixed(1)}, fromSnout));
+  float br = uBreath * chest;
+  off.z *= 1.0 + ${LIFE.wide.toFixed(3)} * br; off.y *= 1.0 + ${LIFE.deep.toFixed(3)} * br;
+  if (kind > 0.5 && kind < 1.5) {                          // (a plate: its tip lifted out as the hood spreads, as it breathes in, and stirring)
     vec2 rad = normalize(off.yz + vec2(1e-4, 0.0));
-    off.yz += rad * aPart.y * (hb * 1.3 + 0.045 * sin(uTime * (2.2 + fract(aPart.w * 3.1) * 1.6) + aPart.w * 6.28 + aX * 0.4)
+    off.yz += rad * aPart.y * (hb * 1.3 + ${LIFE.plate.toFixed(3)} * br + 0.045 * sin(uTime * (2.2 + fract(aPart.w * 3.1) * 1.6) + aPart.w * 6.28 + aX * 0.4)
       + uShiver * 0.085 * sin(uTime * (27.0 + fract(aPart.w * 5.7) * 9.0) + aPart.w * 40.0 + aX * 1.7));      // (straining: its scales rattle)
   }
   off.yz *= 1.0 + 0.5 * sq;
   off *= grow;                                              // (pouring out: drawn into its middle line ahead of the front)
   vec3 p = fC - fU * sq + fT * off.x + fU * off.y + fB * off.z;
   vec3 n = normalize(fT * normal.x + fU * normal.y + fB * normal.z);
+  // ---- its tail's end off the arch, hanging, curling and swaying (a wave out along it), flicking now and then; where it
+  // is slung from one arch to the next, swaying with its weight (LIFE)
+  if (rock > 0.5) {
+    float tk = uAlive * pow(1.0 - clamp(aX / ${LIFE.tail.toFixed(1)}, 0.0, 1.0), 2.0);
+    float ph = uClock * 0.85 - (${LIFE.tail.toFixed(1)} - aX) * 0.55;
+    float swing = (sin(ph) + 0.35 * sin(ph * 2.3 + 1.7)) * ${LIFE.swing.toFixed(2)} * tk + uFlick * 1.4 * tk * tk;
+    p += fU * (${LIFE.hang.toFixed(2)} * tk * (0.75 + 0.25 * sin(uClock * 0.4))) + fB * swing;
+    float sl = uAlive * (1.0 - smoothstep(0.0, 0.6, fTouch)) * (1.0 - smoothstep(uLS - 7.0, uLS - 1.5, arc));      // (none where its neck leaves the rock)
+    p += fB * (${LIFE.sling.toFixed(2)} * sl * sin(uClock * 0.52 + arc * 0.04));
+  }
   // ---- a vine: hangs straight down from where it is tied, swaying; drawn up where its outside does not face down
   if (kind > 3.5 && kind < 5.5) {
     float h = aHang.x, down = max(smoothstep(0.25, 0.6, -fU.y), smoothstep(0.5, 0.2, fTouch));
@@ -452,7 +504,7 @@ void main() {
 const HEAD_VS = /* glsl */`
 attribute float aJaw; attribute float aKind;
 attribute vec4 aTip;                  // (its normals again, all four numbers: at a tooth's tip the fourth is its length)
-uniform float uJaw, uFogD, uToothMax, uFrontZ, uGrow; uniform vec3 uHinge;
+uniform float uJaw, uFogD, uToothMax, uFrontZ, uGrow, uTime, uTongue; uniform vec3 uHinge;
 varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
 float headLag(vec3 p) {
   return min(max(length(vec2(p.x, p.y - ${HEAD_LAG.y.toFixed(3)})) - ${HEAD_LAG.core.toFixed(3)}, 0.0) * ${HEAD_LAG.k.toFixed(3)}, ${HEAD_LAG.most.toFixed(3)});
@@ -461,6 +513,14 @@ void main() {
   vec3 p = position, nn = normal.xyz;
   // a tooth's tip is drawn back into its gum while its mouth is shut, and out as its jaws part
   p -= aTip.xyz * (aTip.w * uToothMax * (1.0 - smoothstep(0.03, 0.24, uJaw)));
+  // its tongue (TONGUE): flicked out past its snout (uTongue: 0 in .. 1 out), its root kept in its mouth, drawn out from
+  // there, its fork quivering up and down out past its snout and spread a little
+  if (aKind > 2.5) {
+    p.z += uTongue * ${TONGUE.reach.toFixed(2)} * smoothstep(-3.0, -1.0, p.z);
+    float out_ = smoothstep(0.15, 1.6, p.z) * uTongue;
+    p.y += out_ * (-0.14 + 0.13 * sin(uTime * 41.0 + p.z * 2.4));
+    p.x *= 1.0 + 0.7 * out_;
+  }
   vRest = p;
   float c = cos(uJaw), s = sin(uJaw);
   vec3 q = p - uHinge;
@@ -488,7 +548,7 @@ const HEAD_FS = /* glsl */`
 ${LIGHT}
 uniform sampler2D uMap; uniform vec3 uThroat, uHaze;
 uniform vec3 uEyeAt[2], uEyeAlong[2], uEyeUp[2], uEyeOut[2], uEyeTop[2], uEyeBottom[2]; uniform vec4 uEyeDome[2]; uniform vec2 uEyeSize[2];
-uniform float uEyeOpen, uEyeGlow, uFlame, uCore, uTime;
+uniform float uEyeOpen, uEyeGlow, uFlame, uCore, uTime; uniform vec2 uGaze[2];
 varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
 // rgb: its colour there; a: how much of the eye is there; halo: its light on the dark round it
 vec4 eyeAt(vec3 q, int i, float open, out float halo) {
@@ -500,18 +560,20 @@ vec4 eyeAt(vec3 q, int i, float open, out float halo) {
   float mid = 0.5 * (hi + lo), hh = max(0.0, 0.5 * (hi - lo) - 0.035) * open;                     // (0.035 m in from its lids: the dark line round it)
   float y = Y - mid, aa = max(fwidth(Y), 1e-4) * 1.1;
   float in_ = (1.0 - smoothstep(-aa, aa, abs(y) - hh)) * step(abs(X), A) * ball;
-  float m = abs(y) / max(hh, 1e-3), px = X - 0.10 * A;
-  float r = sqrt(0.45 * m * m + (px * px) / (A * A * 0.62));
+  float m = abs(y) / max(hh, 1e-3);
+  // its pupil and the fire round it after her (GAZE: uGaze, of its half length along it and of its opening up it)
+  float yp = y - uGaze[i].y * hh, mp = abs(yp) / max(hh, 1e-3), px = X - (0.10 + uGaze[i].x) * A;
+  float r = sqrt(0.45 * mp * mp + (px * px) / (A * A * 0.62));
   vec3 c = mix(vec3(1.0, 0.95, 0.66), vec3(1.0, 0.80, 0.25), smoothstep(0.0, 0.30, r));
   c = mix(c, vec3(1.0, 0.56, 0.11), smoothstep(0.26, 0.66, r));
   c = mix(c, vec3(0.86, 0.29, 0.07), smoothstep(0.6, 1.0, r));
   c = mix(c, vec3(0.32, 0.10, 0.02), smoothstep(1.0 - 0.05 / max(hh, 0.05), 1.0, m));       // a dark amber line just inside its edge
   // its pupil: a slit, upright, pointed at both ends
-  float ph = 0.86 * hh, pw = 0.19 * tall * sqrt(max(0.0, 1.0 - (y * y) / max(ph * ph, 1e-5)));
+  float ph = 0.86 * hh, pw = 0.19 * tall * sqrt(max(0.0, 1.0 - (yp * yp) / max(ph * ph, 1e-5)));
   float ax = max(fwidth(X), 1e-4) * 1.1;
-  c = mix(c, vec3(0.13, 0.04, 0.01), (1.0 - smoothstep(pw - ax, pw + ax, abs(px))) * step(abs(y), ph));
-  // a glint, up and back from its pupil
-  vec2 g = vec2(px + 0.62 * tall, y - 0.36 * hh);
+  c = mix(c, vec3(0.13, 0.04, 0.01), (1.0 - smoothstep(pw - ax, pw + ax, abs(px))) * step(abs(yp), ph));
+  // a glint, up and back from where its pupil rests (the light's: it stays as its pupil moves)
+  vec2 g = vec2(X - 0.10 * A + 0.62 * tall, y - 0.36 * hh);
   c = mix(c, vec3(1.0, 0.99, 0.9), (1.0 - smoothstep(0.09 * tall, 0.17 * tall, length(g))) * 0.85 * smoothstep(0.5, 0.9, open));
   halo = exp(-max(0.0, abs(y) - hh) / tall * 3.2) * step(abs(X), A * 1.1) * step(abs(Y), tall * 1.6) * open * ball;
   return vec4(c, in_);
@@ -598,7 +660,8 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const headU = { ...common, uMap: { value: map }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector3(...meta.hinge) }, uToothMax: { value: meta.toothMax }, uFrontZ: { value: -1e4 }, uGrow: { value: POUR.grow },
     uEyeAt: V3('at'), uEyeAlong: V3('along'), uEyeUp: V3('up'), uEyeOut: V3('out'), uEyeTop: V3('top'), uEyeBottom: V3('bottom'),
     uEyeDome: { value: meta.eyes.map(e => new THREE.Vector4(...e.dome)) }, uEyeSize: { value: meta.eyes.map(e => new THREE.Vector2(e.half, e.tall)) },
-    uEyeOpen: { value: 0 }, uEyeGlow: { value: 0 }, uCore: { value: 0 }, uThroat: { value: new THREE.Vector3(...meta.throat) } };
+    uEyeOpen: { value: 0 }, uEyeGlow: { value: 0 }, uCore: { value: 0 }, uThroat: { value: new THREE.Vector3(...meta.throat) },
+    uTongue: { value: 0 }, uGaze: { value: [new THREE.Vector2(), new THREE.Vector2()] } };
   const head = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: headU, vertexShader: HEAD_VS, fragmentShader: HEAD_FS }));
   head.matrixAutoUpdate = false; head.frustumCulled = false;
   // ---- its body
@@ -609,7 +672,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const bodyU = { ...common, uFrames: { value: tex }, uLtot: { value: 1 }, uLS: { value: dims.LS }, uNeckL: { value: dims.LN0 }, uNeckRest: { value: dims.LN0 }, uHeadL: { value: meta.head },
     uSlide: { value: 0 }, uFront: { value: dims.LS }, uGrow: { value: POUR.grow }, uLbody: { value: dims.L0 }, uT: { value: 0 }, uAsleep: { value: 1 }, uClock: { value: 0 }, uHood: { value: 0.35 },
     uGap: { value: dims.GAP }, uPeel0: { value: COIL_WAKE.peel0 }, uPeel1: { value: COIL_WAKE.peel1 }, uMoss: { value: new THREE.Vector3(...COL.moss) },
-    uShiver: { value: 0 }, uPulse: { value: 99 } };
+    uShiver: { value: 0 }, uPulse: { value: 99 }, uAlive: { value: 0 }, uBreath: { value: 0 }, uBreathT: { value: 0 }, uFlick: { value: 0 } };
   const body = new THREE.Mesh(built.geometry, new THREE.ShaderMaterial({ uniforms: bodyU, vertexShader: BODY_VS, fragmentShader: BODY_FS }));
   body.frustumCulled = false;
   // ---- its flames: the head's (from the file) and its tail's longest leaves'
@@ -625,9 +688,13 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   flames.frustumCulled = false; flames.renderOrder = 5;
   for (let i = 0; i < FL; i++) iDir.array[i * 4 + 3] = (i * 0.618) % 1;
 
+  // ---- its breath: its rhythm, and the mist out of its nostrils (serpent-breath.js)
+  const breath = createSerpentBreath({ fog });
+
   const object = new THREE.Group();
-  object.add(body, head, flames);
-  const serpent = { object, form, body, head, flames, onEvent: null, meta, triangles: built.geometry.index.count / 3 + m };
+  object.add(body, head, flames, breath.object);
+  // breathFrom: set by the page, () => s into her breath's take as it is heard now (serpent-sounds.js), or null
+  const serpent = { object, form, body, head, flames, breath, breathFrom: null, onEvent: null, meta, triangles: built.geometry.index.count / 3 + m };
   form.onEvent = e => serpent.onEvent?.(e);
   serpent.setSun = v => { SUN.value.copy(v).normalize(); };
 
@@ -662,9 +729,11 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     if (arc < LS) return lerpFrame(R, clamp(arc, 0, LS) / LS * (R.n - 1), F0, R.touch);
     return lerpFrame(NK, clamp((arc - LS) / NK.L, 0, 1) * (NK.n - 1), F0, null);
   };
+  const creepAt = (arc) => bodyU.uAlive.value * LIFE.creep * Math.sin(TAU * bodyU.uClock.value / LIFE.period - arc * (6.2832 / LIFE.wave))
+    * smooth(0, 3, arc) * (1 - smooth(dims.LS - LIFE.still, dims.LS - 2, arc));
   const pathArc = (x) => {
     const a = x + bodyU.uSlide.value;
-    if (a < dims.LS) return a;
+    if (a < dims.LS) return a + creepAt(a);
     const n = a - dims.LS, rest = bodyU.uNeckRest.value, part = rest - meta.head;
     return n < part ? dims.LS + n * (NK.L - meta.head) / part : dims.LS + NK.L - (rest - n);
   };
@@ -672,9 +741,21 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const hm = new THREE.Matrix4(), vT = new THREE.Vector3(), vU = new THREE.Vector3(), vB = new THREE.Vector3(), vP = new THREE.Vector3(), vQ = new THREE.Vector3();
   const BLINK = [0.07, 0.05, 0.13, 3.5, 4];          // s: its lids shut, held, open; then 3.5 to 7.5 s to the next
   let blinkIn = BLINK[3], blinkT = 0;
+  // ALIVE (LIFE, TONGUE, GAZE): how awake (eased), its tongue's flick, its tail's flick, its pupils
+  const rand = ([a, b]) => a + Math.random() * (b - a), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  let alive = 0, tongueIn = rand(TONGUE.every), tongueT = -1, flicks = 1, flickIn = rand(LIFE.flick), flickT = -1, flickSide = 1, dartIn = 0;
+  const gazeTo = [new THREE.Vector2(), new THREE.Vector2()], vL = new THREE.Vector3(), vE = new THREE.Vector3(), hmInv = new THREE.Matrix4();
   serpent.update = (dt, look) => {
+    // its breath this frame (the sound's own clock when it is heard: the page's breathFrom), before its neck is moved:
+    // its neck lifts as it breathes in (form.breathe), its chest swells (uBreath); the sound's loop starts where this is
+    const heard = serpent.breathFrom ? serpent.breathFrom() : null;
+    breath.tick(dt, heard);
+    form.breathT = breath.t;
+    form.breathe = breath.full * alive;
     form.update(dt, look);
     const W = COIL_WAKE, asleep = form.asleep, t = form.state === 'idle' ? 1e3 : form.time;
+    const aliveTo = asleep ? 0 : form.state === 'idle' ? 1 : smooth(W.settle, W.end, t);
+    alive += (aliveTo - alive) * (1 - Math.exp(-dt * (aliveTo > alive ? 1.5 : 6)));
     // its neck pouring down out of the rock, its head growing out of its end (POUR: the coil's own pour; m from its tail)
     const front = asleep ? dims.LS : dims.LS + (dims.L0 + POUR.end - dims.LS) * (form.state === 'idle' ? 1 : smooth(W.pour0, W.pour1, t));
     bodyU.uFront.value = front; headU.uFrontZ.value = front - dims.L0;
@@ -682,6 +763,13 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     bodyU.uNeckRest.value = dims.LN0 + form.slide;                         // (slid out, more of it in its neck; drawn in, less)
     bodyU.uT.value = t; bodyU.uAsleep.value = asleep ? 1 : 0; bodyU.uClock.value = form.clock; bodyU.uHood.value = form.hood;
     bodyU.uShiver.value = form.shiver || 0; bodyU.uPulse.value = Math.min(99, form.pulse ?? 99);
+    // alive: its breath (its chest full as it charges its light), its coils creeping, its tail, its flick now and then
+    bodyU.uAlive.value = alive; bodyU.uBreathT.value = breath.t;
+    bodyU.uBreath.value = Math.max(breath.full * alive, (form.charge || 0) * 0.95);
+    flickIn -= dt;
+    if (flickT < 0 && flickIn < 0 && alive > 0.9) { flickT = 0; flickSide = Math.random() < 0.5 ? -1 : 1; }
+    if (flickT >= 0) { flickT += dt; if (flickT > 1.8) { flickT = -1; flickIn = rand(LIFE.flick); } }
+    bodyU.uFlick.value = flickT >= 0 ? flickSide * Math.exp(-3.2 * flickT) * Math.sin(7.5 * flickT) * alive : 0;
     writeFrames();
     // ---- her head: its snout where its body's snout is drawn, along the chord of its last 6.2 m, its top up
     const snoutArc = pathArc(dims.L0), backArc = pathArc(dims.L0 - meta.head);
@@ -705,6 +793,35 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
       if (blinkT > BLINK[0] + BLINK[1] + BLINK[2]) { blinkT = 0; blinkIn = BLINK[3] + Math.random() * BLINK[4]; }
     }
     headU.uEyeOpen.value = Math.min(1, form.eyeOpen || 0) * lid; headU.uEyeGlow.value = Math.min(1.3, form.eyeOpen || 0) * (0.35 + 0.65 * lid);
+    // its tongue flicked out now and then (TONGUE), more often when she is near; never with its mouth open or in a move
+    const nearHer = look ? look.distanceTo(vP.setFromMatrixPosition(hm)) < TONGUE.close : false;
+    const free = alive > 0.9 && form.state === 'idle' && !form.busy && form.jaw < 0.2;
+    tongueIn -= dt;
+    if (tongueT < 0 && tongueIn < 0 && free) { tongueT = 0; flicks = Math.random() < TONGUE.twice ? 2 : 1; }
+    let tg = 0;
+    if (tongueT >= 0) {
+      tongueT += dt;
+      const t1 = TONGUE.out, t2 = t1 + TONGUE.hold, t3 = t2 + TONGUE.back, per = t3 + TONGUE.gap;
+      const u = tongueT - Math.floor(tongueT / per) * per;
+      tg = u < t1 ? ease(u / t1) : u < t2 ? 1 : u < t3 ? 1 - ease((u - t2) / TONGUE.back) : 0;
+      if (tongueT >= flicks * per - TONGUE.gap || (!free && u >= t3)) { tongueT = -1; tg = 0; tongueIn = rand(nearHer ? TONGUE.near : TONGUE.every); }
+    }
+    headU.uTongue.value = tg;
+    // its pupils after her (GAZE): each to where she is seen from it, darting there now and then (at once if she has
+    // moved far), quickly
+    if (look) {
+      hmInv.copy(hm).invert(); vL.copy(look).applyMatrix4(hmInv);          // (her, in its head's frame)
+      dartIn -= dt;
+      meta.eyes.forEach((e, i) => {
+        vE.set(vL.x - e.at[0], vL.y - e.at[1], vL.z - e.at[2]).normalize();
+        const ga = clamp((vE.x * e.along[0] + vE.y * e.along[1] + vE.z * e.along[2]) * 1.4, -1, 1) * GAZE.along;
+        const gu = clamp((vE.x * e.up[0] + vE.y * e.up[1] + vE.z * e.up[2]) * 1.6, -1, 1) * GAZE.up;
+        if (dartIn < 0 || Math.hypot(ga - gazeTo[i].x, gu - gazeTo[i].y) > 0.12) gazeTo[i].set(ga + (Math.random() - 0.5) * 0.05, gu + (Math.random() - 0.5) * 0.04);
+      });
+      if (dartIn < 0) dartIn = rand(GAZE.dart);
+    }
+    const kg = 1 - Math.exp(-dt * GAZE.rate);
+    headU.uGaze.value.forEach((g, i) => { g.x += (gazeTo[i].x - g.x) * kg; g.y += (gazeTo[i].y - g.y) * kg; });
     headU.uCore.value = Math.max(form.coreShow * 0.6, form.charge * (0.85 + 0.15 * Math.sin(form.clock * 23)));
     const fl = asleep ? 0 : 0.55 + 0.45 * smooth(W.eyes, W.end, t) + 0.6 * form.charge;
     headU.uFlame.value = bodyU.uFlame.value = flames.material.uniforms.uFlame.value = fl;
@@ -721,14 +838,21 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     const tailArc = pathArc(0.6), tk = form.asleep ? 0 : smooth(W.peel1 - 0.6, W.peel1 + 0.2, t);    // (once its tail's leaves have unfolded)
     frameAtArc(tailArc);
     const bx = F0[4] * F0[8] - F0[5] * F0[7], by = F0[5] * F0[6] - F0[3] * F0[8], bz = F0[3] * F0[7] - F0[4] * F0[6];   // (B = T x U)
-    for (const { at: [a, u, b], dir: [da, du, db] } of built.tuftTips) {          // (each at its leaf's tip, licking on the way it points)
+    // (its tail's end hanging and swinging, as the body's shader has it there)
+    const tl = alive * (1 - 0.6 / LIFE.tail) ** 2, ph = form.clock * 0.85 - (LIFE.tail - 0.6) * 0.55;
+    const hangU = LIFE.hang * tl * (0.75 + 0.25 * Math.sin(form.clock * 0.4));
+    const swingB = (Math.sin(ph) + 0.35 * Math.sin(ph * 2.3 + 1.7)) * LIFE.swing * tl + bodyU.uFlick.value * 1.4 * tl * tl;
+    for (const { at: [a, u0, b0], dir: [da, du, db] } of built.tuftTips) {        // (each at its leaf's tip, licking on the way it points)
+      const u = u0 + hangU, b = b0 + swingB;
       vQ.set(F0[0] + F0[3] * a + F0[6] * u + bx * b, F0[1] + F0[4] * a + F0[7] * u + by * b, F0[2] + F0[5] * a + F0[8] * u + bz * b);
       iAt.array.set([vQ.x, vQ.y, vQ.z, 1.25 * tk], k * 4);
       iDir.array[k * 4] = F0[3] * da + F0[6] * du + bx * db; iDir.array[k * 4 + 1] = F0[4] * da + F0[7] * du + by * db + 0.3; iDir.array[k * 4 + 2] = F0[5] * da + F0[8] * du + bz * db; k++;
     }
     iAt.needsUpdate = iDir.needsUpdate = true;
+    // ---- the mist of its breath as it breathes out (not as it charges its light)
+    breath.update(dt, head.visible ? hm : null, alive * (1 - Math.min(1, form.charge || 0)));
   };
-  serpent.warm = () => { object.traverse(o => { o.visible = true; }); };
+  serpent.warm = () => { object.traverse(o => { o.visible = true; }); breath.warm(); };
   serpent.update(0, null);
   return serpent;
 }

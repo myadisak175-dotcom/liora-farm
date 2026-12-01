@@ -13,6 +13,9 @@
      ss.stop(fade)   its scene cut short (ข้าม ▸▸, a move pressed): what still plays dies away over `fade` s
      ss.live(dt, form, ear, camera, here)   every frame: its breath and its low growl while it is awake (SERPENT_LIVE);
                      ear: her feet (Vector3), here: its hall is up (false: silent)
+     ss.breathTime        s into her breath's take as it is heard now (its loop round and round), or null before it plays:
+                     the serpent's breath as it is seen goes by it (serpent-breath.js), and its loop is started where
+                     that breath is (form.breathT), so what she hears is what she sees
      ss.volume = 0.8      ss.stats (for a test, or the console: what is loaded, what has played, its breath and growls)
 
    ITS TAKES (assets/audio/serpent/, made by tools/make-serpent-sounds.py: each sound her two ElevenLabs takes laid
@@ -96,14 +99,17 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
     while (z > a && Math.abs(d[z]) < 1e-4) z--;
     return [a / b.sampleRate, (z + 1) / b.sampleRate];
   }
-  function startBreath() {
+  function startBreath(form) {
     const buf = takes.get('breath');
     if (!buf || breath) return;
     const [a, z] = edges(buf), src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf; src.loop = true; src.loopStart = a; src.loopEnd = z;
     g.gain.value = 0; src.connect(g); g.connect(pan);
-    src.start(ctx.currentTime + 0.02, a + Math.random() * (z - a));                 // (from anywhere in it)
-    breath = { src, gain: g };
+    // from where its breath is seen now (form.breathT: serpent-breath.js' clock, s into the take); none: from anywhere
+    const lead = 0.02, L = z - a, at = form && Number.isFinite(form.breathT) ? form.breathT + lead : a + Math.random() * L;
+    const off = a + (((at - a) % L) + L) % L;
+    src.start(ctx.currentTime + lead, off);
+    breath = { src, gain: g, t0: ctx.currentTime + lead, off, a, L };
   }
   function growlLow(k) {
     const buf = takes.get(`growl-low-${1 + (growls % 2)}`);                         // (the one take, then the other)
@@ -160,7 +166,7 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
     live(dt, form, ear, camera, here = true) {
       if (!loading) ready();
       if (!ctx || !pan) return;
-      if (!breath) startBreath();
+      if (!breath && ctx.state === 'running') startBreath(form);         // (once it runs: started where its breath is seen)
       const L = SERPENT_LIVE, awake = here && !form.asleep && form.waking < 0;
       // how far its head is from her ears (her feet + 1.5 m), and to which side as the camera sees it
       const dx = form.head.x - ear.x, dy = form.head.y - (ear.y + 1.5), dz = form.head.z - ear.z;
@@ -182,6 +188,11 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
       if (!awake) armed = false;
       else if (armed && form.jaw > L.growl.open) { armed = false; growlLow(reach(d, L.growl.near, L.growl.far)); }
       if (awake && form.jaw < L.growl.shut) armed = true;
+    },
+    get breathTime() {
+      if (!breath || !ctx || ctx.state !== 'running') return null;
+      const e = ctx.currentTime - breath.t0;
+      return e < 0 ? breath.off : breath.a + ((breath.off - breath.a + e) % breath.L);
     },
     get volume() { return vol; },
     set volume(v) { vol = v; if (out) out.gain.value = v; },
