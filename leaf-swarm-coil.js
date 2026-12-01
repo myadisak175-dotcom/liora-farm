@@ -397,7 +397,7 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     const ru = radius(sH) * (1 - FACE.flatU * flatAt(FACE.hinge));
     jawNow.H = add(fj.C, scale(fj.U, Math.cos(FACE.lip) * ru * 0.8));
     jawNow.k = norm(fj.B.slice());
-    jawNow.up = jaw.v * 0.28; jawNow.down = -jaw.v * 0.9;
+    jawNow.up = jaw.v * 0.22; jawNow.down = -jaw.v * 0.62;
     turnMatrix(jawNow.up, jawNow.k, Rup); turnMatrix(jawNow.down, jawNow.k, Rdn);
   }
   // ---- its face (serpent-face.js draws its eyes, the inside of its mouth and its fangs off this)

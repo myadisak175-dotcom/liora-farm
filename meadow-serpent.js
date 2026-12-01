@@ -179,10 +179,12 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
       outP.set(gx, floor0(gx, gz) + 2.4, gz);
       outT.copy(f);
     } else {
-      // 4: from behind her as the fight will be, pushing in as it roars
+      // 4: from behind her as the fight will be, pushing in as it roars; tilted up a little as it throws its head up to
+      // roar (its eyes and their fire kept in the picture)
       bossCam.frame(form.head, anchor, { position: outP, target: outT });
       const push = 1.4 * smooth01((t - S.shots[2]) / (W.end - S.shots[2]));
       outP.addScaledVector(tmp.subVectors(outT, outP).normalize(), push);
+      outT.y += 2.2 * smooth01((t - W.roar + 0.15) / 0.6) * (1 - smooth01((t - W.settle) / 1.0));
     }
   }
   // the middle of arch k at u (0..1 along it), and the way across the middle tier on its east side (+x, -z)
