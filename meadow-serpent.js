@@ -5,12 +5,19 @@
    อลังการกว่า god of war"; asked, she chose for this round its coming out and the boss's camera, "ไว้ก่อนดีกว่า ทดสอบกันก่อน"
    for the rest). One job: the serpent put in the hall, and its scene.
 
-     const serpent = createMeadowSerpent({ world, scene, camera, player })
+     const serpent = await createMeadowSerpent({ world, scene, camera, player, look })
+                            look 'leaves' (its leaves, as it was made) or 'model' (since 1 Dec 2026, a trial beside it:
+                            cave-room.html?room=meadow&serpent=model; her head's model, its body made in code:
+                            leaf-serpent-model.js), the same coil under either (its perch, waking, neck and moves; the
+                            model's is `solid`)
      serpent.update(dt)     every frame, after the player's (it takes the camera in its scene, and in the fight)
      serpent.warm()         before the page's warm-up: every piece of it shown once, so its shaders are made then
      serpent.replay()       its coming out again (she is put where she watches it from); serpent.replayBtn for the map's bar
      serpent.skip()         the scene cut short: awake at once, the fight's camera
      serpent.scene          null, or { t, shot } while its scene runs
+     serpent.moveBtns       its moves from its sheet, for the map's bar (the model's trial): 〰 เลื้อย, 😮 อ้าปาก,
+                            💥 พ่นพลัง (leaf-swarm-coil.js: COIL_MOVE); asleep, it is woken at once first
+     serpent.breath         its breath's look (leaf-serpent-breath-fx.js), seen with either look
 
    WHERE IT LIES. The leaf swarm boss (leaf-swarm.js) in its coiled shape (leaf-swarm-coil.js) on the hall's arches:
    twice round the middle tier north-east of where the two cross, off its underside across onto the low tier, over its
@@ -20,7 +27,8 @@
    green down its belly, a crest of spikes down its spine (the SWARM_SCALES 'spirit' tones), in the room's fog. Its head
    is not leaves (her first picture's, sculpted: serpent-head.js), with its face on it (serpent-face.js: its small
    glowing eyes, the glow in its mouth, its fangs); its mane (serpent-mane.js) and the green spirit fire on its body
-   (serpent-spirit-fire.js): all in the swarm's object, shown, hidden and warmed with it.
+   (serpent-spirit-fire.js): all in the swarm's object, shown, hidden and warmed with it. The model's look (look 'model')
+   is none of these: her head's model and its body made in code (leaf-serpent-model.js), on the same coil, laid solid.
 
    ITS COMING OUT (once, as she first comes within 30 m of where its neck hangs; again with 🐍 in the map's bar): her
    hands are held (the stick let go, the screen's buttons and her keys not heard), black bars close in from above and
@@ -36,7 +44,9 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { createLeafSwarm } from './leaf-swarm.js';
-import { COIL_WAKE } from './leaf-swarm-coil.js';
+import { COIL_WAKE, createCoil } from './leaf-swarm-coil.js';
+import { createSerpentModel } from './leaf-serpent-model.js';
+import { createBreathFx } from './leaf-serpent-breath-fx.js';
 import { createBossCamera } from './boss-camera.js';
 import { createSerpentHead } from './serpent-head.js';
 import { createSerpentFace } from './serpent-face.js';
@@ -87,7 +97,7 @@ const STYLE = `
   body.cine canvas { pointer-events: none; }
 `;
 
-export function createMeadowSerpent({ world, scene, camera, player }) {
+export async function createMeadowSerpent({ world, scene, camera, player, look = 'leaves' }) {
   const S = MEADOW_SERPENT, W = COIL_WAKE;
   const R = world.rooms.get('meadow');
   const room = R.room, L = room.layout;
@@ -100,17 +110,32 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
     return (at(k) * (1 - u) + at(k + fm.nz) * u) * (1 - v) + (at(k + 1) * (1 - u) + at(k + fm.nz + 1) * u) * v;
   };
   const fog = { colour: room.fogColor, density: (L.look && L.look.fogDensity) || 0.015 };
-  const swarm = createLeafSwarm({ count: S.count, seed: 7, form: 'coil', palette: 'green', scales: 'spirit', heightAt: floor0, formOpts: { perch: MEADOW_PERCH }, fog });
   const sky = (L.skies && L.skies[0]) ? L.skies[0].from : [0.3, 0.88, -0.37];
-  swarm.setSun(new THREE.Vector3(sky[0], sky[1], sky[2]));
-  // its head, sculpted, and its face on it: its eyes, the glow in its mouth, its fangs (in the room's fog and light, as
-  // its leaves); its mane; the spirit fire on its body
   const sun = new THREE.Vector3(sky[0], sky[1], sky[2]);
-  const head = createSerpentHead({ form: swarm.form, fog, sun });
-  const face = createSerpentFace({ form: swarm.form, fog, sun });
-  const mane = createSerpentMane({ form: swarm.form, fog });
-  const spirit = createSpiritFire({ form: swarm.form, fog });
-  swarm.object.add(head.object, face.object, mane.object, spirit.object);
+  let swarm, head = null, face = null, mane = null, spirit = null;
+  if (look === 'model') {
+    // (the same coil, drawn as one body: her head's model, its body made in code; laid solid: its neck smooth, nothing
+    // shaking it)
+    const coil = createCoil(1, 7, { heightAt: floor0, perch: MEADOW_PERCH, solid: true });
+    const model = await createSerpentModel({ form: coil, fog });
+    swarm = { object: model.object, form: coil, model, update: (dt, at) => model.update(dt, at), setSun: (v) => model.setSun(v),
+      set onEvent(f) { model.onEvent = f; }, get onEvent() { return model.onEvent; } };
+    swarm.setSun(sun);
+  } else {
+    swarm = createLeafSwarm({ count: S.count, seed: 7, form: 'coil', palette: 'green', scales: 'spirit', heightAt: floor0, formOpts: { perch: MEADOW_PERCH }, fog });
+    swarm.setSun(new THREE.Vector3(sky[0], sky[1], sky[2]));
+    // its head, sculpted, and its face on it: its eyes, the glow in its mouth, its fangs (in the room's fog and light, as
+    // its leaves); its mane; the spirit fire on its body
+    head = createSerpentHead({ form: swarm.form, fog, sun });
+    face = createSerpentFace({ form: swarm.form, fog, sun });
+    mane = createSerpentMane({ form: swarm.form, fog });
+    spirit = createSpiritFire({ form: swarm.form, fog });
+    swarm.object.add(head.object, face.object, mane.object, spirit.object);
+  }
+  // its breath (either look)
+  const breath = createBreathFx({ heightAt: floor0 });
+  breath.object.traverse((o) => { for (const m of [].concat(o.material || [])) { m.userData = m.userData || {}; m.userData.noCave = true; } });
+  scene.add(breath.object);
   swarm.object.traverse((o) => { for (const m of [].concat(o.material || [])) { m.userData = m.userData || {}; m.userData.noCave = true; } });
   scene.add(swarm.object);
   const form = swarm.form;
@@ -142,7 +167,7 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
   addEventListener('keydown', swallow, true); addEventListener('keyup', swallow, true);
 
   // ---- its scene
-  let sc = null, seen = false, fight = false, shake = 0;
+  let sc = null, seen = false, fight = false, shake = 0, shakeT = 0;
   const eyes = new THREE.Vector3(), V = new THREE.Vector3(), tmp = new THREE.Vector3(), cp = new THREE.Vector3(), ct = new THREE.Vector3();
   const pS = new THREE.Vector3(), tS = new THREE.Vector3(), vP = new THREE.Vector3(), vT = new THREE.Vector3();
   let shotNow = -1;
@@ -224,24 +249,31 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
     camera.updateMatrixWorld();
     if (t >= W.end) end();
   }
-  swarm.onEvent = (e) => { if (e.type === 'roar') shake = 1; };
+  swarm.onEvent = (e) => { if (e.type === 'roar') shake = 1; else if (e.type === 'breath') shake = Math.max(shake, 0.7); };
 
   const replayBtn = document.createElement('button'); replayBtn.type = 'button'; replayBtn.id = 'serpentBtn'; replayBtn.textContent = '🐍 ฉากเปิดตัวบอส';
   replayBtn.setAttribute('aria-label', 'ดูฉากงูใบไม้ตื่นอีกครั้ง');
   let replayAt = -1;
+  // its moves (the model's trial): asleep or in its scene, it is woken at once first
+  const moveBtns = [['slither', '〰 เลื้อย', 'งูเลื้อยไปตามซุ้ม'], ['charge', '😮 อ้าปาก', 'งูอ้าปากง้าง'], ['breath', '💥 พ่นพลัง', 'งูพ่นพลัง']].map(([name, text, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'serpentMove'; b.textContent = text; b.setAttribute('aria-label', label);
+    b.onclick = (e) => { e.stopPropagation(); if (sc) end(); if (form.state !== 'idle') { form.skip(); seen = true; } form.attack(name); };
+    return b;
+  });
   const api = {
-    swarm, form, head, face, mane, spirit, bossCam, replayBtn,
+    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath,
     get scene() { return sc; },
     get fighting() { return fight; },
     update(dt) {
       // (the green hall let go, two rooms away: nothing of it shown, nothing moved)
       const up = world.rooms.has('meadow');
-      swarm.object.visible = up;
+      swarm.object.visible = up; breath.object.visible = up;
       if (!up && !sc) { if (bossCam.weight > 0) bossCam.update(dt, { focus: form.head, anchor, on: false }); return; }
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
       eyes.copy(player.position); eyes.y += 1.5;
       swarm.update(dt, eyes);
-      head.update(dt); face.update(dt); mane.update(dt); spirit.update(dt);
+      if (head) { head.update(dt); face.update(dt); mane.update(dt); spirit.update(dt); }
+      breath.update(dt, form);
       shake = Math.max(0, shake - dt * 0.75);
       const dh = Math.hypot(player.position.x - anchor.x, player.position.z - anchor.z);
       if (replayAt >= 0) { replayAt -= dt; if (replayAt < 0) begin(); }
@@ -253,8 +285,14 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
       if (form.state === 'idle') fight = dh < (fight ? S.fight[1] : S.fight[0]);
       else fight = false;
       bossCam.update(dt, { focus: form.head, anchor, on: fight && !(player.spells && player.spells.aiming) });
+      // (its breath shakes the picture in the fight too)
+      if (shake > 0.01 && bossCam.weight > 0.5) {
+        shakeT += dt; const a = 0.16 * shake;
+        camera.position.x += a * (Math.sin(shakeT * 37) + 0.5 * Math.sin(shakeT * 71)); camera.position.y += a * (Math.sin(shakeT * 43 + 1) + 0.5 * Math.sin(shakeT * 83));
+        camera.updateMatrixWorld();
+      }
     },
-    warm() { swarm.object.traverse((o) => { o.visible = true; }); },
+    warm() { swarm.object.traverse((o) => { o.visible = true; }); breath.warm(); },
     replay() {
       if (sc) return;
       const [x, z] = S.stage, y = world.level.standAt(x, z, 2);
