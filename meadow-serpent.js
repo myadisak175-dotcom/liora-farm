@@ -16,7 +16,8 @@
    twice round the middle tier north-east of where the two cross, off its underside across onto the low tier, over its
    top and down its west side; its neck hangs from under it and its head turns after her. Its leaves are the swarm's own
    (the game's greens, one in ten tipped red), bigger (it is a long way off), in the room's fog. Asleep it is moss on the
-   arch: a band of leaves lying flat where its coils will be.
+   arch: a band of leaves lying flat where its coils will be. Its face (serpent-face.js: its eyes of fire, the glow in
+   its mouth, its fangs) is in the swarm's object, shown, hidden and warmed with it.
 
    ITS COMING OUT (once, as she first comes within 30 m of where its neck hangs; again with 🐍 in the map's bar): her
    hands are held (the stick let go, the screen's buttons and her keys not heard), black bars close in from above and
@@ -34,6 +35,7 @@ import * as THREE from 'three';
 import { createLeafSwarm } from './leaf-swarm.js';
 import { COIL_WAKE } from './leaf-swarm-coil.js';
 import { createBossCamera } from './boss-camera.js';
+import { createSerpentFace } from './serpent-face.js';
 import { update as natureUpdate } from './stylized-nature.js';
 
 // the green hall's arches, as tools/cave-rooms/meadow.json lays them ("stone": the middle tier, then the low tier): a
@@ -95,6 +97,9 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
     fog: { colour: room.fogColor, density: (L.look && L.look.fogDensity) || 0.015 } });
   const sky = (L.skies && L.skies[0]) ? L.skies[0].from : [0.3, 0.88, -0.37];
   swarm.setSun(new THREE.Vector3(sky[0], sky[1], sky[2]));
+  // its face: its eyes of fire, the glow in its mouth, its fangs (in the room's fog and light, as its leaves)
+  const face = createSerpentFace({ form: swarm.form, fog: { colour: room.fogColor, density: (L.look && L.look.fogDensity) || 0.015 }, sun: new THREE.Vector3(sky[0], sky[1], sky[2]) });
+  swarm.object.add(face.object);
   swarm.object.traverse((o) => { for (const m of [].concat(o.material || [])) { m.userData = m.userData || {}; m.userData.noCave = true; } });
   scene.add(swarm.object);
   const form = swarm.form;
@@ -212,7 +217,7 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
   replayBtn.setAttribute('aria-label', 'ดูฉากงูใบไม้ตื่นอีกครั้ง');
   let replayAt = -1;
   const api = {
-    swarm, form, bossCam, replayBtn,
+    swarm, form, face, bossCam, replayBtn,
     get scene() { return sc; },
     get fighting() { return fight; },
     update(dt) {
@@ -223,6 +228,7 @@ export function createMeadowSerpent({ world, scene, camera, player }) {
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
       eyes.copy(player.position); eyes.y += 1.5;
       swarm.update(dt, eyes);
+      face.update(dt);
       shake = Math.max(0, shake - dt * 0.75);
       const dh = Math.hypot(player.position.x - anchor.x, player.position.z - anchor.z);
       if (replayAt >= 0) { replayAt -= dt; if (replayAt < 0) begin(); }

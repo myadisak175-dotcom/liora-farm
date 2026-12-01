@@ -12,11 +12,23 @@
    its neck pours down out of the arch and its head is made at its end (pour), its eyes open, it rears and roars, and
    settles (COIL_WAKE: the times, for the page's camera). AWAKE it hangs there: its coils breathing round the rock, its
    neck swaying, its head turned after her and its hood flaring now and then.
+   ITS HEAD (the user, 1 Dec 2026, of its head seen from the hill: "ปรับ design หน้าตา กับ ปาก ของงู ดีไหม ปาก มัน กลมอะ แล้ว ก็
+   ตา อยาก ทำ เป็น แบบ เปลวไฟ อนิมะอะ"; asked, she chose a wide mouth with fangs): broad and flat as a dragon's, widest across its
+   jaws behind its eyes, its snout flat; a crest of leaves for a brow over each eye, low in front and swept up behind
+   (an angry V from in front); its lips a line along each side from its snout back under its eyes, its leaves kept off
+   it so its mouth shows through even shut, its jaws hinged behind its eyes (FACE). Its eyes, the inside of its mouth and
+   its fangs are not leaves: serpent-face.js draws them, off form.face. The swarm's own eyes and heart are not drawn on it.
 
      createCoil(count, seed, { heightAt, perch }) -> form (as leaf-swarm-forms.js says), and
        form.wake()      wakes (once asleep); form.sleep(): moss again; form.skip(): awake at once
        form.asleep, form.waking (s into its waking, or -1), form.head (Vector3: the middle of its head), form.attach (where its
                         neck leaves the rock), form.coils (Vector3: the middle of its coils)
+     form.face        its face this frame, for serpent-face.js: eyes [{ at, dir (the way its fire streams: back, out and
+                        up), side }], eyeOpen, open (its jaws, 0 shut .. 1 roaring), flare (its fire flaring 0..1), shown (how
+                        much of its head is there 0..1), hinge (m back from its snout), lip { ca, sa }, radii(x) -> [half
+                        height, half width] x m back from its snout, point(x, u, b, jaw, out): a point of its head x m back,
+                        u up and b across (m) on its top jaw (+1) or its bottom (-1) as that jaw is turned now; turn(v, x, jaw,
+                        out): a way at x turned as that jaw is; frame(x, out): its frame there { C, T, U, B }
      perch (the page's: tools/cave-rooms/meadow.json's arches, meadow-serpent.js):
        arches   [{ path, r, thick }]: rock it winds round, a "rib" with "shape": "ledge" (path: the line of its top; r: how
                 far it reaches either side; thick: how deep its rock goes; a number or one at each point)
@@ -39,7 +51,26 @@ export const COIL_WAKE = { peel0: 1.2, peel1: 6.0, pour0: 5.8, pour1: 8.4, eyes:
 const R_BODY = 1.8, GAP = 0.6;               // m: its body's half thickness; how far its belly keeps off the rock (a ledge's edges are broken and jut)
 const LEAN = 0.375;                          // a ledge's faces lean back so far for a metre down (its "step" over its "layer")
 const HEAD = 6.2;                            // m: its head's length, from the back of its skull to its snout
-const SNOUT = { jaw: 2.7, throat: 3.8, eyes: 3.9, skull: 3.7, hood: 8.4, hoodW: 1.7 };      // m back from its snout: its jaws' hinge, its heart, its eyes, its skull's widest, its hood (and the hood's half width)
+const SNOUT = { throat: 4.1, skull: 3.7, hood: 8.4, hoodW: 1.7 };      // m back from its snout: its heart (in its throat), its head's middle, its hood (and the hood's half width)
+// its face, m back from its snout and radians round from its top: its jaws' hinge (behind its eyes: its mouth runs back
+// under them); its eyes; its lips' line round each side (below its middle) and the gap its leaves keep off it (its mouth
+// shows through even shut, the gap narrowing to nothing at the hinge); how flat and broad its head is; its brows
+const FACE = { hinge: 4.7, eyes: 3.45, eyeA: 1.0, lip: 1.96, gap: 0.075, flatU: 0.42, flatB: 0.22, brows: 54 };
+// how thick its head is from its snout back (m back, m): broad, widest across its jaws, narrow behind its skull, its hood
+// after; past the last its neck's own
+const HEAD_R = [[0, 0.74], [0.9, 1.3], [2.0, 1.95], [3.1, 2.42], [4.2, 2.72], [5.2, 2.58], [6.2, 2.0], [6.9, 1.45], [7.6, 1.55], [8.3, 1.62]];
+function headR(x) {
+  const n = HEAD_R.length;
+  if (x <= 0) return HEAD_R[0][1];
+  if (x >= HEAD_R[n - 1][0]) return HEAD_R[n - 1][1];
+  let i = 0;
+  while (x > HEAD_R[i + 1][0]) i++;
+  const y1 = HEAD_R[i][1], y2 = HEAD_R[i + 1][1], y0 = i > 0 ? HEAD_R[i - 1][1] : 2 * y1 - y2, y3 = i < n - 2 ? HEAD_R[i + 2][1] : 2 * y2 - y1;
+  const t = (x - HEAD_R[i][0]) / (HEAD_R[i + 1][0] - HEAD_R[i][0]);
+  return 0.5 * (2 * y1 + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t * t + (-y0 + 3 * y1 - 3 * y2 + y3) * t * t * t);
+}
+const flatAt = x => 1 - smooth(5.8, 7.2, x);                            // (how much of its head's flatness there: none on its neck)
+const jawAt = x => smooth(FACE.hinge + 0.5, FACE.hinge - 0.7, x);         // (how much a jaw's turn moves it there: none behind the hinge)
 const STEP_S = 0.25, STEP_N = 0.25;          // m: its body's frames on the rock, and along its neck
 const BELLY = 0.72 * Math.PI;                // round from its back: no leaves past this where it lies on the rock
 const SIZE = { body: 2.7, neck: 2.0, head: 0.95, tail: 1.9 };   // how big its leaves are (of the swarm's own: 2.7 is 2.7 times as long and 1.85 times as wide)
@@ -167,9 +198,7 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     let r = R_BODY;
     r *= 0.16 + 0.84 * smooth(0, 13, s * L0);                             // its tail
     r *= mix(0.9, 1, smooth(LN0 - 2, LN0 + 8, x));                       // its neck a little thinner
-    r += 1.05 * bump(x, SNOUT.skull, 1.9);                               // its skull, broad
-    r -= 0.4 * bump(x, HEAD + 0.7, 0.9);                                 // the narrow behind its skull
-    r *= 1 - 0.55 * smooth(3.0, 0, x);                                   // its snout, long and tapering
+    if (x < HEAD_R[HEAD_R.length - 1][0]) return headR(x);               // its head (HEAD_R), into its neck
     return r;
   }
   const leafSize = s => {
@@ -183,17 +212,23 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
 
   // ---- its leaves' places: along it (as much as it is thick, as many as its leaves there are small), round it (none on
   // its belly where it lies on the rock)
-  const raw = [];
-  while (raw.length < count) {
+  const raw = [], LIP = FACE.lip;
+  while (raw.length < count - 2 * FACE.brows) {
     const s = rnd(), x = fromSnout(s), hoodK = bump(x, SNOUT.hood, SNOUT.hoodW), r = radius(s) * (1 + 0.6 * hoodK);
     if (rnd() * wMax * 1.02 > r / areaOf(leafSize(s))) continue;
-    const a = (rnd() * 2 - 1) * Math.PI;
+    let a = (rnd() * 2 - 1) * Math.PI;
     if (touchAt(s) > 0.5 && Math.abs(a) > BELLY) continue;
     const depth = 1.03 - 0.36 * Math.pow(rnd(), 1.6);
+    // (in front of its jaws' hinge: on its top jaw or its bottom one, and kept off its lips' line, the gap narrowing to
+    // nothing at the hinge; its leaves squeezed up or down, as thick as before)
+    const aa = Math.abs(a), sg = a < 0 ? -1 : 1, upper = aa < LIP ? 1 : 0;
+    const gap = x < FACE.hinge + 0.3 ? FACE.gap * smooth(FACE.hinge + 0.3, FACE.hinge - 1.0, x) : 0;
+    if (gap > 0) a = sg * (upper ? aa * (LIP - gap) / LIP : LIP + gap + (aa - LIP) * (Math.PI - LIP - gap) / (Math.PI - LIP));
     const radial = [0, Math.cos(a), Math.sin(a)];                        // (T, U, B): 0 along, cos out, sin across
     const head = 1 - smooth(HEAD - 0.4, HEAD + 0.6, x);
     const j = [(rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3];
-    let d = norm([-0.96 + j[0], radial[1] * (0.24 + 0.2 * hoodK) * (1 - 0.3 * head) + j[1], radial[2] * (0.24 + 0.2 * hoodK) * (1 - 0.3 * head) + j[2]]);
+    const out = (0.24 + 0.2 * hoodK) * (1 - 0.3 * head) + (!upper && x < FACE.hinge ? 0.16 : 0);      // (its chin's leaves stand out a little more)
+    let d = norm([-0.96 + j[0], radial[1] * out + j[1], radial[2] * out + j[2]]);
     if (x < 0.4) d = norm([-1, radial[1] * 0.3, radial[2] * 0.3]);
     let sd = cross(d, radial);
     if (len(sd) < 0.15) sd = cross(d, [0, 1, 0]);
@@ -203,14 +238,30 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     sd = norm(add(scale(sd, Math.cos(roll)), scale(ww, Math.sin(roll))));
     const belly = Math.max(0, -Math.cos(a));
     const ao = clamp((1 - smooth(0.67, 1.03, depth)) * 0.75 + belly * 0.3 * touchAt(s) + 0.05, 0, 1);
-    raw.push({ s, a, depth, d, sd, ao, moss: rnd() * TAU, jit: rnd() });
+    raw.push({ s, a, depth, d, sd, ao, moss: rnd() * TAU, jit: rnd(), upper });
+  }
+  // its brows: a ridge of leaves over each eye, from low on its snout in front of the eye back and up over it, standing
+  // out higher and bigger behind (from in front an angry V); lying along it, back and out, their faces forward; in shade
+  for (const side of [1, -1]) {
+    for (let i = 0; i < FACE.brows; i++) {
+      const q = (i + rnd()) / FACE.brows, x = mix(FACE.eyes - 1.15, FACE.eyes + 0.95, q) + (rnd() - 0.5) * 0.2;
+      const a = side * (mix(FACE.eyeA - 0.45, FACE.eyeA - 0.02, q) + (rnd() - 0.5) * 0.08);
+      const radial = [0, Math.cos(a), Math.sin(a)];
+      const d = norm([-0.8 + (rnd() - 0.5) * 0.2, 0.22 + 0.12 * q + (rnd() - 0.5) * 0.2, side * 0.56 + (rnd() - 0.5) * 0.2]);      // (along its brow's line, back and out)
+      let sd = norm(cross([1, 0, 0], d));
+      const roll = (rnd() - 0.5) * 0.5, ww = cross(d, sd);
+      sd = norm(add(scale(sd, Math.cos(roll)), scale(ww, Math.sin(roll))));
+      if (dot(cross(d, sd), radial) < 0) sd = scale(sd, -1);
+      raw.push({ s: 1 - x / L0, a, depth: mix(1.0, 1.08, q) + (rnd() - 0.5) * 0.04, d, sd, ao: 0.42, moss: rnd() * TAU, jit: rnd(), upper: 1,
+        lift: 0.04 + 0.45 * Math.pow(q, 1.4) + (rnd() - 0.5) * 0.08, size: mix(1.1, 1.45, q) });
+    }
   }
   raw.sort((p, q) => p.s - q.s);                                         // (leaf i the i-th from its tail)
   const SL = new Float32Array(count * 4), DL = new Float32Array(count * 3), XL = new Float32Array(count * 3), AO = new Float32Array(count), SZ = new Float32Array(count);
-  const MOSS = new Float32Array(count), WAKE = new Float32Array(count);
+  const MOSS = new Float32Array(count), WAKE = new Float32Array(count), LIFT = new Float32Array(count), UPPER = new Uint8Array(count);
   raw.forEach((r, i) => {
-    SL.set([r.s, Math.cos(r.a), Math.sin(r.a), r.depth], i * 4); DL.set(r.d, i * 3); XL.set(r.sd, i * 3); AO[i] = r.ao; SZ[i] = leafSize(r.s);
-    MOSS[i] = r.moss;
+    SL.set([r.s, Math.cos(r.a), Math.sin(r.a), r.depth], i * 4); DL.set(r.d, i * 3); XL.set(r.sd, i * 3); AO[i] = r.ao; SZ[i] = r.size || leafSize(r.s);
+    MOSS[i] = r.moss; LIFT[i] = r.lift || 0; UPPER[i] = r.upper;
     // when it wakes: from where its neck leaves the rock back along it to its tail (peel); down its neck to its snout (pour)
     WAKE[i] = r.s < sA ? mix(COIL_WAKE.peel0, COIL_WAKE.peel1 - 0.9, 1 - r.s / sA) + (r.jit - 0.5) * 0.3
       : mix(COIL_WAKE.pour0, COIL_WAKE.pour1 - 0.5, Math.pow((r.s - sA) / (1 - sA), 0.85)) + (r.jit - 0.5) * 0.12;
@@ -301,7 +352,7 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
   const form = {
     name: 'coil', count, height: 20, state: 'asleep', time: 0, move: null, beat: 'งูใบไม้ · หลับเป็นตะไคร่', grip: 1, puff: 0,
     place: { x: attach.x, z: attach.z }, get heading() { return heading.yaw; },
-    core: new THREE.Vector3(), coreShow: 0, coreSize: 2.4, eyes: [{ at: new THREE.Vector3(), size: 0.6 }, { at: new THREE.Vector3(), size: 0.6 }], eyeOpen: 0,
+    core: new THREE.Vector3(), coreShow: 0, coreSize: 2.4, eyes: [], eyeOpen: 0,        // (its eyes and its mouth's glow are its face's: form.face)
     contacts: [{ x: 0, z: 0, r: 3.6, k: 0 }], focus: new THREE.Vector3(), onEvent: null, body: { x: attach.x, z: attach.z, r: 0 },
     head: new THREE.Vector3(), attach: attach.clone(), coils: new THREE.Vector3(...coilMid), length: L0,
     get asleep() { return form.state === 'asleep'; }, get waking() { return form.state === 'enter' ? form.time : -1; },
@@ -318,6 +369,58 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
   form.pourAt = t => Math.min(1, mix(sA, 1 + 2.5 / L0, smooth(COIL_WAKE.pour0, COIL_WAKE.pour1, t)));
   form.at = (s, out = new THREE.Vector3()) => { frameOf(clamp(s, 0, 1), fr); return out.set(fr.C[0], fr.C[1], fr.C[2]); };
   form.sA = sA;                                         // (the swarm brings it up awake: a change of shape, or a fight begun again)
+
+  // ---- its jaws this frame: turned about a line across its head at the hinge, at its lips' height (its top jaw up a
+  // little, its bottom one well down); in front of the hinge wholly, behind it not at all (jawAt)
+  const jawNow = { H: [0, 0, 0], k: [0, 0, 1], up: 0, down: 0 };
+  const turnAbout = (v, ang, k) => {
+    const c = Math.cos(ang), sn = Math.sin(ang), kv = cross(k, v), kd = dot(k, v);
+    return [v[0] * c + kv[0] * sn + k[0] * kd * (1 - c), v[1] * c + kv[1] * sn + k[1] * kd * (1 - c), v[2] * c + kv[2] * sn + k[2] * kd * (1 - c)];
+  };
+  // (as matrices for its leaves: wholly turned in front of the hinge, most of them; each its own on the ramp to it)
+  const turnMatrix = (ang, k, R) => {
+    const c = Math.cos(ang), sn = Math.sin(ang), t = 1 - c, x = k[0], y = k[1], z = k[2];
+    R[0] = c + x * x * t; R[1] = x * y * t - z * sn; R[2] = x * z * t + y * sn;
+    R[3] = y * x * t + z * sn; R[4] = c + y * y * t; R[5] = y * z * t - x * sn;
+    R[6] = z * x * t - y * sn; R[7] = z * y * t + x * sn; R[8] = c + z * z * t;
+    return R;
+  };
+  const mulR = (R, a, o = 0) => {
+    const x = a[0] - o[0], y = a[1] - o[1], z = a[2] - o[2];
+    a[0] = o[0] + R[0] * x + R[1] * y + R[2] * z; a[1] = o[1] + R[3] * x + R[4] * y + R[5] * z; a[2] = o[2] + R[6] * x + R[7] * y + R[8] * z;
+  };
+  const ZERO = [0, 0, 0], Rup = new Float64Array(9), Rdn = new Float64Array(9), Rk = new Float64Array(9);
+  const fj = { C: [0, 0, 0], T: [0, 0, 0], U: [0, 0, 0], B: [0, 0, 0] }, fq = { C: [0, 0, 0], T: [0, 0, 0], U: [0, 0, 0], B: [0, 0, 0] };
+  function jaws() {
+    const sH = sAt(FACE.hinge);
+    frameOf(sH, fj);
+    const ru = radius(sH) * (1 - FACE.flatU * flatAt(FACE.hinge));
+    jawNow.H = add(fj.C, scale(fj.U, Math.cos(FACE.lip) * ru * 0.8));
+    jawNow.k = norm(fj.B.slice());
+    jawNow.up = jaw.v * 0.28; jawNow.down = -jaw.v * 0.9;
+    turnMatrix(jawNow.up, jawNow.k, Rup); turnMatrix(jawNow.down, jawNow.k, Rdn);
+  }
+  // ---- its face (serpent-face.js draws its eyes, the inside of its mouth and its fangs off this)
+  const face = form.face = {
+    eyes: [{ at: new THREE.Vector3(), dir: new THREE.Vector3(), side: 1 }, { at: new THREE.Vector3(), dir: new THREE.Vector3(), side: -1 }],
+    eyeOpen: 0, open: 0, flare: 0, shown: 0, hinge: FACE.hinge, lip: { ca: Math.cos(FACE.lip), sa: Math.sin(FACE.lip) },
+    radii: x => { const r = radius(sAt(x)), f = flatAt(x); return [r * (1 - FACE.flatU * f), r * (1 + FACE.flatB * f)]; },
+    frame: (x, out = fq) => frameOf(sAt(x), out),
+    point: (x, u, b, jw, out) => {
+      frameOf(sAt(x), fq);
+      let p = [fq.C[0] + fq.U[0] * u + fq.B[0] * b, fq.C[1] + fq.U[1] * u + fq.B[1] * b, fq.C[2] + fq.U[2] * u + fq.B[2] * b];
+      const ang = (jw > 0 ? jawNow.up : jawNow.down) * jawAt(x);
+      if (ang !== 0) p = add(jawNow.H, turnAbout(sub(p, jawNow.H), ang, jawNow.k));
+      out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
+      return out;
+    },
+    turn: (v, x, jw, out) => {
+      const ang = (jw > 0 ? jawNow.up : jawNow.down) * jawAt(x), w = ang !== 0 ? turnAbout(v, ang, jawNow.k) : v;
+      out[0] = w[0]; out[1] = w[1]; out[2] = w[2];
+      return out;
+    },
+  };
+  const P3 = [0, 0, 0], D3 = [0, 0, 0];
   form.attack = () => false;
   settle();
 
@@ -331,20 +434,20 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     if (!sleeping) heading.toward(Math.atan2(look.x - attach.x, look.z - attach.z), dt, 1); else heading.hold(dt);
     // ---- its neck: hanging toward her, swaying; rearing and roaring as it wakes
     const w = TAU * 0.11 * clock;
-    let rear = 0, thrust = 0, hoodTo = 0.35, jawTo = 0.06, tremble = 0;
+    let rear = 0, thrust = 0, hoodTo = 0.35, jawTo = 0.05, tremble = 0, flareTo = 0;
     form.beat = sleeping ? 'งูใบไม้ · หลับเป็นตะไคร่' : 'งูใบไม้ · รัดซุ้ม';
     if (form.state === 'enter') {
       if (t < W.pour1) form.beat = 'ตื่น…';
       rear = smooth(W.rear, W.rear + 0.7, t) * (1 - smooth(W.roar, W.roar + 0.25, t));
       thrust = smooth(W.roar, W.roar + 0.22, t) * (1 - smooth(W.settle, W.end, t));
-      if (t >= W.rear && t < W.settle) { hoodTo = mix(1.1, 1.45, smooth(W.roar, W.roar + 0.2, t)); jawTo = t < W.roar ? 0.3 : 1; form.beat = t < W.roar ? 'ง้าง…' : 'คำราม!'; }
+      if (t >= W.rear && t < W.settle) { hoodTo = mix(1.1, 1.45, smooth(W.roar, W.roar + 0.2, t)); jawTo = t < W.roar ? 0.3 : 1; flareTo = t < W.roar ? 0.45 : 1; form.beat = t < W.roar ? 'ง้าง…' : 'คำราม!'; }
       if (t >= W.roar && t < W.settle - 0.4) tremble = 1;
       if (!woke && t >= W.eyes) { woke = true; emit({ type: 'wake', at: form.head.clone() }); }
       if (!roared && t >= W.roar + 0.05) { roared = true; emit({ type: 'roar', at: form.head.clone(), power: 0.9 }); }
     } else if (!sleeping) {
       hoodWait -= dt;
       if (hoodWait < 0 && hoodHold <= 0) { hoodHold = 1.6; hoodWait = 5 + rnd() * 4; }
-      if (hoodHold > 0) { hoodHold -= dt; hoodTo = 1; jawTo = 0.2; form.beat = 'งูใบไม้ · แผ่แม่เบี้ย'; }
+      if (hoodHold > 0) { hoodHold -= dt; hoodTo = 1; jawTo = 0.25; flareTo = 0.4; form.beat = 'งูใบไม้ · แผ่แม่เบี้ย'; }
     }
     const ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw);
     for (let k = 0; k < NK; k++) {
@@ -363,7 +466,7 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     const hb = neck[NK - 1].map(sp => sp.v);
     let aim = norm([look.x - hb[0], look.y - hb[1], look.z - hb[2]]);
     const flat = Math.hypot(aim[0], aim[2]) || 1, off = wrap(Math.atan2(aim[0], aim[2]) - heading.yaw), yaw = heading.yaw + clamp(off, -1.0, 1.0);
-    aim = norm([Math.sin(yaw) * flat, clamp(aim[1] - 0.12 + 0.3 * rear - 0.1 * thrust, -0.5, 0.25), Math.cos(yaw) * flat]);
+    aim = norm([Math.sin(yaw) * flat, mix(clamp(aim[1] - 0.12 + 0.3 * rear + (hoodHold > 0 ? 0.14 : 0), -0.5, 0.25), 0.08, thrust), Math.cos(yaw) * flat]);
     aimS.forEach((sp, c) => { sp.to = aim[c]; });
     const n = Math.max(1, Math.ceil(dt / SUB)), hs = dt / n;
     for (let i = 0; i < n; i++) { for (const p of neck) for (const sp of p) sp.step(hs); hood.step(hs); jaw.step(hs); for (const sp of aimS) sp.step(hs); }
@@ -374,17 +477,26 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     neckCurve();
     form.grip = 1;
     form.puff = 0.06 * Math.sin(TAU * 0.25 * clock);
-    // ---- its head, eyes and heart (in its throat: its open jaws show it)
+    // ---- its head, its heart (in its throat; not shown: its mouth glows), its jaws and its face
     frameOf(sAt(SNOUT.skull), fr); form.head.set(...fr.C); form.focus.copy(form.head);
     frameOf(sAt(SNOUT.throat), fr); form.core.set(...fr.C);
-    form.coreShow = sleeping ? 0 : smooth(0.55, 0.95, jaw.v) * 0.85;
-    frameOf(sAt(SNOUT.eyes), fr);
-    const er = radius(sAt(SNOUT.eyes)) * 0.96;
-    for (const [i, sd] of [[0, 1], [1, -1]]) {
-      const p = add(add(fr.C, scale(fr.U, er * 0.5)), add(scale(fr.B, sd * er * 0.82), scale(fr.T, 0.35)));
-      form.eyes[i].at.set(p[0], p[1], p[2]);
+    form.coreShow = 0;
+    jaws();
+    face.open = jaw.v;
+    face.eyeOpen = sleeping ? 0 : smooth(W.eyes, W.eyes + 0.5, t) * (1 + 0.4 * smooth(0.3, 1, hood.v));
+    face.shown = sleeping ? 0 : form.state === 'idle' ? 1 : smooth(W.pour1 - 0.7, W.pour1 + 0.1, t);
+    face.flare += (flareTo - face.flare) * (1 - Math.exp(-dt * (flareTo > face.flare ? 9 : 2.5)));
+    {
+      const [ru, rb] = face.radii(FACE.eyes), ce = Math.cos(FACE.eyeA), se = Math.sin(FACE.eyeA);
+      frameOf(sAt(FACE.eyes), fr);
+      for (const e of face.eyes) {
+        face.point(FACE.eyes, ce * ru * 1.02, e.side * se * rb * 1.02, 1, P3);
+        e.at.set(P3[0], P3[1], P3[2]);
+        const dir = norm(add(add(scale(fr.T, -0.55), scale(fr.B, e.side * 0.8)), scale(fr.U, 0.12)));      // (out to its side and back: from in front, out)
+        face.turn(dir, FACE.eyes, 1, D3);
+        e.dir.set(D3[0], D3[1], D3[2]);
+      }
     }
-    form.eyeOpen = sleeping ? 0 : smooth(W.eyes, W.eyes + 0.5, t) * (1 + 0.4 * smooth(0.3, 1, hood.v));
     const gy = heightAt(form.head.x, form.head.z);
     form.contacts[0].x = form.head.x; form.contacts[0].z = form.head.z;
     form.contacts[0].k = sleeping ? 0 : 0.5 * smooth(W.pour1 - 0.5, W.pour1 + 0.5, t) * (1 - smooth(4, 12, form.head.y - gy));
@@ -395,12 +507,8 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
   // ---- each leaf this frame: where it is on its body, and, while it wakes, where it lay on the rock as moss
   const breath = s => { const x = s * LS; return 0.12 * Math.max(0, Math.sin(TAU * 0.09 * clock - x * 0.11)) ** 2; };     // (its coils squeezing round the rock: a slow wave along them)
   form.write = (P, D, Sx, V, A, Z, G) => {
-    const flare = hood.v, open = jaw.v, W = COIL_WAKE, sleeping = form.state === 'asleep', t = form.state === 'idle' ? 1e9 : form.time;
-    // its jaws: they turn about the hinge's across axis, the top one up a little, the bottom one well down
-    frameOf(sAt(SNOUT.jaw), fr);
-    const jc = fr.C.slice(), jb = norm(fr.B.slice()), ju = fr.U.slice(), jr = radius(sAt(SNOUT.jaw));
-    const hinge = add(jc, scale(ju, -jr * 0.15)), sJaw = sAt(SNOUT.jaw);
-    const turn = (v, ang) => { const c = Math.cos(ang), s = Math.sin(ang), k = jb, kv = cross(k, v), kd = dot(k, v); return [v[0] * c + kv[0] * s + k[0] * kd * (1 - c), v[1] * c + kv[1] * s + k[1] * kd * (1 - c), v[2] * c + kv[2] * s + k[2] * kd * (1 - c)]; };
+    const flare = hood.v, W = COIL_WAKE, sleeping = form.state === 'asleep', t = form.state === 'idle' ? 1e9 : form.time;
+    const J = jawNow, jawsOpen = J.up !== 0 || J.down !== 0;
     // (its neck and head: drawn down out of the rock, as far as the pour has reached; full grown 2.5 m behind it)
     const POURED = 2.5 / L0, idle = form.state === 'idle';
     const pour = sleeping ? sA : idle ? 1 + POURED : mix(sA, 1 + POURED, smooth(W.pour0, W.pour1, t));
@@ -409,22 +517,27 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
       const i3 = i * 3, i4 = i * 4, s = SL[i4], ca = SL[i4 + 1], sa = SL[i4 + 2], dp = SL[i4 + 3];
       frameOf(s, fr);
       const { C, T, U, B } = fr;
-      const xs = fromSnout(s), hb = bump(xs, SNOUT.hood, SNOUT.hoodW) * flare, flat = 1 - smooth(HEAD - 0.6, HEAD + 0.8, xs);
+      const xs = fromSnout(s), hb = bump(xs, SNOUT.hood, SNOUT.hoodW) * flare, flat = flatAt(xs);
       const sq = s < sA ? breath(s) : 0;
-      const r = radius(s) * dp * (1 + 0.5 * sq), ru = r * (1 - 0.4 * hb) * (1 - 0.3 * flat), rb = r * (1 + 1.5 * hb) * (1 + 0.14 * flat);
-      const cx = C[0] - U[0] * sq, cy = C[1] - U[1] * sq, cz = C[2] - U[2] * sq;
-      let p = [cx + U[0] * ca * ru + B[0] * sa * rb, cy + U[1] * ca * ru + B[1] * sa * rb, cz + U[2] * ca * ru + B[2] * sa * rb];
+      const fu = 1 - FACE.flatU * flat, fb = 1 + FACE.flatB * flat, lift = LIFT[i];
+      const r = radius(s) * dp * (1 + 0.5 * sq), ru = r * (1 - 0.4 * hb) * fu, rb = r * (1 + 1.5 * hb) * fb;
+      const cx = C[0] - U[0] * sq, cy = C[1] - U[1] * sq, cz = C[2] - U[2] * sq, cu = ca * ru + lift;
+      let p = [cx + U[0] * cu + B[0] * sa * rb, cy + U[1] * cu + B[1] * sa * rb, cz + U[2] * cu + B[2] * sa * rb];
       const d0 = DL[i3], d1 = DL[i3 + 1], d2 = DL[i3 + 2], x0 = XL[i3], x1 = XL[i3 + 1], x2 = XL[i3 + 2];
       let d = [T[0] * d0 + U[0] * d1 + B[0] * d2, T[1] * d0 + U[1] * d1 + B[1] * d2, T[2] * d0 + U[2] * d1 + B[2] * d2];
       let x = [T[0] * x0 + U[0] * x1 + B[0] * x2, T[1] * x0 + U[1] * x1 + B[1] * x2, T[2] * x0 + U[2] * x1 + B[2] * x2];
-      let v = [U[0] * ca + B[0] * sa, U[1] * ca + B[1] * sa, U[2] * ca + B[2] * sa];
+      // (the way out of it there: on its flat head the way out of its flattened round, its top lit as a top)
+      let v = flat > 0.01 ? norm([U[0] * ca * fb + B[0] * sa * fu, U[1] * ca * fb + B[1] * sa * fu, U[2] * ca * fb + B[2] * sa * fu]) : [U[0] * ca + B[0] * sa, U[1] * ca + B[1] * sa, U[2] * ca + B[2] * sa];
       if (hb > 0.01) {                                                   // (spread, its hood's leaves fan out round it)
         const kk = Math.min(1, hb) * 0.8;
         d = [mix(d[0], v[0] * 0.85 - T[0] * 0.35, kk), mix(d[1], v[1] * 0.85 - T[1] * 0.35, kk), mix(d[2], v[2] * 0.85 - T[2] * 0.35, kk)];
       }
-      if (s > sJaw && open > 0.01) {
-        const ang = ca > 0 ? open * 0.32 : -open * 1.1 * (0.5 + 0.5 * Math.min(1, -ca * 2));
-        p = add(hinge, turn(sub(p, hinge), ang)); d = turn(d, ang); x = turn(x, ang); v = turn(v, ang);
+      if (jawsOpen && xs < FACE.hinge + 0.5) {
+        const jk = jawAt(xs);
+        if (jk > 0) {
+          const R = jk > 0.999 ? (UPPER[i] ? Rup : Rdn) : turnMatrix((UPPER[i] ? J.up : J.down) * jk, J.k, Rk);
+          mulR(R, p, J.H); mulR(R, d, ZERO); mulR(R, x, ZERO); mulR(R, v, ZERO);
+        }
       }
       let z = SZ[i], g = 1, ao = AO[i];
       // ---- asleep, or not yet woken there: moss on the rock (its coils), or not there at all (between the arches, its neck)
