@@ -18,7 +18,8 @@
      serpent.moveBtns       its moves from its sheet, for the map's bar (the model's trial): 〰 เลื้อย, 😮 อ้าปาก,
                             💥 พ่นพลัง (leaf-swarm-coil.js: COIL_MOVE); asleep, it is woken at once first
      serpent.breath         its breath's look (leaf-serpent-breath-fx.js), seen with either look
-   sounds (optional): serpent-sounds.js' player, its coming out heard in time with it (since 2 Dec 2026)
+   sounds (optional): serpent-sounds.js' player, its coming out heard in time with it (since 2 Dec 2026);
+                          serpent.sounds (for a test, or the console)
 
    WHERE IT LIES. The leaf swarm boss (leaf-swarm.js) in its coiled shape (leaf-swarm-coil.js) on the hall's arches:
    twice round the middle tier north-east of where the two cross, off its underside across onto the low tier, over its
@@ -265,7 +266,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
     return b;
   });
   const api = {
-    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath,
+    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath, sounds,
     get scene() { return sc; },
     get fighting() { return fight; },
     update(dt) {

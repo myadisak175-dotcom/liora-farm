@@ -11,14 +11,16 @@
      ss.stop(fade)   its scene cut short (ข้าม ▸▸, a move pressed): what still plays dies away over `fade` s
      ss.volume = 0.8      ss.stats (for a test, or the console: what is loaded, what has played)
 
-   ITS TAKES (assets/audio/serpent/, made by tools/make-serpent-sounds.py from her picks; each starts where it is first
-   heard, so its time below is when it is heard):
-     rumble   the cavern trembling, low, from the first moment (the moss stirs)
+   ITS TAKES (assets/audio/serpent/, made by tools/make-serpent-sounds.py: each sound her two ElevenLabs takes laid
+   together, "ชอบหมดเลย เอามาเลเยอร์กันน่าจะดี"; each starts where it is first heard, so its time below is when it is
+   heard; the tool prints how long each takes to rise to its full, what these times are set by):
+     rumble   the cavern trembling, low, from the first moment (the moss stirs) to past the roar
      leaves   its leaves and scales rustling as its coils peel off the arches (COIL_WAKE.peel0 .. peel1)
-     grind    stone cracking and scraping as its neck pours down out of the rock (pour0 .. pour1)
-     hiss     its hiss as its eyes open and it rears (eyes .. roar)
-     roar     its roar, a dragon's, low, as the picture shakes and its name comes up (roar)
-     growl    a low breath in its throat as it settles, to the scene's end (settle)
+     grind    stone cracking and scraping as its neck pours down out of the rock (pour0 .. eyes)
+     hiss     its hiss: begun low as its head is made, swelling (2 s to its full) as its eyes open, full as it rears,
+              gone under the roar
+     roar     its roar, a dragon's, low: full (0.25 s in) as the picture shakes (roar) and its name comes up
+     growl    a low breath in its throat once the roar has spent itself, as its name goes (end)
    Each is heard as from the whole hall, not from a place: the scene cuts its camera four times, and a sound that jumped
    from ear to ear at each cut would be worse than one that stays.
    ========================================================================== */
@@ -26,12 +28,12 @@ import { COIL_WAKE as W } from './leaf-swarm-coil.js';
 
 // when each is heard (s into its waking), how loud, for how long at most before it dies away, and over how long
 export const SERPENT_CUES = [
-  { name: 'rumble', at: 0.0,            gain: 0.55, hold: W.end - 1.0,        fade: 2.0 },
-  { name: 'leaves', at: W.peel0,        gain: 0.7,  hold: W.peel1 - W.peel0,  fade: 1.2 },
-  { name: 'grind',  at: W.pour0 - 0.2,  gain: 0.8,  hold: W.pour1 - W.pour0,  fade: 1.4 },
-  { name: 'hiss',   at: W.eyes,         gain: 0.75, hold: W.roar - W.eyes,    fade: 0.35 },
-  { name: 'roar',   at: W.roar - 0.05,  gain: 1.0,  hold: 6.0,                fade: 1.5 },
-  { name: 'growl',  at: W.settle,       gain: 0.6,  hold: 5.0,                fade: 1.5 },
+  { name: 'rumble', at: 0.0,            gain: 0.5,  hold: W.end - 1.0,              fade: 2.0 },
+  { name: 'leaves', at: W.peel0,        gain: 0.65, hold: W.peel1 - W.peel0,        fade: 1.2 },
+  { name: 'grind',  at: W.pour0 - 0.2,  gain: 0.85, hold: W.eyes - W.pour0 + 0.2,   fade: 1.0 },
+  { name: 'hiss',   at: W.rear - 2.0,   gain: 0.7,  hold: W.roar - W.rear + 2.0,    fade: 0.4 },
+  { name: 'roar',   at: W.roar - 0.15,  gain: 1.0,  hold: 6.0,                      fade: 1.2 },
+  { name: 'growl',  at: W.end - 0.6,    gain: 0.65, hold: 5.0,                      fade: 0.5 },
 ];
 export const MADE = 1;                    // (tools/make-serpent-sounds.py: raise it when the takes are made again, so phones fetch them anew)
 
@@ -80,7 +82,7 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
 
   return {
     tick() { if (!loading) ready(); },
-    start() { ready(); next = 0; t0 = 0; },
+    start() { this.stop(0.3); ready(); next = 0; t0 = 0; },      // (what still plays of a scene before dies away)
     at(t) {
       if (t0 < 0) return;
       if (!loading) ready();
