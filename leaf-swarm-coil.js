@@ -13,22 +13,34 @@
    settles (COIL_WAKE: the times, for the page's camera). AWAKE it hangs there: its coils breathing round the rock, its
    neck swaying, its head turned after her and its hood flaring now and then.
 
-     createCoil(count, seed, { heightAt, perch }) -> form (as leaf-swarm-forms.js says), and
+     createCoil(count, seed, { heightAt, perch, solid }) -> form (as leaf-swarm-forms.js says), and
        form.wake()      wakes (once asleep); form.sleep(): moss again; form.skip(): awake at once
        form.asleep, form.waking (s into its waking, or -1), form.head (Vector3: the middle of its head), form.attach (where its
                         neck leaves the rock), form.coils (Vector3: the middle of its coils)
-     form.attack(name)  awake and not already in one: its moves from the creature sheet (1 Dec 2026, for the model look:
-                        leaf-serpent-model.js; the leaves can do them too), each to the animation standard: a breath of
-                        anticipation, the move, its weight let out after it. COIL_MOVES says when.
-                          'slither'  its coils slide along the rock toward its head and its neck reaches out toward her
-                                     (form.slide: metres slid), then back
-                          'charge'   it rears back, its jaws wide, its hood out, the light in its throat gathering
-                                     (form.charge 0..1), held trembling, then let go
-                          'breath'   the charge, then it snaps its head at her and breathes its light out at where she
-                                     stood (form.beam 0..1; events 'breath' and 'breath-end'), and settles
+     solid: true        for a look drawn as ONE BODY (leaf-serpent-model.js), not as a cloud of leaves. A cloud smears a
+                        fast or shaking move by itself (every leaf trails its place on its own spring); a solid head
+                        shows every frame of it. So, solid: its neck is heavier and better damped, its jaw too; nothing
+                        shakes its spine (what trembled it is handed on as form.shiver, 0..1, for its scales to rattle
+                        with); its lunge takes a little longer; rearing, its neck draws into an S (its middle forward
+                        and down as its head goes up and back) that straightens as it strikes; at rest it sways wider,
+                        in slower curves. The leaves' serpent (solid left out) moves exactly as it did.
+     form.attack(name)  awake and not already in one: its moves from the creature sheet (1 Dec 2026, for the model look;
+                        the leaves can do them too), each to the animation standard: a breath of anticipation, the move,
+                        its weight let out after it, its parts in turn (its head first, its jaws after it, its hood
+                        last). COIL_MOVE says when.
+                          'slither'  its coils slide along the rock toward its head (form.slide: metres slid; the body
+                                     fed out into its neck) and its neck weaves from side to side in a wave that runs
+                                     down it, its head held on her, never nearer her than KEEP; then back
+                          'charge'   it rears back into its S, its jaws opening wide as it gets there, its hood out, the
+                                     light in its throat gathering (form.charge 0..1), held straining, then let down
+                          'breath'   the charge, a last pull back, then it strikes at where she stood and breathes its
+                                     light out there (form.beam 0..1; events 'breath' and 'breath-end'), pushed back a
+                                     little by it; then its weight let out
      form.frames        { rock, neck }: its middle line's frames (n, L, C, T, U, B: on the rock, fixed; along its neck,
                         this frame's), form.dims its lengths, form.jaw and form.hood its springs (for a look drawn as one
-                        body: leaf-serpent-model.js), form.aim and form.mouth (its head's way and its mouth, this frame)
+                        body: leaf-serpent-model.js), form.aim and form.mouth (its head's way and its mouth, this frame),
+                        form.shiver (solid: how much it strains, 0..1), form.pulse (s since its last roar, charge or
+                        breath began: for a squeeze sent back along its coils)
      perch (the page's: tools/cave-rooms/meadow.json's arches, meadow-serpent.js):
        arches   [{ path, r, thick }]: rock it winds round, a "rib" with "shape": "ledge" (path: the line of its top; r: how
                 far it reaches either side; thick: how deep its rock goes; a number or one at each point)
@@ -46,10 +58,15 @@ import { TAU, clamp, smooth, mix, bump, wrap, SUB, Spring, Heading, cross, dot, 
 export const COIL_MOVES = ['slither', 'charge', 'breath'];
 // its moves, s from form.attack(name): each a breath of anticipation, the move, and its weight let out after
 export const COIL_MOVE = {
-  slither: { dip: 0.45, out: 2.7, hold: 3.5, back: 6.2, reach: 9 },          // draws in, slides 9 m toward her, holds, slides back
-  charge: { dip: 0.28, up: 1.05, hold: 2.3, end: 3.2 },                      // dips, rears with its jaws wide, holds trembling, settles
-  breath: { dip: 0.28, up: 1.05, snap: 1.55, on: 1.68, off: 3.05, end: 4.3 },  // the charge cut short by a snap at her; its light from on to off
+  // draws in; slides `slide` m, its neck weaving `weave` m either side at its middle (`head` of that at its head) at
+  // `beat` a second, reaching out up to `reach` m when she is far; from `hold` slides back, still by `back`; at rest
+  slither: { dip: 0.5, hold: 4.0, back: 6.3, end: 6.9, slide: 5, weave: 2.0, head: 0.75, beat: 0.36, reach: 3.5 },
+  // dips; rears (its jaws opening from `jaw`, its hood from `hood`); holds straining; lets down; at rest
+  charge: { dip: 0.3, up: 1.1, jaw: 0.42, hood: 0.55, hold: 2.4, end: 3.5 },
+  // the charge; a last pull back at `pull`; strikes at `snap` over `strike` s; its light from `on` to `off`; at rest
+  breath: { dip: 0.3, up: 1.1, jaw: 0.42, hood: 0.55, pull: 1.45, snap: 1.62, strike: 0.28, on: 1.86, off: 3.2, end: 4.7 },
 };
+const KEEP = 7;                              // m: its snout comes no nearer her than this as it slithers out
 // its waking, s from form.wake(): its coils swell out of the moss from its tail on; its neck pours down and its head is
 // made; its eyes open; it rears, roars, settles
 export const COIL_WAKE = { peel0: 1.2, peel1: 6.0, pour0: 5.8, pour1: 8.4, eyes: 8.8, rear: 9.7, roar: 10.6, settle: 12.4, end: 13.6 };
@@ -141,7 +158,7 @@ function frameLine(pts, step, U0) {
   return F;
 }
 
-export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
+export function createCoil(count, seed, { heightAt = () => 0, perch, solid = false } = {}) {
   if (!perch || !perch.arches || !perch.wraps) throw new Error('leaf-swarm-coil: no perch');
   const rnd = mulberry32(seed * 7919 + 41);
 
@@ -236,8 +253,10 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
 
   // ---- its neck: springs in the world, from where it leaves the rock (held) to the back of its head
   const NK = NECK.length;
-  const neck = NECK.map((q, k) => [0, 1, 2].map(() => new Spring(0, NECK_W[Math.min(k + 1, NECK_W.length - 1)], 0.62)));
-  const hood = new Spring(0.3, 7, 0.6), jaw = new Spring(0.05, 18, 0.55);
+  // (solid: a heavier neck that runs past its place less, a jaw that does not flap: see the top)
+  const neck = NECK.map((q, k) => [0, 1, 2].map(() => new Spring(0, NECK_W[Math.min(k + 1, NECK_W.length - 1)] * (solid ? 0.86 : 1), solid ? 0.76 : 0.62)));
+  const hood = new Spring(0.3, solid ? 6.5 : 7, solid ? 0.66 : 0.6), jaw = new Spring(0.05, solid ? 11 : 18, solid ? 0.84 : 0.55);
+  const shiverS = new Spring(0, 9, 1);
   const aimS = [new Spring(0, 5, 0.8), new Spring(-0.2, 5, 0.8), new Spring(1, 5, 0.8)];
   const heading = new Heading(Math.atan2(-ahead0[0], -ahead0[2]), 0.55, 1.6);
   const look = new THREE.Vector3(attach.x - ahead0[0] * 20, attach.y - 11, attach.z - ahead0[2] * 20);
@@ -300,6 +319,80 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
       N.U.set(u2, f * 3); N.B.set(cross(T, u2), f * 3);
     }
   }
+  // ---- solid: its neck a smooth curve (a B-spline over its springs, not one through each of them): it leaves the rock
+  // along the way it lay there, bends only as tightly as its springs ask over their spacing, and runs straight along its
+  // head's whole length to its snout (a rigid head on a neck that bends behind it, never at it). Its roll carried on
+  // from the last frame's (never flipped to the other way round), finished by the back of its head.
+  const LEAD = 1.1, LEAN0 = 0.45, TOWARD = [0.8, 0.5, 0.25], RISE = 1.0, SKIP = 1, BSN = NK + 7 - SKIP, bsP = new Float64Array(BSN * 3), SEGS = BSN - 3;
+  const DENSE_S = SEGS * 12 + 1, denseS = new Float64Array(DENSE_S * 3), cumS = new Float64Array(DENSE_S);
+  let twistPrev = null;
+  function neckCurveSolid() {
+    const hb = neck[NK - 1].map(sp => sp.v), am = norm(sub(tip, hb));
+    let o = 0;
+    const put = (p) => { bsP[o * 3] = p[0]; bsP[o * 3 + 1] = p[1]; bsP[o * 3 + 2] = p[2]; o++; };
+    // (out of the rock: along the way it lay there, turned a little toward its first spring already, so the turn down is
+    // spread over its first metres)
+    const A0 = [attach.x, attach.y, attach.z], first = norm(sub(neck[SKIP].map(sp => sp.v), A0)), t0 = norm(add(scale(leaveT, 1 - LEAN0), scale(first, LEAN0)));
+    put(sub(A0, scale(leaveT, LEAD))); put(A0); put(add(A0, scale(t0, LEAD)));
+    // (its springs, but the first SKIP: they hang too near under where it leaves the rock for a body as thick as this to
+    // turn through; the last three drawn toward its head's line, its head leading: its neck turns into the way its head
+    // looks over its last springs, not at its head)
+    const P = [];
+    for (let k = 0; k < NK - 1; k++) P.push(neck[k].map(sp => sp.v));
+    let dist = 0;
+    for (let k = NK - 2, i = 0; k >= Math.max(SKIP, NK - 1 - TOWARD.length); k--, i++) {
+      dist += len(sub(k === NK - 2 ? hb : P[k + 1], P[k]));
+      P[k] = add(scale(P[k], 1 - TOWARD[i]), scale(sub(hb, scale(am, dist)), TOWARD[i]));
+    }
+    for (let k = SKIP; k < NK - 1; k++) put(P[k]);
+    // (a point behind its head on its head's line, half way back to its last spring: straight from there to its snout;
+    // never further back than that spring, or the curve hooks)
+    const back = sub(hb, P[NK - 2]), d = 0.5 * len(back) * clamp(dot(norm(back), am), 0.2, 1);
+    put(sub(hb, scale(am, d))); put(hb); put(add(hb, scale(am, HEAD / 2))); put(tip); put(add(tip, scale(am, HEAD / 2)));
+    let q = 0;
+    for (let j = 1; j <= SEGS; j++) {
+      const a = (j - 1) * 3, b = j * 3, c = (j + 1) * 3, e = (j + 2) * 3;
+      for (let i = 0; i < (j === SEGS ? 13 : 12); i++) {
+        const t = i / 12, t2 = t * t, t3 = t2 * t, u = 1 - t;
+        const B0 = u * u * u / 6, B1 = (3 * t3 - 6 * t2 + 4) / 6, B2 = (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, B3 = t3 / 6;
+        for (let k = 0; k < 3; k++) denseS[q * 3 + k] = B0 * bsP[a + k] + B1 * bsP[b + k] + B2 * bsP[c + k] + B3 * bsP[e + k];
+        q++;
+      }
+    }
+    cumS[0] = 0;
+    for (let i = 1; i < DENSE_S; i++) cumS[i] = cumS[i - 1] + Math.hypot(denseS[i * 3] - denseS[i * 3 - 3], denseS[i * 3 + 1] - denseS[i * 3 - 2], denseS[i * 3 + 2] - denseS[i * 3 - 1]);
+    const L = cumS[DENSE_S - 1], n = clamp(Math.round(L / STEP_N) + 1, 2, NMAX);
+    N.n = n; N.L = L;
+    let j = 0;
+    for (let f = 0; f < n; f++) {
+      const want = L * f / (n - 1);
+      while (j < DENSE_S - 2 && cumS[j + 1] < want) j++;
+      const t = clamp((want - cumS[j]) / Math.max(1e-6, cumS[j + 1] - cumS[j]), 0, 1);
+      for (let c = 0; c < 3; c++) N.C[f * 3 + c] = mix(denseS[j * 3 + c], denseS[j * 3 + 3 + c], t);
+    }
+    let u = leaveU.slice();
+    for (let f = 0; f < n; f++) {
+      const a = Math.max(0, f - 1), b = Math.min(n - 1, f + 1);
+      const T = norm([N.C[b * 3] - N.C[a * 3], N.C[b * 3 + 1] - N.C[a * 3 + 1], N.C[b * 3 + 2] - N.C[a * 3 + 2]]);
+      u = sub(u, scale(T, dot(u, T)));
+      if (len(u) < 1e-4) u = Math.abs(T[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      u = norm(u);
+      N.T.set(T, f * 3); N.U.set(u, f * 3);
+    }
+    const th = [N.T[n * 3 - 3], N.T[n * 3 - 2], N.T[n * 3 - 1]], uh = [N.U[n * 3 - 3], N.U[n * 3 - 2], N.U[n * 3 - 1]];
+    let want = sub([0, 1, 0], scale(th, th[1]));
+    want = len(want) < 1e-3 ? uh : norm(want);
+    let twist = Math.atan2(dot(cross(uh, want), th), dot(uh, want));
+    if (twistPrev !== null) twist += TAU * Math.round((twistPrev - twist) / TAU);
+    twistPrev = twist;
+    const fHead = Math.max(0.3, (L - HEAD) / L);
+    for (let f = 0; f < n; f++) {
+      const k = twist * smooth(0.08, fHead, f / (n - 1));
+      const T = [N.T[f * 3], N.T[f * 3 + 1], N.T[f * 3 + 2]], uu = [N.U[f * 3], N.U[f * 3 + 1], N.U[f * 3 + 2]], w = cross(T, uu);
+      const u2 = norm(add(scale(uu, Math.cos(k)), scale(w, Math.sin(k))));
+      N.U.set(u2, f * 3); N.B.set(cross(T, u2), f * 3);
+    }
+  }
   // the frame at s (0 its tail .. 1 its snout): on the rock the fixed frames, along its neck this frame's
   const frameOf = (s, out) => {
     let F, f;
@@ -325,13 +418,13 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     head: new THREE.Vector3(), attach: attach.clone(), coils: new THREE.Vector3(...coilMid), length: L0,
     // (for a look drawn as one body, leaf-serpent-model.js: its frames, lengths and springs; its moves' state)
     frames: { rock: S, neck: N }, dims: { LS, LN0, L0, HEAD, R_BODY, GAP, sA, hood: SNOUT.hood, hoodW: SNOUT.hoodW, jawAt: SNOUT.jaw },
-    jaw: 0, hood: 0, slide: 0, charge: 0, beam: 0, clock: 0, aim: new THREE.Vector3(0, 0, 1), mouth: new THREE.Vector3(), busy: false,
+    jaw: 0, hood: 0, slide: 0, charge: 0, beam: 0, clock: 0, aim: new THREE.Vector3(0, 0, 1), mouth: new THREE.Vector3(), busy: false, shiver: 0, pulse: 99, solid,
     get asleep() { return form.state === 'asleep'; }, get waking() { return form.state === 'enter' ? form.time : -1; },
   };
   let clock = rnd() * 10, hoodWait = 3, hoodHold = 0, roared = false, woke = false;
   const emit = e => form.onEvent?.(e);
   form.wake = () => { if (form.state !== 'asleep') return false; form.state = 'enter'; form.time = 0; roared = false; woke = false; return true; };
-  form.sleep = () => { form.state = 'asleep'; form.time = 0; settle(); };
+  form.sleep = () => { form.state = 'asleep'; form.time = 0; settle(); twistPrev = null; };
   form.skip = () => { form.state = 'idle'; form.time = COIL_WAKE.end; roared = woke = true; };
   form.enter = () => form.skip();
   // for a page's camera: how far along it (0..1) its swelling and its pour have come at t s into its waking; a point on
@@ -342,10 +435,14 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
   form.sA = sA;                                         // (the swarm brings it up awake: a change of shape, or a fight begun again)
   // ---- its moves (COIL_MOVE): one at a time, awake
   let move = null;
-  const lockLook = new THREE.Vector3(), slideS = new Spring(0, 2.6, 0.92), glowS = new Spring(0, 7, 0.8);
+  const lockLook = new THREE.Vector3(), slideS = new Spring(0, 2.3, 1), glowS = new Spring(0, 7, 0.8), weaveS = new Spring(0, 3.2, 1);
+  const ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };      // (no jolt at either end)
+  let wavePh = 0;                                                        // (where the wave down its neck is, as it slithers)
   form.attack = (name) => {
     if (form.state !== 'idle' || move || !COIL_MOVE[name]) return false;
-    move = { name, t: 0, fired: new Set() };
+    // (how far it may reach out as it slithers: she is not passed over)
+    const out = Math.hypot(look.x - attach.x, look.z - attach.z), rest = NECK[NK - 1][1] + HEAD;
+    move = { name, t: 0, fired: new Set(), reach: clamp(out - rest - KEEP, 0, COIL_MOVE.slither.reach), side: rnd() < 0.5 ? -1 : 1 };
     form.busy = true;
     return true;
   };
@@ -362,50 +459,61 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     if (!sleeping) heading.toward(Math.atan2(look.x - attach.x, look.z - attach.z), dt, 1); else heading.hold(dt);
     // ---- its neck: hanging toward her, swaying; rearing and roaring as it wakes
     const w = TAU * 0.11 * clock;
-    let rear = 0, thrust = 0, hoodTo = 0.35, jawTo = 0.06, tremble = 0;
+    let rear = 0, thrust = 0, hoodTo = 0.35, jawTo = 0.06, tremble = 0, weave = 0;
     form.beat = sleeping ? 'งูใบไม้ · หลับเป็นตะไคร่' : 'งูใบไม้ · รัดซุ้ม';
+    form.pulse += dt;
     if (form.state === 'enter') {
       if (t < W.pour1) form.beat = 'ตื่น…';
       rear = smooth(W.rear, W.rear + 0.7, t) * (1 - smooth(W.roar, W.roar + 0.25, t));
-      thrust = smooth(W.roar, W.roar + 0.22, t) * (1 - smooth(W.settle, W.end, t));
+      thrust = smooth(W.roar, W.roar + (solid ? 0.36 : 0.22), t) * (1 - smooth(W.settle, W.end, t));
       if (t >= W.rear && t < W.settle) { hoodTo = mix(1.1, 1.45, smooth(W.roar, W.roar + 0.2, t)); jawTo = t < W.roar ? 0.3 : 1; form.beat = t < W.roar ? 'ง้าง…' : 'คำราม!'; }
       if (t >= W.roar && t < W.settle - 0.4) tremble = 1;
       if (!woke && t >= W.eyes) { woke = true; emit({ type: 'wake', at: form.head.clone() }); }
-      if (!roared && t >= W.roar + 0.05) { roared = true; emit({ type: 'roar', at: form.head.clone(), power: 0.9 }); }
+      if (!roared && t >= W.roar + 0.05) { roared = true; form.pulse = 0; emit({ type: 'roar', at: form.head.clone(), power: 0.9 }); }
     } else if (!sleeping && move) {
-      // ---- a move (COIL_MOVE): anticipation, the move, its weight let out
+      // ---- a move (COIL_MOVE): anticipation, the move, its weight let out; its head first, its jaws and hood after it
       move.t += dt;
       const m = move.t, K = COIL_MOVE[move.name], once = (k, at, e) => { if (m >= at && !move.fired.has(k)) { move.fired.add(k); emit(e()); } };
       if (move.name === 'slither') {
         form.beat = 'งูใบไม้ · เลื้อยไปตามซุ้ม';
-        slideS.to = m < K.dip ? -1.2 : m < K.hold ? K.reach : 0;
-        rear = 0.3 * bump(m, K.dip * 0.6, 0.25); hoodTo = m < K.back ? 0.75 : 0.35; jawTo = 0.12;
+        // drawn in a little, then its coils slid out and its neck weaving, held, and back
+        slideS.to = m < K.dip ? -1.0 : m < K.hold ? K.slide : 0;
+        const env = ease(K.dip, K.dip + 1.1, m) * (1 - ease(K.back - 1.3, K.back, m));
+        weave = move.side * K.weave * env; wavePh = TAU * K.beat * (m - K.dip);
+        rear = 0.22 * bump(m, K.dip * 0.55, 0.28);
+        hoodTo = 0.35 + 0.4 * env; jawTo = 0.06 + 0.08 * env;
         once('go', K.dip, () => ({ type: 'slither', at: form.head.clone(), power: 0.4 }));
-        if (m >= K.back) move = null;
+        if (m >= K.end) move = null;
       } else {
-        const breath = move.name === 'breath', snapAt = breath ? K.snap : Infinity;
-        const up = smooth(K.dip, K.up, m), down = breath ? 0 : smooth(K.hold, K.end, m);
+        const breath = move.name === 'breath';
+        const up = ease(K.dip, K.up, m), down = breath ? 0 : ease(K.hold, K.end - 0.2, m);
         // the dip before it rears: its head forward and down a little, its jaws just parting
-        thrust = 0.35 * bump(m, K.dip * 0.55, 0.13);
-        rear = up * (1 - down);
-        jawTo = m < K.dip ? 0.12 : mix(1, 0.06, down);
-        hoodTo = mix(0.35, 1.45, up) * (1 - down) + 0.35 * down;
-        glowS.to = m < K.dip ? 0 : mix(1, 0, down);
-        if (m >= K.up && m < (breath ? snapAt : K.hold)) tremble = 0.6;
+        thrust = 0.3 * bump(m, K.dip * 0.5, 0.16);
+        rear = up * (1 - down) * (1 + 0.035 * Math.sin(TAU * 0.8 * m) * smooth(K.up, K.up + 0.5, m));        // (held: straining, slowly)
+        // its jaws open as its head gets there; let down, they shut first and its hood folds last
+        const shut = breath ? 0 : ease(K.hold - 0.05, K.hold + 0.6, m), fold = breath ? 0 : ease(K.hold + 0.25, K.end, m);
+        jawTo = mix(mix(0.06 + 0.12 * smooth(0, K.dip, m), 1, ease(K.jaw, K.up + 0.12, m)), 0.06, shut);
+        hoodTo = mix(mix(0.35, 1.45, ease(K.hood, K.up + 0.25, m)), 0.35, fold);
+        glowS.to = m < K.jaw ? 0 : 1 - down;
+        if (m >= K.up && m < (breath ? K.pull : K.hold)) tremble = 0.6;
+        // (let down: its head sinks a little past its place and comes back up: its weight)
+        if (!breath) thrust += 0.22 * bump(m, K.end - 0.45, 0.22);
         form.beat = m < K.dip ? 'งูใบไม้ · ง้าง…' : 'งูใบไม้ · อ้าปาก เตรียมพ่น';
-        once('charge', K.dip, () => ({ type: 'charge', at: form.mouth.clone(), power: 0.5 }));
-        if (breath && m >= snapAt) {
-          // the snap at where she stood as it began, its light out of its jaws, then its weight let out
+        once('charge', K.dip, () => { form.pulse = 0; return { type: 'charge', at: form.mouth.clone(), power: 0.5 }; });
+        if (breath && m >= K.pull) {
+          // a last pull back, then the strike at where she stood as it began, its light out of its jaws, then its weight let out
           if (!move.fired.has('lock')) { move.fired.add('lock'); lockLook.copy(look); }
-          const snap = smooth(snapAt, snapAt + 0.16, m), rel = smooth(K.off, K.end, m);
-          rear = mix(1, 0.18, snap) * (1 - rel);
-          thrust = snap * (1 - rel) * (0.92 + 0.08 * Math.sin(m * 31));
-          jawTo = mix(1, 0.06, smooth(K.off, K.off + 0.5, m));
-          hoodTo = mix(1.45, 0.35, rel);
+          const pull = bump(m, K.snap - 0.04, 0.11), snap = ease(K.snap, K.snap + K.strike, m), rel = ease(K.off + 0.05, K.end - 0.25, m);
+          const lit = m >= K.on && m < K.off, push = lit ? 0.12 * smooth(K.on, K.on + 0.5, m) * (1 + 0.12 * Math.sin(TAU * 2.2 * m)) : 0;       // (its light pushes it back a little)
+          rear = mix(rear, (mix(1, 0.16, snap) + 0.16 * pull * (1 - snap)) * (1 - rel), smooth(K.pull, K.pull + 0.12, m));
+          thrust = (snap * (1 - push) + 0.2 * bump(m, K.off + 0.3, 0.2)) * (1 - rel);
+          jawTo = mix(1, 0.06, ease(K.off + 0.1, K.off + 0.8, m));
+          hoodTo = mix(1.45, 0.35, ease(K.off + 0.35, K.end, m));
           glowS.to = m < K.off ? 1 : 0;
-          form.beam = m >= K.on && m < K.off ? Math.min(1, (m - K.on) / 0.08, (K.off - m) / 0.12) : 0;
-          if (m >= K.on && m < K.off) { tremble = 0.35; form.beat = 'งูใบไม้ · พ่นพลัง!'; }
-          once('on', K.on, () => ({ type: 'breath', at: form.mouth.clone(), dir: form.aim.clone(), power: 1 }));
+          form.beam = lit ? Math.min(1, (m - K.on) / 0.1, (K.off - m) / 0.14) : 0;
+          tremble = lit ? 0.45 : 0;
+          if (lit) form.beat = 'งูใบไม้ · พ่นพลัง!';
+          once('on', K.on, () => { form.pulse = 0; return { type: 'breath', at: form.mouth.clone(), dir: form.aim.clone(), power: 1 }; });
           once('off', K.off, () => ({ type: 'breath-end', at: form.mouth.clone() }));
         }
         if (m >= K.end) move = null;
@@ -417,16 +525,26 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
       if (hoodHold > 0) { hoodHold -= dt; hoodTo = 1; jawTo = 0.2; form.beat = 'งูใบไม้ · แผ่แม่เบี้ย'; }
     }
     if (sleeping || form.state === 'enter') { move = null; form.busy = false; form.beam = 0; glowS.to = 0; slideS.to = 0; }
-    const ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw);
+    weaveS.to = weave; shiverS.to = solid ? tremble : 0;
+    const ox = Math.sin(heading.yaw), oz = Math.cos(heading.yaw), lx = Math.cos(heading.yaw), lz = -Math.sin(heading.yaw);
+    // (solid, at rest: wider, in slower curves that run down its neck; the leaves' sway as it was)
+    const swayA = solid ? 1.25 : 0.9, bobA = solid ? 0.45 : 0.35, swayK = solid ? 0.62 : 0.5;
     for (let k = 0; k < NK; k++) {
       neckAt(k, W3);
       const q = (k + 1) / NK, sw = q * q;
-      W3[0] += Math.cos(heading.yaw) * Math.sin(w + k * 0.5) * 0.9 * sw; W3[2] += -Math.sin(heading.yaw) * Math.sin(w + k * 0.5) * 0.9 * sw;
-      W3[1] += Math.sin(w * 1.7 + k * 0.6) * 0.35 * sw;
+      let side = Math.sin(w + k * swayK) * swayA * sw;
+      if (solid) side += Math.sin(w * 0.43 + k * 0.3 + 1.3) * 0.55 * sw;
+      // slithering: a wave from the rock down its neck, widest at its middle (the body fed out goes into its bends),
+      // its head carried a little with it
+      if (weaveS.v) side += weaveS.v * (Math.sin(Math.PI * q) + COIL_MOVE.slither.head * sw) * Math.sin(wavePh - k * 0.5);
+      W3[0] += lx * side; W3[2] += lz * side;
+      W3[1] += Math.sin(w * 1.7 + k * 0.6) * bobA * sw;
       // rearing: its head drawn up and back toward the rock; roaring: thrust out toward her and down
-      W3[0] += ox * (-3.8 * rear + 2.6 * thrust) * q * q; W3[2] += oz * (-3.8 * rear + 2.6 * thrust) * q * q;
-      W3[1] += (3.4 * rear - 0.6 * thrust) * q * q;
-      if (tremble) { W3[0] += Math.sin(clock * 53 + k) * 0.05 * q; W3[1] += Math.sin(clock * 61 + k * 2) * 0.05 * q; }
+      let along = (-3.8 * rear + 2.6 * thrust) * q * q, up = (3.4 * rear - 0.6 * thrust) * q * q;
+      // (solid: rearing, its whole neck lifted, not its head alone: it rises in one curve from the rock, no U at its bottom)
+      if (solid) up += 3.4 * rear * RISE * (q - q * q);
+      W3[0] += ox * along; W3[2] += oz * along; W3[1] += up;
+      if (tremble && !solid) { W3[0] += Math.sin(clock * 53 + k) * 0.05 * q; W3[1] += Math.sin(clock * 61 + k * 2) * 0.05 * q; }
       for (let c = 0; c < 3; c++) neck[k][c].to = W3[c];
     }
     hood.to = hoodTo; jaw.to = jawTo;
@@ -434,17 +552,26 @@ export function createCoil(count, seed, { heightAt = () => 0, perch } = {}) {
     const hb = neck[NK - 1].map(sp => sp.v);
     const at = move && move.fired.has('lock') ? lockLook : look;
     let aim = norm([at.x - hb[0], at.y - hb[1], at.z - hb[2]]);
-    const flat = Math.hypot(aim[0], aim[2]) || 1, off = wrap(Math.atan2(aim[0], aim[2]) - heading.yaw), yaw = heading.yaw + clamp(off, -1.0, 1.0);
+    if (solid) {
+      // (what it looks at nearly under its head: it looks the way its neck goes, not round and round after her)
+      const near = 1 - smooth(5, 11, Math.hypot(at.x - hb[0], at.z - hb[2]));
+      if (near > 0) aim = norm([mix(aim[0], ox * 0.9, near), mix(aim[1], -0.42, near), mix(aim[2], oz * 0.9, near)]);
+    }
+    const flat = Math.hypot(aim[0], aim[2]) || 1, off = wrap(Math.atan2(aim[0], aim[2]) - heading.yaw);
+    // (solid: she behind its head, it looks less and less round over a shoulder, straight on its heading when she is right
+    // behind it: no whip from one shoulder to the other as she passes)
+    const yaw = heading.yaw + clamp(off, -1.0, 1.0) * (solid ? 1 - smooth(1.7, Math.PI, Math.abs(off)) : 1);
     aim = norm([Math.sin(yaw) * flat, clamp(aim[1] - 0.12 + 0.3 * rear - 0.1 * thrust, -0.5, 0.25), Math.cos(yaw) * flat]);
     aimS.forEach((sp, c) => { sp.to = aim[c]; });
     const n = Math.max(1, Math.ceil(dt / SUB)), hs = dt / n;
-    for (let i = 0; i < n; i++) { for (const p of neck) for (const sp of p) sp.step(hs); hood.step(hs); jaw.step(hs); for (const sp of aimS) sp.step(hs); slideS.step(hs); glowS.step(hs); }
-    reach = slideS.v; form.slide = reach; form.charge = clamp(glowS.v, 0, 1.2);
+    for (let i = 0; i < n; i++) { for (const p of neck) for (const sp of p) sp.step(hs); hood.step(hs); jaw.step(hs); for (const sp of aimS) sp.step(hs); slideS.step(hs); glowS.step(hs); weaveS.step(hs); shiverS.step(hs); }
+    form.slide = slideS.v; reach = move && move.name === 'slither' ? move.reach * clamp(slideS.v / COIL_MOVE.slither.slide, 0, 1) : reach * Math.max(0, 1 - dt * 4);
+    form.charge = clamp(glowS.v, 0, 1.2); form.shiver = clamp(shiverS.v, 0, 1);
     if (sleeping) settle();
     const am = norm(aimS.map(sp => sp.v));
     const hv = neck[NK - 1].map(sp => sp.v);
     tip[0] = hv[0] + am[0] * HEAD; tip[1] = hv[1] + am[1] * HEAD; tip[2] = hv[2] + am[2] * HEAD;
-    neckCurve();
+    if (solid) neckCurveSolid(); else neckCurve();
     form.jaw = jaw.v; form.hood = hood.v; form.clock = clock;
     form.aim.set(am[0], am[1], am[2]);
     { const e = N.n - 1, u = [N.U[e * 3], N.U[e * 3 + 1], N.U[e * 3 + 2]];

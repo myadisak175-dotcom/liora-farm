@@ -256,7 +256,7 @@ vec3 litBy(vec3 n, vec3 alb, float inside) {
 }`;
 const FRAMES = /* glsl */`
 uniform sampler2D uFrames;           // FW x 3: its middle line's points (+ how much it lies on the rock), along, out
-uniform float uLtot, uLS, uNeckL, uNeckRest, uSlide, uHide, uLbody;
+uniform float uLtot, uLS, uNeckL, uNeckRest, uSlide, uHide, uLbody, uHeadL;
 vec3 fC, fT, fU, fB; float fTouch;
 void frameAt(float arc) {
   float f = clamp(arc / uLtot, 0.0, 1.0) * float(${FW - 1});
@@ -269,18 +269,21 @@ void frameAt(float arc) {
   fB = cross(fT, fU);
 }
 // how far along its path a point x metres from its tail is drawn: its coils slid (the slither), its neck drawn back
-// into the rock while it pours out (waking); its neck's length as the coil has it now
+// into the rock while it pours out (waking). Past the rock: its head kept to the last uHeadL metres of the path as it is
+// (it is rigid: the coil keeps them straight), its neck alone stretched or drawn in to fill the rest
 float pathArc(float x, out float gone) {
   float a = x + uSlide;
   gone = 0.0;
   if (x > uLS) { a -= uHide; gone = step(a, uLS - 0.4); }
-  return a < uLS ? a : uLS + (a - uLS) * uNeckL / uNeckRest;
+  if (a < uLS) return a;
+  float n = a - uLS, part = uNeckRest - uHeadL;
+  return n < part ? uLS + n * (uNeckL - uHeadL) / part : uLS + uNeckL - (uNeckRest - n);
 }`;
 
 const BODY_VS = /* glsl */`
 ${FRAMES}
 uniform float uTime, uWind, uT, uAsleep, uClock, uHood, uFogD, uGap;
-uniform float uPeel0, uPeel1;
+uniform float uPeel0, uPeel1, uShiver, uPulse;
 attribute float aX, aR;
 attribute vec4 aPart, aHang;
 attribute vec3 color;
@@ -297,12 +300,16 @@ void main() {
   float k = uAsleep > 0.5 ? 0.0 : (rock > 0.5 ? smoothstep(tw, tw + 0.85, uT) : 1.0);
   // ---- its coils squeezing round the rock (a slow wave along them), its hood spread
   float sq = rock * 0.12 * pow(max(0.0, sin(6.2832 * 0.09 * uClock - arc * 0.11)), 2.0);
+  // (a roar, a charge, a breath: a squeeze sent back along its coils from where its neck leaves the rock, its weight)
+  float pc = uLS - uPulse * 24.0;
+  sq += rock * 0.34 * exp(-pow((arc - pc) / 3.2, 2.0)) * exp(-uPulse * 0.32) * step(uPulse, 6.0);
   float fromSnout = uLbody - aX;
   float hb = exp(-pow((fromSnout - 8.4) / 1.9, 2.0)) * clamp(uHood - 0.3, 0.0, 1.2);
   off.z *= 1.0 + 0.55 * hb; off.y *= 1.0 - 0.12 * hb;
   if (kind > 0.5 && kind < 1.5) {                          // (a plate: its tip lifted out as the hood spreads, and stirring)
     vec2 rad = normalize(off.yz + vec2(1e-4, 0.0));
-    off.yz += rad * aPart.y * (hb * 1.3 + 0.045 * sin(uTime * (2.2 + fract(aPart.w * 3.1) * 1.6) + aPart.w * 6.28 + aX * 0.4));
+    off.yz += rad * aPart.y * (hb * 1.3 + 0.045 * sin(uTime * (2.2 + fract(aPart.w * 3.1) * 1.6) + aPart.w * 6.28 + aX * 0.4)
+      + uShiver * 0.085 * sin(uTime * (27.0 + fract(aPart.w * 5.7) * 9.0) + aPart.w * 40.0 + aX * 1.7));      // (straining: its scales rattle)
   }
   off.yz *= 1.0 + 0.5 * sq;
   vec3 p = fC - fU * sq + fT * off.x + fU * off.y + fB * off.z;
@@ -313,7 +320,7 @@ void main() {
     h *= down * k;
     float sw = pow(h, 1.15);
     p += vec3(aHang.y, 0.0, aHang.z) * (0.3 + 0.7 * step(0.5, down)) + vec3(0.0, -h, 0.0)
-       + vec3(sin(uTime * 0.9 + aPart.w * 6.3 + h * 0.35), 0.0, cos(uTime * 0.7 + aPart.w * 4.1 + h * 0.3)) * (0.06 + 0.04 * uWind) * sw;
+       + vec3(sin(uTime * 0.9 + aPart.w * 6.3 + h * 0.35), 0.0, cos(uTime * 0.7 + aPart.w * 4.1 + h * 0.3)) * (0.06 + 0.04 * uWind + 0.05 * uShiver) * sw;
     n = normalize(vec3(normal.x, 0.25, normal.z));
   }
   // ---- asleep or not yet woken there: moss pressed flat on the rock in a band; slung between arches: not there yet
@@ -369,10 +376,14 @@ void main() {
 }`;
 const HEAD_VS = /* glsl */`
 attribute float aJaw; attribute float aKind;
-uniform float uJaw, uFogD; uniform vec3 uHinge;
-varying vec2 vUv; varying vec3 vN, vL; varying float vKind, vHaze;
+attribute vec4 aTip;                  // (its normals again, all four numbers: at a tooth's tip the fourth is its length)
+uniform float uJaw, uFogD, uToothMax; uniform vec3 uHinge;
+varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
 void main() {
   vec3 p = position, nn = normal.xyz;
+  // a tooth's tip is drawn back into its gum while its mouth is shut, and out as its jaws part
+  p -= aTip.xyz * (aTip.w * uToothMax * (1.0 - smoothstep(0.03, 0.24, uJaw)));
+  vRest = p;
   float c = cos(uJaw), s = sin(uJaw);
   vec3 q = p - uHinge;
   vec3 pr = vec3(q.x, q.y * c - q.z * s, q.y * s + q.z * c) + uHinge;
@@ -384,21 +395,66 @@ void main() {
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);
   gl_Position = projectionMatrix * mv;
 }`;
+// ITS EYE is drawn here, not painted (a painted one was soft and ragged from as near as she comes): the picture is only
+// dark round its socket; on the eyeball, in the eyeball's own frame (the file's: its middle, along it toward its snout,
+// up across it, out of it; its outline's upper and lower edges; how it domes), a burning amber eye filling it within a
+// dark line: hot round a slit pupil, deeper toward its corners, a glint; shut it is a line along its middle, opening
+// with uEyeOpen (its waking, a blink). What hangs over the eyeball (its brow) is told from it by how far out it is.
 const HEAD_FS = /* glsl */`
 ${LIGHT}
-uniform sampler2D uMap; uniform vec3 uEyeL, uEyeR, uThroat, uHaze;
-uniform float uEyeOpen, uFlame, uCore, uTime;
-varying vec2 vUv; varying vec3 vN, vL; varying float vKind, vHaze;
+uniform sampler2D uMap; uniform vec3 uThroat, uHaze;
+uniform vec3 uEyeAt[2], uEyeAlong[2], uEyeUp[2], uEyeOut[2], uEyeTop[2], uEyeBottom[2]; uniform vec4 uEyeDome[2]; uniform vec2 uEyeSize[2];
+uniform float uEyeOpen, uEyeGlow, uFlame, uCore, uTime;
+varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
+// rgb: its colour there; a: how much of the eye is there; halo: its light on the dark round it
+vec4 eyeAt(vec3 q, int i, float open, out float halo) {
+  float X = dot(q, uEyeAlong[i]), Y = dot(q, uEyeUp[i]), D = dot(q, uEyeOut[i]), A = uEyeSize[i].x, tall = uEyeSize[i].y;
+  vec4 dm = uEyeDome[i];
+  float ball = 1.0 - smoothstep(0.045, 0.075, abs(D - (dm.x + dm.y * X + dm.z * X * X + dm.w * Y * Y)));   // (on the eyeball, not on what hangs over it)
+  float s = clamp(X / A, -1.0, 1.0), rt = sqrt(max(0.0, 1.0 - s * s));
+  float hi = rt * (uEyeTop[i].x + uEyeTop[i].y * s + uEyeTop[i].z * s * s), lo = -rt * (uEyeBottom[i].x + uEyeBottom[i].y * s + uEyeBottom[i].z * s * s);
+  float mid = 0.5 * (hi + lo), hh = max(0.0, 0.5 * (hi - lo) - 0.035) * open;                     // (0.035 m in from its lids: the dark line round it)
+  float y = Y - mid, aa = max(fwidth(Y), 1e-4) * 1.1;
+  float in_ = (1.0 - smoothstep(-aa, aa, abs(y) - hh)) * step(abs(X), A) * ball;
+  float m = abs(y) / max(hh, 1e-3), px = X - 0.10 * A;
+  float r = sqrt(0.45 * m * m + (px * px) / (A * A * 0.62));
+  vec3 c = mix(vec3(1.0, 0.95, 0.66), vec3(1.0, 0.80, 0.25), smoothstep(0.0, 0.30, r));
+  c = mix(c, vec3(1.0, 0.56, 0.11), smoothstep(0.26, 0.66, r));
+  c = mix(c, vec3(0.86, 0.29, 0.07), smoothstep(0.6, 1.0, r));
+  c = mix(c, vec3(0.32, 0.10, 0.02), smoothstep(1.0 - 0.05 / max(hh, 0.05), 1.0, m));       // a dark amber line just inside its edge
+  // its pupil: a slit, upright, pointed at both ends
+  float ph = 0.86 * hh, pw = 0.19 * tall * sqrt(max(0.0, 1.0 - (y * y) / max(ph * ph, 1e-5)));
+  float ax = max(fwidth(X), 1e-4) * 1.1;
+  c = mix(c, vec3(0.13, 0.04, 0.01), (1.0 - smoothstep(pw - ax, pw + ax, abs(px))) * step(abs(y), ph));
+  // a glint, up and back from its pupil
+  vec2 g = vec2(px + 0.62 * tall, y - 0.36 * hh);
+  c = mix(c, vec3(1.0, 0.99, 0.9), (1.0 - smoothstep(0.09 * tall, 0.17 * tall, length(g))) * 0.85 * smoothstep(0.5, 0.9, open));
+  halo = exp(-max(0.0, abs(y) - hh) / tall * 3.2) * step(abs(X), A * 1.1) * step(abs(Y), tall * 1.6) * open * ball;
+  return vec4(c, in_);
+}
 void main() {
   vec4 t = texture2D(uMap, vUv);
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
-  float inside = step(0.5, vKind) * (1.0 - step(1.5, vKind));
-  vec3 col = litBy(n, t.rgb, inside);
-  float eye = max(1.0 - smoothstep(0.55, 0.9, distance(vL, uEyeL)), 1.0 - smoothstep(0.55, 0.9, distance(vL, uEyeR)));
+  float inside = step(0.5, vKind), flesh = inside * (1.0 - step(1.5, vKind)) + step(2.5, vKind);   // (in its mouth: its flesh and tongue, its teeth)
+  vec3 col = litBy(n, t.rgb, 0.0);
+  // in its mouth: lit warm from within more than by the hall (her sheet's mouth glows), its teeth brighter still
+  col = mix(col, t.rgb * (0.80 + 0.14 * n.y), inside * 0.62);
+  float core = uCore * exp(-distance(vL, uThroat) * 0.42);
+  col += vec3(1.0, 0.74, 0.32) * core * (flesh * 1.5 + (inside - flesh) * 0.8);
+  col = mix(col, vec3(1.0, 0.93, 0.62), clamp(core * flesh * 0.55, 0.0, 0.8));               // (white hot in its throat as it gathers)
+  // its eyes
+  int ei = vRest.x > 0.0 ? 0 : 1;
+  vec3 q = vRest - uEyeAt[ei];
+  if (inside < 0.5 && dot(q, q) < uEyeSize[ei].x * uEyeSize[ei].x * 1.7) {
+    float halo;
+    vec4 e = eyeAt(q, ei, clamp(uEyeOpen, 0.0, 1.0), halo);
+    col += vec3(1.0, 0.42, 0.08) * halo * 0.22 * uEyeGlow;
+    col = mix(col, e.rgb * (0.82 + 0.3 * uEyeGlow), e.a);
+  }
+  // its burning leaf tips (where the picture glows)
   float flick = 0.85 + 0.15 * sin(uTime * 9.0 + vL.x * 3.0 + vL.z * 2.0);
-  float g = (1.0 - t.a) * mix(uFlame * flick, uEyeOpen, eye);
+  float g = (1.0 - t.a) * uFlame * flick;
   col += t.rgb * g * 0.9 + vec3(1.0, 0.55, 0.15) * g * 0.25;
-  col += vec3(1.0, 0.68, 0.3) * uCore * inside * exp(-distance(vL, uThroat) * 0.5) * 1.5;
   gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
 }`;
 // its flames: camera-facing tongues of light at the tips of its big leaves, flickering
@@ -444,7 +500,8 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const n = meta.points, m = meta.triangles, o = meta.offsets;
   const hg = new THREE.BufferGeometry();
   hg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bin, o[0], n * 3), 3));
-  hg.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bin, o[1], n * 4), 4, true));
+  const nrm = new THREE.BufferAttribute(new Int8Array(bin, o[1], n * 4), 4, true);
+  hg.setAttribute('normal', nrm); hg.setAttribute('aTip', nrm);          // (the same numbers twice: a normal is read as three, a tooth's tip needs the fourth)
   hg.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(bin, o[2], n * 2), 2, true));
   hg.setAttribute('aJaw', new THREE.BufferAttribute(new Uint8Array(bin, o[3], n), 1, true));
   hg.setAttribute('aKind', new THREE.BufferAttribute(new Uint8Array(bin, o[4], n), 1, false));
@@ -453,9 +510,11 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const SUN = { value: sun.clone().normalize() };
   const haze = fog ? (fog.colour.isVector3 ? fog.colour.clone() : new THREE.Vector3(...fog.colour)) : new THREE.Vector3(0.6, 0.7, 0.75);
   const common = { uSun: SUN, uHaze: { value: haze }, uFogD: { value: fog ? fog.density : 0 }, uTime: natureUniforms.uTime, uWind: natureUniforms.uWind, uFlame: { value: 1 } };
-  const headU = { ...common, uMap: { value: map }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector3(...meta.hinge) },
-    uEyeL: { value: new THREE.Vector3(...meta.eyes[0]) }, uEyeR: { value: new THREE.Vector3(...meta.eyes[1]) }, uEyeOpen: { value: 0 },
-    uCore: { value: 0 }, uThroat: { value: new THREE.Vector3(...meta.throat) } };
+  const V3 = k => ({ value: meta.eyes.map(e => new THREE.Vector3(...e[k])) });
+  const headU = { ...common, uMap: { value: map }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector3(...meta.hinge) }, uToothMax: { value: meta.toothMax },
+    uEyeAt: V3('at'), uEyeAlong: V3('along'), uEyeUp: V3('up'), uEyeOut: V3('out'), uEyeTop: V3('top'), uEyeBottom: V3('bottom'),
+    uEyeDome: { value: meta.eyes.map(e => new THREE.Vector4(...e.dome)) }, uEyeSize: { value: meta.eyes.map(e => new THREE.Vector2(e.half, e.tall)) },
+    uEyeOpen: { value: 0 }, uEyeGlow: { value: 0 }, uCore: { value: 0 }, uThroat: { value: new THREE.Vector3(...meta.throat) } };
   const head = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: headU, vertexShader: HEAD_VS, fragmentShader: HEAD_FS }));
   head.matrixAutoUpdate = false; head.frustumCulled = false;
   // ---- its body
@@ -463,9 +522,10 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const frames = new Float32Array(FW * 3 * 4);
   const tex = new THREE.DataTexture(frames, FW, 3, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
-  const bodyU = { ...common, uFrames: { value: tex }, uLtot: { value: 1 }, uLS: { value: dims.LS }, uNeckL: { value: dims.LN0 }, uNeckRest: { value: dims.LN0 },
+  const bodyU = { ...common, uFrames: { value: tex }, uLtot: { value: 1 }, uLS: { value: dims.LS }, uNeckL: { value: dims.LN0 }, uNeckRest: { value: dims.LN0 }, uHeadL: { value: meta.head },
     uSlide: { value: 0 }, uHide: { value: 0 }, uLbody: { value: dims.L0 }, uT: { value: 0 }, uAsleep: { value: 1 }, uClock: { value: 0 }, uHood: { value: 0.35 },
-    uGap: { value: dims.GAP }, uPeel0: { value: COIL_WAKE.peel0 }, uPeel1: { value: COIL_WAKE.peel1 }, uMoss: { value: new THREE.Vector3(...COL.moss) } };
+    uGap: { value: dims.GAP }, uPeel0: { value: COIL_WAKE.peel0 }, uPeel1: { value: COIL_WAKE.peel1 }, uMoss: { value: new THREE.Vector3(...COL.moss) },
+    uShiver: { value: 0 }, uPulse: { value: 99 } };
   const body = new THREE.Mesh(built.geometry, new THREE.ShaderMaterial({ uniforms: bodyU, vertexShader: BODY_VS, fragmentShader: BODY_FS }));
   body.frustumCulled = false;
   // ---- its flames: the head's (from the file) and its tail fan's three
@@ -518,9 +578,16 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     if (arc < LS) return lerpFrame(R, clamp(arc, 0, LS) / LS * (R.n - 1), F0, R.touch);
     return lerpFrame(NK, clamp((arc - LS) / NK.L, 0, 1) * (NK.n - 1), F0, null);
   };
-  const pathArc = (x) => { const a = x + bodyU.uSlide.value - (x > dims.LS ? bodyU.uHide.value : 0); return a < dims.LS ? a : dims.LS + (a - dims.LS) * NK.L / bodyU.uNeckRest.value; };
+  const pathArc = (x) => {
+    const a = x + bodyU.uSlide.value - (x > dims.LS ? bodyU.uHide.value : 0);
+    if (a < dims.LS) return a;
+    const n = a - dims.LS, rest = bodyU.uNeckRest.value, part = rest - meta.head;
+    return n < part ? dims.LS + n * (NK.L - meta.head) / part : dims.LS + NK.L - (rest - n);
+  };
 
   const hm = new THREE.Matrix4(), vT = new THREE.Vector3(), vU = new THREE.Vector3(), vB = new THREE.Vector3(), vP = new THREE.Vector3(), vQ = new THREE.Vector3();
+  const BLINK = [0.07, 0.05, 0.13, 3.5, 4];          // s: its lids shut, held, open; then 3.5 to 7.5 s to the next
+  let blinkIn = BLINK[3], blinkT = 0;
   const finTips = [[0, 3.6], [-34, 3.0], [34, 3.0]];
   serpent.update = (dt, look) => {
     form.update(dt, look);
@@ -529,8 +596,9 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     const pour = asleep ? 0 : form.state === 'idle' ? 1 : smooth(W.pour0, W.pour1, t);
     bodyU.uHide.value = (1 - pour) * dims.LN0;
     bodyU.uSlide.value = form.slide;
-    bodyU.uNeckRest.value = dims.LN0 + Math.max(0, form.slide);
+    bodyU.uNeckRest.value = dims.LN0 + form.slide;                         // (slid out, more of it in its neck; drawn in, less)
     bodyU.uT.value = t; bodyU.uAsleep.value = asleep ? 1 : 0; bodyU.uClock.value = form.clock; bodyU.uHood.value = form.hood;
+    bodyU.uShiver.value = form.shiver || 0; bodyU.uPulse.value = Math.min(99, form.pulse ?? 99);
     writeFrames();
     // ---- her head: its snout where its body's snout is drawn, along the chord of its last 6.2 m, its top up
     const snoutArc = pathArc(dims.L0), backArc = pathArc(dims.L0 - meta.head);
@@ -542,8 +610,18 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     head.matrix.copy(hm); head.matrixWorldNeedsUpdate = true;
     head.visible = !asleep && pour > 0.02;
     // its jaw (the coil's spring: 1 is wide), a little more than the leaves' so the throat shows; its eyes; its throat
-    headU.uJaw.value = clamp(form.jaw - 0.07, 0, 1.15) * 0.66;
-    headU.uEyeOpen.value = form.eyeOpen ? Math.min(1.3, form.eyeOpen) : 0;
+    headU.uJaw.value = clamp(form.jaw - 0.07, 0, 1.15) * 0.66 + (form.shiver || 0) * 0.012 * Math.sin(form.clock * 37);
+    // its eyes: open as the coil says, and a blink now and then while it is still (not as it gathers its breath or breathes)
+    blinkIn -= dt;
+    if (blinkIn < 0 && !blinkT && !asleep && form.state === 'idle' && !form.busy) { blinkT = 1e-6; }
+    if (blinkIn < 0 && (form.busy || form.state !== 'idle')) blinkIn = 1 + Math.random() * 2;
+    let lid = 1;
+    if (blinkT) {
+      blinkT += dt;
+      lid = blinkT < BLINK[0] ? 1 - smooth(0, BLINK[0], blinkT) : blinkT < BLINK[0] + BLINK[1] ? 0 : smooth(BLINK[0] + BLINK[1], BLINK[0] + BLINK[1] + BLINK[2], blinkT);
+      if (blinkT > BLINK[0] + BLINK[1] + BLINK[2]) { blinkT = 0; blinkIn = BLINK[3] + Math.random() * BLINK[4]; }
+    }
+    headU.uEyeOpen.value = Math.min(1, form.eyeOpen || 0) * lid; headU.uEyeGlow.value = Math.min(1.3, form.eyeOpen || 0) * (0.35 + 0.65 * lid);
     headU.uCore.value = Math.max(form.coreShow * 0.6, form.charge * (0.85 + 0.15 * Math.sin(form.clock * 23)));
     const fl = asleep ? 0 : 0.55 + 0.45 * smooth(W.eyes, W.end, t) + 0.6 * form.charge;
     headU.uFlame.value = bodyU.uFlame.value = flames.material.uniforms.uFlame.value = fl;

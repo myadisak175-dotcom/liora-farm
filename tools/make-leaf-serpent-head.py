@@ -57,8 +57,10 @@ GAP, DOME, BOWL, LIP = 0.0012, 0.040, 0.016, 0.016
 HINGE = (0.297, 0.135)             # (y, z) of its jaw's hinge, across
 AXIS_Y, Z_SNOUT, Z_BACK = 0.30, 0.475, -0.12     # its head's axis (its neck runs on through it), its snout, the back of its skull
 HEAD_M = 6.2                       # metres from the back of its skull to its snout (leaf-swarm-coil.js: HEAD)
-EYE = dict(z=0.283, y=0.391, a=0.052, b=0.0245, tilt=-0.21, iz=0.288, iy=0.390, ir=0.0185)
-NOSTRIL = dict(z=0.426, y=0.3055, a=0.0135, b=0.0036, tilt=-0.38)
+EYE_SEED = (0.39, 0.28)            # (y, z) near the middle of an eyeball: its outermost point there is where the eyeball is grown from
+EYE_ROUND = 12                     # the sculpt's curvature under which a point is still the eyeball (its lids' creases are far over it)
+NOSTRIL = (0.303, 0.418, 0.034)    # (y, z, reach) of the pit sculpted in its snout, each side
+TOOTH_MAX = 1.0                    # m (the game's): a tooth's length is kept as a share of this (a normal's fourth number)
 TEX = 1024
 
 def mouth_y(z):
@@ -296,37 +298,99 @@ for sx in (1, -1):                                              # (each horn's t
     horn |= np.linalg.norm(VH - VH[t_], axis=1) < 0.045
 core = sdf > 0.06
 out_d = csg.dijkstra(G, indices=np.where(core)[0], min_only=True)            # how far out along a plate from the core
-log('fields: horns', horn.sum(), 'of', len(VH))
+# its eyeballs: the round between its lids. Grown from its outermost point there over the sculpt while it stays round:
+# the creases where its lids meet it stop it. Each one's own frame: its middle, the way out of it (n), along it toward
+# its snout (u), up across it (v); its outline in that frame (its half length; its upper and lower edges, each
+# sqrt(1 - s^2) (c0 + c1 s + c2 s^2) from its middle line, s -1 at its back corner .. 1 at its front); and how it domes
+# out of that frame (so the game can tell the eyeball from a brow that hangs over it)
+eyeball = np.zeros(len(VH), bool); EYES = []; eye_pts = []
+tri_mid = VH[FH].mean(1)
+for sx in (1, -1):
+    sel = np.where((np.abs(VH[:, 2] - EYE_SEED[1]) < 0.01) & (np.abs(VH[:, 1] - EYE_SEED[0]) < 0.008) & (VH[:, 0] * sx > 0.05))[0]
+    seed = sel[np.argmax(VH[sel, 0] * sx)]
+    ok = (H < EYE_ROUND) & (np.linalg.norm(VH - VH[seed], axis=1) < 0.12) & (VH[:, 0] * sx > 0.03)
+    m_ = ok[E[:, 0]] & ok[E[:, 1]]
+    A_ = sp.coo_matrix((np.ones(m_.sum() * 2), (np.r_[E[m_, 0], E[m_, 1]], np.r_[E[m_, 1], E[m_, 0]])), shape=(len(VH),) * 2).tocsr()
+    lab = csg.connected_components(A_, directed=False)[1]; comp = np.where(lab == lab[seed])[0]
+    assert 30 < len(comp) < 400, 'the eyeball was not found (%d points)' % len(comp)
+    eyeball[comp] = True
+    w_ = area[comp]; c_e = (VH[comp] * w_[:, None]).sum(0) / w_.sum(); n_e = (NH[comp] * w_[:, None]).sum(0); n_e /= np.linalg.norm(n_e)
+    Q = VH[comp] - c_e; Q = Q - np.outer(Q @ n_e, n_e)
+    u_e = np.linalg.eigh((Q * w_[:, None]).T @ Q)[1][:, -1]; u_e *= np.sign(u_e[2]); v_e = np.cross(n_e, u_e); v_e *= np.sign(v_e[1])
+    # points scattered over the sculpt's triangles there: those on the eyeball (a triangle across its edge: its nearer half)
+    near_tri = np.where(np.linalg.norm(tri_mid - c_e, axis=1) < 0.14)[0]
+    rb = np.random.default_rng(11).dirichlet((1, 1, 1), size=(len(near_tri), 60))
+    pts = np.einsum('tsk,tkc->tsc', rb, VH[FH[near_tri]]).reshape(-1, 3)
+    pts = pts[(np.einsum('tsk,tk->ts', rb, eyeball[FH[near_tri]].astype(float)) > 0.5).reshape(-1)]
+    eye_pts.append(pts)
+    q_ = pts - c_e; X_ = q_ @ u_e; e0 = (X_.min() + X_.max()) / 2; a_e = float((X_.max() - X_.min()) / 2); c_e = c_e + u_e * e0
+    q_ = pts - c_e; X_, Y_, D_ = q_ @ u_e, q_ @ v_e, q_ @ n_e
+    sb = np.linspace(-0.96, 0.96, 29); sm = (sb[:-1] + sb[1:]) / 2; top = np.zeros(len(sm)); bot = np.zeros(len(sm))
+    for i_ in range(len(sm)):
+        yy_ = Y_[(X_ / a_e >= sb[i_]) & (X_ / a_e < sb[i_ + 1])]; top[i_], bot[i_] = np.percentile(yy_, 98), np.percentile(yy_, 2)
+    Bm = np.stack([np.ones_like(sm), sm, sm * sm], 1); rt = np.sqrt(1 - sm * sm)
+    T_ = np.linalg.lstsq(Bm, top / rt, rcond=None)[0]; B_ = np.linalg.lstsq(Bm, -bot / rt, rcond=None)[0]
+    dome = np.linalg.lstsq(np.stack([np.ones_like(X_), X_, X_ * X_, Y_ * Y_], 1), D_, rcond=None)[0]
+    EYES.append(dict(at=c_e, n=n_e, u=u_e, v=v_e, a=a_e, top=T_, bot=B_, dome=dome, tall=float((top - bot).max() / 2)))
+eye_pts = np.concatenate(eye_pts)
+# its nostrils: the pits sculpted in its snout (where the sculpt is shut in, near where they are)
+nostril = np.zeros(len(VH))
+for sx in (1, -1):
+    sel = np.where((np.abs(VH[:, 1] - NOSTRIL[0]) < NOSTRIL[2]) & (np.abs(VH[:, 2] - NOSTRIL[1]) < NOSTRIL[2]) & (VH[:, 0] * sx > 0.0) & (ao < 0.6))[0]
+    c_n = VH[sel].mean(0)
+    nostril = np.maximum(nostril, smooth(0.62, 0.3, ao) * smooth(NOSTRIL[2], NOSTRIL[2] * 0.6, np.linalg.norm(VH - c_n, axis=1)))
+log('fields: horns', horn.sum(), 'of', len(VH), '; eyeballs', eyeball.sum(), 'points; half length and height', [(round(e_['a'], 4), round(e_['tall'], 4)) for e_ in EYES])
 
 # ---------------------------------------------------------------- 5. teeth and a tongue (their own little meshes)
-def cone(base, up, r, h, seg=7):
+# a tooth: a cone on its gum. Its tip's normal is the way it points and its length goes with it (tw): the game draws the
+# tip back into the gum while its mouth is shut (no tooth through a closed lip), and out as its jaws part
+def tooth(base, up, r, h, seg=8):
     up = up / np.linalg.norm(up); a = np.cross(up, [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(up, a)
-    pts = [base + (a * np.cos(t) + b * np.sin(t)) * r for t in np.linspace(0, 2 * np.pi, seg, endpoint=False)]
-    pts = np.array(pts + [base + up * h]); tri = [(i, (i + 1) % seg, seg) for i in range(seg)]
-    return pts, np.array(tri)
-extras = []                                                    # (points, triangles, kind 2 tooth / 3 tongue, jaw weight)
+    ring = [base + (a * np.cos(t) + b * np.sin(t)) * r for t in np.linspace(0, 2 * np.pi, seg, endpoint=False)]
+    pts = np.array(ring + [base + up * h]); tri = np.array([(i, (i + 1) % seg, seg) for i in range(seg)])
+    nrm = ml.vertex_normals(pts, tri); nrm[seg] = up
+    tw = np.zeros(seg + 1); tw[seg] = h
+    return pts, tri, nrm, tw
+extras = []                                                    # (points, triangles, kind 2 tooth / 3 tongue, jaw weight, normals or None, tooth length)
+ZT = np.linspace(0.198, 0.460, 12); stepz = ZT[1] - ZT[0]
 for side in (1, -1):
-    for k, z in enumerate(np.linspace(0.205, 0.455, 10)):
-        w = float(np.interp(z, zq, hw)); x = side * max(0.0, w - 0.011 - 0.02 * (z > 0.43))
-        y = float(mouth_y(z)); fang = k == 8
-        hgt = 0.026 if fang else 0.012 + 0.004 * np.sin(k * 1.7) ** 2; r = 0.0062 if fang else 0.0042
-        p, t = cone(np.array([x, y + GAP + 0.004, z]), np.array([side * -0.15, -1, 0.1]), r, hgt); extras.append((p, t, 2, 0.0))
-        if k % 2 == 0 or k == 9:
-            p, t = cone(np.array([x * 0.97, y - GAP - 0.004, z - 0.006]), np.array([side * -0.2, 1, 0.05]), r * 0.85, hgt * 0.8); extras.append((p, t, 2, 1.0))
-# the tongue: a flattened, rounded body on the floor of the mouth, its tip forked a little
-tu, tv = np.meshgrid(np.linspace(0, 1, 22), np.linspace(0, 2 * np.pi, 14), indexing='ij')
-L0, L1 = 0.19, 0.41
-tz = L0 + (L1 - L0) * tu; half = 0.028 * np.sin(np.pi * np.clip(tu * 0.92 + 0.08, 0, 1)) ** 0.6 + 0.002
-tx = half * np.cos(tv) * (1 + 0.25 * np.clip((tu - 0.85) / 0.15, 0, 1) * np.sign(np.cos(tv)))
-ty = np.array([[float(mouth_y(z)) for z in row] for row in tz]) - GAP - BOWL * 0.55 + 0.010 * np.sin(tv) * (1 - 0.6 * tu)
-tp = np.stack([tx, ty, tz], -1).reshape(-1, 3); ttri = []
-nu, nv = tu.shape
-for i in range(nu - 1):
-    for j in range(nv):
-        a, b, c_, d_ = i * nv + j, i * nv + (j + 1) % nv, (i + 1) * nv + (j + 1) % nv, (i + 1) * nv + j
-        ttri += [(a, b, c_), (a, c_, d_)]
-extras.append((tp, np.array(ttri), 3, 1.0))
-log('teeth and tongue:', len(extras) - 1, 'teeth')
+    # its upper teeth, pointing down and a little back, a long fang second from the front; its lower ones between them
+    for k, z in enumerate(ZT):
+        w = float(np.interp(z, zq, hw)); x = side * max(0.007, w - 0.0115); y = float(mouth_y(z)); fang = k == len(ZT) - 2
+        hgt = 0.035 if fang else 0.021 + 0.006 * (k % 2) + 0.003 * np.sin(k * 2.3); r = 0.0090 if fang else 0.0074
+        if k == len(ZT) - 1: hgt, r = 0.016, 0.0062
+        pts_, tri_, nrm_, tw_ = tooth(np.array([x, y + GAP + 0.004, z]), np.array([side * -0.12, -1, -0.2]), r, hgt)
+        extras.append((pts_, tri_, 2, 0.0, nrm_, tw_))
+    for k, z in enumerate(ZT[:-1] + stepz / 2):
+        w = float(np.interp(z, zq, hw)); x = side * max(0.007, w - 0.0135) * 0.985; y = float(mouth_y(z))
+        hgt = 0.017 + 0.005 * ((k + 1) % 2) + 0.002 * np.sin(k * 1.9); r = 0.0066
+        pts_, tri_, nrm_, tw_ = tooth(np.array([x, y - GAP - 0.004, z]), np.array([side * -0.15, 1, -0.15]), r, hgt)
+        extras.append((pts_, tri_, 2, 1.0, nrm_, tw_))
+n_teeth = len(extras)
+# its tongue: broad and flat at its root, narrowing, a groove down it, lying on the floor of its mouth with its end
+# lifted a little; then forked: two prongs
+def tube(zz, cx, cy, hwid, hthk, seg=12, groove=0.0):
+    rows = []
+    for z_, x_, y_, w_, t_ in zip(zz, cx, cy, hwid, hthk):
+        th = np.linspace(0, 2 * np.pi, seg, endpoint=False); ct, st = np.cos(th), np.sin(th)
+        py = y_ + t_ * st - groove * t_ * np.exp(-(ct / 0.32) ** 2) * (st > 0)
+        rows.append(np.stack([x_ + w_ * ct, py, np.full(seg, z_)], 1))
+    tri = []
+    for i in range(len(zz) - 1):
+        for j in range(seg):
+            a_, b_, c_, d_ = i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j
+            tri += [(a_, b_, c_), (a_, c_, d_)]
+    return np.concatenate(rows), np.array(tri)
+floor_y = lambda z: mouth_y(z) - GAP - BOWL * np.clip((z - Z_CORNER) / 0.025, 0, 1) ** 0.5
+TZ0, TZ1, TZ2 = 0.185, 0.385, 0.436
+tu = np.linspace(0, 1, 17); tz = TZ0 + (TZ1 - TZ0) * tu
+t_w = 0.030 * (1 - 0.55 * tu ** 1.6); t_t = 0.0075 * (1 - 0.5 * tu)
+t_y = floor_y(tz) + t_t * 0.9 + 0.004 * tu ** 2
+extras.append((*tube(tz, np.zeros_like(tz), t_y, t_w, t_t, 12, groove=0.55), 3, 1.0, None, None))
+for side in (1, -1):
+    pv = np.linspace(0, 1, 7); pz = TZ1 - 0.006 + (TZ2 - TZ1 + 0.006) * pv
+    extras.append((*tube(pz, side * (0.0062 + 0.012 * pv ** 1.2), t_y[-1] + 0.003 * pv, 0.0070 * (1 - pv) ** 0.8 + 0.0006, 0.0036 * (1 - pv) + 0.0005, 8), 3, 1.0, None, None))
+log('teeth and tongue:', n_teeth, 'teeth')
 
 # ---------------------------------------------------------------- 6. normals (split where it creases), the atlas
 def split_normals(V, F, crease_deg=50):
@@ -351,18 +415,20 @@ VV = V[src]
 log('normals: points', len(V), '->', len(VV))
 # the extras appended (their own normals, smooth)
 kinds = np.where(inmouth[np.arange(len(FF))], 1, 0)                 # per face: 0 skin, 1 inside its mouth
-allV, allN, allF, allK, jw_extra = [VV], [NN], [FF], [kinds], [np.full(len(VV), np.nan)]
+allV, allN, allF, allK, jw_extra, allT = [VV], [NN], [FF], [kinds], [np.full(len(VV), np.nan)], [np.zeros(len(VV))]
 base = len(VV)
-for p, t, kind, jw in extras:
-    nrm = ml.vertex_normals(p, t); allV.append(p); allN.append(nrm); allF.append(t + base); allK.append(np.full(len(t), kind)); jw_extra.append(np.full(len(p), jw)); base += len(p)
-VV = np.concatenate(allV); NN = np.concatenate(allN); FF = np.concatenate(allF); KF = np.concatenate(allK); JWx = np.concatenate(jw_extra)
+for p, t, kind, jw, nrm, tw in extras:
+    if nrm is None: nrm = ml.vertex_normals(p, t)
+    allV.append(p); allN.append(nrm); allF.append(t + base); allK.append(np.full(len(t), kind)); jw_extra.append(np.full(len(p), jw)); base += len(p)
+    allT.append(np.zeros(len(p)) if tw is None else tw)
+VV = np.concatenate(allV); NN = np.concatenate(allN); FF = np.concatenate(allF); KF = np.concatenate(allK); JWx = np.concatenate(jw_extra); TW = np.concatenate(allT)
 JW = np.where(np.isnan(JWx), jaw_weight(VV), JWx)
 atlas = xatlas.Atlas(); atlas.add_mesh(VV.astype(np.float32), FF.astype(np.uint32), NN.astype(np.float32))
 co = xatlas.ChartOptions(); co.max_iterations = 2
 po = xatlas.PackOptions(); po.resolution = TEX; po.padding = 3; po.bilinear = True; po.bruteForce = False
 atlas.generate(co, po)
 vmap, FA, UV = atlas[0]
-VA, NA, JA = VV[vmap], NN[vmap], JW[vmap]
+VA, NA, JA, TA = VV[vmap], NN[vmap], JW[vmap], TW[vmap]
 log('atlas:', len(VA), 'points', len(FA), 'triangles, utilisation', round(float(atlas.utilization), 3))
 
 # ============================================================================ 5. the picture
@@ -396,7 +462,10 @@ log('texels', cov.sum())
 tree = cKDTree(VH); dd, ii = tree.query(P, k=4); wgt = 1 / (dd + 1e-4); wgt /= wgt.sum(1, keepdims=True)
 fld = lambda a: (a[ii] * wgt).sum(1)
 f_sdf, f_ao, f_H, f_horn, f_out = fld(sdf), fld(ao), fld(H), fld(horn.astype(float)), fld(np.minimum(out_d, 0.3))
+f_nos = fld(nostril)
 x, y, z = P[:, 0], P[:, 1], P[:, 2]
+# how near each texel is to an eyeball (the points scattered over the sculpt's): its socket is shaded by it
+eye_d = cKDTree(eye_pts).query(P, distance_upper_bound=0.05)[0]
 rng = np.random.default_rng(5)
 def noise3(P, freq, n=6, seed=0):
     r = np.random.default_rng(seed); acc = np.zeros(len(P))
@@ -455,38 +524,34 @@ fl = np.where((flame_t > 0.6)[:, None], mix(hexc('#ffd54a'), hexc('#ff8a2a'), sm
 col = mix(col, fl, smooth(0.0, 0.25, flame_t))
 glow = np.maximum(glow, smooth(0.25, 1.0, flame_t) ** 1.3)
 
-# eyes: amber almonds, a slit pupil (seen from the side)
-side = np.sign(x)
-sx = (np.abs(x) > 0.05) & (Nn[:, 0] * side > 0.2) & (kind == 0)
-def local(cz, cy, tilt):
-    dz, dy = z - cz, y - cy; c, s = np.cos(tilt), np.sin(tilt); return dz * c - dy * s, dz * s + dy * c
-eu, ev = local(EYE['z'], EYE['y'], EYE['tilt'])
-alm = (np.abs(ev) < EYE['b'] * np.clip(1 - (eu / EYE['a']) ** 2, 0, 1) ** 0.75) & sx
-rim = (np.abs(ev) < (EYE['b'] + 0.004) * np.clip(1 - (eu / (EYE['a'] + 0.006)) ** 2, 0, 1) ** 0.75) & sx & ~alm
-ri = np.hypot(z - EYE['iz'], (y - EYE['iy']) * 0.9)
-eyec = mix(hexc('#ffe48a'), hexc('#ff9a26'), smooth(0.004, EYE['ir'], ri))
-eyec = mix(eyec, hexc('#c94a17'), smooth(EYE['ir'] * 0.9, EYE['ir'] * 1.5, ri))
-pup = (np.abs(z - EYE['iz']) < 0.0034 * np.clip(1 - ((y - EYE['iy']) / 0.021) ** 2, 0, 1) ** 0.5) & alm
-eyec[pup] = hexc('#2a1006')
-col[alm] = eyec[alm]; col[rim] = hexc('#1f2f15')
-glow[alm & ~pup] = 1.0
-# nostrils
-nu, nv = local(NOSTRIL['z'], NOSTRIL['y'], NOSTRIL['tilt'])
-nos = ((nu / NOSTRIL['a']) ** 2 + (nv / NOSTRIL['b']) ** 2 < 1) & (np.abs(x) > 0.02) & (kind == 0)
-col[nos] = hexc('#1b2412')
+# eyes: the eyeball and the folds of its lids round it dark (its socket: the dark fading out over a finger's width, so
+# no edge of it is ragged). Its burning eye is not painted: the game draws it on the eyeball (leaf-serpent-model.js: an
+# amber almond with a slit pupil, in the eyeball's own frame from the .json, sharp however near she comes)
+col = mix(col, hexc('#10150a'), smooth(0.0085, 0.0015, eye_d) * (kind == 0))
+# nostrils: the pits sculpted in its snout, dark
+col = mix(col, hexc('#1c190c'), np.clip(f_nos * 1.15, 0, 1) * (kind == 0))
 
-# inside the mouth: dark red, ridged above, darker toward the throat; teeth; tongue
+# inside the mouth, after her sheet: warm orange, lighter on its gums along its lips, deeper and darker toward its throat
+# (the game lights its throat as it gathers its breath); soft ridges across its palate; ivory teeth, yellower at their
+# gums; a coral tongue with a groove down it
 im = kind == 1
-back = smooth(Z_CORNER + 0.09, Z_CORNER + 0.005, z)
+deep = smooth(0.36, 0.175, z)                                   # 0 behind its front teeth .. 1 at its throat
 pal = im & (y > my)
-rid = 0.5 + 0.5 * np.sin(z * 2 * np.pi / 0.017)
-mc = np.where(pal[:, None], mix(hexc('#7d2a30'), hexc('#a8464c'), rid * smooth(0.2, 0.3, z)), mix(hexc('#a8434c'), hexc('#c45d62'), 0.5 + 0.3 * nz1))
-mc = mix(mc, hexc('#2a0b0f'), back ** 1.2)
+wz = np.interp(z, zq, hw, right=0.0); gum = smooth(wz - LIP - 0.010, wz - LIP + 0.002, np.abs(x))
+mc = mix(mix(hexc('#f39a3e'), hexc('#cf5a22'), deep ** 0.8), hexc('#5d1c10'), smooth(0.55, 1.0, deep) * 0.8)
+mf = mix(mix(hexc('#ea8434'), hexc('#bd4a1e'), deep ** 0.8), hexc('#521709'), smooth(0.55, 1.0, deep) * 0.8)
+mc = np.where(pal[:, None], mc, mf)
+rid = 0.5 + 0.5 * np.cos(z * 2 * np.pi / 0.034)
+mc = mc * (0.95 + 0.07 * rid * pal + 0.025 * nz1)[:, None] * (1 - 0.10 * np.exp(-(x / 0.007) ** 2) * pal)[:, None]
+mc = mix(mc, hexc('#f7b27a'), gum * 0.75 * (1 - 0.6 * smooth(0.55, 1.0, deep)))
 col[im] = mc[im]
-col[kind == 2] = mix(hexc('#efe4c6'), hexc('#fbf5e4'), 0.5 + 0.4 * nz2)[kind == 2]
+tooth_t = np.clip(np.abs(y - my) / 0.026, 0, 1)
+col[kind == 2] = mix(hexc('#e2c48c'), hexc('#fffaee'), smooth(0.05, 0.55, tooth_t))[kind == 2]
 tg = kind == 3
-col[tg] = mix(hexc('#c4546a'), hexc('#e98496'), smooth(-0.6, 1.0, Nn[:, 1]))[tg]
-col[tg & (np.abs(x) < 0.0025)] = hexc('#9e3a4c')
+tc = mix(hexc('#c9442f'), hexc('#f0825c'), smooth(-0.5, 1.0, Nn[:, 1]))
+tc = mix(tc, hexc('#a8321f'), 0.55 * np.exp(-(x / 0.0055) ** 2) * (z < TZ1 - 0.01) * (Nn[:, 1] > 0.2))
+tc = mix(tc, hexc('#7a2314'), smooth(0.24, 0.185, z) * 0.6)
+col[tg] = tc[tg]
 
 # ---------------------------------------------------------------- the picture: padded out past every island's edge
 img = np.zeros((R, R, 4), np.float32); img[..., 3] = 1
@@ -512,6 +577,7 @@ def g(p): p = np.asarray(p, float); return np.stack([p[..., 0], p[..., 1] - AXIS
 P = g(VA).astype(np.float32)
 Nq = np.clip(np.round(NA * 127), -127, 127).astype(np.int8)
 Nq4 = np.zeros((len(NA), 4), np.int8); Nq4[:, :3] = Nq
+Nq4[:, 3] = np.clip(np.round(TA * S / TOOTH_MAX * 127), 0, 127)       # (a tooth's tip: its length, a share of TOOTH_MAX; its normal the way it points)
 UVq = np.clip(np.round(UV * 65535), 0, 65535).astype(np.uint16)
 J8 = np.clip(np.round(JA * 255), 0, 255).astype(np.uint8)
 kindv = np.zeros(len(VA), np.uint8)
@@ -529,11 +595,10 @@ offs.append(len(b)); b += I16.tobytes()
 open(os.path.join(OUT, 'leaf-serpent-head.bin'), 'wb').write(b)
 
 # where things are, for the game (game metres, the head's own frame)
-def outer_x(yv, zv):
-    sel = (np.abs(VH[:, 1] - yv) < 0.008) & (np.abs(VH[:, 2] - zv) < 0.008)
-    return float(np.abs(VH[sel, 0]).max())
-ex = outer_x(EYE['y'], EYE['iz'])
-eyes = [g([s * ex, EYE['iy'], EYE['iz']]).round(4).tolist() for s in (1, -1)]
+# (its eyes' frames: lengths in metres; an edge's numbers c0 + c1 s + c2 s^2 are metres; its dome: d0 + d1 X + d2 X^2 + d3 Y^2, X Y in metres)
+eyes = [{'at': g(e_['at']).round(4).tolist(), 'out': e_['n'].round(4).tolist(), 'along': e_['u'].round(4).tolist(), 'up': e_['v'].round(4).tolist(),
+         'half': round(e_['a'] * S, 4), 'tall': round(e_['tall'] * S, 4), 'top': (e_['top'] * S).round(4).tolist(), 'bottom': (e_['bot'] * S).round(4).tolist(),
+         'dome': [round(float(e_['dome'][0] * S), 4), round(float(e_['dome'][1]), 4), round(float(e_['dome'][2] / S), 4), round(float(e_['dome'][3] / S), 4)]} for e_ in EYES]
 hinge = g([0, HINGE[0], HINGE[1]]).round(4).tolist()
 throat = g([0, float(mouth_y(0.19)), 0.19]).round(4).tolist()
 # flame tips: the plates' furthest points in the flame zones (one per plate: greedy, 0.07 apart)
@@ -564,9 +629,12 @@ lo, hi = P.min(0), P.max(0)
 meta = {
     'about': 'the leaf serpent\'s head (tools/make-leaf-serpent-head.py): game metres, its snout at 0, along -z to the back of its skull at -%.1f, up +y; '
              'positions float32 xyz, normals int8 xyzw, uv uint16 (0..65535), jaw uint8 (0..255: how much a point turns with the jaw), '
-             'kind uint8 (0 skin, 1 inside its mouth, 2 tooth, 3 tongue), then uint16 triangles' % HEAD_M,
+             'kind uint8 (0 skin, 1 inside its mouth, 2 tooth, 3 tongue), then uint16 triangles. A normal\'s fourth number: at a tooth\'s tip, '
+             'its length as a share of toothMax (its normal the way it points). eyes: each eyeball\'s frame (its middle, the way out of it, along it '
+             'toward its snout, up across it), its half length, its upper and lower edges from its middle line (sqrt(1 - s^2) (c0 + c1 s + c2 s^2), s -1..1 along it) '
+             'and how it domes out (d0 + d1 X + d2 X^2 + d3 Y^2): the picture is only dark there, the game draws the eye' % HEAD_M,
     'points': int(len(VA)), 'triangles': int(len(FA)), 'offsets': offs, 'bytes': len(b),
-    'scale': round(S, 5), 'head': HEAD_M, 'hinge': hinge, 'eyes': eyes, 'eyeSize': round(EYE['a'] * S, 3), 'throat': throat,
+    'scale': round(S, 5), 'head': HEAD_M, 'hinge': hinge, 'eyes': eyes, 'toothMax': TOOTH_MAX, 'throat': throat,
     'flames': flames, 'bounds': [lo.round(3).tolist(), hi.round(3).tolist()],
     'mouthCorner': round((Z_CORNER - Z_SNOUT) * S, 3),
 }

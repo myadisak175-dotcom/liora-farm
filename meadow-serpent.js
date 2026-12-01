@@ -103,7 +103,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   let swarm;
   if (look === 'model') {
     // (the same coil, drawn as one body: her head's model, its body made in code)
-    const coil = createCoil(1, 7, { heightAt: floor0, perch: MEADOW_PERCH });
+    const coil = createCoil(1, 7, { heightAt: floor0, perch: MEADOW_PERCH, solid: true });      // (one body: its neck smooth, nothing shaking it)
     const model = await createSerpentModel({ form: coil, fog });
     swarm = { object: model.object, form: coil, model, update: (dt, eyes) => model.update(dt, eyes), setSun: (v) => model.setSun(v),
       set onEvent(f) { model.onEvent = f; }, get onEvent() { return model.onEvent; } };
