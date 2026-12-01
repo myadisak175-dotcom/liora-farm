@@ -22,8 +22,12 @@
    within a dark line, a slit pupil, a glint, sharp from however near; opening with the coil's eyeOpen, and a blink now
    and then (BLINK) while it is still. ITS BODY, made here after her sheet's pieces: a tube with cream plates under its
    belly (the sculpt's own under its jaw), its back and sides covered in leaf plates as her head's are (creased down the
-   middle, thick, pointed, lying back toward its tail, in rows that interlock), white flowers among them, vines hanging
-   where its coils pass under the rock, and its tail a fan of leaves. Every point of it knows how far along it is from
+   middle, thick, pointed, lying back toward its tail, in rows that interlock, on to its tail's tip), white flowers among
+   them, vines hanging where its coils pass under the rock, and its tail ending in a tuft of long leaves swept back as her
+   sheet's tail (TUFT; the user, of its tail as it first was, a bare pale stub and a flat yellow fan: "เก็บ texture ตรงหาง
+   อีกนิดค่ะ ยังดูไม่สวย"). Every triangle of it is wound to face out (its material draws front faces only): as first made
+   they faced in, so its tube was seen from inside (its far wall, its cream belly, through the near one: the pale stub)
+   and its flowers were never drawn. Every point of it knows how far along it is from
    its tail (aX) and where it lies round it (its position, in the frame there: along, out, across): the vertex shader
    lays it on the coil's middle line, read from a picture of frames (FRAMES) written each frame.
    ASLEEP its coils are moss: pressed flat on the rock in a band, dark; WAKING they swell out of it from the low arch back
@@ -33,7 +37,7 @@
    POUR.grow metres behind it (the user, of its head slid out of the end of its body as it first was: "ไม่เป็นเนื้อ
    เดียวกับลำตัว ไม่สมูทเลย"; she chose "ไหลแบบงูใบไม้"). AS IT MOVES (the coil laid `solid`: leaf-swarm-coil.js) its scales rattle as it strains (form.shiver),
    a squeeze runs back along its coils as it roars, charges or breathes (form.pulse), its vines shiver. Its flames
-   (เปลวพลัง) burn at the tips of the big leaves behind its head and of its tail's fan.
+   (เปลวพลัง) burn at the tips of the big leaves behind its head and of its tail's three longest leaves.
    ========================================================================== */
 import * as THREE from 'three';
 import { COIL_WAKE } from './leaf-swarm-coil.js';
@@ -53,8 +57,9 @@ const COL = {
   petal: hex('#f7f3e6'), petalTip: hex('#fff9ec'), petalBase: hex('#e8dcc0'), heart: hex('#f2b33a'), heart2: hex('#e07a22'),
   vine: hex('#3a5626'), vineLeaf: hex('#6b9638'), moss: hex('#41602c'),
 };
-// its kinds of part (aPart.x)
+// its kinds of part (aPart.x); FIN: the long leaves of its tail's tuft (buildBody: TUFT)
 const K = { TUBE: 0, PLATE: 1, PETAL: 2, HEART: 3, VINE: 4, VLEAF: 5, FIN: 6 };
+const TUFT_FLAMES = 3;                           // its tail's longest leaves with a flame licking off their tips
 // waking, its neck pours down out of the rock as the coil's own pour (leaf-swarm-coil.js: POUR_END, POURED; shot 3 of its
 // coming out follows that front, meadow-serpent.js): the front goes from where its neck leaves the rock to `end` m past
 // its snout (all of it there) over COIL_WAKE.pour0 .. pour1; each part grown to its whole girth over the `grow` m behind it
@@ -95,41 +100,46 @@ function buildBody(dims, seed) {
       const th = (j / SEG) * TAU, cu = Math.cos(th), sb = Math.sin(th);
       const flat = 1 - 0.13 * smooth(-0.35, -1, cu);
       const dU = cu * r * flat + lift, dB = sb * r * (1 + 0.06 * smooth(-0.2, -0.9, cu));
-      // colour round it: its back dark moss green, its sides greener, its belly cream
-      const belly = smooth(-0.2, -0.6, cu);
+      // colour round it: its back dark moss green, its sides greener, its belly cream (narrowing to a line on to its tail's
+      // tip, as under her sheet's tail: the leaves close round it there)
+      const tailK = smooth(3.4, 0.6, x), belly = smooth(-0.2 - 0.75 * tailK, -0.6 - 0.4 * tailK, cu);
       const g = [mixn(COL.back[0], COL.side[0], smooth(0.9, 0.1, cu)), mixn(COL.back[1], COL.side[1], smooth(0.9, 0.1, cu)), mixn(COL.back[2], COL.side[2], smooth(0.9, 0.1, cu))];
       const col = [mixn(g[0], COL.belly[0], belly), mixn(g[1], COL.belly[1], belly), mixn(g[2], COL.belly[2], belly)];
       add(x, 0, dU, dB, 0, cu, sb, col, [K.TUBE, belly, j / SEG, 0]);
     }
   }
+  // EVERY TRIANGLE IS WOUND TO FACE OUT (counter-clockwise seen from outside): its material draws front faces only. In
+  // the frame (along, out, across) = (T, U, B), B = T x U: round it from its back (+U) toward +B is a turn about +T.
   for (let i = 0; i < rings - 1; i++) for (let j = 0; j < SEG; j++) {
     const a = ring0 + i * (SEG + 1) + j, b = a + 1, c = a + SEG + 1, d = c + 1;
-    idx.push(a, c, b, b, c, d);
+    idx.push(a, b, c, b, d, c);
   }
   // the tail's tip closed, and the end inside her head
   for (const [i, sgn] of [[0, -1], [rings - 1, 1]]) {
     const x = Math.min(xEnd, i * 0.3), r = bodyRadius(x, L, LN0, R), centre = add(x + sgn * Math.min(0.35, r * 0.6), 0, bodyLift(x, L), 0, sgn, 0, 0, i ? COL.back : COL.side, [K.TUBE, 0, 0, 0]);
-    for (let j = 0; j < SEG; j++) { const a = ring0 + i * (SEG + 1) + j; sgn < 0 ? idx.push(centre, a, a + 1) : idx.push(centre, a + 1, a); }
+    for (let j = 0; j < SEG; j++) { const a = ring0 + i * (SEG + 1) + j; sgn < 0 ? idx.push(centre, a + 1, a) : idx.push(centre, a, a + 1); }
   }
   // ---- a leaf plate: base on the body at (x, th) (th from its back round toward +B), lying back toward its tail, `len`
-  // long, `wid` wide; creased down its middle, thick at its base, its tip lifted a little; rows across it -1, 0, 1
-  function plate(x, th, len, wid, kind = K.PLATE, liftDeg = 13, tone = 0.5, glowTip = 0) {
+  // long, `wid` wide; creased down its middle, thick at its base, its tip lifted a little; rows across it -1, 0, 1.
+  // `thin` makes it thinner as the tail is (its crease, its thickness, how far it stands off the body); `dice` its own
+  // throw of the dice (the rows on to the tail's tip have their own, so the rest lie as they did)
+  function plate(x, th, len, wid, kind = K.PLATE, liftDeg = 13, tone = 0.5, glowTip = 0, { thin = 1, dice = rnd } = {}) {
     const r = bodyRadius(x, L, LN0, R), ST = 6, base = X.length;
     const lift = bodyLift(x, L);
     const halfAng = (wid / 2) / Math.max(0.3, r);
-    const tanL = Math.tan(liftDeg * Math.PI / 180), seed = rnd();
+    const tanL = Math.tan(liftDeg * Math.PI / 180), seed = dice();
     const top = [], bot = [];
     for (let s = 0; s < ST; s++) {
       const u = s / (ST - 1);
       const w = Math.pow(Math.sin(Math.PI * (0.14 + 0.86 * u)), 0.75) * (1 - 0.15 * u) * (u > 0.97 ? 0.05 : 1);
       const along = -u * len, xr = x + along;                      // (its tip toward its tail)
-      const h = u * len * tanL * (1 - 0.35 * u) + 0.06;            // (its lift off the body)
-      const thick = 0.16 * (1 - u) + 0.04;
+      const h = u * len * tanL * (1 - 0.35 * u) + 0.06 * thin;     // (its lift off the body)
+      const thick = (0.16 * (1 - u) + 0.04) * thin;
       const rowT = [], rowB = [];
       for (const v of [-1, 0, 1]) {
         const a = th + v * halfAng * w, cu = Math.cos(a), sb = Math.sin(a);
-        const crease = (1 - v * v) * 0.09 * (1 - u * 0.7);
-        const rTop = r + h + crease + 0.02, rBot = r + h - thick + 0.02;
+        const crease = (1 - v * v) * 0.09 * (1 - u * 0.7) * thin;
+        const rTop = r + h + crease + 0.02 * thin, rBot = r + h - thick + 0.02 * thin;
         const toneU = clamp(tone + 0.42 * u - 0.12 * (1 - u) + (v === 0 ? -0.06 : 0.02), 0, 1);
         let col = leafTone(toneU);
         if (glowTip > 0 && u > 0.45) { const g = smooth(0.45, 1, u); col = [mixn(col[0], 1.0, g * 0.9), mixn(col[1], 0.78, g * 0.85), mixn(col[2], 0.28, g * 0.8)]; }
@@ -141,15 +151,15 @@ function buildBody(dims, seed) {
     }
     for (let s = 0; s < ST - 1; s++) for (let k = 0; k < 2; k++) {
       const a = top[s][k], b = top[s][k + 1], c = top[s + 1][k], d = top[s + 1][k + 1];
-      idx.push(a, b, c, b, d, c);
+      idx.push(a, c, b, b, c, d);                                // (its top: out)
       const e = bot[s][k], f = bot[s][k + 1], g = bot[s + 1][k], h = bot[s + 1][k + 1];
-      idx.push(e, g, f, f, g, h);
+      idx.push(e, f, g, f, h, g);                                // (its underside: in, toward the body)
     }
     for (let s = 0; s < ST - 1; s++) {                           // its edges, left and right
-      idx.push(top[s][0], top[s + 1][0], bot[s][0], bot[s][0], top[s + 1][0], bot[s + 1][0]);
-      idx.push(top[s][2], bot[s][2], top[s + 1][2], bot[s][2], bot[s + 1][2], top[s + 1][2]);
+      idx.push(top[s][0], bot[s][0], top[s + 1][0], bot[s][0], bot[s + 1][0], top[s + 1][0]);
+      idx.push(top[s][2], top[s + 1][2], bot[s][2], bot[s][2], top[s + 1][2], bot[s + 1][2]);
     }
-    idx.push(top[0][0], bot[0][0], top[0][1], bot[0][0], bot[0][1], top[0][1], top[0][1], bot[0][1], top[0][2], bot[0][1], bot[0][2], top[0][2]);
+    idx.push(top[0][0], top[0][1], bot[0][0], bot[0][0], top[0][1], bot[0][1], top[0][1], top[0][2], bot[0][1], bot[0][1], top[0][2], bot[0][2]);
     return base;
   }
   function leafTone(v) {
@@ -172,30 +182,74 @@ function buildBody(dims, seed) {
     x += 1.05 * Math.pow(r / R, 0.7) * (0.92 + 0.16 * rnd());
     row++;
   }
-  // ---- its tail: a fan of leaves off its tip, their tips burning (เปลวพลัง): laid in the frame 0.6 m from its tip
-  // (aX 0.6), pointing back past it (-T) and turned out across (B) by their angle
-  const FIN = [[0, 3.6, 1.7], [-34, 3.0, 1.45], [34, 3.0, 1.45], [-62, 2.1, 1.0], [62, 2.1, 1.0]];
-  for (const [deg, len, wid] of FIN) {
-    const a = deg * Math.PI / 180, ST = 6, top = [], bot = [], seed = rnd() + 10;
+  // ---- on to its tail's tip: rows of plates as those above, smaller and thinner as its tail narrows (as first made the
+  // last 2.8 m were bare). Their own dice, so every plate, flower and vine from 3.2 m on lies as it did
+  const dt = mulberry32(seed * 977 + 3);
+  for (let tx = 3.2, tr = 1; ; tr++) {
+    tx -= 1.05 * Math.pow(bodyRadius(tx, L, LN0, R) / R, 0.7) * (0.92 + 0.16 * dt());
+    if (tx < 0.3) break;
+    const r = bodyRadius(tx, L, LN0, R), k = Math.pow(r / R, 0.8), thin = clamp(k / 0.37, 0.55, 1);
+    const offs = tr % 2 ? [-81, -27, 27, 81] : [-108, -54, 0, 54, 108];
+    for (const deg of offs) {
+      const th = (deg + (dt() - 0.5) * 10) * Math.PI / 180;
+      const len = 2.45 * k * (0.85 + 0.3 * dt()), wid = 1.5 * k * (0.85 + 0.26 * dt());
+      plate(tx + len * 0.55, th, len, wid, K.PLATE, 9 + 8 * dt(), 0.32 + 0.26 * dt() + (Math.abs(deg) > 70 ? -0.06 : 0.04), 0, { thin, dice: dt });
+    }
+  }
+  // ---- its tail's end: a tuft of long leaves swept back off its tip, as her sheet's tail (หาง (Tail)): the longest on its
+  // back, rising off it and curling up toward its tip, the others round it shorter, lying over one another; their tips
+  // burning (เปลวพลัง). (As first made: a flat fan of five, gold from their middles, off a bare stub.) Laid in the frame
+  // 0.6 m from its tip (aX 0.6): each springs from its skin `x0` m from its tip, `th` degrees round from its back (toward
+  // +B), and is swept back past its tip, rising `rise` degrees off its line and `curl` more by its own tip, turned `twist`
+  // degrees about its length; `tone` its green (the game's leaf tones, as the plates'). The first three burn (TUFT_FLAMES)
+  for (let i = 0; i < 5; i++) rnd();                      // (the five throws its first fan took: its flowers and vines lie where they did)
+  const TUFT = [
+    //  th,   x0,  len,  wid, rise, curl, twist, tone
+    [   0, 0.95,  3.7, 1.36,   20,   30,     0, 0.50],
+    [ -34, 0.75,  3.1, 1.16,   14,   22,    -8, 0.46],
+    [  34, 0.75,  3.1, 1.16,   14,   22,     8, 0.46],
+    [ -78, 0.55,  2.4, 0.94,    8,   15,   -12, 0.42],
+    [  78, 0.55,  2.4, 0.94,    8,   15,    12, 0.42],
+    [-132, 0.40,  1.7, 0.74,    4,    9,   -14, 0.38],
+    [ 132, 0.40,  1.7, 0.74,    4,    9,    14, 0.38],
+  ];
+  const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const tuftTips = [], td = mulberry32(seed * 613 + 11);
+  for (const [thDeg, x0, len, wid, rise, curl, twist, tone] of TUFT) {
+    const th = thDeg * Math.PI / 180, ST = 9, top = [], bot = [], bseed = td();
+    const n = [0, Math.cos(th), Math.sin(th)], e = [0, -Math.sin(th), Math.cos(th)];     // (out from the tail there; round it)
+    const dirAt = (u) => { const el = (rise + curl * u * u) * Math.PI / 180; return [-Math.cos(el), n[1] * Math.sin(el), n[2] * Math.sin(el)]; };
+    const r0 = bodyRadius(x0, L, LN0, R) + 0.04, ds = len / (ST - 1);
+    let at = [x0 - 0.6, n[1] * r0, n[2] * r0];                                        // (its root, in the frame 0.6 m from the tip)
     for (let s = 0; s < ST; s++) {
-      const u = s / (ST - 1), w = Math.pow(Math.sin(Math.PI * (0.14 + 0.86 * u)), 0.75) * (u > 0.97 ? 0.05 : 1) * wid / 2;
-      const along = 0.3 - u * len * Math.cos(a), across = u * len * Math.sin(a), up = 0.3 + u * len * 0.2 * (1 - u);
-      const rt = [], rb = [];
+      const u = s / (ST - 1), d = dirAt(u);
+      const tw = twist * u * Math.PI / 180, de = cross3(d, e);                         // (across it: round the tail, turned about its length)
+      const ac = [e[0] * Math.cos(tw) + de[0] * Math.sin(tw), e[1] * Math.cos(tw) + de[1] * Math.sin(tw), e[2] * Math.cos(tw) + de[2] * Math.sin(tw)];
+      const nn = cross3(d, ac);                                                        // (its top's face, out: d and ac are square and whole)
+      const w = Math.pow(Math.sin(Math.PI * (0.08 + 0.92 * u)), 0.6) * (1 - 0.15 * u) * (u > 0.99 ? 0.04 : 1) * wid / 2;
+      const crease = 0.09 * (1 - 0.6 * u) * wid, thick = 0.09 * (1 - u) + 0.03;
+      const gl = smooth(0.6, 1, u), rt = [], rb = [];
       for (const v of [-1, 0, 1]) {
-        const eT = Math.sin(a) * v * w, eB = Math.cos(a) * v * w;           // (across the leaf, in the fan)
-        const crease = (1 - v * v) * 0.08 * (1 - 0.6 * u), thick = 0.12 * (1 - u) + 0.04;
-        let col = leafTone(clamp(0.45 + 0.4 * u + (v === 0 ? -0.06 : 0), 0, 1));
-        const gl = smooth(0.4, 1, u); col = [mixn(col[0], 1.0, gl * 0.92), mixn(col[1], 0.74, gl * 0.85), mixn(col[2], 0.25, gl * 0.85)];
-        rt.push(add(0.6, along + eT, up + crease, across + eB, 0, 1, 0, col, [K.FIN, u, v, seed]));
-        rb.push(add(0.6, along + eT, up - thick, across + eB, 0, -1, 0, leafTone(0.3), [K.FIN, u, v, seed]));
+        const c = (1 - v * v) * crease, q = [at[0] + ac[0] * v * w, at[1] + ac[1] * v * w, at[2] + ac[2] * v * w];
+        let col = leafTone(clamp(tone + 0.34 * u + (v === 0 ? -0.07 : 0.02), 0, 1));
+        col = [mixn(col[0], 1.0, gl * 0.85), mixn(col[1], 0.78, gl * 0.8), mixn(col[2], 0.3, gl * 0.8)];     // (gold toward its tip)
+        rt.push(add(0.6, q[0] + nn[0] * c, q[1] + nn[1] * c, q[2] + nn[2] * c, nn[0], nn[1], nn[2], col, [K.FIN, u, v, bseed]));
+        rb.push(add(0.6, q[0] - nn[0] * thick, q[1] - nn[1] * thick, q[2] - nn[2] * thick, -nn[0], -nn[1], -nn[2], leafTone(clamp(tone - 0.14 + 0.2 * u, 0, 1)), [K.FIN, u, v, bseed]));
       }
       top.push(rt); bot.push(rb);
+      if (s === ST - 1 && tuftTips.length < TUFT_FLAMES) tuftTips.push({ at: at.slice(), dir: d });
+      const dm = dirAt(u + 0.5 / (ST - 1));                                            // (on along it to the next)
+      at = [at[0] + dm[0] * ds, at[1] + dm[1] * ds, at[2] + dm[2] * ds];
     }
-    for (let s = 0; s < ST - 1; s++) for (let k = 0; k < 2; k++) {
-      const p0 = top[s][k], p1 = top[s][k + 1], p2 = top[s + 1][k], p3 = top[s + 1][k + 1];
-      idx.push(p0, p2, p1, p1, p2, p3);
-      const q0 = bot[s][k], q1 = bot[s][k + 1], q2 = bot[s + 1][k], q3 = bot[s + 1][k + 1];
-      idx.push(q0, q1, q2, q1, q3, q2);
+    for (let s = 0; s < ST - 1; s++) {
+      for (let k = 0; k < 2; k++) {
+        const a = top[s][k], b = top[s][k + 1], c = top[s + 1][k], d = top[s + 1][k + 1];
+        idx.push(a, c, b, b, c, d);                                                    // (its top: out)
+        const f = bot[s][k], g = bot[s][k + 1], h = bot[s + 1][k], m = bot[s + 1][k + 1];
+        idx.push(f, g, h, g, m, h);                                                    // (its underside)
+      }
+      idx.push(top[s][0], bot[s][0], top[s + 1][0], bot[s][0], bot[s + 1][0], top[s + 1][0]);   // (its edges)
+      idx.push(top[s][2], top[s + 1][2], bot[s][2], bot[s][2], top[s + 1][2], bot[s + 1][2]);
     }
   }
   // ---- white flowers among the plates on its back (five petals, a golden heart)
@@ -215,12 +269,12 @@ function buildBody(dims, seed) {
       const v1 = add(fx, p1[0], p1[1], p1[2], 0, cu, sb, COL.petal, [K.PETAL, 0.6, -1, seed]);
       const v2 = add(fx, p2[0], p2[1], p2[2], 0, cu, sb, COL.petalTip, [K.PETAL, 1, 0, seed]);
       const v3 = add(fx, p3[0], p3[1], p3[2], 0, cu, sb, COL.petal, [K.PETAL, 0.6, 1, seed]);
-      idx.push(v0, v1, v2, v0, v2, v3);
+      idx.push(v0, v2, v1, v0, v3, v2);
     }
     const c0 = at(0, 0, 0.16), centre = add(fx, c0[0], c0[1], c0[2], 0, cu, sb, COL.heart, [K.HEART, 0, 0, seed]);
     const ring = [];
     for (let k = 0; k < 6; k++) { const p = at(k * TAU / 6, size * 0.2, 0.09); ring.push(add(fx, p[0], p[1], p[2], 0, cu, sb, COL.heart2, [K.HEART, 1, 0, seed])); }
-    for (let k = 0; k < 6; k++) idx.push(centre, ring[k], ring[(k + 1) % 6]);
+    for (let k = 0; k < 6; k++) idx.push(centre, ring[(k + 1) % 6], ring[k]);
   }
   // ---- vines hanging where its coils pass over air (decided again each frame: where its outside faces down)
   const vineN = 46;
@@ -242,12 +296,12 @@ function buildBody(dims, seed) {
         const q1 = add(vx, base[0], base[1], base[2], dx, 0.3, dz, COL.vineLeaf, [K.VLEAF, 0.5, -1, seed], [hgt + 0.08, dx * lw * 0.55 - dz * lw * 0.28, dz * lw * 0.55 + dx * lw * 0.28, 0]);
         const q2 = add(vx, base[0], base[1], base[2], dx, 0.3, dz, COL.vineLeaf, [K.VLEAF, 1, 0, seed], [hgt + 0.26, dx * lw, dz * lw, 0]);
         const q3 = add(vx, base[0], base[1], base[2], dx, 0.3, dz, COL.vineLeaf, [K.VLEAF, 0.5, 1, seed], [hgt + 0.08, dx * lw * 0.55 + dz * lw * 0.28, dz * lw * 0.55 - dx * lw * 0.28, 0]);
-        idx.push(q0, q1, q2, q0, q2, q3);
+        idx.push(q0, q1, q2, q0, q2, q3, q0, q2, q1, q0, q3, q2);   // (seen from above and from below: she is under it)
       }
     }
     for (let s = 0; s < STV; s++) for (let k = 0; k < 3; k++) {
       const a = ring[s][k], b = ring[s][(k + 1) % 3], c = ring[s + 1][k], d = ring[s + 1][(k + 1) % 3];
-      idx.push(a, c, b, b, c, d);
+      idx.push(a, b, c, b, d, c);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -260,7 +314,7 @@ function buildBody(dims, seed) {
   g.setAttribute('aHang', new THREE.Float32BufferAttribute(HANG, 4));
   g.setIndex(idx);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  return { geometry: g, flowers: flowerN };
+  return { geometry: g, flowers: flowerN, tuftTips };
 }
 
 // --------------------------------------------------------------------------- the shaders: body, head
@@ -348,7 +402,8 @@ void main() {
   if (k < 1.0) {
     if (rock > 0.5 && fTouch > 0.5) {
       float inn = uGap + aR - 0.3;
-      vec3 m = fC - fU * inn + fT * off.x + fB * off.z * 1.12 + fU * (off.y + aR) * 0.07;
+      vec3 o = kind > 5.5 ? off * 0.18 : off;               // (its tail's long leaves folded close: pressed flat they stood out past the rock)
+      vec3 m = fC - fU * inn + fT * o.x + fB * o.z * 1.12 + fU * (o.y + aR) * 0.07;
       float pop = 4.0 * k * (1.0 - k) * 1.5;
       p = mix(m, p, k) + fU * pop;
       n = normalize(mix(fU, n, k));
@@ -358,7 +413,7 @@ void main() {
     }
   }
   vN = n; vCol = color; vPart = aPart; vK = k; vX = aX;
-  vGlow = (kind > 5.5 || aPart.w > 9.0) ? smoothstep(0.45, 1.0, aPart.y) : 0.0;
+  vGlow = kind > 5.5 ? smoothstep(0.6, 1.0, aPart.y) : (aPart.w > 9.0 ? smoothstep(0.45, 1.0, aPart.y) : 0.0);   // (its tail's leaves' tips)
   vec4 mv = viewMatrix * vec4(p, 1.0);
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);
   gl_Position = projectionMatrix * mv;
@@ -557,8 +612,8 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     uShiver: { value: 0 }, uPulse: { value: 99 } };
   const body = new THREE.Mesh(built.geometry, new THREE.ShaderMaterial({ uniforms: bodyU, vertexShader: BODY_VS, fragmentShader: BODY_FS }));
   body.frustumCulled = false;
-  // ---- its flames: the head's (from the file) and its tail fan's three
-  const FL = meta.flames.length + 3;
+  // ---- its flames: the head's (from the file) and its tail's longest leaves'
+  const FL = meta.flames.length + built.tuftTips.length;
   const fg = new THREE.InstancedBufferGeometry();
   fg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   fg.setIndex([0, 1, 2, 0, 2, 3]);
@@ -617,7 +672,6 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const hm = new THREE.Matrix4(), vT = new THREE.Vector3(), vU = new THREE.Vector3(), vB = new THREE.Vector3(), vP = new THREE.Vector3(), vQ = new THREE.Vector3();
   const BLINK = [0.07, 0.05, 0.13, 3.5, 4];          // s: its lids shut, held, open; then 3.5 to 7.5 s to the next
   let blinkIn = BLINK[3], blinkT = 0;
-  const finTips = [[0, 3.6], [-34, 3.0], [34, 3.0]];
   serpent.update = (dt, look) => {
     form.update(dt, look);
     const W = COIL_WAKE, asleep = form.asleep, t = form.state === 'idle' ? 1e3 : form.time;
@@ -654,7 +708,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     headU.uCore.value = Math.max(form.coreShow * 0.6, form.charge * (0.85 + 0.15 * Math.sin(form.clock * 23)));
     const fl = asleep ? 0 : 0.55 + 0.45 * smooth(W.eyes, W.end, t) + 0.6 * form.charge;
     headU.uFlame.value = bodyU.uFlame.value = flames.material.uniforms.uFlame.value = fl;
-    // ---- its flames: at the head's tips (its frame) and its tail fan's tips (its tail's frame)
+    // ---- its flames: at the head's tips (its frame) and its tail's longest leaves' tips (its tail's frame)
     let k = 0;
     head.updateMatrixWorld();
     const fz = headU.uFrontZ.value;
@@ -664,13 +718,13 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
       iAt.array.set([vQ.x + vP.x * 0.35, vQ.y + vP.y * 0.35, vQ.z + vP.z * 0.35, (1.1 + f.reach * 0.6) * g * (head.visible ? 1 : 0)], k * 4);
       iDir.array[k * 4] = vP.x; iDir.array[k * 4 + 1] = vP.y; iDir.array[k * 4 + 2] = vP.z; k++;
     }
-    const tailArc = pathArc(0.6), tk = form.asleep ? 0 : smooth(W.peel1 - 1.2, W.peel1, t);
+    const tailArc = pathArc(0.6), tk = form.asleep ? 0 : smooth(W.peel1 - 0.6, W.peel1 + 0.2, t);    // (once its tail's leaves have unfolded)
     frameAtArc(tailArc);
-    for (const [deg, len] of finTips) {
-      const a = deg * Math.PI / 180, al = 0.3 - len * Math.cos(a) * 0.95, ac = len * Math.sin(a) * 0.95;
-      vQ.set(F0[0] + F0[3] * al + (F0[4] * F0[8] - F0[5] * F0[7]) * ac + F0[6] * 0.5, F0[1] + F0[4] * al + (F0[5] * F0[6] - F0[3] * F0[8]) * ac + F0[7] * 0.5, F0[2] + F0[5] * al + (F0[3] * F0[7] - F0[4] * F0[6]) * ac + F0[8] * 0.5);
+    const bx = F0[4] * F0[8] - F0[5] * F0[7], by = F0[5] * F0[6] - F0[3] * F0[8], bz = F0[3] * F0[7] - F0[4] * F0[6];   // (B = T x U)
+    for (const { at: [a, u, b], dir: [da, du, db] } of built.tuftTips) {          // (each at its leaf's tip, licking on the way it points)
+      vQ.set(F0[0] + F0[3] * a + F0[6] * u + bx * b, F0[1] + F0[4] * a + F0[7] * u + by * b, F0[2] + F0[5] * a + F0[8] * u + bz * b);
       iAt.array.set([vQ.x, vQ.y, vQ.z, 1.25 * tk], k * 4);
-      iDir.array[k * 4] = -F0[3]; iDir.array[k * 4 + 1] = -F0[4] + 0.3; iDir.array[k * 4 + 2] = -F0[5]; k++;
+      iDir.array[k * 4] = F0[3] * da + F0[6] * du + bx * db; iDir.array[k * 4 + 1] = F0[4] * da + F0[7] * du + by * db + 0.3; iDir.array[k * 4 + 2] = F0[5] * da + F0[8] * du + bz * db; k++;
     }
     iAt.needsUpdate = iDir.needsUpdate = true;
   };
