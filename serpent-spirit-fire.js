@@ -13,7 +13,7 @@
    licking, each of its points following the one before it a little late so it trails as the body moves; then it lifts
    off and goes out, and another is kindled elsewhere. An anime flame (FIRE_VS, FIRE_FS: a strip along its points turned
    to the camera, flat bands from its bright middle to its deep green edge, licking outward and breaking into tongues at
-   its end; it was its eyes' fire that afternoon, before its eyes were made small and sharp), seen through: a ghost of a
+   its end; its eyes' fire is the same flame, serpent-face.js, hotter and more ragged: uRag), seen through: a ghost of a
    fire. None on its head. Brighter as it rears, roars and spreads its hood (form.glowK).
    ========================================================================== */
 import * as THREE from 'three';
@@ -31,7 +31,7 @@ uniform float uFogD;
 varying float vHaze;`;
 const HAZE_AT = 'vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);';      // (the room's fog: as its leaves')
 // ---- a flame: a strip along its points, turned to face the camera (aFade: how much of it shows)
-const FIRE_VS = /* glsl */`
+export const FIRE_VS = /* glsl */`
 ${HAZE_V}
 uniform float uFront;                // (m it is drawn toward the camera: in front of the leaves it streams past)
 attribute vec3 aDir;                 // the way along it there
@@ -56,8 +56,8 @@ void main() {
   ${HAZE_AT}
   gl_Position = projectionMatrix * mv;
 }`;
-const FIRE_FS = /* glsl */`
-uniform float uTime;
+export const FIRE_FS = /* glsl */`
+uniform float uTime, uRag;         // (uRag: how ragged its edge is and how far it breaks into tongues; 1 its body's fire)
 uniform vec3 uCore, uBright, uMid, uEdge, uGlow, uHaze;
 varying vec2 vUv;
 varying float vSeed;
@@ -72,8 +72,8 @@ void main() {
   // its body: pinched at its root, full, narrowing to its end; its edge licking outward along it, breaking
   // into tongues toward its end
   float w = (0.5 + 0.5 * smoothstep(0.0, 0.16, u)) * (1.0 - u * 0.9);
-  float edge = w - abs(v) + (n - 0.5) * (0.3 + 0.55 * u);
-  edge -= smoothstep(0.38, 1.0, u) * m * 0.62;
+  float edge = w - abs(v) + (n - 0.5) * (0.3 + 0.55 * u) * uRag;
+  edge -= smoothstep(0.38, 1.0, u) * m * 0.62 * uRag;
   float aa = fwidth(edge) + 1e-4;
   float k = smoothstep(-aa, aa, edge);
   float b = edge / max(w, 0.08), ab = fwidth(b) + 1e-4;
@@ -120,7 +120,7 @@ export function createSpiritFire({ form, fog = null } = {}) {
   const uTime = { value: 0 };
   const B = C.bands;
   const uniforms = { uCore: { value: rgb(B.core) }, uBright: { value: rgb(B.bright) }, uMid: { value: rgb(B.mid) }, uEdge: { value: rgb(B.edge) },
-    uGlow: { value: rgb(B.glow) }, uTime, uHaze: { value: haze }, uFogD: { value: fog ? fog.density : 0 }, uFront: { value: 0.25 } };
+    uGlow: { value: rgb(B.glow) }, uTime, uHaze: { value: haze }, uFogD: { value: fog ? fog.density : 0 }, uFront: { value: 0.25 }, uRag: { value: 1 } };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms, vertexShader: FIRE_VS, fragmentShader: FIRE_FS, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
   mesh.frustumCulled = false; mesh.renderOrder = 3;
