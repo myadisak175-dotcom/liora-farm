@@ -309,21 +309,32 @@ const REBIRTH = (opts) => {
       // the roar dies: its arms come down, it looks down at her
       { at: o.roar + 1.5, z: 0.78, track: 0.5, feet: 'hold', glare: 1, pull: PULL(0.85, 0.8, 0.85, 0.85, 0.8),
         pose: { ry: -0.05, rpitch: 0.06, sp: 0.04, cp: 0.0, aP: -0.55, aR: 0.92, aY: 0.0, aE: 0.62, aW: 0.2, bP: -0.45, bR: 0.98, bY: 0.05, bE: 0.7, bW: 0.24 } },
-      // a deep crouch, its arms swung back, its head up at her
-      { at: o.crouch, z: 0.72, track: 0.6, feet: 'hold', glare: 1, pull: PULL(1.4, 1.2, 1.4, 1.3, 1.2),
+      // a deep crouch, its arms swung back, its head up at her (eased down: it gathers itself, it does not drop)
+      { at: o.crouch, z: 0.75, track: 0.6, feet: 'hold', glare: 1, pull: PULL(0.85, 1.0, 1.0, 1.0, 1.0),
         pose: { ry: -1.25, rpitch: 0.46, sp: 0.32, cp: 0.36, hp: -0.42, aP: 0.75, bP: 0.82, aR: 0.45, bR: 0.5, aY: 0.05, bY: 0.1, aE: 0.35, bE: 0.42, aW: 0.1, bW: 0.12 } },
-      // its arms swung forward from behind it as its legs push (before its feet leave the ground, as a jump goes)...
-      { at: o.jump - 0.16, z: 0.72, track: 0.3, feet: 'hold', glare: 1, pull: PULL(1.3, 1.2, 1.6, 2.2, 1.6),
-        pose: { ry: -0.95, rpitch: 0.36, sp: 0.24, cp: 0.24, hp: -0.5, aP: -1.6, bP: -1.7, aR: 0.55, bR: 0.6, aY: 0.1, bY: 0.12, aE: 1.3, bE: 1.4, aW: 0.1, bW: 0.1 } },
+      // its arms swung forward from behind it as its legs push it up off the arch, its body still rising fast as its feet
+      // leave it (as a jump goes: it does not pop up out of a crouch it still holds); in the air its hips no higher or
+      // lower than this, near enough, so nothing but its leap lifts it (no second push up there)
+      { at: o.jump - 0.12, z: 0.8, track: 0.3, feet: 'hold', glare: 1, pull: PULL(1.3, 1.2, 1.5, 2.0, 1.5),
+        pose: { ry: -0.3, rpitch: 0.28, sp: 0.18, cp: 0.18, hp: -0.5, aP: -1.6, bP: -1.7, aR: 0.55, bR: 0.6, aY: 0.1, bY: 0.12, aE: 1.3, bE: 1.4, aW: 0.1, bW: 0.1 } },
       // ...off: its body flung open, its arms on up over its head, apart
-      { at: o.jump, z: 0.72, track: 0, feet: 'air', glare: 1, leap: { to: o.land, height: o.hop, land: o.at, thud: o.thud }, pull: PULL(1.4, 1.3, 1.5, 1.4, 1.3),
-        pose: { ry: 0.2, rpitch: -0.05, sp: -0.05, cp: -0.12, hp: -0.3, aP: -2.4, bP: -2.3, aR: 0.8, bR: 0.9, aY: 0.6, bY: 0.55, aE: 0.6, bE: 0.7, aW: -0.1, bW: -0.12 } },
-      // spread at the top of it, its back arched
-      { at: o.jump + 0.45, z: 0.72, track: 0, feet: 'air', glare: 1, pull: PULL(1.0, 1.0, 1.0, 1.0, 1.0),
-        pose: { ry: 0.15, rpitch: -0.12, sp: -0.1, cp: -0.15, hp: -0.15, aP: -1.9, aR: 1.25, aY: 0.2, aE: 0.45, aW: 0.0, bP: -1.8, bR: 1.3, bY: 0.15, bE: 0.52, bW: 0.04 } },
+      { at: o.jump, z: 0.8, track: 0, feet: 'air', glare: 1, leap: { to: o.land, height: o.hop, land: o.at, thud: o.thud }, pull: PULL(0.9, 1.1, 1.3, 1.3, 1.2),
+        pose: { ry: -0.15, rpitch: -0.05, sp: -0.05, cp: -0.12, hp: -0.3, aP: -2.4, bP: -2.3, aR: 0.8, bR: 0.9, aY: 0.6, bY: 0.55, aE: 0.6, bE: 0.7, aW: -0.1, bW: -0.12 } },
+      // IN THE AIR (2 Dec 2026, the user, of the clip: "ตอนโดดลงตรงนี้ เหมือนจะมีจังหวะที่ไม่ต่อเนื่องอยู่นิด เหมือนโมเมนตัมหาย"):
+      // it never holds a pose up there; each key is sent before the one before it has settled, so its body goes on
+      // moving from its leap to its landing, as its blows do (the rule of #189)
+      // spread as it comes to the top of it, its back arched
+      { at: o.jump + 0.4, z: 0.8, track: 0, feet: 'air', glare: 1, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8),
+        pose: { ry: -0.05, rpitch: -0.12, sp: -0.1, cp: -0.15, hp: -0.15, aP: -1.9, aR: 1.25, aY: 0.2, aE: 0.45, aW: 0.0, bP: -1.8, bR: 1.3, bY: 0.15, bE: 0.52, bW: 0.04 } },
+      // tipping over the top of it: its body turning forward and down toward her, its arms coming round in front of it
+      { at: o.jump + 0.85, z: 0.8, track: 0, feet: 'air', reach: 0.5, glare: 1, pull: PULL(0.75, 0.9, 0.75, 0.75, 0.75),
+        pose: { ry: 0.0, rpitch: 0.08, sp: 0.04, cp: 0.04, hp: -0.25, aP: -1.4, aR: 1.1, aY: 0.15, aE: 0.65, aW: 0.05, bP: -1.5, bR: 1.0, bY: 0.12, bE: 0.6, bW: 0.04 } },
       // falling: bracing, its arms coming forward and down, its legs reaching down for the ground
-      { at: o.land - 0.75, z: 0.72, track: 0, feet: 'air', reach: 1, glare: 1, pull: PULL(1.2, 1.1, 1.2, 1.2, 1.1),
+      { at: o.land - 0.85, z: 0.8, track: 0, feet: 'air', reach: 1, glare: 1, pull: PULL(0.85, 1.0, 0.9, 0.9, 0.9),
         pose: { ry: 0.05, rpitch: 0.25, sp: 0.18, cp: 0.22, hp: -0.35, aP: -0.9, aR: 0.9, aY: 0.1, aE: 0.9, aW: 0.1, bP: -1.1, bR: 0.7, bY: 0.1, bE: 0.7, bW: 0.06 } },
+      // the last of its fall: its right arm reaching down for the ground it is to land on its fist on, its left drawn back
+      { at: o.land - 0.38, z: 0.8, track: 0, feet: 'air', reach: 1, glare: 1, pull: PULL(1.0, 1.0, 1.1, 1.1, 1.0),
+        pose: { ry: 0.0, rpitch: 0.33, sp: 0.2, cp: 0.22, hp: -0.4, aP: -0.15, aR: 0.95, aY: 0.2, aE: 0.5, aW: 0.15, bP: -1.25, bR: 0.5, bY: 0.1, bE: 0.4, bW: -0.05 } },
       // down hard: a deep crouch on its right fist, its left arm out behind it, its head up at her
       { at: o.land, z: 0.5, track: 0.15, feet: 'hold', glare: 1, pull: PULL(2.8, 2.0, 2.6, 2.4, 2.2),
         pose: { ry: -1.45, rz: 0.12, rpitch: 0.36, sp: 0.2, cp: 0.16, hp: -0.45, aP: 0.5, aR: 1.0, aY: 0.3, aE: 0.7, aW: 0.2, bP: -0.95, bR: 0.32, bY: 0.1, bE: 0.15, bW: -0.2 } },
