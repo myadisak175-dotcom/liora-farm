@@ -23,8 +23,8 @@
      rebirth.warm()        every piece shown once (its shaders made before the page's warm-up)
 
    THE SCENE (REBIRTH.t, on its own clock, which is the game's slowed where the scene says: REBIRTH.ramp, a hit-stop and
-   slow motion at the bolt, at the top of its leap and as it lands; the same in play and in a recording; black bars, her
-   hands held, ข้าม ▸▸; about 25 s). Seven shots, each one long, smooth move of the camera (its own lens, eased within it),
+   slow motion at the bolt and as it lands, none in its leap; the same in play and in a recording; black bars, her hands
+   held, ข้าม ▸▸; about 25 s). Seven shots, each one long, smooth move of the camera (its own lens, eased within it),
    cut only on a beat:
      1  OMEN     low behind her, pushing in and rising: it rears up over her, light breaking out of it along seams from
                  its throat back to its tail; the picture darkening at its edges; its own clock slowing as it strains
@@ -39,13 +39,17 @@
                  lightning crawling over it; mist wound round it; then the mist torn off it (a flash): it stands on the
                  arch, its head bowed
      6  ROAR     in the air before it, well below its head: a long lens on its face as its head comes up and its eyes take
-                 fire (flares), creeping in; snapped wide as it roars, its arms flung out to the picture's edges (its
-                 mist blasted off, the picture shaking)
-     7  IMPACT   low behind her, one shot: a long lens on it up on the arch as it crouches and leaps (slow motion at the
-                 top of its leap) and as it falls toward her; snapped wide as it lands before her on its fist (the
-                 picture white an instant, the world stopped; dust and mist thrown out along the ground, sparks; the
-                 picture shakes); it rises slowly to its full height, mist rising off it, looking down at her; its
-                 name comes up; then the fight's camera (boss-camera.js) eases from that very shot
+                 fire (flares), creeping in; snapped wide as it gathers itself (its mist blasted off, the picture
+                 shaking), and a breath after it roars, its arms flung out to the picture's edges
+     7  IMPACT   low behind her, one shot: a long lens on it up on the arch as it crouches; a little wider as it leaps;
+                 then one lens as it falls toward her, the camera a little ahead of it, so it grows in the picture
+                 faster and faster (its leap one movement: nothing slowed in the air, its body never held still: the
+                 user, 2 Dec 2026: "ตอนโดดลงตรงนี้ เหมือนจะมีจังหวะที่ไม่ต่อเนื่องอยู่นิด เหมือนโมเมนตัมหาย"); it lands
+                 before her on its fist as the picture goes white an instant and the world stops (its flash, hit-stop,
+                 dust, sparks, shake and sounds on the very moment it meets the ground), the lens easing wide in the
+                 slow motion after to take her in with it; it rises slowly to its full height, mist rising off it,
+                 looking down at her; its name comes up; then the fight's camera (boss-camera.js) eases from that
+                 very shot
    THE GIANT then stands where it landed (REBIRTH.land), turning after her, its chest glowing; no fight yet.
    NO RINGS of light anywhere in it (the user, of the clip: "ไม่ชอบวงแสงแบบนี้เลย เอาออกได้ไหม ทั้งหมดเลย เดี๋ยวเราหาเรฟแบบ
    ใหม่มาให้"): don't bring them back unasked; what comes in their place comes from her own reference.
@@ -68,16 +72,27 @@ export const REBIRTH = {
   t: {
     rear: 0.35, slow: [1.6, 2.3], eye: 2.4, wide: 3.4, strike: 3.55, pull: [4.35, 5.25], comet: [5.35, 7.15], cometShot: 5.6,
     enter: 3.55, gather: [7.8, 2.6], formShot: 7.9, reveal: 10.9, faceShot: 12.0, look: 11.9, ignite: 12.35, roar: 12.9,
-    leapShot: 14.75, crouch: 14.9, jump: 15.4, land: 17.6, rise: 18.9, stand: 20.3, name: [19.3, 21.7],
+    // (its crouch, its leap, where it lands, its rising and standing: the giant's own, and the scene's leap and landing (the
+    // dust as it goes, the flash, the hit-stop, the sounds) with them)
+    leapShot: 14.75, crouch: 15.23, jump: 15.73, land: 17.93, rise: 19.23, stand: 20.63, name: [19.3, 21.7],
     end: 22.0,
+    // (the giant stirs, lifts its head and roars this long after the scene's own beats for them: the mist torn off it,
+    // the long lens on its face, the lens snapped wide with the shake. As she first saw and liked the scene (2 Dec 2026),
+    // where it came of its events being run out of order; its leap and landing then came this long after the scene's
+    // own too, its landing's flash and hit-stop with it still up in the air: those now with it)
+    lag: 0.33,
   },
   near: [40, 48],           // m from it: the boss's camera within the first, let go past the second
 };
 const T0 = REBIRTH.t;
+const AIM = 9, LEAD = 2 / AIM;       // (the leap's shot: how hard its aim follows (eased in fine steps: it trails by 2/AIM s at any frame
+                                     //  rate), and so how far ahead of the giant along its way it aims while it flies: LEAD s)
+const UP_LENS = 30, FALL_LENS = 38; // (the lenses, degrees, of the shot it leaps and falls in, from behind her: a long one on it up on
+                                     //  the arch as it crouches; eased a little wider as it goes up; then one lens all the way down,
+                                     //  wide enough to hold the whole of it, its legs reaching down, as it lands)
 // how fast the scene's clock runs against the game's: [its own time, rate], straight between
 REBIRTH.ramp = [
   [0, 1], [T0.strike - 0.005, 1], [T0.strike, 0.12], [T0.strike + 0.07, 0.12], [T0.strike + 0.12, 0.4], [T0.strike + 0.75, 0.4], [T0.strike + 1.4, 1],
-  [T0.jump + 0.3, 1], [T0.jump + 0.48, 0.45], [T0.jump + 0.95, 0.45], [T0.jump + 1.2, 1],
   [T0.land - 0.005, 1], [T0.land, 0.12], [T0.land + 0.035, 0.12], [T0.land + 0.08, 0.45], [T0.land + 0.5, 0.45], [T0.land + 0.95, 1],
 ];
 // its sounds: her ElevenLabs takes of the serpent's coming out (serpent-sounds.js), on this scene's clock (in time order)
@@ -210,8 +225,12 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
   // (trauma: shaken by its square, smooth noise, a little turned) and breathing a little, as a camera held by hand
   const cam = { p: new THREE.Vector3(), t: new THREE.Vector3(), fov: 50, roll: 0 };
   const pS = new THREE.Vector3(), tS = new THREE.Vector3(), vP = new THREE.Vector3(), vT = new THREE.Vector3();
+  const gPrev = new THREE.Vector3(), gVel = new THREE.Vector3();    // (its heart's way, m a second of the scene's: the camera leads it in the air)
   let shotNow = '';
   const ease = (p, to, a, dt, v) => { v.addScaledVector(tmp2.subVectors(to, p), a * a * dt).multiplyScalar(Math.max(0, 1 - 2 * a * dt)); p.addScaledVector(v, dt); };
+  // (the same in steps of 1/240 s: it then trails what it follows by 2/a s at any frame rate; in one step a frame it trails
+  // by much more, and by more the fewer frames a second: 0.56 s at 30 for a of 9, 0.32 at 60)
+  const easeFine = (p, to, a, dt, v) => { const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; for (let i = 0; i < n; i++) ease(p, to, a, h, v); };
   const flatDir = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
   const tall = () => camera.aspect < 1;                             // (the phone upright: a wider lens, a little further back)
   const SHOTS = [['omen', 0], ['eye', t.eye], ['strike', t.wide], ['comet', t.cometShot], ['forming', t.formShot], ['roar', t.faceShot], ['impact', t.leapShot]];
@@ -269,10 +288,18 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
       const w = smoother(t.leapShot, t.end, T), d = mix(6.0, 8.0, w) * back;
       o.p.set(mark.x - dx * d - sx * 1.3, mark.y + mix(0.85, 1.25, w), mark.z - dz * d - sz * 1.3);
       const g = giant.form.core, after = smoother(t.land + 0.1, t.land + 1.4, T), up = smooth(t.land + 0.6, t.stand, T);
-      // (on it while it is up there and in the air; then between her and it, its head rising)
-      o.t.set(mix(g.x, mix(mark.x, L.x, 0.78), after), mix(g.y + 0.5, mix(mark.y + 1.2, g.y, 0.62) + 2.4 * up, after), mix(g.z, mix(mark.z, L.z, 0.78), after));
-      // (a long lens on it up there and as it falls, so it comes at her; snapped wide as it lands, for its dust)
-      o.fov = T < t.land - 0.3 ? mix(30, 40, smoother(t.jump + 0.1, t.land - 0.3, T)) : mix(mix(40, 58, smoother(t.land - 0.3, t.land + 0.12, T)), 50, smoother(t.land + 0.5, t.end, T));
+      // (on it while it is up there and in the air, a little ahead of it along its way while it flies: eased as the
+      // camera is, it would trail it, and it fell out of the foot of the picture as it came down faster and faster;
+      // then between her and it, its head rising)
+      const air = LEAD * smooth(t.jump, t.jump + 0.15, T) * (1 - smooth(t.land - 0.1, t.land, T));
+      tmp2.copy(g).addScaledVector(gVel, air);
+      const mid = mix(0.5, -0.5, smooth(t.jump, t.jump + 0.5, T));    // (on the arch its head and shoulders; in the air the middle of it)
+      o.t.set(mix(tmp2.x, mix(mark.x, L.x, 0.78), after), mix(tmp2.y + mid, mix(mark.y + 1.2, g.y, 0.62) + 2.4 * up, after), mix(tmp2.z, mix(mark.z, L.z, 0.78), after));
+      // (a long lens on it up there; a little wider as it goes up; then one lens all the way down, so it comes at her,
+      // growing in the picture faster and faster as it falls: a lens widened as it fell held it the same size, and it hung
+      // there; it slams down still big in the picture, and only then, as its dust spreads in the slow motion after it, the
+      // lens eases wide to take her in with it)
+      o.fov = mix(mix(UP_LENS, FALL_LENS, smoother(t.jump - 0.05, t.jump + 0.6, T)), 50, smoother(t.land + 0.05, t.land + 1.3, T));
     }
     // (the phone upright: its lens wider, as the game's own is: 70 against 55)
     if (tall() && name !== 'roar') o.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(o.fov) / 2) * 1.32));
@@ -296,10 +323,15 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
       ev(t.leapShot, () => { player.teleport(mark.x, mark.z, Math.atan2(L.x - mark.x, L.z - mark.z), mark.y); }),
       ev(t.land, land),
     ];
+    // (in time order: they are run in this order as the clock passes each, so one listed out of order waits for the one
+    // before it: the giant entered at the bolt's +0.32 s, not with the bolt, and its own clock behind the scene's by that
+    // much all the way, so it landed a third of a second after its landing's flash and hit-stop, still up in the air;
+    // what she liked of that is said in t.lag now)
+    events.sort((a, b) => a.at - b.at);
     nextEv = 0;
   }
   const giantTimes = () => ({
-    reveal: t.reveal - t.enter, look: t.look - t.enter, roar: t.roar - t.enter, crouch: t.crouch - t.enter, jump: t.jump - t.enter,
+    reveal: t.reveal + t.lag - t.enter, look: t.look + t.lag - t.enter, roar: t.roar + t.lag - t.enter, crouch: t.crouch - t.enter, jump: t.jump - t.enter,
     land: t.land - t.enter, rise: t.rise - t.enter, stand: t.stand - t.enter,
     // where it lands, in its own world (the scaled giant lives `scale` times smaller about where it comes up)
     at: [A.x + (L.x - A.x) / R.scale, A.z + (L.z - A.z) / R.scale],
@@ -506,7 +538,7 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
     const [name] = shotOf(T);
     shotAt(name, T, cam);
     if (name !== shotNow) { pS.copy(cam.p); tS.copy(cam.t); vP.set(0, 0, 0); vT.set(0, 0, 0); shotNow = name; }      // (a cut)
-    else { ease(pS, cam.p, 7, dt, vP); ease(tS, cam.t, name === 'comet' ? 4.2 : name === 'impact' ? 9 : 7, dt, vT); }
+    else { ease(pS, cam.p, 7, dt, vP); if (name === 'impact') easeFine(tS, cam.t, AIM, dt, vT); else ease(tS, cam.t, name === 'comet' ? 4.2 : 7, dt, vT); }
     camera.position.copy(pS);
     camera.up.set(0, 1, 0);
     camera.lookAt(tS);
@@ -575,6 +607,8 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
           if (d > far) { eyes.x = f.x + dx / d * far; eyes.z = f.z + dz / d * far; }
         }
         giant.update(s, eyes);
+        if (s > 1e-5) gVel.copy(giant.form.core).sub(gPrev).divideScalar(s);
+        gPrev.copy(giant.form.core);
         if (done && !sc) {
           core.at.copy(giant.form.core);
           core.glow = 0.85 + 0.15 * Math.sin(performance.now() / 1000 * 2.2);
