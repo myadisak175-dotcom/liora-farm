@@ -386,6 +386,7 @@ ${FRAMES}
 uniform float uTime, uWind, uT, uAsleep, uClock, uHood, uFogD, uGap;
 uniform float uPeel0, uPeel1, uShiver, uPulse;
 uniform float uAlive, uBreath, uBreathT, uFlick;           // (alive: 0 asleep .. 1 awake; its breath: 0 out .. 1 in; s into its take; its tail's flick)
+uniform vec2 uBurst;                 // (its second form, serpent-rebirth.js: x m from where it bursts, y where (m from its tail): gone inside that; x <= 0: whole)
 attribute float aX, aR;
 attribute vec4 aPart, aHang;
 attribute vec3 color;
@@ -464,6 +465,9 @@ void main() {
       p = fC + (p - fC) * k + fU * 1.2 * (1.0 - k);
     }
   }
+  // ---- bursting into leaves (its second form): gone into its middle line where the burst has reached, as its leaves fly
+  // off it there (serpent-rebirth.js)
+  if (uBurst.x > 0.0) p = mix(fC, p, smoothstep(uBurst.x - 1.6, uBurst.x, abs(aX - uBurst.y)));
   vN = n; vCol = color; vPart = aPart; vK = k; vX = aX;
   vGlow = kind > 5.5 ? smoothstep(0.6, 1.0, aPart.y) : (aPart.w > 9.0 ? smoothstep(0.45, 1.0, aPart.y) : 0.0);   // (its tail's leaves' tips)
   vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -474,6 +478,7 @@ const BODY_FS = /* glsl */`
 ${LIGHT}
 uniform vec3 uHaze, uMoss;
 uniform float uTime, uFlame;
+uniform vec3 uCrack, uCrackC;        // (its second form coming: how much light breaks out of it, from where (m from its tail), how far; its colour)
 varying vec3 vN, vCol; varying vec4 vPart; varying float vK, vHaze, vX, vGlow;
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 void main() {
@@ -499,12 +504,27 @@ void main() {
   // its flames' leaves: their tips glowing
   float fl = vGlow * uFlame * (0.85 + 0.15 * sin(uTime * 9.0 + vPart.w * 30.0 + vPart.y * 6.0));
   col += vec3(1.0, 0.62, 0.2) * fl * 0.9 * vK;
-  gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
+  if (uCrack.x > 0.0) {
+    // ---- its second form coming (serpent-rebirth.js): light breaking out of it along seams, spreading out along it from
+    // where its heart is (uCrack: how much; m from its tail; how far it has spread), pulsing out along it
+    float d = abs(vX - uCrack.y), m = uCrack.x * (1.0 - smoothstep(uCrack.z - 9.0, uCrack.z, d));
+    float seam;
+    if (kind < 0.5) {                                       // (the tube: a net of seams, as between scales)
+      float q = vX * 0.42, r = vPart.z * 3.0;
+      float a = abs(fract(q + r + 0.3 * sin(vX * 1.3 + vPart.z * 9.0)) - 0.5), b = abs(fract(q - r + 0.3 * sin(vX * 0.9 - vPart.z * 7.0)) - 0.5);
+      float w = 0.04 + 0.05 * m;
+      seam = max(1.0 - smoothstep(0.0, w + fwidth(a), a), 1.0 - smoothstep(0.0, w + fwidth(b), b));
+    } else seam = smoothstep(0.62, 0.98, abs(vPart.z)) * 0.9 + 0.2;          // (a plate: its edges)
+    float pulse = 0.68 + 0.32 * sin(uTime * 13.0 - d * 0.5);
+    col += uCrackC * m * (seam * pulse * 1.7 + 0.16);
+  }
+  gl_FragColor = vec4(mix(col, uHaze, vHaze * (uCrack.x > 0.0 ? 0.7 : 1.0)), 1.0);
 }`;
 const HEAD_VS = /* glsl */`
 attribute float aJaw; attribute float aKind;
 attribute vec4 aTip;                  // (its normals again, all four numbers: at a tooth's tip the fourth is its length)
 uniform float uJaw, uFogD, uToothMax, uFrontZ, uGrow, uTime, uTongue; uniform vec3 uHinge;
+uniform float uGone; uniform vec3 uThroat;            // (its second form: its head gone into its throat as it bursts, 0..1)
 varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
 float headLag(vec3 p) {
   return min(max(length(vec2(p.x, p.y - ${HEAD_LAG.y.toFixed(3)})) - ${HEAD_LAG.core.toFixed(3)}, 0.0) * ${HEAD_LAG.k.toFixed(3)}, ${HEAD_LAG.most.toFixed(3)});
@@ -534,6 +554,7 @@ void main() {
   // later (HEAD_LAG), so nothing stands up out of its neck before its head is there
   float g = clamp((uFrontZ - p.z - headLag(p)) / uGrow, 0.0, 1.0);
   p = vec3(p.xy * g, min(p.z, uFrontZ));
+  if (uGone > 0.0) p = mix(p, uThroat, uGone);
   vN = normalize(mat3(modelMatrix) * nn);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);
@@ -549,6 +570,7 @@ ${LIGHT}
 uniform sampler2D uMap; uniform vec3 uThroat, uHaze;
 uniform vec3 uEyeAt[2], uEyeAlong[2], uEyeUp[2], uEyeOut[2], uEyeTop[2], uEyeBottom[2]; uniform vec4 uEyeDome[2]; uniform vec2 uEyeSize[2];
 uniform float uEyeOpen, uEyeGlow, uFlame, uCore, uTime; uniform vec2 uGaze[2];
+uniform float uCrackH; uniform vec3 uCrackC;          // (its second form coming: light breaking out of the folds of its head)
 varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
 // rgb: its colour there; a: how much of the eye is there; halo: its light on the dark round it
 vec4 eyeAt(vec3 q, int i, float open, out float halo) {
@@ -601,6 +623,11 @@ void main() {
   float flick = 0.85 + 0.15 * sin(uTime * 9.0 + vL.x * 3.0 + vL.z * 2.0);
   float g = (1.0 - t.a) * uFlame * flick;
   col += t.rgb * g * 0.9 + vec3(1.0, 0.55, 0.15) * g * 0.25;
+  if (uCrackH > 0.0) {
+    // its second form coming (serpent-rebirth.js): light out of the dark folds of its head, pulsing
+    float crev = 1.0 - smoothstep(0.05, 0.2, dot(t.rgb, vec3(0.3, 0.55, 0.15)));
+    col += uCrackC * uCrackH * (crev * (1.0 - inside) * 1.5 * (0.68 + 0.32 * sin(uTime * 13.0 + vL.z * 1.4)) + 0.16);
+  }
   gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
 }`;
 // its flames: camera-facing tongues of light at the tips of its big leaves, flickering
@@ -655,13 +682,14 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   hg.computeBoundingSphere();
   const SUN = { value: sun.clone().normalize() };
   const haze = fog ? (fog.colour.isVector3 ? fog.colour.clone() : new THREE.Vector3(...fog.colour)) : new THREE.Vector3(0.6, 0.7, 0.75);
-  const common = { uSun: SUN, uHaze: { value: haze }, uFogD: { value: fog ? fog.density : 0 }, uTime: natureUniforms.uTime, uWind: natureUniforms.uWind, uFlame: { value: 1 } };
+  const common = { uSun: SUN, uHaze: { value: haze }, uFogD: { value: fog ? fog.density : 0 }, uTime: natureUniforms.uTime, uWind: natureUniforms.uWind, uFlame: { value: 1 },
+    uCrackC: { value: new THREE.Vector3(1.0, 0.78, 0.32) } };
   const V3 = k => ({ value: meta.eyes.map(e => new THREE.Vector3(...e[k])) });
   const headU = { ...common, uMap: { value: map }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector3(...meta.hinge) }, uToothMax: { value: meta.toothMax }, uFrontZ: { value: -1e4 }, uGrow: { value: POUR.grow },
     uEyeAt: V3('at'), uEyeAlong: V3('along'), uEyeUp: V3('up'), uEyeOut: V3('out'), uEyeTop: V3('top'), uEyeBottom: V3('bottom'),
     uEyeDome: { value: meta.eyes.map(e => new THREE.Vector4(...e.dome)) }, uEyeSize: { value: meta.eyes.map(e => new THREE.Vector2(e.half, e.tall)) },
     uEyeOpen: { value: 0 }, uEyeGlow: { value: 0 }, uCore: { value: 0 }, uThroat: { value: new THREE.Vector3(...meta.throat) },
-    uTongue: { value: 0 }, uGaze: { value: [new THREE.Vector2(), new THREE.Vector2()] } };
+    uTongue: { value: 0 }, uGaze: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uGone: { value: 0 }, uCrackH: { value: 0 } };
   const head = new THREE.Mesh(hg, new THREE.ShaderMaterial({ uniforms: headU, vertexShader: HEAD_VS, fragmentShader: HEAD_FS }));
   head.matrixAutoUpdate = false; head.frustumCulled = false;
   // ---- its body
@@ -672,7 +700,8 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
   const bodyU = { ...common, uFrames: { value: tex }, uLtot: { value: 1 }, uLS: { value: dims.LS }, uNeckL: { value: dims.LN0 }, uNeckRest: { value: dims.LN0 }, uHeadL: { value: meta.head },
     uSlide: { value: 0 }, uFront: { value: dims.LS }, uGrow: { value: POUR.grow }, uLbody: { value: dims.L0 }, uT: { value: 0 }, uAsleep: { value: 1 }, uClock: { value: 0 }, uHood: { value: 0.35 },
     uGap: { value: dims.GAP }, uPeel0: { value: COIL_WAKE.peel0 }, uPeel1: { value: COIL_WAKE.peel1 }, uMoss: { value: new THREE.Vector3(...COL.moss) },
-    uShiver: { value: 0 }, uPulse: { value: 99 }, uAlive: { value: 0 }, uBreath: { value: 0 }, uBreathT: { value: 0 }, uFlick: { value: 0 } };
+    uShiver: { value: 0 }, uPulse: { value: 99 }, uAlive: { value: 0 }, uBreath: { value: 0 }, uBreathT: { value: 0 }, uFlick: { value: 0 },
+    uBurst: { value: new THREE.Vector2(-1, 0) }, uCrack: { value: new THREE.Vector3(0, 0, 0) } };
   const body = new THREE.Mesh(built.geometry, new THREE.ShaderMaterial({ uniforms: bodyU, vertexShader: BODY_VS, fragmentShader: BODY_FS }));
   body.frustumCulled = false;
   // ---- its flames: the head's (from the file) and its tail's longest leaves'
@@ -832,7 +861,7 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     for (const f of meta.flames) {
       const g = clamp((fz - f.at[2] - headLagJS(f.at[0], f.at[1])) / POUR.grow, 0, 1);      // (its leaf grown out as its head grows: HEAD_VS)
       vQ.set(f.at[0] * g, f.at[1] * g, Math.min(f.at[2], fz)).applyMatrix4(hm); vP.set(f.dir[0], f.dir[1], f.dir[2]).transformDirection(hm);
-      iAt.array.set([vQ.x + vP.x * 0.35, vQ.y + vP.y * 0.35, vQ.z + vP.z * 0.35, (1.1 + f.reach * 0.6) * g * (head.visible ? 1 : 0)], k * 4);
+      iAt.array.set([vQ.x + vP.x * 0.35, vQ.y + vP.y * 0.35, vQ.z + vP.z * 0.35, (1.1 + f.reach * 0.6) * g * (head.visible ? 1 : 0) * (1 - burst.gone)], k * 4);
       iDir.array[k * 4] = vP.x; iDir.array[k * 4 + 1] = vP.y; iDir.array[k * 4 + 2] = vP.z; k++;
     }
     const tailArc = pathArc(0.6), tk = form.asleep ? 0 : smooth(W.peel1 - 0.6, W.peel1 + 0.2, t);    // (once its tail's leaves have unfolded)
@@ -845,12 +874,81 @@ export async function createSerpentModel({ form, fog = null, sun = new THREE.Vec
     for (const { at: [a, u0, b0], dir: [da, du, db] } of built.tuftTips) {        // (each at its leaf's tip, licking on the way it points)
       const u = u0 + hangU, b = b0 + swingB;
       vQ.set(F0[0] + F0[3] * a + F0[6] * u + bx * b, F0[1] + F0[4] * a + F0[7] * u + by * b, F0[2] + F0[5] * a + F0[8] * u + bz * b);
-      iAt.array.set([vQ.x, vQ.y, vQ.z, 1.25 * tk], k * 4);
+      iAt.array.set([vQ.x, vQ.y, vQ.z, 1.25 * tk * keptAt(0.6)], k * 4);
       iDir.array[k * 4] = F0[3] * da + F0[6] * du + bx * db; iDir.array[k * 4 + 1] = F0[4] * da + F0[7] * du + by * db + 0.3; iDir.array[k * 4 + 2] = F0[5] * da + F0[8] * du + bz * db; k++;
     }
     iAt.needsUpdate = iDir.needsUpdate = true;
     // ---- the mist of its breath as it breathes out (not as it charges its light)
-    breath.update(dt, head.visible ? hm : null, alive * (1 - Math.min(1, form.charge || 0)));
+    breath.update(dt, head.visible && burst.gone < 0.3 ? hm : null, alive * (1 - Math.min(1, form.charge || 0)));
+    if (burst.gone >= 1) head.visible = false;
+  };
+
+  // ---- ITS SECOND FORM (serpent-rebirth.js, 2 Dec 2026): light breaking out of it along seams, then gone into leaves from
+  // where its heart is out along it, its head into its throat. serpent.rebirth.crack(k, from, reach): how much light (0..1),
+  // from where (m from its tail), how far out along it so far (m); .burst(front, from, gone): gone within `front` m of
+  // `from` (0: whole), its head gone into its throat (0..1); .whole(): as it was. .skin(n, rnd): n points on its skin as it
+  // is drawn now, for leaves to burst out of ({ P, N: n x 3, X: m from its tail (its head's: L0 + its own z, its snout L0) });
+  // .throat(out): its throat in the world (where its heart is)
+  const burst = { front: -1, from: 0, gone: 0 };
+  const keptAt = (x) => (burst.front > 0 ? smooth(burst.front - 1.6, burst.front, Math.abs(x - burst.from)) : 1);
+  const posA = hg.getAttribute('position').array, kindA = hg.getAttribute('aKind').array, jawA = hg.getAttribute('aJaw').array;
+  const nrmA = nrm.array;
+  const outer = [];                                                      // (her head's outside: not its mouth, teeth or tongue)
+  for (let i = 0; i < n; i++) if (kindA[i] === 0) outer.push(i);
+  serpent.rebirth = {
+    crack(k, from, reach) { bodyU.uCrack.value.set(k, from, reach); headU.uCrackH.value = k; },
+    burst(front, from, gone) {
+      burst.front = front; burst.from = from; burst.gone = clamp(gone, 0, 1);
+      bodyU.uBurst.value.set(front, from); headU.uGone.value = burst.gone;
+    },
+    whole() { this.crack(0, 0, 0); this.burst(-1, 0, 0); },
+    throat: (out = new THREE.Vector3()) => out.set(meta.throat[0], meta.throat[1], meta.throat[2]).applyMatrix4(hm),
+    skin(count, rnd = Math.random, headShare = 0.07) {
+      const P = new Float32Array(count * 3), N = new Float32Array(count * 3), X = new Float32Array(count);
+      const nh = Math.round(count * headShare), nb = count - nh, L = dims.L0, xEnd = L - 4.0;
+      // its body, as many points to a metre as it is round there (the tube's own sum: by its girth)
+      const STEP = 0.25, steps = Math.ceil(xEnd / STEP), cum = new Float64Array(steps + 1);
+      for (let i = 0; i < steps; i++) cum[i + 1] = cum[i] + bodyRadius((i + 0.5) * STEP, L, dims.LN0, dims.R_BODY);
+      const tot = cum[steps];
+      for (let i = 0; i < nb; i++) {
+        const want = ((i + rnd()) / nb) * tot;
+        let lo = 0, hi = steps;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= want) lo = m; else hi = m; }
+        const x = Math.min(xEnd, (lo + (want - cum[lo]) / Math.max(1e-6, cum[lo + 1] - cum[lo])) * STEP);
+        frameAtArc(pathArc(x));
+        const r = bodyRadius(x, L, dims.LN0, dims.R_BODY), lift = bodyLift(x, L);
+        const th = (i * 2.399963 + rnd() * 0.9) % TAU, cu = Math.cos(th), sb = Math.sin(th);
+        const flat = 1 - 0.13 * smooth(-0.35, -1, cu), dU = cu * r * flat + lift + cu * 0.12, dB = sb * (r * (1 + 0.06 * smooth(-0.2, -0.9, cu)) + 0.12);
+        const tl = Math.hypot(F0[3], F0[4], F0[5]) || 1, Tx = F0[3] / tl, Ty = F0[4] / tl, Tz = F0[5] / tl;
+        const td = F0[6] * Tx + F0[7] * Ty + F0[8] * Tz;
+        let Ux = F0[6] - Tx * td, Uy = F0[7] - Ty * td, Uz = F0[8] - Tz * td;
+        const ul = Math.hypot(Ux, Uy, Uz) || 1; Ux /= ul; Uy /= ul; Uz /= ul;
+        const Bx = Ty * Uz - Tz * Uy, By = Tz * Ux - Tx * Uz, Bz = Tx * Uy - Ty * Ux;      // (B = T x U, as the shader's)
+        P[i * 3] = F0[0] + Ux * dU + Bx * dB; P[i * 3 + 1] = F0[1] + Uy * dU + By * dB; P[i * 3 + 2] = F0[2] + Uz * dU + Bz * dB;
+        let nx = Ux * cu + Bx * sb, ny = Uy * cu + By * sb, nz = Uz * cu + Bz * sb;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        N[i * 3] = nx / l; N[i * 3 + 1] = ny / l; N[i * 3 + 2] = nz / l;
+        X[i] = x;
+      }
+      // its head: points of her sculpt's outside, its jaw as it is open now, where its head is now
+      const c = Math.cos(headU.uJaw.value), s = Math.sin(headU.uJaw.value), H = meta.hinge, e = hm.elements;
+      for (let k = 0; k < nh; k++) {
+        const v = outer[Math.floor(rnd() * outer.length)], i = nb + k, w = jawA[v] / 255;
+        let px = posA[v * 3], py = posA[v * 3 + 1], pz = posA[v * 3 + 2], nx = nrmA[v * 4] / 127, ny = nrmA[v * 4 + 1] / 127, nz = nrmA[v * 4 + 2] / 127;
+        if (w > 0) {
+          const qy = py - H[1], qz = pz - H[2];
+          py += (qy * c - qz * s + H[1] - py) * w; pz += (qy * s + qz * c + H[2] - pz) * w;
+          const my = ny * c - nz * s, mz = ny * s + nz * c;
+          ny += (my - ny) * w; nz += (mz - nz) * w;
+        }
+        px += nx * 0.1; py += ny * 0.1; pz += nz * 0.1;
+        P[i * 3] = e[0] * px + e[4] * py + e[8] * pz + e[12]; P[i * 3 + 1] = e[1] * px + e[5] * py + e[9] * pz + e[13]; P[i * 3 + 2] = e[2] * px + e[6] * py + e[10] * pz + e[14];
+        const wx = e[0] * nx + e[4] * ny + e[8] * nz, wy = e[1] * nx + e[5] * ny + e[9] * nz, wz = e[2] * nx + e[6] * ny + e[10] * nz, wl = Math.hypot(wx, wy, wz) || 1;
+        N[i * 3] = wx / wl; N[i * 3 + 1] = wy / wl; N[i * 3 + 2] = wz / wl;
+        X[i] = L + pz;
+      }
+      return { P, N, X };
+    },
   };
   serpent.warm = () => { object.traverse(o => { o.visible = true; }); breath.warm(); };
   serpent.update(0, null);

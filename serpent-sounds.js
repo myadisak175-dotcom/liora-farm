@@ -8,7 +8,9 @@
 
      const ss = createSerpentSounds({ context: () => sounds.context, volume })   // the page's AudioContext (step-sounds.js')
      ss.tick()       every frame: once there is an AudioContext (her first touch), its takes are fetched and made ready
-     ss.start()      its scene begins (t = 0): nothing of it played yet
+     ss.start(cues)  its scene begins (t = 0): nothing of it played yet. cues: SERPENT_CUES (its coming out), or another
+                     scene's of these same takes (since 2 Dec 2026, its second form: serpent-rebirth.js' REBIRTH_CUES;
+                     a cue may say `rate`, how fast its take is played: under 1 lower and slower)
      ss.at(t)        every frame of its scene, t its waking's own clock (form.waking): each take whose time has come
      ss.stop(fade)   its scene cut short (ข้าม ▸▸, a move pressed): what still plays dies away over `fade` s
      ss.live(dt, form, ear, camera, here)   every frame: its breath and its low growl while it is awake (SERPENT_LIVE);
@@ -68,6 +70,7 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
   const takes = new Map();                // name -> AudioBuffer
   const playing = [];                     // { src, gain } still sounding
   let next = 0;                           // the next cue not yet played
+  let cues = SERPENT_CUES;                // (the scene's: its coming out, or its second form's)
   // while it is awake: its breath (a loop, always running, its gain eased), its soft hiss, both through one panner
   let pan = null, breath = null, breathK = 0, armed = false, growls = 0, heard = 0, sideNow = 0;
 
@@ -128,6 +131,7 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
     if (!buf || !ctx) return;
     const now = ctx.currentTime, src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf; src.connect(g); g.connect(out);
+    if (cue.rate) src.playbackRate.value = cue.rate;
     const off = Math.min(Math.max(0, late), buf.duration - 0.05);                   // (begun late: from where it would be now)
     const left = Math.min(buf.duration - off, Math.max(0.05, cue.hold - off) + cue.fade);
     g.gain.setValueAtTime(0, now);
@@ -143,17 +147,17 @@ export function createSerpentSounds({ context, volume = 1, base = './assets/audi
 
   return {
     tick() { if (!loading) ready(); },
-    start() { this.stop(0.3); ready(); next = 0; t0 = 0; },      // (what still plays of a scene before dies away)
+    start(list = SERPENT_CUES) { this.stop(0.3); ready(); cues = list; next = 0; t0 = 0; },      // (what still plays of a scene before dies away)
     at(t) {
       if (t0 < 0) return;
       if (!loading) ready();
-      while (next < SERPENT_CUES.length && t >= SERPENT_CUES[next].at) {
-        const cue = SERPENT_CUES[next++];
+      while (next < cues.length && t >= cues[next].at) {
+        const cue = cues[next++];
         if (t - cue.at < cue.hold) play(cue, t - cue.at);                            // (a cue long past by now: not heard at all)
       }
     },
     stop(fade = 0.5) {
-      t0 = -1; next = SERPENT_CUES.length;
+      t0 = -1; next = cues.length;
       if (!ctx) return;
       const now = ctx.currentTime;
       for (const p of playing) {

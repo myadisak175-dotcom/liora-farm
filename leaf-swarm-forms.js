@@ -8,7 +8,9 @@
      leaf-swarm-coil.js      a great snake of leaves coiled round arches of rock, its neck hanging, its head over the ground
                              (it needs its perch: createSwarmForm('coil', count, seed, { heightAt, perch }))
 
-     createSwarmForm(name, count, seed, { heightAt, ...a shape's own }) -> form
+     createSwarmForm(name, count, seed, { heightAt, scale, ...a shape's own }) -> form
+       scale                                 (since 2 Dec 2026) the shape drawn this many times as big, its every place,
+                                             leaf, step and reach (leaf-swarm-scaled.js); left out or 1: as it is made
        form.place {x, z}, form.heading       where it stands in the world, the way it faces (it turns after her)
        form.enter(where)                     comes up (where: { x, z, yaw }: in the place of the shape it was)
        form.attack(move) -> bool             one of SWARM_MOVES (false while it is busy)
@@ -29,6 +31,7 @@ import { createGiant, GIANT_MOVES } from './leaf-swarm-giant.js';
 import { createSerpent, SERPENT_MOVES } from './leaf-swarm-serpent.js';
 import { createStorm, STORM_MOVES } from './leaf-swarm-storm.js';
 import { createCoil, COIL_MOVES } from './leaf-swarm-coil.js';
+import { scaledForm } from './leaf-swarm-scaled.js';
 
 export const SWARM_FORMS = ['giant', 'serpent', 'storm'];
 export const SWARM_FORM_NAMES = { giant: 'ยักษ์', serpent: 'งู', storm: 'พายุ', coil: 'งูรัดซุ้ม' };
@@ -37,6 +40,7 @@ export const SWARM_MOVE_NAMES = { blow: 'โจมตี', combo: 'คอมโ�
 export const FORM_MOVES = { giant: GIANT_MOVES, serpent: SERPENT_MOVES, storm: STORM_MOVES, coil: COIL_MOVES };
 
 export function createSwarmForm(name, count, seed = 1, opts = {}) {
+  if (opts.scale && opts.scale !== 1) return scaledForm((n, s, o) => createSwarmForm(name, n, s, o), count, seed, opts);
   if (name === 'giant') return createGiant(count, seed, opts);
   if (name === 'serpent') return createSerpent(count, seed, opts);
   if (name === 'storm') return createStorm(count, seed, opts);
