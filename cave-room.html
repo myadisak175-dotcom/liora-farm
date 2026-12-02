@@ -45,8 +45,9 @@
   THE SAME SERPENT AS A MODEL (?serpent=model, a trial since 1 Dec 2026, the user, sending her own sculpt of its head: "อยาก
   ลองตัวโมเดลดู ว่าจะดูดีกว่าเดิมไหม"): her head's model and a body made in code instead of its leaves, on the same coil
   (leaf-serpent-model.js); its moves from her sheet in the map's bar: 〰 เลื้อย, 😮 อ้าปาก, 💥 พ่นพลัง (leaf-serpent-breath-fx.js);
-  and (since 2 Dec 2026) 🍃 เปลี่ยนร่าง: its second form, bursting into leaves round a core that come together as the leaf
-  giant (serpent-rebirth.js, boss-core.js).
+  and (since 2 Dec 2026) 🍃 เปลี่ยนร่าง: its second form, as a titan comes in Attack on Titan: a bolt of lightning, it bursts
+  into leaves round a core that come together as the leaf giant on the low arch, and it leaps down before her
+  (serpent-rebirth.js, rebirth-fx.js, boss-core.js).
   THE MAP AND FULL SCREEN (29 Nov 2026, the user in the green hall: "ขอโหมดเต็มจอ พร้อมกับทำแผนที่ค่ะ"): the map of the room
   she is in, as the hill village's (game-map.js): a small round map at the top that follows her; a tap on it opens the
   whole room, a pin on each of its places (its "icon" in the room's description, else 📍), and ไปที่นี่ takes her there.
@@ -318,7 +319,8 @@
   "./boss-camera.js": "./boss-camera.js?v=1",
   "./leaf-swarm-scaled.js": "./leaf-swarm-scaled.js?v=1",
   "./serpent-rebirth.js": "./serpent-rebirth.js?v=1",
-  "./boss-core.js": "./boss-core.js?v=1"
+  "./boss-core.js": "./boss-core.js?v=1",
+  "./rebirth-fx.js": "./rebirth-fx.js?v=1"
 } }
 </script>
 </head>
@@ -652,6 +654,7 @@ function step(dt) {
   world.update(dt, camera, player.position);
   heroShadow.update(dt, player.position);
   lampAt();
+  if (serpent) serpent.light();                              // (its second form's scene lights the hall over the sprite's light)
   if (gameMap) gameMap.update();
   if (air) air.update(dt, player.position);
 }

@@ -271,26 +271,78 @@ const ENTER = {
   hits: [],
 };
 
-// its coming up as the leaf serpent's second form (2 Dec 2026, serpent-rebirth.js: form.enter(where, 'rise', hold)): it
-// stands upright, its head bowed and its arms held a little out from it (so its shape reads as it is built), while its
-// leaves gather into it from its feet up (`hold` s); at the end of it a quick crouch, gathering itself, its arms drawn
-// in; then up all at once, its arms flung wide and up, its chest out
-// and its head thrown back; it roars, trembling, its eyes burning, its head brought down at her; then its own sway again
-const RISE = (hold) => ({
-  keys: [
-    { at: 0, beat: '', z: 0.8, track: 0.15, pull: PULL(1.0, 1.0, 1.0, 1.0, 1.0),
-      pose: { ry: 0.0, rpitch: 0.08, sp: 0.06, cp: 0.06, hp: 0.55, hy: 0, aP: -0.08, aR: 0.62, aY: 0.05, aE: 0.42, aW: 0.2, bP: -0.08, bR: 0.62, bY: 0.05, bE: 0.42, bW: 0.2 } },
-    { at: Math.max(0.3, hold - 0.45), beat: '', z: 0.78, track: 0.1, tremble: 1, pull: PULL(2.0, 1.8, 2.0, 1.8, 1.6),
-      pose: { ry: -0.85, rz: 0.1, rpitch: 0.5, sp: 0.36, cp: 0.46, hp: 0.45, aP: -0.7, aR: 0.28, aY: 0.5, aE: 1.6, aW: 0.45, bP: -0.7, bR: 0.28, bY: 0.5, bE: 1.6, bW: 0.45 } },
-    { at: hold, beat: '', z: 0.55, track: 0.2, pull: PULL(2.6, 2.4, 2.6, 2.4, 2.2), glare: 1,
-      pose: { ry: 0.12, rz: -0.1, rpitch: -0.24, sp: -0.2, cp: -0.42, hp: -0.75, aP: -1.55, aR: 1.38, aY: -0.3, aE: 0.32, aW: 0.1, bP: -1.55, bR: 1.38, bY: -0.3, bE: 0.32, bW: 0.1 } },
-    { at: hold + 0.55, beat: '', z: 0.7, track: 0.5, tremble: 1, glare: 1, pull: PULL(1.1, 1.0, 1.1, 1.0, 1.0),
-      pose: { ry: 0.0, rz: -0.06, rpitch: -0.1, sp: -0.14, cp: -0.32, hp: -0.3, aP: -1.25, aR: 1.3, aY: -0.2, aE: 0.5, aW: 0.25, bP: -1.25, bR: 1.3, bY: -0.2, bE: 0.5, bW: 0.25 } },
-    { at: hold + 2.3, beat: '', z: 0.66, track: 1, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
-    { at: hold + 3.0, end: true },
-  ],
-  hits: [],
-});
+// its coming up as the leaf serpent's second form, as a titan comes in Attack on Titan (2 Dec 2026, serpent-rebirth.js:
+// form.enter(where, 'rebirth', o); the user, of the first try: "เร็วไป ไม่สมูท ... อยากให้เปลี่ยนร่างแล้วโดดลงมา ... เอาแบบ
+// attack on titan"). It is built where it stands (high on an arch) and leaps down before her. o: when each part comes,
+// s from its coming up (REBIRTH_GIANT has the scene's), and where it lands (`land`: [x, z] of its own world) and how
+// high over where it leaps from it goes (`hop`, m of its own). It stands upright, its head bowed, its arms a little out
+// (so its shape reads as it is built) while its leaves gather into it from its feet up; the mist torn off it, it takes
+// a breath; its head comes up slowly to her (its own look: no `hp` in those keys); a quick tuck, then the roar, its
+// arms flung wide and up, its chest out, its head thrown back, trembling; the roar dies and it looks down at her; a deep
+// crouch, its arms swung back; its arms swung forward as its legs push, and off, its body flung open; spread at the top
+// of its leap; bracing as it falls, its legs reaching down for the ground; down hard into a crouch on its right fist,
+// its left arm out behind it, its head up at her; held, then it rises slowly to its full height, looking down at her.
+// No two of its poses are each other's mirror (its arms each their own), and each lands in the one after it on springs
+export const REBIRTH_GIANT = { gather: 0.6, reveal: 3.6, look: 4.6, roar: 5.6, crouch: 7.6, jump: 8.1, land: 10.3, rise: 11.6, stand: 13.0, hop: 1.6, thud: 4.0 };
+const REBIRTH = (opts) => {
+  const o = { ...REBIRTH_GIANT, ...(opts || {}) };
+  return {
+    keys: [
+      // built where it stands: upright, its head bowed, its arms a little out from it
+      { at: 0, z: 0.8, track: 0.08, feet: 'hold', pull: PULL(1.0, 1.0, 1.0, 1.0, 1.0),
+        pose: { ry: 0.0, rpitch: 0.08, sp: 0.06, cp: 0.06, hp: 0.55, hy: 0, aP: -0.08, aR: 0.62, aY: 0.05, aE: 0.42, aW: 0.2, bP: -0.02, bR: 0.58, bY: 0.08, bE: 0.5, bW: 0.24 } },
+      // the mist torn off it: a breath, its chest coming up, its head still bowed
+      { at: o.reveal, z: 0.88, track: 0.05, feet: 'hold', pull: PULL(0.55, 0.5, 0.55, 0.55, 0.55),
+        pose: { ry: 0.0, rpitch: 0.02, sp: 0.0, cp: -0.06, hp: 0.5, hy: 0, aP: -0.05, aR: 0.52, aY: 0.05, aE: 0.36, aW: 0.18, bP: 0.06, bR: 0.56, bY: 0.1, bE: 0.52, bW: 0.22 } },
+      // its head comes up slowly to her (its own look), its eyes burning
+      { at: o.look, z: 0.9, track: 0.25, feet: 'hold', glare: 1, pull: PULL(0.5, 0.42, 0.5, 0.5, 0.5),
+        pose: { ry: 0.0, rpitch: -0.02, sp: -0.04, cp: -0.12, aP: -0.12, aR: 0.55, aY: 0.08, aE: 0.5, aW: 0.2, bP: 0.0, bR: 0.6, bY: 0.1, bE: 0.62, bW: 0.24 } },
+      // a quick tuck, gathering itself, its arms drawn in...
+      { at: o.roar - 0.35, z: 0.75, track: 0.1, feet: 'hold', tremble: 1, glare: 1, pull: PULL(1.6, 1.4, 1.6, 1.5, 1.4),
+        pose: { ry: -0.35, rz: 0.06, rpitch: 0.25, sp: 0.2, cp: 0.3, hp: 0.35, aP: -0.5, aR: 0.25, aY: 0.4, aE: 1.5, aW: 0.4, bP: -0.56, bR: 0.3, bY: 0.46, bE: 1.56, bW: 0.42 } },
+      // ...and the roar: its arms flung wide and up, its chest out, its head thrown back
+      { at: o.roar, z: 0.55, track: 0.15, feet: 'hold', glare: 1, pull: PULL(2.6, 2.4, 2.6, 2.4, 2.2),
+        pose: { ry: 0.02, rz: -0.1, rpitch: -0.24, sp: -0.2, cp: -0.42, hp: -0.75, aP: -1.55, aR: 1.38, aY: -0.3, aE: 0.32, aW: 0.1, bP: -1.48, bR: 1.44, bY: -0.24, bE: 0.4, bW: 0.14 } },
+      // held, trembling, its head brought down at her
+      { at: o.roar + 0.55, z: 0.7, track: 0.4, feet: 'hold', tremble: 1, glare: 1, pull: PULL(1.1, 1.0, 1.1, 1.0, 1.0),
+        pose: { ry: 0.0, rz: -0.06, rpitch: -0.1, sp: -0.14, cp: -0.32, hp: -0.3, aP: -1.25, aR: 1.3, aY: -0.2, aE: 0.5, aW: 0.25, bP: -1.2, bR: 1.34, bY: -0.16, bE: 0.56, bW: 0.28 } },
+      // the roar dies: its arms come down, it looks down at her
+      { at: o.roar + 1.5, z: 0.78, track: 0.5, feet: 'hold', glare: 1, pull: PULL(0.85, 0.8, 0.85, 0.85, 0.8),
+        pose: { ry: -0.05, rpitch: 0.06, sp: 0.04, cp: 0.0, aP: -0.55, aR: 0.92, aY: 0.0, aE: 0.62, aW: 0.2, bP: -0.45, bR: 0.98, bY: 0.05, bE: 0.7, bW: 0.24 } },
+      // a deep crouch, its arms swung back, its head up at her
+      { at: o.crouch, z: 0.72, track: 0.6, feet: 'hold', glare: 1, pull: PULL(1.4, 1.2, 1.4, 1.3, 1.2),
+        pose: { ry: -1.25, rpitch: 0.46, sp: 0.32, cp: 0.36, hp: -0.42, aP: 0.75, bP: 0.82, aR: 0.45, bR: 0.5, aY: 0.05, bY: 0.1, aE: 0.35, bE: 0.42, aW: 0.1, bW: 0.12 } },
+      // its arms swung forward from behind it as its legs push (before its feet leave the ground, as a jump goes)...
+      { at: o.jump - 0.16, z: 0.72, track: 0.3, feet: 'hold', glare: 1, pull: PULL(1.3, 1.2, 1.6, 2.2, 1.6),
+        pose: { ry: -0.95, rpitch: 0.36, sp: 0.24, cp: 0.24, hp: -0.5, aP: -1.6, bP: -1.7, aR: 0.55, bR: 0.6, aY: 0.1, bY: 0.12, aE: 1.3, bE: 1.4, aW: 0.1, bW: 0.1 } },
+      // ...off: its body flung open, its arms on up over its head, apart
+      { at: o.jump, z: 0.72, track: 0, feet: 'air', glare: 1, leap: { to: o.land, height: o.hop, land: o.at, thud: o.thud }, pull: PULL(1.4, 1.3, 1.5, 1.4, 1.3),
+        pose: { ry: 0.2, rpitch: -0.05, sp: -0.05, cp: -0.12, hp: -0.3, aP: -2.4, bP: -2.3, aR: 0.8, bR: 0.9, aY: 0.6, bY: 0.55, aE: 0.6, bE: 0.7, aW: -0.1, bW: -0.12 } },
+      // spread at the top of it, its back arched
+      { at: o.jump + 0.45, z: 0.72, track: 0, feet: 'air', glare: 1, pull: PULL(1.0, 1.0, 1.0, 1.0, 1.0),
+        pose: { ry: 0.15, rpitch: -0.12, sp: -0.1, cp: -0.15, hp: -0.15, aP: -1.9, aR: 1.25, aY: 0.2, aE: 0.45, aW: 0.0, bP: -1.8, bR: 1.3, bY: 0.15, bE: 0.52, bW: 0.04 } },
+      // falling: bracing, its arms coming forward and down, its legs reaching down for the ground
+      { at: o.land - 0.75, z: 0.72, track: 0, feet: 'air', reach: 1, glare: 1, pull: PULL(1.2, 1.1, 1.2, 1.2, 1.1),
+        pose: { ry: 0.05, rpitch: 0.25, sp: 0.18, cp: 0.22, hp: -0.35, aP: -0.9, aR: 0.9, aY: 0.1, aE: 0.9, aW: 0.1, bP: -1.1, bR: 0.7, bY: 0.1, bE: 0.7, bW: 0.06 } },
+      // down hard: a deep crouch on its right fist, its left arm out behind it, its head up at her
+      { at: o.land, z: 0.5, track: 0.15, feet: 'hold', glare: 1, pull: PULL(2.8, 2.0, 2.6, 2.4, 2.2),
+        pose: { ry: -1.45, rz: 0.12, rpitch: 0.36, sp: 0.2, cp: 0.16, hp: -0.45, aP: 0.5, aR: 1.0, aY: 0.3, aE: 0.7, aW: 0.2, bP: -0.95, bR: 0.32, bY: 0.1, bE: 0.15, bW: -0.2 } },
+      // held there, its weight settling
+      { at: o.land + 0.35, z: 0.8, track: 0.15, feet: 'hold', tremble: 1, glare: 1, pull: PULL(1.0, 1.0, 1.0, 1.0, 1.0),
+        pose: { ry: -1.35, rz: 0.1, rpitch: 0.33, sp: 0.18, cp: 0.14, hp: -0.4, aP: 0.45, aR: 0.96, aY: 0.28, aE: 0.72, aW: 0.2, bP: -0.95, bR: 0.34, bY: 0.1, bE: 0.18, bW: -0.2 } },
+      // it rises slowly, its fist off the ground (its own look at her from here)...
+      { at: o.rise, z: 0.9, track: 0.3, feet: 'hold', glare: 1, pull: PULL(0.55, 0.6, 0.55, 0.55, 0.55),
+        pose: { ry: -0.8, rz: 0.04, rpitch: 0.2, sp: 0.12, cp: 0.08, aP: 0.1, aR: 0.7, aY: 0.1, aE: 0.62, aW: 0.18, bP: -0.45, bR: 0.5, bY: 0.08, bE: 0.62, bW: 0.1 } },
+      // ...to its full height, its chest out, looking down at her
+      { at: o.stand, z: 0.85, track: 0.6, feet: 'hold', glare: 1, pull: PULL(0.6, 0.7, 0.6, 0.6, 0.6),
+        pose: { ry: -0.06, rpitch: 0.0, sp: -0.02, cp: -0.1, aP: -0.15, aR: 0.5, aY: 0.08, aE: 0.55, aW: 0.18, bP: -0.08, bR: 0.56, bY: 0.1, bE: 0.62, bW: 0.22 } },
+      { at: o.stand + 0.9, z: 0.66, track: 1, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+      { at: o.stand + 1.6, end: true },
+    ],
+    // (as it lands: the leaves round its fist knocked loose, and the scene's own blast: serpent-rebirth.js)
+    hits: [{ at: o.land, kind: 'land', arm: 'b', radius: 6.5, hurt: 0, power: 1.3 }],
+  };
+};
 
 // its feet: where they stand at rest (x, z of the ankle), how high the ankle is; standing, how far off its place a foot
 // may be before it steps back to it; how fast it walks, from how far, to how near
@@ -369,6 +421,7 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
   let lift = 0, speed = 0, walking = false;
   let gait = 0, gaitOn = false, walkW = 0;                         // its walk: how far through a stride (0..1), whether it is walking, how much
   let clasp = 0;                                                     // how far its hands are held together (0..1)
+  let reachK = 0;                                                    // in the air, how far its legs reach down for the ground (0 tucked .. 1: a key's `reach`)
   const feet = FOOT.map(([x, z], i) => ({ i, x, z, yaw: 0, fx: 0, fz: 0, fyaw: 0, tx: 0, tz: 0, tyaw: 0, t: -1, dur: 0.4, h: 0.4, side: i === 0 ? 1 : -1 }));
   let feetMode = 'plant';
 
@@ -397,11 +450,11 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       f.x = p[0]; f.z = p[2]; f.yaw = heading.yaw; f.t = -1;
     }
   }
-  form.enter = (where = null, how = null, hold = 2) => {
+  form.enter = (where = null, how = null, o = null) => {
     if (where) { at0.x = where.x; at0.z = where.z; heading.set(where.yaw ?? heading.yaw); }
-    const E = how === 'rise' ? RISE(hold) : ENTER;                  // ('rise': the leaf serpent's second form coming up)
+    const E = how === 'rebirth' ? REBIRTH(o) : ENTER;               // ('rebirth': the leaf serpent's second form, REBIRTH)
     move = 'enter'; keys = E.keys; hits = E.hits; hitDone = []; leap = null; spinSpan = null; keyWas = null; push = null; unwind();
-    form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant'; gaitOn = false; walkW = 0; clasp = 0;
+    form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant'; gaitOn = false; walkW = 0; clasp = 0; reachK = 0;
     plantAll();
   };
   form.attack = (name = 'blow') => {
@@ -441,7 +494,8 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       for (let r = 0; r < 3; r++) hipW[r] = PW[r] + RW[r * 3] * hr[0] + RW[r * 3 + 1] * hr[1] + RW[r * 3 + 2] * hr[2];
       let foot;
       if (feetMode === 'air') {
-        const o = [sd * 0.2, -1.45, 0.42];
+        // (tucked under it; reaching down for the ground as a key says: `reach`)
+        const o = [sd * (0.2 + 0.1 * reachK), -1.45 - 0.45 * reachK, 0.42 - 0.3 * reachK];
         foot = [0, 1, 2].map(r => hipW[r] + RW[r * 3] * o[0] + RW[r * 3 + 1] * o[1] + RW[r * 3 + 2] * o[2]);
       } else {
         let fx = f.x, fz = f.z, up = 0;
@@ -643,19 +697,35 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       place(home, FOOT[f.i][0], 0, FOOT[f.i][1] + ahead, at0.x, at0.z, heading.yaw);
       sendFoot(f, home[0], home[2], heading.yaw, stepNow.dur ?? 0.3, stepNow.lift ?? 0.3, stepNow.power ?? 0.8);
     }
-    // its leap: it lands where she stood as it jumped (short of her, so its clasped fists come down on her)
+    // its leap: it lands where she stood as it jumped (short of her, so its clasped fists come down on her); or, as a key
+    // says (`land`: [x, z]), there, on a true arc from the ground it leaps from to the ground there, however much higher
+    // or lower (its second form leaping down off an arch: REBIRTH), `height` m over where it leaps from at its top, as
+    // anything thrown goes (its way along the ground at one pace, its height a parabola)
     if (key && key.leap && !leap) {
-      const d = clamp(dist - SLAM, 0, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);     // (right by her: straight up, and down on her)
-      leap = { t0: key.at, t1: key.leap.to, x0: at0.x, z0: at0.z, x1: at0.x + ux * d, z1: at0.z + uz * d, h: key.leap.height };
+      if (key.leap.land) {
+        const [x1, z1] = key.leap.land, y0 = heightAt(at0.x, at0.z), dy = heightAt(x1, z1) - y0, H = Math.max(key.leap.height, dy + 0.3);
+        const b = 2 * H + 2 * Math.sqrt(Math.max(0, H * H - dy * H));
+        leap = { t0: key.at, t1: key.leap.to, x0: at0.x, z0: at0.z, x1, z1, arc: { y0, b, a: b - dy }, thud: key.leap.thud ?? 2.2 };
+      } else {
+        const d = clamp(dist - SLAM, 0, 15), ux = toX / (dist || 1), uz = toZ / (dist || 1);     // (right by her: straight up, and down on her)
+        leap = { t0: key.at, t1: key.leap.to, x0: at0.x, z0: at0.z, x1: at0.x + ux * d, z1: at0.z + uz * d, h: key.leap.height };
+      }
       heading.set(want);
     }
     feetMode = key ? (key.feet || 'plant') : 'plant';
+    const reachTo = (key && key.reach) || 0;
+    reachK += (reachTo - reachK) * (1 - Math.exp(-dt * (reachTo > reachK ? 5 : 8)));
     if (leap) {
       const s = clamp((form.time - leap.t0) / (leap.t1 - leap.t0), 0, 1), e = smooth(0, 1, s);
-      at0.x = mix(leap.x0, leap.x1, e); at0.z = mix(leap.z0, leap.z1, e);
-      const q = s < UP ? 0.5 * s / UP : 0.5 + 0.5 * (s - UP) / (1 - UP);
-      lift = leap.h * (1 - (2 * q - 1) * (2 * q - 1));
-      if (s >= 1) { leap = null; lift = 0; feetMode = 'plant'; plantAll(); ch.ry.u -= 2.2; }
+      if (leap.arc) {
+        at0.x = mix(leap.x0, leap.x1, s); at0.z = mix(leap.z0, leap.z1, s);
+        lift = leap.arc.y0 + leap.arc.b * s - leap.arc.a * s * s - heightAt(at0.x, at0.z);
+      } else {
+        at0.x = mix(leap.x0, leap.x1, e); at0.z = mix(leap.z0, leap.z1, e);
+        const q = s < UP ? 0.5 * s / UP : 0.5 + 0.5 * (s - UP) / (1 - UP);
+        lift = leap.h * (1 - (2 * q - 1) * (2 * q - 1));
+      }
+      if (s >= 1) { const thud = leap.thud ?? 2.2; leap = null; lift = 0; feetMode = key && key.feet === 'hold' ? 'hold' : 'plant'; plantAll(); ch.ry.u -= thud; }
     } else {
       at0.x += vx * dt; at0.z += vz * dt;
     }

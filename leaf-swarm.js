@@ -509,6 +509,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   //                             highest over `span` s (each over GATHER_CATCH s, still whirled as it is drawn in); the form
   //                             goes on as it is (it comes up as it is built); swarm.gathered 0..1
   //   swarm.coreLight(at, k, r) a light inside it on its leaves (k 0: none), reaching about r m
+  //   swarm.eyeGain             how its eyes burn (1 as they are; 0 dark; more, flaring: the moment they take fire)
   //   swarm.heart(on)           its own heart's glow drawn or not (when another is its heart)
   swarm.scatter = (P, V, at) => {
     fallen = null; change = null; pending = null;
@@ -532,6 +533,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   Object.defineProperty(swarm, 'scripted', { get: () => !!script });
   swarm.coreLight = (at, k = 1, r = 6) => { if (at) U.uCoreL.value.set(at.x, at.y, at.z, k); else U.uCoreL.value.w = 0; U.uCoreR.value = r; };
   swarm.heart = (on) => { ownHeart = on; };
+  swarm.eyeGain = 1;
   Object.defineProperty(swarm, 'place', { get: () => swarm.form.place });
   Object.defineProperty(swarm, 'body', { get: () => swarm.form.body });
   swarm.next = () => pending || swarm.form.name;
@@ -772,7 +774,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     const E = swarm.form.eyes;
     for (let i = 0; i < 2; i++) {
       const e = E[i];
-      if (e) { eAt.array.set([e.at.x, e.at.y, e.at.z, e.size], i * 4); eLook.array.set([swarm.form.eyeOpen * eyeK, i === 0 ? 1 : -1], i * 2); }
+      if (e) { eAt.array.set([e.at.x, e.at.y, e.at.z, e.size], i * 4); eLook.array.set([swarm.form.eyeOpen * eyeK * swarm.eyeGain, i === 0 ? 1 : -1], i * 2); }
       else eLook.array.set([0, 1], i * 2);
     }
     eAt.needsUpdate = eLook.needsUpdate = true;

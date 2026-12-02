@@ -20,8 +20,10 @@
      serpent.breath         its breath's look (leaf-serpent-breath-fx.js), seen with either look
      serpent.rebirth        its second form (the model's trial, since 2 Dec 2026: serpent-rebirth.js): it bursts into
                             leaves round a core and comes together as the leaf giant; serpent.rebirthBtn (🍃 เปลี่ยนร่าง)
-                            for the map's bar. While it runs, and once the giant stands, the serpent is its (hidden once
-                            it has burst; held still while it bursts) and so is the camera; 🐍 or a move brings it back
+                            for the map's bar. While it runs, and once the giant stands, the serpent is its (its own
+                            clock slowed as it strains, held still as it bursts, hidden once it has burst) and so is the
+                            camera; 🐍 or a move brings it back. serpent.light(): every frame after the page has laid the
+                            sprite's light (the scene lights the hall: the bolt, the blast, the core, the landing)
    sounds (optional): serpent-sounds.js' player, its coming out heard in time with it, and while it is awake its
                           breath and, as it opens its mouth, a low growl (since 2 Dec 2026);
                           serpent.sounds (for a test, or the console)
@@ -289,7 +291,7 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
       if (!up && !sc) { if (rebirth) rebirth.update(dt, false); if (bossCam.weight > 0) bossCam.update(dt, { focus: form.head, anchor, on: false }); return; }
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
       eyes.copy(player.position); eyes.y += 1.5;
-      if (shown) swarm.update(rebirth && rebirth.frozen ? 0 : dt, eyes);
+      if (shown) swarm.update(rebirth ? dt * rebirth.serpentRate : dt, eyes);   // (its second form: slowed as it strains, still as it bursts)
       if (head) { head.update(dt); face.update(dt); mane.update(dt); spirit.update(dt); }
       if (shown) breath.update(dt, form);
       shake = Math.max(0, shake - dt * 0.75);
@@ -312,6 +314,8 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
       }
     },
     warm() { swarm.object.traverse((o) => { o.visible = true; }); breath.warm(); if (rebirth) rebirth.warm(); },
+    // (every frame after the page has laid the sprite's light: its second form's scene lights the hall over it)
+    light() { if (rebirth) rebirth.light(); },
     replay() {
       if (sc) return;
       if (rebirth) rebirth.reset();
