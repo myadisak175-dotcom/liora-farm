@@ -525,7 +525,7 @@ attribute float aJaw; attribute float aKind;
 attribute vec4 aTip;                  // (its normals again, all four numbers: at a tooth's tip the fourth is its length)
 uniform float uJaw, uFogD, uToothMax, uFrontZ, uGrow, uTime, uTongue; uniform vec3 uHinge;
 uniform float uGone; uniform vec3 uThroat;            // (its second form: its head gone into its throat as it bursts, 0..1)
-varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
+varying vec2 vUv; varying vec3 vN, vL, vRest, vCam; varying float vKind, vHaze;
 float headLag(vec3 p) {
   return min(max(length(vec2(p.x, p.y - ${HEAD_LAG.y.toFixed(3)})) - ${HEAD_LAG.core.toFixed(3)}, 0.0) * ${HEAD_LAG.k.toFixed(3)}, ${HEAD_LAG.most.toFixed(3)});
 }
@@ -556,6 +556,7 @@ void main() {
   p = vec3(p.xy * g, min(p.z, uFrontZ));
   if (uGone > 0.0) p = mix(p, uThroat, uGone);
   vN = normalize(mat3(modelMatrix) * nn);
+  vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;     // (the camera in its head's own frame, as vRest is: its eyes)
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);
   gl_Position = projectionMatrix * mv;
@@ -563,25 +564,54 @@ void main() {
 // ITS EYE is drawn here, not painted (a painted one was soft and ragged from as near as she comes): the picture is only
 // dark round its socket; on the eyeball, in the eyeball's own frame (the file's: its middle, along it toward its snout,
 // up across it, out of it; its outline's upper and lower edges; how it domes), a burning amber eye filling it within a
-// dark line: hot round a slit pupil, deeper toward its corners, a glint; shut it is a line along its middle, opening
-// with uEyeOpen (its waking, a blink). What hangs over the eyeball (its brow) is told from it by how far out it is.
+// dark line: hot round a slit pupil, deeper toward its corners, a glint; shut, only its dark socket shows, and it opens
+// from a line along its middle with uEyeOpen (its waking, a blink). What hangs over the eyeball (its brow) is told from
+// it by how far out it is. Up close (the eye shot of its second form's scene) every edge of it is as sharp as near as
+// the camera comes: no light of the folds of its head over it or out of its socket's paint (HEAD_FS' uCrackH).
 const HEAD_FS = /* glsl */`
 ${LIGHT}
 uniform sampler2D uMap; uniform vec3 uThroat, uHaze;
 uniform vec3 uEyeAt[2], uEyeAlong[2], uEyeUp[2], uEyeOut[2], uEyeTop[2], uEyeBottom[2]; uniform vec4 uEyeDome[2]; uniform vec2 uEyeSize[2];
 uniform float uEyeOpen, uEyeGlow, uFlame, uCore, uTime; uniform vec2 uGaze[2];
 uniform float uCrackH; uniform vec3 uCrackC;          // (its second form coming: light breaking out of the folds of its head)
-varying vec2 vUv; varying vec3 vN, vL, vRest; varying float vKind, vHaze;
+varying vec2 vUv; varying vec3 vN, vL, vRest, vCam; varying float vKind, vHaze;
+// where the camera's ray through a point of its head (q, from its eye's middle) first meets the eyeball's dome, if near
+// it (else the point itself): its eye is drawn as it lies on its dome, as a true dome is seen. Drawn where each point
+// of its head is, it showed a straight step across it where one fold of her coarse eyeball (51 triangles for 1.36 m)
+// lies behind another, seen from below: plain up close
+vec3 onDome(vec3 q, int i) {
+  vec3 o = vCam - uEyeAt[i], v = q - o;
+  float t0 = length(v); vec3 d = v / max(t0, 1e-4);
+  vec4 dm = uEyeDome[i];
+  float oX = dot(o, uEyeAlong[i]), oY = dot(o, uEyeUp[i]), oD = dot(o, uEyeOut[i]);
+  float dX = dot(d, uEyeAlong[i]), dY = dot(d, uEyeUp[i]), dD = dot(d, uEyeOut[i]);
+  // (along the ray, how far its point is off the dome: a t^2 + b t + c; where it is 0 first, ahead of the camera)
+  float a = -(dm.z * dX * dX + dm.w * dY * dY);
+  float b = dD - dm.y * dX - 2.0 * (dm.z * oX * dX + dm.w * oY * dY);
+  float c = oD - dm.x - dm.y * oX - dm.z * oX * oX - dm.w * oY * oY;
+  float disc = b * b - 4.0 * a * c, t = t0;
+  if (disc >= 0.0) {
+    float h = -0.5 * (b + (b < 0.0 ? -1.0 : 1.0) * sqrt(disc));          // (the two roots without cancelling)
+    float t1 = abs(a) > 1e-8 ? h / a : 1e9, t2 = abs(h) > 1e-8 ? c / h : 1e9;
+    float tn = min(t1, t2), tf = max(t1, t2);
+    t = tn > 0.0 ? tn : tf;                                            // (where the ray first meets it)
+  }
+  return t > t0 - 0.8 && t < t0 + 0.25 ? o + d * t : q;
+}
 // rgb: its colour there; a: how much of the eye is there; halo: its light on the dark round it
 vec4 eyeAt(vec3 q, int i, float open, out float halo) {
-  float X = dot(q, uEyeAlong[i]), Y = dot(q, uEyeUp[i]), D = dot(q, uEyeOut[i]), A = uEyeSize[i].x, tall = uEyeSize[i].y;
   vec4 dm = uEyeDome[i];
-  float ball = 1.0 - smoothstep(0.045, 0.075, abs(D - (dm.x + dm.y * X + dm.z * X * X + dm.w * Y * Y)));   // (on the eyeball, not on what hangs over it)
+  float X0 = dot(q, uEyeAlong[i]), Y0 = dot(q, uEyeUp[i]), D0 = dot(q, uEyeOut[i]);
+  float ball = 1.0 - smoothstep(0.045, 0.075, abs(D0 - (dm.x + dm.y * X0 + dm.z * X0 * X0 + dm.w * Y0 * Y0)));   // (on the eyeball, not on what hangs over it)
+  vec3 qd = onDome(q, i);
+  float X = dot(qd, uEyeAlong[i]), Y = dot(qd, uEyeUp[i]), A = uEyeSize[i].x, tall = uEyeSize[i].y;
   float s = clamp(X / A, -1.0, 1.0), rt = sqrt(max(0.0, 1.0 - s * s));
   float hi = rt * (uEyeTop[i].x + uEyeTop[i].y * s + uEyeTop[i].z * s * s), lo = -rt * (uEyeBottom[i].x + uEyeBottom[i].y * s + uEyeBottom[i].z * s * s);
   float mid = 0.5 * (hi + lo), hh = max(0.0, 0.5 * (hi - lo) - 0.035) * open;                     // (0.035 m in from its lids: the dark line round it)
   float y = Y - mid, aa = max(fwidth(Y), 1e-4) * 1.1;
-  float in_ = (1.0 - smoothstep(-aa, aa, abs(y) - hh)) * step(abs(X), A) * ball;
+  // (as much of a pixel as it covers where it is thinner than one, toward its corners: drawn at half a pixel's strength
+  // however thin, its tips ran on past where it is seen as a dotted hairline, sharp-edged up close)
+  float in_ = (1.0 - smoothstep(-aa, aa, abs(y) - hh)) * step(abs(X), A) * ball * clamp(hh / aa, 0.0, 1.0);
   float m = abs(y) / max(hh, 1e-3);
   // its pupil and the fire round it after her (GAZE: uGaze, of its half length along it and of its opening up it)
   float yp = y - uGaze[i].y * hh, mp = abs(yp) / max(hh, 1e-3), px = X - (0.10 + uGaze[i].x) * A;
@@ -600,6 +630,16 @@ vec4 eyeAt(vec3 q, int i, float open, out float halo) {
   halo = exp(-max(0.0, abs(y) - hh) / tall * 3.2) * step(abs(X), A * 1.1) * step(abs(Y), tall * 1.6) * open * ball;
   return vec4(c, in_);
 }
+// round its eye: how far outside the eyeball's outline a point is (m, across its lids and round its corners), and how far
+// off the eyeball's dome (its brow hangs further out than its lids; the far side of its head is far behind)
+vec2 aroundEye(vec3 q, int i) {
+  float X = dot(q, uEyeAlong[i]), Y = dot(q, uEyeUp[i]), D = dot(q, uEyeOut[i]), A = uEyeSize[i].x;
+  vec4 dm = uEyeDome[i];
+  float s = clamp(X / A, -1.0, 1.0), rt = sqrt(max(0.0, 1.0 - s * s));
+  float hi = rt * (uEyeTop[i].x + uEyeTop[i].y * s + uEyeTop[i].z * s * s), lo = -rt * (uEyeBottom[i].x + uEyeBottom[i].y * s + uEyeBottom[i].z * s * s);
+  float ex = max(abs(X) - A, 0.0), ey = max(max(Y - hi, lo - Y), 0.0);
+  return vec2(length(vec2(ex, ey)), abs(D - (dm.x + dm.y * X + dm.z * X * X + dm.w * Y * Y)));
+}
 void main() {
   vec4 t = texture2D(uMap, vUv);
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -613,20 +653,27 @@ void main() {
   // its eyes
   int ei = vRest.x > 0.0 ? 0 : 1;
   vec3 q = vRest - uEyeAt[ei];
+  float eyeA = 0.0;
   if (inside < 0.5 && dot(q, q) < uEyeSize[ei].x * uEyeSize[ei].x * 1.7) {
     float halo;
     vec4 e = eyeAt(q, ei, clamp(uEyeOpen, 0.0, 1.0), halo);
     col += vec3(1.0, 0.42, 0.08) * halo * 0.22 * uEyeGlow;
-    col = mix(col, e.rgb * (0.82 + 0.3 * uEyeGlow), e.a);
+    col = mix(col, e.rgb * (0.82 + 0.3 * uEyeGlow + 0.3 * uCrackH), e.a);      // (its second form coming: blazing)
+    eyeA = e.a;
   }
   // its burning leaf tips (where the picture glows)
   float flick = 0.85 + 0.15 * sin(uTime * 9.0 + vL.x * 3.0 + vL.z * 2.0);
   float g = (1.0 - t.a) * uFlame * flick;
   col += t.rgb * g * 0.9 + vec3(1.0, 0.55, 0.15) * g * 0.25;
   if (uCrackH > 0.0) {
-    // its second form coming (serpent-rebirth.js): light out of the dark folds of its head, pulsing
+    // its second form coming (serpent-rebirth.js): light out of the dark folds of its head, pulsing. None out of its eye's
+    // socket (dark in the picture, so it lit up in the paint's own ragged shape round its eye, and over its eye, its pupil
+    // washed out: the user, of the eye shot close, "Texture ตาของบอส พอดูใกล้ๆ แบบนี้ไม่เนียนเลย"): its eye blazes on its
+    // own instead (above), as sharp as it is drawn, in its dark socket
     float crev = 1.0 - smoothstep(0.05, 0.2, dot(t.rgb, vec3(0.3, 0.55, 0.15)));
-    col += uCrackC * uCrackH * (crev * (1.0 - inside) * 1.5 * (0.68 + 0.32 * sin(uTime * 13.0 + vL.z * 1.4)) + 0.16);
+    vec2 ae = aroundEye(q, ei);
+    float sock = (1.0 - smoothstep(0.10, 0.24, ae.x)) * (1.0 - smoothstep(0.4, 0.7, ae.y));
+    col += uCrackC * uCrackH * (crev * (1.0 - inside) * (1.0 - sock) * 1.5 * (0.68 + 0.32 * sin(uTime * 13.0 + vL.z * 1.4)) + 0.16 * (1.0 - eyeA));
   }
   gl_FragColor = vec4(mix(col, uHaze, vHaze), 1.0);
 }`;

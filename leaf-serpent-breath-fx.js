@@ -61,21 +61,27 @@ void main() {
 const LEAF_VS = /* glsl */`
 attribute vec4 iAt;                  // where; w: how big
 attribute vec4 iDir;                 // the way it points; w: how see-through 0..1
-varying vec2 vQ; varying float vA;
+uniform float uNear;                 // 1 while it charges: a leaf drawn in fades out as it comes so near the camera that it
+                                     // would fill much of the picture (a flat leaf that near is a flat pale blot: in the
+                                     // close shot of its eye they flew across its face); its breath's leaves (0) as they were
+varying vec2 vQ; varying float vA, vNear;
 void main() {
   vec3 d = normalize(iDir.xyz + vec3(1e-4, 0.0, 0.0));
   vec3 s = normalize(cross(d, vec3(0.0, 1.0, 0.0)) + vec3(0.0, 1e-4, 0.0));
   vec3 p = iAt.xyz + (d * position.y + s * position.x * 0.45) * iAt.w;
   vQ = position.xy; vA = iDir.w;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  float big = iAt.w * projectionMatrix[1][1] / max(-(viewMatrix * vec4(iAt.xyz, 1.0)).z, 0.01);   // (its length, of the picture's height)
+  vNear = 1.0 - uNear * smoothstep(0.1, 0.2, big);
+  gl_Position = projectionMatrix * mv;
 }`;
 const LEAF_FS = /* glsl */`
-varying vec2 vQ; varying float vA;
+varying vec2 vQ; varying float vA, vNear;
 void main() {
   float y = vQ.y * 0.5 + 0.5, w = sin(3.1416 * y) * 0.95;
   if (abs(vQ.x) > w) discard;
   vec3 col = mix(vec3(0.38, 0.66, 0.2), vec3(0.86, 0.95, 0.42), y);
-  gl_FragColor = vec4(col * vA, 1.0);
+  gl_FragColor = vec4(col * vA * vNear, 1.0);
 }`;
 
 export function createBreathFx({ heightAt = () => 0 } = {}) {
@@ -99,7 +105,8 @@ export function createBreathFx({ heightAt = () => 0 } = {}) {
   const lAt = new THREE.InstancedBufferAttribute(new Float32Array(NL * 4), 4), lDir = new THREE.InstancedBufferAttribute(new Float32Array(NL * 4), 4);
   lAt.setUsage(THREE.DynamicDrawUsage); lDir.setUsage(THREE.DynamicDrawUsage);
   lg.setAttribute('iAt', lAt); lg.setAttribute('iDir', lDir); lg.instanceCount = NL;
-  const leaves = new THREE.Mesh(lg, new THREE.ShaderMaterial({ vertexShader: LEAF_VS, fragmentShader: LEAF_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  const leafU = { uNear: { value: 1 } };
+  const leaves = new THREE.Mesh(lg, new THREE.ShaderMaterial({ uniforms: leafU, vertexShader: LEAF_VS, fragmentShader: LEAF_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   leaves.frustumCulled = false; leaves.renderOrder = 7;
   object.add(beam, glows, leaves);
   const seeds = Array.from({ length: Math.max(NL, MOTES) }, (_, i) => [(i * 0.618034) % 1, (i * 0.414214 + 0.3) % 1, (i * 0.732051 + 0.7) % 1]);
@@ -135,8 +142,9 @@ export function createBreathFx({ heightAt = () => 0 } = {}) {
       gc.set([0.75, 1.0, 0.55, charge * (1 - on) * Math.sin(Math.PI * ph) * 1.2], (3 + i) * 4);
     }
     gAt.needsUpdate = gCol.needsUpdate = true;
-    // ---- leaves: whirling out along the beam while it breathes; drawn in while it charges
+    // ---- leaves: whirling out along the beam while it breathes; drawn in while it charges (fading out very near the camera)
     const la = lAt.array, ld = lDir.array;
+    leafU.uNear.value = on > 0.02 ? 0 : 1;
     for (let i = 0; i < NL; i++) {
       const [a, b, c] = seeds[i];
       if (on > 0.02) {
