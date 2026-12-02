@@ -197,7 +197,7 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
     model.rebirth.whole();
     flags.serpentShown = true; flags.frozen = false; flags.headGone = false;
     giant.object.visible = false; core.show = 0; core.shafts = 0; core.halo = 0; core.object.visible = false; giant.coreLight(null);
-    if (all) { done = false; fight = false; }
+    if (all) { done = false; fight = false; if (form.busy) form.stop(); }        // (its charge, held as it burst, let go)
   }
   // the giant there at once (the scene cut short, or run to its end)
   function stand() {
