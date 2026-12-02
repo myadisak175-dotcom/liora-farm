@@ -18,6 +18,10 @@
      serpent.moveBtns       its moves from its sheet, for the map's bar (the model's trial): 〰 เลื้อย, 😮 อ้าปาก,
                             💥 พ่นพลัง (leaf-swarm-coil.js: COIL_MOVE); asleep, it is woken at once first
      serpent.breath         its breath's look (leaf-serpent-breath-fx.js), seen with either look
+     serpent.rebirth        its second form (the model's trial, since 2 Dec 2026: serpent-rebirth.js): it bursts into
+                            leaves round a core and comes together as the leaf giant; serpent.rebirthBtn (🍃 เปลี่ยนร่าง)
+                            for the map's bar. While it runs, and once the giant stands, the serpent is its (hidden once
+                            it has burst; held still while it bursts) and so is the camera; 🐍 or a move brings it back
    sounds (optional): serpent-sounds.js' player, its coming out heard in time with it, and while it is awake its
                           breath and, as it opens its mouth, a low growl (since 2 Dec 2026);
                           serpent.sounds (for a test, or the console)
@@ -51,6 +55,7 @@ import { COIL_WAKE, createCoil } from './leaf-swarm-coil.js';
 import { createSerpentModel } from './leaf-serpent-model.js';
 import { createBreathFx } from './leaf-serpent-breath-fx.js';
 import { createBossCamera } from './boss-camera.js';
+import { createSerpentRebirth } from './serpent-rebirth.js';
 import { createSerpentHead } from './serpent-head.js';
 import { createSerpentFace } from './serpent-face.js';
 import { createSerpentMane } from './serpent-mane.js';
@@ -145,6 +150,8 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   const form = swarm.form;
   const anchor = { x: form.attach.x, z: form.attach.z };
   const bossCam = createBossCamera({ camera, player, level: world.level });
+  // its second form (the model's trial): it bursts into leaves and comes together as the leaf giant (serpent-rebirth.js)
+  const rebirth = look === 'model' ? createSerpentRebirth({ model: swarm.model, form, bossCam, world, scene, camera, player, heightAt: floor0, fog, sun, sounds }) : null;
 
   // ---- the screen: black bars, its name, ข้าม
   if (!document.getElementById('cineStyle')) { const st = document.createElement('style'); st.id = 'cineStyle'; st.textContent = STYLE; document.head.append(st); }
@@ -264,25 +271,29 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
   // its moves (the model's trial): asleep or in its scene, it is woken at once first
   const moveBtns = [['slither', '〰 เลื้อย', 'งูเลื้อยไปตามซุ้ม'], ['charge', '😮 อ้าปาก', 'งูอ้าปากง้าง'], ['breath', '💥 พ่นพลัง', 'งูพ่นพลัง']].map(([name, text, label]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'serpentMove'; b.textContent = text; b.setAttribute('aria-label', label);
-    b.onclick = (e) => { e.stopPropagation(); if (sc) end(); if (form.state !== 'idle') { form.skip(); seen = true; } form.attack(name); };
+    b.onclick = (e) => { e.stopPropagation(); if (rebirth) rebirth.reset(); if (sc) end(); if (form.state !== 'idle') { form.skip(); seen = true; } form.attack(name); };
     return b;
   });
+  if (rebirth) rebirth.btn.onclick = (e) => { e.stopPropagation(); if (sc) end(); seen = true; rebirth.play(); };
   const api = {
-    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath, sounds,
+    swarm, form, head, face, mane, spirit, bossCam, replayBtn, moveBtns, breath, sounds, rebirth, rebirthBtn: rebirth ? rebirth.btn : null,
     get scene() { return sc; },
     get fighting() { return fight; },
     update(dt) {
       // (the green hall let go, two rooms away: nothing of it shown, nothing moved)
       const up = world.rooms.has('meadow');
-      if (sounds) sounds.live(dt, form, player.position, camera, up);   // (its breath and low growl while it is awake; its takes fetched once there is sound)
-      swarm.object.visible = up; breath.object.visible = up;
-      if (!up && !sc) { if (bossCam.weight > 0) bossCam.update(dt, { focus: form.head, anchor, on: false }); return; }
+      // (its second form: hidden once it has burst, held still as it bursts, its breath and growl not heard in that scene)
+      const shown = !rebirth || rebirth.serpentShown, quiet = rebirth && (rebirth.active || !shown);
+      if (sounds) sounds.live(dt, form, player.position, camera, up && !quiet);   // (its breath and low growl while it is awake; its takes fetched once there is sound)
+      swarm.object.visible = up && shown; breath.object.visible = up && shown && !(rebirth && rebirth.headGone);
+      if (!up && !sc) { if (rebirth) rebirth.update(dt, false); if (bossCam.weight > 0) bossCam.update(dt, { focus: form.head, anchor, on: false }); return; }
       natureUpdate(dt);                                                  // (the leaves flutter on the nature's clock)
       eyes.copy(player.position); eyes.y += 1.5;
-      swarm.update(dt, eyes);
+      if (shown) swarm.update(rebirth && rebirth.frozen ? 0 : dt, eyes);
       if (head) { head.update(dt); face.update(dt); mane.update(dt); spirit.update(dt); }
-      breath.update(dt, form);
+      if (shown) breath.update(dt, form);
       shake = Math.max(0, shake - dt * 0.75);
+      if (rebirth && rebirth.update(dt, up)) { showCine(dt); return; }   // (its second form's scene, then the giant: it has the camera)
       const dh = Math.hypot(player.position.x - anchor.x, player.position.z - anchor.z);
       if (replayAt >= 0) { replayAt -= dt; if (replayAt < 0) begin(); }
       // it wakes as she first comes near (on her feet, not holding the lance)
@@ -300,9 +311,10 @@ export async function createMeadowSerpent({ world, scene, camera, player, look =
         camera.updateMatrixWorld();
       }
     },
-    warm() { swarm.object.traverse((o) => { o.visible = true; }); breath.warm(); },
+    warm() { swarm.object.traverse((o) => { o.visible = true; }); breath.warm(); if (rebirth) rebirth.warm(); },
     replay() {
       if (sc) return;
+      if (rebirth) rebirth.reset();
       const [x, z] = S.stage, y = world.level.standAt(x, z, 2);
       player.teleport(x, z, Math.atan2(anchor.x - x, anchor.z - z), y);
       form.sleep(); fight = false;

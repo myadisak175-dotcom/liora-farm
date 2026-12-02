@@ -271,6 +271,27 @@ const ENTER = {
   hits: [],
 };
 
+// its coming up as the leaf serpent's second form (2 Dec 2026, serpent-rebirth.js: form.enter(where, 'rise', hold)): it
+// stands upright, its head bowed and its arms held a little out from it (so its shape reads as it is built), while its
+// leaves gather into it from its feet up (`hold` s); at the end of it a quick crouch, gathering itself, its arms drawn
+// in; then up all at once, its arms flung wide and up, its chest out
+// and its head thrown back; it roars, trembling, its eyes burning, its head brought down at her; then its own sway again
+const RISE = (hold) => ({
+  keys: [
+    { at: 0, beat: '', z: 0.8, track: 0.15, pull: PULL(1.0, 1.0, 1.0, 1.0, 1.0),
+      pose: { ry: 0.0, rpitch: 0.08, sp: 0.06, cp: 0.06, hp: 0.55, hy: 0, aP: -0.08, aR: 0.62, aY: 0.05, aE: 0.42, aW: 0.2, bP: -0.08, bR: 0.62, bY: 0.05, bE: 0.42, bW: 0.2 } },
+    { at: Math.max(0.3, hold - 0.45), beat: '', z: 0.78, track: 0.1, tremble: 1, pull: PULL(2.0, 1.8, 2.0, 1.8, 1.6),
+      pose: { ry: -0.85, rz: 0.1, rpitch: 0.5, sp: 0.36, cp: 0.46, hp: 0.45, aP: -0.7, aR: 0.28, aY: 0.5, aE: 1.6, aW: 0.45, bP: -0.7, bR: 0.28, bY: 0.5, bE: 1.6, bW: 0.45 } },
+    { at: hold, beat: '', z: 0.55, track: 0.2, pull: PULL(2.6, 2.4, 2.6, 2.4, 2.2), glare: 1,
+      pose: { ry: 0.12, rz: -0.1, rpitch: -0.24, sp: -0.2, cp: -0.42, hp: -0.75, aP: -1.55, aR: 1.38, aY: -0.3, aE: 0.32, aW: 0.1, bP: -1.55, bR: 1.38, bY: -0.3, bE: 0.32, bW: 0.1 } },
+    { at: hold + 0.55, beat: '', z: 0.7, track: 0.5, tremble: 1, glare: 1, pull: PULL(1.1, 1.0, 1.1, 1.0, 1.0),
+      pose: { ry: 0.0, rz: -0.06, rpitch: -0.1, sp: -0.14, cp: -0.32, hp: -0.3, aP: -1.25, aR: 1.3, aY: -0.2, aE: 0.5, aW: 0.25, bP: -1.25, bR: 1.3, bY: -0.2, bE: 0.5, bW: 0.25 } },
+    { at: hold + 2.3, beat: '', z: 0.66, track: 1, pull: PULL(0.8, 0.9, 0.8, 0.8, 0.8), release: true },
+    { at: hold + 3.0, end: true },
+  ],
+  hits: [],
+});
+
 // its feet: where they stand at rest (x, z of the ankle), how high the ankle is; standing, how far off its place a foot
 // may be before it steps back to it; how fast it walks, from how far, to how near
 const FOOT = [[1.25, 0.08], [-1.25, 0.08]], ANKLE = 0.32, STRAY = 0.5, WALK = 1.5, FAR = 9, NEAR = 6.5;
@@ -376,9 +397,10 @@ export function createGiant(count, seed, { heightAt = () => 0 } = {}) {
       f.x = p[0]; f.z = p[2]; f.yaw = heading.yaw; f.t = -1;
     }
   }
-  form.enter = (where = null) => {
+  form.enter = (where = null, how = null, hold = 2) => {
     if (where) { at0.x = where.x; at0.z = where.z; heading.set(where.yaw ?? heading.yaw); }
-    move = 'enter'; keys = ENTER.keys; hits = ENTER.hits; hitDone = []; leap = null; spinSpan = null; keyWas = null; push = null; unwind();
+    const E = how === 'rise' ? RISE(hold) : ENTER;                  // ('rise': the leaf serpent's second form coming up)
+    move = 'enter'; keys = E.keys; hits = E.hits; hitDone = []; leap = null; spinSpan = null; keyWas = null; push = null; unwind();
     form.state = 'enter'; form.time = 0; form.move = null; speed = 0; walking = false; lift = 0; feetMode = 'plant'; gaitOn = false; walkW = 0; clasp = 0;
     plantAll();
   };

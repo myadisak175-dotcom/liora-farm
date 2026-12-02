@@ -80,6 +80,7 @@ export const SWARM_SCALES = {
 const GATHER = 0.16, CATCH0 = 0.4, CATCH_SPAN = 0.48, CATCH = 0.2, CHANGE = CATCH0 + CATCH_SPAN + 0.06 + CATCH + 0.12;
 const HOLD = 24, DAMP = 0.6;                                        // a leaf held in its place: how fast it is pulled back, how much it runs past
 const HOLD_MAX = 80;                                                // (held no harder than this: its spring stays steady at 60 steps a second)
+const GATHER_CATCH = 0.45;                                          // (its second form coming, swarm.gather: how long each leaf takes to be caught)
 
 // --------------------------------------------------------------------------
 // one leaf: short and plump with a round tip, cupped a little along its midrib (26 triangles: its outline has to be
@@ -124,6 +125,9 @@ varying vec4 vLeaf;
 varying vec4 vKind;
 varying float vAo;
 varying float vFly;
+uniform vec4 uCoreL;                 // (since 2 Dec 2026: a light inside it, serpent-rebirth.js' core: where; w how bright, 0 none)
+uniform float uCoreR;                // (how far its light reaches, m)
+varying float vCoreK;
 void main() {
   vec3 d = normalize(iDir.xyz);
   vec3 s = normalize(iSide.xyz - d * dot(iSide.xyz, d) + vec3(1e-5, 0.0, 0.0));
@@ -150,6 +154,13 @@ void main() {
          + n * (wave * fl * L * a2) + s * (sway * fl * 0.5 * L * a2);
   vVol = iVol;
   vUv = aUv; vLeaf = iLeaf; vKind = iKind; vAo = iPos.w; vFly = fly;
+  vCoreK = 0.0;
+  if (uCoreL.w > 0.0) {
+    // the light inside it: on the leaves near it, through them the more as it is behind them (a leaf glows lit from behind)
+    vec3 tc = uCoreL.xyz - p;
+    float dd = dot(tc, tc), back = max(0.0, dot(normalize(tc), normalize(p - cameraPosition)));
+    vCoreK = uCoreL.w * exp(-dd / (uCoreR * uCoreR)) * (0.3 + 0.7 * back * back);
+  }
   vec4 mv = viewMatrix * vec4(p, 1.0);
 #ifdef SWARM_FOG
   vHaze = clamp(1.0 - exp(-length(mv.xyz) * uFogD), 0.0, 0.88);       // (a cave room's own fog: cave-ground.js)
@@ -165,12 +176,14 @@ uniform vec3 uSun;
 uniform vec3 uL0, uL1, uL2, uL3, uL4, uR0, uR1, uR2, uRB;
 uniform vec3 uD0, uD1, uD2, uD3, uD4, uG0, uG1, uG2;   // (a form's scales: SWARM_SCALES)
 uniform float uGlow;
+uniform vec3 uCoreC;                 // (the light inside it: its colour)
 varying vec3 vVol;
 varying vec2 vUv;
 varying vec4 vLeaf;
 varying vec4 vKind;
 varying float vAo;
 varying float vFly;
+varying float vCoreK;
 float edge(float e, float v) { return smoothstep(e - 0.012, e + 0.012, v); }
 vec3 leafTone(float v) {
   vec3 c = mix(uL0, uL1, edge(0.26, v));
@@ -225,6 +238,7 @@ void main() {
       lit = max(lit, k);
     }
   }
+  if (vCoreK > 0.0) { col += uCoreC * vCoreK * (0.45 + 0.55 * s); lit = max(lit, min(1.0, vCoreK)); }
   gl_FragColor = vec4(mix(col, uHaze, vHaze * (1.0 - 0.55 * lit)), 1.0);
 }`;
 
@@ -355,6 +369,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   SC.scale.forEach((c, i) => { U['uD' + i] = { value: rgb(c) }; });
   SC.glow.forEach((c, i) => { U['uG' + i] = { value: rgb(c) }; });
   U.uGlow = { value: 1 };
+  U.uCoreL = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uCoreR = { value: 6 }; U.uCoreC = { value: new THREE.Vector3(1, 0.75, 0.3) };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, defines: fog ? { SWARM_FOG: 1 } : {} });
   const leaves = new THREE.Mesh(geo, mat);
   leaves.frustumCulled = false;
@@ -391,6 +406,8 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   };
   let change = null, pending = null;                                  // { t, from, burst }; a change asked for during a blow
   let fallen = null;                                                 // beaten: { t }
+  let script = null;                                                 // (since 2 Dec 2026, its second form coming: swarm.scatter / storm / gather)
+  let ownHeart = true;                                               // (its own heart's glow drawn: swarm.heart(false) when another is its heart)
   const corePos = new THREE.Vector3().copy(swarm.form.core), coreVel = new THREE.Vector3();
   let coreFlash = 0, eyeK = 1, stir = 0, clock = 0;
   const look = new THREE.Vector3(0, 1.5, 12);
@@ -423,13 +440,13 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
 
   // (asked for in the middle of a blow, it changes as soon as the blow is over)
   swarm.change = name => {
-    if (fallen || change || (name === swarm.form.name && !pending)) return false;
+    if (fallen || change || script || (name === swarm.form.name && !pending)) return false;
     if (swarm.form.state === 'attack') { pending = name === swarm.form.name ? null : name; return true; }
     pending = null;
     change = { t: 0, from: swarm.form, to: get(name), burst: false };
     return true;
   };
-  swarm.attack = (move = 'blow') => (fallen || change || pending ? false : swarm.form.attack(move));
+  swarm.attack = (move = 'blow') => (fallen || change || pending || script ? false : swarm.form.attack(move));
   Object.defineProperty(swarm, 'dead', { get: () => !!fallen });
   // struck by her: the leaves round where it struck are knocked loose (away from her and up) and come back; its heart
   // flashes; all of it trembles. The harder, the wider and the brighter
@@ -468,7 +485,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
   // whole again at once as `name`, coming up as that shape does
   swarm.reset = (name = 'giant', where = null) => {
     const w = where || { x: swarm.place.x, z: swarm.place.z, yaw: swarm.form.heading };
-    fallen = null; change = null; pending = null;
+    fallen = null; change = null; pending = null; script = null;
     swarm.form = get(name);
     swarm.form.enter(w);
     swarm.form.update(0, look);
@@ -477,6 +494,44 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     pos.set(TP); vel.fill(0); stun.fill(0); grip.fill(1); rest.fill(0); lay.fill(0); fdir.set(TD); size.set(TZ);
     corePos.copy(swarm.form.core); coreVel.set(0, 0, 0); coreFlash = 0; eyeK = 1; stir = 0;
   };
+  // ---- ITS SECOND FORM COMING (2 Dec 2026, the leaf serpent bursting into this swarm: serpent-rebirth.js). Nothing here
+  // runs unless called; without it every leaf moves and is drawn exactly as before.
+  //   swarm.scatter(P, V, at)   every leaf put at P (n x 3) and let go at `at` s from now (n), flying off at V (n x 3); not
+  //                             seen until then (it bursts out of what it was: the serpent's skin), drawn whole at once
+  //   swarm.storm(s)            while they fly: whirled round an eye, s = { eye (Vector3), radius (m, at the eye's height),
+  //                             flare (how much wider at its top than its foot), height (m, each way from the eye), spin
+  //                             (m/s round it), pull (0..1: how hard it holds them; 0 as they burst out freely), after (s:
+  //                             each leaf free as it was thrown that long after it is let go, then held), bands (so many
+  //                             ribbons of leaves wound round it, the gaps between them open; 0: one even wall), phase
+  //                             (rad: how far round they have turned, turned on by whoever whirls it, omega rad/s), twist (rad: how far
+  //                             a ribbon winds round from its foot to its top), spread (rad: how wide a ribbon is) }; null: free
+  //   swarm.gather(span, from)  `from` s from now, each leaf caught by its place in its form, from the lowest place to the
+  //                             highest over `span` s (each over GATHER_CATCH s, still whirled as it is drawn in); the form
+  //                             goes on as it is (it comes up as it is built); swarm.gathered 0..1
+  //   swarm.coreLight(at, k, r) a light inside it on its leaves (k 0: none), reaching about r m
+  //   swarm.heart(on)           its own heart's glow drawn or not (when another is its heart)
+  swarm.scatter = (P, V, at) => {
+    fallen = null; change = null; pending = null;
+    const sc = script = { t: 0, rel: Float32Array.from(at), V: Float32Array.from(V), wait: new Uint8Array(N).fill(1), storm: null, gathering: false, gt: 0, span: 1, catchAt: new Float32Array(N), last: 1 };
+    pos.set(P); vel.fill(0); stun.fill(0); grip.fill(0); size.fill(0);
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3, l = Math.hypot(V[i3], V[i3 + 1], V[i3 + 2]) || 1;
+      fdir[i3] = V[i3] / l; fdir[i3 + 1] = V[i3 + 1] / l; fdir[i3 + 2] = V[i3 + 2] / l;
+    }
+    return sc;
+  };
+  swarm.storm = (st) => { if (script) script.storm = st; };
+  swarm.gather = (span = 2, from = 0) => {
+    if (!script) return;
+    const sc = script;
+    sc.gathering = true; sc.gt = -from; sc.span = span;
+    for (let i = 0; i < N; i++) sc.catchAt[i] = span * (i / N) + (KICK[i * 4 + 2] - 0.5) * 0.12;
+    sc.last = span + 0.06 + GATHER_CATCH;
+  };
+  Object.defineProperty(swarm, 'gathered', { get: () => (!script ? 1 : !script.gathering || script.gt < 0 ? 0 : clamp(script.gt / script.last, 0, 1)) });
+  Object.defineProperty(swarm, 'scripted', { get: () => !!script });
+  swarm.coreLight = (at, k = 1, r = 6) => { if (at) U.uCoreL.value.set(at.x, at.y, at.z, k); else U.uCoreL.value.w = 0; U.uCoreR.value = r; };
+  swarm.heart = (on) => { ownHeart = on; };
   Object.defineProperty(swarm, 'place', { get: () => swarm.form.place });
   Object.defineProperty(swarm, 'body', { get: () => swarm.form.body });
   swarm.next = () => pending || swarm.form.name;
@@ -532,6 +587,33 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     swarm.onEvent?.({ type: 'burst', at: c.clone() });
   }
 
+  // ---- whirled round the eye of its storm (swarm.storm): each leaf round it at its own height and its own way out from
+  // it (wider toward the top), sent round at the storm's speed, held to its ring as hard as the storm pulls (pull 0: as
+  // it was thrown, dragged by the air, falling a little)
+  const SA = [0, 0, 0];
+  function stormPull(i, st, after) {
+    const i3 = i * 3, i4 = i * 4, E = st.eye;
+    const yk = KICK[i4 + 1] * 2 - 1, y = E.y + st.height * yk;
+    const R = st.radius * (0.65 + 0.35 * KICK[i4 + 3]) * (1 + (st.flare || 0) * (yk * 0.5 + 0.5));
+    const dx = pos[i3] - E.x, dz = pos[i3 + 2] - E.z, r = Math.hypot(dx, dz) || 1e-3, ux = dx / r, uz = dz / r;
+    const vx = vel[i3], vy = vel[i3 + 1], vz = vel[i3 + 2], vr = vx * ux + vz * uz, vt = -vx * uz + vz * ux;
+    // (in ribbons all go round together, at the ribbons' own turn, omega rad/s; else each at its own speed)
+    const spin = st.bands ? (st.omega || 0) * Math.min(r, R * 1.5) : st.spin * (0.75 + 0.5 * KICK[i4]) * Math.min(1, r / Math.max(R, 0.5));
+    const p = st.pull * after, cen = Math.min(vt * vt / Math.max(r, 0.8), 250);     // (cen: what keeps it going round, not out)
+    let pull = 0;
+    if (st.bands) {
+      // (its ribbon: where round it the leaf should be at its height, as the ribbons turn; drawn there along its way round)
+      const b = Math.floor(KICK[i4 + 2] * st.bands), want = TAU * b / st.bands + st.phase + (st.twist || 0) * (yk * 0.5 + 0.5) + (KICK[i4] - 0.5) * (st.spread || 0.6);
+      let e = want - Math.atan2(dz, dx);
+      e -= TAU * Math.round(e / TAU);
+      pull = clamp(e * r, -4, 4) * 3.0;                              // (gently: a hard pull flings it round too fast, and out)
+    }
+    const ar = (-cen - 9.0 * (r - R) - 5.0 * vr) * p, at = (3.2 * (spin - vt) + pull) * p, ay = (-6.0 * (pos[i3 + 1] - y) - 3.5 * vy) * p;
+    const q = 1 - p;
+    SA[0] = ar * ux - at * uz - 1.1 * vx * q;
+    SA[2] = ar * uz + at * ux - 1.1 * vz * q;
+    SA[1] = ay - (1.1 * vy + 2.2) * q;
+  }
   // the leaves move on: held to their places by springs, or flying loose
   const mid = new THREE.Vector3();
   function move(dt) {
@@ -539,21 +621,32 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     const pullK = loose ? 0.5 + 2.2 * smooth(GATHER, CATCH0 + 0.2, change.t) : 0;      // (flung out freely at first, then drawn in)
     if (loose) mid.copy(change.from.core).add(f.core).multiplyScalar(0.5);
     const n = Math.max(1, Math.ceil(dt / (1 / 60))), h = dt / n;
+    const sc = script, st = sc && sc.storm;
     for (let i = 0; i < N; i++) {
       const i3 = i * 3;
+      if (sc && sc.wait[i]) {
+        // (not let go yet: held where it is, unseen; let go, flying off as it was sent, whole at once)
+        if (sc.t < sc.rel[i]) continue;
+        sc.wait[i] = 0;
+        vel[i3] = sc.V[i3]; vel[i3 + 1] = sc.V[i3 + 1]; vel[i3 + 2] = sc.V[i3 + 2];
+        size[i] = TZ[i];
+      }
       let g = grip[i];
       if (loose) g = grip[i] = smooth(CATCHAT[i], CATCHAT[i] + CATCH, change.t);
+      else if (sc) g = grip[i] = !sc.gathering || sc.gt < 0 ? 0 : smooth(sc.catchAt[i], sc.catchAt[i] + GATHER_CATCH, sc.gt);
       const s = stun[i];
       const ge = g * (1 - Math.min(1, s));
       const w = Math.min(HOLD_MAX, w0 * TG[i]) * ge, kk = w * w, cc = 2 * DAMP * w;
       for (let k = 0; k < n; k++) {
+        if (st && ge < 0.999) stormPull(i, st, st.after ? smooth(sc.rel[i] + 0.1, sc.rel[i] + st.after, sc.t) : 1);
         for (let c = 0; c < 3; c++) {
           let a = kk * (TP[i3 + c] - pos[i3 + c]) - cc * vel[i3 + c];
           if (ge < 0.999) {
             // loose: whirled round the middle, dragged by the air, drawn back toward it a little, falling a little
             const free = 1 - ge;
             let fa = -1.4 * vel[i3 + c];
-            if (loose) {
+            if (st) fa = SA[c];
+            else if (loose) {
               const dx = pos[i3] - mid.x, dz = pos[i3 + 2] - mid.z, pk = pullK;
               if (c === 0) fa += -dz * 3.2 - dx * pk;
               else if (c === 2) fa += dx * 3.2 - dz * pk;
@@ -623,6 +716,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
       P[i4 + 3] = ao;
       D[i4] = dx; D[i4 + 1] = dy; D[i4 + 2] = dz; D[i4 + 3] = fallen ? fly * (1 - rest[i]) : fly;      // (lying, it no longer flutters)
       size[i] += (TZ[i] - size[i]) * zk;
+      if (script && script.wait[i]) size[i] = 0;                    // (not let go yet: unseen)
       S[i4] = sx; S[i4 + 1] = sy; S[i4 + 2] = sz; S[i4 + 3] = size[i];
       V[i3] = vx; V[i3 + 1] = vy; V[i3 + 2] = vz;
     }
@@ -647,7 +741,12 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
       }
       if (change.t >= CHANGE) { change = null; grip.fill(1); }
     }
-    swarm.state = change ? 'changing' : 'formed';
+    if (script) {
+      script.t += dt;
+      if (script.gathering) script.gt += dt;
+      if (script.gathering && script.gt >= script.last) { script = null; grip.fill(1); }
+    }
+    swarm.state = change || script ? 'changing' : 'formed';
     if (!fallen) { swarm.form.update(dt, look); targets(); }      // (beaten: its shape is still; its leaves fall)
     kinds();
     move(dt);
@@ -658,15 +757,17 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
       coreVel.addScaledVector(swarm.form.core.clone().sub(corePos), cw * cw * dt).multiplyScalar(Math.max(0, 1 - 2 * 0.7 * cw * dt));
       corePos.addScaledVector(coreVel, dt);
     } else { corePos.copy(swarm.form.core); coreVel.set(0, 0, 0); }
+    if (script && script.storm && swarm.gathered < 0.5) corePos.copy(script.storm.eye);      // (whirled: lit as round the eye of its storm)
     let looseAll = 0;
     if (change) { const t = change.t; looseAll = t < GATHER ? 0.5 * t / GATHER : 1 - smooth(CATCH0 + CATCH_SPAN * 0.6, CHANGE, t); }
     coreFlash = Math.max(0, coreFlash - dt * 2.2);
-    const show = fallen ? Math.min(1, coreFlash) : Math.max(swarm.form.coreShow, looseAll, coreFlash);
+    if (script) looseAll = 1 - swarm.gathered;
+    const show = !ownHeart ? 0 : fallen ? Math.min(1, coreFlash) : Math.max(swarm.form.coreShow, looseAll, coreFlash);
     coreU.uCore.value.set(corePos.x, corePos.y, corePos.z, 1.3 * (swarm.form.coreSize || 1) + 1.4 * coreFlash);      // (a great shape's heart a bigger glow: form.coreSize)
     coreU.uShow.value = show;
     core.visible = show > 0.01;
     // its eyes: out while it changes, open last as it comes together
-    const eyeTo = fallen ? 0 : change ? (change.burst ? smooth(CHANGE - 0.3, CHANGE, change.t) : 0) : 1;
+    const eyeTo = fallen ? 0 : script ? smooth(0.85, 1, swarm.gathered) : change ? (change.burst ? smooth(CHANGE - 0.3, CHANGE, change.t) : 0) : 1;
     eyeK += (eyeTo - eyeK) * Math.min(1, dt * (eyeTo > eyeK ? 10 : 24));
     const E = swarm.form.eyes;
     for (let i = 0; i < 2; i++) {
@@ -677,7 +778,7 @@ export function createLeafSwarm({ count = 4200, seed = 1, form = 'giant', palett
     eAt.needsUpdate = eLook.needsUpdate = true;
     eyes.visible = E.length > 0 && eyeK > 0.02;
     // where it touches the ground
-    const C = swarm.form.contacts, built = fallen ? 1 - smooth(0, 0.5, fallen.t) : change ? smooth(CATCH0, CHANGE, change.t) * (change.burst ? 1 : 0) + (change.burst ? 0 : 1 - smooth(0, GATHER, change.t)) : 1;
+    const C = swarm.form.contacts, built = fallen ? 1 - smooth(0, 0.5, fallen.t) : script ? swarm.gathered : change ? smooth(CATCH0, CHANGE, change.t) * (change.burst ? 1 : 0) + (change.burst ? 0 : 1 - smooth(0, GATHER, change.t)) : 1;
     for (let i = 0; i < MAXS; i++) {
       const q = C[i];
       if (q) { sSpot.array.set([q.x, heightAt(q.x, q.z) + 0.03, q.z, q.r], i * 4); sDark.array[i] = q.k * built; }
