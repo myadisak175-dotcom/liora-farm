@@ -31,23 +31,24 @@
      2  EYE      close on its head from below, turned a little (Dutch), pushing in: the light pouring out of it
      3  STRIKE   wide and low across the hall: a bolt of golden lightning out of the dome onto it (the picture white, the
                  hall lit gold, the world all but stopped); it bursts: its body into leaves from its throat back to its
-                 tail, a blast of light, mist and sparks, a ring of its shock through the air and one along the meadow, in
-                 slow motion; its core left in the air, crackling
+                 tail, a blast of light, mist and sparks, in slow motion; its core left in the air, crackling
      4  COMET    low on the meadow south of it, turning to follow: its core flies up onto the low arch's top as a comet,
                  its leaves drawn after it in a river and wound round it there in a whirlwind, mist gathering
      5  FORMING  in the air west of the arch, under the upper arch's leg, looking up, going round a little and rising: the
                  leaves caught by their places in the giant from its feet up round the core, which sinks into its chest;
-                 lightning crawling over it; mist wound round it; then the mist torn off it (a ring, a flash): it stands
-                 on the arch, its head bowed
+                 lightning crawling over it; mist wound round it; then the mist torn off it (a flash): it stands on the
+                 arch, its head bowed
      6  ROAR     in the air before it, well below its head: a long lens on its face as its head comes up and its eyes take
-                 fire (flares), creeping in; snapped wide as it roars, its arms flung out to the picture's edges (a ring
-                 of it, its mist blasted off, the picture shaking)
+                 fire (flares), creeping in; snapped wide as it roars, its arms flung out to the picture's edges (its
+                 mist blasted off, the picture shaking)
      7  IMPACT   low behind her, one shot: a long lens on it up on the arch as it crouches and leaps (slow motion at the
                  top of its leap) and as it falls toward her; snapped wide as it lands before her on its fist (the
-                 picture white an instant, the world stopped; dust and mist thrown out along the ground, rings, sparks;
-                 the picture shakes); it rises slowly to its full height, mist rising off it, looking down at her; its
+                 picture white an instant, the world stopped; dust and mist thrown out along the ground, sparks; the
+                 picture shakes); it rises slowly to its full height, mist rising off it, looking down at her; its
                  name comes up; then the fight's camera (boss-camera.js) eases from that very shot
    THE GIANT then stands where it landed (REBIRTH.land), turning after her, its chest glowing; no fight yet.
+   NO RINGS of light anywhere in it (the user, of the clip: "ไม่ชอบวงแสงแบบนี้เลย เอาออกได้ไหม ทั้งหมดเลย เดี๋ยวเราหาเรฟแบบ
+   ใหม่มาให้"): don't bring them back unasked; what comes in their place comes from her own reference.
    ========================================================================== */
 import * as THREE from 'three';
 import { createLeafSwarm } from './leaf-swarm.js';
@@ -313,8 +314,6 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
     fx.glow(top, { size: 12, life: 0.45, grow: 0.3, power: 1.1 });
     fx.glow(X, { size: 36, life: 1.5, grow: 0.5, power: 1.5 });
     fx.glint(X, { size: 7, life: 0.7, stretch: 10, power: 1.3 });
-    fx.ring(X, { speed: 50, life: 1.5, width: 2.2, power: 0.5 });
-    fx.ring(tmp.set(X.x, heightAt(X.x, X.z), X.z), { ground: true, speed: 42, life: 2.2, width: 1.8, power: 0.65 });
     fx.cloud(X, { count: 28, speed: 20, size: 7.5, life: 5.5, glow: 1.3, glowFade: 1.6, alpha: 0.6, drag: 1.7, rise: 0.6, grow: 1.8 });
     fx.cloud(X, { count: 10, speed: 6, size: 9, life: 6, glow: 1.6, glowFade: 2.2, alpha: 0.5, drag: 1.2, rise: 0.9, grow: 1.4 });
     fx.sparks(X, { count: 90, speed: 24, life: 1.7, size: 0.22, gravity: 6, drag: 1.4 });
@@ -352,7 +351,6 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
   // 6: the mist torn off it
   function reveal() {
     fx.blow(A, { radius: 9, speed: 11, up: 2.5, life: 1.1 });
-    fx.ring(core.at, { speed: 30, life: 1.0, width: 1.0, power: 0.55 });
     fx.glow(core.at, { size: 12, life: 0.8, power: 1.0 });
     trauma = Math.max(trauma, 0.25);
   }
@@ -365,8 +363,6 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
   // 7: the roar
   function roar() {
     trauma = Math.max(trauma, 0.9);
-    giantHead(tmp);
-    for (let k = 0; k < 3; k++) sc.rings.push({ at: T0.roar + 0.05 + k * 0.2, p: tmp.clone() });
     fx.cloud(giant.form.core, { count: 12, speed: 9, size: 4.2, glow: 0.5, life: 2.6, alpha: 0.5, drag: 1.6, rise: 0.8 });
     hall.at.copy(giant.form.core); hall.reach = 26; hall.power = 1.6;
   }
@@ -376,9 +372,6 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
     const g = tmp.set(L.x, L.y, L.z);
     hall.at.set(L.x, L.y + 3, L.z); hall.reach = 30; hall.power = 2.4;
     fx.glow(tmp2.set(L.x, L.y + 1.6, L.z), { size: 16, life: 0.8, power: 1.2 });
-    fx.ring(g, { ground: true, speed: 46, life: 1.6, width: 1.4, power: 1.0 });
-    fx.ring(g, { ground: true, speed: 22, life: 2.3, width: 2.6, power: 0.45, colour: [0.85, 0.9, 0.75] });
-    fx.ring(tmp2.set(L.x, L.y + 3, L.z), { speed: 40, life: 1.0, width: 1.0, power: 0.5 });
     fx.cloud(tmp2.set(L.x, L.y + 0.6, L.z), { count: 30, flat: 0.93, up: 0.04, speed: 22, size: 5.5, colour: REBIRTH_FX.dust, alpha: 0.7, life: 4, drag: 2.0, rise: 0.25 });
     fx.cloud(tmp2.set(L.x, L.y + 1.5, L.z), { count: 12, speed: 6, up: 0.7, size: 7, colour: [0.66, 0.72, 0.6], alpha: 0.55, life: 4.5, drag: 1.0, rise: 0.6, glow: 0.15 });
     fx.sparks(g, { count: 60, speed: 14, up: 0.9, life: 1.4, size: 0.16, gravity: 9 });
@@ -388,7 +381,7 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
   function begin() {
     done = false;
     reset(false);
-    sc = { T: 0, head0: form.head.clone(), rings: [], ignite: -1, burstAt: 0, ventT: 0, steamT: 0, trailT: 0 };
+    sc = { T: 0, head0: form.head.clone(), ignite: -1, burstAt: 0, ventT: 0, steamT: 0, trailT: 0 };
     skin = null; burstPuffs = [];
     shotNow = ''; plan(); fov0 = camera.fov;
     if (form.asleep || form.state !== 'idle') form.skip();
@@ -495,8 +488,6 @@ export function createSerpentRebirth({ model, form, bossCam, world, scene, camer
     }
     // its eyes: dark until they take fire, flaring, then burning
     if (T >= t.strike) giant.eyeGain = sc.ignite < 0 ? 0 : (sc.ignite += s, mix(2.1, 1.25, smooth(0.1, 0.9, sc.ignite)) * smooth(0, 0.06, sc.ignite));
-    // the roar's rings, one after another
-    for (let i = sc.rings.length - 1; i >= 0; i--) if (T >= sc.rings[i].at) { fx.ring(sc.rings[i].p, { speed: 34, life: 1.2, width: 0.9, power: 0.6 }); sc.rings.splice(i, 1); }
     // mist rising off it once it stands, more as it moves
     if (T >= t.reveal) {
       sc.ventT -= s * (T > t.jump - 0.1 && T < t.land + 0.6 ? 0 : 1);

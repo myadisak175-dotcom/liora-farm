@@ -1,8 +1,12 @@
 /* ==========================================================================
    rebirth-fx.js  —  what the leaf serpent's second form makes as it comes, as a titan comes in Attack on Titan
    (2 Dec 2026, serpent-rebirth.js; the user, of the first try: "เอาแบบ attack on titan ยิ่งดี อลังการงานสร้างไปเลย"). One
-   job: how these look and move: a bolt of golden lightning, the light of a blast, rings of its shock through the air and
-   along the ground, mist (as a titan's steam, here pale green and lit gold from within) and dust, flares, sparks.
+   job: how these look and move: a bolt of golden lightning, the light of a blast, mist (as a titan's steam, here pale
+   green and lit gold from within) and dust, flares, sparks.
+   NO RINGS: the rings of its shock (out through the air and along the ground, at the bolt, the mist torn off, the roar,
+   the landing) were taken out, from the scene and from here (the user, 2 Dec 2026, of the clip: "ไม่ชอบวงแสงแบบนี้เลย
+   เอาออกได้ไหม ทั้งหมดเลย เดี๋ยวเราหาเรฟแบบใหม่มาให้"). Don't bring them back unasked: a new look comes from her own
+   reference.
 
      const fx = createRebirthFx({ fog })      fog: { colour (Vector3 or [r, g, b]), density }: the room's own haze
      fx.object                                add it to the scene
@@ -12,8 +16,6 @@
      fx.glow(at, o)                           a ball of light that swells and fades (o: size m, life s, colour, power,
                                               grow: how much bigger it gets)
      fx.glint(at, o)                          an anime flare: a long streak across and a small star (o: size, life, power)
-     fx.ring(at, o)                           a ring of its shock going out (o: ground (flat along the ground) or in the
-                                              air facing the camera; speed m/s, life s, width, colour, power, from m)
      fx.puff(at, vel, o)                      one puff of mist or dust (o: size, grow m/s, life, colour, glow 0..1 (lit
                                               gold from within), alpha, rise m/s², drag 1/s, spin rad/s)
      fx.cloud(at, o)                          many puffs out from a point at once (o: count, speed, up, spread, ...puff's)
@@ -23,14 +25,14 @@
      fx.clear()                               all of it gone at once
      fx.warm()                                every piece shown once (its shaders made before the page's warm-up)
 
-   FIVE DRAWS at most, none while nothing is there: the mist and dust (sorted from far to near every frame, alpha
-   blended, in the room's haze), the bolts, the lights (balls and flares), the rings, the sparks (all added on). Pools:
-   PUFFS puffs, SEGS segments of lightning, LIGHTS lights, RINGS rings, SPARKS sparks; past a pool's end the oldest goes.
+   FOUR DRAWS at most, none while nothing is there: the mist and dust (sorted from far to near every frame, alpha
+   blended, in the room's haze), the bolts, the lights (balls and flares), the sparks (all added on). Pools: PUFFS
+   puffs, SEGS segments of lightning, LIGHTS lights, SPARKS sparks; past a pool's end the oldest goes.
    ========================================================================== */
 import * as THREE from 'three';
 
 export const REBIRTH_FX = {
-  puffs: 150, segs: 300, lights: 16, rings: 12, sparks: 260,
+  puffs: 150, segs: 300, lights: 16, sparks: 260,
   bolt: { hot: [1.0, 0.97, 0.86], gold: [1.0, 0.7, 0.22] },
   mist: [0.76, 0.87, 0.81], mistGlow: [1.0, 0.74, 0.32], dust: [0.5, 0.55, 0.42],
 };
@@ -174,36 +176,6 @@ void main() {
   gl_FragColor = vec4(col * vCol.a * (1.0 - 0.55 * fogK(vDist)), 1.0);
 }`;
 
-// rings: a thin bright ring and a soft wake behind it; facing the camera (in the air) or flat on the ground
-const RING_VS = /* glsl */`
-attribute vec4 iAt;                  // its middle; w: how far it has gone (m)
-attribute vec4 iCol;                 // rgb; a: how bright
-attribute vec2 iRing;                // x: how wide its edge (m); y: 0 in the air, 1 on the ground
-varying vec2 vQ; varying vec4 vCol; varying vec2 vRing; varying float vR, vDist;
-void main() {
-  float R = iAt.w + iRing.x * 3.0;
-  vec4 c;
-  if (iRing.y > 0.5) {
-    c = viewMatrix * vec4(iAt.xyz + vec3(position.x, 0.0, position.y) * 2.0 * R, 1.0);
-  } else {
-    c = viewMatrix * vec4(iAt.xyz, 1.0);
-    c.xy += position.xy * 2.0 * R;
-  }
-  vQ = position.xy * 2.0 * R; vCol = iCol; vRing = iRing; vR = iAt.w; vDist = length(c.xyz);
-  gl_Position = projectionMatrix * c;
-}`;
-const RING_FS = /* glsl */`
-${FOG}
-varying vec2 vQ; varying vec4 vCol; varying vec2 vRing; varying float vR, vDist;
-void main() {
-  float r = length(vQ), w = max(vRing.x, 0.05);
-  float edge = exp(-pow((r - vR) / w, 2.0));
-  float wake = r < vR ? smoothstep(vR * 0.35, vR, r) * 0.22 : 0.0;         // (a faint sheet behind its edge)
-  float a = (edge + wake) * vCol.a;
-  if (a < 0.003) discard;
-  gl_FragColor = vec4(vCol.rgb * a * (1.0 - 0.6 * fogK(vDist)), 1.0);
-}`;
-
 // sparks: small soft points of light, stretched along their way as they fly
 const SPARK_VS = /* glsl */`
 attribute vec4 iPos;                 // xyz; w: size
@@ -256,11 +228,6 @@ export function createRebirthFx({ fog = null } = {}) {
   const lightMesh = mesh(lg, new THREE.ShaderMaterial({ uniforms: { uHot: { value: v3(K.bolt.hot) }, ...fogU },
     vertexShader: LIGHT_VS, fragmentShader: LIGHT_FS, ...add }), 11);
   const lights = [];
-  // ---- the rings
-  const rg = quad([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
-  const rAt = dyn(rg, 'iAt', K.rings, 4), rCol = dyn(rg, 'iCol', K.rings, 4), rRing = dyn(rg, 'iRing', K.rings, 2);
-  const ringMesh = mesh(rg, new THREE.ShaderMaterial({ uniforms: { ...fogU }, vertexShader: RING_VS, fragmentShader: RING_FS, side: THREE.DoubleSide, ...add }), 9);
-  const rings = [];
   // ---- the sparks
   const sg = quad([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
   const sPos = dyn(sg, 'iPos', K.sparks, 4), sVel = dyn(sg, 'iVel', K.sparks, 4), sCol = dyn(sg, 'iCol', K.sparks, 3);
@@ -321,9 +288,6 @@ export function createRebirthFx({ fog = null } = {}) {
     glint(at, o = {}) {
       return push(lights, K.lights, { at: at.clone(), t: 0, life: o.life ?? 0.7, size: o.size ?? 2, grow: 0.15, col: v3(o.colour || [1.0, 0.82, 0.45]), power: o.power ?? 1, kind: 1, stretch: o.stretch ?? 9, follow: o.follow || null });
     },
-    ring(at, o = {}) {
-      return push(rings, K.rings, { at: at.clone(), t: 0, life: o.life ?? 1.2, speed: o.speed ?? 30, from: o.from ?? 0.5, width: o.width ?? 0.6, col: v3(o.colour || [1.0, 0.86, 0.6]), power: o.power ?? 0.8, ground: !!o.ground, slow: o.slow ?? 1.2 });
-    },
     puff(at, vel, o = {}) {
       return push(puffs, K.puffs, {
         p: at.clone(), v: vel.clone(), t: 0, life: o.life ?? 3, size: o.size ?? 4, grow: o.grow ?? 1.2, col: v3(o.colour || K.mist), glow: o.glow ?? 0,
@@ -364,8 +328,8 @@ export function createRebirthFx({ fog = null } = {}) {
         q.swirl = null; q.grow += 2;
       }
     },
-    clear() { puffs.length = 0; bolts.length = 0; lights.length = 0; rings.length = 0; sparks.length = 0; fx.update(0, null); },
-    get busy() { return puffs.length + bolts.length + lights.length + rings.length + sparks.length > 0; },
+    clear() { puffs.length = 0; bolts.length = 0; lights.length = 0; sparks.length = 0; fx.update(0, null); },
+    get busy() { return puffs.length + bolts.length + lights.length + sparks.length > 0; },
 
     update(dt, camera) {
       // ---- the mist and dust: drifting on, slowing in the air, rising, swelling; sorted far to near
@@ -453,19 +417,6 @@ export function createRebirthFx({ fog = null } = {}) {
       lg.instanceCount = l; lightMesh.visible = l > 0;
       if (l) lAt.needsUpdate = lCol.needsUpdate = lKind.needsUpdate = true;
 
-      // ---- the rings: out fast, slowing; fading
-      let r = 0;
-      for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t >= q.life) rings.splice(i, 1); }
-      for (const q of rings) {
-        // (out at `speed` at first, slowing: it has gone speed * life / p by its end)
-        const u = q.t / q.life, p = q.slow + 1, R = q.from + q.speed * q.life / p * (1 - Math.pow(1 - u, p));
-        const a = q.power * (1 - smooth(0.2, 1, u)) * smooth(0, 0.04, u);
-        rAt.array.set([q.at.x, q.at.y + (q.ground ? 0.12 : 0), q.at.z, R], r * 4); rCol.array.set([q.col.x, q.col.y, q.col.z, a], r * 4); rRing.array.set([q.width * (1 + u), q.ground ? 1 : 0], r * 2);
-        r++;
-      }
-      rg.instanceCount = r; ringMesh.visible = r > 0;
-      if (r) rAt.needsUpdate = rCol.needsUpdate = rRing.needsUpdate = true;
-
       // ---- the sparks
       let s = 0;
       for (let i = sparks.length - 1; i >= 0; i--) {
@@ -484,7 +435,7 @@ export function createRebirthFx({ fog = null } = {}) {
       if (s) sPos.needsUpdate = sVel.needsUpdate = sCol.needsUpdate = true;
     },
     warm() {
-      for (const [g, m] of [[pg, puffMesh], [bg, boltMesh], [lg, lightMesh], [rg, ringMesh], [sg, sparkMesh]]) { g.instanceCount = 1; m.visible = true; }
+      for (const [g, m] of [[pg, puffMesh], [bg, boltMesh], [lg, lightMesh], [sg, sparkMesh]]) { g.instanceCount = 1; m.visible = true; }
       object.visible = true;
     },
   };
