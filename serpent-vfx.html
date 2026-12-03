@@ -80,7 +80,8 @@
   "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=2",
   "./boss-core.js": "./boss-core.js?v=1",
   "./rebirth-fx.js": "./rebirth-fx.js?v=1",
-  "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=1"
+  "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=1",
+  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=1"
 } }
 </script>
 </head>
@@ -121,6 +122,7 @@ import { createSpiritFire } from './serpent-spirit-fire.js';
 import { createSerpentFace } from './serpent-face.js';
 import { HEAD_SIZE } from './serpent-head.js';
 import { createSerpentGrandFx, GRAND_MOVES } from './serpent-grand-fx.js';
+import { createSerpentRiotFx, RIOT_MOVES } from './serpent-riot-fx.js';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches;
@@ -146,7 +148,7 @@ controls.maxPolarAngle = Math.PI * 0.492;
 controls.minDistance = 2.6;
 controls.maxDistance = 68;
 
-// ---- Unreal-Engine-grade Half-Float HDR Bloom + Filmic Highlight Shoulder
+// ---- Unreal-Engine-grade Half-Float HDR Bloom + Screen-Space Air Refraction + Anime Impact Frame + Filmic Shoulder
 const rt = new THREE.WebGLRenderTarget(
   Math.max(1, Math.floor(innerWidth * dpr)),
   Math.max(1, Math.floor(innerHeight * dpr)),
@@ -162,32 +164,76 @@ const finalPass = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
     uFlash: { value: 0 },
+    uImpact: { value: 0 },
+    uAspect: { value: innerWidth / innerHeight },
+    uRefract: { value: new THREE.Vector4(0.5, 0.5, 0.0, 0.0) }, // xy: screen uv, z: radius, w: amplitude
+    uRefractW: { value: 0.09 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float uFlash;
+    uniform float uFlash, uImpact, uAspect, uRefractW;
+    uniform vec4 uRefract;
     varying vec2 vUv;
-    // preserves 0..0.80 exact (dark & cave backdrops never shift), rolls HDR > 0.80 smoothly to creamy white-gold
+
     vec3 shoulder(vec3 c) {
       float peak = max(c.r, max(c.g, c.b));
       if (peak > 0.80) {
         float over = peak - 0.80;
         float mapped = 0.80 + 0.20 * (1.0 - exp(-over * 2.1));
         c *= mapped / peak;
-        // subtle natural highlight desaturation on blazing HDR cores, as in Unreal Engine
         float luma = dot(c, vec3(0.299, 0.587, 0.114));
         c = mix(c, vec3(luma), clamp((peak - 1.05) * 0.36, 0.0, 0.55));
       }
       return c;
     }
+
     void main() {
-      vec4 tex = texture2D(tDiffuse, vUv);
-      vec3 col = shoulder(max(tex.rgb, vec3(0.0)));
-      // subtle radial warm-gold impact flash on heavy slams
-      vec2 d = vUv - 0.5;
+      vec2 uv = vUv;
+      vec2 da = vec2((uv.x - uRefract.x) * uAspect, uv.y - uRefract.y);
+      float dist = length(da);
+      vec2 dir = dist > 1e-4 ? vec2(da.x / uAspect, da.y) / dist : vec2(0.0);
+
+      // 1. Screen-space air/glass shock refraction with subtle chromatic dispersion (zero painted flat ring!)
+      vec3 raw;
+      if (abs(uRefract.w) > 0.0004) {
+        float band = (dist - uRefract.z) / max(uRefractW, 0.015);
+        float wave = exp(-band * band) * sin(band * 3.14159) * uRefract.w;
+        vec2 off = dir * wave;
+        raw.r = texture2D(tDiffuse, clamp(uv + off * 1.18, 0.001, 0.999)).r;
+        raw.g = texture2D(tDiffuse, clamp(uv + off * 1.00, 0.001, 0.999)).g;
+        raw.b = texture2D(tDiffuse, clamp(uv + off * 0.82, 0.001, 0.999)).b;
+      } else {
+        raw = texture2D(tDiffuse, uv).rgb;
+      }
+
+      vec3 col = shoulder(max(raw, vec3(0.0)));
+
+      // 2. Riot / Anime Black-White-Gold Impact Frame on climax detonation (needle-sharp tapered sakuga rays!)
+      if (uImpact > 0.01) {
+        float ang = atan(da.y, da.x);
+        float aNorm = (ang + 3.14159265) / 6.2831853;
+        float t1 = 1.0 - abs(fract(aNorm * 26.0) * 2.0 - 1.0);
+        float t2 = 1.0 - abs(fract(aNorm * 59.0 + 0.37) * 2.0 - 1.0);
+        float t3 = 1.0 - abs(fract(aNorm * 13.0 + 0.19) * 2.0 - 1.0);
+        float rayProfile = pow(t1, 2.4) * 0.55 + pow(t2, 3.2) * 0.45;
+        float reach = 0.14 + 0.52 * pow(t3, 1.4);
+        // Tapered white-gold needles shooting outward + stark ink-black ring right inside the core!
+        float needle = step(dist * 0.82, rayProfile * reach) * smoothstep(0.055, 0.11, dist);
+        float innerPin = 1.0 - smoothstep(0.0, 0.042, dist);
+        float inkRing = smoothstep(0.038, 0.052, dist) * (1.0 - smoothstep(0.085, 0.115, dist));
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float whiteMask = clamp(max(needle, innerPin) + step(0.56, luma) * (1.0 - inkRing) * 0.65, 0.0, 1.0) * (1.0 - inkRing * 0.85);
+        vec3 inkCol = vec3(0.02, 0.042, 0.034);
+        vec3 paperCol = mix(vec3(1.0, 0.98, 0.88), vec3(1.0, 0.85, 0.36), smoothstep(0.14, 0.46, dist) * 0.5);
+        vec3 impactFrame = mix(inkCol, paperCol, step(0.48, whiteMask));
+        col = mix(col, impactFrame, clamp(uImpact, 0.0, 1.0));
+      }
+
+      // 3. Subtle warm-gold impact vignette
+      vec2 d = uv - 0.5;
       float vigFlash = uFlash * exp(-dot(d, d) * 2.2) * 0.16;
       col = mix(col, vec3(1.0, 0.96, 0.82), clamp(vigFlash, 0.0, 0.25));
       gl_FragColor = vec4(col, 1.0);
@@ -447,6 +493,10 @@ const synthForm = {
 // ---- instantiate the VFX modules
 const initFog = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
 
+const riotFx = createSerpentRiotFx({ heightAt: () => 0, fog: initFog });
+scene.add(riotFx.object);
+riotFx.warm(renderer);
+
 const grandFx = createSerpentGrandFx({ heightAt: () => 0, fog: initFog });
 scene.add(grandFx.object);
 grandFx.warm(renderer);
@@ -470,15 +520,16 @@ scene.add(spiritFire.object);
 const eyeFace = createSerpentFace({ form: synthForm, fog: initFog });
 scene.add(eyeFace.object);
 
-// ---- catalog of VFX, with the 4 brand-new UE-grade skills in the first tab
+// ---- catalog of VFX, with the 4 Riot/UE5 dark-contrast ultimates in the first tab
 const GROUPS = [
+  { id: 'riot',    label: '🔥 ไม้ตาย UE5' },
   { id: 'grand',   label: '👑 สกิลใหม่' },
   { id: 'rebirth', label: '⚡ เปลี่ยนร่าง' },
   { id: 'breath',  label: '💚 พ่นพลัง' },
-  { id: 'ambient', label: '🔥 รอบตัวงู' },
+  { id: 'ambient', label: '🐍 รอบตัวงู' },
 ];
 
-const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+const V = new THREE.Vector3(), V2 = new THREE.Vector3(), projTmp = new THREE.Vector3();
 const headMat = new THREE.Matrix4(), headPos = new THREE.Vector3(), headQuat = new THREE.Quaternion(), headScale = new THREE.Vector3(1, 1, 1);
 const beamForm = { charge: 0, beam: 0, mouth: new THREE.Vector3(), aim: new THREE.Vector3(0, -0.35, 1).normalize() };
 
@@ -493,7 +544,61 @@ function seekExhale() {
 }
 
 const EFFECTS = {
-  // 0. Brand-New Grand Emerald-Gold VFX (serpent-grand-fx.js)
+  // 0A. Riot / UE5 Dark-Contrast Boss Ultimates (serpent-riot-fx.js)
+  slash: {
+    group: 'riot', label: '⚔️ คลื่นฟันผ่าปฐพี',
+    desc: 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ ผ่าแหวกพื้นระเบิดแผ่นหิน + รอยแยกไฟทอง + ควันดำกัดขอบ',
+    loopLen: RIOT_MOVES.slash.loopLen,
+    cam: { target: [0, 3.3, 0.2], pos: [16.2, 7.8, 20.5], tall: 1.38 },
+    start() { riotFx.play('slash'); },
+    tick(_st, dt) {
+      const msg = riotFx.update(dt, camera);
+      const L = riotFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  implosion: {
+    group: 'riot', label: '🕳 ลูกพลังสูญญากาศ',
+    desc: 'ลูกพลังมืดดูดอากาศ บีบอัดเงียบ แล้วระเบิดตัดเฟรมขาว-ดำ (Impact Frame) + ควันทมิฬตัดแสงทอง',
+    loopLen: RIOT_MOVES.implosion.loopLen,
+    cam: { target: [0, 4.4, 0], pos: [13.8, 7.6, 20.5], tall: 1.36 },
+    start() { riotFx.play('implosion'); },
+    tick(_st, dt) {
+      const msg = riotFx.update(dt, camera);
+      const L = riotFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  shatter: {
+    group: 'riot', label: '🛡 เกราะแตกสลาย',
+    desc: 'เกราะคริสตัลรับแรงปะทะร้าวสีทอง แล้วแตกกระจายเป็นคริสตัล 3 มิติกระดอนพื้น + คลื่นระลอกบิดอากาศ',
+    loopLen: RIOT_MOVES.shatter.loopLen,
+    cam: { target: [0, 3.2, 1.8], pos: [9.8, 5.8, 15.2], tall: 1.36 },
+    start() { riotFx.play('shatter'); },
+    tick(_st, dt) {
+      const msg = riotFx.update(dt, camera);
+      const L = riotFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  meteor: {
+    group: 'riot', label: '☄️ หอกอุกกาบาตทมิฬ',
+    desc: 'ฉีกรอยแยกบนฟ้า ยิงหอกทมิฬพุ่งเฉียงปักพื้น ระเบิดเสาควันดำเรืองไฟทองจากด้านใน + แผ่นดินยกตัว',
+    loopLen: RIOT_MOVES.meteor.loopLen,
+    cam: { target: [-1.2, 5.6, -0.8], pos: [16.5, 9.8, 25.5], tall: 1.34 },
+    start() { riotFx.play('meteor'); },
+    tick(_st, dt) {
+      const msg = riotFx.update(dt, camera);
+      const L = riotFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+
+  // 0B. Brand-New Grand Emerald-Gold VFX (serpent-grand-fx.js)
   judgment: {
     group: 'grand', label: '🌟 เสาแสงพิพากษา',
     desc: 'วงเวทรูน 3 ชั้นบนฟ้าและพื้น + เสาแสงมรกต-ทองถล่ม + ดินแตกระเบิด + กลีบแสงโปรย',
@@ -831,9 +936,9 @@ const EFFECTS = {
   },
 };
 
-// ---- state & switching (opens on the new grand judgment VFX by default)
+// ---- state & switching (opens on the Riot/UE5 Ground Slash ultimate by default)
 const state = {
-  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'judgment',
+  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'slash',
   bg: Q.get('bg') === 'cave' ? 'cave' : 'dark',
   bloom: Q.get('bloom') !== '0',
   speed: 1,
@@ -864,6 +969,7 @@ function applyBackdrop(id) {
   floorU.uFloor.value.set(...B.floor);
   floorU.uRing.value.set(...B.ring);
   floorU.uFog.value.set(...B.fog);
+  riotFx.setFog({ colour: B.fog, density: B.fogD });
   grandFx.setFog({ colour: B.fog, density: B.fogD });
   scene.traverse((o) => {
     const u = o.material && o.material.uniforms;
@@ -890,6 +996,8 @@ function frameCamera(def) {
 }
 
 function hideAllFx() {
+  riotFx.clear();
+  riotFx.object.visible = false;
   grandFx.clear();
   grandFx.object.visible = false;
   rebirthFx.clear();
@@ -906,6 +1014,8 @@ function hideAllFx() {
   bodyGuide.visible = false;
   floorU.uLightPow.value = 0;
   finalPass.uniforms.uFlash.value = 0;
+  finalPass.uniforms.uImpact.value = 0;
+  finalPass.uniforms.uRefract.value.set(0.5, 0.5, 0, 0);
 }
 
 function startEffect(id, keepCamera = false) {
@@ -916,7 +1026,9 @@ function startEffect(id, keepCamera = false) {
   state.fxState = {};
   hideAllFx();
 
-  if (def.group === 'grand') {
+  if (def.group === 'riot') {
+    riotFx.object.visible = true;
+  } else if (def.group === 'grand') {
     grandFx.object.visible = true;
   } else if (def.group === 'rebirth') {
     rebirthFx.object.visible = true;
@@ -993,7 +1105,7 @@ function stepSim(dt) {
   } else if (def.group === 'breath') {
     breathFx.update(dt, beamForm);
   }
-  finalPass.uniforms.uFlash.value = def.group === 'grand' ? grandFx.flash : 0;
+  finalPass.uniforms.uFlash.value = def.group === 'riot' ? riotFx.flash : (def.group === 'grand' ? grandFx.flash : 0);
   elPhase.textContent = state.paused ? `⏸ หยุดภาพไว้ (ลากหมุนดูได้) · ${label}` : label;
 }
 
@@ -1001,16 +1113,32 @@ const savedCamPos = new THREE.Vector3(), camRight = new THREE.Vector3(), camUp =
 let lastFrameInfo = { calls: 0, triangles: 0, sceneCalls: 0, sceneTriangles: 0 };
 
 function renderFrame() {
-  const sh = EFFECTS[state.fx].group === 'grand' && !state.paused ? grandFx.shake : 0;
+  const grp = EFFECTS[state.fx].group;
+  const sh = !state.paused ? (grp === 'riot' ? riotFx.shake : (grp === 'grand' ? grandFx.shake : 0)) : 0;
   savedCamPos.copy(camera.position);
   if (sh > 0.005) {
-    const k = sh * sh * 0.28;
+    const k = sh * sh * 0.30;
     const ox = k * (Math.sin(shakeClock * 37) + 0.5 * Math.sin(shakeClock * 63 + 1.1));
     const oy = k * (Math.cos(shakeClock * 43 + 0.7) + 0.5 * Math.sin(shakeClock * 71));
     camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
     camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
     camera.position.addScaledVector(camRight, ox).addScaledVector(camUp, oy);
     camera.updateMatrixWorld();
+  }
+
+  // Project 3D screen-space air refraction & Impact Frame origin into UV space every frame (even while orbiting paused!)
+  finalPass.uniforms.uAspect.value = camera.aspect;
+  if (grp === 'riot') {
+    const scr = riotFx.screen;
+    projTmp.copy(scr.center).project(camera);
+    const sx = clamp(projTmp.x * 0.5 + 0.5, 0.05, 0.95);
+    const sy = clamp(projTmp.y * 0.5 + 0.5, 0.05, 0.95);
+    finalPass.uniforms.uImpact.value = scr.impact;
+    finalPass.uniforms.uRefract.value.set(sx, sy, scr.refractR, scr.refractAmp);
+    finalPass.uniforms.uRefractW.value = scr.refractW;
+  } else {
+    finalPass.uniforms.uImpact.value = 0;
+    finalPass.uniforms.uRefract.value.set(0.5, 0.5, 0, 0);
   }
 
   renderer.info.reset();
@@ -1078,6 +1206,7 @@ addEventListener('resize', () => {
   renderer.setSize(w, h);
   composer.setSize(w, h);
   bloomPass.resolution.set(w, h);
+  finalPass.uniforms.uAspect.value = w / h;
 });
 
 // ---- boot
@@ -1097,7 +1226,7 @@ renderer.setAnimationLoop(() => {
 
 // test & inspection handle
 window.__vfx = {
-  scene, camera, controls, renderer, grandFx,
+  scene, camera, controls, renderer, riotFx, grandFx,
   list: () => Object.keys(EFFECTS),
   state: () => ({ ...state }),
   select: (id, keepCam = false) => startEffect(id, keepCam),
