@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#14161c" />
+<title>ทอร์นาโดธาตุ UE5 · Liora Farm</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #14161c; font-family: system-ui, -apple-system, sans-serif; color: #f6efe2; touch-action: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #head {
+    position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; z-index: 10;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none;
+  }
+  .title {
+    pointer-events: auto; background: rgba(16, 17, 22, 0.68); border: 1px solid rgba(255, 200, 110, 0.24);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 6px 11px; border-radius: 11px; box-shadow: 0 5px 20px rgba(0, 0, 0, 0.42);
+    max-width: min(520px, 92vw);
+  }
+  .title h1 { font-size: clamp(12px, 2.8vw, 14.5px); font-weight: 700; color: #ffd98a; letter-spacing: 0.2px; }
+  .title p { font-size: 11px; color: #d8d0c2; margin-top: 2px; line-height: 1.3; }
+  .phase {
+    display: inline-block; margin-top: 3px; font-size: 10.5px; padding: 1.5px 7px; border-radius: 99px;
+    background: rgba(255, 178, 72, 0.14); color: #ffe7b8; border: 1px solid rgba(255, 194, 96, 0.30);
+  }
+
+  #ui {
+    position: fixed; left: 8px; right: 8px; bottom: max(7px, env(safe-area-inset-bottom)); z-index: 10;
+    display: flex; flex-direction: column; gap: 4px; pointer-events: none; align-items: center;
+  }
+  .bar {
+    pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
+    background: rgba(16, 17, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.13);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 3.5px 6px; border-radius: 11px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.46);
+    max-width: min(860px, 100%);
+  }
+  button {
+    appearance: none; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.06);
+    color: #efe8da; font: inherit; font-size: 11px; font-weight: 600; padding: 4px 8px;
+    border-radius: 8px; cursor: pointer; transition: 0.12s background, 0.12s border-color, 0.12s transform;
+    white-space: nowrap;
+  }
+  button:active { transform: scale(0.95); }
+  button.on { background: rgba(255, 176, 68, 0.26); border-color: rgba(255, 214, 130, 0.80); color: #fff5df; }
+  button.tone-on { background: rgba(120, 210, 255, 0.22); border-color: rgba(170, 230, 255, 0.78); color: #ffffff; }
+  button.paused { background: rgba(246, 152, 92, 0.28); border-color: rgba(255, 198, 128, 0.78); color: #fff0da; }
+  .sep { width: 1px; background: rgba(255, 255, 255, 0.16); margin: 2px 1px; }
+
+  #wait {
+    position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
+    background: rgba(16, 17, 22, 0.88); font-size: 14px; font-weight: 600; color: #ffdca0;
+    transition: opacity 0.25s;
+  }
+
+  @media (max-width: 640px) {
+    button { font-size: 10.5px; padding: 3.5px 6.5px; }
+    .title p { font-size: 10px; }
+    .bar { gap: 3px; padding: 3px 5px; }
+  }
+  @media (max-height: 500px) {
+    .title p { display: none; }
+    #ui { bottom: 5px; gap: 3px; }
+    .bar { gap: 3px; padding: 2.5px 5px; }
+    button { font-size: 10px; padding: 3px 6px; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+    "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+    "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+    "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
+    "./character-springs.js": "./character-springs.js?v=2",
+    "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+    "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+    "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+    "./vivi-data.js": "./vivi-data.js?v=1",
+    "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
+    "./vfx-waves.js": "./vfx-waves.js?v=2",
+    "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
+    "./vfx-vortex.js": "./vfx-vortex.js?v=1"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="wait">กำลังเตรียมพายุธาตุ UE5 และวีวี่…</div>
+
+<div id="head">
+  <div class="title">
+    <h1 id="fxTitle">🌪 ทอร์นาโดธาตุ UE5 · พายุคอลอสซัส</h1>
+    <p id="fxDesc">ลากหมุนดูรอบ 360° · จีบนิ้วซูมเข้าดูวีวี่ (1.75 m) หรือซูมขึ้นดูยอดปีกเปลวไฟด้านบน</p>
+    <span class="phase" id="fxPhase">เตรียมร่ายเวทดูดกระแสลม…</span>
+  </div>
+</div>
+
+<div id="ui">
+  <div class="bar" id="items"></div>
+  <div class="bar" id="tones"></div>
+  <div class="bar" id="ctrl">
+    <button id="replay" type="button">▶ ซ้ำ</button>
+    <button id="loopBtn" type="button" class="on">🔁 วน</button>
+    <div class="sep"></div>
+    <button data-speed="1" type="button" class="on">×1</button>
+    <button data-speed="0.5" type="button">×½</button>
+    <button data-speed="0.25" type="button">×¼</button>
+    <div class="sep"></div>
+    <button id="pauseBtn" type="button">⏸ หยุด</button>
+    <button id="bloomBtn" type="button" class="on">✨ บลูม</button>
+    <button id="heroBtn" type="button" class="on">🧍 วีวี่</button>
+    <button id="bgBtn" type="button">🌙 มืด</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import { VIVI_GLB } from './vivi-data.js';
+import { loadCharacter } from './stylized-character.js';
+import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { withSkyThrow } from './spear-rain-anim.js';
+
+import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
+import { createVfxWaves } from './vfx-waves.js';
+import { createVfxAftermath } from './vfx-aftermath.js';
+import { createVfxVortex, VORTEX_PALETTES } from './vfx-vortex.js';
+
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const hexVec = (hex) => {
+  const c = new THREE.Color(hex);
+  return new THREE.Vector3(c.r, c.g, c.b);
+};
+const V = new THREE.Vector3();
+
+// ---- 1. Renderer (sRGB-in-RT parity with index.html & vivi-vfx.html so VRM Vivi + HDR Bloom look crystal clear)
+const phone = matchMedia('(pointer: coarse)').matches;
+const dpr = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(dpr);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+THREE.ShaderChunk.colorspace_fragment = 'gl_FragColor = sRGBTransferOETF( gl_FragColor );';
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.autoClear = false;
+renderer.info.autoReset = false;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const FOV_WIDE = 46;
+const FOV_TALL = 54;
+const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? FOV_TALL : FOV_WIDE, innerWidth / innerHeight, 0.15, 260);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.492;
+controls.minDistance = 4.2;
+controls.maxDistance = 68;
+
+// ---- 2. Matte Charcoal-Slate Stage & Ancient Courtyard Stone Toggle (matching Linear/sRGB-in-RT fog space)
+const BACKDROPS = {
+  dark: {
+    id: 'dark',
+    label: '🌙 มืด',
+    theme: '#14161c',
+    skyTop: [0.028, 0.031, 0.042],
+    skyMid: [0.062, 0.068, 0.088],
+    floor:  [0.055, 0.058, 0.070],
+    ring:   [0.105, 0.112, 0.138],
+    fog:    [0.086, 0.092, 0.115],
+    fogD:   0.0075,
+  },
+  stone: {
+    id: 'stone',
+    label: '🏛️ ลานหิน',
+    theme: '#16202c',
+    skyTop: [0.018, 0.032, 0.058],
+    skyMid: [0.058, 0.090, 0.138],
+    floor:  [0.145, 0.140, 0.160],
+    ring:   [0.245, 0.235, 0.275],
+    fog:    [0.105, 0.135, 0.185],
+    fogD:   0.0085,
+  },
+};
+
+const skyU = {
+  uTop: { value: new THREE.Vector3(...BACKDROPS.dark.skyTop) },
+  uMid: { value: new THREE.Vector3(...BACKDROPS.dark.skyMid) },
+  uBot: { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(200, 32, 20),
+  new THREE.ShaderMaterial({
+    uniforms: skyU,
+    vertexShader: `varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uTop, uMid, uBot;
+      varying vec3 vD;
+      void main() {
+        float h = clamp(vD.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = h > 0.56
+          ? mix(uMid, uTop, smoothstep(0.56, 0.94, h))
+          : mix(uBot, uMid, smoothstep(0.49, 0.56, h));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+  }),
+);
+skyDome.renderOrder = -10;
+scene.add(skyDome);
+
+const floorU = {
+  uFloor: { value: new THREE.Vector3(...BACKDROPS.dark.floor) },
+  uRing: { value: new THREE.Vector3(...BACKDROPS.dark.ring) },
+  uFog: { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
+  uFogD: { value: BACKDROPS.dark.fogD },
+  uLightAt: { value: new THREE.Vector3(1.1, 2.0, -0.8) },
+  uLightCol: { value: new THREE.Vector3(1.0, 0.64, 0.18) },
+  uLightPow: { value: 0 },
+  uLightRad: { value: 26 },
+};
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(140, 64),
+  new THREE.ShaderMaterial({
+    uniforms: floorU,
+    vertexShader: /* glsl */`
+      varying vec3 vW;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uFloor, uRing, uFog, uLightAt, uLightCol;
+      uniform float uFogD, uLightPow, uLightRad;
+      varying vec3 vW;
+      void main() {
+        float r = length(vW.xz);
+        // Subtle matte rings centered at tornado zone (1.1, -0.8)
+        float vr = length(vW.xz - vec2(1.1, -0.8));
+        float rings = smoothstep(0.055, 0.0, abs(fract(vr * 0.16) - 0.5) - 0.49) * exp(-vr * 0.055);
+        vec3 base = mix(uFloor, uRing, clamp(rings * 0.42, 0.0, 1.0));
+
+        // Controlled elemental bounce light focused near vortex throat so outer floor & Vivi keep crisp dark contrast
+        float dL = length(vW - vec3(uLightAt.x, 0.0, uLightAt.z));
+        float att = exp(-dL * dL / max(uLightRad * uLightRad * 0.16, 1.0));
+        float innerGlow = exp(-dL * dL / 10.0) * 0.55;
+        vec3 lit = base + uLightCol * (att * 0.34 + innerGlow) * uLightPow;
+
+        float cd = length(cameraPosition - vW);
+        float fg = clamp(1.0 - exp(-cd * uFogD * 0.85), 0.0, 1.0);
+        lit = mix(lit, uFog, clamp(max(fg, smoothstep(42.0, 128.0, r)), 0.0, 1.0));
+        gl_FragColor = vec4(lit, 1.0);
+      }`,
+  }),
+);
+floor.rotation.x = -Math.PI * 0.5;
+floor.renderOrder = 0;
+scene.add(floor);
+
+function setFloorLight(x, y, z, r, g, b, pow, rad = 26) {
+  floorU.uLightAt.value.set(x, y, z);
+  floorU.uLightCol.value.set(r, g, b);
+  floorU.uLightPow.value = pow;
+  floorU.uLightRad.value = rad;
+}
+
+// ---- 3. Element Palettes Synced Across Vortex + AirShear + Waves + Aftermath
+const KIT_PALETTE_EXTRA = {
+  solar: {
+    base: [0.16, 0.04, 0.015],
+    smoke: [0.16, 0.12, 0.11],
+    fluidCore: [1.0, 0.84, 0.36],
+    spray: [1.0, 0.68, 0.24],
+    tintMix: 0.10,
+  },
+  aqua: {
+    base: [0.02, 0.10, 0.22],
+    smoke: [0.16, 0.26, 0.36],
+    fluidCore: [0.85, 0.98, 1.0],
+    spray: [0.50, 0.94, 1.0],
+    tintMix: 0.95,
+  },
+  emerald: {
+    base: [0.03, 0.13, 0.07],
+    smoke: [0.12, 0.20, 0.15],
+    fluidCore: [0.85, 1.0, 0.68],
+    spray: [0.46, 0.98, 0.64],
+    tintMix: 0.92,
+  },
+  astral: {
+    base: [0.07, 0.03, 0.18],
+    smoke: [0.16, 0.13, 0.28],
+    fluidCore: [0.82, 0.94, 1.0],
+    spray: [0.62, 0.78, 1.0],
+    tintMix: 0.95,
+  },
+};
+
+function getKitPal(toneId = state.tone) {
+  const Vp = VORTEX_PALETTES[toneId] || VORTEX_PALETTES.solar;
+  const Ex = KIT_PALETTE_EXTRA[toneId] || KIT_PALETTE_EXTRA.solar;
+  return {
+    core: Vp.core,
+    mid: Vp.mid,
+    edge: Vp.edge,
+    light: Vp.light,
+    afterKind: Vp.afterKind,
+    base: Ex.base,
+    smoke: Ex.smoke,
+    fluidCore: Ex.fluidCore,
+    spray: Ex.spray,
+    tintMix: Ex.tintMix,
+  };
+}
+
+// ---- 4. Create All UE5 VFX Kits + Hero Vortex Module
+const heightAt = () => 0;
+const fogCfg = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
+
+const kitShear = createVfxAirShear({ heightAt, fog: fogCfg, seed: 7101 });
+const kitWaves = createVfxWaves({ heightAt, fog: fogCfg, seed: 7202 });
+const kitAfter = createVfxAftermath({ heightAt, fog: fogCfg, seed: 7303 });
+const vortex   = createVfxVortex({ heightAt, fog: fogCfg, seed: 7404 });
+
+scene.add(kitAfter.object);
+scene.add(vortex.object);
+scene.add(kitWaves.object);
+scene.add(kitShear.object);
+
+// ---- 5. Half-Float MSAA Composer + Selective Bloom + Air-Shear + Impact Frame
+const rt = new THREE.WebGLRenderTarget(
+  Math.max(2, Math.floor(innerWidth * dpr)),
+  Math.max(2, Math.floor(innerHeight * dpr)),
+  { type: THREE.HalfFloatType, samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter },
+);
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(dpr);
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.44, 0.58, 0.98);
+composer.addPass(bloomPass);
+
+const finalPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    tAirDistort: { value: kitShear.distortTexture },
+    uHasDistort: { value: 0 },
+    uRefract: { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
+    uRefractW: { value: 0.095 },
+    uAspect: { value: innerWidth / innerHeight },
+    uFlash: { value: 0 },
+    uImpact: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse, tAirDistort;
+    uniform float uHasDistort, uRefractW, uAspect, uFlash, uImpact;
+    uniform vec4 uRefract;
+    varying vec2 vUv;
+
+    ${AIR_SHEAR_SAMPLE_GLSL}
+
+    vec3 shoulder(vec3 c) {
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak > 0.88) {
+        float over = peak - 0.88;
+        float mapped = 0.88 + 0.12 * (1.0 - exp(-over * 2.4));
+        c *= mapped / max(peak, 1e-4);
+      }
+      return clamp(c, 0.0, 1.0);
+    }
+
+    void main() {
+      vec2 uv = vUv;
+      vec2 da = (uv - uRefract.xy) * vec2(uAspect, 1.0);
+      float dist = length(da);
+      vec2 dir = dist > 1e-4 ? da / dist : vec2(0.0);
+
+      vec2 extraOff = vec2(0.0);
+      float extraDisp = 0.0;
+      if (abs(uRefract.w) > 0.0004) {
+        float band = (dist - uRefract.z) / max(uRefractW, 0.015);
+        float wave = exp(-band * band) * sin(band * 3.14159) * uRefract.w;
+        extraOff = dir * wave;
+        extraDisp = clamp(abs(wave) * 28.0, 0.0, 0.75);
+      }
+      vec3 raw = sampleAirShear(tDiffuse, tAirDistort, uv, uHasDistort, extraOff, extraDisp);
+      vec3 col = shoulder(max(raw, vec3(0.0)));
+
+      if (uImpact > 0.01) {
+        float ang = abs(da.x) + abs(da.y) > 1e-4 ? atan(da.y, da.x) : 0.0;
+        float aNorm = (ang + 3.14159265) / 6.2831853;
+        float t1 = 1.0 - abs(fract(aNorm * 26.0) * 2.0 - 1.0);
+        float t2 = 1.0 - abs(fract(aNorm * 59.0 + 0.37) * 2.0 - 1.0);
+        float t3 = 1.0 - abs(fract(aNorm * 13.0 + 0.19) * 2.0 - 1.0);
+        float rayProfile = pow(max(1e-4, t1), 2.4) * 0.55 + pow(max(1e-4, t2), 3.2) * 0.45;
+        float reach = 0.14 + 0.52 * pow(max(1e-4, t3), 1.4);
+        float needle = step(dist * 0.82, rayProfile * reach) * smoothstep(0.055, 0.11, dist);
+        float innerPin = 1.0 - smoothstep(0.0, 0.042, dist);
+        float inkRing = smoothstep(0.038, 0.052, dist) * (1.0 - smoothstep(0.085, 0.115, dist));
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float whiteMask = clamp(max(needle, innerPin) + step(0.56, luma) * (1.0 - inkRing) * 0.65, 0.0, 1.0) * (1.0 - inkRing * 0.85);
+        vec3 inkCol = vec3(0.02, 0.025, 0.04);
+        vec3 paperCol = mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.84, 0.38), smoothstep(0.14, 0.46, dist) * 0.5);
+        vec3 impactFrame = mix(inkCol, paperCol, step(0.48, whiteMask));
+        col = mix(col, impactFrame, clamp(uImpact, 0.0, 1.0));
+      }
+
+      vec2 d = uv - 0.5;
+      float vigFlash = uFlash * exp(-dot(d, d) * 2.2) * 0.18;
+      col = clamp(col + vec3(1.0, 0.94, 0.82) * vigFlash, 0.0, 1.0);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+composer.addPass(finalPass);
+
+// ---- 6. VRM Vivi (1.75 m Scale Anchor in Lower-Left Foreground, Casting Toward Vortex Eye)
+const VORTEX_EYE = [1.1, 0, -0.8];
+const VIVI_POS = [-4.0, 0, 3.6];
+const VIVI_YAW = Math.atan2(VORTEX_EYE[0] - VIVI_POS[0], VORTEX_EYE[2] - VIVI_POS[2]);
+
+let hero = null;
+let heroClip = '';
+function setHeroPose(clip, fade = 0.2) {
+  if (!hero || heroClip === clip) return;
+  heroClip = clip;
+  hero.play(clip, fade, false);
+}
+
+// ---- 7. Five Tornado Showcase Presets (Colossus / Sustain / Orbital / Crimson Coil / Suction Nova)
+let kitShake = 0;
+let kitFlash = 0;
+let impactTimer = 0;
+
+function triggerAftermathExplosion(pos, pal, power = 1.0) {
+  const P = getKitPal();
+  kitShake = Math.max(kitShake, 0.92 * power);
+  kitFlash = Math.max(kitFlash, 0.64 * power);
+  impactTimer = 0.075; // crisp 2-3 frame sakuga Impact Frame!
+
+  kitShear.dome(pos, {
+    radius: 15.2 * power, height: 8.8 * power, life: 0.95, echo: true,
+    refract: 0.040, dispersion: 1.15, rimGain: 0.82, core: P.core, edge: P.edge,
+  });
+  kitShear.threads([pos[0], 1.4, pos[2]], {
+    count: 46, radial: true, speed: 19.5, length: 3.4, life: 0.72,
+    core: P.core, edge: P.mid,
+  });
+  kitWaves.air([pos[0], 0.32, pos[2]], {
+    radius: 14.5 * power, height: 7.4 * power, life: 0.82,
+    core: P.core, edge: P.edge, refract: 0.024, gain: 1.0,
+  });
+  kitWaves.energy([pos[0], 0.22, pos[2]], {
+    radius: 12.0 * power, height: 2.6 * power, life: 0.86, layers: 2, splash: 85, splashLife: 1.15,
+    core: P.core, mid: P.mid, edge: P.edge, spray: P.spray, gain: 1.35,
+  });
+  kitWaves.smoke([pos[0], 0.18, pos[2]], {
+    radius: 13.0 * power, count: 32, size: 3.6, life: 2.6, heat: 1.25, alpha: 0.44, roll: 1.16,
+    core: P.mid, edge: P.edge, smoke: P.smoke,
+  });
+
+  if (pal.afterKind === 'fluid') {
+    kitAfter.fluid([pos[0], 0.08, pos[2]], {
+      radius: 7.4, duration: 2.4, count: 140, speed: 8.2, swirl: 2.6, rate: 48, spawnInner: true,
+      core: P.fluidCore, mid: P.edge, spray: P.spray, glowCol: P.mid, base: P.base, glow: 0.86, bedGlow: 1.2,
+    });
+  } else if (pal.afterKind === 'plasma') {
+    kitAfter.plasma([pos[0], 0.06, pos[2]], {
+      radius: 7.2, duration: 2.4, arcRate: 12, vapRate: 14,
+      core: P.core, mid: P.mid, edge: P.edge, base: P.base, heat: 0.95,
+    });
+  } else {
+    kitAfter.flames([pos[0], 0.05, pos[2]], {
+      radius: 7.4, branches: 7, height: 1.25, duration: 2.6, tintMix: P.tintMix, rate: 36, burst: 36,
+      core: P.core, mid: P.mid, edge: P.edge, base: P.base,
+    });
+  }
+}
+
+const PRESETS = {
+  colossus: {
+    label: '🌪 อัลติเมททอร์นาโด',
+    desc: 'ตามแบบ ref: กระแสลมดูดพื้นคมชัด -> ทอร์นาโดโค้งรูป S สยายปีกเปลวไฟมหึมา -> ระเบิดตาพายุทิ้งรอยแตกไฟลุก',
+    loopLen: 6.4,
+    cam: { target: [1.0, 5.2, -0.4], pos: [-2.4, 4.2, 35.8], tall: 1.24 },
+    start(st) {
+      st.spawned = false;
+      st.detonated = false;
+      st.lastSmoke = -1;
+      st.v = null;
+      const P = getKitPal();
+      vortex.suctionBurst(VORTEX_EYE, { radius: 11.2, rInner: 0.50, rise: 2.2, turns: 1.15, speed: -3.6, count: 8, fireBounce: 0.52, life: 1.25 });
+      kitShear.blade([VORTEX_EYE[0], 1.2, VORTEX_EYE[2]], { count: 4, radius: 7.5, life: 0.85, refract: 0.028, core: P.core, edge: P.mid });
+      setHeroPose('mc_charge_in', 0.1);
+    },
+    tick(st, _dt, t) {
+      const P = getKitPal();
+      const pal = vortex.getPalette();
+      if (t >= 0.22 && t < 0.95) setHeroPose('mc_charge', 0.16);
+      if (t < 0.44) {
+        setFloorLight(VORTEX_EYE[0], 1.6, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], 0.65 * smooth(0.0, 0.44, t), 22);
+        return 'ระยะ 1: ดูดกระแสลมคมชัดม้วนเข้าตาพายุ (Logarithmic Suction Spirals)…';
+      }
+      if (!st.spawned) {
+        st.spawned = true;
+        st.v = vortex.spawn(VORTEX_EYE, {
+          style: 'colossus', height: 16.0, r0: 0.50, r1: 2.25, crownFlare: 6.3,
+          bend: 4.9, leanAngle: -0.16, asym: 0.94, twist: 11.4, spinSpeed: 3.9,
+          riseSpeed: 5.3, sway: 0.42, life: 5.0, growTime: 0.44, orbital: 0.0, suction: 1.0,
+        });
+        kitShake = 0.56;
+        kitFlash = 0.28;
+        kitWaves.air([VORTEX_EYE[0], 0.5, VORTEX_EYE[2]], {
+          radius: 10.5, height: 4.4, life: 0.55, core: P.core, edge: P.edge, refract: 0.018, gain: 0.72,
+        });
+        kitShear.cone([VORTEX_EYE[0], 5.5, VORTEX_EYE[2]], {
+          radius: 3.2, length: 9.5, dir: [0.24, 0.97, 0.0], speed: 12.5, life: 0.95, refract: 0.028, core: P.core, edge: P.mid,
+        });
+        setHeroPose('mc_sky', 0.12);
+      }
+      if (t >= 1.45 && t < 3.95) setHeroPose('mc_charge', 0.24);
+      if (t < 4.10) {
+        if (t - st.lastSmoke > 1.35) {
+          st.lastSmoke = t;
+          kitWaves.smoke([VORTEX_EYE[0], 0.16, VORTEX_EYE[2]], {
+            radius: 7.8, count: 16, size: 2.6, life: 1.8, heat: 0.95, alpha: 0.30, roll: 0.92,
+            core: P.mid, edge: P.edge, smoke: P.smoke,
+          });
+        }
+        const flk = 0.92 + 0.08 * Math.sin(t * 21.0);
+        setFloorLight(VORTEX_EYE[0], 2.2, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], 0.92 * flk, 24);
+        return 'ระยะ 2: ทอร์นาโดโค้งรูป S สยายปีกเปลวไฟ + เขม่าดำตัดขอบสุดอลังการ!';
+      }
+      if (!st.detonated) {
+        st.detonated = true;
+        if (st.v) st.v.detonate();
+        setHeroPose('mc_4', 0.12);
+        triggerAftermathExplosion(VORTEX_EYE, pal, 1.0);
+      }
+      if (t >= 5.25) setHeroPose('idle', 0.25);
+      const decay = 1.0 - smooth(4.15, 6.3, t);
+      setFloorLight(VORTEX_EYE[0], 1.8, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], 1.25 * decay, 26);
+      return 'ระยะ 3: ระเบิดตาพายุ (Impact Frame + Shock Dome + เปลวไฟ/ฟลูอิดตามรอยแตก)!';
+    },
+  },
+  sustain: {
+    label: '🔥 พายุค้างสนาม',
+    desc: 'เปิดพายุทอร์นาโดเต็มรูปค้างไว้ไม่ดับ เพื่อหมุน 360° หรือซูมเข้าตรวจเทียบสัดส่วนวีวี่และยอดปีกไฟ',
+    loopLen: 0,
+    cam: { target: [1.0, 5.2, -0.4], pos: [-2.4, 4.2, 35.8], tall: 1.24 },
+    start(st) {
+      st.lastSmoke = 0;
+      st.v = vortex.spawn(VORTEX_EYE, {
+        style: 'colossus', sustain: true, height: 16.0, r0: 0.50, r1: 2.25, crownFlare: 6.3,
+        bend: 4.9, leanAngle: -0.16, asym: 0.94, twist: 11.4, spinSpeed: 3.9,
+        riseSpeed: 5.3, sway: 0.42, growTime: 0.42, orbital: 0.0, suction: 1.0,
+      });
+      setHeroPose('mc_charge', 0.15);
+    },
+    tick(st, _dt, t) {
+      const P = getKitPal();
+      if (t - st.lastSmoke > 1.45) {
+        st.lastSmoke = t;
+        kitWaves.smoke([VORTEX_EYE[0], 0.16, VORTEX_EYE[2]], {
+          radius: 7.8, count: 16, size: 2.6, life: 1.8, heat: 0.95, alpha: 0.30, roll: 0.92,
+          core: P.mid, edge: P.edge, smoke: P.smoke,
+        });
+      }
+      setFloorLight(VORTEX_EYE[0], 2.2, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], 0.90 * (0.94 + 0.06 * Math.sin(t * 18.0)), 24);
+      return 'พายุค้างสนามไร้จุดจบ — หมุน 360° และสลับธาตุแบบ Real-Time ได้ทันที';
+    },
+  },
+  orbital: {
+    label: '🌀 วงโคจรแหวนพายุ',
+    desc: 'แรงบันดาลใจจาก Thumbnail ซ้ายล่าง: เสาพายุสูงระฟ้าพร้อมริบบิ้นวงแหวนพลังงานเอียงโคจรรอบแกน 3 มิติ',
+    loopLen: 5.4,
+    cam: { target: [0.8, 6.0, -0.4], pos: [3.2, 5.2, 33.0], tall: 1.26 },
+    start(st) {
+      st.lastPulse = -1;
+      const P = getKitPal();
+      st.v = vortex.spawn(VORTEX_EYE, {
+        style: 'orbital', height: 15.6, r0: 0.56, r1: 2.15, crownFlare: 4.6,
+        bend: 2.1, leanAngle: -0.16, asym: 0.72, twist: 10.2, spinSpeed: 4.35,
+        riseSpeed: 5.6, sway: 0.36, life: 5.2, growTime: 0.38, orbital: 1.35, suction: 0.9,
+      });
+      kitShear.threads([VORTEX_EYE[0], 3.0, VORTEX_EYE[2]], {
+        count: 42, radial: false, speed: 16.0, length: 3.2, life: 0.95, core: P.core, edge: P.mid,
+      });
+      setHeroPose('mc_sky', 0.14);
+    },
+    tick(st, _dt, t) {
+      const P = getKitPal();
+      if (t > 1.0 && t < 4.3) setHeroPose('mc_charge', 0.25);
+      if (t >= 4.3) setHeroPose('idle', 0.25);
+      if (t - st.lastPulse > 1.15) {
+        st.lastPulse = t;
+        kitShear.blade([VORTEX_EYE[0], 4.8, VORTEX_EYE[2]], { count: 4, radius: 8.4, life: 0.85, refract: 0.026, core: P.core, edge: P.mid });
+      }
+      setFloorLight(VORTEX_EYE[0], 2.0, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], 0.95 * (1.0 - smooth(4.5, 5.4, t)), 24);
+      return 'ริบบิ้นวงโคจรเอียงหมุนตีเกลียว + คลื่นเฉือนอากาศหักเหแสงรอบเสาพายุ';
+    },
+  },
+  crimson_coil: {
+    label: '🐉 เกลียวอสุรกายทมิฬ',
+    desc: 'แรงบันดาลใจจาก Thumbnail ขวาล่าง: แถบเขม่าสีเข้มตัดขอบคมจัด ฉีกเห็นแกนพลังลุกจ้าอยู่ด้านใน',
+    loopLen: 5.4,
+    cam: { target: [0.9, 5.6, -0.4], pos: [-3.0, 4.6, 32.0], tall: 1.26 },
+    start(st) {
+      const P = getKitPal();
+      st.v = vortex.spawn(VORTEX_EYE, {
+        style: 'coil', height: 15.2, r0: 0.58, r1: 2.35, crownFlare: 5.2,
+        bend: 3.6, leanAngle: -0.22, asym: 0.86, twist: 12.0, spinSpeed: 4.05,
+        riseSpeed: 5.1, sway: 0.40, life: 5.2, growTime: 0.40, darkCut: 0.90, coilGain: 1.28, coreBoost: 0.94, orbital: 0.0, suction: 0.90,
+      });
+      kitWaves.smoke([VORTEX_EYE[0], 0.22, VORTEX_EYE[2]], {
+        radius: 8.2, count: 20, size: 2.8, life: 2.1, heat: 1.05, alpha: 0.36, roll: 1.05,
+        core: P.mid, edge: P.edge, smoke: P.smoke,
+      });
+      setHeroPose('mc_charge', 0.14);
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      if (t >= 4.2) setHeroPose('idle', 0.25);
+      setFloorLight(VORTEX_EYE[0], 2.0, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], 0.88 * (1.0 - smooth(4.5, 5.4, t)), 23);
+      return 'ริ้วเขม่าทมิฬพันเกลียวความคมสูง ตัดสลับกับแกนเปลวพลังด้านใน';
+    },
+  },
+  suction_nova: {
+    label: '💨 ดูดลมสลาตัน + ระเบิด',
+    desc: 'ดูดกระแสลมขาว 3 ระลอกรวบอัดเป็นเสาแคบ แล้วระเบิดซุปเปอร์โนวา 3 มิติเต็มพิกัด',
+    loopLen: 5.0,
+    cam: { target: [0.8, 5.2, -0.4], pos: [-2.0, 5.4, 31.5], tall: 1.26 },
+    start(st) {
+      st.wave = 0;
+      st.born = false;
+      st.burst = false;
+      st.v = null;
+      vortex.suctionBurst(VORTEX_EYE, { radius: 12.2, rInner: 0.48, rise: 2.6, turns: 1.35, speed: -4.4, count: 9, fireBounce: 0.35, life: 1.15 });
+      setHeroPose('mc_charge_in', 0.1);
+    },
+    tick(st, _dt, t) {
+      const P = getKitPal();
+      const pal = vortex.getPalette();
+      if (t >= 0.25 && t < 1.6) setHeroPose('mc_charge', 0.15);
+      if (st.wave < 1 && t > 0.36) {
+        st.wave = 1;
+        vortex.suctionBurst(VORTEX_EYE, { radius: 11.2, rInner: 0.45, rise: 3.0, turns: 1.45, speed: -5.0, count: 9, fireBounce: 0.55, life: 1.05 });
+        kitShear.blade([VORTEX_EYE[0], 1.0, VORTEX_EYE[2]], { count: 5, radius: 6.5, life: 0.72, refract: 0.032, core: P.core, edge: P.mid });
+      }
+      if (!st.born && t > 0.72) {
+        st.born = true;
+        st.v = vortex.spawn(VORTEX_EYE, {
+          style: 'colossus', height: 14.8, r0: 0.46, r1: 1.95, crownFlare: 4.8,
+          bend: 3.2, leanAngle: -0.18, asym: 0.85, twist: 13.0, spinSpeed: 5.1,
+          riseSpeed: 6.2, sway: 0.32, life: 2.0, growTime: 0.28, orbital: 0.85, suction: 1.15,
+        });
+        setHeroPose('mc_sky', 0.1);
+      }
+      if (t > 1.7 && !st.burst) {
+        st.burst = true;
+        if (st.v) st.v.detonate();
+        setHeroPose('mc_throw', 0.08);
+        triggerAftermathExplosion(VORTEX_EYE, pal, 1.08);
+      }
+      if (t > 2.8) setHeroPose('idle', 0.25);
+      const pow = t < 1.7 ? 0.5 + 0.65 * smooth(0.0, 1.7, t) : 1.35 * (1.0 - smooth(1.8, 4.8, t));
+      setFloorLight(VORTEX_EYE[0], 1.9, VORTEX_EYE[2], P.light[0], P.light[1], P.light[2], pow, 25);
+      return t < 1.7 ? 'รวบอัดลมสลาตัน 3 ระลอกบีบเข้าตาพายุ…' : 'ระเบิดซุปเปอร์โนวาพายุ + คลื่นกระแทกบิดหักเหแสงเต็มลาน!';
+    },
+  },
+};
+
+// ---- 8. State & UI Wiring
+const state = {
+  fx: 'colossus',
+  tone: 'solar',
+  bg: 'dark',
+  t: 0,
+  loop: true,
+  speed: 1,
+  paused: false,
+  bloom: true,
+  hero: true,
+  fxState: {},
+};
+
+const elTitle = document.getElementById('fxTitle');
+const elDesc  = document.getElementById('fxDesc');
+const elPhase = document.getElementById('fxPhase');
+const elItems = document.getElementById('items');
+const elTones = document.getElementById('tones');
+const btnReplay = document.getElementById('replay');
+const btnLoop   = document.getElementById('loopBtn');
+const btnPause  = document.getElementById('pauseBtn');
+const btnBloom  = document.getElementById('bloomBtn');
+const btnHero   = document.getElementById('heroBtn');
+const btnBg     = document.getElementById('bgBtn');
+const speedBtns = [...document.querySelectorAll('[data-speed]')];
+
+function applyBackdrop(id) {
+  state.bg = id === 'stone' ? 'stone' : 'dark';
+  const B = BACKDROPS[state.bg];
+  skyU.uTop.value.set(...B.skyTop);
+  skyU.uMid.value.set(...B.skyMid);
+  skyU.uBot.value.set(...B.fog);
+  floorU.uFloor.value.set(...B.floor);
+  floorU.uRing.value.set(...B.ring);
+  floorU.uFog.value.set(...B.fog);
+  floorU.uFogD.value = B.fogD;
+  vortex.setFog({ colour: B.fog, density: B.fogD });
+  kitShear.setFog({ density: B.fogD });
+  kitWaves.setFog({ colour: B.fog, density: B.fogD });
+  kitAfter.setFog({ colour: B.fog, density: B.fogD });
+  document.querySelector('meta[name="theme-color"]').content = B.theme;
+  btnBg.textContent = B.label;
+}
+
+function applyTone(id) {
+  if (!VORTEX_PALETTES[id]) return;
+  state.tone = id;
+  vortex.setPalette(id);
+  const P = getKitPal(id);
+  kitShear.recolor(P);
+  kitWaves.recolor(P);
+  kitAfter.recolor(P);
+  floorU.uLightCol.value.set(P.light[0], P.light[1], P.light[2]);
+  renderTones();
+}
+
+function renderTones() {
+  elTones.innerHTML = '';
+  for (const [id, pal] of Object.entries(VORTEX_PALETTES)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = id === state.tone ? 'tone-on' : '';
+    b.textContent = pal.label;
+    b.onclick = () => applyTone(id);
+    elTones.append(b);
+  }
+}
+
+function renderItems() {
+  elItems.innerHTML = '';
+  for (const [id, def] of Object.entries(PRESETS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = id === state.fx ? 'on' : '';
+    b.textContent = def.label;
+    b.onclick = () => startEffect(id, false);
+    elItems.append(b);
+  }
+}
+
+function frameCamera(def) {
+  const c = def.cam;
+  const tallRatio = camera.aspect < 1 ? (c.tall || 1.48) : 1.0;
+  camera.fov = camera.aspect < 1 ? FOV_TALL : FOV_WIDE;
+  camera.updateProjectionMatrix();
+  const tx = c.target[0], ty = c.target[1], tz = c.target[2];
+  controls.target.set(tx, ty, tz);
+  camera.position.set(
+    tx + (c.pos[0] - tx) * tallRatio,
+    ty + (c.pos[1] - ty) * (tallRatio > 1 ? 1.15 : 1.0),
+    tz + (c.pos[2] - tz) * tallRatio,
+  );
+  controls.update();
+}
+
+function clearAllVfx() {
+  vortex.clear();
+  kitShear.clear();
+  kitWaves.clear();
+  kitAfter.clear();
+  kitShake = 0;
+  kitFlash = 0;
+  impactTimer = 0;
+  floorU.uLightPow.value = 0;
+  finalPass.uniforms.uFlash.value = 0;
+  finalPass.uniforms.uImpact.value = 0;
+  finalPass.uniforms.uHasDistort.value = 0;
+  finalPass.uniforms.uRefract.value.set(0.5, 0.5, 0, 0);
+}
+
+function startEffect(id, keepCam = false) {
+  const def = PRESETS[id];
+  if (!def) return;
+  state.fx = id;
+  state.t = 0;
+  state.fxState = {};
+  clearAllVfx();
+  def.start(state.fxState);
+  if (!keepCam) frameCamera(def);
+  renderItems();
+  elTitle.textContent = `🌪 ทอร์นาโดธาตุ UE5 · ${def.label.replace(/^\S+\s*/, '')}`;
+  elDesc.textContent = def.desc;
+  stepSim(1 / 60);
+}
+
+let shakeClock = 0;
+function stepSim(dt) {
+  const def = PRESETS[state.fx];
+  state.t += dt;
+  shakeClock += dt;
+  kitShake = Math.max(0, kitShake - dt * 2.5);
+  kitFlash = Math.max(0, kitFlash - dt * 3.6);
+  impactTimer = Math.max(0, impactTimer - dt);
+
+  if (def.loopLen > 0 && state.t >= def.loopLen) {
+    if (state.loop) {
+      state.t = 0;
+      state.fxState = {};
+      clearAllVfx();
+      def.start(state.fxState);
+    } else {
+      state.t = def.loopLen;
+    }
+  }
+
+  const label = def.tick(state.fxState, dt, state.t) || '';
+  vortex.update(dt, camera);
+  kitShear.update(dt, camera);
+  kitWaves.update(dt, camera);
+  kitAfter.update(dt, camera);
+
+  if (hero && hero.object.visible) {
+    hero.update(dt);
+    hero.holdSprings(1.65, 0.82); // windswept hair & coat flow while resisting gravity in the storm!
+    hero.updateSprings(dt);
+    const P = getKitPal();
+    const glow = clamp(floorU.uLightPow.value * 0.04, 0, 0.06);
+    hero.tint.set(P.light[0], P.light[1], P.light[2], glow);
+  }
+
+  finalPass.uniforms.uFlash.value = kitFlash;
+  finalPass.uniforms.uImpact.value = impactTimer > 0 ? 1.0 : 0.0;
+  elPhase.textContent = state.paused ? `⏸ หยุดภาพไว้ (ลากหมุนดูได้) · ${label}` : label;
+}
+
+const savedCamPos = new THREE.Vector3(), camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), projTmp = new THREE.Vector3();
+let lastFrameInfo = { calls: 0, triangles: 0, sceneCalls: 0, sceneTriangles: 0 };
+
+function renderFrame() {
+  const sh = !state.paused ? kitShake : 0;
+  savedCamPos.copy(camera.position);
+  if (sh > 0.005) {
+    const k = sh * sh * 0.28;
+    const ox = k * (Math.sin(shakeClock * 37) + 0.5 * Math.sin(shakeClock * 63 + 1.1));
+    const oy = k * (Math.cos(shakeClock * 43 + 0.7) + 0.5 * Math.sin(shakeClock * 71));
+    camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    camera.position.addScaledVector(camRight, ox).addScaledVector(camUp, oy);
+    camera.updateMatrixWorld();
+  }
+
+  finalPass.uniforms.uAspect.value = camera.aspect;
+  const scr = kitWaves.screen;
+  if (scr && scr.refractAmp > 0.0002) {
+    projTmp.copy(scr.center).project(camera);
+    const sx = clamp(projTmp.x * 0.5 + 0.5, 0.05, 0.95);
+    const sy = clamp(projTmp.y * 0.5 + 0.5, 0.05, 0.95);
+    finalPass.uniforms.uRefract.value.set(sx, sy, scr.refractR, scr.refractAmp);
+    finalPass.uniforms.uRefractW.value = scr.refractW || 0.095;
+  } else {
+    finalPass.uniforms.uRefract.value.set(0.5, 0.5, 0, 0);
+  }
+
+  renderer.info.reset();
+  const hasDist = kitShear.renderDistortion(renderer, camera);
+  finalPass.uniforms.uHasDistort.value = hasDist ? 1 : 0;
+  finalPass.uniforms.tAirDistort.value = kitShear.distortTexture;
+
+  bloomPass.enabled = state.bloom;
+  composer.render();
+
+  const postQuads = state.bloom ? 12 : 1;
+  lastFrameInfo = {
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    sceneCalls: Math.max(0, renderer.info.render.calls - postQuads),
+    sceneTriangles: Math.max(0, renderer.info.render.triangles - postQuads * 2),
+  };
+
+  if (sh > 0.005) {
+    camera.position.copy(savedCamPos);
+    camera.updateMatrixWorld();
+  }
+}
+
+// ---- Controls Wiring
+btnReplay.onclick = () => {
+  if (state.paused) setPaused(false);
+  startEffect(state.fx, true);
+};
+btnLoop.onclick = () => {
+  state.loop = !state.loop;
+  btnLoop.classList.toggle('on', state.loop);
+};
+function setSpeed(s) {
+  state.speed = s;
+  speedBtns.forEach((b) => b.classList.toggle('on', +b.dataset.speed === s));
+}
+speedBtns.forEach((b) => { b.onclick = () => setSpeed(+b.dataset.speed); });
+
+function setPaused(p) {
+  state.paused = !!p;
+  btnPause.classList.toggle('paused', state.paused);
+  btnPause.textContent = state.paused ? '▶ เล่นต่อ' : '⏸ หยุด';
+  if (state.paused) elPhase.textContent = '⏸ หยุดภาพไว้ (ลากหมุนดูได้)';
+}
+btnPause.onclick = () => setPaused(!state.paused);
+
+function setBloom(on) {
+  state.bloom = !!on;
+  bloomPass.enabled = state.bloom;
+  btnBloom.classList.toggle('on', state.bloom);
+}
+btnBloom.onclick = () => setBloom(!state.bloom);
+
+function setHero(on) {
+  state.hero = !!on;
+  btnHero.classList.toggle('on', state.hero);
+  if (hero) hero.object.visible = state.hero;
+}
+btnHero.onclick = () => setHero(!state.hero);
+btnBg.onclick = () => applyBackdrop(state.bg === 'dark' ? 'stone' : 'dark');
+
+addEventListener('resize', () => {
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h;
+  camera.fov = w < h ? FOV_TALL : FOV_WIDE;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.resolution.set(w, h);
+  kitShear.setSize(w, h, dpr);
+  finalPass.uniforms.uAspect.value = w / h;
+});
+
+// ---- 9. Boot VRM Vivi + Shader Warm-up
+let ready = false;
+let manual = false;
+const clock = new THREE.Clock();
+
+(async () => {
+  applyBackdrop(state.bg);
+  applyTone(state.tone);
+  renderItems();
+  renderTones();
+
+  try {
+    const mergedAnim = withSkyThrow({
+      ...CHARACTER_ANIM,
+      clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips },
+    });
+    const [ch, spData] = await Promise.all([
+      loadCharacter(VIVI_GLB, mergedAnim),
+      fetch('./assets/characters/vivi.springs.json').then((r) => r.json()),
+    ]);
+    hero = ch;
+    hero.attachSprings(createSprings(hero.model, spData));
+    hero.setSize(1.75 / hero.baseHeight);
+    hero.object.position.set(VIVI_POS[0], VIVI_POS[1], VIVI_POS[2]);
+    hero.object.rotation.set(0, VIVI_YAW, 0);
+    hero.object.visible = state.hero;
+    scene.add(hero.object);
+  } catch (err) {
+    console.warn('Vivi load fallback:', err);
+  }
+
+  vortex.warm(renderer);
+  kitShear.warm(renderer);
+  kitWaves.warm(renderer);
+  kitAfter.warm(renderer);
+  renderer.compile(scene, camera);
+
+  startEffect('colossus', false);
+  ready = true;
+  window.__vortexLab.ready = true;
+
+  const waitEl = document.getElementById('wait');
+  if (waitEl) waitEl.remove();
+
+  renderer.setAnimationLoop(() => {
+    if (manual) return;
+    const raw = Math.min(clock.getDelta(), 0.05);
+    controls.update();
+    if (!state.paused) {
+      stepSim(raw * state.speed);
+    } else {
+      kitWaves.update(0, camera);
+    }
+    renderFrame();
+  });
+})();
+
+// Deterministic headless verification & frame-budget harness
+window.__vortexLab = {
+  ready: false,
+  scene, camera, controls, renderer, vortex, kitShear, kitWaves, kitAfter,
+  get hero() { return hero; },
+  list: () => Object.keys(PRESETS),
+  tones: () => Object.keys(VORTEX_PALETTES),
+  state: () => ({ ...state }),
+  select: (id, keepCam = false) => startEffect(id, keepCam),
+  setTone: (id) => applyTone(id),
+  setBg: (b) => applyBackdrop(b),
+  setHero,
+  setBloom,
+  setPaused,
+  setSpeed,
+  setLoop: (v) => { state.loop = !!v; btnLoop.classList.toggle('on', state.loop); },
+  hold: (on = true) => { manual = !!on; },
+  step: (dt = 1 / 60, draw = true) => {
+    controls.update();
+    stepSim(dt);
+    if (draw) renderFrame();
+    return { ...lastFrameInfo };
+  },
+  seek: (seconds, { fps = 60, draw = true } = {}) => {
+    manual = true;
+    startEffect(state.fx, true);
+    const dt = 1 / fps;
+    const n = Math.max(0, Math.round(seconds * fps));
+    for (let i = 0; i < n; i++) stepSim(dt);
+    controls.update();
+    if (draw) renderFrame();
+    return { ...lastFrameInfo, t: state.t };
+  },
+  draw: () => { renderFrame(); return { ...lastFrameInfo }; },
+  info: () => ({ ...lastFrameInfo, ready }),
+};
+</script>
+</body>
+</html>
