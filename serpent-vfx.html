@@ -81,7 +81,8 @@
   "./boss-core.js": "./boss-core.js?v=1",
   "./rebirth-fx.js": "./rebirth-fx.js?v=1",
   "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=1",
-  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=2"
+  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=2",
+  "./serpent-lightning-fx.js": "./serpent-lightning-fx.js?v=1"
 } }
 </script>
 </head>
@@ -94,6 +95,7 @@
 <div id="ui">
   <div class="bar" id="tabs"></div>
   <div class="bar" id="items"></div>
+  <div class="bar" id="tones" style="display:none"></div>
   <div class="bar" id="ctrl">
     <button id="replay" class="go" type="button">▶ ซ้ำ</button>
     <button id="loopBtn" class="on" type="button">🔁 วน</button>
@@ -123,6 +125,7 @@ import { createSerpentFace } from './serpent-face.js';
 import { HEAD_SIZE } from './serpent-head.js';
 import { createSerpentGrandFx, GRAND_MOVES } from './serpent-grand-fx.js';
 import { createSerpentRiotFx, RIOT_MOVES } from './serpent-riot-fx.js';
+import { createSerpentLightningFx, LIGHTNING_MOVES, LIGHTNING_PALETTES } from './serpent-lightning-fx.js';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches;
@@ -493,6 +496,14 @@ const synthForm = {
 // ---- instantiate the VFX modules
 const initFog = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
 
+const lightningFx = createSerpentLightningFx({
+  heightAt: () => 0,
+  fog: initFog,
+  palette: Q.get('tone') || 'emerald',
+});
+scene.add(lightningFx.object);
+lightningFx.warm(renderer);
+
 const riotFx = createSerpentRiotFx({ heightAt: () => 0, fog: initFog });
 scene.add(riotFx.object);
 riotFx.warm(renderer);
@@ -520,13 +531,14 @@ scene.add(spiritFire.object);
 const eyeFace = createSerpentFace({ form: synthForm, fog: initFog });
 scene.add(eyeFace.object);
 
-// ---- catalog of VFX, with the 4 Riot/UE5 dark-contrast ultimates in the first tab
+// ---- catalog of VFX, with the 4 new Unreal-style lightning VFX in the first tab
 const GROUPS = [
-  { id: 'riot',    label: '🔥 ไม้ตาย UE5' },
-  { id: 'grand',   label: '👑 สกิลใหม่' },
-  { id: 'rebirth', label: '⚡ เปลี่ยนร่าง' },
-  { id: 'breath',  label: '💚 พ่นพลัง' },
-  { id: 'ambient', label: '🐍 รอบตัวงู' },
+  { id: 'lightning', label: '⚡ สายฟ้า UE5' },
+  { id: 'riot',      label: '🔥 ไม้ตาย UE5' },
+  { id: 'grand',     label: '👑 สกิลใหม่' },
+  { id: 'rebirth',   label: '✨ เปลี่ยนร่าง' },
+  { id: 'breath',    label: '💚 พ่นพลัง' },
+  { id: 'ambient',   label: '🐍 รอบตัวงู' },
 ];
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), projTmp = new THREE.Vector3();
@@ -544,6 +556,60 @@ function seekExhale() {
 }
 
 const EFFECTS = {
+  // 00. Unreal Engine 5 Stylized Lightning Suite (serpent-lightning-fx.js)
+  thunderbolt: {
+    group: 'lightning', label: '🌩 มหาสายฟ้าฟาดพื้น',
+    desc: 'ม่านเมฆพายุสะสมประจุ ยิงเส้นนำร่องและสายฟ้าหลักแตกแขนงละเอียดฟาดซ้ำ + รอยไหม้รากสายฟ้า (Lichtenberg)',
+    loopLen: LIGHTNING_MOVES.thunderbolt.loopLen,
+    cam: { target: [0, 6.2, 0], pos: [14.5, 9.2, 23.5], tall: 1.32 },
+    start() { lightningFx.play('thunderbolt'); },
+    tick(_st, dt) {
+      const msg = lightningFx.update(dt, camera);
+      const L = lightningFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  tesla: {
+    group: 'lightning', label: '🔮 ลูกแก้วพายุสายฟ้า',
+    desc: 'ลูกแก้วประจุไฟฟ้าแรงสูงปล่อยเส้นสายฟ้าดิ้นรัวรอบทิศทาง ก่อนระเบิดพายุสายฟ้า 360°',
+    loopLen: LIGHTNING_MOVES.tesla.loopLen,
+    cam: { target: [0, 3.8, 0], pos: [12.8, 7.6, 19.2], tall: 1.36 },
+    start() { lightningFx.play('tesla'); },
+    tick(_st, dt) {
+      const msg = lightningFx.update(dt, camera);
+      const L = lightningFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  groundweb: {
+    group: 'lightning', label: '🕸 สายฟ้าไต่พื้นแตกราก',
+    desc: 'ฟาดประจุลงดินแล้วส่งเส้นสายฟ้าเลื้อยไต่พื้นแตกรากไม้ (Lichtenberg) ลามออกไปรอบทิศ',
+    loopLen: LIGHTNING_MOVES.groundweb.loopLen,
+    cam: { target: [0, 1.8, 0.5], pos: [12.5, 9.6, 18.2], tall: 1.35 },
+    start() { lightningFx.play('groundweb'); },
+    tick(_st, dt) {
+      const msg = lightningFx.update(dt, camera);
+      const L = lightningFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  railstrike: {
+    group: 'lightning', label: '⚡ หอกสายฟ้าพุ่งทะลวง',
+    desc: 'หลอมหอกประจุไฟฟ้าหน้าวงเวทแล้วยิงลำแสงสายฟ้า + เกลียวสายฟ้าคู่พุ่งทะลวงฉีกพื้น',
+    loopLen: LIGHTNING_MOVES.railstrike.loopLen,
+    cam: { target: [0, 2.5, 0.6], pos: [17.5, 8.6, 22.8], tall: 1.52 },
+    start() { lightningFx.play('railstrike'); },
+    tick(_st, dt) {
+      const msg = lightningFx.update(dt, camera);
+      const L = lightningFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+
   // 0A. Riot / UE5 Dark-Contrast Boss Ultimates (serpent-riot-fx.js)
   slash: {
     group: 'riot', label: '⚔️ คลื่นฟันผ่าปฐพี',
@@ -936,9 +1002,10 @@ const EFFECTS = {
   },
 };
 
-// ---- state & switching (opens on the Riot/UE5 Ground Slash ultimate by default)
+// ---- state & switching (opens on the Unreal-style Thunderbolt by default)
 const state = {
-  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'slash',
+  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'thunderbolt',
+  tone: LIGHTNING_PALETTES[Q.get('tone')] ? Q.get('tone') : 'emerald',
   bg: Q.get('bg') === 'cave' ? 'cave' : 'dark',
   bloom: Q.get('bloom') !== '0',
   speed: 1,
@@ -953,12 +1020,41 @@ const elDesc = document.getElementById('desc');
 const elPhase = document.getElementById('phase');
 const elTabs = document.getElementById('tabs');
 const elItems = document.getElementById('items');
+const elTones = document.getElementById('tones');
 const btnReplay = document.getElementById('replay');
 const btnLoop = document.getElementById('loopBtn');
 const btnPause = document.getElementById('pauseBtn');
 const btnBloom = document.getElementById('bloomBtn');
 const btnBg = document.getElementById('bgBtn');
 const speedBtns = [...document.querySelectorAll('[data-speed]')];
+
+function applyTone(id) {
+  if (!LIGHTNING_PALETTES[id]) return;
+  state.tone = id;
+  lightningFx.setPalette(id);
+  if (EFFECTS[state.fx] && EFFECTS[state.fx].group === 'lightning') {
+    const L = lightningFx.light;
+    floorU.uLightCol.value.set(L.col.x, L.col.y, L.col.z);
+  }
+  renderTones();
+}
+
+function renderTones() {
+  const show = EFFECTS[state.fx].group === 'lightning';
+  elTones.style.display = show ? 'flex' : 'none';
+  if (!show) return;
+  elTones.innerHTML = '';
+  for (const [id, pal] of Object.entries(LIGHTNING_PALETTES)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.padding = '4.5px 9.5px';
+    b.style.fontSize = '11.5px';
+    b.className = id === state.tone ? 'on' : '';
+    b.textContent = pal.label;
+    b.onclick = () => applyTone(id);
+    elTones.append(b);
+  }
+}
 
 function applyBackdrop(id) {
   state.bg = id === 'cave' ? 'cave' : 'dark';
@@ -969,6 +1065,7 @@ function applyBackdrop(id) {
   floorU.uFloor.value.set(...B.floor);
   floorU.uRing.value.set(...B.ring);
   floorU.uFog.value.set(...B.fog);
+  lightningFx.setFog({ colour: B.fog, density: B.fogD });
   riotFx.setFog({ colour: B.fog, density: B.fogD });
   grandFx.setFog({ colour: B.fog, density: B.fogD });
   scene.traverse((o) => {
@@ -996,6 +1093,8 @@ function frameCamera(def) {
 }
 
 function hideAllFx() {
+  lightningFx.clear();
+  lightningFx.object.visible = false;
   riotFx.clear();
   riotFx.object.visible = false;
   grandFx.clear();
@@ -1026,7 +1125,9 @@ function startEffect(id, keepCamera = false) {
   state.fxState = {};
   hideAllFx();
 
-  if (def.group === 'riot') {
+  if (def.group === 'lightning') {
+    lightningFx.object.visible = true;
+  } else if (def.group === 'riot') {
     riotFx.object.visible = true;
   } else if (def.group === 'grand') {
     grandFx.object.visible = true;
@@ -1049,6 +1150,7 @@ function startEffect(id, keepCamera = false) {
   def.start(state.fxState);
   if (!keepCamera) frameCamera(def);
   renderTabs();
+  renderTones();
   elTitle.textContent = `VFX บอสงูใบไม้ · ${def.label}`;
   elDesc.textContent = def.desc;
   stepSim(1 / 60);
@@ -1105,7 +1207,13 @@ function stepSim(dt) {
   } else if (def.group === 'breath') {
     breathFx.update(dt, beamForm);
   }
-  finalPass.uniforms.uFlash.value = def.group === 'riot' ? riotFx.flash : (def.group === 'grand' ? grandFx.flash : 0);
+  finalPass.uniforms.uFlash.value = def.group === 'lightning'
+    ? lightningFx.flash
+    : def.group === 'riot'
+    ? riotFx.flash
+    : def.group === 'grand'
+    ? grandFx.flash
+    : 0;
   elPhase.textContent = state.paused ? `⏸ หยุดภาพไว้ (ลากหมุนดูได้) · ${label}` : label;
 }
 
@@ -1114,7 +1222,9 @@ let lastFrameInfo = { calls: 0, triangles: 0, sceneCalls: 0, sceneTriangles: 0 }
 
 function renderFrame() {
   const grp = EFFECTS[state.fx].group;
-  const sh = !state.paused ? (grp === 'riot' ? riotFx.shake : (grp === 'grand' ? grandFx.shake : 0)) : 0;
+  const sh = !state.paused
+    ? (grp === 'lightning' ? lightningFx.shake : grp === 'riot' ? riotFx.shake : grp === 'grand' ? grandFx.shake : 0)
+    : 0;
   savedCamPos.copy(camera.position);
   if (sh > 0.005) {
     const k = sh * sh * 0.30;
@@ -1128,8 +1238,8 @@ function renderFrame() {
 
   // Project 3D screen-space air refraction & Impact Frame origin into UV space every frame (even while orbiting paused!)
   finalPass.uniforms.uAspect.value = camera.aspect;
-  if (grp === 'riot') {
-    const scr = riotFx.screen;
+  if (grp === 'lightning' || grp === 'riot') {
+    const scr = grp === 'lightning' ? lightningFx.screen : riotFx.screen;
     projTmp.copy(scr.center).project(camera);
     const sx = clamp(projTmp.x * 0.5 + 0.5, 0.05, 0.95);
     const sy = clamp(projTmp.y * 0.5 + 0.5, 0.05, 0.95);
@@ -1211,6 +1321,7 @@ addEventListener('resize', () => {
 
 // ---- boot
 applyBackdrop(state.bg);
+applyTone(state.tone);
 startEffect(state.fx, false);
 
 const clock = new THREE.Clock();
@@ -1226,10 +1337,11 @@ renderer.setAnimationLoop(() => {
 
 // test & inspection handle
 window.__vfx = {
-  scene, camera, controls, renderer, riotFx, grandFx,
+  scene, camera, controls, renderer, lightningFx, riotFx, grandFx,
   list: () => Object.keys(EFFECTS),
   state: () => ({ ...state }),
   select: (id, keepCam = false) => startEffect(id, keepCam),
+  setTone: (id) => applyTone(id),
   replay: () => startEffect(state.fx, true),
   setSpeed,
   setPaused,
