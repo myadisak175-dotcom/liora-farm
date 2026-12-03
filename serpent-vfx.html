@@ -7,18 +7,18 @@
 <title>บอสงูใบไม้ — ทดลอง VFX</title>
 <!--
   serpent-vfx.html  —  standalone VFX showcase for the leaf serpent / leaf giant (3 Dec 2026):
-    0) 🌊 คลื่น & พื้น UE5 (vfx-waves.js + vfx-aftermath.js): Dynamic 3D Blast-Wave Kit
-       (Glassy Air-Pressure Dome, Rolling Vortex Smoke Wave, Eroded Energy Crown + 3D Curl-Fluid Splash)
-       and Lingering Ground After-Effects Kit (Blackbody/Spirit Flames, 3D Curl-Noise Fluid Pool,
-       Simmering Plasma & Vapor) — showcased standalone and applied across all VFX suites!
-    1) ⚡ สายฟ้า UE5 (serpent-lightning-fx.js)
-    2) 🔥 ไม้ตาย UE5 (serpent-riot-fx.js)
-    3) 👑 สกิลใหม่ (serpent-grand-fx.js)
-    4) ✨ เปลี่ยนร่าง (rebirth-fx.js + boss-core.js + vfx-waves.js + vfx-aftermath.js)
-    5) 💚 พ่นพลัง (leaf-serpent-breath-fx.js + vfx-aftermath.js)
-    6) 🐍 รอบตัวงู (serpent-breath.js, serpent-spirit-fire.js, serpent-face.js)
+    0) 🌬️ เฉือนอากาศ UE5 (vfx-air-shear.js): Foundational 3D Clear Air-Shear & Prismatic
+       Refraction Kit (Crescent Air-Blade, Supersonic Mach Cone, Schlieren Shock Dome) +
+       Multi-Hit Cross-Blade Air-Shear Combo ("คลื่นเฉือนอากาศใสๆ แล้วแสงมันหักเห")!
+    1) 🌊 คลื่น & พื้น UE5 (vfx-waves.js + vfx-aftermath.js)
+    2) ⚡ สายฟ้า UE5 (serpent-lightning-fx.js)
+    3) 🔥 ไม้ตาย UE5 (serpent-riot-fx.js)
+    4) 👑 สกิลใหม่ (serpent-grand-fx.js)
+    5) ✨ เปลี่ยนร่าง (rebirth-fx.js + boss-core.js + vfx-waves.js + vfx-aftermath.js)
+    6) 💚 พ่นพลัง (leaf-serpent-breath-fx.js + vfx-aftermath.js)
+    7) 🐍 รอบตัวงู (serpent-breath.js, serpent-spirit-fire.js, serpent-face.js)
   One job: inspect and try the leaf serpent's VFX. Nothing here goes into the game until chosen.
-    ?fx=wave_air|wave_smoke|wave_energy|after_flames|after_fluid|after_plasma|thunderbolt|tesla|groundweb|railstrike|slash|implosion|shatter|meteor|judgment|tempest|cataclysm|impact|strike|bolt|glow|mist|land|core|charge|beam|breath|spirit|eyefire
+    ?fx=shear_combo|shear_blade|shear_cone|shear_dome|wave_air|wave_smoke|wave_energy|after_flames|after_fluid|after_plasma|thunderbolt|tesla|groundweb|railstrike|slash|implosion|shatter|meteor|judgment|tempest|cataclysm|impact|strike|bolt|glow|mist|land|core|charge|beam|breath|spirit|eyefire
     ?tone=emerald|gold|electric
     ?bg=dark|cave      dark studio (default) or green-hall cave haze
     ?bloom=0           turn off Unreal HDR bloom
@@ -85,6 +85,7 @@
   "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=2",
   "./boss-core.js": "./boss-core.js?v=1",
   "./rebirth-fx.js": "./rebirth-fx.js?v=1",
+  "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
   "./vfx-waves.js": "./vfx-waves.js?v=2",
   "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
   "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=2",
@@ -130,6 +131,7 @@ import { createSerpentBreath, BREATH } from './serpent-breath.js';
 import { createSpiritFire } from './serpent-spirit-fire.js';
 import { createSerpentFace } from './serpent-face.js';
 import { HEAD_SIZE } from './serpent-head.js';
+import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
 import { createVfxWaves } from './vfx-waves.js';
 import { createVfxAftermath } from './vfx-aftermath.js';
 import { createSerpentGrandFx, GRAND_MOVES } from './serpent-grand-fx.js';
@@ -160,7 +162,7 @@ controls.maxPolarAngle = Math.PI * 0.492;
 controls.minDistance = 2.6;
 controls.maxDistance = 68;
 
-// ---- Unreal-Engine-grade Half-Float HDR Bloom + Screen-Space Air Refraction + Anime Impact Frame + Filmic Shoulder
+// ---- Unreal-Engine-grade Half-Float HDR Bloom + 3D Air-Shear Prismatic Refraction + Anime Impact Frame
 const rt = new THREE.WebGLRenderTarget(
   Math.max(1, Math.floor(innerWidth * dpr)),
   Math.max(1, Math.floor(innerHeight * dpr)),
@@ -175,6 +177,8 @@ const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight)
 const finalPass = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
+    tAirDistort: { value: null },
+    uHasDistort: { value: 0 },
     uFlash: { value: 0 },
     uImpact: { value: 0 },
     uAspect: { value: innerWidth / innerHeight },
@@ -185,10 +189,12 @@ const finalPass = new ShaderPass({
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse;
-    uniform float uFlash, uImpact, uAspect, uRefractW;
+    uniform sampler2D tDiffuse, tAirDistort;
+    uniform float uHasDistort, uFlash, uImpact, uAspect, uRefractW;
     uniform vec4 uRefract;
     varying vec2 vUv;
+
+    ${AIR_SHEAR_SAMPLE_GLSL}
 
     vec3 shoulder(vec3 c) {
       float peak = max(c.r, max(c.g, c.b));
@@ -208,31 +214,27 @@ const finalPass = new ShaderPass({
       float dist = length(da);
       vec2 dir = dist > 1e-4 ? vec2(da.x / uAspect, da.y) / dist : vec2(0.0);
 
-      // 1. Screen-space air/glass shock refraction with subtle chromatic dispersion (zero painted flat ring!)
-      vec3 raw;
+      // 1. Combine 3D Air-Shear Distortion Field + radial shock wave -> 5-tap Cauchy Prismatic Refraction!
+      vec2 extraOff = vec2(0.0);
+      float extraDisp = 0.0;
       if (abs(uRefract.w) > 0.0004) {
         float band = (dist - uRefract.z) / max(uRefractW, 0.015);
         float wave = exp(-band * band) * sin(band * 3.14159) * uRefract.w;
-        vec2 off = dir * wave;
-        raw.r = texture2D(tDiffuse, clamp(uv + off * 1.18, 0.001, 0.999)).r;
-        raw.g = texture2D(tDiffuse, clamp(uv + off * 1.00, 0.001, 0.999)).g;
-        raw.b = texture2D(tDiffuse, clamp(uv + off * 0.82, 0.001, 0.999)).b;
-      } else {
-        raw = texture2D(tDiffuse, uv).rgb;
+        extraOff = dir * wave;
+        extraDisp = clamp(abs(wave) * 28.0, 0.0, 0.75);
       }
-
+      vec3 raw = sampleAirShear(tDiffuse, tAirDistort, uv, uHasDistort, extraOff, extraDisp);
       vec3 col = shoulder(max(raw, vec3(0.0)));
 
       // 2. Riot / Anime Black-White-Gold Impact Frame on climax detonation (needle-sharp tapered sakuga rays!)
       if (uImpact > 0.01) {
-        float ang = atan(da.y, da.x);
+        float ang = abs(da.x) + abs(da.y) > 1e-4 ? atan(da.y, da.x) : 0.0;
         float aNorm = (ang + 3.14159265) / 6.2831853;
         float t1 = 1.0 - abs(fract(aNorm * 26.0) * 2.0 - 1.0);
         float t2 = 1.0 - abs(fract(aNorm * 59.0 + 0.37) * 2.0 - 1.0);
         float t3 = 1.0 - abs(fract(aNorm * 13.0 + 0.19) * 2.0 - 1.0);
-        float rayProfile = pow(t1, 2.4) * 0.55 + pow(t2, 3.2) * 0.45;
-        float reach = 0.14 + 0.52 * pow(t3, 1.4);
-        // Tapered white-gold needles shooting outward + stark ink-black ring right inside the core!
+        float rayProfile = pow(max(1e-4, t1), 2.4) * 0.55 + pow(max(1e-4, t2), 3.2) * 0.45;
+        float reach = 0.14 + 0.52 * pow(max(1e-4, t3), 1.4);
         float needle = step(dist * 0.82, rayProfile * reach) * smoothstep(0.055, 0.11, dist);
         float innerPin = 1.0 - smoothstep(0.0, 0.042, dist);
         float inkRing = smoothstep(0.038, 0.052, dist) * (1.0 - smoothstep(0.085, 0.115, dist));
@@ -505,6 +507,11 @@ const synthForm = {
 // ---- instantiate the VFX modules
 const initFog = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
 
+const kitShear = createVfxAirShear({ fog: initFog });
+kitShear.setSize(innerWidth, innerHeight, dpr);
+scene.add(kitShear.object);
+kitShear.warm(renderer);
+
 const kitWaves = createVfxWaves({ heightAt: () => 0, fog: initFog });
 scene.add(kitWaves.object);
 kitWaves.warm(renderer);
@@ -548,8 +555,9 @@ scene.add(spiritFire.object);
 const eyeFace = createSerpentFace({ form: synthForm, fog: initFog });
 scene.add(eyeFace.object);
 
-// ---- catalog of VFX, opening with the new UE5 Dynamic Blast-Wave & Ground Aftermath Kit
+// ---- catalog of VFX, opening with the Foundational 3D Clear Air-Shear & Prismatic Refraction Kit
 const GROUPS = [
+  { id: 'shear',     label: '🌬️ เฉือนอากาศ UE5' },
   { id: 'waves',     label: '🌊 คลื่น & พื้น UE5' },
   { id: 'lightning', label: '⚡ สายฟ้า UE5' },
   { id: 'riot',      label: '🔥 ไม้ตาย UE5' },
@@ -592,10 +600,203 @@ function seekExhale() {
 }
 
 const EFFECTS = {
+  // 00. Foundational 3D Clear Air-Shear & Prismatic Light-Refraction Kit + Combo (vfx-air-shear.js)
+  shear_combo: {
+    group: 'shear', label: '⚔️ คอมโบดาบเฉือนอากาศ',
+    desc: 'ฟาดเสี้ยวใบมีดอากาศใส 4 จังหวะต่อเนื่อง + ปิดท้ายกากบาททะลวงกำแพงเสียง! คลื่นใสซ้อนทับกันหักเหแสงเป็นสีรุ้งแก้วใสทุกมุม 3 มิติ',
+    loopLen: 4.2,
+    cam: { target: [0, 2.35, 0.6], pos: [9.6, 5.2, 15.6], tall: 1.54 },
+    start(st) {
+      st.b1 = false; st.b2 = false; st.b3 = false; st.b4 = false;
+    },
+    tick(st, _dt, t) {
+      const P = getKitPal();
+      // Beat 1: Diagonal Right-to-Left Swept Crescent Air-Blade
+      if (!st.b1 && t >= 0.04) {
+        st.b1 = true;
+        kitShake = 0.52; kitFlash = 0.32;
+        rebirthFx.glint(V.set(0.8, 2.7, -4.6), { size: 5.2, life: 0.28, stretch: 12, power: 1.35 });
+        kitShear.threads([0.3, 2.5, -4.4], {
+          count: 30, dir: [-0.08, -0.04, 1], roll: 0.56, span: 4.2, spread: 0.72, speed: 17.5, length: 3.4, life: 0.62,
+          core: P.core, edge: P.mid,
+        });
+        kitShear.blade([0.3, 2.5, -4.4], {
+          r0: 3.4, r1: 6.2, camber: 1.5, vel: [-1.4, -0.5, 19.5], roll: 0.56, life: 0.88,
+          refract: 0.038, dispersion: 1.05, rimGain: 0.85, core: P.core, edge: P.edge,
+        });
+        rebirthFx.sparks(V.set(0, 1.8, -3.6), { count: 28, speed: 17, up: 0.35, life: 0.85, size: 0.14, gravity: 6 });
+      }
+
+      // Beat 2: Counter-Diagonal Left-to-Right Crescent Crossing Beat 1 in Mid-Air ("แสงหักเหซ้อนกันคมๆ")!
+      if (!st.b2 && t >= 0.34) {
+        st.b2 = true;
+        kitShake = 0.60; kitFlash = 0.38;
+        rebirthFx.glint(V.set(-0.9, 2.2, -3.8), { size: 5.5, life: 0.28, stretch: 12, power: 1.4 });
+        kitShear.threads([-0.3, 2.3, -3.8], {
+          count: 32, dir: [0.08, 0.05, 1], roll: -0.60, span: 4.4, spread: 0.75, speed: 18.0, length: 3.5, life: 0.64,
+          core: P.core, edge: P.edge,
+        });
+        kitShear.blade([-0.3, 2.3, -3.8], {
+          r0: 3.6, r1: 6.5, camber: 1.6, vel: [1.5, 0.6, 20.0], roll: -0.60, life: 0.90,
+          refract: 0.040, dispersion: 1.08, rimGain: 0.88, core: P.core, edge: P.mid,
+        });
+      }
+
+      // Beat 3: Rapid Horizontal Ground-Skimming Sweep + Vertical Uppercut Air-Blade!
+      if (!st.b3 && t >= 0.66) {
+        st.b3 = true;
+        kitShake = 0.68; kitFlash = 0.42;
+        rebirthFx.glint(V.set(0, 1.5, -3.2), { size: 5.8, life: 0.28, stretch: 14, power: 1.4 });
+        kitShear.threads([0, 1.45, -3.2], {
+          count: 28, dir: [0, 0.03, 1], roll: 0.04, span: 4.8, spread: 0.55, speed: 19.0, length: 3.2, life: 0.58,
+          core: P.core, edge: P.edge,
+        });
+        kitShear.blade([0, 1.35, -3.4], {
+          r0: 3.8, r1: 6.8, camber: 1.4, vel: [0, 0.1, 21.0], roll: 0.04, life: 0.82,
+          refract: 0.036, dispersion: 1.0, rimGain: 0.82, core: P.core, edge: P.edge,
+        });
+        kitShear.blade([0, 2.65, -3.0], {
+          r0: 3.3, r1: 5.9, camber: 1.4, vel: [0, 0.9, 19.5], roll: 1.55, life: 0.80, delay: 0.07,
+          refract: 0.036, dispersion: 1.04, rimGain: 0.84, core: P.core, edge: P.mid,
+        });
+        kitWaves.smoke([0, 0.18, -1.0], {
+          radius: 7.5, count: 14, size: 2.6, life: 1.65, heat: 0.75, alpha: 0.22, sector: 0.42, yaw: 0,
+          core: P.mid, edge: P.edge, smoke: P.smoke,
+        });
+      }
+
+      // Beat 4: Climax X-Cross Twin Blades + Piercing Supersonic Mach Cone + Schlieren Shock Dome!
+      if (!st.b4 && t >= 1.08) {
+        st.b4 = true;
+        kitShake = 0.96; kitFlash = 0.72;
+        rebirthFx.glint(V.set(0, 2.5, -2.5), { size: 8.2, life: 0.42, stretch: 15, power: 1.65 });
+        rebirthFx.sparks(V.set(0, 2.0, -2.2), { count: 65, speed: 24, up: 0.42, life: 1.25, size: 0.16, gravity: 6.5 });
+
+        kitShear.threads([0, 2.5, -2.8], {
+          count: 54, dir: [0, 0.02, 1], roll: 0.66, span: 5.2, spread: 0.92, speed: 22.0, length: 4.2, life: 0.78,
+          core: P.core, edge: P.mid,
+        });
+        kitShear.blade([0, 2.5, -2.8], {
+          r0: 4.4, r1: 8.2, camber: 2.0, vel: [0, 0.2, 22.5], roll: 0.68, life: 1.05,
+          refract: 0.044, dispersion: 1.18, rimGain: 0.95, core: P.core, edge: P.edge,
+        });
+        kitShear.blade([0, 2.5, -2.8], {
+          r0: 4.4, r1: 8.2, camber: 2.0, vel: [0, 0.2, 22.5], roll: -0.68, life: 1.05,
+          refract: 0.044, dispersion: 1.18, rimGain: 0.95, core: P.core, edge: P.mid,
+        });
+        kitShear.cone([0, 2.45, -3.2], {
+          radius: 3.9, length: 11.5, dir: [0, 0.02, 1], speed: 21.0, life: 0.96,
+          refract: 0.034, dispersion: 1.05, rimGain: 0.68, core: P.core, edge: P.edge,
+        });
+        kitShear.dome([0, 0.25, -1.2], {
+          radius: 14.5, height: 7.8, life: 0.92, echo: true,
+          refract: 0.032, dispersion: 1.0, rimGain: 0.72, core: P.core, edge: P.edge,
+        });
+        kitAfter.flames([0, 0.04, 1.5], {
+          radius: 1.35, lineLen: 15.5, yaw: 0, height: 0.62, duration: 2.55, spreadTime: 0.42,
+          tintMix: P.tintMix, rate: 28, burst: 24,
+          core: P.core, mid: P.mid, edge: P.edge, base: P.base,
+        });
+      }
+
+      const glowPow = t < 1.08
+        ? 1.65
+        : 2.6 * (1 - smooth(1.15, 2.6, t)) + 0.55 * (1 - smooth(2.2, 3.9, t));
+      setFloorLight(0, 2.2, clamp((t - 0.1) * 4.5, -3, 5), P.light[0], P.light[1], P.light[2], glowPow, 24);
+
+      if (t < 0.34) return 'จังหวะ 1: ฟาดเสี้ยวใบมีดอากาศใสเฉือนทแยง แสงหักเหเป็นประกายรุ้ง!';
+      if (t < 0.66) return 'จังหวะ 2: ตวัดเสี้ยวใสสวนไขว้กลางอากาศ แรงหักเหซ้อนทับกันคมกริบ!';
+      if (t < 1.08) return 'จังหวะ 3: กวาดคลื่นเฉือนเรียดพื้น + เสยคลื่นตั้งฉากต่อเนื่อง!';
+      if (t < 2.25) return 'ท่าปิดท้าย: ผ่ากากบาทคู่ + กรวยทะลวงกำแพงเสียง แหวกแสงทั้งฉาก!';
+      return 'รอยผ่าสายลมบนพื้นและคลื่นอากาศใสค่อยๆ สลายตัว';
+    },
+  },
+  shear_blade: {
+    group: 'shear', label: '🌙 เสี้ยวใบมีดเฉือนอากาศ',
+    desc: 'ชิ้นส่วนพื้นฐานที่ 1: ใบมีดเสี้ยวอากาศใส 3 มิติ (Crescent Air-Blade) ตรงกลางโปร่งใส ขอบคมบิดหักเหแสงเป็นสีรุ้งแก้วใส',
+    loopLen: 2.8,
+    cam: { target: [0, 2.35, 0.5], pos: [8.8, 5.2, 14.2], tall: 1.44 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.58; kitFlash = 0.42;
+      rebirthFx.glint(V.set(-1.1, 2.3, -4.2), { size: 5.8, life: 0.32, stretch: 13, power: 1.4 });
+      kitShear.threads([-1.1, 2.3, -4.0], {
+        count: 44, dir: [0.11, 0.02, 0.99], roll: -0.62, span: 5.0, spread: 0.85, speed: 17.5, length: 3.9, life: 0.78,
+        core: P.core, edge: P.mid,
+      });
+      kitShear.blade([-1.1, 2.3, -4.2], {
+        r0: 3.8, r1: 7.4, camber: 1.85, vel: [2.0, 0.35, 18.2], roll: -0.62, life: 1.15,
+        refract: 0.045, dispersion: 1.18, rimGain: 0.90, core: P.core, edge: P.edge,
+      });
+      kitShear.blade([-1.4, 2.2, -4.8], {
+        r0: 3.0, r1: 5.8, camber: 1.4, vel: [1.85, 0.3, 17.0], roll: -0.62, life: 0.98, delay: 0.09,
+        refract: 0.028, dispersion: 0.98, rimGain: 0.58, core: P.core, edge: P.mid,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(0, 2.2, clamp(-3.5 + t * 8.5, -3.5, 5.5), P.light[0], P.light[1], P.light[2], 1.85 * (1 - smooth(0.3, 1.8, t)), 20);
+      return t < 1.25 ? 'เสี้ยวใบมีดอากาศใสพุ่งแหวกเส้นแสง หักเหขอบเป็นสีรุ้งแก้วใส!' : 'กด ⏸ หยุดค้างกลางคันแล้วลากหมุนดูการหักเห 3 มิติได้ทุกมุม';
+    },
+  },
+  shear_cone: {
+    group: 'shear', label: '🚀 กรวยแหวกกำแพงเสียง',
+    desc: 'ชิ้นส่วนพื้นฐานที่ 2: กรวยอัดอากาศทะลวงกำแพงเสียง (3D Mach Cone) สำหรับต่อยอดหอก ศร พุ่งชน หรือลำแสงความเร็วสูง',
+    loopLen: 2.9,
+    cam: { target: [0, 2.4, 0.2], pos: [10.4, 4.9, 14.8], tall: 1.44 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.66; kitFlash = 0.48;
+      rebirthFx.glint(V.set(3.2, 2.35, -3.4), { size: 6.2, life: 0.34, stretch: 14, power: 1.45 });
+      rebirthFx.sparks(V.set(3.0, 2.35, -3.2), { count: 38, speed: 22, up: 0.25, life: 0.95, size: 0.14, gravity: 5 });
+      kitShear.threads([3.4, 2.35, -3.6], {
+        count: 54, dir: [-0.68, 0.04, 0.73], roll: 0.18, span: 4.0, spread: 0.68, speed: 20.5, length: 4.6, life: 0.86,
+        core: P.core, edge: P.mid,
+      });
+      kitShear.cone([3.2, 2.35, -3.4], {
+        radius: 4.2, length: 12.4, dir: [-0.68, 0.04, 0.73], speed: 19.5, life: 1.12,
+        refract: 0.045, dispersion: 1.20, rimGain: 0.85, core: P.core, edge: P.edge,
+      });
+      kitShear.cone([2.4, 2.38, -2.6], {
+        radius: 2.4, length: 8.0, dir: [-0.68, 0.04, 0.73], speed: 20.8, life: 0.96, spinRoll: -3.4,
+        refract: 0.032, dispersion: 1.05, rimGain: 0.60, core: P.core, edge: P.mid,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(clamp(3.2 - t * 9.0, -5, 3.5), 2.3, clamp(-3.4 + t * 9.5, -3.5, 5.5), P.light[0], P.light[1], P.light[2], 1.95 * (1 - smooth(0.25, 1.7, t)), 22);
+      return t < 1.18 ? 'กรวยอัดอากาศ Mach Cone 2 ชั้นพุ่งแหวกแสงเป็นคลื่น Shock Diamonds!' : 'ม่านอากาศหมุนเกลียวค่อยๆ คลายตัว';
+    },
+  },
+  shear_dome: {
+    group: 'shear', label: '🫧 โดมคลื่นกระแทกบิดแสง',
+    desc: 'ชิ้นส่วนพื้นฐานที่ 3: โดมคลื่นกระแทกอัดอากาศ 3 มิติ (Schlieren Shock Dome + Echo) บิดหักเหแสงรอบทิศทาง ไร้วงแบนบนพื้น',
+    loopLen: 3.0,
+    cam: { target: [0, 2.3, 0], pos: [11.8, 6.4, 17.6], tall: 1.36 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.74; kitFlash = 0.52;
+      rebirthFx.glint(V.set(0, 1.5, 0), { size: 7.0, life: 0.38, stretch: 12, power: 1.45 });
+      kitShear.threads([0, 1.2, 0], {
+        count: 52, radial: true, speed: 18.5, length: 3.6, life: 0.78,
+        core: P.core, edge: P.mid,
+      });
+      kitShear.dome([0, 0.25, 0], {
+        radius: 14.8, height: 8.4, life: 1.05, echo: true,
+        refract: 0.042, dispersion: 1.15, rimGain: 0.85, core: P.core, edge: P.edge,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(0, 2.1, 0, P.light[0], P.light[1], P.light[2], 2.1 * (1 - smooth(0.1, 1.5, t)), 24);
+      return t < 1.08 ? 'โดมคลื่นกระแทกใส 3 มิติ + คลื่นสะท้อนชั้นใน แผ่บิดหักเหแสงเป็นสีรุ้งรอบทิศ!' : 'แรงดันอากาศค่อยๆ คืนตัวสู่ปกติ';
+    },
+  },
+
   // 00A. UE5 Dynamic Blast-Wave & Ground Aftermath Kit (vfx-waves.js + vfx-aftermath.js)
   wave_air: {
     group: 'waves', label: '💨 คลื่นใส 3 มิติ',
-    desc: 'คลื่นอัดอากาศใสทรงโดมโค้ง 3 มิติ 2 ชั้น (Fresnel + ไอน้ำควบแน่น + บิดหักเหภาพจริง) ไร้วงแสงแบนบนพื้น',
+    desc: 'คลื่นอัดอากาศใสทรงโดมโค้ง 3 มิติ 2 ชั้น (Fresnel + ไอน้ำควบแน่น + หักเหแสง 3 มิติจริง) ไร้วงแสงแบนบนพื้น',
     loopLen: 3.1,
     cam: { target: [0, 2.4, 0], pos: [12.5, 6.8, 18.8], tall: 1.36 },
     start() {
@@ -603,9 +804,17 @@ const EFFECTS = {
       kitShake = 0.72; kitFlash = 0.55;
       rebirthFx.glint(V.set(0, 1.4, 0), { size: 7.2, life: 0.42, stretch: 12, power: 1.45 });
       rebirthFx.sparks(V.set(0, 0.8, 0), { count: 55, speed: 20, up: 0.45, life: 1.1, size: 0.16, gravity: 7 });
+      kitShear.threads([0, 1.2, 0], {
+        count: 38, radial: true, speed: 18.0, length: 3.2, life: 0.68,
+        core: P.core, edge: P.mid,
+      });
+      kitShear.dome([0, 0.30, 0], {
+        radius: 14.5, height: 8.2, life: 0.90, echo: true,
+        refract: 0.036, dispersion: 1.05, rimGain: 0.68, core: P.core, edge: P.edge,
+      });
       kitWaves.air([0, 0.35, 0], {
         radius: 14.5, height: 8.2, life: 0.88,
-        core: P.core, edge: P.edge, refract: 0.032, gain: 1.25,
+        core: P.core, edge: P.edge, refract: 0.0, gain: 0.95,
       });
       kitAfter.plasma([0, 0.04, 0], {
         radius: 5.8, duration: 2.3, arcRate: 8, vapRate: 11,
@@ -615,7 +824,7 @@ const EFFECTS = {
     tick(_st, _dt, t) {
       const P = getKitPal();
       setFloorLight(0, 2.2, 0, P.light[0], P.light[1], P.light[2], 2.2 * (1 - smooth(0.08, 1.4, t)) + 0.35 * (1 - smooth(1.2, 2.8, t)), 22);
-      return t < 0.92 ? 'คลื่นใสอัดอากาศ 3 มิติ + คลื่นสะท้อนชั้นใน แผ่บิดหักเหอากาศ!' : 'ไอน้ำควบแน่นและไอประจุบนพื้นค่อยๆ จางลง';
+      return t < 0.92 ? 'คลื่นใสอัดอากาศ 3 มิติ + คลื่นสะท้อนชั้นใน แผ่บิดหักเหแสงจริง!' : 'ไอน้ำควบแน่นและไอประจุบนพื้นค่อยๆ จางลง';
     },
   },
   wave_smoke: {
@@ -1239,9 +1448,9 @@ const EFFECTS = {
   },
 };
 
-// ---- state & switching (opens on the UE5 Dynamic Blast-Wave & Ground Aftermath Kit by default)
+// ---- state & switching (opens on the Foundational 3D Air-Shear & Cross-Blade Combo by default)
 const state = {
-  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'wave_air',
+  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'shear_combo',
   tone: LIGHTNING_PALETTES[Q.get('tone')] ? Q.get('tone') : 'emerald',
   bg: Q.get('bg') === 'cave' ? 'cave' : 'dark',
   bloom: Q.get('bloom') !== '0',
@@ -1270,13 +1479,14 @@ function applyTone(id) {
   state.tone = id;
   lightningFx.setPalette(id);
   const P = getKitPal();
+  kitShear.recolor(P);
   kitWaves.recolor(P);
   kitAfter.recolor(P);
   const grp = EFFECTS[state.fx] && EFFECTS[state.fx].group;
   if (grp === 'lightning') {
     const L = lightningFx.light;
     floorU.uLightCol.value.set(L.col.x, L.col.y, L.col.z);
-  } else if (grp === 'waves') {
+  } else if (grp === 'waves' || grp === 'shear') {
     floorU.uLightCol.value.set(P.light[0], P.light[1], P.light[2]);
   }
   renderTones();
@@ -1284,7 +1494,7 @@ function applyTone(id) {
 
 function renderTones() {
   const grp = EFFECTS[state.fx].group;
-  const show = grp === 'waves' || grp === 'lightning';
+  const show = grp === 'shear' || grp === 'waves' || grp === 'lightning';
   elTones.style.display = show ? 'flex' : 'none';
   if (!show) return;
   elTones.innerHTML = '';
@@ -1309,6 +1519,7 @@ function applyBackdrop(id) {
   floorU.uFloor.value.set(...B.floor);
   floorU.uRing.value.set(...B.ring);
   floorU.uFog.value.set(...B.fog);
+  kitShear.setFog({ density: B.fogD });
   kitWaves.setFog({ colour: B.fog, density: B.fogD });
   kitAfter.setFog({ colour: B.fog, density: B.fogD });
   lightningFx.setFog({ colour: B.fog, density: B.fogD });
@@ -1339,6 +1550,8 @@ function frameCamera(def) {
 }
 
 function hideAllFx() {
+  kitShear.clear();
+  kitShear.object.visible = false;
   kitWaves.clear();
   kitWaves.object.visible = false;
   kitAfter.clear();
@@ -1366,6 +1579,7 @@ function hideAllFx() {
   floorU.uLightPow.value = 0;
   finalPass.uniforms.uFlash.value = 0;
   finalPass.uniforms.uImpact.value = 0;
+  finalPass.uniforms.uHasDistort.value = 0;
   finalPass.uniforms.uRefract.value.set(0.5, 0.5, 0, 0);
 }
 
@@ -1377,7 +1591,13 @@ function startEffect(id, keepCamera = false) {
   state.fxState = {};
   hideAllFx();
 
-  if (def.group === 'waves') {
+  if (def.group === 'shear') {
+    kitShear.object.visible = true;
+    kitWaves.object.visible = true;
+    kitAfter.object.visible = true;
+    rebirthFx.object.visible = true;
+  } else if (def.group === 'waves') {
+    kitShear.object.visible = true;
     kitWaves.object.visible = true;
     kitAfter.object.visible = true;
     rebirthFx.object.visible = true;
@@ -1455,7 +1675,8 @@ function stepSim(dt) {
     if (state.loop) {
       state.t = 0;
       state.fxState = {};
-      if (def.group === 'waves' || def.group === 'rebirth' || def.group === 'breath') {
+      if (def.group === 'shear' || def.group === 'waves' || def.group === 'rebirth' || def.group === 'breath') {
+        kitShear.clear();
         rebirthFx.clear();
         kitWaves.clear();
         kitAfter.clear();
@@ -1469,7 +1690,8 @@ function stepSim(dt) {
   }
 
   const label = def.tick(state.fxState, dt, state.t) || '';
-  if (def.group === 'waves') {
+  if (def.group === 'shear' || def.group === 'waves') {
+    kitShear.update(dt);
     rebirthFx.update(dt, camera);
     kitWaves.update(dt, camera);
     kitAfter.update(dt, camera);
@@ -1532,24 +1754,20 @@ function renderFrame() {
   }
 
   renderer.info.reset();
-  if (state.bloom) {
-    composer.render();
-    // 11 full-screen quads in UnrealBloomPass (1 bright + 5*2 blur + 1 composite + 1 final = 12)
-    lastFrameInfo = {
-      calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      sceneCalls: Math.max(0, renderer.info.render.calls - 12),
-      sceneTriangles: Math.max(0, renderer.info.render.triangles - 24),
-    };
-  } else {
-    renderer.render(scene, camera);
-    lastFrameInfo = {
-      calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      sceneCalls: renderer.info.render.calls,
-      sceneTriangles: renderer.info.render.triangles,
-    };
-  }
+  // Render 3D Air-Shear Distortion Field AFTER info.reset() so every pass is counted honestly!
+  const hasDist = kitShear.renderDistortion(renderer, camera);
+  finalPass.uniforms.uHasDistort.value = hasDist ? 1 : 0;
+  finalPass.uniforms.tAirDistort.value = kitShear.distortTexture;
+
+  bloomPass.enabled = state.bloom;
+  composer.render();
+  const postQuads = state.bloom ? 12 : 1;
+  lastFrameInfo = {
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    sceneCalls: Math.max(0, renderer.info.render.calls - postQuads),
+    sceneTriangles: Math.max(0, renderer.info.render.triangles - postQuads * 2),
+  };
 
   if (sh > 0.005) {
     camera.position.copy(savedCamPos);
@@ -1582,6 +1800,7 @@ btnPause.onclick = () => setPaused(!state.paused);
 
 function setBloom(on) {
   state.bloom = !!on;
+  bloomPass.enabled = state.bloom;
   btnBloom.classList.toggle('on', state.bloom);
 }
 btnBloom.onclick = () => setBloom(!state.bloom);
@@ -1596,6 +1815,7 @@ addEventListener('resize', () => {
   renderer.setSize(w, h);
   composer.setSize(w, h);
   bloomPass.resolution.set(w, h);
+  kitShear.setSize(w, h, dpr);
   finalPass.uniforms.uAspect.value = w / h;
 });
 
@@ -1614,15 +1834,15 @@ renderer.setAnimationLoop(() => {
     stepSim(raw * state.speed);
   } else {
     const grp = EFFECTS[state.fx].group;
-    if (grp === 'rebirth' || grp === 'waves') rebirthFx.update(0, camera);
-    if (grp === 'waves' || grp === 'rebirth' || grp === 'breath') kitWaves.update(0, camera);
+    if (grp === 'shear' || grp === 'rebirth' || grp === 'waves') rebirthFx.update(0, camera);
+    if (grp === 'shear' || grp === 'waves' || grp === 'rebirth' || grp === 'breath') kitWaves.update(0, camera);
   }
   renderFrame();
 });
 
 // test & inspection handle
 window.__vfx = {
-  scene, camera, controls, renderer, kitWaves, kitAfter, lightningFx, riotFx, grandFx,
+  scene, camera, controls, renderer, kitShear, kitWaves, kitAfter, lightningFx, riotFx, grandFx,
   list: () => Object.keys(EFFECTS),
   state: () => ({ ...state }),
   select: (id, keepCam = false) => startEffect(id, keepCam),
