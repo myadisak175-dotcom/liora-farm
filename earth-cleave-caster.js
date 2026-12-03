@@ -28,11 +28,11 @@ export async function createEarthCleaveCaster({ scene, camera, controls, fx, dur
   vivi.object.position.set(0, 0, -10);
   equipBlade(vivi.model.getObjectByName('J_Bip_R_Hand'));
   scene.add(vivi.object);
-  controls.target.set(0, 1.8, -5.8);
   controls.enablePan = false;
   function frame() {
     const portrait = camera.aspect < 1;
-    camera.position.set(portrait ? 7 : 10, portrait ? 6 : 4.7, portrait ? -22 : -17);
+    controls.target.set(0, 1.8, portrait ? -4 : -5.8);
+    camera.position.set(portrait ? 3.6 : 10, portrait ? 6 : 4.7, portrait ? -22 : -17);
     controls.update();
   }
   frame();
