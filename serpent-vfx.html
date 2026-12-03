@@ -81,7 +81,7 @@
   "./boss-core.js": "./boss-core.js?v=1",
   "./rebirth-fx.js": "./rebirth-fx.js?v=1",
   "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=1",
-  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=1"
+  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=2"
 } }
 </script>
 </head>
@@ -547,7 +547,7 @@ const EFFECTS = {
   // 0A. Riot / UE5 Dark-Contrast Boss Ultimates (serpent-riot-fx.js)
   slash: {
     group: 'riot', label: '⚔️ คลื่นฟันผ่าปฐพี',
-    desc: 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ ผ่าแหวกพื้นระเบิดแผ่นหิน + รอยแยกไฟทอง + ควันดำกัดขอบ',
+    desc: 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ ผ่าแหวกพื้นระเบิดแผ่นหิน + รอยแยกไฟทอง + ม่านเมฆควันธรรมชาติ',
     loopLen: RIOT_MOVES.slash.loopLen,
     cam: { target: [0, 3.3, 0.2], pos: [16.2, 7.8, 20.5], tall: 1.38 },
     start() { riotFx.play('slash'); },
@@ -560,7 +560,7 @@ const EFFECTS = {
   },
   implosion: {
     group: 'riot', label: '🕳 ลูกพลังสูญญากาศ',
-    desc: 'ลูกพลังมืดดูดอากาศ บีบอัดเงียบ แล้วระเบิดตัดเฟรมขาว-ดำ (Impact Frame) + ควันทมิฬตัดแสงทอง',
+    desc: 'ลูกพลังมืดดูดอากาศ บีบอัดเงียบ แล้วระเบิดตัดเฟรมขาว-ดำ (Impact Frame) + กลุ่มเมฆพายุเรืองแสงทอง',
     loopLen: RIOT_MOVES.implosion.loopLen,
     cam: { target: [0, 4.4, 0], pos: [13.8, 7.6, 20.5], tall: 1.36 },
     start() { riotFx.play('implosion'); },
@@ -573,7 +573,7 @@ const EFFECTS = {
   },
   shatter: {
     group: 'riot', label: '🛡 เกราะแตกสลาย',
-    desc: 'เกราะคริสตัลรับแรงปะทะร้าวสีทอง แล้วแตกกระจายเป็นคริสตัล 3 มิติกระดอนพื้น + คลื่นระลอกบิดอากาศ',
+    desc: 'เกราะคริสตัลรับแรงปะทะร้าวสีทอง แล้วแตกกระจายเป็นคริสตัล 3 มิติ + ม่านหมอกหยกฟุ้งกระจาย + ระลอกบิดอากาศ',
     loopLen: RIOT_MOVES.shatter.loopLen,
     cam: { target: [0, 3.2, 1.8], pos: [9.8, 5.8, 15.2], tall: 1.36 },
     start() { riotFx.play('shatter'); },
@@ -586,7 +586,7 @@ const EFFECTS = {
   },
   meteor: {
     group: 'riot', label: '☄️ หอกอุกกาบาตทมิฬ',
-    desc: 'ฉีกรอยแยกบนฟ้า ยิงหอกทมิฬพุ่งเฉียงปักพื้น ระเบิดเสาควันดำเรืองไฟทองจากด้านใน + แผ่นดินยกตัว',
+    desc: 'ฉีกรอยแยกบนฟ้า ยิงหอกทมิฬพุ่งเฉียงปักพื้น ระเบิดกลุ่มเมฆควันพายุเรืองไฟทองจากด้านใน + แผ่นดินยกตัว',
     loopLen: RIOT_MOVES.meteor.loopLen,
     cam: { target: [-1.2, 5.6, -0.8], pos: [16.5, 9.8, 25.5], tall: 1.34 },
     start() { riotFx.play('meteor'); },
