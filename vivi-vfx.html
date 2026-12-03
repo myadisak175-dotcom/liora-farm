@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#13223b">
+<title>วีวี่ — สกิลเวท UE5 (คอมโบ · ปาหอก · ฝนหอก)</title>
+<!--
+  vivi-vfx.html  —  Standalone playable trial page for Vivi's UE5-remade skills (3 Dec 2026:
+  "ช่วยดูสกิลของ vivi หน่อย เอาท่าโจมตีคอมโบพื้นฐาน ท่าปาหอก กับปาหอกขึ้นฟ้า มาทำใหม่เป็น style ue5 ของเราค่ะ"):
+    1) 4-cast Basic Magic Combo + Running Spin-Leap + Rising Cast (magic-combo.js + vivi-combo-ue5-fx.js)
+    2) 3-Layer Counter-Rotating Gate + Supersonic Piercing Lance Throw (magic-combo.js + vivi-combo-ue5-fx.js)
+    3) Skyward Overhand Spear Rain + Quivering Spear Graveyard + Great Spear Climax (spear-rain.js + vivi-rain-ue5-fx.js)
+  Powered by our foundational UE5 VFX kits (`vfx-air-shear.js` 3D clear air-shear + 5-tap Cauchy prismatic refraction,
+  `vfx-waves.js` physics rolling frost-vapor vortex & sculpted 3D energy crowns, `vfx-aftermath.js` swirling 3D curl-fluid
+  pools & ionized cold vapor) through a Half-Float MSAA EffectComposer + selective HDR UnrealBloomPass.
+  Nothing of index.html or the main game is changed until she says so.
+-->
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #13223b;
+    font-family: system-ui, -apple-system, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  canvas { display: block; touch-action: none; }
+  #name {
+    position: fixed; left: 0; right: 0; top: calc(8px + env(safe-area-inset-top));
+    text-align: center; pointer-events: none; z-index: 2;
+    font: 700 16px system-ui, sans-serif; color: #f4ffff;
+    text-shadow: 0 1px 8px rgba(3, 16, 38, .85);
+  }
+  #name small { display: block; font: 500 12px system-ui, sans-serif; color: #bfefff; opacity: .94; margin-top: 3px; }
+  #beat {
+    position: fixed; left: 0; right: 0; top: calc(50px + env(safe-area-inset-top));
+    text-align: center; pointer-events: none; z-index: 2;
+    font: 800 15px system-ui, sans-serif; color: #ffe58f;
+    text-shadow: 0 1px 8px rgba(3, 16, 38, .92); min-height: 18px;
+  }
+  #pips {
+    position: fixed; left: 0; right: 0; top: calc(73px + env(safe-area-inset-top));
+    display: flex; justify-content: center; gap: 6px; pointer-events: none; z-index: 2;
+  }
+  #pips i {
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 1.5px solid rgba(220, 250, 255, .75); background: rgba(6, 24, 52, .35);
+    transition: transform .12s, background .12s;
+  }
+  #pips i.on {
+    background: #38e8ff; border-color: #fff;
+    box-shadow: 0 0 10px #38e8ff; transform: scale(1.18);
+  }
+  #count {
+    position: fixed; left: 0; right: 0; top: 23%;
+    text-align: center; pointer-events: none; z-index: 2;
+    font: 900 34px system-ui, sans-serif; color: #fff;
+    text-shadow: 0 0 16px #18b8f0, 0 2px 7px rgba(0, 0, 0, .75);
+    opacity: 0; transition: opacity .25s; letter-spacing: 1px;
+  }
+  #count small { font: 800 15px system-ui, sans-serif; color: #ffe07d; margin-left: 4px; }
+  #count.on { opacity: 1; transition: none; }
+
+  #bar {
+    position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top));
+    display: flex; flex-direction: column; align-items: flex-end; gap: 5px; z-index: 4;
+  }
+  #bar .row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  #bar button {
+    border: 1px solid rgba(190, 244, 255, .72); border-radius: 999px;
+    padding: 6px 11px; background: rgba(12, 32, 62, .82); color: #f2fdff;
+    font: 700 12px system-ui, sans-serif; touch-action: manipulation; cursor: pointer;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .28);
+  }
+  #bar button.active {
+    background: rgba(34, 152, 206, .88); border-color: #fff; color: #fff;
+    box-shadow: 0 0 12px rgba(56, 232, 255, .55);
+  }
+  #bar button.demo-btn {
+    border-color: rgba(255, 224, 125, .82); background: rgba(22, 46, 82, .86);
+  }
+
+  #stick {
+    position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%;
+    pointer-events: none; opacity: 0; z-index: 3;
+    background: rgba(255, 255, 255, .18); border: 2px solid rgba(210, 248, 255, .65);
+    transition: opacity .12s;
+  }
+  #stick i {
+    position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+    border-radius: 50%; background: rgba(240, 253, 255, .86);
+    box-shadow: 0 2px 8px rgba(10, 30, 50, .35);
+  }
+
+  .act {
+    position: fixed; z-index: 4; border-radius: 50%;
+    border: 2px solid rgba(215, 248, 255, .82); background: rgba(16, 44, 78, .42);
+    color: #fff; font: 700 12px system-ui, sans-serif;
+    text-shadow: 0 1px 4px rgba(4, 16, 36, .85);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  }
+  .act.down { background: rgba(56, 232, 255, .58); border-color: #fff; }
+  .act svg { width: 24px; height: 24px; margin-bottom: -4px; }
+  #atkBtn {
+    right: max(22px, calc(env(safe-area-inset-right) + 14px));
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+    width: 84px; height: 84px;
+    background: rgba(34, 166, 224, .44); border-color: rgba(198, 248, 255, .95);
+    box-shadow: 0 0 18px rgba(56, 232, 255, .35);
+  }
+  #rollBtn {
+    right: max(118px, calc(env(safe-area-inset-right) + 110px));
+    bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px));
+    width: 62px; height: 62px;
+  }
+  #skyBtn {
+    right: max(30px, calc(env(safe-area-inset-right) + 22px));
+    bottom: max(118px, calc(env(safe-area-inset-bottom) + 112px));
+    width: 68px; height: 68px;
+    background: rgba(56, 232, 255, .42); border-color: rgba(255, 234, 165, .96);
+    box-shadow: 0 0 calc(12px + 24px * var(--near, 0)) rgba(56, 232, 255, .95);
+    opacity: 0; pointer-events: none; transform: translateY(26px) scale(.6);
+    transition: opacity .16s, transform .16s;
+  }
+  #skyBtn.on {
+    opacity: 1; pointer-events: auto;
+    transform: translateY(calc(-6px * var(--near, 0))) scale(calc(1 + .22 * var(--near, 0)));
+  }
+  #skyBtn svg { width: 30px; height: 30px; margin-bottom: -3px; }
+  #skyArrow {
+    position: fixed; z-index: 4;
+    right: max(50px, calc(env(safe-area-inset-right) + 42px));
+    bottom: max(102px, calc(env(safe-area-inset-bottom) + 96px));
+    width: 28px; height: 14px; pointer-events: none; opacity: 0;
+    transition: opacity .16s; color: #ffe58f;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .8));
+    animation: nudge .7s ease-in-out infinite;
+  }
+  #skyArrow.on { opacity: .96; }
+  @keyframes nudge { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-3px); } }
+
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 0 195px 0 16px; text-align: left; pointer-events: none; z-index: 2;
+    font: 500 12px/1.5 system-ui, sans-serif; color: #eafcff; opacity: .88;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, .82); transition: opacity .6s;
+  }
+  #wait {
+    position: fixed; left: 0; right: 0; top: 46%; text-align: center;
+    color: #f4ffff; font: 700 15px system-ui, sans-serif;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .75); pointer-events: none; z-index: 5;
+  }
+
+  @media (max-width: 660px) {
+    #name, #beat { text-align: left; padding-left: calc(14px + env(safe-area-inset-left)); max-width: 52%; }
+    #name small { display: none; }
+    #beat { top: calc(31px + env(safe-area-inset-top)); font-size: 14px; }
+    #pips { justify-content: flex-start; padding-left: calc(14px + env(safe-area-inset-left)); top: calc(53px + env(safe-area-inset-top)); }
+    #hint { top: calc(70px + env(safe-area-inset-top)); bottom: auto; padding: 0 0 0 calc(14px + env(safe-area-inset-left)); max-width: 56%; font-size: 11px; }
+    #bar button { padding: 5px 9px; font-size: 11px; }
+  }
+  @media (max-height: 520px) {
+    #name small { display: none; }
+    #beat { top: calc(30px + env(safe-area-inset-top)); }
+    #pips { top: calc(52px + env(safe-area-inset-top)); }
+    #bar button { padding: 5px 9px; font-size: 11px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+  "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+  "./character-springs.js": "./character-springs.js?v=2",
+  "./charge-hum.js": "./charge-hum.js?v=1",
+  "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+  "./magic-combo.js": "./magic-combo.js?v=8u261203",
+  "./player-camera.js": "./player-camera.js?v=5",
+  "./player-input.js": "./player-input.js?v=5",
+  "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
+  "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+  "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
+  "./spear-rain.js": "./spear-rain.js?v=1",
+  "./step-sounds.js": "./step-sounds.js?v=18",
+  "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
+  "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1lite1cast1u261203",
+  "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+  "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
+  "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
+  "./vfx-waves.js": "./vfx-waves.js?v=2",
+  "./vivi-combo-ue5-fx.js": "./vivi-combo-ue5-fx.js?v=1",
+  "./vivi-data.js": "./vivi-data.js?v=1",
+  "./vivi-rain-ue5-fx.js": "./vivi-rain-ue5-fx.js?v=1"
+} }
+</script>
+</head>
+<body>
+<div id="name">วีวี่ · สกิลเวท UE5<small>แตะโจมตี ×4 = คอมโบเฉือนอากาศ · กดค้างปล่อย = ปาหอกทะลวง · ปัดนิ้วขึ้น = ฝนหอก</small></div>
+<div id="beat"></div>
+<div id="pips"><i></i><i></i><i></i><i></i></div>
+<div id="count"></div>
+
+<div id="bar">
+  <div class="row">
+    <button id="hour">☀ กลางวัน</button>
+    <button id="slow">⏱ ×1</button>
+    <button id="bloom" class="active">✨ บลูม</button>
+  </div>
+  <div class="row">
+    <button id="demoCombo" class="demo-btn">⚔️ คอมโบ 4 ท่า</button>
+    <button id="demoLance" class="demo-btn">🔱 ปาหอก ★★★</button>
+  </div>
+  <div class="row">
+    <button id="demoRain" class="demo-btn">🌧️ ฝนหอก ★★★</button>
+    <button id="demoAll" class="demo-btn">🎬 เล่นครบชุด</button>
+  </div>
+</div>
+
+<div id="stick"><i></i></div>
+<button id="rollBtn" class="act" type="button" aria-label="กลิ้งหลบ">
+  <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg><br>กลิ้ง</span>
+</button>
+<button id="skyBtn" class="act" type="button" aria-label="ฝนหอก">
+  <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="4.6" rx="9.2" ry="2.6"/><path d="M6 8.5v8l-1.6-2.4M6 16.5l1.6-2.4M12 9.5v11l-1.8-2.8M12 20.5l1.8-2.8M18 8.5v8l-1.6-2.4M18 16.5l1.6-2.4"/></svg><br>ฝนหอก</span>
+</button>
+<svg id="skyArrow" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l10-8 10 8"/></svg>
+<button id="atkBtn" class="act" type="button" aria-label="โจมตี">
+  <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7z"/><path d="M19 17l.7 2 .2.1 2 .7-2 .7-.9 2.2-.7-2.2-2-.7 2-.7z"/></svg><br>โจมตี</span>
+</button>
+
+<div id="hint">แตะโจมตี ×4 = คอมโบ · วิ่ง+โจมตี = พุ่งหมุน · กลิ้ง+โจมตี = เสยขึ้น<br>กดโจมตีค้าง = ชาร์จหอก (ปล่อย = ปาทะลวง · ปัดขึ้นไปที่ ฝนหอก = ปาขึ้นฟ้า)</div>
+<div id="wait">กำลังโหลดวีวี่และชุดเอฟเฟกต์ UE5…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import * as N from './stylized-nature.js';
+import * as G from './stylized-grassfield.js';
+import { loadCharacter } from './stylized-character.js';
+import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { createPlayerInput } from './player-input.js';
+import { createFollowCamera } from './player-camera.js';
+import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
+import { createMagicCombo } from './magic-combo.js';
+import { createStepSounds } from './step-sounds.js';
+import { createSpearRain } from './spear-rain.js';
+import { createSpearRainSounds } from './spear-rain-sounds.js';
+import { createChargeHum } from './charge-hum.js';
+import { withSkyThrow } from './spear-rain-anim.js';
+
+import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
+import { createVfxWaves } from './vfx-waves.js';
+import { createVfxAftermath } from './vfx-aftermath.js';
+import { createViviComboUe5Fx } from './vivi-combo-ue5-fx.js';
+import { createViviRainUe5Fx, SPEAR_RAIN } from './vivi-rain-ue5-fx.js';
+
+const Q = new URLSearchParams(location.search);
+const phone = matchMedia('(pointer: coarse)').matches;
+const dpr = Math.min(devicePixelRatio, phone ? 1.75 : 2);
+
+// Exact sRGB-in-RenderTarget setup as index.html so Vivi & the Ghibli meadow look 100% crisp inside Half-Float EffectComposer!
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(dpr);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+THREE.ShaderChunk.colorspace_fragment = 'gl_FragColor = sRGBTransferOETF( gl_FragColor );';
+renderer.autoClear = false;
+renderer.info.autoReset = false;
+document.body.prepend(renderer.domElement);
+
+// ---- 1. Ghibli Meadow + Straw Dummies (same world & layout as spear-rain.html)
+const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#2f72c4'); gr.addColorStop(0.55, '#7fb4e6'); gr.addColorStop(1, '#dcecf5');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+const FAR = '#d6e8ef';
+scene.add(N.createAlphaFix());
+N.setHaze({ color: FAR, near: 45, far: 150, max: 0.65 });
+const ground = N.createGround({ radius: 120, flat: 32, hills: 1, far: FAR });
+scene.add(ground);
+const H = ground.userData.heightAt;
+const map = G.createGroundMap({ radius: 120, size: 768, seed: 4, heightAt: H, dirt: 0 });
+G.applyGroundMap(ground, map, { far: FAR });
+const grass = G.createFluffyGrass({ map, heightAt: H, count: phone ? 70000 : 140000, radius: 32, far: FAR });
+scene.add(grass);
+
+// Straw practice dummies (rock on hit; launched spinning into the air on เสยขึ้น & มหาหอก!)
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const dummyGeo = (() => {
+  const tint = (g, h) => {
+    const c = hex(h), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set(c, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    return g;
+  };
+  const cyl = (rt, rb, h, y, col, seg = 14) => tint(new THREE.CylinderGeometry(rt, rb, h, seg).translate(0, y, 0), col);
+  const parts = [
+    cyl(0.3, 0.34, 0.1, 0.05, '#7a5a3c'),
+    cyl(0.065, 0.075, 1.5, 0.75, '#8b6844'),
+    cyl(0.25, 0.3, 0.72, 0.9, '#e2c477', 16),
+    cyl(0.305, 0.315, 0.05, 0.72, '#8a5f3a', 16),
+    cyl(0.27, 0.28, 0.05, 1.1, '#8a5f3a', 16),
+    tint(new THREE.CylinderGeometry(0.045, 0.045, 1.1, 8).rotateZ(Math.PI / 2).translate(0, 1.16, 0), '#8b6844'),
+    tint(new THREE.SphereGeometry(0.2, 16, 12).translate(0, 1.56, 0), '#ead08a'),
+  ];
+  const g = mergeGeometries(parts);
+  parts.forEach(p => p.dispose());
+  return g;
+})();
+const dummyMat = () => new THREE.ShaderMaterial({
+  uniforms: { uFlash: { value: 0 } },
+  vertexShader: /* glsl */`
+    attribute vec3 color;
+    varying vec3 vC, vN;
+    void main() { vC = color; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform float uFlash;
+    varying vec3 vC, vN;
+    void main() {
+      float d = dot(normalize(vN), normalize(vec3(-0.4, 0.9, 0.5))) * 0.5 + 0.5;
+      vec3 col = vC * mix(vec3(0.68, 0.68, 0.8), vec3(1.03, 1.01, 0.97), smoothstep(0.43, 0.47, d));
+      gl_FragColor = vec4(mix(col, vec3(0.82, 0.98, 1.0), uFlash), 1.0);
+    }`,
+});
+const SPOTS = [[0, 6.2], [-1.9, 7.3], [1.9, 7.3], [0.4, 9.0], [-2.6, 5.0], [2.5, 5.2], [-7.5, 13], [8, 12]];
+const dummies = SPOTS.map(([x, z], i) => {
+  const g = new THREE.Group(), mat = dummyMat();
+  g.add(new THREE.Mesh(dummyGeo, mat));
+  g.position.set(x, H(x, z), z);
+  g.rotation.y = Math.atan2(-x, -z);
+  scene.add(g);
+  const d = {
+    g, mat, pos: g.position.clone(), radius: 0.34, height: 1.72, turn: g.rotation.y,
+    tx: 0, tz: 0, vx: 0, vz: 0, up: 0, vy: 0, flash: 0, spin: 0,
+    hit({ power, x: hx, z: hz, launch }) {
+      const p = 2.4 + 1.3 * power;
+      d.vx += hx * p; d.vz += hz * p; d.flash = 1;
+      if (launch) { d.vy = 6.4; d.spin = (i % 2 ? 1 : -1) * 7; }
+    },
+  };
+  return d;
+});
+function stepDummies(dt) {
+  for (const d of dummies) {
+    d.vx += (-150 * d.tx - 5.5 * d.vx) * dt;
+    d.vz += (-150 * d.tz - 5.5 * d.vz) * dt;
+    d.tx = Math.max(-0.7, Math.min(0.7, d.tx + d.vx * dt));
+    d.tz = Math.max(-0.7, Math.min(0.7, d.tz + d.vz * dt));
+    if (d.up > 0 || d.vy > 0) {
+      d.vy -= 17 * dt; d.up += d.vy * dt; d.turn += d.spin * dt;
+      if (d.up <= 0) { d.up = 0; d.vy = 0; d.spin = 0; d.vx *= 0.4; d.vz *= 0.4; d.flash = Math.max(d.flash, 0.4); }
+    }
+    d.flash = Math.max(0, d.flash - dt / 0.16);
+    d.g.position.y = d.pos.y + d.up;
+    d.g.rotation.set(d.tz, d.turn, -d.tx, 'YXZ');
+    d.mat.uniforms.uFlash.value = d.flash * d.flash;
+  }
+}
+
+// ---- 2. Camera + Night Dimming + UE5 VFX Kits & Modules
+let FOV = innerWidth < innerHeight ? 70 : 55;
+const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 600);
+const level = { heightAt: H, crowns: [], cameraTrunks: [] };
+const cam = createFollowCamera({ camera, level });
+cam.setView(-Math.PI, 0.2);
+
+const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { uC: { value: new THREE.Vector3(0.24, 0.30, 0.56) } },
+  vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: 'uniform vec3 uC; void main() { gl_FragColor = vec4(uC, 1.0); }',
+  blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+  depthTest: false, depthWrite: false,
+}));
+dim.frustumCulled = false;
+const dimScene = new THREE.Scene();
+dimScene.add(dim);
+
+// FX Scene: rendered AFTER optional night dimming into the SAME depth-tested Half-Float MSAA buffer!
+const fxScene = new THREE.Scene();
+const FOG_DAY   = { colour: [0.16, 0.32, 0.46], density: 0.0035 };
+const FOG_NIGHT = { colour: [0.04, 0.09, 0.18], density: 0.0045 };
+const initVfxFog = Q.get('night') === '1' ? FOG_NIGHT : FOG_DAY;
+
+const kitShear = createVfxAirShear({ fog: initVfxFog });
+kitShear.setSize(innerWidth, innerHeight, dpr);
+fxScene.add(kitShear.object);
+
+const kitWaves = createVfxWaves({ heightAt: H, fog: initVfxFog });
+fxScene.add(kitWaves.object);
+
+const kitAfter = createVfxAftermath({ heightAt: H, fog: initVfxFog });
+fxScene.add(kitAfter.object);
+
+const fx = createViviComboUe5Fx({ airShear: kitShear, waves: kitWaves, aftermath: kitAfter, heightAt: H });
+const rain = createViviRainUe5Fx({ airShear: kitShear, waves: kitWaves, aftermath: kitAfter });
+fxScene.add(fx.object, rain.object);
+
+const sounds = createStepSounds();
+const heard = createSpearRainSounds({ context: () => sounds.context });
+const hum = createChargeHum({ context: () => sounds.context });
+
+let night = Q.get('night') === '1';
+let bloomOn = Q.get('bloom') !== '0';
+function applyTimeLook() {
+  const fg = night ? FOG_NIGHT : FOG_DAY;
+  fx.setNight(night);
+  rain.setNight(night);
+  kitShear.setFog(fg);
+  kitWaves.setFog(fg);
+  kitAfter.setFog(fg);
+}
+applyTimeLook();
+
+// ---- 3. Half-Float MSAA EffectComposer + Selective HDR UnrealBloomPass + 3D Air-Shear Prismatic Refraction!
+class ViviCompositeScenePass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = false;
+  }
+  render(r, _writeBuffer, readBuffer) {
+    r.setRenderTarget(readBuffer);
+    r.clear(true, true, false);
+    r.render(scene, camera);
+    if (night) r.render(dimScene, camera);
+    r.render(fxScene, camera);
+  }
+}
+
+const compRT = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(innerWidth * dpr)),
+  Math.max(1, Math.floor(innerHeight * dpr)),
+  { type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: phone ? 2 : 4 },
+);
+const composer = new EffectComposer(renderer, compRT);
+composer.setPixelRatio(dpr);
+composer.setSize(innerWidth, innerHeight);
+
+const scenePass = new ViviCompositeScenePass();
+// Threshold 1.02 ensures daylight sky, grass & Vivi stay 100% crisp while HDR >1.02 spell cores glow!
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.46, 0.62, 1.02);
+bloomPass.enabled = bloomOn;
+
+const finalPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    tAirDistort: { value: kitShear.distortionTexture },
+    uHasDistort: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse, tAirDistort;
+    uniform float uHasDistort;
+    varying vec2 vUv;
+
+    ${AIR_SHEAR_SAMPLE_GLSL}
+
+    vec3 shoulder(vec3 c) {
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak > 0.88) {
+        float over = peak - 0.88;
+        float mapped = 0.88 + 0.12 * (1.0 - exp(-over * 2.4));
+        c *= mapped / peak;
+        float luma = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(c, vec3(luma), clamp((peak - 1.15) * 0.34, 0.0, 0.52));
+      }
+      return c;
+    }
+
+    void main() {
+      vec3 col = sampleAirShear(tDiffuse, tAirDistort, vUv, uHasDistort, vec2(0.0), 0.0);
+      gl_FragColor = vec4(shoulder(max(col, vec3(0.0))), 1.0);
+    }`,
+});
+
+composer.addPass(scenePass);
+composer.addPass(bloomPass);
+composer.addPass(finalPass);
+
+// ---- 4. Vivi Character, Controls & Camera Framing (identical gameplay feel to spear-rain.html)
+const TUNED = 1.412;
+const me = { pos: new THREE.Vector3(0, H(0, 0), 0), vel: new THREE.Vector3(), heading: 0 };
+const root = new THREE.Group(); root.name = 'player'; scene.add(root);
+let hero = null, combo = null, sky = null, springs = null;
+let speed = 0, slow = 1, demo = null, shake = 0, clock = 0, aimK = 0, aimWas = null;
+
+const AIM_CAM = { dist: 4.8, pitch: 0.38, side: 1.6, across: 0.5, far: 9, look: 0.7, most: 4.6, fov: 6, in: 5, out: 3.5 };
+const aimTo = new THREE.Vector3(), aimAt = new THREE.Vector3(), aimLook = new THREE.Vector3();
+const SKY_CAM = { look: 0.72, back: 1.5, under: 1.6, in: 3.4, out: 2.2 };
+let skyK = 0, rainLast = 0;
+const skyFrom = new THREE.Quaternion(), skyTo = new THREE.Quaternion(), skyFocus = new THREE.Vector3();
+
+const WALK = 1.5, RUN = 4.2;
+const stickV = new THREE.Vector2(), stick = { x: 0, z: 1, amount: 0 };
+const world = { stick, targets: dummies, ground: H, grounded: true };
+
+function cancelDemo() {
+  if (!demo) return;
+  demo = null;
+  if (combo) combo.release();
+  updateDemoButtons();
+}
+
+function attack() { cancelDemo(); if (hero && sky.press()) combo.attack(); }
+function release() { if (hero && !demo) { combo.release(); flickUp(0); } }
+function dodge() { cancelDemo(); if (hero) combo.dodge(); }
+function skyward() { if (hero && !demo) sky.flick(); }
+
+const input = createPlayerInput({
+  dom: renderer.domElement, ui: document.getElementById('stick'),
+  onJump: attack, onDash: dodge, onAttack: attack, onAttackUp: release, onRoll: dodge,
+  onLook: (y, p) => { if (!combo || !combo.aiming) cam.turn(y, p); },
+  onZoom: (d) => { if (!combo || !combo.aiming) cam.zoom(d); },
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space') release(); });
+addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat) skyward(); });
+
+const FLICK = 52;
+const atkBtn = document.getElementById('atkBtn'), rollBtn = document.getElementById('rollBtn');
+const skyBtn = document.getElementById('skyBtn'), skyArrow = document.getElementById('skyArrow');
+let atkId = null, atkY = 0, flicked = false;
+function flickUp(near) { skyBtn.style.setProperty('--near', Math.max(0, Math.min(1, near)).toFixed(2)); }
+
+atkBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); atkBtn.classList.add('down');
+  try { atkBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+  atkId = e.pointerId; atkY = e.clientY; flicked = false; flickUp(0);
+  attack();
+});
+atkBtn.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== atkId || flicked) return;
+  const up = atkY - e.clientY;
+  flickUp(up / FLICK);
+  if (up >= FLICK) { flicked = true; skyward(); }
+});
+for (const ev of ['pointerup', 'pointercancel']) {
+  atkBtn.addEventListener(ev, (e) => {
+    if (e.pointerId !== atkId) return;
+    atkId = null; atkBtn.classList.remove('down'); release();
+  });
+}
+skyBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); skyward(); });
+rollBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); rollBtn.classList.add('down'); dodge(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  rollBtn.addEventListener(ev, () => rollBtn.classList.remove('down'));
+}
+
+// Warm up all shaders and load Vivi!
+(async () => {
+  const [{ VIVI_GLB }, data] = await Promise.all([
+    import('./vivi-data.js'),
+    fetch('assets/characters/vivi.springs.json').then(r => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips } }));
+  if (data) {
+    springs = createSprings(hero.model, data);
+    hero.attachSprings(springs);
+  }
+  hero.setSize(1.75 / hero.baseHeight);
+  root.add(hero.object);
+
+  combo = createMagicCombo({ character: hero, marks: MAGIC_COMBO, fx });
+  combo.onLand = (kind) => { if (kind === 'big' || kind === 'ring' || kind === 'lance') shake = kind === 'big' ? 1.15 : 0.9; };
+  combo.onBegin = (i, hit) => { if (i >= 0) sounds.cast(i + 1, hit); };
+  combo.onLance = (what, hit) => { sounds.lance(what, hit); hum.pace = slow; hum.lance(what, hit); };
+
+  sky = createSpearRain({ character: hero, combo, marks: MAGIC_COMBO, rain });
+  sky.onThrow = (lead) => { heard.begin(lead / slow); document.getElementById('hint').style.opacity = 0; };
+  sky.onLaunch = (info) => { heard.rain(info.when, slow); rainLast = info.when.last; };
+  sky.onCancel = () => heard.stop();
+  sky.onLand = (kind) => { if (kind === 'great') shake = 1.55; };
+
+  hero.play('idle', 0);
+
+  // Pre-compile scene & VFX shaders so the first cast on iPhone/Samsung never stutters!
+  kitShear.warm(renderer);
+  kitWaves.warm(renderer);
+  kitAfter.warm(renderer);
+  fx.warm(renderer, camera);
+  rain.warm(renderer, camera);
+  renderer.compile(scene, camera);
+
+  document.getElementById('wait').remove();
+  window.viviTrial.ready = true;
+
+  const autoDemo = Q.get('demo');
+  if (autoDemo === 'combo' || autoDemo === 'lance' || autoDemo === 'rain' || autoDemo === 'all') {
+    startDemo(autoDemo);
+  }
+})().catch((err) => {
+  document.getElementById('wait').textContent = 'โหลดวีวี่ไม่ได้: ' + err.message;
+  console.error(err);
+});
+
+function collide(p) {
+  for (const d of dummies) {
+    const dx = p.x - d.pos.x, dz = p.z - d.pos.z, R = d.radius + 0.3, d2 = dx * dx + dz * dz;
+    if (d2 < R * R && d2 > 1e-6) { const l = Math.sqrt(d2); p.x = d.pos.x + (dx / l) * R; p.z = d.pos.z + (dz / l) * R; }
+  }
+  const rr = Math.hypot(p.x, p.z);
+  if (rr > 30) { p.x *= 30 / rr; p.z *= 30 / rr; }
+}
+
+// ---- 5. 4 One-Tap Auto-Demos (Combo 4x / Piercing Lance ★★★ / Spear Rain ★★★ / Full Showcase)
+function startDemo(kind = 'all') {
+  if (!hero) return;
+  combo.stop();
+  sky.stop();
+  rain.stop();
+  kitShear.clear();
+  kitWaves.clear();
+  kitAfter.clear();
+  // Face the center dummy cluster cleanly so every demo hits targets squarely!
+  me.pos.set(0, H(0, 0), 0);
+  me.heading = 0;
+  cam.setView(-Math.PI, 0.22);
+  demo = { kind, step: 0, wait: 0, casts: 0, lastIdx: -1 };
+  updateDemoButtons();
+}
+
+function stepDemo(dt) {
+  const d = demo;
+  const idle = !combo.active && !sky.active && !rain.busy;
+
+  if (d.kind === 'combo') {
+    if (d.step === 0) {
+      combo.attack(); combo.release();
+      d.casts = 1; d.lastIdx = 0; d.step = 1; d.wait = 0;
+    } else if (d.step === 1) {
+      d.wait += dt;
+      if (combo.index > d.lastIdx) { d.lastIdx = combo.index; d.wait = 0; }
+      if (d.casts < 4 && d.wait >= 0.24) {
+        combo.attack(); combo.release();
+        d.casts++; d.wait = 0;
+      }
+      if (!combo.active && d.casts >= 4 && d.wait > 0.6) { demo = null; updateDemoButtons(); }
+    }
+    return;
+  }
+
+  if (d.kind === 'lance') {
+    if (d.step === 0) { combo.attack(); d.step = 1; d.wait = 0; }
+    else if (d.step === 1) { if (combo.charge === 3 && (d.wait += dt) > 0.16) { combo.release(); d.step = 2; d.wait = 0; } }
+    else if (!combo.active && (d.wait += dt) > 0.9) { demo = null; updateDemoButtons(); }
+    return;
+  }
+
+  if (d.kind === 'rain') {
+    if (d.step === 0) { combo.attack(); d.step = 1; d.wait = 0; }
+    else if (d.step === 1) { if (combo.charge === 3 && (d.wait += dt) > 0.18) { sky.flick(); d.step = 2; d.wait = 0; } }
+    else if (d.step === 2) { if (sky.active) { combo.release(); d.step = 3; d.wait = 0; } }
+    else if (idle && (d.wait += dt) > 1.2) { demo = null; updateDemoButtons(); }
+    return;
+  }
+
+  // 'all': 4-Hit Combo -> Piercing Lance ★★★ -> Skyward Spear Rain ★★★!
+  if (d.step === 0) {
+    combo.attack(); combo.release();
+    d.casts = 1; d.step = 1; d.wait = 0;
+  } else if (d.step === 1) {
+    d.wait += dt;
+    if (d.casts < 4 && d.wait >= 0.24) { combo.attack(); combo.release(); d.casts++; d.wait = 0; }
+    if (!combo.active && d.casts >= 4 && d.wait > 0.65) { combo.attack(); d.step = 2; d.wait = 0; }
+  } else if (d.step === 2) {
+    if (combo.charge === 3 && (d.wait += dt) > 0.18) { combo.release(); d.step = 3; d.wait = 0; }
+  } else if (d.step === 3) {
+    if (!combo.active && (d.wait += dt) > 0.75) { combo.attack(); d.step = 4; d.wait = 0; }
+  } else if (d.step === 4) {
+    if (combo.charge === 3 && (d.wait += dt) > 0.18) { sky.flick(); d.step = 5; d.wait = 0; }
+  } else if (d.step === 5) {
+    if (sky.active) { combo.release(); d.step = 6; d.wait = 0; }
+  } else if (idle && (d.wait += dt) > 1.2) {
+    demo = null; updateDemoButtons();
+  }
+}
+
+const tmp = new THREE.Vector3();
+const pipEls = [...document.querySelectorAll('#pips i')];
+const beatEl = document.getElementById('beat'), countEl = document.getElementById('count');
+let shownHits = 0, offered = false;
+
+function step(dt) {
+  if (!hero) return;
+  dt = Math.min(dt, 0.05) * slow;
+  clock += dt;
+  const k = hero.height / 1.75;
+
+  let amount = input.stick(stickV);
+  if (window.viviTrial.stick) { stickV.set(...window.viviTrial.stick); amount = Math.min(1, stickV.length()); }
+  if (amount > 0.18 && demo) cancelDemo();
+  if (demo) { stepDemo(dt); stickV.set(0, 0); amount = 0; }
+
+  const mx = stickV.x, mz = stickV.y;
+  const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw), rx = -fwz, rz = fwx;
+  let wx = rx * mx - fwx * mz, wz = rz * mx - fwz * mz;
+  const wl = Math.hypot(wx, wz);
+  if (wl > 1e-4) { wx /= wl; wz /= wl; }
+  stick.x = wx; stick.z = wz; stick.amount = Math.min(1, amount);
+
+  const skying = sky.step(dt, me, world);
+  const busy = combo.step(dt, me, world) || skying;
+  if (busy) speed = 0;
+  else {
+    let target = 0;
+    if (stick.amount > 0.12) {
+      target = stick.amount > 0.72 ? RUN * k : WALK * k * Math.max(0.6, stick.amount / 0.72);
+      const want = Math.atan2(wx, wz);
+      me.heading += Math.atan2(Math.sin(want - me.heading), Math.cos(want - me.heading)) * Math.min(1, dt * 11);
+    }
+    speed += (target - speed) * Math.min(1, dt * (target > speed ? 7 : 10));
+    me.vel.set(Math.sin(me.heading) * speed, 0, Math.cos(me.heading) * speed);
+    me.pos.x += me.vel.x * dt; me.pos.z += me.vel.z * dt;
+    const st = speed < 0.25 ? 'idle' : speed < (WALK + RUN) * 0.5 * k ? 'walk' : 'run';
+    if (hero.state !== st) hero.play(st, st === 'idle' ? 0.25 : 0.2);
+    hero.setRate(st === 'idle' ? 1 : Math.min(1.9, Math.max(0.7, speed / (hero.speeds[st] || 1))));
+  }
+
+  tmp.copy(me.pos); collide(tmp);
+  me.pos.x = tmp.x; me.pos.z = tmp.z;
+  me.pos.y += (H(me.pos.x, me.pos.z) - me.pos.y) * Math.min(1, dt * 18);
+
+  hero.update(dt);
+  root.position.copy(me.pos);
+  hero.object.position.set(0, 0, 0);
+  hero.object.rotation.set(0, me.heading, 0);
+  hero.holdSprings(1 + 4 * Math.max(combo.held, sky.active ? 0.15 : 0), 1 - combo.upside);
+
+  combo.after(dt, me, world);
+  sky.after(dt, me, world);
+  hero.updateSprings(dt);
+  grass.userData.setWalker(me.pos, 0.55);
+  stepDummies(dt);
+
+  // Over-the-shoulder aiming camera & Skyward rain camera
+  const aiming = combo.aiming, ease = Math.min(1, dt * (aiming ? AIM_CAM.in : AIM_CAM.out));
+  aimK += ((aiming ? 1 : 0) - aimK) * ease;
+  if (aiming) {
+    const t = combo.target;
+    if (t) aimTo.set(t.pos.x, t.pos.y + t.height * 0.62, t.pos.z);
+    else aimTo.set(me.pos.x + Math.sin(me.heading) * AIM_CAM.far * k, me.pos.y + 1.1 * k, me.pos.z + Math.cos(me.heading) * AIM_CAM.far * k);
+    if (!aimWas) { aimWas = { pitch: cam.pitch, dist: cam.dist }; aimAt.copy(aimTo); } else aimAt.lerp(aimTo, Math.min(1, dt * 8));
+    const behind = Math.atan2(me.pos.x - aimAt.x, me.pos.z - aimAt.z);
+    cam.turn(Math.atan2(Math.sin(behind - cam.yaw), Math.cos(behind - cam.yaw)) * ease, (AIM_CAM.pitch - cam.pitch) * ease);
+    cam.zoom((AIM_CAM.dist - cam.dist) * ease);
+  } else if (aimWas) {
+    cam.turn(0, (aimWas.pitch - cam.pitch) * ease);
+    cam.zoom((aimWas.dist - cam.dist) * ease);
+    if (aimK < 0.02) { cam.turn(0, aimWas.pitch - cam.pitch); cam.zoom(aimWas.dist - cam.dist); aimWas = null; aimK = 0; }
+  }
+  cam.update(dt, { pos: me.pos, aimY: me.pos.y, height: hero.height, k: hero.height / TUNED, steady: true });
+  if (aimK > 0 || camera.fov !== FOV) {
+    camera.fov = FOV - AIM_CAM.fov * aimK * (0.55 + 0.15 * Math.max(0, combo.charge));
+    camera.updateProjectionMatrix();
+    const half = cam.dist * k * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    camera.position.addScaledVector(tmp.set(1, 0, 0).applyQuaternion(camera.quaternion), Math.min(AIM_CAM.side * k, AIM_CAM.across * half) * aimK * Math.min(1, dt * 14));
+    aimLook.set(me.pos.x, me.pos.y + hero.height * 0.82, me.pos.z);
+    const away = aimLook.distanceTo(aimAt);
+    camera.lookAt(aimLook.lerp(aimAt, away > 1e-3 ? aimK * Math.min(AIM_CAM.look, AIM_CAM.most * k / away) : 0));
+  }
+
+  const T = SPEAR_RAIN, rt = rain.time;
+  const skyWant = rt < 0 ? (sky.active ? 0.3 : 0) : rt < T.fall ? 1 : Math.max(0, 0.42 * (1 - Math.max(0, rt - Math.max(T.fall + 0.9, rainLast - 0.7)) / 0.8));
+  skyK += (skyWant - skyK) * Math.min(1, dt * (skyWant > skyK ? SKY_CAM.in : SKY_CAM.out));
+  if (skyK > 0.002 && Q.get('skycam') !== '0') {
+    if (rain.busy) skyFocus.copy(rain.portal).y -= SKY_CAM.under * k;
+    else skyFocus.set(me.pos.x + Math.sin(me.heading) * 4.6 * k, me.pos.y + 6 * k, me.pos.z + Math.cos(me.heading) * 4.6 * k);
+    camera.position.addScaledVector(tmp.set(0, 0, 1).applyQuaternion(camera.quaternion), SKY_CAM.back * k * skyK * Math.min(1, dt * 14));
+    skyFrom.copy(camera.quaternion);
+    camera.lookAt(skyFocus);
+    skyTo.copy(camera.quaternion);
+    camera.quaternion.slerpQuaternions(skyFrom, skyTo, skyK * SKY_CAM.look);
+  } else if (skyK <= 0.002) skyK = 0;
+
+  if (shake > 0) {
+    const a = 0.065 * Math.min(1.2, shake) * Math.min(1.5, shake);
+    shake = Math.max(0, shake - dt / 0.24);
+    camera.position.x += Math.sin(clock * 91) * a;
+    camera.position.y += Math.sin(clock * 123 + 1) * a;
+  }
+
+  camera.updateMatrixWorld();
+
+  // Step all UE5 VFX kits & modules
+  kitShear.update(dt, camera);
+  kitWaves.update(dt, camera);
+  kitAfter.update(dt, camera);
+  fx.update(dt, camera);
+  rain.update(dt, camera);
+
+  // HUD updates
+  beatEl.textContent = sky.active ? sky.name : combo.beat;
+  const cIdx = combo.index;
+  for (let i = 0; i < 4; i++) pipEls[i].classList.toggle('on', cIdx >= i);
+
+  if (combo.hits + sky.hits !== shownHits) {
+    shownHits = combo.hits + sky.hits;
+    if (shownHits > 0) countEl.innerHTML = `${shownHits}<small>HIT</small>`;
+    countEl.classList.toggle('on', shownHits > 0);
+  }
+  const offer = sky.ready;
+  if (offer !== offered) { offered = offer; skyBtn.classList.toggle('on', offer); skyArrow.classList.toggle('on', offer); }
+}
+
+const lastInfo = { calls: 0, triangles: 0 };
+function draw() {
+  renderer.info.reset();
+  const hasDist = kitShear.renderDistortion(renderer, camera);
+  finalPass.uniforms.tAirDistort.value = kitShear.distortionTexture;
+  finalPass.uniforms.uHasDistort.value = hasDist ? 1.0 : 0.0;
+  bloomPass.enabled = bloomOn;
+  composer.render();
+  lastInfo.calls = renderer.info.render.calls;
+  lastInfo.triangles = renderer.info.render.triangles;
+}
+
+// ---- 6. Top Bar Buttons & Resize
+const btn = (id) => document.getElementById(id);
+function showHour() {
+  btn('hour').textContent = night ? '🌙 กลางคืน' : '☀ กลางวัน';
+  btn('hour').classList.toggle('active', night);
+}
+showHour();
+btn('hour').onclick = () => { night = !night; applyTimeLook(); showHour(); };
+
+const SLOWS = [1, 0.5, 0.25];
+btn('slow').onclick = () => {
+  slow = SLOWS[(SLOWS.indexOf(slow) + 1) % SLOWS.length];
+  btn('slow').textContent = `⏱ ×${slow === 1 ? 1 : slow === 0.5 ? '½' : '¼'}`;
+  btn('slow').classList.toggle('active', slow < 1);
+};
+
+btn('bloom').onclick = () => {
+  bloomOn = !bloomOn;
+  btn('bloom').classList.toggle('active', bloomOn);
+};
+
+function updateDemoButtons() {
+  btn('demoCombo').classList.toggle('active', demo?.kind === 'combo');
+  btn('demoLance').classList.toggle('active', demo?.kind === 'lance');
+  btn('demoRain').classList.toggle('active', demo?.kind === 'rain');
+  btn('demoAll').classList.toggle('active', demo?.kind === 'all');
+}
+btn('demoCombo').onclick = () => startDemo('combo');
+btn('demoLance').onclick = () => startDemo('lance');
+btn('demoRain').onclick  = () => startDemo('rain');
+btn('demoAll').onclick   = () => startDemo('all');
+
+addEventListener('resize', () => {
+  FOV = innerWidth < innerHeight ? 70 : 55;
+  camera.fov = FOV;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  bloomPass.setSize(innerWidth, innerHeight);
+  kitShear.setSize(innerWidth, innerHeight, dpr);
+});
+
+// Deterministic test & frame-count harness
+window.viviTrial = {
+  ready: false, held: false, stick: null,
+  me,
+  get combo() { return combo; },
+  get sky() { return sky; },
+  get hero() { return hero; },
+  cam, camera, renderer, fx, rain, kitShear, kitWaves, kitAfter, dummies,
+  info: () => ({ ...lastInfo }),
+  run(seconds, { fps = 60, show = true } = {}) {
+    this.held = true;
+    const dt = 1 / fps;
+    for (let u = 0; u < seconds - 1e-6; u += dt) step(dt);
+    if (show) draw();
+    return this.info();
+  },
+  attack() { if (sky.press()) combo.attack(); },
+  release() { combo.release(); },
+  skyward() { sky.flick(); },
+  dodge() { combo.dodge(); },
+  demo(kind = 'all') { startDemo(kind); },
+  look(yaw, pitch, dist) { cam.setView(yaw, pitch, dist); },
+  setNight(on) { if (on !== night) btn('hour').onclick(); },
+  draw,
+};
+
+let then = performance.now(), shown = 0;
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (now - shown < 1000 / 61) return;
+  shown = now;
+  const dt = (now - then) / 1000; then = now;
+  if (window.viviTrial.held) return;
+  step(dt);
+  draw();
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
