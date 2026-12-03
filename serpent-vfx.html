@@ -58,12 +58,18 @@
     .bar { gap: 4px; }
     .bar button, #ctrl button { padding: 4.5px 8.5px; font-size: 11px; }
   }
+  .caster #tabs, .caster #items, .caster #tones, .caster #ctrl button:not(#replay) { display: none !important; }
+  .caster #ctrl #replay { font-size: 16px; min-height: 48px; padding: 8px 26px; }
+  .caster #replay:disabled { opacity: .6; cursor: default; }
 </style>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+  "./earth-cleave-caster.js": "./earth-cleave-caster.js?v=1",
+  "./earth-cleave-anim.js": "./earth-cleave-anim.js?v=1",
+  "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
   "./broken-earth.js": "./broken-earth.js?v=1",
   "./rune-circle.js": "./rune-circle.js?v=1",
   "./plant-boss.js": "./plant-boss.js?v=3",
@@ -139,6 +145,8 @@ import { createSerpentRiotFx, RIOT_MOVES } from './serpent-riot-fx.js';
 import { createSerpentLightningFx, LIGHTNING_MOVES, LIGHTNING_PALETTES } from './serpent-lightning-fx.js';
 
 const Q = new URLSearchParams(location.search);
+const casterTrial = Q.get('caster') === 'vivi';
+let stepCaster;
 const phone = matchMedia('(pointer: coarse)').matches;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -510,15 +518,15 @@ const initFog = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
 const kitShear = createVfxAirShear({ fog: initFog });
 kitShear.setSize(innerWidth, innerHeight, dpr);
 scene.add(kitShear.object);
-kitShear.warm(renderer);
+if (!casterTrial) kitShear.warm(renderer);
 
 const kitWaves = createVfxWaves({ heightAt: () => 0, fog: initFog });
 scene.add(kitWaves.object);
-kitWaves.warm(renderer);
+if (!casterTrial) kitWaves.warm(renderer);
 
 const kitAfter = createVfxAftermath({ heightAt: () => 0, fog: initFog });
 scene.add(kitAfter.object);
-kitAfter.warm(renderer);
+if (!casterTrial) kitAfter.warm(renderer);
 
 const lightningFx = createSerpentLightningFx({
   heightAt: () => 0,
@@ -526,7 +534,7 @@ const lightningFx = createSerpentLightningFx({
   palette: Q.get('tone') || 'emerald',
 });
 scene.add(lightningFx.object);
-lightningFx.warm(renderer);
+if (!casterTrial) lightningFx.warm(renderer);
 
 const riotFx = createSerpentRiotFx({ heightAt: () => 0, fog: initFog });
 scene.add(riotFx.object);
@@ -534,7 +542,7 @@ riotFx.warm(renderer);
 
 const grandFx = createSerpentGrandFx({ heightAt: () => 0, fog: initFog });
 scene.add(grandFx.object);
-grandFx.warm(renderer);
+if (!casterTrial) grandFx.warm(renderer);
 
 const rebirthFx = createRebirthFx({ fog: initFog });
 scene.add(rebirthFx.object);
@@ -1450,7 +1458,7 @@ const EFFECTS = {
 
 // ---- state & switching (opens on the Foundational 3D Air-Shear & Cross-Blade Combo by default)
 const state = {
-  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'shear_combo',
+  fx: casterTrial ? 'slash' : EFFECTS[Q.get('fx')] ? Q.get('fx') : 'shear_combo',
   tone: LIGHTNING_PALETTES[Q.get('tone')] ? Q.get('tone') : 'emerald',
   bg: Q.get('bg') === 'cave' ? 'cave' : 'dark',
   bloom: Q.get('bloom') !== '0',
@@ -1664,6 +1672,12 @@ function renderTabs() {
 
 let shakeClock = 0;
 function stepSim(dt) {
+  if (casterTrial) {
+    stepCaster?.(dt);
+    shakeClock += dt;
+    finalPass.uniforms.uFlash.value = riotFx.flash;
+    return;
+  }
   const def = EFFECTS[state.fx];
   state.t += dt;
   shakeClock += dt;
@@ -1822,7 +1836,25 @@ addEventListener('resize', () => {
 // ---- boot
 applyBackdrop(state.bg);
 applyTone(state.tone);
-startEffect(state.fx, false);
+if (casterTrial) {
+  document.body.classList.add('caster');
+  document.title = elTitle.textContent = 'วีวี่ · คลื่นฟันผ่าปฐพี';
+  elDesc.textContent = 'ลากหมุนกล้อง · บีบซูม';
+  elPhase.textContent = 'กำลังโหลดวีวี่…';
+  btnReplay.textContent = 'ใช้คลื่นฟันผ่าปฐพี';
+  btnReplay.disabled = true;
+  hideAllFx();
+  try {
+    const { createEarthCleaveCaster } = await import('./earth-cleave-caster.js');
+    stepCaster = await createEarthCleaveCaster({ scene, camera, controls, fx: riotFx,
+      duration: RIOT_MOVES.slash.loopLen, button: btnReplay, phase: elPhase, floorLight: setFloorLight });
+  } catch (error) {
+    console.error(error);
+    elPhase.textContent = 'โหลดตัวละครไม่สำเร็จ กรุณารีเฟรชเพื่อลองอีกครั้ง';
+  }
+} else {
+  startEffect(state.fx, false);
+}
 
 const clock = new THREE.Clock();
 let manual = false;
