@@ -12,7 +12,7 @@ The game opens on its map, the hill village (the same as `?map=hillvillage`). `?
 
 Touch: left side to move, right side to rotate the camera; a quick touch on either side is a tap: on water it makes ripples (with a tool chosen, on a square of her farm it uses the tool).
 
-Working on it with an agent (Claude, Codex …): `AGENTS.md` has the notes they hand on to each other, and the log of who did what.
+Working on it with an agent (Claude, Codex, Antigravity …): `AGENTS.md` has the notes they hand on to each other (kept under 12,000 characters); the log of who did what is `docs/agent-log.md`, the world's look `docs/world-rules.md`.
 
 ## The look of her magic: the basic combo's water is the reference
 
