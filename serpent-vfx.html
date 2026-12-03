@@ -59,7 +59,14 @@
     .bar button, #ctrl button { padding: 4.5px 8.5px; font-size: 11px; }
   }
   .caster #tabs, .caster #items, .caster #tones, .caster #ctrl button:not(#replay) { display: none !important; }
-  .caster #ctrl #replay { font-size: 16px; min-height: 48px; padding: 8px 26px; }
+  #casterSkill { display: none; }
+  .caster #ctrl { gap: 8px; }
+  .caster #casterSkill, .caster #ctrl #replay { font: 700 15px system-ui, sans-serif; min-height: 48px; }
+  .caster #casterSkill {
+    display: block; max-width: calc(100vw - 120px); padding: 6px 10px; border: 1px solid #9bd4be99;
+    border-radius: 12px; background: #142b25; color: #ebf9f3; touch-action: manipulation;
+  }
+  .caster #ctrl #replay { padding: 8px 18px; }
   .caster #replay:disabled { opacity: .6; cursor: default; }
 </style>
 <script type="importmap">
@@ -67,8 +74,11 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
-  "./earth-cleave-caster.js": "./earth-cleave-caster.js?v=3",
+  "./earth-cleave-caster.js": "./earth-cleave-caster.js?v=4",
   "./earth-cleave-anim.js": "./earth-cleave-anim.js?v=1",
+  "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+  "./parry-anim.js": "./parry-anim.js?v=1",
+  "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
   "./broken-earth.js": "./broken-earth.js?v=1",
   "./rune-circle.js": "./rune-circle.js?v=1",
@@ -111,6 +121,7 @@
   <div class="bar" id="items"></div>
   <div class="bar" id="tones" style="display:none"></div>
   <div class="bar" id="ctrl">
+    <select id="casterSkill" aria-label="เลือกท่า" disabled></select>
     <button id="replay" class="go" type="button">▶ ซ้ำ</button>
     <button id="loopBtn" class="on" type="button">🔁 วน</button>
     <button data-speed="1" class="on" type="button">×1</button>
@@ -1676,7 +1687,7 @@ function stepSim(dt) {
   if (casterTrial) {
     stepCaster?.(dt);
     shakeClock += dt;
-    finalPass.uniforms.uFlash.value = riotFx.flash;
+    finalPass.uniforms.uFlash.value = EFFECTS[state.fx].group === 'lightning' ? lightningFx.flash : riotFx.flash;
     return;
   }
   const def = EFFECTS[state.fx];
@@ -1839,16 +1850,23 @@ applyBackdrop(state.bg);
 applyTone(state.tone);
 if (casterTrial) {
   document.body.classList.add('caster');
-  document.title = elTitle.textContent = 'วีวี่ · คลื่นฟันผ่าปฐพี';
+  document.title = elTitle.textContent = 'วีวี่ · ทดลองสกิล UE5';
   elDesc.textContent = 'ลากหมุนกล้อง · บีบซูม';
   elPhase.textContent = 'กำลังโหลดวีวี่…';
-  btnReplay.textContent = 'ใช้คลื่นฟันผ่าปฐพี';
+  btnReplay.textContent = 'ใช้ท่า';
   btnReplay.disabled = true;
   hideAllFx();
   try {
-    const { createEarthCleaveCaster } = await import('./earth-cleave-caster.js');
-    stepCaster = await createEarthCleaveCaster({ scene, camera, controls, slashBlade, fx: riotFx,
-      duration: RIOT_MOVES.slash.loopLen, button: btnReplay, phase: elPhase, floorLight: setFloorLight });
+    const { createViviSkillTrial } = await import('./earth-cleave-caster.js');
+    stepCaster = await createViviSkillTrial({
+      scene, camera, controls, slashBlade, effects: EFFECTS, kits: { riot: riotFx, lightning: lightningFx },
+      button: btnReplay, picker: document.getElementById('casterSkill'), phase: elPhase, floorLight: setFloorLight,
+      initialSkill: Q.get('fx'),
+      onSelect(id) {
+        state.fx = id;
+        elTitle.textContent = `วีวี่ · ${EFFECTS[id].label}`;
+      },
+    });
   } catch (error) {
     console.error(error);
     elPhase.textContent = 'โหลดตัวละครไม่สำเร็จ กรุณารีเฟรชเพื่อลองอีกครั้ง';
@@ -1880,7 +1898,7 @@ window.__vfx = {
   state: () => ({ ...state }),
   select: (id, keepCam = false) => startEffect(id, keepCam),
   setTone: (id) => applyTone(id),
-  replay: () => startEffect(state.fx, true),
+  replay: () => btnReplay.click(),
   setSpeed,
   setPaused,
   setBloom,

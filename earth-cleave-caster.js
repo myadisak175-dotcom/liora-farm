@@ -1,8 +1,36 @@
-// Vivi's one-shot sword trial on serpent-vfx.html?caster=vivi.
-// The gallery slash charges at (0, 2.8, -8.8) and travels along +Z.
+// Vivi's one-shot spell trial on serpent-vfx.html?caster=vivi.
 import * as THREE from 'three';
 import { loadCharacter } from './stylized-character.js';
 import { CHARACTER_ANIM } from './earth-cleave-anim.js';
+import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
+import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
+import { SKY_THROW, withSkyThrow } from './spear-rain-anim.js';
+
+const moves = MAGIC_COMBO.clips;
+const anim = withSkyThrow({
+  ...CHARACTER_ANIM,
+  clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...PARRY_ANIM.clips },
+});
+const forward = { targetZ: -4, range: 18, height: 2.8, casterZ: -10 };
+const field = { targetZ: -2.6, range: 20, height: 3.4, casterZ: -6.8 };
+const sky = { targetZ: -2.6, range: 24, height: 6.6, casterZ: -7.8 };
+
+// Animation cue times match the release beats in the gallery's two FX kits.
+const SKILLS = {
+  slash: { view: forward, release: 0.50, clips: [[0, 'cleave', 0.4 / 0.5]] },
+  implosion: { view: field, release: 1.35,
+    clips: [[0, 'mc_charge_in', 1], [0.30, 'mc_charge', 1], [1.35 - moves.mc_throw.hit, 'mc_throw', 1]] },
+  shatter: { view: { ...field, casterZ: -1.5, targetZ: 3 }, release: 1.25,
+    clips: [[0, 'parry', 0.7], [0.82, 'parry_hit', 1]] },
+  meteor: { view: sky, release: 0.92, clips: [[0, SKY_THROW.clip, SKY_THROW.let / 0.92]] },
+  thunderbolt: { view: sky, release: 0.55, clips: [[0, 'mc_4', moves.mc_4.hit / 0.55]] },
+  tesla: { view: field, release: 2.45,
+    clips: [[0, 'mc_charge_in', 1], [0.30, 'mc_charge', 1], [2.45 - moves.mc_throw.hit, 'mc_throw', 1]] },
+  groundweb: { view: { ...field, casterZ: -3.6 }, release: 0.28,
+    clips: [[0, 'mc_1', moves.mc_1.hit / 0.28]] },
+  railstrike: { view: forward, release: 0.72,
+    clips: [[0, 'mc_charge_in', 1], [0.30, 'mc_charge', 1], [0.72 - moves.mc_throw.hit, 'mc_throw', 1]] },
+};
 
 function equipBlade(hand, slashBlade) {
   const sword = new THREE.Group();
@@ -18,71 +46,127 @@ function equipBlade(hand, slashBlade) {
   slashBlade.position.y = 0.62; // release from the cutting edge in the posed hand
   sword.add(grip, guard, blade, slashBlade);
   hand.add(sword);
+  return sword;
 }
 
-export async function createEarthCleaveCaster({ scene, camera, controls, slashBlade, fx, duration, button, phase, floorLight }) {
+export async function createViviSkillTrial({
+  scene, camera, controls, slashBlade, effects, kits, button, picker, phase, floorLight, onSelect, initialSkill,
+}) {
   const response = await fetch(new URL('./assets/characters/vivi.glb', import.meta.url));
   if (!response.ok) throw new Error('Could not load Vivi: ' + response.status);
-  const vivi = await loadCharacter(await response.arrayBuffer(), CHARACTER_ANIM);
-  // Match the boss-stage units so the original charge sits at her sword height.
+  const vivi = await loadCharacter(await response.arrayBuffer(), anim);
   vivi.setSize(3.9 / vivi.baseHeight);
-  vivi.object.position.set(0, 0, -10);
-  equipBlade(vivi.model.getObjectByName('J_Bip_R_Hand'), slashBlade);
+  const sword = equipBlade(vivi.model.getObjectByName('J_Bip_R_Hand'), slashBlade);
   scene.add(vivi.object);
   controls.enablePan = false;
+
+  let id;
+  let activeFx;
+  let elapsed = 0;
+  let nextClip = 0;
+  let recovery = 0;
+  let portrait = camera.aspect < 1;
+
   function frame() {
-    const portrait = camera.aspect < 1;
-    controls.target.set(0, 1.8, portrait ? -4 : -5.8);
-    camera.position.set(portrait ? 3.6 : 10, portrait ? 6 : 4.7, portrait ? -22 : -17);
+    if (id === 'slash') {
+      controls.target.set(0, 1.8, portrait ? -4 : -5.8);
+      camera.position.set(portrait ? 3.6 : 10, portrait ? 6 : 4.7, portrait ? -22 : -17);
+    } else {
+      const { range, height, targetZ } = SKILLS[id].view;
+      controls.target.set(0, height, targetZ);
+      camera.position.set(portrait ? range * 0.23 : range * 0.62,
+        height + (portrait ? 5.4 : 3.8), targetZ - range * (portrait ? 1.08 : 0.88));
+    }
     controls.update();
   }
-  frame();
-  let portrait = camera.aspect < 1;
-  addEventListener('resize', () => {
-    if (portrait !== (camera.aspect < 1)) { portrait = !portrait; frame(); }
-  });
 
-  let elapsed = 0;
-  let casting = false;
-  const rate = 0.4 / 0.5; // the wrist's peak swing is 0.40 s into Sword_Attack, the wave leaves at 0.50 s
-  const recovery = CHARACTER_ANIM.clips.cleave.duration / rate - 0.15;
+  function stopFx() {
+    if (!activeFx) return;
+    activeFx.clear();
+    activeFx.object.visible = false;
+    activeFx = null;
+    floorLight(0, 0, 0, 0, 0, 0, 0);
+    phase.textContent = '';
+  }
+
+  function select(selected) {
+    stopFx();
+    id = selected;
+    vivi.play('idle', 0.12, false);
+    vivi.object.position.set(0, 0, SKILLS[id].view.casterZ);
+    sword.visible = id === 'slash';
+    picker.value = id;
+    button.disabled = false;
+    onSelect(id);
+    frame();
+  }
+
+  function startClip() {
+    const [at, clip, rate] = SKILLS[id].clips[nextClip++];
+    vivi.play(clip, 0.08, false);
+    vivi.setRate(rate);
+    if (nextClip === SKILLS[id].clips.length) {
+      recovery = Math.min(at + anim.clips[clip].duration / rate - 0.12, effects[id].loopLen - 0.05);
+    }
+  }
+
   function cast() {
     if (button.disabled) return;
+    stopFx();
     elapsed = 0;
-    casting = true;
-    vivi.play('cleave', 0.09, false);
-    vivi.setRate(rate);
-    fx.object.visible = true;
-    fx.play('slash');
+    nextClip = 0;
+    recovery = Infinity;
+    startClip();
+    activeFx = kits[effects[id].group];
+    activeFx.object.visible = true;
+    activeFx.play(id);
     button.disabled = true;
     phase.textContent = 'รวบพลัง';
   }
+
+  for (const key of Object.keys(SKILLS)) {
+    picker.add(new Option(effects[key].label, key));
+  }
+  picker.onchange = () => select(picker.value);
+  picker.disabled = false;
   button.onclick = cast;
   addEventListener('keydown', event => {
-    if (event.code === 'KeyJ' && !event.repeat) cast();
+    if (event.code === 'KeyJ' && !event.repeat && event.target !== picker) cast();
   });
-  button.disabled = false;
-  phase.textContent = '';
+  addEventListener('resize', () => {
+    if (portrait !== (camera.aspect < 1)) { portrait = !portrait; frame(); }
+  });
+  select(Object.hasOwn(SKILLS, initialSkill) ? initialSkill : 'slash');
+
   return function step(dt) {
-    vivi.update(dt);
-    if (!casting) return;
-    elapsed += dt;
+    if (!activeFx) {
+      vivi.update(dt);
+      return;
+    }
+    // Split at the animation cue to keep release timing independent of frame rate.
+    const end = elapsed + dt;
+    const nextAt = SKILLS[id].clips[nextClip]?.[0] ?? Infinity;
+    if (end >= nextAt) {
+      vivi.update(nextAt - elapsed);
+      startClip();
+      vivi.update(end - nextAt);
+    } else {
+      vivi.update(dt);
+    }
+    elapsed = end;
     if (elapsed >= recovery && button.disabled) {
       vivi.play('idle', 0.15, false);
       button.disabled = false;
     }
-    // The gallery kit loops internally. End this cast before it starts a new charge.
-    if (elapsed >= duration) {
-      casting = false;
-      fx.clear();
-      fx.object.visible = false;
-      floorLight(0, 0, 0, 0, 0, 0, 0);
-      phase.textContent = '';
+    if (elapsed >= effects[id].loopLen) {
+      stopFx();
       return;
     }
-    fx.update(dt, camera);
-    const { at, col, power, radius } = fx.light;
+    activeFx.update(dt, camera);
+    const { at, col, power, radius } = activeFx.light;
     floorLight(at.x, at.y, at.z, col.x, col.y, col.z, power, radius);
-    phase.textContent = elapsed < 0.5 ? 'รวบพลัง' : elapsed < 1.3 ? 'คลื่นฟัน' : '';
+    const release = SKILLS[id].release;
+    phase.textContent = elapsed < release ? 'รวบพลัง'
+      : elapsed < release + 0.8 ? (id === 'slash' ? 'คลื่นฟัน' : 'ปล่อยพลัง') : '';
   };
 }

@@ -93,6 +93,7 @@
   #bar button.on { background: #1d5a63e6; border-color: #b8f6ffcc; }
   #bar #lampBtn.on { background: #6a5418e8; border-color: #ffe6a0dd; color: #fff7dc; box-shadow: 0 0 10px #ffd86a55; }      /* (the sprite's light: lit warm when on, dim when off) */
   #bar #lampBtn:not(.on) { opacity: .62; }
+  #bar #flipGravityBtn.on { background: #183d6be8; border-color: #bae6ffdd; color: #f2fbff; }
   /* the stick and the buttons: the game's own (index.html): วาร์ป · กระโดด · โจมตี in a row along the bottom, ฝนหอก over the
      attack while she holds the lance */
   #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; pointer-events: none; opacity: 0;
@@ -300,6 +301,7 @@
   "./cave-dig.js": "./cave-dig.js?v=2",
   "./cave-dig-brush.js": "./cave-dig-brush.js?v=2",
   "./cave-room-air.js": "./cave-room-air.js?v=4",
+  "./cave-upside-down.js": "./cave-upside-down.js?v=1",
   "./leaf-swarm.js": "./leaf-swarm.js?v=7",
   "./leaf-swarm-forms.js": "./leaf-swarm-forms.js?v=4",
   "./leaf-swarm-kit.js": "./leaf-swarm-kit.js?v=1",
@@ -400,6 +402,11 @@ const world = await createCaveWorld({ start: (Q.get('room') || 'test').replace(/
 scene.add(world.group);
 showRoom(world.room);
 const level = world.level;
+let upsideDown = null;
+if (world.name === 'inverted' || world.name === 'inverted-sky') {
+  const { createUpsideDownCity } = await import('./cave-upside-down.js');
+  upsideDown = await createUpsideDownCity({ world, scene, camera, renderer, onStep, onRoomSwap: (room) => showRoom(room) });
+}
 
 // ---- her (Vivi), with the game's moves and their clips (as index.html: the vault, the magic jump's take-off and landing
 // and its moves in the air, her way over a cliff's top; her spells' moves on the ground, the lance hurled up for the spear
@@ -434,6 +441,7 @@ const blinkFx = createBlinkFx();
 const blink = createBlink({ fx: blinkFx, heard: sounds ? createBlinkSounds({ context: () => sounds.context, volume: sounds.volume }) : null, stop: BLINK_STOP });
 for (const fx of [spellKit.comboFx, spellKit.rainFx, blinkFx]) { if (fx.setNight) fx.setNight(true); }
 const player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), circles, sounds, spells: spellKit, blink, ramp: true, dash: false, roll: false });
+if (upsideDown) upsideDown.bindPlayer({ player, hero, sounds });
 blinkFx.prepare(hero);                                       // (her meshes read now, for her afterimages, not as she first blinks)
 scene.add(player.object, spellKit.comboFx.object, spellKit.rainFx.object, blinkFx.object);
 noCave(player.blob); noCave(spellKit.comboFx.object); noCave(spellKit.rainFx.object); noCave(blinkFx.object);
@@ -515,7 +523,7 @@ if ((Q.get('serpent') === '1' || Q.get('serpent') === 'model') && world.rooms.ge
 await onStep('จุดแสงในถ้ำ');
 const patched = world.light.apply(scene);
 const spritePos = new THREE.Vector3();
-const lampAt = () => { body.getWorldPosition(spritePos); spritePos.y += 0.25; world.setSprite(spritePos, lampOn); halo.position.copy(spritePos); halo.visible = lampOn; };
+const lampAt = () => { body.getWorldPosition(spritePos); spritePos.y += 0.25; world.setSprite(spritePos, lampOn); if (upsideDown) upsideDown.setSprite(spritePos, lampOn); halo.position.copy(spritePos); halo.visible = lampOn; };
 
 // ---- the buttons off the screen's edge (the user: "ซ่อนปุ่มรกๆ ข้างๆ ออกหน่อยค่ะ เอาลงแผนที่ เหลือแค่ปุ่มสกิลกับเต็มจอ"):
 // on the screen only her skills, the small map in the top right corner and under it ⛶ เต็มจอ and 💡 แสงสไปรต์ (her: "ขอปุ่ม
@@ -593,7 +601,7 @@ const turnBtn = document.createElement('button'); turnBtn.type = 'button'; turnB
   document.addEventListener('webkitfullscreenchange', out);
   sync();
 }
-bar.replaceChildren(fullBtn, lampBtn);
+bar.replaceChildren(fullBtn, lampBtn, ...(upsideDown ? [upsideDown.flipBtn] : []));
 
 // ---- 🌊 ขุดน้ำ and 🖌 ทาทาง: water dug and the ground painted by hand into the room she is in, as the world above's ways
 // are painted (cave-dig-brush.js): the room from above, one finger digs (paints), the room done as it lifts; 🚶 behind her
@@ -618,7 +626,7 @@ let gameMap = null, mapKey = null, mapBuilt = Promise.resolve();
 const THROUGH = 1.6;                                         // m past a mouth's plane a door puts her (both rooms know 2 m either side)
 const doorsOf = (room) => (room.layout.mouths || []).filter((m) => m.open && m.to && world.rooms.get(m.to) && world.rooms.get(m.to).shown);
 const build = async () => {
-  const room = world.room, name = world.name, doors = doorsOf(room);
+  const room = upsideDown ? upsideDown.room : world.room, name = upsideDown ? upsideDown.name : world.name, doors = doorsOf(room);
   const key = name + '|' + doors.map((m) => m.to).join(',');
   if (key === mapKey) return;
   let next = null;
@@ -643,7 +651,7 @@ await refreshMap();
 // ---- a frame
 function step(dt) {
   dt = Math.min(dt, 0.05);
-  player.update(dt);
+  if (!(upsideDown && upsideDown.flipping)) player.update(dt);
   if (serpent) serpent.update(dt);                           // (the leaf serpent: after her, as it may take the camera)
   updateAnimals(dt);                                         // (the sprite)
   circles.update(dt, camera);
@@ -652,6 +660,7 @@ function step(dt) {
   rainBtn.classList.toggle('on', !!player.spells.skyReady);  // (she holds the lance: it may be thrown up)
   brush.apply();                                             // (🌊 ขุดน้ำ / 🖌 ทาทาง: its camera from above, or her feet as she walks)
   world.update(dt, camera, player.position);
+  if (upsideDown) upsideDown.update(dt);                     // (after world.update so its active 0°/180° room visibility & roll win)
   heroShadow.update(dt, player.position);
   lampAt();
   if (serpent) serpent.light();                              // (its second form's scene lights the hall over the sprite's light)
@@ -661,13 +670,14 @@ function step(dt) {
 let fixedCam = null;
 function draw() {
   if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); world.see(camera); }
+  if (upsideDown) upsideDown.syncVisibility();
   heroShadow.draw(renderer, player.position);                // (her picture from the sky, before the scene is drawn)
   renderer.render(scene, camera);
 }
 
 // for a test (or the console): run(s) steps the game without drawing (then draws once); keys('KeyW', true) holds a key
 window.caveTrial = {
-  ready: false, held: false, player, level, world, get room() { return world.room; }, hero, camera, renderer, scene, patched, sounds, air,
+  ready: false, held: false, player, level, world, get room() { return upsideDown ? upsideDown.room : world.room; }, hero, camera, renderer, scene, patched, sounds, air,
   run(seconds, { fps = 30, show = true, each = null } = {}) { this.held = true; for (let u = 0; u < seconds - 1e-6; u += 1 / fps) { step(1 / fps); if (each) each(); } if (show) draw(); },
   place(i) { const p = level.places[i]; player.teleport(p.x, p.z, p.heading, p.y); },
   keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },
@@ -675,7 +685,7 @@ window.caveTrial = {
   lamp(on) { lampOn = on; lampShow(); },
   draw, info() { return renderer.info.render; },
   get gameMap() { return gameMap; }, fullBtn, turnBtn, lampBtn, heroShadow, spellKit, blink, map: () => mapBuilt,
-  waterBtn, paintBtn, brush, dugOf: (room = world.room) => caveDigOf(room), serpent,
+  waterBtn, paintBtn, brush, dugOf: (room = world.room) => caveDigOf(room), serpent, upsideDown,
 };
 
 // ---- warm up every shader before she is shown, then go
@@ -683,6 +693,7 @@ await onStep('เตรียมภาพ');
 step(1 / 60);
 heroShadow.warm(renderer, player.position);                  // (her shadow's picture and patch made once: their shaders too)
 if (serpent) serpent.warm();                                 // (its eyes, heart and shadow shown once: made now, not as it wakes)
+if (upsideDown) await upsideDown.warm(renderer, camera);     // (both 0° and 180° cities + flip seal shaders made upfront)
 try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
 document.getElementById('wait').remove();
 window.caveTrial.ready = true;
