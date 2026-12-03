@@ -85,8 +85,8 @@
   "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=2",
   "./boss-core.js": "./boss-core.js?v=1",
   "./rebirth-fx.js": "./rebirth-fx.js?v=1",
-  "./vfx-waves.js": "./vfx-waves.js?v=1",
-  "./vfx-aftermath.js": "./vfx-aftermath.js?v=1",
+  "./vfx-waves.js": "./vfx-waves.js?v=2",
+  "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
   "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=2",
   "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=3",
   "./serpent-lightning-fx.js": "./serpent-lightning-fx.js?v=2"
@@ -577,7 +577,7 @@ function getKitPal() {
     base: P.scorch,
     smoke: P.cloudTop,
     light: P.light,
-    tintMix: id === 'gold' ? 0.08 : 0.62, // gold tone showcases pure Planckian Blackbody fire!
+    tintMix: id === 'gold' ? 0.0 : id === 'electric' ? 0.96 : 0.92,
   };
 }
 
@@ -620,27 +620,26 @@ const EFFECTS = {
   },
   wave_smoke: {
     group: 'waves', label: '🌪 คลื่นควันม้วนตัว',
-    desc: 'คลื่นกลุ่มควันธรรมชาติม้วนตัวเป็นเกลียวโดนัท (Toroidal Vortex) เรียดพื้น เรืองแสงจากแกนกลาง ไม่เป็นก้อนกลม',
+    desc: 'ฟิสิกส์วงแหวนควัน Toroidal Vortex Ring 3 มิติ: พุ่งเรียดพื้นแล้วยกหัวม้วนตลบกลับเข้าด้านใน ชะลอและพองตัวตามแรงต้านอากาศจริง',
     loopLen: 3.6,
-    cam: { target: [0, 2.1, 0], pos: [13.2, 7.2, 19.8], tall: 1.36 },
+    cam: { target: [0, 1.45, 0], pos: [12.0, 8.6, 17.8], tall: 1.35 },
     start() {
       const P = getKitPal();
-      kitShake = 0.78; kitFlash = 0.58;
-      rebirthFx.glow(V.set(0, 1.3, 0), { size: 11, life: 0.55, grow: 0.35, power: 1.15 });
-      rebirthFx.glint(V.set(0, 1.3, 0), { size: 6.2, life: 0.40, stretch: 10, power: 1.35 });
-      kitWaves.air([0, 0.3, 0], {
-        radius: 12.8, height: 6.5, life: 0.68, echo: false,
-        core: P.core, edge: P.mid, refract: 0.022, gain: 0.85,
+      kitShake = 0.78; kitFlash = 0.55;
+      rebirthFx.glint(V.set(0, 1.0, 0), { size: 5.8, life: 0.28, stretch: 10, power: 1.3 });
+      kitWaves.air([0, 0.22, 0], {
+        radius: 12.8, height: 2.8, life: 0.36, echo: false,
+        core: P.core, edge: P.mid, refract: 0.020, gain: 0.52,
       });
-      kitWaves.smoke([0, 0.32, 0], {
-        radius: 12.4, count: 26, size: 3.8, life: 2.75, heat: 1.45, alpha: 0.38,
+      kitWaves.smoke([0, 0.18, 0], {
+        radius: 12.6, count: 34, size: 3.5, life: 2.95, heat: 1.38, alpha: 0.42, roll: 1.18,
         core: P.mid, edge: P.edge, smoke: P.smoke,
       });
     },
     tick(_st, _dt, t) {
       const P = getKitPal();
-      setFloorLight(0, 1.8, 0, P.light[0], P.light[1], P.light[2], 2.1 * (1 - smooth(0.1, 2.2, t)), 24);
-      return t < 1.25 ? 'คลื่นควันม้วนเกลียวพุ่งเรียดพื้น เรืองแสงไฟจากแกนกลาง!' : 'ม่านควันค่อยๆ คลายเกลียวลอยจางเป็นเนื้อเดียวกัน';
+      setFloorLight(0, 1.8, 0, P.light[0], P.light[1], P.light[2], 2.0 * (1 - smooth(0.1, 2.3, t)), 24);
+      return t < 1.35 ? 'วงแหวนควัน Toroidal Vortex พุ่งเรียดพื้นแล้วยกหัวม้วนตลบกลับเหนือสันคลื่น!' : 'ท่อควันดูดอากาศพองตัว ชะลอแรงหมุนตามกฎอนุรักษ์การไหลเวียน (Γ/a²)';
     },
   },
   wave_energy: {
@@ -672,32 +671,32 @@ const EFFECTS = {
     },
   },
   after_flames: {
-    group: 'waves', label: '🔥 พื้นไฟลุกค้าง',
-    desc: 'หลังคลื่นระเบิดผ่านไป ทิ้งรอยไหม้ถ่านไฟ + เปลวไฟ Blackbody / ไฟวิญญาณลุกโชนและลูกไฟลอยขึ้นตามความร้อน',
-    loopLen: 4.4,
-    cam: { target: [0, 1.8, 0], pos: [11.5, 6.6, 17.2], tall: 1.38 },
+    group: 'waves', label: '🔥 พื้นไฟลุกตามรอยแตก',
+    desc: 'พื้นฉีกเป็นโครงข่ายรอยแยกแตกกิ่งเรืองแสง + ม่านเปลวไฟ 3 มิติ (Blackbody / วิญญาณ) พุ่งขึ้นเป็นเฟรมตามแนวรอยแตกทุกเส้น!',
+    loopLen: 4.5,
+    cam: { target: [0, 1.45, 0], pos: [10.2, 7.6, 15.0], tall: 1.38 },
     start() {
       const P = getKitPal();
-      kitShake = 0.82; kitFlash = 0.62;
-      rebirthFx.glint(V.set(0, 1.1, 0), { size: 6.8, life: 0.42, stretch: 11, power: 1.4 });
-      kitWaves.air([0, 0.3, 0], {
-        radius: 12.5, height: 6.5, life: 0.68, echo: false,
-        core: P.core, edge: P.mid, refract: 0.024,
+      kitShake = 0.82; kitFlash = 0.58;
+      rebirthFx.glint(V.set(0, 1.0, 0), { size: 5.8, life: 0.34, stretch: 10, power: 1.3 });
+      kitWaves.air([0, 0.25, 0], {
+        radius: 12.2, height: 4.8, life: 0.50, echo: false,
+        core: P.core, edge: P.mid, refract: 0.020, gain: 0.75,
       });
-      kitWaves.energy([0, 0.2, 0], {
-        radius: 10.5, height: 2.2, life: 0.72, layers: 2, splash: 55,
+      kitWaves.energy([0, 0.18, 0], {
+        radius: 10.2, height: 1.9, life: 0.54, layers: 2, splash: 42,
         core: P.core, mid: P.mid, edge: P.edge, spray: P.spray,
       });
       kitAfter.flames([0, 0.05, 0], {
-        radius: 6.2, duration: 3.7, tintMix: P.tintMix, spots: 13, rate: 64, burst: 46,
+        radius: 7.0, branches: 7, height: 1.18, duration: 3.8, tintMix: P.tintMix, rate: 40, burst: 38,
         core: P.core, mid: P.mid, edge: P.edge, base: P.base,
       });
     },
     tick(_st, _dt, t) {
       const P = getKitPal();
       const flk = 0.9 + 0.1 * Math.sin(t * 17);
-      setFloorLight(0, 1.6, 0, P.light[0], P.light[1], P.light[2], (1.85 * (1 - smooth(0.8, 4.1, t))) * flk, 22);
-      return t < 0.75 ? 'คลื่นระเบิดจุดชนวนรอยไหม้ถ่านไฟบนพื้น!' : 'เปลวไฟ Blackbody / วิญญาณลุกค้างบนพื้นพร้อมสะเก็ดไฟลอยขึ้น';
+      setFloorLight(0, 1.6, 0, P.light[0], P.light[1], P.light[2], (1.75 * (1 - smooth(0.8, 4.2, t))) * flk, 22);
+      return t < 0.42 ? 'แรงระเบิดฉีกรอยแยกแตกกิ่งออกไปทั่วพื้น!' : 'ม่านเปลวไฟ 3 มิติลุกโชนขึ้นตามแนวรอยแยกทุกเส้นพร้อมสะเก็ดไฟ';
     },
   },
   after_fluid: {
