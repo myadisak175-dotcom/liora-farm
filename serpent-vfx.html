@@ -7,14 +7,19 @@
 <title>บอสงูใบไม้ — ทดลอง VFX</title>
 <!--
   serpent-vfx.html  —  standalone VFX showcase for the leaf serpent / leaf giant (3 Dec 2026):
-    1) 👑 สกิลใหม่ (serpent-grand-fx.js): four new grand emerald-and-gold anime VFX built from the project's shared kits
-       (rune-circle.js, broken-earth.js, thicket-fx.js's canonical vines, serpent-spirit-fire.js, rebirth-fx.js) + custom
-       HDR shaders, rendered through Half-Float MSAA + UnrealBloomPass + filmic highlight shoulder + dynamic floor bounce light.
-    2) ⚡ เปลี่ยนร่าง (rebirth-fx.js + boss-core.js)
-    3) 💚 พ่นพลัง (leaf-serpent-breath-fx.js)
-    4) 🔥 รอบตัวงู (serpent-breath.js, serpent-spirit-fire.js, serpent-face.js)
+    0) 🌊 คลื่น & พื้น UE5 (vfx-waves.js + vfx-aftermath.js): Dynamic 3D Blast-Wave Kit
+       (Glassy Air-Pressure Dome, Rolling Vortex Smoke Wave, Eroded Energy Crown + 3D Curl-Fluid Splash)
+       and Lingering Ground After-Effects Kit (Blackbody/Spirit Flames, 3D Curl-Noise Fluid Pool,
+       Simmering Plasma & Vapor) — showcased standalone and applied across all VFX suites!
+    1) ⚡ สายฟ้า UE5 (serpent-lightning-fx.js)
+    2) 🔥 ไม้ตาย UE5 (serpent-riot-fx.js)
+    3) 👑 สกิลใหม่ (serpent-grand-fx.js)
+    4) ✨ เปลี่ยนร่าง (rebirth-fx.js + boss-core.js + vfx-waves.js + vfx-aftermath.js)
+    5) 💚 พ่นพลัง (leaf-serpent-breath-fx.js + vfx-aftermath.js)
+    6) 🐍 รอบตัวงู (serpent-breath.js, serpent-spirit-fire.js, serpent-face.js)
   One job: inspect and try the leaf serpent's VFX. Nothing here goes into the game until chosen.
-    ?fx=judgment|tempest|cataclysm|impact|strike|bolt|glow|mist|land|core|charge|beam|breath|spirit|eyefire
+    ?fx=wave_air|wave_smoke|wave_energy|after_flames|after_fluid|after_plasma|thunderbolt|tesla|groundweb|railstrike|slash|implosion|shatter|meteor|judgment|tempest|cataclysm|impact|strike|bolt|glow|mist|land|core|charge|beam|breath|spirit|eyefire
+    ?tone=emerald|gold|electric
     ?bg=dark|cave      dark studio (default) or green-hall cave haze
     ?bloom=0           turn off Unreal HDR bloom
 -->
@@ -80,9 +85,11 @@
   "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=2",
   "./boss-core.js": "./boss-core.js?v=1",
   "./rebirth-fx.js": "./rebirth-fx.js?v=1",
-  "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=1",
-  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=2",
-  "./serpent-lightning-fx.js": "./serpent-lightning-fx.js?v=1"
+  "./vfx-waves.js": "./vfx-waves.js?v=1",
+  "./vfx-aftermath.js": "./vfx-aftermath.js?v=1",
+  "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=2",
+  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=3",
+  "./serpent-lightning-fx.js": "./serpent-lightning-fx.js?v=2"
 } }
 </script>
 </head>
@@ -123,6 +130,8 @@ import { createSerpentBreath, BREATH } from './serpent-breath.js';
 import { createSpiritFire } from './serpent-spirit-fire.js';
 import { createSerpentFace } from './serpent-face.js';
 import { HEAD_SIZE } from './serpent-head.js';
+import { createVfxWaves } from './vfx-waves.js';
+import { createVfxAftermath } from './vfx-aftermath.js';
 import { createSerpentGrandFx, GRAND_MOVES } from './serpent-grand-fx.js';
 import { createSerpentRiotFx, RIOT_MOVES } from './serpent-riot-fx.js';
 import { createSerpentLightningFx, LIGHTNING_MOVES, LIGHTNING_PALETTES } from './serpent-lightning-fx.js';
@@ -496,6 +505,14 @@ const synthForm = {
 // ---- instantiate the VFX modules
 const initFog = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
 
+const kitWaves = createVfxWaves({ heightAt: () => 0, fog: initFog });
+scene.add(kitWaves.object);
+kitWaves.warm(renderer);
+
+const kitAfter = createVfxAftermath({ heightAt: () => 0, fog: initFog });
+scene.add(kitAfter.object);
+kitAfter.warm(renderer);
+
 const lightningFx = createSerpentLightningFx({
   heightAt: () => 0,
   fog: initFog,
@@ -531,8 +548,9 @@ scene.add(spiritFire.object);
 const eyeFace = createSerpentFace({ form: synthForm, fog: initFog });
 scene.add(eyeFace.object);
 
-// ---- catalog of VFX, with the 4 new Unreal-style lightning VFX in the first tab
+// ---- catalog of VFX, opening with the new UE5 Dynamic Blast-Wave & Ground Aftermath Kit
 const GROUPS = [
+  { id: 'waves',     label: '🌊 คลื่น & พื้น UE5' },
   { id: 'lightning', label: '⚡ สายฟ้า UE5' },
   { id: 'riot',      label: '🔥 ไม้ตาย UE5' },
   { id: 'grand',     label: '👑 สกิลใหม่' },
@@ -544,6 +562,24 @@ const GROUPS = [
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), projTmp = new THREE.Vector3();
 const headMat = new THREE.Matrix4(), headPos = new THREE.Vector3(), headQuat = new THREE.Quaternion(), headScale = new THREE.Vector3(1, 1, 1);
 const beamForm = { charge: 0, beam: 0, mouth: new THREE.Vector3(), aim: new THREE.Vector3(0, -0.35, 1).normalize() };
+let kitShake = 0, kitFlash = 0;
+
+function getKitPal() {
+  const id = (typeof state !== 'undefined' && state.tone) || Q.get('tone') || 'emerald';
+  const P = LIGHTNING_PALETTES[id] || LIGHTNING_PALETTES.emerald;
+  return {
+    id,
+    core: P.core,
+    mid: P.mid,
+    edge: P.edge,
+    spray: id === 'gold' ? '#fff3c4' : id === 'electric' ? '#dcf8ff' : '#dcffef',
+    fluidCore: P.sleeve,
+    base: P.scorch,
+    smoke: P.cloudTop,
+    light: P.light,
+    tintMix: id === 'gold' ? 0.08 : 0.62, // gold tone showcases pure Planckian Blackbody fire!
+  };
+}
 
 function setFloorLight(x, y, z, r, g, b, pow, rad = 18) {
   floorU.uLightAt.value.set(x, y, z);
@@ -556,10 +592,189 @@ function seekExhale() {
 }
 
 const EFFECTS = {
+  // 00A. UE5 Dynamic Blast-Wave & Ground Aftermath Kit (vfx-waves.js + vfx-aftermath.js)
+  wave_air: {
+    group: 'waves', label: '💨 คลื่นใส 3 มิติ',
+    desc: 'คลื่นอัดอากาศใสทรงโดมโค้ง 3 มิติ 2 ชั้น (Fresnel + ไอน้ำควบแน่น + บิดหักเหภาพจริง) ไร้วงแสงแบนบนพื้น',
+    loopLen: 3.1,
+    cam: { target: [0, 2.4, 0], pos: [12.5, 6.8, 18.8], tall: 1.36 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.72; kitFlash = 0.55;
+      rebirthFx.glint(V.set(0, 1.4, 0), { size: 7.2, life: 0.42, stretch: 12, power: 1.45 });
+      rebirthFx.sparks(V.set(0, 0.8, 0), { count: 55, speed: 20, up: 0.45, life: 1.1, size: 0.16, gravity: 7 });
+      kitWaves.air([0, 0.35, 0], {
+        radius: 14.5, height: 8.2, life: 0.88,
+        core: P.core, edge: P.edge, refract: 0.032, gain: 1.25,
+      });
+      kitAfter.plasma([0, 0.04, 0], {
+        radius: 5.8, duration: 2.3, arcRate: 8, vapRate: 11,
+        core: P.core, mid: P.mid, edge: P.edge, base: P.base, heat: 0.85,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(0, 2.2, 0, P.light[0], P.light[1], P.light[2], 2.2 * (1 - smooth(0.08, 1.4, t)) + 0.35 * (1 - smooth(1.2, 2.8, t)), 22);
+      return t < 0.92 ? 'คลื่นใสอัดอากาศ 3 มิติ + คลื่นสะท้อนชั้นใน แผ่บิดหักเหอากาศ!' : 'ไอน้ำควบแน่นและไอประจุบนพื้นค่อยๆ จางลง';
+    },
+  },
+  wave_smoke: {
+    group: 'waves', label: '🌪 คลื่นควันม้วนตัว',
+    desc: 'คลื่นกลุ่มควันธรรมชาติม้วนตัวเป็นเกลียวโดนัท (Toroidal Vortex) เรียดพื้น เรืองแสงจากแกนกลาง ไม่เป็นก้อนกลม',
+    loopLen: 3.6,
+    cam: { target: [0, 2.1, 0], pos: [13.2, 7.2, 19.8], tall: 1.36 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.78; kitFlash = 0.58;
+      rebirthFx.glow(V.set(0, 1.3, 0), { size: 11, life: 0.55, grow: 0.35, power: 1.15 });
+      rebirthFx.glint(V.set(0, 1.3, 0), { size: 6.2, life: 0.40, stretch: 10, power: 1.35 });
+      kitWaves.air([0, 0.3, 0], {
+        radius: 12.8, height: 6.5, life: 0.68, echo: false,
+        core: P.core, edge: P.mid, refract: 0.022, gain: 0.85,
+      });
+      kitWaves.smoke([0, 0.32, 0], {
+        radius: 12.4, count: 26, size: 3.8, life: 2.75, heat: 1.45, alpha: 0.38,
+        core: P.mid, edge: P.edge, smoke: P.smoke,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(0, 1.8, 0, P.light[0], P.light[1], P.light[2], 2.1 * (1 - smooth(0.1, 2.2, t)), 24);
+      return t < 1.25 ? 'คลื่นควันม้วนเกลียวพุ่งเรียดพื้น เรืองแสงไฟจากแกนกลาง!' : 'ม่านควันค่อยๆ คลายเกลียวลอยจางเป็นเนื้อเดียวกัน';
+    },
+  },
+  wave_energy: {
+    group: 'waves', label: '🌊 คลื่นพลังงาน+ฟลูอิด',
+    desc: 'คลื่นมงกุฎพลังงาน 3 มิติฉีกสลายด้วย FBM ซ้อนคลื่นเอียงกลางอากาศ + สะบัดหยดฟลูอิด (3D Curl-Noise Spray)',
+    loopLen: 3.3,
+    cam: { target: [0, 2.2, 0], pos: [12.8, 7.0, 19.2], tall: 1.36 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.88; kitFlash = 0.68;
+      rebirthFx.glint(V.set(0, 1.4, 0), { size: 7.5, life: 0.45, stretch: 12, power: 1.5 });
+      kitWaves.air([0, 0.35, 0], {
+        radius: 13.8, height: 7.4, life: 0.72,
+        core: P.core, edge: P.edge, refract: 0.026, gain: 0.95,
+      });
+      kitWaves.energy([0, 0.22, 0], {
+        radius: 12.2, height: 2.85, life: 0.92, layers: 3, splash: 110, splashLife: 1.25,
+        core: P.core, mid: P.mid, edge: P.edge, spray: P.spray, gain: 1.45,
+      });
+      kitAfter.fluid([0, 0.08, 0], {
+        radius: 6.4, duration: 2.2, count: 95, speed: 7.5, swirl: 2.2, spawnInner: true,
+        core: P.fluidCore, mid: P.edge, spray: P.spray, glowCol: P.mid, base: P.base, glow: 0.85,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(0, 2.0, 0, P.light[0], P.light[1], P.light[2], 2.5 * (1 - smooth(0.1, 1.6, t)) + 0.5 * (1 - smooth(1.4, 3.0, t)), 24);
+      return t < 0.95 ? 'คลื่นมงกุฎพลังงาน 3 ชั้นฉีกตัว + สะบัดหยดฟลูอิดกระจาย!' : 'หยดฟลูอิดตกกระทบพื้นไหลวนเป็นเกลียวคลื่น';
+    },
+  },
+  after_flames: {
+    group: 'waves', label: '🔥 พื้นไฟลุกค้าง',
+    desc: 'หลังคลื่นระเบิดผ่านไป ทิ้งรอยไหม้ถ่านไฟ + เปลวไฟ Blackbody / ไฟวิญญาณลุกโชนและลูกไฟลอยขึ้นตามความร้อน',
+    loopLen: 4.4,
+    cam: { target: [0, 1.8, 0], pos: [11.5, 6.6, 17.2], tall: 1.38 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.82; kitFlash = 0.62;
+      rebirthFx.glint(V.set(0, 1.1, 0), { size: 6.8, life: 0.42, stretch: 11, power: 1.4 });
+      kitWaves.air([0, 0.3, 0], {
+        radius: 12.5, height: 6.5, life: 0.68, echo: false,
+        core: P.core, edge: P.mid, refract: 0.024,
+      });
+      kitWaves.energy([0, 0.2, 0], {
+        radius: 10.5, height: 2.2, life: 0.72, layers: 2, splash: 55,
+        core: P.core, mid: P.mid, edge: P.edge, spray: P.spray,
+      });
+      kitAfter.flames([0, 0.05, 0], {
+        radius: 6.2, duration: 3.7, tintMix: P.tintMix, spots: 13, rate: 64, burst: 46,
+        core: P.core, mid: P.mid, edge: P.edge, base: P.base,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      const flk = 0.9 + 0.1 * Math.sin(t * 17);
+      setFloorLight(0, 1.6, 0, P.light[0], P.light[1], P.light[2], (1.85 * (1 - smooth(0.8, 4.1, t))) * flk, 22);
+      return t < 0.75 ? 'คลื่นระเบิดจุดชนวนรอยไหม้ถ่านไฟบนพื้น!' : 'เปลวไฟ Blackbody / วิญญาณลุกค้างบนพื้นพร้อมสะเก็ดไฟลอยขึ้น';
+    },
+  },
+  after_fluid: {
+    group: 'waves', label: '💧 พื้นฟลูอิดไหลวน',
+    desc: 'ดูดสายน้ำ/หมึกพลังงาน 3D Curl-Noise Fluid เข้าศูนย์กลาง แล้วระเบิดสาดลงพื้นไหลวนเป็นแอ่งน้ำเรืองแสง',
+    loopLen: 4.8,
+    cam: { target: [0, 1.9, 0], pos: [11.8, 7.2, 17.8], tall: 1.38 },
+    start(st) {
+      const P = getKitPal();
+      st.splashed = false;
+      kitAfter.fluid([0, 0.12, 0], {
+        radius: 7.2, duration: 1.15, count: 165, speed: 1.6, swirl: 3.4,
+        core: P.fluidCore, mid: P.edge, spray: P.spray, glowCol: P.mid, base: P.base, glow: 0.78,
+      });
+    },
+    tick(st, _dt, t) {
+      const P = getKitPal();
+      if (t < 1.05) {
+        kitAfter.suction([0, 2.8, 0], { radius: 10.5, pull: 19.5, swirl: 8.8 });
+        setFloorLight(0, 2.6, 0, P.light[0], P.light[1], P.light[2], 1.2 * smooth(0, 1.0, t), 18);
+        return 'ดูดของเหลวพลังงาน (3D Curl Fluid) หมุนเกลียวลอยขึ้นจากพื้น…';
+      }
+      if (!st.splashed) {
+        st.splashed = true;
+        kitShake = 0.90; kitFlash = 0.70;
+        rebirthFx.glint(V.set(0, 2.6, 0), { size: 7.6, life: 0.44, stretch: 12, power: 1.5 });
+        kitWaves.air([0, 0.8, 0], {
+          radius: 13.5, height: 7.2, life: 0.72,
+          core: P.core, edge: P.edge, refract: 0.028,
+        });
+        kitWaves.energy([0, 0.25, 0], {
+          radius: 11.2, height: 2.4, life: 0.78, layers: 2, splash: 95,
+          core: P.core, mid: P.mid, edge: P.edge, spray: P.spray,
+        });
+        kitAfter.impulse([0, 2.6, 0], { strength: 17.5, up: 3.8 });
+        kitAfter.fluid([0, 0.08, 0], {
+          radius: 7.2, duration: 3.35, count: 210, speed: 8.8, swirl: 2.8, rate: 72, spawnInner: true,
+          core: P.fluidCore, mid: P.edge, spray: P.spray, glowCol: P.mid, base: P.base, glow: 0.86, bedGlow: 1.3,
+        });
+      }
+      setFloorLight(0, 1.6, 0, P.light[0], P.light[1], P.light[2], 2.3 * (1 - smooth(1.1, 4.4, t)), 23);
+      return t < 1.9 ? 'ระเบิดสาดหยดฟลูอิดกระจายเต็มสนาม!' : 'แอ่งของเหลวและสายหมึกพลังงานไหลวนบนพื้น (Curl-Noise Eddies)';
+    },
+  },
+  after_plasma: {
+    group: 'waves', label: '⚡ พื้นบ่อประจุ+ไอระเหย',
+    desc: 'คลื่นประจุไฟฟ้าเปิดบ่อพลาสมาเรืองแสงเป็นระลอก + เส้นสายฟ้าจิ๋วเต้นระยิบทั่วพื้น + ไอร้อนระเหย (ไร้หินแตก)',
+    loopLen: 4.2,
+    cam: { target: [0, 1.7, 0], pos: [11.5, 6.8, 17.2], tall: 1.38 },
+    start() {
+      const P = getKitPal();
+      kitShake = 0.76; kitFlash = 0.58;
+      rebirthFx.glint(V.set(0, 1.0, 0), { size: 6.5, life: 0.40, stretch: 11, power: 1.4 });
+      kitWaves.air([0, 0.3, 0], {
+        radius: 12.8, height: 6.8, life: 0.68,
+        core: P.core, edge: P.edge, refract: 0.024,
+      });
+      kitWaves.smoke([0, 0.25, 0], {
+        radius: 10.2, count: 12, life: 2.0, heat: 1.1,
+        core: P.mid, edge: P.edge, smoke: P.smoke,
+      });
+      kitAfter.plasma([0, 0.04, 0], {
+        radius: 7.0, duration: 3.6, arcRate: 26, vapRate: 14,
+        core: P.core, mid: P.mid, edge: P.edge, base: P.base, heat: 1.45,
+      });
+    },
+    tick(_st, _dt, t) {
+      const P = getKitPal();
+      setFloorLight(0, 1.5, 0, P.light[0], P.light[1], P.light[2], 1.9 * (1 - smooth(0.5, 3.9, t)), 22);
+      return t < 0.8 ? 'คลื่นประจุแผ่ออกเปิดบ่อพลาสมาบนพื้น!' : 'บ่อพลาสมาเรืองแสงเป็นระลอก + สายฟ้าจิ๋วเต้นระยิบ + ไอร้อนระเหย';
+    },
+  },
+
   // 00. Unreal Engine 5 Stylized Lightning Suite (serpent-lightning-fx.js)
   thunderbolt: {
     group: 'lightning', label: '🌩 มหาสายฟ้าฟาดพื้น',
-    desc: 'ม่านเมฆพายุสะสมประจุ ยิงเส้นนำร่องและสายฟ้าหลักแตกแขนงละเอียดฟาดซ้ำ + รอยไหม้รากสายฟ้า (Lichtenberg)',
+    desc: 'สายฟ้าฟาดซ้ำ + คลื่นใสโซนิก 3 มิติ + รอยไหม้รากสายฟ้า (Lichtenberg) และเปลวไฟพลาสมาลุกค้างบนพื้น',
     loopLen: LIGHTNING_MOVES.thunderbolt.loopLen,
     cam: { target: [0, 6.2, 0], pos: [14.5, 9.2, 23.5], tall: 1.32 },
     start() { lightningFx.play('thunderbolt'); },
@@ -572,7 +787,7 @@ const EFFECTS = {
   },
   tesla: {
     group: 'lightning', label: '🔮 ลูกแก้วพายุสายฟ้า',
-    desc: 'ลูกแก้วประจุไฟฟ้าแรงสูงปล่อยเส้นสายฟ้าดิ้นรัวรอบทิศทาง ก่อนระเบิดพายุสายฟ้า 360°',
+    desc: 'ลูกแก้วพลาสมาดูดเลี้ยงฟลูอิดไฟฟ้าใต้ฐาน ก่อนระเบิดคลื่นพลาสมา 360° สาดฟลูอิดประจุทั่วพื้น',
     loopLen: LIGHTNING_MOVES.tesla.loopLen,
     cam: { target: [0, 3.8, 0], pos: [12.8, 7.6, 19.2], tall: 1.36 },
     start() { lightningFx.play('tesla'); },
@@ -585,7 +800,7 @@ const EFFECTS = {
   },
   groundweb: {
     group: 'lightning', label: '🕸 สายฟ้าไต่พื้นแตกราก',
-    desc: 'ฟาดประจุลงดินแล้วส่งเส้นสายฟ้าเลื้อยไต่พื้นแตกรากไม้ (Lichtenberg) ลามออกไปรอบทิศ',
+    desc: 'ตบประจุส่งคลื่นพลังงานเรียดพื้น + เส้นสายฟ้าไต่แตกรากไม้ + บ่อประจุระยิบและไอร้อนระเหยทั่วพื้น',
     loopLen: LIGHTNING_MOVES.groundweb.loopLen,
     cam: { target: [0, 1.8, 0.5], pos: [12.5, 9.6, 18.2], tall: 1.35 },
     start() { lightningFx.play('groundweb'); },
@@ -598,7 +813,7 @@ const EFFECTS = {
   },
   railstrike: {
     group: 'lightning', label: '⚡ หอกสายฟ้าพุ่งทะลวง',
-    desc: 'หลอมหอกประจุไฟฟ้าหน้าวงเวทแล้วยิงลำแสงสายฟ้า + เกลียวสายฟ้าคู่พุ่งทะลวงฉีกพื้น',
+    desc: 'ยิงหอกสายฟ้าคู่เกลียว + คลื่นใสโซนิกพุ่งทะลวง จุดเปลวไฟพลาสมาและไอประจุลุกยาวตามแนวพื้น',
     loopLen: LIGHTNING_MOVES.railstrike.loopLen,
     cam: { target: [0, 2.5, 0.6], pos: [17.5, 8.6, 22.8], tall: 1.52 },
     start() { lightningFx.play('railstrike'); },
@@ -613,7 +828,7 @@ const EFFECTS = {
   // 0A. Riot / UE5 Dark-Contrast Boss Ultimates (serpent-riot-fx.js)
   slash: {
     group: 'riot', label: '⚔️ คลื่นฟันผ่าปฐพี',
-    desc: 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ ผ่าแหวกพื้นระเบิดแผ่นหิน + รอยแยกไฟทอง + ม่านเมฆควันธรรมชาติ',
+    desc: 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ + คลื่นใสเฉือนอากาศ ผ่าพื้นจุดเปลวไฟลุกค้างเป็นทางยาว (ไร้หินแตก)',
     loopLen: RIOT_MOVES.slash.loopLen,
     cam: { target: [0, 3.3, 0.2], pos: [16.2, 7.8, 20.5], tall: 1.38 },
     start() { riotFx.play('slash'); },
@@ -626,7 +841,7 @@ const EFFECTS = {
   },
   implosion: {
     group: 'riot', label: '🕳 ลูกพลังสูญญากาศ',
-    desc: 'ลูกพลังมืดดูดอากาศ บีบอัดเงียบ แล้วระเบิดตัดเฟรมขาว-ดำ (Impact Frame) + กลุ่มเมฆพายุเรืองแสงทอง',
+    desc: 'ดูดสายหมึกฟลูอิดขึ้นสู่หลุมดำ ระเบิด Impact Frame + คลื่น 3 ชั้น สาดของเหลวพลังงานไหลวนทั่วพื้น',
     loopLen: RIOT_MOVES.implosion.loopLen,
     cam: { target: [0, 4.4, 0], pos: [13.8, 7.6, 20.5], tall: 1.36 },
     start() { riotFx.play('implosion'); },
@@ -639,7 +854,7 @@ const EFFECTS = {
   },
   shatter: {
     group: 'riot', label: '🛡 เกราะแตกสลาย',
-    desc: 'เกราะคริสตัลรับแรงปะทะร้าวสีทอง แล้วแตกกระจายเป็นคริสตัล 3 มิติ + ม่านหมอกหยกฟุ้งกระจาย + ระลอกบิดอากาศ',
+    desc: 'เกราะคริสตัลแตกกระจาย 3 มิติ + คลื่นใสบิดอากาศ 2 ชั้น + บ่อไอประจุมรกตระเหยบนพื้น',
     loopLen: RIOT_MOVES.shatter.loopLen,
     cam: { target: [0, 3.2, 1.8], pos: [9.8, 5.8, 15.2], tall: 1.36 },
     start() { riotFx.play('shatter'); },
@@ -652,7 +867,7 @@ const EFFECTS = {
   },
   meteor: {
     group: 'riot', label: '☄️ หอกอุกกาบาตทมิฬ',
-    desc: 'ฉีกรอยแยกบนฟ้า ยิงหอกทมิฬพุ่งเฉียงปักพื้น ระเบิดกลุ่มเมฆควันพายุเรืองไฟทองจากด้านใน + แผ่นดินยกตัว',
+    desc: 'ท่าทุบพิภพ: ยิงหอกทมิฬปักพื้นระเบิดคลื่น 3 ชั้น + แผ่นดินหินแตกยกตัว + เปลวไฟ Blackbody ลุกโชนในหลุม',
     loopLen: RIOT_MOVES.meteor.loopLen,
     cam: { target: [-1.2, 5.6, -0.8], pos: [16.5, 9.8, 25.5], tall: 1.34 },
     start() { riotFx.play('meteor'); },
@@ -667,7 +882,7 @@ const EFFECTS = {
   // 0B. Brand-New Grand Emerald-Gold VFX (serpent-grand-fx.js)
   judgment: {
     group: 'grand', label: '🌟 เสาแสงพิพากษา',
-    desc: 'วงเวทรูน 3 ชั้นบนฟ้าและพื้น + เสาแสงมรกต-ทองถล่ม + ดินแตกระเบิด + กลีบแสงโปรย',
+    desc: 'วงเวทรูน 3 ชั้น + เสาแสงถล่ม + คลื่นใสศักดิ์สิทธิ์ + เปลวไฟทอง-มรกตลุกค้างท่ามกลางกลีบแสงโปรย',
     loopLen: GRAND_MOVES.judgment.loopLen,
     cam: { target: [0, 8.2, 0], pos: [18.5, 11.2, 29.5], tall: 1.28 },
     start() { grandFx.play('judgment'); },
@@ -680,7 +895,7 @@ const EFFECTS = {
   },
   tempest: {
     group: 'grand', label: '🌪 พายุคลั่งมรกต',
-    desc: 'มหาพายุใบไม้นับพันใบ + ริบบิ้นลมอนิเมะ + เปลวไฟวิญญาณ + สายฟ้าทองฟาดกลางพายุ',
+    desc: 'มหาพายุใบไม้ 1,200 ใบ + บ่อฟลูอิดมรกตไหลวนรอบฐาน ก่อนระเบิดคลื่นใสสาดฟลูอิดและใบไม้เรืองแสง',
     loopLen: GRAND_MOVES.tempest.loopLen,
     cam: { target: [0, 6.6, 0], pos: [15.0, 9.2, 23.0], tall: 1.38 },
     start() { grandFx.play('tempest'); },
@@ -693,7 +908,7 @@ const EFFECTS = {
   },
   cataclysm: {
     group: 'grand', label: '🌿 ปฐพีคำสาปถล่ม',
-    desc: 'รอยร้าวทอง-มรกตวิ่งแผ่ + แผ่นดินยกตัว + เถาหนามคำสาป 20 เส้นและไฟเขียวพุ่งทะลุพื้น',
+    desc: 'ท่าทุบพิภพ: แผ่นดินหินแตกยกตัว + คลื่นฝุ่นม้วนตัว + เถาหนามคำสาป 20 เส้น + ฟลูอิดและไฟวิญญาณซึมพื้น',
     loopLen: GRAND_MOVES.cataclysm.loopLen,
     cam: { target: [0, 3.0, 0], pos: [12.5, 7.6, 18.5], tall: 1.40 },
     start() { grandFx.play('cataclysm'); },
@@ -706,7 +921,7 @@ const EFFECTS = {
   },
   impact: {
     group: 'grand', label: '💥 กระแทกไร้วงแสง',
-    desc: 'คลื่นกระแทกอนิเมะแทนวงแสงเดิม: เข็มแสงคมพุ่งกระจาย + สายฟ้าวิ่งตามดินร้าว + ลมเฉือน',
+    desc: 'คลื่นใสบิดอากาศ 3 มิติ + คลื่นพลังงานสะบัดหยด Fluid + แอ่งฟลูอิดและประจุพลาสมาบนพื้น',
     loopLen: GRAND_MOVES.impact.loopLen,
     cam: { target: [0, 2.2, 0], pos: [12.5, 6.8, 18.5], tall: 1.42 },
     start() { grandFx.play('impact'); },
@@ -718,14 +933,15 @@ const EFFECTS = {
     },
   },
 
-  // 1. Rebirth VFX (rebirth-fx.js + boss-core.js)
+  // 1. Rebirth VFX (rebirth-fx.js + boss-core.js + upgraded dynamic 3D waves & ground aftermaths!)
   strike: {
     group: 'rebirth', label: '⚡ ฟ้าผ่า+ระเบิด',
-    desc: 'ฟ้าผ่าสีทองลงมาพร้อมแสงระเบิด แฟลร์ หมอกเรืองแสง ฝุ่นพื้น และประกายไฟ',
+    desc: 'ฟ้าผ่าสีทองเปลี่ยนร่าง + คลื่นใสบิดอากาศ 3 มิติ + คลื่นมงกุฎทอง + เปลวไฟทองลุกค้างบนพื้น',
     loopLen: 5.2,
     cam: { target: [0, 6.2, 0], pos: [14, 9.5, 22], tall: 1.38 },
     start(st) {
       st.done2 = false; st.doneDust = false;
+      kitShake = 0.85; kitFlash = 0.55;
       const X = V.set(0, 5.0, 0);
       rebirthFx.bolt(V2.set(1.6, 25, -1.0), X, { life: 0.65, width: 2.2, branches: 7 });
       rebirthFx.glow(V2.set(1.6, 25, -1.0), { size: 12, life: 0.45, grow: 0.3, power: 1.1 });
@@ -735,6 +951,10 @@ const EFFECTS = {
       rebirthFx.cloud(X, { count: 10, speed: 6, size: 8.5, life: 5.2, glow: 1.6, glowFade: 2.2, alpha: 0.5, drag: 1.2, rise: 0.9, grow: 1.3 });
       rebirthFx.sparks(X, { count: 90, speed: 22, life: 1.7, size: 0.22, gravity: 6, drag: 1.4 });
       rebirthFx.crackle(X, { radius: 3.2, life: 2.5, rate: 24, width: 0.14 });
+      // Dynamic 3D blast waves replacing the old removed 2D rings!
+      kitWaves.air([0, 2.2, 0], { radius: 14.5, height: 8.5, life: 0.78, core: '#fffef2', edge: '#ffd24a', refract: 0.028 });
+      kitWaves.energy([0, 0.4, 0], { radius: 11.8, height: 2.6, life: 0.82, layers: 2, splash: 65, core: '#fffef2', mid: '#ffd24a', edge: '#58f7a6', spray: '#fff3b8' });
+      kitAfter.flames([0, 0.05, 0], { radius: 5.4, duration: 3.6, tintMix: 0.28, spots: 10, rate: 46, burst: 28, core: '#fffef2', mid: '#ffd24a', edge: '#46e88f', base: '#14120a' });
     },
     tick(st, _dt, t) {
       const X = V.set(0, 5.0, 0);
@@ -744,31 +964,34 @@ const EFFECTS = {
       }
       if (!st.doneDust && t >= 0.28) {
         st.doneDust = true;
-        rebirthFx.cloud(V2.set(0, 0.7, 0), { count: 16, flat: 0.92, up: 0.03, speed: 18, size: 4.8, colour: REBIRTH_FX.dust, alpha: 0.48, life: 3.6, drag: 1.7, rise: 0.25 });
+        kitWaves.smoke([0, 0.32, 0], { radius: 11.6, count: 14, life: 2.6, heat: 1.15, core: '#ffd862', edge: '#5ef5a8', smoke: REBIRTH_FX.dust });
       }
-      setFloorLight(0, 4.5, 0, 1.0, 0.82, 0.36, 2.1 * (1 - smooth(0.1, 2.6, t)), 24);
-      return t < 0.7 ? 'ฟ้าผ่าฟาดลงมา!' : t < 2.2 ? 'แสงระเบิด + ประกายไฟ + กระแสไฟฟ้า' : 'หมอกและฝุ่นค่อยๆ จางลง';
+      setFloorLight(0, 4.5, 0, 1.0, 0.82, 0.36, 2.1 * (1 - smooth(0.1, 3.2, t)), 24);
+      return t < 0.7 ? 'ฟ้าผ่าฟาดลงมา + คลื่นใสบิดอากาศ 3 มิติ!' : t < 2.4 ? 'คลื่นควันทองม้วนตัว + เปลวไฟทองลุกบนพื้น' : 'หมอกและเปลวไฟค่อยๆ มอดจางลง';
     },
   },
   bolt: {
     group: 'rebirth', label: '🌩 ฟ้าผ่า',
-    desc: 'เส้นสายฟ้าสีทองแตกแขนง กระพริบเป็นจังหวะ พร้อมประกายไฟฟ้ารอบจุดตก',
-    loopLen: 2.4,
+    desc: 'เส้นสายฟ้าสีทองแตกแขนง + คลื่นโซนิกใส + บ่อประจุไฟฟ้าและไอร้อนระเหยรอบจุดตก',
+    loopLen: 2.8,
     cam: { target: [0, 9.4, 0], pos: [12, 10.2, 23], tall: 1.38 },
     start(st) {
       st.done2 = false;
+      kitShake = 0.65;
       const X = V.set(0, 1.0, 0);
       rebirthFx.bolt(V2.set(1.0, 22, -0.6), X, { life: 0.78, width: 1.9, branches: 7 });
       rebirthFx.glow(X, { size: 9, life: 0.65, grow: 0.35, power: 1.0 });
       rebirthFx.crackle(V2.set(0, 1.8, 0), { radius: 3.0, life: 2.1, rate: 22, width: 0.16 });
+      kitWaves.air([0, 0.3, 0], { radius: 11.2, height: 6.2, life: 0.66, core: '#fffef2', edge: '#ffd24a', refract: 0 });
+      kitAfter.plasma([0, 0.04, 0], { radius: 4.8, duration: 2.3, arcRate: 16, vapRate: 9, core: '#fffef2', mid: '#ffd862', edge: '#58f7a6', base: '#15120a' });
     },
     tick(st, _dt, t) {
       if (!st.done2 && t >= 0.14) {
         st.done2 = true;
         rebirthFx.bolt(V2.set(-2.6, 21.5, 1.4), V.set(0, 1.0, 0), { life: 0.55, width: 1.05, branches: 4 });
       }
-      setFloorLight(0, 1.5, 0, 1.0, 0.82, 0.38, 1.8 * (1 - smooth(0.15, 1.2, t)), 20);
-      return t < 0.8 ? 'สายฟ้าแตกแขนงกระพริบ' : 'ประจุไฟฟ้ารอบจุดตก';
+      setFloorLight(0, 1.5, 0, 1.0, 0.82, 0.38, 1.8 * (1 - smooth(0.15, 2.2, t)), 20);
+      return t < 0.8 ? 'สายฟ้าแตกแขนง + คลื่นโซนิกใส!' : 'บ่อประจุสีทองและไอร้อนระเหยรอบจุดตก';
     },
   },
   glow: {
@@ -794,7 +1017,7 @@ const EFFECTS = {
   },
   mist: {
     group: 'rebirth', label: '💨 หมอก+ปัดออก',
-    desc: 'หมอกไอร้อนหมุนวนเรืองแสงสีทองจากด้านใน แล้วถูกพัดกระจายออกตอนเปิดร่าง',
+    desc: 'หมอกไอร้อนหมุนวนเรืองแสงทอง แล้วระเบิดคลื่นใส + คลื่นควันม้วนตัวพัดหมอกกระจายตอนเปิดร่าง!',
     loopLen: 4.8,
     cam: { target: [0, 4.8, 0], pos: [13, 8.0, 21], tall: 1.38 },
     start(st) {
@@ -827,27 +1050,33 @@ const EFFECTS = {
       }
       if (!st.blown) {
         st.blown = true;
+        kitShake = 0.82; kitFlash = 0.55;
         rebirthFx.blow(V.set(0, 0, 0), { radius: 9.5, speed: 12, up: 2.6, life: 1.25 });
         rebirthFx.glow(V.set(0, 4.8, 0), { size: 12, life: 0.85, power: 1.05 });
+        kitWaves.air([0, 2.2, 0], { radius: 14.2, height: 8.2, life: 0.76, core: '#fffef2', edge: '#ffd862', refract: 0.028 });
+        kitWaves.smoke([0, 0.4, 0], { radius: 11.8, count: 16, life: 2.0, heat: 1.25, core: '#ffd862', edge: '#6cf5b0', smoke: [0.55, 0.62, 0.54] });
       }
-      setFloorLight(0, 4.5, 0, 1.0, 0.85, 0.45, 1.4 * (1 - smooth(2.6, 3.8, t)), 20);
-      return 'พัดหมอกออกเปิดร่าง!';
+      setFloorLight(0, 4.5, 0, 1.0, 0.85, 0.45, 1.6 * (1 - smooth(2.6, 4.2, t)), 22);
+      return 'คลื่นใส 3 มิติ + คลื่นควันม้วนตัว พัดหมอกออกเปิดร่าง!';
     },
   },
   land: {
     group: 'rebirth', label: '💥 ฝุ่นลงพื้น',
-    desc: 'แรงกระแทกตอนยักษ์กระโดดลงพื้น: แสงวาบ คลื่นฝุ่นเรียดพื้น ควันลอย และประกายไฟ',
+    desc: 'แรงกระแทกตอนยักษ์โดดลงพื้น: คลื่นใสอัดอากาศ + คลื่นฝุ่นควันม้วนตัว + รอยไฟลุกค้างบนพื้น',
     loopLen: 4.5,
     cam: { target: [0, 2.2, 0], pos: [13, 6.8, 20], tall: 1.38 },
     start() {
+      kitShake = 0.92; kitFlash = 0.58;
       rebirthFx.glow(V.set(0, 1.6, 0), { size: 16, life: 0.85, power: 1.2 });
-      rebirthFx.cloud(V.set(0, 0.6, 0), { count: 30, flat: 0.93, up: 0.04, speed: 20, size: 5.2, colour: REBIRTH_FX.dust, alpha: 0.72, life: 3.8, drag: 2.0, rise: 0.25 });
-      rebirthFx.cloud(V.set(0, 1.5, 0), { count: 12, speed: 6, up: 0.7, size: 6.5, colour: [0.66, 0.72, 0.6], alpha: 0.55, life: 4.2, drag: 1.0, rise: 0.6, glow: 0.15 });
       rebirthFx.sparks(V.set(0, 0.2, 0), { count: 65, speed: 14, up: 0.9, life: 1.5, size: 0.16, gravity: 9 });
+      kitWaves.air([0, 0.3, 0], { radius: 14.0, height: 7.4, life: 0.74, core: '#fffef2', edge: '#ffd24a', refract: 0.028 });
+      kitWaves.smoke([0, 0.35, 0], { radius: 12.6, count: 22, size: 3.9, life: 2.8, heat: 1.2, alpha: 0.42, core: '#ffd24a', edge: '#5ef5a8', smoke: REBIRTH_FX.dust });
+      kitWaves.energy([0, 0.2, 0], { radius: 10.8, height: 2.2, life: 0.72, layers: 2, splash: 55, core: '#fffef2', mid: '#ffd24a', edge: '#5ef5a8' });
+      kitAfter.flames([0, 0.05, 0], { radius: 5.2, duration: 3.2, tintMix: 0.35, spots: 9, rate: 40, burst: 26, core: '#fffef2', mid: '#ffd24a', edge: '#46e88f', base: '#16140d' });
     },
     tick(_st, _dt, t) {
-      setFloorLight(0, 1.6, 0, 1.0, 0.84, 0.42, 1.65 * (1 - smooth(0.05, 1.1, t)), 20);
-      return t < 0.7 ? 'กระแทกพื้น! แสงวาบ + ประกายไฟ' : 'คลื่นฝุ่นแผ่ออกเรียดพื้น';
+      setFloorLight(0, 1.6, 0, 1.0, 0.84, 0.42, 1.85 * (1 - smooth(0.05, 3.2, t)), 22);
+      return t < 0.8 ? 'กระแทกพื้น! คลื่นใส 3 มิติ + คลื่นฝุ่นม้วนตัว!' : 'คลื่นฝุ่นแผ่กว้าง + เปลวไฟทองลุกค้างบนพื้น';
     },
   },
   core: {
@@ -882,7 +1111,7 @@ const EFFECTS = {
     },
   },
 
-  // 2. Breath Attack VFX (leaf-serpent-breath-fx.js)
+  // 2. Breath Attack VFX (leaf-serpent-breath-fx.js + lingering emerald fluid & flames at strike point)
   charge: {
     group: 'breath', label: '🌀 ชาร์จพลัง',
     desc: 'ดูดละอองแสงและใบไม้จากรอบด้านเข้าสู่จุดปาก เตรียมพ่นพลัง',
@@ -904,17 +1133,18 @@ const EFFECTS = {
   },
   beam: {
     group: 'breath', label: '💚 พ่นลำแสง',
-    desc: 'ชาร์จสั้นๆ แล้วพ่นลำแสงเขียวขาวลงพื้น พร้อมใบไม้หมุนวนรอบลำแสงและวงแสงจุดกระทบ',
+    desc: 'พ่นลำแสงมรกตลงพื้น + คลื่นใสจุดปะทะ + แอ่งฟลูอิดและเปลวไฟมรกตลุกค้างบนพื้น!',
     loopLen: 4.8,
     cam: { target: [0, 2.6, 0.2], pos: [16.5, 7.6, 16.5], tall: 1.52 },
-    start() {
+    start(st) {
+      st.hitSpawned = false;
       beamForm.mouth.set(0, 6.2, -7.2);
       beamForm.aim.set(0, -6.2, 14.2).normalize();
       beamForm.charge = 0.2; beamForm.beam = 0;
       mouthMarker.position.copy(beamForm.mouth);
       mouthMarker.lookAt(V.copy(beamForm.mouth).add(beamForm.aim));
     },
-    tick(_st, _dt, t) {
+    tick(st, _dt, t) {
       if (t < 0.85) {
         beamForm.charge = smooth(0, 0.7, t);
         beamForm.beam = 0;
@@ -925,13 +1155,21 @@ const EFFECTS = {
         beamForm.charge = 1 - 0.75 * smooth(0.85, 1.35, t);
         beamForm.beam = smooth(0.85, 1.08, t);
         const hit = breathFx.strikeAt;
+        if (!st.hitSpawned && t >= 0.96) {
+          st.hitSpawned = true;
+          const hx = hit ? hit.x : 0, hz = hit ? hit.z : 7.0;
+          kitShake = 0.65;
+          kitWaves.air([hx, 0.25, hz], { radius: 9.5, height: 5.2, life: 0.62, core: '#e6fff0', edge: '#38f294', refract: 0.020 });
+          kitAfter.fluid([hx, 0.06, hz], { radius: 4.8, duration: 3.4, count: 115, speed: 5.8, swirl: 2.6, core: '#072b1c', mid: '#24e884', spray: '#e2fff0', glowCol: '#b8ff78', base: '#06150f', glow: 0.88 });
+          kitAfter.flames([hx, 0.06, hz], { radius: 3.8, duration: 3.4, tintMix: 0.88, bed: false, spots: 8, rate: 42, burst: 20, core: '#f2fff8', mid: '#8cff9e', edge: '#18d878' });
+        }
         if (hit) setFloorLight(hit.x, 1.2, hit.z, 0.62, 1.0, 0.55, 1.9 * beamForm.beam, 20);
-        return 'พ่นลำแสงพลัง + ใบไม้หมุนวน + จุดกระทบพื้น!';
+        return 'พ่นลำแสงมรกต + ฟลูอิดและไฟวิญญาณลุกวนจุดปะทะพื้น!';
       }
       beamForm.charge = 0;
       beamForm.beam = 1 - smooth(3.65, 4.35, t);
-      setFloorLight(0, 1.2, 7.0, 0.62, 1.0, 0.55, 1.6 * beamForm.beam, 18);
-      return 'ลำแสงค่อยๆ ดับลง';
+      setFloorLight(0, 1.2, 7.0, 0.62, 1.0, 0.55, 1.2 * (1 - smooth(3.65, 4.75, t)), 18);
+      return 'ลำแสงดับลง เหลือฟลูอิดและไฟมรกตระเหยบนพื้น';
     },
   },
 
@@ -1002,9 +1240,9 @@ const EFFECTS = {
   },
 };
 
-// ---- state & switching (opens on the Unreal-style Thunderbolt by default)
+// ---- state & switching (opens on the UE5 Dynamic Blast-Wave & Ground Aftermath Kit by default)
 const state = {
-  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'thunderbolt',
+  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'wave_air',
   tone: LIGHTNING_PALETTES[Q.get('tone')] ? Q.get('tone') : 'emerald',
   bg: Q.get('bg') === 'cave' ? 'cave' : 'dark',
   bloom: Q.get('bloom') !== '0',
@@ -1032,15 +1270,22 @@ function applyTone(id) {
   if (!LIGHTNING_PALETTES[id]) return;
   state.tone = id;
   lightningFx.setPalette(id);
-  if (EFFECTS[state.fx] && EFFECTS[state.fx].group === 'lightning') {
+  const P = getKitPal();
+  kitWaves.recolor(P);
+  kitAfter.recolor(P);
+  const grp = EFFECTS[state.fx] && EFFECTS[state.fx].group;
+  if (grp === 'lightning') {
     const L = lightningFx.light;
     floorU.uLightCol.value.set(L.col.x, L.col.y, L.col.z);
+  } else if (grp === 'waves') {
+    floorU.uLightCol.value.set(P.light[0], P.light[1], P.light[2]);
   }
   renderTones();
 }
 
 function renderTones() {
-  const show = EFFECTS[state.fx].group === 'lightning';
+  const grp = EFFECTS[state.fx].group;
+  const show = grp === 'waves' || grp === 'lightning';
   elTones.style.display = show ? 'flex' : 'none';
   if (!show) return;
   elTones.innerHTML = '';
@@ -1065,6 +1310,8 @@ function applyBackdrop(id) {
   floorU.uFloor.value.set(...B.floor);
   floorU.uRing.value.set(...B.ring);
   floorU.uFog.value.set(...B.fog);
+  kitWaves.setFog({ colour: B.fog, density: B.fogD });
+  kitAfter.setFog({ colour: B.fog, density: B.fogD });
   lightningFx.setFog({ colour: B.fog, density: B.fogD });
   riotFx.setFog({ colour: B.fog, density: B.fogD });
   grandFx.setFog({ colour: B.fog, density: B.fogD });
@@ -1093,6 +1340,12 @@ function frameCamera(def) {
 }
 
 function hideAllFx() {
+  kitWaves.clear();
+  kitWaves.object.visible = false;
+  kitAfter.clear();
+  kitAfter.object.visible = false;
+  kitShake = 0;
+  kitFlash = 0;
   lightningFx.clear();
   lightningFx.object.visible = false;
   riotFx.clear();
@@ -1125,7 +1378,11 @@ function startEffect(id, keepCamera = false) {
   state.fxState = {};
   hideAllFx();
 
-  if (def.group === 'lightning') {
+  if (def.group === 'waves') {
+    kitWaves.object.visible = true;
+    kitAfter.object.visible = true;
+    rebirthFx.object.visible = true;
+  } else if (def.group === 'lightning') {
     lightningFx.object.visible = true;
   } else if (def.group === 'riot') {
     riotFx.object.visible = true;
@@ -1133,10 +1390,14 @@ function startEffect(id, keepCamera = false) {
     grandFx.object.visible = true;
   } else if (def.group === 'rebirth') {
     rebirthFx.object.visible = true;
+    kitWaves.object.visible = true;
+    kitAfter.object.visible = true;
     core.object.visible = id === 'core';
   } else if (def.group === 'breath') {
     breathFx.object.visible = true;
     mouthMarker.visible = true;
+    kitWaves.object.visible = true;
+    kitAfter.object.visible = true;
   } else if (id === 'breath') {
     noseBreath.object.visible = true;
     noseMarkers.visible = true;
@@ -1188,12 +1449,20 @@ function stepSim(dt) {
   state.t += dt;
   shakeClock += dt;
   natureUniforms.uTime.value += dt;
+  kitShake = Math.max(0, kitShake - dt * 2.8);
+  kitFlash = Math.max(0, kitFlash - dt * 3.8);
 
   if (def.loopLen > 0 && state.t >= def.loopLen) {
     if (state.loop) {
       state.t = 0;
       state.fxState = {};
-      if (def.group === 'rebirth') rebirthFx.clear();
+      if (def.group === 'waves' || def.group === 'rebirth' || def.group === 'breath') {
+        rebirthFx.clear();
+        kitWaves.clear();
+        kitAfter.clear();
+        kitShake = 0;
+        kitFlash = 0;
+      }
       def.start(state.fxState);
     } else {
       state.t = def.loopLen;
@@ -1201,11 +1470,19 @@ function stepSim(dt) {
   }
 
   const label = def.tick(state.fxState, dt, state.t) || '';
-  if (def.group === 'rebirth') {
+  if (def.group === 'waves') {
+    rebirthFx.update(dt, camera);
+    kitWaves.update(dt, camera);
+    kitAfter.update(dt, camera);
+  } else if (def.group === 'rebirth') {
     if (state.fx === 'core') core.update(dt);
     rebirthFx.update(dt, camera);
+    kitWaves.update(dt, camera);
+    kitAfter.update(dt, camera);
   } else if (def.group === 'breath') {
     breathFx.update(dt, beamForm);
+    kitWaves.update(dt, camera);
+    kitAfter.update(dt, camera);
   }
   finalPass.uniforms.uFlash.value = def.group === 'lightning'
     ? lightningFx.flash
@@ -1213,7 +1490,7 @@ function stepSim(dt) {
     ? riotFx.flash
     : def.group === 'grand'
     ? grandFx.flash
-    : 0;
+    : kitFlash;
   elPhase.textContent = state.paused ? `⏸ หยุดภาพไว้ (ลากหมุนดูได้) · ${label}` : label;
 }
 
@@ -1223,7 +1500,7 @@ let lastFrameInfo = { calls: 0, triangles: 0, sceneCalls: 0, sceneTriangles: 0 }
 function renderFrame() {
   const grp = EFFECTS[state.fx].group;
   const sh = !state.paused
-    ? (grp === 'lightning' ? lightningFx.shake : grp === 'riot' ? riotFx.shake : grp === 'grand' ? grandFx.shake : 0)
+    ? (grp === 'lightning' ? lightningFx.shake : grp === 'riot' ? riotFx.shake : grp === 'grand' ? grandFx.shake : kitShake)
     : 0;
   savedCamPos.copy(camera.position);
   if (sh > 0.005) {
@@ -1238,14 +1515,18 @@ function renderFrame() {
 
   // Project 3D screen-space air refraction & Impact Frame origin into UV space every frame (even while orbiting paused!)
   finalPass.uniforms.uAspect.value = camera.aspect;
-  if (grp === 'lightning' || grp === 'riot') {
-    const scr = grp === 'lightning' ? lightningFx.screen : riotFx.screen;
+  const scr = grp === 'lightning' ? lightningFx.screen
+    : grp === 'riot' ? riotFx.screen
+    : grp === 'grand' ? grandFx.screen
+    : (grp === 'waves' || grp === 'rebirth' || grp === 'breath') ? kitWaves.screen
+    : null;
+  if (scr && ((scr.impact || 0) > 0.001 || scr.refractAmp > 0.0002)) {
     projTmp.copy(scr.center).project(camera);
     const sx = clamp(projTmp.x * 0.5 + 0.5, 0.05, 0.95);
     const sy = clamp(projTmp.y * 0.5 + 0.5, 0.05, 0.95);
-    finalPass.uniforms.uImpact.value = scr.impact;
+    finalPass.uniforms.uImpact.value = scr.impact || 0;
     finalPass.uniforms.uRefract.value.set(sx, sy, scr.refractR, scr.refractAmp);
-    finalPass.uniforms.uRefractW.value = scr.refractW;
+    finalPass.uniforms.uRefractW.value = scr.refractW || 0.095;
   } else {
     finalPass.uniforms.uImpact.value = 0;
     finalPass.uniforms.uRefract.value.set(0.5, 0.5, 0, 0);
@@ -1330,14 +1611,19 @@ renderer.setAnimationLoop(() => {
   if (manual) return;
   const raw = Math.min(clock.getDelta(), 0.05);
   controls.update();
-  if (!state.paused) stepSim(raw * state.speed);
-  else if (EFFECTS[state.fx].group === 'rebirth') rebirthFx.update(0, camera);
+  if (!state.paused) {
+    stepSim(raw * state.speed);
+  } else {
+    const grp = EFFECTS[state.fx].group;
+    if (grp === 'rebirth' || grp === 'waves') rebirthFx.update(0, camera);
+    if (grp === 'waves' || grp === 'rebirth' || grp === 'breath') kitWaves.update(0, camera);
+  }
   renderFrame();
 });
 
 // test & inspection handle
 window.__vfx = {
-  scene, camera, controls, renderer, lightningFx, riotFx, grandFx,
+  scene, camera, controls, renderer, kitWaves, kitAfter, lightningFx, riotFx, grandFx,
   list: () => Object.keys(EFFECTS),
   state: () => ({ ...state }),
   select: (id, keepCam = false) => startEffect(id, keepCam),

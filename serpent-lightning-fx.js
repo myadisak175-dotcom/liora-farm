@@ -33,6 +33,8 @@ import { mulberry32, _internal as natureInternal } from './stylized-nature.js';
 import { brokenEarth, earthUniforms, BROKEN_EARTH_GLSL } from './broken-earth.js';
 import { runeCirclePicture, createRuneCircle, RUNE_SPLITS } from './rune-circle.js';
 import { _fx as thicketKit } from './thicket-fx.js';
+import { createVfxWaves } from './vfx-waves.js';
+import { createVfxAftermath } from './vfx-aftermath.js';
 
 const { NOISE } = natureInternal;
 const { ROCK_VS, ROCK_FS, col } = thicketKit;
@@ -811,6 +813,10 @@ export function createSerpentLightningFx({
   }
   applyPaletteVectors(palette);
 
+  const waves = createVfxWaves({ heightAt, fog: { colour: fogVec, density: fogD.value }, seed: seed + 19 });
+  const aftermath = createVfxAftermath({ heightAt, fog: { colour: fogVec, density: fogD.value }, seed: seed + 43 });
+  object.add(waves.object, aftermath.object);
+
   // ---- 1. Instanced Capsule-Jointed Arc Pool (Dark Ionized Sleeve + HDR Additive Core)
   const MAX_SEGS = 1100;
   const arcBase = buildArcCapsuleGeometry();
@@ -1277,6 +1283,8 @@ export function createSerpentLightningFx({
     light.power = 0;
     screen.impact = 0; screen.refractAmp = 0; screen.hitStop = 0;
     for (const k of Object.keys(beat)) delete beat[k];
+    waves.clear();
+    aftermath.clear();
 
     bolts.length = 0;
     arcGeo.instanceCount = 0;
@@ -1303,7 +1311,6 @@ export function createSerpentLightningFx({
     curMode = LIGHTNING_MOVES[mode] ? mode : 'thunderbolt';
 
     if (curMode === 'thunderbolt') {
-      buildPlates('crater');
       // Build overhead rolling thunderhead bank at y = 14.2..17.2 m
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * TAU + rng() * 0.35;
@@ -1316,22 +1323,23 @@ export function createSerpentLightningFx({
       }
     } else if (curMode === 'tesla') {
       teslaGroup.visible = true;
-      buildPlates('crater');
       lichtScorchMesh.visible = true;
       lichtGlowMesh.visible = true;
       lichtScorchU.uSpread.value = 0;
       lichtGlowU.uSpread.value = 0;
+      // Swirling 3D curl-noise ionized plasma fluid pooling under the overcharged Tesla orb!
+      aftermath.fluid([0, 0.10, 0], {
+        radius: 6.2, duration: 2.65, count: 125, speed: 2.2, swirl: 3.1,
+        core: palSleeve, mid: palEdge, spray: palCore, glowCol: palMid, base: palScorch, glow: 0.85,
+      });
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU;
         spawnCloud(Math.cos(a) * 2.8, 3.8 + rng() * 2.2, Math.sin(a) * 2.8, (rng() - 0.5) * 1.2, 0.25, (rng() - 0.5) * 1.2, {
           r0: 4.2, r1: 7.8, life: 4.6, alpha: 0.32, drag: 0.8, rise: 0.15, stretch: 1.45, mist: 0.25,
         });
       }
-    } else if (curMode === 'groundweb') {
-      buildPlates('crater');
     } else if (curMode === 'railstrike') {
       railSeal.visible = true;
-      buildPlates('rail');
       for (let i = 0; i < 8; i++) {
         spawnCloud((rng() - 0.5) * 3.2, 2.2 + rng() * 2.0, -9.2 + (rng() - 0.5) * 1.6, 0, 0.3, 0.4, {
           r0: 3.6, r1: 7.2, life: 2.2, alpha: 0.36, drag: 1.2, rise: 0.35, stretch: 1.5, mist: 0.18,
@@ -1493,20 +1501,9 @@ export function createSerpentLightningFx({
     }
     rockMesh.count = rocks.length;
     if (rocks.length > 0) rockMesh.instanceMatrix.needsUpdate = true;
-  }
 
-  function spawnRocks(cx, cz, count = 22, speed = 8.5) {
-    for (let i = 0; i < count; i++) {
-      if (rocks.length >= MAX_ROCKS) rocks.shift();
-      const a = rng() * TAU, sp = speed * (0.45 + rng() * 0.75);
-      rocks.push({
-        x: cx + Math.cos(a) * 0.9, y: 0.35, z: cz + Math.sin(a) * 0.9,
-        vx: Math.cos(a) * sp, vy: 5.5 + rng() * 7.5, vz: Math.sin(a) * sp,
-        size: 0.18 + rng() * 0.28, life: 2.4 + rng() * 0.6, t: 0,
-        rx: rng() * TAU, ry: rng() * TAU, rz: rng() * TAU,
-        rvx: (rng() - 0.5) * 11, rvy: (rng() - 0.5) * 11, rvz: (rng() - 0.5) * 11,
-      });
-    }
+    waves.update(dt, camera);
+    aftermath.update(dt, camera);
   }
 
   function update(rawDt, camera) {
@@ -1530,13 +1527,12 @@ export function createSerpentLightningFx({
     let label = '';
 
     // =========================================================================
-    // 1. THUNDERBOLT: มหาสายฟ้าฟาดพื้น (Sky-to-Ground Return Stroke + Lichtenberg Scars)
+    // 1. THUNDERBOLT: มหาสายฟ้าฟาดพื้น (Sonic Air Dome + Ionized Vapor Wave + Plasma Flames)
     // =========================================================================
     if (curMode === 'thunderbolt') {
       const T_LEAD = 0.48;
       const T_STRIKE = 0.55;
       if (t < T_STRIKE) {
-        // Pre-strike sheet lightning rolling inside overhead storm clouds + upward ground streamers!
         if (!beat.sheet1 && t >= 0.12) {
           beat.sheet1 = true;
           cloudFlashAt.set(-2.5, 15.2, 0.5);
@@ -1548,7 +1544,6 @@ export function createSerpentLightningFx({
           cloudFlashAt.set(1.8, 14.8, -0.5);
           cloudFlashPow = 1.65;
           spawnBolt(3.2, 15.4, -0.6, -1.5, 14.3, 0.8, { w0: 0.22, w1: 0.08, steps: 12, jag: 1.3, life: 0.22, leadTime: 0.04, sleeve: false });
-          // Upward ground streamers rising to meet the descending leader!
           for (let s = 0; s < 4; s++) {
             const a = (s / 4) * TAU + rng() * 0.5;
             spawnBolt(Math.cos(a) * 1.1, 0.08, Math.sin(a) * 1.1, Math.cos(a) * 0.6, 2.1 + rng() * 1.2, Math.sin(a) * 0.6, {
@@ -1558,7 +1553,6 @@ export function createSerpentLightningFx({
         }
         if (!beat.leader && t >= T_LEAD) {
           beat.leader = true;
-          // Fast descending stepped leader racing from cloud (0, 16.5, 0) down to ground!
           spawnBolt(0.2, 16.2, -0.2, 0, 0.08, 0, {
             w0: 0.14, w1: 0.07, steps: 24, jag: 1.35, life: 0.16, leadTime: 0.068, gain: 1.2, sleeve: false, restrike: false,
           });
@@ -1571,7 +1565,6 @@ export function createSerpentLightningFx({
           : 'เส้นนำร่องสายฟ้า (Stepped Leader) พุ่งแหวกอากาศลงแตะพื้น!';
       } else {
         const dtS = t - T_STRIKE;
-        // Crisp 2-frame anime Impact Frame + Hit-Stop on Return Stroke!
         if (dtS < 0.058) {
           screen.impact = 0.95 * (1 - smooth(0.028, 0.058, dtS));
           screen.center.set(0, 3.2, 0);
@@ -1585,7 +1578,6 @@ export function createSerpentLightningFx({
           cloudFlashAt.set(0, 14.8, 0);
           cloudFlashPow = 2.6;
 
-          // Colossal Return-Stroke Trunk + 2 flanking sympathetic forks!
           spawnBolt(0.15, 16.5, -0.1, 0, 0.08, 0, {
             w0: 0.44, w1: 0.26, steps: 26, jag: 1.32, life: 0.62, leadTime: 0.018, gain: 1.75, sleeve: true,
           });
@@ -1593,7 +1585,6 @@ export function createSerpentLightningFx({
             w0: 0.22, w1: 0.07, steps: 18, jag: 1.45, life: 0.44, leadTime: 0.035, gain: 1.35, sleeve: true, alt: true,
           });
 
-          // Ground-crawling radial arcs racing over the floor!
           for (let g = 0; g < 7; g++) {
             const a = (g / 7) * TAU + (rng() - 0.5) * 0.35;
             const r = 6.2 + rng() * 3.4;
@@ -1606,25 +1597,34 @@ export function createSerpentLightningFx({
           spawnKnot(0, 0.55, 0, 4.8, 0.34, 1.7, 2.4);
           spawnKnot(0, 14.8, 0, 5.2, 0.30, 1.35, 1.4);
           burstSparks(0, 0.35, 0, 150, 24, 1.35, 0.095, 0.55);
-          spawnRocks(0, 0, 26, 9.5);
 
-          // Ground dust clouds hugging the crater (natural soft wisps!)
-          for (let c = 0; c < 12; c++) {
-            const a = (c / 12) * TAU + rng() * 0.3, sp = 4.5 + rng() * 5.5;
-            spawnCloud(Math.cos(a) * 0.9, 0.85, Math.sin(a) * 0.9, Math.cos(a) * sp, 0.65 + rng() * 0.9, Math.sin(a) * sp, {
-              r0: 3.6, r1: 8.2, life: 2.3, alpha: 0.36, drag: 2.0, rise: 0.55, stretch: 1.68, mist: 0.32,
-            });
-          }
+          // 3D Glassy Sonic Thunder-Dome + Rolling Ionized Ground-Vapor Wave (zero rock chunks!)
+          waves.air([0, 0.3, 0], {
+            radius: 13.8, height: 7.5, life: 0.72,
+            core: palCore, edge: palMid, refract: 0,
+          });
+          waves.smoke([0, 0.3, 0], {
+            radius: 11.2, count: 14, life: 2.25, heat: 1.15,
+            core: palMid, edge: palEdge, smoke: palTop,
+          });
+
+          // Lingering plasma flames licking along the Lichtenberg root scars + simmering vapor!
+          aftermath.flames([0, 0.05, 0], {
+            radius: 5.4, duration: 3.1, tintMix: 0.72, bed: false, spots: 10, rate: 44, burst: 28,
+            core: palCore, mid: palMid, edge: palEdge,
+          });
+          aftermath.plasma([0, 0.04, 0], {
+            radius: 6.8, duration: 3.35, bed: false, arcRate: 18, vapRate: 10,
+            core: palCore, mid: palMid, edge: palEdge,
+          });
 
           lichtScorchMesh.visible = true;
           lichtGlowMesh.visible = true;
           earthMesh.visible = true;
           earthU.uMode.value = 0;
           earthU.uR.value = 7.6;
-          platesMesh.visible = !!platesMesh.userData.ready;
         }
 
-        // Authentic UE5 Restrike Pulses re-threading the ionized channel!
         if (!beat.re1 && dtS >= 0.14) {
           beat.re1 = true;
           cloudFlashPow = 2.1;
@@ -1643,7 +1643,6 @@ export function createSerpentLightningFx({
           burstSparks(0, 0.3, 0, 55, 16, 0.95, 0.08, 0.4);
         }
 
-        // Lichtenberg root-like ground scars racing outward & cooling into glowing embers
         lichtScorchU.uSpread.value = clamp(dtS / 0.28, 0, 1);
         lichtScorchU.uFade.value = 1 - smooth(2.6, 3.85, dtS);
         lichtGlowU.uSpread.value = clamp(dtS / 0.25, 0, 1);
@@ -1653,23 +1652,17 @@ export function createSerpentLightningFx({
         earthU.uHeat.value = 1.45 * (1 - smooth(0.6, 2.7, dtS));
         earthU.uFade.value = 1 - smooth(2.5, 3.8, dtS);
 
-        plateU.uT.value = dtS;
-        plateU.uHeat.value = 1.35 * (1 - smooth(0.5, 2.4, dtS));
-        plateU.uGlow.value = 1 - smooth(0.4, 1.6, dtS);
-        plateU.uSettle.value = smooth(0.65, 1.9, dtS);
-        plateU.uSink.value = smooth(2.5, 3.75, dtS);
-
         light.at.set(0, 2.8, 0);
-        light.power = 3.2 * (1 - smooth(0.25, 2.6, dtS));
+        light.power = 3.2 * (1 - smooth(0.25, 2.8, dtS));
         light.radius = 30;
         label = dtS < 0.65
-          ? '⚡ มหาสายฟ้าฟาดซ้ำ (Return Stroke) + แขนงแตกย่อย + รอยไหม้รากสายฟ้าบนพื้น!'
-          : 'ลำสายฟ้าแตกตัวเป็นเม็ดพลาสมา รอยไหม้รากสายฟ้าค่อยๆ เย็นตัวลง';
+          ? '⚡ มหาสายฟ้าฟาดซ้ำ + คลื่นใสโซนิก 3 มิติ + ไฟพลาสมาลุกตามรากสายฟ้า!'
+          : 'เปลวไฟพลาสมาและไอประจุลุกค้างตามรอยรากสายฟ้าก่อนมอดลง';
       }
     }
 
     // =========================================================================
-    // 2. TESLA: ลูกแก้วพายุสายฟ้า (Overcharged Singularity + Writhing Live Arcs)
+    // 2. TESLA: ลูกแก้วพายุสายฟ้า (Plasma Crown Wave + Swirling 3D Curl-Fluid Pool)
     // =========================================================================
     else if (curMode === 'tesla') {
       const T_CLIMAX = 2.45;
@@ -1689,7 +1682,6 @@ export function createSerpentLightningFx({
       teslaSealB.userData.set({ open: showOrb, spin: [-sp * 1.3, sp, -sp * 0.9], alpha: 0.85 * showOrb, pulse: 0.9, broken: 0, fill: 0.12 });
 
       if (t < T_CLIMAX) {
-        // Continuously whip live 3D arcs from the orb to the floor & surrounding air every 0.085 s!
         const tickIdx = Math.floor(t / 0.085);
         if (beat.arcTick !== tickIdx) {
           beat.arcTick = tickIdx;
@@ -1712,6 +1704,13 @@ export function createSerpentLightningFx({
               burstSparks(tx, 0.15, tz, 7, 10, 0.55, 0.065, 0.35);
             }
           }
+          // Subtle periodic air-pressure pulse every ~0.85 s while overcharging!
+          if (tickIdx > 0 && tickIdx % 10 === 0) {
+            waves.air([0, 4.4, 0], {
+              radius: 7.8, height: 5.5, life: 0.48, echo: false, gain: 0.55,
+              core: palCore, edge: palEdge, refract: 0,
+            });
+          }
         }
         lichtScorchU.uSpread.value = clamp(t / 1.8, 0, 0.78);
         lichtScorchU.uFade.value = 0.85;
@@ -1721,7 +1720,7 @@ export function createSerpentLightningFx({
         light.at.set(0, 4.6, 0);
         light.power = 2.0 + 0.4 * Math.sin(t * 24);
         light.radius = 24;
-        label = 'ลูกแก้วพลาสมาประจุเต็มพิกัด ฟาดเส้นสายฟ้าดิ้นรัวรอบทิศ!';
+        label = 'ลูกแก้วพลาสมาประจุเต็มพิกัด + บ่อฟลูอิดไฟฟ้าไหลวนใต้ลูกแก้ว!';
       } else {
         const dtC = t - T_CLIMAX;
         if (dtC < 0.055) {
@@ -1736,7 +1735,6 @@ export function createSerpentLightningFx({
           cloudFlashAt.set(0, 4.6, 0);
           cloudFlashPow = 2.5;
 
-          // 14 radial high-voltage bolts blasting outward in 3D + ground-crawling web!
           for (let i = 0; i < 14; i++) {
             const a = (i / 14) * TAU + (rng() - 0.5) * 0.25;
             const r = 6.5 + rng() * 3.8;
@@ -1748,11 +1746,29 @@ export function createSerpentLightningFx({
           }
           spawnKnot(0, 4.6, 0, 6.2, 0.36, 1.85, 1.4);
           burstSparks(0, 4.4, 0, 150, 25, 1.35, 0.09, 0.25);
-          spawnRocks(0, 0, 20, 8.5);
+
+          // 360° Glassy Air Shock + Eroded Plasma Crown + Splash Fluid Aftermath (zero rock slabs!)
+          waves.air([0, 1.2, 0], {
+            radius: 13.2, height: 7.4, life: 0.72,
+            core: palCore, edge: palEdge, refract: 0,
+          });
+          waves.energy([0, 0.35, 0], {
+            radius: 11.4, height: 2.6, life: 0.80, layers: 2, splash: 78,
+            core: palCore, mid: palMid, edge: palEdge, spray: palCore,
+          });
+          aftermath.impulse([0, 4.6, 0], { strength: 16.5, up: 3.5 });
+          aftermath.fluid([0, 0.10, 0], {
+            radius: 7.4, duration: 2.15, count: 155, speed: 8.8, swirl: 2.8, spawnInner: true,
+            core: palSleeve, mid: palEdge, spray: palCore, glowCol: palMid, base: palScorch, glow: 0.90,
+          });
+          aftermath.plasma([0, 0.04, 0], {
+            radius: 7.2, duration: 2.15, bed: false, arcRate: 20, vapRate: 11,
+            core: palCore, mid: palMid, edge: palEdge,
+          });
+
           earthMesh.visible = true;
           earthU.uMode.value = 0;
           earthU.uR.value = 7.4;
-          platesMesh.visible = !!platesMesh.userData.ready;
         }
 
         lichtScorchU.uSpread.value = 1.0;
@@ -1762,21 +1778,16 @@ export function createSerpentLightningFx({
         earthU.uProgress.value = clamp(dtC / 0.22, 0, 1);
         earthU.uHeat.value = 1.35 * (1 - smooth(0.4, 1.8, dtC));
         earthU.uFade.value = 1 - smooth(1.3, 2.15, dtC);
-        plateU.uT.value = dtC;
-        plateU.uHeat.value = 1.25 * (1 - smooth(0.4, 1.7, dtC));
-        plateU.uGlow.value = 1 - smooth(0.3, 1.2, dtC);
-        plateU.uSettle.value = smooth(0.5, 1.4, dtC);
-        plateU.uSink.value = smooth(1.3, 2.1, dtC);
 
         light.at.set(0, 4.4, 0);
-        light.power = 3.0 * (1 - smooth(0.2, 1.8, dtC));
+        light.power = 3.0 * (1 - smooth(0.2, 1.9, dtC));
         light.radius = 28;
-        label = '💥 ลูกแก้วประจุระเบิดพายุสายฟ้า 360° แตกแขนงทั่วสนาม!';
+        label = '💥 ลูกแก้วระเบิดคลื่นพลาสมา 360° + สะบัดฟลูอิดประจุไหลวนทั่วพื้น!';
       }
     }
 
     // =========================================================================
-    // 3. GROUNDWEB: สายฟ้าไต่พื้นแตกรากไม้ (Ground-Crawling Lichtenberg Surge)
+    // 3. GROUNDWEB: สายฟ้าไต่พื้นแตกราก (Low Energy Crest Wave + Simmering Plasma Field)
     // =========================================================================
     else if (curMode === 'groundweb') {
       const T_SLAM = 0.28;
@@ -1801,13 +1812,11 @@ export function createSerpentLightningFx({
           beat.slammed = true;
           shake = 0.92;
           flash = 0.82;
-          // Short condensed sky-to-hand-to-ground strike
           spawnBolt(0, 6.2, 0, 0, 0.08, 0, {
             w0: 0.36, w1: 0.22, steps: 14, jag: 1.2, life: 0.44, leadTime: 0.015, gain: 1.65, sleeve: true,
           });
           spawnKnot(0, 0.45, 0, 4.6, 0.30, 1.7, 2.2);
           burstSparks(0, 0.25, 0, 110, 20, 1.15, 0.085, 0.45);
-          spawnRocks(0, 0, 22, 8.2);
 
           // 10 major dendritic ground-crawling lightning roots racing outward to 10.5 m!
           for (let r = 0; r < 10; r++) {
@@ -1819,12 +1828,22 @@ export function createSerpentLightningFx({
             });
           }
 
-          for (let c = 0; c < 10; c++) {
-            const a = (c / 10) * TAU;
-            spawnCloud(Math.cos(a) * 1.4, 0.75, Math.sin(a) * 1.4, Math.cos(a) * 5.2, 0.45, Math.sin(a) * 5.2, {
-              r0: 3.4, r1: 7.6, life: 2.2, alpha: 0.30, drag: 2.1, rise: 0.35, stretch: 1.75, mist: 0.35,
-            });
-          }
+          // Low ground-skimming Sculpted Energy Crest Wave + Rolling Vapor Wave (zero rock chunks!)
+          waves.energy([0, 0.18, 0], {
+            radius: 11.8, height: 1.85, life: 0.82, layers: 2, splash: 60,
+            core: palCore, mid: palMid, edge: palEdge, spray: palCore,
+          });
+          waves.smoke([0, 0.25, 0], {
+            radius: 10.6, count: 14, life: 2.25, heat: 1.1,
+            core: palMid, edge: palEdge, smoke: palTop,
+          });
+
+          // Wide Simmering Ionized Plasma Pockets + Skittering Micro-Arcs + Rising Steam!
+          aftermath.plasma([0, 0.04, 0], {
+            radius: 8.4, duration: 3.65, arcRate: 26, vapRate: 14,
+            core: palCore, mid: palMid, edge: palEdge, base: palScorch,
+          });
+
           cloudFlashAt.set(0, 1.2, 0);
           cloudFlashPow = 1.8;
 
@@ -1833,10 +1852,8 @@ export function createSerpentLightningFx({
           earthMesh.visible = true;
           earthU.uMode.value = 0;
           earthU.uR.value = 8.8;
-          platesMesh.visible = !!platesMesh.userData.ready;
         }
 
-        // Secondary & tertiary ground-arc surges popping upward fountains along the root web!
         const waveIdx = Math.floor(dtG / 0.18);
         if (dtG < 1.35 && beat.webWave !== waveIdx) {
           beat.webWave = waveIdx;
@@ -1847,7 +1864,6 @@ export function createSerpentLightningFx({
             const gx = Math.cos(a) * ringR, gz = Math.sin(a) * ringR;
             const a2 = a + (rng() - 0.5) * 0.9;
             const gx2 = Math.cos(a2) * (ringR + 1.8 + rng() * 1.8), gz2 = Math.sin(a2) * (ringR + 1.8 + rng() * 1.8);
-            // Low arch leaping across cracked slabs
             spawnBolt(gx, 0.10, gz, gx2, 0.10, gz2, {
               w0: 0.16, w1: 0.04, steps: 10, jag: 1.3, life: 0.34, leadTime: 0.05,
               gain: 1.35, hugGround: k % 2 === 0, sleeve: false, alt: k === 1, restrike: false,
@@ -1866,23 +1882,17 @@ export function createSerpentLightningFx({
         earthU.uHeat.value = 1.45 * (1 - smooth(0.8, 2.9, dtG));
         earthU.uFade.value = 1 - smooth(2.5, 3.85, dtG);
 
-        plateU.uT.value = dtG;
-        plateU.uHeat.value = 1.3 * (1 - smooth(0.7, 2.5, dtG));
-        plateU.uGlow.value = 1 - smooth(0.5, 1.7, dtG);
-        plateU.uSettle.value = smooth(0.7, 1.9, dtG);
-        plateU.uSink.value = smooth(2.5, 3.8, dtG);
-
         light.at.set(0, 2.0, 0);
-        light.power = 2.6 * (1 - smooth(0.4, 2.8, dtG));
+        light.power = 2.6 * (1 - smooth(0.4, 3.0, dtG));
         light.radius = 28;
         label = dtG < 1.35
-          ? 'สายฟ้าแลบไต่พื้นแตกรากไม้ (Lichtenberg) ลามออกไปรอบทิศ!'
-          : 'เส้นรากสายฟ้าเรืองแสงบนพื้นหินแล้วค่อยๆ มอดเป็นเถ้าถ่าน';
+          ? 'คลื่นประจุเรียดพื้น + สายฟ้าไต่แตกรากไม้ (Lichtenberg) ลามรอบทิศ!'
+          : 'บ่อประจุไฟฟ้าเต้นระยิบพร้อมไอร้อนระเหยทั่วใยรากสายฟ้า';
       }
     }
 
     // =========================================================================
-    // 4. RAILSTRIKE: หอกสายฟ้าพุ่งทะลวง (Forward Lightning Spear & Double-Helix Beam)
+    // 4. RAILSTRIKE: หอกสายฟ้าพุ่งทะลวง (Mach Air Cone + Sizzling Plasma Flame Corridor)
     // =========================================================================
     else if (curMode === 'railstrike') {
       const T_FIRE = 0.72;
@@ -1893,7 +1903,6 @@ export function createSerpentLightningFx({
         railSeal.scale.setScalar(0.85 + 0.25 * smooth(0, 0.35, u));
         railSeal.userData.set({ open: smooth(0, 0.32, u), spin: [sp, -sp * 1.4, sp * 0.9], alpha: 0.95, pulse: 0.5 + 0.8 * u, broken: 0, fill: 0.22 * u });
 
-        // Crackling lightning javelin forming in mid-air at z = -11.2 .. -5.8, y = 2.7 m!
         const chTick = Math.floor(t / 0.08);
         if (beat.chTick !== chTick) {
           beat.chTick = chTick;
@@ -1903,7 +1912,6 @@ export function createSerpentLightningFx({
             w0: 0.22 * (0.4 + 0.6 * u), w1: 0.09, steps: 14, jag: 0.65, life: 0.14, leadTime: 0.025,
             gain: 1.45, sleeve: true, restrike: false,
           });
-          // Converging feeder arcs from the rune seal rim into the spear tip
           for (let k = 0; k < 2; k++) {
             const a = rng() * TAU;
             spawnBolt(Math.cos(a) * 2.9, 2.7 + Math.sin(a) * 2.9, -9.2, 0, 2.7, -7.2, {
@@ -1930,12 +1938,10 @@ export function createSerpentLightningFx({
           cloudFlashAt.set(0, 2.7, 0);
           cloudFlashPow = 2.4;
 
-          // 1. Primary Supersonic Lightning Lance Spine (-9.5 -> +11.2 m)
           spawnBolt(0, 2.55, -9.5, 0, 2.15, 11.2, {
             w0: 0.44, w1: 0.24, steps: 26, jag: 0.58, life: 0.66, leadTime: 0.042, gain: 1.85, sleeve: true,
           });
 
-          // 2. Double-Helix Coiling Arcs spiraling around the lance!
           for (let h = 0; h < 2; h++) {
             const hSegs = [];
             const N = 28;
@@ -1954,7 +1960,6 @@ export function createSerpentLightningFx({
             bolts.push({ segs: hSegs, knots: [], t: 0, life: 0.58, leadTime: 0.055, gain: 1.45, restrike: true, phase: h });
           }
 
-          // 3. Flanking Ground-Skimming Fork Bolts tearing along the floor!
           for (let s = 0; s < 8; s++) {
             const side = s % 2 === 0 ? 1 : -1;
             const z0 = -8.0 + s * 2.2;
@@ -1968,9 +1973,30 @@ export function createSerpentLightningFx({
           spawnKnot(0, 2.15, 10.8, 4.4, 0.34, 1.6, 1.8);
           burstSparks(0, 2.4, -7.5, 95, 26, 1.15, 0.09, 0.25);
           burstSparks(0, 1.6, 4.5, 85, 22, 1.25, 0.085, 0.35);
-          for (let zc of [-6, -1, 4, 9]) spawnRocks(0, zc, 7, 7.5);
-          for (let c = 0; c < 12; c++) {
-            const zc = -8 + (c / 12) * 18;
+
+          // Forward Supersonic Mach Air Cone + Parted Energy Wake!
+          waves.air([0, 0.6, -8.8], {
+            radius: 14.5, height: 6.4, life: 0.68, sector: 0.40, yaw: 0,
+            core: palCore, edge: palMid, refract: 0,
+          });
+          waves.energy([0, 0.25, -8.5], {
+            radius: 12.6, height: 2.3, life: 0.72, sector: 0.40, yaw: 0, layers: 2, splash: 62,
+            core: palCore, mid: palMid, edge: palEdge, spray: palCore,
+          });
+
+          // Sizzling plasma flames & ionized vapor lingering along the 19 m rail corridor (zero rock chunks!)
+          aftermath.flames([0, 0.05, 0.8], {
+            radius: 1.7, lineLen: 19.2, yaw: 0, duration: 3.2, spreadTime: 0.28,
+            tintMix: 0.75, spots: 12, rate: 48, burst: 26,
+            core: palCore, mid: palMid, edge: palEdge, base: palScorch,
+          });
+          aftermath.plasma([0, 0.04, 0.8], {
+            radius: 1.9, lineLen: 19.2, yaw: 0, duration: 3.3, spreadTime: 0.26, bed: false,
+            arcRate: 18, vapRate: 11, core: palCore, mid: palMid, edge: palEdge,
+          });
+
+          for (let c = 0; c < 10; c++) {
+            const zc = -8 + (c / 10) * 18;
             const side = c % 2 === 0 ? 1 : -1;
             spawnCloud(side * 1.2, 1.1 + rng() * 0.8, zc, side * (2.4 + rng() * 2.2), 0.65, 2.2, {
               r0: 3.4, r1: 7.4, life: 2.2, alpha: 0.34, drag: 1.8, rise: 0.65, stretch: 1.6, mist: 0.28,
@@ -1979,10 +2005,8 @@ export function createSerpentLightningFx({
 
           earthMesh.visible = true;
           earthU.uMode.value = 1;
-          platesMesh.visible = !!platesMesh.userData.ready;
         }
 
-        // Follow-up restrike down the rail corridor
         if (!beat.railRe && dtF >= 0.16) {
           beat.railRe = true;
           spawnBolt(0, 2.55, -9.5, 0, 2.15, 11.2, {
@@ -2000,18 +2024,13 @@ export function createSerpentLightningFx({
         earthU.uProgress.value = clamp(dtF / 0.18, 0, 1);
         earthU.uHeat.value = 1.45 * (1 - smooth(0.5, 2.6, dtF));
         earthU.uFade.value = 1 - smooth(2.4, 3.65, dtF);
-        plateU.uT.value = dtF;
-        plateU.uHeat.value = 1.3 * (1 - smooth(0.5, 2.3, dtF));
-        plateU.uGlow.value = 1 - smooth(0.35, 1.5, dtF);
-        plateU.uSettle.value = smooth(0.6, 1.8, dtF);
-        plateU.uSink.value = smooth(2.4, 3.6, dtF);
 
         light.at.set(0, 2.5, clamp(mix(-8, 9, dtF * 4.5), -8, 9));
-        light.power = 3.0 * (1 - smooth(0.25, 2.4, dtF));
+        light.power = 3.0 * (1 - smooth(0.25, 2.6, dtF));
         light.radius = 28;
         label = dtF < 0.72
-          ? '⚡ ยิงหอกสายฟ้าพุ่งทะลวงความเร็วสูง + เกลียวสายฟ้าคู่ฉีกพื้น!'
-          : 'ลำสายฟ้าแตกสลายเป็นประกายพลาสมา เหลือรอยไหม้ไฟฟ้าตามแนวพื้น';
+          ? '⚡ ยิงหอกสายฟ้า + คลื่นใสโซนิกพุ่งทะลวง จุดไฟพลาสมาเป็นทางยาว!'
+          : 'ไฟพลาสมาและไอประจุลุกซ่าตามแนวร่องพื้นก่อนจางหาย';
       }
     }
 
@@ -2023,6 +2042,11 @@ export function createSerpentLightningFx({
   function setPalette(id) {
     applyPaletteVectors(id);
     light.col.copy(palLight);
+    waves.recolor({ core: palCore, mid: palMid, edge: palEdge, spray: palCore, smoke: palTop });
+    aftermath.recolor({
+      core: palCore, mid: palMid, edge: palEdge, spray: palCore,
+      base: palScorch, fluidCore: palSleeve,
+    });
   }
 
   function setFog({ colour, density } = {}) {
@@ -2031,6 +2055,8 @@ export function createSerpentLightningFx({
       else fogVec.set(colour[0], colour[1], colour[2]);
     }
     if (density !== undefined) fogD.value = density;
+    waves.setFog({ colour: fogVec, density: fogD.value });
+    aftermath.setFog({ colour: fogVec, density: fogD.value });
   }
 
   function warm(renderer) {
@@ -2039,6 +2065,8 @@ export function createSerpentLightningFx({
     cam.lookAt(0, 3, 0);
     renderer.initTexture(lichtTex);
     renderer.initTexture(cloudTex);
+    waves.warm(renderer);
+    aftermath.warm(renderer);
     const vis = [
       lichtScorchMesh.visible, lichtGlowMesh.visible, earthMesh.visible, platesMesh.visible,
       cloudMesh.visible, teslaGroup.visible, railSeal.visible,
