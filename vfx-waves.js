@@ -424,8 +424,169 @@ void main() {
 }`;
 
 // ============================================================================
-// 3. Rolling Toroidal Vortex Smoke Wave Shader (Natural non-lumpy cloud banks)
+// 3. Physics-Driven 3D Toroidal Vortex-Ring Smoke Wave (UE5 Pyro Base-Surge)
+//    Two unified layers obeying real fluid mechanics:
+//      A) 3D Deformed Toroidal Vortex Sheath (poloidal circulation scroll:
+//         fast outward ground jet -> upward leading nose -> backward-curling
+//         crest -> inward wake tuck, with soft Fresnel zero-outline silhouette)
+//      B) 3D Poloidal-Advected Cloud Parcels whose screen-space vorticity is
+//         projected via Right-Hand Rule (tau . toCam) so left, right, front &
+//         back roll in exact 3D physical direction from ANY camera angle!
 // ============================================================================
+function buildVortexTorusGeometry(segU = 64, segV = 20) {
+  const pos = [];
+  const idx = [];
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      pos.push(u, v, 0);
+    }
+  }
+  const stride = segU + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * stride + iu;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+const VORTEX_TORUS_VS = /* glsl */`
+${NOISE}
+attribute vec4 iRing;       // xyz: origin, w: majorRadius R(t)
+attribute vec4 iTube;       // x: tubeRadius a(t), y: integrated poloidal rollPhase, z: yaw, w: sector
+attribute vec4 iMeta;       // x: lifeU 0..1, y: coreHeat, z: alpha, w: seed
+attribute vec3 iFireA;
+attribute vec3 iFireB;
+attribute vec3 iSmokeCol;
+uniform float uT;
+varying vec3 vW, vN, vFireA, vFireB, vSmokeCol;
+varying vec4 vMeta;
+varying float vAzim, vPhi, vRollPhase, vLobe, vTaper, vDist;
+
+void main() {
+  if (iMeta.z <= 0.003 || iTube.x <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  float u = position.x;
+  float v = position.y;
+  float sector = iTube.w;
+  float angDist = abs(u - 0.5) * 2.0;
+  vTaper = sector >= 0.99
+    ? 1.0
+    : pow(max(0.0, 1.0 - clamp(angDist / max(0.05, sector), 0.0, 1.0)), 0.65);
+
+  float ang = iTube.z + (u - 0.5) * 6.2831853 * sector;
+  float phi = v * 6.2831853; // 0=outer nose, PI/2=top crest, PI=inner eye wall, 3PI/2=ground jet
+  float rollPhase = iTube.y;
+  float a = iTube.x;
+  float R = iRing.w;
+
+  // Material coordinate fixed in the rolling fluid: phiMat = phi - rollPhase
+  // As rollPhase advances, every smoke billow travels: ground(3PI/2) -> nose(0) -> crest(PI/2) -> inner eye(PI)!
+  float phiMat = phi - rollPhase;
+  vec2 ringP = vec2(cos(ang) * 2.8 + sin(ang * 2.0) * 0.9, sin(ang) * 2.8 - cos(ang * 2.0) * 0.9) + vec2(iMeta.w * 9.1);
+  vec2 polP  = vec2(cos(phiMat), sin(phiMat)) * 1.45;
+  float nA = noise2(ringP + polP);
+  float nB = noise2(ringP * 2.15 + vec2(nA * 1.8, -nA * 1.6) - polP * 1.9 + 3.1);
+  float lobe = nA * 0.56 + nB * 0.44;
+
+  // Ground-effect asymmetric C-curl profile:
+  //   - Forward Mach boundary-layer wedge shooting along floor (phi ~ 5.15)
+  //   - Steep upward stagnation nose (phi ~ 0)
+  //   - Backward-curling overhanging wave crest tucking into the ring eye (phi ~ 1.85)
+  float dFoot = min(abs(phi - 5.15), abs(phi + 6.2831853 - 5.15));
+  float footWedge = 0.36 * a * exp(-pow(dFoot / 0.75, 2.0));
+  float crestHook = -0.28 * a * exp(-pow((phi - 1.82) / 0.88, 2.0));
+
+  float rTube = a * (1.22 + (lobe - 0.45) * 0.62);
+  float yTube = a * (0.98 + (lobe - 0.45) * 0.56);
+  float yCore = iRing.y + a * 0.86;
+
+  vec3 er = vec3(cos(ang), 0.0, sin(ang));
+  float cp = cos(phi), sp = sin(phi);
+  float rad = max(0.18, R + rTube * cp + footWedge + crestHook);
+  float wy = max(iRing.y + 0.04, yCore + yTube * sp);
+  vec3 wp = vec3(iRing.x + er.x * rad, wy, iRing.z + er.z * rad);
+
+  vN = normalize(er * (cp / max(0.1, rTube)) + vec3(0.0, sp / max(0.1, yTube), 0.0));
+  vW = wp;
+  vAzim = ang;
+  vPhi = phi;
+  vRollPhase = rollPhase;
+  vLobe = lobe;
+  vMeta = iMeta;
+  vFireA = iFireA; vFireB = iFireB; vSmokeCol = iSmokeCol;
+
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const VORTEX_TORUS_FS = /* glsl */`
+${NOISE}
+uniform float uT, uFogD;
+uniform vec3 uFog;
+varying vec3 vW, vN, vFireA, vFireB, vSmokeCol;
+varying vec4 vMeta;
+varying float vAzim, vPhi, vRollPhase, vLobe, vTaper, vDist;
+
+float fbmVortex(vec2 p) {
+  return noise2(p) * 0.54 + noise2(p * 2.12 + 3.7) * 0.30 + noise2(p * 4.35 - 1.9) * 0.16;
+}
+
+void main() {
+  if (vTaper <= 0.004) discard;
+  vec3 N = normalize(vN);
+  vec3 V = normalize(cameraPosition - vW);
+  // Deep grazing fade so the 3D volumetric core blends invisibly inside the overlapping cloud parcels!
+  float ndv = abs(dot(N, V));
+  float rimSoft = pow(max(1e-4, ndv), 1.65);
+
+  // Domain-warped 2-layer poloidal advection (zero concentric azimuthal stripes!)
+  float seed = vMeta.w * 13.7;
+  float phi1 = vPhi - vRollPhase;
+  float phi2 = vPhi - vRollPhase * 1.38;
+  vec2 azP = vec2(cos(vAzim) * 2.9 + sin(vAzim * 2.0) * 1.1, sin(vAzim) * 2.9 - cos(vAzim * 2.0) * 1.1);
+
+  float w1 = fbmVortex(azP * 0.92 + vec2(cos(phi1), sin(phi1)) * 1.55 + vec2(seed, uT * 0.16));
+  vec2 warp = vec2(w1 - 0.5, fbmVortex(azP * 0.92 + vec2(4.3, -2.1) + vec2(cos(phi1), sin(phi1)) * 1.45) - 0.5) * 2.15;
+  float w2 = fbmVortex(azP * 1.65 + warp + vec2(cos(phi2), sin(phi2)) * 2.05 - vec2(seed * 0.6, uT * 0.22));
+  float cloud = w1 * 0.48 + w2 * 0.52;
+
+  float lifeU = vMeta.x;
+  float noseCompress = 0.82 + 0.22 * cos(vPhi - 0.45);
+  float erode = mix(0.18, 0.72, pow(max(1e-4, lifeU), 0.90));
+  float dens = smoothstep(erode, erode + 0.46, cloud * noseCompress);
+  float a = dens * rimSoft * vMeta.z * vTaper * smoothstep(0.6, 2.8, vDist);
+  if (a <= 0.003) discard;
+
+  float skyLit = clamp(0.34 + 0.40 * N.y + 0.28 * w2, 0.0, 1.0);
+  vec3 darkBelly = vSmokeCol * 0.28;
+  vec3 litBillow = mix(vSmokeCol * 1.15, vec3(0.74, 0.85, 0.81), 0.28);
+  vec3 col = mix(darkBelly, litBillow, skyLit);
+
+  // Subsurface core fire scattering on inner ring wall facing the open blast eye!
+  float innerWall = pow(max(1e-4, 0.5 - 0.5 * cos(vPhi - 0.25)), 1.15);
+  float crevice = clamp(1.18 - cloud * 1.10, 0.16, 1.0);
+  float scatter = vMeta.y * (0.20 + 0.92 * innerWall) * (0.40 + 0.65 * crevice);
+  vec3 fireCol = mix(vFireB, vFireA * 1.48, clamp(innerWall * 0.62 + crevice * 0.38, 0.0, 1.0));
+  col += fireCol * scatter;
+
+  float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
+  col = mix(col, uFog, fogAmt * (1.0 - 0.35 * min(scatter, 1.0)));
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.58));
+}`;
+
 const SMOKE_WAVE_VS = /* glsl */`
 attribute vec4 iPos;         // xyz: world pos, w: size (m)
 attribute vec4 iState;       // x: lifeU 0..1, y: coreHeat, z: spin rad, w: alpha
@@ -476,9 +637,9 @@ varying vec4 vSt, vSh;
 varying float vDist;
 void main() {
   vec2 drift = vec2(
-    noise2(vLocal * 1.65 + vec2(uT * 0.32, vSh.x * 3.1)) - 0.5,
-    noise2(vLocal * 1.65 + vec2(-vSh.x * 2.4, uT * 0.28)) - 0.5
-  ) * 0.018;
+    noise2(vLocal * 1.65 + vec2(uT * 0.34, vSh.x * 3.1)) - 0.5,
+    noise2(vLocal * 1.65 + vec2(-vSh.x * 2.4, uT * 0.30)) - 0.5
+  ) * 0.020;
   vec4 tex = texture2D(uCloudMap, vUv + drift);
 
   // Soft feathery dissipation from outer tendrils inward (NEVER lumpy outlined balls!)
@@ -487,23 +648,24 @@ void main() {
   if (a <= 0.003) discard;
 
   vec2 nTex = tex.rg * 2.0 - 1.0;
+  // Rotate normal by vSpinCS so top-lit shading stays locked to world sky even as parcel rolls!
   vec2 nView = vec2(nTex.x * vSpinCS.x + nTex.y * vSpinCS.y, -nTex.x * vSpinCS.y + nTex.y * vSpinCS.x);
-  float zenith = clamp((vW.y - 0.25) / 4.2, 0.0, 1.0);
+  float zenith = clamp((vW.y - 0.25) / 4.5, 0.0, 1.0);
   float skyLit = clamp(0.38 + 0.34 * zenith + 0.30 * nView.y + 0.10 * nView.x, 0.0, 1.0);
 
-  vec3 darkBase = vSmokeCol * (0.42 + 0.78 * skyLit);
-  vec3 airyMist = mix(vSmokeCol, vec3(0.72, 0.84, 0.80), 0.42) * (0.62 + 0.48 * skyLit);
+  vec3 darkBase = vSmokeCol * (0.40 + 0.80 * skyLit);
+  vec3 airyMist = mix(vSmokeCol, vec3(0.74, 0.85, 0.81), 0.40) * (0.60 + 0.48 * skyLit);
   vec3 col = mix(darkBase, airyMist, vSh.w);
 
   // Continuous internal energy/fire scattering through the inner vortex belly
   float thick = tex.b;
-  float scatter = vSt.y * (0.40 + 0.75 * thick) * (1.0 - 0.35 * zenith);
-  vec3 fireTint = mix(vFireB, vFireA * 1.45, clamp(thick * 0.72 + 0.25, 0.0, 1.0));
+  float scatter = vSt.y * (0.42 + 0.78 * thick) * (1.0 - 0.32 * zenith);
+  vec3 fireTint = mix(vFireB, vFireA * 1.48, clamp(thick * 0.72 + 0.25, 0.0, 1.0));
   col += fireTint * scatter;
 
   float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
   col = mix(col, uFog, fogAmt * (1.0 - 0.35 * min(scatter, 1.0)));
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.74));
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.72));
 }`;
 
 // ============================================================================
@@ -680,8 +842,46 @@ export function createVfxWaves({
   crownBrightMesh.visible = false;
   object.add(crownDarkMesh, crownBrightMesh);
 
-  // ---- 3. Rolling Toroidal Smoke & Vapor Wave Banks (depth-sorted)
-  const MAX_SMOKE = 72;
+  // ---- 3A. 3D Volumetric Toroidal Vortex-Ring Sheaths (inner pyro coil + outer billow sheath)
+  const MAX_RINGS = 12;
+  const vtBase = buildVortexTorusGeometry(64, 20);
+  const vtGeo = new THREE.InstancedBufferGeometry();
+  vtGeo.index = vtBase.index;
+  vtGeo.setAttribute('position', vtBase.attributes.position);
+
+  const vtRingArr  = new Float32Array(MAX_RINGS * 4);
+  const vtTubeArr  = new Float32Array(MAX_RINGS * 4);
+  const vtMetaArr  = new Float32Array(MAX_RINGS * 4);
+  const vtFireAArr = new Float32Array(MAX_RINGS * 3);
+  const vtFireBArr = new Float32Array(MAX_RINGS * 3);
+  const vtSmokeArr = new Float32Array(MAX_RINGS * 3);
+  vtGeo.setAttribute('iRing',     new THREE.InstancedBufferAttribute(vtRingArr, 4).setUsage(THREE.DynamicDrawUsage));
+  vtGeo.setAttribute('iTube',     new THREE.InstancedBufferAttribute(vtTubeArr, 4).setUsage(THREE.DynamicDrawUsage));
+  vtGeo.setAttribute('iMeta',     new THREE.InstancedBufferAttribute(vtMetaArr, 4).setUsage(THREE.DynamicDrawUsage));
+  vtGeo.setAttribute('iFireA',    new THREE.InstancedBufferAttribute(vtFireAArr, 3).setUsage(THREE.DynamicDrawUsage));
+  vtGeo.setAttribute('iFireB',    new THREE.InstancedBufferAttribute(vtFireBArr, 3).setUsage(THREE.DynamicDrawUsage));
+  vtGeo.setAttribute('iSmokeCol', new THREE.InstancedBufferAttribute(vtSmokeArr, 3).setUsage(THREE.DynamicDrawUsage));
+  vtGeo.instanceCount = 0;
+
+  const vortexTorusMesh = new THREE.Mesh(
+    vtGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uT: uTime, uFog: { value: fogVec }, uFogD: fogD },
+      vertexShader: VORTEX_TORUS_VS,
+      fragmentShader: VORTEX_TORUS_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    }),
+  );
+  vortexTorusMesh.frustumCulled = false;
+  vortexTorusMesh.renderOrder = 4;
+  vortexTorusMesh.visible = false;
+  object.add(vortexTorusMesh);
+
+  // ---- 3B. Poloidal-Advected Soft Cloud Parcels & Wake Wisps (depth-sorted)
+  const MAX_SMOKE = 210;
   const cloudTex = getWaveCloudSheet();
   const smQuad = new THREE.PlaneGeometry(1, 1);
   const smGeo = new THREE.InstancedBufferGeometry();
@@ -761,10 +961,13 @@ export function createVfxWaves({
   // ---- Active Simulation Pools
   const airWaves = [];
   const crowns = [];
+  const vortexRings = [];
   const smokeBanks = [];
   const drops = [];
   const screen = { center: new THREE.Vector3(0, 2, 0), refractR: 0, refractW: 0.09, refractAmp: 0 };
   const curlTmp = [0, 0, 0];
+  const DRAG_BETA = 16.0;
+  const INV_LOG_DRAG = 1 / Math.log(1 + DRAG_BETA);
 
   function extractOrigin(origin) {
     if (!origin) return [0, 0, 0];
@@ -812,49 +1015,106 @@ export function createVfxWaves({
     }
   }
 
-  // 2) Trigger Rolling Toroidal Smoke & Vapor Vortex Wave
+  // 2) Trigger Physics-Driven 3D Toroidal Vortex-Ring Rolling Smoke Wave
   function smoke(origin, opts = {}) {
     const [ox, oy, oz] = extractOrigin(origin);
-    const count = opts.count ?? 18;
+    const count = Math.min(98, Math.round((opts.count ?? 24) * 2.85));
     const radius = opts.radius ?? 10.5;
-    const lifeBase = opts.life ?? 2.35;
+    const lifeBase = opts.life ?? 2.45;
     const fireA = toRgb3(opts.core ?? '#ffd862');
     const fireB = toRgb3(opts.edge ?? '#18d878');
     const smokeCol = toRgb3(opts.smoke ?? [0.16, 0.24, 0.21]);
-    const heat = opts.heat ?? 0.95;
-    const alpha = opts.alpha ?? 0.34;
+    const heat = opts.heat ?? 1.05;
+    const alpha = opts.alpha ?? 0.36;
     const sector = opts.sector ?? 1.0; // <1 for directional cone/corridor!
     const yaw = opts.yaw ?? 0;
+    const gy0 = heightAt(ox, oz);
+    const baseY = Math.max(gy0, oy * 0.35);
+
+    const r0 = opts.r0 ?? Math.max(1.15, radius * 0.14);
+    // Open-eye blast vortex ring: tube swells via Morton-Taylor-Turner entrainment while keeping the center hole open!
+    const a0 = Math.max(0.60, (opts.size ?? 3.4) * 0.185);
+    const entrain = 0.132;
+    const rollMul = opts.roll ?? 1.0;
+    const circulation = rollMul * 9.5; // residual rotational inertia Gamma0 as forward speed slows
+
+    if (opts.sheath !== false) {
+      // Subtle volumetric inner scatterer binding the overlapping cloud parcels from within
+      const pushRing = (aScale, rScale, rollScale, heatScale, alphaScale, phase0) => {
+        if (vortexRings.length >= MAX_RINGS) vortexRings.shift();
+        vortexRings.push({
+          ox, oy: baseY, oz,
+          r0: r0 * rScale,
+          r1: radius * 0.96 * rScale,
+          prevR: r0 * rScale,
+          a0: a0 * aScale,
+          entrain: entrain * aScale,
+          rollScale: rollMul * rollScale,
+          circulation: circulation * rollScale,
+          rollPhase: phase0,
+          life: lifeBase * 1.02,
+          t: 0,
+          heat: heat * heatScale,
+          alpha: Math.min(0.48, alpha * alphaScale),
+          yaw,
+          sector,
+          seed: rng(),
+          fireA, fireB, smokeCol,
+        });
+      };
+      pushRing(0.64, 0.97, 1.32, 1.25, 0.68, 0.45);
+      pushRing(1.02, 1.00, 1.00, 0.85, 0.78, 0.0);
+    }
 
     for (let i = 0; i < count; i++) {
       if (smokeBanks.length >= MAX_SMOKE) smokeBanks.shift();
-      const uFrac = (i + (rng() - 0.5) * 0.55) / count;
+      const uFrac = (i + (rng() - 0.5) * 0.72) / count;
       const a = sector >= 0.99
         ? uFrac * TAU
         : (yaw + (uFrac - 0.5) * TAU * sector);
       const ca = Math.cos(a), sa = Math.sin(a);
-      const layer = i % 3; // multi-scale overlapping cloud banks so NEVER uniform balls!
-      const startR = (opts.r0 ?? 0.85) + rng() * 0.85;
-      const targetR = radius * (0.72 + 0.36 * rng()) * (layer === 0 ? 1.05 : layer === 1 ? 0.88 : 0.72);
+
+      // 3 physical parcel roles tightly coupled to the open-eye vortex ring:
+      //   0: Poloidal streamtube rollers (76%) — orbit (R(t), yCore(t)), curling backward over crest!
+      //   1: Fast ground-skimming Mach boundary-layer wedge (16%) — shoots low ahead of leading foot
+      //   2: Inner-rim wake wisps (8%) — peel off behind inner wall without plugging the open blast eye!
+      const pRoll = rng();
+      const role = pRoll < 0.76 ? 0 : pRoll < 0.92 ? 1 : 2;
+      const phi0 = (i / count) * TAU * 5.0 + rng() * TAU;
+      const rhoFrac = role === 0 ? (0.48 + 0.60 * rng()) : (0.32 + 0.42 * rng());
+      const rSpanScale = role === 1 ? (1.02 + 0.09 * rng()) : role === 2 ? (0.78 + 0.12 * rng()) : (0.91 + 0.15 * rng());
+      const rStart = r0 * (0.88 + 0.24 * rng());
+
       smokeBanks.push({
-        ox, oy: Math.max(0.28, oy), oz,
+        ox, oy: baseY, oz,
         ca, sa,
-        r0: startR,
-        r1: targetR,
-        x: ox + ca * startR,
-        y: Math.max(0.35, oy + 0.25 + layer * 0.28),
-        z: oz + sa * startR,
-        size0: (opts.size ?? 3.4) * (0.82 + 0.42 * rng()),
-        size1: (opts.size ?? 3.4) * (1.95 + 0.75 * rng()),
-        life: lifeBase * (0.82 + 0.36 * rng()),
+        r0: rStart,
+        r1: radius * rSpanScale,
+        prevR: rStart,
+        a0: a0 * (0.88 + 0.24 * rng()),
+        entrain,
+        rollScale: rollMul * (0.88 + 0.24 * rng()),
+        circulation: circulation * (0.88 + 0.24 * rng()),
+        phi: phi0,
+        rhoFrac,
+        role,
+        buoyY: 0,
+        vxW: ca * 6.0,
+        vyW: 0.5,
+        vzW: sa * 6.0,
+        x: ox + ca * rStart,
+        y: baseY + 0.42,
+        z: oz + sa * rStart,
+        // Wide multi-scale overlap (4-5x around circumference) so clouds blend into one soft non-lumpy ring!
+        tubeSizeMul: (role === 1 ? 2.45 : role === 2 ? 2.85 : 2.68) * (0.80 + 0.42 * rng()),
+        life: lifeBase * (role === 2 ? 1.08 : 0.88 + 0.24 * rng()),
         t: 0,
-        heat: heat * (layer === 2 ? 1.15 : 0.85),
-        alpha: alpha * (0.85 + 0.3 * rng()),
-        rollSpeed: (opts.roll ?? 2.6) * (0.8 + 0.45 * rng()),
+        heat: heat * (role === 2 ? 1.08 : role === 0 ? 0.98 : 0.64),
+        alpha: alpha * (role === 1 ? 0.68 : 0.78) * (0.84 + 0.32 * rng()),
         spin: rng() * TAU,
         tile: Math.floor(rng() * 4),
-        stretch: 1.42 + rng() * 0.38,
-        mist: opts.mist ?? (layer === 0 ? 0.38 : 0.14),
+        stretch: role === 1 ? (1.68 + rng() * 0.30) : (1.30 + rng() * 0.32),
+        mist: opts.mist ?? (role === 1 ? 0.34 : 0.14),
         seed: rng() * 10,
         fireA, fireB, smokeCol,
         d2: 0,
@@ -956,7 +1216,6 @@ export function createVfxWaves({
       if (w.t >= w.life) { airWaves.splice(i, 1); continue; }
       if (w.t < 0) continue;
       const u = clamp(w.t / w.life, 0, 1);
-      // Fast explosive Unreal expansion curve: pow(u, 0.50)
       const expand = Math.pow(Math.max(1e-4, u), 0.50);
       const curR = mix(w.r0, w.r1, expand);
       const curH = mix(w.h0, w.h1, Math.pow(Math.max(1e-4, u), 0.56));
@@ -1022,7 +1281,52 @@ export function createVfxWaves({
       crownGeo.attributes.iEdge.needsUpdate = true;
     }
 
-    // 3. Update Rolling Toroidal Vortex Smoke Wave (depth-sorted!)
+    // 3A. Update 3D Volumetric Toroidal Vortex-Ring Sheaths (Helmholtz-Saffman + Entrainment + Drag!)
+    for (let i = vortexRings.length - 1; i >= 0; i--) {
+      const vr = vortexRings[i];
+      vr.t += dt;
+      if (vr.t >= vr.life) { vortexRings.splice(i, 1); continue; }
+      const u = clamp(vr.t / vr.life, 0, 1);
+      // Logarithmic blast-drag deceleration: violent supersonic launch, smooth quadratic drag slowdown
+      const dragProg = Math.log(1 + DRAG_BETA * u) * INV_LOG_DRAG;
+      const R = mix(vr.r0, vr.r1, dragProg);
+      const dR = Math.max(0, R - (vr.prevR ?? R));
+      vr.prevR = R;
+      // Morton-Taylor-Turner turbulent air entrainment swells tube cross-section a(t) while keeping center eye open!
+      const aTube = vr.a0 + vr.entrain * (R - vr.r0);
+      // Helmholtz-Saffman + ground no-slip circulation roll: rim whips ~2.45x faster than forward front + conserved Gamma/a^2!
+      const dPhi = (2.45 * (dR / Math.max(0.26, aTube)) + (vr.circulation / Math.max(0.24, aTube * aTube)) * Math.exp(-0.62 * u) * dt) * vr.rollScale;
+      vr.rollPhase += dPhi;
+      vr._R = R;
+      vr._a = aTube;
+      vr._u = u;
+    }
+    for (let i = 0; i < vortexRings.length; i++) {
+      const vr = vortexRings[i];
+      const u = vr._u ?? 0;
+      const alpha = vr.alpha * smooth(0, 0.05, u) * Math.pow(Math.max(0, 1 - smooth(0.34, 1.0, u)), 1.15);
+      const heat = vr.heat * Math.pow(Math.max(0, 1 - u * 1.12), 1.35);
+      const buoyLift = u * u * 0.48;
+      const o4 = i * 4, o3 = i * 3;
+      vtRingArr[o4]  = vr.ox; vtRingArr[o4 + 1] = vr.oy + buoyLift; vtRingArr[o4 + 2] = vr.oz; vtRingArr[o4 + 3] = vr._R ?? vr.r0;
+      vtTubeArr[o4]  = vr._a ?? vr.a0; vtTubeArr[o4 + 1] = vr.rollPhase; vtTubeArr[o4 + 2] = vr.yaw; vtTubeArr[o4 + 3] = vr.sector;
+      vtMetaArr[o4]  = u; vtMetaArr[o4 + 1] = heat; vtMetaArr[o4 + 2] = alpha; vtMetaArr[o4 + 3] = vr.seed;
+      vtFireAArr[o3] = vr.fireA[0]; vtFireAArr[o3 + 1] = vr.fireA[1]; vtFireAArr[o3 + 2] = vr.fireA[2];
+      vtFireBArr[o3] = vr.fireB[0]; vtFireBArr[o3 + 1] = vr.fireB[1]; vtFireBArr[o3 + 2] = vr.fireB[2];
+      vtSmokeArr[o3] = vr.smokeCol[0]; vtSmokeArr[o3 + 1] = vr.smokeCol[1]; vtSmokeArr[o3 + 2] = vr.smokeCol[2];
+    }
+    vtGeo.instanceCount = vortexRings.length;
+    vortexTorusMesh.visible = vortexRings.length > 0;
+    if (vortexRings.length > 0) {
+      vtGeo.attributes.iRing.needsUpdate = true;
+      vtGeo.attributes.iTube.needsUpdate = true;
+      vtGeo.attributes.iMeta.needsUpdate = true;
+      vtGeo.attributes.iFireA.needsUpdate = true;
+      vtGeo.attributes.iFireB.needsUpdate = true;
+      vtGeo.attributes.iSmokeCol.needsUpdate = true;
+    }
+
+    // 3B. Update Poloidal-Advected Cloud Parcels (exact 3D projected vorticity + velocity-aligned streamtube!)
     const cx = camera ? camera.position.x : 0;
     const cy = camera ? camera.position.y : 7;
     const cz = camera ? camera.position.z : 22;
@@ -1032,42 +1336,99 @@ export function createVfxWaves({
       const s = smokeBanks[i];
       s.t += dt;
       if (s.t >= s.life) { smokeBanks.splice(i, 1); continue; }
-      const u = s.t / s.life;
-      // Radial wave-front expansion + toroidal vortex roll (rises on inside, curls over & outward!)
-      const radEase = 1 - Math.pow(1 - u, 2.25);
-      const curR = mix(s.r0, s.r1, radEase);
-      const vortexPhase = u * 3.6 + s.seed * 0.4;
-      const rollR = 0.35 + 0.55 * u;
-      const curlSwirl = Math.sin(uTime.value * 1.2 + s.seed) * 0.45 * u;
-      const rx = s.ca * (curR + Math.cos(vortexPhase) * rollR * 0.45) - s.sa * curlSwirl;
-      const rz = s.sa * (curR + Math.cos(vortexPhase) * rollR * 0.45) + s.ca * curlSwirl;
+      const u = clamp(s.t / s.life, 0, 1);
+      const dragProg = Math.log(1 + DRAG_BETA * u) * INV_LOG_DRAG;
+      const curR = mix(s.r0, s.r1, dragProg);
+      const dR = Math.max(0, curR - (s.prevR ?? curR));
+      s.prevR = curR;
+      const aTube = s.a0 + s.entrain * (curR - s.r0);
+      s._aTube = aTube;
+
+      const dPhi = (2.45 * (dR / Math.max(0.26, aTube)) + (s.circulation / Math.max(0.24, aTube * aTube)) * Math.exp(-0.62 * u) * dt) * s.rollScale;
+      s.phi += dPhi;
+      const omegaEff = dt > 1e-5 ? dPhi / dt : 0;
+      const dRdt = dt > 1e-5 ? dR / dt : 0;
+
+      const prevX = s.x, prevY = s.y, prevZ = s.z;
+      let radNow, yOff;
+      if (s.role === 0) {
+        // True 3D Poloidal Vortex-Ring Orbit:
+        //   ground jet (sin<0) shoots faster than dRdt -> outer nose (cos>0) surges steeply up ->
+        //   top crest (sin>0) curls BACKWARD (vr = dRdt - rhoR*omega < 0!) -> inner eye wall tucks down!
+        const rhoR = aTube * 1.15 * s.rhoFrac;
+        const rhoY = aTube * 0.96 * s.rhoFrac;
+        const crestHook = -0.24 * aTube * Math.max(0, Math.sin(s.phi - 0.3));
+        radNow = Math.max(0.35, curR + Math.cos(s.phi) * rhoR + crestHook);
+        yOff = aTube * 0.86 + Math.sin(s.phi) * rhoY + u * u * 0.48;
+      } else if (s.role === 1) {
+        // Ground-skimming Mach boundary-layer dust wedge shooting ahead of leading foot
+        radNow = curR + aTube * (1.02 + 0.25 * Math.cos(s.phi * 0.5));
+        yOff = 0.24 + 0.18 * Math.abs(Math.sin(s.phi * 0.5));
+      } else {
+        // Inner-rim wake wisps peeling off behind inner wall (keeping central blast eye clear!)
+        const heatNow = s.heat * Math.max(0, 1 - u);
+        s.buoyY += (0.85 + 1.10 * heatNow) * dt;
+        radNow = Math.max(curR * 0.62, curR - aTube * 1.32);
+        yOff = 0.48 + s.buoyY;
+      }
+
+      const latWobble = Math.sin(uTime.value * 1.15 + s.seed) * 0.24 * u;
+      const rx = s.ca * radNow - s.sa * latWobble;
+      const rz = s.sa * radNow + s.ca * latWobble;
       const gy = heightAt(s.ox + rx, s.oz + rz);
       s.x = s.ox + rx;
       s.z = s.oz + rz;
-      s.y = Math.max(gy + 0.36, s.oy + 0.45 + Math.max(0, Math.sin(vortexPhase)) * rollR + u * 1.15);
-      s.spin += s.rollSpeed * (1 - 0.55 * u) * dt;
+      s.y = Math.max(gy + 0.22, s.oy + yOff);
+
+      if (dt > 1e-4) {
+        s.vxW = mix(s.vxW, (s.x - prevX) / dt, 0.45);
+        s.vyW = mix(s.vyW, (s.y - prevY) / dt, 0.45);
+        s.vzW = mix(s.vzW, (s.z - prevZ) / dt, 0.45);
+      } else {
+        s.vxW = s.ca * Math.max(1.0, dRdt);
+      }
+
+      // Project 3D azimuthal vorticity onto screen space via camera view right vector:
+      // Right side of blast (rxScreen > 0) rolls counter-clockwise (dsp < 0 in UV rot);
+      // Left side of blast (rxScreen < 0) rolls clockwise (dsp > 0);
+      // Front/back facing camera (rxScreen ~ 0) has zero fake pinwheel spin!
+      const rxScreen = vm ? (vm[0] * s.ca + vm[8] * s.sa) : s.ca;
+      const roleSpinScale = s.role === 0 ? 0.88 : s.role === 1 ? 0.55 : 0.32;
+      s.spin -= dPhi * rxScreen * roleSpinScale;
+
       s.d2 = (s.x - cx) ** 2 + (s.y - cy) ** 2 + (s.z - cz) ** 2;
+      void omegaEff;
     }
     if (smokeBanks.length > 1) smokeBanks.sort((a, b) => b.d2 - a.d2);
 
     for (let i = 0; i < smokeBanks.length; i++) {
       const s = smokeBanks[i];
       const u = s.t / s.life;
-      const sz = mix(s.size0, s.size1, 1 - Math.pow(1 - u, 1.8));
-      const a = s.alpha * smooth(0, 0.08, u) * Math.pow(Math.max(0, 1 - smooth(0.38, 1.0, u)), 1.15);
-      const heat = s.heat * Math.pow(Math.max(0, 1 - u * 1.25), 1.45);
+      // Parcel width scales with entrained vortex tube a(t) so neighbors overlap seamlessly while keeping the central eye open!
+      const aNow = s._aTube ?? s.a0;
+      const sz = aNow * s.tubeSizeMul * (0.94 + 0.28 * u);
+      const a = s.alpha * smooth(0, 0.06, u) * Math.pow(Math.max(0, 1 - smooth(0.38, 1.0, u)), 1.15);
+      // Inner eye wall (cos(phi) < 0) glows warmly from blast core; top crest (sin(phi) > 0) cools into shaded smoky billow!
+      const innerFace = 0.5 - 0.5 * Math.cos(s.phi - 0.35);
+      const crestFace = 0.5 + 0.5 * Math.sin(s.phi);
+      const heat = s.heat * (0.38 + 0.92 * innerFace) * Math.pow(Math.max(0, 1 - u * 1.15), 1.35);
+      const mistNow = clamp(s.mist + 0.18 * crestFace, 0, 0.62);
 
       let tilt = 0;
       if (vm) {
-        const vxV = vm[0] * s.ca + vm[8] * s.sa;
-        const vyV = vm[1] * s.ca + vm[9] * s.sa;
-        if (vxV * vxV + vyV * vyV > 0.02) tilt = Math.atan2(vyV, vxV) * 0.35;
+        // Align wispy parcel stretch tangentially along its instantaneous 3D poloidal streamtube velocity!
+        const vxV = vm[0] * s.vxW + vm[4] * s.vyW + vm[8] * s.vzW;
+        const vyV = vm[1] * s.vxW + vm[5] * s.vyW + vm[9] * s.vzW;
+        const v2 = vxV * vxV + vyV * vyV;
+        if (v2 > 0.08) {
+          tilt = Math.atan2(vyV, vxV) * 0.55;
+        }
       }
 
       const o4 = i * 4, o3 = i * 3;
       smPosArr[o4]   = s.x; smPosArr[o4 + 1] = s.y; smPosArr[o4 + 2] = s.z; smPosArr[o4 + 3] = sz;
       smStArr[o4]    = u; smStArr[o4 + 1] = heat; smStArr[o4 + 2] = s.spin; smStArr[o4 + 3] = a;
-      smShArr[o4]    = s.tile; smShArr[o4 + 1] = s.stretch; smShArr[o4 + 2] = tilt; smShArr[o4 + 3] = s.mist;
+      smShArr[o4]    = s.tile; smShArr[o4 + 1] = s.stretch; smShArr[o4 + 2] = tilt; smShArr[o4 + 3] = mistNow;
       smFireAArr[o3] = s.fireA[0]; smFireAArr[o3 + 1] = s.fireA[1]; smFireAArr[o3 + 2] = s.fireA[2];
       smFireBArr[o3] = s.fireB[0]; smFireBArr[o3 + 1] = s.fireB[1]; smFireBArr[o3 + 2] = s.fireB[2];
       smColArr[o3]   = s.smokeCol[0]; smColArr[o3 + 1] = s.smokeCol[1]; smColArr[o3 + 2] = s.smokeCol[2];
@@ -1131,15 +1492,18 @@ export function createVfxWaves({
   function clear() {
     airWaves.length = 0;
     crowns.length = 0;
+    vortexRings.length = 0;
     smokeBanks.length = 0;
     drops.length = 0;
     airGeo.instanceCount = 0;
     crownGeo.instanceCount = 0;
+    vtGeo.instanceCount = 0;
     smGeo.instanceCount = 0;
     drGeo.instanceCount = 0;
     airMesh.visible = false;
     crownDarkMesh.visible = false;
     crownBrightMesh.visible = false;
+    vortexTorusMesh.visible = false;
     smokeMesh.visible = false;
     splashMesh.visible = false;
     screen.refractAmp = 0;
@@ -1159,10 +1523,10 @@ export function createVfxWaves({
     const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
     cam.position.set(0, 6, 20);
     cam.lookAt(0, 2, 0);
-    const vis = [airMesh.visible, crownDarkMesh.visible, crownBrightMesh.visible, smokeMesh.visible, splashMesh.visible];
-    airMesh.visible = crownDarkMesh.visible = crownBrightMesh.visible = smokeMesh.visible = splashMesh.visible = true;
+    const vis = [airMesh.visible, crownDarkMesh.visible, crownBrightMesh.visible, vortexTorusMesh.visible, smokeMesh.visible, splashMesh.visible];
+    airMesh.visible = crownDarkMesh.visible = crownBrightMesh.visible = vortexTorusMesh.visible = smokeMesh.visible = splashMesh.visible = true;
     renderer.compile(object, cam);
-    [airMesh.visible, crownDarkMesh.visible, crownBrightMesh.visible, smokeMesh.visible, splashMesh.visible] = vis;
+    [airMesh.visible, crownDarkMesh.visible, crownBrightMesh.visible, vortexTorusMesh.visible, smokeMesh.visible, splashMesh.visible] = vis;
   }
 
   function recolor(pal = {}) {
@@ -1180,6 +1544,11 @@ export function createVfxWaves({
       if (cCore) crowns[i].core = cCore;
       if (cMid)  crowns[i].mid = cMid;
       if (cEdge) crowns[i].edge = cEdge;
+    }
+    for (let i = 0; i < vortexRings.length; i++) {
+      if (cMid)  vortexRings[i].fireA = cMid;
+      if (cEdge) vortexRings[i].fireB = cEdge;
+      if (cSmoke) vortexRings[i].smokeCol = cSmoke;
     }
     for (let i = 0; i < smokeBanks.length; i++) {
       if (cMid)  smokeBanks[i].fireA = cMid;
