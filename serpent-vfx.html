@@ -6,14 +6,17 @@
 <meta name="theme-color" content="#0e1716">
 <title>บอสงูใบไม้ — ทดลอง VFX</title>
 <!--
-  serpent-vfx.html  —  standalone VFX showcase for the leaf serpent (3 Dec 2026; the user: "ช่วย ทำ vfx ของบอสงูแยก
-  ออกมาต่างหาก ให้ได้ไหม", choosing a trial page to play each effect on its own and orbit/zoom round it, with its
-  rebirth effects, its charge and beam, and its ambient effects: nostril breath, spirit fire, eye fire).
-  Imports the real game VFX modules directly (rebirth-fx.js, boss-core.js, leaf-serpent-breath-fx.js,
-  serpent-breath.js, serpent-spirit-fire.js, serpent-face.js) so what is seen here is what runs in the game.
-  One job: inspect the leaf serpent's VFX. Nothing here goes into the game.
-    ?fx=strike|bolt|glow|mist|land|core|charge|beam|breath|spirit|eyefire   open on one effect
-    ?bg=dark|cave                                                           dark stage (default) or green-hall cave haze
+  serpent-vfx.html  —  standalone VFX showcase for the leaf serpent / leaf giant (3 Dec 2026):
+    1) 👑 สกิลใหม่ (serpent-grand-fx.js): four new grand emerald-and-gold anime VFX built from the project's shared kits
+       (rune-circle.js, broken-earth.js, thicket-fx.js's canonical vines, serpent-spirit-fire.js, rebirth-fx.js) + custom
+       HDR shaders, rendered through Half-Float MSAA + UnrealBloomPass + filmic highlight shoulder + dynamic floor bounce light.
+    2) ⚡ เปลี่ยนร่าง (rebirth-fx.js + boss-core.js)
+    3) 💚 พ่นพลัง (leaf-serpent-breath-fx.js)
+    4) 🔥 รอบตัวงู (serpent-breath.js, serpent-spirit-fire.js, serpent-face.js)
+  One job: inspect and try the leaf serpent's VFX. Nothing here goes into the game until chosen.
+    ?fx=judgment|tempest|cataclysm|impact|strike|bolt|glow|mist|land|core|charge|beam|breath|spirit|eyefire
+    ?bg=dark|cave      dark studio (default) or green-hall cave haze
+    ?bloom=0           turn off Unreal HDR bloom
 -->
 <style>
   * { box-sizing: border-box; }
@@ -28,18 +31,18 @@
 
   #ui { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; align-items: center; gap: 6px;
-    padding: 0 calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));
+    padding: 0 calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left));
     pointer-events: none; z-index: 2; }
   .bar { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; pointer-events: auto; max-width: 100%; }
-  .bar button { border: 1px solid #9bd4be66; border-radius: 999px; padding: 7px 12px;
+  .bar button { border: 1px solid #9bd4be66; border-radius: 999px; padding: 6.5px 11.5px;
     background: #101c1ad9; color: #ebf9f3; font: 600 12.5px system-ui, sans-serif;
     touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer;
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background 0.14s, border-color 0.14s; }
-  .bar button.on { background: #266b56; border-color: #a8ffdccc; color: #fff; }
+  .bar button.on { background: #236e56; border-color: #a8ffdccc; color: #fff; }
   .bar button.tab.on { background: #8c6428; border-color: #ffe29ecc; color: #fff; }
   .bar button.go { background: #1e6e58; border-color: #9ff5d4cc; }
   .bar button.paused { background: #8f4728; border-color: #ffc8a8cc; }
-  #ctrl button { padding: 6px 9px; font-size: 12px; }
+  #ctrl button { padding: 5.5px 8.5px; font-size: 11.5px; }
 
   @media (max-height: 520px) {
     #head { top: calc(6px + env(safe-area-inset-top)); }
@@ -48,7 +51,7 @@
     #phase { margin-top: 2px; font-size: 12px; min-height: 14px; }
     #ui { gap: 4px; bottom: calc(6px + env(safe-area-inset-bottom)); }
     .bar { gap: 4px; }
-    .bar button, #ctrl button { padding: 5px 9px; font-size: 11px; }
+    .bar button, #ctrl button { padding: 4.5px 8.5px; font-size: 11px; }
   }
 </style>
 <script type="importmap">
@@ -56,6 +59,12 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+  "./broken-earth.js": "./broken-earth.js?v=1",
+  "./rune-circle.js": "./rune-circle.js?v=1",
+  "./plant-boss.js": "./plant-boss.js?v=3",
+  "./plant-boss-talk.js": "./plant-boss-talk.js?v=2",
+  "./plant-boss-moves.js": "./plant-boss-moves.js?v=2u261203",
+  "./thicket-fx.js": "./thicket-fx.js?v=1",
   "./leaf-swarm.js": "./leaf-swarm.js?v=7",
   "./leaf-swarm-forms.js": "./leaf-swarm-forms.js?v=4",
   "./leaf-swarm-kit.js": "./leaf-swarm-kit.js?v=1",
@@ -70,7 +79,8 @@
   "./serpent-breath.js": "./serpent-breath.js?v=1",
   "./leaf-serpent-breath-fx.js": "./leaf-serpent-breath-fx.js?v=2",
   "./boss-core.js": "./boss-core.js?v=1",
-  "./rebirth-fx.js": "./rebirth-fx.js?v=1"
+  "./rebirth-fx.js": "./rebirth-fx.js?v=1",
+  "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=1"
 } }
 </script>
 </head>
@@ -90,6 +100,7 @@
     <button data-speed="0.5" type="button">×½</button>
     <button data-speed="0.25" type="button">×¼</button>
     <button id="pauseBtn" type="button">⏸ หยุด</button>
+    <button id="bloomBtn" class="on" type="button">✨ บลูม</button>
     <button id="bgBtn" type="button">🌙 มืด</button>
   </div>
 </div>
@@ -97,6 +108,10 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { uniforms as natureUniforms } from './stylized-nature.js';
 import { createRebirthFx, REBIRTH_FX } from './rebirth-fx.js';
 import { createBossCore } from './boss-core.js';
@@ -105,84 +120,176 @@ import { createSerpentBreath, BREATH } from './serpent-breath.js';
 import { createSpiritFire } from './serpent-spirit-fire.js';
 import { createSerpentFace } from './serpent-face.js';
 import { HEAD_SIZE } from './serpent-head.js';
+import { createSerpentGrandFx, GRAND_MOVES } from './serpent-grand-fx.js';
 
 const Q = new URLSearchParams(location.search);
 const phone = matchMedia('(pointer: coarse)').matches;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const hexVec = (h) => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
 // ---- renderer, scene, camera, orbit controls
+const dpr = Math.min(devicePixelRatio, phone ? 1.75 : 2);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.75 : 2));
+renderer.setPixelRatio(dpr);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.15, 320);
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.15, 340);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.492;
 controls.minDistance = 2.6;
-controls.maxDistance = 62;
+controls.maxDistance = 68;
 
-// ---- stage backdrop: dark studio (best contrast for additive & mist) or green-hall cave haze
+// ---- Unreal-Engine-grade Half-Float HDR Bloom + Filmic Highlight Shoulder
+const rt = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(innerWidth * dpr)),
+  Math.max(1, Math.floor(innerHeight * dpr)),
+  { type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: phone ? 2 : 4 },
+);
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(dpr);
+composer.setSize(innerWidth, innerHeight);
+
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.68, 0.78);
+const finalPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uFlash: { value: 0 },
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float uFlash;
+    varying vec2 vUv;
+    // preserves 0..0.80 exact (dark & cave backdrops never shift), rolls HDR > 0.80 smoothly to creamy white-gold
+    vec3 shoulder(vec3 c) {
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak > 0.80) {
+        float over = peak - 0.80;
+        float mapped = 0.80 + 0.20 * (1.0 - exp(-over * 2.1));
+        c *= mapped / peak;
+        // subtle natural highlight desaturation on blazing HDR cores, as in Unreal Engine
+        float luma = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(c, vec3(luma), clamp((peak - 1.05) * 0.36, 0.0, 0.55));
+      }
+      return c;
+    }
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      vec3 col = shoulder(max(tex.rgb, vec3(0.0)));
+      // subtle radial warm-gold impact flash on heavy slams
+      vec2 d = vUv - 0.5;
+      float vigFlash = uFlash * exp(-dot(d, d) * 2.2) * 0.16;
+      col = mix(col, vec3(1.0, 0.96, 0.82), clamp(vigFlash, 0.0, 0.25));
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(finalPass);
+
+// ---- stage backdrop: sky shader dome (identical in direct & HDR composer pipelines) + dynamic lit stage floor
 const BACKDROPS = {
   dark: {
     label: '🌙 มืด',
-    sky: ['#09100f', '#13201e', '#0a1211'],
-    fog: [0.075, 0.125, 0.118],
-    fogD: 0.0075,
-    floor: [0.09, 0.14, 0.13],
-    ring: [0.22, 0.36, 0.32],
+    sky: ['#080f0e', '#111e1c', '#091110'],
+    fog: [0.070, 0.118, 0.112],
+    fogD: 0.0072,
+    floor: [0.082, 0.132, 0.122],
+    ring: [0.20, 0.34, 0.30],
     theme: '#0e1716',
   },
   cave: {
     label: '🌿 ถ้ำ',
-    sky: ['#293f39', '#496e64', '#2f4942'],
-    fog: [0.34, 0.50, 0.46],
-    fogD: 0.013,
-    floor: [0.23, 0.34, 0.28],
-    ring: [0.40, 0.58, 0.49],
-    theme: '#293f39',
+    sky: ['#263b35', '#466a60', '#2c453e'],
+    fog: [0.33, 0.49, 0.45],
+    fogD: 0.0125,
+    floor: [0.22, 0.33, 0.27],
+    ring: [0.39, 0.56, 0.48],
+    theme: '#263b35',
   },
 };
-const skyTex = (stops) => {
-  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, stops[0]); gr.addColorStop(0.56, stops[1]); gr.addColorStop(1, stops[2]);
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-};
-const skies = { dark: skyTex(BACKDROPS.dark.sky), cave: skyTex(BACKDROPS.cave.sky) };
 
-// matte circular floor with faint 5 m scale rings, fading cleanly into the backdrop
-// (depthWrite false + renderOrder -2: drawn underneath all VFX so ground dust & impact glows never clip with a sharp floor line)
+const skyU = {
+  uTop: { value: hexVec(BACKDROPS.dark.sky[0]) },
+  uMid: { value: hexVec(BACKDROPS.dark.sky[1]) },
+  uBot: { value: hexVec(BACKDROPS.dark.sky[2]) },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(260, 24, 16),
+  new THREE.ShaderMaterial({
+    uniforms: skyU,
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uTop, uMid, uBot;
+      varying vec3 vDir;
+      void main() {
+        float h = normalize(vDir).y;
+        vec3 col = h >= 0.0 ? mix(uMid, uTop, pow(h, 0.65)) : mix(uMid, uBot, min(1.0, -h * 3.0));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+  }),
+);
+skyDome.renderOrder = -10;
+skyDome.frustumCulled = false;
+scene.add(skyDome);
+
+// matte circular floor with 5 m scale rings + real-time point-light bounce & specular sheen under active VFX
 const floorU = {
   uFloor: { value: new THREE.Vector3(...BACKDROPS.dark.floor) },
   uRing: { value: new THREE.Vector3(...BACKDROPS.dark.ring) },
   uFog: { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
+  uLightAt: { value: new THREE.Vector3(0, 3, 0) },
+  uLightCol: { value: new THREE.Vector3(1.0, 0.85, 0.45) },
+  uLightPow: { value: 0 },
+  uLightRad: { value: 18 },
 };
 const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(56, 64).rotateX(-Math.PI / 2),
+  new THREE.CircleGeometry(58, 64).rotateX(-Math.PI / 2),
   new THREE.ShaderMaterial({
     uniforms: floorU,
     vertexShader: /* glsl */`
       varying vec3 vW;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uFloor, uRing, uFog;
+      uniform vec3 uFloor, uRing, uFog, uLightAt, uLightCol;
+      uniform float uLightPow, uLightRad;
       varying vec3 vW;
       void main() {
         float r = length(vW.xz);
-        float center = exp(-r * r * 0.008) * 0.18;
-        float ring = smoothstep(0.08, 0.0, abs(fract(r / 5.0 + 0.5) - 0.5) * 5.0) * smoothstep(26.0, 4.0, r) * 0.24;
-        float crossLine = smoothstep(0.04, 0.0, min(abs(vW.x), abs(vW.z))) * smoothstep(14.0, 1.0, r) * 0.14;
+        float center = exp(-r * r * 0.008) * 0.16;
+        float ring = smoothstep(0.08, 0.0, abs(fract(r / 5.0 + 0.5) - 0.5) * 5.0) * smoothstep(28.0, 4.0, r) * 0.24;
+        float crossLine = smoothstep(0.04, 0.0, min(abs(vW.x), abs(vW.z))) * smoothstep(14.0, 1.0, r) * 0.13;
         vec3 col = mix(uFloor * (1.0 + center), uRing, max(ring, crossLine));
-        float fade = smoothstep(18.0, 52.0, r);
-        gl_FragColor = vec4(mix(col, uFog, fade), 1.0 - smoothstep(46.0, 56.0, r));
+
+        // UE-style dynamic light bounce + soft specular highlight on the stage floor
+        if (uLightPow > 0.002) {
+          vec3 Lvec = uLightAt - vW;
+          float d2 = dot(Lvec, Lvec), dist = sqrt(d2);
+          vec3 L = Lvec / max(dist, 1e-3);
+          float atten = exp(-dist / max(uLightRad, 1.0)) * (1.0 / (1.0 + d2 * 0.028));
+          float ndl = max(0.18, L.y);
+          vec3 V = normalize(cameraPosition - vW);
+          vec3 H = normalize(L + V);
+          float spec = pow(max(0.0, H.y), 24.0) * 0.45;
+          col += uLightCol * uLightPow * atten * (ndl * 0.42 + spec + max(ring, crossLine) * 0.35);
+        }
+
+        float fade = smoothstep(19.0, 54.0, r);
+        gl_FragColor = vec4(mix(col, uFog, fade), 1.0 - smoothstep(48.0, 58.0, r));
       }`,
     transparent: true,
     depthWrite: false,
@@ -191,7 +298,7 @@ const floor = new THREE.Mesh(
 floor.renderOrder = -2;
 scene.add(floor);
 
-// subtle faint origin markers (nostrils / mouth / spirit-fire body guide) so floating VFX read with clear scale
+// subtle faint origin markers (nostrils / mouth / spirit-fire body silhouette)
 const guideGroup = new THREE.Group();
 scene.add(guideGroup);
 const dotGeo = new THREE.SphereGeometry(0.11, 12, 10);
@@ -214,19 +321,16 @@ guideGroup.add(mouthMarker);
 const BODY_LEN = 24;
 const BODY_R = 1.0;
 function bodyFrameAt(x, out) {
-  // x runs 0 (head end) .. BODY_LEN (tail end); spirit fire burns on x in [7.5 .. 23.3]
   const u = clamp((x - 7.5) / 15.8, 0, 1);
   const cx = (u - 0.5) * 14.5;
   const cz = Math.sin(u * Math.PI * 1.45 - 0.5) * 2.8;
   const cy = 1.55 + 0.55 * Math.sin(u * Math.PI);
-  // tangent toward head (decreasing x / decreasing u)
   const eps = 0.01, u2 = clamp(u - eps, 0, 1);
   const tx = (u2 - u) * 14.5;
   const tz = (Math.sin(u2 * Math.PI * 1.45 - 0.5) - Math.sin(u * Math.PI * 1.45 - 0.5)) * 2.8;
   const ty = 0.55 * (Math.sin(u2 * Math.PI) - Math.sin(u * Math.PI));
   const tl = Math.hypot(tx, ty, tz) || 1;
   const Tx = tx / tl, Ty = ty / tl, Tz = tz / tl;
-  // side B = normalize(T x (0,1,0)), up U = B x T
   let Bx = -Tz, By = 0, Bz = Tx;
   const bl = Math.hypot(Bx, By, Bz) || 1;
   Bx /= bl; Bz /= bl;
@@ -239,7 +343,6 @@ function bodyFrameAt(x, out) {
 }
 const tmpFr = { C: [0, 0, 0], T: [0, 0, 0], U: [0, 0, 0], B: [0, 0, 0] };
 
-// subtle dark solid silhouette under spirit fire so flames hug the serpent's back/sides with real 3D occlusion
 const bodyGuideGeo = new THREE.BufferGeometry();
 {
   const segU = 36, segV = 16, pos = [], idx = [];
@@ -288,7 +391,6 @@ const bodyGuide = new THREE.Mesh(
 );
 guideGroup.add(bodyGuide);
 
-// ---- synthetic form for spirit fire & eye fire (matches leaf-swarm-coil.js form.face contract)
 const eyeHead = { yaw: 0, pitch: 0, cx: 0, cy: 2.35, cz: 3.45 };
 const synthForm = {
   length: BODY_LEN,
@@ -316,13 +418,11 @@ const synthForm = {
       return outP;
     },
     rig: (x, _jw, O, M) => {
-      // T points forward toward snout (+z rotated by yaw/pitch); x is m back from snout
       const cy = Math.cos(eyeHead.yaw), sy = Math.sin(eyeHead.yaw);
       const cp = Math.cos(eyeHead.pitch), sp = Math.sin(eyeHead.pitch);
       const Tx = sy * cp, Ty = sp, Tz = cy * cp;
       const Bx = cy, By = 0, Bz = -sy;
       const Ux = -sy * sp, Uy = cp, Uz = -cy * sp;
-      // pivot near back of eyes so head turns smoothly about its middle
       const piv = HEAD_SIZE.back * 0.45;
       const d = x - piv;
       O[0] = eyeHead.cx - Tx * d;
@@ -344,8 +444,13 @@ const synthForm = {
   },
 };
 
-// ---- instantiate the real VFX modules
+// ---- instantiate the VFX modules
 const initFog = { colour: BACKDROPS.dark.fog, density: BACKDROPS.dark.fogD };
+
+const grandFx = createSerpentGrandFx({ heightAt: () => 0, fog: initFog });
+scene.add(grandFx.object);
+grandFx.warm(renderer);
+
 const rebirthFx = createRebirthFx({ fog: initFog });
 scene.add(rebirthFx.object);
 
@@ -365,23 +470,83 @@ scene.add(spiritFire.object);
 const eyeFace = createSerpentFace({ form: synthForm, fog: initFog });
 scene.add(eyeFace.object);
 
-// ---- catalog of the serpent's VFX, grouped as the user asked
+// ---- catalog of VFX, with the 4 brand-new UE-grade skills in the first tab
 const GROUPS = [
+  { id: 'grand',   label: '👑 สกิลใหม่' },
   { id: 'rebirth', label: '⚡ เปลี่ยนร่าง' },
   { id: 'breath',  label: '💚 พ่นพลัง' },
   { id: 'ambient', label: '🔥 รอบตัวงู' },
 ];
 
-const V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3();
+const V = new THREE.Vector3(), V2 = new THREE.Vector3();
 const headMat = new THREE.Matrix4(), headPos = new THREE.Vector3(), headQuat = new THREE.Quaternion(), headScale = new THREE.Vector3(1, 1, 1);
 const beamForm = { charge: 0, beam: 0, mouth: new THREE.Vector3(), aim: new THREE.Vector3(0, -0.35, 1).normalize() };
 
+function setFloorLight(x, y, z, r, g, b, pow, rad = 18) {
+  floorU.uLightAt.value.set(x, y, z);
+  floorU.uLightCol.value.set(r, g, b);
+  floorU.uLightPow.value = pow;
+  floorU.uLightRad.value = rad;
+}
 function seekExhale() {
-  // advance breath clock to the start of exhale (~5.15 s) so nostril mist shows immediately
   for (let i = 0; i < 60 && !(noseBreath.t >= 5.05 && noseBreath.t <= 5.45); i++) noseBreath.tick(0.2, null);
 }
 
 const EFFECTS = {
+  // 0. Brand-New Grand Emerald-Gold VFX (serpent-grand-fx.js)
+  judgment: {
+    group: 'grand', label: '🌟 เสาแสงพิพากษา',
+    desc: 'วงเวทรูน 3 ชั้นบนฟ้าและพื้น + เสาแสงมรกต-ทองถล่ม + ดินแตกระเบิด + กลีบแสงโปรย',
+    loopLen: GRAND_MOVES.judgment.loopLen,
+    cam: { target: [0, 8.2, 0], pos: [18.5, 11.2, 29.5], tall: 1.28 },
+    start() { grandFx.play('judgment'); },
+    tick(_st, dt) {
+      const msg = grandFx.update(dt, camera);
+      const L = grandFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  tempest: {
+    group: 'grand', label: '🌪 พายุคลั่งมรกต',
+    desc: 'มหาพายุใบไม้นับพันใบ + ริบบิ้นลมอนิเมะ + เปลวไฟวิญญาณ + สายฟ้าทองฟาดกลางพายุ',
+    loopLen: GRAND_MOVES.tempest.loopLen,
+    cam: { target: [0, 6.6, 0], pos: [15.0, 9.2, 23.0], tall: 1.38 },
+    start() { grandFx.play('tempest'); },
+    tick(_st, dt) {
+      const msg = grandFx.update(dt, camera);
+      const L = grandFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  cataclysm: {
+    group: 'grand', label: '🌿 ปฐพีคำสาปถล่ม',
+    desc: 'รอยร้าวทอง-มรกตวิ่งแผ่ + แผ่นดินยกตัว + เถาหนามคำสาป 20 เส้นและไฟเขียวพุ่งทะลุพื้น',
+    loopLen: GRAND_MOVES.cataclysm.loopLen,
+    cam: { target: [0, 3.0, 0], pos: [12.5, 7.6, 18.5], tall: 1.40 },
+    start() { grandFx.play('cataclysm'); },
+    tick(_st, dt) {
+      const msg = grandFx.update(dt, camera);
+      const L = grandFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+  impact: {
+    group: 'grand', label: '💥 กระแทกไร้วงแสง',
+    desc: 'คลื่นกระแทกอนิเมะแทนวงแสงเดิม: เข็มแสงคมพุ่งกระจาย + สายฟ้าวิ่งตามดินร้าว + ลมเฉือน',
+    loopLen: GRAND_MOVES.impact.loopLen,
+    cam: { target: [0, 2.2, 0], pos: [12.5, 6.8, 18.5], tall: 1.42 },
+    start() { grandFx.play('impact'); },
+    tick(_st, dt) {
+      const msg = grandFx.update(dt, camera);
+      const L = grandFx.light;
+      setFloorLight(L.at.x, L.at.y, L.at.z, L.col.x, L.col.y, L.col.z, L.power, L.radius);
+      return msg;
+    },
+  },
+
   // 1. Rebirth VFX (rebirth-fx.js + boss-core.js)
   strike: {
     group: 'rebirth', label: '⚡ ฟ้าผ่า+ระเบิด',
@@ -410,6 +575,7 @@ const EFFECTS = {
         st.doneDust = true;
         rebirthFx.cloud(V2.set(0, 0.7, 0), { count: 16, flat: 0.92, up: 0.03, speed: 18, size: 4.8, colour: REBIRTH_FX.dust, alpha: 0.48, life: 3.6, drag: 1.7, rise: 0.25 });
       }
+      setFloorLight(0, 4.5, 0, 1.0, 0.82, 0.36, 2.1 * (1 - smooth(0.1, 2.6, t)), 24);
       return t < 0.7 ? 'ฟ้าผ่าฟาดลงมา!' : t < 2.2 ? 'แสงระเบิด + ประกายไฟ + กระแสไฟฟ้า' : 'หมอกและฝุ่นค่อยๆ จางลง';
     },
   },
@@ -430,6 +596,7 @@ const EFFECTS = {
         st.done2 = true;
         rebirthFx.bolt(V2.set(-2.6, 21.5, 1.4), V.set(0, 1.0, 0), { life: 0.55, width: 1.05, branches: 4 });
       }
+      setFloorLight(0, 1.5, 0, 1.0, 0.82, 0.38, 1.8 * (1 - smooth(0.15, 1.2, t)), 20);
       return t < 0.8 ? 'สายฟ้าแตกแขนงกระพริบ' : 'ประจุไฟฟ้ารอบจุดตก';
     },
   },
@@ -450,6 +617,7 @@ const EFFECTS = {
         st.flare2 = true;
         rebirthFx.glint(V.set(0, 3.6, 0), { size: 2.4, life: 0.85, stretch: 7, power: 1.15 });
       }
+      setFloorLight(0, 3.6, 0, 1.0, 0.84, 0.42, 1.6 * (1 - smooth(0.1, 1.6, t)), 18);
       return t < 1.0 ? 'แฟลร์อนิเมะ + ลูกแสงวาบ' : 'ประกายไฟกระจายออก';
     },
   },
@@ -460,7 +628,6 @@ const EFFECTS = {
     cam: { target: [0, 4.8, 0], pos: [13, 8.0, 21], tall: 1.38 },
     start(st) {
       st.steamT = 0; st.blown = false;
-      // seed initial swirling puffs so mist is lush right on frame 1
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2 + Math.random() * 0.4, r = 2.2 + Math.random() * 3.2, y = 0.8 + (i / 18) * 8.5;
         const near = 1 - Math.min(1, Math.abs(y - 4.8) / 5.5);
@@ -484,6 +651,7 @@ const EFFECTS = {
             { size: 3.8 + Math.random() * 2.6, life: 3.2, glow: 0.35 + 0.65 * near, glowFade: 3.0, alpha: 0.44, drag: 0.8, rise: 0.25, grow: 0.7, swirl: { at: new THREE.Vector3(0, 0, 0), spin: 2.0, pull: 0.35 } },
           );
         }
+        setFloorLight(0, 4.0, 0, 0.9, 0.82, 0.48, 0.75, 18);
         return 'หมอกไอร้อนหมุนวนเรืองแสงทอง…';
       }
       if (!st.blown) {
@@ -491,6 +659,7 @@ const EFFECTS = {
         rebirthFx.blow(V.set(0, 0, 0), { radius: 9.5, speed: 12, up: 2.6, life: 1.25 });
         rebirthFx.glow(V.set(0, 4.8, 0), { size: 12, life: 0.85, power: 1.05 });
       }
+      setFloorLight(0, 4.5, 0, 1.0, 0.85, 0.45, 1.4 * (1 - smooth(2.6, 3.8, t)), 20);
       return 'พัดหมอกออกเปิดร่าง!';
     },
   },
@@ -506,6 +675,7 @@ const EFFECTS = {
       rebirthFx.sparks(V.set(0, 0.2, 0), { count: 65, speed: 14, up: 0.9, life: 1.5, size: 0.16, gravity: 9 });
     },
     tick(_st, _dt, t) {
+      setFloorLight(0, 1.6, 0, 1.0, 0.84, 0.42, 1.65 * (1 - smooth(0.05, 1.1, t)), 20);
       return t < 0.7 ? 'กระแทกพื้น! แสงวาบ + ประกายไฟ' : 'คลื่นฝุ่นแผ่ออกเรียดพื้น';
     },
   },
@@ -517,10 +687,7 @@ const EFFECTS = {
     start(st) {
       st.crackleT = 0; st.trailT = 0;
       core.at.set(0, 4.0, 0);
-      core.show = 0.05;
-      core.glow = 1.6;
-      core.shafts = 0.95;
-      core.halo = 0.45;
+      core.show = 0.05; core.glow = 1.6; core.shafts = 0.95; core.halo = 0.45;
       rebirthFx.crackle(() => core.at, { radius: 3.2, life: 2.6, rate: 16, width: 0.13 });
     },
     tick(st, dt, t) {
@@ -539,6 +706,7 @@ const EFFECTS = {
         st.trailT += 0.22;
         rebirthFx.sparks(core.at, { count: 4, speed: 3.6, up: 0.3, life: 1.0, size: 0.14, gravity: 1.2 });
       }
+      setFloorLight(0, core.at.y, 0, 1.0, 0.8, 0.34, 1.3, 18);
       return 'แกนพลัง + ลำแสง + กระแสไฟฟ้ารอบแกน';
     },
   },
@@ -552,14 +720,14 @@ const EFFECTS = {
     start() {
       beamForm.mouth.set(0, 3.8, -2.5);
       beamForm.aim.set(0, -0.22, 1).normalize();
-      beamForm.charge = 1;
-      beamForm.beam = 0;
+      beamForm.charge = 1; beamForm.beam = 0;
       mouthMarker.position.copy(beamForm.mouth);
       mouthMarker.lookAt(V.copy(beamForm.mouth).add(beamForm.aim));
     },
     tick(_st, _dt, t) {
       beamForm.charge = 0.82 + 0.18 * Math.sin(t * 3.0);
       beamForm.beam = 0;
+      setFloorLight(0, 3.8, -2.5, 0.55, 1.0, 0.55, 0.9 * beamForm.charge, 16);
       return 'กำลังชาร์จพลังเข้าปาก (ละอองแสง + ใบไม้ดูดเข้า)';
     },
   },
@@ -571,8 +739,7 @@ const EFFECTS = {
     start() {
       beamForm.mouth.set(0, 6.2, -7.2);
       beamForm.aim.set(0, -6.2, 14.2).normalize();
-      beamForm.charge = 0.2;
-      beamForm.beam = 0;
+      beamForm.charge = 0.2; beamForm.beam = 0;
       mouthMarker.position.copy(beamForm.mouth);
       mouthMarker.lookAt(V.copy(beamForm.mouth).add(beamForm.aim));
     },
@@ -580,15 +747,19 @@ const EFFECTS = {
       if (t < 0.85) {
         beamForm.charge = smooth(0, 0.7, t);
         beamForm.beam = 0;
+        setFloorLight(0, 6.2, -7.2, 0.55, 1.0, 0.55, 0.8 * beamForm.charge, 16);
         return 'ชาร์จพลัง…';
       }
       if (t < 3.65) {
         beamForm.charge = 1 - 0.75 * smooth(0.85, 1.35, t);
         beamForm.beam = smooth(0.85, 1.08, t);
+        const hit = breathFx.strikeAt;
+        if (hit) setFloorLight(hit.x, 1.2, hit.z, 0.62, 1.0, 0.55, 1.9 * beamForm.beam, 20);
         return 'พ่นลำแสงพลัง + ใบไม้หมุนวน + จุดกระทบพื้น!';
       }
       beamForm.charge = 0;
       beamForm.beam = 1 - smooth(3.65, 4.35, t);
+      setFloorLight(0, 1.2, 7.0, 0.62, 1.0, 0.55, 1.6 * beamForm.beam, 18);
       return 'ลำแสงค่อยๆ ดับลง';
     },
   },
@@ -601,6 +772,7 @@ const EFFECTS = {
     cam: { target: [0, 2.35, 1.0], pos: [4.6, 3.4, 7.2], tall: 1.38 },
     start() {
       seekExhale();
+      setFloorLight(0, 2.5, 1.0, 0.55, 0.85, 0.72, 0.25, 12);
     },
     tick(_st, dt, t) {
       noseBreath.tick(dt, null);
@@ -621,13 +793,13 @@ const EFFECTS = {
     cam: { target: [0, 2.6, 0], pos: [3.8, 5.8, 15.5], tall: 1.56 },
     start(st) {
       st.burst = 0.8;
-      // warm up chains a couple of short steps so flames stand up immediately
       for (let i = 0; i < 6; i++) spiritFire.update(0.05);
     },
     tick(st, dt, t) {
       st.burst = Math.max(0, st.burst - dt * 0.6);
       synthForm.glowK = 1.0 + 0.22 * Math.sin(t * 1.8) + 0.55 * st.burst;
       spiritFire.update(dt);
+      setFloorLight(0, 2.2, 0, 0.22, 0.98, 0.58, 1.05 * synthForm.glowK, 20);
       return st.burst > 0.1 ? 'ไฟวิญญาณลุกโชนขึ้น!' : 'ไฟวิญญาณเขียวลุกม้วนรอบลำตัว';
     },
   },
@@ -651,18 +823,19 @@ const EFFECTS = {
       synthForm.face.eyeOpen = 1.08;
       synthForm.face.flare = clamp(0.32 + 0.32 * (0.5 + 0.5 * Math.sin(t * 2.1)) + 0.65 * st.burst, 0, 1.2);
       eyeFace.update(dt);
-      // show only the eye fire VFX (eyes + trailing flames); hide mouth & fangs
       eyeFace.object.children[0].visible = false;
       eyeFace.object.children[1].visible = false;
+      setFloorLight(0, 2.5, 0.5, 0.28, 1.0, 0.62, 0.85 + 0.4 * synthForm.face.flare, 14);
       return st.burst > 0.1 ? 'เปลวไฟตาโหมแรงขึ้น!' : 'ไฟคำสาปที่ตา + เปลวหางพริ้วตามการหันหัว';
     },
   },
 };
 
-// ---- state & switching
+// ---- state & switching (opens on the new grand judgment VFX by default)
 const state = {
-  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'strike',
+  fx: EFFECTS[Q.get('fx')] ? Q.get('fx') : 'judgment',
   bg: Q.get('bg') === 'cave' ? 'cave' : 'dark',
+  bloom: Q.get('bloom') !== '0',
   speed: 1,
   loop: true,
   paused: false,
@@ -678,20 +851,24 @@ const elItems = document.getElementById('items');
 const btnReplay = document.getElementById('replay');
 const btnLoop = document.getElementById('loopBtn');
 const btnPause = document.getElementById('pauseBtn');
+const btnBloom = document.getElementById('bloomBtn');
 const btnBg = document.getElementById('bgBtn');
 const speedBtns = [...document.querySelectorAll('[data-speed]')];
 
 function applyBackdrop(id) {
   state.bg = id === 'cave' ? 'cave' : 'dark';
   const B = BACKDROPS[state.bg];
-  scene.background = skies[state.bg];
+  skyU.uTop.value.copy(hexVec(B.sky[0]));
+  skyU.uMid.value.copy(hexVec(B.sky[1]));
+  skyU.uBot.value.copy(hexVec(B.sky[2]));
   floorU.uFloor.value.set(...B.floor);
   floorU.uRing.value.set(...B.ring);
   floorU.uFog.value.set(...B.fog);
+  grandFx.setFog({ colour: B.fog, density: B.fogD });
   scene.traverse((o) => {
     const u = o.material && o.material.uniforms;
-    if (!u) return;
-    if (u.uFog && o !== floor) u.uFog.value.set(...B.fog);
+    if (!u || o === floor || o === skyDome) return;
+    if (u.uFog) u.uFog.value.set(...B.fog);
     if (u.uHaze) u.uHaze.value.set(...B.fog);
     if (u.uFogD) u.uFogD.value = B.fogD;
   });
@@ -701,7 +878,6 @@ function applyBackdrop(id) {
 
 function frameCamera(def) {
   const c = def.cam;
-  // pull back on portrait phones so wide VFX stay cleanly inside the narrow screen
   const tall = camera.aspect < 1 ? (c.tall || 1.38) : 1.0;
   const tx = c.target[0], ty = c.target[1], tz = c.target[2];
   controls.target.set(tx, ty, tz);
@@ -714,6 +890,8 @@ function frameCamera(def) {
 }
 
 function hideAllFx() {
+  grandFx.clear();
+  grandFx.object.visible = false;
   rebirthFx.clear();
   rebirthFx.object.visible = false;
   core.show = 0; core.shafts = 0; core.halo = 0; core.update(0);
@@ -726,6 +904,8 @@ function hideAllFx() {
   noseMarkers.visible = false;
   mouthMarker.visible = false;
   bodyGuide.visible = false;
+  floorU.uLightPow.value = 0;
+  finalPass.uniforms.uFlash.value = 0;
 }
 
 function startEffect(id, keepCamera = false) {
@@ -736,7 +916,9 @@ function startEffect(id, keepCamera = false) {
   state.fxState = {};
   hideAllFx();
 
-  if (def.group === 'rebirth') {
+  if (def.group === 'grand') {
+    grandFx.object.visible = true;
+  } else if (def.group === 'rebirth') {
     rebirthFx.object.visible = true;
     core.object.visible = id === 'core';
   } else if (def.group === 'breath') {
@@ -757,7 +939,6 @@ function startEffect(id, keepCamera = false) {
   renderTabs();
   elTitle.textContent = `VFX บอสงูใบไม้ · ${def.label}`;
   elDesc.textContent = def.desc;
-  // immediately step one tiny tick so the first painted frame already shows the active VFX
   stepSim(1 / 60);
 }
 
@@ -787,12 +968,13 @@ function renderTabs() {
   }
 }
 
+let shakeClock = 0;
 function stepSim(dt) {
   const def = EFFECTS[state.fx];
   state.t += dt;
+  shakeClock += dt;
   natureUniforms.uTime.value += dt;
 
-  // auto-loop one-shot effects cleanly
   if (def.loopLen > 0 && state.t >= def.loopLen) {
     if (state.loop) {
       state.t = 0;
@@ -811,7 +993,50 @@ function stepSim(dt) {
   } else if (def.group === 'breath') {
     breathFx.update(dt, beamForm);
   }
+  finalPass.uniforms.uFlash.value = def.group === 'grand' ? grandFx.flash : 0;
   elPhase.textContent = state.paused ? `⏸ หยุดภาพไว้ (ลากหมุนดูได้) · ${label}` : label;
+}
+
+const savedCamPos = new THREE.Vector3(), camRight = new THREE.Vector3(), camUp = new THREE.Vector3();
+let lastFrameInfo = { calls: 0, triangles: 0, sceneCalls: 0, sceneTriangles: 0 };
+
+function renderFrame() {
+  const sh = EFFECTS[state.fx].group === 'grand' && !state.paused ? grandFx.shake : 0;
+  savedCamPos.copy(camera.position);
+  if (sh > 0.005) {
+    const k = sh * sh * 0.28;
+    const ox = k * (Math.sin(shakeClock * 37) + 0.5 * Math.sin(shakeClock * 63 + 1.1));
+    const oy = k * (Math.cos(shakeClock * 43 + 0.7) + 0.5 * Math.sin(shakeClock * 71));
+    camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    camera.position.addScaledVector(camRight, ox).addScaledVector(camUp, oy);
+    camera.updateMatrixWorld();
+  }
+
+  renderer.info.reset();
+  if (state.bloom) {
+    composer.render();
+    // 11 full-screen quads in UnrealBloomPass (1 bright + 5*2 blur + 1 composite + 1 final = 12)
+    lastFrameInfo = {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      sceneCalls: Math.max(0, renderer.info.render.calls - 12),
+      sceneTriangles: Math.max(0, renderer.info.render.triangles - 24),
+    };
+  } else {
+    renderer.render(scene, camera);
+    lastFrameInfo = {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      sceneCalls: renderer.info.render.calls,
+      sceneTriangles: renderer.info.render.triangles,
+    };
+  }
+
+  if (sh > 0.005) {
+    camera.position.copy(savedCamPos);
+    camera.updateMatrixWorld();
+  }
 }
 
 // ---- controls wiring
@@ -836,12 +1061,23 @@ function setPaused(p) {
   if (state.paused) elPhase.textContent = `⏸ หยุดภาพไว้ (ลากหมุนดูได้)`;
 }
 btnPause.onclick = () => setPaused(!state.paused);
+
+function setBloom(on) {
+  state.bloom = !!on;
+  btnBloom.classList.toggle('on', state.bloom);
+}
+btnBloom.onclick = () => setBloom(!state.bloom);
+setBloom(state.bloom);
+
 btnBg.onclick = () => applyBackdrop(state.bg === 'dark' ? 'cave' : 'dark');
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.resolution.set(w, h);
 });
 
 // ---- boot
@@ -855,24 +1091,25 @@ renderer.setAnimationLoop(() => {
   const raw = Math.min(clock.getDelta(), 0.05);
   controls.update();
   if (!state.paused) stepSim(raw * state.speed);
-  else if (EFFECTS[state.fx].group === 'rebirth') rebirthFx.update(0, camera); // keep puff depth-sort accurate while orbiting a paused frame
-  renderer.render(scene, camera);
+  else if (EFFECTS[state.fx].group === 'rebirth') rebirthFx.update(0, camera);
+  renderFrame();
 });
 
 // test & inspection handle
 window.__vfx = {
-  scene, camera, controls, renderer,
+  scene, camera, controls, renderer, grandFx,
   list: () => Object.keys(EFFECTS),
   state: () => ({ ...state }),
   select: (id, keepCam = false) => startEffect(id, keepCam),
   replay: () => startEffect(state.fx, true),
   setSpeed,
   setPaused,
+  setBloom,
   setLoop: (v) => { state.loop = !!v; btnLoop.classList.toggle('on', state.loop); },
   setBg: (b) => applyBackdrop(b),
   hold: (on = true) => { manual = !!on; },
-  step: (dt = 1 / 60, draw = true) => { controls.update(); stepSim(dt); if (draw) renderer.render(scene, camera); },
-  info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  step: (dt = 1 / 60, draw = true) => { controls.update(); stepSim(dt); if (draw) renderFrame(); },
+  info: () => ({ ...lastFrameInfo }),
 };
 </script>
 </body>
