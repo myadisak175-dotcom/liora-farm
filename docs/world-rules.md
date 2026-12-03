@@ -35,6 +35,7 @@ She asked for them in one place ("มาทำกันค่ะ"), so that whoe
 **Thorns, magic, effects**
 - One thorn for everything: the thicket's thorned vines (`thicket-fx.js`; "หนามควรใช้ design เดียวไปเลย… ไม่เอาแบบอื่น"). Ground broken by roots: the game's own cracked earth ("ใช้ texture ดินแตกของเราดีกว่า"); no hex plates.
 - Her spells look like the basic combo's water (*The look of her magic*). Effects stay light and brief (*The animation standard*); the rings of light on the serpent's second form's shocks were taken out (her own reference to come).
+- Smoke and clouds blend into one soft, natural mass with wispy edges, never separate outlined lumps ("ถ้าไม่ทำเป็นก้อนๆ จะดีมาก อยากให้กลุ่มก้อนควัน หรือกลุ่มเมฆมันดูธรรมชาติ").
 
 **The cursed world**
 - The land round about dead, the village nearly dead: dry grey-brown earth cracked in stretches, dry grass in patches, bare trees; no falls, only small murky pools of dull grey-green, dark mist rising off some now and then (*Dead land*, *The curse's drought*). It comes back a piece at a time; only washing the colour off "ไม่เห็นจะสนุก".

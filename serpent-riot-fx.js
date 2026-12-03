@@ -299,62 +299,183 @@ void main() {
   }
 }`;
 
-// ---- 4. Volumetric Eroding Abyssal Smoke Plume (Instanced 3D spheres: dark obsidian body + internal gold-emerald fire!)
-const DARK_PLUME_VS = /* glsl */`
-attribute vec4 iPos;         // xyz: world pos, w: radius (m)
-attribute vec4 iState;       // x: life u 0..1, y: heat 0..1.6, z: spin/seed, w: alpha
-varying vec2 vQ, vRot;
+// ---- 4. Natural Domain-Warped Cloud & Smoke Sheet (4 asymmetric wispy clouds in a 2x2 384x384 canvas)
+// R, G: local billow normal XY (0.5 = flat), B: inner optical thickness, A: feathery wispy density (strictly 0 before border).
+function makeNaturalCloudSheet() {
+  const S = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S * 2;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(S * 2, S * 2);
+
+  const makeGridNoise = (seedVal) => {
+    const r = mulberry32(seedVal);
+    const G = 24, g = new Float32Array(G * G);
+    for (let i = 0; i < g.length; i++) g[i] = r();
+    const at = (ix, iy) => g[((iy % G + G) % G) * G + ((ix % G + G) % G)];
+    return (x, y) => {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      const fx = x - ix, fy = y - iy;
+      const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+      const uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+      return (at(ix, iy) * (1 - ux) + at(ix + 1, iy) * ux) * (1 - uy)
+           + (at(ix, iy + 1) * (1 - ux) + at(ix + 1, iy + 1) * ux) * uy;
+    };
+  };
+
+  for (let tile = 0; tile < 4; tile++) {
+    const nA = makeGridNoise(101 + tile * 37);
+    const nB = makeGridNoise(211 + tile * 53);
+    const fbm = (x, y) => nA(x, y) * 0.50 + nB(x * 2.07 + 3.1, y * 2.07 + 1.7) * 0.29
+                        + nA(x * 4.23 + 7.4, y * 4.23 + 5.2) * 0.14 + nB(x * 8.5 + 2.9, y * 8.5 + 8.1) * 0.07;
+
+    const ox = (tile % 2) * S, oy = Math.floor(tile / 2) * S;
+    const dens = new Float32Array(S * S);
+
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const u = ((x + 0.5) / S) * 2 - 1;
+        const w = ((y + 0.5) / S) * 2 - 1;
+        const radUnwarped = Math.hypot(u, w);
+        if (radUnwarped >= 0.92) {
+          dens[y * S + x] = 0;
+          continue;
+        }
+        const px = (u + 1) * 1.55 + tile * 2.7;
+        const py = (w + 1) * 2.05 + tile * 1.9;
+
+        // 2-stage domain warp so wisps stretch and curl organically like real mist/clouds — NEVER round balls!
+        const wx = fbm(px, py) - 0.5;
+        const wy = fbm(px + 5.2, py + 1.3) - 0.5;
+        const f = fbm(px + wx * 2.45, py + wy * 2.45);
+        const detail = fbm(px * 2.3 + wy * 1.9, py * 2.3 - wx * 1.9);
+
+        const rx = u * 0.94 + wx * 0.46;
+        const ry = w * 1.06 + wy * 0.44;
+        const warpedEnv = Math.pow(clamp(1.0 - Math.hypot(rx, ry) / 0.98, 0, 1), 1.05);
+        // Unwarped outer feather guarantees zero quad seams at any spin angle
+        const outerFeather = 1.0 - smooth(0.42, 0.90, radUnwarped);
+
+        const cloudFbm = clamp((f * 0.68 + detail * 0.32 - 0.08) / 0.66, 0, 1);
+        dens[y * S + x] = clamp(warpedEnv * outerFeather * Math.pow(cloudFbm, 0.95) * 1.48, 0, 1);
+      }
+    }
+
+    // Store subtle billow normal XY in R,G so rotated clouds still catch sky & fire light from consistent world directions
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const d = dens[y * S + x];
+        const dUp = dens[Math.max(0, y - 4) * S + x];
+        const dDn = dens[Math.min(S - 1, y + 4) * S + x];
+        const dLf = dens[y * S + Math.max(0, x - 4)];
+        const dRt = dens[y * S + Math.min(S - 1, x + 4)];
+        const nx = clamp(0.5 + (dLf - dRt) * 1.15, 0, 1);
+        const ny = clamp(0.5 + (dDn - dUp) * 1.15, 0, 1);
+        const thick = clamp(Math.pow(d, 1.30), 0, 1);
+
+        const k = ((oy + y) * S * 2 + ox + x) * 4;
+        img.data[k] = Math.round(nx * 255);
+        img.data[k + 1] = Math.round(ny * 255);
+        img.data[k + 2] = Math.round(thick * 255);
+        img.data[k + 3] = Math.round(d * 255);
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return tex;
+}
+
+const NATURAL_SMOKE_VS = /* glsl */`
+attribute vec4 iPos;         // xyz: world pos, w: size (m across)
+attribute vec4 iState;       // x: life u 0..1, y: internal fire glow, z: spin rad, w: alpha
+attribute vec4 iShape;       // x: tile 0..3, y: stretch aspect, z: view-space move angle, w: shade 0(dark)..1(mist)
+varying vec2 vUv, vLocal, vSpinCS;
 varying vec3 vW;
-varying vec4 vSt;
+varying vec4 vSt, vSh;
+varying float vDist;
 void main() {
   vSt = iState;
-  if (iState.w < 0.004 || iPos.w < 0.01) {
+  vSh = iShape;
+  if (iState.w < 0.003 || iPos.w < 0.01) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
-  vec3 toCam = normalize(cameraPosition - iPos.xyz);
-  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), toCam) + vec3(1e-4, 0.0, 0.0));
-  vec3 up = cross(toCam, right);
-  float ca = cos(iState.z), sa = sin(iState.z);
-  vQ = position.xy;
-  vRot = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca);
-  vW = iPos.xyz + (right * position.x + up * position.y) * iPos.w;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+  vec4 viewCenter = viewMatrix * vec4(iPos.xyz, 1.0);
+  vDist = length(viewCenter.xyz);
+
+  // Align gentle wind-stretch in view space
+  float ma = iShape.z, cm = cos(ma), sm = sin(ma);
+  vec2 stretched = vec2(position.x * iShape.y, position.y);
+  vec2 offset = vec2(stretched.x * cm - stretched.y * sm, stretched.x * sm + stretched.y * cm) * iPos.w;
+  viewCenter.xy += offset;
+
+  // Reconstruct world position so all overlapping clouds share continuous 3D sky & fire lighting
+  vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vW = iPos.xyz + camRight * offset.x + camUp * offset.y;
+
+  float sp = iState.z, cs = cos(sp), ss = sin(sp);
+  vSpinCS = vec2(cs, ss);
+  vec2 rUv = vec2(position.x * cs - position.y * ss, position.x * ss + position.y * cs) * 1.32;
+  vLocal = position.xy * 2.0;
+  float k = iShape.x;
+  vec2 tileUv = clamp(rUv + 0.5, 0.025, 0.975);
+  vUv = tileUv * 0.5 + vec2(mod(k, 2.0), 1.0 - floor(k / 2.0)) * 0.5;
+
+  gl_Position = projectionMatrix * viewCenter;
 }`;
-const DARK_PLUME_FS = /* glsl */`
+
+const NATURAL_SMOKE_FS = /* glsl */`
 ${NOISE}
-${ERODE_GLSL}
-uniform float uT;
-uniform vec3 uCoreAt, uAbyss, uCharcoal, uEmerald, uGold, uHeart;
-varying vec2 vQ, vRot;
+uniform sampler2D uCloudMap;
+uniform float uT, uFogD, uTrenchMode;
+uniform vec3 uCoreAt, uFog, uDarkBelly, uDarkTop, uMistCol, uEmerald, uGold, uHeart;
+varying vec2 vUv, vLocal, vSpinCS;
 varying vec3 vW;
-varying vec4 vSt;
+varying vec4 vSt, vSh;
+varying float vDist;
 void main() {
-  float r2 = dot(vQ, vQ);
-  if (r2 > 0.98) discard;
-  float radial = pow(1.0 - r2, 1.45);
+  // Subtle live turbulent curl inside the cloud sheet so wisps breathe & drift as they disperse
+  vec2 drift = vec2(
+    noise2(vLocal * 1.6 + vec2(uT * 0.28, vSh.x * 3.1)) - 0.5,
+    noise2(vLocal * 1.6 + vec2(-vSh.x * 2.4, uT * 0.24)) - 0.5
+  ) * 0.016;
+  vec4 tex = texture2D(uCloudMap, vUv + drift);
 
-  vec2 pUv = vRot * 1.55 + vec2(vSt.z * 1.9, -uT * 0.55);
-  float billow = fbm2(pUv) * 0.65 + (1.0 - cell2(pUv * 1.4 + 2.7)) * 0.35;
-  float silhouette = radial * (0.34 + 1.12 * billow);
+  // Feathery wispy dissipation from outer tendrils inward — NEVER a hard cutout or rim outline!
+  float lifeU = vSt.x;
+  float wispy = tex.a * mix(1.0, smoothstep(0.0, 0.85, tex.a), lifeU * 0.78);
+  float a = wispy * vSt.w * smoothstep(0.7, 3.2, vDist);
+  if (a < 0.003) discard;
 
-  float er = mix(0.24, 0.88, vSt.x);
-  float alpha = smoothstep(er, er + 0.13, silhouette) * vSt.w;
-  if (alpha < 0.01) discard;
+  // Rotate subtle cloud billow normal back to view space so every overlapping wisp shares consistent top-down lighting!
+  vec2 nTex = tex.rg * 2.0 - 1.0;
+  vec2 nView = vec2(nTex.x * vSpinCS.x + nTex.y * vSpinCS.y, -nTex.x * vSpinCS.y + nTex.y * vSpinCS.x);
+  float worldZenith = clamp((vW.y - 0.35) / 5.8, 0.0, 1.0);
+  float skyLit = clamp(0.42 + 0.36 * worldZenith + 0.30 * nView.y + 0.10 * nView.x, 0.0, 1.0);
 
-  // Subsurface molten gold-emerald fire facing the blast heart + glowing ember dissolve rim
-  vec3 toCore = uCoreAt - vW;
-  float dist = length(toCore);
-  float coreProximity = exp(-dist * 0.17) * (0.45 + 0.55 * billow);
-  float burnEdge = 1.0 - smoothstep(er + 0.03, er + 0.19, silhouette);
+  vec3 darkCloud = mix(uDarkBelly, uDarkTop, skyLit);
+  vec3 softMist  = uMistCol * (0.65 + 0.48 * skyLit);
+  vec3 col = mix(darkCloud, softMist, vSh.w);
 
-  vec3 smokeBase = mix(uAbyss, uCharcoal, clamp(vQ.y * 0.4 + 0.45, 0.0, 1.0) * 0.65);
-  float fireMask = clamp((coreProximity * 0.72 + burnEdge * 0.88) * vSt.y, 0.0, 1.6);
-  vec3 fireCol = mix(uEmerald * 1.15, uGold * 1.48, smoothstep(0.22, 0.82, fireMask));
-  fireCol = mix(fireCol, uHeart * 1.75, smoothstep(0.95, 1.45, fireMask));
+  // Continuous 3D volumetric fire scattering across the whole cloud bank (zero per-puff rim borders!)
+  float fireDist = uTrenchMode > 0.5
+    ? length(vec2(vW.x, max(0.0, vW.y - 0.65)))
+    : length(vW - uCoreAt);
+  float thick = tex.b;
+  float scatter = exp(-fireDist * 0.21) * vSt.y * (0.45 + 0.72 * thick);
+  vec3 fireTint = mix(uEmerald * 0.95, uGold * 1.32, clamp(thick * 0.72 + 0.28, 0.0, 1.0));
+  fireTint = mix(fireTint, uHeart * 1.4, smoothstep(0.88, 1.5, scatter));
+  col += fireTint * scatter;
 
-  vec3 col = mix(smokeBase, fireCol, clamp(fireMask, 0.0, 1.0));
-  gl_FragColor = vec4(col, alpha * 0.90);
+  float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
+  col = mix(col, uFog, fogAmt * (1.0 - 0.35 * min(scatter, 1.0)));
+
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.78));
 }`;
 
 // ---- 5. Inverted-Fresnel Abyssal Black-Hole Sphere (for Vacuum Implosion anticipation)
@@ -861,36 +982,57 @@ export function createSerpentRiotFx({
   }
   earth.ready.then(() => { if (plateLayout) buildPlates(plateLayout); });
 
-  // ---- Shared 3: Volumetric Dark-Smoke Plume Pool (NormalBlending, renderOrder = 4, internal fire lighting!)
-  const MAX_PLUMES = 48;
-  const plumeGeo = new THREE.PlaneGeometry(2.0, 2.0, 1, 1);
+  // ---- Shared 3: Natural Depth-Sorted Cloud & Smoke Pool (NormalBlending, soft domain-warped wisps, zero hard blobs!)
+  const MAX_PLUMES = 96;
+  const plumeBase = new THREE.PlaneGeometry(1.0, 1.0, 1, 1);
+  const plumeGeo = new THREE.InstancedBufferGeometry();
+  plumeGeo.index = plumeBase.index;
+  plumeGeo.attributes.position = plumeBase.attributes.position;
   const plumePosArr = new Float32Array(MAX_PLUMES * 4);
   const plumeStArr = new Float32Array(MAX_PLUMES * 4);
+  const plumeShArr = new Float32Array(MAX_PLUMES * 4);
   plumeGeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(plumePosArr, 4).setUsage(THREE.DynamicDrawUsage));
   plumeGeo.setAttribute('iState', new THREE.InstancedBufferAttribute(plumeStArr, 4).setUsage(THREE.DynamicDrawUsage));
+  plumeGeo.setAttribute('iShape', new THREE.InstancedBufferAttribute(plumeShArr, 4).setUsage(THREE.DynamicDrawUsage));
+  plumeGeo.instanceCount = 0;
+
+  const cloudTex = makeNaturalCloudSheet();
   const plumeU = {
+    uCloudMap: { value: cloudTex },
     uT: { value: 0 },
+    uFogD: fogD,
+    uTrenchMode: { value: 0 },
     uCoreAt: { value: new THREE.Vector3(0, 2.5, 0) },
-    uAbyss: { value: col(RIOT_LOOK.abyss) },
-    uCharcoal: { value: col(RIOT_LOOK.charcoal) },
+    uFog: { value: fogVec },
+    uDarkBelly: { value: new THREE.Vector3(0.042, 0.088, 0.072) },
+    uDarkTop: { value: new THREE.Vector3(0.20, 0.34, 0.28) },
+    uMistCol: { value: new THREE.Vector3(0.50, 0.66, 0.56) },
     uEmerald: { value: col(RIOT_LOOK.emerald) },
     uGold: { value: col(RIOT_LOOK.gold) },
     uHeart: { value: col(RIOT_LOOK.whiteHot) },
   };
   const plumeMat = new THREE.ShaderMaterial({
-    uniforms: plumeU, vertexShader: DARK_PLUME_VS, fragmentShader: DARK_PLUME_FS,
+    uniforms: plumeU, vertexShader: NATURAL_SMOKE_VS, fragmentShader: NATURAL_SMOKE_FS,
     ...darkLayer(),
   });
-  const plumeMesh = new THREE.InstancedMesh(plumeGeo, plumeMat, MAX_PLUMES);
-  plumeMesh.renderOrder = 4;
+  const plumeMesh = new THREE.Mesh(plumeGeo, plumeMat);
+  plumeMesh.renderOrder = 5;
   plumeMesh.frustumCulled = false;
-  plumeMesh.count = 0;
+  plumeMesh.visible = false;
   object.add(plumeMesh);
   const plumes = [];
 
-  function spawnPlume(x, y, z, vx, vy, vz, { r0 = 0.8, r1 = 2.6, life = 2.2, heat = 1.25, drag = 1.6, rise = 1.4 } = {}) {
-    if (plumes.length >= MAX_PLUMES) return;
-    plumes.push({ x, y, z, vx, vy, vz, r0, r1, life, t: 0, heat, drag, rise, seed: rng() * 10 });
+  function spawnPlume(x, y, z, vx, vy, vz, {
+    r0 = 3.2, r1 = 7.4, life = 2.6, heat = 1.15, alpha = 0.30,
+    drag = 1.45, rise = 0.85, stretch = 1.35, shade = 0.0, align = 0, spinV = null,
+  } = {}) {
+    if (plumes.length >= MAX_PLUMES) plumes.shift();
+    plumes.push({
+      x, y, z, vx, vy, vz, r0, r1, life, t: 0, heat, alpha, drag, rise,
+      stretch, shade, align, tile: Math.floor(rng() * 4),
+      spin: rng() * TAU, spinV: spinV ?? (rng() - 0.5) * 0.32,
+      turb: rng() * TAU, d2: 0,
+    });
   }
 
   // ---- Shared 4: Dual-Pass Stepped Anime Spikes (Dark Obsidian Shadow Spikes + Bright HDR Gold-Emerald Spikes)
@@ -1383,7 +1525,8 @@ export function createSerpentRiotFx({
     spikeInstGeo.instanceCount = 0;
 
     plumes.length = 0;
-    plumeMesh.count = 0;
+    plumeGeo.instanceCount = 0;
+    plumeMesh.visible = false;
     rocks.length = 0;
     rockMesh.count = 0;
     cinders.length = 0;
@@ -1398,6 +1541,7 @@ export function createSerpentRiotFx({
   function play(mode) {
     clear();
     curMode = RIOT_MOVES[mode] ? mode : 'slash';
+    plumeU.uTrenchMode.value = curMode === 'slash' ? 1 : 0;
     for (const k of Object.keys(beat)) delete beat[k];
 
     if (curMode === 'slash') {
@@ -1465,27 +1609,69 @@ export function createSerpentRiotFx({
 
   function stepPools(dt, camera) {
     plumeU.uT.value = clock;
-    // 1. Dark smoke plumes
+    // 1. Natural depth-sorted cloud & smoke wisps
+    const cx = camera ? camera.position.x : 0;
+    const cy = camera ? camera.position.y : 6;
+    const cz = camera ? camera.position.z : 20;
+    const vm = camera ? camera.matrixWorldInverse.elements : null;
+
     for (let i = plumes.length - 1; i >= 0; i--) {
       const p = plumes[i];
       p.t += dt;
       if (p.t >= p.life) { plumes.splice(i, 1); continue; }
-      const u = p.t / p.life;
       const damp = Math.exp(-p.drag * dt);
-      p.vx *= damp; p.vz *= damp; p.vy = p.vy * damp + p.rise * dt;
-      p.x += p.vx * dt; p.y = Math.max(0.25, p.y + p.vy * dt); p.z += p.vz * dt;
-      p.seed += (i % 2 === 0 ? 0.35 : -0.35) * dt;
-      const rad = mix(p.r0, p.r1, 1 - Math.pow(1 - u, 2.2)) * 1.48;
-      const erodeU = Math.pow(u, 1.15);
-      const heat = p.heat * Math.pow(Math.max(0, 1 - u * 1.15), 1.4);
-      const alpha = smooth(0, 0.06, u) * (1 - smooth(0.84, 1.0, u));
-      plumePosArr[i * 4] = p.x; plumePosArr[i * 4 + 1] = p.y; plumePosArr[i * 4 + 2] = p.z; plumePosArr[i * 4 + 3] = rad;
-      plumeStArr[i * 4] = erodeU; plumeStArr[i * 4 + 1] = heat; plumeStArr[i * 4 + 2] = p.seed; plumeStArr[i * 4 + 3] = alpha;
+      const curlX = Math.sin(clock * 1.15 + p.turb + p.y * 0.35) * 0.65;
+      const curlZ = Math.cos(clock * 1.05 + p.turb * 1.3 + p.x * 0.35) * 0.65;
+      p.vx = p.vx * damp + curlX * dt;
+      p.vz = p.vz * damp + curlZ * dt;
+      p.vy = p.vy * damp + p.rise * dt;
+      p.x += p.vx * dt;
+      p.y = Math.max(0.32, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+      p.spin += p.spinV * dt;
+      const dx = p.x - cx, dy = p.y - cy, dz = p.z - cz;
+      p.d2 = dx * dx + dy * dy + dz * dz;
     }
-    plumeMesh.count = plumes.length;
+
+    if (plumes.length > 1) plumes.sort((a, b) => b.d2 - a.d2);
+
+    for (let i = 0; i < plumes.length; i++) {
+      const p = plumes[i];
+      const u = p.t / p.life;
+      const size = mix(p.r0, p.r1, 1 - Math.pow(1 - u, 1.85));
+      const heat = p.heat * Math.pow(Math.max(0, 1 - u * 1.12), 1.35);
+      const envA = smooth(0, 0.10, u) * Math.pow(Math.max(0, 1 - smooth(0.36, 1.0, u)), 1.12);
+      const alpha = Math.min(0.66, p.alpha * 1.65) * envA;
+
+      let moveAng = Math.sin(p.turb) * 0.18;
+      if (p.align > 0 && vm) {
+        const vxV = vm[0] * p.vx + vm[4] * p.vy + vm[8] * p.vz;
+        const vyV = vm[1] * p.vx + vm[5] * p.vy + vm[9] * p.vz;
+        if (vxV * vxV + vyV * vyV > 0.04) moveAng = mix(moveAng, Math.atan2(vyV, vxV), p.align);
+      }
+
+      plumePosArr[i * 4] = p.x;
+      plumePosArr[i * 4 + 1] = p.y;
+      plumePosArr[i * 4 + 2] = p.z;
+      plumePosArr[i * 4 + 3] = size;
+
+      plumeStArr[i * 4] = u;
+      plumeStArr[i * 4 + 1] = heat;
+      plumeStArr[i * 4 + 2] = p.spin;
+      plumeStArr[i * 4 + 3] = alpha;
+
+      plumeShArr[i * 4] = p.tile;
+      plumeShArr[i * 4 + 1] = p.stretch;
+      plumeShArr[i * 4 + 2] = moveAng;
+      plumeShArr[i * 4 + 3] = p.shade;
+    }
+
+    plumeGeo.instanceCount = plumes.length;
+    plumeMesh.visible = plumes.length > 0;
     if (plumes.length) {
       plumeGeo.attributes.iPos.needsUpdate = true;
       plumeGeo.attributes.iState.needsUpdate = true;
+      plumeGeo.attributes.iShape.needsUpdate = true;
     }
 
     // 2. Bouncing rocks
@@ -1621,7 +1807,11 @@ export function createSerpentRiotFx({
         if (!beat.warn && t >= 0.40) {
           beat.warn = true;
           subFx.glint(V.set(0, 2.8, -8.8), { size: 5.5, life: 0.32, stretch: 11, power: 1.45 });
-          spawnPlume(0, 2.6, -8.8, 0, 0.4, 0, { r0: 0.9, r1: 2.3, life: 0.9, heat: 1.3 });
+          for (let k = 0; k < 2; k++) {
+            spawnPlume((k - 0.5) * 1.1, 2.2 + k * 0.6, -8.8, (k - 0.5) * 1.4, 0.55, 0.4, {
+              r0: 3.0, r1: 6.2, life: 1.15, heat: 1.15, alpha: 0.24, stretch: 1.45, shade: 0.24,
+            });
+          }
         }
         light.at.set(0, 2.8, -8.8);
         light.col.set(0.55, 1.0, 0.62);
@@ -1688,7 +1878,7 @@ export function createSerpentRiotFx({
           screen.center.set(0, 2.6, -6.5);
         }
 
-        // Unzip ground trench + heave flanking slabs + spawn dark wake plumes & rocks along the cut!
+        // Unzip ground trench + heave flanking slabs + spawn natural rolling cloud banks & rocks along the cut!
         earthU.uProgress.value = clamp(st / 0.90, 0, 1);
         earthU.uHeat.value = 1.45 * (1 - smooth(1.3, 3.6, st));
         earthU.uFade.value = 1 - smooth(2.8, 3.95, st);
@@ -1699,14 +1889,31 @@ export function createSerpentRiotFx({
         plateU.uSettle.value = smooth(0.9, 2.4, st);
         plateU.uSink.value = smooth(2.7, 3.85, st);
 
-        // Emit dark eroded smoke wake, sparks, small leaves & rocks while blade carves forward
+        // Emit soft overlapping ground-dust & dark smoke banks, sparks, small leaves & rocks while blade carves forward
         const stepIdx = Math.floor(travelU * 14);
         if (travelU < 0.98 && beat.wakeStep !== stepIdx) {
           beat.wakeStep = stepIdx;
           const side = stepIdx % 2 === 0 ? 1 : -1;
-          spawnPlume(side * (0.65 + rng() * 0.8), 1.1 + rng() * 0.8, curZ - 1.5, side * (2.2 + rng() * 2.4), 1.6 + rng() * 1.8, 2.2, {
-            r0: 0.85, r1: 2.35, life: 1.65 + rng() * 0.5, heat: 1.35, drag: 1.8, rise: 1.2,
-          });
+          spawnPlume(
+            side * (0.8 + rng() * 1.4), 0.95 + rng() * 0.75, curZ - 1.4 + (rng() - 0.5) * 1.1,
+            side * (2.0 + rng() * 2.4), 0.9 + rng() * 1.2, 1.6 + rng() * 1.4,
+            {
+              r0: 3.4 + rng() * 1.4, r1: 7.4 + rng() * 2.4, life: 2.1 + rng() * 0.6,
+              heat: 1.18, alpha: 0.26 + rng() * 0.08, drag: 1.65, rise: 0.85,
+              stretch: 1.55 + rng() * 0.25, shade: stepIdx % 3 === 0 ? 0.34 : 0.06,
+            },
+          );
+          if (stepIdx % 2 === 0) {
+            spawnPlume(
+              (rng() - 0.5) * 1.8, 1.45 + rng() * 0.9, curZ - 1.8,
+              (rng() - 0.5) * 2.2, 1.35 + rng() * 1.2, 1.8,
+              {
+                r0: 2.8 + rng() * 1.1, r1: 6.4 + rng() * 1.8, life: 2.0 + rng() * 0.5,
+                heat: 0.95, alpha: 0.20 + rng() * 0.06, drag: 1.8, rise: 1.25,
+                stretch: 1.35, shade: 0.38,
+              },
+            );
+          }
           plumeU.uCoreAt.value.set(0, 1.6, curZ);
           for (let k = 0; k < 3; k++) {
             const s2 = k % 2 === 0 ? 1 : -1;
@@ -1728,7 +1935,7 @@ export function createSerpentRiotFx({
         light.radius = 22;
         label = st < 0.98
           ? 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ ผ่าแหวกพื้นระเบิดหิน!'
-          : 'รอยแยกเรืองแสงและเขม่าควันดำค่อยๆ สลายตัวแบบกัดขอบ (Erosion)';
+          : 'รอยแยกเรืองแสงและม่านควันค่อยๆ ลอยจางไปตามธรรมชาติ';
       }
     }
 
@@ -1803,16 +2010,32 @@ export function createSerpentRiotFx({
             };
           });
 
-          // Volumetric 3D Dark Obsidian Smoke Supernova Lobes lit from (0, 4.6, 0)!
+          // Volumetric 3D Natural Storm-Cloud Mass lit warm gold-emerald from deep inside (0, 4.6, 0)!
           plumeU.uCoreAt.value.set(0, 4.6, 0);
-          for (let i = 0; i < 30; i++) {
-            const a = (i / 30) * TAU + rng() * 0.3, elev = (rng() - 0.42) * 1.4;
-            const sp = 5.5 + rng() * 6.5;
+          for (let i = 0; i < 32; i++) {
+            const a = rng() * TAU;
+            const elev = (rng() - 0.44) * 1.45;
+            const coreR = Math.pow(rng(), 0.58) * 1.65;
+            const sp = 3.8 + rng() * 6.8;
             spawnPlume(
-              Math.cos(a) * 0.5, 4.6 + Math.sin(elev) * 0.5, Math.sin(a) * 0.5,
-              Math.cos(a) * Math.cos(elev) * sp, Math.sin(elev) * sp, Math.sin(a) * Math.cos(elev) * sp,
-              { r0: 0.95, r1: 2.85 + rng() * 0.9, life: 1.75 + rng() * 0.65, heat: 1.55, drag: 2.2, rise: 0.7 },
+              Math.cos(a) * Math.cos(elev) * coreR,
+              4.6 + Math.sin(elev) * coreR,
+              Math.sin(a) * Math.cos(elev) * coreR,
+              Math.cos(a) * Math.cos(elev) * sp,
+              Math.sin(elev) * sp + 0.6,
+              Math.sin(a) * Math.cos(elev) * sp,
+              {
+                r0: 3.6 + rng() * 1.9, r1: 8.0 + rng() * 3.8, life: 2.15 + rng() * 0.75,
+                heat: 1.35, alpha: 0.27 + rng() * 0.10, drag: 2.05, rise: 0.75,
+                stretch: 1.25 + rng() * 0.35, shade: i % 5 === 0 ? 0.32 : 0.04,
+              },
             );
+          }
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * TAU + rng() * 0.4, sp = 4.5 + rng() * 5.0;
+            spawnPlume(Math.cos(a) * 1.2, 0.85 + rng() * 0.4, Math.sin(a) * 1.2, Math.cos(a) * sp, 0.5, Math.sin(a) * sp, {
+              r0: 3.8, r1: 8.4, life: 2.3, heat: 0.65, alpha: 0.24, drag: 2.2, rise: 0.45, stretch: 1.68, shade: 0.36,
+            });
           }
 
           // Ground star cracks + heaved slabs below the blast
@@ -1885,8 +2108,8 @@ export function createSerpentRiotFx({
         label = dtDet < 0.14
           ? '⚡ IMPACT FRAME! ระเบิดสูญญากาศตัดขาว-ดำ!'
           : dtDet < 1.15
-          ? 'ชั้นควันทมิฬตัดแกนแสงทอง-มรกต + คมวงโคจร 3 มิติ!'
-          : 'กลุ่มควันมืดกัดขอบสลายเป็นสะเก็ดไฟทอง';
+          ? 'กลุ่มเมฆพายุทมิฬเรืองแสงทอง-มรกตจากด้านใน + คมวงโคจร 3 มิติ!'
+          : 'กลุ่มเมฆควันพายุค่อยๆ ลอยตัวและสลายจางเป็นสะเก็ดไฟทอง';
       }
     }
 
@@ -1957,12 +2180,28 @@ export function createSerpentRiotFx({
             });
           }
 
-          // Dark eroded mist puffs + sharp anime spikes + golden lightning!
-          plumeU.uCoreAt.value.set(0, 3.6, 1.8);
-          for (let i = 0; i < 14; i++) {
-            const a = (i / 14) * TAU;
-            spawnPlume(Math.cos(a) * 1.4, 3.6 + Math.sin(a) * 1.2, 1.4, Math.cos(a) * 4.8, Math.sin(a) * 3.8 + 0.8, 3.2, {
-              r0: 0.75, r1: 2.1, life: 1.35 + rng() * 0.4, heat: 1.35, drag: 2.4, rise: 0.6,
+          // Soft airy volumetric jade vapor & mist dispersing naturally across the whole dome volume (NEVER a ring!)
+          plumeU.uCoreAt.value.set(0, 3.4, 1.8);
+          for (let i = 0; i < 20; i++) {
+            const ox = (rng() - 0.5) * 3.4;
+            const oy = 1.2 + rng() * 4.1;
+            const oz = 0.7 + rng() * 1.8;
+            spawnPlume(
+              ox, oy, oz,
+              ox * (1.2 + rng() * 1.4) + (rng() - 0.5) * 2.2,
+              (oy - 2.8) * 0.75 + 0.6 + rng() * 1.1,
+              1.6 + rng() * 3.2,
+              {
+                r0: 3.2 + rng() * 1.6, r1: 6.8 + rng() * 2.8, life: 1.65 + rng() * 0.6,
+                heat: 0.95, alpha: 0.19 + rng() * 0.08, drag: 2.2, rise: 0.75,
+                stretch: 1.32 + rng() * 0.32, shade: 0.46 + rng() * 0.30,
+              },
+            );
+          }
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * TAU + rng() * 0.5;
+            spawnPlume(Math.cos(a) * 1.1, 0.85, 1.2 + Math.sin(a) * 0.9, Math.cos(a) * 3.6, 0.4, 1.4 + Math.sin(a) * 2.8, {
+              r0: 3.6, r1: 7.8, life: 1.85, heat: 0.65, alpha: 0.21, drag: 2.3, rise: 0.4, stretch: 1.65, shade: 0.56,
             });
           }
           darkSpikeU.uInward.value = 0;
@@ -2078,13 +2317,23 @@ export function createSerpentRiotFx({
         const sp = t * 3.2;
         meteorRune.userData.set({ open: 1, spin: [sp, -sp * 1.3, sp * 0.75], alpha: 1, pulse: 1.2, broken: 0, fill: 0.35 });
 
-        // Trail dark smoke puffs along the diagonal flight path
-        const trailIdx = Math.floor(fu * 8);
+        // Trail continuous soft cloud contrail along the diagonal flight path
+        const trailIdx = Math.floor(fu * 14);
         if (beat.trailIdx !== trailIdx) {
           beat.trailIdx = trailIdx;
-          spawnPlume(spearRig.position.x, spearRig.position.y, spearRig.position.z, -METEOR_DIR.x * 2, 1.2, -METEOR_DIR.z * 2, {
-            r0: 0.85, r1: 2.3, life: 1.35, heat: 1.35, drag: 1.9, rise: 0.9,
-          });
+          spawnPlume(
+            spearRig.position.x + (rng() - 0.5) * 0.7,
+            spearRig.position.y + (rng() - 0.5) * 0.7,
+            spearRig.position.z + (rng() - 0.5) * 0.7,
+            -METEOR_DIR.x * 2.2 + (rng() - 0.5) * 1.2,
+            0.95 + rng() * 0.7,
+            -METEOR_DIR.z * 2.2 + (rng() - 0.5) * 1.2,
+            {
+              r0: 2.6 + rng() * 0.9, r1: 5.8 + rng() * 1.6, life: 1.55,
+              heat: 1.15, alpha: 0.22, drag: 1.9, rise: 0.85,
+              stretch: 1.55, align: 0.65, shade: 0.22,
+            },
+          );
           plumeU.uCoreAt.value.copy(spearRig.position);
         }
 
@@ -2118,27 +2367,46 @@ export function createSerpentRiotFx({
           earthU.uR.value = 9.2;
           platesMesh.visible = !!platesMesh.userData.ready;
 
-          // EmberGen-style Layered Dark-Obsidian Smoke Plume:
-          // 18 radial ground-hugging base billows + 22 towering oblique plume billows leaning up-right along impact bounce!
-          plumeU.uCoreAt.value.set(0, 1.8, 0);
-          for (let i = 0; i < 18; i++) {
-            const a = (i / 18) * TAU + rng() * 0.25;
-            const sp = 5.5 + rng() * 7.5;
-            spawnPlume(Math.cos(a) * 0.8, 0.9 + rng() * 0.6, Math.sin(a) * 0.8, Math.cos(a) * sp, 1.4 + rng() * 2.2, Math.sin(a) * sp, {
-              r0: 1.05, r1: 3.1 + rng() * 0.8, life: 2.3 + rng() * 0.7, heat: 1.55, drag: 2.1, rise: 1.1,
-            });
+          // Natural Layered Storm & Dust Cloud Bank:
+          // 16 wide flat-hugging ground dust banks + 24 overlapping multi-scale rising volcanic storm clouds!
+          plumeU.uCoreAt.value.set(0, 1.9, 0);
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * TAU + (rng() - 0.5) * 0.35;
+            const sp = 5.0 + rng() * 7.2;
+            spawnPlume(
+              Math.cos(a) * (0.6 + rng() * 0.9),
+              0.85 + rng() * 0.55,
+              Math.sin(a) * (0.6 + rng() * 0.9),
+              Math.cos(a) * sp,
+              0.7 + rng() * 1.2,
+              Math.sin(a) * sp,
+              {
+                r0: 3.8 + rng() * 1.5, r1: 8.6 + rng() * 2.8, life: 2.5 + rng() * 0.7,
+                heat: 1.35, alpha: 0.27 + rng() * 0.08, drag: 2.0, rise: 0.85,
+                stretch: 1.68, shade: i % 3 === 0 ? 0.36 : 0.05,
+              },
+            );
           }
-          for (let i = 0; i < 20; i++) {
-            const hFrac = i / 20;
-            const sp = 3.5 + hFrac * 10.5;
-            // Lean along (+0.52, +0.80, +0.32) bounce trajectory + back-spray along (-METEOR_DIR)!
+          for (let i = 0; i < 24; i++) {
+            const hFrac = i / 24;
+            const sp = 3.0 + hFrac * 9.8;
             const dirSign = i % 3 === 0 ? -1 : 1;
-            const bx = dirSign * 0.48 + (rng() - 0.5) * 0.35;
-            const by = 0.82 + rng() * 0.35;
-            const bz = dirSign * 0.32 + (rng() - 0.5) * 0.35;
-            spawnPlume((rng() - 0.5) * 1.2, 1.0 + hFrac * 1.8, (rng() - 0.5) * 1.2, bx * sp, by * sp, bz * sp, {
-              r0: 0.95, r1: 2.8 + rng() * 1.1, life: 2.4 + rng() * 0.9, heat: 1.65 * (1 - 0.35 * hFrac), drag: 1.85, rise: 1.6,
-            });
+            const bx = dirSign * 0.46 + (rng() - 0.5) * 0.42;
+            const by = 0.80 + rng() * 0.38;
+            const bz = dirSign * 0.30 + (rng() - 0.5) * 0.42;
+            spawnPlume(
+              (rng() - 0.5) * 1.8,
+              0.95 + hFrac * 2.2,
+              (rng() - 0.5) * 1.8,
+              bx * sp,
+              by * sp,
+              bz * sp,
+              {
+                r0: 3.2 + rng() * 1.8, r1: 7.4 + rng() * 3.4, life: 2.6 + rng() * 0.9,
+                heat: 1.45 * (1 - 0.35 * hFrac), alpha: 0.27 + rng() * 0.10, drag: 1.8, rise: 1.45,
+                stretch: 1.25 + rng() * 0.3, shade: hFrac * 0.28,
+              },
+            );
           }
 
           // Oblique dark + bright anime impact spikes!
@@ -2213,8 +2481,8 @@ export function createSerpentRiotFx({
         light.power = 3.0 * (1 - smooth(0.2, 2.8, dtImp));
         light.radius = 28;
         label = dtImp < 1.35
-          ? 'ปักพื้นระเบิด! เสาควันทมิฬเรืองแสงไฟทองจากข้างใน + แผ่นดินยกตัว!'
-          : 'หอกคำสาปและควันดำค่อยๆ ระเหิดเป็นเถ้าแสงสีทอง';
+          ? 'ปักพื้นระเบิด! กลุ่มเมฆควันพายุเรืองแสงไฟทองจากข้างใน + แผ่นดินยกตัว!'
+          : 'หอกคำสาปและม่านควันค่อยๆ ลอยสลายเป็นเถ้าแสงสีทอง';
       }
     }
 
@@ -2235,17 +2503,20 @@ export function createSerpentRiotFx({
     const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
     cam.position.set(0, 6, 20);
     cam.lookAt(0, 3, 0);
+    renderer.initTexture(cloudTex);
     const vis = [
       earthMesh.visible, platesMesh.visible, slashGroup.visible, impGroup.visible,
-      shatterGroup.visible, meteorGroup.visible, darkSpikeMesh.visible, brightSpikeMesh.visible, cinderMesh.visible,
+      shatterGroup.visible, meteorGroup.visible, darkSpikeMesh.visible, brightSpikeMesh.visible,
+      cinderMesh.visible, plumeMesh.visible,
     ];
     earthMesh.visible = true; platesMesh.visible = true; slashGroup.visible = true; impGroup.visible = true;
     shatterGroup.visible = true; meteorGroup.visible = true; darkSpikeMesh.visible = true; brightSpikeMesh.visible = true;
-    cinderMesh.visible = true;
+    cinderMesh.visible = true; plumeMesh.visible = true;
     renderer.compile(object, cam);
     [
       earthMesh.visible, platesMesh.visible, slashGroup.visible, impGroup.visible,
-      shatterGroup.visible, meteorGroup.visible, darkSpikeMesh.visible, brightSpikeMesh.visible, cinderMesh.visible,
+      shatterGroup.visible, meteorGroup.visible, darkSpikeMesh.visible, brightSpikeMesh.visible,
+      cinderMesh.visible, plumeMesh.visible,
     ] = vis;
   }
 
