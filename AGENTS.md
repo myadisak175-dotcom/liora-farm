@@ -45,7 +45,7 @@ Several agents work here at once. Claude is the lead (the user, 3 Dec 2026: "เ
 
 ## How the game is put together
 
-- No build step. `index.html` loads three.js r170 from jsDelivr through its import map, and every module of the game through the same map with `?v=N`: **when you change a file, raise its `N` in every page that maps it** (phones keep the old one otherwise). A page of its own (`soil.html`, `parry.html` …) has its own map.
+- No build step. `index.html` loads three.js r170 from jsDelivr through its import map, and every module of the game through the same map with `?v=N`: **when you change a file, raise its `N` in every page that maps it** (phones keep the old one otherwise). A page of its own (`soil.html`, `parry.html` …) has its own map. `python3 tools/check-versions.py --bump FILE.js` raises it in every page at once; **run `python3 tools/check-versions.py` before you push**: it must say 0 errors.
 - Each file does one job; its header comment says what, and how to call it. New things are tried first on a page of their own or behind a `?flag` in the game, and go in for good when she says so.
 - The map the game opens on is the hill village: `hill-village-level.js` lays it out from `assets/heightmaps/hill-village.json` (made by `tools/make-hill-village-heightmap.py`); `index.html` wires the game; `player-moves.js` her moves; `player-input.js` the touch screen (left 45 %: the stick; right: the camera; a quick touch that does not drag: a tap).
 - Three traps:
@@ -59,7 +59,7 @@ Several agents work here at once. Claude is the lead (the user, 3 Dec 2026: "เ
 
 Her targets: the iPhone at 60 fps with the picture at สวย, the Samsung at 30 at สวย.
 
-- **Count every piece that changes what is drawn**, before and after, at the same views: a whole frame's draws and triangles, every pass, the phone upright (412 × 892) and on its side (892 × 412). Both numbers go in its log entry. How to measure, and the views: `docs/agent-notes.md`.
+- **Count every piece that changes what is drawn**, before and after, at the same views: a whole frame's draws and triangles, every pass, the phone upright (412 × 892) and on its side (892 × 412). Both numbers go in its log entry. One command does it, with a picture of each view: `node tools/measure-frames.mjs --save before.json` before you change anything, `node tools/measure-frames.mjs --against before.json` after (a cave room: `--room NAME`; another page: `--page`; pictures only: `--shots-only`; header of the file for the rest). The whole game takes about 10 minutes headless: `--views` and `--ways up` for a quick look.
 - **The ceiling: no frame heavier than 4.8 M triangles and 780 draws** (the fall's foot, on its side). A piece that takes any view over it is made lighter before it lands.
 - **Lighter never means less beautiful.** First what does not change the picture (nothing drawn out of view, far things coarser where it cannot be seen), checked with pictures before and after. What she would see go goes only into ลื่น (`picture-settings.js`), never into สวย, and only on her word.
 
@@ -74,4 +74,8 @@ In the game for good (`farm-soil.js`, `farm-debris.js`, `farm-tools.js`; trial p
 
 ## Log
 
-`docs/agent-log.md`, newest first. Add yours at the top when you finish.
+`docs/agent-log.md`, newest first. Add yours at the top when you finish, short, in this shape (one entry, under ~800 characters; the long story goes in `README.md`):
+
+```
+- **D Mon YYYY · WHO · `branch` → `main` (#PR)** — What she asked ("her words"). What changed: files and `?v`. Frames: heaviest before → after, upright / on its side (or "nothing drawn changes"). Checked: how. Not yet: what is left. Open work in the same files: #N, keep both.
+```
