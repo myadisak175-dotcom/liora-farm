@@ -31,6 +31,8 @@ import { runeCirclePicture, createRuneCircle, RUNE_SPLITS } from './rune-circle.
 import { _fx as thicketKit } from './thicket-fx.js';
 import { FIRE_VS, FIRE_FS } from './serpent-spirit-fire.js';
 import { createRebirthFx } from './rebirth-fx.js';
+import { createVfxWaves } from './vfx-waves.js';
+import { createVfxAftermath } from './vfx-aftermath.js';
 
 const { NOISE } = natureInternal;
 const { ROCK_VS, ROCK_FS, makeVines, vineBuilder, col } = thicketKit;
@@ -378,9 +380,11 @@ export function createSerpentGrandFx({
   const fogVec = fog.colour.isVector3 ? fog.colour.clone() : new THREE.Vector3(...fog.colour);
   const fogD = { value: fog.density ?? 0.0075 };
 
-  // shared lit-mist, sparks & anime star-glint sub-layer
+  // shared lit-mist, sparks, anime star-glint + 3D blast-wave & ground aftermath kits
   const subFx = createRebirthFx({ fog: { colour: fogVec, density: fogD.value } });
-  object.add(subFx.object);
+  const waves = createVfxWaves({ heightAt, fog: { colour: fogVec, density: fogD.value }, seed: seed * 23 + 5 });
+  const aftermath = createVfxAftermath({ heightAt, fog: { colour: fogVec, density: fogD.value }, seed: seed * 41 + 11 });
+  object.add(subFx.object, waves.object, aftermath.object);
 
   // ---- 1. Earth crack disc
   const earth = brokenEarth();
@@ -977,6 +981,8 @@ export function createSerpentGrandFx({
 
   function hideAll() {
     subFx.clear();
+    waves.clear();
+    aftermath.clear();
     rocks.length = 0; rockMesh.count = 0; rockMesh.instanceMatrix.needsUpdate = true;
     activeBolts.length = 0; boltGeo.instanceCount = 0; boltMesh.visible = false;
     earthDisc.visible = false;
@@ -1000,7 +1006,6 @@ export function createSerpentGrandFx({
     evDone = { auxT: 0, boltT: 0, puffT: 0 };
 
     if (name === 'judgment') {
-      buildPlates(2.5, 7.0);
       earthDisc.visible = true;
       earthU.uMode.value = 0; earthU.uR.value = 7.6;
       cGround.visible = cSky.visible = cHalo.visible = true;
@@ -1010,19 +1015,21 @@ export function createSerpentGrandFx({
       ribbonMesh.visible = true;
       leafMesh.visible = true;
       fireMesh.visible = true;
-      // initial gust at eye
       subFx.glow(P1.set(0, 4.2, 0), { size: 10, life: 0.9, colour: [0.45, 1.0, 0.72], power: 1.1 });
-      subFx.cloud(P1.set(0, 0.6, 0), { count: 14, flat: 0.9, up: 0.05, speed: 12, size: 4.2, colour: GRAND_LOOK.dust, alpha: 0.45, life: 2.6, drag: 1.6, rise: 0.3 });
+      // Swirling 3D curl-noise emerald-gold fluid streams spiraling around the tornado's foot!
+      aftermath.fluid([0, 0.12, 0], {
+        radius: 6.6, duration: 4.55, count: 150, speed: 2.4, swirl: 3.4, rate: 58,
+        core: GRAND_LOOK.deepJade, mid: GRAND_LOOK.emerald, spray: GRAND_LOOK.mintHot,
+        glowCol: GRAND_LOOK.gold, base: '#071510', glow: 0.78,
+      });
     } else if (name === 'cataclysm') {
+      // Heavy earth-slam move: keeps broken rock slabs + canonical thicket vines!
       buildPlates(0.7, 6.4);
       layoutVines(6.2);
       earthDisc.visible = true;
       earthU.uMode.value = 0; earthU.uR.value = 7.0;
-      // hopping pebbles during anticipation
       spawnRocks(22, 0.5, 5.8, 1.5, 3.2, 1.0, true);
     } else if (name === 'impact') {
-      // immediate action-RPG slam at t = 0.02 s!
-      buildPlates(0.9, 4.9);
       earthDisc.visible = true;
       earthU.uMode.value = 1; earthU.uR.value = 9.2;
       triggerImmediatImpact();
@@ -1032,13 +1039,10 @@ export function createSerpentGrandFx({
 
   function triggerImmediatImpact() {
     const O = P1.set(0, 0.65, 0);
-    // 1. Anime star glint + tight blazing golden-emerald core (NO flat rings, no washed-out haze!)
     subFx.glow(O, { size: 10.5, life: 0.55, grow: 0.35, colour: [1.0, 0.84, 0.36], power: 1.05 });
     subFx.glint(P2.set(0, 1.15, 0), { size: 5.8, life: 0.5, stretch: 11, colour: [1.0, 0.92, 0.58], power: 1.35 });
     subFx.glint(P2.set(0, 1.15, 0), { size: 3.4, life: 0.42, stretch: 4.5, colour: [0.45, 1.0, 0.75], power: 1.15 });
-    // 2. 24 crisp stepped anime light spikes shooting radially & skyward
     triggerSpikes(P2.set(0, 0.55, 0), 24, { len: 6.8, width: 0.44, travel: 5.6, stagger: 0.035, gain: 1.15, seed: Math.floor(rng() * 999) });
-    // 3. 9 ground-hugging forked golden & emerald lightning bolts racing outward
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU + (rng() - 0.5) * 0.25;
       const reach = 8.2 + rng() * 3.8;
@@ -1048,13 +1052,34 @@ export function createSerpentGrandFx({
         { ground: true, life: 0.62 + rng() * 0.28, width: 0.48, branches: 3, crawlSpeed: 34, emerald: i % 2 === 1 },
       );
     }
-    // 4. Flat-skimming sunlit/gold-lit dust plumes + bouncing rock chunks + velocity sparks
-    subFx.cloud(P1.set(0, 0.55, 0), { count: 24, flat: 0.94, up: 0.04, speed: 23, size: 4.8, colour: GRAND_LOOK.dust, glow: 0.48, glowFade: 0.7, alpha: 0.62, life: 2.9, drag: 2.1, rise: 0.28 });
-    subFx.cloud(P1.set(0, 1.3, 0), { count: 8, speed: 7, up: 0.65, size: 5.2, colour: GRAND_LOOK.mist, glow: 0.55, glowFade: 1.0, alpha: 0.36, life: 2.8, drag: 1.2, rise: 0.65 });
     subFx.sparks(P1.set(0, 0.4, 0), { count: 85, speed: 22, up: 0.65, life: 1.45, size: 0.19, gravity: 8.5, colour: [1.0, 0.84, 0.38], power: 1.3 });
     subFx.sparks(P1.set(0, 0.6, 0), { count: 45, speed: 17, up: 0.85, life: 1.55, size: 0.17, gravity: 5.5, colour: [0.42, 1.0, 0.72], power: 1.25 });
-    spawnRocks(26, 0.8, 3.8, 6.5, 13.5, 9.5, false);
-    if (platesMesh.userData.ready) platesMesh.visible = true;
+
+    // Dynamic 3D Unreal Blast Waves (Glassy Air Dome + Eroded Energy Crown + Rolling Smoke Wave, zero flat rings & zero rock chunks!)
+    waves.air([0, 0.35, 0], {
+      radius: 13.8, height: 7.4, life: 0.74,
+      core: GRAND_LOOK.whiteHot, edge: GRAND_LOOK.mint, refract: 0.028,
+    });
+    waves.energy([0, 0.22, 0], {
+      radius: 11.6, height: 2.45, life: 0.78, layers: 2, splash: 75,
+      core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.gold, edge: GRAND_LOOK.emerald, spray: GRAND_LOOK.goldHot,
+    });
+    waves.smoke([0, 0.28, 0], {
+      radius: 10.8, count: 14, life: 2.15, heat: 1.05,
+      core: GRAND_LOOK.gold, edge: GRAND_LOOK.emerald, smoke: GRAND_LOOK.dust,
+    });
+
+    // Lingering 3D Curl-Noise Fluid Splash + Simmering Plasma Pockets!
+    aftermath.fluid([0, 0.08, 0], {
+      radius: 6.8, duration: 2.75, count: 155, speed: 9.0, swirl: 2.4, spawnInner: true,
+      core: GRAND_LOOK.deepJade, mid: GRAND_LOOK.emerald, spray: GRAND_LOOK.goldHot,
+      glowCol: GRAND_LOOK.gold, base: '#081510', glow: 0.82,
+    });
+    aftermath.plasma([0, 0.04, 0], {
+      radius: 6.6, duration: 2.75, bed: false, arcRate: 16, vapRate: 10,
+      core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.gold, edge: GRAND_LOOK.mint,
+    });
+
     ribbonMesh.visible = true;
     shake = 1.0; flash = 0.38;
   }
@@ -1067,7 +1092,6 @@ export function createSerpentGrandFx({
     pillarU.uT.value = t;
     ribU.uT.value = t;
 
-    // Rune circles: draw open 0 -> 1.05, spin counter-clockwise/clockwise, shatter after 3.35 s
     const open = smooth(0.0, 0.95, t);
     const broken = smooth(T_END_BEAM, T_END_BEAM + 1.35, t);
     const pulse = smooth(0.95, T_HIT, t) * (1 - smooth(T_HIT, T_HIT + 0.35, t)) * 1.4;
@@ -1087,27 +1111,40 @@ export function createSerpentGrandFx({
       alpha: cAlpha * 0.9, pulse, broken: smooth(T_END_BEAM - 0.1, T_END_BEAM + 1.2, t), fill: 0,
     });
 
-    // God-ray cone
     coneU.uA.value = smooth(0.25, 1.1, t) * (1 - smooth(T_END_BEAM + 0.2, T_END_BEAM + 1.4, t)) * (t >= T_HIT && t < T_END_BEAM ? 1.35 : 0.85);
 
-    // Pre-strike charge glint
     if (!evDone.preGlint && t >= 1.05) {
       evDone.preGlint = true;
       subFx.glint(P1.set(0, 16.5, 0), { size: 7.5, life: 0.45, stretch: 11, colour: [1.0, 0.92, 0.55], power: 1.4 });
       subFx.sparks(P1.set(0, 0.4, 0), { count: 35, speed: 5, up: 2.2, spread: 5.5, life: 1.1, size: 0.16, gravity: -3.5, colour: [0.5, 1.0, 0.78] });
     }
 
-    // Main pillar strike!
+    // Main pillar strike! (Celestial Glassy Halo Dome + Eroded Golden Crown + Sanctified Ground Flames, zero rock chunks!)
     if (!evDone.hit && t >= T_HIT) {
       evDone.hit = true;
       pillarMesh.visible = true;
-      if (platesMesh.userData.ready) platesMesh.visible = true;
       triggerSpikes(P1.set(0, 0.45, 0), 22, { len: 6.4, width: 0.44, travel: 4.8, stagger: 0.05, gain: 1.12, seed: 41 });
-      spawnRocks(30, 2.2, 6.4, 7.0, 15.0, 8.5, false);
       subFx.glow(P1.set(0, 1.4, 0), { size: 14, life: 1.0, grow: 0.35, colour: [1.0, 0.86, 0.42], power: 1.1 });
       subFx.glint(P1.set(0, 1.2, 0), { size: 6.8, life: 0.6, stretch: 12, colour: [1.0, 0.95, 0.68], power: 1.35 });
-      subFx.cloud(P1.set(0, 0.6, 0), { count: 24, flat: 0.92, up: 0.04, speed: 20, size: 5.0, colour: GRAND_LOOK.dust, glow: 0.6, glowFade: 1.0, alpha: 0.55, life: 3.4, drag: 1.9, rise: 0.3 });
       subFx.sparks(P1.set(0, 0.8, 0), { count: 95, speed: 22, up: 0.8, life: 1.6, size: 0.2, gravity: 7.5, colour: [1.0, 0.84, 0.38], power: 1.35 });
+
+      waves.air([0, 0.35, 0], {
+        radius: 14.2, height: 8.2, life: 0.78,
+        core: GRAND_LOOK.whiteHot, edge: GRAND_LOOK.gold, refract: 0.026,
+      });
+      waves.energy([0, 0.22, 0], {
+        radius: 11.8, height: 2.6, life: 0.85, layers: 2, splash: 70,
+        core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.gold, edge: GRAND_LOOK.mint, spray: GRAND_LOOK.goldHot,
+      });
+      waves.smoke([0, 0.3, 0], {
+        radius: 11.0, count: 14, life: 2.35, heat: 1.1,
+        core: GRAND_LOOK.gold, edge: GRAND_LOOK.emerald, smoke: GRAND_LOOK.mist,
+      });
+      aftermath.flames([0, 0.06, 0], {
+        radius: 6.2, duration: 4.1, tintMix: 0.48, bed: false, spots: 12, rate: 52, burst: 36,
+        core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.gold, edge: GRAND_LOOK.mint,
+      });
+
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * TAU + rng() * 0.3;
         addBolt(P1.set(0, 1.2, 0), P2.set(Math.cos(a) * 7.8, 0.15, Math.sin(a) * 7.8), { ground: true, life: 0.65, width: 0.45, branches: 2, crawlSpeed: 28, emerald: i % 2 === 0 });
@@ -1115,7 +1152,6 @@ export function createSerpentGrandFx({
       shake = 1.0; flash = 0.42;
     }
 
-    // Pillar envelope
     if (t >= T_HIT) {
       const since = t - T_HIT;
       pillarU.uDrop.value = clamp(since / 0.075, 0, 1);
@@ -1125,7 +1161,6 @@ export function createSerpentGrandFx({
       pillarMesh.visible = pillarU.uA.value > 0.005;
       spkU.uT.value = since;
 
-      // periodic lightning arcs from sky seal down pillar while active
       if (t < T_END_BEAM - 0.2) {
         evDone.boltT -= dt;
         if (evDone.boltT <= 0) {
@@ -1137,7 +1172,6 @@ export function createSerpentGrandFx({
       }
     }
 
-    // Helical energy ribbons around the column (rising before strike, roaring down during beam)
     const ribA = smooth(0.15, 0.7, t) * (1 - smooth(T_END_BEAM - 0.1, T_END_BEAM + 0.5, t));
     ribbonMesh.visible = ribA > 0.005;
     if (ribbonMesh.visible) {
@@ -1156,7 +1190,6 @@ export function createSerpentGrandFx({
       ribPos.needsUpdate = ribAttr.needsUpdate = true;
     }
 
-    // Shattered sky seals & dissolved pillar -> 560 delicate glowing gold & emerald petals drifting through the whole air
     const NPETAL = 560;
     if (t >= T_END_BEAM - 0.05) {
       if (!evDone.petalsInit) {
@@ -1190,22 +1223,12 @@ export function createSerpentGrandFx({
       lfPos.needsUpdate = lfDir.needsUpdate = lfLook.needsUpdate = true;
     }
 
-    // Ground cracks & heaved plates
     earthU.uPulse.value = smooth(0.1, 1.0, t) * (1 - smooth(T_HIT, T_HIT + 0.3, t));
     earthU.uCrack.value = t < T_HIT ? 0.55 * smooth(0.25, T_HIT, t) : 1.0;
-    earthU.uBroken.value = smooth(T_HIT, T_HIT + 0.14, t);
+    earthU.uBroken.value = smooth(T_HIT, T_HIT + 0.14, t) * 0.55;
     earthU.uHeat.value = t < T_HIT ? 0.55 * smooth(0.3, T_HIT, t) : (1.25 * (1 - smooth(T_HIT + 0.6, 4.6, t)));
     earthU.uFade.value = smooth(0.1, 0.35, t) * (1 - smooth(4.6, 5.7, t));
 
-    if (platesMesh.visible) {
-      plateU.uT.value = Math.max(0, t - T_HIT);
-      plateU.uSettle.value = smooth(T_HIT + 0.45, T_HIT + 1.4, t);
-      plateU.uSink.value = smooth(4.1, 5.3, t);
-      plateU.uHeat.value = 1 - smooth(T_HIT + 0.5, 3.8, t);
-      plateU.uGlow.value = pillarU.uA.value;
-    }
-
-    // Dynamic floor light
     light.at.set(0, 2.5, 0);
     if (t < T_HIT) {
       light.col.set(0.35, 0.95, 0.68);
@@ -1217,15 +1240,15 @@ export function createSerpentGrandFx({
       light.radius = 26;
     } else {
       light.col.set(0.45, 0.95, 0.68);
-      light.power = 0.65 * (1 - smooth(4.4, 5.7, t));
+      light.power = 0.75 * (1 - smooth(4.4, 5.7, t));
       light.radius = 18;
     }
 
     return t < T_HIT
       ? 'เปิดวงเวทรูน 3 ชั้น + รวบรวมเกลียวแสงมรกต-ทอง…'
       : t < T_END_BEAM
-        ? 'เสาแสงพิพากษาถล่มพื้น! ดินแตกระเบิด + เข็มแสงอนิเมะ'
-        : 'วงเวทสลายเป็นละอองดาวและกลีบแสงโปรยปราย';
+        ? 'เสาแสงพิพากษาถล่ม! คลื่นใสศักดิ์สิทธิ์ + เปลวไฟทอง-มรกตลุกบนพื้น'
+        : 'เปลวไฟศักดิ์สิทธิ์ลุกค้างท่ามกลางกลีบแสงโปรยปราย';
   }
 
   function tickTempest(dt, t, camera) {
@@ -1237,7 +1260,7 @@ export function createSerpentGrandFx({
     const inBurst = t >= T_BURST;
     const burstFade = 1 - smooth(T_BURST + 0.55, 5.95, t);
 
-    // Final outward detonation at T_BURST
+    // Final outward detonation at T_BURST: Glassy Wind Dome + Rolling Mist Vortex + Splash Fluid!
     if (!evDone.burst && inBurst) {
       evDone.burst = true;
       const C = P1.set(0, 5.8, 0);
@@ -1245,6 +1268,26 @@ export function createSerpentGrandFx({
       subFx.glint(C, { size: 7.2, life: 0.6, stretch: 11, colour: [1.0, 0.92, 0.55], power: 1.35 });
       triggerSpikes(C, 22, { len: 7.2, width: 0.42, travel: 6.5, stagger: 0.03, gain: 1.08, seed: 88 });
       subFx.sparks(C, { count: 95, speed: 24, up: 0.2, life: 1.4, size: 0.18, gravity: 4.5, colour: [1.0, 0.86, 0.42], power: 1.3 });
+
+      waves.air([0, 1.5, 0], {
+        radius: 14.5, height: 8.5, life: 0.78,
+        core: GRAND_LOOK.mintHot, edge: GRAND_LOOK.emerald, refract: 0.026,
+      });
+      waves.energy([0, 0.45, 0], {
+        radius: 12.4, height: 2.8, life: 0.82, layers: 2, splash: 75,
+        core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.mint, edge: GRAND_LOOK.gold, spray: GRAND_LOOK.mintHot,
+      });
+      waves.smoke([0, 0.4, 0], {
+        radius: 11.8, count: 16, life: 2.1, heat: 1.0,
+        core: GRAND_LOOK.mint, edge: GRAND_LOOK.emerald, smoke: GRAND_LOOK.mist,
+      });
+      aftermath.impulse([0, 2.2, 0], { strength: 16.5, up: 3.6 });
+      aftermath.fluid([0, 0.10, 0], {
+        radius: 7.4, duration: 1.5, count: 140, speed: 8.5, swirl: 3.0, spawnInner: true,
+        core: GRAND_LOOK.deepJade, mid: GRAND_LOOK.emerald, spray: GRAND_LOOK.mintHot,
+        glowCol: GRAND_LOOK.gold, base: '#071510', glow: 0.82,
+      });
+
       for (let i = 0; i < MAX_LEAVES; i++) {
         const s = leafSeeds[i];
         const outR = Math.hypot(s.px, s.pz) || 1;
@@ -1257,7 +1300,6 @@ export function createSerpentGrandFx({
     }
     if (inBurst) spkU.uT.value = t - T_BURST;
 
-    // 1,200 Instanced Anime Leaves + Glowing Gold-Mint Leaves in a towering 15.5 m tornado funnel
     const H_MAX = 15.5;
     const leafAlpha = smooth(0.0, 0.35, t) * burstFade;
     for (let i = 0; i < MAX_LEAVES; i++) {
@@ -1270,7 +1312,6 @@ export function createSerpentGrandFx({
         const ang = s.a0 + t * omega - hNorm * 3.8;
         const px = Math.cos(ang) * funnelR, pz = Math.sin(ang) * funnelR;
         s.px = px; s.py = y; s.pz = pz;
-        // tangent along the vortex + upward draft
         const tx = -Math.sin(ang) * funnelR * omega, tz = Math.cos(ang) * funnelR * omega, ty = 4.2;
         lfPos.array.set([px, y, pz, s.size * (0.85 + 0.35 * hNorm)], i * 4);
         lfDir.array.set([tx, ty, tz, s.spin0 + t * s.spinW], i * 4);
@@ -1287,7 +1328,6 @@ export function createSerpentGrandFx({
     lfGeo.instanceCount = MAX_LEAVES;
     lfPos.needsUpdate = lfDir.needsUpdate = lfLook.needsUpdate = true;
 
-    // 8 Sweeping 3D Anime Wind Ribbons spiraling up the funnel
     const ribA = smooth(0.1, 0.65, t) * (1 - smooth(T_BURST, T_BURST + 0.45, t));
     ribbonMesh.visible = ribA > 0.005;
     if (ribbonMesh.visible) {
@@ -1308,7 +1348,6 @@ export function createSerpentGrandFx({
       ribPos.needsUpdate = ribAttr.needsUpdate = true;
     }
 
-    // 10 Helical Sovereign Spirit-Fire Tongues licking up the eye of the storm
     const fireShow = smooth(0.25, 0.9, t) * (1 - smooth(T_BURST - 0.05, T_BURST + 0.35, t));
     fireMesh.visible = fireShow > 0.005;
     if (fireMesh.visible) {
@@ -1328,7 +1367,6 @@ export function createSerpentGrandFx({
       fPos.needsUpdate = fDir.needsUpdate = fWide.needsUpdate = fHot.needsUpdate = fFade.needsUpdate = true;
     }
 
-    // Periodic lightning strikes down the tornado's eye & ground dust swirl
     if (!inBurst && t > 0.55) {
       evDone.boltT -= dt;
       if (evDone.boltT <= 0) {
@@ -1342,16 +1380,6 @@ export function createSerpentGrandFx({
         subFx.glint(P1.set(0, 4.5 + rng() * 5, 0), { size: 3.4, life: 0.4, stretch: 8, colour: [1.0, 0.9, 0.5], power: 1.1 });
         shake = Math.max(shake, 0.26);
       }
-      evDone.puffT -= dt;
-      if (evDone.puffT <= 0) {
-        evDone.puffT = 0.16;
-        const a = rng() * TAU, r = 1.6 + rng() * 2.4;
-        subFx.puff(
-          P1.set(Math.cos(a) * r, 0.55, Math.sin(a) * r),
-          P2.set(-Math.sin(a) * 5.5, 1.2, Math.cos(a) * 5.5),
-          { size: 3.2, life: 1.6, colour: GRAND_LOOK.mist, glow: 0.65, glowFade: 1.0, alpha: 0.34, drag: 1.4, rise: 1.2, grow: 1.5 },
-        );
-      }
     }
 
     light.at.set(0, 4.5, 0);
@@ -1360,10 +1388,10 @@ export function createSerpentGrandFx({
     light.radius = 22;
 
     return t < 0.85
-      ? 'กระแสลมมรกตหมุนรวบใบไม้ขึ้นจากพื้น…'
+      ? 'กระแสลมมรกต + สายฟลูอิดหมุนรวบใบไม้ขึ้นจากพื้น…'
       : !inBurst
-        ? 'มหาพายุใบไม้ 1,200 ใบ + ไฟวิญญาณ + สายฟ้าทองฟาดกลางพายุ!'
-        : 'พายุระเบิดกระจายใบไม้เรืองแสง!';
+        ? 'มหาพายุใบไม้ 1,200 ใบ + บ่อฟลูอิดมรกตไหลวนรอบฐานพายุ!'
+        : 'พายุระเบิดคลื่นใส + สะบัดหยดฟลูอิดและใบไม้เรืองแสง!';
   }
 
   function tickCataclysm(dt, t) {
@@ -1371,7 +1399,6 @@ export function createSerpentGrandFx({
     earthU.uTime.value = t;
     fireU.uTime.value = t;
 
-    // Anticipation: cracks race outward, emerald mist & sparks leak from glowing fissures
     if (t < T_ERUPT) {
       evDone.puffT -= dt;
       if (evDone.puffT <= 0) {
@@ -1382,7 +1409,7 @@ export function createSerpentGrandFx({
       shake = Math.max(shake, 0.16 * smooth(0.3, T_ERUPT, t));
     }
 
-    // Main Cataclysm Eruption: earth slabs heave, 20 canonical thorned vines burst out, rocks & dust fly!
+    // Main Cataclysm Eruption: Heavy Earth Slam keeps broken rock slabs + 20 canonical vines + Rolling Dust Wave + Cursed Fluid!
     if (!evDone.erupt && t >= T_ERUPT) {
       evDone.erupt = true;
       vines.mesh.visible = vines.outline.visible = true;
@@ -1391,8 +1418,25 @@ export function createSerpentGrandFx({
       triggerSpikes(P1.set(0, 0.5, 0), 22, { len: 5.6, width: 0.5, travel: 3.8, stagger: 0.05, gain: 1.1, seed: 63 });
       subFx.glow(P1.set(0, 1.6, 0), { size: 20, life: 0.9, grow: 0.4, colour: [0.55, 1.0, 0.68], power: 1.4 });
       subFx.glint(P1.set(0, 1.5, 0), { size: 6.0, life: 0.55, stretch: 10, colour: [1.0, 0.9, 0.52], power: 1.35 });
-      subFx.cloud(P1.set(0, 0.65, 0), { count: 28, flat: 0.88, up: 0.08, speed: 16, size: 4.8, colour: GRAND_LOOK.dust, glow: 0.55, glowFade: 1.0, alpha: 0.65, life: 3.2, drag: 1.8, rise: 0.35 });
       subFx.sparks(P1.set(0, 0.5, 0), { count: 80, speed: 19, up: 1.1, spread: 4.5, life: 1.6, size: 0.2, gravity: 7.5, colour: [0.55, 1.0, 0.68], power: 1.3 });
+
+      waves.smoke([0, 0.35, 0], {
+        radius: 12.2, count: 18, life: 2.5, heat: 1.25,
+        core: GRAND_LOOK.gold, edge: GRAND_LOOK.emerald, smoke: GRAND_LOOK.dust,
+      });
+      waves.energy([0, 0.25, 0], {
+        radius: 11.2, height: 2.5, life: 0.84, layers: 2, splash: 68,
+        core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.gold, edge: GRAND_LOOK.emerald, spray: GRAND_LOOK.mintHot,
+      });
+      aftermath.fluid([0, 0.12, 0], {
+        radius: 6.8, duration: 3.9, count: 145, speed: 6.5, swirl: 2.2, bed: false,
+        core: GRAND_LOOK.deepJade, mid: GRAND_LOOK.emerald, spray: GRAND_LOOK.goldHot, glow: 0.85,
+      });
+      aftermath.flames([0, 0.12, 0], {
+        radius: 6.2, duration: 3.8, tintMix: 0.65, bed: false, spots: 10, rate: 44, burst: 30,
+        core: GRAND_LOOK.whiteHot, mid: GRAND_LOOK.gold, edge: GRAND_LOOK.emerald,
+      });
+
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * TAU + rng() * 0.4;
         addBolt(P1.set(Math.cos(a) * 1.2, 0.2, Math.sin(a) * 1.2), P2.set(Math.cos(a + 0.3) * 5.2, 6.2 + rng() * 2.5, Math.sin(a + 0.3) * 5.2),
@@ -1401,15 +1445,17 @@ export function createSerpentGrandFx({
       shake = 0.95; flash = 0.72;
     }
 
-    // Second spirit-burst when vines whip back underground at T_SINK
     if (!evDone.sinkBurst && t >= T_SINK + 0.25) {
       evDone.sinkBurst = true;
       subFx.glow(P1.set(0, 1.2, 0), { size: 16, life: 0.8, colour: [0.38, 1.0, 0.68], power: 1.2 });
       subFx.sparks(P1.set(0, 0.4, 0), { count: 55, speed: 14, up: 1.3, spread: 5.0, life: 1.3, size: 0.18, gravity: 4.5, colour: [1.0, 0.86, 0.42], power: 1.2 });
+      waves.air([0, 0.3, 0], {
+        radius: 10.5, height: 5.8, life: 0.65, echo: false,
+        core: GRAND_LOOK.mintHot, edge: GRAND_LOOK.emerald, refract: 0.020,
+      });
       shake = Math.max(shake, 0.45);
     }
 
-    // Update all 20 canonical thicket vines every frame while visible
     if (vines.mesh.visible) {
       const since = t - T_ERUPT;
       spkU.uT.value = since;
@@ -1429,7 +1475,6 @@ export function createSerpentGrandFx({
       if (!anyUp && t > T_SINK + 0.6) vines.mesh.visible = vines.outline.visible = false;
     }
 
-    // Sovereign Spirit-Fire Tongues erupting out of the cracked earth fissures among the vines
     const fireShow = smooth(T_ERUPT - 0.05, T_ERUPT + 0.25, t) * (1 - smooth(T_SINK + 0.4, T_SINK + 1.1, t));
     fireMesh.visible = fireShow > 0.005;
     if (fireMesh.visible) {
@@ -1447,7 +1492,6 @@ export function createSerpentGrandFx({
       fPos.needsUpdate = fDir.needsUpdate = fWide.needsUpdate = fHot.needsUpdate = fFade.needsUpdate = true;
     }
 
-    // Ground cracks & slabs
     earthU.uPulse.value = smooth(0.05, T_ERUPT, t) * (1 - smooth(T_ERUPT, T_ERUPT + 0.25, t));
     earthU.uCrack.value = smooth(0.05, T_ERUPT - 0.1, t);
     earthU.uBroken.value = smooth(T_ERUPT, T_ERUPT + 0.12, t);
@@ -1470,8 +1514,8 @@ export function createSerpentGrandFx({
     return t < T_ERUPT
       ? 'รอยร้าวทอง-มรกตวิ่งแผ่ + พื้นสั่นสะเทือน…'
       : t < T_SINK
-        ? 'แผ่นดินยกตัวระเบิด! เถาหนามคำสาป 20 เส้น + ไฟวิญญาณพุ่งทะลุพื้น'
-        : 'เถาหนามจมกลับ + ไอวิญญาณมรกตค่อยๆ จางลง';
+        ? 'แผ่นดินยกตัวระเบิด! คลื่นฝุ่นม้วนตัว + เถาหนามคำสาป 20 เส้น + ฟลูอิดคำสาป!'
+        : 'เถาหนามจมกลับ ทิ้งเปลวไฟวิญญาณและฟลูอิดมรกตไหลซึมบนพื้น';
   }
 
   function tickImpact(dt, t, camera) {
@@ -1479,7 +1523,6 @@ export function createSerpentGrandFx({
     ribU.uT.value = t;
     spkU.uT.value = t;
 
-    // Secondary ground after-arcs crackling along the jagged fissures (0.12 .. 0.9 s)
     if (t < 0.95) {
       evDone.boltT -= dt;
       if (evDone.boltT <= 0) {
@@ -1493,14 +1536,13 @@ export function createSerpentGrandFx({
       }
     }
 
-    // Sweeping crescent wind-shear blades (short curved arcs flying outward — NEVER a closed ring!)
     const shearLife = 1 - smooth(0.18, 0.62, t);
     ribbonMesh.visible = shearLife > 0.005;
     if (ribbonMesh.visible) {
       const outR = 1.4 + 13.5 * (1 - Math.pow(1 - clamp(t / 0.62, 0, 1), 2.4));
       for (let r = 0; r < 7; r++) {
         const centerAng = (r / 7) * TAU + 0.25 + (r % 2 ? 0.14 : -0.1);
-        const span = 0.52; // ~30 deg crescent blade only, wide gaps between!
+        const span = 0.52;
         const yBase = 0.35 + (r % 3) * 0.65 + t * 1.4;
         const isGold = r % 2 === 0;
         writeRibbon(r, (u, out) => {
@@ -1513,35 +1555,26 @@ export function createSerpentGrandFx({
       ribPos.needsUpdate = ribAttr.needsUpdate = true;
     }
 
-    // Ragged star-shaped ground fissures (mode 1: non-circular)
     earthU.uPulse.value = (1 - smooth(0.0, 0.45, t)) * 0.9;
     earthU.uCrack.value = smooth(0.0, 0.16, t);
-    earthU.uBroken.value = smooth(0.0, 0.08, t) * 0.85;
+    earthU.uBroken.value = smooth(0.0, 0.08, t) * 0.55;
     earthU.uHeat.value = 1.45 * (1 - smooth(0.25, 2.1, t));
     earthU.uFade.value = 1 - smooth(2.2, 3.3, t);
 
-    if (platesMesh.visible) {
-      plateU.uT.value = t;
-      plateU.uSettle.value = smooth(0.3, 1.0, t);
-      plateU.uSink.value = smooth(2.0, 3.0, t);
-      plateU.uHeat.value = 1 - smooth(0.2, 1.8, t);
-      plateU.uGlow.value = 1 - smooth(0.0, 0.7, t);
-    }
-
     light.at.set(0, 1.8, 0);
     light.col.set(0.92, 0.88, 0.46);
-    light.power = 2.3 * (1 - smooth(0.05, 0.95, t)) + 0.45 * (1 - smooth(0.95, 2.6, t));
+    light.power = 2.3 * (1 - smooth(0.05, 0.95, t)) + 0.55 * (1 - smooth(0.95, 2.8, t));
     light.radius = 24;
 
-    return t < 0.45
-      ? 'กระแทกเต็มแรง! เข็มแสงอนิเมะ + สายฟ้าวิ่งตามรอยร้าว (ไร้วงแสงแบน)'
-      : t < 1.7
-        ? 'ประจุไฟฟ้าแล่นตามพื้นดินแตก + ฝุ่นกระจายตัว'
-        : 'รอยร้าวค่อยๆ เย็นตัวลง';
+    return t < 0.65
+      ? 'กระแทกเต็มแรง! คลื่นใส 3 มิติ + คลื่นพลังงานสะบัดหยด Fluid!'
+      : t < 2.2
+        ? 'ของเหลวฟลูอิดและไอประจุพลาสมาไหลวนเรืองแสงบนพื้น'
+        : 'ฟลูอิดและไอประจุค่อยๆ ระเหยจางลง';
   }
 
   function stepCommon(dt, camera) {
-    // 3D rocks physics + bounce
+    // 3D rocks physics + bounce (active only for cataclysm!)
     let ri = 0;
     for (let i = rocks.length - 1; i >= 0; i--) {
       const s = rocks[i];
@@ -1570,7 +1603,6 @@ export function createSerpentGrandFx({
     if (ri > 0 || rockMesh.visible) rockMesh.instanceMatrix.needsUpdate = true;
     rockMesh.visible = ri > 0;
 
-    // Kinked dual-colour lightning segments
     let si = 0;
     for (let i = activeBolts.length - 1; i >= 0; i--) {
       const b = activeBolts[i];
@@ -1598,6 +1630,8 @@ export function createSerpentGrandFx({
     if (si > 0) bA.needsUpdate = bB.needsUpdate = true;
 
     subFx.update(dt, camera);
+    waves.update(dt, camera);
+    aftermath.update(dt, camera);
     shake = Math.max(0, shake - dt * 2.4);
     flash = Math.max(0, flash - dt * 3.2);
   }
@@ -1605,6 +1639,7 @@ export function createSerpentGrandFx({
   return {
     object,
     light,
+    screen: waves.screen,
     get shake() { return shake; },
     get flash() { return flash; },
     get active() { return active; },
@@ -1614,6 +1649,8 @@ export function createSerpentGrandFx({
       const c = colour.isVector3 ? colour : new THREE.Vector3(...colour);
       fogVec.copy(c);
       fogD.value = density;
+      waves.setFog({ colour: fogVec, density: fogD.value });
+      aftermath.setFog({ colour: fogVec, density: fogD.value });
     },
     update(dt, camera) {
       if (!active) return '';
@@ -1631,6 +1668,8 @@ export function createSerpentGrandFx({
         for (const t of [picGround, picSky, picHalo, earth.texture]) renderer.initTexture(t);
       }
       subFx.warm();
+      waves.warm(renderer);
+      aftermath.warm(renderer);
     },
   };
 }

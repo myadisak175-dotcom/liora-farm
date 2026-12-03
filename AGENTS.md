@@ -41,7 +41,7 @@ Several agents work here at once. Claude is the lead (the user, 3 Dec 2026: "เ
 - Plain over busy ("เราชอบเรียบๆ ไม่ชอบลายเยอะ"): fewer things, placed well. The game's own colours: a reference or a model brought in is made to fit them.
 - Land from heightmaps; caves from the caves' kit. No gravel anywhere. Plants in groups that follow the land, never scattered.
 - Many things were tried and turned down (cliff looks, rock pieces, stones on paths, flowering bushes, rings of light …): the list is in `docs/world-rules.md`. Never bring one back unasked.
-- **The VFX standard** ("สวยมาก ชอบหมดเลย ทั้งไม้ตาย ue5 สายฟ้า ue5 หลังจากนี้ช่วยบอกให้ agents ทุกตัวใช้ VFX จากชุดนี้เป็น ref ในการทำงานนะคะ"): every new boss, skill, lightning or combat VFX uses `serpent-riot-fx.js` (🔥 ไม้ตาย UE5) and `serpent-lightning-fx.js` (⚡ สายฟ้า UE5) on `serpent-vfx.html` as its reference (`docs/world-rules.md`, `docs/agent-notes.md`).
+- **The VFX standard** ("สวยมาก ชอบหมดเลย ทั้งไม้ตาย ue5 สายฟ้า ue5 หลังจากนี้ช่วยบอกให้ agents ทุกตัวใช้ VFX จากชุดนี้เป็น ref ในการทำงานนะคะ"): every new boss, skill, lightning or combat VFX uses `serpent-riot-fx.js` (🔥 ไม้ตาย UE5), `serpent-lightning-fx.js` (⚡ สายฟ้า UE5), `vfx-waves.js` and `vfx-aftermath.js` (🌊 คลื่น & พื้น UE5: 3D air/smoke/energy waves + flames/curl-fluids/plasma; broken rock slabs only on earth slams) on `serpent-vfx.html` (`docs/world-rules.md`, `docs/agent-notes.md`).
 - When she settles a new rule about the look, add its line to `docs/world-rules.md`.
 
 ## How the game is put together

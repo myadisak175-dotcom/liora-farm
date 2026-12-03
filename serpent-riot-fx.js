@@ -33,6 +33,8 @@ import { brokenEarth, earthUniforms, BROKEN_EARTH_GLSL } from './broken-earth.js
 import { runeCirclePicture, createRuneCircle, RUNE_SPLITS } from './rune-circle.js';
 import { _fx as thicketKit } from './thicket-fx.js';
 import { createRebirthFx } from './rebirth-fx.js';
+import { createVfxWaves } from './vfx-waves.js';
+import { createVfxAftermath } from './vfx-aftermath.js';
 
 const { NOISE } = natureInternal;
 const { ROCK_VS, ROCK_FS, col } = thicketKit;
@@ -875,7 +877,9 @@ export function createSerpentRiotFx({
   const fogD = { value: fog.density ?? 0.0072 };
 
   const subFx = createRebirthFx({ fog: { colour: fogVec, density: fogD.value } });
-  object.add(subFx.object);
+  const waves = createVfxWaves({ heightAt, fog: { colour: fogVec, density: fogD.value }, seed: seed * 17 + 3 });
+  const aftermath = createVfxAftermath({ heightAt, fog: { colour: fogVec, density: fogD.value }, seed: seed * 29 + 7 });
+  object.add(subFx.object, waves.object, aftermath.object);
 
   // ---- Shared 1: Broken-earth trench & star-crater plane
   const earth = brokenEarth();
@@ -1513,6 +1517,8 @@ export function createSerpentRiotFx({
     light.power = 0;
     resetScreen();
     subFx.clear();
+    waves.clear();
+    aftermath.clear();
 
     earthMesh.visible = false;
     platesMesh.visible = false;
@@ -1551,11 +1557,6 @@ export function createSerpentRiotFx({
       earthU.uProgress.value = 0;
       earthU.uHeat.value = 0;
       earthU.uFade.value = 1;
-      buildPlates('trench');
-      platesMesh.visible = !!platesMesh.userData.ready;
-      plateU.uT.value = -1;
-      plateU.uSettle.value = 0;
-      plateU.uSink.value = 0;
       slashRig.visible = false;
       // Anticipation suction needles at z = -8.8
       configureSpikes(V.set(0, 2.7, -8.8), 28, (i, n) => {
@@ -1574,7 +1575,12 @@ export function createSerpentRiotFx({
       impRune.visible = true;
       for (const g of gyroArcs) g.group.visible = false;
       earthMesh.visible = false;
-      buildPlates('star');
+      // Pre-seed cursed 3D curl-noise fluid streams on the floor so the vacuum orb sucks them upward!
+      aftermath.fluid([0, 0.15, 0], {
+        radius: 7.4, duration: 1.5, count: 145, speed: 1.8, swirl: 3.2,
+        core: RIOT_LOOK.obsidian, mid: RIOT_LOOK.emerald, spray: RIOT_LOOK.goldHot,
+        glowCol: RIOT_LOOK.gold, base: RIOT_LOOK.abyss, glow: 0.72, bedGlow: 0.85,
+      });
       // Vacuum inward needles around (0, 4.6, 0)
       configureSpikes(V.set(0, 4.6, 0), 42, (i, n) => {
         const a = (i / n) * TAU + rng() * 0.2, elev = (rng() - 0.5) * 1.75;
@@ -1773,6 +1779,8 @@ export function createSerpentRiotFx({
     }
 
     subFx.update(dt, camera);
+    waves.update(dt, camera);
+    aftermath.update(dt, camera);
   }
 
   function update(rawDt, camera) {
@@ -1795,7 +1803,7 @@ export function createSerpentRiotFx({
     let label = '';
 
     // -----------------------------------------------------------------
-    // 1. SLASH: คลื่นฟันผ่าปฐพี
+    // 1. SLASH: คลื่นฟันผ่าปฐพี (Wind-Shear Blast Wave + Lingering Trench Flames, No Rock Slabs)
     // -----------------------------------------------------------------
     if (curMode === 'slash') {
       if (t < 0.50) {
@@ -1837,6 +1845,23 @@ export function createSerpentRiotFx({
             };
           });
           subFx.sparks(V.set(0, 2.2, -8.2), { count: 85, speed: 24, up: 0.35, life: 1.2, size: 0.2, gravity: 7, drag: 1.3 });
+
+          // Directional forward 3D Glassy Air-Shear + Eroded Energy Wave!
+          waves.air([0, 0.35, -8.2], {
+            radius: 13.5, height: 6.2, life: 0.74, sector: 0.44, yaw: 0,
+            core: RIOT_LOOK.whiteHot, edge: RIOT_LOOK.mint, refract: 0,
+          });
+          waves.energy([0, 0.2, -8.2], {
+            radius: 11.8, height: 2.35, life: 0.78, sector: 0.44, yaw: 0, layers: 2, splash: 64,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald, spray: RIOT_LOOK.goldHot,
+          });
+
+          // Lingering scorched ground flames & rising embers licking along the 19 m cleaved scar!
+          aftermath.flames([0, 0.05, 0.8], {
+            radius: 1.85, lineLen: 19.2, yaw: 0, duration: 3.35, spreadTime: 0.86,
+            tintMix: 0.36, spots: 14, rate: 56, burst: 28,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald, base: RIOT_LOOK.abyss,
+          });
         }
 
         const st = t - 0.50;
@@ -1878,18 +1903,12 @@ export function createSerpentRiotFx({
           screen.center.set(0, 2.6, -6.5);
         }
 
-        // Unzip ground trench + heave flanking slabs + spawn natural rolling cloud banks & rocks along the cut!
+        // Unzip glowing molten-seam trench (no popped rock slabs — flames lick along the cut instead!)
         earthU.uProgress.value = clamp(st / 0.90, 0, 1);
         earthU.uHeat.value = 1.45 * (1 - smooth(1.3, 3.6, st));
         earthU.uFade.value = 1 - smooth(2.8, 3.95, st);
 
-        plateU.uT.value = st * 0.72;
-        plateU.uHeat.value = 1.3 * (1 - smooth(1.2, 3.2, st));
-        plateU.uGlow.value = 1 - smooth(0.7, 2.2, st);
-        plateU.uSettle.value = smooth(0.9, 2.4, st);
-        plateU.uSink.value = smooth(2.7, 3.85, st);
-
-        // Emit soft overlapping ground-dust & dark smoke banks, sparks, small leaves & rocks while blade carves forward
+        // Emit soft overlapping smoke banks, sparks, small leaves & mid-path air shear while blade carves forward
         const stepIdx = Math.floor(travelU * 14);
         if (travelU < 0.98 && beat.wakeStep !== stepIdx) {
           beat.wakeStep = stepIdx;
@@ -1903,22 +1922,13 @@ export function createSerpentRiotFx({
               stretch: 1.55 + rng() * 0.25, shade: stepIdx % 3 === 0 ? 0.34 : 0.06,
             },
           );
-          if (stepIdx % 2 === 0) {
-            spawnPlume(
-              (rng() - 0.5) * 1.8, 1.45 + rng() * 0.9, curZ - 1.8,
-              (rng() - 0.5) * 2.2, 1.35 + rng() * 1.2, 1.8,
-              {
-                r0: 2.8 + rng() * 1.1, r1: 6.4 + rng() * 1.8, life: 2.0 + rng() * 0.5,
-                heat: 0.95, alpha: 0.20 + rng() * 0.06, drag: 1.8, rise: 1.25,
-                stretch: 1.35, shade: 0.38,
-              },
-            );
+          if (stepIdx === 6) {
+            waves.air([0, 0.3, curZ], {
+              radius: 9.5, height: 4.5, life: 0.55, sector: 0.42, yaw: 0, echo: false,
+              core: RIOT_LOOK.goldHot, edge: RIOT_LOOK.emerald, refract: 0,
+            });
           }
           plumeU.uCoreAt.value.set(0, 1.6, curZ);
-          for (let k = 0; k < 3; k++) {
-            const s2 = k % 2 === 0 ? 1 : -1;
-            spawnRock(s2 * (0.6 + rng() * 1.1), 0.35, curZ - 0.6, s2 * (3.5 + rng() * 4.5), 5.5 + rng() * 5.0, 2.0 + rng() * 3.0, 0.18 + rng() * 0.24, 2.3);
-          }
           for (let k = 0; k < 9; k++) {
             spawnCinder((rng() - 0.5) * 2.2, 0.5 + rng() * 2.4, curZ - 0.8, (rng() - 0.5) * 7, 2.5 + rng() * 5.5, 4 + rng() * 6, {
               size: 0.11 + rng() * 0.08, life: 1.6 + rng() * 0.8, glow: k % 3 === 0 ? 0 : 1,
@@ -1931,16 +1941,16 @@ export function createSerpentRiotFx({
 
         light.at.set(0, 2.4, clamp(curZ, -8, 10));
         light.col.set(0.85, 0.96, 0.46);
-        light.power = 2.4 * (1 - smooth(1.2, 3.3, st));
+        light.power = 2.4 * (1 - smooth(1.2, 3.5, st));
         light.radius = 22;
         label = st < 0.98
-          ? 'คลื่นดาบมรกต-ทองซ้อนเงาทมิฬ ผ่าแหวกพื้นระเบิดหิน!'
-          : 'รอยแยกเรืองแสงและม่านควันค่อยๆ ลอยจางไปตามธรรมชาติ';
+          ? 'คลื่นดาบมรกต-ทอง + คลื่นใสเฉือนอากาศ ผ่าพื้นจุดเปลวไฟยาว!'
+          : 'เปลวไฟลุกค้างตามรอยผ่าปฐพี พร้อมม่านควันลอยจางตามธรรมชาติ';
       }
     }
 
     // -----------------------------------------------------------------
-    // 2. IMPLOSION: ลูกพลังสูญญากาศ + เฟรมตัดขาว-ดำ (Impact Frame)
+    // 2. IMPLOSION: ลูกพลังสูญญากาศ + คลื่น 3 ชั้น + ของเหลว Fluid ไหลวน
     // -----------------------------------------------------------------
     else if (curMode === 'implosion') {
       const T_DET = 1.35;
@@ -1968,6 +1978,9 @@ export function createSerpentRiotFx({
         brightSpikeU.uInward.value = suctionShow;
         brightSpikeU.uGain.value = 1.25;
 
+        // Pull 3D curl-noise fluid streams upward off the floor into the singularity!
+        aftermath.suction([0, 4.6, 0], { radius: 11.5, pull: 21.0 * (0.5 + 0.8 * u), swirl: 9.2 });
+
         // Subtle inward air-suction warp right before detonation
         screen.center.set(0, 4.6, 0);
         screen.refractR = mix(0.34, 0.05, u);
@@ -1979,7 +1992,7 @@ export function createSerpentRiotFx({
         light.power = 1.6 * (1 - 0.65 * compress);
         light.radius = 18;
         label = u < 0.80
-          ? 'ลูกพลังทมิฬดูดกลืนอากาศและเส้นแสงเข้าสู่จุดศูนย์กลาง…'
+          ? 'ลูกพลังทมิฬดูดสายหมึกพลังงาน Fluid และอากาศขึ้นสู่จุดศูนย์กลาง…'
           : 'บีบอัดสูญญากาศเงียบกริบก่อนระเบิด!';
       } else {
         const dtDet = t - T_DET;
@@ -2012,7 +2025,7 @@ export function createSerpentRiotFx({
 
           // Volumetric 3D Natural Storm-Cloud Mass lit warm gold-emerald from deep inside (0, 4.6, 0)!
           plumeU.uCoreAt.value.set(0, 4.6, 0);
-          for (let i = 0; i < 32; i++) {
+          for (let i = 0; i < 28; i++) {
             const a = rng() * TAU;
             const elev = (rng() - 0.44) * 1.45;
             const coreR = Math.pow(rng(), 0.58) * 1.65;
@@ -2031,20 +2044,30 @@ export function createSerpentRiotFx({
               },
             );
           }
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * TAU + rng() * 0.4, sp = 4.5 + rng() * 5.0;
-            spawnPlume(Math.cos(a) * 1.2, 0.85 + rng() * 0.4, Math.sin(a) * 1.2, Math.cos(a) * sp, 0.5, Math.sin(a) * sp, {
-              r0: 3.8, r1: 8.4, life: 2.3, heat: 0.65, alpha: 0.24, drag: 2.2, rise: 0.45, stretch: 1.68, shade: 0.36,
-            });
-          }
 
-          // Ground star cracks + heaved slabs below the blast
-          earthMesh.visible = true;
-          earthU.uMode.value = 1;
-          earthU.uR.value = 7.8;
-          platesMesh.visible = !!platesMesh.userData.ready;
+          // Dynamic 3D Unreal Blast Waves: Glassy Air Dome + Eroded Energy Crown + Rolling Smoke Vortex!
+          waves.air([0, 1.4, 0], {
+            radius: 13.8, height: 7.6, life: 0.74,
+            core: RIOT_LOOK.whiteHot, edge: RIOT_LOOK.mint, refract: 0.028,
+          });
+          waves.energy([0, 0.35, 0], {
+            radius: 11.6, height: 2.65, life: 0.82, layers: 2, splash: 80,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald, spray: RIOT_LOOK.goldHot,
+          });
+          waves.smoke([0, 0.35, 0], {
+            radius: 11.0, count: 16, life: 2.25, heat: 1.15,
+            core: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald, smoke: [0.10, 0.19, 0.15],
+          });
 
-          // Forked golden & emerald lightning + crisp core glint (small glow so dark smoke contrast never washes out!)
+          // Blast existing fluid outward + leave Swirling Cursed 3D Curl-Noise Fluid Pool on the floor (no rock slabs!)
+          aftermath.impulse([0, 4.6, 0], { strength: 18.5, up: 4.0 });
+          aftermath.fluid([0, 0.12, 0], {
+            radius: 7.6, duration: 3.35, count: 185, speed: 9.2, swirl: 2.65, spawnInner: true,
+            core: RIOT_LOOK.obsidian, mid: RIOT_LOOK.emerald, spray: RIOT_LOOK.goldHot,
+            glowCol: RIOT_LOOK.gold, base: RIOT_LOOK.abyss, glow: 0.78, bedGlow: 1.25,
+          });
+
+          // Forked golden & emerald lightning + crisp core glint
           subFx.glint(V.set(0, 4.6, 0), { size: 8.5, life: 0.48, stretch: 13, power: 1.55 });
           subFx.glow(V.set(0, 4.6, 0), { size: 8.5, life: 0.38, grow: 0.3, power: 0.85 });
           subFx.sparks(V.set(0, 4.6, 0), { count: 110, speed: 26, up: 0.2, life: 1.45, size: 0.21, gravity: 6.5, drag: 1.35 });
@@ -2054,7 +2077,7 @@ export function createSerpentRiotFx({
               width: 0.26, life: 0.44, emerald: b % 2 === 1, segs: 12, jag: 0.65, branches: 2,
             });
           }
-          for (let k = 0; k < 140; k++) {
+          for (let k = 0; k < 120; k++) {
             const a = rng() * TAU, elev = (rng() - 0.4) * 1.4, sp = 6 + rng() * 14;
             spawnCinder(0, 4.6, 0, Math.cos(a) * sp, Math.sin(elev) * sp + 2, Math.sin(a) * sp, {
               size: 0.11 + rng() * 0.08, life: 2.0 + rng() * 1.1, glow: k % 4 === 0 ? 0 : 1, drag: 1.5, rise: 0.8,
@@ -2083,38 +2106,27 @@ export function createSerpentRiotFx({
           g.bright.uniforms.uGain.value = 1.5 * (1 - smooth(0.72, 1.02, gyroU));
         }
 
-        // Expanding screen-space air refraction wave
-        if (dtDet < 0.72) {
-          const rw = dtDet / 0.72;
-          screen.center.set(0, 4.6, 0);
-          screen.refractR = 0.05 + 0.68 * (1 - Math.pow(1 - rw, 2.0));
-          screen.refractW = 0.09;
-          screen.refractAmp = 0.028 * (1 - rw);
+        if (waves.screen.refractAmp > 0.0004) {
+          screen.center.copy(waves.screen.center);
+          screen.refractR = waves.screen.refractR;
+          screen.refractW = waves.screen.refractW;
+          screen.refractAmp = waves.screen.refractAmp;
         }
-
-        earthU.uProgress.value = clamp(dtDet / 0.24, 0, 1);
-        earthU.uHeat.value = 1.35 * (1 - smooth(0.5, 2.4, dtDet));
-        earthU.uFade.value = 1 - smooth(2.2, 3.35, dtDet);
-        plateU.uT.value = dtDet;
-        plateU.uHeat.value = 1.2 * (1 - smooth(0.5, 2.1, dtDet));
-        plateU.uGlow.value = 1 - smooth(0.4, 1.5, dtDet);
-        plateU.uSettle.value = smooth(0.6, 1.8, dtDet);
-        plateU.uSink.value = smooth(2.1, 3.25, dtDet);
 
         light.at.set(0, 4.4, 0);
         light.col.set(1.0, 0.88, 0.44);
-        light.power = 2.8 * (1 - smooth(0.15, 2.4, dtDet));
+        light.power = 2.8 * (1 - smooth(0.15, 2.6, dtDet));
         light.radius = 25;
         label = dtDet < 0.14
           ? '⚡ IMPACT FRAME! ระเบิดสูญญากาศตัดขาว-ดำ!'
           : dtDet < 1.15
-          ? 'กลุ่มเมฆพายุทมิฬเรืองแสงทอง-มรกตจากด้านใน + คมวงโคจร 3 มิติ!'
-          : 'กลุ่มเมฆควันพายุค่อยๆ ลอยตัวและสลายจางเป็นสะเก็ดไฟทอง';
+          ? 'คลื่นใสบิดอากาศ + คลื่นพลังงานสะบัดหยด Fluid + เมฆพายุทมิฬ!'
+          : 'ของเหลวพลังงาน (3D Curl Fluid) ไหลวนเรืองแสงบนพื้นก่อนระเหย';
       }
     }
 
     // -----------------------------------------------------------------
-    // 3. SHATTER: เกราะมรกตแตกสลาย + ระลอกบิดอากาศ
+    // 3. SHATTER: เกราะมรกตแตกสลาย + คลื่นใส 3 มิติ + บ่อไอประจุมรกต
     // -----------------------------------------------------------------
     else if (curMode === 'shatter') {
       const T_HIT = 0.82;
@@ -2139,7 +2151,6 @@ export function createSerpentRiotFx({
           const ct = (t - T_HIT) / (T_BREAK - T_HIT);
           aegisMat.uniforms.uCrack.value = smooth(0, 0.85, ct);
           aegisMat.uniforms.uHitGlow.value = 1.35 * (0.6 + 0.4 * Math.sin(ct * 28));
-          // Slight inward shudder under pressure
           aegisDome.position.z = 0.8 - 0.14 * Math.sin(ct * Math.PI) + (rng() - 0.5) * 0.06 * ct;
           label = 'รับแรงปะทะ! รอยร้าวสีทองวิ่งลามทั่วเกราะคริสตัล…';
         } else {
@@ -2180,9 +2191,25 @@ export function createSerpentRiotFx({
             });
           }
 
-          // Soft airy volumetric jade vapor & mist dispersing naturally across the whole dome volume (NEVER a ring!)
+          // Crisp 3D Glassy Air-Pressure Dome + Echo Shell + Forward Crystal Energy Splash!
+          waves.air([0, 1.8, 1.8], {
+            radius: 12.8, height: 7.0, life: 0.76,
+            core: RIOT_LOOK.mintHot, edge: RIOT_LOOK.emerald, refract: 0.032,
+          });
+          waves.energy([0, 0.35, 1.8], {
+            radius: 10.2, height: 2.2, life: 0.70, sector: 0.56, yaw: 0, layers: 2, splash: 56,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.mint, edge: RIOT_LOOK.gold, spray: RIOT_LOOK.mintHot,
+          });
+
+          // Simmering jade-gold ionized plasma & rising crystal mist on the ground!
+          aftermath.plasma([0, 0.05, 3.0], {
+            radius: 5.8, duration: 2.85, arcRate: 15, vapRate: 11,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.mint, edge: RIOT_LOOK.gold, base: RIOT_LOOK.obsidian,
+          });
+
+          // Soft airy volumetric jade vapor dispersing naturally across the dome volume
           plumeU.uCoreAt.value.set(0, 3.4, 1.8);
-          for (let i = 0; i < 20; i++) {
+          for (let i = 0; i < 18; i++) {
             const ox = (rng() - 0.5) * 3.4;
             const oy = 1.2 + rng() * 4.1;
             const oz = 0.7 + rng() * 1.8;
@@ -2197,12 +2224,6 @@ export function createSerpentRiotFx({
                 stretch: 1.32 + rng() * 0.32, shade: 0.46 + rng() * 0.30,
               },
             );
-          }
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * TAU + rng() * 0.5;
-            spawnPlume(Math.cos(a) * 1.1, 0.85, 1.2 + Math.sin(a) * 0.9, Math.cos(a) * 3.6, 0.4, 1.4 + Math.sin(a) * 2.8, {
-              r0: 3.6, r1: 7.8, life: 1.85, heat: 0.65, alpha: 0.21, drag: 2.3, rise: 0.4, stretch: 1.65, shade: 0.56,
-            });
           }
           darkSpikeU.uInward.value = 0;
           brightSpikeU.uInward.value = 0;
@@ -2239,13 +2260,11 @@ export function createSerpentRiotFx({
           cs.bright.uniforms.uT.value = t; cs.bright.uniforms.uErode.value = er; cs.bright.uniforms.uGain.value = 1.4 * (1 - smooth(0.65, 1.0, csU));
         }
 
-        // Pure Screen-Space Air Refraction Wave (crisp glass/air distortion, zero painted flat ring!)
-        if (dtBrk < 0.78) {
-          const rw = dtBrk / 0.78;
-          screen.center.set(0, 3.6, 1.8);
-          screen.refractR = 0.06 + 0.74 * (1 - Math.pow(1 - rw, 1.9));
-          screen.refractW = 0.095;
-          screen.refractAmp = 0.032 * (1 - rw);
+        if (waves.screen.refractAmp > 0.0004) {
+          screen.center.copy(waves.screen.center);
+          screen.refractR = waves.screen.refractR;
+          screen.refractW = waves.screen.refractW;
+          screen.refractAmp = waves.screen.refractAmp;
         }
         if (dtBrk < 0.045) {
           screen.impact = 0.72 * (1 - dtBrk / 0.045);
@@ -2254,16 +2273,16 @@ export function createSerpentRiotFx({
 
         light.at.set(0, 2.8, 2.5);
         light.col.set(0.55, 1.0, 0.64);
-        light.power = 2.5 * (1 - smooth(0.1, 2.1, dtBrk));
+        light.power = 2.5 * (1 - smooth(0.1, 2.2, dtBrk));
         light.radius = 22;
         label = dtBrk < 0.85
-          ? 'เกราะแตกกระจายเป็นคริสตัล 3 มิติ + คลื่นระลอกบิดอากาศ!'
-          : 'เศษคริสตัลกระดอนพื้นแล้วระเหิดสลายตัว';
+          ? 'เกราะแตกกระจายเป็นคริสตัล 3 มิติ + คลื่นใสบิดอากาศ 2 ชั้น!'
+          : 'เศษคริสตัลระเหิดสลาย เหลือบ่อไอประจุมรกตระเหยบนพื้น';
       }
     }
 
     // -----------------------------------------------------------------
-    // 4. METEOR: หอกอุกกาบาตทมิฬ + เสาควันดำตัดไฟทอง
+    // 4. METEOR: หอกอุกกาบาตทมิฬ (Heavy Earth Slam: Keeps Rock Slabs + Triple Wave + Blackbody Crater Flames!)
     // -----------------------------------------------------------------
     else if (curMode === 'meteor') {
       const T_FALL = 0.92;
@@ -2344,7 +2363,6 @@ export function createSerpentRiotFx({
         label = 'หอกอุกกาบาตทมิฬ-ทองพุ่งเฉียงแหวกอากาศลงมา!';
       } else {
         const dtImp = t - T_IMPACT;
-        // Brief 1-2 frame Impact Frame flash on touchdown!
         if (dtImp < 0.065) {
           screen.impact = 0.95 * (1 - smooth(0.03, 0.065, dtImp));
           screen.center.set(0, 1.5, 0);
@@ -2367,26 +2385,28 @@ export function createSerpentRiotFx({
           earthU.uR.value = 9.2;
           platesMesh.visible = !!platesMesh.userData.ready;
 
-          // Natural Layered Storm & Dust Cloud Bank:
-          // 16 wide flat-hugging ground dust banks + 24 overlapping multi-scale rising volcanic storm clouds!
+          // Triple-layered Unreal Cataclysm Blast Wave: Glassy Dome + Rolling Smoke Vortex + Flared Fire Crown!
+          waves.air([0, 0.4, 0], {
+            radius: 14.8, height: 8.0, life: 0.78,
+            core: RIOT_LOOK.goldHot, edge: RIOT_LOOK.emerald, refract: 0.030,
+          });
+          waves.smoke([0, 0.35, 0], {
+            radius: 12.6, count: 18, life: 2.55, heat: 1.4,
+            core: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald, smoke: [0.10, 0.16, 0.13],
+          });
+          waves.energy([0, 0.25, 0], {
+            radius: 11.8, height: 2.75, life: 0.84, layers: 2, splash: 76,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.gold, edge: RIOT_LOOK.amber, spray: RIOT_LOOK.goldHot,
+          });
+
+          // Lingering Planckian Blackbody Flames roaring between the shattered crater slabs!
+          aftermath.flames([0, 0.1, 0], {
+            radius: 6.4, duration: 3.6, tintMix: 0.20, bed: false, spots: 12, rate: 58, burst: 42,
+            core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald,
+          });
+
+          // Rising volcanic storm clouds
           plumeU.uCoreAt.value.set(0, 1.9, 0);
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * TAU + (rng() - 0.5) * 0.35;
-            const sp = 5.0 + rng() * 7.2;
-            spawnPlume(
-              Math.cos(a) * (0.6 + rng() * 0.9),
-              0.85 + rng() * 0.55,
-              Math.sin(a) * (0.6 + rng() * 0.9),
-              Math.cos(a) * sp,
-              0.7 + rng() * 1.2,
-              Math.sin(a) * sp,
-              {
-                r0: 3.8 + rng() * 1.5, r1: 8.6 + rng() * 2.8, life: 2.5 + rng() * 0.7,
-                heat: 1.35, alpha: 0.27 + rng() * 0.08, drag: 2.0, rise: 0.85,
-                stretch: 1.68, shade: i % 3 === 0 ? 0.36 : 0.05,
-              },
-            );
-          }
           for (let i = 0; i < 24; i++) {
             const hFrac = i / 24;
             const sp = 3.0 + hFrac * 9.8;
@@ -2423,7 +2443,7 @@ export function createSerpentRiotFx({
             };
           });
 
-          // Bouncing 3D rocks + lightning climbing the embedded spear + 150 cinders!
+          // Bouncing 3D rocks (kept specifically for heavy meteor slam!) + lightning + cinders
           for (let r = 0; r < 34; r++) {
             const a = rng() * TAU, sp = 5.5 + rng() * 10.5;
             spawnRock(Math.cos(a) * 1.1, 0.4, Math.sin(a) * 1.1, Math.cos(a) * sp, 6.5 + rng() * 8.5, Math.sin(a) * sp, 0.22 + rng() * 0.32, 2.9);
@@ -2440,7 +2460,7 @@ export function createSerpentRiotFx({
           subFx.glint(V.set(0, 1.5, 0), { size: 9.5, life: 0.48, stretch: 13, power: 1.6 });
           subFx.glow(V.set(0, 1.6, 0), { size: 9.0, life: 0.40, grow: 0.3, power: 0.85 });
           subFx.sparks(V.set(0, 0.8, 0), { count: 120, speed: 26, up: 0.55, life: 1.6, size: 0.22, gravity: 8.0, drag: 1.3 });
-          for (let k = 0; k < 150; k++) {
+          for (let k = 0; k < 130; k++) {
             const a = rng() * TAU, sp = 4 + rng() * 13;
             spawnCinder(Math.cos(a) * 1.2, 0.6 + rng() * 2.5, Math.sin(a) * 1.2, Math.cos(a) * sp, 3.5 + rng() * 9.5, Math.sin(a) * sp, {
               size: 0.11 + rng() * 0.08, life: 2.2 + rng() * 1.4, glow: k % 5 === 0 ? 0 : 1, drag: 1.3, rise: 1.35,
@@ -2452,19 +2472,16 @@ export function createSerpentRiotFx({
         brightSpikeU.uT.value = dtImp;
         brightSpikeU.uGain.value = 1.45;
 
-        // Embedded spear glows hot then erodes away into golden embers
         spearMat.uniforms.uT.value = t;
         spearMat.uniforms.uGlow.value = 1.6 * (1 - smooth(1.5, 3.4, dtImp));
         spearMat.uniforms.uErode.value = mix(-0.08, 1.05, smooth(1.85, 3.65, dtImp));
         spearRig.visible = dtImp < 3.7;
 
-        // Screen-space air shock refraction wave
-        if (dtImp < 0.76) {
-          const rw = dtImp / 0.76;
-          screen.center.set(0, 1.5, 0);
-          screen.refractR = 0.05 + 0.76 * (1 - Math.pow(1 - rw, 2.0));
-          screen.refractW = 0.095;
-          screen.refractAmp = 0.030 * (1 - rw);
+        if (waves.screen.refractAmp > 0.0004) {
+          screen.center.copy(waves.screen.center);
+          screen.refractR = waves.screen.refractR;
+          screen.refractW = waves.screen.refractW;
+          screen.refractAmp = waves.screen.refractAmp;
         }
 
         earthU.uProgress.value = clamp(dtImp / 0.22, 0, 1);
@@ -2478,11 +2495,11 @@ export function createSerpentRiotFx({
 
         light.at.set(0, 2.6, 0);
         light.col.set(1.0, 0.84, 0.38);
-        light.power = 3.0 * (1 - smooth(0.2, 2.8, dtImp));
+        light.power = 3.0 * (1 - smooth(0.2, 3.1, dtImp));
         light.radius = 28;
         label = dtImp < 1.35
-          ? 'ปักพื้นระเบิด! กลุ่มเมฆควันพายุเรืองแสงไฟทองจากข้างใน + แผ่นดินยกตัว!'
-          : 'หอกคำสาปและม่านควันค่อยๆ ลอยสลายเป็นเถ้าแสงสีทอง';
+          ? 'ปักพื้นถล่ม! คลื่นระเบิด 3 ชั้น + แผ่นดินยกตัว + เปลวไฟลุกท่วมหลุม!'
+          : 'เปลวไฟ Blackbody ลุกโชนค้างในหลุมหินแตก พร้อมม่านควันลอยสลาย';
       }
     }
 
@@ -2497,6 +2514,8 @@ export function createSerpentRiotFx({
       else fogVec.set(colour[0], colour[1], colour[2]);
     }
     if (density !== undefined) fogD.value = density;
+    waves.setFog({ colour: fogVec, density: fogD.value });
+    aftermath.setFog({ colour: fogVec, density: fogD.value });
   }
 
   function warm(renderer) {
@@ -2504,6 +2523,8 @@ export function createSerpentRiotFx({
     cam.position.set(0, 6, 20);
     cam.lookAt(0, 3, 0);
     renderer.initTexture(cloudTex);
+    waves.warm(renderer);
+    aftermath.warm(renderer);
     const vis = [
       earthMesh.visible, platesMesh.visible, slashGroup.visible, impGroup.visible,
       shatterGroup.visible, meteorGroup.visible, darkSpikeMesh.visible, brightSpikeMesh.visible,
