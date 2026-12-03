@@ -67,7 +67,7 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
-  "./earth-cleave-caster.js": "./earth-cleave-caster.js?v=2",
+  "./earth-cleave-caster.js": "./earth-cleave-caster.js?v=3",
   "./earth-cleave-anim.js": "./earth-cleave-anim.js?v=1",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
   "./broken-earth.js": "./broken-earth.js?v=1",
@@ -95,7 +95,7 @@
   "./vfx-waves.js": "./vfx-waves.js?v=2",
   "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
   "./serpent-grand-fx.js": "./serpent-grand-fx.js?v=2",
-  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=3",
+  "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=4",
   "./serpent-lightning-fx.js": "./serpent-lightning-fx.js?v=2"
 } }
 </script>
@@ -536,7 +536,8 @@ const lightningFx = createSerpentLightningFx({
 scene.add(lightningFx.object);
 if (!casterTrial) lightningFx.warm(renderer);
 
-const riotFx = createSerpentRiotFx({ heightAt: () => 0, fog: initFog });
+const slashBlade = casterTrial ? new THREE.Object3D() : null;
+const riotFx = createSerpentRiotFx({ heightAt: () => 0, fog: initFog, slashBlade });
 scene.add(riotFx.object);
 riotFx.warm(renderer);
 
@@ -1846,7 +1847,7 @@ if (casterTrial) {
   hideAllFx();
   try {
     const { createEarthCleaveCaster } = await import('./earth-cleave-caster.js');
-    stepCaster = await createEarthCleaveCaster({ scene, camera, controls, fx: riotFx,
+    stepCaster = await createEarthCleaveCaster({ scene, camera, controls, slashBlade, fx: riotFx,
       duration: RIOT_MOVES.slash.loopLen, button: btnReplay, phase: elPhase, floorLight: setFloorLight });
   } catch (error) {
     console.error(error);

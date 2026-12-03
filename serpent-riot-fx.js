@@ -867,6 +867,7 @@ export function createSerpentRiotFx({
   heightAt = () => 0,
   fog = { colour: [0.070, 0.118, 0.112], density: 0.0072 },
   sun = new THREE.Vector3(0.38, 0.82, 0.42).normalize(),
+  slashBlade = null, // optional posed sword marker for the playable character trial
   seed = 41,
 } = {}) {
   const rng = mulberry32(seed * 613 + 29);
@@ -1288,6 +1289,19 @@ export function createSerpentRiotFx({
   flankMesh.renderOrder = 7;
   flankMesh.frustumCulled = false;
   flankTilt.add(flankMesh);
+
+  const bladeRelease = new THREE.Vector3();
+  if (slashBlade) {
+    // Local +Y is the nose of a crescent. Map it to forward +Z and local X to
+    // vertical before tilting the two cutting planes about their shared nose.
+    for (const mesh of [slashDarkMesh, slashBrightMesh, flankMesh]) {
+      mesh.rotation.set(0, Math.PI / 2, Math.PI / 2, 'YXZ');
+    }
+    slashTilt.position.set(0, 0, -4.95);
+    flankTilt.position.set(0, 0, -3.35);
+    slashTilt.rotation.z = 0.72;
+    flankTilt.rotation.z = -0.72;
+  }
 
   // =========================================================================
   // ULTIMATE 2: `implosion` — ลูกพลังสูญญากาศ (Vacuum Orb + Impact Frame)
@@ -1806,6 +1820,8 @@ export function createSerpentRiotFx({
     // 1. SLASH: คลื่นฟันผ่าปฐพี (Wind-Shear Blast Wave + Lingering Trench Flames, No Rock Slabs)
     // -----------------------------------------------------------------
     if (curMode === 'slash') {
+      // The directional wave meshes have their sector centre at local -X (u = 0.5).
+      const waveYaw = slashBlade ? Math.PI / 2 : 0;
       if (t < 0.50) {
         // Anticipation charge at z = -8.8
         const ch = smooth(0, 0.46, t);
@@ -1829,6 +1845,7 @@ export function createSerpentRiotFx({
       } else {
         if (!beat.launch) {
           beat.launch = true;
+          if (slashBlade) slashBlade.getWorldPosition(bladeRelease);
           slashRig.visible = true;
           shake = 0.92;
           flash = 0.72;
@@ -1848,11 +1865,11 @@ export function createSerpentRiotFx({
 
           // Directional forward 3D Glassy Air-Shear + Eroded Energy Wave!
           waves.air([0, 0.35, -8.2], {
-            radius: 13.5, height: 6.2, life: 0.74, sector: 0.44, yaw: 0,
+            radius: 13.5, height: 6.2, life: 0.74, sector: 0.44, yaw: waveYaw,
             core: RIOT_LOOK.whiteHot, edge: RIOT_LOOK.mint, refract: 0,
           });
           waves.energy([0, 0.2, -8.2], {
-            radius: 11.8, height: 2.35, life: 0.78, sector: 0.44, yaw: 0, layers: 2, splash: 64,
+            radius: 11.8, height: 2.35, life: 0.78, sector: 0.44, yaw: waveYaw, layers: 2, splash: 64,
             core: RIOT_LOOK.whiteHot, mid: RIOT_LOOK.gold, edge: RIOT_LOOK.emerald, spray: RIOT_LOOK.goldHot,
           });
 
@@ -1872,10 +1889,18 @@ export function createSerpentRiotFx({
         // Blade travels majestically from z = -8.6 to z = +10.2 over 0.96 s!
         const travelU = clamp(st / 0.96, 0, 1);
         const easeMove = 1 - Math.pow(1 - travelU, 1.48);
-        const curZ = mix(-8.6, 10.2, easeMove);
-        slashRig.position.set(0, 0, curZ);
-        const scaleWave = 0.88 + 0.34 * smooth(0, 0.25, travelU);
-        slashRig.scale.setScalar(scaleWave);
+        const trenchProgress = clamp(st / 0.90, 0, 1);
+        let curZ = mix(-8.6, 10.2, easeMove);
+        if (slashBlade) {
+          // Leave the sword once, then follow the leading edge of the ground shader.
+          const detach = smooth(0, 0.16, st);
+          curZ = mix(bladeRelease.z, mix(-9.5, 11.8, trenchProgress), detach);
+          slashRig.position.set(bladeRelease.x * (1 - detach), mix(bladeRelease.y, 1.30, detach), curZ);
+          slashRig.scale.setScalar(mix(0.16, 0.49, detach));
+        } else {
+          slashRig.position.set(0, 0, curZ);
+          slashRig.scale.setScalar(0.88 + 0.34 * smooth(0, 0.25, travelU));
+        }
 
         const dissolve = smooth(0.84, 1.52, st);
         slashDarkMat.uniforms.uT.value = t;
@@ -1893,18 +1918,19 @@ export function createSerpentRiotFx({
 
         // Screen-space air distortion wave hugging the moving blade front!
         if (st < 1.05) {
-          screen.center.set(0, 2.8, curZ);
+          if (slashBlade) screen.center.copy(slashRig.position);
+          else screen.center.set(0, 2.8, curZ);
           screen.refractR = 0.06 + 0.22 * travelU;
           screen.refractW = 0.075;
           screen.refractAmp = 0.020 * (1 - smooth(0.68, 1.05, st));
         }
         if (st < 0.055) {
           screen.impact = 0.85 * (1 - st / 0.055);
-          screen.center.set(0, 2.6, -6.5);
+          if (!slashBlade) screen.center.set(0, 2.6, -6.5);
         }
 
         // Unzip glowing molten-seam trench (no popped rock slabs — flames lick along the cut instead!)
-        earthU.uProgress.value = clamp(st / 0.90, 0, 1);
+        earthU.uProgress.value = trenchProgress;
         earthU.uHeat.value = 1.45 * (1 - smooth(1.3, 3.6, st));
         earthU.uFade.value = 1 - smooth(2.8, 3.95, st);
 
@@ -1924,7 +1950,7 @@ export function createSerpentRiotFx({
           );
           if (stepIdx === 6) {
             waves.air([0, 0.3, curZ], {
-              radius: 9.5, height: 4.5, life: 0.55, sector: 0.42, yaw: 0, echo: false,
+              radius: 9.5, height: 4.5, life: 0.55, sector: 0.42, yaw: waveYaw, echo: false,
               core: RIOT_LOOK.goldHot, edge: RIOT_LOOK.emerald, refract: 0,
             });
           }

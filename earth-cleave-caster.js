@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { loadCharacter } from './stylized-character.js';
 import { CHARACTER_ANIM } from './earth-cleave-anim.js';
 
-function equipBlade(hand) {
+function equipBlade(hand, slashBlade) {
   const sword = new THREE.Group();
   sword.position.set(0.045, -0.012, 0);
   sword.rotation.x = -Math.PI / 2; // out through the thumb side of Vivi's closed hand
@@ -15,18 +15,19 @@ function equipBlade(hand) {
   const blade = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0xb4ffdc }));
   blade.scale.set(0.04, 0.44, 0.014);
   blade.position.y = 0.51;
-  sword.add(grip, guard, blade);
+  slashBlade.position.y = 0.62; // release from the cutting edge in the posed hand
+  sword.add(grip, guard, blade, slashBlade);
   hand.add(sword);
 }
 
-export async function createEarthCleaveCaster({ scene, camera, controls, fx, duration, button, phase, floorLight }) {
+export async function createEarthCleaveCaster({ scene, camera, controls, slashBlade, fx, duration, button, phase, floorLight }) {
   const response = await fetch(new URL('./assets/characters/vivi.glb', import.meta.url));
   if (!response.ok) throw new Error('Could not load Vivi: ' + response.status);
   const vivi = await loadCharacter(await response.arrayBuffer(), CHARACTER_ANIM);
   // Match the boss-stage units so the original charge sits at her sword height.
   vivi.setSize(3.9 / vivi.baseHeight);
   vivi.object.position.set(0, 0, -10);
-  equipBlade(vivi.model.getObjectByName('J_Bip_R_Hand'));
+  equipBlade(vivi.model.getObjectByName('J_Bip_R_Hand'), slashBlade);
   scene.add(vivi.object);
   controls.enablePan = false;
   function frame() {
