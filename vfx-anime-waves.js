@@ -849,15 +849,15 @@ void main() {
     float crest1 = exp(-s1 * s1);
     float d2 = r - f2;
     float s2 = d2 >= 0.0 ? d2 / (0.065 + 0.048 * uAge) : d2 / (0.24 + 0.10 * uAge);
-    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.65;
-    // Compressed transparent air-density column rises ~3.2x higher than the mist crest
-    // so cliffs, rocks, grass & horizon behind the shockwave unmistakably bend & shimmer!
-    h = (crest1 + crest2) * (uCrestH * 3.2) * (0.72 + 0.28 * mom) * (1.0 - smoothstep(0.86, 1.0, r));
+    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.60;
+    // Transparent air-density compression wave hugs & rises smoothly above the 3D curved mist crest
+    // so cliffs, grass & background behind the passing front bend cleanly without masking Vivi at center!
+    h = (crest1 + crest2) * (uCrestH * 1.45) * (0.72 + 0.28 * mom) * (1.0 - smoothstep(0.86, 1.0, r));
     cNorm = clamp(crest1 + crest2 * 0.72, 0.0, 1.0);
   }
 
   vec3 wp = position + vec3(0.0, h, 0.0);
-  vec3 worldRad = vec3(radDir.x, 0.28, radDir.y);
+  vec3 worldRad = vec3(radDir.x, 0.24, radDir.y);
   vec3 worldTan = vec3(-radDir.y, 0.0, radDir.x);
 
   // Project outward shock propagation direction into screen UV space!
@@ -889,29 +889,32 @@ void main() {
   float r = length(vLocal);
   if (r >= 0.99 || uAlpha <= 0.004 || uDistortGain <= 0.001) discard;
   float ang = atan(vLocal.y, vLocal.x);
-  vec2 circ = vec2(cos(ang + uT * 0.35), sin(ang + uT * 0.35));
+  vec2 circ = vec2(cos(ang + uT * 0.26), sin(ang + uT * 0.26));
+
+  // Calm eye around caster at epicenter so Vivi stays crisp while wave front & trailing wake bend the background!
+  float centerCalm = smoothstep(0.28, 0.50, r);
 
   float d1 = r - vFront1;
-  float wStep = 0.085 + 0.045 * uAge;
-  // 1) Schlieren S-wave density-compression lensing right across the leading curved front!
-  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.30), 2.0));
+  float wStep = 0.095 + 0.048 * uAge;
+  // 1) Broad smooth Schlieren S-wave density-compression lens across the leading curved front!
+  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.35), 2.0));
 
-  // 2) Trailing turbulent rarefaction & momentum wake BEHIND the passing shockwave (r < vFront1)!
-  float behindFront = (1.0 - smoothstep(-0.02, 0.06, d1)) * smoothstep(0.06, 0.18, r);
-  float wakeEnv = behindFront * smoothstep(max(0.04, vFront1 - 0.68), vFront1 - 0.03, r);
-  vec2 wUv = circ * 3.6 + vec2(r * 9.0 - uAge * 7.0 - uT * 1.8, uSeed * 23.0);
-  float nx = fbm3(wUv) - 0.5;
-  float ny = fbm3(wUv + vec2(5.2, -3.7)) - 0.5;
+  // 2) Smooth broad rolling rarefaction & momentum wake BEHIND the passing shockwave (r < vFront1)!
+  float behindFront = (1.0 - smoothstep(-0.02, 0.05, d1)) * centerCalm;
+  float wakeEnv = behindFront * smoothstep(max(0.22, vFront1 - 0.52), vFront1 - 0.05, r);
+  vec2 wUv = circ * 1.55 + vec2(r * 3.2 - uAge * 4.2 - uT * 1.1, uSeed * 17.0);
+  float nx = n2(wUv) * 0.72 + n2(wUv * 2.05 + vec2(3.1, -1.7)) * 0.28 - 0.5;
+  float ny = n2(wUv + vec2(4.7, -3.3)) * 0.72 + n2(wUv * 2.05 + vec2(-2.4, 5.1)) * 0.28 - 0.5;
   // Secondary echo pressure ripple behind the primary front!
   float d2 = r - vFront2;
-  float echoWave = sin(clamp(d2 / 0.070, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.088, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.65;
+  float echoWave = sin(clamp(d2 / 0.080, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.095, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.52;
 
   float edgeFade = 1.0 - smoothstep(0.84, 0.99, r);
-  float modeScale = uMode < 0.5 ? 0.55 : 1.0;
-  float amp = uDistortGain * modeScale * vMom * edgeFade * clamp(uAlpha, 0.0, 1.15);
+  float modeScale = uMode < 0.5 ? 0.45 : 1.0;
+  float amp = uDistortGain * modeScale * vMom * edgeFade * centerCalm * clamp(uAlpha, 0.0, 1.10);
 
-  vec2 radialDeflect = vScreenRad * ((sWave * 0.044 + echoWave * 0.028) * amp);
-  vec2 wakeDeflect   = (vScreenRad * (nx * 0.056) + vScreenTan * (ny * 0.048)) * (wakeEnv * amp);
+  vec2 radialDeflect = vScreenRad * ((sWave * 0.024 + echoWave * 0.014) * amp);
+  vec2 wakeDeflect   = (vScreenRad * (nx * 0.022) + vScreenTan * (ny * 0.017)) * (wakeEnv * amp);
   vec2 totalOff = radialDeflect + wakeDeflect;
 
   // Split-sign RGBA8 encoding (MAX_DEFLECT = 0.085): 100% compatible with EVERY mobile GPU!
@@ -978,20 +981,20 @@ void main() {
   float rotA = ang + uT * vSwirl * 0.65;
   vec2 circ = vec2(cos(rotA), sin(rotA));
 
-  // Leading compression S-wave lens across the curved lip (v ~ 0.14..0.46)
-  float dLip = v - 0.26;
-  float lipWave = sin(clamp(dLip / 0.17, -1.0, 1.0) * 3.14159265) * exp(-pow(dLip / 0.20, 2.0));
+  // Smooth leading compression S-wave lens across the curved lip (outer half so inner beam stays razor-clean!)
+  float dLip = v - 0.34;
+  float lipWave = sin(clamp(dLip / 0.18, -1.0, 1.0) * 3.14159265) * exp(-pow(dLip / 0.22, 2.0));
 
-  // Trailing turbulent air-density wake behind the ring (v ~ 0.22..0.96)
-  float wakeZone = smoothstep(0.16, 0.34, v) * (1.0 - smoothstep(0.70, 1.0, v));
-  vec2 wUv = circ * 3.2 + vec2(v * 5.6 - uT * 1.8, vSeed * 19.0);
+  // Smooth trailing turbulent air-density wake behind the ring (v ~ 0.26..0.96)
+  float wakeZone = smoothstep(0.22, 0.42, v) * (1.0 - smoothstep(0.72, 1.0, v));
+  vec2 wUv = circ * 2.6 + vec2(v * 4.6 - uT * 1.5, vSeed * 19.0);
   float nx = fbm3(wUv) - 0.5;
   float ny = fbm3(wUv + vec2(4.1, -2.9)) - 0.5;
 
   float mom = pow(max(0.06, 1.0 - vAge), 0.58);
   float amp = uDistortGain * vAlpha * mom;
-  vec2 off = vScreenRad * (lipWave * 0.028 * amp)
-           + (vScreenRad * (nx * 0.036) + vScreenFwd * (ny * 0.032)) * (wakeZone * amp);
+  vec2 off = vScreenRad * (lipWave * 0.015 * amp)
+           + (vScreenRad * (nx * 0.019) + vScreenFwd * (ny * 0.017)) * (wakeZone * amp);
   vec2 enc = clamp(off / 0.085, -1.0, 1.0);
   gl_FragColor = vec4(max(0.0, enc.x), max(0.0, -enc.x), max(0.0, enc.y), max(0.0, -enc.y));
 }`;
@@ -1040,16 +1043,16 @@ ${NOISE_GLSL}
 
 void main() {
   if (uDistortGain <= 0.001 || vAlpha <= 0.004) discard;
-  float fres = pow(max(0.0, 1.0 - vNdotV), 1.5);
+  float fres = pow(max(0.0, 1.0 - vNdotV), 1.8);
   float rimFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
-  // Crisp spherical compression shell at grazing rim + turbulent rarefied air pocket inside the dome!
-  vec2 nUv = vUv * vec2(8.0, 6.0) - vec2(uT * 0.9, uT * 1.6);
-  float turb = fbm3(nUv) - 0.5;
-  float turb2 = fbm3(nUv + vec2(3.7, -2.4)) - 0.5;
+  // Smooth physical spherical compression shell at grazing rim + silky rarefied air ripple behind it!
+  vec2 nUv = vUv * vec2(3.6, 2.8) - vec2(uT * 0.55, uT * 0.95);
+  float turb = n2(nUv) * 0.72 + n2(nUv * 2.0 + vec2(2.3, -1.9)) * 0.28 - 0.5;
+  float turb2 = n2(nUv + vec2(3.7, -2.4)) * 0.72 + n2(nUv * 2.0 + vec2(-1.7, 4.1)) * 0.28 - 0.5;
   float mom = pow(max(0.06, 1.0 - vAge), 0.55);
   float amp = uDistortGain * vAlpha * rimFade * mom;
-  vec2 off = vScreenN * ((fres * 0.042 + turb * 0.032) * amp)
-           + vec2(-vScreenN.y, vScreenN.x) * (turb2 * 0.028 * amp);
+  vec2 off = vScreenN * ((fres * 0.024 + turb * 0.011) * amp)
+           + vec2(-vScreenN.y, vScreenN.x) * (turb2 * 0.009 * amp);
   vec2 enc = clamp(off / 0.085, -1.0, 1.0);
   gl_FragColor = vec4(max(0.0, enc.x), max(0.0, -enc.x), max(0.0, enc.y), max(0.0, -enc.y));
 }`;
