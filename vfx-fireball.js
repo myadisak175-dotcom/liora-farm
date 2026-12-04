@@ -387,12 +387,26 @@ void main() {
   gl_FragColor = vec4(col * alpha * atten, alpha);
 }`;
 
-// ---- 3D. Rolling Fire-to-Soot Comet Plume & Pyroclastic Explosion Billows (NormalBlending, Instanced)
+// ---- 3D. Rolling Fire-to-Soot Comet Plume & Pyroclastic Explosion Billows (NormalBlending + Unreal DepthFade, Instanced)
+const SOFT_DEPTH_GLSL = /* glsl */`
+uniform sampler2D uDepthTex;
+uniform float uHasDepth, uCamNear, uCamFar;
+uniform vec2 uRes;
+float depthFade(float viewZ, float fadeDist) {
+  if (uHasDepth < 0.5) return 1.0;
+  float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
+  if (rawD >= 0.9999) return 1.0;
+  float z = rawD * 2.0 - 1.0;
+  float sceneZ = (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - z * (uCamFar - uCamNear));
+  return smoothstep(0.0, fadeDist, sceneZ - viewZ);
+}
+`;
+
 const BILLOW_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: radius
 attribute vec4 iMeta;  // x: ageU (0..1), y: heat (0 soot .. 1 blazing fire), z: spin, w: seed
 varying vec2 vUv;
-varying float vAge, vHeat, vSeed, vDist;
+varying float vAge, vHeat, vSeed, vDist, vViewZ;
 
 void main() {
   if (iMeta.x < 0.0 || iMeta.x >= 1.0 || iPos.w <= 0.01) {
@@ -411,6 +425,7 @@ void main() {
   vSeed = iMeta.w;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
+  vViewZ = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -418,8 +433,9 @@ const BILLOW_FS = /* glsl */`
 uniform vec3 uSun, uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
-varying float vAge, vHeat, vSeed, vDist;
+varying float vAge, vHeat, vSeed, vDist, vViewZ;
 ${NOISE_GLSL}
+${SOFT_DEPTH_GLSL}
 
 void main() {
   float r = length(vUv);
@@ -431,7 +447,8 @@ void main() {
   float n = fbm3(p * 1.7 + vec2(w * 1.35, -w * 1.1));
   float erode = smoothstep(0.18 + vAge * 0.56, 0.62 + vAge * 0.24, (1.0 - r * 0.88) * 0.72 + n * 0.52);
   float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.68, 1.0, vAge));
-  float alpha = erode * lifeFade * 0.90;
+  float soft = depthFade(vViewZ, 0.95);
+  float alpha = erode * lifeFade * soft * 0.90;
   if (alpha <= 0.015) discard;
 
   // Pseudo-3D spherical billow lighting + incandescent interior fire crevices!
@@ -459,7 +476,7 @@ attribute vec4 iPos;   // xyz: world origin, w: radius
 attribute vec4 iState; // x: ageU (0..1), y: height, z: spin, w: kind (0 or 1) + fract seed
 varying vec2 vUv;
 varying vec3 vN, vV;
-varying float vAge, vSeed, vKind, vDist;
+varying float vAge, vSeed, vKind, vDist, vViewZ;
 
 void main() {
   if (iState.x < 0.0 || iState.x >= 1.0 || iPos.w <= 0.05) {
@@ -491,6 +508,7 @@ void main() {
   vKind = kind;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
+  vViewZ = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -499,8 +517,9 @@ uniform vec3 uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
 varying vec3 vN, vV;
-varying float vAge, vSeed, vKind, vDist;
+varying float vAge, vSeed, vKind, vDist, vViewZ;
 ${NOISE_GLSL}
+${SOFT_DEPTH_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
@@ -510,6 +529,7 @@ void main() {
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
   float fres = pow(1.0 - ndv, 1.75);
   float topLit = dot(N, normalize(vec3(0.32, 0.84, 0.44))) * 0.5 + 0.5;
+  float soft = depthFade(vViewZ, 0.45);
 
   // Seamless periodic circular coordinates + 2-stage curl-fluid domain warp (matches vfx-anime-waves.js!)
   vec2 circ = vec2(cos(ang + vSeed * 6.283), sin(ang + vSeed * 6.283));
@@ -521,16 +541,13 @@ void main() {
 
   if (vKind < 0.5) {
     // ---- MODE 0: Sweeping Translucent Anime Flame-Wind Shock Arcs (Sleek Frieren/Sakuga Kinetic Ring!)
-    // Feathered leading anime shock filament + radial swept wind-flame streaks with airy transparent gaps!
     float vWarp = v + (fluidA - 0.5) * 0.16;
     float edgeFade = smoothstep(0.02, 0.24, v) * (1.0 - smoothstep(0.84, 0.99, v));
 
-    // Calligraphic curved leading shock-crescent arc along the outer compressed lip (breaks organically around circle!)
     float arcBreak = smoothstep(0.22 + vAge * 0.34, 0.68 + vAge * 0.18, fluidA * 0.68 + fluidB * 0.32);
     float leadArc  = exp(-pow((vWarp - 0.78) * 10.5, 2.0)) * (0.45 + 0.75 * arcBreak);
     float midArc   = exp(-pow((vWarp - 0.54) * 8.5, 2.0)) * smoothstep(0.34 + vAge * 0.28, 0.78, fluidB) * 0.55;
 
-    // Swept radial anime wind-speed streaks streaming back from the shock lip!
     float rayA = n2(vec2(ang * 9.5 + vSeed * 19.0, v * 1.5 - vAge * 4.8));
     float rayB = n2(vec2(ang * 20.0 - vSeed * 13.0, v * 2.4 - vAge * 7.2));
     float rays = smoothstep(0.46 + vAge * 0.26, 0.82, rayA * 0.58 + rayB * 0.42);
@@ -538,10 +555,9 @@ void main() {
 
     float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge));
     float density = (leadArc * 0.78 + midArc * 0.46 + veil * 0.52) * edgeFade * (0.72 + 0.36 * fres);
-    float alpha = clamp(density * lifeFade, 0.0, 0.74);
+    float alpha = clamp(density * lifeFade * soft, 0.0, 0.74);
     if (alpha <= 0.012) discard;
 
-    // Warm stylized anime fire-wind palette (translucent amber-peach veil -> golden-orange streak -> pale cream wind-lip!)
     vec3 colMist  = vec3(0.92, 0.46, 0.20);
     vec3 colDeep  = vec3(0.72, 0.22, 0.07);
     vec3 colGold  = vec3(1.20, 0.74, 0.24);
@@ -557,17 +573,14 @@ void main() {
   } else {
     // ---- MODE 1: Curved 3D Translucent Wispy Anime Smoke-Dust Wave Crest (soft smoky edges + fiery under-glow!)
     float bandEnv = smoothstep(0.02, 0.26, v) * (1.0 - smoothstep(0.62, 0.98, v));
-    // Soft domain-warped anime smoke puffs breaking smoothly into wispy drifting curls as wave slows!
     float smokeDensity = smoothstep(0.18 + vAge * 0.44, 0.74 + vAge * 0.16, fluidA * 0.64 + fluidB * 0.36 + bandEnv * 0.24);
-    // Subtle translucent condensation wind-lip curving along the top crest
     float vWarp = v + (fluidB - 0.5) * 0.14;
     float crestLip = exp(-pow((vWarp - 0.62) * 9.0, 2.0)) * (0.35 + 0.65 * fluidA) * (1.0 - vAge * 0.55);
 
     float lifeFade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.56, 1.0, vAge));
-    float alpha = clamp((bandEnv * smokeDensity * (0.48 + 0.22 * fres) + crestLip * 0.26) * lifeFade, 0.0, 0.64);
+    float alpha = clamp((bandEnv * smokeDensity * (0.48 + 0.22 * fres) + crestLip * 0.26) * lifeFade * soft, 0.0, 0.64);
     if (alpha <= 0.012) discard;
 
-    // Airy painterly anime smoke shading (sunlit warm ash-cream top -> smoky slate shadow -> warm firelight bounce inside!)
     vec3 sShadow = vec3(0.22, 0.19, 0.21);
     vec3 sMid    = vec3(0.46, 0.41, 0.40);
     vec3 sLit    = vec3(0.76, 0.70, 0.66);
@@ -575,17 +588,69 @@ void main() {
     vec3 col = mix(sShadow, sMid, smoothstep(0.22, 0.58, shade));
     col = mix(col, sLit, smoothstep(0.56, 0.88, shade));
 
-    // Subsurface warm ember bounce light illuminating the inner blast-facing curl (cools cleanly to airy smoke!)
     float innerGlow = (1.0 - vAge * 1.25) * (1.0 - smoothstep(0.14, 0.64, v)) * (0.40 + 0.75 * fluidA);
     vec3 emberCol = mix(vec3(1.06, 0.42, 0.10), vec3(1.30, 0.86, 0.34), smoothstep(0.42, 0.82, innerGlow));
     col = mix(col, emberCol, smoothstep(0.18, 0.62, innerGlow) * 0.82);
 
-    // Soft sunlit anime condensation rim along the curved upper ridge
     col = mix(col, vec3(0.96, 0.90, 0.82), clamp(crestLip * 0.52 + fres * 0.24, 0.0, 0.65));
 
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.65), 0.0, 1.0);
     gl_FragColor = vec4(mix(min(col, vec3(1.30)), uFog, fg * 0.52), alpha);
   }
+}`;
+
+// ---- 3G. Houdini RBD Multi-Shape Asymmetric Volcanic Basalt Chunks (Heavy Meteor Slam ONLY!)
+const CHUNK_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world pos, w: scale
+attribute vec4 iRot;   // xyz: euler rot, w: alpha
+attribute vec4 iShape; // xyz: non-uniform Voronoi aspect, w: heat (0 cooled .. 1 glowing lava crack)
+varying vec3 vN, vLocal;
+varying float vAlpha, vHeat, vDist;
+
+mat3 rotEuler(vec3 r) {
+  float cx = cos(r.x), sx = sin(r.x);
+  float cy = cos(r.y), sy = sin(r.y);
+  float cz = cos(r.z), sz = sin(r.z);
+  return mat3(
+    cy * cz, -cy * sz, sy,
+    cx * sz + sx * sy * cz, cx * cz - sx * sy * sz, -sx * cy,
+    sx * sz - cx * sy * cz, sx * cz + cx * sy * sz, cx * cy
+  );
+}
+
+void main() {
+  if (iRot.w <= 0.005 || iPos.w <= 0.005) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 lp = position * iShape.xyz;
+  lp.x += lp.y * (iShape.z - 0.8) * 0.42;
+  mat3 R = rotEuler(iRot.xyz);
+  vec3 wp = iPos.xyz + (R * lp) * iPos.w;
+  vN = normalize(R * (normal / max(iShape.xyz, vec3(0.2))));
+  vLocal = position;
+  vAlpha = iRot.w;
+  vHeat = iShape.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const CHUNK_FS = /* glsl */`
+uniform vec3 uSun, uFog;
+uniform float uFogD;
+varying vec3 vN, vLocal;
+varying float vAlpha, vHeat, vDist;
+${NOISE_GLSL}
+
+void main() {
+  vec3 N = normalize(vN);
+  float diff = dot(N, normalize(uSun)) * 0.5 + 0.5;
+  vec3 rock = mix(vec3(0.11, 0.10, 0.11), vec3(0.30, 0.27, 0.25), smoothstep(0.18, 0.85, diff));
+  float vein = smoothstep(0.56, 0.82, n2(vLocal.xy * 4.5 + vLocal.z * 3.1));
+  vec3 col = mix(rock, vec3(1.38, 0.56, 0.08), vein * vHeat * 0.92);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.65), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.5), vAlpha);
 }`;
 
 // ---- 3F. Velocity-Stretched Glowing Coal Embers & Flame Sparks (Instanced)
@@ -641,6 +706,7 @@ export function createVfxFireball({
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
   seed = 20261221,
+  ribbons = null,
   onCast = null,
   onFly = null,
   onImpact = null,
@@ -654,6 +720,11 @@ export function createVfxFireball({
   const uFog = { value: fogCol };
   const uFogD = { value: fog.density ?? 0.011 };
   const uSun = { value: sunDir.clone().normalize() };
+  const uDepthTex = { value: null };
+  const uHasDepth = { value: 0 };
+  const uCamNear = { value: 0.15 };
+  const uCamFar = { value: 260 };
+  const uRes = { value: new THREE.Vector2(1, 1) };
 
   // ---- Instanced Pool Builders
   const MAX_ORBS = 10;
@@ -661,6 +732,7 @@ export function createVfxFireball({
   const MAX_BILLOWS = 160;
   const MAX_COLLARS = 18;
   const MAX_EMBERS = 220;
+  const MAX_CHUNKS = 64;
 
   function makeInstanced(baseGeo, attrs, mat, renderOrder) {
     const geo = new THREE.InstancedBufferGeometry();
@@ -736,13 +808,13 @@ export function createVfxFireball({
     7,
   );
 
-  // 4) Rolling Fire-to-Soot Comet Plumes & Pyroclastic Explosion Billows
+  // 4) Rolling Fire-to-Soot Comet Plumes & Pyroclastic Explosion Billows (+ Unreal DepthFade!)
   const billowQuad = new THREE.PlaneGeometry(1, 1);
   const billowLayer = makeInstanced(
     billowQuad,
     [['iPos', MAX_BILLOWS, 4], ['iMeta', MAX_BILLOWS, 4]],
     new THREE.ShaderMaterial({
-      uniforms: { uT: uTime, uSun, uFog, uFogD },
+      uniforms: { uT: uTime, uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
       vertexShader: BILLOW_VS,
       fragmentShader: BILLOW_FS,
       transparent: true,
@@ -753,13 +825,13 @@ export function createVfxFireball({
     4,
   );
 
-  // 5) Curved 3D Fluid-Painted Anime Post-Explosion Shockwave Rings
+  // 5) Curved 3D Fluid-Painted Anime Post-Explosion Shockwave Rings (+ Unreal DepthFade!)
   const collarBase = buildBlastCollarGeo(72);
   const collarLayer = makeInstanced(
     collarBase,
     [['iPos', MAX_COLLARS, 4], ['iState', MAX_COLLARS, 4]],
     new THREE.ShaderMaterial({
-      uniforms: { uT: uTime, uFog, uFogD },
+      uniforms: { uT: uTime, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
       vertexShader: COLLAR_VS,
       fragmentShader: COLLAR_FS,
       transparent: true,
@@ -786,12 +858,29 @@ export function createVfxFireball({
     8,
   );
 
+  // 7) Houdini RBD Asymmetric Volcanic Basalt Chunks (Heavy Meteor Slam ONLY!)
+  const chunkBase = new THREE.DodecahedronGeometry(1, 0);
+  const chunkLayer = makeInstanced(
+    chunkBase,
+    [['iPos', MAX_CHUNKS, 4], ['iRot', MAX_CHUNKS, 4], ['iShape', MAX_CHUNKS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uSun, uFog, uFogD },
+      vertexShader: CHUNK_VS,
+      fragmentShader: CHUNK_FS,
+      transparent: true,
+      depthWrite: true,
+      side: THREE.FrontSide,
+    }),
+    5,
+  );
+
   // ---- Active Pools
   const orbs = [];
   const sigils = [];
   const billows = [];
   const collars = [];
   const embers = [];
+  const chunks = [];
   const sched = []; // delayed actions for staggered volley
 
   function spawnBillow(x, y, z, vx, vy, vz, r0, r1, life, heat, drag = 1.6) {
@@ -887,6 +976,39 @@ export function createVfxFireball({
       );
     }
 
+    // 4) Houdini RBD multi-shape volcanic basalt chunks (ONLY on heavy Meteor slams!)
+    if (sc >= 1.25) {
+      const shapes = [
+        [1.35, 0.48, 0.92], // flat crater slab
+        [0.62, 1.32, 0.70], // jagged spike chunk
+        [1.15, 0.85, 0.65], // beveled wedge
+        [0.88, 0.74, 1.18], // chunky rock block
+      ];
+      for (let i = 0; i < 18; i++) {
+        if (chunks.length >= MAX_CHUNKS) chunks.shift();
+        const a = rng() * TAU;
+        const spd = (2.6 + rng() * 6.8) * sc;
+        const vy = (3.6 + rng() * 6.2) * sc;
+        const sh = shapes[i % shapes.length];
+        chunks.push({
+          x: ix + Math.cos(a) * (0.4 + rng() * 0.9) * sc,
+          y: gy + 0.25 + rng() * 0.4,
+          z: iz + Math.sin(a) * (0.4 + rng() * 0.9) * sc,
+          vx: Math.cos(a) * spd, vy, vz: Math.sin(a) * spd,
+          size: (0.11 + rng() * 0.14) * sc,
+          sx: sh[0] * (0.85 + rng() * 0.3), sy: sh[1] * (0.85 + rng() * 0.3), sz: sh[2] * (0.85 + rng() * 0.3),
+          rx: rng() * TAU, ry: rng() * TAU, rz: rng() * TAU,
+          rvx: (rng() - 0.5) * 12, rvy: (rng() - 0.5) * 12, rvz: (rng() - 0.5) * 12,
+          age: 0, life: 2.2 + rng() * 1.1, settled: false,
+        });
+      }
+    }
+
+    if (orb.ribbonId && ribbons) {
+      ribbons.end(orb.ribbonId);
+      orb.ribbonId = 0;
+    }
+
     if (onImpact) {
       onImpact([ix, gy, iz], {
         kind: orb.kind,
@@ -917,10 +1039,10 @@ export function createVfxFireball({
 
     // Open solar fire-rune sigil right in front of caster's palm!
     const sigPos = [ox + fx * 0.22, oy + fy * 0.22, oz + fz * 0.22];
-    spawnSigil(sigPos, [fx, fy, fz], Math.max(0.85, radius * 1.75 * sigilScale), chargeTime + 0.40, tier);
+    spawnSigil(sigPos, [fx, fy, fz], Math.min(1.22, Math.max(0.78, radius * 1.65 * sigilScale)), chargeTime + 0.40, tier);
     if (tier >= 1) {
       // Counter-depth secondary outer mandala for Charged Giant Meteor!
-      spawnSigil([ox + fx * 0.55, oy + fy * 0.55, oz + fz * 0.55], [fx, fy, fz], radius * 2.15 * sigilScale, chargeTime + 0.46, 1);
+      spawnSigil([ox + fx * 0.55, oy + fy * 0.55 + 0.10, oz + fz * 0.55], [fx, fy, fz], Math.min(1.48, radius * 1.45 * sigilScale), chargeTime + 0.46, 1);
     }
 
     const flightDur = clamp(dist / Math.max(4, speed), 0.18, 1.8);
@@ -938,6 +1060,7 @@ export function createVfxFireball({
       age: 0,
       launched: false,
       done: false,
+      ribbonId: 0,
       trailAcc: 0,
       heatAcc: 0,
       spin: rng() * TAU,
@@ -1055,6 +1178,15 @@ export function createVfxFireball({
         if (!o.launched) {
           o.launched = true;
           o.heatAcc = 0;
+          if (ribbons) {
+            o.ribbonId = ribbons.begin({
+              palette: 'fire',
+              width: o.radius * (o.tier >= 1 ? 1.55 : 1.35),
+              life: o.tier >= 1 ? 0.52 : 0.36,
+              minStep: 0.14,
+            });
+            ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+          }
           if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true });
         }
         const fu = clamp((o.age - o.chargeTime) / o.flightDur, 0, 1);
@@ -1074,6 +1206,7 @@ export function createVfxFireball({
         o.curR = o.radius * (1.0 + Math.sin(fu * Math.PI) * 0.12);
         o.stretch = 1.0;
         o.alpha = 1.0;
+        if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
 
         // Continuous rolling flame-to-smoke comet wake behind the flying orb!
         o.trailAcc += dt * (o.tier >= 1 ? 44 : 28);
@@ -1260,6 +1393,54 @@ export function createVfxFireball({
       }
       emberLayer.buffers.iPos.needsUpdate = emberLayer.buffers.iVel.needsUpdate = emberLayer.buffers.iMeta.needsUpdate = true;
     }
+
+    // 7) Step & Upload Houdini RBD Volcanic Basalt Chunks (bounce & settle on ground!)
+    for (let i = chunks.length - 1; i >= 0; i--) {
+      const c = chunks[i];
+      c.age += dt;
+      if (c.age >= c.life) { chunks.splice(i, 1); continue; }
+      if (!c.settled) {
+        c.vy -= 14.5 * dt;
+        c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+        c.rx += c.rvx * dt; c.ry += c.rvy * dt; c.rz += c.rvz * dt;
+        const gy = heightAt(c.x, c.z) + c.size * c.sy * 0.52;
+        if (c.y <= gy) {
+          c.y = gy;
+          if (Math.abs(c.vy) < 1.1) {
+            c.vy = 0; c.vx *= 0.45; c.vz *= 0.45;
+            c.rvx *= 0.25; c.rvy *= 0.25; c.rvz *= 0.25;
+            if (Math.hypot(c.vx, c.vz) < 0.25) c.settled = true;
+          } else {
+            c.vy = Math.abs(c.vy) * 0.34;
+            c.vx *= 0.58; c.vz *= 0.58;
+            c.rvx *= 0.65; c.rvy *= 0.65; c.rvz *= 0.65;
+          }
+        }
+      }
+    }
+    const nChk = chunks.length;
+    chunkLayer.geo.instanceCount = nChk;
+    chunkLayer.mesh.visible = nChk > 0;
+    if (nChk > 0) {
+      for (let i = 0; i < nChk; i++) {
+        const c = chunks[i], j = i * 4;
+        const u = clamp(c.age / c.life, 0, 1);
+        const alpha = 1 - Math.pow(clamp((u - 0.74) / 0.26, 0, 1), 1.6);
+        const heat = Math.max(0, 1 - u * 1.45);
+        chunkLayer.arrays.iPos[j] = c.x; chunkLayer.arrays.iPos[j + 1] = c.y; chunkLayer.arrays.iPos[j + 2] = c.z; chunkLayer.arrays.iPos[j + 3] = c.size;
+        chunkLayer.arrays.iRot[j] = c.rx; chunkLayer.arrays.iRot[j + 1] = c.ry; chunkLayer.arrays.iRot[j + 2] = c.rz; chunkLayer.arrays.iRot[j + 3] = alpha;
+        chunkLayer.arrays.iShape[j] = c.sx; chunkLayer.arrays.iShape[j + 1] = c.sy; chunkLayer.arrays.iShape[j + 2] = c.sz; chunkLayer.arrays.iShape[j + 3] = heat;
+      }
+      chunkLayer.buffers.iPos.needsUpdate = chunkLayer.buffers.iRot.needsUpdate = chunkLayer.buffers.iShape.needsUpdate = true;
+    }
+  }
+
+  function setDepth(tex, near, far, w, h) {
+    uDepthTex.value = tex || null;
+    uHasDepth.value = tex ? 1.0 : 0.0;
+    if (near !== undefined) uCamNear.value = near;
+    if (far !== undefined) uCamFar.value = far;
+    if (w !== undefined && h !== undefined) uRes.value.set(w, h);
   }
 
   function setFog({ colour, density } = {}) {
@@ -1271,13 +1452,15 @@ export function createVfxFireball({
   }
 
   function clear() {
+    for (const o of orbs) if (o.ribbonId && ribbons) ribbons.end(o.ribbonId);
     orbs.length = 0;
     sigils.length = 0;
     billows.length = 0;
     collars.length = 0;
     embers.length = 0;
+    chunks.length = 0;
     sched.length = 0;
-    for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer]) {
+    for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer]) {
       l.geo.instanceCount = 0;
       l.mesh.visible = false;
     }
@@ -1288,7 +1471,7 @@ export function createVfxFireball({
     const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     cam.position.set(0, 4, 14);
     cam.lookAt(0, 1.5, 0);
-    const layers = [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer];
+    const layers = [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer];
     const prev = layers.map((l) => l.mesh.visible);
     layers.forEach((l) => { l.mesh.visible = true; });
     renderer.compile(object, cam);
@@ -1302,9 +1485,11 @@ export function createVfxFireball({
     volley,
     launch,
     update,
+    setDepth,
     setFog,
     clear,
     warm,
+    isActive: () => orbs.length > 0 || sigils.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || sched.length > 0,
     get stats() {
       return {
         orbs: orbs.length,
@@ -1312,6 +1497,7 @@ export function createVfxFireball({
         billows: billows.length,
         collars: collars.length,
         embers: embers.length,
+        chunks: chunks.length,
       };
     },
   };

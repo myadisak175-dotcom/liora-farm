@@ -545,12 +545,26 @@ void main() {
   gl_FragColor = vec4(mix(col, uFog, fg * 0.48), alpha);
 }`;
 
-// ---- 3E. Billowing Cryogenic Dry-Ice Vapor Plumes (NormalBlending, Depth-Sorted, Instanced)
+// ---- 3E. Billowing Cryogenic Dry-Ice Vapor Plumes (NormalBlending + Unreal DepthFade, Depth-Sorted, Instanced)
+const SOFT_DEPTH_GLSL = /* glsl */`
+uniform sampler2D uDepthTex;
+uniform float uHasDepth, uCamNear, uCamFar;
+uniform vec2 uRes;
+float depthFade(float viewZ, float fadeDist) {
+  if (uHasDepth < 0.5) return 1.0;
+  float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
+  if (rawD >= 0.9999) return 1.0;
+  float z = rawD * 2.0 - 1.0;
+  float sceneZ = (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - z * (uCamFar - uCamNear));
+  return smoothstep(0.0, fadeDist, sceneZ - viewZ);
+}
+`;
+
 const MIST_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: radius
 attribute vec4 iMeta;  // x: ageU (0..1), y: glow (0 pale mist .. 1 cryo cyan), z: spin, w: seed
 varying vec2 vUv;
-varying float vAge, vGlow, vSeed, vDist;
+varying float vAge, vGlow, vSeed, vDist, vViewZ;
 
 void main() {
   if (iMeta.x < 0.0 || iMeta.x >= 1.0 || iPos.w <= 0.01) {
@@ -569,6 +583,7 @@ void main() {
   vSeed = iMeta.w;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
+  vViewZ = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -576,8 +591,9 @@ const MIST_FS = /* glsl */`
 uniform vec3 uFog;
 uniform float uFogD;
 varying vec2 vUv;
-varying float vAge, vGlow, vSeed, vDist;
+varying float vAge, vGlow, vSeed, vDist, vViewZ;
 ${NOISE_GLSL}
+${SOFT_DEPTH_GLSL}
 
 void main() {
   float r = length(vUv);
@@ -588,14 +604,14 @@ void main() {
   float n = fbm3(p * 1.7 + vec2(w * 1.35, -w * 1.1));
   float erode = smoothstep(0.18 + vAge * 0.56, 0.64 + vAge * 0.22, (1.0 - r * 0.88) * 0.72 + n * 0.52);
   float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.62, 1.0, vAge));
-  float alpha = erode * lifeFade * 0.68;
+  float soft = depthFade(vViewZ, 0.95);
+  float alpha = erode * lifeFade * soft * 0.68;
   if (alpha <= 0.015) discard;
 
   float z = sqrt(max(0.0, 1.0 - r * r));
   vec3 N = normalize(vec3(vUv.x, vUv.y, z));
   float sunLit = dot(N, normalize(vec3(0.35, 0.78, 0.52))) * 0.5 + 0.5;
 
-  // Airy glacier mist shading + cyan cryo luminescence in the blast core!
   vec3 mistShadow = vec3(0.22, 0.34, 0.52);
   vec3 mistLit    = vec3(0.84, 0.93, 0.98);
   vec3 col = mix(mistShadow, mistLit, smoothstep(0.22, 0.82, sunLit));
@@ -612,7 +628,7 @@ attribute vec4 iPos;   // xyz: world origin, w: radius
 attribute vec4 iState; // x: ageU (0..1), y: height, z: spin, w: kind (0 or 1) + fract seed
 varying vec2 vUv;
 varying vec3 vN, vV;
-varying float vAge, vSeed, vKind, vDist;
+varying float vAge, vSeed, vKind, vDist, vViewZ;
 
 void main() {
   if (iState.x < 0.0 || iState.x >= 1.0 || iPos.w <= 0.05) {
@@ -643,6 +659,7 @@ void main() {
   vKind = kind;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
+  vViewZ = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -651,8 +668,9 @@ uniform vec3 uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
 varying vec3 vN, vV;
-varying float vAge, vSeed, vKind, vDist;
+varying float vAge, vSeed, vKind, vDist, vViewZ;
 ${NOISE_GLSL}
+${SOFT_DEPTH_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
@@ -662,6 +680,7 @@ void main() {
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
   float fres = pow(1.0 - ndv, 1.75);
   float topLit = dot(N, normalize(vec3(0.32, 0.84, 0.44))) * 0.5 + 0.5;
+  float soft = depthFade(vViewZ, 0.45);
 
   vec2 circ = vec2(cos(ang + vSeed * 6.283), sin(ang + vSeed * 6.283));
   vec2 circSlow = vec2(cos(ang - vAge * 0.45 + vSeed * 9.1), sin(ang - vAge * 0.45 + vSeed * 9.1));
@@ -671,7 +690,6 @@ void main() {
   float fluidB = fbm3(circSlow * 4.4 + warp * 1.25 + vec2(v * 3.6 - vAge * 4.4, vSeed * 7.3));
 
   if (vKind < 0.5) {
-    // ---- MODE 0: Sweeping Translucent Anime Frost-Wind Shock Arcs (Sleek Frieren Cryo Ring!)
     float vWarp = v + (fluidA - 0.5) * 0.16;
     float edgeFade = smoothstep(0.02, 0.24, v) * (1.0 - smoothstep(0.84, 0.99, v));
 
@@ -686,7 +704,7 @@ void main() {
 
     float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge));
     float density = (leadArc * 0.78 + midArc * 0.46 + veil * 0.52) * edgeFade * (0.72 + 0.36 * fres);
-    float alpha = clamp(density * lifeFade, 0.0, 0.74);
+    float alpha = clamp(density * lifeFade * soft, 0.0, 0.74);
     if (alpha <= 0.012) discard;
 
     vec3 colDeep  = vec3(0.12, 0.34, 0.78);
@@ -702,14 +720,13 @@ void main() {
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.58), 0.0, 1.0);
     gl_FragColor = vec4(mix(min(col, vec3(1.38)), uFog, fg * 0.42), alpha);
   } else {
-    // ---- MODE 1: Curved 3D Translucent Wispy Cryogenic Cold-Mist Wave Crest
     float bandEnv = smoothstep(0.02, 0.26, v) * (1.0 - smoothstep(0.62, 0.98, v));
     float smokeDensity = smoothstep(0.18 + vAge * 0.44, 0.74 + vAge * 0.16, fluidA * 0.64 + fluidB * 0.36 + bandEnv * 0.24);
     float vWarp = v + (fluidB - 0.5) * 0.14;
     float crestLip = exp(-pow((vWarp - 0.62) * 9.0, 2.0)) * (0.35 + 0.65 * fluidA) * (1.0 - vAge * 0.55);
 
     float lifeFade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.56, 1.0, vAge));
-    float alpha = clamp((bandEnv * smokeDensity * (0.48 + 0.22 * fres) + crestLip * 0.26) * lifeFade, 0.0, 0.62);
+    float alpha = clamp((bandEnv * smokeDensity * (0.48 + 0.22 * fres) + crestLip * 0.26) * lifeFade * soft, 0.0, 0.62);
     if (alpha <= 0.012) discard;
 
     vec3 sShadow = vec3(0.20, 0.32, 0.50);
@@ -729,10 +746,11 @@ void main() {
   }
 }`;
 
-// ---- 3G. Tumbling 3D Faceted Ice Shards & Frost Flecks (Instanced)
+// ---- 3G. Houdini RBD 4-Archetype Asymmetric Voronoi Crystal Shards (Instanced)
 const SHARD_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: size
 attribute vec4 iRot;   // xyz: euler rot, w: alpha
+attribute vec4 iShape; // xyz: non-uniform Voronoi crystal aspect, w: shear/skew
 varying vec3 vN, vV;
 varying float vAlpha, vDist;
 
@@ -752,9 +770,11 @@ void main() {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
+  vec3 lp = position * iShape.xyz;
+  lp.x += lp.y * iShape.w;
   mat3 R = rotEuler(iRot.xyz);
-  vec3 wp = iPos.xyz + (R * position) * iPos.w;
-  vN = normalize(R * normal);
+  vec3 wp = iPos.xyz + (R * lp) * iPos.w;
+  vN = normalize(R * (normal / max(iShape.xyz, vec3(0.15))));
   vV = normalize(cameraPosition - wp);
   vAlpha = iRot.w;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
@@ -775,8 +795,8 @@ void main() {
   float diff = dot(N, L) * 0.5 + 0.5;
   float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.0);
   float spec = pow(clamp(dot(reflect(-L, N), V), 0.0, 1.0), 22.0);
-  vec3 col = mix(vec3(0.24, 0.64, 1.04), vec3(0.86, 0.98, 1.32), clamp(diff * 0.65 + fres * 0.55, 0.0, 1.0));
-  col += vec3(0.6, 0.85, 1.0) * spec;
+  vec3 col = mix(vec3(0.20, 0.58, 1.02), vec3(0.86, 0.98, 1.32), clamp(diff * 0.65 + fres * 0.55, 0.0, 1.0));
+  col += vec3(0.65, 0.88, 1.0) * spec;
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.35), vAlpha * 0.94);
 }`;
@@ -789,6 +809,7 @@ export function createVfxIceBolt({
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
   seed = 20261224,
+  ribbons = null,
   onCast = null,
   onFly = null,
   onImpact = null,
@@ -802,6 +823,11 @@ export function createVfxIceBolt({
   const uFog = { value: fogCol };
   const uFogD = { value: fog.density ?? 0.011 };
   const uSun = { value: sunDir.clone().normalize() };
+  const uDepthTex = { value: null };
+  const uHasDepth = { value: 0 };
+  const uCamNear = { value: 0.15 };
+  const uCamFar = { value: 260 };
+  const uRes = { value: new THREE.Vector2(1, 1) };
 
   const MAX_BOLTS = 12;
   const MAX_SIGILS = 12;
@@ -895,12 +921,12 @@ export function createVfxIceBolt({
     4,
   );
 
-  // 5) Billowing Cryogenic Dry-Ice Vapor Plumes
+  // 5) Billowing Cryogenic Dry-Ice Vapor Plumes (+ Unreal DepthFade!)
   const mistLayer = makeInstanced(
     new THREE.PlaneGeometry(1, 1),
     [['iPos', MAX_MIST, 4], ['iMeta', MAX_MIST, 4]],
     new THREE.ShaderMaterial({
-      uniforms: { uFog, uFogD },
+      uniforms: { uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
       vertexShader: MIST_VS,
       fragmentShader: MIST_FS,
       transparent: true,
@@ -911,12 +937,12 @@ export function createVfxIceBolt({
     5,
   );
 
-  // 6) Dual-Layer Fluid-Painted Anime Post-Impact Frost Shockwaves
+  // 6) Dual-Layer Fluid-Painted Anime Post-Impact Frost Shockwaves (+ Unreal DepthFade!)
   const waveLayer = makeInstanced(
     buildWaveCollarGeo(72),
     [['iPos', MAX_WAVES, 4], ['iState', MAX_WAVES, 4]],
     new THREE.ShaderMaterial({
-      uniforms: { uT: uTime, uFog, uFogD },
+      uniforms: { uT: uTime, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
       vertexShader: WAVE_VS,
       fragmentShader: WAVE_FS,
       transparent: true,
@@ -927,10 +953,10 @@ export function createVfxIceBolt({
     6,
   );
 
-  // 7) 3D Tumbling Faceted Ice Shards
+  // 7) Houdini RBD 4-Archetype Asymmetric Voronoi Crystal Shards
   const shardLayer = makeInstanced(
     buildShardGeo(),
-    [['iPos', MAX_SHARDS, 4], ['iRot', MAX_SHARDS, 4]],
+    [['iPos', MAX_SHARDS, 4], ['iRot', MAX_SHARDS, 4], ['iShape', MAX_SHARDS, 4]],
     new THREE.ShaderMaterial({
       uniforms: { uSun, uFog, uFogD },
       vertexShader: SHARD_VS,
@@ -987,10 +1013,22 @@ export function createVfxIceBolt({
     });
   }
 
+  const SHARD_ARCHETYPES = [
+    [0.52, 1.65, 0.44,  0.22], // razor crystal splinter
+    [1.45, 0.36, 1.18, -0.15], // broad flat ice plate
+    [1.12, 0.88, 0.56,  0.32], // beveled crystal wedge
+    [0.86, 1.05, 0.92, -0.26], // chunky Voronoi crystal prism
+  ];
+
   function spawnShard(x, y, z, vx, vy, vz, size, life, grav = 9.5) {
     if (shards.length >= MAX_SHARDS) shards.shift();
+    const a = SHARD_ARCHETYPES[(shards.length + Math.floor(rng() * 4)) & 3];
     shards.push({
-      x, y, z, vx, vy, vz, size, age: 0, life, grav,
+      x, y, z, vx, vy, vz, size, age: 0, life, grav, settled: false,
+      sx: a[0] * (0.85 + rng() * 0.30),
+      sy: a[1] * (0.85 + rng() * 0.30),
+      sz: a[2] * (0.85 + rng() * 0.30),
+      sk: a[3] * (0.6 + rng() * 0.8),
       rx: rng() * TAU, ry: rng() * TAU, rz: rng() * TAU,
       rvx: (rng() - 0.5) * 14, rvy: (rng() - 0.5) * 14, rvz: (rng() - 0.5) * 14,
     });
@@ -1050,8 +1088,8 @@ export function createVfxIceBolt({
       spawnWave(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.60 * sc, 0.72, 0);
     }
 
-    // 4) Explosive 3D Tumbling Crystal Shatter Shards!
-    const shCount = Math.round(28 * Math.min(1.9, sc));
+    // 4) Explosive Houdini RBD Multi-Shape Crystal Shatter Shards (bounce & settle!)
+    const shCount = Math.round(30 * Math.min(1.9, sc));
     for (let i = 0; i < shCount; i++) {
       const a = rng() * TAU;
       const spd = (2.6 + rng() * 8.2) * sc;
@@ -1059,10 +1097,15 @@ export function createVfxIceBolt({
       spawnShard(
         ix + Math.cos(a) * 0.35 * sc, iy + 0.35, iz + Math.sin(a) * 0.35 * sc,
         Math.cos(a) * spd, vy, Math.sin(a) * spd,
-        (0.07 + rng() * 0.10) * Math.min(1.45, 0.8 + sc * 0.35),
-        0.75 + rng() * 1.05,
-        9.8,
+        (0.08 + rng() * 0.11) * Math.min(1.45, 0.8 + sc * 0.35),
+        1.45 + rng() * 1.15,
+        11.2,
       );
+    }
+
+    if (bolt.ribbonId && ribbons) {
+      ribbons.end(bolt.ribbonId);
+      bolt.ribbonId = 0;
     }
 
     if (onImpact) {
@@ -1116,6 +1159,7 @@ export function createVfxIceBolt({
       tier,
       age: 0,
       launched: false,
+      ribbonId: 0,
       trailAcc: 0,
       heatAcc: 0,
       spin: rng() * TAU,
@@ -1237,6 +1281,15 @@ export function createVfxIceBolt({
         if (!b.launched) {
           b.launched = true;
           b.heatAcc = 0;
+          if (ribbons) {
+            b.ribbonId = ribbons.begin({
+              palette: 'ice',
+              width: b.scale * (b.tier >= 1 ? 1.15 : 0.92),
+              life: b.tier >= 1 ? 0.50 : 0.34,
+              minStep: 0.14,
+            });
+            ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
+          }
           if (onFly) onFly([b.x, b.y, b.z], [b.fx, b.fy, b.fz], { kind: b.kind, scale: b.scale, launching: true });
         }
         const fu = clamp((b.age - b.chargeTime) / b.flightDur, 0, 1);
@@ -1252,6 +1305,7 @@ export function createVfxIceBolt({
         b.curLen = b.lengthScale * 1.15;
         b.alpha = 1.0;
         b.chargeU = 1.0;
+        if (b.ribbonId && ribbons) ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
 
         // Cold vapor trail + glittering crystal flecks in flight
         b.trailAcc += dt * (b.tier >= 1 ? 36 : 22);
@@ -1325,18 +1379,31 @@ export function createVfxIceBolt({
       if (w.age >= w.life) waves.splice(i, 1);
     }
 
-    // 6) Step 3D tumbling crystal shards
+    // 6) Step Houdini RBD 4-archetype crystal shards (bounce & settle cleanly on ground!)
     for (let i = shards.length - 1; i >= 0; i--) {
       const s = shards[i];
       s.age += dt;
       if (s.age >= s.life) { shards.splice(i, 1); continue; }
-      s.vy -= s.grav * dt;
-      s.vx *= Math.exp(-0.75 * dt);
-      s.vz *= Math.exp(-0.75 * dt);
-      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      s.rx += s.rvx * dt; s.ry += s.rvy * dt; s.rz += s.rvz * dt;
-      const gy = heightAt(s.x, s.z) + 0.04;
-      if (s.y < gy) { s.y = gy; s.vy = Math.abs(s.vy) * 0.38; s.vx *= 0.62; s.vz *= 0.62; }
+      if (!s.settled) {
+        s.vy -= s.grav * dt;
+        s.vx *= Math.exp(-0.65 * dt);
+        s.vz *= Math.exp(-0.65 * dt);
+        s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+        s.rx += s.rvx * dt; s.ry += s.rvy * dt; s.rz += s.rvz * dt;
+        const gy = heightAt(s.x, s.z) + Math.max(0.03, s.size * s.sy * 0.42);
+        if (s.y <= gy) {
+          s.y = gy;
+          if (Math.abs(s.vy) < 0.95) {
+            s.vy = 0; s.vx *= 0.45; s.vz *= 0.45;
+            s.rvx *= 0.25; s.rvy *= 0.25; s.rvz *= 0.25;
+            if (Math.hypot(s.vx, s.vz) < 0.22) s.settled = true;
+          } else {
+            s.vy = Math.abs(s.vy) * 0.36;
+            s.vx *= 0.60; s.vz *= 0.60;
+            s.rvx *= 0.65; s.rvy *= 0.65; s.rvz *= 0.65;
+          }
+        }
+      }
     }
 
     // ---- Upload to Instanced GPU Buffers (0 draws when idle!)
@@ -1438,12 +1505,21 @@ export function createVfxIceBolt({
       for (let i = 0; i < nSh; i++) {
         const s = shards[i], j = i * 4;
         const u = clamp(s.age / s.life, 0, 1);
-        const alpha = (1 - u * u) * Math.min(1, u * 10);
-        shardLayer.arrays.iPos[j] = s.x; shardLayer.arrays.iPos[j + 1] = s.y; shardLayer.arrays.iPos[j + 2] = s.z; shardLayer.arrays.iPos[j + 3] = s.size * (1 - u * 0.38);
+        const alpha = (1 - Math.pow(clamp((u - 0.72) / 0.28, 0, 1), 1.6)) * Math.min(1, u * 12);
+        shardLayer.arrays.iPos[j] = s.x; shardLayer.arrays.iPos[j + 1] = s.y; shardLayer.arrays.iPos[j + 2] = s.z; shardLayer.arrays.iPos[j + 3] = s.size * (1 - u * 0.25);
         shardLayer.arrays.iRot[j] = s.rx; shardLayer.arrays.iRot[j + 1] = s.ry; shardLayer.arrays.iRot[j + 2] = s.rz; shardLayer.arrays.iRot[j + 3] = alpha;
+        shardLayer.arrays.iShape[j] = s.sx; shardLayer.arrays.iShape[j + 1] = s.sy; shardLayer.arrays.iShape[j + 2] = s.sz; shardLayer.arrays.iShape[j + 3] = s.sk;
       }
-      shardLayer.buffers.iPos.needsUpdate = shardLayer.buffers.iRot.needsUpdate = true;
+      shardLayer.buffers.iPos.needsUpdate = shardLayer.buffers.iRot.needsUpdate = shardLayer.buffers.iShape.needsUpdate = true;
     }
+  }
+
+  function setDepth(tex, near, far, w, h) {
+    uDepthTex.value = tex || null;
+    uHasDepth.value = tex ? 1.0 : 0.0;
+    if (near !== undefined) uCamNear.value = near;
+    if (far !== undefined) uCamFar.value = far;
+    if (w !== undefined && h !== undefined) uRes.value.set(w, h);
   }
 
   function setFog({ colour, density } = {}) {
@@ -1452,6 +1528,7 @@ export function createVfxIceBolt({
   }
 
   function clear() {
+    for (const b of bolts) if (b.ribbonId && ribbons) ribbons.end(b.ribbonId);
     bolts.length = 0;
     sigils.length = 0;
     spires.length = 0;
@@ -1490,6 +1567,7 @@ export function createVfxIceBolt({
     volley,
     launch,
     update,
+    setDepth,
     setFog,
     clear,
     warm,
