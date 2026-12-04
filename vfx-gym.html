@@ -9,6 +9,9 @@
         1) 🔥 ธาตุไฟ      (`vfx-fireball.js`): บอลไฟเร็ว · อุกกาบาตสุริยะ · ยิงรัว 5 ลูก
         2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-bolt.js`): ศรน้ำแข็งเร็ว · ชาร์จมหาน้ำแข็ง · ยิงรัว 5 ศร
         3) 💧 ธาตุน้ำ      (`vfx-water-ball.js`): บอลน้ำเร็ว · ชาร์จน้ำพุยักษ์ · ยิงรัว 5 ลูก
+    - ☀️ ตะวันถล่ม, the fire element's ultimate (`vfx-sunfall.js`, the ☀️ อัลติ button, key 4): a circle of fire,
+      lances into the sky, the world dark as in an eclipse, a sun through the clouds, meteors, its fall, a phoenix of
+      flame; its own camera in Player mode (🎬 กล้องซีน in ⚙️ turns it off).
     - Under-the-hood Unreal × Houdini ingredients (`vfx-vat.js`, `vfx-curl-particles.js`,
       `vfx-parallax-decal.js`, `vfx-anticipation.js`, `vfx-camera-juice.js`, `vfx-air-shear.js`,
       `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`) compose with every element automatically.
@@ -173,6 +176,14 @@
   #skQuick .lbl { font-size: 10px; }
   #skCharged { right: 12px; bottom: 82px; width: 54px; height: 54px; }
   #skVolley  { right: 82px; bottom: 16px; width: 54px; height: 54px; }
+  /* the fire element's ultimate (vfx-sunfall.js): the fourth of the arc, gold; the other elements have none yet */
+  #skUlt     { right: 76px; bottom: 78px; width: 54px; height: 54px; display: none; }
+  body.theme-fire #skUlt {
+    display: flex;
+    background: radial-gradient(circle at 35% 28%, rgba(255, 224, 120, 0.92), rgba(206, 92, 14, 0.88));
+    border: 1.5px solid rgba(255, 244, 196, 0.95);
+    box-shadow: 0 6px 22px rgba(255, 150, 30, 0.55), inset 0 1px 0 rgba(255, 252, 230, 0.6);
+  }
 
   /* Element button color themes */
   body.theme-fire .skBtn {
@@ -213,6 +224,7 @@
     #skQuick { width: 60px; height: 60px; }
     #skCharged { right: 8px; bottom: 72px; width: 48px; height: 48px; }
     #skVolley  { right: 72px; bottom: 10px; width: 48px; height: 48px; }
+    #skUlt     { right: 66px; bottom: 68px; width: 48px; height: 48px; }
     .skBtn .ico { font-size: 18px; }
     #skQuick .ico { font-size: 22px; }
   }
@@ -232,14 +244,15 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=9",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=10",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=5",
+    "./vfx-vat.js": "./vfx-vat.js?v=6",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
+    "./vfx-sunfall.js": "./vfx-sunfall.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -309,6 +322,7 @@
     <div class="dRow">
       <button id="tVat"     class="chip on">🧊 VAT 3D</button>
       <button id="tImpact"  class="chip on">⚡ อิมแพค</button>
+      <button id="tCine"    class="chip on">🎬 กล้องซีน</button>
       <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
     </div>
@@ -318,6 +332,7 @@
 <div id="stick"><div class="knob"></div></div>
 
 <div id="skills">
+  <button id="skUlt"     class="skBtn" aria-label="อัลติ ตะวันถล่ม"><span class="ico">☀️</span><span class="lbl">อัลติ</span></button>
   <button id="skCharged" class="skBtn" aria-label="ชาร์จใหญ่"><span class="ico">☄️</span><span class="lbl">ชาร์จ</span></button>
   <button id="skVolley"  class="skBtn" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span></button>
   <button id="skQuick"   class="skBtn" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span></button>
@@ -342,6 +357,7 @@ import { createVfxVat } from './vfx-vat.js';
 import { createVfxCurlParticles } from './vfx-curl-particles.js';
 import { createVfxParallaxDecal } from './vfx-parallax-decal.js';
 import { createVfxAnticipation } from './vfx-anticipation.js';
+import { createVfxSunfall, SUNFALL_TIME } from './vfx-sunfall.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
@@ -440,7 +456,7 @@ vfxRoot.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
-// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=9)
+// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=10)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -722,6 +738,103 @@ const waterBall = createVfxWaterBall({
 });
 vfxRoot.add(waterBall.object);
 
+// 3D) The fire element's ultimate: ☀️ ตะวันถล่ม (`vfx-sunfall.js` ?v=1). It draws what is its own (the circle, the lances,
+//     the eclipse, the sky, the sun, the meteors) and says when each beat comes; the kit's ingredients are called here.
+const FIRE_CORE = '#fff5d8', FIRE_EDGE = '#ff7e22';
+const sunfall = createVfxSunfall({
+  heightAt: stage.heightAt,
+  seed: 20261305,
+  ribbons,
+  onBeat(name, d) {
+    if (name === 'cast') {
+      const hx = player.pos.x + Math.sin(player.heading) * 0.5, hz = player.pos.z + Math.cos(player.heading) * 0.5;
+      spellLight.color.setHex(0xff7a22);
+      spellLight.position.set(hx, player.pos.y + 1.9, hz);
+      lightTarget = 5.5;
+      anticipation.chargeGather([hx, player.pos.y + 1.5, hz], { element: 'fire', radius: 1.9, duration: 1.0, rate: 30 });
+      juice.beginCharge(1.4, { fovPull: -2.2, tremor: 0.10 });
+      airShear.dome([d.target[0], d.target[1] + 0.1, d.target[2]], {
+        radius: d.radius * 1.15, height: 2.4, life: 0.95, refract: 0.020, dispersion: 0.5, rimGain: 0.30, core: FIRE_CORE, edge: FIRE_EDGE,
+      });
+    } else if (name === 'lances') {
+      juice.impulse(d.target, { strength: 0.20, fovPunch: 1.2, color: [1.0, 0.50, 0.12], radius: d.radius * 1.7, duration: 0.8, flashGain: 0.5 });
+    } else if (name === 'lanceBurst') {
+      curlParticles.emitFireDissolve(d.pos, { radius: 1.3, height: 2.6, yBase: 0.1, count: 10, scale: 1.0, strength: 1.25 });
+      juice.impulse(d.pos, { strength: 0.06, fovPunch: 0 });
+    } else if (name === 'pillar') {
+      const [x, y, z] = d.pos;
+      anticipation.launchSnap([x, y + 1.4, z], { element: 'fire', scale: 2.4, heavy: true });
+      airShear.cone([x, y + 0.6, z], {
+        dir: [0, 1, 0], radius: 3.4, length: 18, speed: 34, refract: 0.032, dispersion: 0.85, rimGain: 0.55, life: 0.6, core: FIRE_CORE, edge: FIRE_EDGE,
+      });
+      juice.impulse(d.pos, { strength: 0.32, fovPunch: 2.6, color: [1.0, 0.55, 0.15], radius: 11, duration: 0.6, flashGain: 0.7 });
+    } else if (name === 'skyRing') {
+      juice.impulse(null, { strength: 0.26, fovPunch: 1.6 });
+    } else if (name === 'meteorHit') {
+      const p = d.pos;
+      stage.pulseImpact(p, d.hero ? 3.6 : 2.4, d.hero ? 0.9 : 0.5);
+      juice.impulse(p, {
+        strength: d.hero ? 0.30 : 0.13, fovPunch: d.hero ? 1.6 : 0.5, color: [1.0, 0.50, 0.12],
+        radius: d.hero ? 6.5 : 4.0, duration: 0.45, flashGain: 0.6,
+      });
+      airShear.dome([p[0], p[1] + 0.15, p[2]], {
+        radius: d.hero ? 5.6 : 3.4, height: d.hero ? 3.2 : 2.0, life: 0.5, refract: 0.026, dispersion: 0.7, rimGain: 0.5, core: FIRE_CORE, edge: FIRE_EDGE,
+      });
+      curlParticles.emitFireDissolve(p, { radius: d.hero ? 1.6 : 1.0, height: 1.8, yBase: 0.1, count: d.hero ? 22 : 12, scale: 1.0, strength: 1.3 });
+      fireball.blast([p[0], p[1] + 0.2, p[2]], { scale: d.hero ? 0.80 : 0.46, kind: 'rain', silent: true });
+      if (d.hero) {
+        groundFx.setPalette('ember');
+        vatFx.fireBurst(p, { scale: 0.85, heavy: false, duration: 1.25 });
+        groundFx.fissure(p, { scale: 0.72, duration: 3.6, radius: 2.6 });
+        if (d.index % 6 === 4) parallaxDecals.lavaCrater(p, { radius: 2.3, duration: 3.0, heavy: false });   // (two of them: the decals hold four at a time, and the landing takes one)
+      }
+    } else if (name === 'condense') {
+      setHeroClip('mc_charge', 0.12);
+      juice.beginCharge(0.5, { fovPull: -3.0, tremor: 0.20 });
+    } else if (name === 'fall') {
+      setHeroClip('mc_4', 0.06);
+      const dx = d.to[0] - d.from[0], dy = d.to[1] - d.from[1], dz = d.to[2] - d.from[2], dl = Math.hypot(dx, dy, dz) || 1;
+      airShear.cone(d.from, {
+        dir: [dx / dl, dy / dl, dz / dl], radius: 5.0, length: 30, speed: 115, refract: 0.040, dispersion: 0.95, rimGain: 0.12, life: 0.45,
+        core: FIRE_CORE, edge: FIRE_EDGE,
+      });
+      juice.impulse(null, { strength: 0.22, fovPunch: 2.0 });
+    } else if (name === 'impact') {
+      const [ix, iy, iz] = d.pos;
+      spellLight.color.setHex(0xff7818);
+      spellLight.position.set(ix, iy + 3.0, iz);
+      lightTarget = 14;
+      flashTimer = 0.11;
+      player.castTimer = Math.min(player.castTimer, 0.9);        // (her cast is over: back to standing as the burst clears)
+      stage.pulseImpact(d.pos, d.radius + 6, 2.2);
+      anticipation.implode([ix, iy, iz], { element: 'fire', scale: 2.6, heavy: true });
+      juice.impactFrame([ix, iy, iz], { element: 'fire', heavy: true });
+      juice.impulse(d.pos, { strength: 1.0, fovPunch: 6.0, color: [1.0, 0.50, 0.12], radius: 20, duration: 1.0, flashGain: 0.95 });
+      fireball.blast([ix, iy + 0.3, iz], { scale: 1.7, kind: 'sunfall', silent: true });
+      vatFx.fireBurst([ix, iy, iz], { scale: 2.1, heavy: true, duration: 1.9 });      // (gone as the phoenix comes up through it)
+      parallaxDecals.lavaCrater([ix, iy, iz], { radius: d.radius * 1.12, duration: 7.5, heavy: true });
+      groundFx.setPalette('ember');
+      smokeAfter.setPalette('soot');
+      groundFx.crater([ix, iy, iz], { scale: 1.25, duration: 6.5, radius: 5.6 });
+      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.9, duration: 5.5, radius: 5.4, seams: groundFx.getCrackSeams() });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 20, height: 10, echo: true, life: 1.1, refract: 0.045, dispersion: 1.0, rimGain: 0.75, core: FIRE_CORE, edge: FIRE_EDGE,
+      });
+    } else if (name === 'phoenix') {
+      const [ix, iy, iz] = d.pos;
+      vatFx.phoenixRise([ix, iy, iz], { yaw: d.yaw, scale: 0.8, lift: 0.6 });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 27, height: 12, life: 1.3, refract: 0.030, dispersion: 0.8, rimGain: 0.5, core: FIRE_CORE, edge: FIRE_EDGE,
+      });
+      juice.impulse(d.pos, { strength: 0.34, fovPunch: 2.2, color: [1.0, 0.62, 0.20], radius: 16, duration: 1.2, flashGain: 0.6 });
+    }
+  },
+});
+vfxRoot.add(sunfall.object);
+const cineOut = { w: 0, fov: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const cineCam = new THREE.PerspectiveCamera();
+let heroTinted = false;
+
 // ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth & SceneColor Pre-Pass (Soft Particles + Liquid Refraction) + Selective HDR Bloom + Air Distortion + Sakuga Impact Frame
 const depthRT = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr * 0.5)),
@@ -891,6 +1004,7 @@ const state = {
   bloom: true,
   vat: true,
   impact: true,
+  cine: true,          // the ultimate's own camera (Player mode only)
   dummies: true,
   autoLoop: false,
   autoKind: 'quick',
@@ -1007,6 +1121,7 @@ function computeVolleyTargets(aimYaw) {
 
 function castSkill(kind = 'quick') {
   dismissToast();
+  if (kind === 'ult' && state.element !== 'fire') return;      // (only the fire has an ultimate yet)
   state.autoKind = kind;
   state.autoTimer = 0;
   const { target, aimYaw } = computeAimTarget();
@@ -1016,6 +1131,23 @@ function castSkill(kind = 'quick') {
   const fx = Math.sin(aimYaw), fz = Math.cos(aimYaw);
   const handY = player.pos.y + (kind === 'charged' ? 1.58 : 1.32);
   const origin = [player.pos.x + fx * 0.65, handY, player.pos.z + fz * 0.65];
+
+  if (kind === 'ult') {
+    // ☀️ ตะวันถล่ม: its circle opens well ahead of her (the dummies inside it), clear of the gym's back wall
+    const hill = state.mode === 'hill', RAD = 6.2, REACH = hill ? 7.4 : 9.6;      // (nearer on the real ground: its terrace ends in a cliff)
+    const lim = hill ? 22 - RAD : 15;
+    const tx = Math.max(-lim, Math.min(lim, player.pos.x + fx * REACH));
+    const tz = Math.max(hill ? -lim : -5.3, Math.min(lim, player.pos.z + fz * REACH));
+    groundFx.setPalette('ember');
+    smokeAfter.setPalette('ember');
+    sunfall.cast([player.pos.x, player.pos.y, player.pos.z], [tx, stage.heightAt(tx, tz), tz], {
+      radius: RAD,
+      bounds: hill ? { minX: -22, maxX: 22, minZ: -22, maxZ: 22 } : { minX: -20, maxX: 20, minZ: -10.6, maxZ: 20 },
+    });
+    player.castTimer = 10.4; player.castPhase = 'charge'; player.chargeReleaseAt = SUNFALL_TIME.launch - 0.12;
+    setHeroClip('mc_charge', 0.10);
+    return;
+  }
 
   if (state.element === 'fire') {
     groundFx.setPalette('ember');
@@ -1067,6 +1199,7 @@ function castSkill(kind = 'quick') {
 }
 
 function clearAllVfx() {
+  sunfall.clear();
   fireball.clear();
   iceBolt.clear();
   waterBall.clear();
@@ -1087,6 +1220,7 @@ function clearAllVfx() {
 const skQuick = document.getElementById('skQuick');
 const skCharged = document.getElementById('skCharged');
 const skVolley = document.getElementById('skVolley');
+const skUlt = document.getElementById('skUlt');
 const drawer = document.getElementById('drawer');
 const btnGear = document.getElementById('btnGear');
 const btnFs = document.getElementById('btnFs');
@@ -1120,6 +1254,7 @@ function syncUI() {
   document.getElementById('tBloom').classList.toggle('on', state.bloom);
   document.getElementById('tVat').classList.toggle('on', state.vat);
   document.getElementById('tImpact').classList.toggle('on', state.impact);
+  document.getElementById('tCine').classList.toggle('on', state.cine);
   document.getElementById('tDummies').classList.toggle('on', state.dummies);
   document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
 }
@@ -1190,6 +1325,7 @@ function bindSkillBtn(el, kind) {
 bindSkillBtn(skQuick, 'quick');
 bindSkillBtn(skCharged, 'charged');
 bindSkillBtn(skVolley, 'volley');
+bindSkillBtn(skUlt, 'ult');
 
 // Keyboard cast shortcuts (1/2/3 or J/K/L, Q to cycle Fire -> Ice -> Water)
 addEventListener('keydown', (e) => {
@@ -1197,6 +1333,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Digit1' || e.code === 'KeyJ') castSkill('quick');
   else if (e.code === 'Digit2' || e.code === 'KeyK') castSkill('charged');
   else if (e.code === 'Digit3' || e.code === 'KeyL') castSkill('volley');
+  else if (e.code === 'Digit4' || e.code === 'KeyU') castSkill('ult');
   else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : (state.element === 'ice' ? 'water' : 'fire'));
 });
 
@@ -1263,6 +1400,7 @@ document.getElementById('tImpact').onclick  = () => {
   juice.setImpactEnabled(state.impact);
   syncUI();
 };
+document.getElementById('tCine').onclick = () => { state.cine = !state.cine; syncUI(); };
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
@@ -1329,7 +1467,7 @@ function stepSim(rawDt) {
   // Optional auto-loop demo mode
   if (state.autoLoop && state.ready) {
     state.autoTimer += simDt;
-    const interval = state.autoKind === 'charged' ? 4.8 : state.autoKind === 'volley' ? 4.4 : 3.2;
+    const interval = state.autoKind === 'ult' ? SUNFALL_TIME.end + 1.0 : state.autoKind === 'charged' ? 4.8 : state.autoKind === 'volley' ? 4.4 : 3.2;
     if (state.autoTimer >= interval) castSkill(state.autoKind);
   }
 
@@ -1357,6 +1495,25 @@ function stepSim(rawDt) {
     orbit.update();
   }
 
+  // The ultimate: its beats, its own camera laid over hers (Player mode, 🎬 on), the sun's light washed over her
+  sunfall.update(simDt, camera);
+  let cineFov = 0;
+  if (state.camMode === 'player' && state.cine && sunfall.isActive()) {
+    sunfall.cine(player.pos, innerHeight > innerWidth, cineOut);
+    if (cineOut.w > 0.001) {
+      cineCam.position.copy(cineOut.pos);
+      cineCam.lookAt(cineOut.look);
+      camera.position.lerp(cineOut.pos, cineOut.w);
+      camera.quaternion.slerp(cineCam.quaternion, cineOut.w);
+      camera.updateMatrixWorld();
+      cineFov = cineOut.fov;
+    }
+  }
+  if (hero && (sunfall.warmth > 0.002 || heroTinted)) {
+    heroTinted = sunfall.warmth > 0.002;
+    hero.tint.set(1.0, 0.50, 0.28, Math.min(0.5, 0.34 * sunfall.warmth));
+  }
+
   // Step Fire + Ice + Water kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
   fireball.update(simDt, camera);
   iceBolt.update(simDt, camera);
@@ -1366,7 +1523,7 @@ function stepSim(rawDt) {
   parallaxDecals.update(simDt);
   anticipation.update(dt);
   ribbons.update(simDt);
-  juice.update(dt, camera, baseFov);
+  juice.update(dt, camera, baseFov + cineFov);
   airShear.update(simDt, camera);
   groundFx.update(simDt, camera);
   smokeAfter.update(simDt, camera);
@@ -1494,6 +1651,7 @@ async function boot() {
   curlParticles.warm(renderer);
   parallaxDecals.warm(renderer);
   anticipation.warm(renderer);
+  sunfall.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   waterBall.warm(renderer);
@@ -1548,6 +1706,7 @@ window.__vfxGym = {
   curlParticles,
   parallaxDecals,
   anticipation,
+  sunfall,
   juice,
   waterBall,
   player,
@@ -1574,6 +1733,7 @@ window.__vfxGym = {
   setPyro: (v) => { _pyroRef.setEnabled(!!v); renderOnce(); },
   setVat: (v) => { state.vat = !!v; vatFx.setEnabled(state.vat); iceBolt.setVatSpires(state.vat); syncUI(); renderOnce(); },
   setImpact: (v) => { state.impact = !!v; juice.setImpactEnabled(state.impact); syncUI(); renderOnce(); },
+  setCine: (v) => { state.cine = !!v; syncUI(); },
   setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncUI(); renderOnce(); },
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },
