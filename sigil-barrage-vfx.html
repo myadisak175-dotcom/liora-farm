@@ -84,19 +84,20 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=2",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
-    "./vfx-sigil-barrage.js": "./vfx-sigil-barrage.js?v=1"
+    "./vfx-sigil-barrage.js": "./vfx-sigil-barrage.js?v=1",
+    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=1"
   }
 }
 </script>
 </head>
 <body>
 
-<div id="wait">กำลังโหลดวงเวทน้ำแข็ง หอกคริสตัล พื้นเนินหมู่บ้านจริง และวีวี่…</div>
+<div id="wait">กำลังโหลดวงเวทน้ำแข็ง หอกคริสตัล พื้นระเบิดน้ำแข็ง เนินหมู่บ้านจริง และวีวี่…</div>
 
 <div id="head">
   <div class="title">
     <h1 id="fxTitle">❄️ วงเวทน้ำแข็ง · กางวงเวท & ยิงถล่ม</h1>
-    <p id="fxDesc">วงเวทน้ำเงิน-ฟ้า 3 มิติซ้อนหลายชั้น + หอกผลึกน้ำแข็ง 6 เหลี่ยม + คลื่นแหวกอากาศหักเหแสง & พื้นแตกน้ำแข็งจริง</p>
+    <p id="fxDesc">วงเวทน้ำเงิน-ฟ้า 3 มิติซ้อนหลายชั้น + หอกผลึกน้ำแข็ง 6 เหลี่ยม + คลื่นแหวกอากาศ & พื้นระเบิดหนามน้ำแข็งจริง</p>
     <div id="fxPhase">กำลังเตรียมฉาก</div>
   </div>
 </div>
@@ -135,6 +136,7 @@ import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
 import { createVfxGroundFracture } from './vfx-ground-fracture.js';
 import { createVfxSmokeAftermath } from './vfx-smoke-aftermath.js';
 import { createVfxSigilBarrage } from './vfx-sigil-barrage.js';
+import { createVfxIceEruption } from './vfx-ice-eruption.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -653,6 +655,14 @@ const smokeAfter = createVfxSmokeAftermath({
 smokeAfter.setPalette('aqua');
 scene.add(smokeAfter.object);
 
+const iceFx = createVfxIceEruption({
+  heightAt: activeHeightAt,
+  fog: { colour: new THREE.Color(...BACKDROPS.night.fog), density: BACKDROPS.night.fogD },
+  sunDir: SUN_DIR,
+  seed: 20261208,
+});
+scene.add(iceFx.object);
+
 let impactPulse = 0;
 let flashTimer = 0;
 let launchCount = 0;
@@ -699,6 +709,13 @@ const sigils = createVfxSigilBarrage({
     impactLight.position.set(ix, iy + 1.1, iz);
     impactPulse = Math.max(impactPulse, heavy ? 6.4 : 3.4);
     if (heavy) flashTimer = 0.09;
+
+    // Real 3D glacial ice-spike cluster erupts straight out of the real hillside where each lance hits!
+    iceFx.impactCluster([ix, iy, iz], {
+      heavy,
+      scale: heavy && state.preset === 'grandArch' ? 1.22 : 0.96,
+      duration: heavy ? 4.0 : 3.0,
+    });
 
     if (heavy) {
       // Sovereign / Hero lance shatters real dry-plates terrain + icy Schlieren shock dome + mist & crystal shards!
@@ -928,6 +945,7 @@ function applyBackdrop(key) {
   groundFx.setFog({ colour: fogCol, density: B.fogD });
   smokeAfter.setFog({ colour: fogCol, density: B.fogD });
   sigils.setFog({ colour: fogCol, density: B.fogD });
+  iceFx.setFog({ colour: fogCol, density: B.fogD });
   const btnBg = document.getElementById('btnBg');
   if (btnBg) btnBg.textContent = B.label;
 }
@@ -959,6 +977,7 @@ function playPreset(key, resetCam = true) {
   impactPulse = 0;
   flashTimer = 0;
   sigils.clear();
+  iceFx.clear();
   airShear.clear();
   groundFx.clear();
   smokeAfter.clear();
@@ -1048,6 +1067,7 @@ function stepSim(dt) {
     }
   }
   sigils.update(dt, camera);
+  iceFx.update(dt, camera);
   airShear.update(dt, camera);
   groundFx.update(dt, camera);
   smokeAfter.update(dt, camera);
@@ -1130,6 +1150,7 @@ async function boot() {
   applyTerrainMode(state.terrain);
 
   sigils.warm(renderer);
+  iceFx.warm(renderer);
   airShear.warm(renderer);
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
@@ -1171,6 +1192,7 @@ window.__sigilLab = {
   metrics: () => ({ draws: totalDraws, triangles: totalTris }),
   stats: () => ({
     sigils: sigils.stats,
+    ice: iceFx.stats,
     ground: groundFx.stats,
     smoke: smokeAfter.stats,
     launches: launchCount,

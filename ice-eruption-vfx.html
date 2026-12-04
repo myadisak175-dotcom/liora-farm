@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1630">
+<title>พื้นระเบิดน้ำแข็ง 3 มิติ · Liora</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #071024;
+    font-family: system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #head {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    pointer-events: none; z-index: 5;
+  }
+  .title {
+    pointer-events: auto;
+    padding: 6px 11px; border-radius: 13px; max-width: 295px;
+    background: rgba(8, 16, 36, 0.78); border: 1px solid rgba(145, 215, 255, 0.24);
+    color: #f0f7ff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  .title h1 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.2px; }
+  .title p  { margin: 2px 0 0; font-size: 10.5px; color: #bed8f5; line-height: 1.32; }
+  #fxPhase {
+    margin-top: 5px; padding: 2px 8px; border-radius: 999px;
+    display: inline-block; font-size: 10px; font-weight: 600;
+    color: #d8f4ff; background: rgba(70, 175, 255, 0.18);
+    border: 1px solid rgba(140, 222, 255, 0.42);
+  }
+
+  #hud {
+    position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 0 8px; pointer-events: none; z-index: 6;
+  }
+  .row {
+    pointer-events: auto; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center;
+    max-width: 98vw; padding: 4px 6px; border-radius: 999px;
+    background: rgba(8, 15, 32, 0.78); border: 1px solid rgba(140, 212, 255, 0.20);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44);
+  }
+  button {
+    font: inherit; font-size: 11.5px; font-weight: 600; color: #e8f4ff;
+    background: rgba(120, 195, 255, 0.10); border: 1px solid rgba(155, 220, 255, 0.18);
+    border-radius: 999px; padding: 5px 11px; cursor: pointer; white-space: nowrap;
+    transition: transform 0.1s;
+  }
+  button:active { transform: scale(0.95); }
+  button.on {
+    background: rgba(58, 168, 255, 0.34);
+    border-color: rgba(155, 232, 255, 0.90); color: #fff;
+  }
+  button.paused {
+    background: rgba(255, 118, 130, 0.32);
+    border-color: rgba(255, 175, 185, 0.85); color: #fff;
+  }
+
+  #wait {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: #071024; color: #cfe8ff; font-size: 14px; font-weight: 600; z-index: 20;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+    "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+    "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+    "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
+    "./character-springs.js": "./character-springs.js?v=2",
+    "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+    "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+    "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+    "./vivi-data.js": "./vivi-data.js?v=1",
+    "./broken-earth.js": "./broken-earth.js?v=1",
+    "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
+    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=2",
+    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
+    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=1"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="wait">กำลังโหลดชุดพื้นระเบิดน้ำแข็ง 3 มิติ เนินหมู่บ้านจริง และวีวี่…</div>
+
+<div id="head">
+  <div class="title">
+    <h1 id="fxTitle">❄️ พื้นระเบิดน้ำแข็ง · วงแหวนหนามน้ำแข็ง</h1>
+    <p id="fxDesc">ผลึกหนามน้ำแข็งคริสตัลใสเรืองแสงจากแกนใน + เคลือบน้ำแข็งบนพื้นดินจริง + แตกเป็นชิ้นผลึก 3 มิติตอนจบ</p>
+    <div id="fxPhase">กำลังเตรียมฉาก</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="row" id="presets"></div>
+  <div class="row" id="controls">
+    <button id="btnReplay" type="button">▶ ซ้ำ</button>
+    <button id="btnLoop" type="button" class="on">🔁 วน</button>
+    <button class="spd on" data-speed="1" type="button">×1</button>
+    <button class="spd" data-speed="0.5" type="button">×½</button>
+    <button class="spd" data-speed="0.25" type="button">×¼</button>
+    <button id="btnPause" type="button">⏸ หยุด</button>
+    <button id="btnTerrain" type="button" class="on">⛰️ พื้นเกมจริง</button>
+    <button id="btnBloom" type="button" class="on">✨ บลูม</button>
+    <button id="btnHero" type="button" class="on">🧍 วีวี่</button>
+    <button id="btnBg" type="button">🌙 ป่าราตรีน้ำแข็ง</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import { VIVI_GLB } from './vivi-data.js';
+import { loadCharacter } from './stylized-character.js';
+import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { withSkyThrow } from './spear-rain-anim.js';
+import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
+import { createVfxGroundFracture } from './vfx-ground-fracture.js';
+import { createVfxSmokeAftermath } from './vfx-smoke-aftermath.js';
+import { createVfxIceEruption } from './vfx-ice-eruption.js';
+
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+
+// ---- 1. Renderer (LinearSRGBColorSpace + Selective HDR Bloom threshold 1.02)
+const phone = matchMedia('(pointer: coarse)').matches;
+const dpr = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(dpr);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+THREE.ShaderChunk.colorspace_fragment = 'gl_FragColor = sRGBTransferOETF( gl_FragColor );';
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.autoClear = false;
+renderer.info.autoReset = false;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const FOV_WIDE = 42;
+const FOV_TALL = 50;
+const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? FOV_TALL : FOV_WIDE, innerWidth / innerHeight, 0.15, 220);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 4.0;
+controls.maxDistance = 48;
+
+// ---- 2. Stage Lighting
+const SUN_DIR = new THREE.Vector3(0.46, 0.80, 0.38).normalize();
+const hemiLight = new THREE.HemisphereLight(0x7cb8ff, 0x152544, 1.02);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xcbe6ff, 1.05);
+dirLight.position.set(8, 14, 7);
+scene.add(dirLight);
+const iceLight = new THREE.PointLight(0x52d4ff, 0.0, 20.0, 1.35);
+iceLight.position.set(0, 1.6, 0);
+scene.add(iceLight);
+
+// ---- 3. Backdrops (🌙 Moonlit Ice Forest default + 🌤️ Ghibli Daylight)
+const BACKDROPS = {
+  night: {
+    id: 'night',
+    label: '🌙 ป่าราตรีน้ำแข็ง',
+    theme: '#0b1630',
+    skyTop: [0.012, 0.028, 0.082],
+    skyMid: [0.032, 0.072, 0.185],
+    floor:  [0.030, 0.056, 0.125],
+    ring:   [0.068, 0.125, 0.255],
+    fog:    [0.036, 0.078, 0.188],
+    fogD:   0.0095,
+    ringFade: 0.42,
+    terrainTint: [0.22, 0.34, 0.56],
+    terrainAmb:  0.34,
+    hemiTop: 0x7cb8ff,
+    hemiBot: 0x152544,
+    hemiInt: 1.02,
+    dirColor: 0xcbe6ff,
+    dirInt:  1.04,
+  },
+  day: {
+    id: 'day',
+    label: '🌤️ กิบลีกลางวัน',
+    theme: '#8bc4ee',
+    skyTop: [0.33, 0.60, 0.89],
+    skyMid: [0.68, 0.86, 0.96],
+    floor:  [0.36, 0.46, 0.24],
+    ring:   [0.30, 0.39, 0.20],
+    fog:    [0.66, 0.84, 0.95],
+    fogD:   0.0085,
+    ringFade: 0.30,
+    terrainTint: [1.0, 1.0, 1.0],
+    terrainAmb:  0.42,
+    hemiTop: 0xdff2ff,
+    hemiBot: 0x5c6d45,
+    hemiInt: 1.25,
+    dirColor: 0xfff1dc,
+    dirInt:  1.45,
+  },
+};
+
+const skyU = {
+  uTop: { value: new THREE.Vector3(...BACKDROPS.night.skyTop) },
+  uMid: { value: new THREE.Vector3(...BACKDROPS.night.skyMid) },
+  uBot: { value: new THREE.Vector3(...BACKDROPS.night.fog) },
+  uStarAmt: { value: 1.0 },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(180, 32, 20),
+  new THREE.ShaderMaterial({
+    uniforms: skyU,
+    vertexShader: `varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uTop, uMid, uBot;
+      uniform float uStarAmt;
+      varying vec3 vD;
+      float h21(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+      void main() {
+        float h = clamp(vD.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = h > 0.56
+          ? mix(uMid, uTop, smoothstep(0.56, 0.94, h))
+          : mix(uBot, uMid, smoothstep(0.49, 0.56, h));
+        if (uStarAmt > 0.05 && vD.y > 0.04) {
+          vec2 sp = vD.xz / (vD.y + 0.42) * 34.0;
+          vec2 cell = floor(sp);
+          vec2 f = fract(sp) - 0.5;
+          float rnd = h21(cell);
+          if (rnd > 0.945) {
+            vec2 off = vec2(h21(cell + 7.3) - 0.5, h21(cell + 19.1) - 0.5) * 0.52;
+            float d = length(f - off);
+            float pin = smoothstep(0.11, 0.0, d) * smoothstep(0.06, 0.32, vD.y);
+            col += vec3(0.68, 0.88, 1.12) * pin * (0.45 + 0.55 * fract(rnd * 73.1)) * uStarAmt;
+          }
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+  }),
+);
+skyDome.renderOrder = -10;
+scene.add(skyDome);
+
+const floorU = {
+  uFloor: { value: new THREE.Vector3(...BACKDROPS.night.floor) },
+  uRing:  { value: new THREE.Vector3(...BACKDROPS.night.ring) },
+  uFog:   { value: new THREE.Vector3(...BACKDROPS.night.fog) },
+  uFogD:  { value: BACKDROPS.night.fogD },
+  uRingFade: { value: BACKDROPS.night.ringFade },
+};
+const flatFloor = new THREE.Mesh(
+  new THREE.CircleGeometry(120, 64),
+  new THREE.ShaderMaterial({
+    uniforms: floorU,
+    vertexShader: `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uFloor, uRing, uFog;
+      uniform float uFogD, uRingFade;
+      varying vec3 vW;
+      void main() {
+        float r = length(vW.xz);
+        float rings = smoothstep(0.05, 0.0, abs(fract(r * 0.22) - 0.5) - 0.49) * exp(-r * 0.08);
+        vec3 base = mix(uFloor, uRing, clamp(rings * uRingFade, 0.0, 1.0));
+        float cd = length(cameraPosition - vW);
+        float fg = clamp(1.0 - exp(-cd * uFogD * 0.85), 0.0, 1.0);
+        vec3 col = mix(base, uFog, clamp(max(fg, smoothstep(32.0, 108.0, r)), 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }),
+);
+flatFloor.rotation.x = -Math.PI * 0.5;
+flatFloor.renderOrder = -2;
+scene.add(flatFloor);
+
+// ---- 3c. Real Hill Village Heightmap Terrain Slice
+const HILL_SPOT = { wx: 4.0, wz: -3.0 };
+const hillGroup = new THREE.Group();
+hillGroup.name = 'real-hill-village-slice';
+scene.add(hillGroup);
+
+let hillReady = false;
+let hillHeightRaw = () => 0;
+let hillPathDist = () => 99;
+let hillBaseY = 0;
+
+function hillHeightAt(x, z) {
+  if (!hillReady) return 0;
+  const r = Math.hypot(x, z);
+  const raw = hillHeightRaw(HILL_SPOT.wx + x, HILL_SPOT.wz + z) - hillBaseY;
+  const edge = ss(15.5, 25.0, r);
+  return mix(raw, -1.75, edge);
+}
+
+const COL_GRASS = [0.268, 0.382, 0.064];
+const COL_PATH  = [0.640, 0.490, 0.235];
+const COL_CLIFF = [0.440, 0.375, 0.255];
+
+function hillSurfaceColorAt(x, z, out) {
+  if (!hillReady) return false;
+  const B = BACKDROPS[state.bg] || BACKDROPS.night;
+  const eps = 0.4;
+  const gx = (hillHeightAt(x + eps, z) - hillHeightAt(x - eps, z)) / (2 * eps);
+  const gz = (hillHeightAt(x, z + eps) - hillHeightAt(x, z - eps)) / (2 * eps);
+  const slope = Math.hypot(gx, gz);
+  const dp = hillPathDist(HILL_SPOT.wx + x, HILL_SPOT.wz + z);
+  const pathW = 1.0 - ss(-0.15, 0.75, dp);
+  const cliffW = ss(0.46, 0.78, slope);
+
+  let r = mix(COL_GRASS[0], COL_PATH[0], pathW);
+  let g = mix(COL_GRASS[1], COL_PATH[1], pathW);
+  let b = mix(COL_GRASS[2], COL_PATH[2], pathW);
+  r = mix(r, COL_CLIFF[0], cliffW);
+  g = mix(g, COL_CLIFF[1], cliffW);
+  b = mix(b, COL_CLIFF[2], cliffW);
+
+  out[0] = r * B.terrainTint[0];
+  out[1] = g * B.terrainTint[1];
+  out[2] = b * B.terrainTint[2];
+  return true;
+}
+
+const terrainU = {
+  uSun:      { value: SUN_DIR.clone() },
+  uFog:      { value: new THREE.Vector3(...BACKDROPS.night.fog) },
+  uFogD:     { value: BACKDROPS.night.fogD },
+  uTint:     { value: new THREE.Vector3(...BACKDROPS.night.terrainTint) },
+  uAmb:      { value: BACKDROPS.night.terrainAmb },
+  uPathTex:  { value: null },
+  uCliffTex: { value: null },
+  uHasTex:   { value: 0 },
+  uFrostPos: { value: new THREE.Vector4(0, 0, 0.001, 0) },
+};
+
+const grassU = {
+  uSun:    { value: SUN_DIR.clone() },
+  uFog:    { value: new THREE.Vector3(...BACKDROPS.night.fog) },
+  uFogD:   { value: BACKDROPS.night.fogD },
+  uTint:   { value: new THREE.Vector3(...BACKDROPS.night.terrainTint) },
+  uTime:   { value: 0 },
+  uImpact: { value: new THREE.Vector4(0, 0, 0.001, 0) },
+};
+
+async function loadRealHillTerrain() {
+  try {
+    const [plan, bin] = await Promise.all([
+      fetch('./assets/heightmaps/hill-village.json').then((r) => r.json()),
+      fetch('./assets/heightmaps/hill-village.bin').then((r) => r.arrayBuffer()),
+    ]);
+    const raw = new Uint16Array(bin);
+    const { x0, z0, cell, nx, nz, base, range } = plan.land;
+    const px = (i, j) => base + raw[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))] / 65535 * range;
+    hillHeightRaw = (x, z) => {
+      const fx = (x - x0) / cell, fz = (z - z0) / cell;
+      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+      return (px(i, j) * (1 - u) + px(i + 1, j) * u) * (1 - v) + (px(i, j + 1) * (1 - u) + px(i + 1, j + 1) * u) * v;
+    };
+    const nearbyPaths = (plan.paths || []).filter((p) =>
+      p.points.some(([x, z]) => Math.hypot(x - HILL_SPOT.wx, z - HILL_SPOT.wz) < 34),
+    );
+    hillPathDist = (x, z) => {
+      let best = 1e9;
+      for (const p of nearbyPaths) {
+        for (let i = 0; i < p.points.length - 1; i++) {
+          const [ax, az] = p.points[i], [bx, bz] = p.points[i + 1];
+          const dx = bx - ax, dz = bz - az;
+          const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+          const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - p.half;
+          if (d < best) best = d;
+        }
+      }
+      return best;
+    };
+    hillBaseY = hillHeightRaw(HILL_SPOT.wx, HILL_SPOT.wz);
+    hillReady = true;
+
+    const loader = new THREE.TextureLoader();
+    const loadTex = (url) => new Promise((res) => {
+      const t = loader.load(url, () => res(t), undefined, () => res(null));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.NoColorSpace;
+      t.anisotropy = 4;
+    });
+    const [pathTex, cliffTex] = await Promise.all([
+      loadTex('./assets/ground/path-paint.webp'),
+      loadTex('./assets/ground/cliff-paint.webp'),
+    ]);
+    if (pathTex && cliffTex) {
+      terrainU.uPathTex.value = pathTex;
+      terrainU.uCliffTex.value = cliffTex;
+      terrainU.uHasTex.value = 1;
+    }
+
+    const SEG = 92;
+    const SPAN = 52;
+    const g = new THREE.PlaneGeometry(SPAN, SPAN, SEG, SEG);
+    g.rotateX(-Math.PI * 0.5);
+    const pos = g.attributes.position;
+    const pathAttr = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i);
+      const lz = pos.getZ(i);
+      pos.setY(i, hillHeightAt(lx, lz));
+      const dp = hillPathDist(HILL_SPOT.wx + lx, HILL_SPOT.wz + lz);
+      pathAttr[i] = 1.0 - ss(-0.18, 0.78, dp);
+    }
+    g.setAttribute('aPath', new THREE.BufferAttribute(pathAttr, 1));
+    g.computeVertexNormals();
+
+    const hillMat = new THREE.ShaderMaterial({
+      uniforms: terrainU,
+      vertexShader: /* glsl */`
+        attribute float aPath;
+        varying vec3 vW, vN;
+        varying float vPath, vDist;
+        void main() {
+          vW = position; vN = normalize(normal); vPath = aPath;
+          vec4 mv = viewMatrix * vec4(position, 1.0);
+          vDist = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uPathTex, uCliffTex;
+        uniform vec3 uSun, uFog, uTint;
+        uniform float uFogD, uAmb, uHasTex;
+        uniform vec4 uFrostPos;
+        varying vec3 vW, vN;
+        varying float vPath, vDist;
+
+        float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float n2(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
+        void main() {
+          vec3 N = normalize(vN);
+          float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+          float cliffW = smoothstep(0.11, 0.28, slope);
+
+          float p1 = n2(vW.xz * 0.24) * 0.65 + n2(vW.xz * 0.68 + 3.1) * 0.35;
+          vec3 g0 = vec3(0.215, 0.320, 0.052);
+          vec3 g1 = vec3(0.268, 0.382, 0.064);
+          vec3 g2 = vec3(0.355, 0.482, 0.082);
+          vec3 grassCol = mix(g0, g1, smoothstep(0.25, 0.55, p1));
+          grassCol = mix(grassCol, g2, smoothstep(0.58, 0.82, p1));
+
+          vec3 pathCol = vec3(0.68, 0.52, 0.24);
+          vec3 rockCol = vec3(0.46, 0.39, 0.26);
+          if (uHasTex > 0.5) {
+            vec3 pt = texture2D(uPathTex, vW.xz * 0.24).rgb;
+            vec3 ct = texture2D(uCliffTex, vec2((vW.x + vW.z) * 0.16, vW.y * 0.22)).rgb;
+            pathCol = pow(pt, vec3(2.2)) * 1.04;
+            rockCol = pow(ct, vec3(2.2)) * 0.96;
+          }
+
+          float verge = smoothstep(0.05, 0.45, vPath) * (1.0 - smoothstep(0.45, 0.85, vPath));
+          vec3 surf = mix(grassCol, vec3(0.37, 0.44, 0.085), verge * 0.45);
+          surf = mix(surf, pathCol, smoothstep(0.25, 0.82, vPath));
+          surf = mix(surf, rockCol, cliffW);
+
+          float ndl = dot(N, normalize(uSun));
+          float litStep = ndl > 0.68 ? 1.12 : (ndl > 0.34 ? 0.96 : 0.74);
+          vec3 col = surf * (uAmb + (1.0 - uAmb) * litStep) * uTint;
+
+          if (uFrostPos.w > 0.01) {
+            float fd = length(vW.xz - uFrostPos.xy);
+            float fNoise = n2(vW.xz * 1.35) * 0.35 + n2(vW.xz * 3.2) * 0.20;
+            float rime = (1.0 - smoothstep(uFrostPos.z * 0.22, uFrostPos.z * 1.25, fd + fNoise * 1.1)) * uFrostPos.w;
+            col = mix(col, vec3(0.48, 0.84, 1.15), clamp(rime * 0.52, 0.0, 0.65));
+          }
+
+          float r = length(vW.xz);
+          float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
+          float edgeFade = smoothstep(19.0, 26.0, r);
+          col = mix(col, uFog, clamp(max(fg, edgeFade), 0.0, 1.0));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    const hillMesh = new THREE.Mesh(g, hillMat);
+    hillMesh.renderOrder = -1;
+    hillGroup.add(hillMesh);
+
+    const tuftPos = [], tuftUv = [], tuftIdx = [];
+    for (let b = 0; b < 4; b++) {
+      const ang = (b / 4) * Math.PI + (b % 2) * 0.25;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const lean = (b - 1.5) * 0.05;
+      const w0 = 0.095, h = 0.30 + (b % 2) * 0.07;
+      const base = tuftPos.length / 3;
+      tuftPos.push(-ca * w0, 0, -sa * w0, ca * w0, 0, sa * w0, lean * sa, h, -lean * ca);
+      tuftUv.push(0, 0, 1, 0, 0.5, 1);
+      tuftIdx.push(base, base + 1, base + 2);
+    }
+    const tuftBase = new THREE.BufferGeometry();
+    tuftBase.setAttribute('position', new THREE.Float32BufferAttribute(tuftPos, 3));
+    tuftBase.setAttribute('uv', new THREE.Float32BufferAttribute(tuftUv, 2));
+    tuftBase.setIndex(tuftIdx);
+
+    const tuftGeo = new THREE.InstancedBufferGeometry();
+    tuftGeo.index = tuftBase.index;
+    tuftGeo.setAttribute('position', tuftBase.attributes.position);
+    tuftGeo.setAttribute('uv', tuftBase.attributes.uv);
+
+    const MAX_TUFTS = 420;
+    const tPos = new Float32Array(MAX_TUFTS * 4);
+    const tMeta = new Float32Array(MAX_TUFTS * 4);
+    let tCount = 0;
+    let rngS = 918273;
+    const rnd = () => { rngS = (rngS * 1664525 + 1013904223) >>> 0; return rngS / 4294967296; };
+    for (let tries = 0; tries < 2200 && tCount < MAX_TUFTS; tries++) {
+      const ang = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd()) * 14.5;
+      const gx = Math.cos(ang) * r;
+      const gz = Math.sin(ang) * r;
+      if (hillPathDist(HILL_SPOT.wx + gx, HILL_SPOT.wz + gz) < 0.35) continue;
+      const eps = 0.4;
+      const sl = Math.hypot(
+        (hillHeightAt(gx + eps, gz) - hillHeightAt(gx - eps, gz)) / (2 * eps),
+        (hillHeightAt(gx, gz + eps) - hillHeightAt(gx, gz - eps)) / (2 * eps),
+      );
+      if (sl > 0.42) continue;
+      const j = tCount * 4;
+      tPos[j] = gx; tPos[j + 1] = hillHeightAt(gx, gz) - 0.02; tPos[j + 2] = gz; tPos[j + 3] = 0.82 + rnd() * 0.48;
+      tMeta[j] = rnd() * Math.PI * 2; tMeta[j + 1] = rnd();
+      tCount++;
+    }
+    tuftGeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(tPos, 4));
+    tuftGeo.setAttribute('iMeta', new THREE.InstancedBufferAttribute(tMeta, 4));
+    tuftGeo.instanceCount = tCount;
+
+    const grassMat = new THREE.ShaderMaterial({
+      uniforms: grassU,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */`
+        attribute vec4 iPos, iMeta;
+        uniform float uTime;
+        uniform vec4 uImpact;
+        varying float vH, vSeed, vDist, vPart;
+        void main() {
+          float h = uv.y, yaw = iMeta.x;
+          float cs = cos(yaw), sn = sin(yaw);
+          vec3 lp = position * iPos.w;
+          vec3 rp = vec3(lp.x * cs - lp.z * sn, lp.y, lp.x * sn + lp.z * cs);
+          rp.x += sin(uTime * 2.1 + iPos.x * 0.45 + iPos.z * 0.35 + iMeta.y * 6.28) * 0.075 * h * h;
+          vec2 fromImp = iPos.xz - uImpact.xy;
+          float impD = length(fromImp);
+          float part = (1.0 - smoothstep(uImpact.z * 0.55, uImpact.z * 1.18, impD)) * uImpact.w;
+          if (part > 0.005) {
+            vec2 outDir = impD > 1e-3 ? fromImp / impD : vec2(1.0, 0.0);
+            rp.xz += outDir * (0.34 * part * h);
+            rp.y *= (1.0 - 0.88 * part);
+          }
+          vec3 wp = iPos.xyz + rp;
+          vH = h; vSeed = iMeta.y; vPart = part;
+          vec4 mv = viewMatrix * vec4(wp, 1.0);
+          vDist = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uFog, uTint;
+        uniform float uFogD;
+        varying float vH, vSeed, vDist, vPart;
+        void main() {
+          if (vPart > 0.88) discard;
+          vec3 col = mix(vec3(0.20, 0.30, 0.05), mix(vec3(0.32, 0.45, 0.08), vec3(0.42, 0.53, 0.10), vSeed), smoothstep(0.15, 0.85, vH)) * uTint;
+          col = mix(col, uFog, clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    const grassMesh = new THREE.Mesh(tuftGeo, grassMat);
+    grassMesh.frustumCulled = false;
+    grassMesh.renderOrder = 0;
+    hillGroup.add(grassMesh);
+  } catch (err) {
+    console.warn('Real hill-village terrain fallback:', err);
+  }
+}
+
+// ---- 4. Compose Modular Ice-Spike Eruption + Air-Shear + Ground-Fracture + Frost Mist Kits!
+const activeHeightAt = (x, z) => (state.terrain === 'hill' && hillReady ? hillHeightAt(x, z) : 0);
+
+const airShear = createVfxAirShear({
+  heightAt: activeHeightAt,
+  fog: { density: BACKDROPS.night.fogD },
+  seed: 20261208,
+});
+scene.add(airShear.object);
+airShear.setSize(innerWidth, innerHeight, dpr);
+
+const groundFx = createVfxGroundFracture({
+  heightAt: activeHeightAt,
+  surfaceColorAt: (x, z, out) => (state.terrain === 'hill' && hillReady ? hillSurfaceColorAt(x, z, out) : false),
+  worldOffset: [HILL_SPOT.wx, HILL_SPOT.wz],
+  fog: { colour: new THREE.Color(...BACKDROPS.night.fog), density: BACKDROPS.night.fogD },
+  sunDir: SUN_DIR,
+  seed: 20261206,
+});
+groundFx.setPalette('aqua');
+scene.add(groundFx.object);
+
+const smokeAfter = createVfxSmokeAftermath({
+  heightAt: activeHeightAt,
+  groundVisible: false,
+  fog: { colour: new THREE.Color(...BACKDROPS.night.fog), density: BACKDROPS.night.fogD },
+  seed: 20261205,
+});
+smokeAfter.setPalette('aqua');
+scene.add(smokeAfter.object);
+
+let iceLightTarget = 0;
+let flashTimer = 0;
+
+const iceFx = createVfxIceEruption({
+  heightAt: activeHeightAt,
+  fog: { colour: new THREE.Color(...BACKDROPS.night.fog), density: BACKDROPS.night.fogD },
+  sunDir: SUN_DIR,
+  seed: 20261208,
+  onErupt(pos, info) {
+    const [ix, iy, iz] = pos;
+    iceLight.position.set(ix, iy + 1.8, iz);
+    iceLightTarget = 6.2;
+    flashTimer = 0.08;
+
+    if (info.kind === 'line') {
+      groundFx.trench([ix, iy, iz], { yaw: info.yaw, length: info.length * 0.92, scale: 0.95, duration: 5.0 });
+      smokeAfter.trenchSmoke([ix, iy, iz], { yaw: info.yaw, length: info.length * 0.92, scale: 0.85, duration: 5.0, seams: groundFx.getCrackSeams() });
+      airShear.cone([ix - Math.sin(info.yaw) * 3.5, iy + 1.4, iz - Math.cos(info.yaw) * 3.5], {
+        dir: [Math.sin(info.yaw), 0.12, Math.cos(info.yaw)],
+        radius: 2.6, length: 9.2, speed: 18.0, refract: 0.026, dispersion: 0.92, rimGain: 0.72,
+        life: 0.65, core: '#f4fcff', edge: '#54c8ff',
+      });
+    } else if (info.kind === 'ring') {
+      groundFx.fissure([ix, iy, iz], { scale: 1.05, duration: 5.0, radius: info.radius * 1.25 });
+      smokeAfter.riftVapor([ix, iy, iz], { scale: 1.05, duration: 5.0, radius: info.radius * 1.25, seams: groundFx.getCrackSeams() });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 9.8, height: 4.6, life: 0.72, refract: 0.028, dispersion: 0.95, rimGain: 0.75,
+        core: '#f5fcff', edge: '#52c6ff',
+      });
+    } else if (info.kind === 'fan') {
+      groundFx.crater([ix, iy, iz], { scale: 0.96, duration: 5.0, radius: 4.3 });
+      smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.88, duration: 5.0, radius: 4.3, seams: groundFx.getCrackSeams() });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 8.8, height: 4.4, life: 0.68, refract: 0.028, dispersion: 0.92, rimGain: 0.76,
+        core: '#f5fcff', edge: '#52c6ff',
+      });
+    } else {
+      groundFx.rift([ix, iy, iz], { scale: 1.0, duration: 5.0, radius: 4.5 });
+      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.95, duration: 5.0, radius: 4.5, seams: groundFx.getCrackSeams() });
+      airShear.blade([ix, iy + 1.5, iz], {
+        radius: 4.6, roll: 0.12, yaw: 0.25, speed: 14.0, refract: 0.026, dispersion: 0.92,
+        rimGain: 0.75, life: 0.62, core: '#f5fcff', edge: '#54c8ff',
+      });
+    }
+  },
+});
+scene.add(iceFx.object);
+
+// ---- 5. Half-Float MSAA Composer + Selective HDR Bloom + 5-Tap Cauchy Air-Shear Post Pass
+const rt = new THREE.WebGLRenderTarget(
+  Math.max(2, Math.floor(innerWidth * dpr)),
+  Math.max(2, Math.floor(innerHeight * dpr)),
+  { type: THREE.HalfFloatType, samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter },
+);
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(dpr);
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.50, 1.02);
+composer.addPass(bloomPass);
+
+const finalPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    tDistort: { value: airShear.distortTexture },
+    uHasDist: { value: 0 },
+    uFlash:   { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse, tDistort;
+    uniform float uHasDist, uFlash;
+    varying vec2 vUv;
+    ${AIR_SHEAR_SAMPLE_GLSL}
+    vec3 shoulder(vec3 c) {
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak > 0.90) {
+        float over = peak - 0.90;
+        float mapped = 0.90 + 0.10 * (1.0 - exp(-over * 2.4));
+        c *= mapped / max(peak, 1e-4);
+      }
+      return clamp(c, 0.0, 1.0);
+    }
+    void main() {
+      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, vec2(0.0), 0.0);
+      vec3 col = shoulder(max(raw, vec3(0.0)));
+      col = clamp(col + vec3(0.75, 0.92, 1.0) * (uFlash * 0.12), 0.0, 1.0);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+composer.addPass(finalPass);
+
+// ---- 6. VRM Vivi Anchor (repositioned cleanly per preset!)
+let hero = null;
+let heroReady = false;
+let heroClip = '';
+function setHeroPose(clip, fade = 0.18) {
+  if (!hero || heroClip === clip) return;
+  heroClip = clip;
+  hero.play(clip, fade, false);
+}
+function placeHero(xz, yaw) {
+  if (!hero) return;
+  const hy = activeHeightAt(xz[0], xz[1]);
+  hero.object.position.set(xz[0], hy, xz[1]);
+  hero.object.rotation.set(0, yaw, 0);
+}
+
+// ---- 7. 4 ArtStation / UE5 Ice-Spike Ground Eruption Presets
+const LINE_YAW = Math.atan2(5.6, -2.6);
+
+const PRESETS = {
+  ring: {
+    label: '❄️ วงแหวนหนามน้ำแข็ง',
+    desc: 'หนามผลึกน้ำแข็ง 44 แท่งพุ่งระเบิดรอบตัว 360° พร้อมเคลือบน้ำแข็ง รอยแตกพื้นจริง และแตกเป็นชิ้นผลึกตอนจบ',
+    loopLen: 5.6,
+    heroXZ: [0.0, 0.25],
+    heroYaw: 0.25,
+    cam: { target: [0.0, 1.25, 0.25], pos: [0.6, 5.2, 13.8], tall: 1.44 },
+    start() {
+      const oy = activeHeightAt(0.0, 0.25);
+      iceFx.ring([0.0, oy, 0.25], { radius: 3.4, duration: 5.2 });
+      setHeroPose('mc_sky', 0.12);
+    },
+    tick(t) {
+      if (t > 1.3) setHeroPose('idle', 0.28);
+      if (t < 0.45) return 'ปะทุวงแหวนหนามผลึกน้ำแข็ง 360° + โดมคลื่นแหวกอากาศ!';
+      if (t < 3.6) return 'หนามคริสตัลใสเรืองแสงจากแกนในโอบรอบตัววีวี่บนพื้นจริง';
+      return 'ผลึกน้ำแข็งแตกร้าวและระเบิดกระจายเป็นชิ้นผลึก 3 มิติสลายหายไป!';
+    },
+  },
+  line: {
+    label: '🏔️ แนวหนามน้ำแข็งพุ่ง',
+    desc: 'แนวธารหนามน้ำแข็งพุ่งทะลุพื้นดินจริงไต่ระดับสูงขึ้นเรื่อยๆ เป็นคลื่นผลึกยาว 10.5 เมตร',
+    loopLen: 5.6,
+    heroXZ: [-2.85, 1.85],
+    heroYaw: LINE_YAW,
+    cam: { target: [0.95, 1.55, 0.25], pos: [1.9, 4.5, 15.6], tall: 1.68 },
+    start() {
+      const sx = -2.05, sz = 1.48;
+      iceFx.line([sx, activeHeightAt(sx, sz), sz], { yaw: LINE_YAW, length: 9.8, duration: 5.2 });
+      setHeroPose('mc_4', 0.12);
+    },
+    tick(t) {
+      if (t > 1.25) setHeroPose('idle', 0.28);
+      if (t < 0.65) return 'คลื่นหนามน้ำแข็งพุ่งไล่ระดับทะลุเนินดินไปข้างหน้า!';
+      if (t < 3.4) return 'กำแพงผลึกธารน้ำแข็งโอบตามทางลาดจริง + หมอกเย็นจากรอยผ่า';
+      return 'ผลึกน้ำแข็งไล่แตกกระจายเป็นชิ้นคริสตัลกระดอนบนพื้น!';
+    },
+  },
+  fan: {
+    label: '💎 ม่านแฉกน้ำแข็งปะทุ',
+    desc: 'ม่านแฉกผลึกน้ำแข็งยักษ์ทรงมงกุฎพุ่งบานปะทุเต็มกำลัง พร้อมแผ่นดินแตกจริงและแกนแสงฟ้าคริสตัลจัดจ้าน',
+    loopLen: 5.6,
+    heroXZ: [-2.45, 2.35],
+    heroYaw: Math.atan2(3.1, -2.2),
+    cam: { target: [0.35, 1.65, 0.45], pos: [0.85, 4.1, 13.6], tall: 1.44 },
+    start() {
+      const ox = 0.65, oz = 0.15;
+      iceFx.fan([ox, activeHeightAt(ox, oz), oz], { yaw: -0.25, duration: 5.2 });
+      setHeroPose('mc_4', 0.12);
+    },
+    tick(t) {
+      if (t > 1.25) setHeroPose('idle', 0.28);
+      if (t < 0.45) return 'ระเบิดม่านแฉกผลึกน้ำแข็งยักษ์ทรงมงกุฎทะลุพื้น!';
+      if (t < 3.6) return 'เหลี่ยมผลึกน้ำแข็งใสสะท้อนแสงแกนใน + เคลือบน้ำแข็งบนเนินจริง';
+      return 'แฉกผลึกน้ำแข็งแตกร้าวและแตกสลายเป็นชิ้นคริสตัล 3 มิติ!';
+    },
+  },
+  crescent: {
+    label: '🌙 เสี้ยวจันทร์หนามน้ำแข็ง',
+    desc: 'คลื่นหนามน้ำแข็งกวาดโค้งเป็นวงเสี้ยวจันทร์ 230° รอบตัวพร้อมคมคลื่นแหวกอากาศหักเหแสง',
+    loopLen: 5.6,
+    heroXZ: [0.0, 0.35],
+    heroYaw: 0.35,
+    cam: { target: [0.25, 1.30, 0.45], pos: [1.1, 5.4, 13.8], tall: 1.44 },
+    start() {
+      const oy = activeHeightAt(0.0, 0.35);
+      iceFx.crescent([0.0, oy, 0.35], { yaw: 0.35, radius: 3.5, duration: 5.2 });
+      setHeroPose('mc_2', 0.12);
+    },
+    tick(t) {
+      if (t > 1.2) setHeroPose('idle', 0.28);
+      if (t < 0.55) return 'กวาดวงเสี้ยวจันทร์หนามน้ำแข็งไล่โค้งรอบตัววีวี่!';
+      if (t < 3.5) return 'เขี้ยวผลึกน้ำแข็งโค้งเป็นเสี้ยวจันทร์บนเนินดินจริง';
+      return 'วงเสี้ยวจันทร์น้ำแข็งไล่แตกกระจายเป็นเกล็ดคริสตัลสลายไป!';
+    },
+  },
+};
+
+const state = {
+  preset: 'ring',
+  bg: 'night',
+  terrain: 'hill',
+  loop: true,
+  paused: false,
+  speed: 1,
+  bloom: true,
+  hero: true,
+  t: 0,
+  ready: false,
+};
+
+function applyCamera(presetKey) {
+  const P = PRESETS[presetKey];
+  if (!P) return;
+  const tall = innerHeight > innerWidth;
+  const k = tall ? P.cam.tall : 1.0;
+  camera.fov = tall ? FOV_TALL : FOV_WIDE;
+  camera.updateProjectionMatrix();
+  const baseY = activeHeightAt(P.cam.target[0], P.cam.target[2]);
+  const tx = P.cam.target[0], ty = P.cam.target[1] + baseY, tz = P.cam.target[2];
+  controls.target.set(tx, ty, tz);
+  camera.position.set(
+    tx + (P.cam.pos[0] - tx) * k,
+    ty + (P.cam.pos[1] - P.cam.target[1]) * (tall ? 1.12 : 1.0),
+    tz + (P.cam.pos[2] - tz) * k,
+  );
+  controls.update();
+}
+
+function applyBackdrop(key) {
+  const B = BACKDROPS[key] || BACKDROPS.night;
+  state.bg = B.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', B.theme);
+  skyU.uTop.value.set(...B.skyTop);
+  skyU.uMid.value.set(...B.skyMid);
+  skyU.uBot.value.set(...B.fog);
+  skyU.uStarAmt.value = B.id === 'night' ? 1.0 : 0.0;
+  floorU.uFloor.value.set(...B.floor);
+  floorU.uRing.value.set(...B.ring);
+  floorU.uFog.value.set(...B.fog);
+  floorU.uFogD.value = B.fogD;
+  floorU.uRingFade.value = B.ringFade;
+  terrainU.uFog.value.set(...B.fog);
+  terrainU.uFogD.value = B.fogD;
+  terrainU.uTint.value.set(...B.terrainTint);
+  terrainU.uAmb.value = B.terrainAmb;
+  grassU.uFog.value.set(...B.fog);
+  grassU.uFogD.value = B.fogD;
+  grassU.uTint.value.set(...B.terrainTint);
+  hemiLight.color.setHex(B.hemiTop);
+  hemiLight.groundColor.setHex(B.hemiBot);
+  hemiLight.intensity = B.hemiInt;
+  dirLight.color.setHex(B.dirColor);
+  dirLight.intensity = B.dirInt;
+  const fogCol = new THREE.Color(...B.fog);
+  airShear.setFog({ density: B.fogD });
+  groundFx.setFog({ colour: fogCol, density: B.fogD });
+  smokeAfter.setFog({ colour: fogCol, density: B.fogD });
+  iceFx.setFog({ colour: fogCol, density: B.fogD });
+  const btnBg = document.getElementById('btnBg');
+  if (btnBg) btnBg.textContent = B.label;
+}
+
+function applyTerrainMode(mode) {
+  state.terrain = mode === 'flat' ? 'flat' : 'hill';
+  const useHill = state.terrain === 'hill' && hillReady;
+  hillGroup.visible = useHill;
+  flatFloor.position.y = useHill ? -1.78 : 0.0;
+  smokeAfter.setGroundVisible(!useHill);
+  const P = PRESETS[state.preset];
+  if (P) placeHero(P.heroXZ, P.heroYaw);
+  const btn = document.getElementById('btnTerrain');
+  if (btn) {
+    btn.classList.toggle('on', useHill);
+    btn.textContent = useHill ? '⛰️ พื้นเกมจริง' : '⬜ พื้นเรียบ';
+  }
+}
+
+const fxTitle = document.getElementById('fxTitle');
+const fxDesc  = document.getElementById('fxDesc');
+const fxPhase = document.getElementById('fxPhase');
+
+function playPreset(key, resetCam = true) {
+  if (!PRESETS[key]) return;
+  state.preset = key;
+  state.t = 0;
+  iceLightTarget = 0;
+  flashTimer = 0;
+  iceFx.clear();
+  airShear.clear();
+  groundFx.clear();
+  smokeAfter.clear();
+  terrainU.uFrostPos.value.set(0, 0, 0.001, 0);
+  grassU.uImpact.value.set(0, 0, 0.001, 0);
+
+  const P = PRESETS[key];
+  placeHero(P.heroXZ, P.heroYaw);
+  fxTitle.textContent = `❄️ พื้นระเบิดน้ำแข็ง · ${P.label.replace(/^[^ ]+ /, '')}`;
+  fxDesc.textContent = P.desc;
+  document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.key === key));
+  if (resetCam) applyCamera(key);
+  P.start();
+  fxPhase.textContent = P.tick(0);
+}
+
+// ---- 8. UI Buttons
+const presetsRow = document.getElementById('presets');
+for (const [k, P] of Object.entries(PRESETS)) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.key = k;
+  b.textContent = P.label;
+  b.classList.toggle('on', k === state.preset);
+  b.addEventListener('click', () => playPreset(k, true));
+  presetsRow.appendChild(b);
+}
+
+document.getElementById('btnReplay').addEventListener('click', () => playPreset(state.preset, false));
+document.getElementById('btnLoop').addEventListener('click', (e) => {
+  state.loop = !state.loop;
+  e.currentTarget.classList.toggle('on', state.loop);
+});
+document.querySelectorAll('button.spd').forEach((b) => {
+  b.addEventListener('click', () => {
+    state.speed = Number(b.dataset.speed) || 1;
+    document.querySelectorAll('button.spd').forEach((x) => x.classList.toggle('on', x === b));
+  });
+});
+document.getElementById('btnPause').addEventListener('click', (e) => {
+  state.paused = !state.paused;
+  e.currentTarget.classList.toggle('paused', state.paused);
+  e.currentTarget.textContent = state.paused ? '▶ เล่นต่อ' : '⏸ หยุด';
+});
+document.getElementById('btnTerrain').addEventListener('click', () => {
+  applyTerrainMode(state.terrain === 'hill' ? 'flat' : 'hill');
+  playPreset(state.preset, false);
+});
+document.getElementById('btnBloom').addEventListener('click', (e) => {
+  state.bloom = !state.bloom;
+  bloomPass.enabled = state.bloom;
+  e.currentTarget.classList.toggle('on', state.bloom);
+});
+document.getElementById('btnHero').addEventListener('click', (e) => {
+  state.hero = !state.hero;
+  if (hero) hero.object.visible = state.hero;
+  e.currentTarget.classList.toggle('on', state.hero);
+});
+document.getElementById('btnBg').addEventListener('click', () => {
+  applyBackdrop(state.bg === 'night' ? 'day' : 'night');
+});
+
+window.addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  bloomPass.setSize(innerWidth, innerHeight);
+  airShear.setSize(innerWidth, innerHeight, dpr);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = innerHeight > innerWidth ? FOV_TALL : FOV_WIDE;
+  camera.updateProjectionMatrix();
+});
+
+// ---- 9. Simulation & Render Loop
+let totalDraws = 0;
+let totalTris = 0;
+let wallTime = 0;
+
+function stepSim(dt) {
+  if (dt <= 0) return;
+  wallTime += dt;
+  grassU.uTime.value = wallTime;
+  const P = PRESETS[state.preset];
+  state.t += dt;
+  if (P) {
+    fxPhase.textContent = P.tick(state.t);
+    if (state.loop && state.t >= P.loopLen) {
+      playPreset(state.preset, false);
+    }
+  }
+  iceFx.update(dt, camera);
+  airShear.update(dt, camera);
+  groundFx.update(dt, camera);
+  smokeAfter.update(dt, camera);
+  if (hero) {
+    hero.update(dt);
+    if (hero.springs) hero.springs.update(dt);
+  }
+
+  const zones = groundFx.getImpactZones();
+  if (zones.length > 0) {
+    const z0 = zones[zones.length - 1];
+    const rad = Math.max(0.1, z0.radius ?? z0.r ?? 3.2);
+    grassU.uImpact.value.set(z0.x, z0.z, rad, z0.strength);
+    terrainU.uFrostPos.value.set(z0.x, z0.z, rad * 1.25, z0.strength);
+  } else {
+    grassU.uImpact.value.w = Math.max(0, grassU.uImpact.value.w - dt * 1.2);
+    terrainU.uFrostPos.value.w = Math.max(0, terrainU.uFrostPos.value.w - dt * 0.8);
+  }
+
+  const st = iceFx.stats;
+  const targetL = st.spikes > 0 ? Math.max(2.6, iceLightTarget) : 0;
+  iceLightTarget = Math.max(0, iceLightTarget - dt * 1.6);
+  iceLight.intensity += (targetL - iceLight.intensity) * Math.min(1, dt * 8);
+
+  flashTimer = Math.max(0, flashTimer - dt);
+  finalPass.uniforms.uFlash.value = clamp(flashTimer / 0.08, 0, 1);
+}
+
+function renderOnce() {
+  controls.update();
+  renderer.info.reset();
+  const hasDist = airShear.hasActive();
+  if (hasDist) airShear.renderDistortion(renderer, camera);
+  finalPass.uniforms.uHasDist.value = hasDist ? 1.0 : 0.0;
+  composer.render();
+  totalDraws = renderer.info.render.calls;
+  totalTris = renderer.info.render.triangles;
+}
+
+let lastNow = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const rawDt = Math.min(0.05, (now - lastNow) / 1000);
+  lastNow = now;
+  if (state.ready && !state.paused) {
+    stepSim(rawDt * state.speed);
+  }
+  renderOnce();
+}
+
+// ---- 10. Boot
+async function boot() {
+  const wait = document.getElementById('wait');
+  const heroPromise = (async () => {
+    try {
+      const mergedAnim = withSkyThrow({
+        ...CHARACTER_ANIM,
+        clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips },
+      });
+      const [ch, spData] = await Promise.all([
+        loadCharacter(VIVI_GLB, mergedAnim),
+        fetch('./assets/characters/vivi.springs.json').then((r) => r.json()),
+      ]);
+      hero = ch;
+      hero.attachSprings(createSprings(hero.model, spData));
+      hero.setSize(1.75 / hero.baseHeight);
+      hero.object.visible = state.hero;
+      scene.add(hero.object);
+      heroReady = true;
+    } catch (err) {
+      console.warn('Hero Vivi load skipped:', err);
+    }
+  })();
+
+  await Promise.all([loadRealHillTerrain(), groundFx.ready, heroPromise]);
+  applyBackdrop(state.bg);
+  applyTerrainMode(state.terrain);
+
+  iceFx.warm(renderer);
+  airShear.warm(renderer);
+  groundFx.warm(renderer);
+  smokeAfter.warm(renderer);
+
+  state.ready = true;
+  playPreset(state.preset, true);
+  if (wait) wait.remove();
+  requestAnimationFrame(animate);
+}
+boot();
+
+// ---- 11. Headless Inspection API (`window.__iceLab`)
+window.__iceLab = {
+  isReady: () => state.ready,
+  heroReady: () => heroReady,
+  hillReady: () => hillReady,
+  setPreset: (k, resetCam = true) => { playPreset(k, resetCam); renderOnce(); },
+  replay: () => { playPreset(state.preset, false); renderOnce(); },
+  setBg: (b) => { applyBackdrop(b); renderOnce(); },
+  setTerrain: (m) => { applyTerrainMode(m); playPreset(state.preset, false); renderOnce(); },
+  setHero: (v) => { state.hero = !!v; if (hero) hero.object.visible = state.hero; renderOnce(); },
+  setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; renderOnce(); },
+  setPaused: (v) => { state.paused = !!v; },
+  step: (sec, sub = 0.03) => {
+    let rem = sec;
+    while (rem > 1e-5) {
+      const dt = Math.min(sub, rem);
+      stepSim(dt);
+      rem -= dt;
+    }
+    renderOnce();
+  },
+  setCamera: (pos, target) => {
+    if (pos) camera.position.set(pos[0], pos[1], pos[2]);
+    if (target) controls.target.set(target[0], target[1], target[2]);
+    controls.update();
+    renderOnce();
+  },
+  metrics: () => ({ draws: totalDraws, triangles: totalTris }),
+  stats: () => ({
+    ice: iceFx.stats,
+    ground: groundFx.stats,
+    smoke: smokeAfter.stats,
+    preset: state.preset,
+    bg: state.bg,
+    terrain: state.terrain,
+    t: Number(state.t.toFixed(2)),
+  }),
+};
+</script>
+</body>
+</html>
