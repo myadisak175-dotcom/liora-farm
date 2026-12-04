@@ -1,26 +1,25 @@
 <!DOCTYPE html>
 <!--
-  vfx-gym.html  —  Unreal Engine 5-style VFX Training Gym (ห้องซ้อม VFX แบบ Unreal).
-  Unifies every new UE5 3D VFX skill kit in one clean calibration arena:
-    - Stage (`vfx-gym-stage.js`): Unreal metric grid floor (1m/5m AA grid + range rings),
-      stepped calibration backdrop wall & columns (ideal for checking Air Distortion),
-      5 interactive hit-recoil training dummies, and 1-tap switcher:
-        🏗️ Unreal สว่าง  ↔  🌑 Unreal มืด  ↔  ⛰️ พื้นเกมจริง (Hill Village)
-    - 6 Unified UE5 Skill Categories:
-        1) ⚔️ วีวี่ UE5       (vivi-combo-ue5-fx.js, vivi-rain-ue5-fx.js, magic-combo.js, spear-rain.js)
-        2) ❄️ วงเวทหอกน้ำแข็ง  (vfx-sigil-barrage.js + vfx-ice-eruption.js + vfx-ground-fracture.js)
-        3) 🧊 ระเบิดน้ำแข็ง    (vfx-ice-eruption.js + vfx-ground-fracture.js + vfx-smoke-aftermath.js)
-        4) ⚡ คลื่นอนิเมะ      (vfx-anime-waves.js + vfx-air-shear.js + vfx-ground-fracture.js)
-        5) 🌪️ ทอร์นาโด UE5    (vfx-vortex.js + vfx-air-shear.js + vfx-waves.js + vfx-aftermath.js)
-        6) 🌬️ พื้นฐาน UE5     (vfx-air-shear.js + serpent-lightning-fx.js + serpent-riot-fx.js)
-    - Universal mobile-safe split-sign RGBA8 Air Distortion + selective Bloom + 1.75 m VRM Vivi.
+  vfx-gym.html  —  Unreal × Houdini VFX Training Gym (ห้องซ้อม VFX ธาตุไฟ & ธาตุน้ำแข็ง).
+  Focused 2-element calibration arena (`vfx-gym-stage.js` + real Hill Village switcher):
+    - Stage: Unreal metric grid floor (1m/5m AA grid + range rings), stepped calibration
+      backdrop wall & columns (ideal for inspecting Air Distortion), 5 hit-recoil training
+      dummies, and 1-tap switcher: 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง.
+    - 2 Unified Element Skill Tabs (all other VFX modules stay as Unreal × Houdini ingredients):
+        1) 🔥 ธาตุไฟ      — บอลไฟเร็ว, อุกกาบาตสุริยะ, ยิงรัว 5 ลูก (`vfx-fireball.js`)
+        2) ❄️ ธาตุน้ำแข็ง  — คอมโบ 4 ท่า, ปาหอก ★★★, ฝนหอก ★★★, วงเวทหอกถล่ม,
+                            วงแหวนหนาม, แนวหนามพุ่ง, มหาหอกพิพากษา
+                            (`vivi-combo-ue5-fx.js`, `vivi-rain-ue5-fx.js`,
+                             `vfx-sigil-barrage.js`, `vfx-ice-eruption.js`)
+    - Under-the-hood VFX ingredients: `vfx-air-shear.js` (mobile-safe RGBA8 Air Distortion),
+      `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`, `vfx-waves.js`, `vfx-aftermath.js`.
 -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#c7d2de">
-<title>ห้องซ้อม VFX แบบ Unreal · Liora</title>
+<title>ห้องซ้อม VFX แบบ Unreal · ไฟ & น้ำแข็ง · Liora</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -79,9 +78,16 @@
     border-color: rgba(176, 224, 255, 0.95); color: #ffffff;
     box-shadow: 0 0 12px rgba(64, 156, 255, 0.42);
   }
-  button.cat.on {
-    background: linear-gradient(180deg, rgba(40, 162, 232, 0.92), rgba(74, 82, 212, 0.92));
-    border-color: rgba(196, 235, 255, 0.96);
+  button.cat { padding: 6px 14px; font-size: 12px; }
+  button.cat.fire.on {
+    background: linear-gradient(180deg, rgba(238, 114, 34, 0.94), rgba(188, 52, 22, 0.94));
+    border-color: rgba(255, 214, 156, 0.96);
+    box-shadow: 0 0 14px rgba(255, 118, 34, 0.48);
+  }
+  button.cat.ice.on {
+    background: linear-gradient(180deg, rgba(38, 168, 242, 0.94), rgba(44, 88, 214, 0.94));
+    border-color: rgba(196, 238, 255, 0.96);
+    box-shadow: 0 0 14px rgba(64, 184, 255, 0.46);
   }
 
   #loading {
@@ -96,6 +102,7 @@
     #hud { padding: 6px 9px; max-width: 245px; }
     #hud p { display: none; }
     button { padding: 4px 8px; font-size: 10.5px; }
+    button.cat { padding: 4.5px 12px; font-size: 11.2px; }
   }
 </style>
 <script type="importmap">
@@ -107,16 +114,12 @@
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=1",
     "./vfx-fireball.js": "./vfx-fireball.js?v=2",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
     "./vfx-sigil-barrage.js": "./vfx-sigil-barrage.js?v=2",
     "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=3",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
-    "./vfx-vortex.js": "./vfx-vortex.js?v=1",
     "./vfx-waves.js": "./vfx-waves.js?v=2",
     "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
-    "./serpent-lightning-fx.js": "./serpent-lightning-fx.js?v=2",
-    "./serpent-riot-fx.js": "./serpent-riot-fx.js?v=3",
     "./vivi-combo-ue5-fx.js": "./vivi-combo-ue5-fx.js?v=1",
     "./vivi-rain-ue5-fx.js": "./vivi-rain-ue5-fx.js?v=1",
     "./magic-combo.js": "./magic-combo.js?v=8u261203",
@@ -128,23 +131,17 @@
     "./character-springs.js": "./character-springs.js?v=2",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
-    "./rebirth-fx.js": "./rebirth-fx.js?v=1",
-    "./thicket-fx.js": "./thicket-fx.js?v=1",
-    "./rune-circle.js": "./rune-circle.js?v=1",
-    "./plant-boss.js": "./plant-boss.js?v=3",
-    "./plant-boss-talk.js": "./plant-boss-talk.js?v=2",
-    "./plant-boss-moves.js": "./plant-boss-moves.js?v=2u261203",
     "./vivi-data.js": "./vivi-data.js?v=1"
   }
 }
 </script>
 </head>
 <body>
-<div id="loading">กำลังเตรียมห้องซ้อม VFX แบบ Unreal…</div>
+<div id="loading">กำลังเตรียมห้องซ้อม VFX ไฟ & น้ำแข็ง…</div>
 
 <div id="hud">
-  <div class="tag">UNREAL VFX GYM</div>
-  <h1 id="title">⚔️ วีวี่ UE5 · คอมโบ 4 ท่า</h1>
+  <div class="tag">UNREAL × HOUDINI VFX GYM</div>
+  <h1 id="title">🔥 ธาตุไฟ · 🔥 บอลไฟเร็ว</h1>
   <p id="desc">ลานกริดวัดระยะแบบ Unreal พร้อมกำแพงเช็กแรงบิดเบือนอากาศและหุ่นซ้อม</p>
   <div id="phase">พร้อมทดสอบสกิล…</div>
 </div>
@@ -178,16 +175,12 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
-import { createVfxAnimeWaves } from './vfx-anime-waves.js';
 import { createVfxSigilBarrage } from './vfx-sigil-barrage.js';
 import { createVfxIceEruption } from './vfx-ice-eruption.js';
 import { createVfxGroundFracture } from './vfx-ground-fracture.js';
 import { createVfxSmokeAftermath } from './vfx-smoke-aftermath.js';
-import { createVfxVortex } from './vfx-vortex.js';
 import { createVfxWaves } from './vfx-waves.js';
 import { createVfxAftermath } from './vfx-aftermath.js';
-import { createSerpentLightningFx, LIGHTNING_MOVES } from './serpent-lightning-fx.js';
-import { createSerpentRiotFx, RIOT_MOVES } from './serpent-riot-fx.js';
 import { createViviComboUe5Fx } from './vivi-combo-ue5-fx.js';
 import { createViviRainUe5Fx } from './vivi-rain-ue5-fx.js';
 import { createMagicCombo } from './magic-combo.js';
@@ -229,16 +222,17 @@ scene.add(hemiLight);
 const dirLight = new THREE.DirectionalLight(0xfff8eb, 1.05);
 dirLight.position.copy(SUN_DIR).multiplyScalar(32);
 scene.add(dirLight);
-const spellLight = new THREE.PointLight(0x64beff, 0, 22, 1.6);
+const spellLight = new THREE.PointLight(0xff8428, 0, 22, 1.6);
 spellLight.position.set(0, 2.5, -2);
 scene.add(spellLight);
 
 // ---- 2. Unreal VFX Gym Stage + Real Hill Terrain Switcher
 const stage = createVfxGymStage({ scene, sunDir: SUN_DIR });
 
-// ---- 3. Instantiate All Unified UE5 VFX Kits (Only Active Category Renders — 0 Idle Draws!)
+// ---- 3. Fire & Ice Skill Kits + Under-the-Hood Unreal × Houdini VFX Ingredients
 const initFog = { colour: new THREE.Color(...GYM_MODES.light.fog), density: GYM_MODES.light.fogD };
 
+// Shared Unreal × Houdini VFX building blocks (0 draws when idle)
 const airShear = createVfxAirShear({ heightAt: stage.heightAt, fog: { density: initFog.density }, seed: 20261210 });
 scene.add(airShear.object);
 airShear.setSize(innerWidth, innerHeight, dpr);
@@ -257,7 +251,7 @@ const groundFx = createVfxGroundFracture({
   sunDir: SUN_DIR,
   seed: 20261213,
 });
-groundFx.setPalette('aqua');
+groundFx.setPalette('ember');
 scene.add(groundFx.object);
 
 const smokeAfter = createVfxSmokeAftermath({
@@ -266,13 +260,87 @@ const smokeAfter = createVfxSmokeAftermath({
   fog: initFog,
   seed: 20261214,
 });
-smokeAfter.setPalette('aqua');
+smokeAfter.setPalette('ember');
 scene.add(smokeAfter.object);
 
 let lightTarget = 0;
 let flashTimer = 0;
-let screenRefract = { x: 0.5, y: 0.5, r: 0, amp: 0, w: 0.095 };
 
+// ---- Fire Element Kit
+const fireball = createVfxFireball({
+  heightAt: stage.heightAt,
+  fog: initFog,
+  sunDir: SUN_DIR,
+  seed: 20261221,
+  onCast(pos, dir, info) {
+    spellLight.color.setHex(0xff8428);
+    spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
+    lightTarget = info.heavy ? 6.5 : 4.2;
+    if (info.heavy) {
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
+        radius: 4.2, height: 3.0, life: 0.55, refract: 0.018, dispersion: 0.45, rimGain: 0.35,
+        core: '#fff5d8', edge: '#ff8a2a',
+      });
+    }
+  },
+  onFly(pos, dir, info) {
+    if (info.charging) {
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
+        radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.38, rimGain: 0.25,
+        core: '#fff6da', edge: '#ff8c2c',
+      });
+    } else {
+      const heavy = info.kind === 'meteor';
+      airShear.cone(pos, {
+        dir,
+        radius: heavy ? 2.6 : 1.45,
+        length: heavy ? 7.8 : 4.6,
+        speed: heavy ? 16.0 : 18.0,
+        refract: heavy ? 0.032 : 0.024,
+        dispersion: heavy ? 0.85 : 0.62,
+        rimGain: heavy ? 0.55 : 0.36,
+        life: info.launching ? 0.55 : 0.30,
+        core: '#fff5d8',
+        edge: '#ff7a20',
+      });
+      if (info.launching) {
+        airShear.threads(pos, {
+          dir, count: heavy ? 24 : 12, span: heavy ? 2.4 : 1.3, spread: 0.4,
+          speed: 18.0, length: heavy ? 3.4 : 2.2, life: 0.38, core: '#fff5d8', edge: '#ff8a2a',
+        });
+      }
+    }
+  },
+  onImpact(pos, info) {
+    const [ix, iy, iz] = pos;
+    const heavy = !!info.heavy;
+    spellLight.color.setHex(0xff7818);
+    spellLight.position.set(ix, iy + 2.2, iz);
+    lightTarget = heavy ? 10.5 : 6.8;
+    flashTimer = heavy ? 0.095 : 0.065;
+    stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
+
+    // Real lava-lit cracked ground plates + real-crack flames, charred soot & creeping smoke
+    if (heavy) {
+      groundFx.crater([ix, iy, iz], { scale: 1.15, duration: 5.0, radius: 4.8 });
+      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.88, duration: 4.6, radius: 4.5, seams: groundFx.getCrackSeams() });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 11.4, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.92, rimGain: 0.68,
+        core: '#fff6da', edge: '#ff781c',
+      });
+    } else {
+      groundFx.fissure([ix, iy, iz], { scale: 0.85 * info.scale, duration: 4.2, radius: 3.4 * info.scale });
+      smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.68 * info.scale, duration: 3.8, radius: 3.2 * info.scale, seams: groundFx.getCrackSeams() });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 7.2 * info.scale, height: 4.0 * info.scale, life: 0.62, refract: 0.028, dispersion: 0.72, rimGain: 0.52,
+        core: '#fff6da', edge: '#ff7e22',
+      });
+    }
+  },
+});
+scene.add(fireball.object);
+
+// ---- Ice Element Kits (Unified Magic Spear/Lance + Sigil Barrage + Ice Eruption!)
 const iceFx = createVfxIceEruption({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -356,138 +424,13 @@ const sigils = createVfxSigilBarrage({
 });
 scene.add(sigils.object);
 
-const animeWaves = createVfxAnimeWaves({
-  heightAt: stage.heightAt,
-  fog: initFog,
-  seed: 20261217,
-  onTrigger(pos, dir, info) {
-    const [px, py, pz] = pos;
-    spellLight.color.setHex(0x66aaff);
-    spellLight.position.set(px, py + 0.6, pz);
-    lightTarget = 6.5;
-    flashTimer = 0.07;
-    stage.pulseImpact(pos, 5.5, 0.9);
-    if (info.kind === 'muzzleStack' || info.kind === 'machTunnel') {
-      airShear.cone(pos, {
-        dir, radius: info.kind === 'machTunnel' ? 3.2 : 2.3, length: info.kind === 'machTunnel' ? 11.5 : 8.5,
-        speed: 22.0, refract: 0.015, dispersion: 0.38, rimGain: 0.24, life: 0.68, core: '#f6fcff', edge: '#8c6eff',
-      });
-    } else if (info.kind === 'impactDeflect') {
-      airShear.dome(pos, {
-        radius: 6.8, height: 5.0, life: 0.64, refract: 0.018, dispersion: 0.42, rimGain: 0.26, core: '#f6fcff', edge: '#b85eff',
-      });
-    }
-  },
-  onImpact(pos, info) {
-    const [ix, iy, iz] = pos;
-    spellLight.color.setHex(0x7098ff);
-    spellLight.position.set(ix, iy + 1.8, iz);
-    lightTarget = 6.0;
-    stage.pulseImpact(pos, info.radius || 5.4, 1.0);
-    if (info.kind === 'animeBlast') {
-      groundFx.crater([ix, iy, iz], { scale: 0.92, duration: 4.0, radius: 4.2 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.42, duration: 3.4, radius: 3.8, seams: groundFx.getCrackSeams() });
-      airShear.dome([ix, iy + 0.2, iz], {
-        radius: 9.8, height: 5.0, life: 0.72, refract: 0.018, dispersion: 0.36, rimGain: 0.24, core: '#f6fcff', edge: '#8868ff',
-      });
-    } else if (info.kind === 'groundPress') {
-      groundFx.fissure([ix, iy, iz], { scale: 0.95, duration: 4.0, radius: 4.4 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.36, duration: 3.2, radius: 3.6, seams: groundFx.getCrackSeams() });
-    }
-  },
-});
-scene.add(animeWaves.object);
-animeWaves.setDistortionSize(innerWidth, innerHeight, dpr);
-
-const vortex = createVfxVortex({ heightAt: stage.heightAt, fog: initFog, seed: 20261218 });
-scene.add(vortex.object);
-
-const fireball = createVfxFireball({
-  heightAt: stage.heightAt,
-  fog: initFog,
-  sunDir: SUN_DIR,
-  seed: 20261221,
-  onCast(pos, dir, info) {
-    spellLight.color.setHex(0xff8428);
-    spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
-    lightTarget = info.heavy ? 6.5 : 4.2;
-    if (info.heavy) {
-      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
-        radius: 4.2, height: 3.0, life: 0.55, refract: 0.018, dispersion: 0.45, rimGain: 0.35,
-        core: '#fff5d8', edge: '#ff8a2a',
-      });
-    }
-  },
-  onFly(pos, dir, info) {
-    if (info.charging) {
-      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
-        radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.38, rimGain: 0.25,
-        core: '#fff6da', edge: '#ff8c2c',
-      });
-    } else {
-      const heavy = info.kind === 'meteor';
-      airShear.cone(pos, {
-        dir,
-        radius: heavy ? 2.6 : 1.45,
-        length: heavy ? 7.8 : 4.6,
-        speed: heavy ? 16.0 : 18.0,
-        refract: heavy ? 0.032 : 0.024,
-        dispersion: heavy ? 0.85 : 0.62,
-        rimGain: heavy ? 0.55 : 0.36,
-        life: info.launching ? 0.55 : 0.30,
-        core: '#fff5d8',
-        edge: '#ff7a20',
-      });
-      if (info.launching) {
-        airShear.threads(pos, {
-          dir, count: heavy ? 24 : 12, span: heavy ? 2.4 : 1.3, spread: 0.4,
-          speed: 18.0, length: heavy ? 3.4 : 2.2, life: 0.38, core: '#fff5d8', edge: '#ff8a2a',
-        });
-      }
-    }
-  },
-  onImpact(pos, info) {
-    const [ix, iy, iz] = pos;
-    const heavy = !!info.heavy;
-    spellLight.color.setHex(0xff7818);
-    spellLight.position.set(ix, iy + 2.2, iz);
-    lightTarget = heavy ? 10.5 : 6.8;
-    flashTimer = heavy ? 0.095 : 0.065;
-    stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
-
-    // Real lava-lit cracked ground plates + real-crack flames, charred soot & creeping smoke!
-    if (heavy) {
-      groundFx.crater([ix, iy, iz], { scale: 1.15, duration: 5.0, radius: 4.8 });
-      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.88, duration: 4.6, radius: 4.5, seams: groundFx.getCrackSeams() });
-      airShear.dome([ix, iy + 0.15, iz], {
-        radius: 11.4, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.92, rimGain: 0.68,
-        core: '#fff6da', edge: '#ff781c',
-      });
-    } else {
-      groundFx.fissure([ix, iy, iz], { scale: 0.85 * info.scale, duration: 4.2, radius: 3.4 * info.scale });
-      smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.68 * info.scale, duration: 3.8, radius: 3.2 * info.scale, seams: groundFx.getCrackSeams() });
-      airShear.dome([ix, iy + 0.15, iz], {
-        radius: 7.2 * info.scale, height: 4.0 * info.scale, life: 0.62, refract: 0.028, dispersion: 0.72, rimGain: 0.52,
-        core: '#fff6da', edge: '#ff7e22',
-      });
-    }
-  },
-});
-scene.add(fireball.object);
-
-const lightningFx = createSerpentLightningFx({ heightAt: stage.heightAt, fog: initFog, seed: 20261219 });
-scene.add(lightningFx.object);
-
-const riotFx = createSerpentRiotFx({ heightAt: stage.heightAt, fog: initFog, seed: 20261220 });
-scene.add(riotFx.object);
-
 const viviFx = createViviComboUe5Fx({ airShear, waves: kitWaves, aftermath: kitAfter, heightAt: stage.heightAt });
 scene.add(viviFx.object);
 
 const viviRain = createViviRainUe5Fx({ airShear, waves: kitWaves, aftermath: kitAfter });
 scene.add(viviRain.object);
 
-// ---- 4. Half-Float MSAA Composer + Selective HDR Bloom + Combined Mobile-Safe Air Distortion
+// ---- 4. Half-Float MSAA Composer + Selective HDR Bloom + Mobile-Safe RGBA8 Air Distortion
 const rt = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr)),
   Math.max(2, Math.floor(innerHeight * dpr)),
@@ -503,21 +446,15 @@ composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
   uniforms: {
-    tDiffuse:     { value: null },
-    tDistort:     { value: null },
-    tWaveDistort: { value: null },
-    uHasDist:     { value: 0 },
-    uHasWaveDist: { value: 0 },
-    uRefract:     { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
-    uRefractW:    { value: 0.095 },
-    uAspect:      { value: innerWidth / innerHeight },
-    uFlash:       { value: 0 },
+    tDiffuse: { value: null },
+    tDistort: { value: null },
+    uHasDist: { value: 0 },
+    uFlash:   { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse, tDistort, tWaveDistort;
-    uniform float uHasDist, uHasWaveDist, uRefractW, uAspect, uFlash;
-    uniform vec4 uRefract;
+    uniform sampler2D tDiffuse, tDistort;
+    uniform float uHasDist, uFlash;
     varying vec2 vUv;
     ${AIR_SHEAR_SAMPLE_GLSL}
     vec3 shoulder(vec3 c) {
@@ -530,35 +467,14 @@ const finalPass = new ShaderPass({
       return clamp(c, 0.0, 1.0);
     }
     void main() {
-      vec4 wDist = uHasWaveDist > 0.5 ? texture2D(tWaveDistort, vUv) : vec4(0.0);
-      vec2 wOff = vec2(wDist.r - wDist.g, wDist.b - wDist.a) * 0.085;
-      float wMag = length(wOff);
-      float wDisp = clamp(wMag * 6.5, 0.0, 0.30);
-
-      // Optional radial screen shockwave from lightning / riot ultimates
-      if (abs(uRefract.w) > 0.0004) {
-        vec2 da = vec2((vUv.x - uRefract.x) * uAspect, vUv.y - uRefract.y);
-        float dist = length(da);
-        vec2 dir = dist > 1e-4 ? vec2(da.x / uAspect, da.y) / dist : vec2(0.0);
-        float band = (dist - uRefract.z) / max(uRefractW, 0.015);
-        float wave = exp(-band * band) * sin(band * 3.14159) * uRefract.w;
-        wOff += dir * wave;
-        wDisp = max(wDisp, clamp(abs(wave) * 24.0, 0.0, 0.65));
-      }
-
-      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, wOff, wDisp);
-      float wCaustic = smoothstep(0.008, 0.036, wMag);
-      raw *= (1.0 + wCaustic * 0.12);
-      raw += vec3(0.86, 0.95, 1.0) * (wCaustic * wCaustic * 0.018);
-
+      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, vec2(0.0), 0.0);
       vec3 col = shoulder(max(raw, vec3(0.0)));
-      col = clamp(col + vec3(0.82, 0.92, 1.0) * (uFlash * 0.10), 0.0, 1.0);
+      col = clamp(col + vec3(0.88, 0.94, 1.0) * (uFlash * 0.10), 0.0, 1.0);
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
 // Three.js r170 UniformsUtils.clone() drops RenderTarget textures passed into ShaderPass — bind after construction!
 finalPass.uniforms.tDistort.value = airShear.distortTexture;
-finalPass.uniforms.tWaveDistort.value = animeWaves.distortTexture;
 composer.addPass(finalPass);
 
 // ---- 5. VRM Vivi Anchor + Real MagicCombo / SpearRain Driver
@@ -587,7 +503,7 @@ function placeHero(xz, yaw) {
   }
 }
 
-// ---- 6. Six Curated UE5 Skill Categories (24 Presets Unified!)
+// ---- 6. Two Focused Element Skill Tabs: 🔥 ธาตุไฟ & ❄️ ธาตุน้ำแข็ง (Unified Magic Spear + Ice!)
 const BEAM_YAW = Math.atan2(8.6, -2.4);
 const SIGIL_CASTER = [-2.2, 2.2];
 const SIGIL_TARGET = [3.2, -2.8];
@@ -595,13 +511,15 @@ const SIGIL_YAW = Math.atan2(SIGIL_TARGET[0] - SIGIL_CASTER[0], SIGIL_TARGET[1] 
 
 const CATEGORIES = [
   {
-    id: 'fireball',
-    label: '🔥 บอลไฟ',
+    id: 'fire',
+    label: '🔥 ธาตุไฟ',
+    palette: 'ember',
     presets: [
       {
-        id: 'fb_quick',
-        label: '🔥 ยิงเร็ว',
-        desc: 'บอลไฟต่างโลกพื้นฐาน — วงเวทเพลิงที่ฝ่ามือ → พุ่งแหวกอากาศบิดกริด → ระเบิดไฟ+เขม่า+พื้นแตก!',
+        id: 'fire_quick',
+        driver: 'fireball',
+        label: '🔥 บอลไฟเร็ว',
+        desc: 'บอลไฟต่างโลกพื้นฐาน — วงเวทเพลิง → พุ่งแหวกอากาศบิดกริด → ระเบิดไฟ+คลื่นอนิเมะ+พื้นแตกไฟลุก!',
         loopLen: 3.6,
         heroXZ: [0.0, 3.0],
         heroYaw: Math.PI,
@@ -615,13 +533,14 @@ const CATEGORIES = [
           if (t > 1.1) setHeroPose('idle', 0.26);
           if (t < 0.26) return 'จุดวงเวทเพลิงหน้าฝ่ามือวีวี่…';
           if (t < 0.72) return 'บอลไฟพุ่งแหวกอากาศพร้อมควันเขม่าและคลื่นลมร้อนบิดเส้นกริด!';
-          return 'ระเบิดลูกไฟ + คลื่นบิดเบือนอากาศ + พื้นแตกไฟลุกตามรอยแยกจริง!';
+          return 'ระเบิดลูกไฟ + คลื่นลม-ควันสไตล์อนิเมะ + พื้นแตกไฟลุกตามรอยแยกจริง!';
         },
       },
       {
-        id: 'fb_meteor',
-        label: '☄️ ชาร์จลูกยักษ์',
-        desc: 'กางวงเวทเพลิง 2 ชั้นชาร์จลูกไฟสุริยะยักษ์ → พุ่งถล่มหุ่นซ้อมระเบิดตูมเต็มลาน!',
+        id: 'fire_meteor',
+        driver: 'fireball',
+        label: '☄️ อุกกาบาตสุริยะ',
+        desc: 'กางวงเวทเพลิง 2 ชั้นชาร์จลูกไฟสุริยะยักษ์ → พุ่งถล่มหุ่นซ้อมระเบิดคลื่นอนิเมะเต็มลาน!',
         loopLen: 5.2,
         heroXZ: [0.0, 3.4],
         heroYaw: Math.PI,
@@ -635,12 +554,13 @@ const CATEGORIES = [
           if (t >= 0.88 && t < 1.8) setHeroPose('mc_sky', 0.10);
           else if (t >= 1.8) setHeroPose('idle', 0.28);
           if (t < 0.96) return 'กางวงเวทเพลิง 2 ชั้น ดูดสะเก็ดไฟชาร์จลูกไฟสุริยะยักษ์…';
-          if (t < 1.60) return 'ยิงลูกไฟยักษ์แหวกกำแพงเสียง — สังเกตเส้นกริดด้านหลังบิดไหวตามแรงความร้อน!';
-          return 'ระเบิดสุริยะเต็มลาน — โดมคลื่นแรงอัดบิดกำแพงกริด + หลุมลาวาไฟลุกจริง!';
+          if (t < 1.60) return 'ยิงลูกไฟยักษ์แหวกกำแพงเสียง — เส้นกริดด้านหลังบิดไหวตามความร้อน!';
+          return 'ระเบิดสุริยะเต็มลาน — คลื่นอนิเมะ 2 ชั้น + โดมบิดอากาศ + หลุมลาวาไฟลุกจริง!';
         },
       },
       {
-        id: 'fb_volley',
+        id: 'fire_volley',
+        driver: 'fireball',
         label: '🌋 ยิงรัว 5 ลูก',
         desc: 'ยิงบอลไฟเรียงต่อเนื่อง 5 ลูกถล่มหุ่นซ้อมทั้ง 5 ตัวพร้อมกัน ระเบิดควันไฟต่อเนื่อง!',
         loopLen: 4.8,
@@ -656,25 +576,27 @@ const CATEGORIES = [
         tick(t) {
           if (t > 1.7) setHeroPose('idle', 0.26);
           if (t < 1.15) return 'ยิงบอลไฟต่อเนื่อง 5 ลูกพุ่งกระจายใส่หุ่นซ้อมทั้ง 5 ตัว!';
-          return 'ระเบิดต่อเนื่อง 5 จุด — เขม่าควัน เปลวไฟ และคลื่นบิดอากาศทั่วลาน!';
+          return 'ระเบิดต่อเนื่อง 5 จุด — คลื่นอนิเมะ เขม่าควัน และแรงบิดอากาศทั่วลาน!';
         },
       },
     ],
   },
   {
-    id: 'vivi',
-    label: '⚔️ วีวี่ UE5',
+    id: 'ice',
+    label: '❄️ ธาตุน้ำแข็ง',
+    palette: 'aqua',
     presets: [
       {
-        id: 'vivi_combo',
+        id: 'ice_combo',
+        driver: 'vivi',
         label: '⚔️ คอมโบ 4 ท่า',
-        desc: 'คอมโบเวท UE5 4 จังหวะของวีวี่ + เสี้ยวเฉือนอากาศบิดหุ่นซ้อม & กำแพงกริด',
+        desc: 'คอมโบเวทน้ำแข็ง 4 จังหวะของวีวี่ + เสี้ยวเฉือนอากาศบิดหุ่นซ้อมและกำแพงกริด',
         loopLen: 4.4,
         heroXZ: [0.0, 2.1],
         heroYaw: Math.PI,
         cam: { target: [0.0, 1.5, -1.2], pos: [3.2, 3.6, 8.2], tall: 1.38 },
         start(st) {
-          st.step = 0; st.wait = 0; st.casts = 0; st.lastIdx = -1;
+          st.wait = 0; st.casts = 0; st.lastIdx = -1;
           if (combo) { combo.attack(); combo.release(); st.casts = 1; st.lastIdx = 0; }
         },
         tick(t, dt, st) {
@@ -684,13 +606,14 @@ const CATEGORIES = [
           if (st.casts < 4 && st.wait >= 0.24) {
             combo.attack(); combo.release(); st.casts++; st.wait = 0;
           }
-          return `คอมโบจังหวะ ${Math.max(1, combo.index + 1)}/4 — คลื่นฟันเฉือนอากาศบิดหุ่นซ้อม & กริดด้านหลัง`;
+          return `คอมโบน้ำแข็งจังหวะ ${Math.max(1, combo.index + 1)}/4 — คลื่นเฉือนอากาศบิดหุ่นซ้อมและกริดด้านหลัง`;
         },
       },
       {
-        id: 'vivi_lance',
+        id: 'ice_lance',
+        driver: 'vivi',
         label: '🔱 ปาหอก ★★★',
-        desc: 'ชาร์จวงเวท 3 ชั้นหมุนสวนทางจนเต็ม ★★★ แล้วปาหอกแหวกกำแพงเสียงทะลุหุ่นซ้อม',
+        desc: 'ชาร์จวงเวทน้ำแข็ง 3 ชั้นหมุนสวนทางจนเต็ม ★★★ แล้วปาหอกแหวกกำแพงเสียงทะลุหุ่นซ้อม',
         loopLen: 4.2,
         heroXZ: [0.0, 2.4],
         heroYaw: Math.PI,
@@ -705,13 +628,14 @@ const CATEGORIES = [
             st.hold += dt;
             if (st.hold > 0.16) { combo.release(); st.fired = true; }
           }
-          return st.fired ? 'ปาหอกทะลวง ★★★ — กรวยแหวกอากาศ + ลำแสงผลึกพุ่งทะลุเป้า!' : 'ชาร์จวงเวท 3 ชั้นรอบมือวีวี่…';
+          return st.fired ? 'ปาหอกน้ำแข็งทะลวง ★★★ — กรวยแหวกอากาศ + ลำแสงผลึกพุ่งทะลุเป้า!' : 'ชาร์จวงเวทน้ำแข็ง 3 ชั้นรอบมือวีวี่…';
         },
       },
       {
-        id: 'vivi_rain',
+        id: 'ice_rain',
+        driver: 'vivi',
         label: '🌧️ ฝนหอก ★★★',
-        desc: 'ขว้างหอกขึ้นฟ้าเปิดวงเวท 3 ชั้น ฝนหอก 66 เล่ม + มหาหอกลงกลางลานหุ่นซ้อม',
+        desc: 'ขว้างหอกขึ้นฟ้าเปิดวงเวทน้ำแข็ง 3 ชั้น ฝนหอก 66 เล่ม + มหาหอกลงกลางลานหุ่นซ้อม',
         loopLen: 7.4,
         heroXZ: [0.0, 3.2],
         heroYaw: Math.PI,
@@ -728,21 +652,16 @@ const CATEGORIES = [
           } else if (st.phase === 1 && sky.active) {
             combo.release(); st.phase = 2;
           }
-          if (st.phase < 2) return 'ชาร์จหอก ★★★ เตรียมขว้างขึ้นฟ้า…';
-          if (t < 4.5) return 'ฝนหอก 66 เล่มโปรยลงลานหุ่นซ้อมพร้อมคลื่นแหวกอากาศ!';
-          return 'มหาหอกปักกลางลาน — โดมแรงอัดอากาศบิดกำแพงกริดด้านหลัง!';
+          if (st.phase < 2) return 'ชาร์จหอกน้ำแข็ง ★★★ เตรียมขว้างขึ้นฟ้า…';
+          if (t < 4.5) return 'ฝนหอกน้ำแข็ง 66 เล่มโปรยลงลานหุ่นซ้อมพร้อมคลื่นแหวกอากาศ!';
+          return 'มหาหอกน้ำแข็งปักกลางลาน — โดมแรงอัดอากาศบิดกำแพงกริดด้านหลัง!';
         },
       },
-    ],
-  },
-  {
-    id: 'sigil',
-    label: '❄️ วงเวทหอก',
-    presets: [
       {
-        id: 'sigil_barrage',
-        label: '❄️ กางวงเวท & ยิงถล่ม',
-        desc: 'กางวงเวทน้ำแข็ง 7 วง → ยิงหอกคริสตัลแหวกอากาศกระแทกลานแตกน้ำแข็ง',
+        id: 'ice_barrage',
+        driver: 'sigil',
+        label: '❄️ วงเวทหอกถล่ม',
+        desc: 'กางวงเวทน้ำแข็ง 7 วง → ยิงหอกคริสตัลแหวกอากาศกระแทกลานแตกปะทุหนามน้ำแข็ง',
         loopLen: 6.2,
         heroXZ: SIGIL_CASTER,
         heroYaw: SIGIL_YAW,
@@ -760,62 +679,9 @@ const CATEGORIES = [
         },
       },
       {
-        id: 'sigil_hold',
-        label: '✨ ท่ากางวงเวทค้าง',
-        desc: 'หมุนดูวงเวท 3 ชั้น + หอกผลึกน้ำแข็ง 6 เหลี่ยมลอยนิ่ง 360°',
-        loopLen: 6.6,
-        heroXZ: SIGIL_CASTER,
-        heroYaw: SIGIL_YAW,
-        cam: { target: [-1.4, 1.9, 1.4], pos: [4.2, 2.7, 8.6], tall: 1.44 },
-        start() {
-          sigils.summonHold([SIGIL_CASTER[0], stage.heightAt(...SIGIL_CASTER), SIGIL_CASTER[1]], [SIGIL_TARGET[0], stage.heightAt(...SIGIL_TARGET), SIGIL_TARGET[1]], { yaw: SIGIL_YAW, duration: 6.4 });
-          setHeroPose('mc_charge', 0.14);
-        },
-        tick() { return 'หมุนกล้องดูวงเวท 3 ชั้นและเหลี่ยมหอกคริสตัลได้รอบทิศ 360°'; },
-      },
-      {
-        id: 'sigil_rapid',
-        label: '🗡️ ยิงเรียงต่อเนื่อง',
-        desc: 'วงเวท 11 วงเปิดเรียงจังหวะยิงหอกคริสตัลถล่มต่อเนื่อง',
-        loopLen: 6.0,
-        heroXZ: SIGIL_CASTER,
-        heroYaw: SIGIL_YAW,
-        cam: { target: [0.8, 1.9, -0.8], pos: [3.8, 4.6, 14.6], tall: 1.42 },
-        start() {
-          sigils.rapidSalvo([SIGIL_CASTER[0], stage.heightAt(...SIGIL_CASTER), SIGIL_CASTER[1]], [SIGIL_TARGET[0], stage.heightAt(...SIGIL_TARGET), SIGIL_TARGET[1]], { yaw: SIGIL_YAW, duration: 5.8 });
-          setHeroPose('mc_4', 0.12);
-        },
-        tick(t) {
-          if (t > 2.4) setHeroPose('idle', 0.26);
-          return t < 2.2 ? 'ยิงหอกคริสตัลเรียง 11 จังหวะพร้อมคลื่นแหวกอากาศ!' : 'รอยแยกน้ำแข็งและไอเย็นแผ่บนลาน';
-        },
-      },
-      {
-        id: 'sigil_grand',
-        label: '🌠 พิพากษาวงเวทใหญ่',
-        desc: 'วงเวทพิพากษาขนาดยักษ์ลอยสูงกลางอากาศ + มหาหอกคริสตัลลงกลางเป้า',
-        loopLen: 6.4,
-        heroXZ: SIGIL_CASTER,
-        heroYaw: SIGIL_YAW,
-        cam: { target: [1.1, 2.6, -1.2], pos: [4.6, 5.1, 15.8], tall: 1.40 },
-        start() {
-          sigils.grandArch([SIGIL_CASTER[0], stage.heightAt(...SIGIL_CASTER), SIGIL_CASTER[1]], [SIGIL_TARGET[0], stage.heightAt(...SIGIL_TARGET), SIGIL_TARGET[1]], { yaw: SIGIL_YAW, duration: 6.1 });
-          setHeroPose('mc_sky', 0.12);
-        },
-        tick(t) {
-          if (t > 2.4) setHeroPose('idle', 0.28);
-          return t < 2.1 ? 'กางมหาวงเวทเหนือหัวพร้อมคลื่นแรงดันอากาศ!' : 'มหาหอกคริสตัลพุ่งกระแทกปะทุหนามน้ำแข็ง!';
-        },
-      },
-    ],
-  },
-  {
-    id: 'ice',
-    label: '🧊 ระเบิดน้ำแข็ง',
-    presets: [
-      {
         id: 'ice_ring',
-        label: '❄️ วงแหวนหนาม',
+        driver: 'ice',
+        label: '🧊 วงแหวนหนาม',
         desc: 'หนามผลึกน้ำแข็ง 4 รูปทรงปะทุรอบตัว 360° + พื้นฟลูอิดน้ำแข็ง + โดมบิดอากาศ',
         loopLen: 5.4,
         heroXZ: [0.0, -0.2],
@@ -832,8 +698,9 @@ const CATEGORIES = [
       },
       {
         id: 'ice_line',
+        driver: 'ice',
         label: '🏔️ แนวหนามพุ่ง',
-        desc: 'แนวหนามน้ำแข็งพุ่งทะยานไปข้างหน้าพร้อมกรวยคลื่นแหวกอากาศ',
+        desc: 'แนวหนามน้ำแข็งพุ่งทะยานไปข้างหน้าพร้อมกรวยคลื่นแหวกอากาศและรอยแยกน้ำแข็ง',
         loopLen: 5.2,
         heroXZ: [-3.4, 1.4],
         heroYaw: BEAM_YAW,
@@ -848,356 +715,21 @@ const CATEGORIES = [
         },
       },
       {
-        id: 'ice_fan',
-        label: '💎 ม่านแฉกปะทุ',
-        desc: 'หนามผลึกน้ำแข็งแผ่เป็นม่านรูปพัดพุ่งขึ้นด้านหน้า',
-        loopLen: 5.2,
-        heroXZ: [0.0, 2.6],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 1.7, -1.6], pos: [3.2, 4.8, 12.4], tall: 1.42 },
-        start() {
-          iceFx.fan([0.0, stage.heightAt(0, 1.2), 1.2], { yaw: Math.PI, spread: 1.05, radius: 6.4, duration: 4.9 });
-          setHeroPose('mc_sky', 0.10);
-        },
-        tick(t) {
-          if (t > 1.4) setHeroPose('idle', 0.26);
-          return 'ม่านผลึกน้ำแข็งปะทุเข้าหาลานหุ่นซ้อมพร้อมไอเย็น';
-        },
-      },
-      {
-        id: 'ice_crescent',
-        label: '🌙 เสี้ยวจันทร์',
-        desc: 'เสี้ยวหนามน้ำแข็งโค้งกวาดพื้นพร้อมเสี้ยวเฉือนอากาศ',
-        loopLen: 5.2,
-        heroXZ: [0.0, 2.2],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 1.6, -1.2], pos: [2.8, 5.2, 12.6], tall: 1.42 },
-        start() {
-          iceFx.crescent([0.0, stage.heightAt(0, -0.4), -0.4], { yaw: Math.PI, radius: 4.8, duration: 4.9 });
-          setHeroPose('mc_3', 0.10);
-        },
-        tick(t) {
-          if (t > 1.3) setHeroPose('idle', 0.26);
-          return 'เสี้ยวจันทร์หนามผลึกกวาดหน้าหุ่นซ้อม + คลื่นเฉือนอากาศ!';
-        },
-      },
-    ],
-  },
-  {
-    id: 'waves',
-    label: '⚡ คลื่นอนิเมะ',
-    presets: [
-      {
-        id: 'wave_press',
-        label: '✋ คลื่นกดพื้น',
-        desc: 'หน้าคลื่นโค้งหนาฟุ้งแบบหมอกควัน + บิดเบือนกริดพื้นและกำแพงด้านหลังชัดมาก!',
-        loopLen: 3.8,
-        heroXZ: [0.0, 0.2],
-        heroYaw: 0.2,
-        cam: { target: [0.0, 1.45, 0.0], pos: [0.9, 5.8, 12.8], tall: 1.46 },
-        start() {
-          animeWaves.groundPress([0, stage.heightAt(0, 0.2), 0.2], { scale: 1.0 });
-          setHeroPose('mc_2', 0.10);
-        },
-        tick(t) {
-          if (t > 1.4) setHeroPose('idle', 0.26);
-          return t < 1.8 ? 'หน้าคลื่นโค้งชะลอตามโมเมนตัม — สังเกตเส้นกริดและกำแพงด้านหลังโค้งไหว!' : 'คลื่นหมอกและแรงบิดอากาศค่อยๆ คลายตัว';
-        },
-      },
-      {
-        id: 'wave_blast',
-        label: '💥 คลื่นระเบิดอนิเมะ',
-        desc: 'คลื่นระเบิดฟลูอิด 3 มิติ + โดมแรงอัดอากาศบิดเส้นตารางกำแพงด้านหลัง',
-        loopLen: 3.8,
-        heroXZ: [-3.9, 2.4],
-        heroYaw: Math.atan2(4.4, -2.6),
-        cam: { target: [0.3, 1.9, -0.4], pos: [1.1, 4.6, 14.2], tall: 1.48 },
-        start() {
-          animeWaves.animeBlast([0.4, stage.heightAt(0.4, -0.4), -0.4], { scale: 1.0 });
-          setHeroPose('mc_sky', 0.10);
-        },
-        tick(t) {
-          if (t > 1.5) setHeroPose('idle', 0.26);
-          return 'โดมแรงอัดอากาศทรงกลมบิดเส้นตารางกำแพงด้านหลังเหมือนเลนส์ใส!';
-        },
-      },
-      {
-        id: 'wave_muzzle',
-        label: '⚡ ชาร์จเกต & ยิงบีม',
-        desc: 'ชาร์จเกต 5 ชั้น → ระเบิดยิงลำแสงหัวมน + ม่านพลาสมาฟ้า-ม่วง',
-        loopLen: 3.6,
-        heroXZ: [-3.4, 1.2],
-        heroYaw: BEAM_YAW,
-        cam: { target: [0.8, 2.1, 0.0], pos: [0.6, 3.4, 13.6], tall: 1.52 },
-        start() {
-          const hx = -3.4, hz = 1.2, hy = stage.heightAt(hx, hz);
-          const org = [hx + Math.sin(BEAM_YAW) * 0.65, hy + 1.32, hz + Math.cos(BEAM_YAW) * 0.65];
-          const tgt = [hx + Math.sin(BEAM_YAW) * 12.6, hy + 4.2, hz + Math.cos(BEAM_YAW) * 12.6];
-          animeWaves.muzzleStack(org, tgt, { scale: 1.0 });
-          setHeroPose('mc_sky', 0.10);
-        },
-        tick(t) {
-          if (t >= 0.6 && t < 1.9) setHeroPose('mc_4', 0.08);
-          else if (t >= 1.9) setHeroPose('idle', 0.26);
-          return t < 0.62 ? 'ชาร์จเกตบางคม 5 ชั้น + สายฟ้าพริ้ว…' : 'ยิงลำแสงหัวมนพร้อมม่านพลาสมาและคลื่นบิดอากาศ!';
-        },
-      },
-      {
-        id: 'wave_tunnel',
-        label: '🌀 อุโมงค์โซนิคบูม',
-        desc: 'ลำแสงผลึกเรียวพุ่งทะลุวงคลื่นเมฆฟลูอิด 5 ชั้นหมุนวน',
-        loopLen: 3.8,
-        heroXZ: [-3.8, 1.2],
-        heroYaw: BEAM_YAW,
-        cam: { target: [1.5, 2.6, 0.0], pos: [1.7, 3.6, 15.2], tall: 1.54 },
-        start() {
-          const hx = -3.8, hz = 1.2, hy = stage.heightAt(hx, hz);
-          const org = [hx + Math.sin(BEAM_YAW) * 0.7, hy + 1.42, hz + Math.cos(BEAM_YAW) * 0.7];
-          const tgt = [hx + Math.sin(BEAM_YAW) * 14.0, hy + 5.1, hz + Math.cos(BEAM_YAW) * 14.0];
-          animeWaves.machTunnel(org, tgt, { scale: 1.0 });
-          setHeroPose('mc_4', 0.10);
-        },
-        tick(t) {
-          if (t > 2.1) setHeroPose('idle', 0.26);
-          return 'ลำแสงผลึกพุ่งแหวกวงคลื่นเมฆโซนิคบูม 5 ชั้น!';
-        },
-      },
-      {
-        id: 'wave_deflect',
-        label: '🛡️ สะท้อนเกราะ',
-        desc: 'ลำแสงปะทะเกราะรังผึ้ง 6 เหลี่ยม + วงคลื่นสะท้อนออกข้าง',
-        loopLen: 3.8,
-        heroXZ: [-3.8, 1.4],
-        heroYaw: BEAM_YAW,
-        cam: { target: [0.2, 1.95, 0.0], pos: [0.7, 3.6, 13.6], tall: 1.52 },
-        start() {
-          const hx = -3.8, hz = 1.4, hy = stage.heightAt(hx, hz);
-          const org = [hx + Math.sin(BEAM_YAW) * 0.65, hy + 1.35, hz + Math.cos(BEAM_YAW) * 0.65];
-          const tx = 1.8, tz = -0.3, ty = stage.heightAt(tx, tz) + 1.85;
-          animeWaves.impactDeflect(org, [tx, ty, tz], { scale: 1.0 });
-          setHeroPose('mc_4', 0.10);
-        },
-        tick(t) {
-          if (t > 1.8) setHeroPose('idle', 0.26);
-          return 'ลำแสงปะทะเกราะหกเหลี่ยมพร้อมโดมคลื่นแรงดันอากาศ!';
-        },
-      },
-    ],
-  },
-  {
-    id: 'vortex',
-    label: '🌪️ ทอร์นาโด',
-    presets: [
-      {
-        id: 'vortex_ult',
-        label: '🌪️ อัลติเมททอร์นาโด',
-        desc: 'กระแสลมดูดพื้น → ทอร์นาโดโค้งรูป S สยายปีกเปลวไฟ → ระเบิดตาพายุ',
+        id: 'ice_grand',
+        driver: 'sigil',
+        label: '🌠 มหาหอกพิพากษา',
+        desc: 'วงเวทพิพากษาน้ำแข็งขนาดยักษ์ลอยกลางอากาศ + มหาหอกคริสตัลลงกลางเป้าปะทุหนามน้ำแข็ง',
         loopLen: 6.4,
-        heroXZ: [-4.4, 3.4],
-        heroYaw: Math.atan2(4.4, -4.6),
-        cam: { target: [0.0, 5.4, -1.2], pos: [1.8, 6.2, 22.0], tall: 1.38 },
-        start(st) {
-          st.spawned = false; st.burst = false;
-          vortex.setPalette('solar');
-          vortex.suctionBurst([0, stage.heightAt(0, -1.2), -1.2], { radius: 6.8, life: 1.0 });
-          airShear.blade([0, 1.4, -1.2], { count: 4, radius: 7.2, life: 0.85, refract: 0.030, core: '#fff5d8', edge: '#ff8a2a' });
+        heroXZ: SIGIL_CASTER,
+        heroYaw: SIGIL_YAW,
+        cam: { target: [1.1, 2.6, -1.2], pos: [4.6, 5.1, 15.8], tall: 1.40 },
+        start() {
+          sigils.grandArch([SIGIL_CASTER[0], stage.heightAt(...SIGIL_CASTER), SIGIL_CASTER[1]], [SIGIL_TARGET[0], stage.heightAt(...SIGIL_TARGET), SIGIL_TARGET[1]], { yaw: SIGIL_YAW, duration: 6.1 });
           setHeroPose('mc_sky', 0.12);
         },
-        tick(t, _dt, st) {
-          const ey = stage.heightAt(0, -1.2);
-          if (!st.spawned && t > 0.65) {
-            st.spawned = true;
-            vortex.spawn([0, ey, -1.2], {
-              style: 'colossus', height: 15.2, r0: 0.50, r1: 2.2, crownFlare: 6.0,
-              bend: 4.5, leanAngle: -0.16, asym: 0.92, twist: 11.2, spinSpeed: 3.9, life: 4.4,
-            });
-            airShear.cone([0, ey + 5.2, -1.2], { dir: [0, 1, 0], radius: 3.8, length: 9.5, speed: 12, life: 0.9, refract: 0.026, core: '#fff5d8', edge: '#ff8a2a' });
-          }
-          if (!st.burst && t > 4.65) {
-            st.burst = true;
-            stage.pulseImpact([0, ey, -1.2], 8.5, 1.3);
-            airShear.dome([0, ey + 0.2, -1.2], { radius: 11.5, height: 6.2, life: 0.82, refract: 0.034, core: '#fff6da', edge: '#ff8224' });
-            kitWaves.energy([0, ey + 0.3, -1.2], { r0: 1.2, r1: 11.5, life: 0.72, core: '#fff6da', edge: '#ff7018' });
-            kitAfter.fissure([0, ey, -1.2], { radius: 5.5, life: 3.2 });
-          }
-          if (t > 1.8) setHeroPose('idle', 0.26);
-          if (t < 0.7) return 'กระแสลมดูดพื้น + เสี้ยวเฉือนอากาศหมุนวนรอบตาพายุ…';
-          if (t < 4.65) return 'ทอร์นาโดเปลวไฟรูป S สยายปีกเต็มขนาด!';
-          return 'ระเบิดตาพายุ — โดมคลื่นแรงอัดบิดกำแพงกริดทั้งแนว!';
-        },
-      },
-      {
-        id: 'vortex_burst',
-        label: '💨 ดูดลม + ระเบิด',
-        desc: 'พายุหมุนดูดอากาศเข้าแกนกลางแล้วระเบิดคลื่นกระแทกรอบทิศ',
-        loopLen: 4.2,
-        heroXZ: [-4.4, 3.4],
-        heroYaw: Math.atan2(4.4, -4.6),
-        cam: { target: [0.0, 4.6, -1.2], pos: [2.4, 5.8, 20.4], tall: 1.38 },
-        start(st) {
-          st.born = false; st.boom = false;
-          vortex.setPalette('aqua');
-          vortex.suctionBurst([0, stage.heightAt(0, -1.2), -1.2], { radius: 7.4, life: 0.9 });
-          airShear.blade([0, 1.1, -1.2], { count: 4, radius: 6.5, life: 0.72, refract: 0.032, core: '#f2fcff', edge: '#46c6ff' });
-          setHeroPose('mc_charge', 0.12);
-        },
-        tick(t, _dt, st) {
-          const ey = stage.heightAt(0, -1.2);
-          if (!st.born && t > 0.65) {
-            st.born = true;
-            vortex.spawn([0, ey, -1.2], { style: 'colossus', height: 13.8, r0: 0.48, r1: 1.9, crownFlare: 4.6, bend: 3.0, twist: 12.5, spinSpeed: 5.0, life: 2.2 });
-          }
-          if (!st.boom && t > 2.45) {
-            st.boom = true;
-            stage.pulseImpact([0, ey, -1.2], 8.0, 1.25);
-            airShear.dome([0, ey + 0.2, -1.2], { radius: 10.5, height: 5.8, life: 0.8, refract: 0.034, core: '#f4fcff', edge: '#46c6ff' });
-            kitWaves.energy([0, ey + 0.3, -1.2], { r0: 1.2, r1: 10.2, life: 0.68, core: '#f4fcff', edge: '#46c6ff' });
-          }
-          if (t > 1.5) setHeroPose('idle', 0.26);
-          return st.boom ? 'ระเบิดคลื่นวารี-น้ำแข็ง + โดมบิดอากาศ!' : 'ดูดอากาศเข้าแกนพายุวารี-น้ำแข็ง…';
-        },
-      },
-      {
-        id: 'vortex_sustain',
-        label: '🔥 พายุค้างสนาม',
-        desc: 'พายุทอร์นาโดหมุนต่อเนื่อง 360° ให้หมุนกล้องตรวจโครงสร้างและเขม่าตัดขอบ',
-        loopLen: 9.0,
-        heroXZ: [-4.4, 3.4],
-        heroYaw: Math.atan2(4.4, -4.6),
-        cam: { target: [0.0, 5.4, -1.2], pos: [2.2, 6.2, 22.0], tall: 1.38 },
-        start() {
-          vortex.setPalette('solar');
-          vortex.spawn([0, stage.heightAt(0, -1.2), -1.2], {
-            style: 'colossus', sustain: true, height: 15.6, r0: 0.50, r1: 2.25, crownFlare: 6.2,
-            bend: 4.8, leanAngle: -0.16, asym: 0.94, twist: 11.4, spinSpeed: 3.9,
-          });
-          setHeroPose('idle', 0.2);
-        },
-        tick() { return 'พายุทอร์นาโดค้างสนาม — ลากนิ้วหมุนกล้องตรวจได้ 360°'; },
-      },
-    ],
-  },
-  {
-    id: 'core',
-    label: '🌬️ พื้นฐาน UE5',
-    presets: [
-      {
-        id: 'core_blades',
-        label: '⚔️ ดาบเฉือนอากาศ',
-        desc: 'ฟาดเสี้ยวใบมีดอากาศใส 4 จังหวะไขว้หน้ากำแพงตาราง Unreal — เช็กแรงหักเหชัดสุด!',
-        loopLen: 3.4,
-        heroXZ: [0.0, 2.8],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 2.2, -3.5], pos: [1.4, 3.2, 10.2], tall: 1.38 },
-        start(st) { st.fired = 0; setHeroPose('mc_1', 0.08); },
-        tick(t, _dt, st) {
-          const beats = [
-            [0.05,  0.48, [-0.5, 2.0, -1.8], 'mc_1'],
-            [0.52, -0.52, [ 0.5, 2.2, -2.0], 'mc_2'],
-            [1.02,  0.12, [ 0.0, 2.5, -2.2], 'mc_3'],
-            [1.56,  0.65, [ 0.0, 2.4, -2.0], 'mc_4'],
-          ];
-          while (st.fired < beats.length && t >= beats[st.fired][0]) {
-            const [, roll, pos, clip] = beats[st.fired];
-            setHeroPose(clip, 0.08);
-            airShear.threads(pos, { count: 22, dir: [0, 0.06, -1], roll, span: 2.8, spread: 0.65, speed: 16, length: 3.2, life: 0.55, core: '#ffffff', edge: '#56d4ff' });
-            airShear.blade(pos, { r0: 2.0, r1: 4.8, camber: 1.15, vel: [0, 0.5, -14], roll, life: 0.72, refract: 0.042, dispersion: 1.15, rimGain: 0.78, core: '#ffffff', edge: '#56d4ff' });
-            if (st.fired === 3) {
-              airShear.blade(pos, { r0: 2.0, r1: 4.8, camber: 1.15, vel: [0, 0.5, -14], roll: -0.65, life: 0.72, refract: 0.042, dispersion: 1.15, rimGain: 0.78, core: '#ffffff', edge: '#a66cff' });
-              stage.pulseImpact([0, 0, -3.5], 5.5, 0.85);
-            }
-            st.fired++;
-          }
-          if (t > 2.4) setHeroPose('idle', 0.26);
-          return 'เสี้ยวเฉือนอากาศไขว้หน้ากำแพงตาราง — สังเกตเส้นกริดบิดโค้งตามแนวฟัน!';
-        },
-      },
-      {
-        id: 'core_cone',
-        label: '🚀 กรวยแหวกอากาศ',
-        desc: 'กรวยแหวกกำแพงเสียงเหนือเสียง 3 มิติ + แหวนแรงอัดกระแทก',
-        loopLen: 3.0,
-        heroXZ: [-3.6, 1.2],
-        heroYaw: BEAM_YAW,
-        cam: { target: [0.4, 2.2, -1.0], pos: [0.8, 3.6, 12.6], tall: 1.44 },
-        start(st) {
-          st.fired = false;
-          setHeroPose('mc_4', 0.10);
-        },
-        tick(t, _dt, st) {
-          if (!st.fired && t >= 0.08) {
-            st.fired = true;
-            const d = [Math.sin(BEAM_YAW), 0.14, Math.cos(BEAM_YAW)];
-            airShear.threads([-2.4, 1.8, 0.8], { count: 32, dir: d, span: 2.4, spread: 0.45, speed: 24, length: 4.0, life: 0.68, core: '#ffffff', edge: '#58d4ff' });
-            airShear.cone([-2.4, 1.8, 0.8], { dir: d, radius: 3.4, length: 11.5, speed: 22, life: 0.95, refract: 0.040, dispersion: 1.12, rimGain: 0.72, core: '#ffffff', edge: '#58d4ff' });
-          }
-          if (t > 1.4) setHeroPose('idle', 0.26);
-          return 'กรวยแหวกกำแพงเสียงพุ่งข้ามกำแพงกริด — สังเกตแนวเส้นตารางหักเหเป็นระลอก!';
-        },
-      },
-      {
-        id: 'core_dome',
-        label: '🫧 โดมคลื่นกระแทก',
-        desc: 'โดมแรงดันอากาศ Schlieren ทรงกลมแผ่ออก 360° หน้ากำแพงกริด',
-        loopLen: 3.2,
-        heroXZ: [0.0, 0.2],
-        heroYaw: 0.2,
-        cam: { target: [0.0, 2.2, -1.2], pos: [1.0, 4.0, 12.8], tall: 1.44 },
-        start(st) {
-          st.fired = false;
-          setHeroPose('mc_2', 0.10);
-        },
-        tick(t, _dt, st) {
-          if (!st.fired && t >= 0.08) {
-            st.fired = true;
-            const oy = stage.heightAt(0, -1.0);
-            airShear.dome([0, oy + 0.15, -1.0], { radius: 10.5, height: 6.2, echo: true, life: 1.15, refract: 0.042, dispersion: 1.10, rimGain: 0.72, core: '#ffffff', edge: '#58d4ff' });
-            stage.pulseImpact([0, oy, -1.0], 7.5, 1.0);
-          }
-          if (t > 1.3) setHeroPose('idle', 0.26);
-          return 'โดมแรงอัดอากาศ Schlieren แผ่ครอบลาน — เส้นกริดด้านหลังบิดโค้งเหมือนโดมแก้วใส!';
-        },
-      },
-      {
-        id: 'core_lightning',
-        label: '⚡ สายฟ้า UE5',
-        desc: 'สายฟ้าฟาดจากฟ้า UE5 + รอยแยกสายฟ้า + คลื่นแหวกอากาศ',
-        loopLen: LIGHTNING_MOVES.thunderbolt.loopLen,
-        heroXZ: [-4.6, 3.0],
-        heroYaw: Math.atan2(4.6, -3.5),
-        cam: { target: [0.0, 4.8, -0.5], pos: [11.5, 7.6, 19.5], tall: 1.36 },
-        start() {
-          lightningFx.play('thunderbolt');
-          setHeroPose('mc_sky', 0.12);
-        },
-        tick(t, dt) {
-          const msg = lightningFx.update(dt, camera);
-          if (lightningFx.screen?.refractAmp > 0.0005) {
-            screenRefract = { x: 0.5, y: 0.5, r: lightningFx.screen.refractR, amp: lightningFx.screen.refractAmp, w: lightningFx.screen.refractW || 0.095 };
-          }
-          if (t > 1.5) setHeroPose('idle', 0.26);
-          return msg || 'สายฟ้า UE5 ฟาดลงกลางลานพร้อมคลื่นกระแทก!';
-        },
-      },
-      {
-        id: 'core_riot',
-        label: '🔥 ไม้ตาย UE5',
-        desc: 'ไม้ตายระดับ UE5 / Riot — ดาวตกเพลิง + รอยแยกปฐพี + คลื่นบิดอากาศ',
-        loopLen: RIOT_MOVES.meteor.loopLen,
-        heroXZ: [-5.2, 3.6],
-        heroYaw: Math.atan2(5.2, -4.0),
-        cam: { target: [0.0, 3.6, -0.5], pos: [12.0, 7.2, 20.5], tall: 1.36 },
-        start() {
-          riotFx.play('meteor');
-          setHeroPose('mc_sky', 0.12);
-        },
-        tick(t, dt) {
-          const msg = riotFx.update(dt, camera);
-          if (riotFx.screen?.refractAmp > 0.0005) {
-            screenRefract = { x: 0.5, y: 0.5, r: riotFx.screen.refractR, amp: riotFx.screen.refractAmp, w: riotFx.screen.refractW || 0.095 };
-          }
-          if (t > 1.8) setHeroPose('idle', 0.26);
-          return msg || 'ไม้ตาย UE5 ระเบิดกลางห้องซ้อม!';
+        tick(t) {
+          if (t > 2.4) setHeroPose('idle', 0.28);
+          return t < 2.1 ? 'กางมหาวงเวทน้ำแข็งเหนือหัวพร้อมคลื่นแรงดันอากาศ!' : 'มหาหอกคริสตัลพุ่งกระแทกปะทุหนามน้ำแข็ง!';
         },
       },
     ],
@@ -1206,8 +738,8 @@ const CATEGORIES = [
 
 // ---- 7. State, Stage Mode Switcher & Preset Player
 const state = {
-  catId: 'fireball',
-  presetId: 'fb_quick',
+  catId: 'fire',
+  presetId: 'fire_quick',
   mode: 'light',
   loop: true,
   paused: false,
@@ -1241,11 +773,6 @@ function clearAllVfx() {
   smokeAfter.clear();
   iceFx.clear();
   sigils.clear();
-  animeWaves.clear();
-  vortex.clear();
-  lightningFx.clear();
-  riotFx.clear();
-  screenRefract = { x: 0.5, y: 0.5, r: 0, amp: 0, w: 0.095 };
   lightTarget = 0;
   flashTimer = 0;
 }
@@ -1288,16 +815,11 @@ function applyStageMode(modeId) {
   smokeAfter.setFog(fogCfg);
   iceFx.setFog(fogCfg);
   sigils.setFog(fogCfg);
-  animeWaves.setFog(fogCfg);
-  vortex.setFog(fogCfg);
-  lightningFx.setFog(fogCfg);
-  riotFx.setFog(fogCfg);
   viviRain.setNight(M.isDark);
 
   const btnM = document.getElementById('btnMode');
   if (btnM) btnM.textContent = M.label;
 
-  // Re-seat Vivi cleanly onto the new terrain height
   const P = findPreset(state.catId, state.presetId);
   placeHero(P.heroXZ, P.heroYaw);
 }
@@ -1323,15 +845,14 @@ function playPreset(catId, presetId, resetCam = true) {
   }
   if (resetCam) applyCamera(P);
 
-  // Isolate Vivi combo/rain meshes strictly to 'vivi' category so zero stray arcs remain on other tabs
-  const isViviCat = C.id === 'vivi';
-  viviFx.object.visible = isViviCat;
-  viviRain.object.visible = isViviCat;
+  // Isolate Vivi combo/rain meshes strictly to Vivi-driven moves inside the Ice tab
+  const isViviMove = P.driver === 'vivi';
+  viviFx.object.visible = isViviMove;
+  viviRain.object.visible = isViviMove;
 
-  // Use fiery lava cracks & soot flames ('ember') for fireball/vortex/riot, glacial ice ('aqua') for icy/anime skills
-  const useFire = C.id === 'fireball' || C.id === 'vortex' || P.id === 'core_riot';
-  groundFx.setPalette(useFire ? 'ember' : 'aqua');
-  smokeAfter.setPalette(useFire ? 'ember' : 'aqua');
+  // Match real ground fracture & aftermath smoke palette to the active element ('ember' vs 'aqua')
+  groundFx.setPalette(C.palette);
+  smokeAfter.setPalette(C.palette);
 
   P.start(presetState);
 
@@ -1341,7 +862,7 @@ function playPreset(catId, presetId, resetCam = true) {
   syncButtons();
 }
 
-// ---- 8. Build Compact UI Buttons
+// ---- 8. Build Compact 2-Element UI Buttons
 const catRow = document.getElementById('catRow');
 const presetRow = document.getElementById('presetRow');
 let renderedCatId = '';
@@ -1351,7 +872,7 @@ function renderCategoryUI() {
   catRow.innerHTML = '';
   for (const C of CATEGORIES) {
     const b = document.createElement('button');
-    b.className = 'cat' + (C.id === state.catId ? ' on' : '');
+    b.className = `cat ${C.id}` + (C.id === state.catId ? ' on' : '');
     b.textContent = C.label;
     b.onclick = () => {
       const first = C.presets[0];
@@ -1407,7 +928,6 @@ document.getElementById('btnMode').onclick = () => {
 };
 document.getElementById('btnDistort').onclick = () => {
   state.distort = !state.distort;
-  animeWaves.setDistortionEnabled(state.distort);
   syncButtons();
 };
 document.getElementById('btnBloom').onclick = () => {
@@ -1431,7 +951,6 @@ function stepSim(rawDt) {
   const dt = Math.min(rawDt, 0.05);
   clockTime += dt;
   const P = findPreset(state.catId, state.presetId);
-  screenRefract.amp = 0;
 
   if (state.ready) {
     state.t += dt;
@@ -1442,9 +961,9 @@ function stepSim(rawDt) {
     }
   }
 
-  // Step Vivi real combo / spear rain when in 'vivi' category
+  // Step Vivi real combo / spear rain when a Vivi-driven Ice move is active
   if (hero) {
-    if (state.catId === 'vivi' && combo && sky) {
+    if (P.driver === 'vivi' && combo && sky) {
       sky.step(dt, me, viviWorld);
       combo.step(dt, me, viviWorld);
       hero.update(dt);
@@ -1463,14 +982,12 @@ function stepSim(rawDt) {
     }
   }
 
-  // Update active skill kits
-  if (state.catId === 'fireball') { fireball.update(dt, camera); }
-  else if (state.catId === 'sigil') { sigils.update(dt, camera); iceFx.update(dt, camera); }
-  else if (state.catId === 'ice') { iceFx.update(dt, camera); }
-  else if (state.catId === 'waves') { animeWaves.update(dt, camera); }
-  else if (state.catId === 'vortex') { vortex.update(dt, camera); }
+  // Update active skill driver
+  if (P.driver === 'fireball') { fireball.update(dt, camera); }
+  else if (P.driver === 'sigil') { sigils.update(dt, camera); iceFx.update(dt, camera); }
+  else if (P.driver === 'ice') { iceFx.update(dt, camera); }
 
-  // Shared core VFX kits (no-op / 0 draws when idle)
+  // Shared Unreal × Houdini VFX ingredients (0 draws when idle)
   airShear.update(dt, camera);
   kitWaves.update(dt, camera);
   kitAfter.update(dt, camera);
@@ -1488,13 +1005,8 @@ function renderOnce() {
   renderer.info.reset();
   const hasDist = state.distort && airShear.hasActive();
   if (hasDist) airShear.renderDistortion(renderer, camera);
-  const hasWaveDist = state.distort && animeWaves.renderDistortion(renderer, camera);
 
   finalPass.uniforms.uHasDist.value = hasDist ? 1.0 : 0.0;
-  finalPass.uniforms.uHasWaveDist.value = hasWaveDist ? 1.0 : 0.0;
-  finalPass.uniforms.uRefract.value.set(screenRefract.x, screenRefract.y, screenRefract.r, state.distort ? screenRefract.amp : 0);
-  finalPass.uniforms.uRefractW.value = screenRefract.w;
-  finalPass.uniforms.uAspect.value = innerWidth / innerHeight;
   finalPass.uniforms.uFlash.value = flashTimer / 0.08;
   bloomPass.enabled = state.bloom;
 
@@ -1512,7 +1024,6 @@ window.addEventListener('resize', () => {
   composer.setSize(w, h);
   bloomPass.setSize(w, h);
   airShear.setSize(w, h, ndpr);
-  animeWaves.setDistortionSize(w, h, ndpr);
   camera.aspect = w / h;
   camera.fov = h > w ? FOV_TALL : FOV_WIDE;
   camera.updateProjectionMatrix();
@@ -1557,8 +1068,6 @@ async function boot() {
   smokeAfter.warm(renderer);
   iceFx.warm(renderer);
   sigils.warm(renderer);
-  animeWaves.warm(renderer);
-  vortex.warm(renderer);
   viviFx.warm(renderer, camera);
   viviRain.warm(renderer, camera);
   renderer.compile(scene, camera);
@@ -1586,11 +1095,10 @@ window.__vfxGym = {
   heroReady: () => heroReady,
   hillReady: () => stage.isHillReady(),
   airShear,
-  animeWaves,
   categories: () => CATEGORIES.map((c) => ({ id: c.id, presets: c.presets.map((p) => p.id) })),
   setPreset: (catId, presetId, resetCam = true) => { playPreset(catId, presetId, resetCam); renderOnce(); },
   setMode: (m) => { applyStageMode(m); playPreset(state.catId, state.presetId, false); renderOnce(); },
-  setDistort: (v) => { state.distort = !!v; animeWaves.setDistortionEnabled(state.distort); syncButtons(); renderOnce(); },
+  setDistort: (v) => { state.distort = !!v; syncButtons(); renderOnce(); },
   setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncButtons(); renderOnce(); },
   setHero: (v) => { state.hero = !!v; if (hero) hero.object.visible = state.hero; syncButtons(); renderOnce(); },
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncButtons(); renderOnce(); },
