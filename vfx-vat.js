@@ -162,7 +162,7 @@ void main() {
 }
 `;
 
-// ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Crevice Fissures + Silky Feathered Erosion)
+// ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Directional Upward Flame Erosion!)
 const FIRE_VAT_FS = /* glsl */`
 uniform float uT;
 uniform vec3 uSun;
@@ -184,7 +184,7 @@ varying vec2 vUv;
 
 ${NOISE_GLSL}
 
-// Physically inspired Blackbody Fire Ramp (HDR > 1.0 triggers Selective Bloom ONLY on blazing fissures!)
+// Physically inspired Blackbody Fire Ramp (HDR > 1.0 triggers Selective Bloom ONLY on blazing fissures & seams!)
 vec3 blackbodyRamp(float temp) {
   vec3 soot    = vec3(0.026, 0.022, 0.026);
   vec3 charRed = vec3(0.28,  0.032, 0.008);
@@ -209,32 +209,36 @@ void main() {
   float ndlWrap = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
   float fres = pow(1.0 - ndv, 2.4);
 
-  // Flowing 3D boiling magma fissures anchored smoothly to vAge (matches slow-mo 100%!)
-  vec3 pNoise = vLocalPos * 2.25 + vec3(vSeed * 11.3, -vAge * 4.4, vSeed * 7.7);
+  // Vertically stretched upward-licking curl flame noise (creates jagged rising flame ribbons during erosion!)
+  vec3 pNoise = vLocalPos * vec3(2.15, 1.05, 2.15) + vec3(vSeed * 11.3, -vAge * 5.8, vSeed * 7.7);
   float n1 = fbm3(pNoise);
-  float n2 = fbm3(pNoise * 2.20 + vec3(4.2, -vAge * 5.6, -2.9));
+  float n2 = fbm3(pNoise * 2.15 + vec3(4.2, -vAge * 7.4, -2.9));
+  float flameMask = clamp(n1 * 0.62 + n2 * 0.38, 0.0, 1.0);
   float ridge = 1.0 - abs(n1 * 2.0 - 1.0);
   float veins = pow(clamp(ridge, 0.0, 1.0), 3.4);
 
-  // Silky Feathered Erosion Dissolve (smooth alpha feathering melts cleanly into Pyro smoke — zero harsh popping!)
+  // Unreal Masked Directional Upward Erosion (NEVER semi-transparent ghosting!):
+  // Sweeps cleanly from base & outer flanks UPWARD into licking ember tongues before vanishing into Curl Particles!
   float isBlade = step(0.5, vPartId);
-  float erodeNoise = mix(n1 * 0.62 + n2 * 0.38, n2 * 0.58 + n1 * 0.42, isBlade);
-  float solid = vA1 * smoothstep(0.0, 0.04, vAge);
-  float cut = solid - erodeNoise * (0.44 + 0.42 * smoothstep(0.28, 0.96, vAge));
-  float alpha = smoothstep(0.02, 0.26, cut) * smoothstep(1.0, 0.88, vAge);
-  if (alpha < 0.015) discard;
+  float heightU = clamp(vLocalPos.y / 3.8, 0.0, 1.0);
+  float dissolveWave = smoothstep(0.36, 0.99, vAge);
+  float directionalField = flameMask * 0.72 + heightU * 0.28;
+  float threshold = mix(dissolveWave * 1.16, smoothstep(0.26, 0.94, vAge) * 1.18, isBlade);
+  float margin = directionalField - threshold;
+  if (vA1 < 0.02 || margin < 0.0) discard;
 
-  // Sizzling incandescent magma rim along every eroding hole edge!
-  float erodeGlow = smoothstep(0.32, 0.06, cut) * smoothstep(0.16, 0.52, vAge);
+  // Razor-sharp incandescent molten burn seam along every eroding edge!
+  float seamHot  = smoothstep(0.085, 0.0, margin) * smoothstep(0.28, 0.55, vAge);
+  float seamWarm = smoothstep(0.22,  0.0, margin) * smoothstep(0.28, 0.55, vAge);
 
   float crevice = smoothstep(0.28, 0.88, vNormA);
   float ignitionFlash = exp(-vAge * 6.5) * 0.34;
   float domeTemp = vA0 * (0.28 + 0.82 * crevice)
                  + veins * (0.52 * vA0 + 0.16)
                  + ignitionFlash
-                 + erodeGlow * 0.65
-                 + (n2 - 0.5) * 0.20;
-  float bladeTemp = vA0 * (0.98 - vUv.y * 0.34) + veins * 0.28 + erodeGlow * 0.55;
+                 + seamWarm * 0.72
+                 + (n2 - 0.5) * 0.18;
+  float bladeTemp = vA0 * (0.98 - vUv.y * 0.34) + veins * 0.28 + seamWarm * 0.65;
   float temp = clamp(mix(domeTemp, bladeTemp, isBlade), 0.0, 1.15);
 
   vec3 fireCol = blackbodyRamp(temp);
@@ -246,6 +250,9 @@ void main() {
   vec3 crustLit = sootBase + vec3(0.72, 0.18, 0.03) * underBounce * (0.55 + 0.45 * vA0);
   vec3 col = mix(fireCol, crustLit, crustMask * 0.88);
 
+  // Sizzling HDR white-gold/orange burn edge triggers Selective Bloom as the 3D mesh turns into Curl Embers!
+  col += vec3(3.8, 1.65, 0.35) * seamHot + vec3(1.5, 0.35, 0.04) * seamWarm * 0.65;
+
   float rimFire = mix(crevice * 0.55 + vA0 * 0.35, 0.95, isBlade);
   col += vec3(1.65, 0.52, 0.08) * fres * rimFire * (0.40 + 0.20 * vHeavy);
 
@@ -253,11 +260,11 @@ void main() {
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
   col = mix(col, uFog, clamp(fogF * 0.60, 0.0, 0.72));
 
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 
-// ---- ❄️ Ice Crystal Cluster Growth + RBD Shatter VAT Fragment Shader
+// ---- ❄️ Ice Crystal Cluster Growth + RBD Shatter VAT Fragment Shader (Voronoi Crystal Facet Erosion!)
 const ICE_VAT_FS = /* glsl */`
 uniform float uT;
 uniform vec3 uSun;
@@ -280,12 +287,22 @@ varying vec2 vUv;
 ${NOISE_GLSL}
 
 void main() {
-  // Silky feathered sublimation dissolve synced to vAge (matches slow-mo 100%, zero popping!)
-  float frostNoise = fbm3(vLocalPos * 2.6 + vec3(vPartId * 3.7, vSeed * 5.1, -vAge * 2.4));
-  float cut = vA1 - frostNoise * (0.38 * smoothstep(0.68, 0.99, vAge));
-  float alpha = smoothstep(0.02, 0.24, cut) * smoothstep(1.0, 0.92, vAge);
-  if (alpha < 0.015) discard;
-  float sublRim = smoothstep(0.28, 0.04, cut) * smoothstep(0.70, 0.96, vAge);
+  // Sharp angular tip-to-base crystalline sublimation (ZERO round swiss-cheese holes!):
+  // Uses Manhattan/octahedral crystal-plane distance + ridged frost veins + tip-first directional sweep!
+  vec3 cp = vLocalPos * 2.4 + vec3(vPartId * 1.9, vSeed * 2.7, vPartId * 1.1);
+  vec3 cf = abs(fract(cp) - 0.5);
+  float crystalFacet = max(cf.x + cf.y * 0.65, max(cf.y + cf.z * 0.65, cf.z + cf.x * 0.65)); // sharp angular diamond planes!
+  float fDetail = fbm3(vLocalPos * 3.8 + vec3(vPartId * 3.7, vSeed * 5.1, -vAge * 2.2));
+  float sharpRidge = 1.0 - abs(fDetail * 2.0 - 1.0);
+  // Sweeps cleanly from sharp crystal tips (vNormA=1) & outer angular facets inward into diamond dust!
+  float crystalField = clamp((1.0 - vNormA) * 0.58 + crystalFacet * 0.48 + sharpRidge * 0.22, 0.0, 1.18);
+  float sublThreshold = (1.0 - vA1) * 1.20;
+  float margin = crystalField - sublThreshold;
+  if (vA1 < 0.015 || margin < 0.0) discard;
+
+  // Blinding diamond-cyan fracture seam flashing along every sublimating crystal plane!
+  float sublHot  = smoothstep(0.08, 0.0, margin) * smoothstep(0.62, 0.85, vAge);
+  float sublCool = smoothstep(0.20, 0.0, margin) * smoothstep(0.62, 0.85, vAge);
 
   vec3 N = normalize(gl_FrontFacing ? vWorldNorm : -vWorldNorm);
   vec3 V = normalize(vViewDir);
@@ -328,13 +345,14 @@ void main() {
   col = mix(col, snowWhite, clamp(flash * 0.48, 0.0, 0.58));
   col += vec3(0.45, 0.92, 1.38) * flash * (0.38 + 0.34 * veins + 0.20 * vHeavy);
 
-  col += vec3(0.85, 0.98, 1.25) * sublRim * 1.1;
+  // Sparkling HDR frost-crystal fracture edge as solid shards sublimate into Curl Diamond Snow!
+  col += vec3(1.85, 3.10, 4.10) * sublHot + vec3(0.45, 1.25, 1.85) * sublCool;
 
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
   col = mix(col, uFog, clamp(fogF * 0.62, 0.0, 0.75));
 
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 
@@ -392,7 +410,7 @@ function buildVatInstancedMesh(meshJson, posTex, normTex, fragShader, sharedUnif
     },
     vertexShader: VAT_COMMON_VS,
     fragmentShader: fragShader,
-    transparent: true,
+    transparent: false,
     depthWrite: true,
     depthTest: true,
     side: THREE.FrontSide,
@@ -409,6 +427,7 @@ export function createVfxVat({
   heightAt = () => 0,
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
+  curlParticles = null,
   basePath = 'assets/vfx/',
 } = {}) {
   const object = new THREE.Group();
@@ -474,6 +493,7 @@ export function createVfxVat({
       seed: rnd * 17.0,
       age: 0,
       duration,
+      emitAcc: 0,
     });
   }
 
@@ -491,7 +511,7 @@ export function createVfxVat({
     pushSlot(iceSlots, pos, { scale: baseScale, heavy, duration });
   }
 
-  function syncLayer(layer, list, dt) {
+  function syncLayer(layer, list, dt, kind) {
     if (!layer) return;
     for (let i = list.length - 1; i >= 0; i--) {
       list[i].age += dt;
@@ -504,16 +524,55 @@ export function createVfxVat({
 
     for (let i = 0; i < n; i++) {
       const s = list[i];
+      const u = Math.min(0.9999, s.age / s.duration);
       const o = i * 4;
       layer.transformBuf[o]     = s.x;
       layer.transformBuf[o + 1] = s.y;
       layer.transformBuf[o + 2] = s.z;
       layer.transformBuf[o + 3] = s.scale;
 
-      layer.stateBuf[o]     = Math.min(0.9999, s.age / s.duration);
+      layer.stateBuf[o]     = u;
       layer.stateBuf[o + 1] = s.yaw;
       layer.stateBuf[o + 2] = s.heavy;
       layer.stateBuf[o + 3] = s.seed;
+
+      // Continuously transform the eroding 3D VAT mesh into swirling 3D Curl-Noise micro-particles!
+      if (curlParticles && dt > 0) {
+        if (kind === 'fire' && u >= 0.34 && u <= 0.96) {
+          const rate = (s.heavy > 0.5 ? 145 : 95) * (1.15 - u * 0.45);
+          s.emitAcc += dt * rate;
+          const cnt = Math.floor(s.emitAcc);
+          if (cnt > 0) {
+            s.emitAcc -= cnt;
+            curlParticles.emitFireDissolve([s.x, s.y, s.z], {
+              radius: (1.55 + u * 0.95) * s.scale,
+              height: (2.15 + u * 1.15) * s.scale,
+              yBase: (0.28 + u * 0.72) * s.scale,
+              count: Math.min(cnt, 26),
+              scale: s.scale,
+              strength: s.heavy > 0.5 ? 1.15 : 0.92,
+            });
+          }
+        } else if (kind === 'ice' && u >= 0.46 && u <= 0.96) {
+          // Burst sparkling diamond snow right as the crystal shatters & sublimates!
+          const shatterBoost = u < 0.58 ? 1.45 : 1.0;
+          const rate = (s.heavy > 0.5 ? 155 : 100) * shatterBoost * (1.20 - u * 0.40);
+          s.emitAcc += dt * rate;
+          const cnt = Math.floor(s.emitAcc);
+          if (cnt > 0) {
+            s.emitAcc -= cnt;
+            const spreadT = Math.min(1, (u - 0.46) / 0.42);
+            curlParticles.emitIceDissolve([s.x, s.y, s.z], {
+              radius: (1.25 + spreadT * 3.10) * s.scale,
+              height: (2.20 - spreadT * 1.15) * s.scale,
+              yBase: 0.14 * s.scale,
+              count: Math.min(cnt, 28),
+              scale: s.scale,
+              strength: s.heavy > 0.5 ? 1.12 : 0.90,
+            });
+          }
+        }
+      }
     }
     layer.transformAttr.needsUpdate = true;
     layer.stateAttr.needsUpdate = true;
@@ -521,8 +580,8 @@ export function createVfxVat({
 
   function update(dt) {
     sharedUniforms.uT.value += dt;
-    syncLayer(fireLayer, fireSlots, dt);
-    syncLayer(iceLayer, iceSlots, dt);
+    syncLayer(fireLayer, fireSlots, dt, 'fire');
+    syncLayer(iceLayer, iceSlots, dt, 'ice');
   }
 
   function setFog({ colour, density } = {}) {
