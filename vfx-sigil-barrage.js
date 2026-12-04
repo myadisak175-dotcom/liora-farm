@@ -781,19 +781,19 @@ void main() {
   float r = length(p);
   if (r >= 1.0) discard;
 
-  vec2 uv = p * 1.45 + vec2(vSeed * 13.7, vSeed * 7.3 + vAge * 0.65);
+  vec2 uv = vec2(p.x * 1.18, p.y * 1.75) + vec2(vSeed * 13.7, vSeed * 7.3 + vAge * 0.70);
   vec2 warp = vec2(fbm3(uv) - 0.5, fbm3(uv + vec2(4.2, -1.9)) - 0.5);
-  float wisp = fbm3(uv * 1.35 + warp * 1.45);
-  float radial = pow(max(0.0, 1.0 - r * r), 1.65);
-  float dissolve = smoothstep(0.24 + vAge * 0.34, 0.78 + vAge * 0.15, wisp);
+  float wisp = fbm3(uv * 1.40 + warp * 1.55);
+  float radial = pow(max(0.0, 1.0 - r * r), 2.10);
+  float dissolve = smoothstep(0.30 + vAge * 0.32, 0.82 + vAge * 0.14, wisp);
   float a = radial * dissolve * vAlpha;
-  if (a <= 0.005) discard;
+  if (a <= 0.004) discard;
 
-  float lit = clamp(0.45 + 0.35 * (p.y * 0.5 + 0.5) + 0.35 * wisp, 0.0, 1.0);
-  vec3 col = mix(vec3(0.32, 0.70, 1.02), vec3(0.86, 0.96, 1.06), lit);
+  float lit = clamp(0.42 + 0.34 * (p.y * 0.5 + 0.5) + 0.34 * wisp, 0.0, 1.0);
+  vec3 col = mix(vec3(0.36, 0.78, 1.12), vec3(0.84, 0.96, 1.08), lit);
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.82), 0.0, 0.88);
   col = mix(col, uFog, fg);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.40));
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.25));
 }`;
 
 // ============================================================================

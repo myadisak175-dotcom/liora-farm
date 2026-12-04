@@ -651,21 +651,21 @@ void main() {
   float r = length(p);
   if (r >= 1.0) discard;
 
-  // Domain-warped wispy cryogenic vapor (feathery sinking mist, NEVER a round puff!)
-  vec2 uv = p * 1.45 + vec2(vSeed * 13.7, vSeed * 7.3 + vAge * 0.65);
+  // Domain-warped sheer wispy cryogenic vapor (silky sinking cold-air veil, NEVER opaque cloud blobs!)
+  vec2 uv = vec2(p.x * 1.18, p.y * 1.75) + vec2(vSeed * 13.7, vSeed * 7.3 + vAge * 0.70);
   vec2 warp = vec2(fbm3(uv) - 0.5, fbm3(uv + vec2(4.2, -1.9)) - 0.5);
-  float wisp = fbm3(uv * 1.35 + warp * 1.45);
-  float radial = pow(max(0.0, 1.0 - r * r), 1.65);
-  float dissolve = smoothstep(0.24 + vAge * 0.34, 0.78 + vAge * 0.15, wisp);
+  float wisp = fbm3(uv * 1.40 + warp * 1.55);
+  float radial = pow(max(0.0, 1.0 - r * r), 2.15);
+  float dissolve = smoothstep(0.32 + vAge * 0.32, 0.84 + vAge * 0.14, wisp);
   float a = radial * dissolve * vAlpha;
-  if (a <= 0.005) discard;
+  if (a <= 0.004) discard;
 
-  // Cold frost-white upper mist fading into pale glacier-cyan shadow
-  float lit = clamp(0.45 + 0.35 * (p.y * 0.5 + 0.5) + 0.35 * wisp, 0.0, 1.0);
-  vec3 col = mix(vec3(0.32, 0.70, 1.02), vec3(0.86, 0.96, 1.06), lit);
+  // Cold glacial-white silky mist fading into sheer glacier-cyan shadow
+  float lit = clamp(0.42 + 0.34 * (p.y * 0.5 + 0.5) + 0.34 * wisp, 0.0, 1.0);
+  vec3 col = mix(vec3(0.36, 0.78, 1.12), vec3(0.84, 0.96, 1.08), lit);
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.82), 0.0, 0.88);
   col = mix(col, uFog, fg);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.44));
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.22));
 }`;
 
 // ---- 3E. Crisp Drifting Diamond Frost Sparkles, Fine Ice Dust & Launch Streaks
@@ -1498,14 +1498,14 @@ export function createVfxIceEruption({
             life: rand(0.75, 1.35),
           });
         }
-        // Immediate puff of silky sub-zero cold vapor hugging the newly erupted crystal!
-        if (s.hero || rng() < 0.45) {
-          const vf = rand(0.32, 0.78);
+        // Immediate sheer wisp of sub-zero cold vapor hugging the newly erupted crystal!
+        if (s.hero) {
+          const vf = rand(0.24, 0.68);
           spawnVapor(
-            s.x + s.dx * s.height * vf + rand(-0.25, 0.25),
-            s.y + s.dy * s.height * vf + rand(-0.15, 0.20),
-            s.z + s.dz * s.height * vf + rand(-0.25, 0.25),
-            { r0: rand(0.45, 0.75), r1: rand(1.05, 1.65), alpha: rand(0.28, 0.42), life: rand(1.5, 2.4) },
+            s.x + s.dx * s.height * vf + rand(-0.20, 0.20),
+            s.y + s.dy * s.height * vf + rand(-0.10, 0.14),
+            s.z + s.dz * s.height * vf + rand(-0.20, 0.20),
+            { r0: rand(0.32, 0.52), r1: rand(0.82, 1.24), alpha: rand(0.18, 0.28), life: rand(1.2, 1.85) },
           );
         }
         const fleckN = s.hero ? 7 : 3;
@@ -1531,45 +1531,45 @@ export function createVfxIceEruption({
 
       const shatterU = age > s.holdDur ? clamp((age - s.holdDur) / s.shatterDur, 0, 1) : 0;
 
-      // Continuous freezing dry-ice cold vapor & drifting frost dust shedding off the ice crystal mesh!
+      // Continuous sheer dry-ice cold vapor & drifting frost dust shedding off the ice crystal mesh!
       if (shatterU < 0.25 && age > 0.14) {
         s.vaporAcc += dt;
-        const vaporEvery = s.hero ? 0.26 : 0.62;
+        const vaporEvery = s.hero ? 0.44 : 1.15;
         if (s.vaporAcc >= vaporEvery) {
           s.vaporAcc = 0;
-          const frac = rand(0.28, 0.92);
+          const frac = rand(0.16, 0.72);
           spawnVapor(
-            s.x + s.dx * s.height * frac + rand(-0.22, 0.22),
-            s.y + s.dy * s.height * frac + rand(-0.10, 0.15),
-            s.z + s.dz * s.height * frac + rand(-0.22, 0.22),
+            s.x + s.dx * s.height * frac + rand(-0.20, 0.20),
+            s.y + s.dy * s.height * frac + rand(-0.08, 0.12),
+            s.z + s.dz * s.height * frac + rand(-0.20, 0.20),
             {
-              vx: s.dx * rand(0.15, 0.55) + rand(-0.35, 0.35),
-              vy: rand(-0.58, -0.22),
-              vz: s.dz * rand(0.15, 0.55) + rand(-0.35, 0.35),
-              r0: (s.hero ? rand(0.42, 0.72) : rand(0.32, 0.55)),
-              r1: (s.hero ? rand(1.02, 1.58) : rand(0.76, 1.20)),
-              alpha: s.hero ? rand(0.28, 0.42) : rand(0.22, 0.34),
-              life: rand(1.35, 2.25),
+              vx: s.dx * rand(0.12, 0.42) + rand(-0.28, 0.28),
+              vy: rand(-0.62, -0.26),
+              vz: s.dz * rand(0.12, 0.42) + rand(-0.28, 0.28),
+              r0: (s.hero ? rand(0.30, 0.50) : rand(0.22, 0.38)),
+              r1: (s.hero ? rand(0.76, 1.18) : rand(0.56, 0.90)),
+              alpha: s.hero ? rand(0.16, 0.26) : rand(0.12, 0.20),
+              life: rand(1.15, 1.85),
             },
           );
         }
 
         s.dustAcc += dt;
-        const dustEvery = s.hero ? 0.13 : 0.30;
+        const dustEvery = s.hero ? 0.11 : 0.26;
         if (s.dustAcc >= dustEvery) {
           s.dustAcc = 0;
           const frac = rand(0.18, 0.98);
           spawnFleck(
-            s.x + s.dx * s.height * frac + rand(-0.35, 0.35),
-            s.y + s.dy * s.height * frac + rand(-0.25, 0.35),
-            s.z + s.dz * s.height * frac + rand(-0.35, 0.35),
+            s.x + s.dx * s.height * frac + rand(-0.36, 0.36),
+            s.y + s.dy * s.height * frac + rand(-0.22, 0.36),
+            s.z + s.dz * s.height * frac + rand(-0.36, 0.36),
             {
-              vx: rand(-0.48, 0.48),
-              vy: rand(-0.28, 0.36), // lazily hovering / gently settling icy frost dust!
-              vz: rand(-0.48, 0.48),
-              size: rand(0.036, 0.088),
+              vx: rand(-0.46, 0.46),
+              vy: rand(-0.24, 0.34), // lazily hovering / gently settling icy frost dust!
+              vz: rand(-0.46, 0.46),
+              size: rand(0.042, 0.094),
               kind: rng() < 0.65 ? 2 : 0,
-              alpha: rand(0.75, 1.0),
+              alpha: rand(0.80, 1.0),
               life: rand(1.4, 2.6),
             },
           );
@@ -1584,10 +1584,10 @@ export function createVfxIceEruption({
         // Burst of freezing dry-ice mist as the crystal shatters!
         if (s.hero) {
           spawnVapor(
-            s.x + s.dx * s.height * 0.5,
-            s.y + s.dy * s.height * 0.5,
-            s.z + s.dz * s.height * 0.5,
-            { r0: 0.65, r1: 1.75, vy: -0.25, alpha: 0.42, life: 1.65 },
+            s.x + s.dx * s.height * 0.45,
+            s.y + s.dy * s.height * 0.45,
+            s.z + s.dz * s.height * 0.45,
+            { r0: 0.46, r1: 1.24, vy: -0.28, alpha: 0.24, life: 1.35 },
           );
         }
         const shN = s.hero ? 7 : 3;
