@@ -457,74 +457,83 @@ ${PYRO_FLIPBOOK_GLSL}
 
 void main() {
   float soft = depthFade(vViewZ, 0.95);
+  float rad = length(vUv);
+  if (rad >= 1.0) discard;
 
   if (uHasPyro > 0.5) {
-    // True Houdini Pyro 32-Frame 6-Way Lit + Optical-Flow Motion-Vector Billow!
+    // True Houdini Pyro 32-Frame 6-Way Lit + Optical-Flow Cohesive Dark Volcanic Smoke!
     vec2 localUv = vUv * 0.5 + 0.5;
     if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
-    float animU = clamp(vAge * 0.94 + fract(vSeed * 7.3) * 0.06, 0.0, 0.995);
+    float animU = clamp(vAge * 0.92 + fract(vSeed * 7.3) * 0.08, 0.0, 0.995);
     PyroSample s = samplePyroFlipbook(localUv, animU);
 
-    float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.74, 1.0, vAge));
-    float alpha = clamp(s.pos.a * lifeFade * soft * 0.94, 0.0, 0.95);
-    if (alpha <= 0.015) discard;
+    // 1) Seamless fusion feathering (merges overlapping billows into ONE unified cloud body!)
+    //    + natural organic turbulent breakup into wispy dark tendrils as vAge progresses!
+    float radialFeather = smoothstep(1.0, 0.36, rad);
+    vec2 wUv = vUv * 2.1 + vec2(vSeed * 17.3, -vAge * 1.6);
+    float wCurl = fbm3(wUv);
+    float wisp = fbm3(wUv * 1.85 + vec2(wCurl * 1.4, -wCurl * 1.1));
+    float breakupThresh = smoothstep(0.32, 0.96, vAge) * 0.72;
+    float breakup = smoothstep(breakupThresh, breakupThresh + 0.42, s.pos.a * 0.78 + wisp * 0.42 + s.detail * 0.16);
 
-    // 1) 6-Way Sky Sun + Ambient Cauliflower Volumetric Shading
+    float lifeFade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.68, 1.0, vAge));
+    float alpha = clamp(s.pos.a * radialFeather * breakup * lifeFade * soft * 0.92, 0.0, 0.92);
+    if (alpha <= 0.014) discard;
+
+    // 2) Deep Rich Volcanic Black-Charcoal 6-Way Volumetric Shading!
     float sun6 = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
     float bounce6 = evalPyro6Way(s.pos, s.neg, normalize(vBounceLocal));
-    float rimBack = s.neg.b * 0.32;
+    float rimBack = s.neg.b;
 
-    vec3 sootDeep = vec3(0.085, 0.072, 0.085);
-    vec3 sootMid  = vec3(0.24, 0.21, 0.205);
-    vec3 sootLit  = vec3(0.46, 0.41, 0.38);
-    vec3 smokeCol = mix(sootDeep, sootMid, smoothstep(0.14, 0.54, sun6));
-    smokeCol = mix(smokeCol, sootLit, smoothstep(0.54, 1.05, sun6));
-    // Subtle sunlit silver-lining on wispy cauliflower edges
-    smokeCol += vec3(0.28, 0.22, 0.17) * rimBack * smoothstep(0.25, 0.85, sun6);
+    vec3 sootDeep = vec3(0.016, 0.015, 0.020);
+    vec3 sootMid  = vec3(0.052, 0.048, 0.056);
+    vec3 sootLit  = vec3(0.140, 0.132, 0.138);
+    vec3 smokeCol = mix(sootDeep, sootMid, smoothstep(0.14, 0.56, sun6));
+    smokeCol = mix(smokeCol, sootLit, smoothstep(0.56, 1.06, sun6));
+    // Subtle translucent silver-smoke rim only on thin dissolving outer wisps
+    smokeCol += vec3(0.065, 0.060, 0.062) * rimBack * smoothstep(0.35, 0.92, sun6) * (0.4 + 0.6 * vAge);
 
-    // 2) 6-Way Molten Ground/Crater Under-Bounce illuminating underside puffs (-Y)!
-    float underGlow = bounce6 * (0.32 + 0.68 * vHeat) * (1.0 - vAge * 0.72);
-    smokeCol += vec3(1.18, 0.42, 0.09) * smoothstep(0.16, 0.92, underGlow) * 0.62;
+    // 3) Deep Volcanic Crimson-Amber Under-Bounce ONLY on the underside belly (-Y) near blast!
+    float underGlow = bounce6 * (0.18 + 0.82 * vHeat) * pow(max(0.0, 1.0 - vAge), 1.35);
+    smokeCol += vec3(0.95, 0.24, 0.04) * smoothstep(0.24, 0.92, underGlow) * 0.46;
 
-    // 3) Internal Advected Houdini Pyro Blackbody Fire burning out of deep turbulent crevices!
-    // Modulate by cauliflower depth (1 - s.detail) & opacity core so even young puffs keep rich 3D dark-crimson smoke rims!
-    float coreDepth = smoothstep(0.14, 0.88, s.pos.a);
-    float crevice = clamp(1.18 - s.detail * 0.72 - sun6 * 0.28, 0.18, 1.15);
-    float pyroTemp = clamp(s.neg.a * (0.22 + 0.88 * vHeat) * crevice * (0.35 + 0.65 * coreDepth) * (1.0 - vAge * 0.45), 0.0, 1.0);
-    float emberMask = smoothstep(0.18, 0.72, pyroTemp) * (0.42 + 0.54 * coreDepth);
-    vec3 col = mix(smokeCol, fireRamp(clamp(pyroTemp * 1.12, 0.0, 1.0)), clamp(emberMask, 0.0, 0.92));
+    // 4) Blazing Molten Core Fire strictly inside hot inner crevices (outer smoke stays dramatic black!)
+    float coreCenter = smoothstep(0.88, 0.14, rad) * smoothstep(0.18, 0.84, s.pos.a);
+    float crevice = clamp(1.22 - s.detail * 0.72 - sun6 * 0.26, 0.14, 1.18);
+    float heatFade = smoothstep(0.38, 0.92, vHeat) * pow(max(0.0, 1.0 - vAge * 1.05), 1.15);
+    float pyroTemp = clamp(s.neg.a * heatFade * crevice * (0.34 + 0.66 * coreCenter) * 1.48, 0.0, 1.0);
+    float emberMask = smoothstep(0.14, 0.62, pyroTemp) * coreCenter;
+    vec3 col = mix(smokeCol, fireRamp(clamp(pyroTemp * 1.18, 0.0, 1.0)), clamp(emberMask, 0.0, 0.96));
 
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.68), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.52), alpha);
+    // Keep deep volcanic black dramatic even in bright daytime fog!
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.22), alpha);
     return;
   }
 
   // Fallback procedural FBM billow when Pyro flipbook is disabled/loading
-  float r = length(vUv);
-  if (r >= 1.0) discard;
-
   vec2 p = vUv * 1.65 + vec2(vSeed * 19.0, -vAge * 1.4);
   float w = fbm3(p);
   float n = fbm3(p * 1.7 + vec2(w * 1.35, -w * 1.1));
-  float erode = smoothstep(0.18 + vAge * 0.56, 0.62 + vAge * 0.24, (1.0 - r * 0.88) * 0.72 + n * 0.52);
+  float erode = smoothstep(0.18 + vAge * 0.56, 0.62 + vAge * 0.24, (1.0 - rad * 0.88) * 0.72 + n * 0.52);
   float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.68, 1.0, vAge));
   float alpha = erode * lifeFade * soft * 0.90;
   if (alpha <= 0.015) discard;
 
-  float z = sqrt(max(0.0, 1.0 - r * r));
+  float z = sqrt(max(0.0, 1.0 - rad * rad));
   vec3 N = normalize(vec3(vUv.x, vUv.y, z));
   float sunLit = dot(N, normalize(vec3(0.35, 0.78, 0.52))) * 0.5 + 0.5;
 
-  float fireCore = clamp(vHeat * (1.0 - vAge * 0.88) * (0.45 + 0.85 * n) * (1.0 - r * 0.55), 0.0, 1.0);
-  vec3 sootDark = vec3(0.11, 0.095, 0.105);
-  vec3 sootLit  = vec3(0.30, 0.26, 0.25);
+  float fireCore = clamp(vHeat * (1.0 - vAge * 1.05) * (0.45 + 0.85 * n) * (1.0 - rad * 0.62), 0.0, 1.0);
+  vec3 sootDark = vec3(0.02, 0.018, 0.024);
+  vec3 sootLit  = vec3(0.13, 0.12, 0.125);
   vec3 smokeCol = mix(sootDark, sootLit, smoothstep(0.28, 0.82, sunLit));
 
-  float emberMask = smoothstep(0.18, 0.58, fireCore);
+  float emberMask = smoothstep(0.24, 0.66, fireCore);
   vec3 col = mix(smokeCol, fireRamp(clamp(fireCore * 1.15, 0.0, 1.0)), emberMask);
 
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.55), alpha);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.24), alpha);
 }`;
 
 // ---- 3E. Fluid-Painted Anime Post-Explosion Shockwave (Kind 0: Sweeping Translucent Anime Flame-Wind Arcs, Kind 1: Curved Wispy Anime Smoke-Mist Crest)
@@ -980,33 +989,60 @@ export function createVfxFireball({
     const iy = Math.max(gy + 0.15, orb.y);
     const sc = orb.blastScale;
 
-    // 1) Pyroclastic anime explosion dome (blazing core puffs + dark-soot billowing outer crown!)
-    const puffCount = Math.round(18 * Math.min(1.8, sc));
-    for (let i = 0; i < puffCount; i++) {
-      const th = rng() * TAU;
-      const ph = rng() * Math.PI * 0.58;
-      const spd = (1.6 + rng() * 3.8) * sc;
-      const vx = Math.cos(th) * Math.sin(ph) * spd;
-      const vy = Math.cos(ph) * spd * 1.15 + 0.9 * sc;
-      const vz = Math.sin(th) * Math.sin(ph) * spd;
-      const isCore = i < puffCount * 0.42;
+    // 1) Cohesive Unified Houdini Pyro Explosion Mass:
+    //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
+    const coreCount = Math.round(7 * Math.min(1.6, sc));
+    for (let i = 0; i < coreCount; i++) {
+      const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
+      const spd = (0.45 + rng() * 0.95) * sc;
       spawnBillow(
-        ix + vx * 0.12, iy + 0.25 + vy * 0.08, iz + vz * 0.12,
-        vx, vy, vz,
-        (isCore ? 0.55 : 0.72) * sc,
-        (isCore ? 2.15 : 3.20) * sc,
-        (isCore ? 0.62 : 1.35 + rng() * 0.55) * Math.min(1.4, 0.75 + sc * 0.35),
-        isCore ? 1.0 : 0.58 + rng() * 0.32,
-        2.1,
+        ix + Math.cos(th) * 0.22 * sc,
+        iy + 0.30 + rng() * 0.45 * sc,
+        iz + Math.sin(th) * 0.22 * sc,
+        Math.cos(th) * spd,
+        (0.95 + rng() * 1.15) * sc,
+        Math.sin(th) * spd,
+        0.95 * sc,
+        2.65 * sc,
+        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + sc * 0.28),
+        0.92 + rng() * 0.08,
+        3.1,
       );
     }
-    // Rising mushroom stem smoke plume
-    for (let i = 0; i < 6; i++) {
-      const a = rng() * TAU, rad = rng() * 0.7 * sc;
+    const domeCount = Math.round(14 * Math.min(1.6, sc));
+    for (let i = 0; i < domeCount; i++) {
+      // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
+      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
+      const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
+      const spd = (0.85 + rng() * 1.65) * sc;
+      const vx = Math.cos(th) * Math.sin(ph) * spd;
+      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * sc;
+      const vz = Math.sin(th) * Math.sin(ph) * spd;
       spawnBillow(
-        ix + Math.cos(a) * rad, gy + 0.4 + i * 0.32 * sc, iz + Math.sin(a) * rad,
-        Math.cos(a) * 0.6, (2.2 + i * 0.45) * sc, Math.sin(a) * 0.6,
-        0.55 * sc, 2.4 * sc, 1.55 + rng() * 0.5, 0.45 - i * 0.04, 1.2,
+        ix + Math.cos(th) * Math.sin(ph) * 0.38 * sc,
+        gy + 0.38 + Math.cos(ph) * 0.52 * sc,
+        iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
+        vx, vy, vz,
+        (1.08 + rng() * 0.28) * sc,
+        (3.45 + rng() * 0.85) * sc,
+        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
+        0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
+        2.9,
+      );
+    }
+    // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.39996 + rng() * 0.4;
+      const rad = (0.18 + rng() * 0.42) * sc;
+      spawnBillow(
+        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * sc, iz + Math.sin(a) * rad,
+        Math.cos(a) * (0.45 + rng() * 0.45) * sc,
+        (1.45 + i * 0.28) * sc,
+        Math.sin(a) * (0.45 + rng() * 0.45) * sc,
+        0.92 * sc, (3.25 + rng() * 0.65) * sc,
+        1.85 + rng() * 0.65,
+        0.06 + rng() * 0.12,
+        1.85,
       );
     }
 
@@ -1274,16 +1310,16 @@ export function createVfxFireball({
           const jy = (rng() - 0.5) * o.curR * 0.7;
           const jz = (rng() - 0.5) * o.curR * 0.7;
           spawnBillow(
-            o.x - o.fx * o.curR * 0.8 + jx,
-            o.y - o.fy * o.curR * 0.8 + jy,
-            o.z - o.fz * o.curR * 0.8 + jz,
-            -o.fx * 1.4 + (rng() - 0.5) * 1.2,
-            0.8 + rng() * 1.2,
-            -o.fz * 1.4 + (rng() - 0.5) * 1.2,
-            o.curR * 0.68, o.curR * 2.15,
-            0.55 + rng() * 0.35,
-            0.85,
-            1.8,
+            o.x - o.fx * o.curR * 0.7 + jx,
+            o.y - o.fy * o.curR * 0.7 + jy,
+            o.z - o.fz * o.curR * 0.7 + jz,
+            -o.fx * 1.1 + (rng() - 0.5) * 0.7,
+            0.55 + rng() * 0.75,
+            -o.fz * 1.1 + (rng() - 0.5) * 0.7,
+            o.curR * 0.78, o.curR * 2.25,
+            0.58 + rng() * 0.34,
+            0.46,
+            2.4,
           );
           if (rng() < 0.75) {
             spawnEmber(
@@ -1323,13 +1359,18 @@ export function createVfxFireball({
       if (s.age >= s.life) sigils.splice(i, 1);
     }
 
-    // 4) Step rolling billows
+    // 4) Step rolling billows (tight unified expansion -> gentle late curl-wind dispersion!)
     for (let i = billows.length - 1; i >= 0; i--) {
       const b = billows[i];
       b.age += dt;
       if (b.age >= b.life) { billows.splice(i, 1); continue; }
+      const u = b.age / b.life;
       const damp = Math.exp(-b.drag * dt);
-      b.vx *= damp; b.vy = b.vy * damp + 0.55 * dt; b.vz *= damp;
+      const curlDisp = u * u * 0.55;
+      const ang = b.seed * TAU + uTime.value * 0.9;
+      b.vx = b.vx * damp + Math.cos(ang) * curlDisp * dt;
+      b.vy = b.vy * damp + (0.62 - u * 0.25) * dt;
+      b.vz = b.vz * damp + Math.sin(ang) * curlDisp * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       b.spin += b.spinV * dt;
     }
