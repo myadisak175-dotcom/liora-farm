@@ -994,16 +994,14 @@ function bakeIceVat() {
 }
 
 // ============================================================================
-// 3) 💧 Water Geyser & Spiral Splash Crown VAT (96-frame fluid column +
-//    8 swept parabolic splash petals + 4 helical coiling hydro whips!)
+// 3) 💧 FLIP-Style Sculpted Liquid Crown Splash + 5 Sweeping Wave Crescents +
+//    16 Ballistic 3D Pinching Droplet Blobs VAT (96-frame, ZERO stiff cylinder!)
 // ============================================================================
 function bakeWaterVat() {
-  const rng = makeRng(20261240);
+  const rng = makeRng(20261248);
   const indices = [];
   const uvs = [];
   const partIds = [];
-
-  // Store parametric descriptors per vertex so all 96 frames deform smoothly (C-infinity!)
   const verts = [];
 
   function addVert(desc, u, v, pid) {
@@ -1014,11 +1012,12 @@ function bakeWaterVat() {
     return idx;
   }
 
-  // ---- Part A: Central Twisting Hydro Vortex Column + Curling Splash Crown (segU=28, segV=18)
-  const colU = 28, colV = 18;
+  // ---- Part A: Open Trumpet-Flared Scalloped Liquid Crown Bowl (40 x 14) ----
+  // Classic high-speed FLIP splash crown: gracefully concave, flaring wide outward w/ 9 scalloped peaks!
+  const colU = 40, colV = 14;
   const colStart = verts.length;
   for (let j = 0; j <= colV; j++) {
-    const v = j / colV; // 0 = base pool skirt, 0.72 = neck/top, 1.0 = curling outer waterfall lip
+    const v = j / colV; // 0 = ground pool merge, 1 = scalloped liquid crown rim
     for (let i = 0; i <= colU; i++) {
       const u = i / colU;
       addVert({ kind: 0, u, v, ang: u * TAU }, u, v, 0.0);
@@ -1035,57 +1034,72 @@ function bakeWaterVat() {
     }
   }
 
-  // ---- Part B: 8 Swept Parabolic Splash Crown Petals erupting radially around the geyser
-  const petalCount = 8;
-  const pLenSeg = 8, pWidSeg = 3;
-  for (let p = 0; p < petalCount; p++) {
-    const baseAng = (p / petalCount) * TAU + (rng() - 0.5) * 0.24;
-    const reach = 1.65 + rng() * 0.65;
-    const peakH = 1.55 + rng() * 0.75;
-    const width = 0.26 + rng() * 0.10;
-    const phase = rng() * 0.10;
-    const pStart = verts.length;
-    for (let j = 0; j <= pLenSeg; j++) {
-      const v = j / pLenSeg; // 0 = base, 1 = curling liquid tip
-      for (let i = 0; i <= pWidSeg; i++) {
-        const u = i / pWidSeg; // 0..1 across width
-        addVert({ kind: 1, u, v, baseAng, reach, peakH, width, phase, pid: p }, u, v, 0.35 + (p / petalCount) * 0.25);
+  // ---- Part B: 5 Broad Sweeping Genshin/Hokusai Crescent Water-Wave Sheets ----
+  // Broad curved concave liquid sheets spiraling UP & OUT around the crown (ideal for Hard-Cut Voronoi erosion!)
+  const sheetCount = 5;
+  const sLenSeg = 12, sWidSeg = 4;
+  for (let s = 0; s < sheetCount; s++) {
+    const baseAng = (s / sheetCount) * TAU + (rng() - 0.5) * 0.25;
+    const sweepArc = 1.45 + rng() * 0.45; // sweeping spiral angle around crown
+    const rStart = 0.65 + rng() * 0.35;
+    const rEnd = 2.45 + rng() * 0.75;
+    const hPeak = 1.65 + rng() * 0.85;
+    const maxW = 0.58 + rng() * 0.20;
+    const phase = rng() * 0.08;
+    const sStart = verts.length;
+    for (let j = 0; j <= sLenSeg; j++) {
+      const v = j / sLenSeg; // 0 = base wave tail -> 1 = curling crest tip
+      for (let i = 0; i <= sWidSeg; i++) {
+        const u = i / sWidSeg; // 0..1 across curved blade width
+        addVert({ kind: 1, u, v, baseAng, sweepArc, rStart, rEnd, hPeak, maxW, phase, sid: s }, u, v, 0.25 + (s / sheetCount) * 0.30);
       }
     }
-    const pRow = pWidSeg + 1;
-    for (let j = 0; j < pLenSeg; j++) {
-      for (let i = 0; i < pWidSeg; i++) {
-        const a = pStart + j * pRow + i;
+    const sRow = sWidSeg + 1;
+    for (let j = 0; j < sLenSeg; j++) {
+      for (let i = 0; i < sWidSeg; i++) {
+        const a = sStart + j * sRow + i;
         const b = a + 1;
-        const c = a + pRow;
+        const c = a + sRow;
         const d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
     }
   }
 
-  // ---- Part C: 4 Helical Coiling Hydro Ribbons spiraling around the geyser
-  const whipCount = 4;
-  const wLenSeg = 16, wWidSeg = 2;
-  for (let w = 0; w < whipCount; w++) {
-    const startAng = (w / whipCount) * TAU + 0.35;
-    const turns = 1.35 + (w % 2) * 0.30;
-    const maxH = 2.65 + (w % 2) * 0.55;
-    const baseR = 0.72 + (w % 2) * 0.22;
-    const wStart = verts.length;
-    for (let j = 0; j <= wLenSeg; j++) {
-      const v = j / wLenSeg;
-      for (let i = 0; i <= wWidSeg; i++) {
-        const u = i / wWidSeg;
-        addVert({ kind: 2, u, v, startAng, turns, maxH, baseR, wid: w }, u, v, 0.70 + (w / whipCount) * 0.28);
+  // ---- Part C: 16 Sculpted 3D Pinching Liquid Droplet Blobs (Ballistic Arcs!) ----
+  // Smooth 8x6 liquid pearl spheres detaching from crown peaks & arcing with velocity stretch!
+  const dropCount = 16;
+  const dSegU = 8, dSegV = 6;
+  for (let dIdx = 0; dIdx < dropCount; dIdx++) {
+    const ang = (dIdx / dropCount) * TAU + (rng() - 0.5) * 0.28;
+    const delay = 0.04 + rng() * 0.14;
+    const r0 = 0.85 + rng() * 0.45;
+    const y0 = 0.85 + rng() * 0.65;
+    const vRad = 1.75 + rng() * 1.65;
+    const vUp = 2.65 + rng() * 2.15;
+    const radius = 0.058 + rng() * 0.052;
+    const dStart = verts.length;
+    for (let j = 0; j <= dSegV; j++) {
+      const phi = (j / dSegV) * Math.PI;
+      for (let i = 0; i <= dSegU; i++) {
+        const th = (i / dSegU) * TAU;
+        const lx = Math.sin(phi) * Math.cos(th);
+        const ly = Math.cos(phi);
+        const lz = Math.sin(phi) * Math.sin(th);
+        addVert(
+          { kind: 2, lx, ly, lz, ang, delay, r0, y0, vRad, vUp, radius, did: dIdx },
+          i / dSegU,
+          j / dSegV,
+          0.62 + (dIdx / dropCount) * 0.35,
+        );
       }
     }
-    const wRow = wWidSeg + 1;
-    for (let j = 0; j < wLenSeg; j++) {
-      for (let i = 0; i < wWidSeg; i++) {
-        const a = wStart + j * wRow + i;
+    const dRow = dSegU + 1;
+    for (let j = 0; j < dSegV; j++) {
+      for (let i = 0; i < dSegU; i++) {
+        const a = dStart + j * dRow + i;
         const b = a + 1;
-        const c = a + wRow;
+        const c = a + dRow;
         const d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
@@ -1101,12 +1115,11 @@ function bakeWaterVat() {
 
   for (let f = 0; f < FRAMES; f++) {
     const t = f / (FRAMES - 1); // 0 .. 1
-    // C-infinity smooth geyser eruption -> full swirling crest -> graceful cascade down
-    const surge = Math.pow(smoothstep(0.0, 0.24, t), 0.72);
-    const crestHold = 1.0 - 0.34 * smoothstep(0.56, 1.0, t);
-    const heightEnv = surge * crestHold;
-    const spin = t * 5.8 + 0.65 * Math.sin(t * Math.PI);
-    const dissolve = 1.0 - smoothstep(0.62, 0.99, t);
+    // Fast juicy initial burst -> graceful liquid flare -> outward collapse & tear apart!
+    const surge = Math.pow(smoothstep(0.0, 0.22, t), 0.65);
+    const flare = smoothstep(0.0, 0.85, t);
+    const gravFall = Math.pow(smoothstep(0.32, 1.0, t), 1.55);
+    const spin = t * 2.25;
 
     const posArr = new Float32Array(vertCount * 3);
     const a0Arr = new Float32Array(vertCount);
@@ -1119,91 +1132,105 @@ function bakeWaterVat() {
       let foam = 0, solid = 1, tipW = 0;
 
       if (d.kind === 0) {
-        // ---- Central Twisting Hydro Vortex Column + Curling Umbrella Lip ----
+        // ---- Open Trumpet-Flared Scalloped FLIP Crown Bowl ----
         const v = d.v;
-        // Radius profile: wide swirling base skirt -> pinched waist -> flaring umbrella lip -> drooping cascade
-        let r;
-        let hNorm;
-        if (v < 0.72) {
-          const s = v / 0.72;
-          // Flared base -> graceful concave hydro waist -> flaring crown
-          const waist = 1.28 * Math.pow(1 - s, 2.2) + 0.44 + 0.58 * Math.pow(s, 2.4);
-          r = waist * (0.48 + 0.58 * surge + 0.22 * smoothstep(0.45, 1.0, t));
-          hNorm = s;
-        } else {
-          // Curling waterfall lip: expands outward and curves gracefully back downward!
-          const lip = (v - 0.72) / 0.28; // 0 .. 1
-          const expand = 1.02 + Math.sin(lip * Math.PI * 0.65) * (0.85 + 0.45 * smoothstep(0.35, 1.0, t));
-          r = expand * (0.45 + 0.62 * surge);
-          hNorm = 1.0 + Math.sin(lip * Math.PI * 0.5) * 0.14 - Math.pow(lip, 1.75) * (0.34 + 0.26 * smoothstep(0.42, 1.0, t));
-        }
+        const ang = d.ang - spin * (0.28 + 0.35 * v);
 
-        // Helical hydro flutes + rising liquid turbulence waves!
-        const ang = d.ang + v * 2.4 - spin * (0.65 + 0.55 * (1 - v));
-        const flute = Math.sin(ang * 4.0 + v * 5.0) * 0.11 + Math.cos(ang * 7.0 - t * 14.0 + v * 9.0) * 0.055;
-        const surfWave = (fbm3(Math.cos(ang) * 1.4 + 2.0, v * 3.8 - t * 6.5, Math.sin(ang) * 1.4 + 2.0) - 0.5) * 0.26;
-        const rad = Math.max(0.08, r * (1.0 + flute) + surfWave * (0.35 + 0.65 * v));
+        // 9 organic asymmetric crown spikes along the upper lip!
+        const crownLobe =
+          Math.sin(d.ang * 9.0 + 0.4) * 0.42 +
+          Math.sin(d.ang * 5.0 - 1.3) * 0.34 +
+          Math.cos(d.ang * 13.0 + 2.1) * 0.16;
+        const spikeLift = smoothstep(0.35, 1.0, v) * (0.26 + 0.36 * crownLobe);
 
-        const maxH = 3.25 * heightEnv;
-        y = Math.max(0.0, hNorm * maxH + surfWave * 0.24 * surge);
-        x = Math.cos(ang) * rad;
-        z = Math.sin(ang) * rad;
+        // Concave open trumpet flare: wide foot -> graceful sweeping curve outward -> curled thin lip!
+        const baseR = 0.68 + flare * 0.85;
+        const lipFlare = Math.pow(v, 1.45) * (1.25 + flare * 1.15) * (1.0 + 0.14 * crownLobe);
+        const ripple = (fbm3(Math.cos(ang) * 1.8 + 3.0, v * 3.0 - t * 4.5, Math.sin(ang) * 1.8 + 3.0) - 0.5) * 0.24;
+        const r = (baseR + lipFlare) * (0.42 + 0.58 * surge) + ripple * v;
 
-        // Foam concentrates on curling umbrella crest (v>0.65), fluted wave ridges, and base splash!
-        const ridge = smoothstep(0.02, 0.14, flute + surfWave * 0.45);
-        const lipFoam = smoothstep(0.60, 0.96, v);
-        const baseFoam = (1.0 - smoothstep(0.0, 0.18, v)) * 0.72;
-        foam = clamp(lipFoam * 0.92 + ridge * 0.48 + baseFoam + (1 - dissolve) * 0.35, 0, 1);
-        solid = clamp(dissolve * (1.0 - 0.25 * Math.max(0, v - 0.75)), 0, 1);
+        // Height rises smoothly with crown peaks, curls slightly over at tip, and settles under gravity
+        const maxH = (1.72 + spikeLift * 1.25) * surge * (1.0 - gravFall * 0.48);
+        const curlBack = v > 0.84 ? Math.pow((v - 0.84) / 0.16, 1.8) * 0.28 * flare : 0.0;
+        y = Math.max(0.01, Math.sin(v * Math.PI * 0.54) * maxH - curlBack + ripple * 0.14 * v);
+        x = Math.cos(ang) * r;
+        z = Math.sin(ang) * r;
+
+        // Foam only on razor-thin outer crown rim (v > 0.78) so the body stays crystal-clear refracting glass!
+        foam = clamp(smoothstep(0.76, 1.0, v) * (0.65 + 0.35 * Math.max(0, crownLobe)) + (1.0 - smoothstep(0.0, 0.14, v)) * 0.30, 0, 1);
+        // Directional Hard-Cut Erosion eats organically from the scalloped tips downward!
+        const erodeStart = 0.44 + (1.0 - v) * 0.20;
+        solid = clamp((1.0 - smoothstep(erodeStart, 0.98, t)) * smoothstep(0.0, 0.04, t), 0, 1);
         tipW = clamp(v, 0, 1);
       } else if (d.kind === 1) {
-        // ---- 8 Swept Parabolic Splash Crown Petals ----
+        // ---- 5 Broad Sweeping Genshin/Hokusai Crescent Water-Wave Sheets ----
         const lt = clamp((t - d.phase) / Math.max(0.1, 1.0 - d.phase), 0, 1);
-        const pSurge = Math.pow(smoothstep(0.0, 0.32, lt), 0.75);
+        const sGrow = Math.pow(smoothstep(0.0, 0.26, lt), 0.68);
         const v = d.v;
-        const arcU = v * (0.35 + 0.65 * pSurge);
-        const side = (d.u - 0.5) * 2.0; // -1 .. +1
-        // Tapered droplet/petal profile: broad wave belly, razor-curled liquid tip!
-        const taper = Math.sin(v * Math.PI * 0.88 + 0.12) * (1.0 - 0.65 * Math.pow(v, 2.2));
-        const halfW = d.width * taper * (0.55 + 0.55 * pSurge);
+        const side = (d.u - 0.5) * 2.0; // -1 .. +1 across curved wave width
 
-        const swirlAng = d.baseAng + v * 0.42 - lt * 1.15;
-        const r = 0.48 + arcU * d.reach * (0.85 + 0.45 * lt);
-        // Parabolic water fountain trajectory + late gravity drop!
-        const gravityDrop = Math.pow(smoothstep(0.38, 1.0, lt), 1.65) * 1.15 * v;
-        const h = Math.sin(arcU * Math.PI * 0.88) * d.peakH * pSurge - gravityDrop;
-        // Concave cup cross-section so each splash petal catches specular highlights like curved glass!
-        const cup = (1.0 - side * side) * 0.14 * taper;
+        // Crescent blade width: sleek tail -> broad curving wave belly -> pointed splash crest tip!
+        const widthEnv = Math.sin(Math.pow(v, 0.78) * Math.PI) * (0.85 + 0.25 * (1.0 - v));
+        const halfW = d.maxW * widthEnv * (0.45 + 0.65 * sGrow);
 
-        const cx = Math.cos(swirlAng), cz = Math.sin(swirlAng);
-        const tx = -cz, tz = cx;
-        x = cx * (r + cup) + tx * (side * halfW);
-        z = cz * (r + cup) + tz * (side * halfW);
-        y = Math.max(0.01, h + (1.0 - Math.abs(side)) * 0.08 * taper);
+        const sweep = d.baseAng + v * d.sweepArc * (0.55 + 0.45 * sGrow) - lt * 1.10;
+        const rCenter = lerp(d.rStart, d.rEnd, Math.pow(v, 0.85)) * (0.50 + 0.55 * sGrow + 0.28 * lt);
+        // Graceful upward arching wave crest that gently drops late in life
+        const hCenter = Math.sin(Math.pow(v, 0.75) * Math.PI * 0.86) * d.hPeak * sGrow * (1.0 - Math.pow(smoothstep(0.45, 1.0, lt), 1.4) * 0.42) + 0.18;
 
-        foam = clamp(0.28 + v * 0.68 + Math.abs(side) * 0.25, 0, 1);
-        solid = clamp(1.0 - smoothstep(0.54, 0.96, lt + v * 0.18), 0, 1);
-        tipW = clamp(v, 0, 1);
+        // Concave shell cross-section tilted outward like a real breaking ocean wave!
+        const cup = (1.0 - side * side) * 0.22 * widthEnv;
+        const cx = Math.cos(sweep), cz = Math.sin(sweep);
+        const tiltRad = side * halfW * 0.58 + cup;
+        const tiltY = side * halfW * 0.82;
+
+        x = cx * (rCenter + tiltRad);
+        z = cz * (rCenter + tiltRad);
+        y = Math.max(0.03, hCenter + tiltY);
+
+        // Crisp white foam ONLY on the leading top lip (side > 0.55) & curling tip (v > 0.75)!
+        foam = clamp(smoothstep(0.45, 1.0, side) * 0.78 + smoothstep(0.72, 1.0, v) * 0.55, 0, 1);
+        solid = clamp((1.0 - smoothstep(0.40, 0.96, lt + (1.0 - v) * 0.16)) * smoothstep(0.0, 0.05, lt), 0, 1);
+        tipW = clamp(v * 0.75 + Math.abs(side) * 0.25, 0, 1);
       } else {
-        // ---- 4 Helical Coiling Hydro Ribbons ----
-        const v = d.v;
-        const side = (d.u - 0.5) * 2.0;
-        const taper = Math.sin(v * Math.PI) * (0.75 + 0.25 * (1 - v));
-        const halfW = 0.15 * taper * (0.5 + 0.55 * surge);
+        // ---- 16 Sculpted 3D Ballistic Liquid Droplet Blobs ----
+        const lt = clamp((t - d.delay) / Math.max(0.1, 1.0 - d.delay), 0, 1);
+        const dtPhys = lt * 1.15; // seconds of ballistic flight
+        const g = 7.4;
+        const rPos = d.r0 + d.vRad * dtPhys * (1.0 - 0.18 * lt);
+        const yPos = Math.max(0.04, d.y0 + d.vUp * dtPhys - 0.5 * g * dtPhys * dtPhys);
+        const cx = Math.cos(d.ang), cz = Math.sin(d.ang);
 
-        const uncoil = 1.0 + smoothstep(0.35, 1.0, t) * 0.72 * v;
-        const ang = d.startAng + v * d.turns * TAU - spin * 1.15;
-        const rad = (d.baseR * (1.0 - 0.28 * v) + 0.22 * Math.sin(v * Math.PI)) * uncoil * (0.45 + 0.60 * surge);
-        const h = (0.14 + v * d.maxH) * heightEnv;
+        // Instantaneous velocity tangent to stretch the 3D droplet smoothly into a teardrop!
+        const vr = d.vRad * (1.0 - 0.36 * lt);
+        const vy = d.vUp - g * dtPhys;
+        const vx = cx * vr, vz = cz * vr;
+        const vl = Math.hypot(vx, vy, vz) || 1;
+        const fx = vx / vl, fy = vy / vl, fz = vz / vl;
+        // Orthonormal basis around flight vector
+        let rx = -fz, ry = 0, rz = fx;
+        const rl = Math.hypot(rx, ry, rz) || 1;
+        rx /= rl; rz /= rl;
+        const ux = fy * rz - fz * ry;
+        const uy = fz * rx - fx * rz;
+        const uz = fx * ry - fy * rx;
 
-        const cx = Math.cos(ang), cz = Math.sin(ang);
-        x = cx * rad;
-        z = cz * rad;
-        y = Math.max(0.02, h + side * halfW);
+        const lifeEnv = smoothstep(0.0, 0.08, lt) * (1.0 - smoothstep(0.68, 0.98, lt));
+        const rad = d.radius * lifeEnv;
+        const stretch = 1.0 + Math.min(1.6, vl * 0.22);
+        const invS = 1.0 / Math.sqrt(stretch);
 
-        foam = clamp(0.45 + 0.45 * Math.abs(side) + 0.35 * v, 0, 1);
-        solid = clamp(1.0 - smoothstep(0.56, 0.96, t + v * 0.14), 0, 1);
-        tipW = clamp(v, 0, 1);
+        const sx = d.lx * rad * invS;
+        const sy = d.ly * rad * stretch;
+        const sz = d.lz * rad * invS;
+
+        x = cx * rPos + rx * sx + fx * sy + ux * sz;
+        y = Math.max(0.02, yPos + ry * sx + fy * sy + uy * sz);
+        z = cz * rPos + rz * sx + fz * sy + uz * sz;
+
+        foam = 0.08; // crystal-clear jewel liquid droplet!
+        solid = lifeEnv > 0.02 ? 1.0 : 0.0;
+        tipW = 0.92;
       }
 
       posArr[vi * 3] = x;
@@ -1214,7 +1241,7 @@ function bakeWaterVat() {
       naArr[vi] = tipW;
     }
 
-    // Recompute smooth area-weighted vertex normals for glossy liquid reflections!
+    // Recompute smooth area-weighted vertex normals for true Screen-Space Liquid Refraction!
     const normArr = new Float32Array(vertCount * 3);
     for (let k = 0; k < indices.length; k += 3) {
       const ia = indices[k], ib = indices[k + 1], ic = indices[k + 2];

@@ -234,13 +234,13 @@
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
     "./vfx-fireball.js": "./vfx-fireball.js?v=9",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
-    "./vfx-water-ball.js": "./vfx-water-ball.js?v=1",
+    "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=4",
+    "./vfx-vat.js": "./vfx-vat.js?v=5",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
-    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=2",
+    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
-    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=3",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
@@ -722,13 +722,15 @@ const waterBall = createVfxWaterBall({
 });
 vfxRoot.add(waterBall.object);
 
-// ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth Pre-Pass (Unreal Soft Particles) + Selective HDR Bloom + Air Distortion + Sakuga Impact Frame
+// ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth & SceneColor Pre-Pass (Soft Particles + Liquid Refraction) + Selective HDR Bloom + Air Distortion + Sakuga Impact Frame
 const depthRT = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr * 0.5)),
   Math.max(2, Math.floor(innerHeight * dpr * 0.5)),
-  { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false },
+  { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false },
 );
 depthRT.depthTexture = new THREE.DepthTexture(depthRT.width, depthRT.height, THREE.UnsignedIntType);
+depthRT.depthTexture.minFilter = THREE.NearestFilter;
+depthRT.depthTexture.magFilter = THREE.NearestFilter;
 const depthOnlyMat = new THREE.MeshBasicMaterial({ colorWrite: false });
 
 const rt = new THREE.WebGLRenderTarget(
@@ -1379,29 +1381,46 @@ function renderOnce() {
   renderer.info.reset();
   juice.applyCamera(camera);
 
-  // 1) Ultra-light 0.5x opaque Depth Pre-Pass for Unreal Soft Particles (ONLY when VFX active!)
+  // 1) Ultra-light 0.5x opaque Pre-Pass: Depth for Soft Particles + live SceneColor for Water Liquid Refraction!
+  const needWaterRefract = waterBall.isActive() || vatFx.isWaterActive();
   const needDepth = state.softParticles && (fireball.isActive() || iceBolt.isActive() || waterBall.isActive() || ribbons.isActive());
-  if (needDepth) {
+  if (needDepth || needWaterRefract) {
     const prevTarget = renderer.getRenderTarget();
     const prevOverride = scene.overrideMaterial;
     vfxRoot.visible = false;
-    scene.overrideMaterial = depthOnlyMat;
+    scene.overrideMaterial = needWaterRefract ? null : depthOnlyMat;
     renderer.setRenderTarget(depthRT);
-    renderer.clear(false, true, false);
+    renderer.clear(needWaterRefract, true, false);
     renderer.render(scene, camera);
     scene.overrideMaterial = prevOverride;
     renderer.setRenderTarget(prevTarget);
     vfxRoot.visible = true;
     const rw = renderer.domElement.width, rh = renderer.domElement.height;
-    fireball.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
-    iceBolt.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
-    waterBall.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
-    ribbons.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
+    if (needDepth) {
+      fireball.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
+      iceBolt.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
+      waterBall.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
+      ribbons.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
+    } else {
+      fireball.setDepth(null);
+      iceBolt.setDepth(null);
+      waterBall.setDepth(null);
+      ribbons.setDepth(null);
+    }
+    if (needWaterRefract) {
+      waterBall.setSceneCopy(depthRT.texture, rw, rh);
+      vatFx.setSceneCopy(depthRT.texture, rw, rh);
+    } else {
+      waterBall.setSceneCopy(null);
+      vatFx.setSceneCopy(null);
+    }
   } else {
     fireball.setDepth(null);
     iceBolt.setDepth(null);
     waterBall.setDepth(null);
     ribbons.setDepth(null);
+    waterBall.setSceneCopy(null);
+    vatFx.setSceneCopy(null);
   }
 
   // 2) Mobile-safe RGBA8 Air Distortion Pass
