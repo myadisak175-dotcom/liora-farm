@@ -55,7 +55,9 @@ export const SMOKE_AFTERMATH_PALETTES = {
     crackEdge:  [0.960, 0.280, 0.045],
     crackMid:   [1.260, 0.660, 0.140],
     crackCore:  [1.480, 0.960, 0.400],
-    moteCol:    [1.480, 0.800, 0.240],
+    moteCol:    [1.480, 0.720, 0.180],
+    sparkCore:  [1.860, 1.340, 0.620],
+    sootCol:    [0.040, 0.034, 0.036],
   },
   aqua: {
     id: 'aqua',
@@ -70,7 +72,9 @@ export const SMOKE_AFTERMATH_PALETTES = {
     crackEdge:  [0.180, 0.680, 0.980],
     crackMid:   [0.540, 1.120, 1.440],
     crackCore:  [0.920, 1.400, 1.560],
-    moteCol:    [0.760, 1.340, 1.560],
+    moteCol:    [0.640, 1.280, 1.580],
+    sparkCore:  [1.280, 1.720, 1.980],
+    sootCol:    [0.420, 0.680, 0.920],
   },
   emerald: {
     id: 'emerald',
@@ -85,7 +89,9 @@ export const SMOKE_AFTERMATH_PALETTES = {
     crackEdge:  [0.140, 0.780, 0.400],
     crackMid:   [0.480, 1.240, 0.650],
     crackCore:  [0.980, 1.480, 0.880],
-    moteCol:    [0.880, 1.460, 0.720],
+    moteCol:    [0.680, 1.420, 0.620],
+    sparkCore:  [1.340, 1.860, 1.040],
+    sootCol:    [0.028, 0.062, 0.044],
   },
   ink: {
     id: 'ink',
@@ -100,7 +106,9 @@ export const SMOKE_AFTERMATH_PALETTES = {
     crackEdge:  [0.740, 0.720, 0.680],
     crackMid:   [1.080, 1.060, 1.000],
     crackCore:  [1.340, 1.320, 1.260],
-    moteCol:    [1.360, 1.340, 1.240],
+    moteCol:    [1.220, 1.200, 1.140],
+    sparkCore:  [1.580, 1.560, 1.500],
+    sootCol:    [0.024, 0.024, 0.032],
   },
 };
 
@@ -852,39 +860,187 @@ void main() {
   gl_FragColor = vec4(clamp(col, 0.0, 0.96), clamp(a, 0.0, 0.55));
 }`;
 
-const MOTE_VS = /* glsl */`
-attribute vec4 iPos;  // xyz: pos, w: size
-attribute vec4 iMeta; // x: alpha, y: seed, z: 0, w: 0
+// ============================================================================
+// 6A. Tumbling 3D Charred Soot / Ash Flakes, Half-Burnt Cinders & Soot Wisps
+//     (NormalBlending: 1 draw call; true 3D pitch/yaw/roll flutter in wind!)
+// ============================================================================
+const SOOT_VS = /* glsl */`
+attribute vec4 iPos;  // xyz: world pos, w: size (m)
+attribute vec4 iRot;  // x: pitch, y: yaw, z: roll, w: aspect
+attribute vec4 iMeta; // x: alpha, y: emberHeat (0..1), z: seed, w: kind (0 flake, 1 chip, 2 micro-soot wisp)
 varying vec2 vUv;
-varying float vAlpha, vSeed;
+varying vec3 vN;
+varying float vAlpha, vHeat, vSeed, vKind, vDist;
 
 void main() {
-  if (iMeta.x <= 0.004 || iPos.w <= 0.004) {
+  if (iMeta.x <= 0.004 || iPos.w <= 0.003) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec2 q = position.xy; // -0.5 .. +0.5
+  vec4 mv;
+  if (iMeta.w > 1.5) {
+    // Kind 2: delicate dark charcoal soot wisp swirling around flame mouths (soft billboard)
+    float cs = cos(iRot.z), sn = sin(iRot.z);
+    vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * vec2(iPos.w * iRot.w, iPos.w);
+    mv = viewMatrix * vec4(iPos.xyz, 1.0);
+    mv.xy += rq;
+    vN = vec3(0.0, 1.0, 0.0);
+  } else {
+    // Kind 0 & 1: true 3D tumbling papery ash/soot flake flipping freely in curl updrafts!
+    vec3 lp = vec3(q.x * iPos.w * iRot.w, q.y * iPos.w, 0.0);
+    float cz = cos(iRot.z), sz = sin(iRot.z);
+    vec3 p1 = vec3(lp.x * cz - lp.y * sz, lp.x * sz + lp.y * cz, 0.0);
+    float cx = cos(iRot.x), sx = sin(iRot.x);
+    vec3 p2 = vec3(p1.x, p1.y * cx, p1.y * sx);
+    float cy = cos(iRot.y), sy = sin(iRot.y);
+    vec3 wp = iPos.xyz + vec3(p2.x * cy + p2.z * sy, p2.y, -p2.x * sy + p2.z * cy);
+
+    // Flake normal after 3D rotation for subtle Ghibli sun glint as it tumbles
+    vec3 n1 = vec3(0.0, -sx, cx);
+    vN = normalize(vec3(n1.x * cy + n1.z * sy, n1.y, -n1.x * sy + n1.z * cy));
+    mv = viewMatrix * vec4(wp, 1.0);
+  }
+
+  vUv = q * 2.0; // -1 .. +1
+  vAlpha = iMeta.x;
+  vHeat = iMeta.y;
+  vSeed = iMeta.z;
+  vKind = iMeta.w;
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const SOOT_FS = /* glsl */`
+${NOISE}
+uniform float uT, uFogD;
+uniform vec3 uFog, uSootCol, uMid, uCrackEdge, uCrackMid, uCrackCore, uLightDir;
+varying vec2 vUv;
+varying vec3 vN;
+varying float vAlpha, vHeat, vSeed, vKind, vDist;
+
+void main() {
+  float r = length(vUv);
+  if (r >= 1.0) discard;
+
+  if (vKind > 1.5) {
+    // Delicate feathery dark soot wisp weaving softly through lower flames & smoke (never a round blot!)
+    float n = noise2(vUv * 2.2 + vec2(vSeed * 13.7, -uT * 1.4)) * 0.58
+            + noise2(vUv * 4.8 - vec2(uT * 1.1, vSeed * 7.3)) * 0.42;
+    float edge = (1.0 - smoothstep(0.18, 0.94, r)) * smoothstep(0.38, 0.82, n + 0.08);
+    float a = edge * vAlpha * 0.34;
+    if (a <= 0.005) discard;
+    vec3 col = mix(uSootCol, uCrackEdge * 0.55, clamp(vHeat * 0.45 * (1.0 - r), 0.0, 0.50));
+    float fg = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
+    gl_FragColor = vec4(mix(col, uFog, fg), a);
+    return;
+  }
+
+  // Organic torn papery ash / charred soot / frost-crystal flake silhouette (NEVER a circle or square!)
+  float ang = r > 1e-4 ? atan(vUv.y, vUv.x) : 0.0;
+  float ph = vSeed * 19.7;
+  float shape = 0.68
+    + 0.17 * cos(ang * 3.0 + ph)
+    + 0.11 * sin(ang * 5.0 - ph * 1.4)
+    + (vKind > 0.5 ? 0.08 * cos(ang * 7.0 + ph * 2.1) : 0.05 * sin(ang * 4.0 + ph * 0.8));
+  float dEdge = r / max(0.32, shape);
+  float mask = 1.0 - smoothstep(0.76, 1.0, dEdge);
+  if (mask <= 0.01) discard;
+
+  // Painterly matte soot flake shading + glancing sun highlight when tumbling face-on
+  float ndl = abs(dot(normalize(vN), normalize(uLightDir)));
+  float sheen = smoothstep(0.50, 0.92, ndl) * 0.28;
+  vec3 baseCol = mix(uSootCol, mix(uSootCol * 1.55, uMid * 0.52, 0.38), sheen);
+
+  // Half-burnt glowing ember edge on freshly lifted hot cinders (cools into dark soot as it climbs!)
+  float emberSide = smoothstep(0.05, 0.85, vUv.x * cos(ph) + vUv.y * sin(ph) + 0.22);
+  float rimBand = smoothstep(0.42, 0.92, dEdge) * emberSide * vHeat;
+  float flick = 0.82 + 0.18 * sin(uT * 14.0 + vSeed * 37.0);
+  vec3 hotRim = mix(uCrackEdge, uCrackMid * 1.22, smoothstep(0.35, 0.85, vHeat));
+  vec3 col = mix(baseCol, hotRim * flick, clamp(rimBand * 1.15, 0.0, 0.95));
+
+  float fg = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
+  col = mix(col, uFog, fg * (1.0 - clamp(rimBand * 0.6, 0.0, 0.6)));
+  gl_FragColor = vec4(col, clamp(mask * vAlpha, 0.0, 0.94));
+}`;
+
+// ============================================================================
+// 6B. Multi-Tier Micro-Sparks & Fine Twinkling Ember Dust (AdditiveBlending)
+//     kind 0: velocity-stretched crisp streaking micro-sparks (Niagara style)
+//     kind 1: ultra-fine drifting ember pinpoints & shimmering dust motes
+// ============================================================================
+const MOTE_VS = /* glsl */`
+attribute vec4 iPos;  // xyz: world pos, w: width/size (m)
+attribute vec4 iVel;  // xyz: velocity,  w: stretchGain
+attribute vec4 iMeta; // x: alpha, y: seed, z: kind (0 spark streak, 1 fine ember dust), w: heat
+varying vec2 vUv;
+varying float vAlpha, vSeed, vKind, vHeat, vDist;
+
+void main() {
+  if (iMeta.x <= 0.004 || iPos.w <= 0.002) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
   vec4 mv = viewMatrix * vec4(iPos.xyz, 1.0);
-  mv.xy += position.xy * iPos.w;
-  vUv = position.xy * 2.0;
+  vDist = length(mv.xyz);
+  vec2 q = position.xy; // -0.5 .. +0.5
+
+  if (iMeta.z < 0.5) {
+    // Kind 0: Velocity-aligned razor micro-spark streak!
+    vec3 vv = (viewMatrix * vec4(iVel.xyz, 0.0)).xyz;
+    float sp = length(vv.xy);
+    vec2 upDir = sp > 0.04 ? vv.xy / sp : vec2(0.0, 1.0);
+    vec2 sideDir = vec2(upDir.y, -upDir.x);
+    float stretch = clamp(2.0 + sp * 0.52 * iVel.w, 1.8, 7.6);
+    mv.xy += sideDir * (q.x * iPos.w) + upDir * (q.y * iPos.w * stretch);
+  } else {
+    // Kind 1: Ultra-fine floating ember pinpoint / shimmering magic dust
+    mv.xy += q * iPos.w;
+  }
+
+  vUv = q * 2.0; // -1 .. +1
   vAlpha = iMeta.x;
   vSeed = iMeta.y;
+  vKind = iMeta.z;
+  vHeat = iMeta.w;
   gl_Position = projectionMatrix * mv;
 }`;
 
 const MOTE_FS = /* glsl */`
-uniform float uT;
-uniform vec3 uMoteCol;
+uniform float uT, uFogD;
+uniform vec3 uMoteCol, uSparkCore, uCrackEdge;
 varying vec2 vUv;
-varying float vAlpha, vSeed;
+varying float vAlpha, vSeed, vKind, vHeat, vDist;
 
 void main() {
+  float atten = exp(-vDist * uFogD * 0.45);
+
+  if (vKind < 0.5) {
+    // Razor-sharp streaking spark: incandescent head at vUv.y > 0, fiery tapering tail behind
+    float xDist = abs(vUv.x) / max(0.18, 1.0 - max(0.0, -vUv.y) * 0.72);
+    if (xDist >= 1.0 || abs(vUv.y) >= 1.0) discard;
+    float head = exp(-((vUv.y - 0.34) * (vUv.y - 0.34) * 5.0 + xDist * xDist * 7.0));
+    float body = (1.0 - smoothstep(0.10, 1.0, xDist)) * smoothstep(-1.0, 0.35, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+    float flick = 0.78 + 0.22 * sin(uT * 24.0 + vSeed * 53.0);
+    float val = (head * 1.65 + body * 0.96) * vAlpha * flick * atten;
+    if (val <= 0.005) discard;
+    vec3 col = mix(uCrackEdge, uMoteCol, smoothstep(0.05, 0.52, body));
+    col = mix(col, uSparkCore, clamp(head * 1.22, 0.0, 1.0));
+    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+    return;
+  }
+
+  // Ultra-fine twinkling ember / shimmering magic dust pinpoint
   float d2 = dot(vUv, vUv);
   if (d2 >= 1.0) discard;
-  float glow = exp(-d2 * 3.8);
-  float flick = 0.72 + 0.28 * sin(uT * 9.5 + vSeed * 43.0);
-  float val = glow * vAlpha * flick;
+  float core = exp(-d2 * 10.5);
+  float halo = exp(-d2 * 3.2) * 0.46;
+  float tw = 0.5 + 0.5 * sin(uT * (9.0 + vSeed * 8.0) + vSeed * 47.0);
+  float flick = 0.48 + 0.52 * (tw * tw);
+  float val = (core * 1.55 + halo) * vAlpha * flick * atten;
   if (val <= 0.005) discard;
-  gl_FragColor = vec4(uMoteCol * val, clamp(val, 0.0, 1.0));
+  vec3 col = mix(uMoteCol, uSparkCore, clamp(core * 0.98 * vHeat, 0.0, 1.0));
+  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
 }`;
 
 export function createVfxSmokeAftermath({
@@ -895,7 +1051,8 @@ export function createVfxSmokeAftermath({
   maxBillows = 180,
   maxFissures = 72,
   maxRibbons = 28,
-  maxMotes = 140,
+  maxSoot = 260,
+  maxMotes = 260,
 } = {}) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + (b - a) * rng();
@@ -922,6 +1079,8 @@ export function createVfxSmokeAftermath({
   const uCrackMid = { value: new THREE.Vector3(...pal.crackMid) };
   const uCrackCore = { value: new THREE.Vector3(...pal.crackCore) };
   const uMoteCol = { value: new THREE.Vector3(...pal.moteCol) };
+  const uSparkCore = { value: new THREE.Vector3(...pal.sparkCore) };
+  const uSootCol = { value: new THREE.Vector3(...pal.sootCol) };
   const uLightDir = { value: lightDir.clone() };
 
   // ---- Layer 1: Organic Scorched Basins
@@ -1146,22 +1305,56 @@ export function createVfxSmokeAftermath({
   ribbonMesh.renderOrder = 7;
   ribbonMesh.visible = false;
 
+  // ---- Layer 6A: Tumbling 3D Charred Soot / Ash Flakes, Half-Burnt Cinders & Soot Wisps
+  const sootQuad = new THREE.PlaneGeometry(1, 1);
+  const sootGeo = new THREE.InstancedBufferGeometry();
+  sootGeo.index = sootQuad.index;
+  sootGeo.setAttribute('position', sootQuad.attributes.position);
+  const stPosArr  = new Float32Array(maxSoot * 4);
+  const stRotArr  = new Float32Array(maxSoot * 4);
+  const stMetaArr = new Float32Array(maxSoot * 4);
+  const attrStPos  = new THREE.InstancedBufferAttribute(stPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrStRot  = new THREE.InstancedBufferAttribute(stRotArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrStMeta = new THREE.InstancedBufferAttribute(stMetaArr, 4).setUsage(THREE.DynamicDrawUsage);
+  sootGeo.setAttribute('iPos', attrStPos);
+  sootGeo.setAttribute('iRot', attrStRot);
+  sootGeo.setAttribute('iMeta', attrStMeta);
+  sootGeo.instanceCount = 0;
+
+  const sootMesh = new THREE.Mesh(
+    sootGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uT, uFog, uFogD, uSootCol, uMid, uCrackEdge, uCrackMid, uCrackCore, uLightDir },
+      vertexShader: SOOT_VS,
+      fragmentShader: SOOT_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+    }),
+  );
+  sootMesh.frustumCulled = false;
+  sootMesh.renderOrder = 8;
+  sootMesh.visible = false;
+
+  // ---- Layer 6B: Velocity-Stretched Micro-Sparks & Fine Twinkling Ember Dust
   const mtQuad = new THREE.PlaneGeometry(1, 1);
   const mtGeo = new THREE.InstancedBufferGeometry();
   mtGeo.index = mtQuad.index;
   mtGeo.setAttribute('position', mtQuad.attributes.position);
-  const mtPosArr = new Float32Array(maxMotes * 4);
+  const mtPosArr  = new Float32Array(maxMotes * 4);
+  const mtVelArr  = new Float32Array(maxMotes * 4);
   const mtMetaArr = new Float32Array(maxMotes * 4);
-  const attrMtPos = new THREE.InstancedBufferAttribute(mtPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrMtPos  = new THREE.InstancedBufferAttribute(mtPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrMtVel  = new THREE.InstancedBufferAttribute(mtVelArr, 4).setUsage(THREE.DynamicDrawUsage);
   const attrMtMeta = new THREE.InstancedBufferAttribute(mtMetaArr, 4).setUsage(THREE.DynamicDrawUsage);
   mtGeo.setAttribute('iPos', attrMtPos);
+  mtGeo.setAttribute('iVel', attrMtVel);
   mtGeo.setAttribute('iMeta', attrMtMeta);
   mtGeo.instanceCount = 0;
 
   const moteMesh = new THREE.Mesh(
     mtGeo,
     new THREE.ShaderMaterial({
-      uniforms: { uT, uMoteCol },
+      uniforms: { uT, uFogD, uMoteCol, uSparkCore, uCrackEdge },
       vertexShader: MOTE_VS,
       fragmentShader: MOTE_FS,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -1169,9 +1362,9 @@ export function createVfxSmokeAftermath({
     }),
   );
   moteMesh.frustumCulled = false;
-  moteMesh.renderOrder = 8;
+  moteMesh.renderOrder = 9;
   moteMesh.visible = false;
-  object.add(ribbonMesh, moteMesh);
+  object.add(ribbonMesh, sootMesh, moteMesh);
 
   // ---- Simulation Arrays
   const basins = [];
@@ -1179,6 +1372,7 @@ export function createVfxSmokeAftermath({
   const blankets = [];
   const billows = [];
   const ribbons = [];
+  const sootFlakes = [];
   const motes = [];
   const emitters = [];
   const curlTmp = [0, 0, 0];
@@ -1329,18 +1523,198 @@ export function createVfxSmokeAftermath({
     });
   }
 
-  function spawnMote(x, y, z, opts = {}) {
-    if (motes.length >= maxMotes) motes.shift();
-    motes.push({
+  function spawnSoot(x, y, z, opts = {}) {
+    if (sootFlakes.length >= maxSoot) sootFlakes.shift();
+    const kind = opts.kind ?? (rng() < 0.62 ? 0 : 1);
+    sootFlakes.push({
       x, y, z,
-      vx: opts.vx ?? rand(-0.35, 0.35),
-      vy: opts.vy ?? rand(1.1, 2.2),
-      vz: opts.vz ?? rand(-0.35, 0.35),
-      size: opts.size ?? rand(0.10, 0.21),
-      life: opts.life ?? rand(1.5, 2.8),
+      vx: opts.vx ?? rand(-0.45, 0.45),
+      vy: opts.vy ?? (kind === 2 ? rand(0.85, 1.55) : rand(0.65, 1.85)),
+      vz: opts.vz ?? rand(-0.45, 0.45),
+      ay: opts.ay ?? (kind === 2 ? 0.22 : rand(0.08, 0.28)),
+      drag: opts.drag ?? (kind === 2 ? 1.15 : rand(0.75, 1.45)),
+      size: opts.size ?? (kind === 2 ? rand(0.24, 0.48) : rand(0.055, 0.145)),
+      sizeEnd: opts.sizeEnd ?? (kind === 2 ? rand(0.58, 0.96) : null),
+      aspect: opts.aspect ?? (kind === 2 ? rand(1.05, 1.35) : rand(1.15, 2.15)),
+      pitch: rand(0, TAU),
+      yaw: rand(0, TAU),
+      roll: rand(0, TAU),
+      dp: kind === 2 ? 0 : rand(-5.2, 5.2),
+      dy: kind === 2 ? 0 : rand(-4.6, 4.6),
+      dr: kind === 2 ? rand(-1.2, 1.2) : rand(-6.2, 6.2),
+      alpha: opts.alpha ?? (kind === 2 ? rand(0.54, 0.72) : rand(0.78, 0.95)),
+      heat: opts.heat ?? (rng() < 0.42 ? rand(0.55, 1.0) : 0.0),
+      coolRate: opts.coolRate ?? rand(0.55, 1.15),
+      curlStr: opts.curlStr ?? (kind === 2 ? 0.95 : rand(1.15, 2.05)),
+      life: opts.life ?? (kind === 2 ? rand(1.4, 2.2) : rand(2.2, 3.8)),
+      kind,
       t: 0,
       seed: rng(),
     });
+  }
+
+  function spawnMote(x, y, z, opts = {}) {
+    if (motes.length >= maxMotes) motes.shift();
+    const kind = opts.kind ?? 1; // 0 = velocity-stretched spark streak, 1 = ultra-fine twinkling ember/dust
+    motes.push({
+      x, y, z,
+      vx: opts.vx ?? rand(-0.35, 0.35),
+      vy: opts.vy ?? (kind === 0 ? rand(2.4, 5.2) : rand(0.95, 2.15)),
+      vz: opts.vz ?? rand(-0.35, 0.35),
+      ay: opts.ay ?? (kind === 0 ? rand(-2.2, -0.6) : rand(0.05, 0.24)),
+      drag: opts.drag ?? (kind === 0 ? 1.55 : 0.85),
+      size: opts.size ?? (kind === 0 ? rand(0.028, 0.056) : rand(0.042, 0.095)),
+      stretch: opts.stretch ?? rand(0.85, 1.35),
+      heat: opts.heat ?? rand(0.75, 1.15),
+      curlStr: opts.curlStr ?? (kind === 0 ? 0.85 : 1.55),
+      life: opts.life ?? (kind === 0 ? rand(0.55, 1.25) : rand(1.6, 3.0)),
+      kind,
+      t: 0,
+      seed: rng(),
+    });
+  }
+
+  // Unified real-crack fine-particle burst & continuous breather (soot flakes, hot cinders, wisps, sparks & dust!)
+  function burstFineDetails(ox, oy, oz, {
+    pickSeam = null,
+    radius = 4.6,
+    sc = 1.0,
+    sootCount = 44,
+    sparkCount = 24,
+    dustCount = 32,
+    wispCount = 12,
+    hotCinders = 0.55,
+  } = {}) {
+    const sampleSpot = (jit = 0.14) => {
+      if (pickSeam) return pickSeam(jit * sc);
+      const a = rand(0, TAU);
+      const r = Math.sqrt(rng()) * radius * 0.72;
+      const x = ox + Math.cos(a) * r;
+      const z = oz + Math.sin(a) * r;
+      return { x, y: heightAt(x, z), z, nx: Math.cos(a), nz: Math.sin(a), heat: 1.0 };
+    };
+
+    // 1) Tumbling 3D charred soot/ash flakes & half-burnt cinders lifted straight out of real cracks
+    for (let i = 0; i < sootCount; i++) {
+      const sp = sampleSpot(0.16);
+      const d = Math.hypot(sp.x - ox, sp.z - oz) || 1;
+      const outS = rand(0.25, 1.25) * sc;
+      spawnSoot(sp.x, sp.y + rand(0.08, 0.85) * sc, sp.z, {
+        vx: ((sp.x - ox) / d) * outS + rand(-0.45, 0.45) * sc,
+        vy: rand(0.85, 2.35) * sc,
+        vz: ((sp.z - oz) / d) * outS + rand(-0.45, 0.45) * sc,
+        size: rand(0.055, 0.145) * sc,
+        heat: rng() < hotCinders ? rand(0.65, 1.05) : 0.0,
+        kind: rng() < 0.60 ? 0 : 1,
+        life: rand(2.2, 3.8),
+      });
+    }
+
+    // 2) Delicate dark charcoal soot wisps curling directly around the crack flame mouths
+    for (let i = 0; i < wispCount; i++) {
+      const sp = sampleSpot(0.10);
+      spawnSoot(sp.x, sp.y + rand(0.18, 0.55) * sc, sp.z, {
+        vx: rand(-0.28, 0.28) * sc,
+        vy: rand(0.85, 1.55) * sc,
+        vz: rand(-0.28, 0.28) * sc,
+        size: rand(0.28, 0.52) * sc,
+        sizeEnd: rand(0.68, 1.15) * sc,
+        heat: rand(0.4, 0.85),
+        kind: 2,
+        life: rand(1.4, 2.2),
+      });
+    }
+
+    // 3) Velocity-stretched crisp micro-spark streaks shooting up from real cracks!
+    for (let i = 0; i < sparkCount; i++) {
+      const sp = sampleSpot(0.08);
+      const a = rand(0, TAU);
+      const outSpd = rand(0.65, 2.45) * sc;
+      spawnMote(sp.x, sp.y + rand(0.06, 0.32) * sc, sp.z, {
+        vx: Math.cos(a) * outSpd,
+        vy: rand(2.4, 5.4) * sc,
+        vz: Math.sin(a) * outSpd,
+        size: rand(0.026, 0.052) * sc,
+        stretch: rand(0.9, 1.45),
+        kind: 0,
+        life: rand(0.55, 1.25),
+      });
+    }
+
+    // 4) Ultra-fine twinkling ember pinpoints & shimmering dust drifting through the plume
+    for (let i = 0; i < dustCount; i++) {
+      const sp = sampleSpot(0.20);
+      spawnMote(sp.x, sp.y + rand(0.15, 1.65) * sc, sp.z, {
+        vx: rand(-0.32, 0.32) * sc,
+        vy: rand(0.75, 1.85) * sc,
+        vz: rand(-0.32, 0.32) * sc,
+        size: rand(0.036, 0.082) * sc,
+        kind: 1,
+        life: rand(1.7, 3.2),
+      });
+    }
+  }
+
+  function tickFineDetails(ox, oz, { pickSeam = null, radius = 4.6, sc = 1.0, hotCinders = 0.50 } = {}) {
+    const sampleSpot = (jit = 0.12) => {
+      if (pickSeam) return pickSeam(jit * sc);
+      const a = rand(0, TAU);
+      const r = Math.sqrt(rng()) * radius * 0.65;
+      const x = ox + Math.cos(a) * r;
+      const z = oz + Math.sin(a) * r;
+      return { x, y: heightAt(x, z), z, nx: Math.cos(a), nz: Math.sin(a), heat: 0.9 };
+    };
+    // 2 tumbling charred soot/ash flakes per tick
+    for (let k = 0; k < 2; k++) {
+      const sp = sampleSpot(0.14);
+      spawnSoot(sp.x, sp.y + rand(0.10, 0.45) * sc, sp.z, {
+        vx: rand(-0.35, 0.35) * sc,
+        vy: rand(0.75, 1.85) * sc,
+        vz: rand(-0.35, 0.35) * sc,
+        size: rand(0.052, 0.135) * sc,
+        heat: rng() < hotCinders ? rand(0.55, 0.95) : 0.0,
+        kind: rng() < 0.62 ? 0 : 1,
+        life: rand(2.2, 3.5),
+      });
+    }
+    // Delicate dark soot wisp swirling around crack flames
+    if (rng() < 0.52) {
+      const sp = sampleSpot(0.08);
+      spawnSoot(sp.x, sp.y + rand(0.16, 0.42) * sc, sp.z, {
+        vx: rand(-0.22, 0.22) * sc,
+        vy: rand(0.85, 1.45) * sc,
+        vz: rand(-0.22, 0.22) * sc,
+        size: rand(0.24, 0.46) * sc,
+        sizeEnd: rand(0.62, 1.02) * sc,
+        heat: rand(0.35, 0.80),
+        kind: 2,
+        life: rand(1.3, 2.0),
+      });
+    }
+    // Fine twinkling ember dust pinpoint
+    const dp = sampleSpot(0.14);
+    spawnMote(dp.x, dp.y + rand(0.12, 0.45) * sc, dp.z, {
+      vx: rand(-0.28, 0.28) * sc,
+      vy: rand(0.95, 2.05) * sc,
+      vz: rand(-0.28, 0.28) * sc,
+      size: rand(0.036, 0.080) * sc,
+      kind: 1,
+      life: rand(1.6, 2.9),
+    });
+    // Occasional fast zipping micro-spark crackling out of a real crack!
+    if (rng() < 0.58) {
+      const kp = sampleSpot(0.06);
+      const a = rand(0, TAU);
+      spawnMote(kp.x, kp.y + 0.10, kp.z, {
+        vx: Math.cos(a) * rand(0.55, 1.85) * sc,
+        vy: rand(2.3, 4.6) * sc,
+        vz: Math.sin(a) * rand(0.55, 1.85) * sc,
+        size: rand(0.025, 0.048) * sc,
+        stretch: rand(0.9, 1.35),
+        kind: 0,
+        life: rand(0.48, 1.05),
+      });
+    }
   }
 
   function buildBranchingNet(ox, oz, opts = {}) {
@@ -1520,6 +1894,8 @@ export function createVfxSmokeAftermath({
       });
     }
 
+    burstFineDetails(ox, oy, oz, { pickSeam, radius, sc, sootCount: 44, sparkCount: 22, dustCount: 30, wispCount: 12, hotCinders: 0.58 });
+
     emitters.push({
       life: duration * 0.78, t: 0, rate: 0.082, acc: 0,
       tick() {
@@ -1542,11 +1918,7 @@ export function createVfxSmokeAftermath({
           cx: ox, cy: oy + 0.85 * sc, cz: oz, glowR: radius * 0.95,
           life: rand(2.4, 3.1),
         });
-        if (rng() < 0.82) {
-          spawnMote(px, py + 0.14, pz, {
-            vy: rand(1.2, 2.4) * sc, size: rand(0.10, 0.20) * sc, life: rand(1.5, 2.6),
-          });
-        }
+        tickFineDetails(ox, oz, { pickSeam, radius, sc, hotCinders: 0.55 });
       },
     });
   }
@@ -1633,6 +2005,8 @@ export function createVfxSmokeAftermath({
       });
     }
 
+    burstFineDetails(ox, oy, oz, { pickSeam, radius, sc, sootCount: 52, sparkCount: 28, dustCount: 36, wispCount: 14, hotCinders: 0.60 });
+
     emitters.push({
       life: duration * 0.78, t: 0, rate: 0.078, acc: 0,
       tick(age) {
@@ -1652,12 +2026,7 @@ export function createVfxSmokeAftermath({
           r0: rand(1.10, 1.48) * sc, r1: rand(2.45, 3.30) * sc,
           alpha: 0.72, fire: 1.14, cx: ox, cy: oy + 1.35 * sc, cz: oz, glowR: radius, life: rand(2.4, 3.2),
         });
-        if (rng() < 0.84) {
-          const mp = pickSeam ? pickSeam(0.08 * sc) : { x: ox + rand(-1.4, 1.4) * sc, z: oz + rand(-1.4, 1.4) * sc };
-          spawnMote(mp.x, heightAt(mp.x, mp.z) + 0.16, mp.z, {
-            vy: rand(1.4, 2.7) * sc, size: rand(0.11, 0.23) * sc, life: rand(1.4, 2.4),
-          });
-        }
+        tickFineDetails(ox, oz, { pickSeam, radius, sc, hotCinders: 0.58 });
       },
     });
   }
@@ -1776,6 +2145,8 @@ export function createVfxSmokeAftermath({
       });
     }
 
+    burstFineDetails(ox, oy, oz, { pickSeam, radius: halfLen * 0.75, sc, sootCount: 44, sparkCount: 24, dustCount: 30, wispCount: 12, hotCinders: 0.55 });
+
     emitters.push({
       life: duration * 0.75, t: 0, rate: 0.082, acc: 0,
       tick() {
@@ -1794,9 +2165,7 @@ export function createVfxSmokeAftermath({
           r0: 1.02 * sc, r1: rand(2.1, 2.9) * sc, alpha: 0.70, fire: 1.05,
           cx: px, cy: gy + 0.5, cz: pz, glowR: 3.5 * sc, life: rand(2.2, 3.0),
         });
-        if (rng() < 0.76) {
-          spawnMote(px, gy + 0.14, pz, { vy: rand(1.1, 2.2) * sc, size: rand(0.09, 0.19) * sc, life: 2.0 });
-        }
+        tickFineDetails(ox, oz, { pickSeam, radius: halfLen * 0.75, sc, hotCinders: 0.52 });
       },
     });
   }
@@ -1884,6 +2253,8 @@ export function createVfxSmokeAftermath({
       });
     }
 
+    burstFineDetails(ox, oy, oz, { pickSeam, radius, sc, sootCount: 34, sparkCount: 18, dustCount: 40, wispCount: 8, hotCinders: 0.65 });
+
     emitters.push({
       life: duration * 0.78, t: 0, rate: 0.088, acc: 0,
       tick() {
@@ -1908,9 +2279,7 @@ export function createVfxSmokeAftermath({
           vx: vx * 0.75, vy: rand(0.55, 1.02) * sc, vz: vz * 0.75,
           r0: 1.12 * sc, r1: 2.65 * sc, alpha: 0.60, fire: 1.05, cx: ox, cy: oy + 0.42, cz: oz, glowR: radius, life: rand(2.4, 3.2),
         });
-        spawnMote(px, gy + 0.18, pz, {
-          vy: rand(0.85, 1.75) * sc, size: rand(0.11, 0.22) * sc, life: 2.4,
-        });
+        tickFineDetails(ox, oz, { pickSeam, radius, sc, hotCinders: 0.62 });
       },
     });
   }
@@ -1933,20 +2302,23 @@ export function createVfxSmokeAftermath({
         alpha: 0.78, fire: 1.35, cx: ox, cy: oy + 0.8 * sc, cz: oz, glowR: 5.4 * sc, life: rand(2.3, 3.1),
       });
     }
-    for (let i = 0; i < 24; i++) {
-      if (pickSeam && i >= 10) {
-        const sp = pickSeam(0.08 * sc);
-        spawnMote(sp.x, sp.y + 0.18, sp.z, {
-          vx: (sp.x - ox) * 0.45 + rand(-0.6, 0.6), vy: rand(1.8, 4.2) * sc, vz: (sp.z - oz) * 0.45 + rand(-0.6, 0.6),
-          size: rand(0.13, 0.26) * sc, life: rand(1.3, 2.3),
-        });
-      } else {
-        const a = rand(0, TAU);
-        spawnMote(ox, oy + 0.3, oz, {
-          vx: Math.cos(a) * rand(1.5, 4.2) * sc, vy: rand(2.1, 4.8) * sc, vz: Math.sin(a) * rand(1.5, 4.2) * sc,
-          size: rand(0.14, 0.28) * sc, life: rand(1.2, 2.2),
-        });
-      }
+    // High-energy shockwave burst of streaking micro-sparks & flying charred soot flakes
+    for (let i = 0; i < 36; i++) {
+      const a = rand(0, TAU);
+      const spd = rand(1.8, 5.4) * sc;
+      spawnMote(ox + Math.cos(a) * 0.35 * sc, oy + rand(0.15, 0.45), oz + Math.sin(a) * 0.35 * sc, {
+        vx: Math.cos(a) * spd, vy: rand(2.8, 6.2) * sc, vz: Math.sin(a) * spd,
+        size: rand(0.030, 0.058) * sc, stretch: rand(1.1, 1.6), kind: 0, life: rand(0.65, 1.35),
+      });
+    }
+    for (let i = 0; i < 32; i++) {
+      const a = rand(0, TAU);
+      const spd = rand(1.4, 3.8) * sc;
+      spawnSoot(ox + Math.cos(a) * 0.6 * sc, oy + rand(0.20, 0.75), oz + Math.sin(a) * 0.6 * sc, {
+        vx: Math.cos(a) * spd, vy: rand(1.6, 3.8) * sc, vz: Math.sin(a) * spd,
+        size: rand(0.065, 0.165) * sc, heat: rng() < 0.62 ? rand(0.65, 1.05) : 0.0,
+        kind: rng() < 0.55 ? 0 : 1, life: rand(2.4, 4.0),
+      });
     }
     craterSmoke([ox, oy, oz], { scale: sc * 1.06, duration: opts.duration ?? 5.6, radius: 5.0, seams: opts.seams });
   }
@@ -1967,6 +2339,8 @@ export function createVfxSmokeAftermath({
     uCrackMid.value.set(...pal.crackMid);
     uCrackCore.value.set(...pal.crackCore);
     uMoteCol.value.set(...pal.moteCol);
+    if (pal.sparkCore) uSparkCore.value.set(...pal.sparkCore);
+    if (pal.sootCol) uSootCol.value.set(...pal.sootCol);
     return pal;
   }
 
@@ -1990,6 +2364,7 @@ export function createVfxSmokeAftermath({
     blankets.length = 0;
     billows.length = 0;
     ribbons.length = 0;
+    sootFlakes.length = 0;
     motes.length = 0;
     emitters.length = 0;
     basGeo.instanceCount = 0;
@@ -1998,6 +2373,7 @@ export function createVfxSmokeAftermath({
     blGeo.instanceCount = 0;
     bwGeo.instanceCount = 0;
     ribGeo.instanceCount = 0;
+    sootGeo.instanceCount = 0;
     mtGeo.instanceCount = 0;
     basinDarkMesh.visible = false;
     basinGlowMesh.visible = false;
@@ -2007,6 +2383,7 @@ export function createVfxSmokeAftermath({
     blanketMesh.visible = false;
     billowMesh.visible = false;
     ribbonMesh.visible = false;
+    sootMesh.visible = false;
     moteMesh.visible = false;
   }
 
@@ -2157,26 +2534,71 @@ export function createVfxSmokeAftermath({
     ribGeo.instanceCount = 0;
     ribbonMesh.visible = false;
 
+    // 6A: Tumbling 3D charred soot/ash flakes, hot cinders & crack-mouth soot wisps
+    let sCount = 0;
+    for (let i = sootFlakes.length - 1; i >= 0; i--) {
+      const s = sootFlakes[i];
+      s.t += dt;
+      if (s.t >= s.life) { sootFlakes.splice(i, 1); continue; }
+      const damp = Math.exp(-s.drag * dt);
+      s.vx *= damp;
+      s.vy = s.vy * damp + s.ay * dt;
+      s.vz *= damp;
+      computeCurl3(s.x, s.y, s.z, tNow, s.kind === 2 ? 0.48 : 0.78, curlTmp);
+      // Aerodynamic paper-flake flutter oscillation in thermal wind
+      const flutter = s.kind === 2 ? 0 : Math.sin(tNow * 5.4 + s.seed * 31.0) * 0.42;
+      s.x += (s.vx + curlTmp[0] * s.curlStr + flutter) * dt;
+      s.y += (s.vy + curlTmp[1] * s.curlStr * 0.28) * dt;
+      s.z += (s.vz + curlTmp[2] * s.curlStr + Math.cos(tNow * 4.7 + s.seed * 27.0) * (s.kind === 2 ? 0 : 0.36)) * dt;
+      const gy = heightAt(s.x, s.z);
+      if (s.y < gy + 0.04) s.y = gy + 0.04;
+      s.pitch += s.dp * dt;
+      s.yaw += s.dy * dt;
+      s.roll += s.dr * dt;
+      s.heat *= Math.exp(-s.coolRate * dt);
+
+      const u = s.t / s.life;
+      const sz = s.sizeEnd != null ? mix(s.size, s.sizeEnd, smooth(0, 0.85, u)) : s.size * (1.0 - u * 0.22);
+      const a = s.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(0.62, 1.0, u));
+      const j = sCount * 4;
+      stPosArr[j] = s.x; stPosArr[j + 1] = s.y; stPosArr[j + 2] = s.z; stPosArr[j + 3] = sz;
+      stRotArr[j] = s.pitch; stRotArr[j + 1] = s.yaw; stRotArr[j + 2] = s.roll; stRotArr[j + 3] = s.aspect;
+      stMetaArr[j] = a; stMetaArr[j + 1] = s.heat; stMetaArr[j + 2] = s.seed; stMetaArr[j + 3] = s.kind;
+      sCount++;
+    }
+    sootGeo.instanceCount = sCount;
+    sootMesh.visible = sCount > 0;
+    if (sCount > 0) {
+      attrStPos.needsUpdate = true; attrStRot.needsUpdate = true; attrStMeta.needsUpdate = true;
+    }
+
+    // 6B: Velocity-stretched crisp micro-sparks & ultra-fine twinkling ember dust
     let mCount = 0;
     for (let i = motes.length - 1; i >= 0; i--) {
       const m = motes[i];
       m.t += dt;
       if (m.t >= m.life) { motes.splice(i, 1); continue; }
-      computeCurl3(m.x, m.y, m.z, tNow, 0.52, curlTmp);
-      m.vx = m.vx * 0.96 + curlTmp[0] * 1.45 * dt;
-      m.vz = m.vz * 0.96 + curlTmp[2] * 1.45 * dt;
+      const damp = Math.exp(-m.drag * dt);
+      computeCurl3(m.x, m.y, m.z, tNow, m.kind === 0 ? 0.65 : 0.72, curlTmp);
+      m.vx = m.vx * damp + curlTmp[0] * m.curlStr * dt;
+      m.vy = m.vy * damp + (m.ay + curlTmp[1] * m.curlStr * 0.25) * dt;
+      m.vz = m.vz * damp + curlTmp[2] * m.curlStr * dt;
       m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+      const gy = heightAt(m.x, m.z);
+      if (m.y < gy + 0.04) { m.y = gy + 0.04; m.vy = Math.abs(m.vy) * 0.35; }
+
       const u = m.t / m.life;
-      const a = smooth(0.0, 0.14, u) * (1.0 - smooth(0.55, 1.0, u));
+      const a = smooth(0.0, m.kind === 0 ? 0.06 : 0.14, u) * (1.0 - smooth(m.kind === 0 ? 0.48 : 0.58, 1.0, u));
       const j = mCount * 4;
-      mtPosArr[j] = m.x; mtPosArr[j + 1] = m.y; mtPosArr[j + 2] = m.z; mtPosArr[j + 3] = m.size * (1.0 - u * 0.45);
-      mtMetaArr[j] = a; mtMetaArr[j + 1] = m.seed; mtMetaArr[j + 2] = 0; mtMetaArr[j + 3] = 0;
+      mtPosArr[j] = m.x; mtPosArr[j + 1] = m.y; mtPosArr[j + 2] = m.z; mtPosArr[j + 3] = m.size * (1.0 - u * 0.38);
+      mtVelArr[j] = m.vx; mtVelArr[j + 1] = m.vy; mtVelArr[j + 2] = m.vz; mtVelArr[j + 3] = m.stretch;
+      mtMetaArr[j] = a; mtMetaArr[j + 1] = m.seed; mtMetaArr[j + 2] = m.kind; mtMetaArr[j + 3] = m.heat * (1.0 - u * 0.45);
       mCount++;
     }
     mtGeo.instanceCount = mCount;
     moteMesh.visible = mCount > 0;
     if (mCount > 0) {
-      attrMtPos.needsUpdate = true; attrMtMeta.needsUpdate = true;
+      attrMtPos.needsUpdate = true; attrMtVel.needsUpdate = true; attrMtMeta.needsUpdate = true;
     }
   }
 
@@ -2200,29 +2622,34 @@ export function createVfxSmokeAftermath({
       basinDarkMesh.visible, basinGlowMesh.visible,
       fissureDarkMesh.visible, fissureGlowMesh.visible,
       veilMesh.visible, blanketMesh.visible,
-      billowMesh.visible, ribbonMesh.visible, moteMesh.visible,
+      billowMesh.visible, ribbonMesh.visible,
+      sootMesh.visible, moteMesh.visible,
     ];
     basinDarkMesh.visible = true; basinGlowMesh.visible = true;
     fissureDarkMesh.visible = true; fissureGlowMesh.visible = true;
     veilMesh.visible = false; blanketMesh.visible = true;
-    billowMesh.visible = true; ribbonMesh.visible = false; moteMesh.visible = true;
+    billowMesh.visible = true; ribbonMesh.visible = false;
+    sootMesh.visible = true; moteMesh.visible = true;
     basGeo.instanceCount = 1;
     fisGeo.instanceCount = 1;
     veilGeo.instanceCount = 0;
     blGeo.instanceCount = 1;
     bwGeo.instanceCount = 1;
     ribGeo.instanceCount = 0;
+    sootGeo.instanceCount = 1;
     mtGeo.instanceCount = 1;
-    bShapeArr[3] = 0; fsThrmArr[2] = 0; blMetaArr[3] = 0; bwStArr[3] = 0; mtMetaArr[0] = 0;
+    bShapeArr[3] = 0; fsThrmArr[2] = 0; blMetaArr[3] = 0; bwStArr[3] = 0; stMetaArr[0] = 0; mtMetaArr[0] = 0;
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.compile(object, dummyCam);
     basGeo.instanceCount = 0; fisGeo.instanceCount = 0; veilGeo.instanceCount = 0;
-    blGeo.instanceCount = 0; bwGeo.instanceCount = 0; ribGeo.instanceCount = 0; mtGeo.instanceCount = 0;
+    blGeo.instanceCount = 0; bwGeo.instanceCount = 0; ribGeo.instanceCount = 0;
+    sootGeo.instanceCount = 0; mtGeo.instanceCount = 0;
     [
       basinDarkMesh.visible, basinGlowMesh.visible,
       fissureDarkMesh.visible, fissureGlowMesh.visible,
       veilMesh.visible, blanketMesh.visible,
-      billowMesh.visible, ribbonMesh.visible, moteMesh.visible,
+      billowMesh.visible, ribbonMesh.visible,
+      sootMesh.visible, moteMesh.visible,
     ] = saved;
     veilMesh.visible = false;
     ribbonMesh.visible = false;
@@ -2250,6 +2677,7 @@ export function createVfxSmokeAftermath({
         blankets: blankets.length,
         billows: billows.length,
         ribbons: ribbons.length,
+        soot: sootFlakes.length,
         motes: motes.length,
         palette: pal.id,
         groundVisible,
