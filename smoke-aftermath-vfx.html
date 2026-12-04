@@ -84,20 +84,20 @@
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./vivi-data.js": "./vivi-data.js?v=1",
     "./broken-earth.js": "./broken-earth.js?v=1",
-    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=1",
-    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=2"
+    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=2",
+    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=3"
   }
 }
 </script>
 </head>
 <body>
 
-<div id="wait">กำลังโหลดพื้นเนินหมู่บ้านจริง + โมดูลพื้นแตก 3 มิติและชุดควัน After-Effects…</div>
+<div id="wait">กำลังโหลดพื้นเนินหมู่บ้านจริง + โมดูลรอยแยกจริง 3 มิติ เปลวไฟ และชุดควัน…</div>
 
 <div id="head">
   <div class="title">
     <h1 id="fxTitle">🌋 ควันหลังสกิล · ควันหลุมระเบิด</h1>
-    <p id="fxDesc">พื้นแตก 3 มิติอ่านความสูง–สีพื้นจริงจากแมพหมู่บ้าน + ชุดควันอนิเมะ–จิบลิแบบ modular</p>
+    <p id="fxDesc">อ่านเส้นรอยแยกจริงจากแผ่นดินเกม (dry-plates) สร้างรอยแตกคมบาง + เปลวไฟ UE5 + ควันจิบลีจากรอยเดียวกัน</p>
     <div id="fxPhase">กำลังเตรียมฉาก</div>
   </div>
 </div>
@@ -113,6 +113,7 @@
     <button class="spd" data-speed="0.25" type="button">×¼</button>
     <button id="btnPause" type="button">⏸ หยุด</button>
     <button id="btnTerrain" type="button" class="on">⛰️ พื้นเกมจริง</button>
+    <button id="btnFlames" type="button" class="on">🔥 ไฟรอยแยก</button>
     <button id="btnBloom" type="button" class="on">✨ บลูม</button>
     <button id="btnHero" type="button" class="on">🧍 วีวี่</button>
     <button id="btnBg" type="button">🌤️ กิบลีกลางวัน</button>
@@ -722,91 +723,91 @@ let bounceTarget = 0;
 const PRESETS = {
   fissure: {
     label: '🌋 ควันรอยแตกไฟ',
-    desc: 'รอยแตกพื้นโอบแนบเนินเขาจริง + ควันจิบลีผุดตรงจากรอยแยกและแสงไฟส่องใต้ท้องควัน',
+    desc: 'รอยแตกคมบางตามขอบแผ่นดินจริง + เปลวไฟ UE5 และควันจิบลีพุ่งขึ้นจากรอยแยกเดียวกัน',
     loopLen: 5.0,
     cam: { target: [-0.55, 0.72, 0.0], pos: [0.4, 4.9, 17.2], tall: 1.42 },
     start() {
       const oy = activeHeightAt(0, 0);
-      if (state.terrain === 'hill') groundFx.fissure([0, oy, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
-      smokeAfter.fissureSmoke([0, oy, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
+      groundFx.fissure([0, oy, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
+      smokeAfter.fissureSmoke([0, oy, 0], { scale: 1.05, duration: 5.4, radius: 4.7, seams: groundFx.getCrackSeams() });
       bounceTarget = 4.2;
       setHeroPose('mc_4', 0.12);
     },
     tick(_st, _dt, t) {
       if (t > 1.2) setHeroPose('idle', 0.28);
       bounceTarget = 4.2 * Math.max(0.25, 1.0 - t / 6.0);
-      return state.terrain === 'hill'
-        ? 'รอยแยกโอบตามเนินจริง + ควันจิบลีม้วนขึ้นจากปากแผลบนพื้น!'
-        : 'รอยแยกแตกแขนง + ควันพู่กันม้วนตัวลอยขึ้นจากปากแผลบนพื้น!';
+      return state.flames
+        ? 'รอยแยกจริงคมบาง (dry-plates) + เปลวไฟ UE5 และควันผุดจากร่องแตกจริง!'
+        : 'รอยแยกจริงคมบางโอบตามพื้น + ควันจิบลีม้วนขึ้นจากร่องแตกจริง!';
     },
   },
   crater: {
     label: '💥 ควันหลุมระเบิด',
-    desc: 'แผ่นดินแตก 3 มิติจริงเผยอขึ้นรอบปากหลุมตามความลาดเนิน + ลำควันจิบลีโค้งตัว S',
+    desc: 'แผ่นดิน 3 มิติเผยอตามขอบจริง + รอยแยกคมบาง เปลวไฟ UE5 และลำควันโค้งตัว S จากร่องแผ่นดิน',
     loopLen: 5.2,
     cam: { target: [-0.55, 1.05, 0.0], pos: [0.6, 4.7, 17.6], tall: 1.42 },
     start() {
       const oy = activeHeightAt(0, 0);
-      if (state.terrain === 'hill') groundFx.crater([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
-      smokeAfter.craterSmoke([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
+      groundFx.crater([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
+      smokeAfter.craterSmoke([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 4.8, seams: groundFx.getCrackSeams() });
       bounceTarget = 4.8;
       setHeroPose('mc_sky', 0.12);
     },
     tick(_st, _dt, t) {
       if (t > 1.25) setHeroPose('idle', 0.28);
       bounceTarget = 4.8 * Math.max(0.22, 1.0 - t / 6.2);
-      return state.terrain === 'hill'
-        ? 'แผ่นดิน 3 มิติ (broken-earth) เผยอขึ้นตามเนินจริง + ลำควันโค้งตัว S!'
-        : 'กลุ่มควันหลอมรวมแสง-เงาเป็นแผ่นเมฆเดียวกัน ลอยม้วนออกจากหลุม!';
+      return state.flames
+        ? 'แผ่นดิน 3 มิติ + รอยแตกคมบาง + เปลวไฟ UE5 ลุกขึ้นตรงร่องแผ่นดินจริง!'
+        : 'แผ่นดิน 3 มิติ (broken-earth) เผยอขึ้นตามเนินจริง + ลำควันโค้งตัว S!';
     },
   },
   trench: {
     label: '⚔️ รอยผ่าแยกพื้น',
-    desc: 'แนวรอยฟัน/แทงหอกผ่าพื้นยาวเลื้อยตามความชันของเนิน + ม่านควันลอยตลอดแนวแผล',
+    desc: 'แนวผ่าวิ่งตามขอบรอยแตกพื้นจริงตลอดเนิน + ม่านไฟ UE5 และควันพุ่งตามร่องแผล (ไม่ระเบิดหิน)',
     loopLen: 5.0,
     cam: { target: [-0.45, 0.78, 0.0], pos: [-2.8, 5.6, 17.8], tall: 1.40 },
     start() {
       const oy = activeHeightAt(0, 0);
-      if (state.terrain === 'hill') groundFx.trench([0, oy, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
-      smokeAfter.trenchSmoke([0, oy, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
+      groundFx.trench([0, oy, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
+      smokeAfter.trenchSmoke([0, oy, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4, seams: groundFx.getCrackSeams() });
       bounceTarget = 3.8;
       setHeroPose('mc_2', 0.12);
     },
     tick(_st, _dt, t) {
       if (t > 1.1) setHeroPose('idle', 0.28);
       bounceTarget = 3.8 * Math.max(0.22, 1.0 - t / 5.8);
-      return state.terrain === 'hill'
-        ? 'แนวผ่าโอบตามเนินเขาจริง + ควันพวยพุ่งต่อเนื่อง (ไม่ระเบิดหิน)'
-        : 'แนวผ่ากลางลานปล่อยม่านควันต่อเนื่องตามรอยฟันและร่องแผลก้างปลา';
+      return state.flames
+        ? 'แนวผ่าเดินตามรอยแตกจริง + ม่านไฟ UE5 และควันพุ่งตลอดร่อง (ไม่ระเบิดหิน)'
+        : 'แนวผ่าเดินตามรอยแตกจริงโอบเนิน + ม่านควันต่อเนื่องตลอดร่องแผล';
     },
   },
   rift: {
     label: '❄️ ไอควันรอยร้าวเวท',
-    desc: 'รอยร้าวเวทโอบผิวพื้นจริงปล่อยไอเย็นและหมอกอ้อยอิ่งไหลเรียดลงตามทางลาด',
+    desc: 'รอยร้าวเวทคมบางตามขอบแผ่นดินจริง ปล่อยเปลวเวทอ่อนและหมอกไหลเรียดตามทางลาด',
     loopLen: 5.2,
     cam: { target: [-0.55, 0.68, 0.0], pos: [-0.7, 5.2, 17.4], tall: 1.42 },
     start() {
       const oy = activeHeightAt(0, 0);
-      if (state.terrain === 'hill') groundFx.rift([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
-      smokeAfter.riftVapor([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
+      groundFx.rift([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
+      smokeAfter.riftVapor([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 5.2, seams: groundFx.getCrackSeams() });
       bounceTarget = 3.6;
       setHeroPose('mc_charge', 0.15);
     },
     tick(_st, _dt, t) {
       if (t > 1.4) setHeroPose('idle', 0.28);
       bounceTarget = 3.6 * Math.max(0.25, 1.0 - t / 6.0);
-      return 'ไอเวทเย็น/ควันนุ่มไหลเอียงแนบไปตามความลาดของเนินจริง';
+      return 'รอยร้าวเวทคมบางตามรอยแตกจริง + เปลวเวทและหมอกไหลเอียงตามเนิน';
     },
   },
   impact_after: {
     label: '🔥 หลังไม้ตายครบชุด',
-    desc: 'ปะทะไม้ตาย → งัดแผ่นดิน 3 มิติรอบหลุม + คลื่นควันระเบิด → คลี่เป็นควันหลังสกิลค้างลาน',
+    desc: 'ปะทะไม้ตาย → งัดแผ่นดิน 3 มิติ + ม่านไฟ UE5 จากร่องแผ่นดินจริง + ควันจิบลีค้างลาน',
     loopLen: 5.6,
     cam: { target: [-0.55, 1.10, 0.0], pos: [0.5, 4.9, 17.8], tall: 1.42 },
     start() {
       const oy = activeHeightAt(0, 0);
-      if (state.terrain === 'hill') groundFx.impactToAftermath([0, oy, 0], { scale: 1.05, duration: 5.8 });
-      smokeAfter.impactToAftermath([0, oy, 0], { scale: 1.05, duration: 5.8 });
+      groundFx.impactToAftermath([0, oy, 0], { scale: 1.05, duration: 5.8 });
+      smokeAfter.impactToAftermath([0, oy, 0], { scale: 1.05, duration: 5.8, seams: groundFx.getCrackSeams() });
       impactTimer = 0.05;
       flashTimer = 0.20;
       bounceTarget = 5.6;
@@ -816,8 +817,8 @@ const PRESETS = {
       if (t > 1.3) setHeroPose('idle', 0.28);
       bounceTarget = 5.6 * Math.max(0.20, 1.0 - t / 6.0);
       return t < 0.75
-        ? 'จังหวะปะทะ: แผ่นดิน 3 มิติเผยอขึ้น + คลื่นควันระเบิดรอบทิศ!'
-        : 'ช่วง After-Effects: คลายตัวเป็นหลุมรอยแตกไฟและควันจิบลีค้างสนาม';
+        ? 'จังหวะปะทะ: แผ่นดิน 3 มิติเผยอ + เปลวไฟพุ่งจากร่องแตกจริง!'
+        : 'ช่วง After-Effects: เปลวไฟ UE5 ลุกตามรอยแยกจริง + ควันจิบลีค้างสนาม';
     },
   },
 };
@@ -830,6 +831,7 @@ const state = {
   tone: SMOKE_AFTERMATH_PALETTES[qs.get('tone')] ? qs.get('tone') : 'ember',
   bg: BACKDROPS[qs.get('bg')] ? qs.get('bg') : 'day',
   terrain: qs.get('terrain') === 'flat' ? 'flat' : 'hill',
+  flames: qs.get('flames') !== '0',
   speed: 1,
   loop: true,
   paused: false,
@@ -848,18 +850,26 @@ const btnReplay  = document.getElementById('btnReplay');
 const btnLoop    = document.getElementById('btnLoop');
 const btnPause   = document.getElementById('btnPause');
 const btnTerrain = document.getElementById('btnTerrain');
+const btnFlames  = document.getElementById('btnFlames');
 const btnBloom   = document.getElementById('btnBloom');
 const btnHero    = document.getElementById('btnHero');
 const btnBg      = document.getElementById('btnBg');
 const speedBtns  = [...document.querySelectorAll('.spd')];
+
+function applyFlames(on) {
+  state.flames = !!on;
+  groundFx.setFlamesVisible(state.flames);
+  btnFlames.classList.toggle('on', state.flames);
+  btnFlames.textContent = state.flames ? '🔥 ไฟรอยแยก' : '🔥 ไฟปิด';
+}
 
 function applyTerrain(mode, retrigger = true) {
   state.terrain = mode === 'flat' ? 'flat' : 'hill';
   const useHill = state.terrain === 'hill' && hillReady;
   hillGroup.visible = useHill;
   flatFloor.visible = !useHill;
-  groundFx.object.visible = useHill;
-  smokeAfter.setGroundVisible(!useHill);
+  groundFx.object.visible = true;
+  smokeAfter.setGroundVisible(false);
   smokeAfter.setHeightAt(activeHeightAt);
   groundFx.setSurfaceSampler({
     heightAt: activeHeightAt,
@@ -900,7 +910,6 @@ function applyBackdrop(id) {
   groundFx.setFog(fogObj);
   document.querySelector('meta[name="theme-color"]').content = B.theme;
   btnBg.textContent = B.label;
-  // Refresh terrain-sampled plate vertex tints if currently showing real terrain
   if (ready && state.terrain === 'hill' && !manual) startEffect(state.fx, true);
 }
 
@@ -1011,8 +1020,8 @@ function stepSim(dt) {
   impactTimer = Math.max(0, impactTimer - dt);
   flashTimer = Math.max(0, flashTimer - dt);
   const label = def.tick(state.fxState, dt, state.t) || '';
+  groundFx.update(dt, camera);
   if (state.terrain === 'hill') {
-    groundFx.update(dt, camera);
     const zones = groundFx.getImpactZones();
     if (zones.length > 0) {
       const z0 = zones[0];
@@ -1076,6 +1085,7 @@ function setPaused(p) {
 }
 btnPause.onclick = () => setPaused(!state.paused);
 btnTerrain.onclick = () => applyTerrain(state.terrain === 'hill' ? 'flat' : 'hill', true);
+btnFlames.onclick = () => applyFlames(!state.flames);
 btnBloom.onclick = () => setBloom(!state.bloom);
 btnHero.onclick = () => setHero(!state.hero);
 btnBg.onclick = () => {
@@ -1097,6 +1107,7 @@ const clock = new THREE.Clock();
 (async () => {
   applyBackdrop(state.bg);
   applyTone(state.tone);
+  applyFlames(state.flames);
   renderItems();
   renderTones();
 
@@ -1163,6 +1174,7 @@ window.__smokeAfterLab = {
   setBackdrop: (id) => applyBackdrop(id),
   setBg: (id) => applyBackdrop(id),
   setTerrain: (mode) => applyTerrain(mode, false),
+  setFlames: (on) => applyFlames(on),
   setVivi: setHero,
   setHero,
   setBloom,
