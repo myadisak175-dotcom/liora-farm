@@ -24,6 +24,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
+import { loadPyroFlipbook, PYRO_FLIPBOOK_GLSL } from './vfx-pyro-flipbook.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -403,9 +404,11 @@ float depthFade(float viewZ, float fadeDist) {
 `;
 
 const BILLOW_VS = /* glsl */`
+uniform vec3 uSun;
 attribute vec4 iPos;   // xyz: world pos, w: radius
 attribute vec4 iMeta;  // x: ageU (0..1), y: heat (0 soot .. 1 blazing fire), z: spin, w: seed
 varying vec2 vUv;
+varying vec3 vSunLocal, vBounceLocal;
 varying float vAge, vHeat, vSeed, vDist, vViewZ;
 
 void main() {
@@ -415,9 +418,22 @@ void main() {
   }
   vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  float cs = cos(iMeta.z), sn = sin(iMeta.z);
+  // Mild billboard tilt for Houdini pyro puffs (keeps mushroom buoyancy feeling natural!)
+  float spin = iMeta.z * 0.35;
+  float cs = cos(spin), sn = sin(spin);
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
   vec3 wp = iPos.xyz + (camR * rp.x + camU * rp.y) * iPos.w;
+
+  // World-space billboard basis so 6-way sun & molten ground-bounce stay 3D-anchored!
+  vec3 bR = camR * cs + camU * sn;
+  vec3 bU = -camR * sn + camU * cs;
+  vec3 bF = normalize(cameraPosition - iPos.xyz);
+  float flipX = iMeta.w > 0.5 ? -1.0 : 1.0;
+
+  vec3 Lsun = normalize(uSun);
+  vec3 Lbot = normalize(vec3(0.0, -1.0, 0.28));
+  vSunLocal = vec3(dot(Lsun, bR) * flipX, dot(Lsun, bU), dot(Lsun, bF));
+  vBounceLocal = vec3(dot(Lbot, bR) * flipX, dot(Lbot, bU), dot(Lbot, bF));
 
   vUv = position.xy * 2.0; // -1..1
   vAge = iMeta.x;
@@ -433,36 +449,77 @@ const BILLOW_FS = /* glsl */`
 uniform vec3 uSun, uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
+varying vec3 vSunLocal, vBounceLocal;
 varying float vAge, vHeat, vSeed, vDist, vViewZ;
 ${NOISE_GLSL}
 ${SOFT_DEPTH_GLSL}
+${PYRO_FLIPBOOK_GLSL}
 
 void main() {
+  float soft = depthFade(vViewZ, 0.95);
+
+  if (uHasPyro > 0.5) {
+    // True Houdini Pyro 32-Frame 6-Way Lit + Optical-Flow Motion-Vector Billow!
+    vec2 localUv = vUv * 0.5 + 0.5;
+    if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
+    float animU = clamp(vAge * 0.94 + fract(vSeed * 7.3) * 0.06, 0.0, 0.995);
+    PyroSample s = samplePyroFlipbook(localUv, animU);
+
+    float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.74, 1.0, vAge));
+    float alpha = clamp(s.pos.a * lifeFade * soft * 0.94, 0.0, 0.95);
+    if (alpha <= 0.015) discard;
+
+    // 1) 6-Way Sky Sun + Ambient Cauliflower Volumetric Shading
+    float sun6 = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
+    float bounce6 = evalPyro6Way(s.pos, s.neg, normalize(vBounceLocal));
+    float rimBack = s.neg.b * 0.32;
+
+    vec3 sootDeep = vec3(0.085, 0.072, 0.085);
+    vec3 sootMid  = vec3(0.24, 0.21, 0.205);
+    vec3 sootLit  = vec3(0.46, 0.41, 0.38);
+    vec3 smokeCol = mix(sootDeep, sootMid, smoothstep(0.14, 0.54, sun6));
+    smokeCol = mix(smokeCol, sootLit, smoothstep(0.54, 1.05, sun6));
+    // Subtle sunlit silver-lining on wispy cauliflower edges
+    smokeCol += vec3(0.28, 0.22, 0.17) * rimBack * smoothstep(0.25, 0.85, sun6);
+
+    // 2) 6-Way Molten Ground/Crater Under-Bounce illuminating underside puffs (-Y)!
+    float underGlow = bounce6 * (0.32 + 0.68 * vHeat) * (1.0 - vAge * 0.72);
+    smokeCol += vec3(1.18, 0.42, 0.09) * smoothstep(0.16, 0.92, underGlow) * 0.62;
+
+    // 3) Internal Advected Houdini Pyro Blackbody Fire burning out of deep turbulent crevices!
+    // Modulate by cauliflower depth (1 - s.detail) & opacity core so even young puffs keep rich 3D dark-crimson smoke rims!
+    float coreDepth = smoothstep(0.14, 0.88, s.pos.a);
+    float crevice = clamp(1.18 - s.detail * 0.72 - sun6 * 0.28, 0.18, 1.15);
+    float pyroTemp = clamp(s.neg.a * (0.22 + 0.88 * vHeat) * crevice * (0.35 + 0.65 * coreDepth) * (1.0 - vAge * 0.45), 0.0, 1.0);
+    float emberMask = smoothstep(0.18, 0.72, pyroTemp) * (0.42 + 0.54 * coreDepth);
+    vec3 col = mix(smokeCol, fireRamp(clamp(pyroTemp * 1.12, 0.0, 1.0)), clamp(emberMask, 0.0, 0.92));
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.68), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.52), alpha);
+    return;
+  }
+
+  // Fallback procedural FBM billow when Pyro flipbook is disabled/loading
   float r = length(vUv);
   if (r >= 1.0) discard;
 
-  // Curl-warped painterly anime cloud/explosion puff silhouette
   vec2 p = vUv * 1.65 + vec2(vSeed * 19.0, -vAge * 1.4);
   float w = fbm3(p);
   float n = fbm3(p * 1.7 + vec2(w * 1.35, -w * 1.1));
   float erode = smoothstep(0.18 + vAge * 0.56, 0.62 + vAge * 0.24, (1.0 - r * 0.88) * 0.72 + n * 0.52);
   float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.68, 1.0, vAge));
-  float soft = depthFade(vViewZ, 0.95);
   float alpha = erode * lifeFade * soft * 0.90;
   if (alpha <= 0.015) discard;
 
-  // Pseudo-3D spherical billow lighting + incandescent interior fire crevices!
   float z = sqrt(max(0.0, 1.0 - r * r));
   vec3 N = normalize(vec3(vUv.x, vUv.y, z));
   float sunLit = dot(N, normalize(vec3(0.35, 0.78, 0.52))) * 0.5 + 0.5;
 
-  // Cool from incandescent core -> dark charred anime smoke with glowing orange under-fissures!
   float fireCore = clamp(vHeat * (1.0 - vAge * 0.88) * (0.45 + 0.85 * n) * (1.0 - r * 0.55), 0.0, 1.0);
   vec3 sootDark = vec3(0.11, 0.095, 0.105);
   vec3 sootLit  = vec3(0.30, 0.26, 0.25);
   vec3 smokeCol = mix(sootDark, sootLit, smoothstep(0.28, 0.82, sunLit));
 
-  // Hot fiery crevices burning through the dark smoke shell (Frieren / UE5 pyroclastic look!)
   float emberMask = smoothstep(0.18, 0.58, fireCore);
   vec3 col = mix(smokeCol, fireRamp(clamp(fireCore * 1.15, 0.0, 1.0)), emberMask);
 
@@ -808,13 +865,14 @@ export function createVfxFireball({
     7,
   );
 
-  // 4) Rolling Fire-to-Soot Comet Plumes & Pyroclastic Explosion Billows (+ Unreal DepthFade!)
+  // 4) Rolling Fire-to-Soot Comet Plumes & Houdini 6-Way Pyro Explosion Billows (+ Unreal DepthFade!)
+  const pyro = loadPyroFlipbook();
   const billowQuad = new THREE.PlaneGeometry(1, 1);
   const billowLayer = makeInstanced(
     billowQuad,
     [['iPos', MAX_BILLOWS, 4], ['iMeta', MAX_BILLOWS, 4]],
     new THREE.ShaderMaterial({
-      uniforms: { uT: uTime, uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
+      uniforms: pyro.bind({ uT: uTime, uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes }),
       vertexShader: BILLOW_VS,
       fragmentShader: BILLOW_FS,
       transparent: true,
