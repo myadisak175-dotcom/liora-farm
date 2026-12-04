@@ -135,7 +135,7 @@ void main() {
   float maskR = rad - edgeNoise * 0.42;
   float appear = smoothstep(0.0, 0.055, uAge);
   float endFade = 1.0 - smoothstep(0.82, 1.0, uAge);
-  float rimAlpha = smoothstep(0.88, 0.56, maskR) * appear * endFade;
+  float rimAlpha = (1.0 - smoothstep(0.56, 0.88, maskR)) * appear * endFade;
   if (rimAlpha < 0.01) discard;
 
   vec2 baseUv = vLocal * (2.6 + 0.6 * uHeavy) + seedOff;
@@ -148,9 +148,9 @@ void main() {
     // =========================================================================
     float topCrack = crackPattern(baseUv * 1.15 + fbm(baseUv * 1.4) * 0.45);
     // Sculpted basalt plates with wide glowing chasm cracks in center & branching veins to outer rim!
-    float pitOpen = smoothstep(0.54, 0.10, maskR) * (0.28 + 0.12 * uHeavy);
-    float crackMask = smoothstep(0.14 + pitOpen * 0.24, 0.02 + pitOpen * 0.08, topCrack);
-    float deepCavern = clamp(crackMask + smoothstep(0.24, 0.03, maskR) * 0.55, 0.0, 1.0);
+    float pitOpen = (1.0 - smoothstep(0.10, 0.54, maskR)) * (0.28 + 0.12 * uHeavy);
+    float crackMask = 1.0 - smoothstep(0.02 + pitOpen * 0.08, 0.14 + pitOpen * 0.24, topCrack);
+    float deepCavern = clamp(crackMask + (1.0 - smoothstep(0.03, 0.24, maskR)) * 0.55, 0.0, 1.0);
 
     // 5-Layer Steep Parallax Raymarch looking DOWN into the subterranean magma chasm!
     vec3 magmaAcc = vec3(0.0);
@@ -184,7 +184,7 @@ void main() {
     float ndl = clamp(dot(N, L) * 0.55 + 0.45, 0.0, 1.0);
     vec3 crustCol = vec3(0.042, 0.036, 0.040) * (0.55 + 0.85 * ndl) * (0.78 + 0.42 * surfNoise);
     float coolEdge = 1.0 - smoothstep(0.14, 0.86, uAge + rad * 0.34);
-    float rimGlow = smoothstep(0.20, 0.03, topCrack) * coolEdge;
+    float rimGlow = (1.0 - smoothstep(0.03, 0.20, topCrack)) * coolEdge;
     crustCol += blackbodyMagma(0.26 + rimGlow * 0.48) * rimGlow * 0.72;
 
     col = mix(crustCol, deepMagmaCol, deepCavern);
@@ -192,7 +192,7 @@ void main() {
     col *= (1.0 - cliffAO * 0.42);
 
     alpha = rimAlpha * clamp(0.72 + deepCavern * 0.28, 0.0, 1.0);
-  } else {
+  } else if (uMode < 1.5) {
     // =========================================================================
     // ❄️ MODE 1: 5-LAYER PARALLAX DEEP TRANSLUCENT GLACIER ICE + FROST SUBLIMATION
     // =========================================================================
@@ -215,7 +215,7 @@ void main() {
 
       // Sharp subsurface internal ice fracture planes suspended at depth z
       float subCrack = crackPattern(pUv * (1.15 + z * 0.45) + vec2(z * 4.7, -z * 3.1));
-      float crackLine = smoothstep(0.095, 0.010, subCrack);
+      float crackLine = 1.0 - smoothstep(0.010, 0.095, subCrack);
 
       // Suspended frozen air-bubble veils / frost wisps trapped inside the thick ice!
       float frostCloud = fbm(pUv * (2.2 + z * 0.9) + vec2(-z * 6.3, z * 5.1));
@@ -231,7 +231,7 @@ void main() {
 
     // Top glassy ice surface: sharp fracture scratches + crisp sunlight specular mirror glint!
     float topCrack = crackPattern(baseUv * 1.35);
-    float topLine = smoothstep(0.075, 0.008, topCrack);
+    float topLine = 1.0 - smoothstep(0.008, 0.075, topCrack);
     float rimeNoise = fbm(baseUv * 3.6);
     float outerRime = smoothstep(0.32, 0.78, maskR) * smoothstep(0.36, 0.74, rimeNoise);
 
@@ -253,10 +253,77 @@ void main() {
     col += vec3(0.45, 0.98, 1.38) * hdrCrack;
     col += vec3(0.62, 0.92, 1.18) * fres * 0.55;
     col += vec3(1.15, 1.35, 1.50) * specSharp + vec3(0.55, 0.85, 1.05) * specBroad;
-    float sublRim = smoothstep(0.24, 0.02, iceRemain) * smoothstep(0.52, 0.75, uAge);
+    float sublRim = (1.0 - smoothstep(0.02, 0.24, iceRemain)) * smoothstep(0.52, 0.75, uAge);
     col += vec3(0.85, 1.45, 1.95) * sublRim;
 
     alpha *= clamp(0.88 + topLine * 0.12, 0.0, 1.0);
+  } else {
+    // =========================================================================
+    // 💧 MODE 2: 5-LAYER PARALLAX DEEP TROPICAL CAUSTIC LAGOON POOL + RADIAL DRYING
+    // =========================================================================
+    // Radial evaporation/absorption shrinks organically from outer wet shoreline inward!
+    float dryWave = smoothstep(0.52, 0.99, uAge);
+    float dryNoise = fbm(baseUv * 2.1 + vec2(-2.4, 4.7));
+    float poolField = clamp((1.0 - maskR * 0.86) + dryNoise * 0.34, 0.0, 1.34);
+    float poolRemain = smoothstep(dryWave * 1.24, dryWave * 1.24 + 0.20, poolField);
+    alpha = rimAlpha * poolRemain;
+    if (alpha < 0.015) discard;
+
+    // 5-Layer Steep Parallax Interior Mapping looking DEEP into crystal-clear Ghibli turquoise water!
+    vec3 abyssTeal = vec3(0.014, 0.185, 0.29);
+    vec3 waterAcc = abyssTeal;
+    float caustEnergy = 0.0;
+
+    for (int layer = 1; layer <= 5; layer++) {
+      float z = float(layer) * 0.20; // 0.20 .. 1.00 depth beneath surface!
+      vec2 drift = vec2(sin(uT * 0.7 + z * 4.2) * 0.18, cos(uT * 0.6 - z * 3.5) * 0.18);
+      vec2 pUv = baseUv - parDir * (z * 0.68) + drift;
+
+      // Shimmering dancing Voronoi sunlit caustic web at depth z!
+      float cEdge = crackPattern(pUv * (1.35 + z * 0.35) + vec2(uT * 0.22 * (1.0 - z * 0.5), -uT * 0.18));
+      float caustLine = 1.0 - smoothstep(0.015, 0.145, cEdge);
+
+      // Suspended turquoise current swirls & tiny aerated micro-bubbles
+      float swirl = fbm(pUv * (2.4 + z * 0.8) + vec2(-uT * 0.35, uT * 0.28));
+      float aerated = pow(smoothstep(0.54, 0.88, swirl), 2.2);
+
+      // Shallow turquoise-emerald near surface -> deep tropical teal-blue down below!
+      vec3 layerTint = mix(vec3(0.16, 0.92, 0.90), vec3(0.025, 0.42, 0.62), z);
+      float atten = exp(-z * 1.15);
+
+      waterAcc += layerTint * (caustLine * 0.72 + aerated * 0.32) * atten;
+      caustEnergy += caustLine * atten;
+    }
+
+    // Concentric expanding harmonic surface ripples radiating out from impact center!
+    float ripPhase = rad * 18.0 - uT * 9.5;
+    float ripEnv = (1.0 - smoothstep(0.18, 0.92, rad)) * (0.35 + 0.65 * exp(-uAge * 2.2));
+    float ripple = sin(ripPhase + fbm(baseUv * 2.5) * 1.6) * ripEnv;
+    vec2 radDir = rad > 1e-4 ? vLocal / rad : vec2(0.0);
+
+    // Perturbed liquid normal for crisp dancing sunlight mirror glints!
+    vec3 surfN = normalize(N + T * (radDir.x * ripple * 0.32) + B * (radDir.y * ripple * 0.32));
+    vec3 H = normalize(L + V);
+    float ndv = clamp(abs(dot(surfN, V)), 0.0, 1.0);
+    float fres = pow(1.0 - ndv, 2.6);
+    float specSharp = pow(max(dot(surfN, H), 0.0), 96.0) * 1.85;
+    float specBroad = pow(max(dot(surfN, H), 0.0), 18.0) * 0.32;
+
+    // Delicate Ghibli white seafoam lace ring around shoreline + ripple crests!
+    float foamNoise = fbm(baseUv * 3.8 + vec2(uT * 0.25, -uT * 0.20));
+    float shoreBand = smoothstep(0.02, 0.22, poolRemain) * (1.0 - smoothstep(0.22, 0.52, poolRemain));
+    float shoreFoam = shoreBand * smoothstep(0.30, 0.72, foamNoise);
+    float crestFoam = smoothstep(0.45, 0.92, ripple) * smoothstep(0.35, 0.75, foamNoise) * 0.65;
+
+    col = waterAcc;
+    float impactSurge = exp(-uAge * 4.5);
+    // Subtle selective HDR sunlit caustic glints (> 1.15 sparkles gently without blowing out!)
+    col += vec3(0.28, 1.05, 1.08) * (caustEnergy * (0.28 + 0.45 * impactSurge));
+    col += vec3(0.38, 0.92, 1.02) * fres * 0.52;
+    col += vec3(1.12, 1.28, 1.32) * specSharp + vec3(0.34, 0.88, 0.94) * specBroad;
+    col = mix(col, vec3(0.96, 1.02, 1.04), clamp((shoreFoam + crestFoam) * 0.82, 0.0, 0.86));
+
+    alpha *= clamp(0.84 + shoreFoam * 0.14 + caustEnergy * 0.08, 0.0, 0.96);
   }
 
   // Distance fog
@@ -431,6 +498,15 @@ export function createVfxParallaxDecal({
     });
   }
 
+  function waterPool(pos, opts = {}) {
+    const heavy = !!opts.heavy;
+    spawn(pos, 2, {
+      radius: opts.radius ?? (heavy ? 4.65 : 3.05),
+      duration: opts.duration ?? (heavy ? 6.0 : 4.5),
+      heavy,
+    });
+  }
+
   function update(dt) {
     time += dt;
     for (let i = 0; i < MAX_SLOTS; i++) {
@@ -480,6 +556,7 @@ export function createVfxParallaxDecal({
     object,
     lavaCrater,
     iceLake,
+    waterPool,
     update,
     setFog,
     clear,

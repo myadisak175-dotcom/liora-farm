@@ -3,9 +3,8 @@
    tools/make-vat-assets.mjs  —  Offline Houdini-Style VAT 3.0 Asset Baker
    (Vertex Animation Textures: 16-bit Packed RGBA8 Positions + Animated Normals).
 
-   Bakes THREE studio-grade 3D Vertex Animation Texture kits with zero external
-   dependencies (the third, 🔥🕊 the phoenix of flame `vat-phoenix-*` for
-   vfx-sunfall.js, is described over its own function, `bakePhoenixVat`):
+   Bakes TWO studio-grade 3D Vertex Animation Texture kits with zero external
+   dependencies:
      1) 🔥 Fire Fluid / Pyro-Mesh VAT (`vat-fire-*`):
         - 997-vertex sculpted 3D boiling magma/plasma mushroom crown (subdivided
           icosphere + 5 helical erupting 3D flame tongues).
@@ -30,9 +29,13 @@
          Rows  0..47: Animated 3D vertex normal (n*0.5+0.5) + A = Crevice / Tip
      - `vat-*-mesh.json`: compact indexed base geometry + VAT bounds metadata.
 
+   Also baked here, each described over its own function: 💧 the water geyser (`vat-water-*`, `bakeWaterVat`) and
+   🔥🕊 the phoenix of flame (`vat-phoenix-*`, `bakePhoenixVat`, for vfx-sunfall.js).
+
    Usage:
-     node tools/make-vat-assets.mjs            (every asset)
-     node tools/make-vat-assets.mjs phoenix    (only the ones named: fire, ice, phoenix)
+     node tools/make-vat-assets.mjs                 (every asset)
+     node tools/make-vat-assets.mjs --only-water    (the water alone)
+     node tools/make-vat-assets.mjs phoenix         (only the ones named: fire, ice, water, phoenix)
    ========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -995,8 +998,277 @@ function bakeIceVat() {
   });
 }
 
+// ============================================================================
+// 3) 💧 Water Geyser & Spiral Splash Crown VAT (96-frame fluid column +
+//    8 swept parabolic splash petals + 4 helical coiling hydro whips!)
+// ============================================================================
+function bakeWaterVat() {
+  const rng = makeRng(20261240);
+  const indices = [];
+  const uvs = [];
+  const partIds = [];
+
+  // Store parametric descriptors per vertex so all 96 frames deform smoothly (C-infinity!)
+  const verts = [];
+
+  function addVert(desc, u, v, pid) {
+    const idx = verts.length;
+    verts.push(desc);
+    uvs.push(u, v);
+    partIds.push(pid);
+    return idx;
+  }
+
+  // ---- Part A: Central Twisting Hydro Vortex Column + Curling Splash Crown (segU=28, segV=18)
+  const colU = 28, colV = 18;
+  const colStart = verts.length;
+  for (let j = 0; j <= colV; j++) {
+    const v = j / colV; // 0 = base pool skirt, 0.72 = neck/top, 1.0 = curling outer waterfall lip
+    for (let i = 0; i <= colU; i++) {
+      const u = i / colU;
+      addVert({ kind: 0, u, v, ang: u * TAU }, u, v, 0.0);
+    }
+  }
+  const colRow = colU + 1;
+  for (let j = 0; j < colV; j++) {
+    for (let i = 0; i < colU; i++) {
+      const a = colStart + j * colRow + i;
+      const b = a + 1;
+      const c = a + colRow;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  // ---- Part B: 8 Swept Parabolic Splash Crown Petals erupting radially around the geyser
+  const petalCount = 8;
+  const pLenSeg = 8, pWidSeg = 3;
+  for (let p = 0; p < petalCount; p++) {
+    const baseAng = (p / petalCount) * TAU + (rng() - 0.5) * 0.24;
+    const reach = 1.65 + rng() * 0.65;
+    const peakH = 1.55 + rng() * 0.75;
+    const width = 0.26 + rng() * 0.10;
+    const phase = rng() * 0.10;
+    const pStart = verts.length;
+    for (let j = 0; j <= pLenSeg; j++) {
+      const v = j / pLenSeg; // 0 = base, 1 = curling liquid tip
+      for (let i = 0; i <= pWidSeg; i++) {
+        const u = i / pWidSeg; // 0..1 across width
+        addVert({ kind: 1, u, v, baseAng, reach, peakH, width, phase, pid: p }, u, v, 0.35 + (p / petalCount) * 0.25);
+      }
+    }
+    const pRow = pWidSeg + 1;
+    for (let j = 0; j < pLenSeg; j++) {
+      for (let i = 0; i < pWidSeg; i++) {
+        const a = pStart + j * pRow + i;
+        const b = a + 1;
+        const c = a + pRow;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  // ---- Part C: 4 Helical Coiling Hydro Ribbons spiraling around the geyser
+  const whipCount = 4;
+  const wLenSeg = 16, wWidSeg = 2;
+  for (let w = 0; w < whipCount; w++) {
+    const startAng = (w / whipCount) * TAU + 0.35;
+    const turns = 1.35 + (w % 2) * 0.30;
+    const maxH = 2.65 + (w % 2) * 0.55;
+    const baseR = 0.72 + (w % 2) * 0.22;
+    const wStart = verts.length;
+    for (let j = 0; j <= wLenSeg; j++) {
+      const v = j / wLenSeg;
+      for (let i = 0; i <= wWidSeg; i++) {
+        const u = i / wWidSeg;
+        addVert({ kind: 2, u, v, startAng, turns, maxH, baseR, wid: w }, u, v, 0.70 + (w / whipCount) * 0.28);
+      }
+    }
+    const wRow = wWidSeg + 1;
+    for (let j = 0; j < wLenSeg; j++) {
+      for (let i = 0; i < wWidSeg; i++) {
+        const a = wStart + j * wRow + i;
+        const b = a + 1;
+        const c = a + wRow;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  const vertCount = verts.length;
+  const framesPos = [];
+  const framesNorm = [];
+  const framesA0 = [];
+  const framesA1 = [];
+  const framesNormA = [];
+
+  for (let f = 0; f < FRAMES; f++) {
+    const t = f / (FRAMES - 1); // 0 .. 1
+    // C-infinity smooth geyser eruption -> full swirling crest -> graceful cascade down
+    const surge = Math.pow(smoothstep(0.0, 0.24, t), 0.72);
+    const crestHold = 1.0 - 0.34 * smoothstep(0.56, 1.0, t);
+    const heightEnv = surge * crestHold;
+    const spin = t * 5.8 + 0.65 * Math.sin(t * Math.PI);
+    const dissolve = 1.0 - smoothstep(0.62, 0.99, t);
+
+    const posArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount);
+    const a1Arr = new Float32Array(vertCount);
+    const naArr = new Float32Array(vertCount);
+
+    for (let vi = 0; vi < vertCount; vi++) {
+      const d = verts[vi];
+      let x = 0, y = 0, z = 0;
+      let foam = 0, solid = 1, tipW = 0;
+
+      if (d.kind === 0) {
+        // ---- Central Twisting Hydro Vortex Column + Curling Umbrella Lip ----
+        const v = d.v;
+        // Radius profile: wide swirling base skirt -> pinched waist -> flaring umbrella lip -> drooping cascade
+        let r;
+        let hNorm;
+        if (v < 0.72) {
+          const s = v / 0.72;
+          // Flared base -> graceful concave hydro waist -> flaring crown
+          const waist = 1.28 * Math.pow(1 - s, 2.2) + 0.44 + 0.58 * Math.pow(s, 2.4);
+          r = waist * (0.48 + 0.58 * surge + 0.22 * smoothstep(0.45, 1.0, t));
+          hNorm = s;
+        } else {
+          // Curling waterfall lip: expands outward and curves gracefully back downward!
+          const lip = (v - 0.72) / 0.28; // 0 .. 1
+          const expand = 1.02 + Math.sin(lip * Math.PI * 0.65) * (0.85 + 0.45 * smoothstep(0.35, 1.0, t));
+          r = expand * (0.45 + 0.62 * surge);
+          hNorm = 1.0 + Math.sin(lip * Math.PI * 0.5) * 0.14 - Math.pow(lip, 1.75) * (0.34 + 0.26 * smoothstep(0.42, 1.0, t));
+        }
+
+        // Helical hydro flutes + rising liquid turbulence waves!
+        const ang = d.ang + v * 2.4 - spin * (0.65 + 0.55 * (1 - v));
+        const flute = Math.sin(ang * 4.0 + v * 5.0) * 0.11 + Math.cos(ang * 7.0 - t * 14.0 + v * 9.0) * 0.055;
+        const surfWave = (fbm3(Math.cos(ang) * 1.4 + 2.0, v * 3.8 - t * 6.5, Math.sin(ang) * 1.4 + 2.0) - 0.5) * 0.26;
+        const rad = Math.max(0.08, r * (1.0 + flute) + surfWave * (0.35 + 0.65 * v));
+
+        const maxH = 3.25 * heightEnv;
+        y = Math.max(0.0, hNorm * maxH + surfWave * 0.24 * surge);
+        x = Math.cos(ang) * rad;
+        z = Math.sin(ang) * rad;
+
+        // Foam concentrates on curling umbrella crest (v>0.65), fluted wave ridges, and base splash!
+        const ridge = smoothstep(0.02, 0.14, flute + surfWave * 0.45);
+        const lipFoam = smoothstep(0.60, 0.96, v);
+        const baseFoam = (1.0 - smoothstep(0.0, 0.18, v)) * 0.72;
+        foam = clamp(lipFoam * 0.92 + ridge * 0.48 + baseFoam + (1 - dissolve) * 0.35, 0, 1);
+        solid = clamp(dissolve * (1.0 - 0.25 * Math.max(0, v - 0.75)), 0, 1);
+        tipW = clamp(v, 0, 1);
+      } else if (d.kind === 1) {
+        // ---- 8 Swept Parabolic Splash Crown Petals ----
+        const lt = clamp((t - d.phase) / Math.max(0.1, 1.0 - d.phase), 0, 1);
+        const pSurge = Math.pow(smoothstep(0.0, 0.32, lt), 0.75);
+        const v = d.v;
+        const arcU = v * (0.35 + 0.65 * pSurge);
+        const side = (d.u - 0.5) * 2.0; // -1 .. +1
+        // Tapered droplet/petal profile: broad wave belly, razor-curled liquid tip!
+        const taper = Math.sin(v * Math.PI * 0.88 + 0.12) * (1.0 - 0.65 * Math.pow(v, 2.2));
+        const halfW = d.width * taper * (0.55 + 0.55 * pSurge);
+
+        const swirlAng = d.baseAng + v * 0.42 - lt * 1.15;
+        const r = 0.48 + arcU * d.reach * (0.85 + 0.45 * lt);
+        // Parabolic water fountain trajectory + late gravity drop!
+        const gravityDrop = Math.pow(smoothstep(0.38, 1.0, lt), 1.65) * 1.15 * v;
+        const h = Math.sin(arcU * Math.PI * 0.88) * d.peakH * pSurge - gravityDrop;
+        // Concave cup cross-section so each splash petal catches specular highlights like curved glass!
+        const cup = (1.0 - side * side) * 0.14 * taper;
+
+        const cx = Math.cos(swirlAng), cz = Math.sin(swirlAng);
+        const tx = -cz, tz = cx;
+        x = cx * (r + cup) + tx * (side * halfW);
+        z = cz * (r + cup) + tz * (side * halfW);
+        y = Math.max(0.01, h + (1.0 - Math.abs(side)) * 0.08 * taper);
+
+        foam = clamp(0.28 + v * 0.68 + Math.abs(side) * 0.25, 0, 1);
+        solid = clamp(1.0 - smoothstep(0.54, 0.96, lt + v * 0.18), 0, 1);
+        tipW = clamp(v, 0, 1);
+      } else {
+        // ---- 4 Helical Coiling Hydro Ribbons ----
+        const v = d.v;
+        const side = (d.u - 0.5) * 2.0;
+        const taper = Math.sin(v * Math.PI) * (0.75 + 0.25 * (1 - v));
+        const halfW = 0.15 * taper * (0.5 + 0.55 * surge);
+
+        const uncoil = 1.0 + smoothstep(0.35, 1.0, t) * 0.72 * v;
+        const ang = d.startAng + v * d.turns * TAU - spin * 1.15;
+        const rad = (d.baseR * (1.0 - 0.28 * v) + 0.22 * Math.sin(v * Math.PI)) * uncoil * (0.45 + 0.60 * surge);
+        const h = (0.14 + v * d.maxH) * heightEnv;
+
+        const cx = Math.cos(ang), cz = Math.sin(ang);
+        x = cx * rad;
+        z = cz * rad;
+        y = Math.max(0.02, h + side * halfW);
+
+        foam = clamp(0.45 + 0.45 * Math.abs(side) + 0.35 * v, 0, 1);
+        solid = clamp(1.0 - smoothstep(0.56, 0.96, t + v * 0.14), 0, 1);
+        tipW = clamp(v, 0, 1);
+      }
+
+      posArr[vi * 3] = x;
+      posArr[vi * 3 + 1] = y;
+      posArr[vi * 3 + 2] = z;
+      a0Arr[vi] = foam;
+      a1Arr[vi] = solid;
+      naArr[vi] = tipW;
+    }
+
+    // Recompute smooth area-weighted vertex normals for glossy liquid reflections!
+    const normArr = new Float32Array(vertCount * 3);
+    for (let k = 0; k < indices.length; k += 3) {
+      const ia = indices[k], ib = indices[k + 1], ic = indices[k + 2];
+      const ax = posArr[ia * 3], ay = posArr[ia * 3 + 1], az = posArr[ia * 3 + 2];
+      const bx = posArr[ib * 3], by = posArr[ib * 3 + 1], bz = posArr[ib * 3 + 2];
+      const cx = posArr[ic * 3], cy = posArr[ic * 3 + 1], cz = posArr[ic * 3 + 2];
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = cx - ax, vy = cy - ay, vz = cz - az;
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      normArr[ia * 3] += nx; normArr[ia * 3 + 1] += ny; normArr[ia * 3 + 2] += nz;
+      normArr[ib * 3] += nx; normArr[ib * 3 + 1] += ny; normArr[ib * 3 + 2] += nz;
+      normArr[ic * 3] += nx; normArr[ic * 3 + 1] += ny; normArr[ic * 3 + 2] += nz;
+    }
+    for (let vi = 0; vi < vertCount; vi++) {
+      const nx = normArr[vi * 3], ny = normArr[vi * 3 + 1], nz = normArr[vi * 3 + 2];
+      const nl = Math.hypot(nx, ny, nz);
+      if (nl > 1e-5) {
+        normArr[vi * 3] = nx / nl;
+        normArr[vi * 3 + 1] = ny / nl;
+        normArr[vi * 3 + 2] = nz / nl;
+      } else {
+        normArr[vi * 3] = 0; normArr[vi * 3 + 1] = 1; normArr[vi * 3 + 2] = 0;
+      }
+    }
+
+    framesPos.push(posArr);
+    framesNorm.push(normArr);
+    framesA0.push(a0Arr);
+    framesA1.push(a1Arr);
+    framesNormA.push(naArr);
+  }
+
+  packAndSaveVat('vat-water', {
+    vertCount,
+    indices,
+    uvs,
+    partIds,
+    framesPos,
+    framesNorm,
+    framesA0,
+    framesA1,
+    framesNormA,
+  });
+}
+
 /* ==========================================================================
-   ASSET 3: 🔥🕊 PHOENIX OF FLAME VAT (`vat-phoenix`), for ☀️ ตะวันถล่ม (vfx-sunfall.js, 5 Dec 2026)
+   ASSET 4: 🔥🕊 PHOENIX OF FLAME VAT (`vat-phoenix`), for ☀️ ตะวันถล่ม (vfx-sunfall.js, 5 Dec 2026)
    A phoenix made of blades of flame: a body (a lathe, 98 verts), a crest of three, two wing arms, eleven feathers
    a wing, five tail plumes = 1,174 verts, 2,088 tris. It faces +Z; the runtime turns it to the caster.
    Over its 96 frames: it comes up out of the ground folded (f0..15), throws its wings open in a tall V with an
@@ -1212,9 +1484,13 @@ function bakePhoenixVat() {
   packAndSaveVat('vat-phoenix', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
 }
 
-// node tools/make-vat-assets.mjs            every asset
-// node tools/make-vat-assets.mjs phoenix    only the ones named (fire, ice, phoenix)
-const only = process.argv.slice(2);
-if (!only.length || only.includes('fire')) bakeFireVat();
-if (!only.length || only.includes('ice')) bakeIceVat();
-if (!only.length || only.includes('phoenix')) bakePhoenixVat();
+// node tools/make-vat-assets.mjs                 every asset
+// node tools/make-vat-assets.mjs --only-water    the water alone
+// node tools/make-vat-assets.mjs phoenix         only the ones named (fire, ice, water, phoenix)
+const named = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const onlyWater = process.argv.includes('--only-water');
+const want = (name) => (onlyWater ? name === 'water' : !named.length || named.includes(name));
+if (want('fire')) bakeFireVat();
+if (want('ice')) bakeIceVat();
+if (want('water')) bakeWaterVat();
+if (want('phoenix')) bakePhoenixVat();

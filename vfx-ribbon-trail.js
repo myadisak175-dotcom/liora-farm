@@ -52,7 +52,7 @@ function catmullTan(p0, p1, p2, p3, t) {
   );
 }
 
-const PAL_ID = { fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0 };
+const PAL_ID = { fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0 };
 
 const RIBBON_VS = /* glsl */`
 attribute vec3 aTang;  // analytic unit tangent along cubic Catmull-Rom spline
@@ -134,8 +134,8 @@ void main() {
   // World-space arc-length UV -> curl flow NEVER stretches or jumps as ribbon grows/shrinks!
   float turbRamp = smoothstep(0.04, 0.65, u);
 
-  if (vPal >= 1.5) {
-    // ---- OUTER SILKY SMOKE / FROST-VAPOR VEIL RIBBON (zero lumpy puffs!)
+  if ((vPal >= 1.5 && vPal < 3.5) || vPal >= 4.5) {
+    // ---- OUTER SILKY SMOKE / FROST-VAPOR / SEA-SPRAY VEIL RIBBON (zero lumpy puffs!)
     float flowS = vArc * 0.48 + uT * 1.55;
     vec2 uv1 = vec2(flowS, vUv.y * 1.65 + vSeed * 23.0);
     float w1 = fbm3(uv1);
@@ -144,10 +144,10 @@ void main() {
 
     // Lush continuous veil across 0..0.75, dissolving silkily into wisps 0.75..1.0 (no double-fade!)
     float headIn = smoothstep(0.0, 0.08, u);
-    float tailOut = smoothstep(1.0, 0.25, u);
+    float tailOut = 1.0 - smoothstep(0.25, 1.0, u);
     float crossMask = 1.0 - smoothstep(0.24 + (1.0 - u) * 0.20, 0.99, across + (w2 - 0.5) * 0.40 * turbRamp);
     float dissolve = smoothstep(u * 0.36, u * 0.36 + 0.42, wisp * 0.80 + (1.0 - across) * 0.52);
-    float alpha = clamp(crossMask * dissolve * headIn * tailOut * sqrt(max(0.0, vAlpha)) * soft * (vPal < 2.5 ? 0.86 : 0.62), 0.0, 0.88);
+    float alpha = clamp(crossMask * dissolve * headIn * tailOut * sqrt(max(0.0, vAlpha)) * soft * (vPal < 2.5 ? 0.86 : 0.64), 0.0, 0.88);
     if (alpha <= 0.012) discard;
 
     vec3 col;
@@ -156,22 +156,29 @@ void main() {
       vec3 sDark = vec3(0.020, 0.018, 0.025);
       vec3 sMid  = vec3(0.095, 0.084, 0.092);
       col = mix(sDark, sMid, smoothstep(0.24, 0.80, wisp));
-      float innerEmber = exp(-pow(across * 2.1, 2.0)) * smoothstep(0.75, 0.04, u) * (0.55 + 0.45 * w1);
+      float innerEmber = exp(-pow(across * 2.1, 2.0)) * (1.0 - smoothstep(0.04, 0.75, u)) * (0.55 + 0.45 * w1);
       col += vec3(1.12, 0.38, 0.07) * innerEmber * 0.78;
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
       gl_FragColor = vec4(mix(col, uFog, fg * 0.20), alpha);
-    } else {
+    } else if (vPal < 3.5) {
       // 'iceMist': sheer silky cryogenic vapor veil w/ sapphire-white shimmer!
       vec3 mDeep = vec3(0.16, 0.42, 0.82);
       vec3 mLit  = vec3(0.78, 0.95, 1.08);
       col = mix(mDeep, mLit, smoothstep(0.20, 0.78, wisp * 0.62 + (1.0 - across) * 0.48));
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
       gl_FragColor = vec4(mix(col, uFog, fg * 0.30), alpha);
+    } else {
+      // 'waterMist': airy turquoise sea-spray & white foam mist veil!
+      vec3 mDeep = vec3(0.04, 0.52, 0.64);
+      vec3 mLit  = vec3(0.84, 0.99, 1.02);
+      col = mix(mDeep, mLit, smoothstep(0.18, 0.76, wisp * 0.60 + (1.0 - across) * 0.50));
+      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
+      gl_FragColor = vec4(mix(col, uFog, fg * 0.28), alpha);
     }
     return;
   }
 
-  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT COMET CORE RIBBON!
+  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT / TURQUOISE-HYDRO COMET CORE RIBBON!
   float flowS = vArc * 0.72 + uT * 3.0;
   vec2 uv1 = vec2(flowS, vUv.y * 1.85 + vSeed * 19.0);
   float w1 = fbm3(uv1);
@@ -183,10 +190,10 @@ void main() {
   float streak = smoothstep(0.24, 0.80, streamLine) * (1.0 - across * 0.78);
 
   float headBlend = smoothstep(0.0, 0.03, u);
-  float tailBlend = smoothstep(1.0, 0.14, u);
+  float tailBlend = 1.0 - smoothstep(0.14, 1.0, u);
   float edgeFeather = 1.0 - smoothstep(0.22 + (1.0 - u) * 0.24, 0.99, across + (w2 - 0.5) * 0.28 * turbRamp);
   float tailErode = smoothstep(u * 0.38, u * 0.38 + 0.44, silk * 0.84 + (1.0 - across) * 0.50);
-  float coreSpine = exp(-pow(across * 2.25, 2.0)) * (0.78 + 0.22 * w1) * smoothstep(1.0, 0.08, u);
+  float coreSpine = exp(-pow(across * 2.25, 2.0)) * (0.78 + 0.22 * w1) * (1.0 - smoothstep(0.08, 1.0, u));
 
   float body = edgeFeather * tailErode * (0.76 + 0.28 * streak);
   float alpha = clamp((body * 0.84 + coreSpine * 0.62) * headBlend * tailBlend * sqrt(max(0.0, vAlpha)) * soft, 0.0, 0.94);
@@ -200,11 +207,19 @@ void main() {
     float h = clamp((1.0 - across) * 0.76 + silk * 0.30 + streak * 0.18 - u * 0.32, 0.0, 1.0);
     col = mix(cOuter, cMid, smoothstep(0.10, 0.50, h));
     col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.46));
-  } else {
+  } else if (vPal < 1.5) {
     vec3 cOuter = vec3(0.12, 0.36, 0.82);
     vec3 cMid   = vec3(0.44, 0.92, 1.30);
     vec3 cCore  = vec3(1.40, 1.50, 1.56);
     float h = clamp((1.0 - across) * 0.78 + silk * 0.26 + streak * 0.18 - u * 0.24, 0.0, 1.0);
+    col = mix(cOuter, cMid, smoothstep(0.10, 0.48, h));
+    col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.48));
+  } else {
+    // 'water': lush Ghibli turquoise-teal liquid stream w/ sparkling white-seafoam caustic spine!
+    vec3 cOuter = vec3(0.02, 0.38, 0.48);
+    vec3 cMid   = vec3(0.12, 0.88, 0.92);
+    vec3 cCore  = vec3(1.28, 1.48, 1.48);
+    float h = clamp((1.0 - across) * 0.78 + silk * 0.28 + streak * 0.20 - u * 0.22, 0.0, 1.0);
     col = mix(cOuter, cMid, smoothstep(0.10, 0.48, h));
     col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.48));
   }
@@ -291,7 +306,7 @@ export function createVfxRibbonTrail({
     if (trails.length >= maxTrails) trails.shift();
     const id = nextId++;
     const pal = PAL_ID[palette] ?? 0.0;
-    const isVeil = pal >= 1.5;
+    const isVeil = (pal >= 1.5 && pal < 3.5) || pal >= 4.5;
     trails.push({
       id,
       pal,
@@ -355,9 +370,10 @@ export function createVfxRibbonTrail({
       const tr = trails[i];
       for (let s = 0; s < tr.pts.length; s++) {
         tr.pts[s].age += dt;
-        // Smoke veils gently drift upward with soft buoyancy as they trail behind!
+        // Smoke rises, frost sinks gently, and sea-spray mist floats slightly!
         if (tr.isVeil && s > 0) {
-          tr.pts[s].y += (tr.pal < 2.5 ? 0.42 : -0.14) * dt;
+          const drift = tr.pal < 2.5 ? 0.42 : (tr.pal > 4.5 ? 0.14 : -0.14);
+          tr.pts[s].y += drift * dt;
         }
       }
       while (tr.pts.length > 2 && tr.pts[tr.pts.length - 2].age >= tr.life) {
