@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#14161e">
+<title>ควันหลังสกิล อนิเมะ–จิบลิ 3 มิติ · Liora</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #14161e;
+    font-family: system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #head {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    pointer-events: none; z-index: 5;
+  }
+  .title {
+    pointer-events: auto;
+    padding: 8px 13px; border-radius: 14px; max-width: 350px;
+    background: rgba(14, 17, 25, 0.82); border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f4f6fc; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .title h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+  .title p  { margin: 3px 0 0; font-size: 11px; color: #c4cadb; line-height: 1.38; }
+  #fxPhase {
+    margin-top: 6px; padding: 3px 8px; border-radius: 999px;
+    display: inline-block; font-size: 10.5px; font-weight: 600;
+    color: #ffe3b8; background: rgba(255, 165, 90, 0.14);
+    border: 1px solid rgba(255, 190, 120, 0.30);
+  }
+
+  #hud {
+    position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 0 8px; pointer-events: none; z-index: 6;
+  }
+  .row {
+    pointer-events: auto; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center;
+    max-width: 98vw; padding: 4px 6px; border-radius: 999px;
+    background: rgba(12, 15, 22, 0.78); border: 1px solid rgba(255, 255, 255, 0.13);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  }
+  button {
+    font: inherit; font-size: 11.5px; font-weight: 600; color: #eceff7;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px; padding: 5px 11px; cursor: pointer; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+  button:active { transform: scale(0.95); }
+  button.on {
+    background: rgba(255, 158, 72, 0.28);
+    border-color: rgba(255, 198, 120, 0.85); color: #fff;
+  }
+  button.tone-on {
+    background: rgba(120, 200, 255, 0.24);
+    border-color: rgba(160, 225, 255, 0.85); color: #fff;
+  }
+  button.paused {
+    background: rgba(255, 120, 120, 0.32);
+    border-color: rgba(255, 165, 165, 0.85); color: #fff;
+  }
+
+  #wait {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: #14161e; color: #dbe2f2; font-size: 14px; font-weight: 600; z-index: 20;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+    "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+    "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+    "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
+    "./character-springs.js": "./character-springs.js?v=2",
+    "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+    "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+    "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+    "./vivi-data.js": "./vivi-data.js?v=1",
+    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=1"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="wait">กำลังเตรียมควัน After-Effects อนิเมะ–จิบลิ 3 มิติและวีวี่…</div>
+
+<div id="head">
+  <div class="title">
+    <h1 id="fxTitle">🌋 ควันหลังสกิล · ควันรอยแตกไฟ</h1>
+    <p id="fxDesc">ควันนุ่มฟุ้งเนียนเป็นแผ่นลอนเดียวกัน ขอบพู่กันบางๆ ผุดตรงจากรอยแตกและหลุมระเบิด พร้อมแสงไฟ/เวทใต้กลุ่มควัน</p>
+    <div id="fxPhase">กำลังลอยอ้อยอิ่งจากรอยแตก</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="row" id="items"></div>
+  <div class="row" id="tones"></div>
+  <div class="row" id="controls">
+    <button id="btnReplay" type="button">▶ ซ้ำ</button>
+    <button id="btnLoop" type="button" class="on">🔁 วน</button>
+    <button class="spd on" data-speed="1" type="button">×1</button>
+    <button class="spd" data-speed="0.5" type="button">×½</button>
+    <button class="spd" data-speed="0.25" type="button">×¼</button>
+    <button id="btnPause" type="button">⏸ หยุด</button>
+    <button id="btnBloom" type="button" class="on">✨ บลูม</button>
+    <button id="btnHero" type="button" class="on">🧍 วีวี่</button>
+    <button id="btnBg" type="button">🌙 มืด</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import { VIVI_GLB } from './vivi-data.js';
+import { loadCharacter } from './stylized-character.js';
+import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { withSkyThrow } from './spear-rain-anim.js';
+import {
+  createVfxSmokeAftermath,
+  SMOKE_AFTERMATH_PALETTES,
+} from './vfx-smoke-aftermath.js';
+
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+
+// ---- 1. Renderer (LinearSRGBColorSpace + Selective HDR Bloom threshold 1.02)
+const phone = matchMedia('(pointer: coarse)').matches;
+const dpr = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(dpr);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+THREE.ShaderChunk.colorspace_fragment = 'gl_FragColor = sRGBTransferOETF( gl_FragColor );';
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.autoClear = false;
+renderer.info.autoReset = false;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const FOV_WIDE = 42;
+const FOV_TALL = 50;
+const camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? FOV_TALL : FOV_WIDE, innerWidth / innerHeight, 0.15, 220);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 4.2;
+controls.maxDistance = 48;
+
+// ---- 2. Stage Lighting (Ghibli soft fill + directional sun + crack bounce PointLight)
+const hemiLight = new THREE.HemisphereLight(0xa4b8df, 0x3b3d4a, 1.05);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.15);
+dirLight.position.set(8, 14, 7);
+scene.add(dirLight);
+const bounceLight = new THREE.PointLight(0xff7622, 0.0, 18.0, 1.4);
+bounceLight.position.set(0, 0.85, 0);
+scene.add(bounceLight);
+
+// ---- 3. Stage Backdrops (🌙 Dark Arena / 🌤️ Ghibli Daylight / 🏛️ Dusk Courtyard)
+const BACKDROPS = {
+  dark: {
+    id: 'dark',
+    label: '🌙 มืด',
+    theme: '#14161e',
+    skyTop: [0.026, 0.032, 0.048],
+    skyMid: [0.068, 0.078, 0.108],
+    floor:  [0.065, 0.070, 0.086],
+    ring:   [0.115, 0.125, 0.155],
+    fog:    [0.085, 0.095, 0.125],
+    fogD:   0.008,
+    ringFade: 0.40,
+    hemiTop: 0x8ea6d8,
+    hemiBot: 0x262936,
+    hemiInt: 0.92,
+    dirInt:  0.88,
+  },
+  day: {
+    id: 'day',
+    label: '🌤️ กิบลีกลางวัน',
+    theme: '#8bc4ee',
+    skyTop: [0.33, 0.60, 0.89],
+    skyMid: [0.68, 0.86, 0.96],
+    floor:  [0.42, 0.51, 0.34],
+    ring:   [0.34, 0.42, 0.27],
+    fog:    [0.66, 0.84, 0.95],
+    fogD:   0.0082,
+    ringFade: 0.32,
+    hemiTop: 0xdff2ff,
+    hemiBot: 0x5c6d45,
+    hemiInt: 1.25,
+    dirInt:  1.45,
+  },
+  stone: {
+    id: 'stone',
+    label: '🏛️ ลานหิน',
+    theme: '#26252c',
+    skyTop: [0.075, 0.085, 0.122],
+    skyMid: [0.165, 0.175, 0.222],
+    floor:  [0.160, 0.155, 0.178],
+    ring:   [0.240, 0.232, 0.262],
+    fog:    [0.180, 0.185, 0.228],
+    fogD:   0.0085,
+    ringFade: 0.52,
+    hemiTop: 0xc2cde8,
+    hemiBot: 0x45404b,
+    hemiInt: 1.05,
+    dirInt:  1.12,
+  },
+};
+
+const skyU = {
+  uTop: { value: new THREE.Vector3(...BACKDROPS.dark.skyTop) },
+  uMid: { value: new THREE.Vector3(...BACKDROPS.dark.skyMid) },
+  uBot: { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(180, 32, 20),
+  new THREE.ShaderMaterial({
+    uniforms: skyU,
+    vertexShader: `varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uTop, uMid, uBot;
+      varying vec3 vD;
+      void main() {
+        float h = clamp(vD.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = h > 0.56
+          ? mix(uMid, uTop, smoothstep(0.56, 0.94, h))
+          : mix(uBot, uMid, smoothstep(0.49, 0.56, h));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+  }),
+);
+skyDome.renderOrder = -10;
+scene.add(skyDome);
+
+const floorU = {
+  uFloor: { value: new THREE.Vector3(...BACKDROPS.dark.floor) },
+  uRing:  { value: new THREE.Vector3(...BACKDROPS.dark.ring) },
+  uFog:   { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
+  uFogD:  { value: BACKDROPS.dark.fogD },
+  uRingFade: { value: BACKDROPS.dark.ringFade },
+};
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(120, 64),
+  new THREE.ShaderMaterial({
+    uniforms: floorU,
+    vertexShader: /* glsl */`
+      varying vec3 vW;
+      void main() {
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uFloor, uRing, uFog;
+      uniform float uFogD, uRingFade;
+      varying vec3 vW;
+      void main() {
+        float r = length(vW.xz);
+        float rings = smoothstep(0.05, 0.0, abs(fract(r * 0.22) - 0.5) - 0.49) * exp(-r * 0.08);
+        vec3 base = mix(uFloor, uRing, clamp(rings * uRingFade, 0.0, 1.0));
+        float cd = length(cameraPosition - vW);
+        float fg = clamp(1.0 - exp(-cd * uFogD * 0.85), 0.0, 1.0);
+        vec3 col = mix(base, uFog, clamp(max(fg, smoothstep(32.0, 108.0, r)), 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }),
+);
+floor.rotation.x = -Math.PI * 0.5;
+floor.renderOrder = -1;
+scene.add(floor);
+
+// ---- 4. Create Anime–Ghibli Hybrid Smoke After-Effects Module
+const smokeAfter = createVfxSmokeAftermath({
+  heightAt: () => 0,
+  fog: { colour: new THREE.Color(...BACKDROPS.dark.fog), density: BACKDROPS.dark.fogD },
+  seed: 20261205,
+});
+scene.add(smokeAfter.object);
+
+// ---- 5. Half-Float MSAA Composer + Selective Bloom + Filmic Shoulder
+const rt = new THREE.WebGLRenderTarget(
+  Math.max(2, Math.floor(innerWidth * dpr)),
+  Math.max(2, Math.floor(innerHeight * dpr)),
+  { type: THREE.HalfFloatType, samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter },
+);
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(dpr);
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.40, 0.52, 1.02);
+composer.addPass(bloomPass);
+
+const finalPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uImpact:  { value: 0 },
+    uFlash:   { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float uImpact, uFlash;
+    varying vec2 vUv;
+    vec3 shoulder(vec3 c) {
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak > 0.90) {
+        float over = peak - 0.90;
+        float mapped = 0.90 + 0.10 * (1.0 - exp(-over * 2.4));
+        c *= mapped / max(peak, 1e-4);
+      }
+      return clamp(c, 0.0, 1.0);
+    }
+    void main() {
+      vec3 col = shoulder(max(texture2D(tDiffuse, vUv).rgb, vec3(0.0)));
+      if (uImpact > 0.01) {
+        vec2 d = vUv - 0.5;
+        float dist = length(d);
+        float ang = abs(d.x) + abs(d.y) > 1e-4 ? atan(d.y, d.x) : 0.0;
+        float aN = (ang + 3.14159265) / 6.2831853;
+        float rays = 1.0 - abs(fract(aN * 26.0) * 2.0 - 1.0);
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float bw = step(0.45, max(step(dist * 0.85, pow(max(1e-4, rays), 2.5) * 0.45), step(0.54, luma) * 0.72));
+        col = mix(col, mix(vec3(0.02), vec3(1.0), bw), clamp(uImpact, 0.0, 1.0));
+      }
+      col = clamp(col + vec3(uFlash * 0.16), 0.0, 1.0);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+composer.addPass(finalPass);
+
+// ---- 6. VRM Vivi Foreground Scale Anchor (1.75 m)
+const VIVI_POS = [-3.55, 0, 3.85];
+const VIVI_LOOK = [0.0, 0, 0.0];
+const VIVI_YAW = Math.atan2(VIVI_LOOK[0] - VIVI_POS[0], VIVI_LOOK[2] - VIVI_POS[2]);
+let hero = null;
+let heroClip = '';
+function setHeroPose(clip, fade = 0.2) {
+  if (!hero || heroClip === clip) return;
+  heroClip = clip;
+  hero.play(clip, fade, false);
+}
+
+// ---- 7. 5 Smoke After-Effects Presets
+let impactTimer = 0;
+let flashTimer = 0;
+let bounceTarget = 0;
+
+const PRESETS = {
+  fissure: {
+    label: '🌋 ควันรอยแตกไฟ',
+    desc: 'รอยแตกพื้นแยกแฉกพร้อมม่านควันจิบลีผุดตรงจากรอยแยก + แสงไฟ/เวทส่องใต้ท้องกลุ่มควัน',
+    loopLen: 5.0,
+    cam: { target: [-0.45, 1.15, 0.0], pos: [0.3, 4.4, 16.0], tall: 1.44 },
+    start() {
+      smokeAfter.fissureSmoke([0, 0, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
+      bounceTarget = 4.2;
+      setHeroPose('mc_4', 0.12);
+    },
+    tick(_st, _dt, t) {
+      if (t > 1.2) setHeroPose('idle', 0.28);
+      bounceTarget = 4.2 * Math.max(0.25, 1.0 - t / 6.0);
+      return t < 1.2
+        ? 'รอยแยกแตกแขนง + ควันพู่กันม้วนตัวลอยขึ้นจากปากแผลบนพื้น!'
+        : 'ควันอ้อยอิ่งแผ่คลุมพื้นและม้วนเกลียวละอองไฟขึ้นช้าๆ';
+    },
+  },
+  crater: {
+    label: '💥 ควันหลุมระเบิด',
+    desc: 'ควันรวมตัวเป็นแผ่นลอนเดียวกันลอยเป็นลำโค้งตัว S จากหลุมระเบิด พร้อมเจาะรูสลายตัวแบบอนิเมะ',
+    loopLen: 5.2,
+    cam: { target: [-0.45, 1.70, 0.0], pos: [0.4, 3.9, 16.6], tall: 1.44 },
+    start() {
+      smokeAfter.craterSmoke([0, 0, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
+      bounceTarget = 4.8;
+      setHeroPose('mc_sky', 0.12);
+    },
+    tick(_st, _dt, t) {
+      if (t > 1.25) setHeroPose('idle', 0.28);
+      bounceTarget = 4.8 * Math.max(0.22, 1.0 - t / 6.2);
+      return t < 1.6
+        ? 'กลุ่มควันหลอมรวมแสง-เงาเป็นแผ่นเมฆเดียวกัน ลอยม้วนออกจากหลุม!'
+        : 'ขอบควันเจาะรูวงกลมอนิเมะสลายตัว พร้อมริ้วควันลอยลอกออกจากลำ';
+    },
+  },
+  trench: {
+    label: '⚔️ รอยผ่าแยกพื้น',
+    desc: 'แนวรอยฟันดาบ/แทงหอกผ่าพื้นยาว + รอยแยกก้างปลา ควันพวยพุ่งต่อเนื่องตลอดแนวรอยแผล',
+    loopLen: 5.0,
+    cam: { target: [-0.4, 1.20, 0.0], pos: [-3.0, 5.1, 17.0], tall: 1.42 },
+    start() {
+      smokeAfter.trenchSmoke([0, 0, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
+      bounceTarget = 3.8;
+      setHeroPose('mc_2', 0.12);
+    },
+    tick(_st, _dt, t) {
+      if (t > 1.1) setHeroPose('idle', 0.28);
+      bounceTarget = 3.8 * Math.max(0.22, 1.0 - t / 5.8);
+      return 'แนวผ่ากลางลานปล่อยม่านควันต่อเนื่องตามรอยฟันและร่องแผลก้างปลา';
+    },
+  },
+  rift: {
+    label: '❄️ ไอควันรอยร้าวเวท',
+    desc: 'รอยร้าวเวทปล่อยม่านไอเย็น/หมอกอ้อยอิ่งไหลเรียดพื้นและระเหยม้วนขึ้นรอบตัว',
+    loopLen: 5.2,
+    cam: { target: [-0.45, 1.05, 0.0], pos: [-0.8, 4.7, 16.4], tall: 1.44 },
+    start() {
+      smokeAfter.riftVapor([0, 0, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
+      bounceTarget = 3.6;
+      setHeroPose('mc_charge', 0.15);
+    },
+    tick(_st, _dt, t) {
+      if (t > 1.4) setHeroPose('idle', 0.28);
+      bounceTarget = 3.6 * Math.max(0.25, 1.0 - t / 6.0);
+      return 'ไอเวทเย็น/ควันนุ่มแผ่เรียดคลุมพื้น พร้อมสะเก็ดเวทลอยวนอ้อยอิ่ง';
+    },
+  },
+  impact_after: {
+    label: '🔥 หลังไม้ตายครบชุด',
+    desc: 'จำลองจังหวะปะทะไม้ตาย → คลื่นควันระเบิดกระจาย → ค่อยๆ คลี่เป็นควันรอยแตกค้างลานยาวๆ',
+    loopLen: 5.6,
+    cam: { target: [-0.45, 1.65, 0.0], pos: [0.3, 4.3, 17.0], tall: 1.44 },
+    start() {
+      smokeAfter.impactToAftermath([0, 0, 0], { scale: 1.05, duration: 5.8 });
+      impactTimer = 0.05;
+      flashTimer = 0.20;
+      bounceTarget = 5.6;
+      setHeroPose('mc_4', 0.1);
+    },
+    tick(_st, _dt, t) {
+      if (t > 1.3) setHeroPose('idle', 0.28);
+      bounceTarget = 5.6 * Math.max(0.20, 1.0 - t / 6.0);
+      return t < 0.75
+        ? 'จังหวะปะทะ: คลื่นควันระเบิดอัดออกรอบทิศ!'
+        : 'ช่วง After-Effects: คลายตัวเป็นหลุมรอยแตกไฟและควันจิบลีค้างสนาม';
+    },
+  },
+};
+
+// ---- 8. State & UI Bindings
+const qs = new URLSearchParams(location.search);
+const BG_ORDER = ['dark', 'day', 'stone'];
+const state = {
+  fx: PRESETS[qs.get('fx')] ? qs.get('fx') : 'fissure',
+  tone: SMOKE_AFTERMATH_PALETTES[qs.get('tone')] ? qs.get('tone') : 'ember',
+  bg: BACKDROPS[qs.get('bg')] ? qs.get('bg') : 'dark',
+  speed: 1,
+  loop: true,
+  paused: false,
+  bloom: true,
+  hero: true,
+  t: 0,
+  fxState: {},
+};
+
+const elItems = document.getElementById('items');
+const elTones = document.getElementById('tones');
+const elTitle = document.getElementById('fxTitle');
+const elDesc  = document.getElementById('fxDesc');
+const elPhase = document.getElementById('fxPhase');
+const btnReplay = document.getElementById('btnReplay');
+const btnLoop   = document.getElementById('btnLoop');
+const btnPause  = document.getElementById('btnPause');
+const btnBloom  = document.getElementById('btnBloom');
+const btnHero   = document.getElementById('btnHero');
+const btnBg     = document.getElementById('btnBg');
+const speedBtns = [...document.querySelectorAll('.spd')];
+
+function applyBackdrop(id) {
+  const B = BACKDROPS[id];
+  if (!B) return;
+  state.bg = id;
+  skyU.uTop.value.set(...B.skyTop);
+  skyU.uMid.value.set(...B.skyMid);
+  skyU.uBot.value.set(...B.fog);
+  floorU.uFloor.value.set(...B.floor);
+  floorU.uRing.value.set(...B.ring);
+  floorU.uFog.value.set(...B.fog);
+  floorU.uFogD.value = B.fogD;
+  floorU.uRingFade.value = B.ringFade;
+  hemiLight.color.setHex(B.hemiTop);
+  hemiLight.groundColor.setHex(B.hemiBot);
+  hemiLight.intensity = B.hemiInt;
+  dirLight.intensity = B.dirInt;
+  smokeAfter.setFog({ colour: new THREE.Color(...B.fog), density: B.fogD });
+  document.querySelector('meta[name="theme-color"]').content = B.theme;
+  btnBg.textContent = B.label;
+}
+
+function applyTone(id) {
+  if (!SMOKE_AFTERMATH_PALETTES[id]) return;
+  state.tone = id;
+  const P = smokeAfter.setPalette(id);
+  bounceLight.color.setRGB(
+    Math.min(1, P.underGlow[0]),
+    Math.min(1, P.underGlow[1]),
+    Math.min(1, P.underGlow[2]),
+  );
+  renderTones();
+}
+
+function renderTones() {
+  elTones.innerHTML = '';
+  for (const [id, pal] of Object.entries(SMOKE_AFTERMATH_PALETTES)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = id === state.tone ? 'tone-on' : '';
+    b.textContent = pal.label;
+    b.onclick = () => applyTone(id);
+    elTones.append(b);
+  }
+}
+
+function renderItems() {
+  elItems.innerHTML = '';
+  for (const [id, def] of Object.entries(PRESETS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = id === state.fx ? 'on' : '';
+    b.textContent = def.label;
+    b.onclick = () => startEffect(id, false);
+    elItems.append(b);
+  }
+}
+
+let lastW = innerWidth, lastH = innerHeight;
+function syncSize() {
+  const w = innerWidth, h = innerHeight;
+  if (w === lastW && h === lastH) return;
+  lastW = w;
+  lastH = h;
+  camera.aspect = w / h;
+  camera.fov = w < h ? FOV_TALL : FOV_WIDE;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.resolution.set(w, h);
+}
+
+function frameCamera(def) {
+  syncSize();
+  const c = def.cam;
+  const tallRatio = camera.aspect < 1 ? (c.tall || 1.28) : 1.0;
+  camera.fov = camera.aspect < 1 ? FOV_TALL : FOV_WIDE;
+  camera.updateProjectionMatrix();
+  const tx = c.target[0], ty = c.target[1], tz = c.target[2];
+  controls.target.set(tx, ty, tz);
+  camera.position.set(
+    tx + (c.pos[0] - tx) * tallRatio,
+    ty + (c.pos[1] - ty) * (tallRatio > 1 ? 1.08 : 1.0),
+    tz + (c.pos[2] - tz) * tallRatio,
+  );
+  controls.update();
+}
+
+function setHero(on) {
+  state.hero = !!on;
+  btnHero.classList.toggle('on', state.hero);
+  if (hero) hero.object.visible = state.hero;
+}
+
+function setBloom(on) {
+  state.bloom = !!on;
+  bloomPass.enabled = state.bloom;
+  btnBloom.classList.toggle('on', state.bloom);
+}
+
+function startEffect(id, keepCam = false) {
+  const def = PRESETS[id];
+  if (!def) return;
+  state.fx = id;
+  state.t = 0;
+  impactTimer = 0;
+  flashTimer = 0;
+  bounceTarget = 0;
+  state.fxState = {};
+  smokeAfter.clear();
+  if (!keepCam) frameCamera(def);
+  elTitle.textContent = `🌋 ควันหลังสกิล · ${def.label}`;
+  elDesc.textContent = def.desc;
+  renderItems();
+  def.start(state.fxState);
+  elPhase.textContent = 'กำลังแสดงเอฟเฟค';
+}
+
+function stepSim(dt) {
+  const def = PRESETS[state.fx];
+  if (!def) return;
+  state.t += dt;
+  impactTimer = Math.max(0, impactTimer - dt);
+  flashTimer = Math.max(0, flashTimer - dt);
+  const label = def.tick(state.fxState, dt, state.t) || '';
+  smokeAfter.update(dt, camera);
+  bounceLight.intensity = bounceTarget * (0.88 + 0.12 * Math.sin(state.t * 9.5));
+
+  if (hero) {
+    hero.update(dt);
+    if (hero.springs) hero.springs.update(dt);
+  }
+  if (state.loop && state.t >= def.loopLen) {
+    startEffect(state.fx, true);
+    return;
+  }
+
+  finalPass.uniforms.uImpact.value = impactTimer > 0 ? 1.0 : 0.0;
+  finalPass.uniforms.uFlash.value = clamp(flashTimer * 4.2, 0, 1);
+  elPhase.textContent = state.paused ? `⏸ หยุดภาพไว้ (ลากหมุนดูได้) · ${label}` : label;
+}
+
+let lastFrameInfo = { calls: 0, triangles: 0, sceneCalls: 0, sceneTriangles: 0 };
+
+function renderFrame() {
+  syncSize();
+  renderer.info.reset();
+  composer.render();
+  const postQuads = (state.bloom ? 11 : 1);
+  lastFrameInfo = {
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    sceneCalls: Math.max(0, renderer.info.render.calls - postQuads),
+    sceneTriangles: Math.max(0, renderer.info.render.triangles - postQuads * 2),
+  };
+}
+
+// ---- Controls Wiring
+btnReplay.onclick = () => {
+  if (state.paused) setPaused(false);
+  startEffect(state.fx, true);
+};
+btnLoop.onclick = () => {
+  state.loop = !state.loop;
+  btnLoop.classList.toggle('on', state.loop);
+};
+function setSpeed(s) {
+  state.speed = s;
+  speedBtns.forEach((b) => b.classList.toggle('on', +b.dataset.speed === s));
+}
+speedBtns.forEach((b) => { b.onclick = () => setSpeed(+b.dataset.speed); });
+function setPaused(p) {
+  state.paused = !!p;
+  btnPause.classList.toggle('paused', state.paused);
+  btnPause.textContent = state.paused ? '▶ เล่นต่อ' : '⏸ หยุด';
+  if (state.paused) elPhase.textContent = '⏸ หยุดภาพไว้ (ลากหมุนดูได้)';
+}
+btnPause.onclick = () => setPaused(!state.paused);
+btnBloom.onclick = () => setBloom(!state.bloom);
+btnHero.onclick = () => setHero(!state.hero);
+btnBg.onclick = () => {
+  const next = BG_ORDER[(BG_ORDER.indexOf(state.bg) + 1) % BG_ORDER.length];
+  applyBackdrop(next);
+};
+
+addEventListener('resize', () => {
+  syncSize();
+  renderFrame();
+});
+
+// ---- 9. Boot VRM Vivi & Warmup
+let ready = false;
+let heroReady = false;
+let manual = false;
+const clock = new THREE.Clock();
+
+(async () => {
+  applyBackdrop(state.bg);
+  applyTone(state.tone);
+  renderItems();
+  renderTones();
+
+  try {
+    const mergedAnim = withSkyThrow({
+      ...CHARACTER_ANIM,
+      clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips },
+    });
+    const [ch, spData] = await Promise.all([
+      loadCharacter(VIVI_GLB, mergedAnim),
+      fetch('./assets/characters/vivi.springs.json').then((r) => r.json()),
+    ]);
+    hero = ch;
+    hero.attachSprings(createSprings(hero.model, spData));
+    hero.setSize(1.75 / hero.baseHeight);
+    hero.object.position.set(VIVI_POS[0], VIVI_POS[1], VIVI_POS[2]);
+    hero.object.rotation.set(0, VIVI_YAW, 0);
+    hero.object.visible = state.hero;
+    scene.add(hero.object);
+    heroReady = true;
+  } catch (err) {
+    console.warn('Vivi load fallback:', err);
+  }
+
+  smokeAfter.warm(renderer);
+  renderer.compile(scene, camera);
+
+  startEffect(state.fx, false);
+  ready = true;
+  window.__smokeAfterLab.ready = true;
+  window.__smokeAfterLab.heroReady = heroReady;
+
+  const waitEl = document.getElementById('wait');
+  if (waitEl) waitEl.remove();
+
+  renderer.setAnimationLoop(() => {
+    if (manual) return;
+    const raw = Math.min(clock.getDelta(), 0.05);
+    controls.update();
+    if (!state.paused) stepSim(raw * state.speed);
+    renderFrame();
+  });
+})();
+
+window.__smokeAfterLab = {
+  ready: false,
+  heroReady: false,
+  get heroVisible() { return !!(hero && hero.object.visible); },
+  scene, camera, controls, renderer, smokeAfter,
+  get hero() { return hero; },
+  list: () => Object.keys(PRESETS),
+  tones: () => Object.keys(SMOKE_AFTERMATH_PALETTES),
+  state: () => ({ ...state }),
+  selectPreset: (id, keepCam = false) => startEffect(id, keepCam),
+  select: (id, keepCam = false) => startEffect(id, keepCam),
+  setTone: (id) => applyTone(id),
+  setBackdrop: (id) => applyBackdrop(id),
+  setBg: (id) => applyBackdrop(id),
+  setVivi: setHero,
+  setHero,
+  setBloom,
+  setPaused,
+  setSpeed,
+  setLoop: (v) => { state.loop = !!v; btnLoop.classList.toggle('on', state.loop); },
+  hold: (on = true) => { manual = !!on; },
+  stepTo: (seconds, { fps = 60, draw = true } = {}) => {
+    manual = true;
+    startEffect(state.fx, true);
+    const dt = 1 / fps;
+    const n = Math.max(0, Math.round(seconds * fps));
+    for (let i = 0; i < n; i++) stepSim(dt);
+    controls.update();
+    if (draw) renderFrame();
+    return { ...lastFrameInfo, t: state.t };
+  },
+  seek: (seconds, opts) => window.__smokeAfterLab.stepTo(seconds, opts),
+  setCamera: (pos, target) => {
+    if (pos) camera.position.set(pos[0], pos[1], pos[2]);
+    if (target) controls.target.set(target[0], target[1], target[2]);
+    controls.update();
+  },
+  orbit: (azimRad, polarRad = null) => {
+    const t = controls.target;
+    const offset = camera.position.clone().sub(t);
+    const r = offset.length();
+    const curTheta = Math.atan2(offset.x, offset.z);
+    const curPhi = Math.acos(clamp(offset.y / Math.max(r, 1e-4), -1, 1));
+    const th = curTheta + azimRad;
+    const ph = polarRad == null ? curPhi : clamp(polarRad, 0.12, Math.PI * 0.48);
+    camera.position.set(
+      t.x + r * Math.sin(ph) * Math.sin(th),
+      t.y + r * Math.cos(ph),
+      t.z + r * Math.sin(ph) * Math.cos(th),
+    );
+    controls.update();
+  },
+  draw: () => { renderFrame(); return { ...lastFrameInfo }; },
+  getStats: () => ({ ...lastFrameInfo, ...smokeAfter.stats, ready, heroReady, heroVisible: !!(hero && hero.object.visible) }),
+};
+</script>
+</body>
+</html>
