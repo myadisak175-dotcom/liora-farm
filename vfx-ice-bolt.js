@@ -328,6 +328,8 @@ void main() {
   vec3 col = mix(deepIce, midCrystal, clamp(0.28 + diff * 0.65 + tipHot * 0.25, 0.0, 1.0));
   col = mix(col, brightCryo, clamp(vein * 0.55 + tipHot * 0.42 + vCharge * 0.24, 0.0, 1.0));
   col = mix(col, rimWhite, clamp(fres * 0.82 + spec * 0.95, 0.0, 1.0));
+  // Selective HDR diamond-cyan core glint (> 1.2 triggers crisp icy UE5 bloom halo!)
+  col += vec3(0.95, 1.75, 2.45) * pow(clamp(fres * 0.72 + spec, 0.0, 1.0), 2.2) * (0.65 + 0.35 * vGlow);
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.35), vAlpha * 0.95);

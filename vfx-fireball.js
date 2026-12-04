@@ -227,9 +227,11 @@ void main() {
   // Hot incandescent convection pockets inside, crisp vermilion-ember rim along silhouette!
   float temp = clamp(0.46 + ndv * 0.56 + (cells - 0.42) * 0.58 + vDisp * 0.45, 0.0, 1.0) * vHeat;
   vec3 col = fireRamp(temp);
-  // Subtle anime cel-stepped brightness contour so boiling magma reads cleanly!
-  float stepBand = smoothstep(0.68, 0.76, temp);
-  col = mix(col, vec3(1.52, 1.40, 1.04), stepBand * 0.35);
+  // True HDR Blackbody incandescent heart (> 1.2 triggers lush Selective HDR Bloom while keeping smoke crisp!)
+  float stepBand = smoothstep(0.68, 0.82, temp);
+  float whiteCore = smoothstep(0.84, 0.99, temp) * smoothstep(0.32, 0.82, ndv);
+  col = mix(col, vec3(2.05, 1.25, 0.42), stepBand * 0.45);
+  col += vec3(1.35, 1.05, 0.52) * whiteCore;
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.5), clamp(vAlpha, 0.0, 1.0));
