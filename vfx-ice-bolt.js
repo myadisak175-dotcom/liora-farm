@@ -384,21 +384,21 @@ void main() {
   vec2 warp = vec2(fbm3(fUv) - 0.5, fbm3(fUv + vec2(3.7, -2.5)) - 0.5);
   float fluid = fbm3(fUv * 1.45 + warp * 1.65);
 
-  float env = smoothstep(0.02, 0.18, v) * (1.0 - smoothstep(0.45, 1.0, v));
-  float streaks = smoothstep(0.28 + v * 0.34, 0.78, fluid + (1.0 - v) * 0.16);
-  float edgeBoost = mix(1.30, 0.65, pow(vNdv, 0.8));
-  float alpha = clamp(env * streaks * edgeBoost * vAlpha * 0.72, 0.0, 0.78);
-  if (alpha <= 0.015) discard;
+  float env = smoothstep(0.02, 0.16, v) * pow(max(0.0, 1.0 - v), 1.45);
+  float streaks = smoothstep(0.18 + v * 0.30, 0.76, fluid + (1.0 - v) * 0.22);
+  float edgeBoost = mix(1.24, 0.68, pow(vNdv, 0.8));
+  float alpha = clamp(env * streaks * edgeBoost * vAlpha * 0.74, 0.0, 0.78);
+  if (alpha <= 0.014) discard;
 
   // Deep sapphire shadow trim + luminous glacial cyan-white wind streaks (reads crisp on bright gray!)
   vec3 colDeep  = vec3(0.09, 0.26, 0.58);
   vec3 colCyan  = vec3(0.38, 0.86, 1.24);
   vec3 colWhite = vec3(1.28, 1.42, 1.50);
-  vec3 col = mix(colDeep, colCyan, smoothstep(0.24, 0.66, fluid));
-  col = mix(col, colWhite, smoothstep(0.66, 0.92, fluid) * (1.0 - v * 0.45));
+  vec3 col = mix(colDeep, colCyan, smoothstep(0.20, 0.64, fluid));
+  col = mix(col, colWhite, smoothstep(0.64, 0.90, fluid) * (1.0 - v * 0.42));
 
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.42), alpha);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.52), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.38), alpha);
 }`;
 
 // ---- 3C. fwidth-AA 6-Point Crystalline Snowflake-Rune Charge Sigil (AdditiveBlending, Instanced)
@@ -1157,9 +1157,9 @@ export function createVfxIceBolt({
       );
     }
 
-    if (bolt.ribbonId && ribbons) {
-      ribbons.end(bolt.ribbonId);
-      bolt.ribbonId = 0;
+    if (ribbons) {
+      if (bolt.ribbonId) { ribbons.end(bolt.ribbonId); bolt.ribbonId = 0; }
+      if (bolt.mistRibbonId) { ribbons.end(bolt.mistRibbonId); bolt.mistRibbonId = 0; }
     }
 
     if (onImpact) {
@@ -1214,6 +1214,7 @@ export function createVfxIceBolt({
       age: 0,
       launched: false,
       ribbonId: 0,
+      mistRibbonId: 0,
       trailAcc: 0,
       heatAcc: 0,
       spin: rng() * TAU,
@@ -1338,11 +1339,19 @@ export function createVfxIceBolt({
           if (ribbons) {
             b.ribbonId = ribbons.begin({
               palette: 'ice',
-              width: b.scale * (b.tier >= 1 ? 1.15 : 0.92),
-              life: b.tier >= 1 ? 0.50 : 0.34,
+              width: b.scale * (b.tier >= 1 ? 1.42 : 1.12),
+              life: b.tier >= 1 ? 0.56 : 0.42,
               minStep: 0.14,
             });
+            b.mistRibbonId = ribbons.begin({
+              palette: 'iceMist',
+              width: b.scale * (b.tier >= 1 ? 1.38 : 1.15),
+              life: b.tier >= 1 ? 0.72 : 0.55,
+              minStep: 0.16,
+              expand: 1.35,
+            });
             ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
+            ribbons.push(b.mistRibbonId, [b.x - b.fx * b.scale * 0.4, b.y - b.fy * b.scale * 0.4, b.z - b.fz * b.scale * 0.4]);
           }
           if (onFly) onFly([b.x, b.y, b.z], [b.fx, b.fy, b.fz], { kind: b.kind, scale: b.scale, launching: true });
         }
@@ -1359,28 +1368,28 @@ export function createVfxIceBolt({
         b.curLen = b.lengthScale * 1.15;
         b.alpha = 1.0;
         b.chargeU = 1.0;
-        if (b.ribbonId && ribbons) ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
+        if (ribbons) {
+          if (b.ribbonId) ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
+          if (b.mistRibbonId) ribbons.push(b.mistRibbonId, [b.x - b.fx * b.scale * 0.35, b.y - b.fy * b.scale * 0.35, b.z - b.fz * b.scale * 0.35]);
+        }
 
-        // Cold vapor trail + glittering crystal flecks in flight
-        b.trailAcc += dt * (b.tier >= 1 ? 36 : 22);
-        while (b.trailAcc >= 1) {
-          b.trailAcc -= 1;
-          const jx = (rng() - 0.5) * b.scale * 0.45;
-          const jy = (rng() - 0.5) * b.scale * 0.45;
-          const jz = (rng() - 0.5) * b.scale * 0.45;
-          spawnMist(
-            b.x - b.fx * b.scale * 0.8 + jx,
-            b.y - b.fy * b.scale * 0.8 + jy,
-            b.z - b.fz * b.scale * 0.8 + jz,
-            -b.fx * 1.0 + jx * 1.6, -0.35 + rng() * 0.5, -b.fz * 1.0 + jz * 1.6,
-            b.scale * 0.45, b.scale * 1.55,
-            0.38 + rng() * 0.28, 0.72, 2.4,
-          );
-          if (rng() < 0.65) {
+        // Gliding diamond crystal flecks streaming smoothly off the dual Catmull-Rom ice ribbon (zero lumpy puffs!)
+        b.trailAcc += dt * (b.tier >= 1 ? 34 : 20);
+        const steps = Math.floor(b.trailAcc);
+        if (steps > 0) {
+          b.trailAcc -= steps;
+          for (let sIdx = 0; sIdx < steps; sIdx++) {
+            const sf = (sIdx + 0.5) / steps;
+            const mx = lerp(prevX, b.x, sf);
+            const my = lerp(prevY, b.y, sf);
+            const mz = lerp(prevZ, b.z, sf);
+            const jx = (rng() - 0.5) * b.scale * 0.42;
+            const jy = (rng() - 0.5) * b.scale * 0.42;
+            const jz = (rng() - 0.5) * b.scale * 0.42;
             spawnShard(
-              b.x + jx, b.y + jy, b.z + jz,
-              -b.fx * 2.2 + (rng() - 0.5) * 3.0, (rng() - 0.3) * 2.4, -b.fz * 2.2 + (rng() - 0.5) * 3.0,
-              0.045 + rng() * 0.045, 0.35 + rng() * 0.28, 6.0,
+              mx + jx, my + jy, mz + jz,
+              -b.fx * 1.8 + (rng() - 0.5) * 1.8, (rng() - 0.3) * 1.4, -b.fz * 1.8 + (rng() - 0.5) * 1.8,
+              0.040 + rng() * 0.036, 0.36 + rng() * 0.26, 4.8,
             );
           }
         }
