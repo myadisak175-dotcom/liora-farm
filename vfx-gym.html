@@ -220,14 +220,14 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=1",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=4",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=5",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=3",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=1",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=1",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
-    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
+    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./player-input.js": "./player-input.js?v=5",
     "./player-camera.js": "./player-camera.js?v=5",
     "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
@@ -469,10 +469,10 @@ const fireball = createVfxFireball({
       flashGain: heavy ? 0.82 : 0.56,
     });
     groundFx.setPalette('ember');
-    smokeAfter.setPalette('ember');
+    smokeAfter.setPalette('soot');
     if (heavy) {
       groundFx.crater([ix, iy, iz], { scale: 1.15, duration: 5.0, radius: 4.8 });
-      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.88, duration: 4.6, radius: 4.5, seams: groundFx.getCrackSeams() });
+      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.72, duration: 4.4, radius: 4.5, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
         radius: 11.4, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.92, rimGain: 0.68,
         core: '#fff6da', edge: '#ff781c',
