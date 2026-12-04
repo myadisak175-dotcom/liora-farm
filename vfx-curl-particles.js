@@ -25,6 +25,7 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 const MAX_FIRE = 420;
 const MAX_ICE = 420;
+const MAX_WATER = 420;
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -236,6 +237,59 @@ void main() {
 }
 `;
 
+// ---- 💧 Water Dissolve Fragment Shader: Translucent Iridescent Bubbles + Sparkling Turquoise Droplets
+const WATER_CURL_FS = /* glsl */`
+uniform float uT;
+uniform vec3 uFog;
+uniform float uFogD;
+
+varying vec2 vUv;
+varying float vAge;
+varying float vKind;
+varying float vSeed;
+varying float vSpeed;
+varying float vCamDist;
+
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+  float fadeIn  = smoothstep(0.0, 0.09, vAge);
+  float fadeOut = 1.0 - smoothstep(0.62, 1.0, vAge);
+  float life = fadeIn * fadeOut;
+
+  vec3 col;
+  float alpha;
+
+  if (vKind < 0.5) {
+    // Kind 0: Translucent glossy Studio Ghibli water bubble (crisp aqua rim + top-left specular pearl!)
+    float rim = smoothstep(0.45, 0.88, r) * (1.0 - smoothstep(0.88, 1.0, r));
+    float body = (1.0 - smoothstep(0.65, 0.98, r)) * 0.24;
+    vec2 specP = p - vec2(-0.32, 0.34);
+    float specDot = exp(-dot(specP, specP) * 28.0);
+    vec2 specP2 = p - vec2(0.28, -0.32);
+    float specRefl = exp(-dot(specP2, specP2) * 18.0) * 0.45;
+    float irid = 0.5 + 0.5 * sin(vSeed * 19.0 + uT * 5.0 + p.x * 3.0);
+    vec3 rimCol = mix(vec3(0.24, 0.96, 1.02), vec3(0.75, 1.08, 1.15), irid);
+    col = rimCol * (0.65 + 0.55 * rim) + vec3(1.65, 1.95, 2.05) * specDot + vec3(0.32, 0.98, 0.96) * specRefl;
+    alpha = clamp((rim * 0.88 + body + specDot * 0.95) * life, 0.0, 0.96);
+  } else {
+    // Kind 1: Sparkling sunlit hydro droplet & seafoam star-glint!
+    float core = exp(-r * r * 6.5);
+    float halo = 1.0 - smoothstep(0.14, 0.95, r);
+    float twinkle = 0.78 + 0.45 * pow(0.5 + 0.5 * sin(uT * 18.0 + vSeed * 31.0), 3.0);
+    vec3 aqua = mix(vec3(0.14, 0.76, 0.86), vec3(1.35, 1.65, 1.72), core);
+    col = aqua * twinkle;
+    alpha = clamp((halo * 0.65 + core * 0.55) * life, 0.0, 0.96);
+  }
+
+  if (alpha < 0.015) discard;
+  float fogF = 1.0 - exp(-uFogD * uFogD * vCamDist * vCamDist);
+  col = mix(col, uFog, clamp(fogF * 0.55, 0.0, 0.70));
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
 function makeLayer(maxCount, fragShader, sharedUniforms, renderOrder) {
   const base = new THREE.PlaneGeometry(1, 1);
   const geo = new THREE.InstancedBufferGeometry();
@@ -291,12 +345,14 @@ export function createVfxCurlParticles({
     uFogD: { value: fog.density ?? 0.011 },
   };
 
-  const fireLayer = makeLayer(MAX_FIRE, FIRE_CURL_FS, sharedUniforms, 7);
-  const iceLayer  = makeLayer(MAX_ICE,  ICE_CURL_FS,  sharedUniforms, 7);
-  object.add(fireLayer.mesh, iceLayer.mesh);
+  const fireLayer  = makeLayer(MAX_FIRE,  FIRE_CURL_FS,  sharedUniforms, 7);
+  const iceLayer   = makeLayer(MAX_ICE,   ICE_CURL_FS,   sharedUniforms, 7);
+  const waterLayer = makeLayer(MAX_WATER, WATER_CURL_FS, sharedUniforms, 7);
+  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh);
 
   const fireList = [];
   const iceList = [];
+  const waterList = [];
   const curlTmp = [0, 0, 0];
 
   // Emit swirling volcanic embers (kind 0) + glowing-rim charred ash flakes (kind 1) rising from eroding Fire VAT!
@@ -388,7 +444,53 @@ export function createVfxCurlParticles({
     }
   }
 
-  function stepList(list, layer, dt, t, isFire) {
+  // Emit iridescent floating soap/sea bubbles (kind 0) + sunlit turquoise splash droplets (kind 1) from eroding Water VAT!
+  function emitWaterDissolve(pos, {
+    radius = 2.2,
+    height = 2.4,
+    yBase = 0.20,
+    count = 16,
+    scale = 1.0,
+    strength = 1.0,
+  } = {}) {
+    const cx = pos[0], cy = pos[1], cz = pos[2];
+    for (let i = 0; i < count; i++) {
+      if (waterList.length >= MAX_WATER) waterList.shift();
+      const a = rng() * TAU;
+      const shellR = radius * (0.35 + 0.72 * Math.sqrt(rng()));
+      const hFrac = Math.pow(rng(), 0.78);
+      const px = cx + Math.cos(a) * shellR;
+      const py = cy + yBase + hFrac * height;
+      const pz = cz + Math.sin(a) * shellR;
+
+      const isDroplet = rng() < 0.52 ? 1 : 0; // 48% floating iridescent bubbles, 52% sparkling arcing turquoise droplets
+      const radOut = (isDroplet ? (1.15 + rng() * 2.15) : (0.45 + rng() * 1.10)) * strength;
+      const swirl = (rng() < 0.5 ? 1 : -1) * (0.45 + rng() * 0.85);
+      const tx = -Math.sin(a), tz = Math.cos(a);
+
+      waterList.push({
+        x: px, y: py, z: pz,
+        vx: Math.cos(a) * radOut + tx * swirl,
+        vy: (isDroplet ? (1.65 + rng() * 2.85) : (0.75 + rng() * 1.35)) * strength,
+        vz: Math.sin(a) * radOut + tz * swirl,
+        size: (isDroplet ? (0.055 + rng() * 0.068) : (0.085 + rng() * 0.115)) * Math.min(1.4, 0.82 + scale * 0.3),
+        rot: rng() * TAU,
+        rotV: (rng() - 0.5) * (isDroplet ? 2.4 : 1.6),
+        age: 0,
+        life: isDroplet ? (0.85 + rng() * 0.65) : (1.35 + rng() * 0.95),
+        kind: isDroplet,
+        seed: rng(),
+        stretchGain: isDroplet ? 0.42 : 0.0,
+        curlGain: (isDroplet ? 1.45 : 2.75) * strength,
+        buoyancy: isDroplet ? -7.2 : (0.95 + rng() * 0.65) * strength, // droplets arc with gravity; bubbles float gently!
+        drag: isDroplet ? 0.55 : 1.65,
+        cx, cz,
+      });
+    }
+  }
+
+  // mode: 0 = fire, 1 = ice, 2 = water
+  function stepList(list, layer, dt, t, mode) {
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i];
       p.age += dt;
@@ -403,12 +505,13 @@ export function createVfxCurlParticles({
       // Add gentle convective spiral around the impact column center
       const dx = p.x - p.cx, dz = p.z - p.cz;
       const d = Math.hypot(dx, dz) + 0.35;
-      const swirlF = isFire ? 0.85 : 0.65;
+      const swirlF = mode === 0 ? 0.85 : (mode === 2 ? 0.72 : 0.65);
       const sx = (-dz / d) * swirlF;
       const sz = (dx / d) * swirlF;
+      const windX = mode === 1 ? 0.45 : 0.0;
 
       const damp = Math.exp(-p.drag * dt);
-      p.vx = p.vx * damp + (curlTmp[0] * p.curlGain + sx + (isFire ? 0 : 0.45)) * dt;
+      p.vx = p.vx * damp + (curlTmp[0] * p.curlGain + sx + windX) * dt;
       p.vy = p.vy * damp + (curlTmp[1] * p.curlGain * 0.75 + p.buoyancy) * dt;
       p.vz = p.vz * damp + (curlTmp[2] * p.curlGain + sz) * dt;
 
@@ -420,7 +523,14 @@ export function createVfxCurlParticles({
       const gy = heightAt(p.x, p.z) + 0.04;
       if (p.y < gy) {
         p.y = gy;
-        p.vy = Math.abs(p.vy) * 0.35 + 0.25;
+        if (mode === 2 && p.kind > 0.5) {
+          // Droplets splash & skim lightly on landing!
+          p.vy = Math.abs(p.vy) * 0.28 + 0.45;
+          p.vx *= 0.65;
+          p.vz *= 0.65;
+        } else {
+          p.vy = Math.abs(p.vy) * 0.35 + 0.25;
+        }
       }
     }
 
@@ -455,8 +565,9 @@ export function createVfxCurlParticles({
   function update(dt) {
     const t = sharedUniforms.uT.value + dt;
     sharedUniforms.uT.value = t;
-    stepList(fireList, fireLayer, dt, t, true);
-    stepList(iceList,  iceLayer,  dt, t, false);
+    stepList(fireList,  fireLayer,  dt, t, 0);
+    stepList(iceList,   iceLayer,   dt, t, 1);
+    stepList(waterList, waterLayer, dt, t, 2);
   }
 
   function setFog({ colour, density } = {}) {
@@ -470,8 +581,10 @@ export function createVfxCurlParticles({
   function clear() {
     fireList.length = 0;
     iceList.length = 0;
-    fireLayer.mesh.visible = false; fireLayer.geo.instanceCount = 0;
-    iceLayer.mesh.visible = false;  iceLayer.geo.instanceCount = 0;
+    waterList.length = 0;
+    fireLayer.mesh.visible = false;  fireLayer.geo.instanceCount = 0;
+    iceLayer.mesh.visible = false;   iceLayer.geo.instanceCount = 0;
+    waterLayer.mesh.visible = false; waterLayer.geo.instanceCount = 0;
   }
 
   function warm(renderer) {
@@ -479,7 +592,7 @@ export function createVfxCurlParticles({
     const tmpScene = new THREE.Scene();
     const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
     tmpCam.position.set(0, 1, 4);
-    const meshes = [fireLayer.mesh, iceLayer.mesh];
+    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh];
     const vis = meshes.map((m) => m.visible);
     for (const m of meshes) { m.visible = true; tmpScene.add(m); }
     renderer.compile(tmpScene, tmpCam);
@@ -493,10 +606,11 @@ export function createVfxCurlParticles({
     object,
     emitFireDissolve,
     emitIceDissolve,
+    emitWaterDissolve,
     update,
     setFog,
     clear,
     warm,
-    isActive: () => fireList.length > 0 || iceList.length > 0,
+    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0,
   };
 }
