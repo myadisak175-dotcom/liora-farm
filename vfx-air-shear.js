@@ -22,12 +22,12 @@
        Fresnel condensation rims + razor cutting-edge glints + slipstream light
        threads (zero opaque neon fill — the body stays 100% clear air!).
      - airShear.renderDistortion(renderer, camera) renders the exact same shared
-       instanced 3D VBOs into an offscreen Half-Float RG-deflection / B-dispersion
-       / A-caustic buffer with AdditiveBlending so crossing blades superpose
-       their pressure gradients without sorting bugs!
-     - Exported GLSL helper AIR_SHEAR_SAMPLE_GLSL (`sampleAirShear(...)`) performs
-       a 5-tap smooth Cauchy prismatic spectrum (Red -> Amber -> Mint -> Cyan ->
-       Cobalt) in any post-processing pass, with 0 draw calls when idle.
+       instanced 3D VBOs into an offscreen split-sign RGBA8 (posX, negX, posY,
+       negY) buffer with pure One+One CustomBlending so crossing blades superpose
+       signed pressure gradients cleanly across 100% of mobile & desktop GPUs!
+     - Exported GLSL helper AIR_SHEAR_SAMPLE_GLSL (`sampleAirShear(...)`) decodes
+       split-sign RGBA8 and performs a 5-tap smooth Cauchy prismatic spectrum
+       in any post-processing pass, with 0 draw calls when idle.
 
    Usage:
      const airShear = createVfxAirShear({ heightAt, fog, seed })
@@ -67,9 +67,13 @@ function toRgb3(c, fallback = [1, 1, 1]) {
 // ============================================================================
 export const AIR_SHEAR_SAMPLE_GLSL = /* glsl */`
 vec3 sampleAirShear(sampler2D tScene, sampler2D tDistort, vec2 uv, float hasDistort, vec2 extraOff, float extraDisp) {
+  // Split-sign RGBA8 decoding (MAX_DEFLECT = 0.085): 100% compatible with EVERY mobile GPU (Android/iOS/Desktop)!
   vec4 dField = hasDistort > 0.5 ? texture2D(tDistort, uv) : vec4(0.0);
+  vec2 dOff = vec2(dField.r - dField.g, dField.b - dField.a) * 0.085;
+  float dMag = length(dOff);
+
   // Clamp combined deflection so extreme triple-blade intersections bend cleanly without tearing screen edges
-  vec2 off = dField.xy + extraOff;
+  vec2 off = dOff + extraOff;
   float mag = length(off);
   if (mag > 0.068) off *= 0.068 / mag;
 
@@ -77,8 +81,9 @@ vec3 sampleAirShear(sampler2D tScene, sampler2D tDistort, vec2 uv, float hasDist
     return texture2D(tScene, uv).rgb;
   }
 
-  // Chromatic dispersion factor (Cauchy n(lambda) = n0 + B/lambda^2)
-  float disp = clamp(dField.z + extraDisp, 0.22, 1.35);
+  // Chromatic dispersion factor (Cauchy n(lambda) = n0 + B/lambda^2) scaled smoothly by compression magnitude
+  float dDisp = clamp(dMag * 16.0, 0.0, 0.78);
+  float disp = clamp(dDisp + extraDisp, 0.14, 1.25);
   vec3 c0 = texture2D(tScene, clamp(uv + off * (1.0 + disp * 0.34), 0.001, 0.999)).rgb; // Red-Orange
   vec3 c1 = texture2D(tScene, clamp(uv + off * (1.0 + disp * 0.17), 0.001, 0.999)).rgb; // Amber-Gold
   vec3 c2 = texture2D(tScene, clamp(uv + off * 1.00,                0.001, 0.999)).rgb; // Emerald-Green
@@ -91,10 +96,10 @@ vec3 sampleAirShear(sampler2D tScene, sampler2D tDistort, vec2 uv, float hasDist
     c3.b * 0.38 + c4.b * 0.62
   );
 
-  // Schlieren caustic focusing along compressed shock ridges & cross-blade knots!
-  float caustic = clamp(dField.w, 0.0, 1.25);
-  col *= (1.0 + caustic * 0.20);
-  col += vec3(0.92, 0.98, 1.0) * (caustic * caustic * 0.045);
+  // Crisp Schlieren optical focusing along compressed shock ridges & cross-blade intersections!
+  float caustic = smoothstep(0.008, 0.042, dMag);
+  col *= (1.0 + caustic * 0.16);
+  col += vec3(0.92, 0.98, 1.0) * (caustic * caustic * 0.032);
   return col;
 }
 `;
@@ -450,16 +455,14 @@ void main() {
 
   // Distance perspective scaling so closer air-blades bend more screen space naturally
   float persp = clamp(14.0 / max(3.5, vDist), 0.35, 2.2);
-  float amp = vRefract * vPow * arcMask * persp;
+  float amp = vRefract * vPow * arcMask * persp * 0.82;
   vec2 offset = deflDir * (waveProfile * amp);
-  if (length(offset) <= 0.00015 && caustic <= 0.002) discard;
+  if (length(offset) <= 0.00015) discard;
 
-  gl_FragColor = vec4(
-    offset.x,
-    offset.y,
-    dispWeight * vDisp * vPow * arcMask,
-    caustic * vPow * arcMask
-  );
+  // Split-sign RGBA8 encoding (MAX_DEFLECT = 0.085): preserves both +compression and -rarefaction
+  // with pure One+One additive accumulation across 100% of mobile & desktop GPUs!
+  vec2 enc = clamp(offset / 0.085, -1.0, 1.0);
+  gl_FragColor = vec4(max(0.0, enc.x), max(0.0, -enc.x), max(0.0, enc.y), max(0.0, -enc.y));
 }`;
 
 // ============================================================================
@@ -546,15 +549,26 @@ export function createVfxAirShear({
   const fogD = { value: fog.density ?? 0.008 };
   const uTime = { value: 0 };
 
-  // Offscreen Half-Float 3D Distortion Accumulation Target (0.75x resolution for mobile 60fps!)
+  // Offscreen split-sign RGBA8 3D Distortion Accumulation Target (0.75x res, 100% mobile GPU compatible!)
   const distortRT = new THREE.WebGLRenderTarget(512, 512, {
-    type: THREE.HalfFloatType,
+    type: THREE.UnsignedByteType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: false,
     stencilBuffer: false,
   });
+
+  // Pure additive One+One blending on BOTH RGB & Alpha so split-sign (posX,negX,posY,negY) accumulates cleanly!
+  const DISTORT_BLEND = {
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendEquationAlpha: THREE.AddEquation,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneFactor,
+  };
 
   function makeDualShearLayer(baseGeo, kindId, maxCount) {
     const geo = new THREE.InstancedBufferGeometry();
@@ -612,7 +626,7 @@ export function createVfxAirShear({
         transparent: true,
         depthWrite: false,
         depthTest: false,
-        blending: THREE.AdditiveBlending,
+        ...DISTORT_BLEND,
         side: THREE.DoubleSide,
       }),
     );

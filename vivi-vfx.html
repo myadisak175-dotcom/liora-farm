@@ -188,7 +188,7 @@
   "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1lite1cast1u261203",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
   "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
-  "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
+  "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
   "./vfx-waves.js": "./vfx-waves.js?v=2",
   "./vivi-combo-ue5-fx.js": "./vivi-combo-ue5-fx.js?v=1",
   "./vivi-data.js": "./vivi-data.js?v=1",
@@ -456,7 +456,7 @@ bloomPass.enabled = bloomOn;
 const finalPass = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
-    tAirDistort: { value: kitShear.distortionTexture },
+    tAirDistort: { value: null },
     uHasDistort: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -484,6 +484,8 @@ const finalPass = new ShaderPass({
       gl_FragColor = vec4(shoulder(max(col, vec3(0.0))), 1.0);
     }`,
 });
+// Three.js r170 UniformsUtils.clone() drops RenderTarget textures passed into ShaderPass — bind after construction!
+finalPass.uniforms.tAirDistort.value = kitShear.distortTexture;
 
 composer.addPass(scenePass);
 composer.addPass(bloomPass);
@@ -817,7 +819,7 @@ const lastInfo = { calls: 0, triangles: 0 };
 function draw() {
   renderer.info.reset();
   const hasDist = kitShear.renderDistortion(renderer, camera);
-  finalPass.uniforms.tAirDistort.value = kitShear.distortionTexture;
+  finalPass.uniforms.tAirDistort.value = kitShear.distortTexture;
   finalPass.uniforms.uHasDistort.value = hasDist ? 1.0 : 0.0;
   bloomPass.enabled = bloomOn;
   composer.render();

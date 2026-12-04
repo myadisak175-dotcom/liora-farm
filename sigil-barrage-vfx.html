@@ -81,7 +81,7 @@
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./vivi-data.js": "./vivi-data.js?v=1",
     "./broken-earth.js": "./broken-earth.js?v=1",
-    "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
+    "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
     "./vfx-sigil-barrage.js": "./vfx-sigil-barrage.js?v=2",
@@ -762,7 +762,7 @@ composer.addPass(bloomPass);
 const finalPass = new ShaderPass({
   uniforms: {
     tDiffuse:   { value: null },
-    tDistort:   { value: airShear.distortTexture },
+    tDistort:   { value: null },
     uHasDist:   { value: 0 },
     uFlash:     { value: 0 },
   },
@@ -788,6 +788,8 @@ const finalPass = new ShaderPass({
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
+// Three.js r170 UniformsUtils.clone() drops RenderTarget textures passed into ShaderPass — bind after construction!
+finalPass.uniforms.tDistort.value = airShear.distortTexture;
 composer.addPass(finalPass);
 
 // ---- 6. VRM Vivi Caster Anchor (1.75 m, stands proudly on the open village road/meadow!)
@@ -1164,6 +1166,7 @@ boot();
 
 // ---- 11. Headless Inspection API (`window.__sigilLab`)
 window.__sigilLab = {
+  airShear,
   isReady: () => state.ready,
   heroReady: () => heroReady,
   hillReady: () => hillReady,
