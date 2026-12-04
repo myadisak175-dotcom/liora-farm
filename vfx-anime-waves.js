@@ -1,42 +1,37 @@
 /* ==========================================================================
-   vfx-anime-waves.js — Modular 3D Sakuga / Anime Shockwave, Mach Tunnel,
-   Muzzle Ring Stack, Ground Press & Hex Barrier Deflection VFX Kit
+   vfx-anime-waves.js — Modular 3D Fluid-Painted Sakuga / Anime Shockwave,
+   Charge Gate, Explosive Beam Ignition, Chromatic Mach Cloud-Ring Tunnel,
+   Ground Press & Hex Barrier Deflection VFX Kit
 
-   One job: provide reusable, true-3D anime shockwave primitives and 5 curated
-   sakuga wave presets (Frieren / Solo Leveling / ufotable style) in electric
-   cyan, pure starlight white, iridescent magenta-violet, and deep royal
-   sapphire contrast — designed to snap straight into future beams, ultimates,
-   explosions, slams, and barrier clashes!
+   One job: render organic, fluid-swirling, painterly 3D anime shockwaves
+   (zero stiff wireframe/spaghetti lines!) with true 3-beat sakuga animation
+   choreography (Anticipation Charge -> Explosive Release -> Smooth Swirling
+   Dissipation) in electric cyan, starlight white, iridescent magenta-pink,
+   and deep royal-sapphire contrast.
 
    Low-level reusable primitives:
-     - ring(pos, dir, opts)         — sculpted 3D swept Mach bell / muzzle ring / jagged star ring
+     - ring(pos, dir, opts)         — fluid-swirling Mach cloud-ring / razor gate disc / feathered burst halo
+     - curtain(pos, dir, opts)      — wide silky 3D volumetric plasma-wind flare funnel / sweeping fluid wave sheet
+     - arc(pos, dir, opts)          — smooth organic multi-frequency sinuous electric plasma tendril
      - groundRing(pos, opts)        — terrain-conforming multi-ring shockwave on real slope heightAt(x, z)
-     - ribbon(pos, dir, opts)       — 3D helical beam vortex / cel wind-shear arc / snapping electric whip
-     - beam(origin, dir, opts)      — blazing pure-white core + cyan/violet chromatic plasma beam
-     - dome(pos, dir, opts)         — 3D compression shock dome OR Frieren honeycomb hex deflection shield
-     - flare(pos, opts)             — crisp anamorphic horizontal cross-flare burst
-     - sparks(pos, dir, opts)       — velocity-stretched sakuga speed-streaks & diamond motes
+     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam (white core + cyan/magenta/sapphire bands)
+     - dome(pos, dir, opts)         — soft 3D compression dome OR Frieren honeycomb hex deflection shield
+     - flare(pos, opts)             — razor horizontal anamorphic lens flare burst
+     - sparks(pos, dir, opts)       — drifting stardust glints & speed-streaks
 
    5 Curated High-Level Presets:
-     1. muzzleStack(origin, target, opts)    — Frieren 3-layer stepped muzzle shockwave rings + beam + floor recoil
-     2. machTunnel(origin, target, opts)     — Supersonic 6-ring chromatic Mach tunnel + swirling vortex ribbons
-     3. animeBlast(pos, opts)                — Full 3D sakuga explosion waves + compression dome + radial wind petals
-     4. groundPress(pos, opts)               — Solo Leveling terrain-hugging multi-ring ground press + tearing wind arcs
-     5. impactDeflect(origin, target, opts)  — Beam striking a curved glowing hex deflection shield + shockwave halo
+     1. muzzleStack(origin, target, opts)    — 3-beat Charge Gate (razor stacked rings + floor ring + sinuous arcs) -> Explosive Beam Ignition + sweeping fluid plasma curtains!
+     2. machTunnel(origin, target, opts)     — Sleek crystalline beam piercing 5 giant organic fluid-swirling cyan/magenta/white Mach cloud-rings!
+     3. animeBlast(pos, opts)                — Anticipation pull-in -> fluid-swirling chromatic shockwave rings + silky billowing plasma wind curtains + compression dome!
+     4. groundPress(pos, opts)               — Smooth terrain-conforming multi-ring ground shockwaves + wide painterly swirling wind curtains rising off the slope!
+     5. impactDeflect(origin, target, opts)  — Beam slamming into a curved glowing honeycomb hex shield + fluid chromatic impact ring + silky sideways deflection curtains!
 
    Usage:
      import { createVfxAnimeWaves } from './vfx-anime-waves.js';
-
-     const waves = createVfxAnimeWaves({
-       heightAt: (x, z) => level.heightAt(x, z),
-       fog: { colour: 0x09132c, density: 0.008 },
-       onTrigger: (pos, dir, info) => airShear.cone(pos, ...),
-       onImpact: (pos, info) => { groundFx.fissure(pos, ...); smokeAfter.riftVapor(pos, ...); },
-       seed: 20261209,
-     });
+     const waves = createVfxAnimeWaves({ heightAt, fog, onTrigger, onImpact });
      scene.add(waves.object);
      waves.warm(renderer);
-     waves.muzzleStack(casterPos, targetPos, { duration: 4.8 });
+     waves.muzzleStack(origin, target);
      waves.update(dt, camera);
    ========================================================================== */
 import * as THREE from 'three';
@@ -47,6 +42,12 @@ const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
+};
+const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(x, 0, 1)));
+const easeOutQuart = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 4);
+const easeOutBack = (x) => {
+  const t = clamp(x, 0, 1) - 1;
+  return 1 + 2.1 * t * t * t + 1.1 * t * t;
 };
 
 function mulberry32(seed) {
@@ -59,41 +60,39 @@ function mulberry32(seed) {
   };
 }
 
-// Default Pinterest Sakuga Palette: Electric Cyan + Starlight White + Magenta-Violet + Royal Sapphire
+// Pinterest Reference Sakuga Palette: Electric Cyan + Starlight White + Vibrant Magenta-Pink + Deep Royal Sapphire
 const DEFAULT_PALETTE = {
-  core:    [1.48, 1.68, 1.98], // Crisp HDR starlight white core (blooms tightly without milky wash!)
-  cyan:    [0.08, 0.66, 1.52], // Vivid saturated electric anime sky-cyan
-  magenta: [1.02, 0.16, 1.56], // Rich iridescent violet-magenta chromatic edge
-  deep:    [0.025, 0.10, 0.46], // Deep royal sapphire contrast backing
+  core:    [1.50, 1.72, 2.02], // Crisp HDR starlight white highlight
+  cyan:    [0.09, 0.68, 1.56], // Vivid electric anime sky-cyan
+  magenta: [1.15, 0.18, 1.48], // Vibrant iridescent magenta-pink / violet fluid streak
+  deep:    [0.025, 0.11, 0.48], // Deep royal sapphire shadow/mist body
 };
 
 // ============================================================================
-// 1. Procedural True-3D Geometries
+// 1. Procedural Smooth True-3D Geometries
 // ============================================================================
 
 /**
- * Sculpted 3D swept shockwave ring / Mach bell profile oriented along +Z.
- * UV.x = angle [0..1], UV.y = profile [0 = inner leading lip .. 1 = sweeping outer trailing edge].
- * Real 3D depth so it reads volumetrically from side, front, 3/4, and back angles!
+ * Wide, organic 3D swept ring-cloud geometry oriented along +Z.
+ * UV.x = angle [0..1], UV.y = profile [0 = soft inner lip .. 1 = sweeping outer mist edge].
+ * Wide radial span (0.52..1.52) lets shaders paint true swirling watercolor/fluid ring clouds!
  */
-function buildWaveRingGeo(seg = 64, prof = 8) {
-  // Profile control curve: [radiusMul, zOffset]
+function buildFluidRingGeo(seg = 72) {
   const profile = [
-    [0.72,  0.04], // 0: sharp inner bore
-    [0.86,  0.14], // 1: leading nose lip
-    [0.97,  0.12], // 2: bright shock crest
-    [1.04,  0.02], // 3: mid shoulder
-    [1.11, -0.14], // 4: flared skirt upper
-    [1.19, -0.34], // 5: flared skirt mid
-    [1.26, -0.58], // 6: sweeping tail
-    [1.34, -0.84], // 7: trailing wisp edge
+    [0.52,  0.14],
+    [0.68,  0.22],
+    [0.84,  0.24],
+    [0.98,  0.18],
+    [1.12,  0.04],
+    [1.26, -0.18],
+    [1.40, -0.44],
+    [1.54, -0.74],
   ];
   const rows = profile.length;
   const cols = seg + 1;
   const pos = [];
   const uv = [];
   const idx = [];
-
   for (let r = 0; r < rows; r++) {
     const [rm, zo] = profile[r];
     const v = r / (rows - 1);
@@ -121,10 +120,44 @@ function buildWaveRingGeo(seg = 64, prof = 8) {
 }
 
 /**
- * Segmented 3D ribbon strip: position.x = s [0..1] along ribbon, position.y = side [-0.5..+0.5].
- * Vertex shader deforms into helical vortex ribbons, cel wind-shear slash arcs, or snapping electric whips!
+ * Wide 3D flared plasma-wind funnel / volumetric fluid curtain along +Z (z = 0..1).
+ * Replaces stiff spaghetti wires with sweeping, soft-feathered anime energy curtains!
  */
-function buildRibbonGeo(segs = 32) {
+function buildCurtainGeo(segU = 48, segV = 14) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const cols = segU + 1;
+  for (let r = 0; r <= segV; r++) {
+    const v = r / segV; // 0 = muzzle/base, 1 = wide flared fluid tail
+    const rad = 0.28 + Math.pow(v, 0.78) * 1.15;
+    for (let c = 0; c <= segU; c++) {
+      const u = c / segU;
+      const a = u * TAU;
+      pos.push(Math.cos(a) * rad, Math.sin(a) * rad, v);
+      uv.push(u, v);
+    }
+  }
+  for (let r = 0; r < segV; r++) {
+    for (let c = 0; c < segU; c++) {
+      const a = r * cols + c;
+      const b = a + 1;
+      const d = (r + 1) * cols + c;
+      const e = d + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+/**
+ * Smooth 40-segment organic sinuous plasma arc strip (for delicate branching cyan lightning in Panel 1 & 2!).
+ */
+function buildArcGeo(segs = 40) {
   const pos = [];
   const uv = [];
   const idx = [];
@@ -145,9 +178,10 @@ function buildRibbonGeo(segs = 32) {
 }
 
 /**
- * Open cylinder along +Z (z = 0..1, radius = 1) for blazing 3D anime energy beams.
+ * Sleek rounded-capsule 3D plasma beam geometry along +Z (rounded hemispherical nose at z=0, smooth shaft to z=1).
+ * Matches Panel 2's blazing rounded plasma head AND Panel 3's sleek liquid-light lance!
  */
-function buildBeamGeo(seg = 24, rings = 6) {
+function buildBeamGeo(seg = 28, rings = 12) {
   const pos = [];
   const nor = [];
   const uv = [];
@@ -155,12 +189,31 @@ function buildBeamGeo(seg = 24, rings = 6) {
   const cols = seg + 1;
   for (let r = 0; r <= rings; r++) {
     const v = r / rings;
+    // Smooth rounded hemispherical muzzle bulb over first 14% of length!
+    let rad = 1.0;
+    let z = v;
+    let nz = 0.0;
+    if (v < 0.14) {
+      const t = v / 0.14; // 0 = pole, 1 = shoulder
+      const ang = t * Math.PI * 0.5;
+      rad = Math.sin(ang);
+      z = (1.0 - Math.cos(ang)) * 0.08;
+      nz = -Math.cos(ang);
+    } else {
+      const t = (v - 0.14) / 0.86;
+      z = 0.08 + t * 0.92;
+      rad = 1.0 + Math.sin(t * Math.PI) * 0.08;
+      nz = 0.0;
+    }
     for (let c = 0; c <= seg; c++) {
       const u = c / seg;
       const a = u * TAU;
       const ca = Math.cos(a), sa = Math.sin(a);
-      pos.push(ca, sa, v);
-      nor.push(ca, sa, 0);
+      const nx = ca * (1.0 - Math.abs(nz) * 0.5);
+      const ny = sa * (1.0 - Math.abs(nz) * 0.5);
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      pos.push(ca * rad, sa * rad, z);
+      nor.push(nx / nl, ny / nl, nz / nl);
       uv.push(u, v);
     }
   }
@@ -182,8 +235,7 @@ function buildBeamGeo(seg = 24, rings = 6) {
 }
 
 /**
- * Curved spherical cap oriented toward +Z (pole at +Z = 1.0, rim flares back to ~72°).
- * Used for both compression shock domes (mode 0) and Frieren honeycomb hex shields (mode 1)!
+ * Curved spherical cap oriented toward +Z for compression shock domes & Frieren honeycomb hex shields.
  */
 function buildDomeGeo(segU = 36, segV = 20) {
   const pos = [];
@@ -225,7 +277,7 @@ function buildDomeGeo(segU = 36, segV = 20) {
 }
 
 // ============================================================================
-// 2. GLSL Shaders — Crisp Sakuga Chromatic Anime Wave Aesthetic
+// 2. GLSL Shaders — Organic Fluid-Painted Sakuga Anime Waves
 // ============================================================================
 
 const NOISE_GLSL = /* glsl */`
@@ -246,17 +298,21 @@ float n2(vec2 p) {
 float fbm3(vec2 p) {
   return n2(p) * 0.56 + n2(p * 2.13 + vec2(3.7, -2.1)) * 0.29 + n2(p * 4.35 - vec2(1.5, 4.2)) * 0.15;
 }
+float fbm4(vec2 p) {
+  return n2(p) * 0.50 + n2(p * 2.07 + vec2(3.7, -2.1)) * 0.26 + n2(p * 4.21 - vec2(1.5, 4.2)) * 0.15 + n2(p * 8.43 + vec2(6.1, 1.3)) * 0.09;
+}
 `;
 
-// ---- 2A. Sculpted 3D Shockwave Rings & Mach Bells (Backing + Additive Chromatic Pass)
+// ---- 2A. Fluid-Painted 3D Chromatic Mach Cloud-Rings & Razor Holographic Gate Discs
 const RING_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: radius (m)
 attribute vec4 iAxis;  // xyz: unit forward axis, w: depthScale (m)
-attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: spin (rad), w: mode (0 Mach bell, 1 muzzle ring, 2 cel star disc)
-attribute vec4 iStyle; // x: chromaMix (0..1 magenta fringe), y: thickness (0.5..2), z: seed, w: intensity
+attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: spin (rad), w: mode (0 Fluid Mach Cloud-Ring, 1 Razor Gate Disc, 2 Feathered Plasma Burst)
+attribute vec4 iStyle; // x: chromaMix (0..1), y: swirlSpeed, z: seed, w: intensity
 
+uniform float uT;
 varying vec2 vUv;
-varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV;
+varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vSwirl;
 
 void main() {
   if (iState.x <= 0.004 || iPos.w <= 0.01) {
@@ -270,23 +326,25 @@ void main() {
 
   float cs = cos(iState.z), sn = sin(iState.z);
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
-  float thick = iStyle.y;
+  float ang = uv.x * 6.2831853;
 
-  // Mode 1 (muzzle ring) is sharper/flatter; Mode 0 (Mach bell) sweeps deep backward; Mode 2 (star disc) flares wide
-  float rScale = iPos.w;
-  float zDepth = iAxis.w;
-  vec2 xy = rp * mix(1.0, mix(0.92, 1.08, uv.y), clamp(thick - 0.6, 0.0, 1.0));
-  if (iState.w > 1.5) {
-    // Cel starburst radial spike modulation right in 3D vertices!
-    float ang = uv.x * 6.2831853;
-    float spikes = pow(abs(sin(ang * 7.0 + iStyle.z * 19.0)), 2.5) * 0.34
-                 + pow(abs(sin(ang * 13.0 - iStyle.z * 9.0)), 3.0) * 0.20;
-    xy *= 1.0 + spikes * smoothstep(0.15, 0.95, uv.y);
+  // Mode 0 (Fluid Mach Cloud-Ring): subtle organic breathing sway so rings NEVER look like stiff PVC hoops!
+  float wobble = 1.0;
+  float zOff = position.z * iAxis.w;
+  if (iState.w < 0.5) {
+    wobble = 1.0 + 0.065 * sin(ang * 3.0 + iStyle.z * 19.0 + uT * 2.4) * uv.y
+                 + 0.040 * cos(ang * 5.0 - iStyle.z * 11.0 - uT * 3.1) * uv.y;
+    zOff += sin(ang * 2.0 + iStyle.z * 13.0 + uT * 1.8) * 0.14 * iAxis.w * uv.y;
+  } else if (iState.w > 0.5 && iState.w < 1.5) {
+    // Mode 1 (Panel 1 Razor-Thin Holographic Gate Disc): crisp flat concentric disc plane!
+    zOff *= 0.08;
+  } else {
+    // Mode 2 (Panel 2 Feathered Plasma Burst Halo): gentle billowing organic wave
+    wobble = 1.0 + 0.12 * sin(ang * 5.0 + iStyle.z * 17.0) * smoothstep(0.2, 1.0, uv.y);
   }
-  vec3 wp = iPos.xyz + right * (xy.x * rScale) + up * (xy.y * rScale) + fwd * (position.z * zDepth);
 
-  // Approximate radial-forward normal for crisp view-angle sheen
-  vec3 radialN = normalize(right * xy.x + up * xy.y + fwd * 0.35);
+  vec3 wp = iPos.xyz + (right * rp.x + up * rp.y) * (iPos.w * wobble) + fwd * zOff;
+  vec3 radialN = normalize(right * rp.x + up * rp.y + fwd * (iState.w > 0.5 && iState.w < 1.5 ? 1.0 : 0.35));
   vec3 V = normalize(cameraPosition - wp);
   vNdotV = abs(dot(radialN, V));
 
@@ -295,6 +353,7 @@ void main() {
   vAge = iState.y;
   vMode = iState.w;
   vChroma = iStyle.x;
+  vSwirl = iStyle.y;
   vSeed = iStyle.z;
   vInt = iStyle.w;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
@@ -306,77 +365,287 @@ const RING_FS = /* glsl */`
 uniform vec3 uCore, uCyan, uMagenta, uDeep, uFog;
 uniform float uT, uPass, uFogD;
 varying vec2 vUv;
-varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV;
+varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vSwirl;
 ${NOISE_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
-  float v = vUv.y; // 0 = inner lip, 0.18..0.32 = hot crest, 1 = trailing edge
+  float v = vUv.y; // 0 = inner lip, 1 = outer trailing mist edge
 
-  // Periodic angular coordinates so seam at u=0/1 is 100% invisible!
-  vec2 circ = vec2(cos(ang), sin(ang));
-  float streakA = fbm3(circ * 2.6 + vec2(vSeed * 11.3, v * 2.2 - vAge * 1.4));
-  float streakB = fbm3(circ * 5.8 - vec2(vSeed * 7.1, v * 3.8 + uT * 0.8));
-  float wisps = mix(streakA, streakB, 0.45);
+  // Seamless periodic circular coordinates + smooth swirling fluid rotation!
+  float rotA = ang + uT * vSwirl;
+  vec2 circ = vec2(cos(rotA), sin(rotA));
+  vec2 circSlow = vec2(cos(ang + uT * vSwirl * 0.45), sin(ang + uT * vSwirl * 0.45));
 
-  float leadBand, bodyBand, outerEdge, coreLine;
-  if (vMode > 1.5) {
-    // Mode 2: Jagged cel starburst impact ring
-    float tooth = smoothstep(0.28 + vAge * 0.38, 0.72 + vAge * 0.16, wisps + (1.0 - v) * 0.45);
-    leadBand = smoothstep(0.0, 0.16, v) * (1.0 - smoothstep(0.52, 0.96, v)) * tooth;
-    coreLine = exp(-pow((v - 0.18) * 11.0, 2.0)) * (0.7 + 0.3 * tooth);
-    bodyBand = leadBand;
-    outerEdge = smoothstep(0.32, 0.85, v) * tooth;
-  } else if (vMode > 0.5) {
-    // Mode 1: Frieren Stepped Muzzle Shockwave Ring (crisp double concentric luminous ring!)
-    float mainRing = exp(-pow((v - 0.26) * 7.2, 2.0));
-    float innerRing = exp(-pow((v - 0.08) * 15.0, 2.0)) * 0.72;
-    float outerHalo = exp(-pow((v - 0.54) * 5.0, 2.0)) * (0.42 + 0.58 * smoothstep(0.22 + vAge * 0.35, 0.72, wisps));
-    float breakUp = smoothstep(vAge * 0.62, vAge * 0.62 + 0.26, wisps + (1.0 - v) * 0.35);
-    coreLine = (exp(-pow((v - 0.25) * 16.0, 2.0)) + innerRing * 0.65) * breakUp;
-    bodyBand = (mainRing + innerRing * 0.55 + outerHalo * 0.75) * breakUp;
-    outerEdge = smoothstep(0.34, 0.78, v) * outerHalo * breakUp;
-  } else {
-    // Mode 0: Sculpted 3D Swept Mach Shockwave Bell-Cone (Pinterest wallpaper look!)
-    float crest = exp(-pow((v - 0.20) * 8.5, 2.0));
-    float skirtFade = smoothstep(0.04, 0.20, v) * (1.0 - smoothstep(0.45, 1.0, v));
-    float wispMask = smoothstep(0.22 + vAge * 0.42 + v * 0.24, 0.70 + vAge * 0.18, wisps);
-    float secondary = exp(-pow((v - 0.52) * 8.5, 2.0)) * (0.45 + 0.55 * wispMask);
-    coreLine = crest * (0.78 + 0.22 * wispMask);
-    bodyBand = clamp(crest * 1.15 + skirtFade * (0.42 + 0.78 * wispMask) + secondary * 0.65, 0.0, 1.4);
-    outerEdge = clamp(smoothstep(0.30, 0.88, v) * (0.45 + 0.75 * wispMask) + secondary * 0.9, 0.0, 1.0);
-  }
+  // 2-Stage Domain-Warped Curl-Fluid Swirl (creates painterly liquid-smoke swirls, NEVER uniform bands!)
+  vec2 fCoord = circ * 2.2 + vec2(v * 2.1 - vAge * 0.9, vSeed * 13.7);
+  vec2 warp = vec2(fbm3(fCoord) - 0.5, fbm3(fCoord + vec2(4.3, -2.7)) - 0.5);
+  float fluidA = fbm4(fCoord * 1.35 + warp * 1.85);
+  float fluidB = fbm3(circSlow * 4.4 + warp * 1.4 + vec2(v * 3.2 - uT * 0.6, vSeed * 7.1));
 
-  // Slight angular energy shimmer so rings feel alive & anime-painted
-  float angPulse = 0.82 + 0.18 * sin(ang * 4.0 + vSeed * 25.0 + uT * 5.0);
+  // ---- MODE 1: Panel 1 Razor-Thin Concentric Holographic Gate / Charge Disc!
+  if (vMode > 0.5 && vMode < 1.5) {
+    if (uPass < 0.5) {
+      // Delicate sapphire shadow backing only right behind the razor lines
+      float r1 = exp(-pow((v - 0.44) * 24.0, 2.0));
+      float r2 = exp(-pow((v - 0.56) * 28.0, 2.0)) * 0.7;
+      float a = clamp((r1 + r2) * vAlpha * 0.35, 0.0, 0.45);
+      if (a <= 0.008) discard;
+      gl_FragColor = vec4(uDeep, a);
+      return;
+    }
+    float atten = exp(-vDist * uFogD * 0.30);
+    // Razor-sharp multi-concentric holographic anime gate rings!
+    float lineMain  = exp(-pow((v - 0.44) * 42.0, 2.0));
+    float lineOuter = exp(-pow((v - 0.56) * 52.0, 2.0)) * 0.85;
+    float lineInner = exp(-pow((v - 0.28) * 38.0, 2.0)) * 0.55;
+    float haloSoft  = exp(-pow((v - 0.47) * 7.5, 2.0)) * (0.28 + 0.32 * fluidA);
+    // Subtle shimmering arc brightness variation along the circumference
+    float arcVar = 0.72 + 0.28 * sin(ang * 2.0 + vSeed * 21.0 + uT * 4.0) + 0.18 * (fluidB - 0.5);
+    float fadeBreak = smoothstep(vAge * 0.72, vAge * 0.72 + 0.22, fluidA + 0.35);
 
-  if (uPass < 0.5) {
-    // Pass A (NormalBlending): Deep sapphire contrast backing so white/cyan/magenta POP in daylight!
-    float a = clamp(bodyBand * vAlpha * 0.44, 0.0, 0.58);
-    if (a <= 0.008) discard;
-    vec3 backCol = mix(uDeep, uMagenta * 0.28, outerEdge * vChroma * 0.55);
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
-    gl_FragColor = vec4(mix(backCol, uFog, fg), a);
+    float core = (lineMain * 1.35 + lineOuter * 0.95 + lineInner * 0.60) * arcVar * fadeBreak;
+    float body = (haloSoft + lineMain * 0.65 + lineOuter * 0.55) * arcVar * fadeBreak;
+    float val = (body * 0.72 + core * 0.95) * vAlpha * vInt * atten;
+    if (val <= 0.005) discard;
+    vec3 col = mix(uCyan, uMagenta, clamp((v - 0.42) * 2.2 * vChroma, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 1.1, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
     return;
   }
 
-  // Pass B (AdditiveBlending): Electric Cyan -> Iridescent Magenta-Violet Fringe -> Blazing White Core!
-  float atten = exp(-vDist * uFogD * 0.34);
-  float rimBoost = mix(1.22, 0.92, vNdotV); // Brighter on grazing 3D edges!
-  vec3 col = mix(uCyan, uMagenta, clamp(outerEdge * (0.35 + 0.85 * vChroma), 0.0, 1.0));
-  col = mix(col, uCore, clamp(coreLine * 1.15, 0.0, 1.0));
+  // ---- MODE 2: Panel 2 Explosive Feathered Fluid-Plasma Burst Halo!
+  if (vMode > 1.5) {
+    float env = smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.45, 1.0, v));
+    float tendrils = smoothstep(0.24 + vAge * 0.38, 0.78 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.38 + (1.0 - v) * 0.22);
+    float innerFlare = exp(-pow((v - 0.18) * 8.5, 2.0)) * (0.6 + 0.5 * tendrils);
+    if (uPass < 0.5) {
+      float a = clamp(env * tendrils * vAlpha * 0.36, 0.0, 0.46);
+      if (a <= 0.008) discard;
+      gl_FragColor = vec4(mix(uDeep, uMagenta * 0.35, smoothstep(0.35, 0.85, v) * vChroma), a);
+      return;
+    }
+    float atten = exp(-vDist * uFogD * 0.32);
+    float val = (env * tendrils * 0.92 + innerFlare * 1.15) * vAlpha * vInt * atten;
+    if (val <= 0.005) discard;
+    vec3 col = mix(uCyan, uMagenta, clamp(smoothstep(0.25, 0.82, v) * vChroma + (fluidB - 0.4) * 0.5, 0.0, 1.0));
+    col = mix(col, uCore, clamp(innerFlare * 1.2, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
+    return;
+  }
 
-  float val = (bodyBand * 0.78 + coreLine * 0.92) * vAlpha * vInt * angPulse * rimBoost * atten;
+  // ---- MODE 0: Panel 3 Masterpiece — Fluid-Swirling Chromatic Mach Cloud-Ring!
+  // Softly feathered inner & outer silhouette (ZERO hard plastic edges!)
+  float bandEnv = smoothstep(0.02, 0.26, v) * (1.0 - smoothstep(0.46, 1.0, v));
+  float mistMass = smoothstep(0.18 + vAge * 0.38, 0.76 + vAge * 0.16, fluidA * 0.76 + fluidB * 0.24 + bandEnv * 0.26);
+
+  // Multiple silky curved brush-stroke light filaments swirling organically inside the ring!
+  float vWarped1 = v + (fluidA - 0.5) * 0.22;
+  float vWarped2 = v + (fluidB - 0.5) * 0.26;
+  float fil1 = exp(-pow((vWarped1 - 0.24) * 16.0, 2.0)) * smoothstep(0.28, 0.72, fluidA);
+  float fil2 = exp(-pow((vWarped2 - 0.46) * 13.0, 2.0)) * smoothstep(0.34, 0.78, fluidB) * 0.82;
+  float fil3 = exp(-pow((vWarped1 - 0.68) * 10.0, 2.0)) * smoothstep(0.42, 0.82, fluidA) * 0.55;
+
+  // Iridescent magenta-pink watercolor patches painted organically along specific swirling arcs!
+  float magPatch = smoothstep(0.36, 0.76, fbm3(circSlow * 2.5 + vec2(v * 1.8, vSeed * 19.3) + warp * 1.2));
+  float magRibbon = (fil2 * 0.95 + fil3 * 0.85 + mistMass * smoothstep(0.32, 0.85, v) * 0.55) * magPatch * vChroma;
+
+  // Delicate pinpoint stardust sparkles woven inside the swirling ring cloud!
+  float starCell = h21(floor(vec2(vUv.x * 110.0, v * 28.0) + floor(vSeed * 100.0)));
+  float sparkles = smoothstep(0.972, 0.995, starCell) * bandEnv * mistMass * (0.6 + 0.4 * sin(uT * 9.0 + starCell * 90.0));
+
+  if (uPass < 0.5) {
+    // Pass A (NormalBlending): Translucent royal-sapphire & violet watercolor mist body!
+    float a = clamp(bandEnv * mistMass * vAlpha * 0.44, 0.0, 0.54);
+    if (a <= 0.008) discard;
+    vec3 mistCol = mix(uDeep, mix(uCyan * 0.42, uMagenta * 0.42, magPatch * vChroma), fluidA * 0.68);
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
+    gl_FragColor = vec4(mix(mistCol, uFog, fg), a);
+    return;
+  }
+
+  // Pass B (AdditiveBlending): Silky Cyan-Mist + Vibrant Magenta-Pink Swirls + Razor Starlight Filaments!
+  float atten = exp(-vDist * uFogD * 0.32);
+  float bodyGlow = bandEnv * mistMass * 0.48;
+  float hotFil = (fil1 * 1.15 + fil2 * 0.75 + sparkles * 1.35) * (1.0 - smoothstep(0.68, 1.0, vAge) * 0.5);
+  float val = (bodyGlow + hotFil + magRibbon * 0.65) * vAlpha * vInt * atten;
   if (val <= 0.005) discard;
-  gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
+
+  vec3 col = mix(uCyan, uMagenta, clamp(magRibbon * 1.25 + magPatch * smoothstep(0.30, 0.78, v) * vChroma * 0.75, 0.0, 1.0));
+  col = mix(col, uCore, clamp(fil1 * 1.15 + sparkles * 1.4 + fil2 * 0.45 * (1.0 - magPatch * 0.5), 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
 }`;
 
-// ---- 2B. Terrain-Conforming 3D Ground Shockwave Sheet (Solo Leveling Press / Beam Floor Recoil!)
+// ---- 2B. Wide Silky 3D Volumetric Fluid Plasma-Wind Curtains (Panel 2 Ignition & Swirling Energy Sheets!)
+const CURTAIN_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: origin world pos, w: length (m)
+attribute vec4 iAxis;  // xyz: unit axis, w: radius (m)
+attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: spin (rad), w: mode (0 Ignition Flare Funnel, 1 Rising Fluid Wind Skirt)
+attribute vec4 iStyle; // x: chromaMix, y: twist, z: seed, w: flowSpeed
+
+uniform float uT;
+varying vec2 vUv;
+varying float vAlpha, vAge, vMode, vChroma, vSeed, vFlow, vDist, vNdotV;
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.05 || iAxis.w <= 0.02) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upRef, fwd));
+  vec3 up = cross(fwd, right);
+
+  float v = uv.y; // 0 = origin, 1 = wide flared fluid tip
+  float ang = uv.x * 6.2831853 + iState.z + v * iStyle.y;
+  float rBase = length(position.xy);
+  // Smooth organic undulating plasma curtain radius!
+  float wave = 1.0 + 0.14 * sin(ang * 3.0 - uT * 4.5 + iStyle.z * 17.0) * v
+                   + 0.08 * cos(ang * 5.0 + v * 6.0 - uT * 6.0) * v;
+  float rNow = rBase * iAxis.w * wave;
+  float zNow = position.z * iPos.w;
+
+  vec3 radial = right * cos(ang) + up * sin(ang);
+  vec3 wp = iPos.xyz + radial * rNow + fwd * zNow;
+  vec3 V = normalize(cameraPosition - wp);
+  vNdotV = abs(dot(radial, V));
+
+  vUv = uv;
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vMode = iState.w;
+  vChroma = iStyle.x;
+  vSeed = iStyle.z;
+  vFlow = iStyle.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const CURTAIN_FS = /* glsl */`
+uniform vec3 uCore, uCyan, uMagenta, uDeep;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying float vAlpha, vAge, vMode, vChroma, vSeed, vFlow, vDist, vNdotV;
+${NOISE_GLSL}
+
+void main() {
+  float ang = vUv.x * 6.2831853;
+  float v = vUv.y;
+  float atten = exp(-vDist * uFogD * 0.34);
+
+  // Seamless 2-stage domain-warped flowing plasma silk!
+  vec2 circ = vec2(cos(ang), sin(ang));
+  vec2 uv1 = circ * 2.4 + vec2(v * 3.2 - uT * vFlow, vSeed * 15.3);
+  vec2 warp = vec2(fbm3(uv1) - 0.5, fbm3(uv1 + vec2(3.8, -2.4)) - 0.5);
+  float silk = fbm4(uv1 * 1.45 + warp * 1.75);
+  float fine = fbm3(circ * 5.5 + vec2(v * 5.2 - uT * vFlow * 1.35, vSeed * 9.1) + warp * 1.1);
+
+  float lenEnv = smoothstep(0.0, 0.16, v) * (1.0 - smoothstep(0.48, 1.0, v));
+  float dissolve = smoothstep(0.24 + vAge * 0.42 + v * 0.16, 0.78 + vAge * 0.14, silk * 0.68 + fine * 0.38);
+  // Softly brighter along grazing curved folds for true 3D volumetric silk depth!
+  float foldBoost = mix(1.35, 0.62, pow(vNdotV, 0.8));
+
+  float coreStreaks = smoothstep(0.56, 0.88, fine) * smoothstep(0.04, 0.35, 1.0 - v) * dissolve;
+  float val = (dissolve * 0.72 + coreStreaks * 0.95) * lenEnv * foldBoost * vAlpha * atten;
+  if (val <= 0.005) discard;
+
+  float magT = clamp(smoothstep(0.22, 0.82, v) * 0.85 + (silk - 0.42) * 0.75, 0.0, 1.0) * vChroma;
+  vec3 col = mix(uCyan, uMagenta, magT);
+  col = mix(col, uCore, clamp(coreStreaks * 1.25 + (1.0 - v) * 0.45 * dissolve, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.88)), clamp(val, 0.0, 1.0));
+}`;
+
+// ---- 2C. Organic Multi-Frequency Sinuous Electric Plasma Tendrils (Panel 1 & 2!)
+const ARC_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: origin, w: length (m)
+attribute vec4 iAxis;  // xyz: unit main dir, w: spread radius (m)
+attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: phase (rad), w: arcType (0 rising ground tendril, 1 beam crackle arc)
+attribute vec4 iStyle; // x: width (m), y: curlAmt, z: seed, w: chromaMix
+
+uniform float uT;
+varying vec2 vUv;
+varying float vAlpha, vAge, vChroma, vSeed, vDist;
+
+// Smooth continuous multi-octave sine-fractal displacement (NO blocky zig-zags, organic flowing plasma!)
+vec2 smoothNoise2(float s, float seed, float t) {
+  float a1 = s * 7.5 + seed * 31.0 - t * 3.8;
+  float a2 = s * 17.0 - seed * 19.0 + t * 6.2;
+  float a3 = s * 33.0 + seed * 47.0 - t * 9.5;
+  float x = sin(a1) * 0.56 + sin(a2) * 0.28 + sin(a3) * 0.16;
+  float y = cos(a1 * 1.13 + 1.4) * 0.56 + cos(a2 * 0.92 - 0.8) * 0.28 + cos(a3 * 1.07) * 0.16;
+  return vec2(x, y);
+}
+
+vec3 evalArc(float s, vec3 org, vec3 fwd, vec3 right, vec3 up, float len, float rad, float phase, float curl, float seed, float t) {
+  float env = sin(clamp(s, 0.0, 1.0) * 3.14159265);
+  float ang = phase + s * curl;
+  vec3 dirR = right * cos(ang) + up * sin(ang);
+  vec2 n = smoothNoise2(s, seed, t);
+  return org + fwd * (s * len) + dirR * (rad * pow(s, 0.78)) + (right * n.x + up * n.y) * (rad * 0.42 * env);
+}
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.02) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upRef, fwd));
+  vec3 up = cross(fwd, right);
+
+  float s = position.x;
+  float side = position.y;
+  vec3 p0 = evalArc(s, iPos.xyz, fwd, right, up, iPos.w, iAxis.w, iState.z, iStyle.y, iStyle.z, uT);
+  vec3 p1 = evalArc(min(1.0, s + 0.025), iPos.xyz, fwd, right, up, iPos.w, iAxis.w, iState.z, iStyle.y, iStyle.z, uT);
+  vec3 tangent = normalize(p1 - p0 + vec3(1e-4));
+
+  vec3 toCam = normalize(cameraPosition - p0);
+  vec3 binorm = cross(toCam, tangent);
+  float bl = length(binorm);
+  binorm = bl > 1e-4 ? binorm / bl : right;
+
+  // Delicate tapering at both root & wispy tip!
+  float taper = smoothstep(0.0, 0.14, s) * pow(max(0.0, 1.0 - s), 0.72);
+  vec3 wp = p0 + binorm * (side * 2.0 * iStyle.x * taper);
+
+  vUv = vec2(s, side * 2.0);
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vChroma = iStyle.w;
+  vSeed = iStyle.z;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const ARC_FS = /* glsl */`
+uniform vec3 uCore, uCyan, uMagenta;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying float vAlpha, vAge, vChroma, vSeed, vDist;
+
+void main() {
+  float across = abs(vUv.y);
+  float atten = exp(-vDist * uFogD * 0.32);
+  float core = exp(-across * across * 18.0);
+  float glow = pow(max(0.0, 1.0 - across), 2.2) * 0.78;
+  float pulse = 0.76 + 0.24 * sin(uT * 22.0 + vUv.x * 16.0 + vSeed * 41.0);
+  float val = (core * 1.35 + glow) * pulse * vAlpha * atten;
+  if (val <= 0.006) discard;
+  vec3 col = mix(uCyan, uMagenta, clamp(across * 0.85 * vChroma, 0.0, 1.0));
+  col = mix(col, uCore, clamp(core * 1.25, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.90)), clamp(val, 0.0, 1.0));
+}`;
+
+// ---- 2D. Terrain-Conforming 3D Ground Shockwave Sheet (Panel 1 Silky Floor Ring + Solo Leveling Press!)
 const GROUND_WAVE_VS = /* glsl */`
 varying vec2 vLocal;
 varying float vDist;
 void main() {
-  vLocal = uv * 2.0 - 1.0; // -1 .. +1 normalized disc
+  vLocal = uv * 2.0 - 1.0;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
@@ -393,191 +662,66 @@ void main() {
   float r = length(vLocal);
   if (r >= 1.0 || uAlpha <= 0.004) discard;
   float ang = atan(vLocal.y, vLocal.x);
-  vec2 circ = vec2(cos(ang), sin(ang));
+  vec2 circ = vec2(cos(ang + uT * 0.6), sin(ang + uT * 0.6));
 
-  float wisp = fbm3(circ * 3.8 + vec2(r * 5.2 - uAge * 4.5, uSeed * 17.0));
-  float fineSpokes = fbm3(circ * 14.0 + vec2(r * 2.5 - uAge * 6.0, uSeed * 9.0));
-  float atten = exp(-vDist * uFogD * 0.36);
+  vec2 fUv = circ * 2.8 + vec2(r * 4.0 - uAge * 2.8, uSeed * 17.0);
+  vec2 warp = vec2(fbm3(fUv) - 0.5, fbm3(fUv + vec2(3.5, -2.1)) - 0.5);
+  float fluid = fbm4(fUv * 1.4 + warp * 1.5);
+  float atten = exp(-vDist * uFogD * 0.35);
 
   float energy = 0.0;
   float core = 0.0;
   float magMix = 0.0;
 
   if (uMode < 0.5) {
-    // Mode 0: Frieren Beam-Firing Floor Recoil Glow + Fast Concentric Shock Ring!
-    float front = mix(0.14, 0.94, pow(uAge, 0.62));
-    float rMain = exp(-pow((r - front) * 16.0, 2.0));
-    float rTrail = exp(-pow((r - front * 0.72) * 14.0, 2.0)) * 0.50;
-    float centerPool = exp(-r * r * 11.0) * (1.0 - uAge * 0.65) * 0.65;
-    float spokes = smoothstep(0.45, 0.88, fineSpokes) * smoothstep(0.08, 0.25, r) * (1.0 - smoothstep(front, front + 0.14, r)) * 0.38;
-    energy = (rMain * 1.25 + rTrail + centerPool + spokes) * (0.75 + 0.25 * wisp);
-    core = rMain * 1.05 + centerPool * 0.45;
-    magMix = smoothstep(front - 0.18, front + 0.08, r) * 0.78;
+    // Mode 0: Panel 1 Silky Glowing Arcane Charge/Recoil Floor Ring under Caster!
+    float front = mix(0.24, 0.90, pow(uAge, 0.42));
+    float crispRing = exp(-pow((r - front) * 26.0, 2.0));
+    float softAura  = exp(-pow((r - front * 0.94) * 7.5, 2.0)) * (0.42 + 0.58 * fluid);
+    float innerRing = exp(-pow((r - front * 0.68) * 24.0, 2.0)) * 0.48;
+    float footSpot  = exp(-r * r * 14.0) * (1.0 - uAge * 0.45) * 0.65;
+    energy = crispRing * 1.25 + softAura * 0.72 + innerRing + footSpot;
+    core = crispRing * 1.15 + footSpot * 0.75;
+    magMix = smoothstep(front - 0.14, front + 0.08, r) * 0.75;
   } else if (uMode < 1.5) {
-    // Mode 1: Solo Leveling Multi-Ring Ground Press (3 crisp stepped concentric rings + radial cel brush strokes!)
-    float f1 = mix(0.10, 0.94, pow(clamp(uAge * 1.18, 0.0, 1.0), 0.58));
-    float f2 = mix(0.06, 0.78, pow(clamp((uAge - 0.07) * 1.25, 0.0, 1.0), 0.62));
-    float f3 = mix(0.04, 0.56, pow(clamp((uAge - 0.14) * 1.32, 0.0, 1.0), 0.66));
-    float ring1 = exp(-pow((r - f1) * 20.0, 2.0)) * (0.72 + 0.50 * wisp);
-    float ring2 = exp(-pow((r - f2) * 22.0, 2.0)) * 0.88;
-    float ring3 = exp(-pow((r - f3) * 24.0, 2.0)) * 0.74;
-    // Crisp radial cel brush spokes tearing outward between inner & outer rings
-    float spokes = pow(smoothstep(0.46, 0.90, fineSpokes), 1.6) * smoothstep(0.12, 0.24, r) * (1.0 - smoothstep(f1 - 0.04, f1 + 0.06, r)) * 0.64;
-    // Subtle crisp inner arcane core ring (keeps Vivi 100% readable!)
-    float innerCore = exp(-r * r * 22.0) * (1.0 - uAge * 0.55) * 0.68;
-    // Subtle rune-like segmented tick band on ring2
-    float ticks = smoothstep(0.45, 0.75, sin(ang * 24.0 + uT * 2.5)) * exp(-pow((r - f2 * 0.88) * 30.0, 2.0)) * 0.52;
-    energy = ring1 * 1.30 + ring2 * 1.00 + ring3 * 0.78 + spokes + innerCore + ticks;
-    core = ring1 * 0.90 + ring2 * 0.72 + innerCore * 0.80;
-    magMix = clamp(smoothstep(f2, f1 + 0.05, r) * 0.88 + spokes * 0.45, 0.0, 1.0);
+    // Mode 1: Smooth Multi-Ring Fluid Ground Press conforming to Hill Village Slope!
+    float f1 = mix(0.10, 0.94, pow(clamp(uAge * 1.15, 0.0, 1.0), 0.48));
+    float f2 = mix(0.06, 0.76, pow(clamp((uAge - 0.08) * 1.22, 0.0, 1.0), 0.52));
+    float f3 = mix(0.04, 0.54, pow(clamp((uAge - 0.16) * 1.28, 0.0, 1.0), 0.56));
+    float r1 = exp(-pow((r - f1 + (fluid - 0.5) * 0.05) * 22.0, 2.0));
+    float r2 = exp(-pow((r - f2) * 24.0, 2.0)) * 0.88;
+    float r3 = exp(-pow((r - f3) * 24.0, 2.0)) * 0.72;
+    float fluidWash = smoothstep(0.16, 0.78, fluid) * smoothstep(0.10, 0.28, r) * (1.0 - smoothstep(f1 - 0.02, f1 + 0.08, r)) * 0.52;
+    energy = r1 * 1.28 + r2 * 0.98 + r3 * 0.75 + fluidWash;
+    core = r1 * 1.0 + r2 * 0.75;
+    magMix = clamp(smoothstep(f2, f1 + 0.05, r) * 0.85 + fluid * 0.35, 0.0, 1.0);
   } else {
-    // Mode 2: Sakuga Ground Blast Shockwave (blazing double shock front + jagged radial cel teeth!)
-    float f1 = mix(0.12, 0.96, pow(uAge, 0.52));
-    float jag = (wisp - 0.5) * 0.12;
-    float front = exp(-pow((r - (f1 + jag)) * 16.0, 2.0));
-    float echo = exp(-pow((r - f1 * 0.64) * 18.0, 2.0)) * 0.72;
-    float flash = exp(-r * r * 12.0) * (1.0 - smoothstep(0.0, 0.40, uAge)) * 0.95;
-    float rays = smoothstep(0.48, 0.92, fineSpokes) * (1.0 - smoothstep(f1, f1 + 0.1, r)) * 0.58;
-    energy = front * 1.35 + echo + flash + rays;
-    core = front * 1.05 + flash * 0.95;
-    magMix = clamp(smoothstep(f1 * 0.55, f1 + 0.06, r) * 0.92, 0.0, 1.0);
+    // Mode 2: Smooth Fluid Blast Ground Wave!
+    float f1 = mix(0.12, 0.95, pow(uAge, 0.46));
+    float r1 = exp(-pow((r - (f1 + (fluid - 0.5) * 0.08)) * 18.0, 2.0));
+    float echo = exp(-pow((r - f1 * 0.62) * 18.0, 2.0)) * 0.72;
+    float wash = smoothstep(0.28, 0.82, fluid) * (1.0 - smoothstep(f1, f1 + 0.10, r)) * 0.48;
+    energy = r1 * 1.32 + echo + wash;
+    core = r1 * 1.08;
+    magMix = clamp(smoothstep(f1 * 0.50, f1 + 0.06, r) * 0.90, 0.0, 1.0);
   }
 
   float edgeFade = 1.0 - smoothstep(0.84, 1.0, r);
   float val = energy * edgeFade * uAlpha * atten;
   if (val <= 0.005) discard;
-
   vec3 col = mix(uCyan, uMagenta, magMix * uChroma);
-  col = mix(col, uCore, clamp(core * 0.88, 0.0, 1.0));
+  col = mix(col, uCore, clamp(core * 0.92, 0.0, 1.0));
   gl_FragColor = vec4(min(col * val, vec3(1.85)), clamp(val, 0.0, 1.0));
 }`;
 
-// ---- 2C. 3D Swirling Vortex Ribbons, Cel Wind-Shear Slash Arcs & Snapping Electric Whip Arcs
-const RIBBON_VS = /* glsl */`
-attribute vec4 iPos;   // xyz: origin world pos, w: length (m)
-attribute vec4 iAxis;  // xyz: unit forward axis, w: radius (m)
-attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: phase (rad), w: mode (0 helix vortex, 1 cel wind arc, 2 electric whip)
-attribute vec4 iStyle; // x: width (m), y: turns/bend, z: seed, w: chromaMix
-
-uniform float uT;
-varying vec2 vUv;
-varying float vAlpha, vAge, vMode, vSeed, vChroma, vDist;
-
-float rh(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
-
-void main() {
-  if (iState.x <= 0.004 || iPos.w <= 0.02) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iAxis.xyz);
-  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upRef, fwd));
-  vec3 up = cross(fwd, right);
-
-  float s = position.x;    // 0 .. 1 along ribbon
-  float side = position.y; // -0.5 .. +0.5
-  float len = iPos.w;
-  float rad = iAxis.w;
-  float phase = iState.z;
-  float mode = iState.w;
-  float bend = iStyle.y;
-  float seed = iStyle.z;
-
-  vec3 center, tangent;
-  float halfW = iStyle.x * sin(clamp(s, 0.0, 1.0) * 3.14159265);
-
-  if (mode < 0.5) {
-    // Mode 0: 3D Helical Beam-Corridor Vortex Ribbon spiraling smoothly around the beam!
-    float ang = phase + s * bend * 6.2831853 - uT * 6.5;
-    float rHere = rad * mix(0.42, 1.28, pow(s, 0.72));
-    float rNext = rad * mix(0.42, 1.28, pow(min(1.0, s + 0.03), 0.72));
-    float angN = phase + min(1.0, s + 0.03) * bend * 6.2831853 - uT * 6.5;
-    center = iPos.xyz + fwd * (s * len) + (right * cos(ang) + up * sin(ang)) * rHere;
-    vec3 nextP = iPos.xyz + fwd * (min(1.0, s + 0.03) * len) + (right * cos(angN) + up * sin(angN)) * rNext;
-    tangent = normalize(nextP - center + vec3(1e-4));
-  } else if (mode < 1.5) {
-    // Mode 1: Sweeping Cel Wind-Shear Slash Arc curving outward & upward (Solo Leveling style!)
-    float a0 = phase;
-    float sweep = bend * s;
-    float rHere = rad + s * len * 0.72;
-    float lift = pow(s, 1.35) * len * 0.85;
-    vec3 radialDir = right * cos(a0 + sweep) + up * sin(a0 + sweep);
-    vec3 radialNext = right * cos(a0 + bend * min(1.0, s + 0.03)) + up * sin(a0 + bend * min(1.0, s + 0.03));
-    center = iPos.xyz + radialDir * rHere + fwd * lift;
-    vec3 nextP = iPos.xyz + radialNext * (rad + min(1.0, s + 0.03) * len * 0.72) + fwd * (pow(min(1.0, s + 0.03), 1.35) * len * 0.85);
-    tangent = normalize(nextP - center + vec3(1e-4));
-    // Taper aggressively at tip like a hand-drawn sakuga brush stroke!
-    halfW = iStyle.x * smoothstep(0.0, 0.16, s) * pow(max(0.0, 1.0 - s), 0.78);
-  } else {
-    // Mode 2: Snapping 24fps Sakuga Electric Whip Arc!
-    float snapT = floor(uT * 24.0);
-    float segK = floor(s * 10.0);
-    float jx = (rh(segK * 13.7 + seed * 91.0 + snapT * 7.3) - 0.5) * 2.0;
-    float jy = (rh(segK * 29.3 + seed * 47.0 + snapT * 11.1) - 0.5) * 2.0;
-    float env = sin(s * 3.14159265);
-    float arcAng = phase + s * bend;
-    vec3 baseDir = right * cos(arcAng) + up * sin(arcAng);
-    center = iPos.xyz + fwd * (s * len) + baseDir * (rad * (0.4 + 0.85 * s))
-           + (right * jx + up * jy) * (rad * 0.42 * env);
-    tangent = normalize(fwd * len + baseDir * rad + vec3(1e-4));
-    halfW = iStyle.x * (0.35 + 0.65 * env);
-  }
-
-  vec3 toCam = normalize(cameraPosition - center);
-  vec3 binorm = cross(toCam, tangent);
-  float bl = length(binorm);
-  binorm = bl > 1e-4 ? binorm / bl : right;
-
-  vec3 wp = center + binorm * (side * 2.0 * halfW);
-  vUv = vec2(s, side * 2.0); // x: 0..1 along, y: -1..+1 across
-  vAlpha = iState.x;
-  vAge = iState.y;
-  vMode = mode;
-  vSeed = seed;
-  vChroma = iStyle.w;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const RIBBON_FS = /* glsl */`
-uniform vec3 uCore, uCyan, uMagenta;
-uniform float uT, uFogD;
-varying vec2 vUv;
-varying float vAlpha, vAge, vMode, vSeed, vChroma, vDist;
-${NOISE_GLSL}
-
-void main() {
-  float s = vUv.x;
-  float across = abs(vUv.y);
-  float atten = exp(-vDist * uFogD * 0.35);
-
-  // Flowing sakuga brush erosion along the ribbon
-  float n = fbm3(vec2(s * 6.5 - uT * 5.0 + vSeed * 19.0, vUv.y * 2.0 + vSeed * 7.0));
-  float headTail = smoothstep(0.0, 0.12, s) * (1.0 - smoothstep(0.76, 1.0, s));
-  float dissolve = smoothstep(vAge * 0.58, vAge * 0.58 + 0.28, n + (1.0 - across) * 0.48);
-
-  float core = exp(-across * across * (vMode > 1.5 ? 16.0 : 10.5));
-  float body = pow(max(0.0, 1.0 - across), vMode > 1.5 ? 1.8 : 1.45) * dissolve;
-  float val = (body * 0.85 + core * 1.20) * headTail * vAlpha * atten;
-  if (val <= 0.006) discard;
-
-  // Iridescent cyan-to-magenta gradient along width & length + white-hot core!
-  float magT = clamp(across * 0.95 + sin(s * 6.283 + vSeed * 12.0) * 0.25, 0.0, 1.0) * vChroma;
-  vec3 col = mix(uCyan, uMagenta, magT);
-  col = mix(col, uCore, clamp(core * 1.15, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.90)), clamp(val, 0.0, 1.0));
-}`;
-
-// ---- 2D. Blazing 3D Anime Energy Beam (Core + Chromatic Plasma Sheath!)
+// ---- 2E. Sleek Rounded-Head Crystalline Plasma Beam (Panel 2 Blazing Head + Panel 3 Chromatic Light-Lance!)
 const BEAM_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: origin, w: length (m)
 attribute vec4 iAxis;  // xyz: unit forward dir, w: radius (m)
-attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: chromaMix, w: pulseSeed
+attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: chromaMix, w: styleMode (0 blazing ignition beam, 1 sleek chromatic lance)
 
 varying vec2 vUv;
-varying float vNdotV, vAlpha, vAge, vChroma, vSeed, vDist;
+varying float vNdotV, vAlpha, vAge, vChroma, vStyleMode, vDist;
 
 void main() {
   if (iState.x <= 0.004 || iPos.w <= 0.05 || iAxis.w <= 0.005) {
@@ -589,11 +733,13 @@ void main() {
   vec3 right = normalize(cross(upRef, fwd));
   vec3 up = cross(fwd, right);
 
-  // Subtle muzzle taper & high-energy swell along the beam length
-  float zFrac = position.z; // 0..1
-  float swell = mix(0.68, 1.0, smoothstep(0.0, 0.07, zFrac)) * mix(1.0, 1.18, smoothstep(0.75, 1.0, zFrac));
-  vec3 wp = iPos.xyz + fwd * (zFrac * iPos.w) + (right * position.x + up * position.y) * (iAxis.w * swell);
-  vec3 wn = normalize(right * normal.x + up * normal.y);
+  // Rounded hemispherical nose scales proportionally to radius so it NEVER stretches into a spiky cone!
+  float zPos = position.z < 0.08
+    ? (position.z / 0.08) * min(iAxis.w * 1.45, iPos.w * 0.25)
+    : mix(min(iAxis.w * 1.45, iPos.w * 0.25), iPos.w, (position.z - 0.08) / 0.92);
+
+  vec3 wp = iPos.xyz + fwd * zPos + (right * position.x + up * position.y) * iAxis.w;
+  vec3 wn = normalize(right * normal.x + up * normal.y + fwd * normal.z);
   vec3 V = normalize(cameraPosition - wp);
 
   vUv = uv;
@@ -601,47 +747,56 @@ void main() {
   vAlpha = iState.x;
   vAge = iState.y;
   vChroma = iState.z;
-  vSeed = iState.w;
+  vStyleMode = iState.w;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
 
 const BEAM_FS = /* glsl */`
-uniform vec3 uCore, uCyan, uMagenta;
+uniform vec3 uCore, uCyan, uMagenta, uDeep;
 uniform float uT, uFogD;
 varying vec2 vUv;
-varying float vNdotV, vAlpha, vAge, vChroma, vSeed, vDist;
+varying float vNdotV, vAlpha, vAge, vChroma, vStyleMode, vDist;
 ${NOISE_GLSL}
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.28);
-  // Axial rushing plasma streaks at supersonic speed!
   float ang = vUv.x * 6.2831853;
   vec2 circ = vec2(cos(ang), sin(ang));
-  float flow = fbm3(circ * 2.2 + vec2(vUv.y * 8.0 - uT * 18.0, vSeed * 15.0));
+  float flow = fbm3(circ * 2.5 + vec2(vUv.y * 7.0 - uT * 20.0, vStyleMode * 7.0));
+  float endCap = 1.0 - smoothstep(0.96, 1.0, vUv.y);
+  float flicker = 0.93 + 0.07 * sin(uT * 28.0 + vUv.y * 12.0);
 
-  // Viewing straight through center (vNdotV near 1) = blinding pure-white core!
-  // Grazing sheath edges (vNdotV near 0) = vivid electric cyan -> violet-magenta plasma fringe!
-  float core = pow(clamp(vNdotV, 0.0, 1.0), 2.35);
-  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.85) * (0.72 + 0.38 * flow);
-  float endCap = smoothstep(0.0, 0.03, vUv.y) * (1.0 - smoothstep(0.96, 1.0, vUv.y));
-  float flicker = 0.92 + 0.08 * sin(uT * 32.0 + vUv.y * 14.0);
+  if (vStyleMode > 0.5) {
+    // Mode 1: Panel 3 Sleek Liquid-Chrome / Chromatic Light-Lance!
+    float core = pow(clamp(vNdotV, 0.0, 1.0), 3.4);
+    float cyanBand = exp(-pow((vNdotV - 0.45) * 4.5, 2.0)) * (0.75 + 0.45 * flow);
+    float magBand  = exp(-pow((vNdotV - 0.22) * 5.2, 2.0)) * vChroma * (0.7 + 0.5 * flow);
+    float val = (core * 1.55 + cyanBand * 0.95 + magBand * 0.85) * endCap * vAlpha * flicker * atten;
+    if (val <= 0.005) discard;
+    vec3 col = mix(uMagenta, uCyan, smoothstep(0.18, 0.55, vNdotV));
+    col = mix(col, uCore, clamp(core * 1.45, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
+    return;
+  }
 
-  vec3 col = mix(uMagenta, uCyan, smoothstep(0.08, 0.52, vNdotV) * (1.0 - 0.35 * vChroma) + 0.35 * (1.0 - vChroma));
-  col = mix(col, uCore, clamp(core * 1.4, 0.0, 1.0));
-
-  float val = (sheath * 0.85 + core * 1.35) * endCap * vAlpha * flicker * atten;
+  // Mode 0: Panel 2 Blazing Rounded-Head Plasma Beam!
+  float headBoost = exp(-vUv.y * 9.0) * 0.55;
+  float core = pow(clamp(vNdotV, 0.0, 1.0), 1.9);
+  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.78) * (0.75 + 0.40 * flow);
+  vec3 col = mix(uMagenta, uCyan, smoothstep(0.08, 0.55, vNdotV));
+  col = mix(col, uCore, clamp((core + headBoost) * 1.35, 0.0, 1.0));
+  float val = (sheath * 0.82 + core * 1.38 + headBoost * 0.65) * endCap * vAlpha * flicker * atten;
   if (val <= 0.005) discard;
   gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
 }`;
 
-// ---- 2E. 3D Compression Shock Dome & Frieren Ep.24 Honeycomb Hex Deflection Barrier
+// ---- 2F. 3D Compression Shock Dome & Frieren Honeycomb Hex Deflection Barrier
 const DOME_VS = /* glsl */`
-attribute vec4 iPos;   // xyz: world center, w: radius (m)
-attribute vec4 iAxis;  // xyz: unit pole axis (faces incoming beam or +Y), w: zSquash (0.4..1.0)
-attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: mode (0 compression dome, 1 hex shield), w: chromaMix
-
+attribute vec4 iPos;
+attribute vec4 iAxis;
+attribute vec4 iState;
 varying vec3 vLocalN;
 varying vec2 vUv;
 varying float vNdotV, vAlpha, vAge, vMode, vChroma, vDist;
@@ -680,7 +835,6 @@ varying vec3 vLocalN;
 varying vec2 vUv;
 varying float vNdotV, vAlpha, vAge, vMode, vChroma, vDist;
 
-// Exact 2D hexagonal tiling distance (0 at cell border, 0.5 at cell center) + cell ID
 vec4 hexGrid(vec2 p) {
   const vec2 s = vec2(1.0, 1.7320508);
   vec4 hC = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
@@ -694,11 +848,10 @@ vec4 hexGrid(vec2 p) {
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.34);
-  float fres = pow(max(0.0, 1.0 - vNdotV), 2.35);
+  float fres = pow(max(0.0, 1.0 - vNdotV), 2.4);
   float rimFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
 
   if (vMode > 0.5) {
-    // Mode 1: Frieren Ep.24 Honeycomb Hex Deflection Barrier!
     vec2 hexUv = vLocalN.xy * 7.2;
     vec4 hx = hexGrid(hexUv);
     float edgeLine = 1.0 - smoothstep(0.020, 0.075, hx.z);
@@ -720,21 +873,19 @@ void main() {
     return;
   }
 
-  // Mode 0: Crisp 3D Sakuga Compression Shock Dome!
-  float band = fres * 1.15 + exp(-pow((vUv.y - 0.74) * 8.5, 2.0)) * 0.45;
+  float band = fres * 1.10 + exp(-pow((vUv.y - 0.74) * 9.0, 2.0)) * 0.42;
   float val = band * rimFade * vAlpha * atten;
   if (val <= 0.005) discard;
   vec3 col = mix(uCyan, uMagenta, clamp(fres * 0.78, 0.0, 1.0) * vChroma);
-  col = mix(col, uCore, clamp(pow(fres, 2.2) * 1.1, 0.0, 1.0));
+  col = mix(col, uCore, clamp(pow(fres, 2.2) * 1.05, 0.0, 1.0));
   gl_FragColor = vec4(min(col * val, vec3(1.75)), clamp(val, 0.0, 1.0));
 }`;
 
-// ---- 2F. Anamorphic Muzzle Cross-Flares, Sakuga Speed-Streaks & Diamond Motes
+// ---- 2G. Anamorphic Lens Flares, Speed-Streaks & Stardust Glints
 const STREAK_VS = /* glsl */`
-attribute vec4 iPos;   // xyz: world pos, w: size (m)
-attribute vec4 iVel;   // xyz: velocity (for streak dir), w: stretch
-attribute vec4 iState; // x: alpha (0..1), y: spin/rot, z: mode (0 anamorphic flare, 1 speed streak, 2 diamond mote), w: chromaMix
-
+attribute vec4 iPos;
+attribute vec4 iVel;
+attribute vec4 iState;
 varying vec2 vUv;
 varying float vAlpha, vMode, vChroma, vDist;
 
@@ -749,13 +900,11 @@ void main() {
   vec2 sc;
 
   if (iState.z < 0.5) {
-    // Mode 0: Crisp Horizontal Anamorphic Cross-Flare (wide screen-aligned X!)
     float cs = cos(iState.y), sn = sin(iState.y);
     right = camRight * cs + camUp * sn;
     up    = -camRight * sn + camUp * cs;
     sc = vec2(iPos.w * iVel.w, iPos.w);
   } else if (iState.z < 1.5) {
-    // Mode 1: Velocity-stretched sakuga speed-streak needle!
     vec3 v = iVel.xyz;
     float spd = length(v);
     vec3 dir = spd > 0.05 ? v / spd : camUp;
@@ -764,9 +913,8 @@ void main() {
     float rl = length(right);
     right = rl > 1e-4 ? right / rl : camRight;
     up = dir;
-    sc = vec2(iPos.w, iPos.w * clamp(2.4 + spd * 0.32 * iVel.w, 2.2, 12.0));
+    sc = vec2(iPos.w, iPos.w * clamp(2.4 + spd * 0.30 * iVel.w, 2.2, 11.0));
   } else {
-    // Mode 2: Diamond energy mote
     float cs = cos(iState.y), sn = sin(iState.y);
     right = camRight * cs + camUp * sn;
     up    = -camRight * sn + camUp * cs;
@@ -774,7 +922,7 @@ void main() {
   }
 
   vec3 wp = iPos.xyz + right * (position.x * sc.x * 2.0) + up * (position.y * sc.y * 2.0);
-  vUv = position.xy * 2.0; // -1 .. +1
+  vUv = position.xy * 2.0;
   vAlpha = iState.x;
   vMode = iState.z;
   vChroma = iState.w;
@@ -794,41 +942,36 @@ void main() {
   vec2 p = vUv;
 
   if (vMode < 0.5) {
-    // Mode 0: Razor-Sharp Anamorphic Horizontal Lens-Flare + Star Cross!
-    float horizBar = exp(-abs(p.y) * 28.0) * (1.0 - smoothstep(0.05, 1.0, abs(p.x)));
-    float vertRay  = exp(-abs(p.x) * 22.0) * (1.0 - smoothstep(0.04, 0.85, abs(p.y))) * 0.55;
-    float diag1 = exp(-abs(p.x * 3.0 + p.y) * 16.0) * (1.0 - smoothstep(0.0, 0.65, length(vec2(p.x * 1.8, p.y)))) * 0.38;
-    float diag2 = exp(-abs(p.x * 3.0 - p.y) * 16.0) * (1.0 - smoothstep(0.0, 0.65, length(vec2(p.x * 1.8, p.y)))) * 0.38;
-    float core = exp(-dot(vec2(p.x * 3.2, p.y * 1.6), vec2(p.x * 3.2, p.y * 1.6)) * 14.0);
-    float val = (core * 1.45 + horizBar * 1.25 + vertRay + diag1 + diag2) * vAlpha * atten;
+    float horizBar = exp(-abs(p.y) * 32.0) * (1.0 - smoothstep(0.05, 1.0, abs(p.x)));
+    float vertRay  = exp(-abs(p.x) * 24.0) * (1.0 - smoothstep(0.04, 0.85, abs(p.y))) * 0.52;
+    float core = exp(-dot(vec2(p.x * 3.2, p.y * 1.8), vec2(p.x * 3.2, p.y * 1.8)) * 16.0);
+    float val = (core * 1.45 + horizBar * 1.25 + vertRay) * vAlpha * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp(abs(p.x) * 0.85 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 1.25 + horizBar * 0.82, 0.0, 1.0));
+    vec3 col = mix(uCyan, uMagenta, clamp(abs(p.x) * 0.82 * vChroma, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 1.25 + horizBar * 0.85, 0.0, 1.0));
     gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
     return;
   }
 
   if (vMode < 1.5) {
-    // Mode 1: Razor Sakuga Speed-Streak Needle
     float xW = abs(p.x) / max(0.15, 1.0 - max(0.0, -p.y) * 0.78);
     if (xW >= 1.0 || abs(p.y) >= 1.0) discard;
     float head = exp(-((p.y - 0.35) * (p.y - 0.35) * 4.5 + xW * xW * 9.0));
     float body = (1.0 - smoothstep(0.10, 1.0, xW)) * smoothstep(-1.0, 0.42, p.y);
-    float val = (head * 1.55 + body * 0.88) * vAlpha * atten;
+    float val = (head * 1.50 + body * 0.85) * vAlpha * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp((0.45 - p.y * 0.5) * vChroma, 0.0, 1.0));
     col = mix(col, uCore, clamp(head * 1.25, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
     return;
   }
 
-  // Mode 2: Diamond Cross-Glint Mote
   float d = abs(p.x) + abs(p.y);
-  float crossG = exp(-abs(p.x) * 9.5 - abs(p.y) * 1.8) + exp(-abs(p.y) * 9.5 - abs(p.x) * 1.8);
-  float shape = clamp((1.0 - smoothstep(0.22, 0.82, d)) + crossG * 0.52, 0.0, 1.0);
+  float crossG = exp(-abs(p.x) * 10.0 - abs(p.y) * 2.0) + exp(-abs(p.y) * 10.0 - abs(p.x) * 2.0);
+  float shape = clamp((1.0 - smoothstep(0.20, 0.78, d)) + crossG * 0.55, 0.0, 1.0);
   float val = shape * vAlpha * atten;
   if (val <= 0.006) discard;
-  vec3 col = mix(uCyan, uMagenta, 0.45 * vChroma);
+  vec3 col = mix(uCyan, uMagenta, 0.48 * vChroma);
   col = mix(col, uCore, clamp(shape, 0.0, 1.0));
   gl_FragColor = vec4(min(col * val, vec3(1.85)), clamp(val, 0.0, 1.0));
 }`;
@@ -844,8 +987,9 @@ export function createVfxAnimeWaves({
   onImpact = null,
   seed = 20261209,
   maxRings = 48,
+  maxCurtains = 24,
+  maxArcs = 36,
   maxGroundWaves = 4,
-  maxRibbons = 56,
   maxBeams = 8,
   maxDomes = 10,
   maxStreaks = 240,
@@ -867,8 +1011,8 @@ export function createVfxAnimeWaves({
   const uMagenta = { value: new THREE.Vector3(...(palette.magenta || DEFAULT_PALETTE.magenta)) };
   const uDeep = { value: new THREE.Vector3(...(palette.deep || DEFAULT_PALETTE.deep)) };
 
-  // ---- Layer 1: Sculpted 3D Shockwave Rings & Mach Bells (Backing + Additive Chromatic)
-  const ringBase = buildWaveRingGeo(64, 8);
+  // ---- Layer 1: Fluid-Swirling Chromatic Mach Cloud-Rings & Razor Gate Discs
+  const ringBase = buildFluidRingGeo(72);
   const rGeo = new THREE.InstancedBufferGeometry();
   rGeo.index = ringBase.index;
   rGeo.setAttribute('position', ringBase.attributes.position);
@@ -915,7 +1059,75 @@ export function createVfxAnimeWaves({
   ringGlowMesh.renderOrder = 6;
   ringGlowMesh.visible = false;
 
-  // ---- Layer 2: Terrain-Conforming 3D Ground Shockwave Pool (up to maxGroundWaves slots)
+  // ---- Layer 2: Wide Silky Volumetric Fluid Plasma-Wind Curtains (NO SPAGHETTI!)
+  const curBase = buildCurtainGeo(48, 14);
+  const cGeo = new THREE.InstancedBufferGeometry();
+  cGeo.index = curBase.index;
+  cGeo.setAttribute('position', curBase.attributes.position);
+  cGeo.setAttribute('uv', curBase.attributes.uv);
+  const cPosArr = new Float32Array(maxCurtains * 4);
+  const cAxisArr = new Float32Array(maxCurtains * 4);
+  const cStArr = new Float32Array(maxCurtains * 4);
+  const cStyArr = new Float32Array(maxCurtains * 4);
+  const attrCPos = new THREE.InstancedBufferAttribute(cPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrCAxis = new THREE.InstancedBufferAttribute(cAxisArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrCSt = new THREE.InstancedBufferAttribute(cStArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrCSty = new THREE.InstancedBufferAttribute(cStyArr, 4).setUsage(THREE.DynamicDrawUsage);
+  cGeo.setAttribute('iPos', attrCPos);
+  cGeo.setAttribute('iAxis', attrCAxis);
+  cGeo.setAttribute('iState', attrCSt);
+  cGeo.setAttribute('iStyle', attrCSty);
+  cGeo.instanceCount = 0;
+
+  const curtainMesh = new THREE.Mesh(
+    cGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uCore, uCyan, uMagenta, uDeep, uFogD, uT },
+      vertexShader: CURTAIN_VS,
+      fragmentShader: CURTAIN_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  curtainMesh.frustumCulled = false;
+  curtainMesh.renderOrder = 5;
+  curtainMesh.visible = false;
+
+  // ---- Layer 3: Organic Multi-Frequency Sinuous Electric Plasma Tendrils
+  const arcBase = buildArcGeo(40);
+  const aGeo = new THREE.InstancedBufferGeometry();
+  aGeo.index = arcBase.index;
+  aGeo.setAttribute('position', arcBase.attributes.position);
+  aGeo.setAttribute('uv', arcBase.attributes.uv);
+  const aPosArr = new Float32Array(maxArcs * 4);
+  const aAxisArr = new Float32Array(maxArcs * 4);
+  const aStArr = new Float32Array(maxArcs * 4);
+  const aStyArr = new Float32Array(maxArcs * 4);
+  const attrAPos = new THREE.InstancedBufferAttribute(aPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrAAxis = new THREE.InstancedBufferAttribute(aAxisArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrASt = new THREE.InstancedBufferAttribute(aStArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrASty = new THREE.InstancedBufferAttribute(aStyArr, 4).setUsage(THREE.DynamicDrawUsage);
+  aGeo.setAttribute('iPos', attrAPos);
+  aGeo.setAttribute('iAxis', attrAAxis);
+  aGeo.setAttribute('iState', attrASt);
+  aGeo.setAttribute('iStyle', attrASty);
+  aGeo.instanceCount = 0;
+
+  const arcMesh = new THREE.Mesh(
+    aGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uCore, uCyan, uMagenta, uFogD, uT },
+      vertexShader: ARC_VS,
+      fragmentShader: ARC_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  arcMesh.frustumCulled = false;
+  arcMesh.renderOrder = 7;
+  arcMesh.visible = false;
+
+  // ---- Layer 4: Terrain-Conforming 3D Ground Shockwave Pool
   const GW_SEG = 36;
   const groundSlots = [];
   for (let s = 0; s < maxGroundWaves; s++) {
@@ -943,42 +1155,8 @@ export function createVfxAnimeWaves({
     groundSlots.push({ mesh, geo, mat, active: null });
   }
 
-  // ---- Layer 3: 3D Helical Vortex Ribbons, Cel Wind-Shear Slash Arcs & Electric Whip Arcs
-  const ribBase = buildRibbonGeo(32);
-  const rbGeo = new THREE.InstancedBufferGeometry();
-  rbGeo.index = ribBase.index;
-  rbGeo.setAttribute('position', ribBase.attributes.position);
-  rbGeo.setAttribute('uv', ribBase.attributes.uv);
-  const rbPosArr = new Float32Array(maxRibbons * 4);
-  const rbAxisArr = new Float32Array(maxRibbons * 4);
-  const rbStArr = new Float32Array(maxRibbons * 4);
-  const rbStyArr = new Float32Array(maxRibbons * 4);
-  const attrRbPos = new THREE.InstancedBufferAttribute(rbPosArr, 4).setUsage(THREE.DynamicDrawUsage);
-  const attrRbAxis = new THREE.InstancedBufferAttribute(rbAxisArr, 4).setUsage(THREE.DynamicDrawUsage);
-  const attrRbSt = new THREE.InstancedBufferAttribute(rbStArr, 4).setUsage(THREE.DynamicDrawUsage);
-  const attrRbSty = new THREE.InstancedBufferAttribute(rbStyArr, 4).setUsage(THREE.DynamicDrawUsage);
-  rbGeo.setAttribute('iPos', attrRbPos);
-  rbGeo.setAttribute('iAxis', attrRbAxis);
-  rbGeo.setAttribute('iState', attrRbSt);
-  rbGeo.setAttribute('iStyle', attrRbSty);
-  rbGeo.instanceCount = 0;
-
-  const ribbonMesh = new THREE.Mesh(
-    rbGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { uCore, uCyan, uMagenta, uFogD, uT },
-      vertexShader: RIBBON_VS,
-      fragmentShader: RIBBON_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  ribbonMesh.frustumCulled = false;
-  ribbonMesh.renderOrder = 7;
-  ribbonMesh.visible = false;
-
-  // ---- Layer 4: Blazing 3D Anime Energy Beam
-  const beamBase = buildBeamGeo(24, 6);
+  // ---- Layer 5: Sleek Rounded-Head Crystalline Plasma Beam
+  const beamBase = buildBeamGeo(28, 12);
   const bmGeo = new THREE.InstancedBufferGeometry();
   bmGeo.index = beamBase.index;
   bmGeo.setAttribute('position', beamBase.attributes.position);
@@ -998,7 +1176,7 @@ export function createVfxAnimeWaves({
   const beamMesh = new THREE.Mesh(
     bmGeo,
     new THREE.ShaderMaterial({
-      uniforms: { uCore, uCyan, uMagenta, uFogD, uT },
+      uniforms: { uCore, uCyan, uMagenta, uDeep, uFogD, uT },
       vertexShader: BEAM_VS,
       fragmentShader: BEAM_FS,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -1009,7 +1187,7 @@ export function createVfxAnimeWaves({
   beamMesh.renderOrder = 6;
   beamMesh.visible = false;
 
-  // ---- Layer 5: 3D Compression Shock Dome & Honeycomb Hex Deflection Barrier
+  // ---- Layer 6: 3D Compression Shock Dome & Honeycomb Hex Deflection Barrier
   const domeBase = buildDomeGeo(36, 20);
   const dmGeo = new THREE.InstancedBufferGeometry();
   dmGeo.index = domeBase.index;
@@ -1041,7 +1219,7 @@ export function createVfxAnimeWaves({
   domeMesh.renderOrder = 5;
   domeMesh.visible = false;
 
-  // ---- Layer 6: Anamorphic Muzzle Cross-Flares, Sakuga Speed-Streaks & Diamond Motes
+  // ---- Layer 7: Anamorphic Lens Flares, Speed-Streaks & Stardust Glints
   const stQuad = new THREE.PlaneGeometry(1, 1);
   const stGeo = new THREE.InstancedBufferGeometry();
   stGeo.index = stQuad.index;
@@ -1071,11 +1249,12 @@ export function createVfxAnimeWaves({
   streakMesh.renderOrder = 8;
   streakMesh.visible = false;
 
-  object.add(ringBackMesh, domeMesh, beamMesh, ringGlowMesh, ribbonMesh, streakMesh);
+  object.add(ringBackMesh, domeMesh, curtainMesh, beamMesh, ringGlowMesh, arcMesh, streakMesh);
 
-  // ---- Active Simulation Pools
+  // ---- Simulation Pools
   const rings = [];
-  const ribbons = [];
+  const curtains = [];
+  const arcs = [];
   const beams = [];
   const domes = [];
   const streaks = [];
@@ -1115,7 +1294,7 @@ export function createVfxAnimeWaves({
   // 4. Reusable Low-Level Primitives
   // ==========================================================================
 
-  /** Spawn a sculpted 3D swept shockwave ring / Mach bell / jagged cel starburst ring. */
+  /** Fluid-swirling Mach cloud-ring (mode 0), razor holographic gate disc (mode 1), or feathered plasma burst (mode 2). */
   function ring(pos, dir = [0, 0, 1], opts = {}) {
     if (rings.length >= maxRings) rings.shift();
     const [x, y, z] = toVec3(pos);
@@ -1125,32 +1304,78 @@ export function createVfxAnimeWaves({
       r0: opts.r0 ?? 0.35,
       r1: opts.r1 ?? 2.8,
       depth0: opts.depth0 ?? 0.35,
-      depth1: opts.depth1 ?? 1.25,
-      slide: opts.slide ?? 0.0, // forward drift distance along axis
-      mode: opts.mode ?? 0,     // 0 Mach bell, 1 muzzle ring, 2 cel star disc
-      chroma: opts.chroma ?? 0.85,
-      thickness: opts.thickness ?? 1.0,
+      depth1: opts.depth1 ?? 1.15,
+      slide: opts.slide ?? 0.0,
+      mode: opts.mode ?? 0,
+      chroma: opts.chroma ?? 0.88,
+      swirlSpeed: opts.swirlSpeed ?? (rng() < 0.5 ? 1 : -1) * rand(0.9, 1.8),
       intensity: opts.intensity ?? 1.15,
       spin: opts.spin ?? rand(0, TAU),
-      spinRate: opts.spinRate ?? rand(-1.8, 1.8),
+      spinRate: opts.spinRate ?? rand(-0.65, 0.65),
+      easeKind: opts.easeKind ?? 'expo', // 'expo' | 'back' | 'quart'
       delay: opts.delay ?? 0,
-      life: opts.life ?? 0.95,
-      holdPow: opts.holdPow ?? 0.48,
+      life: opts.life ?? 1.35,
       t: 0,
       seed: rng(),
     });
   }
 
-  /** Stamp a terrain-conforming 3D ground shockwave sheet directly onto real terrain heightAt(x, z). */
+  /** Wide silky 3D volumetric plasma-wind flare funnel / fluid wave curtain. */
+  function curtain(pos, dir = [0, 0, 1], opts = {}) {
+    if (curtains.length >= maxCurtains) curtains.shift();
+    const [x, y, z] = toVec3(pos);
+    const [ax, ay, az] = normVec3(dir);
+    curtains.push({
+      x, y, z, ax, ay, az,
+      len0: opts.len0 ?? 1.5,
+      len1: opts.len1 ?? 7.5,
+      rad0: opts.rad0 ?? 0.45,
+      rad1: opts.rad1 ?? 2.6,
+      twist: opts.twist ?? rand(-1.6, 1.6),
+      flowSpeed: opts.flowSpeed ?? rand(5.5, 9.5),
+      chroma: opts.chroma ?? 0.88,
+      alpha: opts.alpha ?? 1.0,
+      spin: rand(0, TAU),
+      spinRate: rand(-1.2, 1.2),
+      mode: opts.mode ?? 0,
+      delay: opts.delay ?? 0,
+      life: opts.life ?? 1.25,
+      t: 0,
+      seed: rng(),
+    });
+  }
+
+  /** Smooth organic multi-frequency sinuous electric plasma tendril (Panel 1 & 2!). */
+  function arc(pos, dir = [0, 1, 0], opts = {}) {
+    if (arcs.length >= maxArcs) arcs.shift();
+    const [x, y, z] = toVec3(pos);
+    const [ax, ay, az] = normVec3(dir);
+    arcs.push({
+      x, y, z, ax, ay, az,
+      len0: opts.len0 ?? 0.6,
+      len1: opts.len1 ?? 3.6,
+      rad0: opts.rad0 ?? 0.35,
+      rad1: opts.rad1 ?? 1.85,
+      width: opts.width ?? 0.055,
+      curl: opts.curl ?? rand(-1.4, 1.4),
+      phase: opts.phase ?? rand(0, TAU),
+      chroma: opts.chroma ?? 0.78,
+      alpha: opts.alpha ?? 1.05,
+      delay: opts.delay ?? 0,
+      life: opts.life ?? 0.95,
+      t: 0,
+      seed: rng(),
+    });
+  }
+
+  /** Terrain-conforming 3D ground shockwave sheet sampling real heightAt(x, z). */
   function groundRing(pos, opts = {}) {
     const [cx, , cz] = toVec3(pos);
     const radius = opts.radius ?? 5.5;
-    // Find free or oldest ground slot
     let slot = groundSlots.find((s) => !s.active);
     if (!slot) {
       slot = groundSlots.reduce((best, cur) => ((cur.active.t / cur.active.life) > (best.active.t / best.active.life) ? cur : best), groundSlots[0]);
     }
-    // Conform all 37×37 vertices smoothly to real terrain heightAt(x, z) + 0.06m!
     const posAttr = slot.geo.attributes.position;
     const uvAttr = slot.geo.attributes.uv;
     for (let i = 0; i < posAttr.count; i++) {
@@ -1158,47 +1383,21 @@ export function createVfxAnimeWaves({
       const lz = (uvAttr.getY(i) * 2 - 1) * radius;
       const wx = cx + lx;
       const wz = cz + lz;
-      const wy = sampleHeight(wx, wz) + 0.065;
-      posAttr.setXYZ(i, wx, wy, wz);
+      posAttr.setXYZ(i, wx, sampleHeight(wx, wz) + 0.065, wz);
     }
     posAttr.needsUpdate = true;
-
     slot.mat.uniforms.uMode.value = opts.mode ?? 1;
     slot.mat.uniforms.uChroma.value = opts.chroma ?? 0.85;
     slot.mat.uniforms.uSeed.value = rng();
     slot.active = {
       delay: opts.delay ?? 0,
-      life: opts.life ?? 1.25,
+      life: opts.life ?? 1.45,
       alpha: opts.alpha ?? 1.15,
       t: 0,
     };
   }
 
-  /** Spawn a 3D helical vortex ribbon (mode 0), cel wind-shear arc (mode 1), or snapping electric whip (mode 2). */
-  function ribbon(pos, dir = [0, 0, 1], opts = {}) {
-    if (ribbons.length >= maxRibbons) ribbons.shift();
-    const [x, y, z] = toVec3(pos);
-    const [ax, ay, az] = normVec3(dir);
-    ribbons.push({
-      x, y, z, ax, ay, az,
-      len0: opts.len0 ?? 1.5,
-      len1: opts.len1 ?? 9.5,
-      rad0: opts.rad0 ?? 0.55,
-      rad1: opts.rad1 ?? 1.65,
-      width: opts.width ?? 0.24,
-      bend: opts.bend ?? 1.6,
-      phase: opts.phase ?? rand(0, TAU),
-      mode: opts.mode ?? 0,
-      chroma: opts.chroma ?? 0.88,
-      alpha: opts.alpha ?? 1.0,
-      delay: opts.delay ?? 0,
-      life: opts.life ?? 1.05,
-      t: 0,
-      seed: rng(),
-    });
-  }
-
-  /** Spawn a blazing 3D anime energy beam from origin along dir. */
+  /** Sleek rounded-head crystalline plasma beam (styleMode 0 = blazing rounded head, 1 = sleek chromatic light-lance). */
   function beam(origin, dir = [0, 0, 1], opts = {}) {
     if (beams.length >= maxBeams) beams.shift();
     const [x, y, z] = toVec3(origin);
@@ -1206,17 +1405,17 @@ export function createVfxAnimeWaves({
     beams.push({
       x, y, z, ax, ay, az,
       len: opts.len ?? 14.0,
-      rPeak: opts.radius ?? 0.42,
-      chroma: opts.chroma ?? 0.78,
+      rPeak: opts.radius ?? 0.45,
+      chroma: opts.chroma ?? 0.82,
+      styleMode: opts.styleMode ?? 0,
       alpha: opts.alpha ?? 1.25,
       delay: opts.delay ?? 0,
-      life: opts.life ?? 1.45,
+      life: opts.life ?? 1.55,
       t: 0,
-      seed: rng(),
     });
   }
 
-  /** Spawn a 3D compression shock dome (mode 0) OR Frieren Ep.24 honeycomb hex deflection shield (mode 1). */
+  /** 3D compression shock dome (mode 0) OR Frieren honeycomb hex deflection shield (mode 1). */
   function dome(pos, dir = [0, 1, 0], opts = {}) {
     if (domes.length >= maxDomes) domes.shift();
     const [x, y, z] = toVec3(pos);
@@ -1230,50 +1429,39 @@ export function createVfxAnimeWaves({
       chroma: opts.chroma ?? 0.82,
       alpha: opts.alpha ?? 1.1,
       delay: opts.delay ?? 0,
-      life: opts.life ?? 1.1,
+      life: opts.life ?? 1.2,
       t: 0,
     });
   }
 
-  /** Spawn a razor horizontal anamorphic anime lens flare burst. */
+  /** Razor horizontal anamorphic lens flare burst. */
   function flare(pos, opts = {}) {
     if (streaks.length >= maxStreaks) streaks.shift();
     const [x, y, z] = toVec3(pos);
     streaks.push({
-      x, y, z,
-      vx: 0, vy: 0, vz: 0,
-      drag: 0,
-      size0: opts.size0 ?? 0.55,
-      size1: opts.size1 ?? 1.95,
-      stretch: opts.stretch ?? 3.6,
-      spin: opts.spin ?? 0,
-      spinRate: 0,
-      mode: 0,
-      chroma: opts.chroma ?? 0.72,
-      alpha: opts.alpha ?? 1.35,
-      delay: opts.delay ?? 0,
-      life: opts.life ?? 0.55,
-      t: 0,
+      x, y, z, vx: 0, vy: 0, vz: 0, drag: 0,
+      size0: opts.size0 ?? 0.5, size1: opts.size1 ?? 1.9, stretch: opts.stretch ?? 4.6,
+      spin: opts.spin ?? 0, spinRate: 0, mode: 0,
+      chroma: opts.chroma ?? 0.72, alpha: opts.alpha ?? 1.32,
+      delay: opts.delay ?? 0, life: opts.life ?? 0.65, t: 0,
     });
   }
 
-  /** Spawn a burst of velocity-stretched sakuga speed-streaks & diamond energy motes. */
+  /** Burst of crisp speed-streaks & floating stardust glints. */
   function sparks(pos, dir = [0, 1, 0], opts = {}) {
     const [ox, oy, oz] = toVec3(pos);
     const [ax, ay, az] = normVec3(dir);
     const { right, up } = basisFromAxis([ax, ay, az]);
-    const count = opts.count ?? 28;
+    const count = opts.count ?? 32;
     const spread = opts.spread ?? 0.9;
-    const spdMin = opts.spdMin ?? 5.0;
-    const spdMax = opts.spdMax ?? 16.0;
-    const lifeMin = opts.lifeMin ?? 0.35;
-    const lifeMax = opts.lifeMax ?? 0.95;
+    const spdMin = opts.spdMin ?? 4.0;
+    const spdMax = opts.spdMax ?? 14.0;
     const chroma = opts.chroma ?? 0.85;
     const delay = opts.delay ?? 0;
 
     for (let i = 0; i < count; i++) {
       if (streaks.length >= maxStreaks) streaks.shift();
-      const isMote = opts.motes !== false && i % 4 === 0;
+      const isMote = opts.motes !== false && i % 2 === 0;
       const a = rand(0, TAU);
       const ca = Math.cos(a), sa = Math.sin(a);
       const radial = rand(0.25, 1.0) * spread;
@@ -1282,344 +1470,343 @@ export function createVfxAnimeWaves({
       let vy = ay * fwdMix + (right[1] * ca + up[1] * sa) * radial;
       let vz = az * fwdMix + (right[2] * ca + up[2] * sa) * radial;
       const vl = Math.hypot(vx, vy, vz) || 1;
-      const spd = rand(spdMin, spdMax) * (isMote ? 0.38 : 1.0);
-      vx = (vx / vl) * spd;
-      vy = (vy / vl) * spd;
-      vz = (vz / vl) * spd;
+      const spd = rand(spdMin, spdMax) * (isMote ? 0.30 : 1.0);
+      vx = (vx / vl) * spd; vy = (vy / vl) * spd; vz = (vz / vl) * spd;
 
       streaks.push({
-        x: ox + (right[0] * ca + up[0] * sa) * rand(0.05, opts.spawnRad ?? 0.45),
-        y: oy + (right[1] * ca + up[1] * sa) * rand(0.05, opts.spawnRad ?? 0.45),
-        z: oz + (right[2] * ca + up[2] * sa) * rand(0.05, opts.spawnRad ?? 0.45),
+        x: ox + (right[0] * ca + up[0] * sa) * rand(0.05, opts.spawnRad ?? 0.55),
+        y: oy + (right[1] * ca + up[1] * sa) * rand(0.05, opts.spawnRad ?? 0.55),
+        z: oz + (right[2] * ca + up[2] * sa) * rand(0.05, opts.spawnRad ?? 0.55),
         vx, vy, vz,
-        drag: isMote ? 1.6 : 2.8,
-        size0: isMote ? rand(0.06, 0.13) : rand(0.035, 0.082),
-        size1: isMote ? rand(0.03, 0.07) : rand(0.018, 0.042),
-        stretch: isMote ? 1.0 : rand(1.1, 2.2),
-        spin: rand(0, TAU),
-        spinRate: rand(-3.0, 3.0),
+        drag: isMote ? 1.5 : 2.6,
+        size0: isMote ? rand(0.045, 0.11) : rand(0.028, 0.064),
+        size1: isMote ? rand(0.02, 0.05) : rand(0.014, 0.032),
+        stretch: isMote ? 1.0 : rand(1.1, 2.0),
+        spin: rand(0, TAU), spinRate: rand(-2.5, 2.5),
         mode: isMote ? 2 : 1,
-        chroma: rng() < 0.55 ? chroma : chroma * 0.3,
-        alpha: rand(0.82, 1.15),
-        delay: delay + rand(0.0, opts.stagger ?? 0.08),
-        life: rand(lifeMin, lifeMax) * (isMote ? 1.65 : 1.0),
+        chroma: rng() < 0.55 ? chroma : chroma * 0.25,
+        alpha: rand(0.75, 1.08),
+        delay: delay + rand(0.0, opts.stagger ?? 0.12),
+        life: rand(0.55, 1.35) * (isMote ? 1.55 : 1.0),
         t: 0,
       });
     }
   }
 
   // ==========================================================================
-  // 5. Five Curated High-Level Sakuga Anime Wave Presets
+  // 5. Five Curated 3-Beat Sakuga / Fluid Anime Wave Presets
   // ==========================================================================
 
   /**
-   * 1) `muzzleStack`: Frieren / Zoltraak 3-Layer Stepped Muzzle Shockwave Rings!
-   *    3 stepped luminous 3D rings (small -> medium -> huge) aligned perpendicular
-   *    to the firing beam + blazing white-cyan laser + horizontal anamorphic flare
-   *    + snapping electric whip arcs + ground recoil ring under the caster's feet!
+   * 1) `muzzleStack`: Exact Panel 1 -> Panel 2 Choreography from her Reference!
+   *    - Beat 1 (0.00-0.62s, Panel 1): 5 razor-thin concentric holographic charge gate discs
+   *      snap & stack cleanly in front of Vivi's outstretched hands + silky arcane ground ring
+   *      + organic sinuous cyan plasma arcs curling off the floor & gate!
+   *    - Beat 2 (0.62-2.20s, Panel 2): EXPLOSIVE BEAM IGNITION! Blazing rounded-head plasma
+   *      beam roars through the gate, unleashing wide silky fluid cyan-violet plasma curtains
+   *      sweeping violently outward & backward, fluid-swirling Mach shock rings, and arcing
+   *      bolts grounding into the earth!
    */
   function muzzleStack(origin, target, opts = {}) {
     const sc = opts.scale ?? 1.0;
     const [ox, oy, oz] = toVec3(origin);
     const [tx, ty, tz] = toVec3(target);
     const dx = tx - ox, dy = ty - oy, dz = tz - oz;
-    const len = Math.max(8.0, Math.hypot(dx, dy, dz));
+    const len = Math.max(9.0, Math.hypot(dx, dy, dz));
     const dir = [dx / len, dy / len, dz / len];
+    const backDir = [-dir[0], -dir[1], -dir[2]];
 
-    // Stepped 3-ring Frieren muzzle stack + 2 pulse follow-up shock rings!
-    const stack = [
-      { dist: 0.72, r0: 0.28, r1: 1.35, d0: 0.16, d1: 0.42, delay: 0.00, life: 1.45, mode: 1, chroma: 0.52, inten: 1.25 },
-      { dist: 1.85, r0: 0.45, r1: 2.35, d0: 0.24, d1: 0.65, delay: 0.05, life: 1.55, mode: 1, chroma: 0.75, inten: 1.22 },
-      { dist: 3.10, r0: 0.62, r1: 3.35, d0: 0.34, d1: 0.92, delay: 0.10, life: 1.65, mode: 0, chroma: 0.90, inten: 1.18 },
-      // Secondary recoil shock pulse midway through the beam!
-      { dist: 1.25, r0: 0.35, r1: 2.05, d0: 0.22, d1: 0.68, delay: 0.42, life: 1.15, mode: 1, chroma: 0.82, inten: 1.08 },
-      { dist: 2.55, r0: 0.55, r1: 3.65, d0: 0.34, d1: 1.08, delay: 0.48, life: 1.25, mode: 0, chroma: 0.95, inten: 1.06 },
+    // ---- BEAT 1 (0.00 - 0.62s): Panel 1 Razor-Thin Stacked Holographic Charge Gate!
+    const gate = [
+      { dist: 0.45, r0: 0.15, r1: 1.05, delay: 0.00 },
+      { dist: 0.68, r0: 0.20, r1: 1.65, delay: 0.06 },
+      { dist: 0.92, r0: 0.25, r1: 2.35, delay: 0.12 },
+      { dist: 1.18, r0: 0.30, r1: 3.15, delay: 0.18 },
+      { dist: 1.48, r0: 0.22, r1: 1.85, delay: 0.24 },
     ];
-    for (const s of stack) {
+    for (const g of gate) {
       ring(
-        [ox + dir[0] * s.dist * sc, oy + dir[1] * s.dist * sc, oz + dir[2] * s.dist * sc],
+        [ox + dir[0] * g.dist * sc, oy + dir[1] * g.dist * sc, oz + dir[2] * g.dist * sc],
         dir,
         {
-          r0: s.r0 * sc, r1: s.r1 * sc,
-          depth0: s.d0 * sc, depth1: s.d1 * sc,
-          slide: 0.55 * sc,
-          mode: s.mode, chroma: s.chroma, intensity: s.inten,
-          delay: s.delay, life: s.life, holdPow: 0.34,
+          r0: g.r0 * sc, r1: g.r1 * sc, depth0: 0.05, depth1: 0.08,
+          mode: 1, chroma: 0.62, intensity: 1.25, easeKind: 'back',
+          delay: g.delay, life: 1.45,
         },
       );
     }
+    // Panel 1 silky glowing arcane ground ring unfurling under Vivi's feet
+    groundRing([ox, 0, oz], { mode: 0, radius: 5.4 * sc, chroma: 0.68, alpha: 1.28, delay: 0.02, life: 2.25 });
 
-    // Blazing pure-white core + electric cyan beam piercing straight through all 3 rings!
-    beam([ox + dir[0] * 0.32 * sc, oy + dir[1] * 0.32 * sc, oz + dir[2] * 0.32 * sc], dir, {
-      len: len * 1.12, radius: 0.34 * sc, chroma: 0.68, alpha: 1.25, delay: 0.04, life: 1.55,
-    });
-
-    // Razor horizontal anamorphic muzzle flash (top-left Pinterest signature!)
-    flare([ox + dir[0] * 0.68 * sc, oy + dir[1] * 0.68 * sc, oz + dir[2] * 0.68 * sc], {
-      size0: 0.55 * sc, size1: 1.85 * sc, stretch: 4.8, chroma: 0.68, alpha: 1.32, delay: 0.02, life: 1.10,
-    });
-
-    // Ground recoil shockwave ring glowing under caster's feet on real terrain!
-    groundRing([ox, 0, oz], { mode: 0, radius: 4.8 * sc, chroma: 0.72, alpha: 1.25, delay: 0.02, life: 1.55 });
-    groundRing([ox, 0, oz], { mode: 0, radius: 6.2 * sc, chroma: 0.85, alpha: 0.95, delay: 0.38, life: 1.35 });
-
-    // Snapping cyan-violet electric whip arcs crackling off the muzzle stack!
+    // Panel 1 delicate sinuous cyan electric tendrils rising gracefully off the floor & gate!
     for (let i = 0; i < 6; i++) {
-      ribbon([ox + dir[0] * 0.6 * sc, oy + dir[1] * 0.6 * sc, oz + dir[2] * 0.6 * sc], dir, {
-        mode: 2,
-        len0: 0.8 * sc, len1: rand(2.8, 5.2) * sc,
-        rad0: 0.45 * sc, rad1: rand(1.4, 2.5) * sc,
-        width: rand(0.06, 0.11) * sc,
-        bend: rand(-1.2, 1.2),
-        phase: (i / 6) * TAU + rand(-0.2, 0.2),
-        chroma: 0.92,
-        delay: 0.04 + i * 0.06,
-        life: rand(0.65, 1.15),
+      arc([ox + dir[0] * 0.7 * sc, oy - 0.8 * sc, oz + dir[2] * 0.7 * sc], [0, 1, 0], {
+        len0: 0.5 * sc, len1: rand(2.4, 4.4) * sc,
+        rad0: 0.4 * sc, rad1: rand(1.4, 2.5) * sc,
+        width: rand(0.032, 0.055) * sc,
+        curl: rand(-1.8, 1.8), phase: (i / 6) * TAU,
+        chroma: 0.65, delay: 0.08 + i * 0.07, life: 0.95,
       });
     }
 
-    // Forward recoil speed-streaks & diamond sparks
-    sparks([ox + dir[0] * 0.7 * sc, oy + dir[1] * 0.7 * sc, oz + dir[2] * 0.7 * sc], dir, {
-      count: 34, spread: 0.75, spdMin: 7.0, spdMax: 18.0, spawnRad: 0.55 * sc, chroma: 0.78, delay: 0.04, stagger: 0.22,
+    // ---- BEAT 2 (0.62s): Panel 2 MASSIVE EXPLOSIVE BEAM IGNITION!
+    const ign = 0.62;
+    const mx = ox + dir[0] * 0.85 * sc;
+    const my = oy + dir[1] * 0.85 * sc;
+    const mz = oz + dir[2] * 0.85 * sc;
+
+    // Blazing rounded-head plasma beam roaring forward!
+    beam([mx, my, mz], dir, {
+      len: len * 1.12, radius: 0.68 * sc, chroma: 0.88, styleMode: 0, alpha: 1.35, delay: ign, life: 1.75,
+    });
+    // Razor horizontal anamorphic lens flare right on the blazing beam head!
+    flare([mx + dir[0] * 0.35 * sc, my + dir[1] * 0.35 * sc, mz + dir[2] * 0.35 * sc], {
+      size0: 0.85 * sc, size1: 2.55 * sc, stretch: 4.8, chroma: 0.85, alpha: 1.45, delay: ign, life: 1.15,
+    });
+
+    // Wide silky volumetric fluid cyan-violet plasma curtains billowing forward AND backward off the muzzle!
+    curtain([mx, my, mz], dir, {
+      len0: 1.6 * sc, len1: 10.5 * sc, rad0: 0.65 * sc, rad1: 2.75 * sc,
+      twist: 1.35, flowSpeed: 10.5, chroma: 0.96, alpha: 1.08, delay: ign, life: 1.55,
+    });
+    curtain([mx + dir[0] * 0.6 * sc, my + dir[1] * 0.6 * sc, mz + dir[2] * 0.6 * sc], dir, {
+      len0: 1.2 * sc, len1: 8.2 * sc, rad0: 0.55 * sc, rad1: 2.10 * sc,
+      twist: -1.65, flowSpeed: 12.5, chroma: 0.72, alpha: 0.92, delay: ign + 0.06, life: 1.35,
+    });
+    // Feathered recoil blast halo + 2 fluid-swirling chromatic Mach shock rings!
+    ring([mx, my, mz], backDir, {
+      r0: 0.5 * sc, r1: 3.6 * sc, depth0: 0.3 * sc, depth1: 1.2 * sc, slide: 0.6 * sc,
+      mode: 2, chroma: 0.94, intensity: 1.25, delay: ign, life: 1.25,
+    });
+    ring([mx + dir[0] * 2.2 * sc, my + dir[1] * 2.2 * sc, mz + dir[2] * 2.2 * sc], dir, {
+      r0: 0.55 * sc, r1: 3.3 * sc, depth0: 0.45 * sc, depth1: 1.45 * sc, slide: 1.4 * sc,
+      mode: 0, chroma: 0.95, intensity: 1.22, delay: ign + 0.06, life: 1.65,
+    });
+    ring([mx + dir[0] * 5.2 * sc, my + dir[1] * 5.2 * sc, mz + dir[2] * 5.2 * sc], dir, {
+      r0: 0.65 * sc, r1: 4.1 * sc, depth0: 0.55 * sc, depth1: 1.65 * sc, slide: 1.6 * sc,
+      mode: 0, chroma: 1.0, intensity: 1.18, delay: ign + 0.14, life: 1.72,
+    });
+
+    // Panel 2 strong sinuous plasma bolts arcing outward & grounding into the earth!
+    for (let i = 0; i < 5; i++) {
+      arc([mx + dir[0] * 1.4 * sc, my + dir[1] * 1.4 * sc, mz + dir[2] * 1.4 * sc], dir, {
+        len0: 1.0 * sc, len1: rand(4.5, 7.2) * sc,
+        rad0: 0.75 * sc, rad1: rand(2.2, 3.6) * sc,
+        width: rand(0.055, 0.095) * sc,
+        curl: rand(-1.2, 1.2), phase: (i / 5) * TAU + 0.3,
+        chroma: 0.92, delay: ign + 0.03 + i * 0.05, life: 1.15,
+      });
+    }
+    groundRing([ox, 0, oz], { mode: 0, radius: 7.0 * sc, chroma: 0.92, alpha: 1.15, delay: ign, life: 1.55 });
+    sparks([mx, my, mz], dir, {
+      count: 42, spread: 0.78, spdMin: 7.0, spdMax: 18.0, spawnRad: 0.65 * sc, chroma: 0.88, delay: ign, stagger: 0.25,
     });
 
     if (onTrigger) {
-      scheduleEvent(0.04, () => onTrigger([ox + dir[0] * 1.1 * sc, oy + dir[1] * 1.1 * sc, oz + dir[2] * 1.1 * sc], dir, { kind: 'muzzleStack', scale: sc }));
+      scheduleEvent(ign, () => onTrigger([mx, my, mz], dir, { kind: 'muzzleStack', scale: sc }));
     }
   }
 
   /**
-   * 2) `machTunnel`: Pinterest Wallpaper Supersonic Chromatic Mach Shockwave Tunnel!
-   *    6 giant sculpted 3D swept cyan-white-magenta Mach bell-cones spaced along a
-   *    high-speed beam corridor + swirling helical chromatic vortex ribbons +
-   *    blazing plasma beam + piercing speed-streaks!
+   * 2) `machTunnel`: Exact Panel 3 Masterpiece from her Reference!
+   *    Sleek crystalline light-lance beam piercing 5 giant organic fluid-swirling
+   *    cyan/royal-blue/vibrant-magenta-pink Mach cloud-rings with delicate white
+   *    brush-painted highlight filaments, soft feathered mist edges, and wide silky
+   *    flowing energy vapor curtains (ZERO spaghetti wires!).
    */
   function machTunnel(origin, target, opts = {}) {
     const sc = opts.scale ?? 1.0;
     const [ox, oy, oz] = toVec3(origin);
     const [tx, ty, tz] = toVec3(target);
     const dx = tx - ox, dy = ty - oy, dz = tz - oz;
-    const len = Math.max(11.0, Math.hypot(dx, dy, dz));
+    const len = Math.max(11.5, Math.hypot(dx, dy, dz));
     const dir = [dx / len, dy / len, dz / len];
 
-    // 7 staggered sculpted 3D Mach shockwave bells marching down the beam corridor!
-    const count = 7;
-    for (let i = 0; i < count; i++) {
-      const u = i / (count - 1);
-      const dist = mix(0.65, len * 0.92, u);
-      const bellRad = mix(1.45, 3.85, Math.sin(u * Math.PI * 0.78 + 0.18)) * sc;
-      ring(
-        [ox + dir[0] * dist, oy + dir[1] * dist, oz + dir[2] * dist],
-        dir,
-        {
-          r0: bellRad * 0.24,
-          r1: bellRad,
-          depth0: 0.45 * sc,
-          depth1: mix(1.2, 2.4, u) * sc,
-          slide: 1.35 * sc,
-          mode: i === 0 ? 1 : 0,
-          chroma: mix(0.75, 1.0, u), // Strong iridescent magenta-violet chromatic fringe!
-          thickness: 1.15,
-          intensity: 1.24,
-          delay: u * 0.30,
-          life: 1.65,
-          holdPow: 0.36,
-        },
-      );
-      // Paired razor inner echo ring on alternating Mach nodes
-      if (i % 2 === 1) {
-        ring(
-          [ox + dir[0] * (dist - 0.35 * sc), oy + dir[1] * (dist - 0.35 * sc), oz + dir[2] * (dist - 0.35 * sc)],
-          dir,
-          {
-            r0: bellRad * 0.18, r1: bellRad * 0.68,
-            depth0: 0.25 * sc, depth1: 0.85 * sc,
-            slide: 0.9 * sc, mode: 1, chroma: 0.95, intensity: 1.15,
-            delay: u * 0.30 + 0.05, life: 1.45, holdPow: 0.38,
-          },
-        );
-      }
-    }
-
-    // Blazing core beam + wider outer chromatic pulse beam!
-    beam([ox, oy, oz], dir, { len: len * 1.10, radius: 0.56 * sc, chroma: 0.92, alpha: 1.38, delay: 0.02, life: 1.75 });
-    flare([ox + dir[0] * 0.5 * sc, oy + dir[1] * 0.5 * sc, oz + dir[2] * 0.5 * sc], {
-      size0: 0.85 * sc, size1: 2.6 * sc, stretch: 4.0, chroma: 0.90, alpha: 1.45, delay: 0.02, life: 1.1,
+    // Sleek Panel 3 liquid-chrome / chromatic light-lance beam!
+    beam([ox, oy, oz], dir, {
+      len: len * 1.10, radius: 0.34 * sc, chroma: 0.96, styleMode: 1, alpha: 1.38, delay: 0.02, life: 2.35,
+    });
+    flare([ox + dir[0] * 0.45 * sc, oy + dir[1] * 0.45 * sc, oz + dir[2] * 0.45 * sc], {
+      size0: 0.65 * sc, size1: 2.1 * sc, stretch: 4.4, chroma: 0.92, alpha: 1.35, delay: 0.02, life: 1.15,
     });
 
-    // 6 swirling 3D helical chromatic vortex ribbons twisting down the entire corridor!
-    for (let i = 0; i < 6; i++) {
-      ribbon([ox + dir[0] * 0.35, oy + dir[1] * 0.35, oz + dir[2] * 0.35], dir, {
-        mode: 0,
-        len0: 2.2 * sc,
-        len1: len * 1.06,
-        rad0: rand(0.45, 0.85) * sc,
-        rad1: rand(1.45, 2.55) * sc,
-        width: rand(0.20, 0.36) * sc,
-        bend: (i % 2 === 0 ? 1 : -1) * rand(1.6, 2.4),
-        phase: (i / 6) * TAU,
-        chroma: i % 2 === 0 ? 1.0 : 0.68,
-        alpha: 1.08,
-        delay: 0.03 + i * 0.035,
-        life: 1.75,
+    // 5 giant organic fluid-swirling chromatic Mach cloud-rings (varied dramatic sizes just like Panel 3!)
+    const nodes = [
+      { u: 0.06, rad: 1.65, dep: 0.85, chroma: 0.82, delay: 0.04, sw: 1.3 },
+      { u: 0.24, rad: 3.15, dep: 1.55, chroma: 1.00, delay: 0.12, sw: -1.1 },
+      { u: 0.48, rad: 4.05, dep: 1.95, chroma: 1.00, delay: 0.22, sw: 1.0 },
+      { u: 0.72, rad: 3.45, dep: 1.65, chroma: 0.96, delay: 0.32, sw: -1.2 },
+      { u: 0.90, rad: 2.35, dep: 1.20, chroma: 0.88, delay: 0.42, sw: 1.4 },
+    ];
+    for (const n of nodes) {
+      const dist = len * n.u;
+      const px = ox + dir[0] * dist;
+      const py = oy + dir[1] * dist;
+      const pz = oz + dir[2] * dist;
+      // Primary wide fluid-swirling cloud ring
+      ring([px, py, pz], dir, {
+        r0: n.rad * 0.26 * sc, r1: n.rad * sc,
+        depth0: n.dep * 0.35 * sc, depth1: n.dep * sc,
+        slide: 0.95 * sc, mode: 0, chroma: n.chroma, swirlSpeed: n.sw,
+        intensity: 1.24, easeKind: 'expo', delay: n.delay, life: 2.15,
+      });
+      // Paired slightly offset whisper-echo fluid ring for rich multi-layered watercolor depth!
+      ring([px - dir[0] * 0.42 * sc, py - dir[1] * 0.42 * sc, pz - dir[2] * 0.42 * sc], dir, {
+        r0: n.rad * 0.22 * sc, r1: n.rad * 0.82 * sc,
+        depth0: n.dep * 0.25 * sc, depth1: n.dep * 0.80 * sc,
+        slide: 0.65 * sc, mode: 0, chroma: 0.92, swirlSpeed: -n.sw * 0.8,
+        intensity: 0.88, easeKind: 'quart', delay: n.delay + 0.06, life: 1.95,
       });
     }
 
-    // Supersonic wind-shear speed needles streaking along the tunnel!
-    sparks([ox + dir[0] * 1.0, oy + dir[1] * 1.0, oz + dir[2] * 1.0], dir, {
-      count: 46, spread: 0.45, spdMin: 12.0, spdMax: 24.0, spawnRad: 1.15 * sc, chroma: 0.96, delay: 0.04, stagger: 0.35,
+    // Soft silky volumetric vapor-plasma sheath streaming smoothly around the beam (ZERO spaghetti!)
+    curtain([ox + dir[0] * 0.4 * sc, oy + dir[1] * 0.4 * sc, oz + dir[2] * 0.4 * sc], dir, {
+      len0: 2.5 * sc, len1: len * 1.05, rad0: 0.38 * sc, rad1: 1.45 * sc,
+      twist: 1.2, flowSpeed: 9.0, chroma: 0.92, alpha: 0.68, delay: 0.06, life: 2.05,
     });
 
-    groundRing([ox, 0, oz], { mode: 0, radius: 5.0 * sc, chroma: 0.92, alpha: 1.05, delay: 0.02, life: 1.45 });
+    // Subtle floating stardust glints & wind streaks drifting through the swirling mist!
+    sparks([ox + dir[0] * 2.2 * sc, oy + dir[1] * 2.2 * sc, oz + dir[2] * 2.2 * sc], dir, {
+      count: 44, spread: 0.55, spdMin: 8.0, spdMax: 18.0, spawnRad: 1.35 * sc, chroma: 0.96, delay: 0.08, stagger: 0.45,
+    });
+
+    groundRing([ox, 0, oz], { mode: 0, radius: 4.8 * sc, chroma: 0.88, alpha: 0.95, delay: 0.02, life: 1.85 });
 
     if (onTrigger) {
-      scheduleEvent(0.05, () => onTrigger([ox + dir[0] * 1.8 * sc, oy + dir[1] * 1.8 * sc, oz + dir[2] * 1.8 * sc], dir, { kind: 'machTunnel', scale: sc, len }));
+      scheduleEvent(0.08, () => onTrigger([ox + dir[0] * 1.8 * sc, oy + dir[1] * 1.8 * sc, oz + dir[2] * 1.8 * sc], dir, { kind: 'machTunnel', scale: sc, len }));
     }
   }
 
   /**
-   * 3) `animeBlast`: Full 3D Sakuga Explosion Shockwaves!
-   *    Multi-angle tilted 3D shockwave rings + jagged starburst ring + translucent
-   *    3D compression shock dome + sweeping upward cel wind-shear petals +
-   *    terrain-conforming ground blast ripple + snapping arcs & speed-streaks!
+   * 3) `animeBlast`: Smooth Fluid Sakuga 3D Explosion!
+   *    Anticipation core flash -> fluid-swirling chromatic 3D shockwave rings + silky
+   *    billowing volumetric plasma wind curtains + compression shell + organic plasma arcs!
    */
   function animeBlast(pos, opts = {}) {
     const sc = opts.scale ?? 1.0;
     const [bx, , bz] = toVec3(pos);
     const by = sampleHeight(bx, bz) + 0.15;
 
-    // 1) Blazing anamorphic core flash + 3D compression shock dome!
-    flare([bx, by + 1.05 * sc, bz], {
-      size0: 1.0 * sc, size1: 3.6 * sc, stretch: 4.5, chroma: 0.85, alpha: 1.55, delay: 0.0, life: 0.85,
+    // 1) Crisp anamorphic flash + smooth 3D compression dome
+    flare([bx, by + 1.1 * sc, bz], {
+      size0: 0.85 * sc, size1: 3.1 * sc, stretch: 4.6, chroma: 0.86, alpha: 1.45, delay: 0.0, life: 0.95,
     });
     dome([bx, by + 0.05, bz], [0, 1, 0], {
-      r0: 0.55 * sc, r1: 5.4 * sc, squash: 0.82, mode: 0, chroma: 0.88, alpha: 1.15, delay: 0.02, life: 1.15,
+      r0: 0.55 * sc, r1: 5.2 * sc, squash: 0.82, mode: 0, chroma: 0.88, alpha: 1.05, delay: 0.04, life: 1.35,
     });
 
-    // 2) Multi-layer 3D tilted equatorial & starburst anime shockwave rings!
-    ring([bx, by + 0.65 * sc, bz], [0, 1, 0], {
-      r0: 0.45 * sc, r1: 5.8 * sc, depth0: 0.35 * sc, depth1: 1.65 * sc,
-      mode: 2, chroma: 0.92, intensity: 1.35, delay: 0.0, life: 1.25, holdPow: 0.42,
+    // 2) Fluid-swirling chromatic shockwave rings (tilted 3D planes + ascending sky ring!)
+    ring([bx, by + 0.70 * sc, bz], [0, 1, 0], {
+      r0: 0.45 * sc, r1: 5.4 * sc, depth0: 0.35 * sc, depth1: 1.55 * sc,
+      mode: 0, chroma: 0.96, swirlSpeed: 1.2, intensity: 1.28, delay: 0.02, life: 1.75,
     });
-    ring([bx, by + 1.15 * sc, bz], [0.24, 0.92, -0.30], {
-      r0: 0.40 * sc, r1: 5.1 * sc, depth0: 0.35 * sc, depth1: 1.45 * sc,
-      mode: 0, chroma: 0.98, intensity: 1.25, delay: 0.06, life: 1.35, holdPow: 0.44,
+    ring([bx, by + 1.25 * sc, bz], [0.28, 0.90, -0.32], {
+      r0: 0.42 * sc, r1: 4.7 * sc, depth0: 0.32 * sc, depth1: 1.35 * sc,
+      mode: 0, chroma: 1.0, swirlSpeed: -1.35, intensity: 1.18, delay: 0.09, life: 1.80,
     });
-    ring([bx, by + 1.35 * sc, bz], [-0.32, 0.88, 0.35], {
-      r0: 0.38 * sc, r1: 4.6 * sc, depth0: 0.30 * sc, depth1: 1.20 * sc,
-      mode: 1, chroma: 0.78, intensity: 1.18, delay: 0.12, life: 1.38, holdPow: 0.46,
+    ring([bx, by + 1.45 * sc, bz], [0, 1, 0], {
+      r0: 0.55 * sc, r1: 3.5 * sc, depth0: 0.40 * sc, depth1: 1.50 * sc, slide: 2.5 * sc,
+      mode: 0, chroma: 0.88, swirlSpeed: 1.5, intensity: 1.12, delay: 0.14, life: 1.75,
     });
-    // Vertical ascending pressure ring bursting skyward!
-    ring([bx, by + 1.6 * sc, bz], [0, 1, 0], {
-      r0: 0.60 * sc, r1: 3.4 * sc, depth0: 0.45 * sc, depth1: 1.65 * sc, slide: 2.6 * sc,
-      mode: 0, chroma: 0.85, intensity: 1.12, delay: 0.10, life: 1.30, holdPow: 0.42,
+    // Feathered plasma burst halo at ground level
+    ring([bx, by + 0.45 * sc, bz], [0, 1, 0], {
+      r0: 0.40 * sc, r1: 5.6 * sc, depth0: 0.25 * sc, depth1: 0.95 * sc,
+      mode: 2, chroma: 0.92, intensity: 1.18, delay: 0.0, life: 1.25,
     });
 
-    // 3) Terrain-conforming ground blast shockwave ripples!
-    groundRing([bx, 0, bz], { mode: 2, radius: 6.4 * sc, chroma: 0.90, alpha: 1.35, delay: 0.0, life: 1.45 });
-    groundRing([bx, 0, bz], { mode: 2, radius: 7.4 * sc, chroma: 0.96, alpha: 0.95, delay: 0.22, life: 1.35 });
+    // 3) Wide silky rising volumetric plasma-wind curtains (replaces spaghetti!)
+    curtain([bx, by + 0.05, bz], [0, 1, 0], {
+      len0: 0.8 * sc, len1: 4.8 * sc, rad0: 0.65 * sc, rad1: 3.2 * sc,
+      twist: 1.6, flowSpeed: 7.5, chroma: 0.95, alpha: 0.92, delay: 0.04, life: 1.55,
+    });
+    curtain([bx, by + 0.12, bz], [0, 1, 0], {
+      len0: 0.6 * sc, len1: 3.8 * sc, rad0: 0.85 * sc, rad1: 4.0 * sc,
+      twist: -1.4, flowSpeed: 8.5, chroma: 0.72, alpha: 0.78, delay: 0.12, life: 1.45,
+    });
 
-    // 4) 8 sweeping 3D cel wind-shear brush arcs curving upward & outward + 5 snapping electric whips!
-    for (let i = 0; i < 8; i++) {
-      ribbon([bx, by + 0.15, bz], [0, 1, 0], {
-        mode: 1,
-        len0: 0.9 * sc, len1: rand(3.6, 5.4) * sc,
-        rad0: 0.35 * sc, rad1: rand(1.1, 1.8) * sc,
-        width: rand(0.28, 0.48) * sc,
-        bend: (i % 2 === 0 ? 1 : -1) * rand(0.85, 1.35),
-        phase: (i / 8) * TAU + rand(-0.15, 0.15),
-        chroma: i % 2 === 0 ? 0.95 : 0.58,
-        alpha: 1.12,
-        delay: 0.02 + i * 0.025,
-        life: rand(0.95, 1.45),
+    // 4) Organic sinuous electric plasma tendrils + terrain-conforming blast ground waves
+    for (let i = 0; i < 6; i++) {
+      arc([bx, by + 0.35 * sc, bz], [0, 1, 0], {
+        len0: 0.7 * sc, len1: rand(3.0, 4.8) * sc,
+        rad0: 0.65 * sc, rad1: rand(2.2, 3.6) * sc,
+        width: rand(0.045, 0.080) * sc, curl: rand(-1.6, 1.6), phase: (i / 6) * TAU,
+        chroma: 0.94, delay: 0.04 + i * 0.04, life: 1.15,
       });
     }
-    for (let i = 0; i < 5; i++) {
-      ribbon([bx, by + 0.45 * sc, bz], [0, 1, 0], {
-        mode: 2,
-        len0: 0.6 * sc, len1: rand(2.6, 4.2) * sc,
-        rad0: 0.6 * sc, rad1: rand(2.2, 3.6) * sc,
-        width: rand(0.07, 0.12) * sc,
-        bend: rand(-1.4, 1.4),
-        phase: (i / 5) * TAU,
-        chroma: 0.98,
-        delay: 0.04 + i * 0.04,
-        life: rand(0.6, 1.05),
-      });
-    }
-
-    // 5) Radial burst of razor sakuga speed-streaks & glints!
-    sparks([bx, by + 0.8 * sc, bz], [0, 1, 0], {
-      count: 54, spread: 1.0, spdMin: 6.5, spdMax: 18.0, spawnRad: 0.6 * sc, chroma: 0.92, delay: 0.01, stagger: 0.08,
+    groundRing([bx, 0, bz], { mode: 2, radius: 6.4 * sc, chroma: 0.92, alpha: 1.28, delay: 0.0, life: 1.65 });
+    groundRing([bx, 0, bz], { mode: 2, radius: 7.4 * sc, chroma: 0.98, alpha: 0.92, delay: 0.24, life: 1.55 });
+    sparks([bx, by + 0.85 * sc, bz], [0, 1, 0], {
+      count: 48, spread: 1.0, spdMin: 5.5, spdMax: 16.0, spawnRad: 0.65 * sc, chroma: 0.92, delay: 0.02, stagger: 0.12,
     });
 
     if (onImpact) {
-      scheduleEvent(0.02, () => onImpact([bx, by, bz], { kind: 'animeBlast', radius: 5.4 * sc, scale: sc }));
+      scheduleEvent(0.03, () => onImpact([bx, by, bz], { kind: 'animeBlast', radius: 5.4 * sc, scale: sc }));
     }
   }
 
   /**
-   * 4) `groundPress`: Solo Leveling Hand-Press Multi-Ring Ground Shockwave!
-   *    Crisp layered concentric anime shockwave rings & radial brush spokes conforming
-   *    directly to the real hill slope (`heightAt`) + sweeping upward cel cyan-blue
-   *    wind-shear blades + rising pressure ring + crackling floor arcs!
+   * 4) `groundPress`: Smooth Fluid Multi-Ring Ground Press on Real Hill Village Slope!
+   *    Terrain-conforming luminous multi-ring waves + razor skimming gate ring +
+   *    wide silky rising fluid wind-curtains + delicate sinuous rising plasma tendrils!
    */
   function groundPress(pos, opts = {}) {
     const sc = opts.scale ?? 1.0;
     const [gx, , gz] = toVec3(pos);
     const gy = sampleHeight(gx, gz) + 0.08;
 
-    // 3 staggered terrain-conforming multi-ring shockwave waves!
-    groundRing([gx, 0, gz], { mode: 1, radius: 5.8 * sc, chroma: 0.68, alpha: 1.38, delay: 0.00, life: 1.65 });
-    groundRing([gx, 0, gz], { mode: 1, radius: 7.4 * sc, chroma: 0.85, alpha: 1.15, delay: 0.18, life: 1.75 });
-    groundRing([gx, 0, gz], { mode: 0, radius: 4.2 * sc, chroma: 0.55, alpha: 1.10, delay: 0.36, life: 1.45 });
+    // 3 staggered smooth terrain-conforming multi-ring shockwaves!
+    groundRing([gx, 0, gz], { mode: 1, radius: 5.8 * sc, chroma: 0.74, alpha: 1.30, delay: 0.00, life: 1.85 });
+    groundRing([gx, 0, gz], { mode: 1, radius: 7.4 * sc, chroma: 0.90, alpha: 1.08, delay: 0.20, life: 1.95 });
+    groundRing([gx, 0, gz], { mode: 0, radius: 4.4 * sc, chroma: 0.62, alpha: 1.02, delay: 0.40, life: 1.65 });
 
-    // Contact flash right where the energy touches the terrain!
-    flare([gx, gy + 0.25 * sc, gz], {
-      size0: 0.65 * sc, size1: 2.8 * sc, stretch: 4.8, chroma: 0.65, alpha: 1.42, delay: 0.0, life: 0.78,
+    flare([gx, gy + 0.22 * sc, gz], {
+      size0: 0.55 * sc, size1: 2.3 * sc, stretch: 4.8, chroma: 0.68, alpha: 1.32, delay: 0.0, life: 0.85,
     });
 
-    // Crisp 3D horizontal shockwave ring skimming above the press + ascending vortex ring!
-    ring([gx, gy + 0.32 * sc, gz], [0, 1, 0], {
-      r0: 0.35 * sc, r1: 5.2 * sc, depth0: 0.18 * sc, depth1: 0.75 * sc,
-      mode: 1, chroma: 0.72, intensity: 1.30, delay: 0.02, life: 1.35, holdPow: 0.42,
+    // Crisp razor holographic floor ring + fluid-swirling rising pressure ring!
+    ring([gx, gy + 0.28 * sc, gz], [0, 1, 0], {
+      r0: 0.35 * sc, r1: 5.0 * sc, depth0: 0.05, depth1: 0.08,
+      mode: 1, chroma: 0.72, intensity: 1.24, easeKind: 'expo', delay: 0.02, life: 1.55,
     });
-    ring([gx, gy + 0.45 * sc, gz], [0, 1, 0], {
-      r0: 0.50 * sc, r1: 4.2 * sc, depth0: 0.35 * sc, depth1: 1.35 * sc, slide: 1.85 * sc,
-      mode: 0, chroma: 0.88, intensity: 1.18, delay: 0.14, life: 1.45, holdPow: 0.44,
+    ring([gx, gy + 0.42 * sc, gz], [0, 1, 0], {
+      r0: 0.55 * sc, r1: 4.4 * sc, depth0: 0.35 * sc, depth1: 1.35 * sc, slide: 1.75 * sc,
+      mode: 0, chroma: 0.92, swirlSpeed: 1.25, intensity: 1.15, delay: 0.14, life: 1.75,
     });
 
-    // 10 sweeping upward Solo-Leveling cel brush-stroke wind arcs curving fiercely around the press!
-    for (let i = 0; i < 10; i++) {
-      ribbon([gx, gy + 0.05, gz], [0, 1, 0], {
-        mode: 1,
-        len0: 0.75 * sc, len1: rand(3.4, 5.6) * sc,
-        rad0: rand(0.55, 1.05) * sc, rad1: rand(1.45, 2.45) * sc,
-        width: rand(0.24, 0.46) * sc,
-        bend: (i % 2 === 0 ? 1 : -1) * rand(0.95, 1.55),
-        phase: (i / 10) * TAU + rand(-0.12, 0.12),
-        chroma: i % 3 === 0 ? 0.88 : 0.45,
-        alpha: 1.18,
-        delay: 0.02 + i * 0.03,
-        life: rand(1.05, 1.65),
+    // Wide silky painterly rising wind-curtains swirling gracefully up off the hillside (NO spaghetti!)
+    curtain([gx, gy + 0.05, gz], [0, 1, 0], {
+      len0: 0.7 * sc, len1: 4.2 * sc, rad0: 0.95 * sc, rad1: 3.4 * sc,
+      twist: 1.85, flowSpeed: 7.0, chroma: 0.78, alpha: 0.90, delay: 0.04, life: 1.65,
+    });
+    curtain([gx, gy + 0.08, gz], [0, 1, 0], {
+      len0: 0.6 * sc, len1: 3.2 * sc, rad0: 1.15 * sc, rad1: 4.2 * sc,
+      twist: -1.55, flowSpeed: 8.0, chroma: 0.94, alpha: 0.76, delay: 0.16, life: 1.55,
+    });
+
+    // Delicate sinuous electric plasma tendrils curling gracefully off the ground press!
+    for (let i = 0; i < 6; i++) {
+      arc([gx, gy + 0.10, gz], [0, 1, 0], {
+        len0: 0.6 * sc, len1: rand(2.6, 4.2) * sc,
+        rad0: 0.95 * sc, rad1: rand(2.4, 3.8) * sc,
+        width: rand(0.036, 0.062) * sc, curl: (i % 2 === 0 ? 1 : -1) * rand(1.2, 2.0),
+        phase: (i / 6) * TAU, chroma: 0.80, delay: 0.05 + i * 0.05, life: 1.25,
       });
     }
 
-    // Crisp radial upward energy sparks & speed needles
     sparks([gx, gy + 0.25 * sc, gz], [0, 1, 0], {
-      count: 42, spread: 0.95, spdMin: 5.5, spdMax: 15.0, spawnRad: 0.85 * sc, chroma: 0.72, delay: 0.02, stagger: 0.16,
+      count: 42, spread: 0.95, spdMin: 4.5, spdMax: 13.5, spawnRad: 0.95 * sc, chroma: 0.78, delay: 0.04, stagger: 0.18,
     });
 
     if (onImpact) {
-      scheduleEvent(0.03, () => onImpact([gx, gy, gz], { kind: 'groundPress', radius: 5.0 * sc, scale: sc }));
+      scheduleEvent(0.04, () => onImpact([gx, gy, gz], { kind: 'groundPress', radius: 5.0 * sc, scale: sc }));
     }
   }
 
   /**
-   * 5) `impactDeflect`: Frieren Ep.24 Beam-vs-Honeycomb Hex Barrier Deflection!
-   *    Blazing anime laser beam slamming into a curved 3D glowing hexagonal shield,
-   *    triggering massive expanding contact shockwave halos, tangential deflection
-   *    cel wind-streaks, snapping lightning arcs, and chromatic sparks spraying sideways!
+   * 5) `impactDeflect`: Smooth Beam-vs-Frieren Honeycomb Hex Barrier Deflection!
+   *    Charge ring -> blazing beam slamming into curved glowing honeycomb hex shield
+   *    -> fluid-swirling chromatic contact ring + silky sideways deflection plasma curtains
+   *    + organic crackling arcs + radial deflection sparks!
    */
   function impactDeflect(origin, target, opts = {}) {
     const sc = opts.scale ?? 1.0;
@@ -1630,88 +1817,71 @@ export function createVfxAnimeWaves({
     const dir = [dx / len, dy / len, dz / len];
     const backDir = [-dir[0], -dir[1], -dir[2]];
 
-    // 1) Incoming blazing beam + subtle caster muzzle ring!
-    beam([ox, oy, oz], dir, { len, radius: 0.34 * sc, chroma: 0.82, alpha: 1.32, delay: 0.0, life: 1.65 });
+    // 1) Razor caster muzzle ring + blazing rounded-head beam!
     ring([ox + dir[0] * 0.55 * sc, oy + dir[1] * 0.55 * sc, oz + dir[2] * 0.55 * sc], dir, {
-      r0: 0.25 * sc, r1: 1.55 * sc, depth0: 0.18 * sc, depth1: 0.45 * sc,
-      mode: 1, chroma: 0.65, intensity: 1.20, delay: 0.0, life: 1.25, holdPow: 0.36,
+      r0: 0.22 * sc, r1: 1.45 * sc, depth0: 0.05, depth1: 0.08,
+      mode: 1, chroma: 0.65, intensity: 1.22, easeKind: 'back', delay: 0.0, life: 1.55,
+    });
+    beam([ox + dir[0] * 0.25 * sc, oy + dir[1] * 0.25 * sc, oz + dir[2] * 0.25 * sc], dir, {
+      len: len - 0.15 * sc, radius: 0.42 * sc, chroma: 0.86, styleMode: 0, alpha: 1.32, delay: 0.06, life: 1.85,
     });
 
-    // 2) Curved 3D Honeycomb Hex Deflection Shield (pole faces incoming beam!)
-    // Center sits slightly behind impact point so shield surface meets the beam tip cleanly!
-    const shieldRad = 2.65 * sc;
+    // 2) Curved 3D Frieren Honeycomb Hex Deflection Shield!
+    const shieldRad = 2.75 * sc;
     const shieldSquash = 0.62;
     const scx = tx + dir[0] * (shieldRad * shieldSquash);
     const scy = ty + dir[1] * (shieldRad * shieldSquash);
     const scz = tz + dir[2] * (shieldRad * shieldSquash);
     dome([scx, scy, scz], backDir, {
-      r0: shieldRad * 0.88, r1: shieldRad * 1.05, squash: shieldSquash,
-      mode: 1, chroma: 0.88, alpha: 1.35, delay: 0.04, life: 1.85,
+      r0: shieldRad * 0.85, r1: shieldRad * 1.06, squash: shieldSquash,
+      mode: 1, chroma: 0.90, alpha: 1.35, delay: 0.10, life: 2.05,
     });
 
-    // 3) Massive expanding Impact Shockwave Halos flaring off the hex contact point!
-    const contactRings = [
-      { r0: 0.35, r1: 4.4, d0: 0.22, d1: 0.72, mode: 1, chroma: 0.78, delay: 0.05, life: 1.35 },
-      { r0: 0.45, r1: 5.6, d0: 0.30, d1: 1.15, mode: 2, chroma: 0.96, delay: 0.08, life: 1.25 },
-      { r0: 0.35, r1: 4.9, d0: 0.24, d1: 0.85, mode: 0, chroma: 0.90, delay: 0.42, life: 1.25 },
-    ];
-    for (const cr of contactRings) {
-      ring([tx, ty, tz], backDir, {
-        r0: cr.r0 * sc, r1: cr.r1 * sc, depth0: cr.d0 * sc, depth1: cr.d1 * sc,
-        slide: 0.35 * sc, mode: cr.mode, chroma: cr.chroma, intensity: 1.32,
-        delay: cr.delay, life: cr.life, holdPow: 0.38,
-      });
-    }
+    // 3) Fluid-swirling chromatic contact rings + feathered plasma deflection halo!
+    const hit = 0.12;
+    ring([tx, ty, tz], backDir, {
+      r0: 0.40 * sc, r1: 4.5 * sc, depth0: 0.32 * sc, depth1: 1.25 * sc, slide: 0.40 * sc,
+      mode: 0, chroma: 0.96, swirlSpeed: 1.4, intensity: 1.28, delay: hit, life: 1.65,
+    });
+    ring([tx, ty, tz], backDir, {
+      r0: 0.35 * sc, r1: 5.2 * sc, depth0: 0.22 * sc, depth1: 0.85 * sc,
+      mode: 2, chroma: 0.98, intensity: 1.22, delay: hit + 0.04, life: 1.35,
+    });
+    ring([tx, ty, tz], backDir, {
+      r0: 0.38 * sc, r1: 4.8 * sc, depth0: 0.30 * sc, depth1: 1.15 * sc, slide: 0.35 * sc,
+      mode: 0, chroma: 0.90, swirlSpeed: -1.3, intensity: 1.12, delay: hit + 0.45, life: 1.45,
+    });
 
-    // 4) Blazing Anamorphic Contact Flare right on the shield surface!
+    // 4) Razor anamorphic contact flash + wide silky sideways deflection plasma curtain!
     flare([tx, ty, tz], {
-      size0: 0.85 * sc, size1: 3.1 * sc, stretch: 4.2, chroma: 0.90, alpha: 1.50, delay: 0.05, life: 1.25,
+      size0: 0.75 * sc, size1: 2.7 * sc, stretch: 4.5, chroma: 0.92, alpha: 1.45, delay: hit, life: 1.30,
+    });
+    curtain([tx + backDir[0] * 0.15 * sc, ty + backDir[1] * 0.15 * sc, tz + backDir[2] * 0.15 * sc], backDir, {
+      len0: 0.55 * sc, len1: 2.6 * sc, rad0: 0.65 * sc, rad1: 3.4 * sc,
+      twist: 1.5, flowSpeed: 9.5, chroma: 0.96, alpha: 0.92, delay: hit + 0.02, life: 1.55,
     });
 
-    // 5) Tangential deflection cel wind arcs & electric whips spraying sideways off the curved barrier!
-    for (let i = 0; i < 6; i++) {
-      ribbon([tx, ty, tz], backDir, {
-        mode: 1,
-        len0: 0.55 * sc, len1: rand(2.2, 3.6) * sc,
-        rad0: 0.45 * sc, rad1: rand(2.1, 3.2) * sc,
-        width: rand(0.16, 0.30) * sc,
-        bend: (i % 2 === 0 ? 1 : -1) * rand(0.6, 1.1),
-        phase: (i / 6) * TAU,
-        chroma: 0.92,
-        alpha: 1.15,
-        delay: 0.06 + i * 0.05,
-        life: rand(0.85, 1.35),
+    // 5) Organic crackling tendrils dancing along the shield rim + deflection sparks!
+    for (let i = 0; i < 5; i++) {
+      arc([tx, ty, tz], backDir, {
+        len0: 0.4 * sc, len1: rand(1.6, 2.8) * sc,
+        rad0: 0.55 * sc, rad1: rand(2.2, 3.3) * sc,
+        width: rand(0.04, 0.07) * sc, curl: rand(-1.4, 1.4), phase: (i / 5) * TAU,
+        chroma: 0.96, delay: hit + 0.04 + i * 0.06, life: 1.20,
       });
     }
-    for (let i = 0; i < 4; i++) {
-      ribbon([tx, ty, tz], backDir, {
-        mode: 2,
-        len0: 0.5 * sc, len1: rand(1.8, 3.2) * sc,
-        rad0: 0.55 * sc, rad1: rand(2.4, 3.4) * sc,
-        width: rand(0.06, 0.10) * sc,
-        bend: rand(-1.0, 1.0),
-        phase: (i / 4) * TAU + 0.4,
-        chroma: 0.98,
-        delay: 0.08 + i * 0.08,
-        life: rand(0.65, 1.15),
-      });
-    }
-
-    // Tangential speed-streaks spraying perpendicular to the shield normal!
     sparks([tx, ty, tz], backDir, {
-      count: 48, spread: 1.45, radialOnly: true, spdMin: 7.0, spdMax: 18.0, spawnRad: 0.35 * sc, chroma: 0.92, delay: 0.06, stagger: 0.35,
+      count: 46, spread: 1.45, radialOnly: true, spdMin: 6.5, spdMax: 17.0, spawnRad: 0.35 * sc, chroma: 0.92, delay: hit + 0.02, stagger: 0.35,
     });
-
-    // Ground glow beneath the deflected clash
-    groundRing([tx, 0, tz], { mode: 0, radius: 4.5 * sc, chroma: 0.88, alpha: 1.0, delay: 0.06, life: 1.5 });
+    groundRing([tx, 0, tz], { mode: 0, radius: 4.6 * sc, chroma: 0.88, alpha: 1.0, delay: hit, life: 1.65 });
 
     if (onTrigger) {
-      scheduleEvent(0.06, () => onTrigger([tx, ty, tz], backDir, { kind: 'impactDeflect', scale: sc }));
+      scheduleEvent(hit, () => onTrigger([tx, ty, tz], backDir, { kind: 'impactDeflect', scale: sc }));
     }
   }
 
   // ==========================================================================
-  // 6. Runtime Controls, Update Loop & Warm-up
+  // 6. Runtime Controls, Smooth Update Loop & Warm-up
   // ==========================================================================
 
   function setHeightAt(fn) {
@@ -1735,19 +1905,22 @@ export function createVfxAnimeWaves({
 
   function clear() {
     rings.length = 0;
-    ribbons.length = 0;
+    curtains.length = 0;
+    arcs.length = 0;
     beams.length = 0;
     domes.length = 0;
     streaks.length = 0;
     sched.length = 0;
     rGeo.instanceCount = 0;
-    rbGeo.instanceCount = 0;
+    cGeo.instanceCount = 0;
+    aGeo.instanceCount = 0;
     bmGeo.instanceCount = 0;
     dmGeo.instanceCount = 0;
     stGeo.instanceCount = 0;
     ringBackMesh.visible = false;
     ringGlowMesh.visible = false;
-    ribbonMesh.visible = false;
+    curtainMesh.visible = false;
+    arcMesh.visible = false;
     beamMesh.visible = false;
     domeMesh.visible = false;
     streakMesh.visible = false;
@@ -1756,6 +1929,8 @@ export function createVfxAnimeWaves({
       s.mesh.visible = false;
     }
   }
+
+  let lastGroundCount = 0;
 
   function update(dt) {
     if (!dt || dt <= 0) return;
@@ -1771,7 +1946,7 @@ export function createVfxAnimeWaves({
       }
     }
 
-    // 1) Sculpted 3D Shockwave Rings & Mach Bells
+    // 1) Fluid-Swirling Chromatic Mach Cloud-Rings & Razor Gate Discs
     let rCount = 0;
     for (let i = rings.length - 1; i >= 0; i--) {
       const r = rings[i];
@@ -1780,11 +1955,13 @@ export function createVfxAnimeWaves({
       if (age < 0) continue;
       if (age >= r.life) { rings.splice(i, 1); continue; }
       const u = age / r.life;
-      const ease = Math.pow(u, r.holdPow);
+      const ease = r.easeKind === 'back'
+        ? easeOutBack(clamp(u * 2.6, 0, 1))
+        : (r.easeKind === 'quart' ? easeOutQuart(u) : easeOutExpo(u));
       const rad = mix(r.r0, r.r1, ease);
-      const dep = mix(r.depth0, r.depth1, ease);
-      const slide = r.slide * ease;
-      const alpha = smooth(0.0, 0.08, u) * (1.0 - smooth(0.56, 1.0, u));
+      const dep = mix(r.depth0, r.depth1, easeOutQuart(u));
+      const slide = r.slide * easeOutQuart(u);
+      const alpha = smooth(0.0, 0.07, u) * (1.0 - smooth(0.55, 1.0, u));
       r.spin += r.spinRate * dt;
 
       const j = rCount * 4;
@@ -1794,7 +1971,7 @@ export function createVfxAnimeWaves({
       rPosArr[j + 3] = rad;
       rAxisArr[j] = r.ax; rAxisArr[j + 1] = r.ay; rAxisArr[j + 2] = r.az; rAxisArr[j + 3] = dep;
       rStArr[j] = alpha; rStArr[j + 1] = u; rStArr[j + 2] = r.spin; rStArr[j + 3] = r.mode;
-      rStyArr[j] = r.chroma; rStyArr[j + 1] = r.thickness; rStyArr[j + 2] = r.seed; rStyArr[j + 3] = r.intensity;
+      rStyArr[j] = r.chroma; rStyArr[j + 1] = r.swirlSpeed; rStyArr[j + 2] = r.seed; rStyArr[j + 3] = r.intensity;
       rCount++;
     }
     rGeo.instanceCount = rCount;
@@ -1805,7 +1982,64 @@ export function createVfxAnimeWaves({
       attrRSt.needsUpdate = true; attrRSty.needsUpdate = true;
     }
 
-    // 2) Terrain-Conforming 3D Ground Shockwaves
+    // 2) Wide Silky Volumetric Fluid Plasma-Wind Curtains
+    let cCount = 0;
+    for (let i = curtains.length - 1; i >= 0; i--) {
+      const c = curtains[i];
+      c.t += dt;
+      const age = c.t - c.delay;
+      if (age < 0) continue;
+      if (age >= c.life) { curtains.splice(i, 1); continue; }
+      const u = age / c.life;
+      const ease = easeOutExpo(u);
+      const len = mix(c.len0, c.len1, ease);
+      const rad = mix(c.rad0, c.rad1, easeOutQuart(u));
+      const a = c.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(0.50, 1.0, u));
+      c.spin += c.spinRate * dt;
+
+      const j = cCount * 4;
+      cPosArr[j] = c.x; cPosArr[j + 1] = c.y; cPosArr[j + 2] = c.z; cPosArr[j + 3] = len;
+      cAxisArr[j] = c.ax; cAxisArr[j + 1] = c.ay; cAxisArr[j + 2] = c.az; cAxisArr[j + 3] = rad;
+      cStArr[j] = a; cStArr[j + 1] = u; cStArr[j + 2] = c.spin; cStArr[j + 3] = c.mode;
+      cStyArr[j] = c.chroma; cStyArr[j + 1] = c.twist; cStyArr[j + 2] = c.seed; cStyArr[j + 3] = c.flowSpeed;
+      cCount++;
+    }
+    cGeo.instanceCount = cCount;
+    curtainMesh.visible = cCount > 0;
+    if (cCount > 0) {
+      attrCPos.needsUpdate = true; attrCAxis.needsUpdate = true;
+      attrCSt.needsUpdate = true; attrCSty.needsUpdate = true;
+    }
+
+    // 3) Organic Sinuous Electric Plasma Tendrils
+    let aCount = 0;
+    for (let i = arcs.length - 1; i >= 0; i--) {
+      const ar = arcs[i];
+      ar.t += dt;
+      const age = ar.t - ar.delay;
+      if (age < 0) continue;
+      if (age >= ar.life) { arcs.splice(i, 1); continue; }
+      const u = age / ar.life;
+      const ease = easeOutQuart(u);
+      const len = mix(ar.len0, ar.len1, ease);
+      const rad = mix(ar.rad0, ar.rad1, ease);
+      const a = ar.alpha * smooth(0.0, 0.12, u) * (1.0 - smooth(0.52, 1.0, u));
+
+      const j = aCount * 4;
+      aPosArr[j] = ar.x; aPosArr[j + 1] = ar.y; aPosArr[j + 2] = ar.z; aPosArr[j + 3] = len;
+      aAxisArr[j] = ar.ax; aAxisArr[j + 1] = ar.ay; aAxisArr[j + 2] = ar.az; aAxisArr[j + 3] = rad;
+      aStArr[j] = a; aStArr[j + 1] = u; aStArr[j + 2] = ar.phase; aStArr[j + 3] = 0;
+      aStyArr[j] = ar.width * (1.0 - u * 0.35); aStyArr[j + 1] = ar.curl; aStyArr[j + 2] = ar.seed; aStyArr[j + 3] = ar.chroma;
+      aCount++;
+    }
+    aGeo.instanceCount = aCount;
+    arcMesh.visible = aCount > 0;
+    if (aCount > 0) {
+      attrAPos.needsUpdate = true; attrAAxis.needsUpdate = true;
+      attrASt.needsUpdate = true; attrASty.needsUpdate = true;
+    }
+
+    // 4) Terrain-Conforming 3D Ground Shockwaves
     let gwCount = 0;
     for (const s of groundSlots) {
       if (!s.active) { s.mesh.visible = false; continue; }
@@ -1820,36 +2054,9 @@ export function createVfxAnimeWaves({
       s.mesh.visible = a > 0.005;
       if (s.mesh.visible) gwCount++;
     }
+    lastGroundCount = gwCount;
 
-    // 3) 3D Helical Vortex Ribbons, Cel Wind-Shear Slash Arcs & Electric Whip Arcs
-    let rbCount = 0;
-    for (let i = ribbons.length - 1; i >= 0; i--) {
-      const rb = ribbons[i];
-      rb.t += dt;
-      const age = rb.t - rb.delay;
-      if (age < 0) continue;
-      if (age >= rb.life) { ribbons.splice(i, 1); continue; }
-      const u = age / rb.life;
-      const ease = Math.pow(u, 0.52);
-      const len = mix(rb.len0, rb.len1, ease);
-      const rad = mix(rb.rad0, rb.rad1, ease);
-      const a = rb.alpha * smooth(0.0, 0.10, u) * (1.0 - smooth(0.55, 1.0, u));
-
-      const j = rbCount * 4;
-      rbPosArr[j] = rb.x; rbPosArr[j + 1] = rb.y; rbPosArr[j + 2] = rb.z; rbPosArr[j + 3] = len;
-      rbAxisArr[j] = rb.ax; rbAxisArr[j + 1] = rb.ay; rbAxisArr[j + 2] = rb.az; rbAxisArr[j + 3] = rad;
-      rbStArr[j] = a; rbStArr[j + 1] = u; rbStArr[j + 2] = rb.phase; rbStArr[j + 3] = rb.mode;
-      rbStyArr[j] = rb.width * (1.0 - u * 0.35); rbStyArr[j + 1] = rb.bend; rbStyArr[j + 2] = rb.seed; rbStyArr[j + 3] = rb.chroma;
-      rbCount++;
-    }
-    rbGeo.instanceCount = rbCount;
-    ribbonMesh.visible = rbCount > 0;
-    if (rbCount > 0) {
-      attrRbPos.needsUpdate = true; attrRbAxis.needsUpdate = true;
-      attrRbSt.needsUpdate = true; attrRbSty.needsUpdate = true;
-    }
-
-    // 4) Blazing 3D Anime Energy Beams
+    // 5) Sleek Rounded-Head Crystalline Plasma Beams
     let bmCount = 0;
     for (let i = beams.length - 1; i >= 0; i--) {
       const b = beams[i];
@@ -1858,17 +2065,16 @@ export function createVfxAnimeWaves({
       if (age < 0) continue;
       if (age >= b.life) { beams.splice(i, 1); continue; }
       const u = age / b.life;
-      // Explosive snap-open -> steady roaring beam -> razor thin pinch-off collapse!
-      const open = smooth(0.0, 0.06, u);
-      const pinch = 1.0 - smooth(0.68, 1.0, u);
-      const rad = b.rPeak * open * (0.20 + 0.80 * pinch);
-      const lenNow = b.len * smooth(0.0, 0.10, u);
-      const a = b.alpha * open * (1.0 - smooth(0.74, 1.0, u));
+      const open = easeOutExpo(clamp(u * 10.0, 0, 1));
+      const pinch = 1.0 - smooth(0.66, 1.0, u);
+      const rad = b.rPeak * open * (0.14 + 0.86 * pinch);
+      const lenNow = b.len * easeOutExpo(clamp(u * 8.0, 0, 1));
+      const a = b.alpha * open * (1.0 - smooth(0.76, 1.0, u));
 
       const j = bmCount * 4;
       bmPosArr[j] = b.x; bmPosArr[j + 1] = b.y; bmPosArr[j + 2] = b.z; bmPosArr[j + 3] = lenNow;
       bmAxisArr[j] = b.ax; bmAxisArr[j + 1] = b.ay; bmAxisArr[j + 2] = b.az; bmAxisArr[j + 3] = rad;
-      bmStArr[j] = a; bmStArr[j + 1] = u; bmStArr[j + 2] = b.chroma; bmStArr[j + 3] = b.seed;
+      bmStArr[j] = a; bmStArr[j + 1] = u; bmStArr[j + 2] = b.chroma; bmStArr[j + 3] = b.styleMode;
       bmCount++;
     }
     bmGeo.instanceCount = bmCount;
@@ -1877,7 +2083,7 @@ export function createVfxAnimeWaves({
       attrBmPos.needsUpdate = true; attrBmAxis.needsUpdate = true; attrBmSt.needsUpdate = true;
     }
 
-    // 5) 3D Compression Shock Domes & Honeycomb Hex Deflection Barriers
+    // 6) 3D Compression Shock Domes & Honeycomb Hex Shields
     let dmCount = 0;
     for (let i = domes.length - 1; i >= 0; i--) {
       const d = domes[i];
@@ -1886,8 +2092,8 @@ export function createVfxAnimeWaves({
       if (age < 0) continue;
       if (age >= d.life) { domes.splice(i, 1); continue; }
       const u = age / d.life;
-      const ease = d.mode > 0.5 ? smooth(0.0, 0.16, u) : Math.pow(u, 0.45);
-      const rad = mix(d.r0, d.r1, ease);
+      const ease = d.mode > 0.5 ? easeOutBack(clamp(u * 4.0, 0, 1)) : easeOutExpo(u);
+      const rad = mix(d.r0, d.r1, clamp(ease, 0, 1.08));
       const a = d.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(d.mode > 0.5 ? 0.72 : 0.48, 1.0, u));
 
       const j = dmCount * 4;
@@ -1902,7 +2108,7 @@ export function createVfxAnimeWaves({
       attrDmPos.needsUpdate = true; attrDmAxis.needsUpdate = true; attrDmSt.needsUpdate = true;
     }
 
-    // 6) Anamorphic Cross-Flares, Sakuga Speed-Streaks & Diamond Motes
+    // 7) Anamorphic Lens Flares, Speed-Streaks & Stardust Glints
     let stCount = 0;
     for (let i = streaks.length - 1; i >= 0; i--) {
       const st = streaks[i];
@@ -1918,7 +2124,7 @@ export function createVfxAnimeWaves({
         st.spin += st.spinRate * dt;
       }
       const sz = st.mode < 0.5
-        ? mix(st.size0, st.size1, Math.sin(clamp(u * 1.4, 0, 1) * Math.PI * 0.5)) * (1.0 - smooth(0.65, 1.0, u) * 0.55)
+        ? mix(st.size0, st.size1, easeOutExpo(clamp(u * 2.2, 0, 1))) * (1.0 - smooth(0.62, 1.0, u) * 0.55)
         : mix(st.size0, st.size1, u);
       const a = st.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(st.mode < 0.5 ? 0.52 : 0.45, 1.0, u));
 
@@ -1933,39 +2139,36 @@ export function createVfxAnimeWaves({
     if (stCount > 0) {
       attrStPos.needsUpdate = true; attrStVel.needsUpdate = true; attrStSt.needsUpdate = true;
     }
-
-    lastGroundCount = gwCount;
   }
-
-  let lastGroundCount = 0;
 
   function warm(renderer) {
     const saved = [
-      ringBackMesh.visible, ringGlowMesh.visible, ribbonMesh.visible,
-      beamMesh.visible, domeMesh.visible, streakMesh.visible,
+      ringBackMesh.visible, ringGlowMesh.visible, curtainMesh.visible,
+      arcMesh.visible, beamMesh.visible, domeMesh.visible, streakMesh.visible,
       ...groundSlots.map((s) => s.mesh.visible),
     ];
-    ringBackMesh.visible = true; ringGlowMesh.visible = true; ribbonMesh.visible = true;
-    beamMesh.visible = true; domeMesh.visible = true; streakMesh.visible = true;
+    ringBackMesh.visible = true; ringGlowMesh.visible = true; curtainMesh.visible = true;
+    arcMesh.visible = true; beamMesh.visible = true; domeMesh.visible = true; streakMesh.visible = true;
     for (const s of groundSlots) s.mesh.visible = true;
-    rGeo.instanceCount = 1; rbGeo.instanceCount = 1; bmGeo.instanceCount = 1;
-    dmGeo.instanceCount = 1; stGeo.instanceCount = 1;
-    rStArr[0] = 0; rbStArr[0] = 0; bmStArr[0] = 0; dmStArr[0] = 0; stStArr[0] = 0;
+    rGeo.instanceCount = 1; cGeo.instanceCount = 1; aGeo.instanceCount = 1;
+    bmGeo.instanceCount = 1; dmGeo.instanceCount = 1; stGeo.instanceCount = 1;
+    rStArr[0] = 0; cStArr[0] = 0; aStArr[0] = 0; bmStArr[0] = 0; dmStArr[0] = 0; stStArr[0] = 0;
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.compile(object, dummyCam);
-    rGeo.instanceCount = 0; rbGeo.instanceCount = 0; bmGeo.instanceCount = 0;
-    dmGeo.instanceCount = 0; stGeo.instanceCount = 0;
-    [ringBackMesh.visible, ringGlowMesh.visible, ribbonMesh.visible,
-      beamMesh.visible, domeMesh.visible, streakMesh.visible] = saved;
-    groundSlots.forEach((s, idx) => { s.mesh.visible = saved[6 + idx]; });
+    rGeo.instanceCount = 0; cGeo.instanceCount = 0; aGeo.instanceCount = 0;
+    bmGeo.instanceCount = 0; dmGeo.instanceCount = 0; stGeo.instanceCount = 0;
+    [ringBackMesh.visible, ringGlowMesh.visible, curtainMesh.visible,
+      arcMesh.visible, beamMesh.visible, domeMesh.visible, streakMesh.visible] = saved;
+    groundSlots.forEach((s, idx) => { s.mesh.visible = saved[7 + idx]; });
   }
 
   return {
     object,
     // Low-level reusable primitives
     ring,
+    curtain,
+    arc,
     groundRing,
-    ribbon,
     beam,
     dome,
     flare,
@@ -1986,8 +2189,9 @@ export function createVfxAnimeWaves({
     get stats() {
       return {
         rings: rGeo.instanceCount,
+        curtains: cGeo.instanceCount,
+        arcs: aGeo.instanceCount,
         groundWaves: lastGroundCount,
-        ribbons: rbGeo.instanceCount,
         beams: bmGeo.instanceCount,
         domes: dmGeo.instanceCount,
         streaks: stGeo.instanceCount,
