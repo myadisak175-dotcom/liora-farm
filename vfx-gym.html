@@ -219,12 +219,13 @@
     "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
-    "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=1",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=7",
-    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=6",
+    "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=8",
+    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=7",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=3",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=1",
+    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=2",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=1",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -322,6 +323,7 @@ import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
 import { createVfxVat } from './vfx-vat.js';
 import { createVfxCurlParticles } from './vfx-curl-particles.js';
+import { createVfxParallaxDecal } from './vfx-parallax-decal.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
@@ -385,6 +387,9 @@ vfxRoot.add(ribbons.object);
 const curlParticles = createVfxCurlParticles({ heightAt: stage.heightAt, fog: initFog, seed: 20261285 });
 vfxRoot.add(curlParticles.object);
 
+const parallaxDecals = createVfxParallaxDecal({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR });
+vfxRoot.add(parallaxDecals.object);
+
 const vatFx = createVfxVat({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR, curlParticles });
 vfxRoot.add(vatFx.object);
 
@@ -414,7 +419,7 @@ vfxRoot.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
-// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=7)
+// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=8)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -480,6 +485,7 @@ const fireball = createVfxFireball({
       flashGain: heavy ? 0.82 : 0.56,
     });
     vatFx.fireBurst([ix, iy, iz], { scale: info.scale, heavy });
+    parallaxDecals.lavaCrater([ix, iy, iz], { radius: heavy ? 4.35 : 2.95 * info.scale, duration: heavy ? 5.8 : 4.4, heavy });
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
     if (heavy) {
@@ -501,7 +507,7 @@ const fireball = createVfxFireball({
 });
 vfxRoot.add(fireball.object);
 
-// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=6)
+// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=7)
 const iceBolt = createVfxIceBolt({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -567,6 +573,7 @@ const iceBolt = createVfxIceBolt({
       flashGain: heavy ? 0.80 : 0.54,
     });
     vatFx.iceShatter([ix, iy, iz], { scale: info.scale, heavy });
+    parallaxDecals.iceLake([ix, iy, iz], { radius: heavy ? 4.45 : 3.05 * info.scale, duration: heavy ? 5.8 : 4.4, heavy });
     groundFx.setPalette('aqua');
     smokeAfter.setPalette('aqua');
     if (heavy) {
@@ -608,7 +615,7 @@ composer.setPixelRatio(dpr);
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.24, 0.36, 1.14);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.44, 0.52, 1.18);
 composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
@@ -624,12 +631,18 @@ const finalPass = new ShaderPass({
     uniform float uHasDist, uFlash;
     varying vec2 vUv;
     ${AIR_SHEAR_SAMPLE_GLSL}
+    // Filmic ACES-style HDR Highlight Shoulder: leaves SDR (<0.85) 100% untouched (Studio Ghibli colors intact!)
+    // while compressing HDR emissive peaks (>1.0) with natural incandescent white-hot core desaturation!
     vec3 shoulder(vec3 c) {
       float peak = max(c.r, max(c.g, c.b));
-      if (peak > 0.90) {
-        float over = peak - 0.90;
-        float mapped = 0.90 + 0.10 * (1.0 - exp(-over * 2.4));
-        c *= mapped / max(peak, 1e-4);
+      if (peak > 0.85) {
+        float over = peak - 0.85;
+        // Soft Filmic saturation roll-off toward white-hot core on ultra-bright Blackbody & diamond glints
+        float desat = 1.0 - exp(-over * 0.65);
+        vec3 lifted = mix(c, vec3(peak), desat * 0.42);
+        // Smooth per-channel Filmic compression into [0.85 .. 1.0]
+        vec3 ex = max(lifted - 0.85, vec3(0.0));
+        c = min(lifted, vec3(0.85)) + 0.15 * (1.0 - exp(-ex * 2.15));
       }
       return clamp(c, 0.0, 1.0);
     }
@@ -849,6 +862,7 @@ function clearAllVfx() {
   iceBolt.clear();
   vatFx.clear();
   curlParticles.clear();
+  parallaxDecals.clear();
   ribbons.clear();
   juice.clear();
   airShear.clear();
@@ -913,12 +927,14 @@ function applyStageMode(modeId) {
   dirLight.intensity = M.dirInt;
   bloomPass.threshold = M.bloomThreshold;
   bloomPass.strength = M.bloomStrength;
+  if (M.bloomRadius !== undefined) bloomPass.radius = M.bloomRadius;
 
   const fogCfg = { colour: new THREE.Color(...M.fog), density: M.fogD };
   fireball.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
   vatFx.setFog(fogCfg);
   curlParticles.setFog(fogCfg);
+  parallaxDecals.setFog(fogCfg);
   ribbons.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
   groundFx.setFog(fogCfg);
@@ -1119,6 +1135,7 @@ function stepSim(rawDt) {
   iceBolt.update(dt, camera);
   vatFx.update(dt);
   curlParticles.update(dt);
+  parallaxDecals.update(dt);
   ribbons.update(dt);
   juice.update(dt, camera, baseFov);
   airShear.update(dt, camera);
@@ -1219,6 +1236,7 @@ async function boot() {
   pyro.warm(renderer);
   vatFx.warm(renderer);
   curlParticles.warm(renderer);
+  parallaxDecals.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   ribbons.warm(renderer);
@@ -1269,6 +1287,7 @@ window.__vfxGym = {
   airShear,
   vatFx,
   curlParticles,
+  parallaxDecals,
   player,
   camera,
   setElement: (el) => { setElement(el); renderOnce(); },
