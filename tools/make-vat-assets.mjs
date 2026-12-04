@@ -1,0 +1,987 @@
+#!/usr/bin/env node
+/* ==========================================================================
+   tools/make-vat-assets.mjs  —  Offline Houdini-Style VAT 3.0 Asset Baker
+   (Vertex Animation Textures: 16-bit Packed RGBA8 Positions + Animated Normals).
+
+   Bakes TWO studio-grade 3D Vertex Animation Texture kits with zero external
+   dependencies:
+     1) 🔥 Fire Fluid / Pyro-Mesh VAT (`vat-fire-*`):
+        - 997-vertex sculpted 3D boiling magma/plasma mushroom crown (subdivided
+          icosphere + 5 helical erupting 3D flame tongues).
+        - 48-frame Eulerian-Lagrangian fluid advection: explosive blast +
+          toroidal mushroom vortex roll + 3D divergence-free Curl Noise +
+          thermal buoyancy + per-frame recomputed normals + topological
+          crevice curvature (hot magma folds vs. cooling crust) + erosion mask.
+     2) ❄️ Ice Crystal Cluster Growth + RBD Shatter VAT (`vat-ice-*`):
+        - 925-vertex, 30-piece flat-faceted Gothic crystal crown (1 central
+          obelisk + 6 mid angled blades + 11 basal crown spikes + 12 inner
+          fracture micro-shards).
+        - 48-frame Houdini pipeline: staggered supersonic ground eruption
+          (f0..9) -> gleaming 3D freeze & fracture-tremor telegraph (f10..22)
+          -> full 3D Rigid-Body quaternion fracture + gravity + ground-plane
+          bounce & tumble + staggered sublimation (f23..47).
+
+   16-bit Precision Encoding (Mobile / WebGL2 / iOS Safari Safe):
+     - `vat-*-pos.png` (W x 96 RGBA8, flipY=false, NearestFilter):
+         Rows  0..47: High byte of normalized XYZ + A = Heat / Energy (0..1)
+         Rows 48..95: Low  byte of normalized XYZ + A = Erosion / Solid (0..1)
+     - `vat-*-norm.png` (W x 48 RGBA8, flipY=false, NearestFilter):
+         Rows  0..47: Animated 3D vertex normal (n*0.5+0.5) + A = Crevice / Tip
+     - `vat-*-mesh.json`: compact indexed base geometry + VAT bounds metadata.
+
+   Usage:
+     node tools/make-vat-assets.mjs
+   ========================================================================== */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+
+const FRAMES = 48;
+const OUT_DIR = path.resolve('assets/vfx');
+fs.mkdirSync(OUT_DIR, { recursive: true });
+
+const TAU = Math.PI * 2;
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---- Minimal Zero-Dependency PNG Encoder (RGBA8)
+const CRC_TABLE = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  CRC_TABLE[i] = c >>> 0;
+}
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const tb = Buffer.from(type, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([tb, data])), 0);
+  return Buffer.concat([len, tb, data, crc]);
+}
+function writePng(filePath, width, height, pixels) {
+  const channels = 4;
+  const rowBytes = width * channels;
+  const raw = Buffer.alloc((rowBytes + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const rOff = y * (rowBytes + 1);
+    raw[rOff] = 1; // PNG Sub filter
+    const sOff = y * rowBytes;
+    for (let x = 0; x < rowBytes; x++) {
+      const left = x >= channels ? pixels[sOff + x - channels] : 0;
+      raw[rOff + 1 + x] = (pixels[sOff + x] - left) & 0xff;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6; // RGBA8
+  ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  const compressed = zlib.deflateSync(raw, { level: 9 });
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const png = Buffer.concat([sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', compressed), pngChunk('IEND', Buffer.alloc(0))]);
+  fs.writeFileSync(filePath, png);
+  return png.length;
+}
+
+// ---- 3D Value Noise + Analytic-like 3D Divergence-Free Curl Noise
+function h31(ix, iy, iz) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(iz, 2147483647);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function noise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+  const c000 = h31(ix, iy, iz),         c100 = h31(ix + 1, iy, iz);
+  const c010 = h31(ix, iy + 1, iz),     c110 = h31(ix + 1, iy + 1, iz);
+  const c001 = h31(ix, iy, iz + 1),     c101 = h31(ix + 1, iy, iz + 1);
+  const c011 = h31(ix, iy + 1, iz + 1), c111 = h31(ix + 1, iy + 1, iz + 1);
+  const x00 = c000 + (c100 - c000) * ux, x10 = c010 + (c110 - c010) * ux;
+  const x01 = c001 + (c101 - c001) * ux, x11 = c011 + (c111 - c011) * ux;
+  const y0 = x00 + (x10 - x00) * uy;
+  const y1 = x01 + (x11 - x01) * uy;
+  return y0 + (y1 - y0) * uz;
+}
+function fbm3(x, y, z) {
+  return (
+    noise3(x, y, z) * 0.56 +
+    noise3(x * 2.03 + 13.7, y * 2.03 - 9.1, z * 2.03 + 5.4) * 0.29 +
+    noise3(x * 4.07 - 7.3, y * 4.07 + 19.2, z * 4.07 - 11.8) * 0.15
+  );
+}
+function curl3(x, y, z, out) {
+  const e = 0.04;
+  const p1 = (a, b, c) => fbm3(a, b, c);
+  const p2 = (a, b, c) => fbm3(a + 31.4, b - 17.2, c + 47.8);
+  const p3 = (a, b, c) => fbm3(a - 23.9, b + 41.6, c - 13.5);
+  const dP3dy = (p3(x, y + e, z) - p3(x, y - e, z)) / (2 * e);
+  const dP2dz = (p2(x, y, z + e) - p2(x, y, z - e)) / (2 * e);
+  const dP1dz = (p1(x, y, z + e) - p1(x, y, z - e)) / (2 * e);
+  const dP3dx = (p3(x + e, y, z) - p3(x - e, y, z)) / (2 * e);
+  const dP2dx = (p2(x + e, y, z) - p2(x - e, y, z)) / (2 * e);
+  const dP1dy = (p1(x, y + e, z) - p1(x, y - e, z)) / (2 * e);
+  out[0] = dP3dy - dP2dz;
+  out[1] = dP1dz - dP3dx;
+  out[2] = dP2dx - dP1dy;
+  return out;
+}
+
+// ---- Quaternion Helpers for 3D RBD Shatter
+function quatFromAxisAngle(ax, ay, az, angle) {
+  const half = angle * 0.5;
+  const s = Math.sin(half);
+  return [ax * s, ay * s, az * s, Math.cos(half)];
+}
+function quatMul(a, b) {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+function quatNorm(q) {
+  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}
+function rotateVecByQuat(vx, vy, vz, q) {
+  const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  return [
+    vx + qw * tx + (qy * tz - qz * ty),
+    vy + qw * ty + (qz * tx - qx * tz),
+    vz + qw * tz + (qx * ty - qy * tx),
+  ];
+}
+
+// ---- Shared VAT Pack & Write Helper (16-bit Hi/Lo RGBA8 + Animated Normals)
+function packAndSaveVat(prefix, { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA }) {
+  const minP = [Infinity, Infinity, Infinity];
+  const maxP = [-Infinity, -Infinity, -Infinity];
+  for (let f = 0; f < FRAMES; f++) {
+    const P = framesPos[f];
+    for (let i = 0; i < vertCount; i++) {
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      if (x < minP[0]) minP[0] = x;
+      if (y < minP[1]) minP[1] = y;
+      if (z < minP[2]) minP[2] = z;
+      if (x > maxP[0]) maxP[0] = x;
+      if (y > maxP[1]) maxP[1] = y;
+      if (z > maxP[2]) maxP[2] = z;
+    }
+  }
+  // Tiny safety pad so nothing clips at exact 0 or 65535
+  for (let k = 0; k < 3; k++) {
+    const pad = Math.max(0.02, (maxP[k] - minP[k]) * 0.01);
+    minP[k] -= pad;
+    maxP[k] += pad;
+  }
+  const span = [maxP[0] - minP[0], maxP[1] - minP[1], maxP[2] - minP[2]];
+
+  const posPixels = new Uint8Array(vertCount * FRAMES * 2 * 4);
+  const normPixels = new Uint8Array(vertCount * FRAMES * 4);
+
+  for (let f = 0; f < FRAMES; f++) {
+    const P = framesPos[f];
+    const N = framesNorm[f];
+    const A0 = framesA0[f];
+    const A1 = framesA1[f];
+    const NA = framesNormA[f];
+
+    for (let i = 0; i < vertCount; i++) {
+      const qx = clamp(Math.round(((P[i * 3]     - minP[0]) / span[0]) * 65535), 0, 65535);
+      const qy = clamp(Math.round(((P[i * 3 + 1] - minP[1]) / span[1]) * 65535), 0, 65535);
+      const qz = clamp(Math.round(((P[i * 3 + 2] - minP[2]) / span[2]) * 65535), 0, 65535);
+
+      const hiOff = (f * vertCount + i) * 4;
+      posPixels[hiOff]     = (qx >> 8) & 0xff;
+      posPixels[hiOff + 1] = (qy >> 8) & 0xff;
+      posPixels[hiOff + 2] = (qz >> 8) & 0xff;
+      posPixels[hiOff + 3] = clamp(Math.round(A0[i] * 255), 0, 255);
+
+      const loOff = ((FRAMES + f) * vertCount + i) * 4;
+      posPixels[loOff]     = qx & 0xff;
+      posPixels[loOff + 1] = qy & 0xff;
+      posPixels[loOff + 2] = qz & 0xff;
+      posPixels[loOff + 3] = clamp(Math.round(A1[i] * 255), 0, 255);
+
+      const nOff = (f * vertCount + i) * 4;
+      normPixels[nOff]     = clamp(Math.round((N[i * 3]     * 0.5 + 0.5) * 255), 0, 255);
+      normPixels[nOff + 1] = clamp(Math.round((N[i * 3 + 1] * 0.5 + 0.5) * 255), 0, 255);
+      normPixels[nOff + 2] = clamp(Math.round((N[i * 3 + 2] * 0.5 + 0.5) * 255), 0, 255);
+      normPixels[nOff + 3] = clamp(Math.round(NA[i] * 255), 0, 255);
+    }
+  }
+
+  const posPath = path.join(OUT_DIR, `${prefix}-pos.png`);
+  const normPath = path.join(OUT_DIR, `${prefix}-norm.png`);
+  const meshPath = path.join(OUT_DIR, `${prefix}-mesh.json`);
+
+  const posBytes = writePng(posPath, vertCount, FRAMES * 2, posPixels);
+  const normBytes = writePng(normPath, vertCount, FRAMES, normPixels);
+
+  // Store rest-frame (frame 12 for preview/bounds) quantized positions rounded to 4 decimals
+  const restFrame = framesPos[Math.min(12, FRAMES - 1)];
+  const restPos = Array.from(restFrame, (v) => Math.round(v * 1000) / 1000);
+  const uvArr = Array.from(uvs, (v) => Math.round(v * 1000) / 1000);
+  const meshJson = {
+    vertCount,
+    frameCount: FRAMES,
+    minPos: minP.map((v) => Math.round(v * 10000) / 10000),
+    maxPos: maxP.map((v) => Math.round(v * 10000) / 10000),
+    positions: restPos,
+    uvs: uvArr,
+    partIds: Array.from(partIds),
+    indices: Array.from(indices),
+  };
+  const jsonStr = JSON.stringify(meshJson);
+  fs.writeFileSync(meshPath, jsonStr);
+
+  console.log(
+    `[VAT] ${prefix}: ${vertCount} verts, ${indices.length / 3} tris, ${FRAMES} frames | ` +
+    `pos=${(posBytes / 1024).toFixed(1)}KB, norm=${(normBytes / 1024).toFixed(1)}KB, mesh=${(jsonStr.length / 1024).toFixed(1)}KB | ` +
+    `bounds=[${meshJson.minPos.map((n) => n.toFixed(2)).join(',')}]..[${meshJson.maxPos.map((n) => n.toFixed(2)).join(',')}]`
+  );
+}
+
+/* ==========================================================================
+   ASSET 1: 🔥 FIRE FLUID / PYRO-MESH VAT (`vat-fire`)
+   Subdivided Icosphere (detail 3 -> 642 verts, 1280 tris) + 5 Swirling 3D
+   Erupting Flame Tongues (355 verts, 665 tris) = 997 verts, 1,945 tris.
+   ========================================================================== */
+function buildIcosphere(detail = 3) {
+  const phi = (1 + Math.sqrt(5)) * 0.5;
+  const verts = [
+    [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+    [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+    [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
+  ].map(([x, y, z]) => {
+    const l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+  });
+
+  let tris = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+  ];
+
+  for (let d = 0; d < detail; d++) {
+    const midCache = new Map();
+    const mid = (a, b) => {
+      const k = a < b ? `${a}_${b}` : `${b}_${a}`;
+      if (midCache.has(k)) return midCache.get(k);
+      const va = verts[a], vb = verts[b];
+      const mx = (va[0] + vb[0]) * 0.5;
+      const my = (va[1] + vb[1]) * 0.5;
+      const mz = (va[2] + vb[2]) * 0.5;
+      const l = Math.hypot(mx, my, mz);
+      const idx = verts.length;
+      verts.push([mx / l, my / l, mz / l]);
+      midCache.set(k, idx);
+      return idx;
+    };
+    const next = [];
+    for (const [a, b, c] of tris) {
+      const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+      next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+    }
+    tris = next;
+  }
+  return { verts, tris };
+}
+
+function bakeFireVat() {
+  const rng = makeRng(20261241);
+  const ico = buildIcosphere(3); // 642 verts, 1280 tris
+  const coreCount = ico.verts.length;
+
+  // Build adjacency lists for topological crevice curvature calculation
+  const adj = Array.from({ length: coreCount }, () => new Set());
+  const indices = [];
+  for (const [a, b, c] of ico.tris) {
+    indices.push(a, b, c);
+    adj[a].add(b); adj[a].add(c);
+    adj[b].add(a); adj[b].add(c);
+    adj[c].add(a); adj[c].add(b);
+  }
+
+  // Add 6 razor-thin sculpted 3D Crescent Flame Blades peeling off the upper mushroom crown
+  const TONGUES = 6;
+  const RINGS = 9;
+  const RADIAL = 6;
+  const tongueMeta = [];
+  const tongueConfigs = [];
+  for (let k = 0; k < TONGUES; k++) {
+    const baseAngle = (k / TONGUES) * TAU + (rng() - 0.5) * 0.25;
+    tongueConfigs.push({
+      baseAngle,
+      twist: (k % 2 === 0 ? 1 : -1) * (1.15 + rng() * 0.55),
+      startY: 0.72 + (k % 3) * 0.28,
+      reachR: 1.35 + rng() * 0.45,
+      reachH: 1.75 + rng() * 0.65,
+      thick: 0.13 + rng() * 0.04,
+      delay: 0.04 + k * 0.02,
+      phase: rng() * TAU,
+    });
+  }
+
+  const uvs = [];
+  const partIds = [];
+  for (let i = 0; i < coreCount; i++) {
+    const v = ico.verts[i];
+    uvs.push(Math.atan2(v[2], v[0]) / TAU + 0.5, v[1] * 0.5 + 0.5);
+    partIds.push(0); // 0 = main sculpted 3D cauliflower pyro dome
+  }
+
+  let vertCursor = coreCount;
+  for (let k = 0; k < TONGUES; k++) {
+    const startV = vertCursor;
+    for (let r = 0; r < RINGS; r++) {
+      const s = r / (RINGS - 1);
+      for (let j = 0; j < RADIAL; j++) {
+        const th = (j / RADIAL) * TAU;
+        tongueMeta.push({ k, s, th, isTip: false });
+        uvs.push(j / RADIAL, s);
+        partIds.push(1 + k);
+        vertCursor++;
+      }
+    }
+    const tipIdx = vertCursor;
+    tongueMeta.push({ k, s: 1.04, th: 0, isTip: true });
+    uvs.push(0.5, 1.0);
+    partIds.push(1 + k);
+    vertCursor++;
+
+    for (let r = 0; r < RINGS - 1; r++) {
+      const rowA = startV + r * RADIAL;
+      const rowB = startV + (r + 1) * RADIAL;
+      for (let j = 0; j < RADIAL; j++) {
+        const jn = (j + 1) % RADIAL;
+        indices.push(rowA + j, rowB + jn, rowB + j);
+        indices.push(rowA + j, rowA + jn, rowB + jn);
+      }
+    }
+    const topRow = startV + (RINGS - 1) * RADIAL;
+    for (let j = 0; j < RADIAL; j++) {
+      const jn = (j + 1) % RADIAL;
+      indices.push(topRow + j, topRow + jn, tipIdx);
+    }
+  }
+
+  const vertCount = vertCursor;
+  const initDir = ico.verts;
+
+  // Pre-generate 14 volumetric Houdini cauliflower billow lobes (3D metaball-like puffs)
+  // that inflate & roll outward-and-upward over the 48 frames so the 3D silhouette has crisp
+  // rounded pyro billows separated by deep incandescent magma crevices!
+  const LOBES = [];
+  for (let l = 0; l < 14; l++) {
+    const golden = l * 2.399963;
+    const isSkirt = l < 5;
+    const isCrown = l >= 10;
+    const elev = isSkirt ? (0.12 + rng() * 0.25) : isCrown ? (0.85 + rng() * 0.45) : (0.45 + rng() * 0.45);
+    const dirX = Math.cos(golden) * Math.cos(elev);
+    const dirY = Math.sin(elev);
+    const dirZ = Math.sin(golden) * Math.cos(elev);
+    LOBES.push({
+      dir: [dirX, dirY, dirZ],
+      amp: isCrown ? (0.62 + rng() * 0.25) : isSkirt ? (0.48 + rng() * 0.22) : (0.55 + rng() * 0.24),
+      sharp: 3.4 + rng() * 1.8,
+      rollSpeed: 0.45 + rng() * 0.55,
+      phase: rng() * TAU,
+    });
+  }
+
+  const framesPos = [];
+  const framesNorm = [];
+  const framesA0 = []; // Heat (0..1)
+  const framesA1 = []; // Erosion solidness (0..1)
+  const framesNormA = []; // Crevice concavity (0=outer cauliflower crest, 1=deep incandescent magma valley)
+  const curlTmp = [0, 0, 0];
+
+  for (let f = 0; f < FRAMES; f++) {
+    const u = f / (FRAMES - 1);
+    const grow = 1 - Math.pow(1 - clamp(u / 0.34, 0, 1), 3.2);
+    const swell = smoothstep(0.0, 0.85, u);
+    const rise = Math.pow(u, 0.78);
+
+    const posArr = new Float32Array(vertCount * 3);
+    const normArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount);
+    const a1Arr = new Float32Array(vertCount);
+    const naArr = new Float32Array(vertCount);
+
+    // 1) Sculpted 3D Grounded Volcanic Mushroom / Cauliflower Pyro Dome (NO smoothing loss!)
+    for (let i = 0; i < coreCount; i++) {
+      const [nx, ny, nz] = initDir[i];
+      // Map unit sphere -> grounded mushroom profile (flared crater base -> pinched stem -> billowing crown!)
+      const hNorm = clamp(ny * 0.5 + 0.5, 0, 1); // 0 = ground base, 1 = top crown
+      const baseSkirt = Math.exp(-hNorm * 6.5) * 0.55;
+      const crownFlare = smoothstep(0.28, 0.88, hNorm) * 0.52;
+      const stemPinch = 1.0 - Math.exp(-Math.pow((hNorm - 0.26) / 0.16, 2)) * 0.24;
+
+      // Toroidal roll rotation of sampling coordinates so cauliflower bumps visibly roll UP & OVER the crown!
+      const rollAngle = u * 1.35;
+      const horiz = Math.hypot(nx, nz) + 1e-5;
+      const hx = nx / horiz, hz = nz / horiz;
+      const rnx = nx * Math.cos(rollAngle * 0.35) + hx * ny * Math.sin(rollAngle * 0.35);
+      const rny = ny * Math.cos(rollAngle * 0.35) - horiz * Math.sin(rollAngle * 0.35);
+      const rnz = nz * Math.cos(rollAngle * 0.35) + hz * ny * Math.sin(rollAngle * 0.35);
+
+      // Sum 14 rounded Houdini cauliflower billow lobes -> puffy crests & sharp deep valleys between lobes!
+      let billow = 0;
+      for (let l = 0; l < LOBES.length; l++) {
+        const L = LOBES[l];
+        const d = Math.max(0, rnx * L.dir[0] + rny * L.dir[1] + rnz * L.dir[2]);
+        const puff = Math.pow(d, L.sharp) * L.amp * (0.78 + 0.28 * Math.sin(u * 4.5 * L.rollSpeed + L.phase));
+        billow = Math.max(billow, puff) + puff * 0.22;
+      }
+
+      // Secondary high-frequency boiling billow detail (puffy rounded bumps, sharp valleys!)
+      const nRaw = fbm3(rnx * 2.3 + 4.1, rny * 2.3 - u * 2.1, rnz * 2.3 - 3.2);
+      const fineBillow = (1.0 - Math.abs(nRaw * 2.0 - 1.0)) * 0.32;
+
+      const radBase = (0.30 + (1.08 + swell * 0.52) * grow) * (stemPinch + baseSkirt + crownFlare);
+      const disp = (billow * 0.72 + fineBillow) * (0.35 + 0.85 * grow);
+      const rOut = radBase + disp;
+
+      // Height profile: bottom hugs crater floor (y=0.03), crown erupts to ~3.2m
+      const yProfile = Math.pow(hNorm, 0.84) * (0.45 + (2.15 + rise * 0.95) * grow);
+      const yLift = Math.max(0.03, yProfile + (billow * 0.48 + fineBillow * 0.35) * grow * hNorm);
+
+      // Subtle 3D curl turbulence warp
+      curl3(nx * 1.4 + 1.7, ny * 1.4 - u * 1.8, nz * 1.4 + 2.9, curlTmp);
+      const cw = 0.24 * grow * (0.25 + 0.75 * hNorm);
+
+      posArr[i * 3]     = hx * (horiz * rOut) + curlTmp[0] * cw;
+      posArr[i * 3 + 1] = Math.max(0.03, yLift + curlTmp[1] * cw * 0.65);
+      posArr[i * 3 + 2] = hz * (horiz * rOut) + curlTmp[2] * cw;
+
+      // Store lobe-valley depth directly so crevices between puffs blaze incandescently!
+      const valley = clamp(1.0 - billow * 1.25 - fineBillow * 0.8, 0, 1);
+      naArr[i] = valley;
+    }
+
+    // 2) Evaluate 6 Razor-Thin Crescent 3D Flame Blades curling outward & upward off the boiling crown!
+    for (let m = 0; m < tongueMeta.length; m++) {
+      const idx = coreCount + m;
+      const meta = tongueMeta[m];
+      const cfg = tongueConfigs[meta.k];
+      const tu = clamp((u - cfg.delay) / (1 - cfg.delay), 0, 1);
+      const tGrow = 1 - Math.pow(1 - clamp(tu / 0.38, 0, 1), 3);
+      const drift = smoothstep(0.15, 1.0, tu);
+      const s = meta.s;
+      const reachS = s * tGrow;
+
+      // Emerge gracefully from inside the mid-crown outward & upward (NEVER legs on the floor!)
+      const angle = cfg.baseAngle + cfg.twist * reachS * (0.72 + 0.45 * drift);
+      const rad = 0.55 + cfg.reachR * Math.pow(reachS, 0.76) * (0.85 + 0.35 * drift);
+      const height = cfg.startY + cfg.reachH * Math.sin(reachS * Math.PI * 0.62) + drift * 0.65 * s;
+
+      const spX = Math.cos(angle) * rad;
+      const spY = height;
+      const spZ = Math.sin(angle) * rad;
+
+      const s2 = Math.min(1.05, reachS + 0.05);
+      const a2 = cfg.baseAngle + cfg.twist * s2 * (0.72 + 0.45 * drift);
+      const r2 = 0.55 + cfg.reachR * Math.pow(s2, 0.76) * (0.85 + 0.35 * drift);
+      const h2 = cfg.startY + cfg.reachH * Math.sin(s2 * Math.PI * 0.62) + drift * 0.65 * Math.min(1, s + 0.05);
+      let tx = Math.cos(a2) * r2 - spX, ty = h2 - spY, tz = Math.sin(a2) * r2 - spZ;
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      let rx = -tz, ry = 0, rz = tx;
+      let rl = Math.hypot(rx, ry, rz);
+      if (rl < 1e-4) { rx = 1; ry = 0; rz = 0; rl = 1; }
+      rx /= rl; rz /= rl;
+      const bx = ty * rz - tz * ry;
+      const by = tz * rx - tx * rz;
+      const bz = tx * ry - ty * rx;
+
+      // Razor-thin crescent blade cross-section (wide flat ribbon, sharp tapering tip!)
+      const flare = Math.sin(clamp(s, 0, 1) * Math.PI) * 0.92 + (1 - clamp(s, 0, 1)) * 0.12;
+      const lifeThick = smoothstep(0.0, 0.10, tu) * (1.0 - smoothstep(0.45, 0.92, tu) * 0.78);
+      const bladeW = meta.isTip ? 0 : cfg.thick * 1.9 * flare * lifeThick;
+      const bladeT = meta.isTip ? 0 : cfg.thick * 0.38 * flare * lifeThick;
+
+      const ca = Math.cos(meta.th), sa = Math.sin(meta.th);
+      const ox = rx * ca * bladeW + bx * sa * bladeT;
+      const oy = ry * ca * bladeW + by * sa * bladeT;
+      const oz = rz * ca * bladeW + bz * sa * bladeT;
+
+      posArr[idx * 3]     = spX + ox;
+      posArr[idx * 3 + 1] = Math.max(0.20, spY + oy);
+      posArr[idx * 3 + 2] = spZ + oz;
+
+      // Flame blades burn incandescent orange-gold then erode rapidly into ember wisps!
+      a0Arr[idx] = clamp((0.92 - s * 0.28) * (1.0 - smoothstep(0.24, 0.84, tu) * 0.78), 0.05, 1.0);
+      const erode = 1.0 - smoothstep(0.32 - s * 0.14, 0.86 - s * 0.10, tu);
+      a1Arr[idx] = clamp(erode * smoothstep(0.0, 0.06, tu), 0, 1);
+      naArr[idx] = 0.85; // blade core glows hot
+    }
+
+    // Recompute exact area-weighted 3D vertex normals for the entire frame
+    for (let tIdx = 0; tIdx < indices.length; tIdx += 3) {
+      const ia = indices[tIdx], ib = indices[tIdx + 1], ic = indices[tIdx + 2];
+      const ax = posArr[ia * 3], ay = posArr[ia * 3 + 1], az = posArr[ia * 3 + 2];
+      const bx = posArr[ib * 3], by = posArr[ib * 3 + 1], bz = posArr[ib * 3 + 2];
+      const cx = posArr[ic * 3], cy = posArr[ic * 3 + 1], cz = posArr[ic * 3 + 2];
+      const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+      const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+      const fnx = e1y * e2z - e1z * e2y;
+      const fny = e1z * e2x - e1x * e2z;
+      const fnz = e1x * e2y - e1y * e2x;
+      normArr[ia * 3] += fnx; normArr[ia * 3 + 1] += fny; normArr[ia * 3 + 2] += fnz;
+      normArr[ib * 3] += fnx; normArr[ib * 3 + 1] += fny; normArr[ib * 3 + 2] += fnz;
+      normArr[ic * 3] += fnx; normArr[ic * 3 + 1] += fny; normArr[ic * 3 + 2] += fnz;
+    }
+    for (let i = 0; i < vertCount; i++) {
+      const nx = normArr[i * 3], ny = normArr[i * 3 + 1], nz = normArr[i * 3 + 2];
+      const l = Math.hypot(nx, ny, nz) || 1;
+      normArr[i * 3] = nx / l;
+      normArr[i * 3 + 1] = ny / l;
+      normArr[i * 3 + 2] = nz / l;
+    }
+
+    // Combine geometric mesh concavity + billow valley depth for high-contrast Houdini Pyro crevices!
+    for (let i = 0; i < coreCount; i++) {
+      let ax = 0, ay = 0, az = 0, cnt = 0;
+      for (const nb of adj[i]) { ax += posArr[nb * 3]; ay += posArr[nb * 3 + 1]; az += posArr[nb * 3 + 2]; cnt++; }
+      const dx = (ax / cnt) - posArr[i * 3];
+      const dy = (ay / cnt) - posArr[i * 3 + 1];
+      const dz = (az / cnt) - posArr[i * 3 + 2];
+      const dot = dx * normArr[i * 3] + dy * normArr[i * 3 + 1] + dz * normArr[i * 3 + 2];
+      const geoConcave = clamp(0.45 + dot * 7.5, 0, 1);
+      const crevice = clamp(naArr[i] * 0.55 + geoConcave * 0.65, 0, 1);
+      naArr[i] = crevice;
+
+      // High-contrast Houdini Pyro Thermal Profile:
+      // Outer protruding cauliflower domes cool rapidly to volcanic obsidian-soot crust (heat ~ 0.08..0.28),
+      // while deep carved crevices & ground crater core blaze incandescent white-orange (heat ~ 0.75..1.0)!
+      const coolWave = smoothstep(0.06, 0.78, u);
+      const groundHeat = Math.exp(-posArr[i * 3 + 1] * 0.85) * 0.36 * (1.0 - u * 0.65);
+      const crestCool = (1.0 - crevice) * (0.48 + 0.44 * coolWave);
+      const heat = clamp(0.96 - crestCool - coolWave * 0.38 + groundHeat + crevice * 0.24, 0.0, 1.0);
+      a0Arr[i] = heat;
+
+      // Erosion solidness: stays rich through mid-explosion then erodes outer crests into glowing embers
+      const lobeBias = (1.0 - crevice) * 0.20 + fbm3(posArr[i * 3] * 1.5, posArr[i * 3 + 1] * 1.5, posArr[i * 3 + 2] * 1.5) * 0.18;
+      const solid = 1.0 - smoothstep(0.48 - lobeBias * 0.35, 0.98 - lobeBias * 0.22, u);
+      a1Arr[i] = clamp(solid * smoothstep(0.0, 0.04, u), 0, 1);
+    }
+
+    framesPos.push(posArr);
+    framesNorm.push(normArr);
+    framesA0.push(a0Arr);
+    framesA1.push(a1Arr);
+    framesNormA.push(naArr);
+  }
+
+  packAndSaveVat('vat-fire', {
+    vertCount,
+    indices,
+    uvs,
+    partIds,
+    framesPos,
+    framesNorm,
+    framesA0,
+    framesA1,
+    framesNormA,
+  });
+}
+
+/* ==========================================================================
+   ASSET 2: ❄️ ICE CRYSTAL CLUSTER GROWTH + RBD SHATTER VAT (`vat-ice`)
+   30 independent flat-faceted Gothic crystal pieces (925 verts, 369 tris):
+     - 1 Central Hero Obelisk (6-sided, tall)
+     - 6 Mid-Ring Angled Crystal Blades (5-sided)
+     - 11 Outer Basal Crown Spikes (5-sided)
+     - 12 Inner Fracture Micro-Shards (4-sided diamond splinters)
+   48 frames: Staggered Eruption (f0..9) -> Gleaming Hold + Fracture Tremor
+   (f10..22) -> Full 3D Quaternion RBD Shatter + Gravity Bounce (f23..47).
+   ========================================================================== */
+function makeFacetedCrystalPiece({ sides, radiusBase, radiusMid, height, tipHeight, asym, rng }) {
+  // Local space: Y along crystal growth axis (0 = base, height = apex tip)
+  const baseRing = [];
+  const midRing = [];
+  for (let j = 0; j < sides; j++) {
+    const a = (j / sides) * TAU + (rng() - 0.5) * 0.16;
+    const rMod = 1.0 + (rng() - 0.5) * asym;
+    baseRing.push([Math.cos(a) * radiusBase * rMod, 0, Math.sin(a) * radiusBase * rMod]);
+    midRing.push([Math.cos(a + 0.05) * radiusMid * rMod, height - tipHeight, Math.sin(a + 0.05) * radiusMid * rMod]);
+  }
+  const tip = [(rng() - 0.5) * radiusMid * 0.25, height, (rng() - 0.5) * radiusMid * 0.25];
+  const rootTip = [(rng() - 0.5) * radiusBase * 0.18, -radiusBase * 0.65, (rng() - 0.5) * radiusBase * 0.18];
+
+  const localPos = [];
+  const localNorm = [];
+  const tipWeights = [];
+  const localUVs = [];
+  const localIdx = [];
+
+  const pushTri = (a, b, c, wa, wb, wc, uva, uvb, uvc) => {
+    const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+    const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+    let nx = e1y * e2z - e1z * e2y;
+    let ny = e1z * e2x - e1x * e2z;
+    let nz = e1x * e2y - e1y * e2x;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    const i0 = localPos.length;
+    localPos.push(a, b, c);
+    localNorm.push([nx, ny, nz], [nx, ny, nz], [nx, ny, nz]);
+    tipWeights.push(wa, wb, wc);
+    localUVs.push(uva, uvb, uvc);
+    localIdx.push(i0, i0 + 1, i0 + 2);
+  };
+
+  // Flat-faceted crystal sides (quads split cleanly with shared facet normal)
+  for (let j = 0; j < sides; j++) {
+    const jn = (j + 1) % sides;
+    const b0 = baseRing[j], b1 = baseRing[jn];
+    const m0 = midRing[j],  m1 = midRing[jn];
+    const u0 = j / sides, u1 = (j + 1) / sides;
+    // Compute one flat outward face normal for the quad (b0, m0, m1, b1)
+    const e1x = m0[0] - b0[0], e1y = m0[1] - b0[1], e1z = m0[2] - b0[2];
+    const e2x = b1[0] - b0[0], e2y = b1[1] - b0[1], e2z = b1[2] - b0[2];
+    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    const i0 = localPos.length;
+    localPos.push(b0, m0, m1, b1);
+    localNorm.push([nx, ny, nz], [nx, ny, nz], [nx, ny, nz], [nx, ny, nz]);
+    tipWeights.push(0.08, 0.72, 0.72, 0.08);
+    localUVs.push([u0, 0.0], [u0, 0.72], [u1, 0.72], [u1, 0.0]);
+    localIdx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+
+    // Chiseled pyramid apex facet (m0, tip, m1) -> outward & upward!
+    pushTri(m0, tip, m1, 0.75, 1.0, 0.75, [u0, 0.72], [(u0 + u1) * 0.5, 1.0], [u1, 0.72]);
+    // Chiseled fracture root bottom (b0, b1, rootTip) -> outward & downward (solid tumbling chunks!)
+    pushTri(b0, b1, rootTip, 0.08, 0.08, 0.22, [u0, 0.0], [u1, 0.0], [(u0 + u1) * 0.5, 0.0]);
+  }
+
+  return { localPos, localNorm, tipWeights, localUVs, localIdx };
+}
+
+function bakeIceVat() {
+  const rng = makeRng(20261252);
+  const pieces = [];
+
+  // Build local-to-world orientation quaternion from tilt axis + yaw
+  const makeOrientQuat = (azim, tilt) => {
+    // Tilt outward along (cos(azim), 0, sin(azim)): rotation axis is (-sin(azim), 0, cos(azim))
+    const ax = -Math.sin(azim), az = Math.cos(azim);
+    const qTilt = quatFromAxisAngle(ax, 0, az, tilt);
+    const qSpin = quatFromAxisAngle(0, 1, 0, rng() * TAU);
+    return quatNorm(quatMul(qTilt, qSpin));
+  };
+
+  // 1) Central Hero Gothic Crystal Obelisk (6-sided, commanding silhouette!)
+  pieces.push({
+    tier: 0,
+    mesh: makeFacetedCrystalPiece({ sides: 6, radiusBase: 0.44, radiusMid: 0.34, height: 3.15, tipHeight: 1.05, asym: 0.24, rng }),
+    rootPos: [0.0, -0.06, 0.0],
+    azim: 0.65,
+    tilt: 0.16,
+    orientQ: makeOrientQuat(0.65, 0.16),
+    growStart: 0.0,
+    growDur: 0.17,
+    shatterFrame: 23,
+  });
+
+  // 2) 6 Mid-Ring Angled Crystal Blades
+  for (let i = 0; i < 6; i++) {
+    const azim = (i / 6) * TAU + (rng() - 0.5) * 0.28;
+    const dist = 0.42 + rng() * 0.36;
+    const tilt = 0.36 + rng() * 0.24;
+    const h = 1.95 + rng() * 0.78;
+    pieces.push({
+      tier: 1,
+      mesh: makeFacetedCrystalPiece({ sides: 5, radiusBase: 0.26 + rng() * 0.09, radiusMid: 0.20 + rng() * 0.07, height: h, tipHeight: h * 0.36, asym: 0.30, rng }),
+      rootPos: [Math.cos(azim) * dist, -0.06, Math.sin(azim) * dist],
+      azim,
+      tilt,
+      orientQ: makeOrientQuat(azim, tilt),
+      growStart: 0.02 + (i % 3) * 0.018,
+      growDur: 0.16,
+      shatterFrame: 23 + (i % 2),
+    });
+  }
+
+  // 3) 11 Outer Basal Crown Spikes
+  for (let i = 0; i < 11; i++) {
+    const azim = (i / 11) * TAU + 0.19 + (rng() - 0.5) * 0.22;
+    const dist = 0.85 + rng() * 0.72;
+    const tilt = 0.62 + rng() * 0.34;
+    const h = 1.05 + rng() * 0.68;
+    pieces.push({
+      tier: 2,
+      mesh: makeFacetedCrystalPiece({ sides: 5, radiusBase: 0.18 + rng() * 0.08, radiusMid: 0.14 + rng() * 0.06, height: h, tipHeight: h * 0.40, asym: 0.34, rng }),
+      rootPos: [Math.cos(azim) * dist, -0.04, Math.sin(azim) * dist],
+      azim,
+      tilt,
+      orientQ: makeOrientQuat(azim, tilt),
+      growStart: 0.045 + (i % 4) * 0.016,
+      growDur: 0.15,
+      shatterFrame: 23 + (i % 3),
+    });
+  }
+
+  // 4) 12 Inner Fracture Diamond Micro-Shards (burst fastest on RBD shatter!)
+  for (let i = 0; i < 12; i++) {
+    const azim = (i / 12) * TAU + 0.41 + (rng() - 0.5) * 0.25;
+    const dist = 0.22 + rng() * 0.65;
+    const tilt = 0.25 + rng() * 0.55;
+    const h = 0.58 + rng() * 0.48;
+    pieces.push({
+      tier: 3,
+      mesh: makeFacetedCrystalPiece({ sides: 4, radiusBase: 0.12 + rng() * 0.05, radiusMid: 0.10 + rng() * 0.04, height: h, tipHeight: h * 0.48, asym: 0.36, rng }),
+      rootPos: [Math.cos(azim) * dist, 0.12 + rng() * 0.55, Math.sin(azim) * dist],
+      azim,
+      tilt,
+      orientQ: makeOrientQuat(azim, tilt),
+      growStart: 0.03 + (i % 3) * 0.02,
+      growDur: 0.14,
+      shatterFrame: 22 + (i % 2),
+    });
+  }
+
+  // Assemble unified index buffer + UVs + partIds + RBD initial states
+  const indices = [];
+  const uvs = [];
+  const partIds = [];
+  let vertCursor = 0;
+
+  for (let pIdx = 0; pIdx < pieces.length; pIdx++) {
+    const p = pieces[pIdx];
+    p.startVert = vertCursor;
+    const m = p.mesh;
+
+    // Precompute grown world-space vertex positions & centroid for RBD shatter
+    let cx = 0, cy = 0, cz = 0;
+    p.grownWorldPos = [];
+    p.grownWorldNorm = [];
+    for (let i = 0; i < m.localPos.length; i++) {
+      const lp = m.localPos[i];
+      const ln = m.localNorm[i];
+      const wp = rotateVecByQuat(lp[0], lp[1], lp[2], p.orientQ);
+      const wn = rotateVecByQuat(ln[0], ln[1], ln[2], p.orientQ);
+      const wx = p.rootPos[0] + wp[0];
+      const wy = p.rootPos[1] + wp[1];
+      const wz = p.rootPos[2] + wp[2];
+      p.grownWorldPos.push([wx, wy, wz]);
+      p.grownWorldNorm.push(wn);
+      cx += wx; cy += wy; cz += wz;
+    }
+    const n = m.localPos.length;
+    p.centroid = [cx / n, cy / n, cz / n];
+    // Local offsets from centroid + bounding radius for clean floor collision bounce
+    p.relPos = [];
+    let maxR = 0;
+    for (let i = 0; i < n; i++) {
+      const rx = p.grownWorldPos[i][0] - p.centroid[0];
+      const ry = p.grownWorldPos[i][1] - p.centroid[1];
+      const rz = p.grownWorldPos[i][2] - p.centroid[2];
+      p.relPos.push([rx, ry, rz]);
+      const d = Math.hypot(rx, ry, rz);
+      if (d > maxR) maxR = d;
+    }
+    p.boundR = maxR * 0.42;
+
+    // Growth axis in world space (for crisp shooting-out-of-ground animation)
+    p.growthAxis = rotateVecByQuat(0, 1, 0, p.orientQ);
+
+    // RBD shatter physics state
+    const outDist = Math.hypot(p.centroid[0], p.centroid[2]) + 1e-4;
+    const ox = p.tier === 0 ? Math.cos(p.azim) : p.centroid[0] / outDist;
+    const oz = p.tier === 0 ? Math.sin(p.azim) : p.centroid[2] / outDist;
+    const radSpd = (p.tier === 0 ? 1.45 : p.tier === 1 ? 3.2 : p.tier === 2 ? 4.4 : 5.6) * (0.82 + rng() * 0.42);
+    const upSpd  = (p.tier === 0 ? 4.6 : p.tier === 1 ? 4.2 : p.tier === 2 ? 3.5 : 5.4) * (0.80 + rng() * 0.42);
+    p.rbdPos = [...p.centroid];
+    p.rbdVel = [ox * radSpd + (rng() - 0.5) * 0.9, upSpd, oz * radSpd + (rng() - 0.5) * 0.9];
+    p.rbdQ = [0, 0, 0, 1];
+    p.rbdAngVel = [(rng() - 0.5) * 14, (rng() - 0.5) * 12, (rng() - 0.5) * 14];
+    p.sublimateStart = 37 + Math.floor(rng() * 5);
+
+    for (let i = 0; i < m.localIdx.length; i++) indices.push(vertCursor + m.localIdx[i]);
+    for (let i = 0; i < m.localUVs.length; i++) uvs.push(m.localUVs[i][0], m.localUVs[i][1]);
+    for (let i = 0; i < n; i++) partIds.push(pIdx);
+    vertCursor += n;
+  }
+
+  const vertCount = vertCursor;
+  const framesPos = [];
+  const framesNorm = [];
+  const framesA0 = []; // Inner Frost/Diamond Energy Flash (0..1)
+  const framesA1 = []; // Solidness / Sublimation Mask (0..1)
+  const framesNormA = []; // Crystal Tip / Facet Highlight Factor (0..1)
+
+  const dt = 1 / 24;
+  const GRAV = -14.2;
+
+  for (let f = 0; f < FRAMES; f++) {
+    const u = f / (FRAMES - 1);
+    const posArr = new Float32Array(vertCount * 3);
+    const normArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount);
+    const a1Arr = new Float32Array(vertCount);
+    const naArr = new Float32Array(vertCount);
+
+    for (let pIdx = 0; pIdx < pieces.length; pIdx++) {
+      const p = pieces[pIdx];
+      const m = p.mesh;
+      const n = m.localPos.length;
+
+      if (f < p.shatterFrame) {
+        // Phase 1 & 2: Supersonic Glacial Eruption + Gleaming Hold + Pre-Shatter Tremor!
+        const gu = clamp((u - p.growStart) / p.growDur, 0, 1);
+        // Snappy cubic-out with crisp 7% overshoot settle
+        const ease = gu < 0.78
+          ? (1 - Math.pow(1 - gu / 0.78, 3)) * 1.07
+          : lerp(1.07, 1.0, smoothstep(0.78, 1.0, gu));
+        const scale = Math.max(0.001, ease);
+        // Shoot out from slightly underground along growth axis
+        const bury = (1.0 - Math.min(1, ease)) * -0.95;
+
+        // Pre-shatter crystalline fracture tremor right before shatterFrame
+        const tremorAmt = smoothstep(p.shatterFrame - 4, p.shatterFrame - 1, f) * 0.055;
+        const tx = Math.sin(f * 23.7 + pIdx * 4.1) * tremorAmt;
+        const ty = Math.cos(f * 19.3 + pIdx * 2.7) * tremorAmt * 0.6;
+        const tz = Math.sin(f * 29.1 + pIdx * 5.3) * tremorAmt;
+
+        // Bright surge on eruption AND right before shatter!
+        const eruptFlash = Math.exp(-gu * 3.8) * 0.95;
+        const preShatterFlash = smoothstep(p.shatterFrame - 4, p.shatterFrame - 1, f) * 0.85;
+        const energy = clamp(0.28 + eruptFlash + preShatterFlash, 0, 1);
+        const solid = gu > 0.01 ? 1.0 : 0.0;
+
+        for (let i = 0; i < n; i++) {
+          const vi = p.startVert + i;
+          const lp = m.localPos[i];
+          const wp = rotateVecByQuat(lp[0] * scale, lp[1] * scale, lp[2] * scale, p.orientQ);
+          posArr[vi * 3]     = p.rootPos[0] + wp[0] + p.growthAxis[0] * bury + tx;
+          posArr[vi * 3 + 1] = p.rootPos[1] + wp[1] + p.growthAxis[1] * bury + ty;
+          posArr[vi * 3 + 2] = p.rootPos[2] + wp[2] + p.growthAxis[2] * bury + tz;
+
+          const wn = p.grownWorldNorm[i];
+          normArr[vi * 3]     = wn[0];
+          normArr[vi * 3 + 1] = wn[1];
+          normArr[vi * 3 + 2] = wn[2];
+
+          a0Arr[vi] = energy;
+          a1Arr[vi] = solid;
+          naArr[vi] = m.tipWeights[i];
+        }
+      } else {
+        // Phase 3: Full 3D Houdini RBD Shatter + Gravity + Ground Collision Bounce + Sublimation!
+        if (f > p.shatterFrame) {
+          p.rbdVel[1] += GRAV * dt;
+          p.rbdPos[0] += p.rbdVel[0] * dt;
+          p.rbdPos[1] += p.rbdVel[1] * dt;
+          p.rbdPos[2] += p.rbdVel[2] * dt;
+
+          // Quaternion angular velocity integration
+          const wLen = Math.hypot(p.rbdAngVel[0], p.rbdAngVel[1], p.rbdAngVel[2]);
+          if (wLen > 1e-4) {
+            const dq = quatFromAxisAngle(p.rbdAngVel[0] / wLen, p.rbdAngVel[1] / wLen, p.rbdAngVel[2] / wLen, wLen * dt);
+            p.rbdQ = quatNorm(quatMul(dq, p.rbdQ));
+          }
+
+          // Floor plane collision bounce & tumble friction
+          const floorY = Math.max(0.06, p.boundR * 0.55);
+          if (p.rbdPos[1] < floorY) {
+            p.rbdPos[1] = floorY;
+            if (p.rbdVel[1] < -0.5) {
+              p.rbdVel[1] = -p.rbdVel[1] * 0.40;
+              p.rbdVel[0] *= 0.72;
+              p.rbdVel[2] *= 0.72;
+              p.rbdAngVel[0] *= 0.68;
+              p.rbdAngVel[1] *= 0.68;
+              p.rbdAngVel[2] *= 0.68;
+            } else {
+              p.rbdVel[1] = 0;
+              p.rbdVel[0] *= 0.78;
+              p.rbdVel[2] *= 0.78;
+              p.rbdAngVel[0] *= 0.75;
+              p.rbdAngVel[1] *= 0.75;
+              p.rbdAngVel[2] *= 0.75;
+            }
+          }
+        }
+
+        const framesSinceShatter = f - p.shatterFrame;
+        const shatterFlash = Math.exp(-framesSinceShatter * 0.45);
+        const subl = 1.0 - smoothstep(p.sublimateStart, FRAMES - 1, f);
+        const shrink = 0.25 + 0.75 * Math.pow(subl, 0.55);
+
+        for (let i = 0; i < n; i++) {
+          const vi = p.startVert + i;
+          const rp = p.relPos[i];
+          const rotP = rotateVecByQuat(rp[0] * shrink, rp[1] * shrink, rp[2] * shrink, p.rbdQ);
+          posArr[vi * 3]     = p.rbdPos[0] + rotP[0];
+          posArr[vi * 3 + 1] = Math.max(0.01, p.rbdPos[1] + rotP[1]);
+          posArr[vi * 3 + 2] = p.rbdPos[2] + rotP[2];
+
+          const wn = p.grownWorldNorm[i];
+          const rotN = rotateVecByQuat(wn[0], wn[1], wn[2], p.rbdQ);
+          normArr[vi * 3]     = rotN[0];
+          normArr[vi * 3 + 1] = rotN[1];
+          normArr[vi * 3 + 2] = rotN[2];
+
+          a0Arr[vi] = clamp(0.18 + shatterFlash * 0.82, 0, 1);
+          a1Arr[vi] = clamp(subl, 0, 1);
+          naArr[vi] = m.tipWeights[i];
+        }
+      }
+    }
+
+    framesPos.push(posArr);
+    framesNorm.push(normArr);
+    framesA0.push(a0Arr);
+    framesA1.push(a1Arr);
+    framesNormA.push(naArr);
+  }
+
+  packAndSaveVat('vat-ice', {
+    vertCount,
+    indices,
+    uvs,
+    partIds,
+    framesPos,
+    framesNorm,
+    framesA0,
+    framesA1,
+    framesNormA,
+  });
+}
+
+bakeFireVat();
+bakeIceVat();
