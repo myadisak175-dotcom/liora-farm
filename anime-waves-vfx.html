@@ -84,7 +84,7 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=2"
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=3"
   }
 }
 </script>
@@ -111,6 +111,7 @@
     <button class="spd" data-speed="0.25" type="button">×¼</button>
     <button id="btnPause" type="button">⏸ หยุด</button>
     <button id="btnTerrain" type="button" class="on">⛰️ พื้นเกมจริง</button>
+    <button id="btnDistort" type="button" class="on">〰️ บิดเบือนอากาศ</button>
     <button id="btnBloom" type="button" class="on">✨ บลูม</button>
     <button id="btnHero" type="button" class="on">🧍 วีวี่</button>
     <button id="btnBg" type="button">🌙 ป่าราตรีอนิเมะ</button>
@@ -680,8 +681,9 @@ const animeWaves = createVfxAnimeWaves({
   },
 });
 scene.add(animeWaves.object);
+animeWaves.setDistortionSize(innerWidth, innerHeight, dpr);
 
-// ---- 5. Half-Float MSAA Composer + Selective HDR Bloom + 5-Tap Cauchy Air-Shear Post Pass
+// ---- 5. Half-Float MSAA Composer + Restrained Selective HDR Bloom + Combined Air-Distortion Post Pass
 const rt = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr)),
   Math.max(2, Math.floor(innerHeight * dpr)),
@@ -692,20 +694,23 @@ composer.setPixelRatio(dpr);
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.34, 1.08);
+// Restrained selective bloom so glowing aura NEVER swallows 3D wave curvature or washes out Vivi!
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.14, 0.26, 1.24);
 composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
   uniforms: {
-    tDiffuse: { value: null },
-    tDistort: { value: airShear.distortTexture },
-    uHasDist: { value: 0 },
-    uFlash:   { value: 0 },
+    tDiffuse:     { value: null },
+    tDistort:     { value: airShear.distortTexture },
+    tWaveDistort: { value: animeWaves.distortTexture },
+    uHasDist:     { value: 0 },
+    uHasWaveDist: { value: 0 },
+    uFlash:       { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse, tDistort;
-    uniform float uHasDist, uFlash;
+    uniform sampler2D tDiffuse, tDistort, tWaveDistort;
+    uniform float uHasDist, uHasWaveDist, uFlash;
     varying vec2 vUv;
     ${AIR_SHEAR_SAMPLE_GLSL}
     vec3 shoulder(vec3 c) {
@@ -718,9 +723,14 @@ const finalPass = new ShaderPass({
       return clamp(c, 0.0, 1.0);
     }
     void main() {
-      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, vec2(0.0), 0.0);
+      vec4 wDist = uHasWaveDist > 0.5 ? texture2D(tWaveDistort, vUv) : vec4(0.0);
+      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, wDist.xy, wDist.z);
+      // Subtle Schlieren compression-crest highlight from air-density gradient
+      float wCaustic = clamp(wDist.w, 0.0, 0.85);
+      raw *= (1.0 + wCaustic * 0.14);
+      raw += vec3(0.84, 0.94, 1.0) * (wCaustic * wCaustic * 0.025);
       vec3 col = shoulder(max(raw, vec3(0.0)));
-      col = clamp(col + vec3(0.75, 0.88, 1.0) * (uFlash * 0.14), 0.0, 1.0);
+      col = clamp(col + vec3(0.75, 0.88, 1.0) * (uFlash * 0.10), 0.0, 1.0);
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
@@ -812,7 +822,7 @@ const PRESETS = {
   },
   groundPress: {
     label: '✋ คลื่นกดพื้นตามเนิน',
-    desc: 'วงคลื่นพลังฟลูอิด 3 ชั้นแผ่แนบตามทางลาดเนินจริง + ม่านลมพริ้วหมุนวนขึ้นฟ้า + สายฟ้าพริ้วรอบตัว',
+    desc: 'หน้าคลื่นโค้งหนาฟุ้งแบบหมอกควันจาง แผ่ชะลอตามโมเมนตัมบนเนินจริง + บิดเบือนอากาศด้านหลังคลื่น',
     loopLen: 3.8,
     heroXZ: [0.0, 0.25],
     heroYaw: 0.25,
@@ -824,9 +834,9 @@ const PRESETS = {
     },
     tick(t) {
       if (t > 1.4) setHeroPose('idle', 0.28);
-      if (t < 0.50) return 'กดพลังลงเนินดินจริง — วงคลื่นฟลูอิด 3 ชั้นแผ่แนบตามความชัน 360°!';
-      if (t < 1.80) return 'ม่านลมพริ้วสีฟ้า-ม่วงหมุนวนขึ้นฟ้าพร้อมวงคลื่นลอยตัวและสายฟ้าพริ้ว';
-      return 'วงคลื่นพื้นจางหายอย่างนุ่มนวลเหลือรอยแยกพื้นจริงใต้เท้าวีวี่';
+      if (t < 0.55) return 'คลื่นอัดอากาศพุ่งเปิดหน้าคลื่นโค้งหนา + บิดเบือนฉากหลังตามแรงดัน!';
+      if (t < 1.85) return 'หน้าคลื่นชะลอตัวตามโมเมนตัม ฟุ้งจางเป็นควันบางพร้อมคลื่นบิดเบือนอากาศด้านหลัง';
+      return 'ไอหมอกคลื่นและแรงบิดเบือนอากาศค่อยๆ คลายตัวกลับสู่ความสงบ';
     },
   },
   impactDeflect: {
@@ -861,6 +871,7 @@ const state = {
   loop: true,
   paused: false,
   speed: 1,
+  distort: true,
   bloom: true,
   hero: true,
   t: 0,
@@ -993,6 +1004,11 @@ document.getElementById('btnTerrain').onclick = () => {
   applyTerrainMode(state.terrain === 'hill' ? 'flat' : 'hill');
   playPreset(state.preset, true);
 };
+document.getElementById('btnDistort').onclick = (e) => {
+  state.distort = !state.distort;
+  animeWaves.setDistortionEnabled(state.distort);
+  e.currentTarget.classList.toggle('on', state.distort);
+};
 document.getElementById('btnBloom').onclick = (e) => {
   state.bloom = !state.bloom;
   bloomPass.enabled = state.bloom;
@@ -1040,8 +1056,10 @@ function stepSim(dt) {
 
 function renderOnce() {
   renderer.info.reset();
-  const hasDist = airShear.renderDistortion(renderer, camera);
+  const hasDist = state.distort && airShear.renderDistortion(renderer, camera);
+  const hasWaveDist = state.distort && animeWaves.renderDistortion(renderer, camera);
   finalPass.uniforms.uHasDist.value = hasDist ? 1.0 : 0.0;
+  finalPass.uniforms.uHasWaveDist.value = hasWaveDist ? 1.0 : 0.0;
   composer.render();
   totalDraws = renderer.info.render.calls;
   totalTris = renderer.info.render.triangles;
@@ -1066,6 +1084,7 @@ addEventListener('resize', () => {
   composer.setSize(w, h);
   bloomPass.setSize(w, h);
   airShear.setSize(w, h, ndpr);
+  animeWaves.setDistortionSize(w, h, ndpr);
   camera.aspect = w / h;
   camera.fov = w < h ? FOV_TALL : FOV_WIDE;
   camera.updateProjectionMatrix();
@@ -1119,6 +1138,13 @@ window.__animeWavesLab = {
   setPaused: (p) => { state.paused = !!p; },
   setBg: (k) => applyBackdrop(k),
   setTerrain: (m) => applyTerrainMode(m),
+  setDistort: (on) => {
+    state.distort = !!on;
+    animeWaves.setDistortionEnabled(state.distort);
+    const btn = document.getElementById('btnDistort');
+    if (btn) btn.classList.toggle('on', state.distort);
+    renderOnce();
+  },
   setPreset: (k, recenter = true) => playPreset(k, recenter),
   step: (seconds, dt = 0.03) => {
     const n = Math.max(1, Math.round(seconds / dt));
@@ -1140,6 +1166,7 @@ window.__animeWavesLab = {
     preset: state.preset,
     bg: state.bg,
     terrain: state.terrain,
+    distort: state.distort,
     t: Number(state.t.toFixed(2)),
   }),
 };

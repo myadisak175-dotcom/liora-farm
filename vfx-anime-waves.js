@@ -1,38 +1,39 @@
 /* ==========================================================================
    vfx-anime-waves.js — Modular 3D Fluid-Painted Sakuga / Anime Shockwave,
    Charge Gate, Explosive Beam Ignition, Chromatic Mach Cloud-Ring Tunnel,
-   Ground Press & Hex Barrier Deflection VFX Kit
+   Curved Misty Ground Wave & Air-Distortion Wake VFX Kit (?v=3)
 
-   One job: render organic, fluid-swirling, painterly 3D anime shockwaves
-   (zero stiff wireframe/spaghetti lines!) with true 3-beat sakuga animation
-   choreography (Anticipation Charge -> Explosive Release -> Smooth Swirling
-   Dissipation) in electric cyan, starlight white, iridescent magenta-pink,
-   and deep royal-sapphire contrast.
+   One job: render organic, sculpted 3D curved thick shockwaves with soft
+   misty/smoke-like fading edges, Sedov-Taylor momentum deceleration, restrained
+   bloom (never swallowing 3D wave shape or washing out the caster), and a
+   built-in Half-Float Air-Distortion pass warping the background behind every
+   passing wave front (Schlieren leading compression step + turbulent wake).
 
    Low-level reusable primitives:
-     - ring(pos, dir, opts)         — fluid-swirling Mach cloud-ring / razor gate disc / feathered burst halo
-     - curtain(pos, dir, opts)      — wide silky 3D volumetric plasma-wind flare funnel / sweeping fluid wave sheet
+     - ring(pos, dir, opts)         — sculpted 3D curved misty Mach cloud-ring / AA gate disc / burst halo
+     - curtain(pos, dir, opts)      — wide silky 3D volumetric plasma-wind flare funnel / sweeping fluid sheet
      - arc(pos, dir, opts)          — smooth organic multi-frequency sinuous electric plasma tendril
-     - groundRing(pos, opts)        — terrain-conforming multi-ring shockwave on real slope heightAt(x, z)
-     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam (white core + cyan/magenta/sapphire bands)
-     - dome(pos, dir, opts)         — soft 3D compression dome OR Frieren honeycomb hex deflection shield
+     - groundRing(pos, opts)        — sculpted 3D curved terrain-conforming misty ground wave crest + wake
+     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam
+     - dome(pos, dir, opts)         — sheer 3D air-compression dome OR Frieren honeycomb hex deflection shield
      - flare(pos, opts)             — razor horizontal anamorphic lens flare burst
      - sparks(pos, dir, opts)       — drifting stardust glints & speed-streaks
 
-   5 Curated High-Level Presets:
-     1. muzzleStack(origin, target, opts)    — 3-beat Charge Gate (razor stacked rings + floor ring + sinuous arcs) -> Explosive Beam Ignition + sweeping fluid plasma curtains!
-     2. machTunnel(origin, target, opts)     — Sleek crystalline beam piercing 5 giant organic fluid-swirling cyan/magenta/white Mach cloud-rings!
-     3. animeBlast(pos, opts)                — Anticipation pull-in -> fluid-swirling chromatic shockwave rings + silky billowing plasma wind curtains + compression dome!
-     4. groundPress(pos, opts)               — Smooth terrain-conforming multi-ring ground shockwaves + wide painterly swirling wind curtains rising off the slope!
-     5. impactDeflect(origin, target, opts)  — Beam slamming into a curved glowing honeycomb hex shield + fluid chromatic impact ring + silky sideways deflection curtains!
+   Air-Distortion Pass API:
+     - waves.setDistortionSize(w, h, dpr)
+     - waves.setDistortionEnabled(bool)
+     - waves.renderDistortion(renderer, camera) -> boolean (0 draws when idle)
+     - waves.distortTexture (RG = screen UV deflection, B = dispersion, A = caustic)
 
    Usage:
      import { createVfxAnimeWaves } from './vfx-anime-waves.js';
      const waves = createVfxAnimeWaves({ heightAt, fog, onTrigger, onImpact });
      scene.add(waves.object);
+     waves.setDistortionSize(innerWidth, innerHeight, dpr);
      waves.warm(renderer);
-     waves.muzzleStack(origin, target);
+     waves.groundPress(pos);
      waves.update(dt, camera);
+     const hasDist = waves.renderDistortion(renderer, camera);
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -61,11 +62,12 @@ function mulberry32(seed) {
 }
 
 // Pinterest Reference Sakuga Palette: Electric Cyan + Starlight White + Vibrant Magenta-Pink + Deep Royal Sapphire
+// Restrained HDR intensities so selective bloom kisses only razor highlights without blowing out 3D wave curvature!
 const DEFAULT_PALETTE = {
-  core:    [1.50, 1.72, 2.02], // Crisp HDR starlight white highlight
-  cyan:    [0.09, 0.68, 1.56], // Vivid electric anime sky-cyan
-  magenta: [1.15, 0.18, 1.48], // Vibrant iridescent magenta-pink / violet fluid streak
-  deep:    [0.025, 0.11, 0.48], // Deep royal sapphire shadow/mist body
+  core:    [1.18, 1.32, 1.52], // Crisp starlight white highlight (below heavy bloom blowout)
+  cyan:    [0.10, 0.64, 1.32], // Vivid electric anime sky-cyan
+  magenta: [0.98, 0.22, 1.24], // Iridescent magenta-pink / violet fluid mist
+  deep:    [0.04, 0.14, 0.44], // Deep royal sapphire curved shadow/mist body
 };
 
 // ============================================================================
@@ -73,33 +75,56 @@ const DEFAULT_PALETTE = {
 // ============================================================================
 
 /**
- * Wide, organic 3D swept ring-cloud geometry oriented along +Z.
- * UV.x = angle [0..1], UV.y = profile [0 = soft inner lip .. 1 = sweeping outer mist edge].
- * Wide radial span (0.52..1.52) lets shaders paint true swirling watercolor/fluid ring clouds!
+ * Sculpted 3D curved wave-crest & misty ring-cloud geometry oriented along +Z.
+ * UV.x = angle [0..1], UV.y = profile [0 = curved inner compression nose .. 1 = soft trailing mist skirt].
+ * True rounded 3D curled lip cross-section with smooth analytic normals so shaders render real curved thickness!
  */
 function buildFluidRingGeo(seg = 72) {
+  // [radialMul, zOffset]: curved leading nose (r 0.56->0.96, curling forward z +0.02->+0.32->+0.24)
+  // then sweeping back into a thick curved mist tail (r 1.08->1.56, z +0.08->-0.78)
   const profile = [
-    [0.52,  0.14],
-    [0.68,  0.22],
-    [0.84,  0.24],
-    [0.98,  0.18],
-    [1.12,  0.04],
-    [1.26, -0.18],
-    [1.40, -0.44],
-    [1.54, -0.74],
+    [0.54,  0.02],
+    [0.64,  0.18],
+    [0.76,  0.29],
+    [0.88,  0.31],
+    [1.00,  0.24],
+    [1.12,  0.09],
+    [1.24, -0.13],
+    [1.36, -0.37],
+    [1.46, -0.58],
+    [1.56, -0.78],
   ];
   const rows = profile.length;
   const cols = seg + 1;
   const pos = [];
+  const nor = [];
   const uv = [];
   const idx = [];
+
+  // Compute smooth 2D outward curve normals along the cross-section profile
+  const profN = [];
+  for (let r = 0; r < rows; r++) {
+    const pPrev = profile[Math.max(0, r - 1)];
+    const pNext = profile[Math.min(rows - 1, r + 1)];
+    const dr = pNext[0] - pPrev[0];
+    const dz = pNext[1] - pPrev[1];
+    // Outward normal in (r, z) plane: (-dz, dr) points forward (+z) and outward (+r) across the curved crest!
+    const nr = -dz;
+    const nz = dr;
+    const nl = Math.hypot(nr, nz) || 1;
+    profN.push([nr / nl, nz / nl]);
+  }
+
   for (let r = 0; r < rows; r++) {
     const [rm, zo] = profile[r];
+    const [nr, nz] = profN[r];
     const v = r / (rows - 1);
     for (let c = 0; c <= seg; c++) {
       const u = c / seg;
       const a = u * TAU;
-      pos.push(Math.cos(a) * rm, Math.sin(a) * rm, zo);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pos.push(ca * rm, sa * rm, zo);
+      nor.push(ca * nr, sa * nr, nz);
       uv.push(u, v);
     }
   }
@@ -114,6 +139,7 @@ function buildFluidRingGeo(seg = 72) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   return g;
@@ -303,7 +329,7 @@ float fbm4(vec2 p) {
 }
 `;
 
-// ---- 2A. Fluid-Painted 3D Chromatic Mach Cloud-Rings & Razor Holographic Gate Discs
+// ---- 2A. Sculpted 3D Curved Misty Mach Cloud-Rings & Anti-Aliased Holographic Gate Discs
 const RING_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: radius (m)
 attribute vec4 iAxis;  // xyz: unit forward axis, w: depthScale (m)
@@ -312,7 +338,7 @@ attribute vec4 iStyle; // x: chromaMix (0..1), y: swirlSpeed, z: seed, w: intens
 
 uniform float uT;
 varying vec2 vUv;
-varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vSwirl;
+varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vTopLight, vSwirl;
 
 void main() {
   if (iState.x <= 0.004 || iPos.w <= 0.01) {
@@ -326,9 +352,10 @@ void main() {
 
   float cs = cos(iState.z), sn = sin(iState.z);
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+  vec2 rn = vec2(normal.x * cs - normal.y * sn, normal.x * sn + normal.y * cs);
   float ang = uv.x * 6.2831853;
 
-  // Mode 0 (Fluid Mach Cloud-Ring): subtle organic breathing sway so rings NEVER look like stiff PVC hoops!
+  // Mode 0 (Fluid Mach Cloud-Ring): organic curved billowing sway + thick rounded wave lip
   float wobble = 1.0;
   float zOff = position.z * iAxis.w;
   if (iState.w < 0.5) {
@@ -336,17 +363,21 @@ void main() {
                  + 0.040 * cos(ang * 5.0 - iStyle.z * 11.0 - uT * 3.1) * uv.y;
     zOff += sin(ang * 2.0 + iStyle.z * 13.0 + uT * 1.8) * 0.14 * iAxis.w * uv.y;
   } else if (iState.w > 0.5 && iState.w < 1.5) {
-    // Mode 1 (Panel 1 Razor-Thin Holographic Gate Disc): crisp flat concentric disc plane!
-    zOff *= 0.08;
+    // Mode 1 (Panel 1 Holographic Gate Disc): crisp flat concentric disc plane
+    zOff *= 0.06;
   } else {
-    // Mode 2 (Panel 2 Feathered Plasma Burst Halo): gentle billowing organic wave
+    // Mode 2 (Panel 2 Feathered Plasma Burst Halo): gentle billowing organic curved wave
     wobble = 1.0 + 0.12 * sin(ang * 5.0 + iStyle.z * 17.0) * smoothstep(0.2, 1.0, uv.y);
   }
 
   vec3 wp = iPos.xyz + (right * rp.x + up * rp.y) * (iPos.w * wobble) + fwd * zOff;
-  vec3 radialN = normalize(right * rp.x + up * rp.y + fwd * (iState.w > 0.5 && iState.w < 1.5 ? 1.0 : 0.35));
+  // True 3D curved wave normal rotated into world space!
+  vec3 wn = normalize(right * rn.x + up * rn.y + fwd * (normal.z * max(0.35, iPos.w / max(0.25, iAxis.w))));
   vec3 V = normalize(cameraPosition - wp);
-  vNdotV = abs(dot(radialN, V));
+  vNdotV = abs(dot(wn, V));
+  // Soft top-front key light across the curved wave lip so volume & thickness read clearly!
+  vec3 keyDir = normalize(vec3(0.28, 0.82, 0.48));
+  vTopLight = dot(wn, keyDir) * 0.5 + 0.5;
 
   vUv = uv;
   vAlpha = iState.x;
@@ -365,19 +396,19 @@ const RING_FS = /* glsl */`
 uniform vec3 uCore, uCyan, uMagenta, uDeep, uFog;
 uniform float uT, uPass, uFogD;
 varying vec2 vUv;
-varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vSwirl;
+varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vTopLight, vSwirl;
 ${NOISE_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
-  float v = vUv.y; // 0 = inner lip, 1 = outer trailing mist edge
+  float v = vUv.y; // 0 = curved inner compression lip, 1 = soft misty trailing edge
 
   // Seamless periodic circular coordinates + smooth swirling fluid rotation!
   float rotA = ang + uT * vSwirl;
   vec2 circ = vec2(cos(rotA), sin(rotA));
   vec2 circSlow = vec2(cos(ang + uT * vSwirl * 0.45), sin(ang + uT * vSwirl * 0.45));
 
-  // 2-Stage Domain-Warped Curl-Fluid Swirl (creates painterly liquid-smoke swirls, NEVER uniform bands!)
+  // 2-Stage Domain-Warped Curl-Fluid Swirl (wispy condensation smoke & watercolor mist!)
   vec2 fCoord = circ * 2.2 + vec2(v * 2.1 - vAge * 0.9, vSeed * 13.7);
   vec2 warp = vec2(fbm3(fCoord) - 0.5, fbm3(fCoord + vec2(4.3, -2.7)) - 0.5);
   float fluidA = fbm4(fCoord * 1.35 + warp * 1.85);
@@ -388,67 +419,75 @@ void main() {
     if (uPass < 0.5) {
       float r1 = exp(-pow((v - 0.44) * 14.0, 2.0));
       float r2 = exp(-pow((v - 0.58) * 16.0, 2.0)) * 0.65;
-      float a = clamp((r1 + r2) * vAlpha * 0.34, 0.0, 0.44);
+      float a = clamp((r1 + r2) * vAlpha * 0.30, 0.0, 0.40);
       if (a <= 0.008) discard;
       gl_FragColor = vec4(uDeep, a);
       return;
     }
     float atten = exp(-vDist * uFogD * 0.30);
-    // Smooth, screen-space anti-aliased multi-concentric holographic anime gate rings (zero dotted aliasing even edge-on!)
     float fw = max(0.024, fwidth(v) * 1.45);
     float lineMain  = exp(-pow((v - 0.44) / max(0.048, fw * 1.15), 2.0));
-    float lineOuter = exp(-pow((v - 0.58) / max(0.042, fw * 1.05), 2.0)) * 0.84;
-    float lineInner = exp(-pow((v - 0.28) / max(0.052, fw * 1.20), 2.0)) * 0.56;
-    float haloSoft  = exp(-pow((v - 0.46) * 5.8, 2.0)) * (0.36 + 0.34 * fluidA);
+    float lineOuter = exp(-pow((v - 0.58) / max(0.042, fw * 1.05), 2.0)) * 0.80;
+    float lineInner = exp(-pow((v - 0.28) / max(0.052, fw * 1.20), 2.0)) * 0.52;
+    float haloSoft  = exp(-pow((v - 0.46) * 5.8, 2.0)) * (0.28 + 0.26 * fluidA);
     float arcVar = 0.80 + 0.20 * sin(ang * 2.0 + vSeed * 21.0 + uT * 4.0) + 0.14 * (fluidB - 0.5);
     float fadeBreak = smoothstep(vAge * 0.72, vAge * 0.72 + 0.24, fluidA + 0.42);
 
-    float core = (lineMain * 1.25 + lineOuter * 0.85 + lineInner * 0.52) * arcVar * fadeBreak;
-    float body = (haloSoft + lineMain * 0.72 + lineOuter * 0.58) * arcVar * fadeBreak;
-    float val = (body * 0.74 + core * 0.92) * vAlpha * vInt * atten;
+    float core = (lineMain * 1.05 + lineOuter * 0.72 + lineInner * 0.45) * arcVar * fadeBreak;
+    float body = (haloSoft + lineMain * 0.58 + lineOuter * 0.46) * arcVar * fadeBreak;
+    float val = (body * 0.62 + core * 0.74) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp((v - 0.40) * 2.1 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 1.05, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 0.88, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.26)), clamp(val, 0.0, 1.0));
     return;
   }
 
-  // ---- MODE 2: Panel 2 Explosive Feathered Fluid-Plasma Burst Halo!
+  // ---- MODE 2: Panel 2 Sculpted Curved Misty Recoil Burst Halo!
   if (vMode > 1.5) {
-    float env = smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.45, 1.0, v));
-    float tendrils = smoothstep(0.20 + vAge * 0.38, 0.76 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.38 + (1.0 - v) * 0.26);
-    float innerFlare = exp(-pow((v - 0.18) * 7.5, 2.0)) * (0.65 + 0.45 * tendrils);
+    float env = smoothstep(0.0, 0.26, v) * (1.0 - smoothstep(0.38, 1.0, v));
+    float tendrils = smoothstep(0.18 + vAge * 0.38, 0.78 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.34 + (1.0 - v) * 0.22);
+    float crestCurve = exp(-pow((v - 0.24) * 5.5, 2.0)) * (0.55 + 0.45 * vTopLight);
     if (uPass < 0.5) {
-      float a = clamp(env * tendrils * vAlpha * 0.36, 0.0, 0.46);
+      float a = clamp(env * tendrils * vAlpha * 0.52, 0.0, 0.60);
       if (a <= 0.008) discard;
-      gl_FragColor = vec4(mix(uDeep, uMagenta * 0.35, smoothstep(0.35, 0.85, v) * vChroma), a);
+      vec3 shadowC = mix(uDeep * 0.85, uCyan * 0.52, vTopLight * 0.65);
+      vec3 mistC = mix(shadowC, uMagenta * 0.55, smoothstep(0.32, 0.82, v) * vChroma * 0.75);
+      mistC = mix(mistC, vec3(0.72, 0.86, 0.98), crestCurve * 0.45);
+      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.70), 0.0, 0.85);
+      gl_FragColor = vec4(mix(mistC, uFog, fg), a);
       return;
     }
     float atten = exp(-vDist * uFogD * 0.32);
-    float val = (env * tendrils * 0.96 + innerFlare * 1.22) * vAlpha * vInt * atten;
+    float fres = pow(max(0.0, 1.0 - vNdotV), 1.6);
+    float val = (env * tendrils * (0.42 + 0.36 * fres) + crestCurve * 0.58) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp(smoothstep(0.25, 0.82, v) * vChroma + (fluidB - 0.4) * 0.5, 0.0, 1.0));
-    col = mix(col, uCore, clamp(innerFlare * 1.2, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
+    vec3 col = mix(uCyan, uMagenta, clamp(smoothstep(0.25, 0.82, v) * vChroma + (fluidB - 0.4) * 0.45, 0.0, 1.0));
+    col = mix(col, uCore, clamp(crestCurve * 0.75, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.18)), clamp(val, 0.0, 1.0));
     return;
   }
 
-  // ---- MODE 0: Panel 3 Masterpiece — Complete 360° Fluid-Swirling Chromatic Mach Cloud-Ring!
-  float bandEnv = smoothstep(0.02, 0.24, v) * (1.0 - smoothstep(0.48, 1.0, v));
-  float mistMass = smoothstep(0.10 + vAge * 0.36, 0.72 + vAge * 0.16, fluidA * 0.74 + fluidB * 0.26 + bandEnv * 0.34);
+  // ---- MODE 0: Curved 3D Thick Misty Chromatic Mach Cloud-Ring (soft smoke fade, zero bloom blowout!)
+  float bandEnv = smoothstep(0.0, 0.26, v) * (1.0 - smoothstep(0.42, 1.0, v));
+  float mistMass = smoothstep(0.10 + vAge * 0.36, 0.74 + vAge * 0.16, fluidA * 0.74 + fluidB * 0.26 + bandEnv * 0.34);
 
-  // Multiple silky curved brush-stroke light filaments swirling continuously around 360°!
+  // Curved 3D lip normal lighting + grazing rim thickness so curvature reads like soft volumetric smoke!
+  float crestShade = 0.35 + 0.65 * vTopLight;
+  float fres = pow(max(0.0, 1.0 - vNdotV), 1.7);
+
+  // Silky curved brush-stroke vapor filaments swirling around the 3D lip
   float vWarped1 = v + (fluidA - 0.5) * 0.18;
   float vWarped2 = v + (fluidB - 0.5) * 0.22;
-  float continuousRim = exp(-pow((vWarped1 - 0.22) * 14.0, 2.0)) * (0.52 + 0.48 * smoothstep(0.20, 0.72, fluidA));
-  float fil2 = exp(-pow((vWarped2 - 0.44) * 11.0, 2.0)) * smoothstep(0.24, 0.74, fluidB) * 0.86;
-  float fil3 = exp(-pow((vWarped1 - 0.66) * 9.0, 2.0)) * smoothstep(0.32, 0.78, fluidA) * 0.60;
+  float continuousRim = exp(-pow((vWarped1 - 0.24) * 11.5, 2.0)) * (0.48 + 0.52 * smoothstep(0.18, 0.74, fluidA));
+  float fil2 = exp(-pow((vWarped2 - 0.46) * 9.5, 2.0)) * smoothstep(0.24, 0.76, fluidB) * 0.72;
+  float fil3 = exp(-pow((vWarped1 - 0.68) * 8.0, 2.0)) * smoothstep(0.32, 0.80, fluidA) * 0.48;
 
-  // Iridescent magenta-pink watercolor patches painted organically along swirling arcs!
+  // Iridescent magenta-pink watercolor mist patches
   float magPatch = smoothstep(0.34, 0.74, fbm3(circSlow * 2.4 + vec2(v * 1.8, vSeed * 19.3) + warp * 1.2));
-  float magRibbon = (fil2 * 0.95 + fil3 * 0.88 + mistMass * smoothstep(0.28, 0.82, v) * 0.58) * magPatch * vChroma;
+  float magRibbon = (fil2 * 0.85 + fil3 * 0.75 + mistMass * smoothstep(0.28, 0.82, v) * 0.52) * magPatch * vChroma;
 
-  // Smooth circular pinpoint stardust sparkles woven inside the swirling cloud (zero square pixels!)
+  // Smooth circular pinpoint stardust sparkles woven inside the swirling mist
   vec2 spGrid = vec2(vUv.x * 78.0, v * 20.0);
   vec2 spCell = floor(spGrid);
   vec2 spLocal = fract(spGrid) - 0.5;
@@ -458,23 +497,27 @@ void main() {
   float sparkles = spDot * bandEnv * mistMass * (0.65 + 0.35 * sin(uT * 9.0 + spRnd * 90.0));
 
   if (uPass < 0.5) {
-    float a = clamp(bandEnv * mistMass * vAlpha * 0.46, 0.0, 0.56);
+    // Translucent curved volumetric smoke-mist body (carries 3D curvature & soft fading edges!)
+    float a = clamp(bandEnv * mistMass * vAlpha * (0.52 + 0.24 * fres), 0.0, 0.68);
     if (a <= 0.008) discard;
-    vec3 mistCol = mix(uDeep, mix(uCyan * 0.44, uMagenta * 0.44, magPatch * vChroma), fluidA * 0.68);
+    vec3 mistDark = mix(uDeep * 0.78, uMagenta * 0.36, magPatch * vChroma * 0.75);
+    vec3 mistLit  = mix(vec3(0.45, 0.74, 0.96), mix(uCyan * 0.78, uMagenta * 0.72, magPatch * vChroma), 0.52);
+    vec3 mistCol  = mix(mistDark, mistLit, clamp(crestShade * (0.45 + 0.55 * fluidA) + continuousRim * 0.35, 0.0, 1.0));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
     gl_FragColor = vec4(mix(mistCol, uFog, fg), a);
     return;
   }
 
+  // Restrained luminous mist-filament glaze (NEVER blows out into blinding white bloom!)
   float atten = exp(-vDist * uFogD * 0.32);
-  float bodyGlow = bandEnv * mistMass * 0.52;
-  float hotFil = (continuousRim * 1.15 + fil2 * 0.78 + sparkles * 1.25) * (1.0 - smoothstep(0.68, 1.0, vAge) * 0.5);
-  float val = (bodyGlow + hotFil + magRibbon * 0.68) * vAlpha * vInt * atten;
+  float bodyGlow = bandEnv * mistMass * (0.24 + 0.18 * fres) * crestShade;
+  float hotFil = (continuousRim * 0.68 + fil2 * 0.46 + sparkles * 0.95) * (1.0 - smoothstep(0.66, 1.0, vAge) * 0.5);
+  float val = (bodyGlow + hotFil + magRibbon * 0.42) * vAlpha * vInt * atten;
   if (val <= 0.005) discard;
 
-  vec3 col = mix(uCyan, uMagenta, clamp(magRibbon * 1.25 + magPatch * smoothstep(0.28, 0.76, v) * vChroma * 0.75, 0.0, 1.0));
-  col = mix(col, uCore, clamp(continuousRim * 1.15 + sparkles * 1.35 + fil2 * 0.45 * (1.0 - magPatch * 0.5), 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
+  vec3 col = mix(uCyan, uMagenta, clamp(magRibbon * 1.15 + magPatch * smoothstep(0.28, 0.76, v) * vChroma * 0.72, 0.0, 1.0));
+  col = mix(col, uCore, clamp(continuousRim * 0.78 + sparkles * 1.15 + fil2 * 0.32 * (1.0 - magPatch * 0.5), 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.22)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2B. Wide Silky 3D Volumetric Fluid Plasma-Wind Curtains (Panel 2 Ignition & Swirling Energy Sheets!)
@@ -548,13 +591,13 @@ void main() {
   float foldBoost = mix(1.38, 0.65, pow(vNdotV, 0.8));
 
   float coreStreaks = smoothstep(0.52, 0.86, fine) * smoothstep(0.04, 0.42, 1.0 - v) * dissolve;
-  float val = (dissolve * 0.78 + coreStreaks * 1.02) * lenEnv * foldBoost * vAlpha * atten;
+  float val = (dissolve * 0.56 + coreStreaks * 0.72) * lenEnv * foldBoost * vAlpha * atten;
   if (val <= 0.005) discard;
 
   float magT = clamp(smoothstep(0.20, 0.82, v) * 0.88 + (silk - 0.42) * 0.75, 0.0, 1.0) * vChroma;
   vec3 col = mix(uCyan, uMagenta, magT);
-  col = mix(col, uCore, clamp(coreStreaks * 1.25 + (1.0 - v) * 0.50 * dissolve, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.90)), clamp(val, 0.0, 1.0));
+  col = mix(col, uCore, clamp(coreStreaks * 0.92 + (1.0 - v) * 0.36 * dissolve, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.16)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2C. Organic Multi-Frequency Sinuous Electric Plasma Tendrils (Panel 1 & 2!)
@@ -628,89 +671,389 @@ varying float vAlpha, vAge, vChroma, vSeed, vDist;
 void main() {
   float across = abs(vUv.y);
   float atten = exp(-vDist * uFogD * 0.32);
-  // Anti-aliased silky glow core + soft aura (zero dotted sub-pixel aliasing!)
-  float core = exp(-across * across * 6.2);
-  float glow = pow(max(0.0, 1.0 - across), 1.55) * 0.78;
+  // Anti-aliased silky glow core + soft aura (restrained HDR so arcs stay crisp without bloom blowout!)
+  float core = exp(-across * across * 6.5);
+  float glow = pow(max(0.0, 1.0 - across), 1.65) * 0.62;
   float pulse = 0.82 + 0.18 * sin(uT * 18.0 + vUv.x * 12.0 + vSeed * 41.0);
-  float val = (core * 1.22 + glow) * pulse * vAlpha * atten;
+  float val = (core * 0.96 + glow) * pulse * vAlpha * atten;
   if (val <= 0.006) discard;
   vec3 col = mix(uCyan, uMagenta, clamp(across * 0.85 * vChroma, 0.0, 1.0));
-  col = mix(col, uCore, clamp(core * 1.18, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.88)), clamp(val, 0.0, 1.0));
+  col = mix(col, uCore, clamp(core * 0.96, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.24)), clamp(val, 0.0, 1.0));
 }`;
 
-// ---- 2D. Terrain-Conforming 3D Ground Shockwave Sheet (Panel 1 Silky Floor Ring + Solo Leveling Press!)
+// ---- 2D. Sculpted 3D Curved Thick Ground Shockwaves (Sedov-Taylor Momentum + Translucent Misty/Smoke Shading!)
 const GROUND_WAVE_VS = /* glsl */`
+uniform float uAge, uMode, uCrestH, uRadius;
 varying vec2 vLocal;
-varying float vDist;
+varying vec3 vNormal, vViewDir;
+varying float vCrest, vDist, vFront1, vFront2, vMom;
+
 void main() {
   vLocal = uv * 2.0 - 1.0;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float r = length(vLocal);
+  vec2 radDir = r > 1e-4 ? (vLocal / r) : vec2(1.0, 0.0);
+
+  // Sedov-Taylor decelerating shock front: explosive initial momentum -> air drag slowdown!
+  float f1 = mix(0.14, 0.90, pow(clamp(uAge, 0.0, 1.0), 0.44));
+  float f2 = mix(0.06, 0.64, pow(clamp((uAge - 0.14) / 0.86, 0.0, 1.0), 0.50));
+  float mom = clamp(pow(max(0.04, 1.0 - uAge), 0.65), 0.12, 1.0);
+
+  float h = 0.0;
+  float dhdr = 0.0;
+  float cNorm = 0.0;
+
+  if (uMode >= 0.5) {
+    // Asymmetric 3D curved wave crest: steep compressed leading lip + thick rounded peak + soft sloping mist tail!
+    float d1 = r - f1;
+    float wLead1 = 0.055 + 0.048 * uAge;
+    float wTail1 = 0.21 + 0.11 * uAge;
+    float s1 = d1 >= 0.0 ? d1 / wLead1 : d1 / wTail1;
+    float crest1 = exp(-s1 * s1);
+    float dc1 = crest1 * (-2.0 * s1 / (d1 >= 0.0 ? wLead1 : wTail1));
+
+    float d2 = r - f2;
+    float wLead2 = 0.055 + 0.042 * uAge;
+    float wTail2 = 0.16 + 0.08 * uAge;
+    float s2 = d2 >= 0.0 ? d2 / wLead2 : d2 / wTail2;
+    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * (uMode < 1.5 ? 0.52 : 0.34);
+    float dc2 = crest2 * (-2.0 * s2 / (d2 >= 0.0 ? wLead2 : wTail2));
+
+    float outerDamp = 1.0 - smoothstep(0.84, 1.0, r);
+    float peakH = uCrestH * (0.62 + 0.38 * mom) * outerDamp;
+    h = (crest1 + crest2) * peakH;
+    // Scale derivative by world radius so 3D normal curvature matches world meters!
+    dhdr = (dc1 + dc2) * (peakH / max(1.0, uRadius));
+    cNorm = clamp(crest1 + crest2 * 0.72, 0.0, 1.0);
+  }
+
+  vec3 wp = position + vec3(0.0, h, 0.0);
+  // Analytic 3D surface normal of the curved shockwave lip!
+  vec3 wn = normalize(vec3(-radDir.x * dhdr * 2.2, 1.0, -radDir.y * dhdr * 2.2));
+
+  vNormal = wn;
+  vViewDir = normalize(cameraPosition - wp);
+  vCrest = cNorm;
+  vFront1 = f1;
+  vFront2 = f2;
+  vMom = mom;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
 }`;
 
 const GROUND_WAVE_FS = /* glsl */`
-uniform vec3 uCore, uCyan, uMagenta, uDeep;
+uniform vec3 uCore, uCyan, uMagenta, uDeep, uFog;
 uniform float uT, uAge, uAlpha, uMode, uChroma, uSeed, uFogD;
 varying vec2 vLocal;
-varying float vDist;
+varying vec3 vNormal, vViewDir;
+varying float vCrest, vDist, vFront1, vFront2, vMom;
 ${NOISE_GLSL}
 
 void main() {
   float r = length(vLocal);
-  if (r >= 1.0 || uAlpha <= 0.004) discard;
+  if (r >= 0.99 || uAlpha <= 0.004) discard;
   float ang = atan(vLocal.y, vLocal.x);
-  vec2 circ = vec2(cos(ang + uT * 0.6), sin(ang + uT * 0.6));
+  vec2 circ = vec2(cos(ang + uT * 0.42), sin(ang + uT * 0.42));
+  vec2 circSlow = vec2(cos(ang - uT * 0.25), sin(ang - uT * 0.25));
 
-  vec2 fUv = circ * 2.8 + vec2(r * 4.0 - uAge * 2.8, uSeed * 17.0);
+  // 2-Stage Domain-Warped Curl-Mist Texture (soft wispy vapor/smoke rolling along the curved crest!)
+  vec2 fUv = circ * 2.6 + vec2(r * 4.4 - uAge * 3.4, uSeed * 17.0);
   vec2 warp = vec2(fbm3(fUv) - 0.5, fbm3(fUv + vec2(3.5, -2.1)) - 0.5);
-  float fluid = fbm4(fUv * 1.4 + warp * 1.5);
-  float atten = exp(-vDist * uFogD * 0.35);
-
-  float energy = 0.0;
-  float core = 0.0;
-  float magMix = 0.0;
+  float mistA = fbm4(fUv * 1.45 + warp * 1.75);
+  float mistB = fbm3(circSlow * 4.8 + warp * 1.3 + vec2(r * 5.2 - uAge * 4.2, uSeed * 9.3));
+  float edgeFade = 1.0 - smoothstep(0.82, 0.99, r);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
 
   if (uMode < 0.5) {
-    // Mode 0: Panel 1 Silky Glowing Arcane Charge/Recoil Floor Ring under Caster!
+    // Mode 0: Panel 1 Sleek Glowing Arcane Floor Circle under Caster (clean & restrained, zero white blowout!)
     float front = mix(0.24, 0.90, pow(uAge, 0.42));
-    float crispRing = exp(-pow((r - front) * 26.0, 2.0));
-    float softAura  = exp(-pow((r - front * 0.94) * 7.5, 2.0)) * (0.42 + 0.58 * fluid);
-    float innerRing = exp(-pow((r - front * 0.68) * 24.0, 2.0)) * 0.48;
-    float footSpot  = exp(-r * r * 14.0) * (1.0 - uAge * 0.45) * 0.65;
-    energy = crispRing * 1.25 + softAura * 0.72 + innerRing + footSpot;
-    core = crispRing * 1.15 + footSpot * 0.75;
-    magMix = smoothstep(front - 0.14, front + 0.08, r) * 0.75;
-  } else if (uMode < 1.5) {
-    // Mode 1: Smooth Multi-Ring Fluid Ground Press conforming to Hill Village Slope!
-    float f1 = mix(0.10, 0.94, pow(clamp(uAge * 1.15, 0.0, 1.0), 0.48));
-    float f2 = mix(0.06, 0.76, pow(clamp((uAge - 0.08) * 1.22, 0.0, 1.0), 0.52));
-    float f3 = mix(0.04, 0.54, pow(clamp((uAge - 0.16) * 1.28, 0.0, 1.0), 0.56));
-    float r1 = exp(-pow((r - f1 + (fluid - 0.5) * 0.05) * 22.0, 2.0));
-    float r2 = exp(-pow((r - f2) * 24.0, 2.0)) * 0.88;
-    float r3 = exp(-pow((r - f3) * 24.0, 2.0)) * 0.72;
-    float fluidWash = smoothstep(0.16, 0.78, fluid) * smoothstep(0.10, 0.28, r) * (1.0 - smoothstep(f1 - 0.02, f1 + 0.08, r)) * 0.52;
-    energy = r1 * 1.28 + r2 * 0.98 + r3 * 0.75 + fluidWash;
-    core = r1 * 1.0 + r2 * 0.75;
-    magMix = clamp(smoothstep(f2, f1 + 0.05, r) * 0.85 + fluid * 0.35, 0.0, 1.0);
-  } else {
-    // Mode 2: Smooth Fluid Blast Ground Wave!
-    float f1 = mix(0.12, 0.95, pow(uAge, 0.46));
-    float r1 = exp(-pow((r - (f1 + (fluid - 0.5) * 0.08)) * 18.0, 2.0));
-    float echo = exp(-pow((r - f1 * 0.62) * 18.0, 2.0)) * 0.72;
-    float wash = smoothstep(0.28, 0.82, fluid) * (1.0 - smoothstep(f1, f1 + 0.10, r)) * 0.48;
-    energy = r1 * 1.32 + echo + wash;
-    core = r1 * 1.08;
-    magMix = clamp(smoothstep(f1 * 0.50, f1 + 0.06, r) * 0.90, 0.0, 1.0);
+    float crispRing = exp(-pow((r - front) * 24.0, 2.0));
+    float softAura  = exp(-pow((r - front * 0.94) * 7.2, 2.0)) * (0.36 + 0.52 * mistA);
+    float innerRing = exp(-pow((r - front * 0.68) * 22.0, 2.0)) * 0.42;
+    float footSpot  = exp(-r * r * 14.0) * (1.0 - uAge * 0.45) * 0.36;
+    float alpha = clamp((crispRing * 0.86 + softAura * 0.46 + innerRing * 0.48 + footSpot * 0.42) * edgeFade * uAlpha, 0.0, 0.90);
+    if (alpha <= 0.008) discard;
+    float magMix = smoothstep(front - 0.14, front + 0.08, r) * 0.72 * uChroma;
+    vec3 col = mix(uCyan * 0.88, uMagenta * 0.88, magMix);
+    col = mix(col, uCore * 0.96, clamp(crispRing * 0.78 + footSpot * 0.42, 0.0, 1.0));
+    gl_FragColor = vec4(mix(min(col, vec3(1.18)), uFog, fg * 0.5), alpha);
+    return;
   }
 
-  float edgeFade = 1.0 - smoothstep(0.84, 1.0, r);
-  float val = energy * edgeFade * uAlpha * atten;
-  if (val <= 0.005) discard;
-  vec3 col = mix(uCyan, uMagenta, magMix * uChroma);
-  col = mix(col, uCore, clamp(core * 0.92, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.85)), clamp(val, 0.0, 1.0));
+  // ---- Mode 1 (Ground Press) & Mode 2 (Anime Blast):
+  //      TRUE 3D CURVED THICK MISTY WAVE FRONT WITH SOFT SMOKY FADING EDGES (Zero Neon Pancake Rings!)
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(vViewDir);
+  float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float fres = pow(1.0 - ndotv, 1.9);
+  vec3 keyDir = normalize(vec3(0.32, 0.84, 0.42));
+  float ndotl = dot(N, keyDir) * 0.5 + 0.5;
+
+  // Asymmetric curved front mask + soft smoky trailing wake (fades completely smoothly into air!)
+  float d1 = r - vFront1 + (mistA - 0.5) * (0.045 + 0.045 * uAge);
+  float leadSoft = 1.0 - smoothstep(0.015, 0.075 + 0.055 * uAge, d1);
+  float tailSoft = smoothstep(-0.32 - 0.12 * uAge, -0.02, d1);
+  float frontBand = leadSoft * tailSoft;
+
+  // Secondary softer curved mist echo following behind the primary wave
+  float d2 = r - vFront2 + (mistB - 0.5) * 0.05;
+  float echoBand = (1.0 - smoothstep(0.015, 0.07 + 0.04 * uAge, d2))
+                 * smoothstep(-0.22 - 0.08 * uAge, -0.01, d2)
+                 * smoothstep(0.10, 0.28, uAge)
+                 * (uMode < 1.5 ? 0.58 : 0.36);
+
+  // Smoky billow modulation so edges feather like soft wispy condensation smoke (NOT crisp geometric rings!)
+  float smokeDensity = smoothstep(0.16 + uAge * 0.30, 0.78 + uAge * 0.14, mistA * 0.66 + mistB * 0.34 + vCrest * 0.30);
+  float totalMask = clamp(frontBand + echoBand, 0.0, 1.0) * smokeDensity;
+
+  // Keep inner center around Vivi crystal clear so her silhouette is NEVER washed out!
+  float centerClear = smoothstep(0.06, 0.24, r);
+  // Subtle grazing condensation lip right along the curved top ridge (restrained, NO bloom blowout!)
+  float crestRidge = exp(-pow(d1 / (0.038 + 0.028 * uAge), 2.0)) * (0.45 + 0.55 * mistB) * vMom;
+
+  float alpha = clamp((totalMask * (0.50 + 0.24 * vCrest + 0.18 * fres) + crestRidge * 0.28) * centerClear * edgeFade * uAlpha, 0.0, 0.78);
+  if (alpha <= 0.008) discard;
+
+  // 3D Curved Volume Shading: cool silver-cyan lit upper crest -> soft sapphire/slate mist underside -> subtle violet outer rim
+  vec3 mistShadow = mix(uDeep * 0.92, vec3(0.14, 0.22, 0.42), 0.45);
+  vec3 mistBody   = mix(vec3(0.46, 0.72, 0.92), uCyan * 0.72, 0.42);
+  vec3 mistRim    = mix(mistBody, uMagenta * 0.72, clamp(smoothstep(-0.08, 0.05, d1) * 0.72 + (mistB - 0.35) * 0.45, 0.0, 1.0) * uChroma);
+
+  vec3 col = mix(mistShadow, mistRim, clamp(0.28 + 0.68 * ndotl + 0.22 * vCrest, 0.0, 1.0));
+  // Soft cool-white condensation highlight ONLY along the curved grazing lip (never blinding!)
+  col = mix(col, vec3(0.92, 0.98, 1.06), clamp(crestRidge * 0.62 + fres * vCrest * 0.38, 0.0, 0.78));
+  gl_FragColor = vec4(mix(min(col, vec3(1.12)), uFog, fg * 0.65), alpha);
+}`;
+
+// ---- 2D-DISTORT. Physics-Driven Air-Density Distortion Pass (Schlieren Leading Step + Turbulent Trailing Wake!)
+const GROUND_DISTORT_VS = /* glsl */`
+uniform float uAge, uMode, uCrestH, uRadius;
+varying vec2 vLocal, vScreenRad, vScreenTan;
+varying float vFront1, vFront2, vMom, vCrest, vDist;
+
+void main() {
+  vLocal = uv * 2.0 - 1.0;
+  float r = length(vLocal);
+  vec2 radDir = r > 1e-4 ? (vLocal / r) : vec2(1.0, 0.0);
+
+  float f1 = mix(0.14, 0.90, pow(clamp(uAge, 0.0, 1.0), 0.44));
+  float f2 = mix(0.06, 0.64, pow(clamp((uAge - 0.14) / 0.86, 0.0, 1.0), 0.50));
+  float mom = clamp(pow(max(0.04, 1.0 - uAge), 0.65), 0.14, 1.0);
+
+  float h = 0.0;
+  float cNorm = 0.0;
+  if (uMode >= 0.5) {
+    float d1 = r - f1;
+    float s1 = d1 >= 0.0 ? d1 / (0.065 + 0.050 * uAge) : d1 / (0.30 + 0.14 * uAge);
+    float crest1 = exp(-s1 * s1);
+    float d2 = r - f2;
+    float s2 = d2 >= 0.0 ? d2 / (0.060 + 0.045 * uAge) : d2 / (0.22 + 0.10 * uAge);
+    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.58;
+    // Compressed transparent air-density column rises ~2.2x higher than the visible mist crest
+    // so cliffs, trees & horizon directly behind the passing shockwave visibly warp and shimmer!
+    h = (crest1 + crest2) * (uCrestH * 2.25) * (0.68 + 0.32 * mom) * (1.0 - smoothstep(0.84, 1.0, r));
+    cNorm = clamp(crest1 + crest2 * 0.72, 0.0, 1.0);
+  }
+
+  vec3 wp = position + vec3(0.0, h, 0.0);
+  vec3 worldRad = vec3(radDir.x, 0.24, radDir.y);
+  vec3 worldTan = vec3(-radDir.y, 0.0, radDir.x);
+
+  // Project outward shock propagation direction into screen UV space!
+  vec4 c0 = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+  vec4 cR = projectionMatrix * viewMatrix * vec4(wp + worldRad * 0.6, 1.0);
+  vec4 cT = projectionMatrix * viewMatrix * vec4(wp + worldTan * 0.6, 1.0);
+  vec2 ndc0 = c0.xy / max(0.001, abs(c0.w));
+  vec2 sR = (cR.xy / max(0.001, abs(cR.w))) - ndc0;
+  vec2 sT = (cT.xy / max(0.001, abs(cT.w))) - ndc0;
+  vScreenRad = length(sR) > 1e-4 ? normalize(sR) : vec2(0.0, 1.0);
+  vScreenTan = length(sT) > 1e-4 ? normalize(sT) : vec2(1.0, 0.0);
+
+  vFront1 = f1;
+  vFront2 = f2;
+  vMom = mom;
+  vCrest = cNorm;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = c0;
+}`;
+
+const GROUND_DISTORT_FS = /* glsl */`
+uniform float uT, uAge, uAlpha, uMode, uSeed, uDistortGain;
+varying vec2 vLocal, vScreenRad, vScreenTan;
+varying float vFront1, vFront2, vMom, vCrest, vDist;
+${NOISE_GLSL}
+
+void main() {
+  float r = length(vLocal);
+  if (r >= 0.99 || uAlpha <= 0.004 || uDistortGain <= 0.001) discard;
+  float ang = atan(vLocal.y, vLocal.x);
+  vec2 circ = vec2(cos(ang + uT * 0.35), sin(ang + uT * 0.35));
+
+  float d1 = r - vFront1;
+  float wStep = 0.075 + 0.045 * uAge;
+  // 1) Schlieren S-wave density-compression lensing right across the leading curved front!
+  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.25), 2.0));
+
+  // 2) Trailing turbulent rarefaction & momentum wake BEHIND the passing shockwave (r < vFront1)!
+  float behindFront = (1.0 - smoothstep(-0.02, 0.05, d1)) * smoothstep(0.06, 0.20, r);
+  float wakeEnv = behindFront * smoothstep(max(0.04, vFront1 - 0.62), vFront1 - 0.04, r);
+  vec2 wUv = circ * 3.8 + vec2(r * 8.5 - uAge * 6.5 - uT * 1.4, uSeed * 23.0);
+  float nx = fbm3(wUv) - 0.5;
+  float ny = fbm3(wUv + vec2(5.2, -3.7)) - 0.5;
+  // Secondary echo pressure ripple behind the primary front!
+  float d2 = r - vFront2;
+  float echoWave = sin(clamp(d2 / 0.065, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.080, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.62;
+
+  float edgeFade = 1.0 - smoothstep(0.84, 0.99, r);
+  float modeScale = uMode < 0.5 ? 0.55 : 1.0;
+  float amp = uDistortGain * modeScale * vMom * edgeFade * clamp(uAlpha, 0.0, 1.15);
+
+  vec2 radialDeflect = vScreenRad * ((sWave * 0.038 + echoWave * 0.024) * amp);
+  vec2 wakeDeflect   = (vScreenRad * (nx * 0.036) + vScreenTan * (ny * 0.032)) * (wakeEnv * amp);
+  vec2 totalOff = radialDeflect + wakeDeflect;
+
+  float disp = clamp((abs(sWave) * 0.68 + wakeEnv * 0.38) * amp, 0.0, 0.90);
+  float caustic = clamp(exp(-pow(d1 / (wStep * 0.65), 2.0)) * 0.60 * amp, 0.0, 0.72);
+  gl_FragColor = vec4(totalOff, disp, caustic);
+}`;
+
+const RING_DISTORT_VS = /* glsl */`
+attribute vec4 iPos;
+attribute vec4 iAxis;
+attribute vec4 iState;
+attribute vec4 iStyle;
+
+uniform float uT;
+varying vec2 vUv, vScreenRad, vScreenFwd;
+varying float vAlpha, vAge, vMode, vSeed, vSwirl;
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.01 || (iState.w > 0.5 && iState.w < 1.5)) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upRef, fwd));
+  vec3 up = cross(fwd, right);
+
+  float cs = cos(iState.z), sn = sin(iState.z);
+  vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+  float ang = uv.x * 6.2831853;
+  float wobble = 1.0 + 0.065 * sin(ang * 3.0 + iStyle.z * 19.0 + uT * 2.4) * uv.y;
+  float zOff = position.z * iAxis.w;
+  vec3 wp = iPos.xyz + (right * rp.x + up * rp.y) * (iPos.w * wobble) + fwd * zOff;
+
+  vec3 worldRad = normalize(right * rp.x + up * rp.y + vec3(1e-4));
+  vec4 c0 = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+  vec4 cR = projectionMatrix * viewMatrix * vec4(wp + worldRad * 0.55, 1.0);
+  vec4 cF = projectionMatrix * viewMatrix * vec4(wp + fwd * 0.55, 1.0);
+  vec2 ndc0 = c0.xy / max(0.001, abs(c0.w));
+  vec2 sR = (cR.xy / max(0.001, abs(cR.w))) - ndc0;
+  vec2 sF = (cF.xy / max(0.001, abs(cF.w))) - ndc0;
+  vScreenRad = length(sR) > 1e-4 ? normalize(sR) : vec2(1.0, 0.0);
+  vScreenFwd = length(sF) > 1e-4 ? normalize(sF) : vec2(0.0, 1.0);
+
+  vUv = uv;
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vMode = iState.w;
+  vSeed = iStyle.z;
+  vSwirl = iStyle.y;
+  gl_Position = c0;
+}`;
+
+const RING_DISTORT_FS = /* glsl */`
+uniform float uT, uDistortGain;
+varying vec2 vUv, vScreenRad, vScreenFwd;
+varying float vAlpha, vAge, vMode, vSeed, vSwirl;
+${NOISE_GLSL}
+
+void main() {
+  if (uDistortGain <= 0.001 || vAlpha <= 0.004) discard;
+  float ang = vUv.x * 6.2831853;
+  float v = vUv.y; // 0 = leading curved lip, 1 = trailing wake behind the shock ring!
+  float rotA = ang + uT * vSwirl * 0.65;
+  vec2 circ = vec2(cos(rotA), sin(rotA));
+
+  // Leading compression S-wave lens across the curved lip (v ~ 0.16..0.44)
+  float dLip = v - 0.26;
+  float lipWave = sin(clamp(dLip / 0.16, -1.0, 1.0) * 3.14159265) * exp(-pow(dLip / 0.18, 2.0));
+
+  // Trailing turbulent air-density wake behind the ring (v ~ 0.25..0.96)
+  float wakeZone = smoothstep(0.18, 0.36, v) * (1.0 - smoothstep(0.68, 1.0, v));
+  vec2 wUv = circ * 3.2 + vec2(v * 5.4 - uT * 1.6, vSeed * 19.0);
+  float nx = fbm3(wUv) - 0.5;
+  float ny = fbm3(wUv + vec2(4.1, -2.9)) - 0.5;
+
+  float mom = pow(max(0.05, 1.0 - vAge), 0.60);
+  float amp = uDistortGain * vAlpha * mom;
+  vec2 off = vScreenRad * (lipWave * 0.024 * amp)
+           + (vScreenRad * (nx * 0.022) + vScreenFwd * (ny * 0.020)) * (wakeZone * amp);
+  float disp = clamp((abs(lipWave) * 0.55 + wakeZone * 0.30) * amp, 0.0, 0.80);
+  float caustic = clamp(exp(-pow(dLip / 0.09, 2.0)) * 0.42 * amp, 0.0, 0.60);
+  gl_FragColor = vec4(off, disp, caustic);
+}`;
+
+const DOME_DISTORT_VS = /* glsl */`
+attribute vec4 iPos;
+attribute vec4 iAxis;
+attribute vec4 iState;
+varying vec2 vUv, vScreenN;
+varying float vNdotV, vAlpha, vAge, vMode;
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.02) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upRef, fwd));
+  vec3 up = cross(fwd, right);
+
+  vec3 lp = vec3(position.x, position.y, position.z * iAxis.w);
+  vec3 wp = iPos.xyz + (right * lp.x + up * lp.y + fwd * lp.z) * iPos.w;
+  vec3 wn = normalize(right * normal.x + up * normal.y + fwd * (normal.z / max(0.35, iAxis.w)));
+  vec3 V = normalize(cameraPosition - wp);
+
+  vec4 c0 = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+  vec4 cN = projectionMatrix * viewMatrix * vec4(wp + wn * 0.6, 1.0);
+  vec2 ndc0 = c0.xy / max(0.001, abs(c0.w));
+  vec2 sN = (cN.xy / max(0.001, abs(cN.w))) - ndc0;
+  vScreenN = length(sN) > 1e-4 ? normalize(sN) : vec2(0.0, 1.0);
+
+  vUv = uv;
+  vNdotV = abs(dot(wn, V));
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vMode = iState.z;
+  gl_Position = c0;
+}`;
+
+const DOME_DISTORT_FS = /* glsl */`
+uniform float uT, uDistortGain;
+varying vec2 vUv, vScreenN;
+varying float vNdotV, vAlpha, vAge, vMode;
+${NOISE_GLSL}
+
+void main() {
+  if (uDistortGain <= 0.001 || vAlpha <= 0.004) discard;
+  float fres = pow(max(0.0, 1.0 - vNdotV), 1.6);
+  float rimFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
+  // Crisp spherical compression shell at grazing rim + turbulent rarefied air pocket inside the dome!
+  vec2 nUv = vUv * vec2(8.0, 6.0) - vec2(uT * 0.8, uT * 1.4);
+  float turb = fbm3(nUv) - 0.5;
+  float turb2 = fbm3(nUv + vec2(3.7, -2.4)) - 0.5;
+  float mom = pow(max(0.06, 1.0 - vAge), 0.55);
+  float amp = uDistortGain * vAlpha * rimFade * mom;
+  vec2 off = vScreenN * ((fres * 0.030 + turb * 0.016) * amp)
+           + vec2(-vScreenN.y, vScreenN.x) * (turb2 * 0.014 * amp);
+  float disp = clamp((fres * 0.65 + 0.25) * amp, 0.0, 0.85);
+  float caustic = clamp(pow(fres, 2.2) * 0.52 * amp, 0.0, 0.65);
+  gl_FragColor = vec4(off, disp, caustic);
 }`;
 
 // ---- 2E. Sleek Rounded-Head Crystalline Plasma Beam (Panel 2 Blazing Head + Panel 3 Chromatic Light-Lance!)
@@ -775,20 +1118,20 @@ void main() {
     float val = (core * 1.55 + cyanBand * 0.95 + magBand * 0.85) * endCap * vAlpha * flicker * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uMagenta, uCyan, smoothstep(0.18, 0.55, vNdotV));
-    col = mix(col, uCore, clamp(core * 1.45, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 1.25, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.56)), clamp(val, 0.0, 1.0));
     return;
   }
 
   // Mode 0: Panel 2 Blazing Rounded-Head Plasma Beam!
-  float headBoost = exp(-vUv.y * 9.0) * 0.55;
+  float headBoost = exp(-vUv.y * 9.0) * 0.48;
   float core = pow(clamp(vNdotV, 0.0, 1.0), 1.9);
-  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.78) * (0.75 + 0.40 * flow);
+  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.78) * (0.72 + 0.36 * flow);
   vec3 col = mix(uMagenta, uCyan, smoothstep(0.08, 0.55, vNdotV));
-  col = mix(col, uCore, clamp((core + headBoost) * 1.35, 0.0, 1.0));
-  float val = (sheath * 0.82 + core * 1.38 + headBoost * 0.65) * endCap * vAlpha * flicker * atten;
+  col = mix(col, uCore, clamp((core + headBoost) * 1.18, 0.0, 1.0));
+  float val = (sheath * 0.74 + core * 1.18 + headBoost * 0.55) * endCap * vAlpha * flicker * atten;
   if (val <= 0.005) discard;
-  gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.58)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2F. 3D Compression Shock Dome & Frieren Honeycomb Hex Deflection Barrier
@@ -859,25 +1202,26 @@ void main() {
     float polarR = vUv.y;
     float impactHot = exp(-polarR * polarR * 12.0);
     float pulseFront = fract(uT * 1.45 - polarR * 1.35);
-    float ripple = exp(-pow((pulseFront - 0.5) * 7.5, 2.0)) * 0.68;
+    float ripple = exp(-pow((pulseFront - 0.5) * 7.5, 2.0)) * 0.62;
     float outerRim = smoothstep(0.65, 0.90, polarR) * rimFade;
 
-    float cellFill = cellGlow * (impactHot * 0.85 + ripple * 0.34 + fres * 0.36);
-    float val = (edgeLine * (0.95 + impactHot * 1.25 + ripple * 0.62 + outerRim * 0.75) + cellFill + impactHot * 0.62) * rimFade * vAlpha * atten;
+    float cellFill = cellGlow * (impactHot * 0.68 + ripple * 0.28 + fres * 0.30);
+    float val = (edgeLine * (0.82 + impactHot * 1.02 + ripple * 0.52 + outerRim * 0.62) + cellFill + impactHot * 0.48) * rimFade * vAlpha * atten;
     if (val <= 0.006) discard;
 
     vec3 col = mix(uCyan, uMagenta, clamp(outerRim * 0.88 + ripple * 0.45, 0.0, 1.0) * vChroma);
-    col = mix(col, uCore, clamp(impactHot * 1.1 + edgeLine * (0.45 + 0.55 * impactHot), 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
+    col = mix(col, uCore, clamp(impactHot * 0.95 + edgeLine * (0.40 + 0.50 * impactHot), 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.32)), clamp(val, 0.0, 1.0));
     return;
   }
 
-  float band = fres * 1.10 + exp(-pow((vUv.y - 0.74) * 9.0, 2.0)) * 0.42;
+  // Sheer air-compression shell (whisper-thin grazing rim — lets Air Distortion carry the shock punch!)
+  float band = fres * 0.68 + exp(-pow((vUv.y - 0.74) * 9.0, 2.0)) * 0.24;
   float val = band * rimFade * vAlpha * atten;
   if (val <= 0.005) discard;
   vec3 col = mix(uCyan, uMagenta, clamp(fres * 0.78, 0.0, 1.0) * vChroma);
-  col = mix(col, uCore, clamp(pow(fres, 2.2) * 1.05, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.75)), clamp(val, 0.0, 1.0));
+  col = mix(col, uCore, clamp(pow(fres, 2.2) * 0.85, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.08)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2G. Anamorphic Lens Flares, Speed-Streaks & Stardust Glints
@@ -941,14 +1285,14 @@ void main() {
   vec2 p = vUv;
 
   if (vMode < 0.5) {
-    float horizBar = exp(-abs(p.y) * 32.0) * (1.0 - smoothstep(0.05, 1.0, abs(p.x)));
-    float vertRay  = exp(-abs(p.x) * 24.0) * (1.0 - smoothstep(0.04, 0.85, abs(p.y))) * 0.52;
+    float horizBar = exp(-abs(p.y) * 34.0) * (1.0 - smoothstep(0.05, 1.0, abs(p.x)));
+    float vertRay  = exp(-abs(p.x) * 26.0) * (1.0 - smoothstep(0.04, 0.85, abs(p.y))) * 0.45;
     float core = exp(-dot(vec2(p.x * 3.2, p.y * 1.8), vec2(p.x * 3.2, p.y * 1.8)) * 16.0);
-    float val = (core * 1.45 + horizBar * 1.25 + vertRay) * vAlpha * atten;
+    float val = (core * 1.25 + horizBar * 1.05 + vertRay) * vAlpha * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp(abs(p.x) * 0.82 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 1.25 + horizBar * 0.85, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 1.15 + horizBar * 0.78, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.52)), clamp(val, 0.0, 1.0));
     return;
   }
 
@@ -957,11 +1301,11 @@ void main() {
     if (xW >= 1.0 || abs(p.y) >= 1.0) discard;
     float head = exp(-((p.y - 0.35) * (p.y - 0.35) * 4.5 + xW * xW * 9.0));
     float body = (1.0 - smoothstep(0.10, 1.0, xW)) * smoothstep(-1.0, 0.42, p.y);
-    float val = (head * 1.50 + body * 0.85) * vAlpha * atten;
+    float val = (head * 1.28 + body * 0.72) * vAlpha * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp((0.45 - p.y * 0.5) * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(head * 1.25, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
+    col = mix(col, uCore, clamp(head * 1.12, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.42)), clamp(val, 0.0, 1.0));
     return;
   }
 
@@ -972,7 +1316,7 @@ void main() {
   if (val <= 0.006) discard;
   vec3 col = mix(uCyan, uMagenta, 0.48 * vChroma);
   col = mix(col, uCore, clamp(shape, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.85)), clamp(val, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.38)), clamp(val, 0.0, 1.0));
 }`;
 
 // ============================================================================
@@ -999,6 +1343,18 @@ export function createVfxAnimeWaves({
   const object = new THREE.Group();
   object.name = 'vfx-anime-waves';
 
+  // Offscreen Half-Float Air-Density Distortion scene & render target (0 draws when idle!)
+  const distortScene = new THREE.Scene();
+  distortScene.name = 'vfx-anime-waves-distort';
+  const distortRT = new THREE.WebGLRenderTarget(512, 512, {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: false,
+    stencilBuffer: false,
+  });
+  let distortionEnabled = true;
+
   let sampleHeight = heightAt;
   const fogCol = new THREE.Color(fog?.colour ?? 0x09132c);
 
@@ -1009,12 +1365,14 @@ export function createVfxAnimeWaves({
   const uCyan = { value: new THREE.Vector3(...(palette.cyan || DEFAULT_PALETTE.cyan)) };
   const uMagenta = { value: new THREE.Vector3(...(palette.magenta || DEFAULT_PALETTE.magenta)) };
   const uDeep = { value: new THREE.Vector3(...(palette.deep || DEFAULT_PALETTE.deep)) };
+  const uDistortGain = { value: 1.0 };
 
-  // ---- Layer 1: Fluid-Swirling Chromatic Mach Cloud-Rings & Razor Gate Discs
+  // ---- Layer 1: Sculpted 3D Curved Misty Mach Cloud-Rings & Razor Gate Discs
   const ringBase = buildFluidRingGeo(72);
   const rGeo = new THREE.InstancedBufferGeometry();
   rGeo.index = ringBase.index;
   rGeo.setAttribute('position', ringBase.attributes.position);
+  rGeo.setAttribute('normal', ringBase.attributes.normal);
   rGeo.setAttribute('uv', ringBase.attributes.uv);
   const rPosArr = new Float32Array(maxRings * 4);
   const rAxisArr = new Float32Array(maxRings * 4);
@@ -1057,6 +1415,20 @@ export function createVfxAnimeWaves({
   ringGlowMesh.frustumCulled = false;
   ringGlowMesh.renderOrder = 6;
   ringGlowMesh.visible = false;
+
+  const ringDistortMesh = new THREE.Mesh(
+    rGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uT, uDistortGain },
+      vertexShader: RING_DISTORT_VS,
+      fragmentShader: RING_DISTORT_FS,
+      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  ringDistortMesh.frustumCulled = false;
+  ringDistortMesh.visible = false;
+  distortScene.add(ringDistortMesh);
 
   // ---- Layer 2: Wide Silky Volumetric Fluid Plasma-Wind Curtains (NO SPAGHETTI!)
   const curBase = buildCurtainGeo(48, 14);
@@ -1126,32 +1498,48 @@ export function createVfxAnimeWaves({
   arcMesh.renderOrder = 7;
   arcMesh.visible = false;
 
-  // ---- Layer 4: Terrain-Conforming 3D Ground Shockwave Pool
-  const GW_SEG = 36;
+  // ---- Layer 4: Sculpted 3D Curved Terrain-Conforming Ground Shockwave Pool + Air Distortion Wake!
+  const GW_SEG = 48;
   const groundSlots = [];
   for (let s = 0; s < maxGroundWaves; s++) {
     const geo = new THREE.PlaneGeometry(2, 2, GW_SEG, GW_SEG);
     geo.rotateX(-Math.PI * 0.5);
+    const uAge = { value: 0 };
+    const uAlpha = { value: 0 };
+    const uMode = { value: 0 };
+    const uChroma = { value: 0.7 };
+    const uSeed = { value: 0 };
+    const uCrestH = { value: 0.85 };
+    const uRadius = { value: 5.5 };
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        uCore, uCyan, uMagenta, uDeep, uFogD, uT,
-        uAge: { value: 0 },
-        uAlpha: { value: 0 },
-        uMode: { value: 0 },
-        uChroma: { value: 0.7 },
-        uSeed: { value: 0 },
+        uCore, uCyan, uMagenta, uDeep, uFog, uFogD, uT,
+        uAge, uAlpha, uMode, uChroma, uSeed, uCrestH, uRadius,
       },
       vertexShader: GROUND_WAVE_VS,
       fragmentShader: GROUND_WAVE_FS,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 4;
     mesh.visible = false;
     object.add(mesh);
-    groundSlots.push({ mesh, geo, mat, active: null });
+
+    const distortMat = new THREE.ShaderMaterial({
+      uniforms: { uT, uAge, uAlpha, uMode, uSeed, uCrestH, uRadius, uDistortGain },
+      vertexShader: GROUND_DISTORT_VS,
+      fragmentShader: GROUND_DISTORT_FS,
+      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    const distortMesh = new THREE.Mesh(geo, distortMat);
+    distortMesh.frustumCulled = false;
+    distortMesh.visible = false;
+    distortScene.add(distortMesh);
+
+    groundSlots.push({ mesh, distortMesh, geo, mat, distortMat, active: null });
   }
 
   // ---- Layer 5: Sleek Rounded-Head Crystalline Plasma Beam
@@ -1217,6 +1605,20 @@ export function createVfxAnimeWaves({
   domeMesh.frustumCulled = false;
   domeMesh.renderOrder = 5;
   domeMesh.visible = false;
+
+  const domeDistortMesh = new THREE.Mesh(
+    dmGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uT, uDistortGain },
+      vertexShader: DOME_DISTORT_VS,
+      fragmentShader: DOME_DISTORT_FS,
+      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  domeDistortMesh.frustumCulled = false;
+  domeDistortMesh.visible = false;
+  distortScene.add(domeDistortMesh);
 
   // ---- Layer 7: Anamorphic Lens Flares, Speed-Streaks & Stardust Glints
   const stQuad = new THREE.PlaneGeometry(1, 1);
@@ -1367,10 +1769,11 @@ export function createVfxAnimeWaves({
     });
   }
 
-  /** Terrain-conforming 3D ground shockwave sheet sampling real heightAt(x, z). */
+  /** Sculpted 3D curved terrain-conforming ground shockwave crest + trailing air-distortion wake. */
   function groundRing(pos, opts = {}) {
     const [cx, , cz] = toVec3(pos);
     const radius = opts.radius ?? 5.5;
+    const mode = opts.mode ?? 1;
     let slot = groundSlots.find((s) => !s.active);
     if (!slot) {
       slot = groundSlots.reduce((best, cur) => ((cur.active.t / cur.active.life) > (best.active.t / best.active.life) ? cur : best), groundSlots[0]);
@@ -1385,13 +1788,15 @@ export function createVfxAnimeWaves({
       posAttr.setXYZ(i, wx, sampleHeight(wx, wz) + 0.065, wz);
     }
     posAttr.needsUpdate = true;
-    slot.mat.uniforms.uMode.value = opts.mode ?? 1;
+    slot.mat.uniforms.uMode.value = mode;
     slot.mat.uniforms.uChroma.value = opts.chroma ?? 0.85;
     slot.mat.uniforms.uSeed.value = rng();
+    slot.mat.uniforms.uCrestH.value = opts.crestH ?? (mode >= 0.5 ? 0.92 : 0.0);
+    slot.mat.uniforms.uRadius.value = radius;
     slot.active = {
       delay: opts.delay ?? 0,
       life: opts.life ?? 1.45,
-      alpha: opts.alpha ?? 1.15,
+      alpha: opts.alpha ?? 1.10,
       t: 0,
     };
   }
@@ -1686,44 +2091,44 @@ export function createVfxAnimeWaves({
     const [bx, , bz] = toVec3(pos);
     const by = sampleHeight(bx, bz) + 0.15;
 
-    // 1) Crisp anamorphic flash + smooth 3D compression dome
+    // 1) Crisp anamorphic flash + sheer air-compression dome
     flare([bx, by + 1.1 * sc, bz], {
-      size0: 0.85 * sc, size1: 3.1 * sc, stretch: 4.6, chroma: 0.86, alpha: 1.45, delay: 0.0, life: 0.95,
+      size0: 0.75 * sc, size1: 2.6 * sc, stretch: 4.5, chroma: 0.86, alpha: 1.08, delay: 0.0, life: 0.65,
     });
     dome([bx, by + 0.05, bz], [0, 1, 0], {
-      r0: 0.55 * sc, r1: 5.2 * sc, squash: 0.82, mode: 0, chroma: 0.88, alpha: 1.05, delay: 0.04, life: 1.35,
+      r0: 0.55 * sc, r1: 5.2 * sc, squash: 0.82, mode: 0, chroma: 0.88, alpha: 0.88, delay: 0.04, life: 1.35,
     });
 
-    // 2) Fluid-swirling chromatic shockwave rings (tilted 3D planes + ascending sky ring!)
+    // 2) Sculpted 3D curved misty chromatic shockwave rings (tilted 3D planes + ascending sky ring!)
     ring([bx, by + 0.70 * sc, bz], [0, 1, 0], {
       r0: 0.45 * sc, r1: 5.4 * sc, depth0: 0.35 * sc, depth1: 1.55 * sc,
-      mode: 0, chroma: 0.96, swirlSpeed: 1.2, intensity: 1.28, delay: 0.02, life: 1.75,
+      mode: 0, chroma: 0.96, swirlSpeed: 1.2, intensity: 1.05, delay: 0.02, life: 1.75,
     });
     ring([bx, by + 1.25 * sc, bz], [0.28, 0.90, -0.32], {
       r0: 0.42 * sc, r1: 4.7 * sc, depth0: 0.32 * sc, depth1: 1.35 * sc,
-      mode: 0, chroma: 1.0, swirlSpeed: -1.35, intensity: 1.18, delay: 0.09, life: 1.80,
+      mode: 0, chroma: 1.0, swirlSpeed: -1.35, intensity: 0.98, delay: 0.09, life: 1.80,
     });
     ring([bx, by + 1.45 * sc, bz], [0, 1, 0], {
       r0: 0.55 * sc, r1: 3.5 * sc, depth0: 0.40 * sc, depth1: 1.50 * sc, slide: 2.5 * sc,
-      mode: 0, chroma: 0.88, swirlSpeed: 1.5, intensity: 1.12, delay: 0.14, life: 1.75,
+      mode: 0, chroma: 0.88, swirlSpeed: 1.5, intensity: 0.96, delay: 0.14, life: 1.75,
     });
-    // Feathered plasma burst halo at ground level
+    // Feathered curved misty burst halo at ground level
     ring([bx, by + 0.45 * sc, bz], [0, 1, 0], {
       r0: 0.40 * sc, r1: 5.6 * sc, depth0: 0.25 * sc, depth1: 0.95 * sc,
-      mode: 2, chroma: 0.92, intensity: 1.18, delay: 0.0, life: 1.25,
+      mode: 2, chroma: 0.92, intensity: 0.96, delay: 0.0, life: 1.25,
     });
 
     // 3) Wide silky rising volumetric plasma-wind curtains (replaces spaghetti!)
     curtain([bx, by + 0.05, bz], [0, 1, 0], {
       len0: 0.8 * sc, len1: 4.8 * sc, rad0: 0.65 * sc, rad1: 3.2 * sc,
-      twist: 1.6, flowSpeed: 7.5, chroma: 0.95, alpha: 0.92, delay: 0.04, life: 1.55,
+      twist: 1.6, flowSpeed: 7.5, chroma: 0.95, alpha: 0.78, delay: 0.04, life: 1.55,
     });
     curtain([bx, by + 0.12, bz], [0, 1, 0], {
       len0: 0.6 * sc, len1: 3.8 * sc, rad0: 0.85 * sc, rad1: 4.0 * sc,
-      twist: -1.4, flowSpeed: 8.5, chroma: 0.72, alpha: 0.78, delay: 0.12, life: 1.45,
+      twist: -1.4, flowSpeed: 8.5, chroma: 0.72, alpha: 0.66, delay: 0.12, life: 1.45,
     });
 
-    // 4) Organic sinuous electric plasma tendrils + terrain-conforming blast ground waves
+    // 4) Organic sinuous electric plasma tendrils + sculpted 3D curved blast ground waves + air distortion wake
     for (let i = 0; i < 6; i++) {
       arc([bx, by + 0.35 * sc, bz], [0, 1, 0], {
         len0: 0.7 * sc, len1: rand(3.0, 4.8) * sc,
@@ -1732,10 +2137,10 @@ export function createVfxAnimeWaves({
         chroma: 0.94, delay: 0.04 + i * 0.04, life: 1.15,
       });
     }
-    groundRing([bx, 0, bz], { mode: 2, radius: 6.4 * sc, chroma: 0.92, alpha: 1.28, delay: 0.0, life: 1.65 });
-    groundRing([bx, 0, bz], { mode: 2, radius: 7.4 * sc, chroma: 0.98, alpha: 0.92, delay: 0.24, life: 1.55 });
+    groundRing([bx, 0, bz], { mode: 2, radius: 6.8 * sc, crestH: 1.05 * sc, chroma: 0.92, alpha: 1.05, delay: 0.0, life: 1.85 });
+    groundRing([bx, 0, bz], { mode: 2, radius: 7.8 * sc, crestH: 0.80 * sc, chroma: 0.98, alpha: 0.82, delay: 0.28, life: 1.75 });
     sparks([bx, by + 0.85 * sc, bz], [0, 1, 0], {
-      count: 48, spread: 1.0, spdMin: 5.5, spdMax: 16.0, spawnRad: 0.65 * sc, chroma: 0.92, delay: 0.02, stagger: 0.12,
+      count: 42, spread: 1.0, spdMin: 5.5, spdMax: 16.0, spawnRad: 0.65 * sc, chroma: 0.92, delay: 0.02, stagger: 0.12,
     });
 
     if (onImpact) {
@@ -1744,56 +2149,48 @@ export function createVfxAnimeWaves({
   }
 
   /**
-   * 4) `groundPress`: Smooth Fluid Multi-Ring Ground Press on Real Hill Village Slope!
-   *    Terrain-conforming luminous multi-ring waves + razor skimming gate ring +
-   *    wide silky rising fluid wind-curtains + delicate sinuous rising plasma tendrils!
+   * 4) `groundPress`: Sculpted 3D Curved Thick Misty Ground Shockwaves + Trailing Air Distortion Wake!
+   *    Zero blinding flat neon rings — curved volumetric mist wave crests decelerating with momentum
+   *    over real Hill Village slopes, warping the grass & cliff behind the wave front, with Vivi crisp in center!
    */
   function groundPress(pos, opts = {}) {
     const sc = opts.scale ?? 1.0;
     const [gx, , gz] = toVec3(pos);
     const gy = sampleHeight(gx, gz) + 0.08;
 
-    // 3 staggered smooth terrain-conforming multi-ring shockwaves!
-    groundRing([gx, 0, gz], { mode: 1, radius: 5.8 * sc, chroma: 0.74, alpha: 1.30, delay: 0.00, life: 1.85 });
-    groundRing([gx, 0, gz], { mode: 1, radius: 7.4 * sc, chroma: 0.90, alpha: 1.08, delay: 0.20, life: 1.95 });
-    groundRing([gx, 0, gz], { mode: 0, radius: 4.4 * sc, chroma: 0.62, alpha: 1.02, delay: 0.40, life: 1.65 });
+    // 2 staggered sculpted 3D curved thick misty ground shockwaves (Sedov-Taylor momentum + trailing air distortion!)
+    groundRing([gx, 0, gz], { mode: 1, radius: 6.4 * sc, crestH: 1.05 * sc, chroma: 0.72, alpha: 1.08, delay: 0.00, life: 2.05 });
+    groundRing([gx, 0, gz], { mode: 1, radius: 7.8 * sc, crestH: 0.85 * sc, chroma: 0.88, alpha: 0.88, delay: 0.34, life: 2.05 });
 
+    // Subtle quick initial impact flash (brief so it NEVER washes out Vivi!)
     flare([gx, gy + 0.22 * sc, gz], {
-      size0: 0.55 * sc, size1: 2.3 * sc, stretch: 4.8, chroma: 0.68, alpha: 1.32, delay: 0.0, life: 0.85,
+      size0: 0.45 * sc, size1: 1.85 * sc, stretch: 4.4, chroma: 0.68, alpha: 0.92, delay: 0.0, life: 0.42,
     });
 
-    // Crisp razor holographic floor ring + fluid-swirling rising pressure ring!
-    ring([gx, gy + 0.28 * sc, gz], [0, 1, 0], {
-      r0: 0.35 * sc, r1: 5.0 * sc, depth0: 0.05, depth1: 0.08,
-      mode: 1, chroma: 0.72, intensity: 1.24, easeKind: 'expo', delay: 0.02, life: 1.55,
-    });
-    ring([gx, gy + 0.42 * sc, gz], [0, 1, 0], {
-      r0: 0.55 * sc, r1: 4.4 * sc, depth0: 0.35 * sc, depth1: 1.35 * sc, slide: 1.75 * sc,
-      mode: 0, chroma: 0.92, swirlSpeed: 1.25, intensity: 1.15, delay: 0.14, life: 1.75,
+    // Sculpted 3D curved misty aerial condensation ring lifting gracefully off the pressure front!
+    ring([gx, gy + 0.48 * sc, gz], [0, 1, 0], {
+      r0: 0.65 * sc, r1: 4.6 * sc, depth0: 0.42 * sc, depth1: 1.45 * sc, slide: 1.85 * sc,
+      mode: 0, chroma: 0.88, swirlSpeed: 1.15, intensity: 0.95, delay: 0.14, life: 1.85,
     });
 
-    // Wide silky painterly rising wind-curtains swirling gracefully up off the hillside (NO spaghetti!)
-    curtain([gx, gy + 0.05, gz], [0, 1, 0], {
-      len0: 0.7 * sc, len1: 4.2 * sc, rad0: 0.95 * sc, rad1: 3.4 * sc,
-      twist: 1.85, flowSpeed: 7.0, chroma: 0.78, alpha: 0.90, delay: 0.04, life: 1.65,
-    });
-    curtain([gx, gy + 0.08, gz], [0, 1, 0], {
-      len0: 0.6 * sc, len1: 3.2 * sc, rad0: 1.15 * sc, rad1: 4.2 * sc,
-      twist: -1.55, flowSpeed: 8.0, chroma: 0.94, alpha: 0.76, delay: 0.16, life: 1.55,
+    // Soft translucent rising wind-mist curtains swirling gracefully off the shock crest
+    curtain([gx, gy + 0.06, gz], [0, 1, 0], {
+      len0: 0.65 * sc, len1: 3.6 * sc, rad0: 1.15 * sc, rad1: 3.6 * sc,
+      twist: 1.75, flowSpeed: 6.5, chroma: 0.76, alpha: 0.64, delay: 0.06, life: 1.65,
     });
 
-    // Delicate sinuous electric plasma tendrils curling gracefully off the ground press!
-    for (let i = 0; i < 6; i++) {
-      arc([gx, gy + 0.10, gz], [0, 1, 0], {
-        len0: 0.6 * sc, len1: rand(2.6, 4.2) * sc,
-        rad0: 0.95 * sc, rad1: rand(2.4, 3.8) * sc,
-        width: rand(0.036, 0.062) * sc, curl: (i % 2 === 0 ? 1 : -1) * rand(1.2, 2.0),
-        phase: (i / 6) * TAU, chroma: 0.80, delay: 0.05 + i * 0.05, life: 1.25,
+    // Delicate sinuous electric plasma tendrils curling softly off the ground press
+    for (let i = 0; i < 5; i++) {
+      arc([gx, gy + 0.12, gz], [0, 1, 0], {
+        len0: 0.6 * sc, len1: rand(2.4, 3.8) * sc,
+        rad0: 1.15 * sc, rad1: rand(2.6, 4.0) * sc,
+        width: rand(0.036, 0.058) * sc, curl: (i % 2 === 0 ? 1 : -1) * rand(1.1, 1.8),
+        phase: (i / 5) * TAU, chroma: 0.78, alpha: 0.78, delay: 0.06 + i * 0.05, life: 1.25,
       });
     }
 
     sparks([gx, gy + 0.25 * sc, gz], [0, 1, 0], {
-      count: 42, spread: 0.95, spdMin: 4.5, spdMax: 13.5, spawnRad: 0.95 * sc, chroma: 0.78, delay: 0.04, stagger: 0.18,
+      count: 34, spread: 0.95, spdMin: 4.5, spdMax: 12.5, spawnRad: 1.05 * sc, chroma: 0.76, delay: 0.04, stagger: 0.18,
     });
 
     if (onImpact) {
@@ -1840,24 +2237,24 @@ export function createVfxAnimeWaves({
     const hit = 0.12;
     ring([tx, ty, tz], backDir, {
       r0: 0.40 * sc, r1: 4.5 * sc, depth0: 0.32 * sc, depth1: 1.25 * sc, slide: 0.40 * sc,
-      mode: 0, chroma: 0.96, swirlSpeed: 1.4, intensity: 1.28, delay: hit, life: 1.65,
+      mode: 0, chroma: 0.96, swirlSpeed: 1.4, intensity: 1.22, delay: hit, life: 1.65,
     });
     ring([tx, ty, tz], backDir, {
       r0: 0.35 * sc, r1: 5.2 * sc, depth0: 0.22 * sc, depth1: 0.85 * sc,
-      mode: 2, chroma: 0.98, intensity: 1.22, delay: hit + 0.04, life: 1.35,
+      mode: 2, chroma: 0.98, intensity: 1.15, delay: hit + 0.04, life: 1.35,
     });
     ring([tx, ty, tz], backDir, {
       r0: 0.38 * sc, r1: 4.8 * sc, depth0: 0.30 * sc, depth1: 1.15 * sc, slide: 0.35 * sc,
-      mode: 0, chroma: 0.90, swirlSpeed: -1.3, intensity: 1.12, delay: hit + 0.45, life: 1.45,
+      mode: 0, chroma: 0.90, swirlSpeed: -1.3, intensity: 1.08, delay: hit + 0.45, life: 1.45,
     });
 
     // 4) Razor anamorphic contact flash + wide silky sideways deflection plasma curtain!
     flare([tx, ty, tz], {
-      size0: 0.75 * sc, size1: 2.7 * sc, stretch: 4.5, chroma: 0.92, alpha: 1.45, delay: hit, life: 1.30,
+      size0: 0.75 * sc, size1: 2.7 * sc, stretch: 4.5, chroma: 0.92, alpha: 1.35, delay: hit, life: 1.30,
     });
     curtain([tx + backDir[0] * 0.15 * sc, ty + backDir[1] * 0.15 * sc, tz + backDir[2] * 0.15 * sc], backDir, {
       len0: 0.55 * sc, len1: 2.6 * sc, rad0: 0.65 * sc, rad1: 3.4 * sc,
-      twist: 1.5, flowSpeed: 9.5, chroma: 0.96, alpha: 0.92, delay: hit + 0.02, life: 1.55,
+      twist: 1.5, flowSpeed: 9.5, chroma: 0.96, alpha: 0.88, delay: hit + 0.02, life: 1.55,
     });
 
     // 5) Organic crackling tendrils dancing along the shield rim + deflection sparks!
@@ -1872,7 +2269,7 @@ export function createVfxAnimeWaves({
     sparks([tx, ty, tz], backDir, {
       count: 46, spread: 1.45, radialOnly: true, spdMin: 6.5, spdMax: 17.0, spawnRad: 0.35 * sc, chroma: 0.92, delay: hit + 0.02, stagger: 0.35,
     });
-    groundRing([tx, 0, tz], { mode: 0, radius: 4.6 * sc, chroma: 0.88, alpha: 1.0, delay: hit, life: 1.65 });
+    groundRing([tx, 0, tz], { mode: 1, radius: 5.0 * sc, crestH: 0.78 * sc, chroma: 0.88, alpha: 0.92, delay: hit, life: 1.65 });
 
     if (onTrigger) {
       scheduleEvent(hit, () => onTrigger([tx, ty, tz], backDir, { kind: 'impactDeflect', scale: sc }));
@@ -1880,7 +2277,7 @@ export function createVfxAnimeWaves({
   }
 
   // ==========================================================================
-  // 6. Runtime Controls, Smooth Update Loop & Warm-up
+  // 6. Runtime Controls, Smooth Update Loop, Air-Distortion Pass & Warm-up
   // ==========================================================================
 
   function setHeightAt(fn) {
@@ -1902,6 +2299,19 @@ export function createVfxAnimeWaves({
     if (p.deep) uDeep.value.set(...p.deep);
   }
 
+  function setDistortionEnabled(on) {
+    distortionEnabled = !!on;
+    uDistortGain.value = distortionEnabled ? 1.0 : 0.0;
+  }
+
+  function setDistortionSize(width, height, dpr = 1) {
+    const w = Math.max(2, Math.floor(width * dpr * 0.75));
+    const h = Math.max(2, Math.floor(height * dpr * 0.75));
+    if (distortRT.width !== w || distortRT.height !== h) {
+      distortRT.setSize(w, h);
+    }
+  }
+
   function clear() {
     rings.length = 0;
     curtains.length = 0;
@@ -1918,14 +2328,17 @@ export function createVfxAnimeWaves({
     stGeo.instanceCount = 0;
     ringBackMesh.visible = false;
     ringGlowMesh.visible = false;
+    ringDistortMesh.visible = false;
     curtainMesh.visible = false;
     arcMesh.visible = false;
     beamMesh.visible = false;
     domeMesh.visible = false;
+    domeDistortMesh.visible = false;
     streakMesh.visible = false;
     for (const s of groundSlots) {
       s.active = null;
       s.mesh.visible = false;
+      s.distortMesh.visible = false;
     }
   }
 
@@ -1945,7 +2358,7 @@ export function createVfxAnimeWaves({
       }
     }
 
-    // 1) Fluid-Swirling Chromatic Mach Cloud-Rings & Razor Gate Discs
+    // 1) Sculpted 3D Curved Misty Mach Cloud-Rings & Razor Gate Discs
     let rCount = 0;
     for (let i = rings.length - 1; i >= 0; i--) {
       const r = rings[i];
@@ -1976,6 +2389,7 @@ export function createVfxAnimeWaves({
     rGeo.instanceCount = rCount;
     ringBackMesh.visible = rCount > 0;
     ringGlowMesh.visible = rCount > 0;
+    ringDistortMesh.visible = rCount > 0 && distortionEnabled;
     if (rCount > 0) {
       attrRPos.needsUpdate = true; attrRAxis.needsUpdate = true;
       attrRSt.needsUpdate = true; attrRSty.needsUpdate = true;
@@ -2038,20 +2452,22 @@ export function createVfxAnimeWaves({
       attrASt.needsUpdate = true; attrASty.needsUpdate = true;
     }
 
-    // 4) Terrain-Conforming 3D Ground Shockwaves
+    // 4) Sculpted 3D Curved Ground Shockwaves + Air-Distortion Wake
     let gwCount = 0;
     for (const s of groundSlots) {
-      if (!s.active) { s.mesh.visible = false; continue; }
+      if (!s.active) { s.mesh.visible = false; s.distortMesh.visible = false; continue; }
       s.active.t += dt;
       const age = s.active.t - s.active.delay;
-      if (age < 0) { s.mesh.visible = false; continue; }
-      if (age >= s.active.life) { s.active = null; s.mesh.visible = false; continue; }
+      if (age < 0) { s.mesh.visible = false; s.distortMesh.visible = false; continue; }
+      if (age >= s.active.life) { s.active = null; s.mesh.visible = false; s.distortMesh.visible = false; continue; }
       const u = age / s.active.life;
       const a = s.active.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(0.62, 1.0, u));
       s.mat.uniforms.uAge.value = u;
       s.mat.uniforms.uAlpha.value = a;
-      s.mesh.visible = a > 0.005;
-      if (s.mesh.visible) gwCount++;
+      const vis = a > 0.005;
+      s.mesh.visible = vis;
+      s.distortMesh.visible = vis && distortionEnabled;
+      if (vis) gwCount++;
     }
     lastGroundCount = gwCount;
 
@@ -2103,6 +2519,7 @@ export function createVfxAnimeWaves({
     }
     dmGeo.instanceCount = dmCount;
     domeMesh.visible = dmCount > 0;
+    domeDistortMesh.visible = dmCount > 0 && distortionEnabled;
     if (dmCount > 0) {
       attrDmPos.needsUpdate = true; attrDmAxis.needsUpdate = true; attrDmSt.needsUpdate = true;
     }
@@ -2140,29 +2557,64 @@ export function createVfxAnimeWaves({
     }
   }
 
+  const savedClearCol = new THREE.Color();
+  function hasDistortion() {
+    if (!distortionEnabled || !object.visible) return false;
+    return rGeo.instanceCount > 0 || lastGroundCount > 0 || dmGeo.instanceCount > 0;
+  }
+
+  function renderDistortion(renderer, camera) {
+    if (!hasDistortion()) return false;
+    const prevTarget = renderer.getRenderTarget();
+    const prevAuto = renderer.autoClear;
+    const prevAlpha = renderer.getClearAlpha();
+    renderer.getClearColor(savedClearCol);
+
+    renderer.setRenderTarget(distortRT);
+    renderer.autoClear = false;
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear(true, false, false);
+    renderer.render(distortScene, camera);
+
+    renderer.setClearColor(savedClearCol, prevAlpha);
+    renderer.autoClear = prevAuto;
+    renderer.setRenderTarget(prevTarget);
+    return true;
+  }
+
   function warm(renderer) {
     const saved = [
-      ringBackMesh.visible, ringGlowMesh.visible, curtainMesh.visible,
-      arcMesh.visible, beamMesh.visible, domeMesh.visible, streakMesh.visible,
+      ringBackMesh.visible, ringGlowMesh.visible, ringDistortMesh.visible,
+      curtainMesh.visible, arcMesh.visible, beamMesh.visible,
+      domeMesh.visible, domeDistortMesh.visible, streakMesh.visible,
       ...groundSlots.map((s) => s.mesh.visible),
+      ...groundSlots.map((s) => s.distortMesh.visible),
     ];
-    ringBackMesh.visible = true; ringGlowMesh.visible = true; curtainMesh.visible = true;
-    arcMesh.visible = true; beamMesh.visible = true; domeMesh.visible = true; streakMesh.visible = true;
-    for (const s of groundSlots) s.mesh.visible = true;
+    ringBackMesh.visible = true; ringGlowMesh.visible = true; ringDistortMesh.visible = true;
+    curtainMesh.visible = true; arcMesh.visible = true; beamMesh.visible = true;
+    domeMesh.visible = true; domeDistortMesh.visible = true; streakMesh.visible = true;
+    for (const s of groundSlots) { s.mesh.visible = true; s.distortMesh.visible = true; }
     rGeo.instanceCount = 1; cGeo.instanceCount = 1; aGeo.instanceCount = 1;
     bmGeo.instanceCount = 1; dmGeo.instanceCount = 1; stGeo.instanceCount = 1;
     rStArr[0] = 0; cStArr[0] = 0; aStArr[0] = 0; bmStArr[0] = 0; dmStArr[0] = 0; stStArr[0] = 0;
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.compile(object, dummyCam);
+    renderer.compile(distortScene, dummyCam);
     rGeo.instanceCount = 0; cGeo.instanceCount = 0; aGeo.instanceCount = 0;
     bmGeo.instanceCount = 0; dmGeo.instanceCount = 0; stGeo.instanceCount = 0;
-    [ringBackMesh.visible, ringGlowMesh.visible, curtainMesh.visible,
-      arcMesh.visible, beamMesh.visible, domeMesh.visible, streakMesh.visible] = saved;
-    groundSlots.forEach((s, idx) => { s.mesh.visible = saved[7 + idx]; });
+    [ringBackMesh.visible, ringGlowMesh.visible, ringDistortMesh.visible,
+      curtainMesh.visible, arcMesh.visible, beamMesh.visible,
+      domeMesh.visible, domeDistortMesh.visible, streakMesh.visible] = saved;
+    const nG = groundSlots.length;
+    groundSlots.forEach((s, idx) => {
+      s.mesh.visible = saved[9 + idx];
+      s.distortMesh.visible = saved[9 + nG + idx];
+    });
   }
 
   return {
     object,
+    distortTexture: distortRT.texture,
     // Low-level reusable primitives
     ring,
     curtain,
@@ -2178,10 +2630,14 @@ export function createVfxAnimeWaves({
     animeBlast,
     groundPress,
     impactDeflect,
-    // Runtime utilities
+    // Runtime utilities & Air-Distortion pass
     setHeightAt,
     setFog,
     setPalette,
+    setDistortionEnabled,
+    setDistortionSize,
+    hasDistortion,
+    renderDistortion,
     update,
     clear,
     warm,
