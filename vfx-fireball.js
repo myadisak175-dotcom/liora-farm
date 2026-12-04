@@ -1,0 +1,1233 @@
+/* ==========================================================================
+   vfx-fireball.js  —  Modular 3D Anime–UE5 Isekai Fireball VFX Kit
+   (🔥 บอลไฟยิงเร็ว · ☄️ ชาร์จวงเวทลูกยักษ์ · 🌋 ยิงรัว 5 ลูก).
+
+   One job: render an AAA Frieren / Mushoku Tensei / UE5 Niagara-grade 3D
+   fireball projectile, arcane solar-rune charge sigil, boiling plasma core,
+   dark-soot-rimmed curl-fluid flame mantle, rolling flame-to-smoke comet wake,
+   glowing embers, and layered pyroclastic explosion domes — designed to compose
+   cleanly with `vfx-air-shear.js` (heat-haze & blast-wave air distortion),
+   `vfx-ground-fracture.js` (`solar` real-crack lava plates), `vfx-smoke-aftermath.js`
+   (`solar` real-crack flames & charred soot), and `vfx-waves.js`.
+
+   Public API:
+     const fireball = createVfxFireball({ heightAt, fog, sunDir, seed, onCast, onFly, onImpact });
+     scene.add(fireball.object);
+     fireball.quick(origin, target, opts)        // 🔥 Quick Isekai Fireball
+     fireball.meteor(origin, target, opts)       // ☄️ Charged Giant Solar Fireball
+     fireball.volley(origin, targets, opts)      // 🌋 5-Orb Fireball Volley
+     fireball.launch(origin, target, opts)       // Low-level single fireball primitive
+     fireball.update(dt, camera)
+     fireball.setFog({ colour, density })
+     fireball.clear()
+     fireball.warm(renderer)
+   ========================================================================== */
+import * as THREE from 'three';
+import { mulberry32 } from './stylized-nature.js';
+
+const TAU = Math.PI * 2;
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const tmpV = new THREE.Vector3();
+const tmpV2 = new THREE.Vector3();
+const tmpV3 = new THREE.Vector3();
+const tmpMat = new THREE.Matrix4();
+const tmpQ = new THREE.Quaternion();
+const tmpScale = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+// ============================================================================
+// 1. Shared GLSL Noise & Thermal Blackbody Ramp
+// ============================================================================
+const NOISE_GLSL = /* glsl */`
+float h21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.5);
+  return fract(p.x * p.y);
+}
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
+    mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+float fbm3(vec2 p) {
+  return n2(p) * 0.55 + n2(p * 2.07 + vec2(3.1, -2.4)) * 0.30 + n2(p * 4.19 - vec2(1.7, 3.8)) * 0.15;
+}
+// Restrained Anime-UE5 thermal fire ramp: charred soot -> vermilion -> molten amber -> white-gold core (NO bloom blowout!)
+vec3 fireRamp(float t) {
+  vec3 soot   = vec3(0.08, 0.04, 0.045);
+  vec3 red    = vec3(0.76, 0.13, 0.025);
+  vec3 orange = vec3(1.14, 0.48, 0.06);
+  vec3 gold   = vec3(1.36, 0.96, 0.36);
+  vec3 core   = vec3(1.52, 1.38, 1.02);
+  vec3 c = mix(soot, red, smoothstep(0.04, 0.28, t));
+  c = mix(c, orange, smoothstep(0.24, 0.56, t));
+  c = mix(c, gold, smoothstep(0.52, 0.80, t));
+  return mix(c, core, smoothstep(0.78, 0.98, t));
+}
+`;
+
+// ============================================================================
+// 2. Procedural 3D Geometries
+// ============================================================================
+
+/** Swept aerodynamic teardrop flame mantle oriented along +Z (nose at +0.9, tail streaming to -2.6). */
+function buildFlameMantleGeo(segU = 36, segV = 22) {
+  const pos = [], nor = [], uv = [], idx = [];
+  const cols = segU + 1;
+  for (let j = 0; j <= segV; j++) {
+    const v = j / segV; // 0 = nose apex, 1 = streaming flame tail tip
+    // Smooth teardrop profile: rounded front dome -> thick waist -> long swept tail cone
+    const r = v < 0.35
+      ? Math.sin((v / 0.35) * Math.PI * 0.5) * 1.16
+      : Math.pow(Math.max(0, 1.0 - (v - 0.35) / 0.65), 0.72) * 1.16;
+    const z = v < 0.35
+      ? Math.cos((v / 0.35) * Math.PI * 0.5) * 1.08
+      : -Math.pow((v - 0.35) / 0.65, 1.08) * 2.85;
+    for (let i = 0; i <= segU; i++) {
+      const u = i / segU;
+      const a = u * TAU;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pos.push(ca * r, sa * r, z);
+      const nx = ca, ny = sa, nz = v < 0.35 ? 0.55 * (1 - v / 0.35) : -0.18;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nor.push(nx / nl, ny / nl, nz / nl);
+      uv.push(u, v);
+    }
+  }
+  for (let j = 0; j < segV; j++) {
+    for (let i = 0; i < segU; i++) {
+      const a = j * cols + i, b = a + 1, d = a + cols, e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Curved 3D shock-fire collar ring lying in XZ plane for impact blasts. */
+function buildBlastCollarGeo(seg = 56) {
+  const prof = [
+    [0.42, 0.02], [0.58, 0.34], [0.76, 0.54], [0.94, 0.52],
+    [1.12, 0.34], [1.28, 0.14], [1.44, 0.02],
+  ];
+  const rows = prof.length, cols = seg + 1;
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let r = 0; r < rows; r++) {
+    const [rm, yh] = prof[r];
+    const p0 = prof[Math.max(0, r - 1)], p1 = prof[Math.min(rows - 1, r + 1)];
+    const dr = p1[0] - p0[0], dy = p1[1] - p0[1];
+    const nr = -dy, ny = dr, nl = Math.hypot(nr, ny) || 1;
+    for (let c = 0; c <= seg; c++) {
+      const u = c / seg, a = u * TAU;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      pos.push(ca * rm, yh, sa * rm);
+      nor.push((ca * nr) / nl, ny / nl, (sa * nr) / nl);
+      uv.push(u, r / (rows - 1));
+    }
+  }
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < seg; c++) {
+      const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+// ============================================================================
+// 3. Shaders
+// ============================================================================
+
+// ---- 3A. Boiling 3D Solar-Magma Fireball Core (Instanced)
+const CORE_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world center, w: radius
+attribute vec4 iDir;   // xyz: flight forward dir, w: charge/intensity (0..1)
+attribute vec4 iMeta;  // x: alpha, y: seed, z: stretch (0 charging, 1 flying), w: heat (0..1)
+uniform float uT;
+varying vec3 vLocal, vN, vV;
+varying float vAlpha, vSeed, vHeat, vDisp, vDist;
+${NOISE_GLSL}
+
+void main() {
+  if (iMeta.x <= 0.004 || iPos.w <= 0.005) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iDir.xyz + vec3(0.0, 0.0, 1e-4));
+  vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upR, fwd));
+  vec3 up = cross(fwd, right);
+
+  vec3 n0 = normalize(position);
+  // Seamless 3D-projected convection noise (zero UV pole pinch from any viewing angle!)
+  vec2 nUvA = n0.xy * 2.4 + vec2(uT * 2.2 + iMeta.y * 13.0, -uT * 1.8);
+  vec2 nUvB = vec2(n0.x + n0.z * 0.7, n0.y - n0.z * 0.7) * 2.6 + vec2(-uT * 1.6, uT * 4.4);
+  float boil = (fbm3(nUvA) * 0.52 + fbm3(nUvB) * 0.48) - 0.5;
+  // Slightly elongate rear side into a hot aerodynamic comet head while flying!
+  float zStretch = n0.z < 0.0 ? (1.0 + iMeta.z * 0.55) : (1.0 + iMeta.z * 0.12);
+  vec3 lp = vec3(n0.x, n0.y, n0.z * zStretch) * (1.0 + boil * 0.24);
+  vec3 wp = iPos.xyz + (right * lp.x + up * lp.y + fwd * lp.z) * iPos.w;
+  vec3 wn = normalize(right * n0.x + up * n0.y + fwd * n0.z);
+
+  vLocal = n0;
+  vN = wn;
+  vV = normalize(cameraPosition - wp);
+  vAlpha = iMeta.x;
+  vSeed = iMeta.y;
+  vHeat = iMeta.w;
+  vDisp = boil;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const CORE_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uT, uFogD;
+varying vec3 vLocal, vN, vV;
+varying float vAlpha, vSeed, vHeat, vDisp, vDist;
+${NOISE_GLSL}
+
+void main() {
+  float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
+  vec3 p = normalize(vLocal);
+  vec2 uvA = p.xy * 3.0 + vec2(uT * 2.4 + vSeed * 19.0, -uT * 1.9);
+  vec2 uvB = p.yz * 3.1 + vec2(-uT * 2.1, uT * 5.2 + vSeed * 11.0);
+  vec2 uvC = p.zx * 3.0 + vec2(uT * 5.2, -uT * 1.7 + vSeed * 7.0);
+  vec3 blend = abs(p);
+  blend /= max(0.001, blend.x + blend.y + blend.z);
+  float w = fbm3(uvA) * blend.z + fbm3(uvB) * blend.x + fbm3(uvC) * blend.y;
+  float cells = fbm3(uvA * 1.85 + vec2(w * 1.4, -uT * 3.2)) * blend.z
+              + fbm3(uvB * 1.85 + vec2(w * 1.4, uT * 3.2)) * blend.x
+              + fbm3(uvC * 1.85 + vec2(-w * 1.4, uT * 3.2)) * blend.y;
+
+  // Hot incandescent convection pockets inside, crisp vermilion-ember rim along silhouette!
+  float temp = clamp(0.46 + ndv * 0.56 + (cells - 0.42) * 0.58 + vDisp * 0.45, 0.0, 1.0) * vHeat;
+  vec3 col = fireRamp(temp);
+  // Subtle anime cel-stepped brightness contour so boiling magma reads cleanly!
+  float stepBand = smoothstep(0.68, 0.76, temp);
+  col = mix(col, vec3(1.52, 1.40, 1.04), stepBand * 0.35);
+
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.5), clamp(vAlpha, 0.0, 1.0));
+}`;
+
+// ---- 3B. Swept Curl-Fluid Flame Mantle + Charred Soot Rim (NormalBlending, Instanced)
+const MANTLE_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world center, w: radius
+attribute vec4 iDir;   // xyz: flight forward dir, w: tailLengthScale
+attribute vec4 iMeta;  // x: alpha, y: seed, z: spin, w: heat
+uniform float uT;
+varying vec2 vUv;
+varying float vNdotV, vAlpha, vSeed, vHeat, vDist;
+${NOISE_GLSL}
+
+void main() {
+  if (iMeta.x <= 0.004 || iPos.w <= 0.005) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iDir.xyz + vec3(0.0, 0.0, 1e-4));
+  vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upR, fwd));
+  vec3 up = cross(fwd, right);
+
+  float cs = cos(iMeta.z), sn = sin(iMeta.z);
+  vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+  vec2 rn = vec2(normal.x * cs - normal.y * sn, normal.x * sn + normal.y * cs);
+
+  // Swirling flame lick turbulence increasing along the swept tail!
+  float a = uv.x * 6.2831853;
+  float turb = n2(vec2(cos(a) * 2.2 + iMeta.y * 9.0, uv.y * 4.5 - uT * 7.5)) - 0.5;
+  float flare = 1.0 + turb * (0.18 + 0.52 * uv.y);
+  float zScaled = position.z * (position.z < 0.0 ? iDir.w : 1.0);
+
+  vec3 wp = iPos.xyz + (right * (rp.x * flare) + up * (rp.y * flare) + fwd * zScaled) * iPos.w;
+  vec3 wn = normalize(right * rn.x + up * rn.y + fwd * normal.z);
+  vec3 V = normalize(cameraPosition - wp);
+
+  vUv = uv;
+  vNdotV = abs(dot(wn, V));
+  vAlpha = iMeta.x;
+  vSeed = iMeta.y;
+  vHeat = iMeta.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const MANTLE_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying float vNdotV, vAlpha, vSeed, vHeat, vDist;
+${NOISE_GLSL}
+
+void main() {
+  float ang = vUv.x * 6.2831853;
+  float v = vUv.y; // 0 = front nose, 1 = streaming tail tip
+  vec2 circ = vec2(cos(ang + v * 1.4 - uT * 2.6), sin(ang + v * 1.4 - uT * 2.6));
+  vec2 flow = circ * 2.1 + vec2(vSeed * 17.0, v * 5.2 - uT * 9.2);
+  float w1 = fbm3(flow);
+  float w2 = fbm3(flow * 1.85 + vec2(w1 * 1.6, -uT * 4.4));
+  float flames = w1 * 0.55 + w2 * 0.45;
+
+  // Carve licking flame tongues that taper & dissolve cleanly toward tail tip!
+  float env = smoothstep(0.02, 0.16, v) * (1.0 - smoothstep(0.55, 0.99, v));
+  float cut = smoothstep(0.24 + v * 0.42, 0.68 + v * 0.22, flames);
+  float mask = cut * env * (0.45 + 0.55 * (1.0 - vNdotV * 0.55));
+  if (mask * vAlpha <= 0.015) discard;
+
+  // Anime dark-soot contrast edge at flame tips & outer curl ridges so fire pops even on bright Unreal gray!
+  float heat = clamp((1.0 - v * 0.72) * 0.78 + (flames - 0.35) * 0.65, 0.0, 1.0) * vHeat;
+  float sootEdge = smoothstep(0.20, 0.48, v) * (1.0 - smoothstep(0.28, 0.56, heat));
+  vec3 col = mix(fireRamp(heat), vec3(0.08, 0.055, 0.06), sootEdge * 0.78);
+
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.62), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.55), clamp(mask * vAlpha * 0.92, 0.0, 0.94));
+}`;
+
+// ---- 3C. Arcane Solar Fire-Rune Charge Sigil (fwidth Anti-Aliased, Instanced)
+const SIGIL_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world center, w: radius
+attribute vec4 iAxis;  // xyz: normal dir, w: spin
+attribute vec4 iState; // x: alpha, y: ageU, z: tier (0 quick, 1 giant dual), w: seed
+varying vec2 vLocal;
+varying float vAlpha, vAge, vTier, vSpin, vDist;
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz + vec3(0.0, 0.0, 1e-4));
+  vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upR, fwd));
+  vec3 up = cross(fwd, right);
+
+  vec3 wp = iPos.xyz + (right * position.x + up * position.y) * iPos.w;
+  vLocal = position.xy;
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vTier = iState.z;
+  vSpin = iAxis.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const SIGIL_FS = /* glsl */`
+uniform float uT, uFogD;
+varying vec2 vLocal;
+varying float vAlpha, vAge, vTier, vSpin, vDist;
+
+float aaRing(float r, float rad, float halfW) {
+  float d = abs(r - rad);
+  float aa = max(0.006, fwidth(r) * 1.45);
+  return 1.0 - smoothstep(halfW, halfW + aa, d);
+}
+float hexStar(vec2 p, float rad) {
+  vec2 p1 = p;
+  vec2 p2 = vec2(p.x * 0.5 - p.y * 0.866025, p.x * 0.866025 + p.y * 0.5);
+  float d1 = max(abs(p1.y) - rad * 0.5, abs(p1.x) * 0.866025 + p1.y * 0.5 - rad * 0.5);
+  float d2 = max(abs(p2.y) - rad * 0.5, abs(p2.x) * 0.866025 + p2.y * 0.5 - rad * 0.5);
+  return min(abs(d1), abs(d2));
+}
+
+void main() {
+  float r = length(vLocal);
+  if (r > 1.0) discard;
+  float ang = atan(vLocal.y, vLocal.x);
+  float a1 = ang + vSpin;
+  float a2 = ang - vSpin * 1.35;
+
+  float rings = aaRing(r, 0.93, 0.011) + aaRing(r, 0.87, 0.006) * 0.75 + aaRing(r, 0.72, 0.009) * 0.85 + aaRing(r, 0.44, 0.007) * 0.65;
+  // Crisp delicate counter-rotating rune glyphs between 0.74 and 0.85
+  float runeBand = smoothstep(0.75, 0.77, r) * (1.0 - smoothstep(0.84, 0.86, r));
+  float runes = smoothstep(0.42, 0.62, fract(a1 * 24.0 / 6.2831853)) * smoothstep(0.22, 0.55, sin(a1 * 18.0) * 0.5 + 0.5) * runeBand * 0.72;
+
+  // Inner counter-rotating delicate 6-point solar hexagram
+  float cs = cos(a2 - ang), sn = sin(a2 - ang);
+  vec2 rp = vec2(vLocal.x * cs - vLocal.y * sn, vLocal.x * sn + vLocal.y * cs);
+  float starD = hexStar(rp, 0.68);
+  float starAA = max(0.005, fwidth(starD) * 1.45);
+  float star = (1.0 - smoothstep(0.007, 0.007 + starAA, starD)) * smoothstep(0.20, 0.30, r) * (0.55 + 0.45 * vTier);
+
+  // Subtle amber glow halo (never obscuring Vivi or the fireball!)
+  float wash = exp(-r * r * 5.2) * 0.16 + exp(-pow((r - 0.84) / 0.10, 2.0)) * 0.14;
+  float lineVal = clamp(rings + runes + star, 0.0, 1.25);
+  float alpha = clamp((lineVal * 0.88 + wash) * vAlpha, 0.0, 0.95);
+  if (alpha <= 0.01) discard;
+
+  vec3 col = mix(vec3(1.06, 0.38, 0.06), vec3(1.46, 1.14, 0.46), clamp(lineVal * 0.85, 0.0, 1.0));
+  col = mix(col, vec3(1.55, 1.44, 1.10), clamp(rings * 0.65, 0.0, 1.0));
+  float atten = exp(-vDist * uFogD * 0.35);
+  gl_FragColor = vec4(col * alpha * atten, alpha);
+}`;
+
+// ---- 3D. Rolling Fire-to-Soot Comet Plume & Pyroclastic Explosion Billows (NormalBlending, Instanced)
+const BILLOW_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world pos, w: radius
+attribute vec4 iMeta;  // x: ageU (0..1), y: heat (0 soot .. 1 blazing fire), z: spin, w: seed
+varying vec2 vUv;
+varying float vAge, vHeat, vSeed, vDist;
+
+void main() {
+  if (iMeta.x < 0.0 || iMeta.x >= 1.0 || iPos.w <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  float cs = cos(iMeta.z), sn = sin(iMeta.z);
+  vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+  vec3 wp = iPos.xyz + (camR * rp.x + camU * rp.y) * iPos.w;
+
+  vUv = position.xy * 2.0; // -1..1
+  vAge = iMeta.x;
+  vHeat = iMeta.y;
+  vSeed = iMeta.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const BILLOW_FS = /* glsl */`
+uniform vec3 uSun, uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying float vAge, vHeat, vSeed, vDist;
+${NOISE_GLSL}
+
+void main() {
+  float r = length(vUv);
+  if (r >= 1.0) discard;
+
+  // Curl-warped painterly anime cloud/explosion puff silhouette
+  vec2 p = vUv * 1.65 + vec2(vSeed * 19.0, -vAge * 1.4);
+  float w = fbm3(p);
+  float n = fbm3(p * 1.7 + vec2(w * 1.35, -w * 1.1));
+  float erode = smoothstep(0.18 + vAge * 0.56, 0.62 + vAge * 0.24, (1.0 - r * 0.88) * 0.72 + n * 0.52);
+  float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.68, 1.0, vAge));
+  float alpha = erode * lifeFade * 0.90;
+  if (alpha <= 0.015) discard;
+
+  // Pseudo-3D spherical billow lighting + incandescent interior fire crevices!
+  float z = sqrt(max(0.0, 1.0 - r * r));
+  vec3 N = normalize(vec3(vUv.x, vUv.y, z));
+  float sunLit = dot(N, normalize(vec3(0.35, 0.78, 0.52))) * 0.5 + 0.5;
+
+  // Cool from incandescent core -> dark charred anime smoke with glowing orange under-fissures!
+  float fireCore = clamp(vHeat * (1.0 - vAge * 0.88) * (0.45 + 0.85 * n) * (1.0 - r * 0.55), 0.0, 1.0);
+  vec3 sootDark = vec3(0.11, 0.095, 0.105);
+  vec3 sootLit  = vec3(0.30, 0.26, 0.25);
+  vec3 smokeCol = mix(sootDark, sootLit, smoothstep(0.28, 0.82, sunLit));
+
+  // Hot fiery crevices burning through the dark smoke shell (Frieren / UE5 pyroclastic look!)
+  float emberMask = smoothstep(0.18, 0.58, fireCore);
+  vec3 col = mix(smokeCol, fireRamp(clamp(fireCore * 1.15, 0.0, 1.0)), emberMask);
+
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.55), alpha);
+}`;
+
+// ---- 3E. Curved 3D Rolling Blast-Collar Fire/Smoke Wave (NormalBlending, Instanced)
+const COLLAR_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world origin, w: radius
+attribute vec4 iState; // x: ageU (0..1), y: height, z: spin, w: seed
+varying vec2 vUv;
+varying vec3 vN, vV;
+varying float vAge, vSeed, vDist;
+
+void main() {
+  if (iState.x < 0.0 || iState.x >= 1.0 || iPos.w <= 0.05) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  float cs = cos(iState.z), sn = sin(iState.z);
+  vec2 rp = vec2(position.x * cs - position.z * sn, position.x * sn + position.z * cs);
+  vec2 rn = vec2(normal.x * cs - normal.z * sn, normal.x * sn + normal.z * cs);
+  vec3 wp = iPos.xyz + vec3(rp.x * iPos.w, position.y * iState.y, rp.y * iPos.w);
+  vec3 wn = normalize(vec3(rn.x, normal.y, rn.y));
+
+  vUv = uv;
+  vN = wn;
+  vV = normalize(cameraPosition - wp);
+  vAge = iState.x;
+  vSeed = iState.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const COLLAR_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying vec3 vN, vV;
+varying float vAge, vSeed, vDist;
+${NOISE_GLSL}
+
+void main() {
+  float ang = vUv.x * 6.2831853;
+  float v = vUv.y; // 0 inner base -> 0.5 crest -> 1 outer base
+  vec2 circ = vec2(cos(ang + vAge * 0.8), sin(ang + vAge * 0.8));
+  float n1 = fbm3(circ * 2.8 + vec2(v * 3.2 - vAge * 4.5, vSeed * 13.0));
+  float n2 = fbm3(circ * 5.2 + vec2(n1 * 1.4, -vAge * 6.0));
+  float billow = n1 * 0.6 + n2 * 0.4;
+
+  float env = smoothstep(0.04, 0.28, v) * (1.0 - smoothstep(0.62, 0.98, v));
+  float erode = smoothstep(0.24 + vAge * 0.44, 0.68 + vAge * 0.16, billow + 0.18);
+  float alpha = env * erode * (1.0 - smoothstep(0.50, 1.0, vAge)) * 0.84;
+  if (alpha <= 0.015) discard;
+
+  float topLit = clamp(normalize(vN).y * 0.5 + 0.5, 0.0, 1.0);
+  float heat = clamp((1.0 - vAge * 1.45) * (0.20 + 0.88 * billow) * (1.0 - abs(v - 0.38) * 1.75), 0.0, 1.0);
+  vec3 smoke = mix(vec3(0.09, 0.075, 0.08), vec3(0.28, 0.24, 0.23), topLit);
+  vec3 col = mix(smoke, fireRamp(clamp(heat * 1.15, 0.0, 1.0)), smoothstep(0.22, 0.62, heat));
+
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.55), alpha);
+}`;
+
+// ---- 3F. Velocity-Stretched Glowing Coal Embers & Flame Sparks (Instanced)
+const EMBER_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world pos, w: size
+attribute vec4 iVel;   // xyz: vel, w: alpha (0..1)
+attribute vec4 iMeta;  // x: heat (0 dark ash .. 1 blazing spark), y: seed
+varying vec2 vUv;
+varying float vAlpha, vHeat, vDist;
+
+void main() {
+  if (iVel.w <= 0.004 || iPos.w <= 0.002) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 vel = iVel.xyz;
+  float spd = length(vel);
+  vec3 dir = spd > 0.05 ? vel / spd : vec3(0.0, 1.0, 0.0);
+  vec3 toCam = normalize(cameraPosition - iPos.xyz);
+  vec3 side = cross(toCam, dir);
+  float sl = length(side);
+  side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
+
+  float stretch = 1.0 + min(4.2, spd * 0.22) * iMeta.x;
+  vec3 wp = iPos.xyz + side * (position.x * iPos.w) + dir * (position.y * iPos.w * stretch);
+  vUv = position.xy * 2.0;
+  vAlpha = iVel.w;
+  vHeat = iMeta.x;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const EMBER_FS = /* glsl */`
+uniform float uFogD;
+varying vec2 vUv;
+varying float vAlpha, vHeat, vDist;
+
+void main() {
+  float r = length(vUv);
+  if (r >= 1.0) discard;
+  float core = pow(max(0.0, 1.0 - r), 1.9);
+  vec3 col = mix(vec3(0.95, 0.32, 0.05), vec3(1.52, 1.32, 0.72), clamp(vHeat * 0.7 + core * 0.5, 0.0, 1.0));
+  float atten = exp(-vDist * uFogD * 0.35);
+  gl_FragColor = vec4(col * core * vAlpha * atten, clamp(core * vAlpha, 0.0, 1.0));
+}`;
+
+// ============================================================================
+// 4. Factory: createVfxFireball
+// ============================================================================
+export function createVfxFireball({
+  heightAt = () => 0,
+  fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
+  sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
+  seed = 20261221,
+  onCast = null,
+  onFly = null,
+  onImpact = null,
+} = {}) {
+  const rng = mulberry32(seed);
+  const object = new THREE.Group();
+  object.name = 'vfx-fireball-root';
+
+  const fogCol = fog.colour?.isColor ? fog.colour.clone() : new THREE.Color(...(fog.colour || [0.83, 0.86, 0.90]));
+  const uTime = { value: 0 };
+  const uFog = { value: fogCol };
+  const uFogD = { value: fog.density ?? 0.011 };
+  const uSun = { value: sunDir.clone().normalize() };
+
+  // ---- Instanced Pool Builders
+  const MAX_ORBS = 10;
+  const MAX_SIGILS = 10;
+  const MAX_BILLOWS = 160;
+  const MAX_COLLARS = 8;
+  const MAX_EMBERS = 220;
+
+  function makeInstanced(baseGeo, attrs, mat, renderOrder) {
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = baseGeo.index;
+    geo.setAttribute('position', baseGeo.attributes.position);
+    if (baseGeo.attributes.normal) geo.setAttribute('normal', baseGeo.attributes.normal);
+    if (baseGeo.attributes.uv) geo.setAttribute('uv', baseGeo.attributes.uv);
+    const arrays = {};
+    const buffers = {};
+    for (const [name, count, stride] of attrs) {
+      const arr = new Float32Array(count * stride);
+      const buf = new THREE.InstancedBufferAttribute(arr, stride).setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute(name, buf);
+      arrays[name] = arr;
+      buffers[name] = buf;
+    }
+    geo.instanceCount = 0;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = renderOrder;
+    mesh.visible = false;
+    object.add(mesh);
+    return { geo, mesh, arrays, buffers };
+  }
+
+  // 1) Boiling Solar-Magma Core Spheres
+  const coreBase = new THREE.SphereGeometry(1, 24, 18);
+  const coreLayer = makeInstanced(
+    coreBase,
+    [['iPos', MAX_ORBS, 4], ['iDir', MAX_ORBS, 4], ['iMeta', MAX_ORBS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uT: uTime, uFog, uFogD },
+      vertexShader: CORE_VS,
+      fragmentShader: CORE_FS,
+      transparent: true,
+      depthWrite: true,
+      side: THREE.FrontSide,
+    }),
+    5,
+  );
+
+  // 2) Swept Dark-Rimmed Curl-Fluid Flame Mantle
+  const mantleBase = buildFlameMantleGeo(34, 20);
+  const mantleLayer = makeInstanced(
+    mantleBase,
+    [['iPos', MAX_ORBS, 4], ['iDir', MAX_ORBS, 4], ['iMeta', MAX_ORBS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uT: uTime, uFog, uFogD },
+      vertexShader: MANTLE_VS,
+      fragmentShader: MANTLE_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    }),
+    6,
+  );
+
+  // 3) Arcane Solar-Rune Charge Sigils
+  const quadGeo = new THREE.PlaneGeometry(2, 2);
+  const sigilLayer = makeInstanced(
+    quadGeo,
+    [['iPos', MAX_SIGILS, 4], ['iAxis', MAX_SIGILS, 4], ['iState', MAX_SIGILS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uT: uTime, uFogD },
+      vertexShader: SIGIL_VS,
+      fragmentShader: SIGIL_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    }),
+    7,
+  );
+
+  // 4) Rolling Fire-to-Soot Comet Plumes & Pyroclastic Explosion Billows
+  const billowQuad = new THREE.PlaneGeometry(1, 1);
+  const billowLayer = makeInstanced(
+    billowQuad,
+    [['iPos', MAX_BILLOWS, 4], ['iMeta', MAX_BILLOWS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uT: uTime, uSun, uFog, uFogD },
+      vertexShader: BILLOW_VS,
+      fragmentShader: BILLOW_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    }),
+    4,
+  );
+
+  // 5) Curved 3D Blast-Collar Fire/Smoke Wave Rings
+  const collarBase = buildBlastCollarGeo(52);
+  const collarLayer = makeInstanced(
+    collarBase,
+    [['iPos', MAX_COLLARS, 4], ['iState', MAX_COLLARS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uT: uTime, uFog, uFogD },
+      vertexShader: COLLAR_VS,
+      fragmentShader: COLLAR_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    }),
+    5,
+  );
+
+  // 6) Glowing Coal Embers & Sparks
+  const emberLayer = makeInstanced(
+    billowQuad,
+    [['iPos', MAX_EMBERS, 4], ['iVel', MAX_EMBERS, 4], ['iMeta', MAX_EMBERS, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uFogD },
+      vertexShader: EMBER_VS,
+      fragmentShader: EMBER_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    }),
+    8,
+  );
+
+  // ---- Active Pools
+  const orbs = [];
+  const sigils = [];
+  const billows = [];
+  const collars = [];
+  const embers = [];
+  const sched = []; // delayed actions for staggered volley
+
+  function spawnBillow(x, y, z, vx, vy, vz, r0, r1, life, heat, drag = 1.6) {
+    if (billows.length >= MAX_BILLOWS) billows.shift();
+    billows.push({
+      x, y, z, vx, vy, vz,
+      r0, r1, age: 0, life,
+      heat, drag,
+      spin: rng() * TAU,
+      spinV: (rng() - 0.5) * 2.2,
+      seed: rng(),
+    });
+  }
+
+  function spawnEmber(x, y, z, vx, vy, vz, size, life, heat = 1.0, grav = 4.2) {
+    if (embers.length >= MAX_EMBERS) embers.shift();
+    embers.push({ x, y, z, vx, vy, vz, size, age: 0, life, heat, grav, seed: rng() });
+  }
+
+  function spawnCollar(x, y, z, r0, r1, h0, h1, life) {
+    if (collars.length >= MAX_COLLARS) collars.shift();
+    collars.push({ x, y, z, r0, r1, h0, h1, age: 0, life, spin: rng() * TAU, seed: rng() });
+  }
+
+  function spawnSigil(pos, dir, rTarget, life, tier = 0) {
+    if (sigils.length >= MAX_SIGILS) sigils.shift();
+    sigils.push({
+      x: pos[0], y: pos[1], z: pos[2],
+      dx: dir[0], dy: dir[1], dz: dir[2],
+      rTarget, age: 0, life, tier,
+      spin: rng() * TAU,
+      seed: rng(),
+    });
+  }
+
+  function detonate(orb) {
+    const ix = orb.x, iz = orb.z;
+    const gy = heightAt(ix, iz);
+    const iy = Math.max(gy + 0.15, orb.y);
+    const sc = orb.blastScale;
+
+    // 1) Pyroclastic anime explosion dome (blazing core puffs + dark-soot billowing outer crown!)
+    const puffCount = Math.round(18 * Math.min(1.8, sc));
+    for (let i = 0; i < puffCount; i++) {
+      const th = rng() * TAU;
+      const ph = rng() * Math.PI * 0.58;
+      const spd = (1.6 + rng() * 3.8) * sc;
+      const vx = Math.cos(th) * Math.sin(ph) * spd;
+      const vy = Math.cos(ph) * spd * 1.15 + 0.9 * sc;
+      const vz = Math.sin(th) * Math.sin(ph) * spd;
+      const isCore = i < puffCount * 0.42;
+      spawnBillow(
+        ix + vx * 0.12, iy + 0.25 + vy * 0.08, iz + vz * 0.12,
+        vx, vy, vz,
+        (isCore ? 0.55 : 0.72) * sc,
+        (isCore ? 2.15 : 3.20) * sc,
+        (isCore ? 0.62 : 1.35 + rng() * 0.55) * Math.min(1.4, 0.75 + sc * 0.35),
+        isCore ? 1.0 : 0.58 + rng() * 0.32,
+        2.1,
+      );
+    }
+    // Rising mushroom stem smoke plume
+    for (let i = 0; i < 6; i++) {
+      const a = rng() * TAU, rad = rng() * 0.7 * sc;
+      spawnBillow(
+        ix + Math.cos(a) * rad, gy + 0.4 + i * 0.32 * sc, iz + Math.sin(a) * rad,
+        Math.cos(a) * 0.6, (2.2 + i * 0.45) * sc, Math.sin(a) * 0.6,
+        0.55 * sc, 2.4 * sc, 1.55 + rng() * 0.5, 0.45 - i * 0.04, 1.2,
+      );
+    }
+
+    // 2) Sculpted 3D rolling fire-smoke shock collar along ground!
+    spawnCollar(ix, gy + 0.04, iz, 0.6 * sc, 4.8 * sc, 0.55 * sc, 1.45 * sc, 0.85 + sc * 0.22);
+    if (sc >= 1.25) {
+      spawnCollar(ix, gy + 0.05, iz, 0.9 * sc, 6.4 * sc, 0.75 * sc, 1.85 * sc, 1.12);
+    }
+
+    // 3) Radial glowing coal sparks & embers fountain!
+    const spCount = Math.round(32 * Math.min(1.9, sc));
+    for (let i = 0; i < spCount; i++) {
+      const a = rng() * TAU;
+      const spd = (2.8 + rng() * 8.5) * sc;
+      const vy = (2.4 + rng() * 7.2) * sc;
+      spawnEmber(
+        ix + Math.cos(a) * 0.35 * sc, iy + 0.35, iz + Math.sin(a) * 0.35 * sc,
+        Math.cos(a) * spd, vy, Math.sin(a) * spd,
+        (0.065 + rng() * 0.085) * Math.min(1.4, 0.8 + sc * 0.35),
+        0.65 + rng() * 0.95,
+        0.55 + rng() * 0.45,
+        8.5,
+      );
+    }
+
+    if (onImpact) {
+      onImpact([ix, gy, iz], {
+        kind: orb.kind,
+        radius: 3.4 * sc,
+        scale: sc,
+        heavy: sc >= 1.25,
+      });
+    }
+  }
+
+  /** Low-level launch primitive: charge at origin -> fly toward target -> detonate! */
+  function launch(origin, target, {
+    kind = 'quick',
+    chargeTime = 0.22,
+    radius = 0.44,
+    speed = 15.5,
+    arcLift = 0.35,
+    blastScale = 1.0,
+    sigilScale = 1.0,
+    tier = 0,
+  } = {}) {
+    if (orbs.length >= MAX_ORBS) orbs.shift();
+    const ox = origin[0], oy = origin[1], oz = origin[2];
+    const tx = target[0], ty = target[1], tz = target[2];
+    const dx = tx - ox, dy = ty - oy, dz = tz - oz;
+    const dist = Math.hypot(dx, dy, dz) || 1;
+    const fx = dx / dist, fy = dy / dist, fz = dz / dist;
+
+    // Open solar fire-rune sigil right in front of caster's palm!
+    const sigPos = [ox + fx * 0.22, oy + fy * 0.22, oz + fz * 0.22];
+    spawnSigil(sigPos, [fx, fy, fz], Math.max(0.85, radius * 1.75 * sigilScale), chargeTime + 0.40, tier);
+    if (tier >= 1) {
+      // Counter-depth secondary outer mandala for Charged Giant Meteor!
+      spawnSigil([ox + fx * 0.55, oy + fy * 0.55, oz + fz * 0.55], [fx, fy, fz], radius * 2.15 * sigilScale, chargeTime + 0.46, 1);
+    }
+
+    const flightDur = clamp(dist / Math.max(4, speed), 0.18, 1.8);
+    orbs.push({
+      kind,
+      ox, oy, oz, tx, ty, tz,
+      x: ox, y: oy, z: oz,
+      fx, fy, fz,
+      chargeTime,
+      flightDur,
+      arcLift,
+      radius,
+      blastScale,
+      tier,
+      age: 0,
+      launched: false,
+      done: false,
+      trailAcc: 0,
+      heatAcc: 0,
+      spin: rng() * TAU,
+      seed: rng(),
+    });
+
+    if (onCast) {
+      onCast(origin, [fx, fy, fz], { kind, radius, tier, heavy: tier >= 1 });
+    }
+  }
+
+  // ---- 3 Curated Isekai Fireball Presets
+  function quick(origin, target, { scale = 1.0 } = {}) {
+    launch(origin, target, {
+      kind: 'quick',
+      chargeTime: 0.24,
+      radius: 0.46 * scale,
+      speed: 14.2,
+      arcLift: 0.28,
+      blastScale: 1.0 * scale,
+      sigilScale: 1.0,
+      tier: 0,
+    });
+  }
+
+  function meteor(origin, target, { scale = 1.0 } = {}) {
+    launch(origin, target, {
+      kind: 'meteor',
+      chargeTime: 0.96,
+      radius: 1.02 * scale,
+      speed: 11.2,
+      arcLift: 0.95,
+      blastScale: 1.65 * scale,
+      sigilScale: 1.18,
+      tier: 1,
+    });
+  }
+
+  function volley(origin, targets, { scale = 1.0 } = {}) {
+    const list = Array.isArray(targets) && targets.length
+      ? targets
+      : [[0, 1.0, -3.4], [-2.5, 1.0, -2.8], [2.5, 1.0, -2.8], [-4.5, 1.0, -1.8], [4.5, 1.0, -1.8]];
+    const ox = origin[0], oy = origin[1], oz = origin[2];
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      const sideOff = (i - (list.length - 1) * 0.5) * 0.42;
+      const liftOff = (i % 2 === 0 ? 0.15 : 0.45);
+      sched.push({
+        delay: i * 0.19,
+        fn: () => launch(
+          [ox + sideOff, oy + liftOff, oz],
+          t,
+          {
+            kind: 'volley',
+            chargeTime: 0.18,
+            radius: 0.38 * scale,
+            speed: 14.8,
+            arcLift: 0.55 + (i % 2) * 0.35,
+            blastScale: 0.85 * scale,
+            sigilScale: 0.88,
+            tier: 0,
+          },
+        ),
+      });
+    }
+  }
+
+  // ---- Simulation Update & GPU Buffer Upload
+  function update(dt, camera) {
+    uTime.value += dt;
+
+    // 1) Process scheduled volley launches
+    for (let i = sched.length - 1; i >= 0; i--) {
+      sched[i].delay -= dt;
+      if (sched[i].delay <= 0) {
+        const s = sched.splice(i, 1)[0];
+        s.fn();
+      }
+    }
+
+    // 2) Step active fireballs (Charge -> Flight -> Detonate)
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const o = orbs[i];
+      o.age += dt;
+      o.spin += dt * (o.launched ? 6.5 : 3.2);
+
+      if (o.age < o.chargeTime) {
+        // Charging at palm: inward suction embers + growing boiling orb
+        const cu = clamp(o.age / Math.max(0.01, o.chargeTime), 0, 1);
+        o.x = o.ox + o.fx * (0.28 + 0.18 * cu);
+        o.y = o.oy + o.fy * (0.28 + 0.18 * cu);
+        o.z = o.oz + o.fz * (0.28 + 0.18 * cu);
+        o.curR = o.radius * (0.22 + 0.78 * Math.pow(cu, 0.65));
+        o.stretch = 0.0;
+        o.alpha = Math.min(1, cu * 3.0);
+
+        o.trailAcc += dt * (o.tier >= 1 ? 26 : 12);
+        while (o.trailAcc >= 1) {
+          o.trailAcc -= 1;
+          const a = rng() * TAU, el = (rng() - 0.4) * 2.0;
+          const dist = o.radius * (2.4 + rng() * 1.8);
+          const sx = o.x + Math.cos(a) * dist;
+          const sy = o.y + el * o.radius * 1.4;
+          const sz = o.z + Math.sin(a) * dist;
+          spawnEmber(sx, sy, sz, (o.x - sx) * 3.4, (o.y - sy) * 3.4, (o.z - sz) * 3.4, 0.065, 0.34, 0.95, 0.0);
+        }
+        // Subtle heat-shimmer pulse during giant charge
+        o.heatAcc += dt;
+        if (o.tier >= 1 && o.heatAcc >= 0.32 && onFly) {
+          o.heatAcc = 0;
+          onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.curR, charging: true });
+        }
+      } else {
+        // Launch beat!
+        if (!o.launched) {
+          o.launched = true;
+          o.heatAcc = 0;
+          if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true });
+        }
+        const fu = clamp((o.age - o.chargeTime) / o.flightDur, 0, 1);
+        const prevX = o.x, prevY = o.y, prevZ = o.z;
+        // Slight anime arc + accelerating punch
+        const ease = fu < 0.25 ? fu * 0.9 + 0.1 * fu * fu : fu;
+        o.x = lerp(o.ox, o.tx, ease);
+        o.z = lerp(o.oz, o.tz, ease);
+        o.y = lerp(o.oy, o.ty, ease) + Math.sin(fu * Math.PI) * o.arcLift;
+
+        const vx = (o.x - prevX) / Math.max(1e-4, dt);
+        const vy = (o.y - prevY) / Math.max(1e-4, dt);
+        const vz = (o.z - prevZ) / Math.max(1e-4, dt);
+        const vl = Math.hypot(vx, vy, vz);
+        if (vl > 0.1) { o.fx = vx / vl; o.fy = vy / vl; o.fz = vz / vl; }
+
+        o.curR = o.radius * (1.0 + Math.sin(fu * Math.PI) * 0.12);
+        o.stretch = 1.0;
+        o.alpha = 1.0;
+
+        // Continuous rolling flame-to-smoke comet wake behind the flying orb!
+        o.trailAcc += dt * (o.tier >= 1 ? 44 : 28);
+        while (o.trailAcc >= 1) {
+          o.trailAcc -= 1;
+          const jx = (rng() - 0.5) * o.curR * 0.7;
+          const jy = (rng() - 0.5) * o.curR * 0.7;
+          const jz = (rng() - 0.5) * o.curR * 0.7;
+          spawnBillow(
+            o.x - o.fx * o.curR * 0.8 + jx,
+            o.y - o.fy * o.curR * 0.8 + jy,
+            o.z - o.fz * o.curR * 0.8 + jz,
+            -o.fx * 1.4 + (rng() - 0.5) * 1.2,
+            0.8 + rng() * 1.2,
+            -o.fz * 1.4 + (rng() - 0.5) * 1.2,
+            o.curR * 0.68, o.curR * 2.15,
+            0.55 + rng() * 0.35,
+            0.85,
+            1.8,
+          );
+          if (rng() < 0.75) {
+            spawnEmber(
+              o.x - o.fx * o.curR * 0.5 + jx,
+              o.y + jy,
+              o.z - o.fz * o.curR * 0.5 + jz,
+              -o.fx * (2.5 + rng() * 3.5) + (rng() - 0.5) * 2.8,
+              0.6 + rng() * 2.2,
+              -o.fz * (2.5 + rng() * 3.5) + (rng() - 0.5) * 2.8,
+              0.055 + rng() * 0.05,
+              0.42 + rng() * 0.45,
+              0.9,
+              4.2,
+            );
+          }
+        }
+
+        // Periodic heat-haze distortion cones along flight path!
+        o.heatAcc += dt;
+        if (o.heatAcc >= 0.16 && onFly) {
+          o.heatAcc = 0;
+          onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.curR, flying: true });
+        }
+
+        if (fu >= 1.0) {
+          detonate(o);
+          orbs.splice(i, 1);
+        }
+      }
+    }
+
+    // 3) Step sigils
+    for (let i = sigils.length - 1; i >= 0; i--) {
+      const s = sigils[i];
+      s.age += dt;
+      s.spin += dt * (s.tier >= 1 ? 1.8 : 2.8);
+      if (s.age >= s.life) sigils.splice(i, 1);
+    }
+
+    // 4) Step rolling billows
+    for (let i = billows.length - 1; i >= 0; i--) {
+      const b = billows[i];
+      b.age += dt;
+      if (b.age >= b.life) { billows.splice(i, 1); continue; }
+      const damp = Math.exp(-b.drag * dt);
+      b.vx *= damp; b.vy = b.vy * damp + 0.55 * dt; b.vz *= damp;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      b.spin += b.spinV * dt;
+    }
+
+    // 5) Step blast collars
+    for (let i = collars.length - 1; i >= 0; i--) {
+      const c = collars[i];
+      c.age += dt;
+      c.spin += dt * 0.55;
+      if (c.age >= c.life) collars.splice(i, 1);
+    }
+
+    // 6) Step embers
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i];
+      e.age += dt;
+      if (e.age >= e.life) { embers.splice(i, 1); continue; }
+      e.vy -= e.grav * dt;
+      e.vx *= Math.exp(-0.9 * dt);
+      e.vz *= Math.exp(-0.9 * dt);
+      e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
+      const gy = heightAt(e.x, e.z) + 0.04;
+      if (e.y < gy) { e.y = gy; e.vy = Math.abs(e.vy) * 0.35; e.vx *= 0.6; e.vz *= 0.6; }
+    }
+
+    // ---- Upload to Instanced GPU Buffers (0 draws when empty!)
+    // Orbs (Core + Flame Mantle)
+    const nOrbs = orbs.length;
+    coreLayer.geo.instanceCount = nOrbs;
+    mantleLayer.geo.instanceCount = nOrbs;
+    coreLayer.mesh.visible = nOrbs > 0;
+    mantleLayer.mesh.visible = nOrbs > 0;
+    if (nOrbs > 0) {
+      for (let i = 0; i < nOrbs; i++) {
+        const o = orbs[i], j = i * 4;
+        coreLayer.arrays.iPos[j] = o.x; coreLayer.arrays.iPos[j + 1] = o.y; coreLayer.arrays.iPos[j + 2] = o.z; coreLayer.arrays.iPos[j + 3] = o.curR;
+        coreLayer.arrays.iDir[j] = o.fx; coreLayer.arrays.iDir[j + 1] = o.fy; coreLayer.arrays.iDir[j + 2] = o.fz; coreLayer.arrays.iDir[j + 3] = 1.0;
+        coreLayer.arrays.iMeta[j] = o.alpha; coreLayer.arrays.iMeta[j + 1] = o.seed; coreLayer.arrays.iMeta[j + 2] = o.stretch; coreLayer.arrays.iMeta[j + 3] = 1.0;
+
+        mantleLayer.arrays.iPos[j] = o.x; mantleLayer.arrays.iPos[j + 1] = o.y; mantleLayer.arrays.iPos[j + 2] = o.z; mantleLayer.arrays.iPos[j + 3] = o.curR * 1.18;
+        mantleLayer.arrays.iDir[j] = o.fx; mantleLayer.arrays.iDir[j + 1] = o.fy; mantleLayer.arrays.iDir[j + 2] = o.fz; mantleLayer.arrays.iDir[j + 3] = o.launched ? 1.45 : 0.55;
+        mantleLayer.arrays.iMeta[j] = o.alpha; mantleLayer.arrays.iMeta[j + 1] = o.seed; mantleLayer.arrays.iMeta[j + 2] = o.spin; mantleLayer.arrays.iMeta[j + 3] = 1.0;
+      }
+      coreLayer.buffers.iPos.needsUpdate = coreLayer.buffers.iDir.needsUpdate = coreLayer.buffers.iMeta.needsUpdate = true;
+      mantleLayer.buffers.iPos.needsUpdate = mantleLayer.buffers.iDir.needsUpdate = mantleLayer.buffers.iMeta.needsUpdate = true;
+    }
+
+    // Sigils
+    const nSig = sigils.length;
+    sigilLayer.geo.instanceCount = nSig;
+    sigilLayer.mesh.visible = nSig > 0;
+    if (nSig > 0) {
+      for (let i = 0; i < nSig; i++) {
+        const s = sigils[i], j = i * 4;
+        const u = clamp(s.age / s.life, 0, 1);
+        const pop = Math.min(1, u / 0.14);
+        const rad = s.rTarget * (0.28 + 0.72 * (1 - Math.pow(1 - pop, 3)));
+        const alpha = pop * (1 - Math.pow(clamp((u - 0.65) / 0.35, 0, 1), 1.6));
+        sigilLayer.arrays.iPos[j] = s.x; sigilLayer.arrays.iPos[j + 1] = s.y; sigilLayer.arrays.iPos[j + 2] = s.z; sigilLayer.arrays.iPos[j + 3] = rad;
+        sigilLayer.arrays.iAxis[j] = s.dx; sigilLayer.arrays.iAxis[j + 1] = s.dy; sigilLayer.arrays.iAxis[j + 2] = s.dz; sigilLayer.arrays.iAxis[j + 3] = s.spin;
+        sigilLayer.arrays.iState[j] = alpha; sigilLayer.arrays.iState[j + 1] = u; sigilLayer.arrays.iState[j + 2] = s.tier; sigilLayer.arrays.iState[j + 3] = s.seed;
+      }
+      sigilLayer.buffers.iPos.needsUpdate = sigilLayer.buffers.iAxis.needsUpdate = sigilLayer.buffers.iState.needsUpdate = true;
+    }
+
+    // Billows (back-to-front depth sort relative to camera for clean NormalBlending pyroclastic layering!)
+    const nBil = billows.length;
+    billowLayer.geo.instanceCount = nBil;
+    billowLayer.mesh.visible = nBil > 0;
+    if (nBil > 0) {
+      if (camera) {
+        const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+        for (let i = 0; i < nBil; i++) {
+          const b = billows[i];
+          const dx = b.x - cx, dy = b.y - cy, dz = b.z - cz;
+          b._d2 = dx * dx + dy * dy + dz * dz;
+        }
+        billows.sort((a, b) => b._d2 - a._d2);
+      }
+      for (let i = 0; i < nBil; i++) {
+        const b = billows[i], j = i * 4;
+        const u = clamp(b.age / b.life, 0, 1);
+        const rad = lerp(b.r0, b.r1, Math.pow(u, 0.52));
+        billowLayer.arrays.iPos[j] = b.x; billowLayer.arrays.iPos[j + 1] = b.y; billowLayer.arrays.iPos[j + 2] = b.z; billowLayer.arrays.iPos[j + 3] = rad;
+        billowLayer.arrays.iMeta[j] = u; billowLayer.arrays.iMeta[j + 1] = b.heat; billowLayer.arrays.iMeta[j + 2] = b.spin; billowLayer.arrays.iMeta[j + 3] = b.seed;
+      }
+      billowLayer.buffers.iPos.needsUpdate = billowLayer.buffers.iMeta.needsUpdate = true;
+    }
+
+    // Blast Collars (Sedov-Taylor decelerating expansion!)
+    const nCol = collars.length;
+    collarLayer.geo.instanceCount = nCol;
+    collarLayer.mesh.visible = nCol > 0;
+    if (nCol > 0) {
+      for (let i = 0; i < nCol; i++) {
+        const c = collars[i], j = i * 4;
+        const u = clamp(c.age / c.life, 0, 1);
+        const expU = Math.pow(u, 0.45);
+        const rad = lerp(c.r0, c.r1, expU);
+        const h = lerp(c.h0, c.h1, Math.sin(u * Math.PI * 0.72));
+        collarLayer.arrays.iPos[j] = c.x; collarLayer.arrays.iPos[j + 1] = c.y; collarLayer.arrays.iPos[j + 2] = c.z; collarLayer.arrays.iPos[j + 3] = rad;
+        collarLayer.arrays.iState[j] = u; collarLayer.arrays.iState[j + 1] = h; collarLayer.arrays.iState[j + 2] = c.spin; collarLayer.arrays.iState[j + 3] = c.seed;
+      }
+      collarLayer.buffers.iPos.needsUpdate = collarLayer.buffers.iState.needsUpdate = true;
+    }
+
+    // Embers
+    const nEmb = embers.length;
+    emberLayer.geo.instanceCount = nEmb;
+    emberLayer.mesh.visible = nEmb > 0;
+    if (nEmb > 0) {
+      for (let i = 0; i < nEmb; i++) {
+        const e = embers[i], j = i * 4;
+        const u = clamp(e.age / e.life, 0, 1);
+        const alpha = (1 - u * u) * Math.min(1, u * 10);
+        emberLayer.arrays.iPos[j] = e.x; emberLayer.arrays.iPos[j + 1] = e.y; emberLayer.arrays.iPos[j + 2] = e.z; emberLayer.arrays.iPos[j + 3] = e.size * (1 - u * 0.45);
+        emberLayer.arrays.iVel[j] = e.vx; emberLayer.arrays.iVel[j + 1] = e.vy; emberLayer.arrays.iVel[j + 2] = e.vz; emberLayer.arrays.iVel[j + 3] = alpha;
+        emberLayer.arrays.iMeta[j] = e.heat; emberLayer.arrays.iMeta[j + 1] = e.seed;
+      }
+      emberLayer.buffers.iPos.needsUpdate = emberLayer.buffers.iVel.needsUpdate = emberLayer.buffers.iMeta.needsUpdate = true;
+    }
+  }
+
+  function setFog({ colour, density } = {}) {
+    if (colour) {
+      if (colour.isColor) uFog.value.copy(colour);
+      else uFog.value.set(...colour);
+    }
+    if (density !== undefined) uFogD.value = density;
+  }
+
+  function clear() {
+    orbs.length = 0;
+    sigils.length = 0;
+    billows.length = 0;
+    collars.length = 0;
+    embers.length = 0;
+    sched.length = 0;
+    for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer]) {
+      l.geo.instanceCount = 0;
+      l.mesh.visible = false;
+    }
+  }
+
+  function warm(renderer) {
+    if (!renderer) return;
+    const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+    cam.position.set(0, 4, 14);
+    cam.lookAt(0, 1.5, 0);
+    const layers = [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer];
+    const prev = layers.map((l) => l.mesh.visible);
+    layers.forEach((l) => { l.mesh.visible = true; });
+    renderer.compile(object, cam);
+    layers.forEach((l, i) => { l.mesh.visible = prev[i]; });
+  }
+
+  return {
+    object,
+    quick,
+    meteor,
+    volley,
+    launch,
+    update,
+    setFog,
+    clear,
+    warm,
+    get stats() {
+      return {
+        orbs: orbs.length,
+        sigils: sigils.length,
+        billows: billows.length,
+        collars: collars.length,
+        embers: embers.length,
+      };
+    },
+  };
+}
