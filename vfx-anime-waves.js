@@ -845,19 +845,19 @@ void main() {
   float cNorm = 0.0;
   if (uMode >= 0.5) {
     float d1 = r - f1;
-    float s1 = d1 >= 0.0 ? d1 / (0.065 + 0.050 * uAge) : d1 / (0.30 + 0.14 * uAge);
+    float s1 = d1 >= 0.0 ? d1 / (0.075 + 0.055 * uAge) : d1 / (0.34 + 0.16 * uAge);
     float crest1 = exp(-s1 * s1);
     float d2 = r - f2;
-    float s2 = d2 >= 0.0 ? d2 / (0.060 + 0.045 * uAge) : d2 / (0.22 + 0.10 * uAge);
-    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.58;
-    // Compressed transparent air-density column rises ~2.2x higher than the visible mist crest
-    // so cliffs, trees & horizon directly behind the passing shockwave visibly warp and shimmer!
-    h = (crest1 + crest2) * (uCrestH * 2.25) * (0.68 + 0.32 * mom) * (1.0 - smoothstep(0.84, 1.0, r));
+    float s2 = d2 >= 0.0 ? d2 / (0.065 + 0.048 * uAge) : d2 / (0.24 + 0.10 * uAge);
+    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.65;
+    // Compressed transparent air-density column rises ~3.2x higher than the mist crest
+    // so cliffs, rocks, grass & horizon behind the shockwave unmistakably bend & shimmer!
+    h = (crest1 + crest2) * (uCrestH * 3.2) * (0.72 + 0.28 * mom) * (1.0 - smoothstep(0.86, 1.0, r));
     cNorm = clamp(crest1 + crest2 * 0.72, 0.0, 1.0);
   }
 
   vec3 wp = position + vec3(0.0, h, 0.0);
-  vec3 worldRad = vec3(radDir.x, 0.24, radDir.y);
+  vec3 worldRad = vec3(radDir.x, 0.28, radDir.y);
   vec3 worldTan = vec3(-radDir.y, 0.0, radDir.x);
 
   // Project outward shock propagation direction into screen UV space!
@@ -892,31 +892,31 @@ void main() {
   vec2 circ = vec2(cos(ang + uT * 0.35), sin(ang + uT * 0.35));
 
   float d1 = r - vFront1;
-  float wStep = 0.075 + 0.045 * uAge;
+  float wStep = 0.085 + 0.045 * uAge;
   // 1) Schlieren S-wave density-compression lensing right across the leading curved front!
-  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.25), 2.0));
+  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.30), 2.0));
 
   // 2) Trailing turbulent rarefaction & momentum wake BEHIND the passing shockwave (r < vFront1)!
-  float behindFront = (1.0 - smoothstep(-0.02, 0.05, d1)) * smoothstep(0.06, 0.20, r);
-  float wakeEnv = behindFront * smoothstep(max(0.04, vFront1 - 0.62), vFront1 - 0.04, r);
-  vec2 wUv = circ * 3.8 + vec2(r * 8.5 - uAge * 6.5 - uT * 1.4, uSeed * 23.0);
+  float behindFront = (1.0 - smoothstep(-0.02, 0.06, d1)) * smoothstep(0.06, 0.18, r);
+  float wakeEnv = behindFront * smoothstep(max(0.04, vFront1 - 0.68), vFront1 - 0.03, r);
+  vec2 wUv = circ * 3.6 + vec2(r * 9.0 - uAge * 7.0 - uT * 1.8, uSeed * 23.0);
   float nx = fbm3(wUv) - 0.5;
   float ny = fbm3(wUv + vec2(5.2, -3.7)) - 0.5;
   // Secondary echo pressure ripple behind the primary front!
   float d2 = r - vFront2;
-  float echoWave = sin(clamp(d2 / 0.065, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.080, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.62;
+  float echoWave = sin(clamp(d2 / 0.070, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.088, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.65;
 
   float edgeFade = 1.0 - smoothstep(0.84, 0.99, r);
   float modeScale = uMode < 0.5 ? 0.55 : 1.0;
   float amp = uDistortGain * modeScale * vMom * edgeFade * clamp(uAlpha, 0.0, 1.15);
 
-  vec2 radialDeflect = vScreenRad * ((sWave * 0.038 + echoWave * 0.024) * amp);
-  vec2 wakeDeflect   = (vScreenRad * (nx * 0.036) + vScreenTan * (ny * 0.032)) * (wakeEnv * amp);
+  vec2 radialDeflect = vScreenRad * ((sWave * 0.044 + echoWave * 0.028) * amp);
+  vec2 wakeDeflect   = (vScreenRad * (nx * 0.056) + vScreenTan * (ny * 0.048)) * (wakeEnv * amp);
   vec2 totalOff = radialDeflect + wakeDeflect;
 
-  float disp = clamp((abs(sWave) * 0.68 + wakeEnv * 0.38) * amp, 0.0, 0.90);
-  float caustic = clamp(exp(-pow(d1 / (wStep * 0.65), 2.0)) * 0.60 * amp, 0.0, 0.72);
-  gl_FragColor = vec4(totalOff, disp, caustic);
+  // Split-sign RGBA8 encoding (MAX_DEFLECT = 0.085): 100% compatible with EVERY mobile GPU!
+  vec2 enc = clamp(totalOff / 0.085, -1.0, 1.0);
+  gl_FragColor = vec4(max(0.0, enc.x), max(0.0, -enc.x), max(0.0, enc.y), max(0.0, -enc.y));
 }`;
 
 const RING_DISTORT_VS = /* glsl */`
@@ -978,23 +978,22 @@ void main() {
   float rotA = ang + uT * vSwirl * 0.65;
   vec2 circ = vec2(cos(rotA), sin(rotA));
 
-  // Leading compression S-wave lens across the curved lip (v ~ 0.16..0.44)
+  // Leading compression S-wave lens across the curved lip (v ~ 0.14..0.46)
   float dLip = v - 0.26;
-  float lipWave = sin(clamp(dLip / 0.16, -1.0, 1.0) * 3.14159265) * exp(-pow(dLip / 0.18, 2.0));
+  float lipWave = sin(clamp(dLip / 0.17, -1.0, 1.0) * 3.14159265) * exp(-pow(dLip / 0.20, 2.0));
 
-  // Trailing turbulent air-density wake behind the ring (v ~ 0.25..0.96)
-  float wakeZone = smoothstep(0.18, 0.36, v) * (1.0 - smoothstep(0.68, 1.0, v));
-  vec2 wUv = circ * 3.2 + vec2(v * 5.4 - uT * 1.6, vSeed * 19.0);
+  // Trailing turbulent air-density wake behind the ring (v ~ 0.22..0.96)
+  float wakeZone = smoothstep(0.16, 0.34, v) * (1.0 - smoothstep(0.70, 1.0, v));
+  vec2 wUv = circ * 3.2 + vec2(v * 5.6 - uT * 1.8, vSeed * 19.0);
   float nx = fbm3(wUv) - 0.5;
   float ny = fbm3(wUv + vec2(4.1, -2.9)) - 0.5;
 
-  float mom = pow(max(0.05, 1.0 - vAge), 0.60);
+  float mom = pow(max(0.06, 1.0 - vAge), 0.58);
   float amp = uDistortGain * vAlpha * mom;
-  vec2 off = vScreenRad * (lipWave * 0.024 * amp)
-           + (vScreenRad * (nx * 0.022) + vScreenFwd * (ny * 0.020)) * (wakeZone * amp);
-  float disp = clamp((abs(lipWave) * 0.55 + wakeZone * 0.30) * amp, 0.0, 0.80);
-  float caustic = clamp(exp(-pow(dLip / 0.09, 2.0)) * 0.42 * amp, 0.0, 0.60);
-  gl_FragColor = vec4(off, disp, caustic);
+  vec2 off = vScreenRad * (lipWave * 0.028 * amp)
+           + (vScreenRad * (nx * 0.036) + vScreenFwd * (ny * 0.032)) * (wakeZone * amp);
+  vec2 enc = clamp(off / 0.085, -1.0, 1.0);
+  gl_FragColor = vec4(max(0.0, enc.x), max(0.0, -enc.x), max(0.0, enc.y), max(0.0, -enc.y));
 }`;
 
 const DOME_DISTORT_VS = /* glsl */`
@@ -1041,19 +1040,18 @@ ${NOISE_GLSL}
 
 void main() {
   if (uDistortGain <= 0.001 || vAlpha <= 0.004) discard;
-  float fres = pow(max(0.0, 1.0 - vNdotV), 1.6);
+  float fres = pow(max(0.0, 1.0 - vNdotV), 1.5);
   float rimFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
   // Crisp spherical compression shell at grazing rim + turbulent rarefied air pocket inside the dome!
-  vec2 nUv = vUv * vec2(8.0, 6.0) - vec2(uT * 0.8, uT * 1.4);
+  vec2 nUv = vUv * vec2(8.0, 6.0) - vec2(uT * 0.9, uT * 1.6);
   float turb = fbm3(nUv) - 0.5;
   float turb2 = fbm3(nUv + vec2(3.7, -2.4)) - 0.5;
   float mom = pow(max(0.06, 1.0 - vAge), 0.55);
   float amp = uDistortGain * vAlpha * rimFade * mom;
-  vec2 off = vScreenN * ((fres * 0.030 + turb * 0.016) * amp)
-           + vec2(-vScreenN.y, vScreenN.x) * (turb2 * 0.014 * amp);
-  float disp = clamp((fres * 0.65 + 0.25) * amp, 0.0, 0.85);
-  float caustic = clamp(pow(fres, 2.2) * 0.52 * amp, 0.0, 0.65);
-  gl_FragColor = vec4(off, disp, caustic);
+  vec2 off = vScreenN * ((fres * 0.042 + turb * 0.032) * amp)
+           + vec2(-vScreenN.y, vScreenN.x) * (turb2 * 0.028 * amp);
+  vec2 enc = clamp(off / 0.085, -1.0, 1.0);
+  gl_FragColor = vec4(max(0.0, enc.x), max(0.0, -enc.x), max(0.0, enc.y), max(0.0, -enc.y));
 }`;
 
 // ---- 2E. Sleek Rounded-Head Crystalline Plasma Beam (Panel 2 Blazing Head + Panel 3 Chromatic Light-Lance!)
@@ -1343,16 +1341,30 @@ export function createVfxAnimeWaves({
   const object = new THREE.Group();
   object.name = 'vfx-anime-waves';
 
-  // Offscreen Half-Float Air-Density Distortion scene & render target (0 draws when idle!)
+  // Offscreen RGBA8 split-sign Air-Density Distortion target (universal on 100% of mobile GPUs, 0 draws idle!)
   const distortScene = new THREE.Scene();
   distortScene.name = 'vfx-anime-waves-distort';
   const distortRT = new THREE.WebGLRenderTarget(512, 512, {
-    type: THREE.HalfFloatType,
+    type: THREE.UnsignedByteType,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: false,
     stencilBuffer: false,
   });
+  // Pure One+One additive accumulation across all 4 channels (never multiplies RGB by alpha!)
+  const DISTORT_BLEND = {
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendEquationAlpha: THREE.AddEquation,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneFactor,
+  };
   let distortionEnabled = true;
 
   let sampleHeight = heightAt;
@@ -1422,8 +1434,7 @@ export function createVfxAnimeWaves({
       uniforms: { uT, uDistortGain },
       vertexShader: RING_DISTORT_VS,
       fragmentShader: RING_DISTORT_FS,
-      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      ...DISTORT_BLEND,
     }),
   );
   ringDistortMesh.frustumCulled = false;
@@ -1531,8 +1542,7 @@ export function createVfxAnimeWaves({
       uniforms: { uT, uAge, uAlpha, uMode, uSeed, uCrestH, uRadius, uDistortGain },
       vertexShader: GROUND_DISTORT_VS,
       fragmentShader: GROUND_DISTORT_FS,
-      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      ...DISTORT_BLEND,
     });
     const distortMesh = new THREE.Mesh(geo, distortMat);
     distortMesh.frustumCulled = false;
@@ -1612,8 +1622,7 @@ export function createVfxAnimeWaves({
       uniforms: { uT, uDistortGain },
       vertexShader: DOME_DISTORT_VS,
       fragmentShader: DOME_DISTORT_FS,
-      transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      ...DISTORT_BLEND,
     }),
   );
   domeDistortMesh.frustumCulled = false;
