@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#14161e">
-<title>ควันหลังสกิล อนิเมะ–จิบลิ 3 มิติ · Liora</title>
+<meta name="theme-color" content="#8bc4ee">
+<title>ควันหลังสกิล + พื้นแตกเกมจริง 3 มิติ · Liora</title>
 <style>
   html, body {
     margin: 0; height: 100%; overflow: hidden; background: #14161e;
@@ -20,7 +20,7 @@
   }
   .title {
     pointer-events: auto;
-    padding: 8px 13px; border-radius: 14px; max-width: 350px;
+    padding: 8px 13px; border-radius: 14px; max-width: 355px;
     background: rgba(14, 17, 25, 0.82); border: 1px solid rgba(255, 255, 255, 0.14);
     color: #f4f6fc; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   }
@@ -83,20 +83,22 @@
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./vivi-data.js": "./vivi-data.js?v=1",
-    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=1"
+    "./broken-earth.js": "./broken-earth.js?v=1",
+    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=1",
+    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=2"
   }
 }
 </script>
 </head>
 <body>
 
-<div id="wait">กำลังเตรียมควัน After-Effects อนิเมะ–จิบลิ 3 มิติและวีวี่…</div>
+<div id="wait">กำลังโหลดพื้นเนินหมู่บ้านจริง + โมดูลพื้นแตก 3 มิติและชุดควัน After-Effects…</div>
 
 <div id="head">
   <div class="title">
-    <h1 id="fxTitle">🌋 ควันหลังสกิล · ควันรอยแตกไฟ</h1>
-    <p id="fxDesc">ควันนุ่มฟุ้งเนียนเป็นแผ่นลอนเดียวกัน ขอบพู่กันบางๆ ผุดตรงจากรอยแตกและหลุมระเบิด พร้อมแสงไฟ/เวทใต้กลุ่มควัน</p>
-    <div id="fxPhase">กำลังลอยอ้อยอิ่งจากรอยแตก</div>
+    <h1 id="fxTitle">🌋 ควันหลังสกิล · ควันหลุมระเบิด</h1>
+    <p id="fxDesc">พื้นแตก 3 มิติอ่านความสูง–สีพื้นจริงจากแมพหมู่บ้าน + ชุดควันอนิเมะ–จิบลิแบบ modular</p>
+    <div id="fxPhase">กำลังเตรียมฉาก</div>
   </div>
 </div>
 
@@ -110,9 +112,10 @@
     <button class="spd" data-speed="0.5" type="button">×½</button>
     <button class="spd" data-speed="0.25" type="button">×¼</button>
     <button id="btnPause" type="button">⏸ หยุด</button>
+    <button id="btnTerrain" type="button" class="on">⛰️ พื้นเกมจริง</button>
     <button id="btnBloom" type="button" class="on">✨ บลูม</button>
     <button id="btnHero" type="button" class="on">🧍 วีวี่</button>
-    <button id="btnBg" type="button">🌙 มืด</button>
+    <button id="btnBg" type="button">🌤️ กิบลีกลางวัน</button>
   </div>
 </div>
 
@@ -131,11 +134,17 @@ import { CHARACTER_ANIM } from './character-anim.js';
 import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
 import { withSkyThrow } from './spear-rain-anim.js';
 import {
+  createVfxGroundFracture,
+  GROUND_FRACTURE_PALETTES,
+} from './vfx-ground-fracture.js';
+import {
   createVfxSmokeAftermath,
   SMOKE_AFTERMATH_PALETTES,
 } from './vfx-smoke-aftermath.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
 
 // ---- 1. Renderer (LinearSRGBColorSpace + Selective HDR Bloom threshold 1.02)
 const phone = matchMedia('(pointer: coarse)').matches;
@@ -162,17 +171,36 @@ controls.minDistance = 4.2;
 controls.maxDistance = 48;
 
 // ---- 2. Stage Lighting (Ghibli soft fill + directional sun + crack bounce PointLight)
-const hemiLight = new THREE.HemisphereLight(0xa4b8df, 0x3b3d4a, 1.05);
+const SUN_DIR = new THREE.Vector3(0.46, 0.80, 0.38).normalize();
+const hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x5c6d45, 1.25);
 scene.add(hemiLight);
-const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.15);
+const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.45);
 dirLight.position.set(8, 14, 7);
 scene.add(dirLight);
 const bounceLight = new THREE.PointLight(0xff7622, 0.0, 18.0, 1.4);
 bounceLight.position.set(0, 0.85, 0);
 scene.add(bounceLight);
 
-// ---- 3. Stage Backdrops (🌙 Dark Arena / 🌤️ Ghibli Daylight / 🏛️ Dusk Courtyard)
+// ---- 3. Stage Backdrops (🌤️ Ghibli Daylight / 🌙 Moonlit Night / 🏛️ Stone Dusk)
 const BACKDROPS = {
+  day: {
+    id: 'day',
+    label: '🌤️ กิบลีกลางวัน',
+    theme: '#8bc4ee',
+    skyTop: [0.33, 0.60, 0.89],
+    skyMid: [0.68, 0.86, 0.96],
+    floor:  [0.36, 0.46, 0.24],
+    ring:   [0.30, 0.39, 0.20],
+    fog:    [0.66, 0.84, 0.95],
+    fogD:   0.0085,
+    ringFade: 0.30,
+    terrainTint: [1.0, 1.0, 1.0],
+    terrainAmb:  0.42,
+    hemiTop: 0xdff2ff,
+    hemiBot: 0x5c6d45,
+    hemiInt: 1.25,
+    dirInt:  1.45,
+  },
   dark: {
     id: 'dark',
     label: '🌙 มืด',
@@ -182,28 +210,14 @@ const BACKDROPS = {
     floor:  [0.065, 0.070, 0.086],
     ring:   [0.115, 0.125, 0.155],
     fog:    [0.085, 0.095, 0.125],
-    fogD:   0.008,
+    fogD:   0.009,
     ringFade: 0.40,
+    terrainTint: [0.30, 0.36, 0.46],
+    terrainAmb:  0.34,
     hemiTop: 0x8ea6d8,
     hemiBot: 0x262936,
     hemiInt: 0.92,
     dirInt:  0.88,
-  },
-  day: {
-    id: 'day',
-    label: '🌤️ กิบลีกลางวัน',
-    theme: '#8bc4ee',
-    skyTop: [0.33, 0.60, 0.89],
-    skyMid: [0.68, 0.86, 0.96],
-    floor:  [0.42, 0.51, 0.34],
-    ring:   [0.34, 0.42, 0.27],
-    fog:    [0.66, 0.84, 0.95],
-    fogD:   0.0082,
-    ringFade: 0.32,
-    hemiTop: 0xdff2ff,
-    hemiBot: 0x5c6d45,
-    hemiInt: 1.25,
-    dirInt:  1.45,
   },
   stone: {
     id: 'stone',
@@ -214,8 +228,10 @@ const BACKDROPS = {
     floor:  [0.160, 0.155, 0.178],
     ring:   [0.240, 0.232, 0.262],
     fog:    [0.180, 0.185, 0.228],
-    fogD:   0.0085,
+    fogD:   0.009,
     ringFade: 0.52,
+    terrainTint: [0.58, 0.56, 0.62],
+    terrainAmb:  0.38,
     hemiTop: 0xc2cde8,
     hemiBot: 0x45404b,
     hemiInt: 1.05,
@@ -224,9 +240,9 @@ const BACKDROPS = {
 };
 
 const skyU = {
-  uTop: { value: new THREE.Vector3(...BACKDROPS.dark.skyTop) },
-  uMid: { value: new THREE.Vector3(...BACKDROPS.dark.skyMid) },
-  uBot: { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
+  uTop: { value: new THREE.Vector3(...BACKDROPS.day.skyTop) },
+  uMid: { value: new THREE.Vector3(...BACKDROPS.day.skyMid) },
+  uBot: { value: new THREE.Vector3(...BACKDROPS.day.fog) },
 };
 const skyDome = new THREE.Mesh(
   new THREE.SphereGeometry(180, 32, 20),
@@ -250,14 +266,15 @@ const skyDome = new THREE.Mesh(
 skyDome.renderOrder = -10;
 scene.add(skyDome);
 
+// ---- 3b. Flat Studio Floor (shown in 'flat' mode + distant horizon apron)
 const floorU = {
-  uFloor: { value: new THREE.Vector3(...BACKDROPS.dark.floor) },
-  uRing:  { value: new THREE.Vector3(...BACKDROPS.dark.ring) },
-  uFog:   { value: new THREE.Vector3(...BACKDROPS.dark.fog) },
-  uFogD:  { value: BACKDROPS.dark.fogD },
-  uRingFade: { value: BACKDROPS.dark.ringFade },
+  uFloor: { value: new THREE.Vector3(...BACKDROPS.day.floor) },
+  uRing:  { value: new THREE.Vector3(...BACKDROPS.day.ring) },
+  uFog:   { value: new THREE.Vector3(...BACKDROPS.day.fog) },
+  uFogD:  { value: BACKDROPS.day.fogD },
+  uRingFade: { value: BACKDROPS.day.ringFade },
 };
-const floor = new THREE.Mesh(
+const flatFloor = new THREE.Mesh(
   new THREE.CircleGeometry(120, 64),
   new THREE.ShaderMaterial({
     uniforms: floorU,
@@ -283,14 +300,345 @@ const floor = new THREE.Mesh(
       }`,
   }),
 );
-floor.rotation.x = -Math.PI * 0.5;
-floor.renderOrder = -1;
-scene.add(floor);
+flatFloor.rotation.x = -Math.PI * 0.5;
+flatFloor.renderOrder = -2;
+scene.add(flatFloor);
 
-// ---- 4. Create Anime–Ghibli Hybrid Smoke After-Effects Module
+// ---- 3c. Real Hill Village Heightmap Terrain Slice (spot (4, -3): village bridge_up ramp + meadow)
+const HILL_SPOT = { wx: 4.0, wz: -3.0 };
+const hillGroup = new THREE.Group();
+hillGroup.name = 'real-hill-village-slice';
+scene.add(hillGroup);
+
+let hillReady = false;
+let hillHeightRaw = () => 0;
+let hillPathDist = () => 99;
+let hillBaseY = 0;
+
+function hillHeightAt(x, z) {
+  if (!hillReady) return 0;
+  const r = Math.hypot(x, z);
+  const raw = hillHeightRaw(HILL_SPOT.wx + x, HILL_SPOT.wz + z) - hillBaseY;
+  // Smoothly blend outer skirt beyond 16 m into horizon level so 360° orbit has no sharp cliff wall
+  const edge = ss(15.5, 25.0, r);
+  return mix(raw, -1.75, edge);
+}
+
+const COL_GRASS = [0.268, 0.382, 0.064];
+const COL_PATH  = [0.640, 0.490, 0.235];
+const COL_CLIFF = [0.440, 0.375, 0.255];
+
+function hillSurfaceColorAt(x, z, out) {
+  if (!hillReady) return false;
+  const B = BACKDROPS[state.bg] || BACKDROPS.day;
+  const eps = 0.4;
+  const gx = (hillHeightAt(x + eps, z) - hillHeightAt(x - eps, z)) / (2 * eps);
+  const gz = (hillHeightAt(x, z + eps) - hillHeightAt(x, z - eps)) / (2 * eps);
+  const slope = Math.hypot(gx, gz);
+  const dp = hillPathDist(HILL_SPOT.wx + x, HILL_SPOT.wz + z);
+  const pathW = 1.0 - ss(-0.15, 0.75, dp);
+  const cliffW = ss(0.46, 0.78, slope);
+
+  let r = mix(COL_GRASS[0], COL_PATH[0], pathW);
+  let g = mix(COL_GRASS[1], COL_PATH[1], pathW);
+  let b = mix(COL_GRASS[2], COL_PATH[2], pathW);
+  r = mix(r, COL_CLIFF[0], cliffW);
+  g = mix(g, COL_CLIFF[1], cliffW);
+  b = mix(b, COL_CLIFF[2], cliffW);
+
+  out[0] = r * B.terrainTint[0];
+  out[1] = g * B.terrainTint[1];
+  out[2] = b * B.terrainTint[2];
+  return true;
+}
+
+const terrainU = {
+  uSun:      { value: SUN_DIR.clone() },
+  uFog:      { value: new THREE.Vector3(...BACKDROPS.day.fog) },
+  uFogD:     { value: BACKDROPS.day.fogD },
+  uTint:     { value: new THREE.Vector3(...BACKDROPS.day.terrainTint) },
+  uAmb:      { value: BACKDROPS.day.terrainAmb },
+  uPathTex:  { value: null },
+  uCliffTex: { value: null },
+  uHasTex:   { value: 0 },
+};
+
+const grassU = {
+  uSun:    { value: SUN_DIR.clone() },
+  uFog:    { value: new THREE.Vector3(...BACKDROPS.day.fog) },
+  uFogD:   { value: BACKDROPS.day.fogD },
+  uTint:   { value: new THREE.Vector3(...BACKDROPS.day.terrainTint) },
+  uTime:   { value: 0 },
+  uImpact: { value: new THREE.Vector4(0, 0, 0.001, 0) }, // x, z, radius, strength (grass parting!)
+};
+
+async function loadRealHillTerrain() {
+  try {
+    const [plan, bin] = await Promise.all([
+      fetch('./assets/heightmaps/hill-village.json').then((r) => r.json()),
+      fetch('./assets/heightmaps/hill-village.bin').then((r) => r.arrayBuffer()),
+    ]);
+    const raw = new Uint16Array(bin);
+    const { x0, z0, cell, nx, nz, base, range } = plan.land;
+    const px = (i, j) => base + raw[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))] / 65535 * range;
+    hillHeightRaw = (x, z) => {
+      const fx = (x - x0) / cell, fz = (z - z0) / cell;
+      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+      return (px(i, j) * (1 - u) + px(i + 1, j) * u) * (1 - v) + (px(i, j + 1) * (1 - u) + px(i + 1, j + 1) * u) * v;
+    };
+    const nearbyPaths = (plan.paths || []).filter((p) =>
+      p.points.some(([x, z]) => Math.hypot(x - HILL_SPOT.wx, z - HILL_SPOT.wz) < 34),
+    );
+    hillPathDist = (x, z) => {
+      let best = 1e9;
+      for (const p of nearbyPaths) {
+        for (let i = 0; i < p.points.length - 1; i++) {
+          const [ax, az] = p.points[i], [bx, bz] = p.points[i + 1];
+          const dx = bx - ax, dz = bz - az;
+          const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+          const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - p.half;
+          if (d < best) best = d;
+        }
+      }
+      return best;
+    };
+    hillBaseY = hillHeightRaw(HILL_SPOT.wx, HILL_SPOT.wz);
+    hillReady = true;
+
+    const loader = new THREE.TextureLoader();
+    const loadTex = (url) => new Promise((res) => {
+      const t = loader.load(url, () => res(t), undefined, () => res(null));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.NoColorSpace;
+      t.anisotropy = 4;
+    });
+    const [pathTex, cliffTex] = await Promise.all([
+      loadTex('./assets/ground/path-paint.webp'),
+      loadTex('./assets/ground/cliff-paint.webp'),
+    ]);
+    if (pathTex && cliffTex) {
+      terrainU.uPathTex.value = pathTex;
+      terrainU.uCliffTex.value = cliffTex;
+      terrainU.uHasTex.value = 1;
+    }
+
+    // Build 92 x 92 real Hill Village mesh (52 m x 52 m)
+    const SEG = 92;
+    const SPAN = 52;
+    const g = new THREE.PlaneGeometry(SPAN, SPAN, SEG, SEG);
+    g.rotateX(-Math.PI * 0.5);
+    const pos = g.attributes.position;
+    const pathAttr = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i);
+      const lz = pos.getZ(i);
+      pos.setY(i, hillHeightAt(lx, lz));
+      const dp = hillPathDist(HILL_SPOT.wx + lx, HILL_SPOT.wz + lz);
+      pathAttr[i] = 1.0 - ss(-0.18, 0.78, dp);
+    }
+    g.setAttribute('aPath', new THREE.BufferAttribute(pathAttr, 1));
+    g.computeVertexNormals();
+
+    const hillMat = new THREE.ShaderMaterial({
+      uniforms: terrainU,
+      vertexShader: /* glsl */`
+        attribute float aPath;
+        varying vec3 vW, vN;
+        varying float vPath, vDist;
+        void main() {
+          vW = position;
+          vN = normalize(normal);
+          vPath = aPath;
+          vec4 mv = viewMatrix * vec4(position, 1.0);
+          vDist = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform sampler2D uPathTex, uCliffTex;
+        uniform vec3 uSun, uFog, uTint;
+        uniform float uFogD, uAmb, uHasTex;
+        varying vec3 vW, vN;
+        varying float vPath, vDist;
+
+        float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float n2(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
+        void main() {
+          vec3 N = normalize(vN);
+          float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+          float cliffW = smoothstep(0.11, 0.28, slope);
+
+          // Studio Ghibli flat brush patches for meadow grass
+          float p1 = n2(vW.xz * 0.24) * 0.65 + n2(vW.xz * 0.68 + 3.1) * 0.35;
+          vec3 g0 = vec3(0.215, 0.320, 0.052); // #7a9b3c linear
+          vec3 g1 = vec3(0.268, 0.382, 0.064); // #86a640 linear
+          vec3 g2 = vec3(0.355, 0.482, 0.082); // #a5c04b linear
+          vec3 grassCol = mix(g0, g1, smoothstep(0.25, 0.55, p1));
+          grassCol = mix(grassCol, g2, smoothstep(0.58, 0.82, p1));
+
+          // Real painted dirt road (assets/ground/path-paint.webp)
+          vec3 pathCol = vec3(0.68, 0.52, 0.24);
+          vec3 rockCol = vec3(0.46, 0.39, 0.26);
+          if (uHasTex > 0.5) {
+            vec3 pt = texture2D(uPathTex, vW.xz * 0.24).rgb;
+            vec3 ct = texture2D(uCliffTex, vec2((vW.x + vW.z) * 0.16, vW.y * 0.22)).rgb;
+            pathCol = pow(pt, vec3(2.2)) * 1.04;
+            rockCol = pow(ct, vec3(2.2)) * 0.96;
+          }
+
+          float verge = smoothstep(0.05, 0.45, vPath) * (1.0 - smoothstep(0.45, 0.85, vPath));
+          vec3 surf = mix(grassCol, vec3(0.37, 0.44, 0.085), verge * 0.45);
+          surf = mix(surf, pathCol, smoothstep(0.25, 0.82, vPath));
+          surf = mix(surf, rockCol, cliffW);
+
+          float ndl = dot(N, normalize(uSun));
+          float litStep = ndl > 0.68 ? 1.12 : (ndl > 0.34 ? 0.96 : 0.74);
+          vec3 col = surf * (uAmb + (1.0 - uAmb) * litStep) * uTint;
+
+          float r = length(vW.xz);
+          float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
+          float edgeFade = smoothstep(19.0, 26.0, r);
+          col = mix(col, uFog, clamp(max(fg, edgeFade), 0.0, 1.0));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    const hillMesh = new THREE.Mesh(g, hillMat);
+    hillMesh.renderOrder = -1;
+    hillGroup.add(hillMesh);
+
+    // Stylized instanced Ghibli grass tufts that physically bend & part away from ground fractures!
+    const tuftPos = [], tuftUv = [], tuftIdx = [];
+    const blades = 4;
+    for (let b = 0; b < blades; b++) {
+      const ang = (b / blades) * Math.PI + (b % 2) * 0.25;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const lean = (b - 1.5) * 0.05;
+      const w0 = 0.095, h = 0.30 + (b % 2) * 0.07;
+      const base = tuftPos.length / 3;
+      tuftPos.push(-ca * w0, 0, -sa * w0, ca * w0, 0, sa * w0, lean * sa, h, -lean * ca);
+      tuftUv.push(0, 0, 1, 0, 0.5, 1);
+      tuftIdx.push(base, base + 1, base + 2);
+    }
+    const tuftBase = new THREE.BufferGeometry();
+    tuftBase.setAttribute('position', new THREE.Float32BufferAttribute(tuftPos, 3));
+    tuftBase.setAttribute('uv', new THREE.Float32BufferAttribute(tuftUv, 2));
+    tuftBase.setIndex(tuftIdx);
+
+    const tuftGeo = new THREE.InstancedBufferGeometry();
+    tuftGeo.index = tuftBase.index;
+    tuftGeo.setAttribute('position', tuftBase.attributes.position);
+    tuftGeo.setAttribute('uv', tuftBase.attributes.uv);
+
+    const MAX_TUFTS = 420;
+    const tPos = new Float32Array(MAX_TUFTS * 4);
+    const tMeta = new Float32Array(MAX_TUFTS * 4);
+    let tCount = 0;
+    let rngS = 918273;
+    const rnd = () => { rngS = (rngS * 1664525 + 1013904223) >>> 0; return rngS / 4294967296; };
+    for (let tries = 0; tries < 2200 && tCount < MAX_TUFTS; tries++) {
+      const ang = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd()) * 14.5;
+      const gx = Math.cos(ang) * r;
+      const gz = Math.sin(ang) * r;
+      const dp = hillPathDist(HILL_SPOT.wx + gx, HILL_SPOT.wz + gz);
+      if (dp < 0.35) continue;
+      const eps = 0.4;
+      const sl = Math.hypot(
+        (hillHeightAt(gx + eps, gz) - hillHeightAt(gx - eps, gz)) / (2 * eps),
+        (hillHeightAt(gx, gz + eps) - hillHeightAt(gx, gz - eps)) / (2 * eps),
+      );
+      if (sl > 0.42) continue;
+      const gy = hillHeightAt(gx, gz);
+      const j = tCount * 4;
+      tPos[j] = gx; tPos[j + 1] = gy - 0.02; tPos[j + 2] = gz; tPos[j + 3] = 0.82 + rnd() * 0.48;
+      tMeta[j] = rnd() * Math.PI * 2; tMeta[j + 1] = rnd(); tMeta[j + 2] = 0; tMeta[j + 3] = 0;
+      tCount++;
+    }
+    tuftGeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(tPos, 4));
+    tuftGeo.setAttribute('iMeta', new THREE.InstancedBufferAttribute(tMeta, 4));
+    tuftGeo.instanceCount = tCount;
+
+    const grassMat = new THREE.ShaderMaterial({
+      uniforms: grassU,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */`
+        attribute vec4 iPos;
+        attribute vec4 iMeta;
+        uniform float uTime;
+        uniform vec4 uImpact;
+        varying float vH, vSeed, vDist, vPart;
+        void main() {
+          float h = uv.y;
+          float yaw = iMeta.x;
+          float cs = cos(yaw), sn = sin(yaw);
+          vec3 lp = position * iPos.w;
+          vec3 rp = vec3(lp.x * cs - lp.z * sn, lp.y, lp.x * sn + lp.z * cs);
+
+          // Gentle Ghibli meadow breeze
+          float wind = sin(uTime * 2.1 + iPos.x * 0.45 + iPos.z * 0.35 + iMeta.y * 6.28) * 0.075 * h * h;
+          rp.x += wind;
+
+          // Physically bend & flatten grass blades outward away from active ground fractures!
+          vec2 fromImp = iPos.xz - uImpact.xy;
+          float impD = length(fromImp);
+          float part = (1.0 - smoothstep(uImpact.z * 0.55, uImpact.z * 1.18, impD)) * uImpact.w;
+          if (part > 0.005) {
+            vec2 outDir = impD > 1e-3 ? fromImp / impD : vec2(1.0, 0.0);
+            rp.xz += outDir * (0.34 * part * h);
+            rp.y *= (1.0 - 0.88 * part);
+          }
+
+          vec3 wp = iPos.xyz + rp;
+          vH = h;
+          vSeed = iMeta.y;
+          vPart = part;
+          vec4 mv = viewMatrix * vec4(wp, 1.0);
+          vDist = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */`
+        uniform vec3 uFog, uTint;
+        uniform float uFogD;
+        varying float vH, vSeed, vDist, vPart;
+        void main() {
+          if (vPart > 0.88) discard;
+          vec3 baseC = vec3(0.20, 0.30, 0.05);
+          vec3 tipC  = mix(vec3(0.32, 0.45, 0.08), vec3(0.42, 0.53, 0.10), vSeed);
+          vec3 col = mix(baseC, tipC, smoothstep(0.15, 0.85, vH)) * uTint;
+          float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
+          col = mix(col, uFog, fg);
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    const grassMesh = new THREE.Mesh(tuftGeo, grassMat);
+    grassMesh.frustumCulled = false;
+    grassMesh.renderOrder = 0;
+    hillGroup.add(grassMesh);
+  } catch (err) {
+    console.warn('Real hill-village terrain load fallback:', err);
+  }
+}
+
+// ---- 4. Create Modular VFX Pair: Terrain-Reading Ground Fracture + Anime–Ghibli Smoke
+const activeHeightAt = (x, z) => (state.terrain === 'hill' && hillReady ? hillHeightAt(x, z) : 0);
+
+const groundFx = createVfxGroundFracture({
+  heightAt: activeHeightAt,
+  surfaceColorAt: (x, z, out) => (state.terrain === 'hill' && hillReady ? hillSurfaceColorAt(x, z, out) : false),
+  worldOffset: [HILL_SPOT.wx, HILL_SPOT.wz],
+  fog: { colour: new THREE.Color(...BACKDROPS.day.fog), density: BACKDROPS.day.fogD },
+  sunDir: SUN_DIR,
+  seed: 20261206,
+});
+scene.add(groundFx.object);
+
 const smokeAfter = createVfxSmokeAftermath({
-  heightAt: () => 0,
-  fog: { colour: new THREE.Color(...BACKDROPS.dark.fog), density: BACKDROPS.dark.fogD },
+  heightAt: activeHeightAt,
+  groundVisible: false, // groundFx owns the real 3D terrain cracks when terrain === 'hill'
+  fog: { colour: new THREE.Color(...BACKDROPS.day.fog), density: BACKDROPS.day.fogD },
   seed: 20261205,
 });
 scene.add(smokeAfter.object);
@@ -306,7 +654,7 @@ composer.setPixelRatio(dpr);
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.40, 0.52, 1.02);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.38, 0.50, 1.02);
 composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
@@ -347,10 +695,9 @@ const finalPass = new ShaderPass({
 });
 composer.addPass(finalPass);
 
-// ---- 6. VRM Vivi Foreground Scale Anchor (1.75 m)
-const VIVI_POS = [-3.55, 0, 3.85];
-const VIVI_LOOK = [0.0, 0, 0.0];
-const VIVI_YAW = Math.atan2(VIVI_LOOK[0] - VIVI_POS[0], VIVI_LOOK[2] - VIVI_POS[2]);
+// ---- 6. VRM Vivi Foreground Scale Anchor (1.75 m, stands on real terrain height!)
+const VIVI_XZ_HILL = [-4.35, 1.35];
+const VIVI_XZ_FLAT = [-3.55, 3.85];
 let hero = null;
 let heroClip = '';
 function setHeroPose(clip, fade = 0.2) {
@@ -358,8 +705,16 @@ function setHeroPose(clip, fade = 0.2) {
   heroClip = clip;
   hero.play(clip, fade, false);
 }
+function placeHeroOnGround() {
+  if (!hero) return;
+  const xz = state.terrain === 'hill' && hillReady ? VIVI_XZ_HILL : VIVI_XZ_FLAT;
+  const hy = activeHeightAt(xz[0], xz[1]);
+  const yaw = Math.atan2(0 - xz[0], 0 - xz[1]);
+  hero.object.position.set(xz[0], hy, xz[1]);
+  hero.object.rotation.set(0, yaw, 0);
+}
 
-// ---- 7. 5 Smoke After-Effects Presets
+// ---- 7. 5 Modular Presets (pairing vfx-ground-fracture.js + vfx-smoke-aftermath.js!)
 let impactTimer = 0;
 let flashTimer = 0;
 let bounceTarget = 0;
@@ -367,79 +722,91 @@ let bounceTarget = 0;
 const PRESETS = {
   fissure: {
     label: '🌋 ควันรอยแตกไฟ',
-    desc: 'รอยแตกพื้นแยกแฉกพร้อมม่านควันจิบลีผุดตรงจากรอยแยก + แสงไฟ/เวทส่องใต้ท้องกลุ่มควัน',
+    desc: 'รอยแตกพื้นโอบแนบเนินเขาจริง + ควันจิบลีผุดตรงจากรอยแยกและแสงไฟส่องใต้ท้องควัน',
     loopLen: 5.0,
-    cam: { target: [-0.45, 1.15, 0.0], pos: [0.3, 4.4, 16.0], tall: 1.44 },
+    cam: { target: [-0.55, 0.72, 0.0], pos: [0.4, 4.9, 17.2], tall: 1.42 },
     start() {
-      smokeAfter.fissureSmoke([0, 0, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
+      const oy = activeHeightAt(0, 0);
+      if (state.terrain === 'hill') groundFx.fissure([0, oy, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
+      smokeAfter.fissureSmoke([0, oy, 0], { scale: 1.05, duration: 5.4, radius: 4.7 });
       bounceTarget = 4.2;
       setHeroPose('mc_4', 0.12);
     },
     tick(_st, _dt, t) {
       if (t > 1.2) setHeroPose('idle', 0.28);
       bounceTarget = 4.2 * Math.max(0.25, 1.0 - t / 6.0);
-      return t < 1.2
-        ? 'รอยแยกแตกแขนง + ควันพู่กันม้วนตัวลอยขึ้นจากปากแผลบนพื้น!'
-        : 'ควันอ้อยอิ่งแผ่คลุมพื้นและม้วนเกลียวละอองไฟขึ้นช้าๆ';
+      return state.terrain === 'hill'
+        ? 'รอยแยกโอบตามเนินจริง + ควันจิบลีม้วนขึ้นจากปากแผลบนพื้น!'
+        : 'รอยแยกแตกแขนง + ควันพู่กันม้วนตัวลอยขึ้นจากปากแผลบนพื้น!';
     },
   },
   crater: {
     label: '💥 ควันหลุมระเบิด',
-    desc: 'ควันรวมตัวเป็นแผ่นลอนเดียวกันลอยเป็นลำโค้งตัว S จากหลุมระเบิด พร้อมเจาะรูสลายตัวแบบอนิเมะ',
+    desc: 'แผ่นดินแตก 3 มิติจริงเผยอขึ้นรอบปากหลุมตามความลาดเนิน + ลำควันจิบลีโค้งตัว S',
     loopLen: 5.2,
-    cam: { target: [-0.45, 1.70, 0.0], pos: [0.4, 3.9, 16.6], tall: 1.44 },
+    cam: { target: [-0.55, 1.05, 0.0], pos: [0.6, 4.7, 17.6], tall: 1.42 },
     start() {
-      smokeAfter.craterSmoke([0, 0, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
+      const oy = activeHeightAt(0, 0);
+      if (state.terrain === 'hill') groundFx.crater([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
+      smokeAfter.craterSmoke([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 4.8 });
       bounceTarget = 4.8;
       setHeroPose('mc_sky', 0.12);
     },
     tick(_st, _dt, t) {
       if (t > 1.25) setHeroPose('idle', 0.28);
       bounceTarget = 4.8 * Math.max(0.22, 1.0 - t / 6.2);
-      return t < 1.6
-        ? 'กลุ่มควันหลอมรวมแสง-เงาเป็นแผ่นเมฆเดียวกัน ลอยม้วนออกจากหลุม!'
-        : 'ขอบควันเจาะรูวงกลมอนิเมะสลายตัว พร้อมริ้วควันลอยลอกออกจากลำ';
+      return state.terrain === 'hill'
+        ? 'แผ่นดิน 3 มิติ (broken-earth) เผยอขึ้นตามเนินจริง + ลำควันโค้งตัว S!'
+        : 'กลุ่มควันหลอมรวมแสง-เงาเป็นแผ่นเมฆเดียวกัน ลอยม้วนออกจากหลุม!';
     },
   },
   trench: {
     label: '⚔️ รอยผ่าแยกพื้น',
-    desc: 'แนวรอยฟันดาบ/แทงหอกผ่าพื้นยาว + รอยแยกก้างปลา ควันพวยพุ่งต่อเนื่องตลอดแนวรอยแผล',
+    desc: 'แนวรอยฟัน/แทงหอกผ่าพื้นยาวเลื้อยตามความชันของเนิน + ม่านควันลอยตลอดแนวแผล',
     loopLen: 5.0,
-    cam: { target: [-0.4, 1.20, 0.0], pos: [-3.0, 5.1, 17.0], tall: 1.42 },
+    cam: { target: [-0.45, 0.78, 0.0], pos: [-2.8, 5.6, 17.8], tall: 1.40 },
     start() {
-      smokeAfter.trenchSmoke([0, 0, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
+      const oy = activeHeightAt(0, 0);
+      if (state.terrain === 'hill') groundFx.trench([0, oy, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
+      smokeAfter.trenchSmoke([0, oy, 0], { yaw: 0.42, length: 11.5, scale: 1.0, duration: 5.4 });
       bounceTarget = 3.8;
       setHeroPose('mc_2', 0.12);
     },
     tick(_st, _dt, t) {
       if (t > 1.1) setHeroPose('idle', 0.28);
       bounceTarget = 3.8 * Math.max(0.22, 1.0 - t / 5.8);
-      return 'แนวผ่ากลางลานปล่อยม่านควันต่อเนื่องตามรอยฟันและร่องแผลก้างปลา';
+      return state.terrain === 'hill'
+        ? 'แนวผ่าโอบตามเนินเขาจริง + ควันพวยพุ่งต่อเนื่อง (ไม่ระเบิดหิน)'
+        : 'แนวผ่ากลางลานปล่อยม่านควันต่อเนื่องตามรอยฟันและร่องแผลก้างปลา';
     },
   },
   rift: {
     label: '❄️ ไอควันรอยร้าวเวท',
-    desc: 'รอยร้าวเวทปล่อยม่านไอเย็น/หมอกอ้อยอิ่งไหลเรียดพื้นและระเหยม้วนขึ้นรอบตัว',
+    desc: 'รอยร้าวเวทโอบผิวพื้นจริงปล่อยไอเย็นและหมอกอ้อยอิ่งไหลเรียดลงตามทางลาด',
     loopLen: 5.2,
-    cam: { target: [-0.45, 1.05, 0.0], pos: [-0.8, 4.7, 16.4], tall: 1.44 },
+    cam: { target: [-0.55, 0.68, 0.0], pos: [-0.7, 5.2, 17.4], tall: 1.42 },
     start() {
-      smokeAfter.riftVapor([0, 0, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
+      const oy = activeHeightAt(0, 0);
+      if (state.terrain === 'hill') groundFx.rift([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
+      smokeAfter.riftVapor([0, oy, 0], { scale: 1.05, duration: 5.6, radius: 5.2 });
       bounceTarget = 3.6;
       setHeroPose('mc_charge', 0.15);
     },
     tick(_st, _dt, t) {
       if (t > 1.4) setHeroPose('idle', 0.28);
       bounceTarget = 3.6 * Math.max(0.25, 1.0 - t / 6.0);
-      return 'ไอเวทเย็น/ควันนุ่มแผ่เรียดคลุมพื้น พร้อมสะเก็ดเวทลอยวนอ้อยอิ่ง';
+      return 'ไอเวทเย็น/ควันนุ่มไหลเอียงแนบไปตามความลาดของเนินจริง';
     },
   },
   impact_after: {
     label: '🔥 หลังไม้ตายครบชุด',
-    desc: 'จำลองจังหวะปะทะไม้ตาย → คลื่นควันระเบิดกระจาย → ค่อยๆ คลี่เป็นควันรอยแตกค้างลานยาวๆ',
+    desc: 'ปะทะไม้ตาย → งัดแผ่นดิน 3 มิติรอบหลุม + คลื่นควันระเบิด → คลี่เป็นควันหลังสกิลค้างลาน',
     loopLen: 5.6,
-    cam: { target: [-0.45, 1.65, 0.0], pos: [0.3, 4.3, 17.0], tall: 1.44 },
+    cam: { target: [-0.55, 1.10, 0.0], pos: [0.5, 4.9, 17.8], tall: 1.42 },
     start() {
-      smokeAfter.impactToAftermath([0, 0, 0], { scale: 1.05, duration: 5.8 });
+      const oy = activeHeightAt(0, 0);
+      if (state.terrain === 'hill') groundFx.impactToAftermath([0, oy, 0], { scale: 1.05, duration: 5.8 });
+      smokeAfter.impactToAftermath([0, oy, 0], { scale: 1.05, duration: 5.8 });
       impactTimer = 0.05;
       flashTimer = 0.20;
       bounceTarget = 5.6;
@@ -449,7 +816,7 @@ const PRESETS = {
       if (t > 1.3) setHeroPose('idle', 0.28);
       bounceTarget = 5.6 * Math.max(0.20, 1.0 - t / 6.0);
       return t < 0.75
-        ? 'จังหวะปะทะ: คลื่นควันระเบิดอัดออกรอบทิศ!'
+        ? 'จังหวะปะทะ: แผ่นดิน 3 มิติเผยอขึ้น + คลื่นควันระเบิดรอบทิศ!'
         : 'ช่วง After-Effects: คลายตัวเป็นหลุมรอยแตกไฟและควันจิบลีค้างสนาม';
     },
   },
@@ -457,11 +824,12 @@ const PRESETS = {
 
 // ---- 8. State & UI Bindings
 const qs = new URLSearchParams(location.search);
-const BG_ORDER = ['dark', 'day', 'stone'];
+const BG_ORDER = ['day', 'dark', 'stone'];
 const state = {
-  fx: PRESETS[qs.get('fx')] ? qs.get('fx') : 'fissure',
+  fx: PRESETS[qs.get('fx')] ? qs.get('fx') : 'crater',
   tone: SMOKE_AFTERMATH_PALETTES[qs.get('tone')] ? qs.get('tone') : 'ember',
-  bg: BACKDROPS[qs.get('bg')] ? qs.get('bg') : 'dark',
+  bg: BACKDROPS[qs.get('bg')] ? qs.get('bg') : 'day',
+  terrain: qs.get('terrain') === 'flat' ? 'flat' : 'hill',
   speed: 1,
   loop: true,
   paused: false,
@@ -471,18 +839,38 @@ const state = {
   fxState: {},
 };
 
-const elItems = document.getElementById('items');
-const elTones = document.getElementById('tones');
-const elTitle = document.getElementById('fxTitle');
-const elDesc  = document.getElementById('fxDesc');
-const elPhase = document.getElementById('fxPhase');
-const btnReplay = document.getElementById('btnReplay');
-const btnLoop   = document.getElementById('btnLoop');
-const btnPause  = document.getElementById('btnPause');
-const btnBloom  = document.getElementById('btnBloom');
-const btnHero   = document.getElementById('btnHero');
-const btnBg     = document.getElementById('btnBg');
-const speedBtns = [...document.querySelectorAll('.spd')];
+const elItems    = document.getElementById('items');
+const elTones    = document.getElementById('tones');
+const elTitle    = document.getElementById('fxTitle');
+const elDesc     = document.getElementById('fxDesc');
+const elPhase    = document.getElementById('fxPhase');
+const btnReplay  = document.getElementById('btnReplay');
+const btnLoop    = document.getElementById('btnLoop');
+const btnPause   = document.getElementById('btnPause');
+const btnTerrain = document.getElementById('btnTerrain');
+const btnBloom   = document.getElementById('btnBloom');
+const btnHero    = document.getElementById('btnHero');
+const btnBg      = document.getElementById('btnBg');
+const speedBtns  = [...document.querySelectorAll('.spd')];
+
+function applyTerrain(mode, retrigger = true) {
+  state.terrain = mode === 'flat' ? 'flat' : 'hill';
+  const useHill = state.terrain === 'hill' && hillReady;
+  hillGroup.visible = useHill;
+  flatFloor.visible = !useHill;
+  groundFx.object.visible = useHill;
+  smokeAfter.setGroundVisible(!useHill);
+  smokeAfter.setHeightAt(activeHeightAt);
+  groundFx.setSurfaceSampler({
+    heightAt: activeHeightAt,
+    surfaceColorAt: useHill ? hillSurfaceColorAt : null,
+    worldOffset: [HILL_SPOT.wx, HILL_SPOT.wz],
+  });
+  btnTerrain.classList.toggle('on', useHill);
+  btnTerrain.textContent = useHill ? '⛰️ พื้นเกมจริง' : '⬜ พื้นเรียบ';
+  placeHeroOnGround();
+  if (retrigger && ready) startEffect(state.fx, true);
+}
 
 function applyBackdrop(id) {
   const B = BACKDROPS[id];
@@ -496,19 +884,31 @@ function applyBackdrop(id) {
   floorU.uFog.value.set(...B.fog);
   floorU.uFogD.value = B.fogD;
   floorU.uRingFade.value = B.ringFade;
+  terrainU.uFog.value.set(...B.fog);
+  terrainU.uFogD.value = B.fogD;
+  terrainU.uTint.value.set(...B.terrainTint);
+  terrainU.uAmb.value = B.terrainAmb;
+  grassU.uFog.value.set(...B.fog);
+  grassU.uFogD.value = B.fogD;
+  grassU.uTint.value.set(...B.terrainTint);
   hemiLight.color.setHex(B.hemiTop);
   hemiLight.groundColor.setHex(B.hemiBot);
   hemiLight.intensity = B.hemiInt;
   dirLight.intensity = B.dirInt;
-  smokeAfter.setFog({ colour: new THREE.Color(...B.fog), density: B.fogD });
+  const fogObj = { colour: new THREE.Color(...B.fog), density: B.fogD };
+  smokeAfter.setFog(fogObj);
+  groundFx.setFog(fogObj);
   document.querySelector('meta[name="theme-color"]').content = B.theme;
   btnBg.textContent = B.label;
+  // Refresh terrain-sampled plate vertex tints if currently showing real terrain
+  if (ready && state.terrain === 'hill' && !manual) startEffect(state.fx, true);
 }
 
 function applyTone(id) {
   if (!SMOKE_AFTERMATH_PALETTES[id]) return;
   state.tone = id;
   const P = smokeAfter.setPalette(id);
+  if (GROUND_FRACTURE_PALETTES[id]) groundFx.setPalette(id);
   bounceLight.color.setRGB(
     Math.min(1, P.underGlow[0]),
     Math.min(1, P.underGlow[1]),
@@ -561,11 +961,12 @@ function frameCamera(def) {
   const tallRatio = camera.aspect < 1 ? (c.tall || 1.28) : 1.0;
   camera.fov = camera.aspect < 1 ? FOV_TALL : FOV_WIDE;
   camera.updateProjectionMatrix();
-  const tx = c.target[0], ty = c.target[1], tz = c.target[2];
+  const oy = activeHeightAt(0, 0);
+  const tx = c.target[0], ty = c.target[1] + oy, tz = c.target[2];
   controls.target.set(tx, ty, tz);
   camera.position.set(
     tx + (c.pos[0] - tx) * tallRatio,
-    ty + (c.pos[1] - ty) * (tallRatio > 1 ? 1.08 : 1.0),
+    ty + (c.pos[1] - c.target[1]) * (tallRatio > 1 ? 1.08 : 1.0),
     tz + (c.pos[2] - tz) * tallRatio,
   );
   controls.update();
@@ -592,6 +993,7 @@ function startEffect(id, keepCam = false) {
   flashTimer = 0;
   bounceTarget = 0;
   state.fxState = {};
+  groundFx.clear();
   smokeAfter.clear();
   if (!keepCam) frameCamera(def);
   elTitle.textContent = `🌋 ควันหลังสกิล · ${def.label}`;
@@ -605,10 +1007,22 @@ function stepSim(dt) {
   const def = PRESETS[state.fx];
   if (!def) return;
   state.t += dt;
+  grassU.uTime.value += dt;
   impactTimer = Math.max(0, impactTimer - dt);
   flashTimer = Math.max(0, flashTimer - dt);
   const label = def.tick(state.fxState, dt, state.t) || '';
+  if (state.terrain === 'hill') {
+    groundFx.update(dt, camera);
+    const zones = groundFx.getImpactZones();
+    if (zones.length > 0) {
+      const z0 = zones[0];
+      grassU.uImpact.value.set(z0.x, z0.z, z0.radius, z0.strength);
+    } else {
+      grassU.uImpact.value.set(0, 0, 0.001, 0);
+    }
+  }
   smokeAfter.update(dt, camera);
+  bounceLight.position.set(0, activeHeightAt(0, 0) + 0.85, 0);
   bounceLight.intensity = bounceTarget * (0.88 + 0.12 * Math.sin(state.t * 9.5));
 
   if (hero) {
@@ -661,6 +1075,7 @@ function setPaused(p) {
   if (state.paused) elPhase.textContent = '⏸ หยุดภาพไว้ (ลากหมุนดูได้)';
 }
 btnPause.onclick = () => setPaused(!state.paused);
+btnTerrain.onclick = () => applyTerrain(state.terrain === 'hill' ? 'flat' : 'hill', true);
 btnBloom.onclick = () => setBloom(!state.bloom);
 btnHero.onclick = () => setHero(!state.hero);
 btnBg.onclick = () => {
@@ -673,7 +1088,7 @@ addEventListener('resize', () => {
   renderFrame();
 });
 
-// ---- 9. Boot VRM Vivi & Warmup
+// ---- 9. Boot Real Hill Terrain, Broken-Earth Plates, VRM Vivi & Warmup
 let ready = false;
 let heroReady = false;
 let manual = false;
@@ -684,6 +1099,9 @@ const clock = new THREE.Clock();
   applyTone(state.tone);
   renderItems();
   renderTones();
+
+  const terrainTask = loadRealHillTerrain();
+  const platesTask = groundFx.ready;
 
   try {
     const mergedAnim = withSkyThrow({
@@ -697,8 +1115,6 @@ const clock = new THREE.Clock();
     hero = ch;
     hero.attachSprings(createSprings(hero.model, spData));
     hero.setSize(1.75 / hero.baseHeight);
-    hero.object.position.set(VIVI_POS[0], VIVI_POS[1], VIVI_POS[2]);
-    hero.object.rotation.set(0, VIVI_YAW, 0);
     hero.object.visible = state.hero;
     scene.add(hero.object);
     heroReady = true;
@@ -706,6 +1122,10 @@ const clock = new THREE.Clock();
     console.warn('Vivi load fallback:', err);
   }
 
+  await Promise.all([terrainTask, platesTask]);
+  applyTerrain(state.terrain, false);
+
+  groundFx.warm(renderer);
   smokeAfter.warm(renderer);
   renderer.compile(scene, camera);
 
@@ -713,6 +1133,7 @@ const clock = new THREE.Clock();
   ready = true;
   window.__smokeAfterLab.ready = true;
   window.__smokeAfterLab.heroReady = heroReady;
+  window.__smokeAfterLab.hillReady = hillReady;
 
   const waitEl = document.getElementById('wait');
   if (waitEl) waitEl.remove();
@@ -729,8 +1150,9 @@ const clock = new THREE.Clock();
 window.__smokeAfterLab = {
   ready: false,
   heroReady: false,
+  hillReady: false,
   get heroVisible() { return !!(hero && hero.object.visible); },
-  scene, camera, controls, renderer, smokeAfter,
+  scene, camera, controls, renderer, smokeAfter, groundFx,
   get hero() { return hero; },
   list: () => Object.keys(PRESETS),
   tones: () => Object.keys(SMOKE_AFTERMATH_PALETTES),
@@ -740,6 +1162,7 @@ window.__smokeAfterLab = {
   setTone: (id) => applyTone(id),
   setBackdrop: (id) => applyBackdrop(id),
   setBg: (id) => applyBackdrop(id),
+  setTerrain: (mode) => applyTerrain(mode, false),
   setVivi: setHero,
   setHero,
   setBloom,
@@ -779,7 +1202,14 @@ window.__smokeAfterLab = {
     controls.update();
   },
   draw: () => { renderFrame(); return { ...lastFrameInfo }; },
-  getStats: () => ({ ...lastFrameInfo, ...smokeAfter.stats, ready, heroReady, heroVisible: !!(hero && hero.object.visible) }),
+  getStats: () => ({
+    ...lastFrameInfo,
+    smoke: smokeAfter.stats,
+    ground: groundFx.stats,
+    terrain: state.terrain,
+    ready, heroReady, hillReady,
+    heroVisible: !!(hero && hero.object.visible),
+  }),
 };
 </script>
 </body>
