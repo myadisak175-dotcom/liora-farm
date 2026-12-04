@@ -467,22 +467,22 @@ export function createVfxGymStage({
   let hillMeta = null;
   let hillGrid = null;
   let hillBaseY = 0;
+  let nearbyPaths = [];
 
   function sampleHillWorld(wx, wz) {
-    if (!hillGrid || !hillMeta) return 0;
-    const { size, minY, maxY, worldHalf } = hillMeta;
-    const u = ((wx + worldHalf) / (2 * worldHalf)) * (size - 1);
-    const v = ((wz + worldHalf) / (2 * worldHalf)) * (size - 1);
-    const x0 = Math.max(0, Math.min(size - 2, Math.floor(u)));
-    const z0 = Math.max(0, Math.min(size - 2, Math.floor(v)));
-    const fx = Math.max(0, Math.min(1, u - x0));
-    const fz = Math.max(0, Math.min(1, v - z0));
-    const h00 = hillGrid[z0 * size + x0];
-    const h10 = hillGrid[z0 * size + x0 + 1];
-    const h01 = hillGrid[(z0 + 1) * size + x0];
-    const h11 = hillGrid[(z0 + 1) * size + x0 + 1];
-    const q = (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
-    return minY + (q / 65535) * (maxY - minY);
+    if (!hillGrid || !hillMeta?.land) return 0;
+    const { x0, z0, cell, nx, nz, base, range } = hillMeta.land;
+    const px = (i, j) => {
+      const ci = Math.min(nx - 1, Math.max(0, i));
+      const cj = Math.min(nz - 1, Math.max(0, j));
+      return base + (hillGrid[cj * nx + ci] / 65535) * range;
+    };
+    const fx = (wx - x0) / cell;
+    const fz = (wz - z0) / cell;
+    const i = Math.floor(fx), j = Math.floor(fz);
+    const u = fx - i, v = fz - j;
+    return (px(i, j) * (1 - u) + px(i + 1, j) * u) * (1 - v)
+         + (px(i, j + 1) * (1 - u) + px(i + 1, j + 1) * u) * v;
   }
 
   function hillHeightAt(x, z) {
@@ -491,16 +491,16 @@ export function createVfxGymStage({
   }
 
   function hillPathDist(wx, wz) {
-    if (!hillMeta?.paths?.length) return 999;
+    if (!nearbyPaths.length) return 999;
     let best = 999;
-    for (const p of hillMeta.paths) {
+    for (const p of nearbyPaths) {
       const pts = p.points;
-      const halfW = (p.width || 2.8) * 0.5;
+      const halfW = p.half ?? ((p.width || 2.8) * 0.5);
       for (let i = 0; i < pts.length - 1; i++) {
         const ax = pts[i][0], az = pts[i][1];
         const bx = pts[i + 1][0], bz = pts[i + 1][1];
         const abx = bx - ax, abz = bz - az;
-        const t = Math.max(0, Math.min(1, ((wx - ax) * abx + (wz - az) * abz) / (abx * abx + abz * abz + 1e-6)));
+        const t = Math.max(0, Math.min(1, ((wx - ax) * abx + (wz - az) * abz) / (abx * abx + abz * abz || 1)));
         const d = Math.hypot(wx - (ax + abx * t), wz - (az + abz * t)) - halfW;
         if (d < best) best = d;
       }
@@ -529,7 +529,9 @@ export function createVfxGymStage({
       g = g * (1 - t) + 0.38 * t;
       b = b * (1 - t) + 0.32 * t;
     }
-    out.setRGB(r, g, b);
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
     return true;
   }
 
@@ -555,6 +557,9 @@ export function createVfxGymStage({
       if (!metaRes.ok || !binRes.ok) return false;
       hillMeta = await metaRes.json();
       hillGrid = new Uint16Array(await binRes.arrayBuffer());
+      nearbyPaths = (hillMeta.paths || []).filter((p) =>
+        p.points.some(([x, z]) => Math.hypot(x - HILL_SPOT.wx, z - HILL_SPOT.wz) < 34),
+      );
       hillBaseY = sampleHillWorld(HILL_SPOT.wx, HILL_SPOT.wz);
       hillReady = true;
 
@@ -724,7 +729,9 @@ export function createVfxGymStage({
   function surfaceColorAt(x, z, out) {
     if (curMode === 'hill' && hillReady) return hillSurfaceColorAt(x, z, out);
     const M = GYM_MODES[curMode] || GYM_MODES.light;
-    out.setRGB(M.floorBase[0], M.floorBase[1], M.floorBase[2]);
+    out[0] = M.floorBase[0];
+    out[1] = M.floorBase[1];
+    out[2] = M.floorBase[2];
     return true;
   }
 

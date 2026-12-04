@@ -130,6 +130,9 @@
     "./rebirth-fx.js": "./rebirth-fx.js?v=1",
     "./thicket-fx.js": "./thicket-fx.js?v=1",
     "./rune-circle.js": "./rune-circle.js?v=1",
+    "./plant-boss.js": "./plant-boss.js?v=3",
+    "./plant-boss-talk.js": "./plant-boss-talk.js?v=2",
+    "./plant-boss-moves.js": "./plant-boss-moves.js?v=2u261203",
     "./vivi-data.js": "./vivi-data.js?v=1"
   }
 }
@@ -185,8 +188,8 @@ import { createSerpentLightningFx, LIGHTNING_MOVES } from './serpent-lightning-f
 import { createSerpentRiotFx, RIOT_MOVES } from './serpent-riot-fx.js';
 import { createViviComboUe5Fx } from './vivi-combo-ue5-fx.js';
 import { createViviRainUe5Fx } from './vivi-rain-ue5-fx.js';
-import { createMagicCombo, MAGIC_COMBO } from './magic-combo.js';
-import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { createMagicCombo } from './magic-combo.js';
+import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
 import { createSpearRain } from './spear-rain.js';
 import { withSkyThrow } from './spear-rain-anim.js';
 import { loadCharacter } from './stylized-character.js';
@@ -194,7 +197,8 @@ import { CHARACTER_ANIM } from './character-anim.js';
 import { createSprings } from './character-springs.js';
 
 // ---- 1. Renderer, Scene & Studio Camera
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.info.autoReset = false;
 const dpr = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(dpr);
 renderer.setSize(innerWidth, innerHeight);
@@ -272,7 +276,7 @@ const iceFx = createVfxIceEruption({
   fog: initFog,
   sunDir: SUN_DIR,
   seed: 20261215,
-  onImpact(pos, info) {
+  onErupt(pos, info) {
     const [ix, iy, iz] = pos;
     spellLight.color.setHex(0x6ad6ff);
     spellLight.position.set(ix, iy + 2.0, iz);
@@ -403,10 +407,10 @@ const riotFx = createSerpentRiotFx({ heightAt: stage.heightAt, fog: initFog, see
 scene.add(riotFx.object);
 
 const viviFx = createViviComboUe5Fx({ airShear, waves: kitWaves, aftermath: kitAfter, heightAt: stage.heightAt });
-scene.add(viviFx.group);
+scene.add(viviFx.object);
 
 const viviRain = createViviRainUe5Fx({ airShear, waves: kitWaves, aftermath: kitAfter });
-scene.add(viviRain.group);
+scene.add(viviRain.object);
 
 // ---- 4. Half-Float MSAA Composer + Selective HDR Bloom + Combined Mobile-Safe Air Distortion
 const rt = new THREE.WebGLRenderTarget(
@@ -1036,13 +1040,13 @@ const CATEGORIES = [
       {
         id: 'core_riot',
         label: '🔥 ไม้ตาย UE5',
-        desc: 'ไม้ตายระดับ UE5 / Riot — ระเบิดเสาไฟ + รอยแยกปฐพี + คลื่นบิดอากาศ',
-        loopLen: RIOT_MOVES.ultimate.loopLen,
+        desc: 'ไม้ตายระดับ UE5 / Riot — ดาวตกเพลิง + รอยแยกปฐพี + คลื่นบิดอากาศ',
+        loopLen: RIOT_MOVES.meteor.loopLen,
         heroXZ: [-5.2, 3.6],
         heroYaw: Math.atan2(5.2, -4.0),
         cam: { target: [0.0, 3.6, -0.5], pos: [12.0, 7.2, 20.5], tall: 1.36 },
         start() {
-          riotFx.play('ultimate');
+          riotFx.play('meteor');
           setHeroPose('mc_sky', 0.12);
         },
         tick(t, dt) {
@@ -1175,6 +1179,11 @@ function playPreset(catId, presetId, resetCam = true) {
   }
   if (resetCam) applyCamera(P);
 
+  // Isolate Vivi combo/rain meshes strictly to 'vivi' category so zero stray arcs remain on other tabs
+  const isViviCat = C.id === 'vivi';
+  viviFx.object.visible = isViviCat;
+  viviRain.object.visible = isViviCat;
+
   // Use crisp ice-aqua fractures for icy/anime skills, ember fire for tornado/riot
   const useFire = C.id === 'vortex' || P.id === 'core_riot';
   groundFx.setPalette(useFire ? 'solar' : 'aqua');
@@ -1191,8 +1200,10 @@ function playPreset(catId, presetId, resetCam = true) {
 // ---- 8. Build Compact UI Buttons
 const catRow = document.getElementById('catRow');
 const presetRow = document.getElementById('presetRow');
+let renderedCatId = '';
 
 function renderCategoryUI() {
+  renderedCatId = state.catId;
   catRow.innerHTML = '';
   for (const C of CATEGORIES) {
     const b = document.createElement('button');
@@ -1217,14 +1228,13 @@ function renderCategoryUI() {
 }
 
 function syncButtons() {
+  if (renderedCatId !== state.catId) {
+    renderCategoryUI();
+  }
   for (let i = 0; i < catRow.children.length; i++) {
     catRow.children[i].classList.toggle('on', CATEGORIES[i].id === state.catId);
   }
   const curCat = findCat(state.catId);
-  if (presetRow.children.length !== curCat.presets.length) {
-    renderCategoryUI();
-    return;
-  }
   for (let i = 0; i < presetRow.children.length; i++) {
     presetRow.children[i].classList.toggle('on', curCat.presets[i].id === state.presetId);
   }
