@@ -88,25 +88,49 @@ vec3 decodeVatPos(vec3 hi, vec3 lo) {
   return mix(uMinPos, uMaxPos, q);
 }
 
+vec4 samplePosFrame(float uCoord, float frameIdx, float invPosH, out vec3 posOut) {
+  vec4 hi = texture2D(uVatPos, vec2(uCoord, (frameIdx + 0.5) * invPosH));
+  vec4 lo = texture2D(uVatPos, vec2(uCoord, (uFrameCount + frameIdx + 0.5) * invPosH));
+  posOut = decodeVatPos(hi.rgb, lo.rgb);
+  return vec4(hi.a, lo.a, 0.0, 0.0);
+}
+
+// Monotone-guarded Cubic Catmull-Rom spline between 4 baked VAT frames (C1 silky velocity even at 1/4x slow-mo!)
+vec3 catmullRomSafe(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t) {
+  float t2 = t * t;
+  float t3 = t2 * t;
+  vec3 c = 0.5 * (
+    (2.0 * p1) +
+    (-p0 + p2) * t +
+    (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
+    (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+  );
+  // Guard against overshoot at crisp bounce corners while keeping curves C1 smooth
+  vec3 lo = min(p1, p2) - abs(p2 - p1) * 0.18;
+  vec3 hi = max(p1, p2) + abs(p2 - p1) * 0.18;
+  return clamp(c, lo, hi);
+}
+
 void main() {
   float ageU = clamp(iState.x, 0.0, 0.9999);
-  float f = ageU * (uFrameCount - 1.0);
+  float maxF = uFrameCount - 1.0;
+  float f = ageU * maxF;
   float f0 = floor(f);
-  float f1 = min(uFrameCount - 1.0, f0 + 1.0);
+  float fPrev = max(0.0, f0 - 1.0);
+  float f1 = min(maxF, f0 + 1.0);
+  float fNext = min(maxF, f0 + 2.0);
   float frac = fract(f);
 
   float uCoord = (aVatId + 0.5) / uVertCount;
   float invPosH = 1.0 / (uFrameCount * 2.0);
   float invNormH = 1.0 / uFrameCount;
 
-  vec4 hi0 = texture2D(uVatPos, vec2(uCoord, (f0 + 0.5) * invPosH));
-  vec4 lo0 = texture2D(uVatPos, vec2(uCoord, (uFrameCount + f0 + 0.5) * invPosH));
-  vec4 hi1 = texture2D(uVatPos, vec2(uCoord, (f1 + 0.5) * invPosH));
-  vec4 lo1 = texture2D(uVatPos, vec2(uCoord, (uFrameCount + f1 + 0.5) * invPosH));
-
-  vec3 pos0 = decodeVatPos(hi0.rgb, lo0.rgb);
-  vec3 pos1 = decodeVatPos(hi1.rgb, lo1.rgb);
-  vec3 localP = mix(pos0, pos1, frac);
+  vec3 posPrev, pos0, pos1, posNext;
+  samplePosFrame(uCoord, fPrev, invPosH, posPrev);
+  vec4 aux0 = samplePosFrame(uCoord, f0, invPosH, pos0);
+  vec4 aux1 = samplePosFrame(uCoord, f1, invPosH, pos1);
+  samplePosFrame(uCoord, fNext, invPosH, posNext);
+  vec3 localP = catmullRomSafe(posPrev, pos0, pos1, posNext, frac);
 
   vec4 nr0 = texture2D(uVatNorm, vec2(uCoord, (f0 + 0.5) * invNormH));
   vec4 nr1 = texture2D(uVatNorm, vec2(uCoord, (f1 + 0.5) * invNormH));
@@ -125,8 +149,8 @@ void main() {
   vLocalPos = localP;
   vWorldNorm = normalize(rotN);
   vViewDir = normalize(cameraPosition - wp);
-  vA0 = mix(hi0.a, hi1.a, frac);
-  vA1 = mix(lo0.a, lo1.a, frac);
+  vA0 = mix(aux0.x, aux1.x, frac);
+  vA1 = mix(aux0.y, aux1.y, frac);
   vNormA = mix(nr0.a, nr1.a, frac);
   vPartId = aPartId;
   vAge = ageU;
@@ -138,7 +162,7 @@ void main() {
 }
 `;
 
-// ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Crevice Fissures + Organic Erosion)
+// ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Crevice Fissures + Silky Feathered Erosion)
 const FIRE_VAT_FS = /* glsl */`
 uniform float uT;
 uniform vec3 uSun;
@@ -152,7 +176,7 @@ varying vec3 vViewDir;
 varying float vA0;     // Baked thermal heat (0..1)
 varying float vA1;     // Baked solidness / erosion mask (0..1)
 varying float vNormA;  // Baked geometric crevice concavity (0=crest, 1=deep hot magma fold)
-varying float vPartId; // 0 = main boiling mushroom dome, 1..5 = swirling 3D flame tongues
+varying float vPartId; // 0 = main boiling mushroom dome, 1..6 = razor-thin crescent flame blades
 varying float vAge;
 varying float vHeavy;
 varying float vSeed;
@@ -185,56 +209,51 @@ void main() {
   float ndlWrap = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
   float fres = pow(1.0 - ndv, 2.4);
 
-  // Flowing 3D boiling magma fissures anchored to the advected 3D cauliflower mesh
-  vec3 pNoise = vLocalPos * 2.35 + vec3(vSeed * 11.3, -uT * 2.5 - vAge * 2.2, vSeed * 7.7);
+  // Flowing 3D boiling magma fissures anchored smoothly to vAge (matches slow-mo 100%!)
+  vec3 pNoise = vLocalPos * 2.25 + vec3(vSeed * 11.3, -vAge * 4.4, vSeed * 7.7);
   float n1 = fbm3(pNoise);
-  float n2 = fbm3(pNoise * 2.25 + vec3(4.2, -uT * 3.2, -2.9));
+  float n2 = fbm3(pNoise * 2.20 + vec3(4.2, -vAge * 5.6, -2.9));
   float ridge = 1.0 - abs(n1 * 2.0 - 1.0);
-  float veins = pow(clamp(ridge, 0.0, 1.0), 3.6);
+  float veins = pow(clamp(ridge, 0.0, 1.0), 3.4);
 
-  // Organic Houdini-style Erosion Dissolve: solid in peak explosion, then eats lacy ember holes!
+  // Silky Feathered Erosion Dissolve (smooth alpha feathering melts cleanly into Pyro smoke — zero harsh popping!)
   float isBlade = step(0.5, vPartId);
   float erodeNoise = mix(n1 * 0.62 + n2 * 0.38, n2 * 0.58 + n1 * 0.42, isBlade);
-  float solid = vA1 * smoothstep(0.0, 0.03, vAge);
-  float cut = solid - erodeNoise * (0.46 + 0.38 * smoothstep(0.30, 0.95, vAge));
-  if (cut < 0.06) discard;
+  float solid = vA1 * smoothstep(0.0, 0.04, vAge);
+  float cut = solid - erodeNoise * (0.44 + 0.42 * smoothstep(0.28, 0.96, vAge));
+  float alpha = smoothstep(0.02, 0.26, cut) * smoothstep(1.0, 0.88, vAge);
+  if (alpha < 0.015) discard;
 
   // Sizzling incandescent magma rim along every eroding hole edge!
-  float erodeGlow = smoothstep(0.22, 0.06, cut) * smoothstep(0.16, 0.52, vAge);
+  float erodeGlow = smoothstep(0.32, 0.06, cut) * smoothstep(0.16, 0.52, vAge);
 
-  // Sculptural Houdini Pyro temperature contrast:
-  // Deep crevices & magma veins + crescent blades blaze hot; protruding cauliflower puffs form dark volcanic crust!
   float crevice = smoothstep(0.28, 0.88, vNormA);
-  float ignitionFlash = exp(-vAge * 7.5) * 0.34;
+  float ignitionFlash = exp(-vAge * 6.5) * 0.34;
   float domeTemp = vA0 * (0.28 + 0.82 * crevice)
                  + veins * (0.52 * vA0 + 0.16)
                  + ignitionFlash
                  + erodeGlow * 0.65
-                 + (n2 - 0.5) * 0.22;
+                 + (n2 - 0.5) * 0.20;
   float bladeTemp = vA0 * (0.98 - vUv.y * 0.34) + veins * 0.28 + erodeGlow * 0.55;
   float temp = clamp(mix(domeTemp, bladeTemp, isBlade), 0.0, 1.15);
 
   vec3 fireCol = blackbodyRamp(temp);
 
-  // Crisp 3D sculpted sun + sky + warm upward magma bounce lighting on the dark volcanic cauliflower puffs!
   float crustMask = (1.0 - smoothstep(0.14, 0.44, temp)) * (1.0 - isBlade);
   vec3 sootBase = vec3(0.042, 0.036, 0.040) * (0.35 + 1.05 * ndlWrap)
                 + vec3(0.09, 0.085, 0.095) * pow(ndl, 3.0) * 0.65;
-  // Warm orange-red bounce light from the blazing ground crater onto the undersides of the 3D cauliflower bumps!
   float underBounce = clamp(-N.y * 0.72 + 0.35, 0.0, 1.0) * (1.0 - vAge * 0.68);
   vec3 crustLit = sootBase + vec3(0.72, 0.18, 0.03) * underBounce * (0.55 + 0.45 * vA0);
   vec3 col = mix(fireCol, crustLit, crustMask * 0.88);
 
-  // Subtle fiery subsurface rim on hot edges & crescent blades
   float rimFire = mix(crevice * 0.55 + vA0 * 0.35, 0.95, isBlade);
   col += vec3(1.65, 0.52, 0.08) * fres * rimFire * (0.40 + 0.20 * vHeavy);
 
-  // Subtle distance fog
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
   col = mix(col, uFog, clamp(fogF * 0.60, 0.0, 0.72));
 
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -261,11 +280,12 @@ varying vec2 vUv;
 ${NOISE_GLSL}
 
 void main() {
-  // Crisp sublimation erosion on the final frames as shattered chunks evaporate into cold mist
-  float frostNoise = fbm3(vLocalPos * 2.8 + vec3(vPartId * 3.7, vSeed * 5.1, -uT * 1.4));
-  float cut = vA1 - frostNoise * (0.42 * smoothstep(0.68, 0.99, vAge));
-  if (cut < 0.05) discard;
-  float sublRim = smoothstep(0.22, 0.05, cut) * smoothstep(0.72, 0.96, vAge);
+  // Silky feathered sublimation dissolve synced to vAge (matches slow-mo 100%, zero popping!)
+  float frostNoise = fbm3(vLocalPos * 2.6 + vec3(vPartId * 3.7, vSeed * 5.1, -vAge * 2.4));
+  float cut = vA1 - frostNoise * (0.38 * smoothstep(0.68, 0.99, vAge));
+  float alpha = smoothstep(0.02, 0.24, cut) * smoothstep(1.0, 0.92, vAge);
+  if (alpha < 0.015) discard;
+  float sublRim = smoothstep(0.28, 0.04, cut) * smoothstep(0.70, 0.96, vAge);
 
   vec3 N = normalize(gl_FrontFacing ? vWorldNorm : -vWorldNorm);
   vec3 V = normalize(vViewDir);
@@ -277,12 +297,10 @@ void main() {
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
   float fres = pow(1.0 - ndv, 2.3);
 
-  // Internal frozen glacier refractive caustics (shifts with view angle for real crystal depth!)
   vec3 refractSample = vLocalPos * 3.1 - V * 0.65 + vec3(vPartId * 1.9, 0.0, vSeed * 4.3);
   float innerFrost = fbm3(refractSample);
   float veins = pow(1.0 - abs(innerFrost * 2.0 - 1.0), 3.4);
 
-  // High-contrast cut-diamond color ramp: deep glacial sapphire shadow facets -> luminous cyan -> sunlit frost white!
   vec3 deepIce   = vec3(0.035, 0.16, 0.40);
   vec3 midCyan   = vec3(0.18,  0.68, 0.96);
   vec3 litIce    = vec3(0.82,  0.96, 1.00);
@@ -292,12 +310,10 @@ void main() {
   vec3 col = mix(deepIce, midCyan, smoothstep(0.10, 0.54, facetTone));
   col = mix(col, litIce, smoothstep(0.56, 0.95, facetTone));
 
-  // Subsurface Scattering (SSS): backlight passing through sharp translucent crystal tips!
   float backLight = pow(clamp(dot(V, -L + N * 0.35), 0.0, 1.0), 2.4);
   float sss = (0.32 + 0.68 * vNormA) * (0.42 + 0.92 * backLight);
   col += vec3(0.24, 0.86, 1.18) * sss * 0.50;
 
-  // Razor-sharp dual diamond specular highlights (makes tumbling shattered facets sparkle!)
   vec3 H = normalize(L + V);
   vec3 H2 = normalize(L2 + V);
   float specSharp = pow(max(dot(N, H), 0.0), 84.0) * 2.45;
@@ -305,24 +321,20 @@ void main() {
   float specSky   = pow(max(dot(N, H2), 0.0), 26.0) * 0.62;
   col += vec3(1.0, 1.0, 1.0) * (specSharp + specBroad) + vec3(0.56, 0.90, 1.0) * specSky;
 
-  // Crisp diamond Fresnel edge + internal fracture veins
   col += vec3(0.54, 0.94, 1.22) * fres * (0.72 + 0.36 * vNormA);
   col += vec3(0.75, 0.98, 1.22) * veins * 0.36 * (0.5 + 0.5 * vNormA);
 
-  // Eruption & Pre-Shatter Fracture Energy Pulse (triggers Selective HDR Bloom cleanly!)
   float flash = pow(clamp(vA0, 0.0, 1.0), 1.5);
   col = mix(col, snowWhite, clamp(flash * 0.48, 0.0, 0.58));
   col += vec3(0.45, 0.92, 1.38) * flash * (0.38 + 0.34 * veins + 0.20 * vHeavy);
 
-  // Sparkling frost rim on sublimation dissolve
   col += vec3(0.85, 0.98, 1.25) * sublRim * 1.1;
 
-  // Distance fog
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
   col = mix(col, uFog, clamp(fogF * 0.62, 0.0, 0.75));
 
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -380,10 +392,10 @@ function buildVatInstancedMesh(meshJson, posTex, normTex, fragShader, sharedUnif
     },
     vertexShader: VAT_COMMON_VS,
     fragmentShader: fragShader,
-    transparent: false,
+    transparent: true,
     depthWrite: true,
     depthTest: true,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -411,10 +423,10 @@ export function createVfxVat({
   };
 
   const loader = new THREE.TextureLoader();
-  const firePos = loadNearestVatTex(`${basePath}vat-fire-pos.png?v=1`, loader);
-  const fireNorm = loadNearestVatTex(`${basePath}vat-fire-norm.png?v=1`, loader);
-  const icePos = loadNearestVatTex(`${basePath}vat-ice-pos.png?v=1`, loader);
-  const iceNorm = loadNearestVatTex(`${basePath}vat-ice-norm.png?v=1`, loader);
+  const firePos = loadNearestVatTex(`${basePath}vat-fire-pos.png?v=2`, loader);
+  const fireNorm = loadNearestVatTex(`${basePath}vat-fire-norm.png?v=2`, loader);
+  const icePos = loadNearestVatTex(`${basePath}vat-ice-pos.png?v=2`, loader);
+  const iceNorm = loadNearestVatTex(`${basePath}vat-ice-norm.png?v=2`, loader);
 
   let fireLayer = null;
   let iceLayer = null;
@@ -426,8 +438,8 @@ export function createVfxVat({
   const iceSlots = [];
 
   const ready = Promise.all([
-    fetch(`${basePath}vat-fire-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    fetch(`${basePath}vat-ice-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-fire-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-ice-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     firePos.done,
     fireNorm.done,
     icePos.done,
@@ -468,14 +480,14 @@ export function createVfxVat({
   function fireBurst(pos, opts = {}) {
     const heavy = !!opts.heavy;
     const baseScale = (opts.scale ?? 1.0) * (heavy ? 0.84 : 0.72);
-    const duration = opts.duration ?? (heavy ? 1.85 : 1.38);
+    const duration = opts.duration ?? (heavy ? 2.15 : 1.62);
     pushSlot(fireSlots, pos, { scale: baseScale, heavy, duration });
   }
 
   function iceShatter(pos, opts = {}) {
     const heavy = !!opts.heavy;
     const baseScale = (opts.scale ?? 1.0) * (heavy ? 1.05 : 0.84);
-    const duration = opts.duration ?? (heavy ? 2.45 : 1.90);
+    const duration = opts.duration ?? (heavy ? 2.55 : 2.05);
     pushSlot(iceSlots, pos, { scale: baseScale, heavy, duration });
   }
 

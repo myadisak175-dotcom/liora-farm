@@ -36,7 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-const FRAMES = 48;
+const FRAMES = 96;
 const OUT_DIR = path.resolve('assets/vfx');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -430,9 +430,11 @@ function bakeFireVat() {
 
   for (let f = 0; f < FRAMES; f++) {
     const u = f / (FRAMES - 1);
-    const grow = 1 - Math.pow(1 - clamp(u / 0.34, 0, 1), 3.2);
-    const swell = smoothstep(0.0, 0.85, u);
-    const rise = Math.pow(u, 0.78);
+    // C-infinity continuous curves: fast punchy initial blast seamlessly decelerating into
+    // uninterrupted buoyant billowing rise & toroidal mushroom roll (ZERO stall or pop!)
+    const grow = 1 - Math.exp(-u * 6.0);
+    const swell = Math.pow(u, 0.72);
+    const rise = u * (0.65 + 0.35 * u);
 
     const posArr = new Float32Array(vertCount * 3);
     const normArr = new Float32Array(vertCount * 3);
@@ -440,81 +442,78 @@ function bakeFireVat() {
     const a1Arr = new Float32Array(vertCount);
     const naArr = new Float32Array(vertCount);
 
-    // 1) Sculpted 3D Grounded Volcanic Mushroom / Cauliflower Pyro Dome (NO smoothing loss!)
+    // 1) Sculpted 3D Grounded Volcanic Mushroom / Cauliflower Pyro Dome (continuous fluid motion!)
     for (let i = 0; i < coreCount; i++) {
       const [nx, ny, nz] = initDir[i];
-      // Map unit sphere -> grounded mushroom profile (flared crater base -> pinched stem -> billowing crown!)
       const hNorm = clamp(ny * 0.5 + 0.5, 0, 1); // 0 = ground base, 1 = top crown
-      const baseSkirt = Math.exp(-hNorm * 6.5) * 0.55;
-      const crownFlare = smoothstep(0.28, 0.88, hNorm) * 0.52;
-      const stemPinch = 1.0 - Math.exp(-Math.pow((hNorm - 0.26) / 0.16, 2)) * 0.24;
+      const baseSkirt = Math.exp(-hNorm * 6.5) * 0.52;
+      const crownFlare = smoothstep(0.28, 0.88, hNorm) * (0.44 + 0.20 * swell);
+      const stemPinch = 1.0 - Math.exp(-Math.pow((hNorm - 0.26) / 0.16, 2)) * (0.20 + 0.08 * swell);
 
-      // Toroidal roll rotation of sampling coordinates so cauliflower bumps visibly roll UP & OVER the crown!
-      const rollAngle = u * 1.35;
+      // Continuous toroidal roll so cauliflower puffs visibly churn UP & OVER the crown from f=0..95!
+      const rollAngle = u * 1.95;
       const horiz = Math.hypot(nx, nz) + 1e-5;
       const hx = nx / horiz, hz = nz / horiz;
-      const rnx = nx * Math.cos(rollAngle * 0.35) + hx * ny * Math.sin(rollAngle * 0.35);
-      const rny = ny * Math.cos(rollAngle * 0.35) - horiz * Math.sin(rollAngle * 0.35);
-      const rnz = nz * Math.cos(rollAngle * 0.35) + hz * ny * Math.sin(rollAngle * 0.35);
+      const rnx = nx * Math.cos(rollAngle * 0.38) + hx * ny * Math.sin(rollAngle * 0.38);
+      const rny = ny * Math.cos(rollAngle * 0.38) - horiz * Math.sin(rollAngle * 0.38);
+      const rnz = nz * Math.cos(rollAngle * 0.38) + hz * ny * Math.sin(rollAngle * 0.38);
 
-      // Sum 14 rounded Houdini cauliflower billow lobes -> puffy crests & sharp deep valleys between lobes!
+      // Sum 14 rounded Houdini cauliflower billow lobes -> puffy crests & deep incandescent valleys
       let billow = 0;
       for (let l = 0; l < LOBES.length; l++) {
         const L = LOBES[l];
         const d = Math.max(0, rnx * L.dir[0] + rny * L.dir[1] + rnz * L.dir[2]);
-        const puff = Math.pow(d, L.sharp) * L.amp * (0.78 + 0.28 * Math.sin(u * 4.5 * L.rollSpeed + L.phase));
+        const puff = Math.pow(d, L.sharp) * L.amp * (0.80 + 0.24 * Math.sin(u * 3.6 * L.rollSpeed + L.phase));
         billow = Math.max(billow, puff) + puff * 0.22;
       }
 
-      // Secondary high-frequency boiling billow detail (puffy rounded bumps, sharp valleys!)
-      const nRaw = fbm3(rnx * 2.3 + 4.1, rny * 2.3 - u * 2.1, rnz * 2.3 - 3.2);
-      const fineBillow = (1.0 - Math.abs(nRaw * 2.0 - 1.0)) * 0.32;
+      const nRaw = fbm3(rnx * 2.3 + 4.1, rny * 2.3 - u * 2.4, rnz * 2.3 - 3.2);
+      const fineBillow = (1.0 - Math.abs(nRaw * 2.0 - 1.0)) * 0.30;
 
-      const radBase = (0.30 + (1.08 + swell * 0.52) * grow) * (stemPinch + baseSkirt + crownFlare);
-      const disp = (billow * 0.72 + fineBillow) * (0.35 + 0.85 * grow);
+      // Start smoothly at impact fireball size (0.44m) so there is zero pop-in discontinuity!
+      const radBase = (0.44 + (0.96 + swell * 0.58) * grow) * (stemPinch + baseSkirt + crownFlare);
+      const disp = (billow * 0.68 + fineBillow) * (0.30 + 0.90 * grow);
       const rOut = radBase + disp;
 
-      // Height profile: bottom hugs crater floor (y=0.03), crown erupts to ~3.2m
-      const yProfile = Math.pow(hNorm, 0.84) * (0.45 + (2.15 + rise * 0.95) * grow);
-      const yLift = Math.max(0.03, yProfile + (billow * 0.48 + fineBillow * 0.35) * grow * hNorm);
+      // Continuous upward buoyancy: hugs crater floor at base, rises smoothly to ~3.6m without stalling
+      const yProfile = Math.pow(hNorm, 0.84) * (0.52 + (1.85 + rise * 1.35) * grow);
+      const yLift = Math.max(0.03, yProfile + (billow * 0.44 + fineBillow * 0.32) * grow * hNorm);
 
-      // Subtle 3D curl turbulence warp
-      curl3(nx * 1.4 + 1.7, ny * 1.4 - u * 1.8, nz * 1.4 + 2.9, curlTmp);
+      // Continuous 3D curl turbulence drift
+      curl3(nx * 1.4 + 1.7, ny * 1.4 - u * 2.2, nz * 1.4 + 2.9, curlTmp);
       const cw = 0.24 * grow * (0.25 + 0.75 * hNorm);
 
       posArr[i * 3]     = hx * (horiz * rOut) + curlTmp[0] * cw;
       posArr[i * 3 + 1] = Math.max(0.03, yLift + curlTmp[1] * cw * 0.65);
       posArr[i * 3 + 2] = hz * (horiz * rOut) + curlTmp[2] * cw;
 
-      // Store lobe-valley depth directly so crevices between puffs blaze incandescently!
       const valley = clamp(1.0 - billow * 1.25 - fineBillow * 0.8, 0, 1);
       naArr[i] = valley;
     }
 
-    // 2) Evaluate 6 Razor-Thin Crescent 3D Flame Blades curling outward & upward off the boiling crown!
+    // 2) Evaluate 6 Razor-Thin Crescent 3D Flame Blades curling smoothly off the crown!
     for (let m = 0; m < tongueMeta.length; m++) {
       const idx = coreCount + m;
       const meta = tongueMeta[m];
       const cfg = tongueConfigs[meta.k];
       const tu = clamp((u - cfg.delay) / (1 - cfg.delay), 0, 1);
-      const tGrow = 1 - Math.pow(1 - clamp(tu / 0.38, 0, 1), 3);
-      const drift = smoothstep(0.15, 1.0, tu);
+      const tGrow = 1 - Math.exp(-tu * 5.6);
+      const drift = Math.pow(tu, 0.85);
       const s = meta.s;
       const reachS = s * tGrow;
 
-      // Emerge gracefully from inside the mid-crown outward & upward (NEVER legs on the floor!)
-      const angle = cfg.baseAngle + cfg.twist * reachS * (0.72 + 0.45 * drift);
-      const rad = 0.55 + cfg.reachR * Math.pow(reachS, 0.76) * (0.85 + 0.35 * drift);
-      const height = cfg.startY + cfg.reachH * Math.sin(reachS * Math.PI * 0.62) + drift * 0.65 * s;
+      const angle = cfg.baseAngle + cfg.twist * reachS * (0.72 + 0.52 * drift);
+      const rad = 0.55 + cfg.reachR * Math.pow(reachS, 0.78) * (0.85 + 0.38 * drift);
+      const height = cfg.startY + cfg.reachH * Math.sin(reachS * Math.PI * 0.62) + drift * 0.85 * s;
 
       const spX = Math.cos(angle) * rad;
       const spY = height;
       const spZ = Math.sin(angle) * rad;
 
       const s2 = Math.min(1.05, reachS + 0.05);
-      const a2 = cfg.baseAngle + cfg.twist * s2 * (0.72 + 0.45 * drift);
-      const r2 = 0.55 + cfg.reachR * Math.pow(s2, 0.76) * (0.85 + 0.35 * drift);
-      const h2 = cfg.startY + cfg.reachH * Math.sin(s2 * Math.PI * 0.62) + drift * 0.65 * Math.min(1, s + 0.05);
+      const a2 = cfg.baseAngle + cfg.twist * s2 * (0.72 + 0.52 * drift);
+      const r2 = 0.55 + cfg.reachR * Math.pow(s2, 0.78) * (0.85 + 0.38 * drift);
+      const h2 = cfg.startY + cfg.reachH * Math.sin(s2 * Math.PI * 0.62) + drift * 0.85 * Math.min(1, s + 0.05);
       let tx = Math.cos(a2) * r2 - spX, ty = h2 - spY, tz = Math.sin(a2) * r2 - spZ;
       const tl = Math.hypot(tx, ty, tz) || 1;
       tx /= tl; ty /= tl; tz /= tl;
@@ -526,9 +525,8 @@ function bakeFireVat() {
       const by = tz * rx - tx * rz;
       const bz = tx * ry - ty * rx;
 
-      // Razor-thin crescent blade cross-section (wide flat ribbon, sharp tapering tip!)
       const flare = Math.sin(clamp(s, 0, 1) * Math.PI) * 0.92 + (1 - clamp(s, 0, 1)) * 0.12;
-      const lifeThick = smoothstep(0.0, 0.10, tu) * (1.0 - smoothstep(0.45, 0.92, tu) * 0.78);
+      const lifeThick = smoothstep(0.0, 0.12, tu) * (1.0 - smoothstep(0.42, 0.96, tu) * 0.82);
       const bladeW = meta.isTip ? 0 : cfg.thick * 1.9 * flare * lifeThick;
       const bladeT = meta.isTip ? 0 : cfg.thick * 0.38 * flare * lifeThick;
 
@@ -541,11 +539,10 @@ function bakeFireVat() {
       posArr[idx * 3 + 1] = Math.max(0.20, spY + oy);
       posArr[idx * 3 + 2] = spZ + oz;
 
-      // Flame blades burn incandescent orange-gold then erode rapidly into ember wisps!
-      a0Arr[idx] = clamp((0.92 - s * 0.28) * (1.0 - smoothstep(0.24, 0.84, tu) * 0.78), 0.05, 1.0);
-      const erode = 1.0 - smoothstep(0.32 - s * 0.14, 0.86 - s * 0.10, tu);
-      a1Arr[idx] = clamp(erode * smoothstep(0.0, 0.06, tu), 0, 1);
-      naArr[idx] = 0.85; // blade core glows hot
+      a0Arr[idx] = clamp((0.92 - s * 0.28) * (1.0 - smoothstep(0.22, 0.88, tu) * 0.80), 0.05, 1.0);
+      const erode = 1.0 - smoothstep(0.30 - s * 0.12, 0.92 - s * 0.08, tu);
+      a1Arr[idx] = clamp(erode * smoothstep(0.0, 0.08, tu), 0, 1);
+      naArr[idx] = 0.85;
     }
 
     // Recompute exact area-weighted 3D vertex normals for the entire frame
@@ -583,19 +580,16 @@ function bakeFireVat() {
       const crevice = clamp(naArr[i] * 0.55 + geoConcave * 0.65, 0, 1);
       naArr[i] = crevice;
 
-      // High-contrast Houdini Pyro Thermal Profile:
-      // Outer protruding cauliflower domes cool rapidly to volcanic obsidian-soot crust (heat ~ 0.08..0.28),
-      // while deep carved crevices & ground crater core blaze incandescent white-orange (heat ~ 0.75..1.0)!
-      const coolWave = smoothstep(0.06, 0.78, u);
-      const groundHeat = Math.exp(-posArr[i * 3 + 1] * 0.85) * 0.36 * (1.0 - u * 0.65);
+      const coolWave = smoothstep(0.05, 0.82, u);
+      const groundHeat = Math.exp(-posArr[i * 3 + 1] * 0.85) * 0.36 * (1.0 - u * 0.68);
       const crestCool = (1.0 - crevice) * (0.48 + 0.44 * coolWave);
       const heat = clamp(0.96 - crestCool - coolWave * 0.38 + groundHeat + crevice * 0.24, 0.0, 1.0);
       a0Arr[i] = heat;
 
-      // Erosion solidness: stays rich through mid-explosion then erodes outer crests into glowing embers
-      const lobeBias = (1.0 - crevice) * 0.20 + fbm3(posArr[i * 3] * 1.5, posArr[i * 3 + 1] * 1.5, posArr[i * 3 + 2] * 1.5) * 0.18;
-      const solid = 1.0 - smoothstep(0.48 - lobeBias * 0.35, 0.98 - lobeBias * 0.22, u);
-      a1Arr[i] = clamp(solid * smoothstep(0.0, 0.04, u), 0, 1);
+      // Smooth fade-in and gradual organic erosion tail so the 3D dome melts cleanly into dark Pyro smoke!
+      const lobeBias = (1.0 - crevice) * 0.18 + fbm3(posArr[i * 3] * 1.5, posArr[i * 3 + 1] * 1.5, posArr[i * 3 + 2] * 1.5) * 0.16;
+      const solid = 1.0 - smoothstep(0.44 - lobeBias * 0.32, 0.99 - lobeBias * 0.18, u);
+      a1Arr[i] = clamp(solid * smoothstep(0.0, 0.045, u), 0, 1);
     }
 
     framesPos.push(posArr);
@@ -713,8 +707,8 @@ function bakeIceVat() {
     tilt: 0.16,
     orientQ: makeOrientQuat(0.65, 0.16),
     growStart: 0.0,
-    growDur: 0.17,
-    shatterFrame: 23,
+    growDur: 0.22,
+    shatterFrame: 46,
   });
 
   // 2) 6 Mid-Ring Angled Crystal Blades
@@ -730,9 +724,9 @@ function bakeIceVat() {
       azim,
       tilt,
       orientQ: makeOrientQuat(azim, tilt),
-      growStart: 0.02 + (i % 3) * 0.018,
-      growDur: 0.16,
-      shatterFrame: 23 + (i % 2),
+      growStart: 0.018 + (i % 3) * 0.016,
+      growDur: 0.21,
+      shatterFrame: 45 + (i % 3),
     });
   }
 
@@ -749,9 +743,9 @@ function bakeIceVat() {
       azim,
       tilt,
       orientQ: makeOrientQuat(azim, tilt),
-      growStart: 0.045 + (i % 4) * 0.016,
-      growDur: 0.15,
-      shatterFrame: 23 + (i % 3),
+      growStart: 0.036 + (i % 4) * 0.015,
+      growDur: 0.20,
+      shatterFrame: 44 + (i % 4),
     });
   }
 
@@ -768,9 +762,9 @@ function bakeIceVat() {
       azim,
       tilt,
       orientQ: makeOrientQuat(azim, tilt),
-      growStart: 0.03 + (i % 3) * 0.02,
-      growDur: 0.14,
-      shatterFrame: 22 + (i % 2),
+      growStart: 0.024 + (i % 3) * 0.018,
+      growDur: 0.19,
+      shatterFrame: 43 + (i % 3),
     });
   }
 
@@ -785,7 +779,6 @@ function bakeIceVat() {
     p.startVert = vertCursor;
     const m = p.mesh;
 
-    // Precompute grown world-space vertex positions & centroid for RBD shatter
     let cx = 0, cy = 0, cz = 0;
     p.grownWorldPos = [];
     p.grownWorldNorm = [];
@@ -803,7 +796,6 @@ function bakeIceVat() {
     }
     const n = m.localPos.length;
     p.centroid = [cx / n, cy / n, cz / n];
-    // Local offsets from centroid + bounding radius for clean floor collision bounce
     p.relPos = [];
     let maxR = 0;
     for (let i = 0; i < n; i++) {
@@ -814,22 +806,22 @@ function bakeIceVat() {
       const d = Math.hypot(rx, ry, rz);
       if (d > maxR) maxR = d;
     }
-    p.boundR = maxR * 0.42;
-
-    // Growth axis in world space (for crisp shooting-out-of-ground animation)
+    p.boundR = maxR * 0.44;
     p.growthAxis = rotateVecByQuat(0, 1, 0, p.orientQ);
 
-    // RBD shatter physics state
+    // Smooth, graceful 3D RBD velocity & spin (<= 6 deg/frame at 96 frames -> zero chord-shrink wobble!)
     const outDist = Math.hypot(p.centroid[0], p.centroid[2]) + 1e-4;
     const ox = p.tier === 0 ? Math.cos(p.azim) : p.centroid[0] / outDist;
     const oz = p.tier === 0 ? Math.sin(p.azim) : p.centroid[2] / outDist;
-    const radSpd = (p.tier === 0 ? 1.45 : p.tier === 1 ? 3.2 : p.tier === 2 ? 4.4 : 5.6) * (0.82 + rng() * 0.42);
-    const upSpd  = (p.tier === 0 ? 4.6 : p.tier === 1 ? 4.2 : p.tier === 2 ? 3.5 : 5.4) * (0.80 + rng() * 0.42);
+    const radSpd = (p.tier === 0 ? 1.35 : p.tier === 1 ? 2.75 : p.tier === 2 ? 3.85 : 4.95) * (0.84 + rng() * 0.36);
+    const upSpd  = (p.tier === 0 ? 4.35 : p.tier === 1 ? 3.95 : p.tier === 2 ? 3.35 : 4.90) * (0.84 + rng() * 0.36);
     p.rbdPos = [...p.centroid];
-    p.rbdVel = [ox * radSpd + (rng() - 0.5) * 0.9, upSpd, oz * radSpd + (rng() - 0.5) * 0.9];
+    p.rbdVel = [ox * radSpd + (rng() - 0.5) * 0.7, upSpd, oz * radSpd + (rng() - 0.5) * 0.7];
     p.rbdQ = [0, 0, 0, 1];
-    p.rbdAngVel = [(rng() - 0.5) * 14, (rng() - 0.5) * 12, (rng() - 0.5) * 14];
-    p.sublimateStart = 37 + Math.floor(rng() * 5);
+    p.rbdAngVel = [(rng() - 0.5) * 7.2, (rng() - 0.5) * 6.4, (rng() - 0.5) * 7.2];
+    p.sublimateStart = 72 + Math.floor(rng() * 10);
+    p.rbdInited = false;
+    p.lastScale = 1.0;
 
     for (let i = 0; i < m.localIdx.length; i++) indices.push(vertCursor + m.localIdx[i]);
     for (let i = 0; i < m.localUVs.length; i++) uvs.push(m.localUVs[i][0], m.localUVs[i][1]);
@@ -844,8 +836,10 @@ function bakeIceVat() {
   const framesA1 = []; // Solidness / Sublimation Mask (0..1)
   const framesNormA = []; // Crystal Tip / Facet Highlight Factor (0..1)
 
-  const dt = 1 / 24;
-  const GRAV = -14.2;
+  const dt = 2.15 / (FRAMES - 1); // matches real-time playback speed cleanly!
+  const SUBS = 4;
+  const subDt = dt / SUBS;
+  const GRAV = -12.8;
 
   for (let f = 0; f < FRAMES; f++) {
     const u = f / (FRAMES - 1);
@@ -861,35 +855,40 @@ function bakeIceVat() {
       const n = m.localPos.length;
 
       if (f < p.shatterFrame) {
-        // Phase 1 & 2: Supersonic Glacial Eruption + Gleaming Hold + Pre-Shatter Tremor!
+        // Phase 1 & 2: Continuous Glacial Eruption + Alive Crystalline Creep + Smooth Fracture Build-up!
         const gu = clamp((u - p.growStart) / p.growDur, 0, 1);
-        // Snappy cubic-out with crisp 7% overshoot settle
-        const ease = gu < 0.78
-          ? (1 - Math.pow(1 - gu / 0.78, 3)) * 1.07
-          : lerp(1.07, 1.0, smoothstep(0.78, 1.0, gu));
-        const scale = Math.max(0.001, ease);
-        // Shoot out from slightly underground along growth axis
-        const bury = (1.0 - Math.min(1, ease)) * -0.95;
+        // Smooth C1 cubic-out emergence + alive +5.5% glacial creep up to shatter (NEVER dead-still!)
+        const emerge = 1.0 - Math.pow(1.0 - gu, 3.0);
+        const holdU = clamp((f - (p.growStart + p.growDur) * (FRAMES - 1)) / Math.max(1, p.shatterFrame - (p.growStart + p.growDur) * (FRAMES - 1)), 0, 1);
+        const creep = smoothstep(0.0, 1.0, holdU) * 0.055;
+        const scale = Math.max(0.008, emerge * (1.0 + creep));
+        const bury = (1.0 - emerge) * -0.88 + creep * 0.14;
+        p.lastScale = scale;
 
-        // Pre-shatter crystalline fracture tremor right before shatterFrame
-        const tremorAmt = smoothstep(p.shatterFrame - 4, p.shatterFrame - 1, f) * 0.055;
-        const tx = Math.sin(f * 23.7 + pIdx * 4.1) * tremorAmt;
-        const ty = Math.cos(f * 19.3 + pIdx * 2.7) * tremorAmt * 0.6;
-        const tz = Math.sin(f * 29.1 + pIdx * 5.3) * tremorAmt;
+        // Smooth continuous pre-shatter fracture hum (envelope ramps up & back to 0 cleanly before shatter!)
+        const preU = clamp((f - (p.shatterFrame - 10)) / 10, 0, 1);
+        const humEnv = Math.sin(preU * Math.PI) * 0.020;
+        const tx = Math.sin(preU * TAU * 3.0 + pIdx * 1.7) * humEnv;
+        const ty = Math.cos(preU * TAU * 3.0 + pIdx * 2.3) * humEnv * 0.5;
+        const tz = Math.sin(preU * TAU * 3.0 + pIdx * 3.1) * humEnv;
 
-        // Bright surge on eruption AND right before shatter!
-        const eruptFlash = Math.exp(-gu * 3.8) * 0.95;
-        const preShatterFlash = smoothstep(p.shatterFrame - 4, p.shatterFrame - 1, f) * 0.85;
-        const energy = clamp(0.28 + eruptFlash + preShatterFlash, 0, 1);
-        const solid = gu > 0.01 ? 1.0 : 0.0;
+        const eruptFlash = Math.exp(-gu * 3.2) * 0.90;
+        const preShatterFlash = smoothstep(p.shatterFrame - 10, p.shatterFrame - 1, f) * 0.88;
+        const energy = clamp(0.24 + eruptFlash + preShatterFlash, 0, 1);
+        const solid = smoothstep(0.0, 0.12, gu);
 
+        let cx = 0, cy = 0, cz = 0;
         for (let i = 0; i < n; i++) {
           const vi = p.startVert + i;
           const lp = m.localPos[i];
           const wp = rotateVecByQuat(lp[0] * scale, lp[1] * scale, lp[2] * scale, p.orientQ);
-          posArr[vi * 3]     = p.rootPos[0] + wp[0] + p.growthAxis[0] * bury + tx;
-          posArr[vi * 3 + 1] = p.rootPos[1] + wp[1] + p.growthAxis[1] * bury + ty;
-          posArr[vi * 3 + 2] = p.rootPos[2] + wp[2] + p.growthAxis[2] * bury + tz;
+          const wx = p.rootPos[0] + wp[0] + p.growthAxis[0] * bury + tx;
+          const wy = p.rootPos[1] + wp[1] + p.growthAxis[1] * bury + ty;
+          const wz = p.rootPos[2] + wp[2] + p.growthAxis[2] * bury + tz;
+          posArr[vi * 3]     = wx;
+          posArr[vi * 3 + 1] = wy;
+          posArr[vi * 3 + 2] = wz;
+          cx += wx; cy += wy; cz += wz;
 
           const wn = p.grownWorldNorm[i];
           normArr[vi * 3]     = wn[0];
@@ -900,54 +899,65 @@ function bakeIceVat() {
           a1Arr[vi] = solid;
           naArr[vi] = m.tipWeights[i];
         }
+        // Track exact final grown centroid so RBD shatter starts at IDENTICAL position (0.000m jump!)
+        p.lastCentroid = [cx / n, cy / n, cz / n];
       } else {
-        // Phase 3: Full 3D Houdini RBD Shatter + Gravity + Ground Collision Bounce + Sublimation!
-        if (f > p.shatterFrame) {
-          p.rbdVel[1] += GRAV * dt;
-          p.rbdPos[0] += p.rbdVel[0] * dt;
-          p.rbdPos[1] += p.rbdVel[1] * dt;
-          p.rbdPos[2] += p.rbdVel[2] * dt;
+        // Phase 3: Seamless 4x Sub-Stepped 3D Houdini RBD Shatter + Elastic Bounce + Silky Sublimation!
+        if (!p.rbdInited) {
+          p.rbdInited = true;
+          if (p.lastCentroid) p.rbdPos = [...p.lastCentroid];
+        } else {
+          // Smooth 3-frame fracture acceleration ramp so crystals crack apart fluidly without a harsh snap!
+          const framesSince = f - p.shatterFrame;
+          const ramp = smoothstep(0.0, 3.0, framesSince);
+          const stepDt = subDt * (0.35 + 0.65 * ramp);
 
-          // Quaternion angular velocity integration
-          const wLen = Math.hypot(p.rbdAngVel[0], p.rbdAngVel[1], p.rbdAngVel[2]);
-          if (wLen > 1e-4) {
-            const dq = quatFromAxisAngle(p.rbdAngVel[0] / wLen, p.rbdAngVel[1] / wLen, p.rbdAngVel[2] / wLen, wLen * dt);
-            p.rbdQ = quatNorm(quatMul(dq, p.rbdQ));
-          }
+          for (let sub = 0; sub < SUBS; sub++) {
+            p.rbdVel[1] += GRAV * stepDt;
+            p.rbdPos[0] += p.rbdVel[0] * stepDt;
+            p.rbdPos[1] += p.rbdVel[1] * stepDt;
+            p.rbdPos[2] += p.rbdVel[2] * stepDt;
 
-          // Floor plane collision bounce & tumble friction
-          const floorY = Math.max(0.06, p.boundR * 0.55);
-          if (p.rbdPos[1] < floorY) {
-            p.rbdPos[1] = floorY;
-            if (p.rbdVel[1] < -0.5) {
-              p.rbdVel[1] = -p.rbdVel[1] * 0.40;
-              p.rbdVel[0] *= 0.72;
-              p.rbdVel[2] *= 0.72;
-              p.rbdAngVel[0] *= 0.68;
-              p.rbdAngVel[1] *= 0.68;
-              p.rbdAngVel[2] *= 0.68;
-            } else {
-              p.rbdVel[1] = 0;
-              p.rbdVel[0] *= 0.78;
-              p.rbdVel[2] *= 0.78;
-              p.rbdAngVel[0] *= 0.75;
-              p.rbdAngVel[1] *= 0.75;
-              p.rbdAngVel[2] *= 0.75;
+            const wLen = Math.hypot(p.rbdAngVel[0], p.rbdAngVel[1], p.rbdAngVel[2]);
+            if (wLen > 1e-4) {
+              const dq = quatFromAxisAngle(p.rbdAngVel[0] / wLen, p.rbdAngVel[1] / wLen, p.rbdAngVel[2] / wLen, wLen * stepDt);
+              p.rbdQ = quatNorm(quatMul(dq, p.rbdQ));
+            }
+
+            // Smooth ground collision bounce on centroid (NEVER squash/teleport individual vertices!)
+            const floorY = Math.max(0.14, p.boundR * 0.58);
+            if (p.rbdPos[1] < floorY && p.rbdVel[1] < 0) {
+              p.rbdPos[1] = floorY;
+              if (p.rbdVel[1] < -0.45) {
+                p.rbdVel[1] = -p.rbdVel[1] * 0.42;
+                p.rbdVel[0] *= 0.78;
+                p.rbdVel[2] *= 0.78;
+                p.rbdAngVel[0] *= 0.74;
+                p.rbdAngVel[1] *= 0.74;
+                p.rbdAngVel[2] *= 0.74;
+              } else {
+                p.rbdVel[1] = 0;
+                p.rbdVel[0] *= 0.90;
+                p.rbdVel[2] *= 0.90;
+                p.rbdAngVel[0] *= 0.88;
+                p.rbdAngVel[1] *= 0.88;
+                p.rbdAngVel[2] *= 0.88;
+              }
             }
           }
         }
 
         const framesSinceShatter = f - p.shatterFrame;
-        const shatterFlash = Math.exp(-framesSinceShatter * 0.45);
+        const shatterFlash = Math.exp(-framesSinceShatter * 0.22);
         const subl = 1.0 - smoothstep(p.sublimateStart, FRAMES - 1, f);
-        const shrink = 0.25 + 0.75 * Math.pow(subl, 0.55);
+        const shrink = p.lastScale * (0.28 + 0.72 * Math.pow(subl, 0.50));
 
         for (let i = 0; i < n; i++) {
           const vi = p.startVert + i;
           const rp = p.relPos[i];
           const rotP = rotateVecByQuat(rp[0] * shrink, rp[1] * shrink, rp[2] * shrink, p.rbdQ);
           posArr[vi * 3]     = p.rbdPos[0] + rotP[0];
-          posArr[vi * 3 + 1] = Math.max(0.01, p.rbdPos[1] + rotP[1]);
+          posArr[vi * 3 + 1] = p.rbdPos[1] + rotP[1];
           posArr[vi * 3 + 2] = p.rbdPos[2] + rotP[2];
 
           const wn = p.grownWorldNorm[i];
