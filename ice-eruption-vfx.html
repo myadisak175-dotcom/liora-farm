@@ -84,7 +84,7 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
-    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=2"
+    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=3"
   }
 }
 </script>
@@ -641,7 +641,7 @@ const iceFx = createVfxIceEruption({
 
     if (info.kind === 'line') {
       groundFx.trench([ix, iy, iz], { yaw: info.yaw, length: info.length * 0.92, scale: 0.95, duration: 5.0 });
-      smokeAfter.trenchSmoke([ix, iy, iz], { yaw: info.yaw, length: info.length * 0.92, scale: 0.85, duration: 5.0, seams: groundFx.getCrackSeams() });
+      smokeAfter.trenchSmoke([ix, iy, iz], { yaw: info.yaw, length: info.length * 0.92, scale: 0.56, duration: 4.2, seams: groundFx.getCrackSeams() });
       airShear.cone([ix - Math.sin(info.yaw) * 3.5, iy + 1.4, iz - Math.cos(info.yaw) * 3.5], {
         dir: [Math.sin(info.yaw), 0.12, Math.cos(info.yaw)],
         radius: 2.6, length: 9.2, speed: 18.0, refract: 0.026, dispersion: 0.92, rimGain: 0.72,
@@ -649,21 +649,21 @@ const iceFx = createVfxIceEruption({
       });
     } else if (info.kind === 'ring') {
       groundFx.fissure([ix, iy, iz], { scale: 1.05, duration: 5.0, radius: info.radius * 1.25 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 1.05, duration: 5.0, radius: info.radius * 1.25, seams: groundFx.getCrackSeams() });
+      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.62, duration: 4.2, radius: info.radius * 1.15, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
         radius: 9.8, height: 4.6, life: 0.72, refract: 0.028, dispersion: 0.95, rimGain: 0.75,
         core: '#f5fcff', edge: '#52c6ff',
       });
     } else if (info.kind === 'fan') {
       groundFx.crater([ix, iy, iz], { scale: 0.96, duration: 5.0, radius: 4.3 });
-      smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.88, duration: 5.0, radius: 4.3, seams: groundFx.getCrackSeams() });
+      smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.58, duration: 4.2, radius: 4.0, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
         radius: 8.8, height: 4.4, life: 0.68, refract: 0.028, dispersion: 0.92, rimGain: 0.76,
         core: '#f5fcff', edge: '#52c6ff',
       });
     } else {
       groundFx.rift([ix, iy, iz], { scale: 1.0, duration: 5.0, radius: 4.5 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.95, duration: 5.0, radius: 4.5, seams: groundFx.getCrackSeams() });
+      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.60, duration: 4.2, radius: 4.2, seams: groundFx.getCrackSeams() });
       airShear.blade([ix, iy + 1.5, iz], {
         radius: 4.6, roll: 0.12, yaw: 0.25, speed: 14.0, refract: 0.026, dispersion: 0.92,
         rimGain: 0.75, life: 0.62, core: '#f5fcff', edge: '#54c8ff',

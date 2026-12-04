@@ -590,7 +590,85 @@ void main() {
   gl_FragColor = vec4(col, clamp(0.88 * vAlpha, 0.0, 0.96));
 }`;
 
-// ---- 3D. Crisp Drifting Diamond Frost Sparkles & Launch Streaks
+// ---- 3D. Silky Sinking Dry-Ice Cold Vapor Shader (Drifts Downward off Crystal Faces!)
+const VAPOR_VS = /* glsl */`
+attribute vec4 iPos;  // xyz: world pos, w: radius (m)
+attribute vec4 iMeta; // x: alpha (0..1), y: spin (rad), z: seed, w: ageU (0..1)
+
+varying vec2 vUv;
+varying float vAlpha, vSeed, vAge, vDist;
+
+void main() {
+  if (iMeta.x <= 0.004 || iPos.w <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  float cs = cos(iMeta.y), sn = sin(iMeta.y);
+  vec3 right = camRight * cs + camUp * sn;
+  vec3 up    = -camRight * sn + camUp * cs;
+
+  // Slightly wider horizontal sprawl as cold heavy vapor settles downward!
+  float rx = iPos.w * (1.05 + iMeta.w * 0.45);
+  float ry = iPos.w * (0.85 + iMeta.w * 0.25);
+  vec3 wp = iPos.xyz + right * (position.x * rx * 2.0) + up * (position.y * ry * 2.0);
+  vUv = position.xy + 0.5;
+  vAlpha = iMeta.x;
+  vSeed = iMeta.z;
+  vAge = iMeta.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const VAPOR_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying float vAlpha, vSeed, vAge, vDist;
+
+float h21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.5);
+  return fract(p.x * p.y);
+}
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
+    mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+float fbm3(vec2 p) {
+  return n2(p) * 0.56 + n2(p * 2.13 + vec2(3.7, -2.1)) * 0.29 + n2(p * 4.35 - vec2(1.5, 4.2)) * 0.15;
+}
+
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r >= 1.0) discard;
+
+  // Domain-warped sheer wispy cryogenic vapor (silky sinking cold-air veil, NEVER opaque cloud blobs!)
+  vec2 uv = vec2(p.x * 1.18, p.y * 1.75) + vec2(vSeed * 13.7, vSeed * 7.3 + vAge * 0.70);
+  vec2 warp = vec2(fbm3(uv) - 0.5, fbm3(uv + vec2(4.2, -1.9)) - 0.5);
+  float wisp = fbm3(uv * 1.40 + warp * 1.55);
+  float radial = pow(max(0.0, 1.0 - r * r), 2.15);
+  float dissolve = smoothstep(0.32 + vAge * 0.32, 0.84 + vAge * 0.14, wisp);
+  float a = radial * dissolve * vAlpha;
+  if (a <= 0.004) discard;
+
+  // Cold glacial-white silky mist fading into sheer glacier-cyan shadow
+  float lit = clamp(0.42 + 0.34 * (p.y * 0.5 + 0.5) + 0.34 * wisp, 0.0, 1.0);
+  vec3 col = mix(vec3(0.36, 0.78, 1.12), vec3(0.84, 0.96, 1.08), lit);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.82), 0.0, 0.88);
+  col = mix(col, uFog, fg);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.22));
+}`;
+
+// ---- 3E. Crisp Drifting Diamond Frost Sparkles, Fine Ice Dust & Launch Streaks
 const FLECK_VS = /* glsl */`
 attribute vec4 iPos;
 attribute vec4 iVel;
@@ -609,7 +687,7 @@ void main() {
   vec3 right, up;
   vec2 sc;
 
-  if (iMeta.w > 0.5) {
+  if (iMeta.w > 0.5 && iMeta.w < 1.5) {
     vec3 v = iVel.xyz;
     float spd = length(v);
     vec3 dir = spd > 0.05 ? v / spd : camUp;
@@ -642,17 +720,22 @@ varying float vAlpha, vSeed, vKind, vDist;
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float shape;
-  if (vKind > 0.5) {
+  if (vKind > 1.5) {
+    // Kind 2: Ultra-fine shimmering frost-crystal dust / ice-mist pinpoint sparkle
+    float r2 = dot(p, p);
+    float crossGlint = exp(-abs(p.x) * 10.0 - abs(p.y) * 2.2) + exp(-abs(p.y) * 10.0 - abs(p.x) * 2.2);
+    shape = clamp(exp(-r2 * 6.5) + crossGlint * 0.55, 0.0, 1.0);
+  } else if (vKind > 0.5) {
     shape = exp(-p.x * p.x * 16.0) * (1.0 - smoothstep(0.15, 1.0, abs(p.y)));
   } else {
     float d = abs(p.x) + abs(p.y);
     float star = exp(-abs(p.x) * 8.0 - abs(p.y) * 1.4) + exp(-abs(p.y) * 8.0 - abs(p.x) * 1.4);
     shape = clamp((1.0 - smoothstep(0.28, 0.85, d)) + star * 0.42, 0.0, 1.0);
   }
-  float tw = 0.72 + 0.28 * sin(uT * 9.5 + vSeed * 43.0);
+  float tw = vKind > 1.5 ? (0.45 + 0.55 * sin(uT * 12.5 + vSeed * 57.0)) : (0.72 + 0.28 * sin(uT * 9.5 + vSeed * 43.0));
   float a = shape * vAlpha * tw * exp(-vDist * uFogD * 0.35);
   if (a <= 0.008) discard;
-  vec3 col = mix(vec3(0.22, 0.82, 1.55), vec3(1.55, 1.92, 2.25), clamp(shape, 0.0, 1.0));
+  vec3 col = mix(vec3(0.28, 0.86, 1.55), vec3(1.55, 1.92, 2.25), clamp(shape, 0.0, 1.0));
   gl_FragColor = vec4(col * a, clamp(a, 0.0, 1.0));
 }`;
 
@@ -668,7 +751,8 @@ export function createVfxIceEruption({
   seed = 20261208,
   maxSpikes = 200,
   maxShards = 220,
-  maxFlecks = 260,
+  maxVapors = 160,
+  maxFlecks = 360,
 } = {}) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + (b - a) * rng();
@@ -890,7 +974,34 @@ export function createVfxIceEruption({
   shardMesh.renderOrder = 5;
   shardMesh.visible = false;
 
-  // ---- Layer D: Crisp Drifting Diamond Frost Sparkles & Launch Streaks
+  // ---- Layer D: Silky Sinking Dry-Ice Cold Vapor Wisps Shedding off Crystal Meshes!
+  const vQuad = new THREE.PlaneGeometry(1, 1);
+  const vGeo = new THREE.InstancedBufferGeometry();
+  vGeo.index = vQuad.index;
+  vGeo.setAttribute('position', vQuad.attributes.position);
+  const vpPosArr  = new Float32Array(maxVapors * 4);
+  const vpMetaArr = new Float32Array(maxVapors * 4);
+  const attrVpPos  = new THREE.InstancedBufferAttribute(vpPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrVpMeta = new THREE.InstancedBufferAttribute(vpMetaArr, 4).setUsage(THREE.DynamicDrawUsage);
+  vGeo.setAttribute('iPos', attrVpPos);
+  vGeo.setAttribute('iMeta', attrVpMeta);
+  vGeo.instanceCount = 0;
+
+  const vaporMesh = new THREE.Mesh(
+    vGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uFog, uT, uFogD },
+      vertexShader: VAPOR_VS,
+      fragmentShader: VAPOR_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+    }),
+  );
+  vaporMesh.frustumCulled = false;
+  vaporMesh.renderOrder = 6;
+  vaporMesh.visible = false;
+
+  // ---- Layer E: Crisp Drifting Diamond Frost Sparkles, Fine Ice Dust & Launch Streaks
   const fQuad = new THREE.PlaneGeometry(1, 1);
   const fGeo = new THREE.InstancedBufferGeometry();
   fGeo.index = fQuad.index;
@@ -917,14 +1028,15 @@ export function createVfxIceEruption({
     }),
   );
   fleckMesh.frustumCulled = false;
-  fleckMesh.renderOrder = 6;
+  fleckMesh.renderOrder = 7;
   fleckMesh.visible = false;
 
-  object.add(shardMesh, fleckMesh);
+  object.add(shardMesh, vaporMesh, fleckMesh);
 
   // ---- Simulation Pools
   const spikes = [];
   const shards = [];
+  const vapors = [];
   const flecks = [];
   const callbacks = [];
 
@@ -932,6 +1044,24 @@ export function createVfxIceEruption({
     if (!v) return [...fallback];
     if (Array.isArray(v)) return [v[0], v[1], v[2]];
     return [v.x || 0, v.y || 0, v.z || 0];
+  }
+
+  function spawnVapor(x, y, z, opts = {}) {
+    if (vapors.length >= maxVapors) vapors.shift();
+    vapors.push({
+      x, y, z,
+      vx: opts.vx ?? rand(-0.42, 0.42),
+      vy: opts.vy ?? rand(-0.62, -0.22), // Cold heavy dry-ice vapor sinks gracefully!
+      vz: opts.vz ?? rand(-0.42, 0.42),
+      r0: opts.r0 ?? rand(0.42, 0.78),
+      r1: opts.r1 ?? rand(0.95, 1.55),
+      spin: rand(0, TAU),
+      spinRate: rand(-0.55, 0.55),
+      alpha: opts.alpha ?? rand(0.30, 0.46),
+      life: opts.life ?? rand(1.35, 2.35),
+      t: 0,
+      seed: rng(),
+    });
   }
 
   function spawnFleck(x, y, z, opts = {}) {
@@ -942,13 +1072,13 @@ export function createVfxIceEruption({
       vx: opts.vx ?? rand(-0.6, 0.6),
       vy: opts.vy ?? rand(0.25, 1.45),
       vz: opts.vz ?? rand(-0.6, 0.6),
-      drag: opts.drag ?? (kind === 1 ? 2.4 : 0.75),
-      size: opts.size ?? (kind === 1 ? rand(0.032, 0.062) : rand(0.042, 0.115)),
-      stretch: rand(1.0, 1.45),
+      drag: opts.drag ?? (kind === 1 ? 2.4 : kind === 2 ? 0.55 : 0.75),
+      size: opts.size ?? (kind === 1 ? rand(0.032, 0.062) : kind === 2 ? rand(0.035, 0.088) : rand(0.045, 0.115)),
+      stretch: kind === 2 ? 1.0 : rand(1.0, 1.45),
       spin: rand(0, TAU),
       spinRate: rand(-3.0, 3.0),
       alpha: opts.alpha ?? rand(0.72, 1.0),
-      life: opts.life ?? (kind === 1 ? rand(0.38, 0.78) : rand(1.5, 3.1)),
+      life: opts.life ?? (kind === 1 ? rand(0.38, 0.78) : rand(1.6, 3.2)),
       kind,
       t: 0,
       seed: rng(),
@@ -991,6 +1121,8 @@ export function createVfxIceEruption({
       erupted: false,
       shattered: false,
       hero: !!opts.hero,
+      vaporAcc: rand(0, 0.22),
+      dustAcc: rand(0, 0.14),
       t: 0,
     });
   }
@@ -1294,6 +1426,7 @@ export function createVfxIceEruption({
   function clear() {
     spikes.length = 0;
     shards.length = 0;
+    vapors.length = 0;
     flecks.length = 0;
     callbacks.length = 0;
     for (const slot of fluidSlots) {
@@ -1305,8 +1438,10 @@ export function createVfxIceEruption({
       L.mesh.visible = false;
     }
     shGeo.instanceCount = 0;
+    vGeo.instanceCount = 0;
     fGeo.instanceCount = 0;
     shardMesh.visible = false;
+    vaporMesh.visible = false;
     fleckMesh.visible = false;
   }
 
@@ -1340,7 +1475,7 @@ export function createVfxIceEruption({
       slot.mesh.visible = fade > 0.005;
     }
 
-    // 2) Update All 4 Distinct 3D Ice Crystal Shape Layers
+    // 2) Update All 4 Distinct 3D Ice Crystal Shape Layers + Continuous Sub-Zero Cold Aura!
     for (const L of shapeLayers) L.count = 0;
 
     for (let i = spikes.length - 1; i >= 0; i--) {
@@ -1363,18 +1498,28 @@ export function createVfxIceEruption({
             life: rand(0.75, 1.35),
           });
         }
+        // Immediate sheer wisp of sub-zero cold vapor hugging the newly erupted crystal!
+        if (s.hero) {
+          const vf = rand(0.24, 0.68);
+          spawnVapor(
+            s.x + s.dx * s.height * vf + rand(-0.20, 0.20),
+            s.y + s.dy * s.height * vf + rand(-0.10, 0.14),
+            s.z + s.dz * s.height * vf + rand(-0.20, 0.20),
+            { r0: rand(0.32, 0.52), r1: rand(0.82, 1.24), alpha: rand(0.18, 0.28), life: rand(1.2, 1.85) },
+          );
+        }
         const fleckN = s.hero ? 7 : 3;
         for (let k = 0; k < fleckN; k++) {
           spawnFleck(
-            s.x + s.dx * rand(0.2, s.height * 0.7),
-            s.y + s.dy * rand(0.2, s.height * 0.7),
-            s.z + s.dz * rand(0.2, s.height * 0.7),
+            s.x + s.dx * rand(0.2, s.height * 0.75),
+            s.y + s.dy * rand(0.2, s.height * 0.75),
+            s.z + s.dz * rand(0.2, s.height * 0.75),
             {
-              vx: s.dx * rand(1.8, 4.5) + rand(-1.2, 1.2),
-              vy: rand(1.0, 3.8),
-              vz: s.dz * rand(1.8, 4.5) + rand(-1.2, 1.2),
-              kind: k % 2,
-              life: rand(0.55, 1.85),
+              vx: s.dx * rand(1.6, 4.0) + rand(-1.2, 1.2),
+              vy: rand(0.8, 3.2),
+              vz: s.dz * rand(1.6, 4.0) + rand(-1.2, 1.2),
+              kind: k % 3 === 0 ? 1 : (k % 2 === 0 ? 2 : 0),
+              life: rand(0.65, 2.1),
             },
           );
         }
@@ -1385,10 +1530,65 @@ export function createVfxIceEruption({
       const popScale = clamp(1.0 + 2.3 * pm * pm * pm + 1.3 * pm * pm, 0, 1.12);
 
       const shatterU = age > s.holdDur ? clamp((age - s.holdDur) / s.shatterDur, 0, 1) : 0;
+
+      // Continuous sheer dry-ice cold vapor & drifting frost dust shedding off the ice crystal mesh!
+      if (shatterU < 0.25 && age > 0.14) {
+        s.vaporAcc += dt;
+        const vaporEvery = s.hero ? 0.44 : 1.15;
+        if (s.vaporAcc >= vaporEvery) {
+          s.vaporAcc = 0;
+          const frac = rand(0.16, 0.72);
+          spawnVapor(
+            s.x + s.dx * s.height * frac + rand(-0.20, 0.20),
+            s.y + s.dy * s.height * frac + rand(-0.08, 0.12),
+            s.z + s.dz * s.height * frac + rand(-0.20, 0.20),
+            {
+              vx: s.dx * rand(0.12, 0.42) + rand(-0.28, 0.28),
+              vy: rand(-0.62, -0.26),
+              vz: s.dz * rand(0.12, 0.42) + rand(-0.28, 0.28),
+              r0: (s.hero ? rand(0.30, 0.50) : rand(0.22, 0.38)),
+              r1: (s.hero ? rand(0.76, 1.18) : rand(0.56, 0.90)),
+              alpha: s.hero ? rand(0.16, 0.26) : rand(0.12, 0.20),
+              life: rand(1.15, 1.85),
+            },
+          );
+        }
+
+        s.dustAcc += dt;
+        const dustEvery = s.hero ? 0.11 : 0.26;
+        if (s.dustAcc >= dustEvery) {
+          s.dustAcc = 0;
+          const frac = rand(0.18, 0.98);
+          spawnFleck(
+            s.x + s.dx * s.height * frac + rand(-0.36, 0.36),
+            s.y + s.dy * s.height * frac + rand(-0.22, 0.36),
+            s.z + s.dz * s.height * frac + rand(-0.36, 0.36),
+            {
+              vx: rand(-0.46, 0.46),
+              vy: rand(-0.24, 0.34), // lazily hovering / gently settling icy frost dust!
+              vz: rand(-0.46, 0.46),
+              size: rand(0.042, 0.094),
+              kind: rng() < 0.65 ? 2 : 0,
+              alpha: rand(0.80, 1.0),
+              life: rand(1.4, 2.6),
+            },
+          );
+        }
+      }
+
       if (shatterU > 0.12 && !s.shattered) {
         s.shattered = true;
         if (s.hero && onShatter) {
           onShatter([s.x, s.y + s.height * 0.45, s.z], { height: s.height });
+        }
+        // Burst of freezing dry-ice mist as the crystal shatters!
+        if (s.hero) {
+          spawnVapor(
+            s.x + s.dx * s.height * 0.45,
+            s.y + s.dy * s.height * 0.45,
+            s.z + s.dz * s.height * 0.45,
+            { r0: 0.46, r1: 1.24, vy: -0.28, alpha: 0.24, life: 1.35 },
+          );
         }
         const shN = s.hero ? 7 : 3;
         for (let k = 0; k < shN; k++) {
@@ -1412,7 +1612,7 @@ export function createVfxIceEruption({
             s.x + s.dx * s.height * frac,
             s.y + s.dy * s.height * frac,
             s.z + s.dz * s.height * frac,
-            { vx: rand(-1.4, 1.4), vy: rand(0.4, 2.2), vz: rand(-1.4, 1.4), kind: 0, life: rand(0.9, 1.9) },
+            { vx: rand(-1.4, 1.4), vy: rand(0.4, 2.2), vz: rand(-1.4, 1.4), kind: k % 2 === 0 ? 2 : 0, life: rand(0.9, 1.9) },
           );
         }
       }
@@ -1472,7 +1672,35 @@ export function createVfxIceEruption({
       shCount++;
     }
 
-    // 4) Update Drifting Diamond Frost Sparkles & Streaks
+    // 4) Update Silky Sinking Dry-Ice Cold Vapor Wisps
+    let vCount = 0;
+    for (let i = vapors.length - 1; i >= 0; i--) {
+      const vp = vapors[i];
+      vp.t += dt;
+      if (vp.t >= vp.life) { vapors.splice(i, 1); continue; }
+      const damp = Math.exp(-0.85 * dt);
+      vp.vx *= damp;
+      vp.vz *= damp;
+      vp.x += vp.vx * dt;
+      vp.y += vp.vy * dt;
+      vp.z += vp.vz * dt;
+      // Gently hug above terrain floor as heavy cold air pools near the ground!
+      const floorY = sampleHeight(vp.x, vp.z) + 0.22;
+      if (vp.y < floorY) {
+        vp.y = floorY;
+        vp.vy = 0;
+      }
+      vp.spin += vp.spinRate * dt;
+      const u = vp.t / vp.life;
+      const a = vp.alpha * smooth(0.0, 0.18, u) * (1.0 - smooth(0.50, 1.0, u));
+      const rad = mix(vp.r0, vp.r1, Math.pow(u, 0.72));
+      const j = vCount * 4;
+      vpPosArr[j] = vp.x; vpPosArr[j + 1] = vp.y; vpPosArr[j + 2] = vp.z; vpPosArr[j + 3] = rad;
+      vpMetaArr[j] = a; vpMetaArr[j + 1] = vp.spin; vpMetaArr[j + 2] = vp.seed; vpMetaArr[j + 3] = u;
+      vCount++;
+    }
+
+    // 5) Update Drifting Diamond Frost Sparkles, Fine Ice Dust & Streaks
     let fCount = 0;
     for (let i = flecks.length - 1; i >= 0; i--) {
       const f = flecks[i];
@@ -1480,14 +1708,21 @@ export function createVfxIceEruption({
       if (f.t >= f.life) { flecks.splice(i, 1); continue; }
       const damp = Math.exp(-f.drag * dt);
       f.vx *= damp;
-      f.vy = f.vy * damp + (f.kind === 1 ? -3.4 : 0.16) * dt;
+      if (f.kind === 2) {
+        // Gentle swirling sub-zero frost dust breeze
+        f.vx += Math.sin(uT.value * 2.2 + f.seed * 19.0) * 0.25 * dt;
+        f.vz += Math.cos(uT.value * 1.9 + f.seed * 23.0) * 0.25 * dt;
+        f.vy = f.vy * damp - 0.12 * dt;
+      } else {
+        f.vy = f.vy * damp + (f.kind === 1 ? -3.4 : 0.10) * dt;
+      }
       f.vz *= damp;
       f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
       f.spin += f.spinRate * dt;
       const u = f.t / f.life;
-      const a = f.alpha * smooth(0.0, 0.10, u) * (1.0 - smooth(0.58, 1.0, u));
+      const a = f.alpha * smooth(0.0, 0.12, u) * (1.0 - smooth(0.55, 1.0, u));
       const j = fCount * 4;
-      flPosArr[j] = f.x; flPosArr[j + 1] = f.y; flPosArr[j + 2] = f.z; flPosArr[j + 3] = f.size * (1.0 - u * 0.35);
+      flPosArr[j] = f.x; flPosArr[j + 1] = f.y; flPosArr[j + 2] = f.z; flPosArr[j + 3] = f.size * (1.0 - u * 0.30);
       flVelArr[j] = f.vx; flVelArr[j + 1] = f.vy; flVelArr[j + 2] = f.vz; flVelArr[j + 3] = f.stretch;
       flMetaArr[j] = a; flMetaArr[j + 1] = f.spin; flMetaArr[j + 2] = f.seed; flMetaArr[j + 3] = f.kind;
       fCount++;
@@ -1497,6 +1732,12 @@ export function createVfxIceEruption({
     shardMesh.visible = shCount > 0;
     if (shCount > 0) {
       attrShPos.needsUpdate = true; attrShRot.needsUpdate = true;
+    }
+
+    vGeo.instanceCount = vCount;
+    vaporMesh.visible = vCount > 0;
+    if (vCount > 0) {
+      attrVpPos.needsUpdate = true; attrVpMeta.needsUpdate = true;
     }
 
     fGeo.instanceCount = fCount;
@@ -1513,13 +1754,16 @@ export function createVfxIceEruption({
     const savedS = shapeLayers.map((L) => L.mesh.visible);
     shapeLayers.forEach((L) => { L.mesh.visible = true; L.geo.instanceCount = 1; L.stArr[0] = 0; });
     const savedSh = shardMesh.visible;
+    const savedVp = vaporMesh.visible;
     const savedFl = fleckMesh.visible;
     shardMesh.visible = true; shGeo.instanceCount = 1; shRotArr[3] = 0;
+    vaporMesh.visible = true; vGeo.instanceCount = 1; vpMetaArr[0] = 0;
     fleckMesh.visible = true; fGeo.instanceCount = 1; flMetaArr[0] = 0;
     renderer.compile(object, dummyCam);
     fluidSlots[0].mesh.visible = savedF;
     shapeLayers.forEach((L, i) => { L.geo.instanceCount = 0; L.mesh.visible = savedS[i]; });
     shGeo.instanceCount = 0; shardMesh.visible = savedSh;
+    vGeo.instanceCount = 0; vaporMesh.visible = savedVp;
     fGeo.instanceCount = 0; fleckMesh.visible = savedFl;
   }
 
@@ -1545,6 +1789,7 @@ export function createVfxIceEruption({
         spikes: totalSpikes,
         shapes: shapeLayers.map((L) => L.geo.instanceCount),
         crusts: activeFluids,
+        vapors: vGeo.instanceCount,
         shards: shGeo.instanceCount,
         flecks: fGeo.instanceCount,
       };

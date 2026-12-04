@@ -640,11 +640,11 @@ void main() {
   gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
 }`;
 
-// ---- 3D. Drifting Crisp Diamond Frost Crystals & Snow-Glint Motes
+// ---- 3D. Drifting Crisp Diamond Frost Crystals, Fine Ice Dust & Streaking Ice Sparks
 const FLAKE_VS = /* glsl */`
 attribute vec4 iPos;  // xyz: world pos, w: size (m)
 attribute vec4 iVel;  // xyz: vel, w: stretch
-attribute vec4 iMeta; // x: alpha, y: spin, z: seed, w: kind (0 diamond frost speck, 1 streaking ice spark)
+attribute vec4 iMeta; // x: alpha, y: spin, z: seed, w: kind (0 diamond frost speck, 1 streaking ice spark, 2 fine frost dust)
 varying vec2 vUv;
 varying float vAlpha, vSeed, vKind, vDist;
 
@@ -657,7 +657,7 @@ void main() {
   vDist = length(mv.xyz);
   vec2 q = position.xy;
 
-  if (iMeta.w > 0.5) {
+  if (iMeta.w > 0.5 && iMeta.w < 1.5) {
     vec3 vv = (viewMatrix * vec4(iVel.xyz, 0.0)).xyz;
     float sp = length(vv.xy);
     vec2 upDir = sp > 0.04 ? vv.xy / sp : vec2(0.0, 1.0);
@@ -666,7 +666,8 @@ void main() {
     mv.xy += sideDir * (q.x * iPos.w) + upDir * (q.y * iPos.w * st);
   } else {
     float cs = cos(iMeta.y), sn = sin(iMeta.y);
-    vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * vec2(iPos.w * 1.45, iPos.w);
+    float sx = iMeta.w > 1.5 ? iPos.w : iPos.w * 1.45;
+    vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * vec2(sx, iPos.w);
     mv.xy += rq;
   }
 
@@ -684,6 +685,19 @@ varying float vAlpha, vSeed, vKind, vDist;
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.42);
+  if (vKind > 1.5) {
+    // Kind 2: Ultra-fine shimmering frost-crystal dust pinpoint cross-glint
+    float r2 = dot(vUv, vUv);
+    if (r2 >= 1.0) discard;
+    float crossGlint = exp(-abs(vUv.x) * 10.0 - abs(vUv.y) * 2.2) + exp(-abs(vUv.y) * 10.0 - abs(vUv.x) * 2.2);
+    float shape = clamp(exp(-r2 * 6.5) + crossGlint * 0.55, 0.0, 1.0);
+    float tw = 0.45 + 0.55 * sin(uT * (11.5 + vSeed * 5.0) + vSeed * 57.0);
+    float val = shape * vAlpha * tw * atten;
+    if (val <= 0.005) discard;
+    vec3 col = mix(vec3(0.32, 0.86, 1.55), vec3(1.55, 1.90, 2.22), shape);
+    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+    return;
+  }
   if (vKind > 0.5) {
     float xDist = abs(vUv.x) / max(0.18, 1.0 - max(0.0, -vUv.y) * 0.72);
     if (xDist >= 1.0 || abs(vUv.y) >= 1.0) discard;
@@ -708,6 +722,80 @@ void main() {
   gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
 }`;
 
+// ---- 3E. Silky Sinking Dry-Ice Cold Vapor Wisps Shedding off 3D Ice Lances
+const VAPOR_VS = /* glsl */`
+attribute vec4 iPos;  // xyz: world pos, w: radius (m)
+attribute vec4 iMeta; // x: alpha (0..1), y: spin (rad), z: seed, w: ageU (0..1)
+varying vec2 vUv;
+varying float vAlpha, vSeed, vAge, vDist;
+
+void main() {
+  if (iMeta.x <= 0.004 || iPos.w <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  float cs = cos(iMeta.y), sn = sin(iMeta.y);
+  vec3 right = camRight * cs + camUp * sn;
+  vec3 up    = -camRight * sn + camUp * cs;
+
+  float rx = iPos.w * (1.05 + iMeta.w * 0.42);
+  float ry = iPos.w * (0.85 + iMeta.w * 0.24);
+  vec3 wp = iPos.xyz + right * (position.x * rx * 2.0) + up * (position.y * ry * 2.0);
+  vUv = position.xy + 0.5;
+  vAlpha = iMeta.x;
+  vSeed = iMeta.z;
+  vAge = iMeta.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const VAPOR_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying float vAlpha, vSeed, vAge, vDist;
+
+float h21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.5);
+  return fract(p.x * p.y);
+}
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
+    mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+float fbm3(vec2 p) {
+  return n2(p) * 0.56 + n2(p * 2.13 + vec2(3.7, -2.1)) * 0.29 + n2(p * 4.35 - vec2(1.5, 4.2)) * 0.15;
+}
+
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r >= 1.0) discard;
+
+  vec2 uv = vec2(p.x * 1.18, p.y * 1.75) + vec2(vSeed * 13.7, vSeed * 7.3 + vAge * 0.70);
+  vec2 warp = vec2(fbm3(uv) - 0.5, fbm3(uv + vec2(4.2, -1.9)) - 0.5);
+  float wisp = fbm3(uv * 1.40 + warp * 1.55);
+  float radial = pow(max(0.0, 1.0 - r * r), 2.10);
+  float dissolve = smoothstep(0.30 + vAge * 0.32, 0.82 + vAge * 0.14, wisp);
+  float a = radial * dissolve * vAlpha;
+  if (a <= 0.004) discard;
+
+  float lit = clamp(0.42 + 0.34 * (p.y * 0.5 + 0.5) + 0.34 * wisp, 0.0, 1.0);
+  vec3 col = mix(vec3(0.36, 0.78, 1.12), vec3(0.84, 0.96, 1.08), lit);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.82), 0.0, 0.88);
+  col = mix(col, uFog, fg);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.25));
+}`;
+
 // ============================================================================
 // 4. Main Factory: createVfxSigilBarrage
 // ============================================================================
@@ -719,7 +807,8 @@ export function createVfxSigilBarrage({
   onImpact = null,
   seed = 20261207,
   maxSigils = 24,
-  maxFlakes = 240,
+  maxVapors = 84,
+  maxFlakes = 320,
 } = {}) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + (b - a) * rng();
@@ -875,18 +964,64 @@ export function createVfxSigilBarrage({
   flakeMesh.renderOrder = 7;
   flakeMesh.visible = false;
 
-  object.add(sigilBackMesh, lanceMesh, sigilGlowMesh, trailMesh, flakeMesh);
+  // ---- Layer E: Silky Sinking Dry-Ice Cold Vapor Wisps Shedding off 3D Ice Lances
+  const vpQuad = new THREE.PlaneGeometry(1, 1);
+  const vpGeo = new THREE.InstancedBufferGeometry();
+  vpGeo.index = vpQuad.index;
+  vpGeo.setAttribute('position', vpQuad.attributes.position);
+  const vpPosArr  = new Float32Array(maxVapors * 4);
+  const vpMetaArr = new Float32Array(maxVapors * 4);
+  const attrVpPos  = new THREE.InstancedBufferAttribute(vpPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrVpMeta = new THREE.InstancedBufferAttribute(vpMetaArr, 4).setUsage(THREE.DynamicDrawUsage);
+  vpGeo.setAttribute('iPos', attrVpPos);
+  vpGeo.setAttribute('iMeta', attrVpMeta);
+  vpGeo.instanceCount = 0;
+
+  const vaporMesh = new THREE.Mesh(
+    vpGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uFog, uFogD, uT },
+      vertexShader: VAPOR_VS,
+      fragmentShader: VAPOR_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+    }),
+  );
+  vaporMesh.frustumCulled = false;
+  vaporMesh.renderOrder = 6;
+  vaporMesh.visible = false;
+
+  object.add(sigilBackMesh, lanceMesh, sigilGlowMesh, vaporMesh, trailMesh, flakeMesh);
 
   // ---- Active Simulation Pools
   const units = [];   // floating sigil + lance units
   const shafts = [];  // atmospheric diagonal cold light beams
-  const flakes = [];  // drifting diamond crystal motes & launch sparks
+  const vapors = [];  // silky sinking dry-ice cold vapor wisps off ice lances
+  const flakes = [];  // drifting diamond crystal motes, frost dust & launch sparks
   const sched = [];   // timed sequence callbacks
 
   function toVec3(v, fallback = [0, 0, 0]) {
     if (!v) return [...fallback];
     if (Array.isArray(v)) return [v[0], v[1], v[2]];
     return [v.x || 0, v.y || 0, v.z || 0];
+  }
+
+  function spawnVapor(x, y, z, opts = {}) {
+    if (vapors.length >= maxVapors) vapors.shift();
+    vapors.push({
+      x, y, z,
+      vx: opts.vx ?? rand(-0.34, 0.34),
+      vy: opts.vy ?? rand(-0.56, -0.24),
+      vz: opts.vz ?? rand(-0.34, 0.34),
+      r0: opts.r0 ?? rand(0.24, 0.44),
+      r1: opts.r1 ?? rand(0.74, 1.28),
+      alpha: opts.alpha ?? rand(0.32, 0.50),
+      spin: rand(0, TAU),
+      spinRate: rand(-0.55, 0.55),
+      life: opts.life ?? rand(1.15, 2.05),
+      t: 0,
+      seed: rng(),
+    });
   }
 
   function spawnFlake(x, y, z, opts = {}) {
@@ -897,13 +1032,13 @@ export function createVfxSigilBarrage({
       vx: opts.vx ?? rand(-0.45, 0.45),
       vy: opts.vy ?? rand(-0.25, 0.55),
       vz: opts.vz ?? rand(-0.45, 0.45),
-      drag: opts.drag ?? (kind === 1 ? 1.8 : 0.45),
-      size: opts.size ?? (kind === 1 ? rand(0.030, 0.056) : rand(0.045, 0.115)),
+      drag: opts.drag ?? (kind === 1 ? 1.8 : kind === 2 ? 0.55 : 0.45),
+      size: opts.size ?? (kind === 1 ? rand(0.030, 0.056) : kind === 2 ? rand(0.024, 0.054) : rand(0.045, 0.115)),
       stretch: opts.stretch ?? rand(1.0, 1.5),
       spin: rand(0, TAU),
       spinRate: rand(-2.8, 2.8),
       alpha: opts.alpha ?? rand(0.75, 1.0),
-      life: opts.life ?? (kind === 1 ? rand(0.45, 0.95) : rand(1.6, 3.2)),
+      life: opts.life ?? (kind === 1 ? rand(0.45, 0.95) : kind === 2 ? rand(1.1, 2.2) : rand(1.6, 3.2)),
       kind,
       t: 0,
       seed: rng(),
@@ -951,6 +1086,8 @@ export function createVfxSigilBarrage({
       impactT: 0,
       sigilFadeT: 0,
       flakeAcc: 0,
+      vaporAcc: rand(0, 0.22),
+      dustAcc: rand(0, 0.10),
     });
   }
 
@@ -1217,15 +1354,18 @@ export function createVfxSigilBarrage({
   function clear() {
     units.length = 0;
     shafts.length = 0;
+    vapors.length = 0;
     flakes.length = 0;
     sched.length = 0;
     sGeo.instanceCount = 0;
     lGeo.instanceCount = 0;
     trGeo.instanceCount = 0;
+    vpGeo.instanceCount = 0;
     flGeo.instanceCount = 0;
     sigilBackMesh.visible = false;
     sigilGlowMesh.visible = false;
     lanceMesh.visible = false;
+    vaporMesh.visible = false;
     trailMesh.visible = false;
     flakeMesh.visible = false;
   }
@@ -1327,7 +1467,7 @@ export function createVfxSigilBarrage({
             if (onImpact) {
               onImpact([u.tx, u.ty, u.tz], [u.fx, u.fy, u.fz], { heavy: u.heavy, radius: u.radius });
             }
-            // Shatter burst of bright diamond crystal shards off impact spot!
+            // Shatter burst of bright diamond crystal shards & cold mist off impact spot!
             const impN = u.heavy ? 28 : 12;
             for (let k = 0; k < impN; k++) {
               const a = rand(0, TAU);
@@ -1339,6 +1479,20 @@ export function createVfxSigilBarrage({
                 size: rand(0.036, 0.072),
                 kind: k % 2 === 0 ? 1 : 0,
                 life: rand(0.55, 1.35),
+              });
+            }
+            const vpImpN = u.heavy ? 6 : 3;
+            for (let k = 0; k < vpImpN; k++) {
+              const a = rand(0, TAU);
+              const spd = rand(0.45, 1.45);
+              spawnVapor(u.tx + rand(-0.25, 0.25), u.ty + rand(0.18, 0.55), u.tz + rand(-0.25, 0.25), {
+                vx: Math.cos(a) * spd,
+                vy: rand(-0.35, 0.25),
+                vz: Math.sin(a) * spd,
+                r0: rand(0.28, 0.48),
+                r1: rand(0.88, 1.48),
+                alpha: rand(0.36, 0.54),
+                life: rand(1.2, 2.0),
               });
             }
           } else {
@@ -1394,6 +1548,52 @@ export function createVfxSigilBarrage({
               size: rand(0.040, 0.095),
               kind: 0,
               life: rand(1.4, 2.6),
+            },
+          );
+        }
+      }
+
+      // Continuous sub-zero cold-air aura shedding directly off hovering & embedded 3D ice lances!
+      if (lanceAlpha > 0.22 && emergeClip < 0.75 && (!u.launched || u.impacted)) {
+        u.vaporAcc += dt;
+        const vaporInt = u.heavy ? 0.22 : 0.34;
+        if (u.vaporAcc >= vaporInt) {
+          u.vaporAcc -= vaporInt;
+          const along = rand(Math.max(-0.25, emergeClip + 0.15), 0.88) * u.lanceLen;
+          const spread = 0.24 * u.lanceRad;
+          spawnVapor(
+            u.lx + u.fx * along + rand(-spread, spread),
+            u.ly + u.fy * along + rand(-spread, spread),
+            u.lz + u.fz * along + rand(-spread, spread),
+            {
+              vx: rand(-0.28, 0.28) + u.fx * 0.18,
+              vy: rand(-0.56, -0.24),
+              vz: rand(-0.28, 0.28) + u.fz * 0.18,
+              r0: rand(0.24, 0.42) * u.lanceRad,
+              r1: rand(0.76, 1.24) * u.lanceRad,
+              alpha: rand(0.32, 0.48),
+              life: rand(1.2, 2.0),
+            },
+          );
+        }
+        u.dustAcc += dt;
+        const dustInt = u.heavy ? 0.11 : 0.17;
+        if (u.dustAcc >= dustInt) {
+          u.dustAcc -= dustInt;
+          const along = rand(Math.max(-0.25, emergeClip + 0.10), 0.96) * u.lanceLen;
+          const spread = 0.38 * u.lanceRad;
+          spawnFlake(
+            u.lx + u.fx * along + rand(-spread, spread),
+            u.ly + u.fy * along + rand(-spread, spread),
+            u.lz + u.fz * along + rand(-spread, spread),
+            {
+              vx: rand(-0.32, 0.32),
+              vy: rand(-0.22, 0.28),
+              vz: rand(-0.32, 0.32),
+              size: rand(0.026, 0.056) * Math.max(0.85, u.lanceRad),
+              alpha: rand(0.70, 0.98),
+              kind: 2,
+              life: rand(1.1, 2.1),
             },
           );
         }
@@ -1459,7 +1659,35 @@ export function createVfxSigilBarrage({
       tCount++;
     }
 
-    // Drifting diamond frost crystals & launch sparks
+    // Silky sinking dry-ice cold vapor wisps drifting off 3D ice lances
+    let vCount = 0;
+    for (let i = vapors.length - 1; i >= 0; i--) {
+      const v = vapors[i];
+      v.t += dt;
+      if (v.t >= v.life) { vapors.splice(i, 1); continue; }
+      const u = v.t / v.life;
+      const damp = Math.exp(-1.15 * dt);
+      v.vx = v.vx * damp + Math.sin(tNow * 1.9 + v.seed * 23.0) * 0.16 * dt;
+      v.vz = v.vz * damp + Math.cos(tNow * 1.7 + v.seed * 19.0) * 0.16 * dt;
+      v.vy = v.vy * Math.exp(-0.55 * dt) - 0.14 * dt;
+      v.x += v.vx * dt;
+      v.y += v.vy * dt;
+      v.z += v.vz * dt;
+      const floorY = sampleHeight(v.x, v.z) + 0.22;
+      if (v.y < floorY) {
+        v.y = floorY;
+        v.vy = Math.max(0, v.vy * -0.15);
+      }
+      v.spin += v.spinRate * dt;
+      const r = mix(v.r0, v.r1, smooth(0.0, 0.85, u));
+      const a = v.alpha * smooth(0.0, 0.18, u) * (1.0 - smooth(0.55, 1.0, u));
+      const j = vCount * 4;
+      vpPosArr[j] = v.x; vpPosArr[j + 1] = v.y; vpPosArr[j + 2] = v.z; vpPosArr[j + 3] = r;
+      vpMetaArr[j] = a; vpMetaArr[j + 1] = v.spin; vpMetaArr[j + 2] = v.seed; vpMetaArr[j + 3] = u;
+      vCount++;
+    }
+
+    // Drifting diamond frost crystals, fine ice dust & launch sparks
     let fCount = 0;
     for (let i = flakes.length - 1; i >= 0; i--) {
       const f = flakes[i];
@@ -1467,12 +1695,18 @@ export function createVfxSigilBarrage({
       if (f.t >= f.life) { flakes.splice(i, 1); continue; }
       const damp = Math.exp(-f.drag * dt);
       f.vx *= damp;
-      f.vy = f.vy * damp + (f.kind === 1 ? -1.8 : 0.08 * Math.sin(tNow * 3.0 + f.seed * 17.0)) * dt;
       f.vz *= damp;
+      if (f.kind === 2) {
+        f.vx += Math.sin(tNow * 2.4 + f.seed * 31.0) * 0.22 * dt;
+        f.vz += Math.cos(tNow * 2.1 + f.seed * 27.0) * 0.22 * dt;
+        f.vy = f.vy * damp + (0.06 * Math.cos(tNow * 2.6 + f.seed * 19.0) - 0.04) * dt;
+      } else {
+        f.vy = f.vy * damp + (f.kind === 1 ? -1.8 : 0.08 * Math.sin(tNow * 3.0 + f.seed * 17.0)) * dt;
+      }
       f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
       f.spin += f.spinRate * dt;
       const u = f.t / f.life;
-      const a = f.alpha * smooth(0.0, 0.10, u) * (1.0 - smooth(0.55, 1.0, u));
+      const a = f.alpha * smooth(0.0, 0.12, u) * (1.0 - smooth(0.55, 1.0, u));
       const j = fCount * 4;
       flPosArr[j] = f.x; flPosArr[j + 1] = f.y; flPosArr[j + 2] = f.z; flPosArr[j + 3] = f.size * (1.0 - u * 0.35);
       flVelArr[j] = f.vx; flVelArr[j + 1] = f.vy; flVelArr[j + 2] = f.vz; flVelArr[j + 3] = f.stretch;
@@ -1499,6 +1733,12 @@ export function createVfxSigilBarrage({
       attrTrHead.needsUpdate = true; attrTrDir.needsUpdate = true; attrTrMeta.needsUpdate = true;
     }
 
+    vpGeo.instanceCount = vCount;
+    vaporMesh.visible = vCount > 0;
+    if (vCount > 0) {
+      attrVpPos.needsUpdate = true; attrVpMeta.needsUpdate = true;
+    }
+
     flGeo.instanceCount = fCount;
     flakeMesh.visible = fCount > 0;
     if (fCount > 0) {
@@ -1509,21 +1749,23 @@ export function createVfxSigilBarrage({
   function warm(renderer) {
     renderer.initTexture(mainSigilTex);
     renderer.initTexture(outerRingTex);
-    const saved = [sigilBackMesh.visible, sigilGlowMesh.visible, lanceMesh.visible, trailMesh.visible, flakeMesh.visible];
+    const saved = [sigilBackMesh.visible, sigilGlowMesh.visible, lanceMesh.visible, vaporMesh.visible, trailMesh.visible, flakeMesh.visible];
     sigilBackMesh.visible = true;
     sigilGlowMesh.visible = true;
     lanceMesh.visible = true;
+    vaporMesh.visible = true;
     trailMesh.visible = true;
     flakeMesh.visible = true;
     sGeo.instanceCount = 1;
     lGeo.instanceCount = 1;
+    vpGeo.instanceCount = 1;
     trGeo.instanceCount = 1;
     flGeo.instanceCount = 1;
-    sgStArr[0] = 0; lnStArr[0] = 0; trMetaArr[0] = 0; flMetaArr[0] = 0;
+    sgStArr[0] = 0; lnStArr[0] = 0; vpMetaArr[0] = 0; trMetaArr[0] = 0; flMetaArr[0] = 0;
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.compile(object, dummyCam);
-    sGeo.instanceCount = 0; lGeo.instanceCount = 0; trGeo.instanceCount = 0; flGeo.instanceCount = 0;
-    [sigilBackMesh.visible, sigilGlowMesh.visible, lanceMesh.visible, trailMesh.visible, flakeMesh.visible] = saved;
+    sGeo.instanceCount = 0; lGeo.instanceCount = 0; vpGeo.instanceCount = 0; trGeo.instanceCount = 0; flGeo.instanceCount = 0;
+    [sigilBackMesh.visible, sigilGlowMesh.visible, lanceMesh.visible, vaporMesh.visible, trailMesh.visible, flakeMesh.visible] = saved;
   }
 
   return {
@@ -1543,6 +1785,7 @@ export function createVfxSigilBarrage({
         sigils: units.length,
         sigilPlanes: sGeo.instanceCount,
         lances: lGeo.instanceCount,
+        vapors: vpGeo.instanceCount,
         trails: trGeo.instanceCount,
         flakes: flGeo.instanceCount,
       };
