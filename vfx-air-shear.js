@@ -22,12 +22,12 @@
        Fresnel condensation rims + razor cutting-edge glints + slipstream light
        threads (zero opaque neon fill — the body stays 100% clear air!).
      - airShear.renderDistortion(renderer, camera) renders the exact same shared
-       instanced 3D VBOs into an offscreen Half-Float RG-deflection / B-dispersion
-       / A-caustic buffer with AdditiveBlending so crossing blades superpose
-       their pressure gradients without sorting bugs!
-     - Exported GLSL helper AIR_SHEAR_SAMPLE_GLSL (`sampleAirShear(...)`) performs
-       a 5-tap smooth Cauchy prismatic spectrum (Red -> Amber -> Mint -> Cyan ->
-       Cobalt) in any post-processing pass, with 0 draw calls when idle.
+       instanced 3D VBOs into an offscreen split-sign RGBA8 (posX, negX, posY,
+       negY) buffer with pure One+One CustomBlending so crossing blades superpose
+       signed pressure gradients cleanly across 100% of mobile & desktop GPUs!
+     - Exported GLSL helper AIR_SHEAR_SAMPLE_GLSL (`sampleAirShear(...)`) decodes
+       split-sign RGBA8 and performs a 5-tap smooth Cauchy prismatic spectrum
+       in any post-processing pass, with 0 draw calls when idle.
 
    Usage:
      const airShear = createVfxAirShear({ heightAt, fog, seed })
