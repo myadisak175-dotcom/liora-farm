@@ -114,18 +114,18 @@ function buildFlameMantleGeo(segU = 36, segV = 22) {
   return g;
 }
 
-/** Swept flared 3D sakuga anime shockwave crest lying in XZ plane (0 = trailing wind skirt .. 1 = leading compressed lip). */
+/** Swept curved 3D anime shockwave crest lying in XZ plane (0 = trailing wind-mist skirt .. 0.68 = curved wave peak .. 1 = leading compressed lip). */
 function buildBlastCollarGeo(seg = 72) {
   const prof = [
-    [0.24, 0.02],
-    [0.44, 0.08],
-    [0.64, 0.22],
-    [0.80, 0.44],
-    [0.92, 0.64],
-    [1.00, 0.68],
-    [1.07, 0.50],
-    [1.14, 0.22],
-    [1.22, 0.02],
+    [0.54, 0.02],
+    [0.64, 0.08],
+    [0.74, 0.24],
+    [0.83, 0.48],
+    [0.91, 0.68],
+    [0.98, 0.70],
+    [1.04, 0.52],
+    [1.08, 0.24],
+    [1.12, 0.02],
   ];
   const rows = prof.length, cols = seg + 1;
   const pos = [], nor = [], uv = [], idx = [];
@@ -453,14 +453,13 @@ void main() {
   gl_FragColor = vec4(mix(col, uFog, fg * 0.55), alpha);
 }`;
 
-// ---- 3E. Curved 3D Rolling Blast-Collar Fire/Smoke Wave (NormalBlending, Instanced)
-// ---- 3E. Sakuga Anime Post-Explosion Shockwave (Kind 0: Razor Cel Wind-Flame Ring, Kind 1: Cel-Shaded Anime Smoke-Ember Crest)
+// ---- 3E. Fluid-Painted Anime Post-Explosion Shockwave (Kind 0: Sweeping Translucent Anime Flame-Wind Arcs, Kind 1: Curved Wispy Anime Smoke-Mist Crest)
 const COLLAR_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world origin, w: radius
 attribute vec4 iState; // x: ageU (0..1), y: height, z: spin, w: kind (0 or 1) + fract seed
 varying vec2 vUv;
 varying vec3 vN, vV;
-varying float vAge, vSeed, vKind, vLobe, vDist;
+varying float vAge, vSeed, vKind, vDist;
 
 void main() {
   if (iState.x < 0.0 || iState.x >= 1.0 || iPos.w <= 0.05) {
@@ -472,17 +471,17 @@ void main() {
   float ang = uv.x * 6.2831853;
   float ph = seed * 37.0;
 
-  // Dynamic hand-drawn anime surge lobes & wind-crest spikes around circumference (breaks rigid circle!)
-  float lobeA = sin(ang * 5.0 + ph) * 0.55 + sin(ang * 9.0 - ph * 1.7 + iState.x * 2.4) * 0.30 + sin(ang * 15.0 + ph * 2.3) * 0.15;
-  float lobeB = cos(ang * 7.0 - ph * 1.3) * 0.50 + cos(ang * 13.0 + ph * 2.1) * 0.35;
-  float radSurge = 1.0 + lobeA * (kind < 0.5 ? 0.14 : 0.16) * smoothstep(0.12, 0.78, uv.y);
-  float hSurge   = 1.0 + lobeB * (kind < 0.5 ? 0.28 : 0.34) * sin(uv.y * 3.14159265);
+  // Smooth organic anime billowing undulation (fluid & sweeping, never jagged!)
+  float lobeA = sin(ang * 3.0 + ph) * 0.52 + sin(ang * 6.0 - ph * 1.4 + iState.x * 2.2) * 0.32 + sin(ang * 10.0 + ph * 2.1) * 0.16;
+  float lobeB = cos(ang * 4.0 - ph * 1.2) * 0.55 + cos(ang * 8.0 + ph * 1.9) * 0.30;
+  float radSurge = 1.0 + lobeA * (kind < 0.5 ? 0.065 : 0.095) * smoothstep(0.10, 0.80, uv.y);
+  float hSurge   = 1.0 + lobeB * (kind < 0.5 ? 0.18 : 0.24) * sin(uv.y * 3.14159265);
 
   float cs = cos(iState.z), sn = sin(iState.z);
   vec2 rp = vec2(position.x * cs - position.z * sn, position.x * sn + position.z * cs) * radSurge;
   vec2 rn = vec2(normal.x * cs - normal.z * sn, normal.x * sn + normal.z * cs);
   vec3 wp = iPos.xyz + vec3(rp.x * iPos.w, position.y * iState.y * hSurge, rp.y * iPos.w);
-  vec3 wn = normalize(vec3(rn.x, normal.y, rn.y));
+  vec3 wn = normalize(vec3(rn.x * max(0.35, iState.y / max(0.4, iPos.w)), normal.y, rn.y * max(0.35, iState.y / max(0.4, iPos.w))));
 
   vUv = uv;
   vN = wn;
@@ -490,7 +489,6 @@ void main() {
   vAge = iState.x;
   vSeed = seed;
   vKind = kind;
-  vLobe = lobeA * 0.5 + 0.5;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
@@ -501,85 +499,92 @@ uniform vec3 uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
 varying vec3 vN, vV;
-varying float vAge, vSeed, vKind, vLobe, vDist;
+varying float vAge, vSeed, vKind, vDist;
 ${NOISE_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
-  float v = vUv.y; // 0 = inner trailing wind tail -> 0.65 = raised crest -> 1 = leading ground edge
-  float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
+  float v = vUv.y; // 0 = soft inner trailing mist skirt -> 0.65 = curved crest -> 1 = compressed outer lip
+  vec3 N = normalize(vN);
+  vec3 V = normalize(vV);
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float fres = pow(1.0 - ndv, 1.75);
+  float topLit = dot(N, normalize(vec3(0.32, 0.84, 0.44))) * 0.5 + 0.5;
+
+  // Seamless periodic circular coordinates + 2-stage curl-fluid domain warp (matches vfx-anime-waves.js!)
   vec2 circ = vec2(cos(ang + vSeed * 6.283), sin(ang + vSeed * 6.283));
-  vec2 circFast = vec2(cos(ang * 2.0 - vAge * 1.2 + vSeed * 11.0), sin(ang * 2.0 - vAge * 1.2 + vSeed * 11.0));
+  vec2 circSlow = vec2(cos(ang - vAge * 0.45 + vSeed * 9.1), sin(ang - vAge * 0.45 + vSeed * 9.1));
+  vec2 fCoord = circ * 2.5 + vec2(v * 2.6 - vAge * 3.2, vSeed * 15.7);
+  vec2 warp = vec2(fbm3(fCoord) - 0.5, fbm3(fCoord + vec2(4.1, -2.7)) - 0.5);
+  float fluidA = fbm3(fCoord * 1.42 + warp * 1.72);
+  float fluidB = fbm3(circSlow * 4.4 + warp * 1.25 + vec2(v * 3.6 - vAge * 4.4, vSeed * 7.3));
 
   if (vKind < 0.5) {
-    // ---- MODE 0: Crisp Sakuga Anime Wind-Flame Shock Ring (Frieren / Mushoku Tensei style!)
-    // High-contrast swept radial speed-streaks + crisp cel-cut jagged trailing ribbons!
-    float streakA = n2(vec2(ang * 4.5 + vSeed * 17.0, v * 2.2 - vAge * 5.0));
-    float streakB = n2(vec2(ang * 11.5 - vSeed * 23.0, v * 3.8 - vAge * 7.5));
-    float streaks = streakA * 0.58 + streakB * 0.42;
-    float curl = fbm3(circ * 3.6 + vec2(v * 3.4 - vAge * 4.8, vSeed * 19.0));
+    // ---- MODE 0: Sweeping Translucent Anime Flame-Wind Shock Arcs (Sleek Frieren/Sakuga Kinetic Ring!)
+    // Feathered leading anime shock filament + radial swept wind-flame streaks with airy transparent gaps!
+    float vWarp = v + (fluidA - 0.5) * 0.16;
+    float edgeFade = smoothstep(0.02, 0.24, v) * (1.0 - smoothstep(0.84, 0.99, v));
 
-    // Leading curved anime shock lip (sharp front, torn swept wind-streaks trailing inward!)
-    float frontCut = 1.0 - smoothstep(0.84, 0.96, v + (curl - 0.5) * 0.14);
-    float tailReach = mix(0.16, 0.72, pow(vAge, 0.72));
-    float tailCut = smoothstep(tailReach - 0.16, tailReach + 0.10, v + (streaks - 0.45) * 0.48);
-    // Crisp cel-cut silhouette with hand-drawn hole-dissolve breakup as wave fades!
-    float rawShape = frontCut * tailCut * (0.58 + 0.62 * streaks);
-    float holeCut = smoothstep(0.26 + vAge * 0.54, 0.34 + vAge * 0.52, rawShape + (curl - 0.45) * 0.36);
-    float alpha = holeCut * (1.0 - smoothstep(0.68, 1.0, vAge)) * 0.92;
-    if (alpha <= 0.04) discard;
+    // Calligraphic curved leading shock-crescent arc along the outer compressed lip (breaks organically around circle!)
+    float arcBreak = smoothstep(0.22 + vAge * 0.34, 0.68 + vAge * 0.18, fluidA * 0.68 + fluidB * 0.32);
+    float leadArc  = exp(-pow((vWarp - 0.78) * 10.5, 2.0)) * (0.45 + 0.75 * arcBreak);
+    float midArc   = exp(-pow((vWarp - 0.54) * 8.5, 2.0)) * smoothstep(0.34 + vAge * 0.28, 0.78, fluidB) * 0.55;
 
-    // 3-Step Anime Cel Thermal Bands + Razor Charcoal Ink Contour!
-    float edgeProx = smoothstep(0.56, 0.86, v) * frontCut;
-    float heat = clamp(edgeProx * 0.95 + (1.0 - vAge * 1.15) * 0.55 + (streaks - 0.5) * 0.38, 0.0, 1.0);
-    vec3 colInk    = vec3(0.10, 0.055, 0.06);
-    vec3 colRed    = vec3(0.92, 0.24, 0.05);
-    vec3 colAmber  = vec3(1.26, 0.68, 0.14);
-    vec3 colCream  = vec3(1.52, 1.38, 0.96);
+    // Swept radial anime wind-speed streaks streaming back from the shock lip!
+    float rayA = n2(vec2(ang * 9.5 + vSeed * 19.0, v * 1.5 - vAge * 4.8));
+    float rayB = n2(vec2(ang * 20.0 - vSeed * 13.0, v * 2.4 - vAge * 7.2));
+    float rays = smoothstep(0.46 + vAge * 0.26, 0.82, rayA * 0.58 + rayB * 0.42);
+    float veil = smoothstep(0.14, 0.74, v) * (1.0 - smoothstep(0.80, 0.98, v)) * rays * (0.34 + 0.48 * fluidA);
 
-    vec3 col = colRed;
-    col = mix(col, colAmber, smoothstep(0.42, 0.48, heat));
-    col = mix(col, colCream, smoothstep(0.76, 0.82, heat));
-    // Crisp dark anime ink trim along the eroded trailing ribbon edges so it reads sharply on bright gray!
-    float inkTrim = 1.0 - smoothstep(0.32 + vAge * 0.52, 0.44 + vAge * 0.48, rawShape + (curl - 0.45) * 0.36);
-    col = mix(col, colInk, inkTrim * 0.72);
+    float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge));
+    float density = (leadArc * 0.78 + midArc * 0.46 + veil * 0.52) * edgeFade * (0.72 + 0.36 * fres);
+    float alpha = clamp(density * lifeFade, 0.0, 0.74);
+    if (alpha <= 0.012) discard;
 
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.62), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.45), alpha);
+    // Warm stylized anime fire-wind palette (translucent amber-peach veil -> golden-orange streak -> pale cream wind-lip!)
+    vec3 colMist  = vec3(0.92, 0.46, 0.20);
+    vec3 colDeep  = vec3(0.72, 0.22, 0.07);
+    vec3 colGold  = vec3(1.20, 0.74, 0.24);
+    vec3 colCream = vec3(1.36, 1.24, 0.98);
+
+    float hot = clamp(leadArc * 1.05 + midArc * 0.45 + rays * 0.32 * (1.0 - vAge * 0.65), 0.0, 1.0);
+    vec3 col = mix(colDeep, colMist, clamp(0.35 + 0.65 * topLit, 0.0, 1.0));
+    col = mix(col, colGold, smoothstep(0.24, 0.66, hot));
+    col = mix(col, colCream, smoothstep(0.68, 0.96, hot));
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.58), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.36)), uFog, fg * 0.42), alpha);
   } else {
-    // ---- MODE 1: Hand-Painted Cel-Shaded Anime Smoke & Ember Rolling Crest (pinch-off hole dissolve!)
-    float n1 = fbm3(circ * 3.4 + vec2(v * 3.0 - vAge * 3.6, vSeed * 13.0));
-    float n2v = fbm3(circFast * 4.8 + vec2(n1 * 1.5, -vAge * 4.8));
-    float puff = n1 * 0.60 + n2v * 0.40;
+    // ---- MODE 1: Curved 3D Translucent Wispy Anime Smoke-Dust Wave Crest (soft smoky edges + fiery under-glow!)
+    float bandEnv = smoothstep(0.02, 0.26, v) * (1.0 - smoothstep(0.62, 0.98, v));
+    // Soft domain-warped anime smoke puffs breaking smoothly into wispy drifting curls as wave slows!
+    float smokeDensity = smoothstep(0.18 + vAge * 0.44, 0.74 + vAge * 0.16, fluidA * 0.64 + fluidB * 0.36 + bandEnv * 0.24);
+    // Subtle translucent condensation wind-lip curving along the top crest
+    float vWarp = v + (fluidB - 0.5) * 0.14;
+    float crestLip = exp(-pow((vWarp - 0.62) * 9.0, 2.0)) * (0.35 + 0.65 * fluidA) * (1.0 - vAge * 0.55);
 
-    float env = smoothstep(0.08, 0.30, v) * (1.0 - smoothstep(0.74, 0.96, v));
-    // Crisp anime cel-smoke silhouette with circular hole breakup (NOT soft muddy fog!)
-    float bodyField = env * (0.48 + 0.82 * puff);
-    float cutThresh = 0.24 + pow(vAge, 1.15) * 0.56;
-    float mask = smoothstep(cutThresh - 0.05, cutThresh + 0.04, bodyField);
-    float alpha = mask * (1.0 - smoothstep(0.72, 1.0, vAge)) * 0.90;
-    if (alpha <= 0.04) discard;
+    float lifeFade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.56, 1.0, vAge));
+    float alpha = clamp((bandEnv * smokeDensity * (0.48 + 0.22 * fres) + crestLip * 0.26) * lifeFade, 0.0, 0.64);
+    if (alpha <= 0.012) discard;
 
-    // 3-Band Cel-Shaded Smoke Lighting (top sunlit warm gray -> charcoal mid -> deep ink underside!)
-    float topLit = clamp(normalize(vN).y * 0.55 + 0.45 + (puff - 0.5) * 0.35, 0.0, 1.0);
-    vec3 sShadow = vec3(0.09, 0.075, 0.085);
-    vec3 sMid    = vec3(0.24, 0.20, 0.21);
-    vec3 sLit    = vec3(0.46, 0.40, 0.38);
-    vec3 col = sShadow;
-    col = mix(col, sMid, smoothstep(0.36, 0.44, topLit));
-    col = mix(col, sLit, smoothstep(0.68, 0.76, topLit));
+    // Airy painterly anime smoke shading (sunlit warm ash-cream top -> smoky slate shadow -> warm firelight bounce inside!)
+    vec3 sShadow = vec3(0.22, 0.19, 0.21);
+    vec3 sMid    = vec3(0.46, 0.41, 0.40);
+    vec3 sLit    = vec3(0.76, 0.70, 0.66);
+    float shade = clamp(topLit * 0.72 + fluidA * 0.36, 0.0, 1.0);
+    vec3 col = mix(sShadow, sMid, smoothstep(0.22, 0.58, shade));
+    col = mix(col, sLit, smoothstep(0.56, 0.88, shade));
 
-    // Cel-stepped fiery ember rim burning along the inner blast-facing crest!
-    float emberField = (1.0 - vAge * 1.32) * (1.0 - smoothstep(0.28, 0.74, v)) * (0.45 + 0.85 * puff);
-    vec3 emberCol = mix(vec3(0.96, 0.28, 0.05), vec3(1.36, 0.88, 0.28), smoothstep(0.55, 0.64, emberField));
-    col = mix(col, emberCol, smoothstep(0.34, 0.42, emberField));
+    // Subsurface warm ember bounce light illuminating the inner blast-facing curl (cools cleanly to airy smoke!)
+    float innerGlow = (1.0 - vAge * 1.25) * (1.0 - smoothstep(0.14, 0.64, v)) * (0.40 + 0.75 * fluidA);
+    vec3 emberCol = mix(vec3(1.06, 0.42, 0.10), vec3(1.30, 0.86, 0.34), smoothstep(0.42, 0.82, innerGlow));
+    col = mix(col, emberCol, smoothstep(0.18, 0.62, innerGlow) * 0.82);
 
-    // Crisp sakuga charcoal ink contour right along the outer cel-cut rim & grazing silhouette!
-    float rimInk = (1.0 - smoothstep(cutThresh + 0.02, cutThresh + 0.11, bodyField)) + (1.0 - smoothstep(0.18, 0.36, ndv)) * 0.45;
-    col = mix(col, vec3(0.05, 0.04, 0.05), clamp(rimInk, 0.0, 0.78));
+    // Soft sunlit anime condensation rim along the curved upper ridge
+    col = mix(col, vec3(0.96, 0.90, 0.82), clamp(crestLip * 0.52 + fres * 0.24, 0.0, 0.65));
 
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.65), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.50), alpha);
+    gl_FragColor = vec4(mix(min(col, vec3(1.30)), uFog, fg * 0.52), alpha);
   }
 }`;
 
@@ -748,8 +753,8 @@ export function createVfxFireball({
     4,
   );
 
-  // 5) Curved 3D Blast-Collar Fire/Smoke Wave Rings
-  const collarBase = buildBlastCollarGeo(52);
+  // 5) Curved 3D Fluid-Painted Anime Post-Explosion Shockwave Rings
+  const collarBase = buildBlastCollarGeo(72);
   const collarLayer = makeInstanced(
     collarBase,
     [['iPos', MAX_COLLARS, 4], ['iState', MAX_COLLARS, 4]],
@@ -858,12 +863,12 @@ export function createVfxFireball({
       );
     }
 
-    // 2) Dual-Layer Sakuga Anime Post-Explosion Shockwaves (fast razor wind-flame ring + cel-shaded rolling smoke crest!)
-    spawnCollar(ix, gy + 0.05, iz, 0.72 * sc, 5.4 * sc, 0.34 * sc, 0.88 * sc, 0.58 + sc * 0.14, 0);
-    spawnCollar(ix, gy + 0.04, iz, 0.52 * sc, 4.1 * sc, 0.52 * sc, 1.38 * sc, 0.96 + sc * 0.22, 1);
+    // 2) Dual-Layer Fluid-Painted Anime Post-Explosion Shockwaves (airy smoke-mist crest + sweeping translucent flame-wind shock arcs!)
+    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.65 * sc, 0.36 * sc, 1.06 * sc, 0.92 + sc * 0.20, 1);
+    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
     if (sc >= 1.25) {
-      // Giant meteor adds a second staggered wide anime wind-flame shock echo!
-      spawnCollar(ix, gy + 0.06, iz, 1.15 * sc, 7.2 * sc, 0.45 * sc, 1.25 * sc, 0.86, 0);
+      // Giant meteor adds a fast wide outer anime wind-flame shock echo!
+      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.62 * sc, 0.72, 0);
     }
 
     // 3) Radial glowing coal sparks & embers fountain!
