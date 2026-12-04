@@ -168,17 +168,23 @@ void main() {
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
       gl_FragColor = vec4(mix(col, uFog, fg * 0.30), alpha);
     } else {
-      // 'waterMist': airy turquoise sea-spray & white foam mist veil!
-      vec3 mDeep = vec3(0.04, 0.52, 0.64);
-      vec3 mLit  = vec3(0.84, 0.99, 1.02);
-      col = mix(mDeep, mLit, smoothstep(0.18, 0.76, wisp * 0.60 + (1.0 - across) * 0.50));
-      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
-      gl_FragColor = vec4(mix(col, uFog, fg * 0.28), alpha);
+      // 'waterMist': Hard-Cut Genshin/Riot outer translucent liquid splash whip (crisp droplet tears, ZERO foggy smoke!)
+      float liqField = wisp * 0.72 + (1.0 - across) * 0.52 - u * 0.36;
+      float cut = smoothstep(0.46, 0.54, liqField) * headIn * tailOut * soft;
+      if (cut <= 0.02) discard;
+      float rim = 1.0 - smoothstep(0.50, 0.62, liqField);
+      vec3 cDeep = vec3(0.015, 0.24, 0.42);
+      vec3 cAqua = vec3(0.06,  0.72, 0.84);
+      vec3 cFoam = vec3(0.94,  0.99, 1.00);
+      col = mix(cDeep, cAqua, smoothstep(0.48, 0.78, liqField));
+      col = mix(col, cFoam, rim * 0.82);
+      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+      gl_FragColor = vec4(mix(col, uFog, fg * 0.24), clamp(cut * 0.68 * sqrt(max(0.0, vAlpha)), 0.0, 0.74));
     }
     return;
   }
 
-  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT / TURQUOISE-HYDRO COMET CORE RIBBON!
+  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT / HARD-CUT HYDRO WHIP CORE RIBBON!
   float flowS = vArc * 0.72 + uT * 3.0;
   vec2 uv1 = vec2(flowS, vUv.y * 1.85 + vSeed * 19.0);
   float w1 = fbm3(uv1);
@@ -195,6 +201,24 @@ void main() {
   float tailErode = smoothstep(u * 0.38, u * 0.38 + 0.44, silk * 0.84 + (1.0 - across) * 0.50);
   float coreSpine = exp(-pow(across * 2.25, 2.0)) * (0.78 + 0.22 * w1) * (1.0 - smoothstep(0.08, 1.0, u));
 
+  if (vPal > 3.5) {
+    // 'water': razor-crisp Hard-Cut Genshin Hydro Liquid Stream w/ deep ocean-teal silhouette & crisp white cel specular!
+    float liqField = (1.0 - across) * 0.78 + silk * 0.46 + streak * 0.16 - u * 0.42;
+    float cut = smoothstep(0.46, 0.53, liqField) * headBlend * tailBlend * sqrt(max(0.0, vAlpha)) * soft;
+    if (cut <= 0.02) discard;
+    float darkEdge = 1.0 - smoothstep(0.48, 0.56, liqField);
+    float specSpine = smoothstep(0.76, 0.88, liqField + coreSpine * 0.22);
+    vec3 cDark = vec3(0.012, 0.20, 0.38);
+    vec3 cMid  = vec3(0.05,  0.72, 0.84);
+    vec3 cSpec = vec3(0.96,  1.00, 1.00);
+    vec3 col = mix(cDark, cMid, smoothstep(0.50, 0.78, liqField));
+    col = mix(col, cDark, darkEdge * 0.55);
+    col = mix(col, cSpec, specSpine * 0.92);
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.40), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.22), clamp(cut * 0.88, 0.0, 0.92));
+    return;
+  }
+
   float body = edgeFeather * tailErode * (0.76 + 0.28 * streak);
   float alpha = clamp((body * 0.84 + coreSpine * 0.62) * headBlend * tailBlend * sqrt(max(0.0, vAlpha)) * soft, 0.0, 0.94);
   if (alpha <= 0.012) discard;
@@ -207,19 +231,11 @@ void main() {
     float h = clamp((1.0 - across) * 0.76 + silk * 0.30 + streak * 0.18 - u * 0.32, 0.0, 1.0);
     col = mix(cOuter, cMid, smoothstep(0.10, 0.50, h));
     col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.46));
-  } else if (vPal < 1.5) {
+  } else {
     vec3 cOuter = vec3(0.12, 0.36, 0.82);
     vec3 cMid   = vec3(0.44, 0.92, 1.30);
     vec3 cCore  = vec3(1.40, 1.50, 1.56);
     float h = clamp((1.0 - across) * 0.78 + silk * 0.26 + streak * 0.18 - u * 0.24, 0.0, 1.0);
-    col = mix(cOuter, cMid, smoothstep(0.10, 0.48, h));
-    col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.48));
-  } else {
-    // 'water': lush Ghibli turquoise-teal liquid stream w/ sparkling white-seafoam caustic spine!
-    vec3 cOuter = vec3(0.02, 0.38, 0.48);
-    vec3 cMid   = vec3(0.12, 0.88, 0.92);
-    vec3 cCore  = vec3(1.28, 1.48, 1.48);
-    float h = clamp((1.0 - across) * 0.78 + silk * 0.28 + streak * 0.20 - u * 0.22, 0.0, 1.0);
     col = mix(cOuter, cMid, smoothstep(0.10, 0.48, h));
     col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.48));
   }
