@@ -220,14 +220,15 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=8",
-    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=7",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=9",
+    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=3",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=1",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=1",
+    "./vfx-anticipation.js": "./vfx-anticipation.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=2",
-    "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=1",
+    "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=2",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
@@ -293,6 +294,7 @@
     </div>
     <div class="dRow">
       <button id="tVat"     class="chip on">🧊 VAT 3D</button>
+      <button id="tImpact"  class="chip on">⚡ อิมแพค</button>
       <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
     </div>
@@ -324,6 +326,7 @@ import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
 import { createVfxVat } from './vfx-vat.js';
 import { createVfxCurlParticles } from './vfx-curl-particles.js';
 import { createVfxParallaxDecal } from './vfx-parallax-decal.js';
+import { createVfxAnticipation } from './vfx-anticipation.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
@@ -390,6 +393,9 @@ vfxRoot.add(curlParticles.object);
 const parallaxDecals = createVfxParallaxDecal({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR });
 vfxRoot.add(parallaxDecals.object);
 
+const anticipation = createVfxAnticipation({ fog: initFog, seed: 20261231 });
+vfxRoot.add(anticipation.object);
+
 const vatFx = createVfxVat({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR, curlParticles });
 vfxRoot.add(vatFx.object);
 
@@ -419,7 +425,7 @@ vfxRoot.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
-// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=8)
+// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=9)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -431,6 +437,10 @@ const fireball = createVfxFireball({
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
     lightTarget = info.heavy ? 6.5 : 4.2;
     if (info.heavy) {
+      anticipation.chargeGather([pos[0] + dir[0] * 0.35, pos[1] + dir[1] * 0.35, pos[2] + dir[2] * 0.35], {
+        element: 'fire', radius: 2.75, duration: 0.88, rate: 36,
+      });
+      juice.beginCharge(0.88, { fovPull: -3.6, tremor: 0.14 });
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
         radius: 4.2, height: 3.0, life: 0.55, refract: 0.018, dispersion: 0.45, rimGain: 0.35,
         core: '#fff5d8', edge: '#ff8a2a',
@@ -446,7 +456,8 @@ const fireball = createVfxFireball({
     } else {
       const heavy = info.kind === 'meteor';
       if (info.launching) {
-        juice.impulse(pos, { strength: heavy ? 0.34 : 0.16, fovPunch: heavy ? 2.4 : 1.0 });
+        anticipation.launchSnap(pos, { element: 'fire', scale: heavy ? 1.15 : 0.82, heavy });
+        juice.impulse(pos, { strength: heavy ? 0.36 : 0.16, fovPunch: heavy ? 3.2 : 1.0 });
       }
       airShear.cone(pos, {
         dir,
@@ -476,9 +487,11 @@ const fireball = createVfxFireball({
     lightTarget = heavy ? 10.5 : 6.8;
     flashTimer = heavy ? 0.095 : 0.065;
     stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
+    anticipation.implode([ix, iy, iz], { element: 'fire', scale: info.scale, heavy });
+    juice.impactFrame([ix, iy, iz], { element: 'fire', heavy });
     juice.impulse(pos, {
-      strength: heavy ? 0.82 : 0.42,
-      fovPunch: heavy ? 4.2 : 1.9,
+      strength: heavy ? 0.86 : 0.42,
+      fovPunch: heavy ? 4.6 : 1.9,
       color: [1.0, 0.50, 0.12],
       radius: heavy ? 11.5 : 7.0 * info.scale,
       duration: heavy ? 0.72 : 0.48,
@@ -507,7 +520,7 @@ const fireball = createVfxFireball({
 });
 vfxRoot.add(fireball.object);
 
-// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=7)
+// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=8)
 const iceBolt = createVfxIceBolt({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -519,6 +532,10 @@ const iceBolt = createVfxIceBolt({
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
     lightTarget = info.heavy ? 6.5 : 4.2;
     if (info.heavy) {
+      anticipation.chargeGather([pos[0] + dir[0] * 0.35, pos[1] + dir[1] * 0.35, pos[2] + dir[2] * 0.35], {
+        element: 'ice', radius: 2.75, duration: 0.82, rate: 36,
+      });
+      juice.beginCharge(0.82, { fovPull: -3.5, tremor: 0.13 });
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
         radius: 4.2, height: 3.0, life: 0.55, refract: 0.018, dispersion: 0.55, rimGain: 0.38,
         core: '#f4fcff', edge: '#54c8ff',
@@ -534,7 +551,8 @@ const iceBolt = createVfxIceBolt({
     } else {
       const heavy = info.kind === 'grand';
       if (info.launching) {
-        juice.impulse(pos, { strength: heavy ? 0.32 : 0.14, fovPunch: heavy ? 2.2 : 0.9 });
+        anticipation.launchSnap(pos, { element: 'ice', scale: heavy ? 1.15 : 0.80, heavy });
+        juice.impulse(pos, { strength: heavy ? 0.34 : 0.14, fovPunch: heavy ? 3.0 : 0.9 });
       }
       airShear.cone(pos, {
         dir,
@@ -564,9 +582,11 @@ const iceBolt = createVfxIceBolt({
     lightTarget = heavy ? 10.0 : 6.4;
     flashTimer = heavy ? 0.090 : 0.060;
     stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.50 : 0.98);
+    anticipation.implode([ix, iy, iz], { element: 'ice', scale: info.scale, heavy });
+    juice.impactFrame([ix, iy, iz], { element: 'ice', heavy });
     juice.impulse(pos, {
-      strength: heavy ? 0.78 : 0.38,
-      fovPunch: heavy ? 4.0 : 1.8,
+      strength: heavy ? 0.82 : 0.38,
+      fovPunch: heavy ? 4.4 : 1.8,
       color: [0.24, 0.80, 1.0],
       radius: heavy ? 11.2 : 6.8 * info.scale,
       duration: heavy ? 0.70 : 0.46,
@@ -596,7 +616,7 @@ const iceBolt = createVfxIceBolt({
 iceBolt.setVatSpires(true);
 vfxRoot.add(iceBolt.object);
 
-// ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth Pre-Pass (Unreal Soft Particles) + Selective HDR Bloom + Air Distortion
+// ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth Pre-Pass (Unreal Soft Particles) + Selective HDR Bloom + Air Distortion + Sakuga Impact Frame
 const depthRT = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr * 0.5)),
   Math.max(2, Math.floor(innerHeight * dpr * 0.5)),
@@ -620,15 +640,21 @@ composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
   uniforms: {
-    tDiffuse: { value: null },
-    tDistort: { value: null },
-    uHasDist: { value: 0 },
-    uFlash:   { value: 0 },
+    tDiffuse:     { value: null },
+    tDistort:     { value: null },
+    uHasDist:     { value: 0 },
+    uFlash:       { value: 0 },
+    uImpactInk:   { value: 0 },
+    uImpactShock: { value: 0 },
+    uImpactUv:    { value: new THREE.Vector2(0.5, 0.5) },
+    uImpactElem:  { value: 0 },
+    uAspect:      { value: innerWidth / Math.max(1, innerHeight) },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse, tDistort;
-    uniform float uHasDist, uFlash;
+    uniform float uHasDist, uFlash, uImpactInk, uImpactShock, uImpactElem, uAspect;
+    uniform vec2 uImpactUv;
     varying vec2 vUv;
     ${AIR_SHEAR_SAMPLE_GLSL}
     // Filmic ACES-style HDR Highlight Shoulder: leaves SDR (<0.85) 100% untouched (Studio Ghibli colors intact!)
@@ -637,10 +663,8 @@ const finalPass = new ShaderPass({
       float peak = max(c.r, max(c.g, c.b));
       if (peak > 0.85) {
         float over = peak - 0.85;
-        // Soft Filmic saturation roll-off toward white-hot core on ultra-bright Blackbody & diamond glints
         float desat = 1.0 - exp(-over * 0.65);
         vec3 lifted = mix(c, vec3(peak), desat * 0.42);
-        // Smooth per-channel Filmic compression into [0.85 .. 1.0]
         vec3 ex = max(lifted - 0.85, vec3(0.0));
         c = min(lifted, vec3(0.85)) + 0.15 * (1.0 - exp(-ex * 2.15));
       }
@@ -648,8 +672,64 @@ const finalPass = new ShaderPass({
     }
     void main() {
       vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, vec2(0.0), 0.0);
+
+      // ---- Sakuga Impact Frame: Radial Chromatic Aberration + Zoom Shock + High-Contrast Ink & Focus Lines ----
+      if (uImpactShock > 0.002) {
+        vec2 delta = vUv - uImpactUv;
+        vec2 aspectDelta = vec2(delta.x * uAspect, delta.y);
+        float dist = length(aspectDelta);
+        vec2 radDir = dist > 1e-4 ? delta / max(0.08, length(delta)) : vec2(0.0);
+
+        // Stage 1 (and underlay of Stage 0): Crisp Radial Chromatic Split radiating from the exact 3D impact spot!
+        float caAmt = uImpactShock * 0.0135 * smoothstep(0.04, 0.62, dist);
+        vec3 rTap = texture2D(tDiffuse, clamp(vUv + radDir * caAmt, 0.001, 0.999)).rgb;
+        vec3 bTap = texture2D(tDiffuse, clamp(vUv - radDir * caAmt, 0.001, 0.999)).rgb;
+        vec3 zoomTap = texture2D(tDiffuse, clamp(vUv - delta * (uImpactShock * 0.022), 0.001, 0.999)).rgb;
+        vec3 caCol = vec3(rTap.r, raw.g, bTap.b);
+        raw = mix(raw, mix(caCol, zoomTap, 0.25), clamp(uImpactShock * 0.88, 0.0, 0.92));
+
+        // Subtle elemental energy rim glow around screen edges during impact punch
+        vec3 elemTint = uImpactElem < 0.5 ? vec3(1.15, 0.52, 0.16) : vec3(0.32, 0.82, 1.25);
+        float rim = smoothstep(0.32, 0.95, dist);
+        raw += elemTint * (rim * uImpactShock * 0.14);
+      }
+
       vec3 col = shoulder(max(raw, vec3(0.0)));
       col = clamp(col + vec3(0.88, 0.94, 1.0) * (uFlash * 0.10), 0.0, 1.0);
+
+      // Stage 0 (Heavy Impact apex ~0.044s): Iconic Sakuga High-Contrast Ink Flash + Radial Anime Focus Lines!
+      if (uImpactInk > 0.002) {
+        vec2 delta = vUv - uImpactUv;
+        vec2 aspectDelta = vec2(delta.x * uAspect, delta.y);
+        float dist = length(aspectDelta);
+        float ang = atan(aspectDelta.y, aspectDelta.x);
+
+        // High-contrast ink graphic silhouette: ONLY genuinely blazing core pixels stay bright;
+        // floor, walls, grass & sky flip into dramatic midnight Sakuga ink even in Light Studio!
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float coreBoost = exp(-dist * dist * 10.5) * 0.28;
+        float hiKey = smoothstep(0.74, 0.96, luma + coreBoost - smoothstep(0.22, 0.72, dist) * 0.24);
+        vec3 inkDark  = uImpactElem < 0.5 ? vec3(0.055, 0.020, 0.028) : vec3(0.020, 0.045, 0.115);
+        vec3 inkLight = uImpactElem < 0.5 ? vec3(1.00, 0.92, 0.72)    : vec3(0.84, 0.97, 1.00);
+        vec3 graphic  = mix(inkDark, inkLight, hiKey);
+
+        // Razor-crisp radial anime focus/speed lines converging on uImpactUv (calm eye right over impact center!)
+        float wave1 = sin(ang * 42.0 + 0.3);
+        float wave2 = sin(ang * 79.0 - 1.7);
+        float wave3 = sin(ang * 127.0 + 2.4);
+        float spikes = pow(max(0.0, wave1 * 0.52 + wave2 * 0.34 + wave3 * 0.24), 4.5);
+        float darkSpikes = pow(max(0.0, -wave1 * 0.55 - wave2 * 0.45), 5.0);
+        float eyeMask = smoothstep(0.18, 0.56, dist);
+        graphic = mix(graphic, inkDark, clamp(darkSpikes * eyeMask * 0.88, 0.0, 0.88));
+        graphic = mix(graphic, inkLight, clamp(spikes * eyeMask * 1.15, 0.0, 0.92));
+
+        // Crisp concentric shock silhouette ring around impact core
+        float ring = exp(-pow((dist - 0.22) * 30.0, 2.0)) * 0.82;
+        graphic = mix(graphic, inkLight, ring);
+
+        col = mix(col, graphic, clamp(uImpactInk * 0.86, 0.0, 0.88));
+      }
+
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
@@ -696,6 +776,7 @@ const state = {
   softParticles: true,
   bloom: true,
   vat: true,
+  impact: true,
   dummies: true,
   autoLoop: false,
   autoKind: 'quick',
@@ -863,6 +944,7 @@ function clearAllVfx() {
   vatFx.clear();
   curlParticles.clear();
   parallaxDecals.clear();
+  anticipation.clear();
   ribbons.clear();
   juice.clear();
   airShear.clear();
@@ -904,6 +986,7 @@ function syncUI() {
   document.getElementById('tSoft').classList.toggle('on', state.softParticles);
   document.getElementById('tBloom').classList.toggle('on', state.bloom);
   document.getElementById('tVat').classList.toggle('on', state.vat);
+  document.getElementById('tImpact').classList.toggle('on', state.impact);
   document.getElementById('tDummies').classList.toggle('on', state.dummies);
   document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
 }
@@ -935,6 +1018,7 @@ function applyStageMode(modeId) {
   vatFx.setFog(fogCfg);
   curlParticles.setFog(fogCfg);
   parallaxDecals.setFog(fogCfg);
+  anticipation.setFog(fogCfg);
   ribbons.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
   groundFx.setFog(fogCfg);
@@ -1039,6 +1123,11 @@ document.getElementById('tVat').onclick     = () => {
   iceBolt.setVatSpires(state.vat);
   syncUI();
 };
+document.getElementById('tImpact').onclick  = () => {
+  state.impact = !state.impact;
+  juice.setImpactEnabled(state.impact);
+  syncUI();
+};
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
@@ -1052,8 +1141,11 @@ setTimeout(dismissToast, 4000);
 
 // ---- 8. Playable Simulation Step & Render Pass
 function stepSim(rawDt) {
-  const dt = Math.min(rawDt, 0.05);
-  clockTime += dt;
+  const dt = Math.max(0, Math.min(rawDt, 0.05));
+  // Real-time Impact Frame + Micro Hit-Stop clock (camera & post-process stay 60fps silky during hit-stop!)
+  juice.stepRealTime(dt);
+  const simDt = dt * juice.getTimeScale();
+  clockTime += simDt;
 
   // 1) Read real player stick/WASD movement!
   const mag = input.stick(stickVec);
@@ -1072,19 +1164,19 @@ function stepSim(rawDt) {
     const runMode = mag > 0.58;
     const speed = (runMode ? 4.6 : 1.9) * Math.min(1, mag);
     const zMin = state.mode === 'hill' ? -22 : -14.2;
-    const nextX = Math.max(-22, Math.min(22, player.pos.x + nx * speed * dt));
-    const nextZ = Math.max(zMin, Math.min(22, player.pos.z + nz * speed * dt));
+    const nextX = Math.max(-22, Math.min(22, player.pos.x + nx * speed * simDt));
+    const nextZ = Math.max(zMin, Math.min(22, player.pos.z + nz * speed * simDt));
     player.pos.set(nextX, stage.heightAt(nextX, nextZ), nextZ);
 
     const targetYaw = Math.atan2(nx, nz);
-    player.heading = wrapAngle(player.heading + wrapAngle(targetYaw - player.heading) * Math.min(1, dt * 13));
+    player.heading = wrapAngle(player.heading + wrapAngle(targetYaw - player.heading) * Math.min(1, simDt * 13));
     if (player.castTimer <= 0) setHeroClip(runMode ? 'run' : 'walk', 0.14);
   } else {
     player.pos.y = stage.heightAt(player.pos.x, player.pos.z);
     if (player.castTimer > 0) {
-      player.castTimer -= dt;
+      player.castTimer -= simDt;
       if (player.castPhase === 'charge' && player.chargeReleaseAt > 0) {
-        player.chargeReleaseAt -= dt;
+        player.chargeReleaseAt -= simDt;
         if (player.chargeReleaseAt <= 0) {
           player.castPhase = 'release';
           setHeroClip('mc_sky', 0.10);
@@ -1101,7 +1193,7 @@ function stepSim(rawDt) {
 
   // Optional auto-loop demo mode
   if (state.autoLoop && state.ready) {
-    state.autoTimer += dt;
+    state.autoTimer += simDt;
     const interval = state.autoKind === 'charged' ? 4.8 : state.autoKind === 'volley' ? 4.4 : 3.2;
     if (state.autoTimer >= interval) castSkill(state.autoKind);
   }
@@ -1111,11 +1203,11 @@ function stepSim(rawDt) {
   if (hero) {
     hero.object.position.set(0, 0, 0);
     hero.object.rotation.set(0, player.heading, 0);
-    hero.update(dt);
-    if (hero.springs) hero.springs.update(dt);
+    hero.update(simDt);
+    if (hero.springs) hero.springs.update(simDt);
   }
 
-  // Update Third-Person Player Camera (or Orbit Inspect)
+  // Update Third-Person Player Camera (or Orbit Inspect) at full smooth dt
   const baseFov = innerHeight > innerWidth ? FOV_TALL : FOV_WIDE;
   if (state.camMode === 'player') {
     const tall = innerHeight > innerWidth;
@@ -1131,20 +1223,21 @@ function stepSim(rawDt) {
   }
 
   // Step Fire + Ice kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
-  fireball.update(dt, camera);
-  iceBolt.update(dt, camera);
-  vatFx.update(dt);
-  curlParticles.update(dt);
-  parallaxDecals.update(dt);
-  ribbons.update(dt);
+  fireball.update(simDt, camera);
+  iceBolt.update(simDt, camera);
+  vatFx.update(simDt);
+  curlParticles.update(simDt);
+  parallaxDecals.update(simDt);
+  anticipation.update(dt);
+  ribbons.update(simDt);
   juice.update(dt, camera, baseFov);
-  airShear.update(dt, camera);
-  groundFx.update(dt, camera);
-  smokeAfter.update(dt, camera);
-  stage.update(dt, clockTime);
+  airShear.update(simDt, camera);
+  groundFx.update(simDt, camera);
+  smokeAfter.update(simDt, camera);
+  stage.update(simDt, clockTime);
 
   spellLight.intensity += (lightTarget - spellLight.intensity) * Math.min(1, dt * 10);
-  lightTarget = Math.max(0, lightTarget - dt * 5.2);
+  lightTarget = Math.max(0, lightTarget - simDt * 5.2);
   flashTimer = Math.max(0, flashTimer - dt);
 }
 
@@ -1179,8 +1272,15 @@ function renderOnce() {
   const hasDist = state.distort && airShear.hasActive();
   if (hasDist) airShear.renderDistortion(renderer, camera);
 
+  // 3) Sakuga Impact Frame uniforms (0 GPU cost when idle!)
+  const imp = juice.getImpactState(camera);
   finalPass.uniforms.uHasDist.value = hasDist ? 1.0 : 0.0;
   finalPass.uniforms.uFlash.value = flashTimer / 0.08;
+  finalPass.uniforms.uImpactInk.value = imp.ink;
+  finalPass.uniforms.uImpactShock.value = imp.shock;
+  finalPass.uniforms.uImpactUv.value.set(imp.uvX, imp.uvY);
+  finalPass.uniforms.uImpactElem.value = imp.elem;
+  finalPass.uniforms.uAspect.value = innerWidth / Math.max(1, innerHeight);
   bloomPass.enabled = state.bloom;
 
   composer.render();
@@ -1202,6 +1302,7 @@ window.addEventListener('resize', () => {
   camera.aspect = w / h;
   camera.fov = h > w ? FOV_TALL : FOV_WIDE;
   camera.updateProjectionMatrix();
+  finalPass.uniforms.uAspect.value = w / Math.max(1, h);
 });
 
 // ---- 9. Boot, Load VRM Vivi + Hill Terrain & Warm Shaders
@@ -1237,6 +1338,7 @@ async function boot() {
   vatFx.warm(renderer);
   curlParticles.warm(renderer);
   parallaxDecals.warm(renderer);
+  anticipation.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   ribbons.warm(renderer);
@@ -1259,10 +1361,11 @@ async function boot() {
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
-  let prev = performance.now();
+  let prev = null;
   function loop(now) {
     requestAnimationFrame(loop);
-    const dt = Math.min((now - prev) / 1000, 0.05);
+    if (prev === null) { prev = now; return; }
+    const dt = Math.max(0, Math.min((now - prev) / 1000, 0.05));
     prev = now;
     if (!state.paused) {
       stepSim(dt * state.speed);
@@ -1288,6 +1391,8 @@ window.__vfxGym = {
   vatFx,
   curlParticles,
   parallaxDecals,
+  anticipation,
+  juice,
   player,
   camera,
   setElement: (el) => { setElement(el); renderOnce(); },
@@ -1311,6 +1416,7 @@ window.__vfxGym = {
   setSoftParticles: (v) => { state.softParticles = !!v; syncUI(); renderOnce(); },
   setPyro: (v) => { _pyroRef.setEnabled(!!v); renderOnce(); },
   setVat: (v) => { state.vat = !!v; vatFx.setEnabled(state.vat); iceBolt.setVatSpires(state.vat); syncUI(); renderOnce(); },
+  setImpact: (v) => { state.impact = !!v; juice.setImpactEnabled(state.impact); syncUI(); renderOnce(); },
   setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncUI(); renderOnce(); },
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },

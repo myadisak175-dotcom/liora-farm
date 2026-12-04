@@ -329,7 +329,7 @@ void main() {
   col = mix(col, brightCryo, clamp(vein * 0.55 + tipHot * 0.42 + vCharge * 0.24, 0.0, 1.0));
   col = mix(col, rimWhite, clamp(fres * 0.82 + spec * 0.95, 0.0, 1.0));
   // Selective HDR diamond-cyan core glint (> 1.2 triggers crisp icy UE5 bloom halo!)
-  col += vec3(0.95, 1.75, 2.45) * pow(clamp(fres * 0.72 + spec, 0.0, 1.0), 2.2) * (0.65 + 0.35 * vGlow);
+  col += vec3(0.95, 1.75, 2.45) * pow(clamp(fres * 0.72 + spec, 0.0, 1.0), 2.2) * (0.65 + 0.35 * vCharge);
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.35), vAlpha * 0.95);
@@ -1357,11 +1357,15 @@ export function createVfxIceBolt({
 
       if (b.age < b.chargeTime) {
         const cu = clamp(b.age / Math.max(0.01, b.chargeTime), 0, 1);
-        b.x = b.ox + b.fx * (0.28 + 0.24 * cu);
-        b.y = b.oy + b.fy * (0.28 + 0.24 * cu);
-        b.z = b.oz + b.fz * (0.28 + 0.24 * cu);
-        b.curS = b.scale * (0.20 + 0.80 * Math.pow(cu, 0.62));
-        b.curLen = b.lengthScale * (0.55 + 0.45 * cu);
+        const pinch = b.tier >= 1 && cu > 0.84 ? (cu - 0.84) / 0.16 : 0;
+        const pinchEase = pinch * pinch;
+        const recoil = -0.34 * pinchEase;
+        b.x = b.ox + b.fx * (0.28 + 0.24 * cu + recoil);
+        b.y = b.oy + b.fy * (0.28 + 0.24 * cu + recoil);
+        b.z = b.oz + b.fz * (0.28 + 0.24 * cu + recoil);
+        const growS = 0.20 + 0.85 * Math.pow(Math.min(1, cu / 0.86), 0.62);
+        b.curS = b.scale * (growS * (1.0 - 0.16 * pinchEase));
+        b.curLen = b.lengthScale * (0.55 + 0.45 * cu + 0.22 * pinchEase);
         b.alpha = Math.min(1, cu * 3.5);
         b.chargeU = cu;
 
