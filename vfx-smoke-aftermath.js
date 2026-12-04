@@ -74,7 +74,7 @@ export const SMOKE_AFTERMATH_PALETTES = {
     crackCore:  [0.920, 1.400, 1.560],
     moteCol:    [0.640, 1.280, 1.580],
     sparkCore:  [1.280, 1.720, 1.980],
-    sootCol:    [0.095, 0.175, 0.285],
+    sootCol:    [0.420, 0.680, 0.920],
   },
   emerald: {
     id: 'emerald',
@@ -924,19 +924,19 @@ void main() {
   if (r >= 1.0) discard;
 
   if (vKind > 1.5) {
-    // Delicate curling dark charcoal soot wisp weaving through lower flames & plume
-    float n = noise2(vUv * 2.4 + vec2(vSeed * 13.7, -uT * 1.4)) * 0.65
-            + noise2(vUv * 5.2 - vec2(uT * 1.1, vSeed * 7.3)) * 0.35;
-    float edge = (1.0 - smoothstep(0.28, 0.96, r)) * smoothstep(0.24, 0.72, n + 0.16);
-    float a = edge * vAlpha * 0.56;
-    if (a <= 0.006) discard;
+    // Delicate feathery dark soot wisp weaving softly through lower flames & smoke (never a round blot!)
+    float n = noise2(vUv * 2.2 + vec2(vSeed * 13.7, -uT * 1.4)) * 0.58
+            + noise2(vUv * 4.8 - vec2(uT * 1.1, vSeed * 7.3)) * 0.42;
+    float edge = (1.0 - smoothstep(0.18, 0.94, r)) * smoothstep(0.38, 0.82, n + 0.08);
+    float a = edge * vAlpha * 0.34;
+    if (a <= 0.005) discard;
     vec3 col = mix(uSootCol, uCrackEdge * 0.55, clamp(vHeat * 0.45 * (1.0 - r), 0.0, 0.50));
     float fg = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
     gl_FragColor = vec4(mix(col, uFog, fg), a);
     return;
   }
 
-  // Organic torn papery ash / charred soot flake silhouette (NEVER a circle or square!)
+  // Organic torn papery ash / charred soot / frost-crystal flake silhouette (NEVER a circle or square!)
   float ang = r > 1e-4 ? atan(vUv.y, vUv.x) : 0.0;
   float ph = vSeed * 19.7;
   float shape = 0.68
@@ -947,16 +947,16 @@ void main() {
   float mask = 1.0 - smoothstep(0.76, 1.0, dEdge);
   if (mask <= 0.01) discard;
 
-  // Painterly matte soot flake shading + tiny glancing sun highlight when tumbling face-on
+  // Painterly matte soot flake shading + glancing sun highlight when tumbling face-on
   float ndl = abs(dot(normalize(vN), normalize(uLightDir)));
-  float sheen = smoothstep(0.52, 0.92, ndl) * 0.24;
-  vec3 baseCol = mix(uSootCol, mix(uSootCol * 1.55, uMid * 0.42, 0.38), sheen);
+  float sheen = smoothstep(0.50, 0.92, ndl) * 0.28;
+  vec3 baseCol = mix(uSootCol, mix(uSootCol * 1.55, uMid * 0.52, 0.38), sheen);
 
   // Half-burnt glowing ember edge on freshly lifted hot cinders (cools into dark soot as it climbs!)
   float emberSide = smoothstep(0.05, 0.85, vUv.x * cos(ph) + vUv.y * sin(ph) + 0.22);
   float rimBand = smoothstep(0.42, 0.92, dEdge) * emberSide * vHeat;
   float flick = 0.82 + 0.18 * sin(uT * 14.0 + vSeed * 37.0);
-  vec3 hotRim = mix(uCrackEdge, uCrackMid * 1.18, smoothstep(0.35, 0.85, vHeat));
+  vec3 hotRim = mix(uCrackEdge, uCrackMid * 1.22, smoothstep(0.35, 0.85, vHeat));
   vec3 col = mix(baseCol, hotRim * flick, clamp(rimBand * 1.15, 0.0, 0.95));
 
   float fg = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
@@ -991,7 +991,7 @@ void main() {
     float sp = length(vv.xy);
     vec2 upDir = sp > 0.04 ? vv.xy / sp : vec2(0.0, 1.0);
     vec2 sideDir = vec2(upDir.y, -upDir.x);
-    float stretch = clamp(1.8 + sp * 0.48 * iVel.w, 1.6, 7.2);
+    float stretch = clamp(2.0 + sp * 0.52 * iVel.w, 1.8, 7.6);
     mv.xy += sideDir * (q.x * iPos.w) + upDir * (q.y * iPos.w * stretch);
   } else {
     // Kind 1: Ultra-fine floating ember pinpoint / shimmering magic dust
@@ -1019,13 +1019,13 @@ void main() {
     // Razor-sharp streaking spark: incandescent head at vUv.y > 0, fiery tapering tail behind
     float xDist = abs(vUv.x) / max(0.18, 1.0 - max(0.0, -vUv.y) * 0.72);
     if (xDist >= 1.0 || abs(vUv.y) >= 1.0) discard;
-    float head = exp(-((vUv.y - 0.34) * (vUv.y - 0.34) * 5.2 + xDist * xDist * 7.5));
+    float head = exp(-((vUv.y - 0.34) * (vUv.y - 0.34) * 5.0 + xDist * xDist * 7.0));
     float body = (1.0 - smoothstep(0.10, 1.0, xDist)) * smoothstep(-1.0, 0.35, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
-    float flick = 0.76 + 0.24 * sin(uT * 24.0 + vSeed * 53.0);
-    float val = (head * 1.45 + body * 0.85) * vAlpha * flick * atten;
+    float flick = 0.78 + 0.22 * sin(uT * 24.0 + vSeed * 53.0);
+    float val = (head * 1.65 + body * 0.96) * vAlpha * flick * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCrackEdge, uMoteCol, smoothstep(0.05, 0.55, body));
-    col = mix(col, uSparkCore, clamp(head * 1.15, 0.0, 1.0));
+    vec3 col = mix(uCrackEdge, uMoteCol, smoothstep(0.05, 0.52, body));
+    col = mix(col, uSparkCore, clamp(head * 1.22, 0.0, 1.0));
     gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
     return;
   }
@@ -1033,13 +1033,13 @@ void main() {
   // Ultra-fine twinkling ember / shimmering magic dust pinpoint
   float d2 = dot(vUv, vUv);
   if (d2 >= 1.0) discard;
-  float core = exp(-d2 * 11.5);
-  float halo = exp(-d2 * 3.4) * 0.42;
+  float core = exp(-d2 * 10.5);
+  float halo = exp(-d2 * 3.2) * 0.46;
   float tw = 0.5 + 0.5 * sin(uT * (9.0 + vSeed * 8.0) + vSeed * 47.0);
-  float flick = 0.42 + 0.58 * (tw * tw);
-  float val = (core * 1.35 + halo) * vAlpha * flick * atten;
+  float flick = 0.48 + 0.52 * (tw * tw);
+  float val = (core * 1.55 + halo) * vAlpha * flick * atten;
   if (val <= 0.005) discard;
-  vec3 col = mix(uMoteCol, uSparkCore, clamp(core * 0.95 * vHeat, 0.0, 1.0));
+  vec3 col = mix(uMoteCol, uSparkCore, clamp(core * 0.98 * vHeat, 0.0, 1.0));
   gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
 }`;
 
