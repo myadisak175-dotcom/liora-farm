@@ -3,8 +3,9 @@
    tools/make-vat-assets.mjs  —  Offline Houdini-Style VAT 3.0 Asset Baker
    (Vertex Animation Textures: 16-bit Packed RGBA8 Positions + Animated Normals).
 
-   Bakes TWO studio-grade 3D Vertex Animation Texture kits with zero external
-   dependencies:
+   Bakes THREE studio-grade 3D Vertex Animation Texture kits with zero external
+   dependencies (the third, 🔥🕊 the phoenix of flame `vat-phoenix-*` for
+   vfx-sunfall.js, is described over its own function, `bakePhoenixVat`):
      1) 🔥 Fire Fluid / Pyro-Mesh VAT (`vat-fire-*`):
         - 997-vertex sculpted 3D boiling magma/plasma mushroom crown (subdivided
           icosphere + 5 helical erupting 3D flame tongues).
@@ -30,7 +31,8 @@
      - `vat-*-mesh.json`: compact indexed base geometry + VAT bounds metadata.
 
    Usage:
-     node tools/make-vat-assets.mjs
+     node tools/make-vat-assets.mjs            (every asset)
+     node tools/make-vat-assets.mjs phoenix    (only the ones named: fire, ice, phoenix)
    ========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -993,5 +995,226 @@ function bakeIceVat() {
   });
 }
 
-bakeFireVat();
-bakeIceVat();
+/* ==========================================================================
+   ASSET 3: 🔥🕊 PHOENIX OF FLAME VAT (`vat-phoenix`), for ☀️ ตะวันถล่ม (vfx-sunfall.js, 5 Dec 2026)
+   A phoenix made of blades of flame: a body (a lathe, 98 verts), a crest of three, two wing arms, eleven feathers
+   a wing, five tail plumes = 1,174 verts, 2,088 tris. It faces +Z; the runtime turns it to the caster.
+   Over its 96 frames: it comes up out of the ground folded (f0..15), throws its wings open in a tall V with an
+   overshoot, the feathers following one after another (f6..33), still rising, beats once, slowly (f34..63), then
+   lifts away and burns from the feather tips inward, the tail from its ends up, the wing arms, the body and the
+   head last (f58..95).
+   Each blade is a flat diamond in section; uv.x is 0 on its spine and 1 on its edges (the runtime tears the
+   edges into tongues of flame there), uv.y runs root to tip. Alpha channels: A0 heat, A1 how much is left,
+   normal's A how far along the blade (0 on the body).
+   ========================================================================== */
+function bakePhoenixVat() {
+  const N_F = 11;                                    // feathers a wing
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const easeOutBack = (x) => { x = clamp(x, 0, 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+  const uvs = [], partIds = [], indices = [];
+  let vertCursor = 0;
+
+  // ---- the body: a lathe about its spine, a point under it and the beak's point over it
+  const BODY_RINGS = 12, BODY_RAD = 8;
+  for (let r = 0; r < BODY_RINGS; r++) for (let j = 0; j < BODY_RAD; j++) { uvs.push(0, r / (BODY_RINGS - 1)); partIds.push(0); vertCursor++; }
+  const bodyBottom = vertCursor++; uvs.push(0, 0); partIds.push(0);
+  const bodyBeak = vertCursor++; uvs.push(0, 1); partIds.push(0);
+  for (let r = 0; r < BODY_RINGS - 1; r++) for (let j = 0; j < BODY_RAD; j++) {
+    const jn = (j + 1) % BODY_RAD, a = r * BODY_RAD + j, b = r * BODY_RAD + jn, c = (r + 1) * BODY_RAD + j, d = (r + 1) * BODY_RAD + jn;
+    indices.push(a, c, b, b, c, d);
+  }
+  for (let j = 0; j < BODY_RAD; j++) {
+    const jn = (j + 1) % BODY_RAD;
+    indices.push(bodyBottom, j, jn);
+    indices.push(bodyBeak, (BODY_RINGS - 1) * BODY_RAD + jn, (BODY_RINGS - 1) * BODY_RAD + j);
+  }
+
+  // ---- the blades
+  const blades = [];
+  const addBlade = (def) => {
+    def.start = vertCursor;
+    for (let r = 0; r < def.rings; r++) for (let j = 0; j < 4; j++) { uvs.push(j % 2 === 0 ? 1 : 0, r / (def.rings - 1)); partIds.push(def.part); vertCursor++; }
+    for (let r = 0; r < def.rings - 1; r++) for (let j = 0; j < 4; j++) {
+      const jn = (j + 1) % 4, a = def.start + r * 4 + j, b = def.start + r * 4 + jn, c = def.start + (r + 1) * 4 + j, d = def.start + (r + 1) * 4 + jn;
+      indices.push(a, c, b, b, c, d);
+    }
+    blades.push(def);
+  };
+  for (let k = 0; k < 3; k++) addBlade({ kind: 'crest', k, rings: 6, part: 1 });
+  for (const side of [1, -1]) addBlade({ kind: 'arm', side, rings: 10, part: 2 });
+  for (const side of [1, -1]) for (let j = 0; j < N_F; j++) addBlade({ kind: 'feather', side, j, rings: 8, part: 3 + j });
+  for (let k = 0; k < 5; k++) addBlade({ kind: 'tail', k, rings: 11, part: 20 + k });
+  const vertCount = vertCursor;
+
+  // a wing's arm: a curve from the shoulder to the wingtip, folded down along the body or thrown up in a V
+  const FOLD = [[0.50, 5.6, 0.0], [1.25, 4.7, -0.7], [1.45, 3.0, -0.8], [0.90, 1.6, -0.5]];
+  const OPEN = [[0.50, 5.6, 0.0], [2.30, 8.7, -0.35], [4.70, 10.3, -0.2], [5.60, 11.5, 0.45]];
+  const armAt = (cp, a) => {
+    const b = 1 - a, w0 = b * b * b, w1 = 3 * b * b * a, w2 = 3 * b * a * a, w3 = a * a * a;
+    return [0, 1, 2].map((i) => cp[0][i] * w0 + cp[1][i] * w1 + cp[2][i] * w2 + cp[3][i] * w3);
+  };
+
+  const framesPos = [], framesNorm = [], framesA0 = [], framesA1 = [], framesNormA = [];
+  const curlTmp = [0, 0, 0];
+  const line = [];                                   // a blade's centre line this frame: [x, y, z] a ring
+
+  for (let f = 0; f < FRAMES; f++) {
+    const u = f / (FRAMES - 1);
+    const posArr = new Float32Array(vertCount * 3), normArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount), a1Arr = new Float32Array(vertCount), naArr = new Float32Array(vertCount);
+
+    const rise = -3.4 * (1 - easeOut(u / 0.16)) + 2.2 * smoothstep(0.10, 0.50, u) + 1.9 * smoothstep(0.58, 1.0, u);     // (up out of the ground, on up as the wings open, away as it burns)
+    let sp = easeOutBack((u - 0.06) / 0.30);
+    sp += 0.075 * Math.sin((u - 0.36) * TAU * 1.7) * smoothstep(0.36, 0.44, u) * (1 - smoothstep(0.60, 0.70, u));
+    sp += 0.15 * smoothstep(0.64, 1.0, u);
+    const cool = 1 - 0.42 * smoothstep(0.62, 1.0, u);
+    const flash = 0.22 * smoothstep(0.14, 0.26, u) * (1 - smoothstep(0.30, 0.46, u));
+    const born = smoothstep(0.0, 0.05, u);
+    const armCp = (side) => FOLD.map((p, i) => [side * (p[0] + (OPEN[i][0] - p[0]) * sp), p[1] + (OPEN[i][1] - p[1]) * sp + rise, p[2] + (OPEN[i][2] - p[2]) * sp]);
+
+    // 1) the body
+    const grow = easeOut(u / 0.10);
+    const spine = (h) => [0, 3.0 + 4.55 * h + rise, -0.15 + 0.75 * h * h];
+    for (let r = 0; r < BODY_RINGS; r++) {
+      const h = r / (BODY_RINGS - 1), c = spine(h);
+      const ch = (h - 0.48) / 0.24, hd = (h - 0.93) / 0.07;
+      const rad = (0.20 + 0.56 * Math.exp(-ch * ch) + 0.20 * Math.exp(-hd * hd)) * grow * (1 + 0.035 * Math.sin(u * 40 + h * 9));
+      for (let j = 0; j < BODY_RAD; j++) {
+        const th = (j / BODY_RAD) * TAU, i = r * BODY_RAD + j;
+        posArr[i * 3] = c[0] + Math.cos(th) * rad;
+        posArr[i * 3 + 1] = c[1];
+        posArr[i * 3 + 2] = c[2] + Math.sin(th) * rad * 0.86;
+        const tE = 0.78 + 0.12 * h;
+        a0Arr[i] = clamp(1.0 * cool + flash, 0.05, 1);
+        a1Arr[i] = (1 - smoothstep(tE, tE + 0.07, u)) * born;
+        naArr[i] = 0;
+      }
+    }
+    const tailBase = spine(0), head = spine(1);
+    posArr.set([tailBase[0], tailBase[1] - 0.35 * grow, tailBase[2]], bodyBottom * 3);
+    posArr.set([head[0], head[1] - 0.18, head[2] + 0.80 * grow], bodyBeak * 3);
+    a0Arr[bodyBottom] = a0Arr[bodyBeak] = clamp(cool + flash, 0.05, 1);
+    a1Arr[bodyBottom] = (1 - smoothstep(0.78, 0.85, u)) * born;
+    a1Arr[bodyBeak] = (1 - smoothstep(0.90, 0.97, u)) * born;
+
+    // 2) the blades
+    for (const bl of blades) {
+      const rings = bl.rings;
+      let width0 = 0.4, thick = 0.2, heat0 = 0.98, heatDrop = 0.5, tE0 = 0.62, tESpan = 0.22, tEFade = 0.15, appear = 0.02;
+      let cp = null;
+      line.length = 0;
+      if (bl.kind === 'arm') {
+        cp = armCp(bl.side);
+        for (let r = 0; r < rings; r++) line.push(armAt(cp, (r / (rings - 1)) * 0.97));
+        width0 = 0.40; thick = 0.55; heat0 = 1.0; heatDrop = 0.3; tE0 = 0.60; tESpan = 0.16; tEFade = 0.12;
+      } else if (bl.kind === 'feather') {
+        cp = armCp(bl.side);
+        const jn = bl.j / (N_F - 1);
+        const root = armAt(cp, 0.10 + 0.90 * Math.pow(jn, 0.9));
+        root[2] += 0.035 * bl.j;                                              // (laid over each other like shingles)
+        // folded they all hang down; open they fan from hanging down (the innermost) round to flaring up and out (the outermost)
+        const phiOpen = (10 + 140 * Math.pow(jn, 1.1)) * Math.PI / 180, phiFold = (3 + 5 * jn) * Math.PI / 180;
+        const phi = phiFold + (phiOpen - phiFold) * clamp(sp, 0, 1.3);
+        const dir = norm3([bl.side * Math.sin(phi), -Math.cos(phi), 0.06]);
+        const ext = easeOutBack((u - 0.07 - 0.010 * bl.j) / 0.24);
+        const len = (3.5 + 1.5 * Math.sin(Math.PI * Math.pow(jn, 0.8) * 0.9)) * (0.30 + 0.70 * ext);
+        const wAx = norm3(cross([0, 0, 1], dir));
+        for (let r = 0; r < rings; r++) {
+          const s = r / (rings - 1), s2 = s * s;
+          const c = [
+            root[0] + dir[0] * len * s + bl.side * 0.25 * len * 0.22 * s2,
+            root[1] + dir[1] * len * s + 0.75 * len * 0.22 * s2,
+            root[2] + dir[2] * len * s + 0.15 * len * 0.22 * s2,
+          ];
+          const wv = 0.05 * len * s2 * Math.sin(7 * s - u * 26 + bl.j * 1.3), wz = 0.24 * s2 * Math.sin(5 * s - u * 20 + bl.j * 0.7 + bl.side);
+          c[0] += wAx[0] * wv; c[1] += wAx[1] * wv; c[2] += wz;
+          curl3(c[0] * 0.35 + bl.j * 1.7, c[1] * 0.35 - u * 7, c[2] * 0.35 + bl.side * 3, curlTmp);
+          const cw = 0.05 + 0.40 * s2;
+          c[0] += curlTmp[0] * cw; c[1] += curlTmp[1] * cw; c[2] += curlTmp[2] * cw * 0.5;
+          line.push(c);
+        }
+        width0 = (0.66 - 0.22 * jn) * (0.55 + 0.45 * ext); thick = 0.20;
+        tE0 = 0.62 - 0.08 * jn; tESpan = 0.18; tEFade = 0.12; appear = 0.05 + 0.010 * bl.j;
+      } else if (bl.kind === 'crest') {
+        const head2 = spine(0.97), k = bl.k - 1;
+        const dir = norm3([k * 0.30, 0.85, -0.55]);
+        const len = (1.5 + (bl.k === 1 ? 0.6 : 0)) * easeOutBack((u - 0.10) / 0.22);
+        for (let r = 0; r < rings; r++) {
+          const s = r / (rings - 1), s2 = s * s;
+          line.push([
+            head2[0] + dir[0] * len * s + 0.16 * Math.sin(u * 30 + bl.k * 2 + s * 3) * s2,
+            head2[1] + 0.30 + dir[1] * len * s - 0.25 * len * s2,
+            head2[2] - 0.05 + dir[2] * len * s - 0.55 * len * s2,
+          ]);
+        }
+        width0 = 0.24; thick = 0.30; heat0 = 1.0; heatDrop = 0.35; tE0 = 0.80; tESpan = 0.08; tEFade = 0.07; appear = 0.09;
+      } else {                                                                  // a tail plume
+        const k = bl.k - 2, root = spine(0.04);
+        const len = easeOut(u / 0.22);
+        const drop = Math.max(0.3, root[1] - 0.45);
+        for (let r = 0; r < rings; r++) {
+          const s = (r / (rings - 1)) * len, s2 = s * s;
+          const c = [
+            root[0] + Math.sin(k * 0.5) * (1.7 * s + 4.4 * s2) + 0.40 * s * Math.sin(4.5 * s - u * 14 + bl.k),
+            Math.max(0.22, root[1] - drop * (1 - Math.pow(1 - s, 1.6)) + (1.5 - Math.abs(k) * 0.25) * s2 * s2),
+            root[2] - 0.05 + (0.9 - Math.abs(k) * 0.15) * s + 0.30 * s * Math.sin(3.7 * s - u * 11 + bl.k * 2),
+          ];
+          curl3(c[0] * 0.3 + bl.k * 2.1, c[1] * 0.3 - u * 5, c[2] * 0.3, curlTmp);
+          c[0] += curlTmp[0] * 0.5 * s2; c[2] += curlTmp[2] * 0.4 * s2;
+          line.push(c);
+        }
+        width0 = 0.60 - Math.abs(k) * 0.06; thick = 0.22; heat0 = 0.92; heatDrop = 0.50; tE0 = 0.50; tESpan = 0.28; tEFade = 0.12; appear = 0.04;
+      }
+
+      for (let r = 0; r < rings; r++) {
+        const s = r / (rings - 1);
+        const p = line[r], pa = line[Math.max(0, r - 1)], pb = line[Math.min(rings - 1, r + 1)];
+        const t = norm3([pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]]);
+        let wAx = cross([0, 0, 1], t);
+        if (Math.hypot(wAx[0], wAx[1], wAx[2]) < 1e-3) wAx = [1, 0, 0];
+        wAx = norm3(wAx);
+        const nAx = cross(t, wAx);
+        const leaf = bl.kind === 'arm' ? (1 - 0.72 * s) + 0.12 : Math.sin(Math.PI * Math.pow(s, 0.75)) * 0.9 + 0.1 * (1 - s);
+        const W = width0 * leaf * (r === rings - 1 && bl.kind !== 'arm' ? 0 : 1), Th = W * thick + (r === rings - 1 ? 0 : 0.015);
+        for (let j = 0; j < 4; j++) {
+          const i = bl.start + r * 4 + j, ca = j === 0 ? 1 : j === 2 ? -1 : 0, sa = j === 1 ? 1 : j === 3 ? -1 : 0;
+          posArr[i * 3] = p[0] + wAx[0] * ca * W + nAx[0] * sa * Th;
+          posArr[i * 3 + 1] = p[1] + wAx[1] * ca * W + nAx[1] * sa * Th;
+          posArr[i * 3 + 2] = p[2] + wAx[2] * ca * W + nAx[2] * sa * Th;
+          const tE = tE0 + tESpan * (1 - s);
+          a0Arr[i] = clamp((heat0 - heatDrop * s) * cool + flash, 0.05, 1);
+          a1Arr[i] = (1 - smoothstep(tE, tE + tEFade, u)) * smoothstep(appear, appear + 0.05, u);
+          naArr[i] = s;
+        }
+      }
+    }
+
+    // 3) this frame's normals
+    for (let tIdx = 0; tIdx < indices.length; tIdx += 3) {
+      const ia = indices[tIdx], ib = indices[tIdx + 1], ic = indices[tIdx + 2];
+      const ax = posArr[ia * 3], ay = posArr[ia * 3 + 1], az = posArr[ia * 3 + 2];
+      const e1x = posArr[ib * 3] - ax, e1y = posArr[ib * 3 + 1] - ay, e1z = posArr[ib * 3 + 2] - az;
+      const e2x = posArr[ic * 3] - ax, e2y = posArr[ic * 3 + 1] - ay, e2z = posArr[ic * 3 + 2] - az;
+      const fnx = e1y * e2z - e1z * e2y, fny = e1z * e2x - e1x * e2z, fnz = e1x * e2y - e1y * e2x;
+      for (const i of [ia, ib, ic]) { normArr[i * 3] += fnx; normArr[i * 3 + 1] += fny; normArr[i * 3 + 2] += fnz; }
+    }
+    for (let i = 0; i < vertCount; i++) {
+      const l = Math.hypot(normArr[i * 3], normArr[i * 3 + 1], normArr[i * 3 + 2]);
+      if (l > 1e-8) { normArr[i * 3] /= l; normArr[i * 3 + 1] /= l; normArr[i * 3 + 2] /= l; } else { normArr[i * 3 + 2] = 1; }
+    }
+
+    framesPos.push(posArr); framesNorm.push(normArr); framesA0.push(a0Arr); framesA1.push(a1Arr); framesNormA.push(naArr);
+  }
+
+  packAndSaveVat('vat-phoenix', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
+}
+
+// node tools/make-vat-assets.mjs            every asset
+// node tools/make-vat-assets.mjs phoenix    only the ones named (fire, ice, phoenix)
+const only = process.argv.slice(2);
+if (!only.length || only.includes('fire')) bakeFireVat();
+if (!only.length || only.includes('ice')) bakeIceVat();
+if (!only.length || only.includes('phoenix')) bakePhoenixVat();

@@ -17,6 +17,7 @@
      fireball.meteor(origin, target, opts)       // ☄️ Charged Giant Solar Fireball
      fireball.volley(origin, targets, opts)      // 🌋 5-Orb Fireball Volley
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
+     fireball.blast(pos, { scale, kind, silent }) // Explosion alone, where another skill lands (vfx-sunfall.js)
      fireball.update(dt, camera)
      fireball.setFog({ colour, density })
      fireball.clear()
@@ -1028,7 +1029,7 @@ export function createVfxFireball({
     });
   }
 
-  function detonate(orb) {
+  function detonate(orb, silent = false) {
     const ix = orb.x, iz = orb.z;
     const gy = heightAt(ix, iz);
     const iy = Math.max(gy + 0.15, orb.y);
@@ -1148,7 +1149,7 @@ export function createVfxFireball({
       if (orb.smokeRibbonId) { ribbons.end(orb.smokeRibbonId); orb.smokeRibbonId = 0; }
     }
 
-    if (onImpact) {
+    if (onImpact && !silent) {
       onImpact([ix, gy, iz], {
         kind: orb.kind,
         radius: 3.4 * sc,
@@ -1156,6 +1157,12 @@ export function createVfxFireball({
         heavy: sc >= 1.25,
       });
     }
+  }
+
+  /** Detonate at a spot with no orb flown there (a skill that lands something of its own, as vfx-sunfall.js does):
+   *  the same explosion mass, shock arcs, embers and chunks. silent: onImpact is not called (the caller composes the rest). */
+  function blast(pos, { scale = 1.0, kind = 'blast', silent = false } = {}) {
+    detonate({ x: pos[0], y: pos[1], z: pos[2], blastScale: scale, kind, ribbonId: 0, smokeRibbonId: 0 }, silent);
   }
 
   /** Low-level launch primitive: charge at origin -> fly toward target -> detonate! */
@@ -1637,6 +1644,7 @@ export function createVfxFireball({
 
   return {
     object,
+    blast,
     quick,
     meteor,
     volley,
