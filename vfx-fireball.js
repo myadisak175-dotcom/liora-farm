@@ -1288,12 +1288,16 @@ export function createVfxFireball({
       o.spin += dt * (o.launched ? 6.5 : 3.2);
 
       if (o.age < o.chargeTime) {
-        // Charging at palm: inward suction embers + growing boiling orb
+        // Charging at palm: inward suction embers + growing boiling orb + Sakuga pre-launch pinch!
         const cu = clamp(o.age / Math.max(0.01, o.chargeTime), 0, 1);
-        o.x = o.ox + o.fx * (0.28 + 0.18 * cu);
-        o.y = o.oy + o.fy * (0.28 + 0.18 * cu);
-        o.z = o.oz + o.fz * (0.28 + 0.18 * cu);
-        o.curR = o.radius * (0.22 + 0.78 * Math.pow(cu, 0.65));
+        const pinch = o.tier >= 1 && cu > 0.84 ? (cu - 0.84) / 0.16 : 0;
+        const pinchEase = pinch * pinch;
+        const recoil = -0.22 * pinchEase;
+        o.x = o.ox + o.fx * (0.28 + 0.20 * cu + recoil);
+        o.y = o.oy + o.fy * (0.28 + 0.20 * cu + recoil);
+        o.z = o.oz + o.fz * (0.28 + 0.20 * cu + recoil);
+        const growR = 0.22 + 0.84 * Math.pow(Math.min(1, cu / 0.86), 0.65);
+        o.curR = o.radius * (growR * (1.0 - 0.22 * pinchEase));
         o.stretch = 0.0;
         o.alpha = Math.min(1, cu * 3.0);
 
