@@ -148,7 +148,7 @@ export function createVfxCameraJuice({
   } = {}) {
     if (!impactEnabled) return;
     if (pos) impactWorldPos.set(pos[0], pos[1] + (heavy ? 0.8 : 0.4), pos[2]);
-    impactElem = element === 'ice' ? 1 : 0;
+    impactElem = element === 'water' ? 2 : element === 'ice' ? 1 : 0;
     impactHeavy = !!heavy;
     impactAge = 0;
     if (heavy) {

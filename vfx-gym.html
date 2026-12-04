@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <!--
-  vfx-gym.html  —  Playable Unreal × Houdini VFX Training Gym (ห้องซ้อม VFX แบบเล่นจริง · ธาตุไฟ & ธาตุน้ำแข็ง).
+  vfx-gym.html  —  Playable Unreal × Houdini VFX Training Gym (ห้องซ้อม VFX แบบเล่นจริง · ไฟ · น้ำแข็ง · น้ำ).
   Mobile-first, clutter-free player-perspective sandbox:
     - Real playable VRM Vivi (`player-input.js` left 45% floating touch joystick + right camera drag,
       WASD/arrows + 1/2/3 cast on desktop) & real 3rd-person follow camera (`player-camera.js`),
       plus optional free Orbit camera & Fullscreen (`⛶`) toggle for phones.
-    - Focused strictly on 2 Starter Element Skill Sets:
-        1) 🔥 ธาตุไฟ      (`vfx-fireball.js` ?v=2): บอลไฟเร็ว · อุกกาบาตสุริยะ · ยิงรัว 5 ลูก
-        2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-bolt.js` ?v=1): ศรน้ำแข็งเร็ว · ชาร์จมหาน้ำแข็ง · ยิงรัว 5 ศร
-    - Under-the-hood Unreal × Houdini ingredients (`vfx-air-shear.js` mobile RGBA8 Air Distortion,
-      `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`) compose with both elements automatically.
+    - Focused on 3 Starter Element Skill Sets built on the 6-Technique AAA Unreal × Houdini Standard:
+        1) 🔥 ธาตุไฟ      (`vfx-fireball.js`): บอลไฟเร็ว · อุกกาบาตสุริยะ · ยิงรัว 5 ลูก
+        2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-bolt.js`): ศรน้ำแข็งเร็ว · ชาร์จมหาน้ำแข็ง · ยิงรัว 5 ศร
+        3) 💧 ธาตุน้ำ      (`vfx-water-ball.js`): บอลน้ำเร็ว · ชาร์จน้ำพุยักษ์ · ยิงรัว 5 ลูก
+    - Under-the-hood Unreal × Houdini ingredients (`vfx-vat.js`, `vfx-curl-particles.js`,
+      `vfx-parallax-decal.js`, `vfx-anticipation.js`, `vfx-camera-juice.js`, `vfx-air-shear.js`,
+      `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`) compose with every element automatically.
     - Stage switcher (`vfx-gym-stage.js`): 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง (Hill Village).
 -->
 <html lang="th">
@@ -19,7 +21,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#c7d2de">
-<title>ห้องซ้อม VFX · ไฟ & น้ำแข็ง · Liora</title>
+<title>ห้องซ้อม VFX · ไฟ · น้ำแข็ง · น้ำ · Liora</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -30,7 +32,7 @@
   }
   canvas { display: block; width: 100%; height: 100%; }
 
-  /* ---- Top-Left: Ultra-clean 2-Element Switcher Pill ---- */
+  /* ---- Top-Left: Ultra-clean 3-Element Switcher Pill ---- */
   #elemBar {
     position: fixed;
     left: max(10px, env(safe-area-inset-left));
@@ -46,7 +48,7 @@
   .elBtn {
     appearance: none; border: 1px solid transparent;
     background: transparent; color: #c7d8ee;
-    border-radius: 999px; padding: 5px 12px;
+    border-radius: 999px; padding: 5px 11px;
     font: 700 12px/1.1 inherit; cursor: pointer;
     transition: background .16s, color .16s, transform .1s, border-color .16s;
     white-space: nowrap;
@@ -61,6 +63,11 @@
     background: linear-gradient(180deg, rgba(38, 170, 244, 0.94), rgba(40, 88, 212, 0.94));
     border-color: rgba(196, 238, 255, 0.88); color: #fff;
     box-shadow: 0 0 12px rgba(64, 184, 255, 0.45);
+  }
+  .elBtn.water.on {
+    background: linear-gradient(180deg, rgba(16, 198, 206, 0.94), rgba(8, 112, 134, 0.94));
+    border-color: rgba(190, 255, 252, 0.90); color: #fff;
+    box-shadow: 0 0 12px rgba(18, 212, 218, 0.48);
   }
 
   /* ---- Top-Right: Minimal Fullscreen & Settings Icon Buttons ---- */
@@ -178,6 +185,11 @@
     border: 1.5px solid rgba(196, 240, 255, 0.88);
     box-shadow: 0 6px 20px rgba(38, 134, 244, 0.40), inset 0 1px 0 rgba(225, 248, 255, 0.50);
   }
+  body.theme-water .skBtn {
+    background: radial-gradient(circle at 35% 28%, rgba(28, 224, 226, 0.88), rgba(6, 114, 136, 0.86));
+    border: 1.5px solid rgba(196, 255, 252, 0.90);
+    box-shadow: 0 6px 20px rgba(14, 192, 204, 0.44), inset 0 1px 0 rgba(230, 255, 255, 0.55);
+  }
 
   /* ---- Brief Fading Hint Toast (Auto-hides so nothing blocks screen!) ---- */
   #toast {
@@ -222,13 +234,14 @@
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
     "./vfx-fireball.js": "./vfx-fireball.js?v=9",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
+    "./vfx-water-ball.js": "./vfx-water-ball.js?v=1",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=3",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=1",
-    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=1",
-    "./vfx-anticipation.js": "./vfx-anticipation.js?v=1",
-    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=2",
-    "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=2",
+    "./vfx-vat.js": "./vfx-vat.js?v=4",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
+    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=2",
+    "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=3",
+    "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
@@ -251,8 +264,9 @@
 <div id="loading">กำลังเตรียมห้องซ้อม VFX…</div>
 
 <div id="elemBar" role="tablist" aria-label="เลือกธาตุ">
-  <button id="btnFire" class="elBtn fire on" role="tab">🔥 ไฟ</button>
-  <button id="btnIce"  class="elBtn ice"     role="tab">❄️ น้ำแข็ง</button>
+  <button id="btnFire"  class="elBtn fire on" role="tab">🔥 ไฟ</button>
+  <button id="btnIce"   class="elBtn ice"     role="tab">❄️ น้ำแข็ง</button>
+  <button id="btnWater" class="elBtn water"   role="tab">💧 น้ำ</button>
 </div>
 
 <div id="topRight">
@@ -322,6 +336,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
+import { createVfxWaterBall } from './vfx-water-ball.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
 import { createVfxVat } from './vfx-vat.js';
 import { createVfxCurlParticles } from './vfx-curl-particles.js';
@@ -616,6 +631,97 @@ const iceBolt = createVfxIceBolt({
 iceBolt.setVatSpires(true);
 vfxRoot.add(iceBolt.object);
 
+// 3C) Brand-New Starter Water / Hydro Element Kit (`vfx-water-ball.js` ?v=1)
+const waterBall = createVfxWaterBall({
+  heightAt: stage.heightAt,
+  fog: initFog,
+  sunDir: SUN_DIR,
+  seed: 20261242,
+  ribbons,
+  onCast(pos, dir, info) {
+    spellLight.color.setHex(0x16dce2);
+    spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
+    lightTarget = info.heavy ? 6.2 : 4.0;
+    if (info.heavy) {
+      anticipation.chargeGather([pos[0] + dir[0] * 0.35, pos[1] + dir[1] * 0.35, pos[2] + dir[2] * 0.35], {
+        element: 'water', radius: 2.80, duration: 0.86, rate: 36,
+      });
+      juice.beginCharge(0.86, { fovPull: -3.5, tremor: 0.12 });
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
+        radius: 4.2, height: 3.0, life: 0.55, refract: 0.020, dispersion: 0.52, rimGain: 0.36,
+        core: '#effffe', edge: '#14d4dc',
+      });
+    }
+  },
+  onFly(pos, dir, info) {
+    if (info.charging) {
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
+        radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.44, rimGain: 0.26,
+        core: '#effffe', edge: '#18d8e0',
+      });
+    } else {
+      const heavy = info.kind === 'geyser';
+      if (info.launching) {
+        anticipation.launchSnap(pos, { element: 'water', scale: heavy ? 1.15 : 0.82, heavy });
+        juice.impulse(pos, { strength: heavy ? 0.34 : 0.14, fovPunch: heavy ? 3.0 : 0.9 });
+      }
+      airShear.cone(pos, {
+        dir,
+        radius: heavy ? 2.6 : 1.45,
+        length: heavy ? 7.8 : 4.6,
+        speed: heavy ? 17.5 : 19.5,
+        refract: heavy ? 0.032 : 0.024,
+        dispersion: heavy ? 0.82 : 0.60,
+        rimGain: heavy ? 0.54 : 0.36,
+        life: info.launching ? 0.56 : 0.30,
+        core: '#f2ffff',
+        edge: '#16d6de',
+      });
+      if (info.launching) {
+        airShear.threads(pos, {
+          dir, count: heavy ? 22 : 12, span: heavy ? 2.4 : 1.3, spread: 0.40,
+          speed: 19.5, length: heavy ? 3.4 : 2.2, life: 0.38, core: '#ffffff', edge: '#2ce8ec',
+        });
+      }
+    }
+  },
+  onImpact(pos, info) {
+    const [ix, iy, iz] = pos;
+    const heavy = !!info.heavy;
+    spellLight.color.setHex(0x18e0e4);
+    spellLight.position.set(ix, iy + 2.2, iz);
+    lightTarget = heavy ? 9.8 : 6.2;
+    flashTimer = heavy ? 0.088 : 0.056;
+    stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.48 : 0.96);
+    anticipation.implode([ix, iy, iz], { element: 'water', scale: info.scale, heavy });
+    juice.impactFrame([ix, iy, iz], { element: 'water', heavy });
+    juice.impulse(pos, {
+      strength: heavy ? 0.80 : 0.36,
+      fovPunch: heavy ? 4.3 : 1.7,
+      color: [0.10, 0.88, 0.92],
+      radius: heavy ? 11.4 : 6.8 * info.scale,
+      duration: heavy ? 0.72 : 0.46,
+      flashGain: heavy ? 0.78 : 0.52,
+    });
+    // 96-Frame 3D VAT Water Geyser + Splash Crown (erodes into curl-noise bubbles & droplets!)
+    vatFx.waterGeyser([ix, iy, iz], { scale: info.scale, heavy });
+    // 5-Layer Steep Parallax Deep Tropical Caustic Lagoon Pool (NO broken rock slabs on Water!)
+    parallaxDecals.waterPool([ix, iy, iz], { radius: heavy ? 4.60 : 3.15 * info.scale, duration: heavy ? 6.2 : 4.6, heavy });
+    if (heavy) {
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 11.2, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.88, rimGain: 0.66,
+        core: '#f2ffff', edge: '#14d4dc',
+      });
+    } else {
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 7.2 * info.scale, height: 4.0 * info.scale, life: 0.62, refract: 0.028, dispersion: 0.72, rimGain: 0.50,
+        core: '#f2ffff', edge: '#1adce2',
+      });
+    }
+  },
+});
+vfxRoot.add(waterBall.object);
+
 // ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth Pre-Pass (Unreal Soft Particles) + Selective HDR Bloom + Air Distortion + Sakuga Impact Frame
 const depthRT = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr * 0.5)),
@@ -689,7 +795,9 @@ const finalPass = new ShaderPass({
         raw = mix(raw, mix(caCol, zoomTap, 0.25), clamp(uImpactShock * 0.88, 0.0, 0.92));
 
         // Subtle elemental energy rim glow around screen edges during impact punch
-        vec3 elemTint = uImpactElem < 0.5 ? vec3(1.15, 0.52, 0.16) : vec3(0.32, 0.82, 1.25);
+        vec3 elemTint = uImpactElem < 0.5
+          ? vec3(1.15, 0.52, 0.16)
+          : (uImpactElem > 1.5 ? vec3(0.14, 0.96, 1.02) : vec3(0.32, 0.82, 1.25));
         float rim = smoothstep(0.32, 0.95, dist);
         raw += elemTint * (rim * uImpactShock * 0.14);
       }
@@ -709,8 +817,12 @@ const finalPass = new ShaderPass({
         float luma = dot(col, vec3(0.299, 0.587, 0.114));
         float coreBoost = exp(-dist * dist * 10.5) * 0.28;
         float hiKey = smoothstep(0.74, 0.96, luma + coreBoost - smoothstep(0.22, 0.72, dist) * 0.24);
-        vec3 inkDark  = uImpactElem < 0.5 ? vec3(0.055, 0.020, 0.028) : vec3(0.020, 0.045, 0.115);
-        vec3 inkLight = uImpactElem < 0.5 ? vec3(1.00, 0.92, 0.72)    : vec3(0.84, 0.97, 1.00);
+        vec3 inkDark  = uImpactElem < 0.5
+          ? vec3(0.055, 0.020, 0.028)
+          : (uImpactElem > 1.5 ? vec3(0.012, 0.068, 0.088) : vec3(0.020, 0.045, 0.115));
+        vec3 inkLight = uImpactElem < 0.5
+          ? vec3(1.00, 0.92, 0.72)
+          : (uImpactElem > 1.5 ? vec3(0.82, 1.00, 0.98) : vec3(0.84, 0.97, 1.00));
         vec3 graphic  = mix(inkDark, inkLight, hiKey);
 
         // Razor-crisp radial anime focus/speed lines converging on uImpactUv (calm eye right over impact center!)
@@ -919,6 +1031,20 @@ function castSkill(kind = 'quick') {
       player.castTimer = 1.25; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
       setHeroClip('mc_4', 0.08);
     }
+  } else if (state.element === 'water') {
+    if (kind === 'quick') {
+      waterBall.quick(origin, target, { scale: 1.0 });
+      player.castTimer = 0.62; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
+      setHeroClip('mc_4', 0.08);
+    } else if (kind === 'charged') {
+      waterBall.geyser(origin, target, { scale: 1.0 });
+      player.castTimer = 1.62; player.castPhase = 'charge'; player.chargeReleaseAt = 0.86;
+      setHeroClip('mc_charge', 0.10);
+    } else {
+      waterBall.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+      player.castTimer = 1.20; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
+      setHeroClip('mc_4', 0.08);
+    }
   } else {
     groundFx.setPalette('aqua');
     smokeAfter.setPalette('aqua');
@@ -941,6 +1067,7 @@ function castSkill(kind = 'quick') {
 function clearAllVfx() {
   fireball.clear();
   iceBolt.clear();
+  waterBall.clear();
   vatFx.clear();
   curlParticles.clear();
   parallaxDecals.clear();
@@ -964,14 +1091,18 @@ const btnFs = document.getElementById('btnFs');
 
 function syncUI() {
   const isFire = state.element === 'fire';
+  const isIce = state.element === 'ice';
+  const isWater = state.element === 'water';
   document.body.classList.toggle('theme-fire', isFire);
-  document.body.classList.toggle('theme-ice', !isFire);
+  document.body.classList.toggle('theme-ice', isIce);
+  document.body.classList.toggle('theme-water', isWater);
   document.getElementById('btnFire').classList.toggle('on', isFire);
-  document.getElementById('btnIce').classList.toggle('on', !isFire);
+  document.getElementById('btnIce').classList.toggle('on', isIce);
+  document.getElementById('btnWater').classList.toggle('on', isWater);
 
-  skQuick.querySelector('.ico').textContent = isFire ? '🔥' : '❄️';
-  skCharged.querySelector('.ico').textContent = isFire ? '☄️' : '🧊';
-  skVolley.querySelector('.ico').textContent = isFire ? '🌋' : '🌨️';
+  skQuick.querySelector('.ico').textContent = isFire ? '🔥' : (isWater ? '💧' : '❄️');
+  skCharged.querySelector('.ico').textContent = isFire ? '☄️' : (isWater ? '🌊' : '🧊');
+  skVolley.querySelector('.ico').textContent = isFire ? '🌋' : (isWater ? '💦' : '🌨️');
 
   document.getElementById('mLight').classList.toggle('on', state.mode === 'light');
   document.getElementById('mDark').classList.toggle('on', state.mode === 'dark');
@@ -992,7 +1123,7 @@ function syncUI() {
 }
 
 function setElement(el) {
-  state.element = el === 'ice' ? 'ice' : 'fire';
+  state.element = el === 'ice' ? 'ice' : (el === 'water' ? 'water' : 'fire');
   const pal = state.element === 'fire' ? 'ember' : 'aqua';
   groundFx.setPalette(pal);
   smokeAfter.setPalette(pal);
@@ -1015,6 +1146,7 @@ function applyStageMode(modeId) {
   const fogCfg = { colour: new THREE.Color(...M.fog), density: M.fogD };
   fireball.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
+  waterBall.setFog(fogCfg);
   vatFx.setFog(fogCfg);
   curlParticles.setFog(fogCfg);
   parallaxDecals.setFog(fogCfg);
@@ -1039,8 +1171,9 @@ function setCamMode(mode) {
 }
 
 // Element tabs
-document.getElementById('btnFire').onclick = () => { setElement('fire'); };
-document.getElementById('btnIce').onclick  = () => { setElement('ice'); };
+document.getElementById('btnFire').onclick  = () => { setElement('fire'); };
+document.getElementById('btnIce').onclick   = () => { setElement('ice'); };
+document.getElementById('btnWater').onclick = () => { setElement('water'); };
 
 // Skill action buttons — pointerdown so mobile thumb can run + cast simultaneously!
 function bindSkillBtn(el, kind) {
@@ -1056,13 +1189,13 @@ bindSkillBtn(skQuick, 'quick');
 bindSkillBtn(skCharged, 'charged');
 bindSkillBtn(skVolley, 'volley');
 
-// Keyboard cast shortcuts (1/2/3 or J/K/L, Q to swap element)
+// Keyboard cast shortcuts (1/2/3 or J/K/L, Q to cycle Fire -> Ice -> Water)
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Digit1' || e.code === 'KeyJ') castSkill('quick');
   else if (e.code === 'Digit2' || e.code === 'KeyK') castSkill('charged');
   else if (e.code === 'Digit3' || e.code === 'KeyL') castSkill('volley');
-  else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : 'fire');
+  else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : (state.element === 'ice' ? 'water' : 'fire'));
 });
 
 // Settings drawer toggle (auto-close when tapping canvas)
@@ -1222,9 +1355,10 @@ function stepSim(rawDt) {
     orbit.update();
   }
 
-  // Step Fire + Ice kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
+  // Step Fire + Ice + Water kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
   fireball.update(simDt, camera);
   iceBolt.update(simDt, camera);
+  waterBall.update(simDt, camera);
   vatFx.update(simDt);
   curlParticles.update(simDt);
   parallaxDecals.update(simDt);
@@ -1246,7 +1380,7 @@ function renderOnce() {
   juice.applyCamera(camera);
 
   // 1) Ultra-light 0.5x opaque Depth Pre-Pass for Unreal Soft Particles (ONLY when VFX active!)
-  const needDepth = state.softParticles && (fireball.isActive() || iceBolt.isActive() || ribbons.isActive());
+  const needDepth = state.softParticles && (fireball.isActive() || iceBolt.isActive() || waterBall.isActive() || ribbons.isActive());
   if (needDepth) {
     const prevTarget = renderer.getRenderTarget();
     const prevOverride = scene.overrideMaterial;
@@ -1261,10 +1395,12 @@ function renderOnce() {
     const rw = renderer.domElement.width, rh = renderer.domElement.height;
     fireball.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
     iceBolt.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
+    waterBall.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
     ribbons.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
   } else {
     fireball.setDepth(null);
     iceBolt.setDepth(null);
+    waterBall.setDepth(null);
     ribbons.setDepth(null);
   }
 
@@ -1341,6 +1477,7 @@ async function boot() {
   anticipation.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
+  waterBall.warm(renderer);
   ribbons.warm(renderer);
   juice.warm(renderer);
   airShear.warm(renderer);
@@ -1393,6 +1530,7 @@ window.__vfxGym = {
   parallaxDecals,
   anticipation,
   juice,
+  waterBall,
   player,
   camera,
   setElement: (el) => { setElement(el); renderOnce(); },
