@@ -61,10 +61,10 @@ function mulberry32(seed) {
 
 // Default Pinterest Sakuga Palette: Electric Cyan + Starlight White + Magenta-Violet + Royal Sapphire
 const DEFAULT_PALETTE = {
-  core:    [1.85, 2.08, 2.40], // Blazing HDR pure ice-white core
-  cyan:    [0.14, 0.80, 1.96], // Electric anime sky-cyan
-  magenta: [1.18, 0.24, 1.92], // Iridescent violet-magenta chromatic edge
-  deep:    [0.035, 0.14, 0.56], // Deep royal sapphire contrast backing
+  core:    [1.48, 1.68, 1.98], // Crisp HDR starlight white core (blooms tightly without milky wash!)
+  cyan:    [0.08, 0.66, 1.52], // Vivid saturated electric anime sky-cyan
+  magenta: [1.02, 0.16, 1.56], // Rich iridescent violet-magenta chromatic edge
+  deep:    [0.025, 0.10, 0.46], // Deep royal sapphire contrast backing
 };
 
 // ============================================================================
@@ -366,9 +366,9 @@ void main() {
   vec3 col = mix(uCyan, uMagenta, clamp(outerEdge * (0.35 + 0.85 * vChroma), 0.0, 1.0));
   col = mix(col, uCore, clamp(coreLine * 1.15, 0.0, 1.0));
 
-  float val = (bodyBand * 0.88 + coreLine * 0.95) * vAlpha * vInt * angPulse * rimBoost * atten;
+  float val = (bodyBand * 0.78 + coreLine * 0.92) * vAlpha * vInt * angPulse * rimBoost * atten;
   if (val <= 0.005) discard;
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2B. Terrain-Conforming 3D Ground Shockwave Sheet (Solo Leveling Press / Beam Floor Recoil!)
@@ -406,41 +406,41 @@ void main() {
   if (uMode < 0.5) {
     // Mode 0: Frieren Beam-Firing Floor Recoil Glow + Fast Concentric Shock Ring!
     float front = mix(0.14, 0.94, pow(uAge, 0.62));
-    float rMain = exp(-pow((r - front) * 14.0, 2.0));
-    float rTrail = exp(-pow((r - front * 0.72) * 12.0, 2.0)) * 0.55;
-    float centerPool = exp(-r * r * 6.5) * (1.0 - uAge * 0.55);
-    float spokes = smoothstep(0.45, 0.88, fineSpokes) * smoothstep(0.08, 0.25, r) * (1.0 - smoothstep(front, front + 0.14, r)) * 0.42;
-    energy = (rMain * 1.35 + rTrail + centerPool * 0.85 + spokes) * (0.75 + 0.25 * wisp);
-    core = rMain * 1.15 + centerPool * 0.65;
-    magMix = smoothstep(front - 0.18, front + 0.08, r) * 0.75;
+    float rMain = exp(-pow((r - front) * 16.0, 2.0));
+    float rTrail = exp(-pow((r - front * 0.72) * 14.0, 2.0)) * 0.50;
+    float centerPool = exp(-r * r * 11.0) * (1.0 - uAge * 0.65) * 0.65;
+    float spokes = smoothstep(0.45, 0.88, fineSpokes) * smoothstep(0.08, 0.25, r) * (1.0 - smoothstep(front, front + 0.14, r)) * 0.38;
+    energy = (rMain * 1.25 + rTrail + centerPool + spokes) * (0.75 + 0.25 * wisp);
+    core = rMain * 1.05 + centerPool * 0.45;
+    magMix = smoothstep(front - 0.18, front + 0.08, r) * 0.78;
   } else if (uMode < 1.5) {
     // Mode 1: Solo Leveling Multi-Ring Ground Press (3 crisp stepped concentric rings + radial cel brush strokes!)
     float f1 = mix(0.10, 0.94, pow(clamp(uAge * 1.18, 0.0, 1.0), 0.58));
     float f2 = mix(0.06, 0.78, pow(clamp((uAge - 0.07) * 1.25, 0.0, 1.0), 0.62));
     float f3 = mix(0.04, 0.56, pow(clamp((uAge - 0.14) * 1.32, 0.0, 1.0), 0.66));
-    float ring1 = exp(-pow((r - f1) * 16.0, 2.0)) * (0.72 + 0.50 * wisp);
-    float ring2 = exp(-pow((r - f2) * 18.0, 2.0)) * 0.92;
-    float ring3 = exp(-pow((r - f3) * 20.0, 2.0)) * 0.78;
+    float ring1 = exp(-pow((r - f1) * 20.0, 2.0)) * (0.72 + 0.50 * wisp);
+    float ring2 = exp(-pow((r - f2) * 22.0, 2.0)) * 0.88;
+    float ring3 = exp(-pow((r - f3) * 24.0, 2.0)) * 0.74;
     // Crisp radial cel brush spokes tearing outward between inner & outer rings
-    float spokes = pow(smoothstep(0.42, 0.88, fineSpokes), 1.5) * smoothstep(0.08, 0.20, r) * (1.0 - smoothstep(f1 - 0.04, f1 + 0.06, r)) * 0.72;
-    // Inner glowing arcane pressure disc
-    float innerCore = exp(-r * r * 14.0) * (1.0 - uAge * 0.45) * 1.25;
+    float spokes = pow(smoothstep(0.46, 0.90, fineSpokes), 1.6) * smoothstep(0.12, 0.24, r) * (1.0 - smoothstep(f1 - 0.04, f1 + 0.06, r)) * 0.64;
+    // Subtle crisp inner arcane core ring (keeps Vivi 100% readable!)
+    float innerCore = exp(-r * r * 22.0) * (1.0 - uAge * 0.55) * 0.68;
     // Subtle rune-like segmented tick band on ring2
-    float ticks = smoothstep(0.45, 0.75, sin(ang * 24.0 + uT * 2.5)) * exp(-pow((r - f2 * 0.88) * 28.0, 2.0)) * 0.55;
-    energy = ring1 * 1.45 + ring2 * 1.10 + ring3 * 0.85 + spokes + innerCore + ticks;
-    core = ring1 * 0.95 + ring2 * 0.75 + innerCore * 1.1;
-    magMix = clamp(smoothstep(f2, f1 + 0.05, r) * 0.85 + spokes * 0.45, 0.0, 1.0);
+    float ticks = smoothstep(0.45, 0.75, sin(ang * 24.0 + uT * 2.5)) * exp(-pow((r - f2 * 0.88) * 30.0, 2.0)) * 0.52;
+    energy = ring1 * 1.30 + ring2 * 1.00 + ring3 * 0.78 + spokes + innerCore + ticks;
+    core = ring1 * 0.90 + ring2 * 0.72 + innerCore * 0.80;
+    magMix = clamp(smoothstep(f2, f1 + 0.05, r) * 0.88 + spokes * 0.45, 0.0, 1.0);
   } else {
     // Mode 2: Sakuga Ground Blast Shockwave (blazing double shock front + jagged radial cel teeth!)
     float f1 = mix(0.12, 0.96, pow(uAge, 0.52));
     float jag = (wisp - 0.5) * 0.12;
-    float front = exp(-pow((r - (f1 + jag)) * 13.0, 2.0));
-    float echo = exp(-pow((r - f1 * 0.64) * 15.0, 2.0)) * 0.78;
-    float flash = exp(-r * r * 8.0) * (1.0 - smoothstep(0.0, 0.45, uAge)) * 1.5;
-    float rays = smoothstep(0.46, 0.90, fineSpokes) * (1.0 - smoothstep(f1, f1 + 0.1, r)) * 0.65;
-    energy = front * 1.55 + echo + flash + rays;
-    core = front * 1.1 + flash * 1.2;
-    magMix = clamp(smoothstep(f1 * 0.55, f1 + 0.06, r) * 0.9, 0.0, 1.0);
+    float front = exp(-pow((r - (f1 + jag)) * 16.0, 2.0));
+    float echo = exp(-pow((r - f1 * 0.64) * 18.0, 2.0)) * 0.72;
+    float flash = exp(-r * r * 12.0) * (1.0 - smoothstep(0.0, 0.40, uAge)) * 0.95;
+    float rays = smoothstep(0.48, 0.92, fineSpokes) * (1.0 - smoothstep(f1, f1 + 0.1, r)) * 0.58;
+    energy = front * 1.35 + echo + flash + rays;
+    core = front * 1.05 + flash * 0.95;
+    magMix = clamp(smoothstep(f1 * 0.55, f1 + 0.06, r) * 0.92, 0.0, 1.0);
   }
 
   float edgeFade = 1.0 - smoothstep(0.84, 1.0, r);
@@ -448,8 +448,8 @@ void main() {
   if (val <= 0.005) discard;
 
   vec3 col = mix(uCyan, uMagenta, magMix * uChroma);
-  col = mix(col, uCore, clamp(core * 0.92, 0.0, 1.0));
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+  col = mix(col, uCore, clamp(core * 0.88, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.85)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2C. 3D Swirling Vortex Ribbons, Cel Wind-Shear Slash Arcs & Snapping Electric Whip Arcs
@@ -558,16 +558,16 @@ void main() {
   float headTail = smoothstep(0.0, 0.12, s) * (1.0 - smoothstep(0.76, 1.0, s));
   float dissolve = smoothstep(vAge * 0.58, vAge * 0.58 + 0.28, n + (1.0 - across) * 0.48);
 
-  float core = exp(-across * across * (vMode > 1.5 ? 14.0 : 8.5));
-  float body = pow(max(0.0, 1.0 - across), vMode > 1.5 ? 1.6 : 1.35) * dissolve;
-  float val = (body * 0.92 + core * 1.35) * headTail * vAlpha * atten;
+  float core = exp(-across * across * (vMode > 1.5 ? 16.0 : 10.5));
+  float body = pow(max(0.0, 1.0 - across), vMode > 1.5 ? 1.8 : 1.45) * dissolve;
+  float val = (body * 0.85 + core * 1.20) * headTail * vAlpha * atten;
   if (val <= 0.006) discard;
 
   // Iridescent cyan-to-magenta gradient along width & length + white-hot core!
   float magT = clamp(across * 0.95 + sin(s * 6.283 + vSeed * 12.0) * 0.25, 0.0, 1.0) * vChroma;
   vec3 col = mix(uCyan, uMagenta, magT);
   col = mix(col, uCore, clamp(core * 1.15, 0.0, 1.0));
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.90)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2D. Blazing 3D Anime Energy Beam (Core + Chromatic Plasma Sheath!)
@@ -623,17 +623,17 @@ void main() {
 
   // Viewing straight through center (vNdotV near 1) = blinding pure-white core!
   // Grazing sheath edges (vNdotV near 0) = vivid electric cyan -> violet-magenta plasma fringe!
-  float core = pow(clamp(vNdotV, 0.0, 1.0), 2.1);
-  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.72) * (0.72 + 0.42 * flow);
+  float core = pow(clamp(vNdotV, 0.0, 1.0), 2.35);
+  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.85) * (0.72 + 0.38 * flow);
   float endCap = smoothstep(0.0, 0.03, vUv.y) * (1.0 - smoothstep(0.96, 1.0, vUv.y));
-  float flicker = 0.90 + 0.10 * sin(uT * 32.0 + vUv.y * 14.0);
+  float flicker = 0.92 + 0.08 * sin(uT * 32.0 + vUv.y * 14.0);
 
   vec3 col = mix(uMagenta, uCyan, smoothstep(0.08, 0.52, vNdotV) * (1.0 - 0.35 * vChroma) + 0.35 * (1.0 - vChroma));
-  col = mix(col, uCore, clamp(core * 1.35, 0.0, 1.0));
+  col = mix(col, uCore, clamp(core * 1.4, 0.0, 1.0));
 
-  float val = (sheath * 0.95 + core * 1.45) * endCap * vAlpha * flicker * atten;
+  float val = (sheath * 0.85 + core * 1.35) * endCap * vAlpha * flicker * atten;
   if (val <= 0.005) discard;
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2E. 3D Compression Shock Dome & Frieren Ep.24 Honeycomb Hex Deflection Barrier
@@ -694,41 +694,39 @@ vec4 hexGrid(vec2 p) {
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.34);
-  float fres = pow(max(0.0, 1.0 - vNdotV), 2.15);
+  float fres = pow(max(0.0, 1.0 - vNdotV), 2.35);
   float rimFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
 
   if (vMode > 0.5) {
     // Mode 1: Frieren Ep.24 Honeycomb Hex Deflection Barrier!
-    // Project smoothly onto tangent disc around the impact pole (zero polar pinching!)
     vec2 hexUv = vLocalN.xy * 7.2;
     vec4 hx = hexGrid(hexUv);
-    float edgeLine = 1.0 - smoothstep(0.025, 0.085, hx.z);
-    float cellGlow = smoothstep(0.08, 0.35, hx.z) * (0.35 + 0.65 * hx.w);
+    float edgeLine = 1.0 - smoothstep(0.020, 0.075, hx.z);
+    float cellGlow = smoothstep(0.08, 0.35, hx.z) * (0.28 + 0.72 * hx.w);
 
-    // Beam impact hotspot right at the center pole (vUv.y = 0) + pulsing ripple wave radiating outward!
     float polarR = vUv.y;
-    float impactHot = exp(-polarR * polarR * 9.0);
+    float impactHot = exp(-polarR * polarR * 12.0);
     float pulseFront = fract(uT * 1.45 - polarR * 1.35);
-    float ripple = exp(-pow((pulseFront - 0.5) * 6.5, 2.0)) * 0.72;
+    float ripple = exp(-pow((pulseFront - 0.5) * 7.5, 2.0)) * 0.68;
     float outerRim = smoothstep(0.65, 0.90, polarR) * rimFade;
 
-    float cellFill = cellGlow * (impactHot * 1.15 + ripple * 0.42 + fres * 0.45);
-    float val = (edgeLine * (0.95 + impactHot * 1.35 + ripple * 0.65 + outerRim * 0.8) + cellFill + impactHot * 0.85) * rimFade * vAlpha * atten;
+    float cellFill = cellGlow * (impactHot * 0.85 + ripple * 0.34 + fres * 0.36);
+    float val = (edgeLine * (0.95 + impactHot * 1.25 + ripple * 0.62 + outerRim * 0.75) + cellFill + impactHot * 0.62) * rimFade * vAlpha * atten;
     if (val <= 0.006) discard;
 
-    vec3 col = mix(uCyan, uMagenta, clamp(outerRim * 0.85 + ripple * 0.45, 0.0, 1.0) * vChroma);
-    col = mix(col, uCore, clamp(impactHot * 1.15 + edgeLine * (0.45 + 0.55 * impactHot), 0.0, 1.0));
-    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+    vec3 col = mix(uCyan, uMagenta, clamp(outerRim * 0.88 + ripple * 0.45, 0.0, 1.0) * vChroma);
+    col = mix(col, uCore, clamp(impactHot * 1.1 + edgeLine * (0.45 + 0.55 * impactHot), 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
     return;
   }
 
   // Mode 0: Crisp 3D Sakuga Compression Shock Dome!
-  float band = fres * 1.35 + exp(-pow((vUv.y - 0.72) * 7.0, 2.0)) * 0.55;
+  float band = fres * 1.15 + exp(-pow((vUv.y - 0.74) * 8.5, 2.0)) * 0.45;
   float val = band * rimFade * vAlpha * atten;
   if (val <= 0.005) discard;
-  vec3 col = mix(uCyan, uMagenta, clamp(fres * 0.75, 0.0, 1.0) * vChroma);
-  col = mix(col, uCore, clamp(pow(fres, 2.0) * 1.15, 0.0, 1.0));
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+  vec3 col = mix(uCyan, uMagenta, clamp(fres * 0.78, 0.0, 1.0) * vChroma);
+  col = mix(col, uCore, clamp(pow(fres, 2.2) * 1.1, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.75)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2F. Anamorphic Muzzle Cross-Flares, Sakuga Speed-Streaks & Diamond Motes
@@ -796,17 +794,17 @@ void main() {
   vec2 p = vUv;
 
   if (vMode < 0.5) {
-    // Mode 0: Blazing Anamorphic Horizontal Lens-Flare + Star Cross!
-    float horizBar = exp(-abs(p.y) * 18.0) * (1.0 - smoothstep(0.08, 1.0, abs(p.x)));
-    float vertRay  = exp(-abs(p.x) * 14.0) * (1.0 - smoothstep(0.05, 0.92, abs(p.y))) * 0.65;
-    float diag1 = exp(-abs(p.x * 2.6 + p.y) * 11.0) * (1.0 - smoothstep(0.0, 0.72, length(vec2(p.x * 1.8, p.y)))) * 0.45;
-    float diag2 = exp(-abs(p.x * 2.6 - p.y) * 11.0) * (1.0 - smoothstep(0.0, 0.72, length(vec2(p.x * 1.8, p.y)))) * 0.45;
-    float core = exp(-dot(vec2(p.x * 2.4, p.y * 1.1), vec2(p.x * 2.4, p.y * 1.1)) * 7.5);
-    float val = (core * 1.65 + horizBar * 1.25 + vertRay + diag1 + diag2) * vAlpha * atten;
+    // Mode 0: Razor-Sharp Anamorphic Horizontal Lens-Flare + Star Cross!
+    float horizBar = exp(-abs(p.y) * 28.0) * (1.0 - smoothstep(0.05, 1.0, abs(p.x)));
+    float vertRay  = exp(-abs(p.x) * 22.0) * (1.0 - smoothstep(0.04, 0.85, abs(p.y))) * 0.55;
+    float diag1 = exp(-abs(p.x * 3.0 + p.y) * 16.0) * (1.0 - smoothstep(0.0, 0.65, length(vec2(p.x * 1.8, p.y)))) * 0.38;
+    float diag2 = exp(-abs(p.x * 3.0 - p.y) * 16.0) * (1.0 - smoothstep(0.0, 0.65, length(vec2(p.x * 1.8, p.y)))) * 0.38;
+    float core = exp(-dot(vec2(p.x * 3.2, p.y * 1.6), vec2(p.x * 3.2, p.y * 1.6)) * 14.0);
+    float val = (core * 1.45 + horizBar * 1.25 + vertRay + diag1 + diag2) * vAlpha * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp(abs(p.x) * 0.85 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 1.2 + horizBar * 0.75, 0.0, 1.0));
-    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 1.25 + horizBar * 0.82, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(2.05)), clamp(val, 0.0, 1.0));
     return;
   }
 
@@ -816,11 +814,11 @@ void main() {
     if (xW >= 1.0 || abs(p.y) >= 1.0) discard;
     float head = exp(-((p.y - 0.35) * (p.y - 0.35) * 4.5 + xW * xW * 9.0));
     float body = (1.0 - smoothstep(0.10, 1.0, xW)) * smoothstep(-1.0, 0.42, p.y);
-    float val = (head * 1.65 + body * 0.92) * vAlpha * atten;
+    float val = (head * 1.55 + body * 0.88) * vAlpha * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp((0.45 - p.y * 0.5) * vChroma, 0.0, 1.0));
     col = mix(col, uCore, clamp(head * 1.25, 0.0, 1.0));
-    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
     return;
   }
 
@@ -832,7 +830,7 @@ void main() {
   if (val <= 0.006) discard;
   vec3 col = mix(uCyan, uMagenta, 0.45 * vChroma);
   col = mix(col, uCore, clamp(shape, 0.0, 1.0));
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.85)), clamp(val, 0.0, 1.0));
 }`;
 
 // ============================================================================
@@ -1330,12 +1328,12 @@ export function createVfxAnimeWaves({
 
     // Stepped 3-ring Frieren muzzle stack + 2 pulse follow-up shock rings!
     const stack = [
-      { dist: 0.45, r0: 0.30, r1: 1.55, d0: 0.18, d1: 0.48, delay: 0.00, life: 1.45, mode: 1, chroma: 0.55, inten: 1.35 },
-      { dist: 1.35, r0: 0.45, r1: 2.55, d0: 0.25, d1: 0.68, delay: 0.05, life: 1.55, mode: 1, chroma: 0.72, inten: 1.28 },
-      { dist: 2.40, r0: 0.62, r1: 3.45, d0: 0.34, d1: 0.95, delay: 0.10, life: 1.65, mode: 0, chroma: 0.88, inten: 1.22 },
+      { dist: 0.72, r0: 0.28, r1: 1.35, d0: 0.16, d1: 0.42, delay: 0.00, life: 1.45, mode: 1, chroma: 0.52, inten: 1.25 },
+      { dist: 1.85, r0: 0.45, r1: 2.35, d0: 0.24, d1: 0.65, delay: 0.05, life: 1.55, mode: 1, chroma: 0.75, inten: 1.22 },
+      { dist: 3.10, r0: 0.62, r1: 3.35, d0: 0.34, d1: 0.92, delay: 0.10, life: 1.65, mode: 0, chroma: 0.90, inten: 1.18 },
       // Secondary recoil shock pulse midway through the beam!
-      { dist: 0.85, r0: 0.35, r1: 2.30, d0: 0.22, d1: 0.75, delay: 0.42, life: 1.15, mode: 1, chroma: 0.80, inten: 1.12 },
-      { dist: 2.05, r0: 0.55, r1: 3.85, d0: 0.35, d1: 1.15, delay: 0.48, life: 1.25, mode: 0, chroma: 0.92, inten: 1.10 },
+      { dist: 1.25, r0: 0.35, r1: 2.05, d0: 0.22, d1: 0.68, delay: 0.42, life: 1.15, mode: 1, chroma: 0.82, inten: 1.08 },
+      { dist: 2.55, r0: 0.55, r1: 3.65, d0: 0.34, d1: 1.08, delay: 0.48, life: 1.25, mode: 0, chroma: 0.95, inten: 1.06 },
     ];
     for (const s of stack) {
       ring(
@@ -1344,7 +1342,7 @@ export function createVfxAnimeWaves({
         {
           r0: s.r0 * sc, r1: s.r1 * sc,
           depth0: s.d0 * sc, depth1: s.d1 * sc,
-          slide: 0.65 * sc,
+          slide: 0.55 * sc,
           mode: s.mode, chroma: s.chroma, intensity: s.inten,
           delay: s.delay, life: s.life, holdPow: 0.34,
         },
@@ -1352,13 +1350,13 @@ export function createVfxAnimeWaves({
     }
 
     // Blazing pure-white core + electric cyan beam piercing straight through all 3 rings!
-    beam([ox + dir[0] * 0.25 * sc, oy + dir[1] * 0.25 * sc, oz + dir[2] * 0.25 * sc], dir, {
-      len: len * 1.12, radius: 0.36 * sc, chroma: 0.65, alpha: 1.35, delay: 0.04, life: 1.55,
+    beam([ox + dir[0] * 0.32 * sc, oy + dir[1] * 0.32 * sc, oz + dir[2] * 0.32 * sc], dir, {
+      len: len * 1.12, radius: 0.34 * sc, chroma: 0.68, alpha: 1.25, delay: 0.04, life: 1.55,
     });
 
     // Razor horizontal anamorphic muzzle flash (top-left Pinterest signature!)
-    flare([ox + dir[0] * 0.48 * sc, oy + dir[1] * 0.48 * sc, oz + dir[2] * 0.48 * sc], {
-      size0: 0.75 * sc, size1: 2.45 * sc, stretch: 4.4, chroma: 0.62, alpha: 1.45, delay: 0.02, life: 1.15,
+    flare([ox + dir[0] * 0.68 * sc, oy + dir[1] * 0.68 * sc, oz + dir[2] * 0.68 * sc], {
+      size0: 0.55 * sc, size1: 1.85 * sc, stretch: 4.8, chroma: 0.68, alpha: 1.32, delay: 0.02, life: 1.10,
     });
 
     // Ground recoil shockwave ring glowing under caster's feet on real terrain!

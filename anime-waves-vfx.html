@@ -288,24 +288,66 @@ const flatFloor = new THREE.Mesh(
 flatFloor.position.y = -1.78;
 scene.add(flatFloor);
 
-// ---- 3B. Real Hill Village Terrain Slice + Grass Parting!
-const HILL_SPOT = { wx: 21.6, wz: 22.8, half: 17.5 };
+// ---- 3B. Real Hill Village Heightmap Terrain Slice + Grass Parting!
+const HILL_SPOT = { wx: 4.0, wz: -3.0 };
 const hillGroup = new THREE.Group();
+hillGroup.name = 'real-hill-village-slice';
 scene.add(hillGroup);
 
 let hillReady = false;
-let hillHeightAt = () => 0;
-let hillSurfaceColorAt = () => false;
+let hillHeightRaw = () => 0;
+let hillPathDist = () => 99;
+let hillBaseY = 0;
+
+function hillHeightAt(x, z) {
+  if (!hillReady) return 0;
+  const r = Math.hypot(x, z);
+  const raw = hillHeightRaw(HILL_SPOT.wx + x, HILL_SPOT.wz + z) - hillBaseY;
+  const edge = ss(15.5, 25.0, r);
+  return mix(raw, -1.75, edge);
+}
+
+const COL_GRASS = [0.268, 0.382, 0.064];
+const COL_PATH  = [0.640, 0.490, 0.235];
+const COL_CLIFF = [0.440, 0.375, 0.255];
+
+function hillSurfaceColorAt(x, z, out) {
+  if (!hillReady) return false;
+  const B = BACKDROPS[state.bg] || BACKDROPS.night;
+  const eps = 0.4;
+  const gx = (hillHeightAt(x + eps, z) - hillHeightAt(x - eps, z)) / (2 * eps);
+  const gz = (hillHeightAt(x, z + eps) - hillHeightAt(x, z - eps)) / (2 * eps);
+  const slope = Math.hypot(gx, gz);
+  const dp = hillPathDist(HILL_SPOT.wx + x, HILL_SPOT.wz + z);
+  const pathW = 1.0 - ss(-0.15, 0.75, dp);
+  const cliffW = ss(0.46, 0.78, slope);
+
+  let r = mix(COL_GRASS[0], COL_PATH[0], pathW);
+  let g = mix(COL_GRASS[1], COL_PATH[1], pathW);
+  let b = mix(COL_GRASS[2], COL_PATH[2], pathW);
+  r = mix(r, COL_CLIFF[0], cliffW);
+  g = mix(g, COL_CLIFF[1], cliffW);
+  b = mix(b, COL_CLIFF[2], cliffW);
+
+  out[0] = r * B.terrainTint[0];
+  out[1] = g * B.terrainTint[1];
+  out[2] = b * B.terrainTint[2];
+  return true;
+}
 
 const terrainU = {
-  uSun:  { value: SUN_DIR.clone() },
-  uFog:  { value: new THREE.Vector3(...BACKDROPS.night.fog) },
-  uFogD: { value: BACKDROPS.night.fogD },
-  uTint: { value: new THREE.Vector3(...BACKDROPS.night.terrainTint) },
-  uAmb:  { value: BACKDROPS.night.terrainAmb },
-  uGlowPos: { value: new THREE.Vector4(0, 0, 0.001, 0) },
+  uSun:      { value: SUN_DIR.clone() },
+  uFog:      { value: new THREE.Vector3(...BACKDROPS.night.fog) },
+  uFogD:     { value: BACKDROPS.night.fogD },
+  uTint:     { value: new THREE.Vector3(...BACKDROPS.night.terrainTint) },
+  uAmb:      { value: BACKDROPS.night.terrainAmb },
+  uPathTex:  { value: null },
+  uCliffTex: { value: null },
+  uHasTex:   { value: 0 },
+  uGlowPos:  { value: new THREE.Vector4(0, 0, 0.001, 0) },
 };
 const grassU = {
+  uSun:    { value: SUN_DIR.clone() },
   uFog:    { value: new THREE.Vector3(...BACKDROPS.night.fog) },
   uFogD:   { value: BACKDROPS.night.fogD },
   uTint:   { value: new THREE.Vector3(...BACKDROPS.night.terrainTint) },
@@ -313,218 +355,227 @@ const grassU = {
   uImpact: { value: new THREE.Vector4(0, 0, 0.001, 0) },
 };
 
-function mulberry32(seed) {
-  let a = (seed >>> 0) || 1;
-  return () => {
-    a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function makePaintedRoadCanvas(meta, hmData, mapMeta, size = 512) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, size, size);
-  const w2p = (x, z) => [((x - (HILL_SPOT.wx - HILL_SPOT.half)) / (HILL_SPOT.half * 2)) * size, ((z - (HILL_SPOT.wz - HILL_SPOT.half)) / (HILL_SPOT.half * 2)) * size];
-  const r2px = (m) => (m / (HILL_SPOT.half * 2)) * size;
-  const strokes = mapMeta?.paint?.paths?.strokes || [];
-  for (const st of strokes) {
-    if (!st.pts || st.pts.length < 2) continue;
-    const rad = r2px(st.r || 1.6);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.lineWidth = rad * 1.9;
-    ctx.beginPath();
-    st.pts.forEach(([px, pz], idx) => {
-      const [u, v] = w2p(px, pz);
-      if (idx === 0) ctx.moveTo(u, v);
-      else ctx.lineTo(u, v);
-    });
-    ctx.stroke();
-  }
-  const img = ctx.getImageData(0, 0, size, size).data;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.needsUpdate = true;
-  return { tex, img, size };
-}
-
 async function loadRealHillTerrain() {
   try {
-    const [metaRes, binRes, mapRes] = await Promise.all([
-      fetch('./assets/heightmaps/hill-village.json'),
-      fetch('./assets/heightmaps/hill-village.bin'),
-      fetch('./assets/maps/hill-village.json'),
+    const [plan, bin] = await Promise.all([
+      fetch('./assets/heightmaps/hill-village.json').then((r) => r.json()),
+      fetch('./assets/heightmaps/hill-village.bin').then((r) => r.arrayBuffer()),
     ]);
-    const meta = await metaRes.json();
-    const hmBuf = await binRes.arrayBuffer();
-    const mapMeta = await mapRes.json();
-    const hm = new Float32Array(hmBuf);
-    const W = meta.width, H = meta.height;
-    const x0 = meta.x0, z0 = meta.z0, sx = meta.sizeX, sz = meta.sizeZ;
-
-    const sampleHM = (wx, wz) => {
-      const fx = clamp(((wx - x0) / sx) * (W - 1), 0, W - 1.001);
-      const fz = clamp(((wz - z0) / sz) * (H - 1), 0, H - 1.001);
-      const ix = Math.floor(fx), iz = Math.floor(fz);
-      const tx = fx - ix, tz = fz - iz;
-      const i00 = iz * W + ix;
-      return mix(mix(hm[i00], hm[i00 + 1], tx), mix(hm[i00 + W], hm[i00 + W + 1], tx), tz);
+    const raw = new Uint16Array(bin);
+    const { x0, z0, cell, nx, nz, base, range } = plan.land;
+    const px = (i, j) => base + raw[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))] / 65535 * range;
+    hillHeightRaw = (x, z) => {
+      const fx = (x - x0) / cell, fz = (z - z0) / cell;
+      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+      return (px(i, j) * (1 - u) + px(i + 1, j) * u) * (1 - v) + (px(i, j + 1) * (1 - u) + px(i + 1, j + 1) * u) * v;
     };
-    const centerY = sampleHM(HILL_SPOT.wx, HILL_SPOT.wz);
-    hillHeightAt = (lx, lz) => sampleHM(HILL_SPOT.wx + lx, HILL_SPOT.wz + lz) - centerY;
-
-    const road = makePaintedRoadCanvas(meta, hm, mapMeta, 512);
-    const sampleRoadMask = (lx, lz) => {
-      const u = clamp((lx + HILL_SPOT.half) / (HILL_SPOT.half * 2), 0, 0.999);
-      const v = clamp((lz + HILL_SPOT.half) / (HILL_SPOT.half * 2), 0, 0.999);
-      const px = Math.floor(u * road.size);
-      const py = Math.floor(v * road.size);
-      return road.img[(py * road.size + px) * 4 + 3] / 255;
+    const nearbyPaths = (plan.paths || []).filter((p) =>
+      p.points.some(([x, z]) => Math.hypot(x - HILL_SPOT.wx, z - HILL_SPOT.wz) < 34),
+    );
+    hillPathDist = (x, z) => {
+      let best = 1e9;
+      for (const p of nearbyPaths) {
+        for (let i = 0; i < p.points.length - 1; i++) {
+          const [ax, az] = p.points[i], [bx, bz] = p.points[i + 1];
+          const dx = bx - ax, dz = bz - az;
+          const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+          const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - p.half;
+          if (d < best) best = d;
+        }
+      }
+      return best;
     };
+    hillBaseY = hillHeightRaw(HILL_SPOT.wx, HILL_SPOT.wz);
+    hillReady = true;
 
-    const sampleNormal = (lx, lz) => {
-      const e = 0.25;
-      const dx = (hillHeightAt(lx + e, lz) - hillHeightAt(lx - e, lz)) / (2 * e);
-      const dz = (hillHeightAt(lx, lz + e) - hillHeightAt(lx, lz - e)) / (2 * e);
-      const nl = Math.hypot(-dx, 1, -dz) || 1;
-      return [-dx / nl, 1 / nl, -dz / nl];
-    };
-
-    hillSurfaceColorAt = (lx, lz, out) => {
-      const [, ny] = sampleNormal(lx, lz);
-      const cliff = ss(0.84, 0.62, ny);
-      const roadW = sampleRoadMask(lx, lz) * (1 - cliff);
-      let r = 0.28, g = 0.42, b = 0.08;
-      r = mix(r, 0.56, roadW); g = mix(g, 0.46, roadW); b = mix(b, 0.30, roadW);
-      r = mix(r, 0.42, cliff); g = mix(g, 0.39, cliff); b = mix(b, 0.35, cliff);
-      out.setRGB(r, g, b);
-      return true;
-    };
-
-    const SEG = 112;
-    const span = HILL_SPOT.half * 2;
-    const geo = new THREE.PlaneGeometry(span, span, SEG, SEG);
-    geo.rotateX(-Math.PI * 2 / 4);
-    const pa = geo.attributes.position;
-    for (let i = 0; i < pa.count; i++) {
-      const lx = pa.getX(i), lz = pa.getZ(i);
-      pa.setY(i, hillHeightAt(lx, lz));
+    const loader = new THREE.TextureLoader();
+    const loadTex = (url) => new Promise((res) => {
+      const t = loader.load(url, () => res(t), undefined, () => res(null));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.NoColorSpace;
+      t.anisotropy = 4;
+    });
+    const [pathTex, cliffTex] = await Promise.all([
+      loadTex('./assets/ground/path-paint.webp'),
+      loadTex('./assets/ground/cliff-paint.webp'),
+    ]);
+    if (pathTex && cliffTex) {
+      terrainU.uPathTex.value = pathTex;
+      terrainU.uCliffTex.value = cliffTex;
+      terrainU.uHasTex.value = 1;
     }
-    geo.computeVertexNormals();
 
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { ...terrainU, uRoad: { value: road.tex }, uHalf: { value: HILL_SPOT.half } },
+    const SEG = 92;
+    const SPAN = 52;
+    const g = new THREE.PlaneGeometry(SPAN, SPAN, SEG, SEG);
+    g.rotateX(-Math.PI * 0.5);
+    const pos = g.attributes.position;
+    const pathAttr = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i);
+      const lz = pos.getZ(i);
+      pos.setY(i, hillHeightAt(lx, lz));
+      const dp = hillPathDist(HILL_SPOT.wx + lx, HILL_SPOT.wz + lz);
+      pathAttr[i] = 1.0 - ss(-0.18, 0.78, dp);
+    }
+    g.setAttribute('aPath', new THREE.BufferAttribute(pathAttr, 1));
+    g.computeVertexNormals();
+
+    const hillMat = new THREE.ShaderMaterial({
+      uniforms: terrainU,
       vertexShader: /* glsl */`
-        varying vec3 vW, vN; varying vec2 vUv; varying float vDist;
+        attribute float aPath;
+        varying vec3 vW, vN;
+        varying float vPath, vDist;
         void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vW = wp.xyz;
-          vN = normalize(mat3(modelMatrix) * normal);
-          vUv = uv;
-          vDist = length((viewMatrix * wp).xyz);
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          vW = position; vN = normalize(normal); vPath = aPath;
+          vec4 mv = viewMatrix * vec4(position, 1.0);
+          vDist = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D uRoad;
+        uniform sampler2D uPathTex, uCliffTex;
         uniform vec3 uSun, uFog, uTint;
+        uniform float uFogD, uAmb, uHasTex;
         uniform vec4 uGlowPos;
-        uniform float uFogD, uAmb, uHalf;
-        varying vec3 vW, vN; varying vec2 vUv; varying float vDist;
-        float h21(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
-        float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+        varying vec3 vW, vN;
+        varying float vPath, vDist;
+
+        float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float n2(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+
         void main() {
           vec3 N = normalize(vN);
-          float cliff = smoothstep(0.84, 0.62, N.y);
-          float road = texture2D(uRoad, vec2(vUv.x, 1.0 - vUv.y)).a * (1.0 - cliff);
-          float b1 = n2(vW.xz * 0.55), b2 = n2(vW.xz * 2.1);
-          vec3 grassCol = mix(vec3(0.24, 0.37, 0.06), vec3(0.36, 0.49, 0.10), b1 * 0.65 + b2 * 0.35);
-          vec3 dirtCol  = mix(vec3(0.49, 0.40, 0.25), vec3(0.62, 0.52, 0.34), b2);
-          vec3 rockCol  = mix(vec3(0.32, 0.30, 0.28), vec3(0.49, 0.45, 0.40), smoothstep(0.25, 0.85, n2(vec2(vW.x * 0.6 + vW.z * 0.4, vW.y * 1.4))));
-          vec3 base = mix(grassCol, dirtCol, road);
-          base = mix(base, rockCol, cliff);
+          float slope = 1.0 - clamp(N.y, 0.0, 1.0);
+          float cliffW = smoothstep(0.11, 0.28, slope);
+
+          float p1 = n2(vW.xz * 0.24) * 0.65 + n2(vW.xz * 0.68 + 3.1) * 0.35;
+          vec3 g0 = vec3(0.215, 0.320, 0.052);
+          vec3 g1 = vec3(0.268, 0.382, 0.064);
+          vec3 g2 = vec3(0.355, 0.482, 0.082);
+          vec3 grassCol = mix(g0, g1, smoothstep(0.25, 0.55, p1));
+          grassCol = mix(grassCol, g2, smoothstep(0.58, 0.82, p1));
+
+          vec3 pathCol = vec3(0.68, 0.52, 0.24);
+          vec3 rockCol = vec3(0.46, 0.39, 0.26);
+          if (uHasTex > 0.5) {
+            vec3 pt = texture2D(uPathTex, vW.xz * 0.24).rgb;
+            vec3 ct = texture2D(uCliffTex, vec2((vW.x + vW.z) * 0.16, vW.y * 0.22)).rgb;
+            pathCol = pow(pt, vec3(2.2)) * 1.04;
+            rockCol = pow(ct, vec3(2.2)) * 0.96;
+          }
+
+          float verge = smoothstep(0.05, 0.45, vPath) * (1.0 - smoothstep(0.45, 0.85, vPath));
+          vec3 surf = mix(grassCol, vec3(0.37, 0.44, 0.085), verge * 0.45);
+          surf = mix(surf, pathCol, smoothstep(0.25, 0.82, vPath));
+          surf = mix(surf, rockCol, cliffW);
 
           float ndl = dot(N, normalize(uSun));
-          float lit = uAmb + (1.0 - uAmb) * smoothstep(-0.08, 0.35, ndl);
-          vec3 col = base * lit * uTint;
+          float litStep = ndl > 0.68 ? 1.12 : (ndl > 0.34 ? 0.96 : 0.74);
+          vec3 col = surf * (uAmb + (1.0 - uAmb) * litStep) * uTint;
 
-          // Subtle cyan-violet anime energy bounce light on the hillside!
-          float gd = length(vW.xz - uGlowPos.xy) / max(0.01, uGlowPos.z);
-          float energyWash = (1.0 - smoothstep(0.15, 1.35, gd)) * uGlowPos.w;
-          col += mix(vec3(0.10, 0.48, 0.96), vec3(0.55, 0.22, 0.92), smoothstep(0.4, 1.1, gd)) * energyWash * 0.34;
+          if (uGlowPos.w > 0.01) {
+            float gd = length(vW.xz - uGlowPos.xy) / max(0.01, uGlowPos.z);
+            float wash = (1.0 - smoothstep(0.15, 1.35, gd)) * uGlowPos.w;
+            col += mix(vec3(0.10, 0.48, 0.98), vec3(0.58, 0.20, 0.96), smoothstep(0.35, 1.15, gd)) * wash * 0.36;
+          }
 
-          float edge = max(abs(vW.x), abs(vW.z)) / uHalf;
-          float edgeFog = smoothstep(0.76, 1.0, edge);
-          float fg = clamp(1.0 - exp(-vDist * uFogD), 0.0, 1.0);
-          col = mix(col, uFog, clamp(max(fg, edgeFog), 0.0, 1.0));
+          float r = length(vW.xz);
+          float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
+          float edgeFade = smoothstep(19.0, 26.0, r);
+          col = mix(col, uFog, clamp(max(fg, edgeFade), 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
-    const terrainMesh = new THREE.Mesh(geo, mat);
-    terrainMesh.renderOrder = -2;
-    hillGroup.add(terrainMesh);
-    hillReady = true;
+    const hillMesh = new THREE.Mesh(g, hillMat);
+    hillMesh.renderOrder = -1;
+    hillGroup.add(hillMesh);
 
-    // Instanced Bloomwalker-style grass tufts that bend/part around shockwaves
-    const rngG = mulberry32(77312);
-    const tuftPos = [];
-    for (let i = 0; i < 420; i++) {
-      const lx = (rngG() * 2 - 1) * (HILL_SPOT.half - 2.2);
-      const lz = (rngG() * 2 - 1) * (HILL_SPOT.half - 2.2);
-      const [, ny] = sampleNormal(lx, lz);
-      if (ny < 0.82) continue;
-      if (sampleRoadMask(lx, lz) > 0.35) continue;
-      tuftPos.push([lx, hillHeightAt(lx, lz), lz, 0.72 + rngG() * 0.55, rngG() * Math.PI * 2, rngG()]);
+    const tuftPos = [], tuftUv = [], tuftIdx = [];
+    for (let b = 0; b < 4; b++) {
+      const ang = (b / 4) * Math.PI + (b % 2) * 0.25;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const lean = (b - 1.5) * 0.05;
+      const w0 = 0.095, h = 0.30 + (b % 2) * 0.07;
+      const base = tuftPos.length / 3;
+      tuftPos.push(-ca * w0, 0, -sa * w0, ca * w0, 0, sa * w0, lean * sa, h, -lean * ca);
+      tuftUv.push(0, 0, 1, 0, 0.5, 1);
+      tuftIdx.push(base, base + 1, base + 2);
     }
-    const blade = new THREE.BufferGeometry();
-    blade.setAttribute('position', new THREE.Float32BufferAttribute([
-      -0.06, 0, 0,  0.06, 0, 0,  0, 0.34, 0.03,
-       0, 0, -0.06, 0, 0, 0.06,  0.02, 0.30, 0,
-    ], 3));
-    blade.setAttribute('uv', new THREE.Float32BufferAttribute([0,0, 1,0, 0.5,1, 0,0, 1,0, 0.5,1], 2));
+    const tuftBase = new THREE.BufferGeometry();
+    tuftBase.setAttribute('position', new THREE.Float32BufferAttribute(tuftPos, 3));
+    tuftBase.setAttribute('uv', new THREE.Float32BufferAttribute(tuftUv, 2));
+    tuftBase.setIndex(tuftIdx);
+
     const tuftGeo = new THREE.InstancedBufferGeometry();
-    tuftGeo.setAttribute('position', blade.attributes.position);
-    tuftGeo.setAttribute('uv', blade.attributes.uv);
-    const tpArr = new Float32Array(tuftPos.length * 4);
-    const tmArr = new Float32Array(tuftPos.length * 4);
-    tuftPos.forEach((p, idx) => {
-      tpArr[idx * 4] = p[0]; tpArr[idx * 4 + 1] = p[1]; tpArr[idx * 4 + 2] = p[2]; tpArr[idx * 4 + 3] = p[3];
-      tmArr[idx * 4] = p[4]; tmArr[idx * 4 + 1] = p[5];
-    });
-    tuftGeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(tpArr, 4));
-    tuftGeo.setAttribute('iMeta', new THREE.InstancedBufferAttribute(tmArr, 4));
-    tuftGeo.instanceCount = tuftPos.length;
+    tuftGeo.index = tuftBase.index;
+    tuftGeo.setAttribute('position', tuftBase.attributes.position);
+    tuftGeo.setAttribute('uv', tuftBase.attributes.uv);
+
+    const MAX_TUFTS = 420;
+    const tPos = new Float32Array(MAX_TUFTS * 4);
+    const tMeta = new Float32Array(MAX_TUFTS * 4);
+    let tCount = 0;
+    let rngS = 918273;
+    const rnd = () => { rngS = (rngS * 1664525 + 1013904223) >>> 0; return rngS / 4294967296; };
+    for (let tries = 0; tries < 2200 && tCount < MAX_TUFTS; tries++) {
+      const ang = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd()) * 14.5;
+      const gx = Math.cos(ang) * r;
+      const gz = Math.sin(ang) * r;
+      if (hillPathDist(HILL_SPOT.wx + gx, HILL_SPOT.wz + gz) < 0.35) continue;
+      const eps = 0.4;
+      const sl = Math.hypot(
+        (hillHeightAt(gx + eps, gz) - hillHeightAt(gx - eps, gz)) / (2 * eps),
+        (hillHeightAt(gx, gz + eps) - hillHeightAt(gx, gz - eps)) / (2 * eps),
+      );
+      if (sl > 0.42) continue;
+      const j = tCount * 4;
+      tPos[j] = gx; tPos[j + 1] = hillHeightAt(gx, gz) - 0.02; tPos[j + 2] = gz; tPos[j + 3] = 0.82 + rnd() * 0.48;
+      tMeta[j] = rnd() * Math.PI * 2; tMeta[j + 1] = rnd();
+      tCount++;
+    }
+    tuftGeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(tPos, 4));
+    tuftGeo.setAttribute('iMeta', new THREE.InstancedBufferAttribute(tMeta, 4));
+    tuftGeo.instanceCount = tCount;
+
     const grassMat = new THREE.ShaderMaterial({
       uniforms: grassU,
       side: THREE.DoubleSide,
       vertexShader: /* glsl */`
         attribute vec4 iPos, iMeta;
-        uniform float uTime; uniform vec4 uImpact;
+        uniform float uTime;
+        uniform vec4 uImpact;
         varying float vH, vSeed, vDist, vPart;
         void main() {
-          float cs = cos(iMeta.x), sn = sin(iMeta.x);
-          vec3 lp = vec3(position.x * cs - position.z * sn, position.y, position.x * sn + position.z * cs) * iPos.w;
-          float sway = sin(uTime * 1.9 + iPos.x * 0.7 + iPos.z * 0.5 + iMeta.y * 6.28) * 0.055 * uv.y;
-          vec2 toT = iPos.xz - uImpact.xy;
-          float dd = length(toT);
-          float push = (1.0 - smoothstep(0.15, 1.15, dd / max(0.01, uImpact.z))) * uImpact.w;
-          vec2 pDir = dd > 0.01 ? toT / dd : vec2(1.0, 0.0);
-          lp.xz += vec2(sway, sway * 0.6) + pDir * (push * 0.42 * uv.y);
-          lp.y *= mix(1.0, 0.55, push * 0.65);
-          vec4 wp = modelMatrix * vec4(iPos.xyz + lp, 1.0);
-          vH = uv.y; vSeed = iMeta.y; vPart = push * 0.35;
-          vDist = length((viewMatrix * wp).xyz);
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          float h = uv.y, yaw = iMeta.x;
+          float cs = cos(yaw), sn = sin(yaw);
+          vec3 lp = position * iPos.w;
+          vec3 rp = vec3(lp.x * cs - lp.z * sn, lp.y, lp.x * sn + lp.z * cs);
+          rp.x += sin(uTime * 2.1 + iPos.x * 0.45 + iPos.z * 0.35 + iMeta.y * 6.28) * 0.075 * h * h;
+          vec2 fromImp = iPos.xz - uImpact.xy;
+          float impD = length(fromImp);
+          float part = (1.0 - smoothstep(uImpact.z * 0.55, uImpact.z * 1.18, impD)) * uImpact.w;
+          if (part > 0.005) {
+            vec2 outDir = impD > 1e-3 ? fromImp / impD : vec2(1.0, 0.0);
+            rp.xz += outDir * (0.34 * part * h);
+            rp.y *= (1.0 - 0.88 * part);
+          }
+          vec3 wp = iPos.xyz + rp;
+          vH = h; vSeed = iMeta.y; vPart = part;
+          vec4 mv = viewMatrix * vec4(wp, 1.0);
+          vDist = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */`
-        uniform vec3 uFog, uTint; uniform float uFogD;
+        uniform vec3 uFog, uTint;
+        uniform float uFogD;
         varying float vH, vSeed, vDist, vPart;
         void main() {
+          if (vPart > 0.88) discard;
           vec3 col = mix(vec3(0.20, 0.30, 0.05), mix(vec3(0.32, 0.45, 0.08), vec3(0.42, 0.53, 0.10), vSeed), smoothstep(0.15, 0.85, vH)) * uTint;
           col = mix(col, uFog, clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
@@ -591,13 +642,13 @@ const animeWaves = createVfxAnimeWaves({
         radius: info.kind === 'machTunnel' ? 3.2 : 2.3,
         length: info.kind === 'machTunnel' ? 11.5 : 8.5,
         speed: 22.0,
-        refract: 0.028, dispersion: 0.96, rimGain: 0.78,
-        life: 0.72, core: '#f6fcff', edge: '#8c6eff',
+        refract: 0.026, dispersion: 0.94, rimGain: 0.32,
+        life: 0.68, core: '#f6fcff', edge: '#8c6eff',
       });
     } else if (info.kind === 'impactDeflect') {
       airShear.dome(pos, {
-        radius: 7.2, height: 5.5, life: 0.68,
-        refract: 0.030, dispersion: 0.98, rimGain: 0.80,
+        radius: 6.8, height: 5.0, life: 0.64,
+        refract: 0.028, dispersion: 0.96, rimGain: 0.34,
         core: '#f6fcff', edge: '#b85eff',
       });
     }
@@ -605,24 +656,24 @@ const animeWaves = createVfxAnimeWaves({
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     waveLight.position.set(ix, iy + 1.8, iz);
-    waveLightTarget = 8.0;
-    flashTimer = 0.11;
-    impactGlow = { x: ix, z: iz, r: info.radius || 5.4, str: 1.0 };
+    waveLightTarget = 6.2;
+    flashTimer = 0.08;
+    impactGlow = { x: ix, z: iz, r: info.radius || 5.4, str: 0.85 };
 
     if (info.kind === 'animeBlast') {
       groundFx.crater([ix, iy, iz], { scale: 0.92, duration: 4.0, radius: 4.2 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.52, duration: 3.6, radius: 4.0, seams: groundFx.getCrackSeams() });
+      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.42, duration: 3.4, radius: 3.8, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.2, iz], {
-        radius: 10.2, height: 5.2, life: 0.76,
-        refract: 0.030, dispersion: 0.98, rimGain: 0.82,
+        radius: 9.8, height: 5.0, life: 0.72,
+        refract: 0.028, dispersion: 0.96, rimGain: 0.34,
         core: '#f6fcff', edge: '#8868ff',
       });
     } else if (info.kind === 'groundPress') {
       groundFx.fissure([ix, iy, iz], { scale: 0.95, duration: 4.0, radius: 4.4 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.45, duration: 3.4, radius: 3.8, seams: groundFx.getCrackSeams() });
+      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.36, duration: 3.2, radius: 3.6, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
-        radius: 9.2, height: 4.4, life: 0.70,
-        refract: 0.028, dispersion: 0.95, rimGain: 0.76,
+        radius: 8.8, height: 4.2, life: 0.66,
+        refract: 0.026, dispersion: 0.92, rimGain: 0.30,
         core: '#f6fcff', edge: '#46c6ff',
       });
     }
@@ -641,7 +692,7 @@ composer.setPixelRatio(dpr);
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.48, 0.54, 1.02);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.34, 1.08);
 composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
@@ -1022,16 +1073,26 @@ addEventListener('resize', () => {
 // ---- 9. Boot: Real Hill Village Terrain + VRM Vivi + Shader Warm-up
 async function boot() {
   const wait = document.getElementById('wait');
-  const mergedAnim = withSkyThrow({ ...CHARACTER_ANIM, ...COMBO_ANIM });
-  const heroPromise = loadCharacter(VIVI_GLB, mergedAnim).then((ch) => {
-    hero = ch;
-    hero.setSize(1.75 / hero.baseHeight);
-    hero.attachSprings(createSprings);
-    hero.play('idle', 0, false);
-    hero.object.visible = state.hero;
-    scene.add(hero.object);
-    heroReady = true;
-  }).catch((err) => console.warn('Hero load failed:', err));
+  const heroPromise = (async () => {
+    try {
+      const mergedAnim = withSkyThrow({
+        ...CHARACTER_ANIM,
+        clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips },
+      });
+      const [ch, spData] = await Promise.all([
+        loadCharacter(VIVI_GLB, mergedAnim),
+        fetch('./assets/characters/vivi.springs.json').then((r) => r.json()),
+      ]);
+      hero = ch;
+      hero.attachSprings(createSprings(hero.model, spData));
+      hero.setSize(1.75 / hero.baseHeight);
+      hero.object.visible = state.hero;
+      scene.add(hero.object);
+      heroReady = true;
+    } catch (err) {
+      console.warn('Hero load failed:', err);
+    }
+  })();
 
   await Promise.all([loadRealHillTerrain(), groundFx.ready, heroPromise]);
   applyBackdrop(state.bg);
