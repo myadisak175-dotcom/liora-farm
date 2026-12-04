@@ -463,7 +463,6 @@ const fireball = createVfxFireball({
         radius: 11.4, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.92, rimGain: 0.68,
         core: '#fff6da', edge: '#ff781c',
       });
-      kitWaves.smoke([ix, iy + 0.1, iz], { r0: 1.4, r1: 9.2, height: 1.8, life: 1.35, col: '#2b2120' });
     } else {
       groundFx.fissure([ix, iy, iz], { scale: 0.85 * info.scale, duration: 4.2, radius: 3.4 * info.scale });
       smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.68 * info.scale, duration: 3.8, radius: 3.2 * info.scale, seams: groundFx.getCrackSeams() });
@@ -1329,10 +1328,10 @@ function playPreset(catId, presetId, resetCam = true) {
   viviFx.object.visible = isViviCat;
   viviRain.object.visible = isViviCat;
 
-  // Use fiery lava cracks & soot flames for fireball/vortex/riot, glacial ice cracks for icy/anime skills
+  // Use fiery lava cracks & soot flames ('ember') for fireball/vortex/riot, glacial ice ('aqua') for icy/anime skills
   const useFire = C.id === 'fireball' || C.id === 'vortex' || P.id === 'core_riot';
-  groundFx.setPalette(useFire ? 'solar' : 'aqua');
-  smokeAfter.setPalette(useFire ? 'solar' : 'aqua');
+  groundFx.setPalette(useFire ? 'ember' : 'aqua');
+  smokeAfter.setPalette(useFire ? 'ember' : 'aqua');
 
   P.start(presetState);
 

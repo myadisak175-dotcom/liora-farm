@@ -174,9 +174,10 @@ void main() {
   vec3 up = cross(fwd, right);
 
   vec3 n0 = normalize(position);
-  float ang = atan(n0.y, n0.x);
-  vec2 nUv = vec2(ang * 0.95 + uT * 2.2 + iMeta.y * 13.0, n0.z * 2.6 + uT * 4.8);
-  float boil = fbm3(nUv) - 0.5;
+  // Seamless 3D-projected convection noise (zero UV pole pinch from any viewing angle!)
+  vec2 nUvA = n0.xy * 2.4 + vec2(uT * 2.2 + iMeta.y * 13.0, -uT * 1.8);
+  vec2 nUvB = vec2(n0.x + n0.z * 0.7, n0.y - n0.z * 0.7) * 2.6 + vec2(-uT * 1.6, uT * 4.4);
+  float boil = (fbm3(nUvA) * 0.52 + fbm3(nUvB) * 0.48) - 0.5;
   // Slightly elongate rear side into a hot aerodynamic comet head while flying!
   float zStretch = n0.z < 0.0 ? (1.0 + iMeta.z * 0.55) : (1.0 + iMeta.z * 0.12);
   vec3 lp = vec3(n0.x, n0.y, n0.z * zStretch) * (1.0 + boil * 0.24);
@@ -204,13 +205,19 @@ ${NOISE_GLSL}
 
 void main() {
   float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
-  float ang = atan(vLocal.y, vLocal.x);
-  vec2 uv1 = vec2(ang * 1.2 + uT * 2.5 + vSeed * 19.0, vLocal.z * 3.0 + uT * 6.2);
-  float w = fbm3(uv1);
-  float cells = fbm3(uv1 * 1.9 + vec2(w * 1.4, -uT * 3.5));
+  vec3 p = normalize(vLocal);
+  vec2 uvA = p.xy * 3.0 + vec2(uT * 2.4 + vSeed * 19.0, -uT * 1.9);
+  vec2 uvB = p.yz * 3.1 + vec2(-uT * 2.1, uT * 5.2 + vSeed * 11.0);
+  vec2 uvC = p.zx * 3.0 + vec2(uT * 5.2, -uT * 1.7 + vSeed * 7.0);
+  vec3 blend = abs(p);
+  blend /= max(0.001, blend.x + blend.y + blend.z);
+  float w = fbm3(uvA) * blend.z + fbm3(uvB) * blend.x + fbm3(uvC) * blend.y;
+  float cells = fbm3(uvA * 1.85 + vec2(w * 1.4, -uT * 3.2)) * blend.z
+              + fbm3(uvB * 1.85 + vec2(w * 1.4, uT * 3.2)) * blend.x
+              + fbm3(uvC * 1.85 + vec2(-w * 1.4, uT * 3.2)) * blend.y;
 
   // Hot incandescent convection pockets inside, crisp vermilion-ember rim along silhouette!
-  float temp = clamp(0.46 + ndv * 0.56 + (cells - 0.42) * 0.55 + vDisp * 0.45, 0.0, 1.0) * vHeat;
+  float temp = clamp(0.46 + ndv * 0.56 + (cells - 0.42) * 0.58 + vDisp * 0.45, 0.0, 1.0) * vHeat;
   vec3 col = fireRamp(temp);
   // Subtle anime cel-stepped brightness contour so boiling magma reads cleanly!
   float stepBand = smoothstep(0.68, 0.76, temp);
@@ -349,26 +356,26 @@ void main() {
   float a1 = ang + vSpin;
   float a2 = ang - vSpin * 1.35;
 
-  float rings = aaRing(r, 0.92, 0.022) + aaRing(r, 0.74, 0.015) * 0.85 + aaRing(r, 0.44, 0.012) * 0.7;
-  // Counter-rotating rune dashes between outer & mid ring
-  float runeBand = smoothstep(0.75, 0.78, r) * (1.0 - smoothstep(0.89, 0.91, r));
-  float runes = step(0.32, fract(a1 * 18.0 / 6.2831853)) * step(0.18, sin(a1 * 12.0) * 0.5 + 0.5) * runeBand * 0.82;
+  float rings = aaRing(r, 0.93, 0.011) + aaRing(r, 0.87, 0.006) * 0.75 + aaRing(r, 0.72, 0.009) * 0.85 + aaRing(r, 0.44, 0.007) * 0.65;
+  // Crisp delicate counter-rotating rune glyphs between 0.74 and 0.85
+  float runeBand = smoothstep(0.75, 0.77, r) * (1.0 - smoothstep(0.84, 0.86, r));
+  float runes = smoothstep(0.42, 0.62, fract(a1 * 24.0 / 6.2831853)) * smoothstep(0.22, 0.55, sin(a1 * 18.0) * 0.5 + 0.5) * runeBand * 0.72;
 
-  // Inner counter-rotating 6-point solar hexagram
+  // Inner counter-rotating delicate 6-point solar hexagram
   float cs = cos(a2 - ang), sn = sin(a2 - ang);
   vec2 rp = vec2(vLocal.x * cs - vLocal.y * sn, vLocal.x * sn + vLocal.y * cs);
   float starD = hexStar(rp, 0.68);
-  float starAA = max(0.008, fwidth(starD) * 1.5);
-  float star = (1.0 - smoothstep(0.014, 0.014 + starAA, starD)) * smoothstep(0.18, 0.30, r) * (0.55 + 0.45 * vTier);
+  float starAA = max(0.005, fwidth(starD) * 1.45);
+  float star = (1.0 - smoothstep(0.007, 0.007 + starAA, starD)) * smoothstep(0.20, 0.30, r) * (0.55 + 0.45 * vTier);
 
-  // Soft warm amber mandala wash
-  float wash = exp(-r * r * 3.8) * 0.28 + exp(-pow((r - 0.84) / 0.14, 2.0)) * 0.22;
-  float lineVal = clamp(rings + runes + star, 0.0, 1.3);
-  float alpha = clamp((lineVal * 0.92 + wash) * vAlpha, 0.0, 1.0);
+  // Subtle amber glow halo (never obscuring Vivi or the fireball!)
+  float wash = exp(-r * r * 5.2) * 0.16 + exp(-pow((r - 0.84) / 0.10, 2.0)) * 0.14;
+  float lineVal = clamp(rings + runes + star, 0.0, 1.25);
+  float alpha = clamp((lineVal * 0.88 + wash) * vAlpha, 0.0, 0.95);
   if (alpha <= 0.01) discard;
 
-  vec3 col = mix(vec3(1.06, 0.38, 0.06), vec3(1.48, 1.18, 0.52), clamp(lineVal * 0.85, 0.0, 1.0));
-  col = mix(col, vec3(1.58, 1.46, 1.12), clamp(rings * 0.65, 0.0, 1.0));
+  vec3 col = mix(vec3(1.06, 0.38, 0.06), vec3(1.46, 1.14, 0.46), clamp(lineVal * 0.85, 0.0, 1.0));
+  col = mix(col, vec3(1.55, 1.44, 1.10), clamp(rings * 0.65, 0.0, 1.0));
   float atten = exp(-vDist * uFogD * 0.35);
   gl_FragColor = vec4(col * alpha * atten, alpha);
 }`;
@@ -484,15 +491,15 @@ void main() {
   float n2 = fbm3(circ * 5.2 + vec2(n1 * 1.4, -vAge * 6.0));
   float billow = n1 * 0.6 + n2 * 0.4;
 
-  float env = smoothstep(0.02, 0.25, v) * (1.0 - smoothstep(0.68, 0.99, v));
-  float erode = smoothstep(0.18 + vAge * 0.48, 0.66 + vAge * 0.18, billow + 0.25);
-  float alpha = env * erode * (1.0 - smoothstep(0.55, 1.0, vAge)) * 0.82;
+  float env = smoothstep(0.04, 0.28, v) * (1.0 - smoothstep(0.62, 0.98, v));
+  float erode = smoothstep(0.24 + vAge * 0.44, 0.68 + vAge * 0.16, billow + 0.18);
+  float alpha = env * erode * (1.0 - smoothstep(0.50, 1.0, vAge)) * 0.84;
   if (alpha <= 0.015) discard;
 
   float topLit = clamp(normalize(vN).y * 0.5 + 0.5, 0.0, 1.0);
-  float heat = clamp((1.0 - vAge * 1.25) * (0.35 + 0.75 * billow) * (1.0 - abs(v - 0.45) * 1.4), 0.0, 1.0);
-  vec3 smoke = mix(vec3(0.13, 0.10, 0.10), vec3(0.34, 0.28, 0.25), topLit);
-  vec3 col = mix(smoke, fireRamp(clamp(heat * 1.1, 0.0, 1.0)), smoothstep(0.12, 0.55, heat));
+  float heat = clamp((1.0 - vAge * 1.45) * (0.20 + 0.88 * billow) * (1.0 - abs(v - 0.38) * 1.75), 0.0, 1.0);
+  vec3 smoke = mix(vec3(0.09, 0.075, 0.08), vec3(0.28, 0.24, 0.23), topLit);
+  vec3 col = mix(smoke, fireRamp(clamp(heat * 1.15, 0.0, 1.0)), smoothstep(0.22, 0.62, heat));
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.55), alpha);
@@ -825,10 +832,10 @@ export function createVfxFireball({
 
     // Open solar fire-rune sigil right in front of caster's palm!
     const sigPos = [ox + fx * 0.22, oy + fy * 0.22, oz + fz * 0.22];
-    spawnSigil(sigPos, [fx, fy, fz], Math.max(0.95, radius * 2.45 * sigilScale), chargeTime + 0.42, tier);
+    spawnSigil(sigPos, [fx, fy, fz], Math.max(0.85, radius * 1.75 * sigilScale), chargeTime + 0.40, tier);
     if (tier >= 1) {
       // Counter-depth secondary outer mandala for Charged Giant Meteor!
-      spawnSigil([ox + fx * 0.55, oy + fy * 0.55, oz + fz * 0.55], [fx, fy, fz], radius * 3.1 * sigilScale, chargeTime + 0.48, 1);
+      spawnSigil([ox + fx * 0.55, oy + fy * 0.55, oz + fz * 0.55], [fx, fy, fz], radius * 2.15 * sigilScale, chargeTime + 0.46, 1);
     }
 
     const flightDur = clamp(dist / Math.max(4, speed), 0.18, 1.8);
