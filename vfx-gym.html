@@ -1,93 +1,208 @@
 <!DOCTYPE html>
 <!--
-  vfx-gym.html  —  Unreal × Houdini VFX Training Gym (ห้องซ้อม VFX ธาตุไฟ & ธาตุน้ำแข็ง).
-  Focused 2-element calibration arena (`vfx-gym-stage.js` + real Hill Village switcher):
-    - Stage: Unreal metric grid floor (1m/5m AA grid + range rings), stepped calibration
-      backdrop wall & columns (ideal for inspecting Air Distortion), 5 hit-recoil training
-      dummies, and 1-tap switcher: 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง.
-    - 2 Unified Element Skill Tabs (all other VFX modules stay as Unreal × Houdini ingredients):
-        1) 🔥 ธาตุไฟ      — บอลไฟเร็ว, อุกกาบาตสุริยะ, ยิงรัว 5 ลูก (`vfx-fireball.js`)
-        2) ❄️ ธาตุน้ำแข็ง  — คอมโบ 4 ท่า, ปาหอก ★★★, ฝนหอก ★★★, วงเวทหอกถล่ม,
-                            วงแหวนหนาม, แนวหนามพุ่ง, มหาหอกพิพากษา
-                            (`vivi-combo-ue5-fx.js`, `vivi-rain-ue5-fx.js`,
-                             `vfx-sigil-barrage.js`, `vfx-ice-eruption.js`)
-    - Under-the-hood VFX ingredients: `vfx-air-shear.js` (mobile-safe RGBA8 Air Distortion),
-      `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`, `vfx-waves.js`, `vfx-aftermath.js`.
+  vfx-gym.html  —  Playable Unreal × Houdini VFX Training Gym (ห้องซ้อม VFX แบบเล่นจริง · ธาตุไฟ & ธาตุน้ำแข็ง).
+  Mobile-first, clutter-free player-perspective sandbox:
+    - Real playable VRM Vivi (`player-input.js` left 45% floating touch joystick + right camera drag,
+      WASD/arrows + 1/2/3 cast on desktop) & real 3rd-person follow camera (`player-camera.js`),
+      plus optional free Orbit camera & Fullscreen (`⛶`) toggle for phones.
+    - Focused strictly on 2 Starter Element Skill Sets:
+        1) 🔥 ธาตุไฟ      (`vfx-fireball.js` ?v=2): บอลไฟเร็ว · อุกกาบาตสุริยะ · ยิงรัว 5 ลูก
+        2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-bolt.js` ?v=1): ศรน้ำแข็งเร็ว · ชาร์จมหาน้ำแข็ง · ยิงรัว 5 ศร
+    - Under-the-hood Unreal × Houdini ingredients (`vfx-air-shear.js` mobile RGBA8 Air Distortion,
+      `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`) compose with both elements automatically.
+    - Stage switcher (`vfx-gym-stage.js`): 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง (Hill Village).
 -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#c7d2de">
-<title>ห้องซ้อม VFX แบบ Unreal · ไฟ & น้ำแข็ง · Liora</title>
+<title>ห้องซ้อม VFX · ไฟ & น้ำแข็ง · Liora</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; height: 100%; overflow: hidden;
+    margin: 0; height: 100%; width: 100%; overflow: hidden;
     background: #141923; color: #eef4ff;
-    font: 500 13px/1.35 system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
-    touch-action: none; user-select: none;
+    font: 500 13px/1.3 system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
   }
   canvas { display: block; width: 100%; height: 100%; }
 
-  #hud {
-    position: fixed; left: 10px; top: max(10px, env(safe-area-inset-top)); z-index: 10;
-    max-width: min(355px, calc(100vw - 20px));
-    background: rgba(12, 16, 26, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(130, 185, 255, 0.28); border-radius: 13px;
-    padding: 9px 12px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
-    pointer-events: none;
+  /* ---- Top-Left: Ultra-clean 2-Element Switcher Pill ---- */
+  #elemBar {
+    position: fixed;
+    left: max(10px, env(safe-area-inset-left));
+    top: max(10px, env(safe-area-inset-top));
+    z-index: 14;
+    display: flex; gap: 4px; padding: 3px;
+    background: rgba(12, 16, 26, 0.62);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(150, 200, 255, 0.22);
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
   }
-  #hud .tag {
-    display: inline-block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.7px;
-    color: #7cc4ff; background: rgba(56, 152, 235, 0.16);
-    border: 1px solid rgba(110, 190, 255, 0.34); border-radius: 999px;
-    padding: 1px 7px; margin-bottom: 3px;
-  }
-  #hud h1 { margin: 0 0 2px; font-size: 13.5px; font-weight: 700; color: #f4f9ff; }
-  #hud p  { margin: 0; font-size: 11px; color: #bed2eb; }
-  #phase  {
-    margin-top: 5px; font-size: 10.8px; font-weight: 600; color: #e8f5ff;
-    padding: 3px 8px; border-radius: 7px;
-    background: rgba(52, 128, 224, 0.16); border: 1px solid rgba(126, 198, 255, 0.28);
-  }
-
-  #dock {
-    position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom));
-    transform: translateX(-50%); z-index: 12;
-    width: min(740px, calc(100vw - 14px));
-    display: flex; flex-direction: column; gap: 5px; align-items: center;
-  }
-  .row {
-    display: flex; flex-wrap: wrap; gap: 4px; justify-content: center;
-    background: rgba(12, 16, 26, 0.80); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(130, 185, 255, 0.24); border-radius: 14px;
-    padding: 4px 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
-    max-width: 100%;
-  }
-  button {
-    appearance: none; border: 1px solid rgba(155, 200, 255, 0.22);
-    background: rgba(24, 34, 54, 0.72); color: #dce9fa;
-    border-radius: 999px; padding: 5px 9.5px; font: 600 11.2px/1.15 inherit;
-    cursor: pointer; transition: transform .1s, background .14s, border-color .14s;
+  .elBtn {
+    appearance: none; border: 1px solid transparent;
+    background: transparent; color: #c7d8ee;
+    border-radius: 999px; padding: 5px 12px;
+    font: 700 12px/1.1 inherit; cursor: pointer;
+    transition: background .16s, color .16s, transform .1s, border-color .16s;
     white-space: nowrap;
   }
-  button:active { transform: scale(0.95); }
-  button.on {
+  .elBtn:active { transform: scale(0.95); }
+  .elBtn.fire.on {
+    background: linear-gradient(180deg, rgba(240, 114, 34, 0.94), rgba(188, 52, 20, 0.94));
+    border-color: rgba(255, 214, 156, 0.85); color: #fff;
+    box-shadow: 0 0 12px rgba(255, 118, 34, 0.45);
+  }
+  .elBtn.ice.on {
+    background: linear-gradient(180deg, rgba(38, 170, 244, 0.94), rgba(40, 88, 212, 0.94));
+    border-color: rgba(196, 238, 255, 0.88); color: #fff;
+    box-shadow: 0 0 12px rgba(64, 184, 255, 0.45);
+  }
+
+  /* ---- Top-Right: Minimal Fullscreen & Settings Icon Buttons ---- */
+  #topRight {
+    position: fixed;
+    right: max(10px, env(safe-area-inset-right));
+    top: max(10px, env(safe-area-inset-top));
+    z-index: 16;
+    display: flex; gap: 6px;
+  }
+  .iconBtn {
+    appearance: none; width: 36px; height: 36px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(155, 202, 255, 0.26);
+    background: rgba(12, 16, 26, 0.62);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: #e6f2ff; font-size: 16px; line-height: 1;
+    cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    transition: transform .1s, background .15s, border-color .15s;
+  }
+  .iconBtn:active { transform: scale(0.92); }
+  .iconBtn.on {
+    background: rgba(44, 128, 236, 0.86);
+    border-color: rgba(184, 228, 255, 0.92); color: #fff;
+  }
+
+  /* ---- Collapsible Settings Drawer (Hidden by default -> zero screen clutter!) ---- */
+  #drawer {
+    position: fixed;
+    right: max(10px, env(safe-area-inset-right));
+    top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+    z-index: 18;
+    width: min(264px, calc(100vw - 20px));
+    background: rgba(12, 16, 26, 0.86);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(145, 195, 255, 0.28);
+    border-radius: 15px; padding: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    display: flex; flex-direction: column; gap: 8px;
+    opacity: 0; pointer-events: none; transform: translateY(-6px) scale(0.98);
+    transition: opacity .16s ease, transform .16s ease;
+  }
+  #drawer.open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+  .dSec { display: flex; flex-direction: column; gap: 4px; }
+  .dLbl { font-size: 10px; font-weight: 700; letter-spacing: 0.4px; color: #8cb6e6; padding-left: 2px; }
+  .dRow { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    appearance: none; flex: 1 1 auto;
+    border: 1px solid rgba(155, 200, 255, 0.22);
+    background: rgba(24, 34, 54, 0.72); color: #dce9fa;
+    border-radius: 999px; padding: 5px 8px;
+    font: 600 11px/1.1 inherit; cursor: pointer; white-space: nowrap;
+    transition: transform .1s, background .14s;
+  }
+  .chip:active { transform: scale(0.95); }
+  .chip.on {
     background: linear-gradient(180deg, rgba(46, 134, 240, 0.90), rgba(30, 82, 196, 0.90));
-    border-color: rgba(176, 224, 255, 0.95); color: #ffffff;
-    box-shadow: 0 0 12px rgba(64, 156, 255, 0.42);
+    border-color: rgba(176, 224, 255, 0.95); color: #fff;
   }
-  button.cat { padding: 6px 14px; font-size: 12px; }
-  button.cat.fire.on {
-    background: linear-gradient(180deg, rgba(238, 114, 34, 0.94), rgba(188, 52, 22, 0.94));
-    border-color: rgba(255, 214, 156, 0.96);
-    box-shadow: 0 0 14px rgba(255, 118, 34, 0.48);
+
+  /* ---- Floating Left Touch Joystick (Only visible while thumb touches left 45%!) ---- */
+  #stick {
+    position: fixed; left: 0; top: 0; z-index: 11;
+    width: 112px; height: 112px; margin: -56px 0 0 -56px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03) 70%);
+    border: 1.5px solid rgba(255, 255, 255, 0.34);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22);
+    pointer-events: none; opacity: 0; transition: opacity .14s ease;
+    display: grid; place-items: center;
   }
-  button.cat.ice.on {
-    background: linear-gradient(180deg, rgba(38, 168, 242, 0.94), rgba(44, 88, 214, 0.94));
-    border-color: rgba(196, 238, 255, 0.96);
-    box-shadow: 0 0 14px rgba(64, 184, 255, 0.46);
+  #stick .knob {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.90), rgba(180, 220, 255, 0.68));
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.32);
+  }
+
+  /* ---- Bottom-Right: Clean RPG 3-Skill Thumb Arc (Minimal footprint, zero clutter!) ---- */
+  #skills {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 14;
+    width: 152px; height: 142px;
+    pointer-events: none;
+  }
+  .skBtn {
+    position: absolute; pointer-events: auto;
+    appearance: none; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    cursor: pointer; color: #fff;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: transform .1s ease, box-shadow .16s ease, background .18s ease, border-color .18s ease;
+  }
+  .skBtn:active, .skBtn.hit { transform: scale(0.90); }
+  .skBtn .ico { font-size: 21px; line-height: 1; }
+  .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; }
+
+  #skQuick { right: 0; bottom: 0; width: 68px; height: 68px; }
+  #skQuick .ico { font-size: 25px; }
+  #skQuick .lbl { font-size: 10px; }
+  #skCharged { right: 12px; bottom: 82px; width: 54px; height: 54px; }
+  #skVolley  { right: 82px; bottom: 16px; width: 54px; height: 54px; }
+
+  /* Element button color themes */
+  body.theme-fire .skBtn {
+    background: radial-gradient(circle at 35% 28%, rgba(255, 148, 52, 0.86), rgba(164, 44, 16, 0.84));
+    border: 1.5px solid rgba(255, 214, 152, 0.85);
+    box-shadow: 0 6px 20px rgba(215, 76, 18, 0.38), inset 0 1px 0 rgba(255, 240, 210, 0.45);
+  }
+  body.theme-ice .skBtn {
+    background: radial-gradient(circle at 35% 28%, rgba(72, 198, 255, 0.86), rgba(26, 72, 188, 0.84));
+    border: 1.5px solid rgba(196, 240, 255, 0.88);
+    box-shadow: 0 6px 20px rgba(38, 134, 244, 0.40), inset 0 1px 0 rgba(225, 248, 255, 0.50);
+  }
+
+  /* ---- Brief Fading Hint Toast (Auto-hides so nothing blocks screen!) ---- */
+  #toast {
+    position: fixed; left: 50%;
+    top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+    transform: translateX(-50%); z-index: 12;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(12, 16, 26, 0.62);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(155, 200, 255, 0.22);
+    color: #d8e9ff; font-size: 11px; font-weight: 600;
+    pointer-events: none; white-space: nowrap;
+    transition: opacity .45s ease;
+  }
+  #toast.gone { opacity: 0; }
+  body.fs #toast { opacity: 0 !important; }
+
+  /* Landscape phone refinement: keep skill cluster extra tidy */
+  @media (max-height: 480px) {
+    #skills { right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: 140px; height: 130px; }
+    #skQuick { width: 60px; height: 60px; }
+    #skCharged { right: 8px; bottom: 72px; width: 48px; height: 48px; }
+    #skVolley  { right: 72px; bottom: 10px; width: 48px; height: 48px; }
+    .skBtn .ico { font-size: 18px; }
+    #skQuick .ico { font-size: 22px; }
   }
 
   #loading {
@@ -97,13 +212,6 @@
     transition: opacity .3s ease;
   }
   #loading.gone { opacity: 0; pointer-events: none; }
-
-  @media (max-height: 480px) {
-    #hud { padding: 6px 9px; max-width: 245px; }
-    #hud p { display: none; }
-    button { padding: 4px 8px; font-size: 10.5px; }
-    button.cat { padding: 4.5px 12px; font-size: 11.2px; }
-  }
 </style>
 <script type="importmap">
 {
@@ -113,22 +221,18 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=1",
     "./vfx-fireball.js": "./vfx-fireball.js?v=2",
+    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=1",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
-    "./vfx-sigil-barrage.js": "./vfx-sigil-barrage.js?v=2",
-    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=3",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
-    "./vfx-waves.js": "./vfx-waves.js?v=2",
-    "./vfx-aftermath.js": "./vfx-aftermath.js?v=2",
-    "./vivi-combo-ue5-fx.js": "./vivi-combo-ue5-fx.js?v=1",
-    "./vivi-rain-ue5-fx.js": "./vivi-rain-ue5-fx.js?v=1",
-    "./magic-combo.js": "./magic-combo.js?v=8u261203",
-    "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
-    "./spear-rain.js": "./spear-rain.js?v=1",
-    "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+    "./player-input.js": "./player-input.js?v=5",
+    "./player-camera.js": "./player-camera.js?v=5",
+    "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
     "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
     "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
     "./character-springs.js": "./character-springs.js?v=2",
+    "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+    "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
     "./vivi-data.js": "./vivi-data.js?v=1"
@@ -136,33 +240,66 @@
 }
 </script>
 </head>
-<body>
-<div id="loading">กำลังเตรียมห้องซ้อม VFX ไฟ & น้ำแข็ง…</div>
+<body class="theme-fire">
+<div id="loading">กำลังเตรียมห้องซ้อม VFX…</div>
 
-<div id="hud">
-  <div class="tag">UNREAL × HOUDINI VFX GYM</div>
-  <h1 id="title">🔥 ธาตุไฟ · 🔥 บอลไฟเร็ว</h1>
-  <p id="desc">ลานกริดวัดระยะแบบ Unreal พร้อมกำแพงเช็กแรงบิดเบือนอากาศและหุ่นซ้อม</p>
-  <div id="phase">พร้อมทดสอบสกิล…</div>
+<div id="elemBar" role="tablist" aria-label="เลือกธาตุ">
+  <button id="btnFire" class="elBtn fire on" role="tab">🔥 ไฟ</button>
+  <button id="btnIce"  class="elBtn ice"     role="tab">❄️ น้ำแข็ง</button>
 </div>
 
-<div id="dock">
-  <div class="row" id="catRow"></div>
-  <div class="row" id="presetRow"></div>
-  <div class="row" id="ctrlRow">
-    <button id="btnReplay">▶ ซ้ำ</button>
-    <button id="btnLoop" class="on">🔁 วน</button>
-    <button id="btnSpd1" class="on">×1</button>
-    <button id="btnSpd2">×½</button>
-    <button id="btnSpd4">×¼</button>
-    <button id="btnPause">⏹ หยุด</button>
-    <button id="btnMode" class="on">🏗️ Unreal สว่าง</button>
-    <button id="btnDistort" class="on">〰️ บิดเบือนอากาศ</button>
-    <button id="btnBloom" class="on">✨ บลูม</button>
-    <button id="btnHero" class="on">🧍 วีวี่</button>
-    <button id="btnDummies" class="on">🎯 หุ่นซ้อม</button>
+<div id="topRight">
+  <button id="btnFs"   class="iconBtn" title="เต็มจอ" aria-label="เต็มจอ">⛶</button>
+  <button id="btnGear" class="iconBtn" title="ตั้งค่าห้องซ้อม" aria-label="ตั้งค่า">⚙️</button>
+</div>
+
+<div id="drawer" aria-label="ตั้งค่าห้องซ้อม">
+  <div class="dSec">
+    <div class="dLbl">ฉากทดสอบ</div>
+    <div class="dRow">
+      <button id="mLight" class="chip on">🏗️ สว่าง</button>
+      <button id="mDark"  class="chip">🌑 มืด</button>
+      <button id="mHill"  class="chip">⛰️ พื้นจริง</button>
+    </div>
+  </div>
+  <div class="dSec">
+    <div class="dLbl">มุมกล้อง</div>
+    <div class="dRow">
+      <button id="cPlayer" class="chip on">🎮 มุมผู้เล่น</button>
+      <button id="cOrbit"  class="chip">🎥 กล้องอิสระ</button>
+    </div>
+  </div>
+  <div class="dSec">
+    <div class="dLbl">ความเร็วเวลา</div>
+    <div class="dRow">
+      <button id="s1" class="chip on">×1</button>
+      <button id="s2" class="chip">×½</button>
+      <button id="s4" class="chip">×¼</button>
+      <button id="sPause" class="chip">⏸</button>
+    </div>
+  </div>
+  <div class="dSec">
+    <div class="dLbl">เอฟเฟกต์ & ตัวช่วย</div>
+    <div class="dRow">
+      <button id="tDistort" class="chip on">〰️ บิดอากาศ</button>
+      <button id="tBloom"   class="chip on">✨ บลูม</button>
+    </div>
+    <div class="dRow">
+      <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
+      <button id="tAuto"    class="chip">🔁 ยิงวน</button>
+    </div>
   </div>
 </div>
+
+<div id="stick"><div class="knob"></div></div>
+
+<div id="skills">
+  <button id="skCharged" class="skBtn" aria-label="ชาร์จใหญ่"><span class="ico">☄️</span><span class="lbl">ชาร์จ</span></button>
+  <button id="skVolley"  class="skBtn" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span></button>
+  <button id="skQuick"   class="skBtn" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span></button>
+</div>
+
+<div id="toast">ลากซ้ายเดิน · ลากขวาหมุนกล้อง · กดขวาล่างปล่อยสกิล</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -174,24 +311,19 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
+import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
-import { createVfxSigilBarrage } from './vfx-sigil-barrage.js';
-import { createVfxIceEruption } from './vfx-ice-eruption.js';
 import { createVfxGroundFracture } from './vfx-ground-fracture.js';
 import { createVfxSmokeAftermath } from './vfx-smoke-aftermath.js';
-import { createVfxWaves } from './vfx-waves.js';
-import { createVfxAftermath } from './vfx-aftermath.js';
-import { createViviComboUe5Fx } from './vivi-combo-ue5-fx.js';
-import { createViviRainUe5Fx } from './vivi-rain-ue5-fx.js';
-import { createMagicCombo } from './magic-combo.js';
-import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
-import { createSpearRain } from './spear-rain.js';
-import { withSkyThrow } from './spear-rain-anim.js';
+import { createPlayerInput } from './player-input.js';
+import { createFollowCamera } from './player-camera.js';
 import { loadCharacter } from './stylized-character.js';
 import { CHARACTER_ANIM } from './character-anim.js';
 import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
+import { withSkyThrow } from './spear-rain-anim.js';
 
-// ---- 1. Renderer, Scene & Studio Camera
+// ---- 1. Renderer, Scene & Studio Lighting
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.info.autoReset = false;
 const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -202,19 +334,13 @@ renderer.toneMapping = THREE.NoToneMapping;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const FOV_WIDE = 46, FOV_TALL = 56;
+const FOV_WIDE = 48, FOV_TALL = 58;
 const camera = new THREE.PerspectiveCamera(
   innerHeight > innerWidth ? FOV_TALL : FOV_WIDE,
   innerWidth / innerHeight,
   0.15,
   260,
 );
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.08;
-controls.maxPolarAngle = Math.PI * 0.495;
-controls.minDistance = 3.2;
-controls.maxDistance = 42;
 
 const SUN_DIR = new THREE.Vector3(0.42, 0.80, 0.44).normalize();
 const hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x768292, 0.92);
@@ -226,22 +352,15 @@ const spellLight = new THREE.PointLight(0xff8428, 0, 22, 1.6);
 spellLight.position.set(0, 2.5, -2);
 scene.add(spellLight);
 
-// ---- 2. Unreal VFX Gym Stage + Real Hill Terrain Switcher
+// ---- 2. Unreal Gym Stage + Real Hill Village Terrain Switcher
 const stage = createVfxGymStage({ scene, sunDir: SUN_DIR });
 
-// ---- 3. Fire & Ice Skill Kits + Under-the-Hood Unreal × Houdini VFX Ingredients
+// ---- 3. Two Starter Element Kits (Fire + Ice) & Under-the-Hood Unreal × Houdini Ingredients
 const initFog = { colour: new THREE.Color(...GYM_MODES.light.fog), density: GYM_MODES.light.fogD };
 
-// Shared Unreal × Houdini VFX building blocks (0 draws when idle)
 const airShear = createVfxAirShear({ heightAt: stage.heightAt, fog: { density: initFog.density }, seed: 20261210 });
 scene.add(airShear.object);
 airShear.setSize(innerWidth, innerHeight, dpr);
-
-const kitWaves = createVfxWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261211 });
-scene.add(kitWaves.object);
-
-const kitAfter = createVfxAftermath({ heightAt: stage.heightAt, fog: initFog, seed: 20261212 });
-scene.add(kitAfter.object);
 
 const groundFx = createVfxGroundFracture({
   heightAt: stage.heightAt,
@@ -266,7 +385,7 @@ scene.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
-// ---- Fire Element Kit
+// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=2)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -319,8 +438,8 @@ const fireball = createVfxFireball({
     lightTarget = heavy ? 10.5 : 6.8;
     flashTimer = heavy ? 0.095 : 0.065;
     stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
-
-    // Real lava-lit cracked ground plates + real-crack flames, charred soot & creeping smoke
+    groundFx.setPalette('ember');
+    smokeAfter.setPalette('ember');
     if (heavy) {
       groundFx.crater([ix, iy, iz], { scale: 1.15, duration: 5.0, radius: 4.8 });
       smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.88, duration: 4.6, radius: 4.5, seams: groundFx.getCrackSeams() });
@@ -340,95 +459,79 @@ const fireball = createVfxFireball({
 });
 scene.add(fireball.object);
 
-// ---- Ice Element Kits (Unified Magic Spear/Lance + Sigil Barrage + Ice Eruption!)
-const iceFx = createVfxIceEruption({
+// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=1)
+const iceBolt = createVfxIceBolt({
   heightAt: stage.heightAt,
   fog: initFog,
   sunDir: SUN_DIR,
-  seed: 20261215,
-  onErupt(pos, info) {
-    const [ix, iy, iz] = pos;
-    spellLight.color.setHex(0x6ad6ff);
-    spellLight.position.set(ix, iy + 2.0, iz);
-    lightTarget = 6.5;
-    flashTimer = 0.07;
-    stage.pulseImpact(pos, info.radius || 5.2, 1.0);
-    if (info.kind === 'line') {
-      groundFx.trench([ix, iy, iz], { yaw: info.yaw, length: (info.length || 8.5) * 0.92, scale: 0.95, duration: 5.0 });
-      smokeAfter.trenchSmoke([ix, iy, iz], { yaw: info.yaw, length: (info.length || 8.5) * 0.92, scale: 0.55, duration: 4.0, seams: groundFx.getCrackSeams() });
-      airShear.cone([ix - Math.sin(info.yaw) * 3.2, iy + 1.4, iz - Math.cos(info.yaw) * 3.2], {
-        dir: [Math.sin(info.yaw), 0.12, Math.cos(info.yaw)],
-        radius: 2.6, length: 9.2, speed: 18.0, refract: 0.028, dispersion: 0.92, rimGain: 0.72,
-        life: 0.65, core: '#f4fcff', edge: '#54c8ff',
-      });
-    } else if (info.kind === 'ring' || info.kind === 'fan') {
-      groundFx.fissure([ix, iy, iz], { scale: 1.0, duration: 5.0, radius: (info.radius || 4.0) * 1.2 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.58, duration: 4.0, radius: (info.radius || 4.0) * 1.1, seams: groundFx.getCrackSeams() });
-      airShear.dome([ix, iy + 0.15, iz], {
-        radius: 9.2, height: 4.5, life: 0.72, refract: 0.030, dispersion: 0.92, rimGain: 0.72,
-        core: '#f5fcff', edge: '#52c6ff',
-      });
-    } else {
-      groundFx.rift([ix, iy, iz], { scale: 1.0, duration: 5.0, radius: 4.4 });
-      smokeAfter.riftVapor([ix, iy, iz], { scale: 0.58, duration: 4.0, radius: 4.2, seams: groundFx.getCrackSeams() });
-      airShear.blade([ix, iy + 1.5, iz], {
-        radius: 4.6, roll: 0.12, yaw: 0.25, speed: 14.0, refract: 0.028, dispersion: 0.92,
-        rimGain: 0.75, life: 0.62, core: '#f5fcff', edge: '#54c8ff',
+  seed: 20261224,
+  onCast(pos, dir, info) {
+    spellLight.color.setHex(0x64d2ff);
+    spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
+    lightTarget = info.heavy ? 6.5 : 4.2;
+    if (info.heavy) {
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
+        radius: 4.2, height: 3.0, life: 0.55, refract: 0.018, dispersion: 0.55, rimGain: 0.38,
+        core: '#f4fcff', edge: '#54c8ff',
       });
     }
   },
-});
-scene.add(iceFx.object);
-
-const sigils = createVfxSigilBarrage({
-  heightAt: stage.heightAt,
-  fog: initFog,
-  sunDir: SUN_DIR,
-  seed: 20261216,
-  onLaunch(pos, dir, info) {
-    const heavy = !!info?.heavy;
-    airShear.cone(pos, {
-      dir,
-      radius: heavy ? 2.35 : 1.28,
-      length: heavy ? 7.2 : 4.4,
-      speed: heavy ? 24.0 : 20.0,
-      refract: heavy ? 0.028 : 0.018,
-      dispersion: heavy ? 0.92 : 0.72,
-      rimGain: heavy ? 0.68 : 0.48,
-      life: heavy ? 0.62 : 0.44,
-      core: '#f4fcff',
-      edge: '#58c8ff',
-    });
-    airShear.threads(pos, {
-      dir, count: heavy ? 18 : 8, span: heavy ? 2.2 : 1.1, spread: 0.34,
-      speed: 22.0, length: heavy ? 3.2 : 1.9, life: 0.36, core: '#ffffff', edge: '#6ad2ff',
-    });
+  onFly(pos, dir, info) {
+    if (info.charging) {
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
+        radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.45, rimGain: 0.28,
+        core: '#f4fcff', edge: '#58ccff',
+      });
+    } else {
+      const heavy = info.kind === 'grand';
+      airShear.cone(pos, {
+        dir,
+        radius: heavy ? 2.6 : 1.42,
+        length: heavy ? 8.2 : 4.8,
+        speed: heavy ? 20.0 : 22.0,
+        refract: heavy ? 0.032 : 0.024,
+        dispersion: heavy ? 0.90 : 0.68,
+        rimGain: heavy ? 0.60 : 0.40,
+        life: info.launching ? 0.58 : 0.30,
+        core: '#f4fcff',
+        edge: '#52c6ff',
+      });
+      if (info.launching) {
+        airShear.threads(pos, {
+          dir, count: heavy ? 24 : 12, span: heavy ? 2.4 : 1.3, spread: 0.38,
+          speed: 22.0, length: heavy ? 3.5 : 2.3, life: 0.38, core: '#ffffff', edge: '#6ad4ff',
+        });
+      }
+    }
   },
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
-    const heavy = !!info?.heavy;
-    spellLight.color.setHex(0x64d0ff);
-    spellLight.position.set(ix, iy + 1.8, iz);
-    lightTarget = heavy ? 7.0 : 4.2;
-    stage.pulseImpact(pos, heavy ? 5.8 : 3.2, heavy ? 1.15 : 0.55);
-    iceFx.impactCluster([ix, iy, iz], { scale: heavy ? 1.0 : 0.58, count: heavy ? 12 : 6, radius: heavy ? 2.2 : 1.1, duration: 4.0 });
+    const heavy = !!info.heavy;
+    spellLight.color.setHex(0x64d6ff);
+    spellLight.position.set(ix, iy + 2.2, iz);
+    lightTarget = heavy ? 10.0 : 6.4;
+    flashTimer = heavy ? 0.090 : 0.060;
+    stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.50 : 0.98);
+    groundFx.setPalette('aqua');
+    smokeAfter.setPalette('aqua');
     if (heavy) {
-      groundFx.crater([ix, iy, iz], { scale: 0.96, duration: 4.5, radius: 4.2 });
-      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.72, duration: 4.0, radius: 3.8, seams: groundFx.getCrackSeams() });
+      groundFx.crater([ix, iy, iz], { scale: 1.12, duration: 5.0, radius: 4.8 });
+      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.82, duration: 4.4, radius: 4.4, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
-        radius: 8.8, height: 4.2, life: 0.68, refract: 0.028, dispersion: 0.90, rimGain: 0.68,
-        core: '#f5fcff', edge: '#54c8ff',
+        radius: 11.2, height: 5.8, echo: true, life: 0.86, refract: 0.036, dispersion: 0.92, rimGain: 0.70,
+        core: '#f4fcff', edge: '#52c6ff',
+      });
+    } else {
+      groundFx.fissure([ix, iy, iz], { scale: 0.85 * info.scale, duration: 4.2, radius: 3.4 * info.scale });
+      smokeAfter.fissureSmoke([ix, iy, iz], { scale: 0.62 * info.scale, duration: 3.6, radius: 3.2 * info.scale, seams: groundFx.getCrackSeams() });
+      airShear.dome([ix, iy + 0.15, iz], {
+        radius: 7.2 * info.scale, height: 4.0 * info.scale, life: 0.62, refract: 0.028, dispersion: 0.78, rimGain: 0.56,
+        core: '#f4fcff', edge: '#58ccff',
       });
     }
   },
 });
-scene.add(sigils.object);
-
-const viviFx = createViviComboUe5Fx({ airShear, waves: kitWaves, aftermath: kitAfter, heightAt: stage.heightAt });
-scene.add(viviFx.object);
-
-const viviRain = createViviRainUe5Fx({ airShear, waves: kitWaves, aftermath: kitAfter });
-scene.add(viviRain.object);
+scene.add(iceBolt.object);
 
 // ---- 4. Half-Float MSAA Composer + Selective HDR Bloom + Mobile-Safe RGBA8 Air Distortion
 const rt = new THREE.WebGLRenderTarget(
@@ -477,320 +580,254 @@ const finalPass = new ShaderPass({
 finalPass.uniforms.tDistort.value = airShear.distortTexture;
 composer.addPass(finalPass);
 
-// ---- 5. VRM Vivi Anchor + Real MagicCombo / SpearRain Driver
+// ---- 5. Playable VRM Vivi + Real Third-Person Follow Camera & Optional Free Orbit
 const heroRoot = new THREE.Group();
 scene.add(heroRoot);
-let hero = null, springs = null, combo = null, sky = null;
+let hero = null, springs = null;
 let heroReady = false;
 let heroClip = '';
-const me = { pos: new THREE.Vector3(0, 0, 2.2), vel: new THREE.Vector3(), heading: Math.PI };
-const zeroStick = { x: 0, z: -1, amount: 0 };
-const viviWorld = { stick: zeroStick, targets: stage.dummies, ground: stage.heightAt, grounded: true };
 
-function setHeroPose(clip, fade = 0.16) {
+const player = {
+  pos: new THREE.Vector3(0, 0, 4.2),
+  heading: Math.PI, // facing -Z toward training dummies!
+  height: 1.75,
+  castTimer: 0,
+  castPhase: '',
+  chargeReleaseAt: 0,
+};
+
+const camLevel = { heightAt: (x, z) => stage.heightAt(x, z), crowns: [], cameraTrunks: [] };
+const followCam = createFollowCamera({ camera, level: camLevel });
+followCam.setView(0.0, 0.22, 5.4);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
+orbit.maxPolarAngle = Math.PI * 0.495;
+orbit.minDistance = 3.0;
+orbit.maxDistance = 38;
+orbit.enabled = false;
+
+const stickVec = new THREE.Vector2();
+const state = {
+  element: 'fire',    // 'fire' | 'ice'
+  mode: 'light',      // 'light' | 'dark' | 'hill'
+  camMode: 'player',  // 'player' | 'orbit'
+  speed: 1,
+  paused: false,
+  distort: true,
+  bloom: true,
+  dummies: true,
+  autoLoop: false,
+  autoKind: 'quick',
+  autoTimer: 0,
+  ready: false,
+};
+
+let clockTime = 0;
+let totalDraws = 0, totalTris = 0;
+
+function dismissToast() {
+  document.getElementById('toast')?.classList.add('gone');
+}
+
+const input = createPlayerInput({
+  dom: renderer.domElement,
+  ui: document.getElementById('stick'),
+  onLook(dyaw, dpitch) {
+    dismissToast();
+    if (state.camMode === 'player') followCam.turn(dyaw, dpitch);
+  },
+  onZoom(dz) {
+    if (state.camMode === 'player') followCam.zoom(dz);
+  },
+});
+
+function setHeroClip(clip, fade = 0.14) {
   if (!hero || heroClip === clip) return;
   heroClip = clip;
   hero.play(clip, fade, false);
 }
-function placeHero(xz, yaw) {
-  const hy = stage.heightAt(xz[0], xz[1]);
-  me.pos.set(xz[0], hy, xz[1]);
-  me.heading = yaw;
-  heroRoot.position.copy(me.pos);
+
+function wrapAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function placeHero(x, z, heading = player.heading) {
+  const y = stage.heightAt(x, z);
+  player.pos.set(x, y, z);
+  player.heading = heading;
+  heroRoot.position.copy(player.pos);
   if (hero) {
     hero.object.position.set(0, 0, 0);
-    hero.object.rotation.set(0, yaw, 0);
+    hero.object.rotation.set(0, heading, 0);
   }
 }
 
-// ---- 6. Two Focused Element Skill Tabs: 🔥 ธาตุไฟ & ❄️ ธาตุน้ำแข็ง (Unified Magic Spear + Ice!)
-const BEAM_YAW = Math.atan2(8.6, -2.4);
-const SIGIL_CASTER = [-2.2, 2.2];
-const SIGIL_TARGET = [3.2, -2.8];
-const SIGIL_YAW = Math.atan2(SIGIL_TARGET[0] - SIGIL_CASTER[0], SIGIL_TARGET[1] - SIGIL_CASTER[1]);
+// ---- 6. Smart Player-Perspective Aim & Skill Casting
+function computeAimTarget(maxRange = 22) {
+  // Aim direction comes from the player's camera forward in Player mode, or Vivi's facing in Orbit mode
+  const dirX = state.camMode === 'player' ? -Math.sin(followCam.yaw) : Math.sin(player.heading);
+  const dirZ = state.camMode === 'player' ? -Math.cos(followCam.yaw) : Math.cos(player.heading);
 
-const CATEGORIES = [
-  {
-    id: 'fire',
-    label: '🔥 ธาตุไฟ',
-    palette: 'ember',
-    presets: [
-      {
-        id: 'fire_quick',
-        driver: 'fireball',
-        label: '🔥 บอลไฟเร็ว',
-        desc: 'บอลไฟต่างโลกพื้นฐาน — วงเวทเพลิง → พุ่งแหวกอากาศบิดกริด → ระเบิดไฟ+คลื่นอนิเมะ+พื้นแตกไฟลุก!',
-        loopLen: 3.6,
-        heroXZ: [0.0, 3.0],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 1.5, -1.6], pos: [3.8, 3.6, 8.8], tall: 1.40 },
-        start() {
-          const hy = stage.heightAt(0, 3.0);
-          fireball.quick([0.0, hy + 1.32, 2.35], [0.0, stage.heightAt(0, -3.4) + 1.0, -3.4], { scale: 1.0 });
-          setHeroPose('mc_4', 0.10);
-        },
-        tick(t) {
-          if (t > 1.1) setHeroPose('idle', 0.26);
-          if (t < 0.26) return 'จุดวงเวทเพลิงหน้าฝ่ามือวีวี่…';
-          if (t < 0.72) return 'บอลไฟพุ่งแหวกอากาศพร้อมควันเขม่าและคลื่นลมร้อนบิดเส้นกริด!';
-          return 'ระเบิดลูกไฟ + คลื่นลม-ควันสไตล์อนิเมะ + พื้นแตกไฟลุกตามรอยแยกจริง!';
-        },
-      },
-      {
-        id: 'fire_meteor',
-        driver: 'fireball',
-        label: '☄️ อุกกาบาตสุริยะ',
-        desc: 'กางวงเวทเพลิง 2 ชั้นชาร์จลูกไฟสุริยะยักษ์ → พุ่งถล่มหุ่นซ้อมระเบิดคลื่นอนิเมะเต็มลาน!',
-        loopLen: 5.2,
-        heroXZ: [0.0, 3.4],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 2.0, -1.8], pos: [4.8, 4.4, 11.4], tall: 1.42 },
-        start() {
-          const hy = stage.heightAt(0, 3.4);
-          fireball.meteor([0.0, hy + 1.65, 2.55], [0.0, stage.heightAt(0, -3.4) + 0.85, -3.4], { scale: 1.0 });
-          setHeroPose('mc_charge', 0.12);
-        },
-        tick(t) {
-          if (t >= 0.88 && t < 1.8) setHeroPose('mc_sky', 0.10);
-          else if (t >= 1.8) setHeroPose('idle', 0.28);
-          if (t < 0.96) return 'กางวงเวทเพลิง 2 ชั้น ดูดสะเก็ดไฟชาร์จลูกไฟสุริยะยักษ์…';
-          if (t < 1.60) return 'ยิงลูกไฟยักษ์แหวกกำแพงเสียง — เส้นกริดด้านหลังบิดไหวตามความร้อน!';
-          return 'ระเบิดสุริยะเต็มลาน — คลื่นอนิเมะ 2 ชั้น + โดมบิดอากาศ + หลุมลาวาไฟลุกจริง!';
-        },
-      },
-      {
-        id: 'fire_volley',
-        driver: 'fireball',
-        label: '🌋 ยิงรัว 5 ลูก',
-        desc: 'ยิงบอลไฟเรียงต่อเนื่อง 5 ลูกถล่มหุ่นซ้อมทั้ง 5 ตัวพร้อมกัน ระเบิดควันไฟต่อเนื่อง!',
-        loopLen: 4.8,
-        heroXZ: [0.0, 3.4],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 1.7, -1.8], pos: [2.8, 4.6, 11.8], tall: 1.44 },
-        start() {
-          const hy = stage.heightAt(0, 3.4);
-          const targets = stage.dummies.map((d) => [d.pos.x, d.pos.y + 1.0, d.pos.z]);
-          fireball.volley([0.0, hy + 1.38, 2.6], targets, { scale: 1.0 });
-          setHeroPose('mc_4', 0.10);
-        },
-        tick(t) {
-          if (t > 1.7) setHeroPose('idle', 0.26);
-          if (t < 1.15) return 'ยิงบอลไฟต่อเนื่อง 5 ลูกพุ่งกระจายใส่หุ่นซ้อมทั้ง 5 ตัว!';
-          return 'ระเบิดต่อเนื่อง 5 จุด — คลื่นอนิเมะ เขม่าควัน และแรงบิดอากาศทั่วลาน!';
-        },
-      },
-    ],
-  },
-  {
-    id: 'ice',
-    label: '❄️ ธาตุน้ำแข็ง',
-    palette: 'aqua',
-    presets: [
-      {
-        id: 'ice_combo',
-        driver: 'vivi',
-        label: '⚔️ คอมโบ 4 ท่า',
-        desc: 'คอมโบเวทน้ำแข็ง 4 จังหวะของวีวี่ + เสี้ยวเฉือนอากาศบิดหุ่นซ้อมและกำแพงกริด',
-        loopLen: 4.4,
-        heroXZ: [0.0, 2.1],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 1.5, -1.2], pos: [3.2, 3.6, 8.2], tall: 1.38 },
-        start(st) {
-          st.wait = 0; st.casts = 0; st.lastIdx = -1;
-          if (combo) { combo.attack(); combo.release(); st.casts = 1; st.lastIdx = 0; }
-        },
-        tick(t, dt, st) {
-          if (!combo) return 'กำลังโหลดวีวี่…';
-          st.wait += dt;
-          if (combo.index > st.lastIdx) { st.lastIdx = combo.index; st.wait = 0; }
-          if (st.casts < 4 && st.wait >= 0.24) {
-            combo.attack(); combo.release(); st.casts++; st.wait = 0;
-          }
-          return `คอมโบน้ำแข็งจังหวะ ${Math.max(1, combo.index + 1)}/4 — คลื่นเฉือนอากาศบิดหุ่นซ้อมและกริดด้านหลัง`;
-        },
-      },
-      {
-        id: 'ice_lance',
-        driver: 'vivi',
-        label: '🔱 ปาหอก ★★★',
-        desc: 'ชาร์จวงเวทน้ำแข็ง 3 ชั้นหมุนสวนทางจนเต็ม ★★★ แล้วปาหอกแหวกกำแพงเสียงทะลุหุ่นซ้อม',
-        loopLen: 4.2,
-        heroXZ: [0.0, 2.4],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 1.6, -1.6], pos: [4.2, 3.4, 8.6], tall: 1.40 },
-        start(st) {
-          st.fired = false; st.hold = 0;
-          if (combo) combo.attack();
-        },
-        tick(t, dt, st) {
-          if (!combo) return 'กำลังโหลดวีวี่…';
-          if (!st.fired && combo.charge === 3) {
-            st.hold += dt;
-            if (st.hold > 0.16) { combo.release(); st.fired = true; }
-          }
-          return st.fired ? 'ปาหอกน้ำแข็งทะลวง ★★★ — กรวยแหวกอากาศ + ลำแสงผลึกพุ่งทะลุเป้า!' : 'ชาร์จวงเวทน้ำแข็ง 3 ชั้นรอบมือวีวี่…';
-        },
-      },
-      {
-        id: 'ice_rain',
-        driver: 'vivi',
-        label: '🌧️ ฝนหอก ★★★',
-        desc: 'ขว้างหอกขึ้นฟ้าเปิดวงเวทน้ำแข็ง 3 ชั้น ฝนหอก 66 เล่ม + มหาหอกลงกลางลานหุ่นซ้อม',
-        loopLen: 7.4,
-        heroXZ: [0.0, 3.2],
-        heroYaw: Math.PI,
-        cam: { target: [0.0, 2.8, -2.5], pos: [5.5, 4.6, 12.2], tall: 1.38 },
-        start(st) {
-          st.phase = 0; st.hold = 0;
-          if (combo) combo.attack();
-        },
-        tick(t, dt, st) {
-          if (!combo || !sky) return 'กำลังโหลดวีวี่…';
-          if (st.phase === 0 && combo.charge === 3) {
-            st.hold += dt;
-            if (st.hold > 0.16) { sky.flick(); st.phase = 1; }
-          } else if (st.phase === 1 && sky.active) {
-            combo.release(); st.phase = 2;
-          }
-          if (st.phase < 2) return 'ชาร์จหอกน้ำแข็ง ★★★ เตรียมขว้างขึ้นฟ้า…';
-          if (t < 4.5) return 'ฝนหอกน้ำแข็ง 66 เล่มโปรยลงลานหุ่นซ้อมพร้อมคลื่นแหวกอากาศ!';
-          return 'มหาหอกน้ำแข็งปักกลางลาน — โดมแรงอัดอากาศบิดกำแพงกริดด้านหลัง!';
-        },
-      },
-      {
-        id: 'ice_barrage',
-        driver: 'sigil',
-        label: '❄️ วงเวทหอกถล่ม',
-        desc: 'กางวงเวทน้ำแข็ง 7 วง → ยิงหอกคริสตัลแหวกอากาศกระแทกลานแตกปะทุหนามน้ำแข็ง',
-        loopLen: 6.2,
-        heroXZ: SIGIL_CASTER,
-        heroYaw: SIGIL_YAW,
-        cam: { target: [0.6, 1.9, -0.8], pos: [3.6, 4.4, 13.8], tall: 1.44 },
-        start() {
-          sigils.barrage([SIGIL_CASTER[0], stage.heightAt(...SIGIL_CASTER), SIGIL_CASTER[1]], [SIGIL_TARGET[0], stage.heightAt(...SIGIL_TARGET), SIGIL_TARGET[1]], { yaw: SIGIL_YAW, duration: 5.9 });
-          setHeroPose('mc_charge', 0.12);
-        },
-        tick(t) {
-          if (t > 1.45 && t < 2.65) setHeroPose('mc_sky', 0.12);
-          else if (t >= 3.1) setHeroPose('idle', 0.26);
-          if (t < 1.5) return 'กางวงเวทน้ำแข็ง 7 วง + หอกคริสตัล 6 เหลี่ยมผุดกลางวง…';
-          if (t < 2.9) return 'ยิงถล่มความเร็วเหนือเสียง — กรวยอากาศบิดกริด + น้ำแข็งปะทุ!';
-          return 'หอกน้ำแข็งปักพื้นพร้อมไอเย็นและรอยแยกน้ำแข็ง';
-        },
-      },
-      {
-        id: 'ice_ring',
-        driver: 'ice',
-        label: '🧊 วงแหวนหนาม',
-        desc: 'หนามผลึกน้ำแข็ง 4 รูปทรงปะทุรอบตัว 360° + พื้นฟลูอิดน้ำแข็ง + โดมบิดอากาศ',
-        loopLen: 5.4,
-        heroXZ: [0.0, -0.2],
-        heroYaw: 0.25,
-        cam: { target: [0.0, 1.5, -0.4], pos: [1.4, 5.8, 12.2], tall: 1.44 },
-        start() {
-          iceFx.ring([0, stage.heightAt(0, -0.2), -0.2], { radius: 4.2, count: 44, duration: 5.1 });
-          setHeroPose('mc_2', 0.10);
-        },
-        tick(t) {
-          if (t > 1.3) setHeroPose('idle', 0.26);
-          return t < 0.8 ? 'ปะทุวงแหวนหนามน้ำแข็ง + โดมคลื่นแหวกอากาศบิดกำแพงด้านหลัง!' : 'ไอเย็นและละอองผลึกน้ำแข็งลอยรอบแท่งคริสตัล';
-        },
-      },
-      {
-        id: 'ice_line',
-        driver: 'ice',
-        label: '🏔️ แนวหนามพุ่ง',
-        desc: 'แนวหนามน้ำแข็งพุ่งทะยานไปข้างหน้าพร้อมกรวยคลื่นแหวกอากาศและรอยแยกน้ำแข็ง',
-        loopLen: 5.2,
-        heroXZ: [-3.4, 1.4],
-        heroYaw: BEAM_YAW,
-        cam: { target: [0.8, 1.7, -0.4], pos: [2.2, 4.8, 13.4], tall: 1.44 },
-        start() {
-          iceFx.line([-2.6, stage.heightAt(-2.6, 1.0), 1.0], { yaw: BEAM_YAW, length: 9.2, duration: 4.9 });
-          setHeroPose('mc_4', 0.10);
-        },
-        tick(t) {
-          if (t > 1.4) setHeroPose('idle', 0.26);
-          return t < 1.2 ? 'หนามผลึกพุ่งไล่แนวพร้อมกรวยแรงดันอากาศ!' : 'แท่งน้ำแข็งสั่นสะเทือนและแตกเป็นเศษผลึก';
-        },
-      },
-      {
-        id: 'ice_grand',
-        driver: 'sigil',
-        label: '🌠 มหาหอกพิพากษา',
-        desc: 'วงเวทพิพากษาน้ำแข็งขนาดยักษ์ลอยกลางอากาศ + มหาหอกคริสตัลลงกลางเป้าปะทุหนามน้ำแข็ง',
-        loopLen: 6.4,
-        heroXZ: SIGIL_CASTER,
-        heroYaw: SIGIL_YAW,
-        cam: { target: [1.1, 2.6, -1.2], pos: [4.6, 5.1, 15.8], tall: 1.40 },
-        start() {
-          sigils.grandArch([SIGIL_CASTER[0], stage.heightAt(...SIGIL_CASTER), SIGIL_CASTER[1]], [SIGIL_TARGET[0], stage.heightAt(...SIGIL_TARGET), SIGIL_TARGET[1]], { yaw: SIGIL_YAW, duration: 6.1 });
-          setHeroPose('mc_sky', 0.12);
-        },
-        tick(t) {
-          if (t > 2.4) setHeroPose('idle', 0.28);
-          return t < 2.1 ? 'กางมหาวงเวทน้ำแข็งเหนือหัวพร้อมคลื่นแรงดันอากาศ!' : 'มหาหอกคริสตัลพุ่งกระแทกปะทุหนามน้ำแข็ง!';
-        },
-      },
-    ],
-  },
-];
+  // Soft target-assist onto the best visible dummy inside a ±55° forward cone
+  if (state.dummies && stage.dummies.length) {
+    let best = null, bestScore = Infinity;
+    for (const d of stage.dummies) {
+      const dx = d.pos.x - player.pos.x;
+      const dz = d.pos.z - player.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1.8 || dist > maxRange) continue;
+      const dot = (dx * dirX + dz * dirZ) / dist;
+      if (dot < 0.56) continue; // ~55° half-cone
+      const score = dist * (1.35 - dot);
+      if (score < bestScore) { bestScore = score; best = d; }
+    }
+    if (best) {
+      return {
+        target: [best.pos.x, best.pos.y + 1.0, best.pos.z],
+        aimYaw: Math.atan2(best.pos.x - player.pos.x, best.pos.z - player.pos.z),
+        hasDummy: true,
+      };
+    }
+  }
 
-// ---- 7. State, Stage Mode Switcher & Preset Player
-const state = {
-  catId: 'fire',
-  presetId: 'fire_quick',
-  mode: 'light',
-  loop: true,
-  paused: false,
-  speed: 1,
-  distort: true,
-  bloom: true,
-  hero: true,
-  dummies: true,
-  t: 0,
-  ready: false,
-};
-let presetState = {};
-let clockTime = 0;
-let totalDraws = 0, totalTris = 0;
+  // Open-field cast straight along player's aim!
+  const reach = 11.5;
+  const tx = Math.max(-22, Math.min(22, player.pos.x + dirX * reach));
+  const tz = Math.max(state.mode === 'hill' ? -22 : -14.2, Math.min(22, player.pos.z + dirZ * reach));
+  return {
+    target: [tx, stage.heightAt(tx, tz) + 0.95, tz],
+    aimYaw: Math.atan2(dirX, dirZ),
+    hasDummy: false,
+  };
+}
 
-function findCat(id) { return CATEGORIES.find((c) => c.id === id) || CATEGORIES[0]; }
-function findPreset(catId, presetId) {
-  const c = findCat(catId);
-  return c.presets.find((p) => p.id === presetId) || c.presets[0];
+function computeVolleyTargets(aimYaw) {
+  const dirX = Math.sin(aimYaw), dirZ = Math.cos(aimYaw);
+  // If dummies are visible and roughly ahead of player, hit all 5 dummies!
+  if (state.dummies && stage.dummies.length) {
+    const ahead = stage.dummies.filter((d) => {
+      const dx = d.pos.x - player.pos.x, dz = d.pos.z - player.pos.z;
+      const dist = Math.hypot(dx, dz);
+      return dist >= 1.5 && dist <= 24 && (dx * dirX + dz * dirZ) / dist > 0.25;
+    });
+    if (ahead.length >= 3) {
+      return stage.dummies.map((d) => [d.pos.x, d.pos.y + 1.0, d.pos.z]);
+    }
+  }
+  // Otherwise fan 5 shots cleanly ahead of the player!
+  const rightX = Math.cos(aimYaw), rightZ = -Math.sin(aimYaw);
+  const out = [];
+  const offsets = [0, -1.9, 1.9, -3.8, 3.8];
+  for (let i = 0; i < 5; i++) {
+    const reach = 10.5 - Math.abs(offsets[i]) * 0.25;
+    const tx = Math.max(-22, Math.min(22, player.pos.x + dirX * reach + rightX * offsets[i]));
+    const tz = Math.max(state.mode === 'hill' ? -22 : -14.2, Math.min(22, player.pos.z + dirZ * reach + rightZ * offsets[i]));
+    out.push([tx, stage.heightAt(tx, tz) + 0.95, tz]);
+  }
+  return out;
+}
+
+function castSkill(kind = 'quick') {
+  dismissToast();
+  state.autoKind = kind;
+  state.autoTimer = 0;
+  const { target, aimYaw } = computeAimTarget();
+  player.heading = aimYaw;
+  if (hero) hero.object.rotation.set(0, aimYaw, 0);
+
+  const fx = Math.sin(aimYaw), fz = Math.cos(aimYaw);
+  const handY = player.pos.y + (kind === 'charged' ? 1.58 : 1.32);
+  const origin = [player.pos.x + fx * 0.65, handY, player.pos.z + fz * 0.65];
+
+  if (state.element === 'fire') {
+    groundFx.setPalette('ember');
+    smokeAfter.setPalette('ember');
+    if (kind === 'quick') {
+      fireball.quick(origin, target, { scale: 1.0 });
+      player.castTimer = 0.65; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
+      setHeroClip('mc_4', 0.08);
+    } else if (kind === 'charged') {
+      fireball.meteor(origin, target, { scale: 1.0 });
+      player.castTimer = 1.65; player.castPhase = 'charge'; player.chargeReleaseAt = 0.88;
+      setHeroClip('mc_charge', 0.10);
+    } else {
+      fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+      player.castTimer = 1.25; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
+      setHeroClip('mc_4', 0.08);
+    }
+  } else {
+    groundFx.setPalette('aqua');
+    smokeAfter.setPalette('aqua');
+    if (kind === 'quick') {
+      iceBolt.quick(origin, target, { scale: 1.0 });
+      player.castTimer = 0.60; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
+      setHeroClip('mc_4', 0.08);
+    } else if (kind === 'charged') {
+      iceBolt.grand(origin, target, { scale: 1.0 });
+      player.castTimer = 1.55; player.castPhase = 'charge'; player.chargeReleaseAt = 0.84;
+      setHeroClip('mc_charge', 0.10);
+    } else {
+      iceBolt.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+      player.castTimer = 1.15; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
+      setHeroClip('mc_4', 0.08);
+    }
+  }
 }
 
 function clearAllVfx() {
-  if (combo) combo.stop();
-  if (sky) sky.stop();
-  viviRain.stop();
   fireball.clear();
+  iceBolt.clear();
   airShear.clear();
-  kitWaves.clear();
-  kitAfter.clear();
   groundFx.clear();
   smokeAfter.clear();
-  iceFx.clear();
-  sigils.clear();
   lightTarget = 0;
   flashTimer = 0;
 }
 
-function applyCamera(P) {
-  const tall = innerHeight > innerWidth;
-  const k = tall ? (P.cam.tall || 1.42) : 1.0;
-  camera.fov = tall ? FOV_TALL : FOV_WIDE;
-  camera.updateProjectionMatrix();
-  const baseY = stage.heightAt(P.cam.target[0], P.cam.target[2]);
-  const tx = P.cam.target[0], ty = P.cam.target[1] + baseY, tz = P.cam.target[2];
-  controls.target.set(tx, ty, tz);
-  camera.position.set(
-    tx + (P.cam.pos[0] - tx) * k,
-    ty + (P.cam.pos[1] - P.cam.target[1]) * (tall ? 1.10 : 1.0),
-    tz + (P.cam.pos[2] - tz) * k,
-  );
-  controls.update();
+// ---- 7. UI Wiring, Element Switcher, Settings Drawer & Fullscreen Toggle
+const skQuick = document.getElementById('skQuick');
+const skCharged = document.getElementById('skCharged');
+const skVolley = document.getElementById('skVolley');
+const drawer = document.getElementById('drawer');
+const btnGear = document.getElementById('btnGear');
+const btnFs = document.getElementById('btnFs');
+
+function syncUI() {
+  const isFire = state.element === 'fire';
+  document.body.classList.toggle('theme-fire', isFire);
+  document.body.classList.toggle('theme-ice', !isFire);
+  document.getElementById('btnFire').classList.toggle('on', isFire);
+  document.getElementById('btnIce').classList.toggle('on', !isFire);
+
+  skQuick.querySelector('.ico').textContent = isFire ? '🔥' : '❄️';
+  skCharged.querySelector('.ico').textContent = isFire ? '☄️' : '🧊';
+  skVolley.querySelector('.ico').textContent = isFire ? '🌋' : '🌨️';
+
+  document.getElementById('mLight').classList.toggle('on', state.mode === 'light');
+  document.getElementById('mDark').classList.toggle('on', state.mode === 'dark');
+  document.getElementById('mHill').classList.toggle('on', state.mode === 'hill');
+  document.getElementById('cPlayer').classList.toggle('on', state.camMode === 'player');
+  document.getElementById('cOrbit').classList.toggle('on', state.camMode === 'orbit');
+  document.getElementById('s1').classList.toggle('on', state.speed === 1);
+  document.getElementById('s2').classList.toggle('on', state.speed === 0.5);
+  document.getElementById('s4').classList.toggle('on', state.speed === 0.25);
+  document.getElementById('sPause').classList.toggle('on', state.paused);
+  document.getElementById('tDistort').classList.toggle('on', state.distort);
+  document.getElementById('tBloom').classList.toggle('on', state.bloom);
+  document.getElementById('tDummies').classList.toggle('on', state.dummies);
+  document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
+}
+
+function setElement(el) {
+  state.element = el === 'ice' ? 'ice' : 'fire';
+  const pal = state.element === 'fire' ? 'ember' : 'aqua';
+  groundFx.setPalette(pal);
+  smokeAfter.setPalette(pal);
+  syncUI();
 }
 
 function applyStageMode(modeId) {
@@ -805,192 +842,200 @@ function applyStageMode(modeId) {
   bloomPass.threshold = M.bloomThreshold;
   bloomPass.strength = M.bloomStrength;
 
-  const fogCol = new THREE.Color(...M.fog);
-  const fogCfg = { colour: fogCol, density: M.fogD };
+  const fogCfg = { colour: new THREE.Color(...M.fog), density: M.fogD };
   fireball.setFog(fogCfg);
+  iceBolt.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
-  kitWaves.setFog(fogCfg);
-  kitAfter.setFog(fogCfg);
   groundFx.setFog(fogCfg);
   smokeAfter.setFog(fogCfg);
-  iceFx.setFog(fogCfg);
-  sigils.setFog(fogCfg);
-  viviRain.setNight(M.isDark);
 
-  const btnM = document.getElementById('btnMode');
-  if (btnM) btnM.textContent = M.label;
-
-  const P = findPreset(state.catId, state.presetId);
-  placeHero(P.heroXZ, P.heroYaw);
+  placeHero(player.pos.x, player.pos.z, player.heading);
+  syncUI();
 }
 
-const titleEl = document.getElementById('title');
-const descEl = document.getElementById('desc');
-const phaseEl = document.getElementById('phase');
-
-function playPreset(catId, presetId, resetCam = true) {
-  const C = findCat(catId);
-  const P = findPreset(C.id, presetId);
-  state.catId = C.id;
-  state.presetId = P.id;
-  state.t = 0;
-  presetState = {};
-  clearAllVfx();
-
-  placeHero(P.heroXZ, P.heroYaw);
-  if (hero) {
-    hero.object.visible = state.hero;
-    heroClip = '';
-    setHeroPose('idle', 0);
+function setCamMode(mode) {
+  state.camMode = mode === 'orbit' ? 'orbit' : 'player';
+  orbit.enabled = state.camMode === 'orbit';
+  if (state.camMode === 'orbit') {
+    orbit.target.set(player.pos.x, player.pos.y + 1.4, player.pos.z - 2.6);
+    orbit.update();
   }
-  if (resetCam) applyCamera(P);
-
-  // Isolate Vivi combo/rain meshes strictly to Vivi-driven moves inside the Ice tab
-  const isViviMove = P.driver === 'vivi';
-  viviFx.object.visible = isViviMove;
-  viviRain.object.visible = isViviMove;
-
-  // Match real ground fracture & aftermath smoke palette to the active element ('ember' vs 'aqua')
-  groundFx.setPalette(C.palette);
-  smokeAfter.setPalette(C.palette);
-
-  P.start(presetState);
-
-  titleEl.textContent = `${C.label} · ${P.label}`;
-  descEl.textContent = P.desc;
-  phaseEl.textContent = 'เริ่มแสดงสกิล…';
-  syncButtons();
+  syncUI();
 }
 
-// ---- 8. Build Compact 2-Element UI Buttons
-const catRow = document.getElementById('catRow');
-const presetRow = document.getElementById('presetRow');
-let renderedCatId = '';
+// Element tabs
+document.getElementById('btnFire').onclick = () => { setElement('fire'); };
+document.getElementById('btnIce').onclick  = () => { setElement('ice'); };
 
-function renderCategoryUI() {
-  renderedCatId = state.catId;
-  catRow.innerHTML = '';
-  for (const C of CATEGORIES) {
-    const b = document.createElement('button');
-    b.className = `cat ${C.id}` + (C.id === state.catId ? ' on' : '');
-    b.textContent = C.label;
-    b.onclick = () => {
-      const first = C.presets[0];
-      playPreset(C.id, first.id, true);
-      renderCategoryUI();
-    };
-    catRow.appendChild(b);
-  }
-  presetRow.innerHTML = '';
-  const curCat = findCat(state.catId);
-  for (const P of curCat.presets) {
-    const b = document.createElement('button');
-    b.className = P.id === state.presetId ? 'on' : '';
-    b.textContent = P.label;
-    b.onclick = () => playPreset(curCat.id, P.id, true);
-    presetRow.appendChild(b);
-  }
+// Skill action buttons — pointerdown so mobile thumb can run + cast simultaneously!
+function bindSkillBtn(el, kind) {
+  el.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    el.classList.add('hit');
+    castSkill(kind);
+    setTimeout(() => el.classList.remove('hit'), 130);
+  });
 }
+bindSkillBtn(skQuick, 'quick');
+bindSkillBtn(skCharged, 'charged');
+bindSkillBtn(skVolley, 'volley');
 
-function syncButtons() {
-  if (renderedCatId !== state.catId) {
-    renderCategoryUI();
+// Keyboard cast shortcuts (1/2/3 or J/K/L, Q to swap element)
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Digit1' || e.code === 'KeyJ') castSkill('quick');
+  else if (e.code === 'Digit2' || e.code === 'KeyK') castSkill('charged');
+  else if (e.code === 'Digit3' || e.code === 'KeyL') castSkill('volley');
+  else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : 'fire');
+});
+
+// Settings drawer toggle (auto-close when tapping canvas)
+btnGear.onclick = (e) => {
+  e.stopPropagation();
+  const open = drawer.classList.toggle('open');
+  btnGear.classList.toggle('on', open);
+};
+renderer.domElement.addEventListener('pointerdown', () => {
+  if (drawer.classList.contains('open')) {
+    drawer.classList.remove('open');
+    btnGear.classList.remove('on');
   }
-  for (let i = 0; i < catRow.children.length; i++) {
-    catRow.children[i].classList.toggle('on', CATEGORIES[i].id === state.catId);
-  }
-  const curCat = findCat(state.catId);
-  for (let i = 0; i < presetRow.children.length; i++) {
-    presetRow.children[i].classList.toggle('on', curCat.presets[i].id === state.presetId);
-  }
-  document.getElementById('btnLoop').classList.toggle('on', state.loop);
-  document.getElementById('btnSpd1').classList.toggle('on', state.speed === 1);
-  document.getElementById('btnSpd2').classList.toggle('on', state.speed === 0.5);
-  document.getElementById('btnSpd4').classList.toggle('on', state.speed === 0.25);
-  document.getElementById('btnPause').classList.toggle('on', state.paused);
-  document.getElementById('btnDistort').classList.toggle('on', state.distort);
-  document.getElementById('btnBloom').classList.toggle('on', state.bloom);
-  document.getElementById('btnHero').classList.toggle('on', state.hero);
-  document.getElementById('btnDummies').classList.toggle('on', state.dummies);
+});
+
+// Fullscreen toggle (real Web Fullscreen API + clean iOS/mobile minimal-chrome fallback!)
+function syncFsBtn() {
+  const active = !!document.fullscreenElement || !!document.webkitFullscreenElement || document.body.classList.contains('fs');
+  btnFs.classList.toggle('on', active);
+  btnFs.textContent = active ? '✕' : '⛶';
 }
+async function toggleFullscreen() {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) {
+    try { await (document.exitFullscreen?.() || document.webkitExitFullscreen?.()); } catch {}
+    document.body.classList.remove('fs');
+  } else {
+    document.body.classList.toggle('fs');
+    const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if (req && document.body.classList.contains('fs')) {
+      try { await req.call(document.documentElement); } catch {}
+    }
+  }
+  syncFsBtn();
+}
+btnFs.onclick = (e) => { e.stopPropagation(); toggleFullscreen(); };
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) document.body.classList.remove('fs');
+  syncFsBtn();
+});
 
-document.getElementById('btnReplay').onclick = () => playPreset(state.catId, state.presetId, false);
-document.getElementById('btnLoop').onclick = () => { state.loop = !state.loop; syncButtons(); };
-document.getElementById('btnSpd1').onclick = () => { state.speed = 1; syncButtons(); };
-document.getElementById('btnSpd2').onclick = () => { state.speed = 0.5; syncButtons(); };
-document.getElementById('btnSpd4').onclick = () => { state.speed = 0.25; syncButtons(); };
-document.getElementById('btnPause').onclick = () => { state.paused = !state.paused; syncButtons(); };
-const MODE_ORDER = ['light', 'dark', 'hill'];
-document.getElementById('btnMode').onclick = () => {
-  const next = MODE_ORDER[(MODE_ORDER.indexOf(state.mode) + 1) % MODE_ORDER.length];
-  applyStageMode(next);
-  playPreset(state.catId, state.presetId, false);
-};
-document.getElementById('btnDistort').onclick = () => {
-  state.distort = !state.distort;
-  syncButtons();
-};
-document.getElementById('btnBloom').onclick = () => {
-  state.bloom = !state.bloom;
-  bloomPass.enabled = state.bloom;
-  syncButtons();
-};
-document.getElementById('btnHero').onclick = () => {
-  state.hero = !state.hero;
-  if (hero) hero.object.visible = state.hero;
-  syncButtons();
-};
-document.getElementById('btnDummies').onclick = () => {
-  state.dummies = !state.dummies;
-  stage.setDummiesVisible(state.dummies);
-  syncButtons();
+// Drawer buttons
+document.getElementById('mLight').onclick = () => applyStageMode('light');
+document.getElementById('mDark').onclick  = () => applyStageMode('dark');
+document.getElementById('mHill').onclick  = () => applyStageMode('hill');
+document.getElementById('cPlayer').onclick = () => setCamMode('player');
+document.getElementById('cOrbit').onclick  = () => setCamMode('orbit');
+document.getElementById('s1').onclick = () => { state.speed = 1; syncUI(); };
+document.getElementById('s2').onclick = () => { state.speed = 0.5; syncUI(); };
+document.getElementById('s4').onclick = () => { state.speed = 0.25; syncUI(); };
+document.getElementById('sPause').onclick = () => { state.paused = !state.paused; syncUI(); };
+document.getElementById('tDistort').onclick = () => { state.distort = !state.distort; syncUI(); };
+document.getElementById('tBloom').onclick = () => { state.bloom = !state.bloom; bloomPass.enabled = state.bloom; syncUI(); };
+document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
+document.getElementById('tAuto').onclick = () => {
+  state.autoLoop = !state.autoLoop;
+  state.autoTimer = 0;
+  if (state.autoLoop) castSkill(state.autoKind);
+  syncUI();
 };
 
-// ---- 9. Simulation Step & Render Pass
+// Auto-fade hint toast gently after 4 seconds
+setTimeout(dismissToast, 4000);
+
+// ---- 8. Playable Simulation Step & Render Pass
 function stepSim(rawDt) {
   const dt = Math.min(rawDt, 0.05);
   clockTime += dt;
-  const P = findPreset(state.catId, state.presetId);
 
-  if (state.ready) {
-    state.t += dt;
-    const msg = P.tick(state.t, dt, presetState);
-    if (msg) phaseEl.textContent = msg;
-    if (state.loop && state.t >= P.loopLen) {
-      playPreset(state.catId, state.presetId, false);
-    }
-  }
+  // 1) Read real player stick/WASD movement!
+  const mag = input.stick(stickVec);
+  if (mag > 0.12) {
+    dismissToast();
+    // Moving cancels post-cast recovery smoothly (snappy action-RPG feel!)
+    if (player.castTimer > 0 && player.castPhase !== 'charge') player.castTimer = 0;
 
-  // Step Vivi real combo / spear rain when a Vivi-driven Ice move is active
-  if (hero) {
-    if (P.driver === 'vivi' && combo && sky) {
-      sky.step(dt, me, viviWorld);
-      combo.step(dt, me, viviWorld);
-      hero.update(dt);
-      heroRoot.position.copy(me.pos);
-      hero.object.position.set(0, 0, 0);
-      hero.object.rotation.set(0, me.heading, 0);
-      hero.holdSprings(1 + 4 * Math.max(combo.held, sky.active ? 0.15 : 0), 1 - combo.upside);
-      combo.after(dt, me, viviWorld);
-      sky.after(dt, me, viviWorld);
-      hero.updateSprings(dt);
-      viviFx.update(dt, camera);
-      viviRain.update(dt, camera);
+    const camYaw = state.camMode === 'player' ? followCam.yaw : Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
+    const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+    // stickVec: x = right, y = down/towards player
+    const wx = stickVec.x * cy + stickVec.y * sy;
+    const wz = -stickVec.x * sy + stickVec.y * cy;
+    const wl = Math.hypot(wx, wz) || 1;
+    const nx = wx / wl, nz = wz / wl;
+
+    const runMode = mag > 0.58;
+    const speed = (runMode ? 4.6 : 1.9) * Math.min(1, mag);
+    const zMin = state.mode === 'hill' ? -22 : -14.2;
+    const nextX = Math.max(-22, Math.min(22, player.pos.x + nx * speed * dt));
+    const nextZ = Math.max(zMin, Math.min(22, player.pos.z + nz * speed * dt));
+    player.pos.set(nextX, stage.heightAt(nextX, nextZ), nextZ);
+
+    const targetYaw = Math.atan2(nx, nz);
+    player.heading = wrapAngle(player.heading + wrapAngle(targetYaw - player.heading) * Math.min(1, dt * 13));
+    if (player.castTimer <= 0) setHeroClip(runMode ? 'run' : 'walk', 0.14);
+  } else {
+    player.pos.y = stage.heightAt(player.pos.x, player.pos.z);
+    if (player.castTimer > 0) {
+      player.castTimer -= dt;
+      if (player.castPhase === 'charge' && player.chargeReleaseAt > 0) {
+        player.chargeReleaseAt -= dt;
+        if (player.chargeReleaseAt <= 0) {
+          player.castPhase = 'release';
+          setHeroClip('mc_sky', 0.10);
+        }
+      }
+      if (player.castTimer <= 0) {
+        player.castPhase = '';
+        setHeroClip('idle', 0.22);
+      }
     } else {
-      hero.update(dt);
-      if (hero.springs) hero.springs.update(dt);
+      setHeroClip('idle', 0.18);
     }
   }
 
-  // Update active skill driver
-  if (P.driver === 'fireball') { fireball.update(dt, camera); }
-  else if (P.driver === 'sigil') { sigils.update(dt, camera); iceFx.update(dt, camera); }
-  else if (P.driver === 'ice') { iceFx.update(dt, camera); }
+  // Optional auto-loop demo mode
+  if (state.autoLoop && state.ready) {
+    state.autoTimer += dt;
+    const interval = state.autoKind === 'charged' ? 4.8 : state.autoKind === 'volley' ? 4.4 : 3.2;
+    if (state.autoTimer >= interval) castSkill(state.autoKind);
+  }
 
-  // Shared Unreal × Houdini VFX ingredients (0 draws when idle)
+  // Sync VRM Vivi transform + springbones
+  heroRoot.position.copy(player.pos);
+  if (hero) {
+    hero.object.position.set(0, 0, 0);
+    hero.object.rotation.set(0, player.heading, 0);
+    hero.update(dt);
+    if (hero.springs) hero.springs.update(dt);
+  }
+
+  // Update Third-Person Player Camera (or Orbit Inspect)
+  if (state.camMode === 'player') {
+    const tall = innerHeight > innerWidth;
+    followCam.update(dt, {
+      pos: player.pos,
+      aimY: player.pos.y,
+      height: player.height,
+      k: tall ? 1.24 : 1.0,
+      steady: true,
+    });
+  } else {
+    orbit.update();
+  }
+
+  // Step Fire + Ice kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
+  fireball.update(dt, camera);
+  iceBolt.update(dt, camera);
   airShear.update(dt, camera);
-  kitWaves.update(dt, camera);
-  kitAfter.update(dt, camera);
   groundFx.update(dt, camera);
   smokeAfter.update(dt, camera);
   stage.update(dt, clockTime);
@@ -1001,7 +1046,6 @@ function stepSim(rawDt) {
 }
 
 function renderOnce() {
-  controls.update();
   renderer.info.reset();
   const hasDist = state.distort && airShear.hasActive();
   if (hasDist) airShear.renderDistortion(renderer, camera);
@@ -1029,9 +1073,9 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
-// ---- 10. Boot, Load VRM Vivi + Hill Terrain & Warm Shaders
+// ---- 9. Boot, Load VRM Vivi + Hill Terrain & Warm Shaders
 async function boot() {
-  renderCategoryUI();
+  syncUI();
   const heroPromise = (async () => {
     try {
       const [{ VIVI_GLB }, spData] = await Promise.all([
@@ -1043,13 +1087,10 @@ async function boot() {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
       }
-      hero.setSize(1.75 / hero.baseHeight);
+      hero.setSize(player.height / hero.baseHeight);
       heroRoot.add(hero.object);
-
-      combo = createMagicCombo({ character: hero, marks: MAGIC_COMBO, fx: viviFx });
-      combo.onLand = () => stage.pulseImpact([0, 0, -3.0], 4.5, 0.85);
-      sky = createSpearRain({ character: hero, combo, marks: MAGIC_COMBO, rain: viviRain });
-      sky.onLand = (kind) => stage.pulseImpact([0, 0, -3.0], kind === 'great' ? 7.0 : 3.0, kind === 'great' ? 1.3 : 0.45);
+      placeHero(player.pos.x, player.pos.z, player.heading);
+      setHeroClip('idle', 0);
       heroReady = true;
     } catch (err) {
       console.warn('Vivi load fallback:', err);
@@ -1059,21 +1100,24 @@ async function boot() {
   await Promise.all([stage.loadHillTerrain(), groundFx.ready, heroPromise]);
   applyStageMode(state.mode);
 
-  // Warm key shaders before first cast so phones stay smooth
+  // Warm shaders before first cast so phones never hitch
   fireball.warm(renderer);
+  iceBolt.warm(renderer);
   airShear.warm(renderer);
-  kitWaves.warm(renderer);
-  kitAfter.warm(renderer);
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
-  iceFx.warm(renderer);
-  sigils.warm(renderer);
-  viviFx.warm(renderer, camera);
-  viviRain.warm(renderer, camera);
   renderer.compile(scene, camera);
 
+  // Snap player camera cleanly behind Vivi looking toward training dummies!
+  followCam.update(0.016, {
+    pos: player.pos,
+    aimY: player.pos.y,
+    height: player.height,
+    k: innerHeight > innerWidth ? 1.24 : 1.0,
+    steady: true,
+  });
+
   state.ready = true;
-  playPreset(state.catId, state.presetId, true);
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
@@ -1089,20 +1133,37 @@ async function boot() {
 }
 boot();
 
-// ---- 11. Deterministic Headless Inspection Handle (`window.__vfxGym`)
+// ---- 10. Deterministic Headless Inspection Handle (`window.__vfxGym`)
 window.__vfxGym = {
   isReady: () => state.ready,
   heroReady: () => heroReady,
   hillReady: () => stage.isHillReady(),
   airShear,
-  categories: () => CATEGORIES.map((c) => ({ id: c.id, presets: c.presets.map((p) => p.id) })),
-  setPreset: (catId, presetId, resetCam = true) => { playPreset(catId, presetId, resetCam); renderOnce(); },
-  setMode: (m) => { applyStageMode(m); playPreset(state.catId, state.presetId, false); renderOnce(); },
-  setDistort: (v) => { state.distort = !!v; syncButtons(); renderOnce(); },
-  setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncButtons(); renderOnce(); },
-  setHero: (v) => { state.hero = !!v; if (hero) hero.object.visible = state.hero; syncButtons(); renderOnce(); },
-  setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncButtons(); renderOnce(); },
-  setPaused: (v) => { state.paused = !!v; syncButtons(); },
+  player,
+  setElement: (el) => { setElement(el); renderOnce(); },
+  cast: (kind = 'quick') => { castSkill(kind); renderOnce(); },
+  clear: () => { clearAllVfx(); renderOnce(); },
+  moveHero: (x, z, yaw) => {
+    placeHero(x, z, yaw !== undefined ? yaw : player.heading);
+    if (state.camMode === 'player') {
+      followCam.update(0.016, { pos: player.pos, aimY: player.pos.y, height: player.height, k: innerHeight > innerWidth ? 1.24 : 1.0, steady: true });
+    }
+    renderOnce();
+  },
+  setCameraView: (yaw, pitch, dist) => {
+    followCam.setView(yaw, pitch, dist);
+    followCam.update(0.016, { pos: player.pos, aimY: player.pos.y, height: player.height, k: innerHeight > innerWidth ? 1.24 : 1.0, steady: true });
+    renderOnce();
+  },
+  setCamMode: (m) => { setCamMode(m); renderOnce(); },
+  setMode: (m) => { applyStageMode(m); renderOnce(); },
+  setDistort: (v) => { state.distort = !!v; syncUI(); renderOnce(); },
+  setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncUI(); renderOnce(); },
+  setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
+  setPaused: (v) => { state.paused = !!v; syncUI(); },
+  setAutoLoop: (v) => { state.autoLoop = !!v; syncUI(); },
+  openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
+  toggleFullscreen,
   step: (sec, sub = 0.025) => {
     let rem = sec;
     while (rem > 1e-5) {
