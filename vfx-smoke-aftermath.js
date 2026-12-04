@@ -1394,8 +1394,36 @@ export function createVfxSmokeAftermath({
     return segs;
   }
 
+  function makeSeamPicker(seams) {
+    if (!seams || !seams.length) return null;
+    const weights = new Float32Array(seams.length);
+    let total = 0;
+    for (let i = 0; i < seams.length; i++) {
+      const s = seams[i];
+      total += Math.max(0.02, (s.len || 0.25) * Math.max(0.18, s.heat ?? 0.8));
+      weights[i] = total;
+    }
+    if (total <= 1e-5) return null;
+    return function pick(jitter = 0.12) {
+      const target = rng() * total;
+      let lo = 0, hi = seams.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (weights[mid] < target) lo = mid + 1;
+        else hi = mid;
+      }
+      const sg = seams[lo];
+      const t = rng();
+      const j = jitter > 0 ? rand(-jitter, jitter) : 0;
+      const x = mix(sg.ax, sg.bx, t) + (sg.nx || 0) * j;
+      const z = mix(sg.az, sg.bz, t) + (sg.nz || 0) * j;
+      const y = heightAt(x, z);
+      return { x, y, z, nx: sg.nx || 1, nz: sg.nz || 0, heat: sg.heat ?? 0.9 };
+    };
+  }
+
   // --------------------------------------------------------------------------
-  // Preset Emitters
+  // Preset Emitters (read real crack seam data via opts.seams when paired!)
   // --------------------------------------------------------------------------
 
   /** 1) `fissureSmoke`: Branching glowing cracks breathing cohesive Ghibli cumulus mounds */
@@ -1405,58 +1433,89 @@ export function createVfxSmokeAftermath({
     const sc = opts.scale ?? 1.0;
     const duration = opts.duration ?? 5.4;
     const radius = (opts.radius ?? 4.6) * sc;
+    const pickSeam = makeSeamPicker(opts.seams);
 
-    pushBasin(ox, oz, { radius: radius * 0.85, duration, spreadTime: 0.28, heat: 1.08 });
-    const segs = buildBranchingNet(ox, oz, { branches: 6, radius, veilScale: 0.92 * sc });
-    if (fissureNets.length >= 6) fissureNets.shift();
-    fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.26, heat: 1.18, smokeOp: 0.86, seed: rng() });
+    let segs = null;
+    if (groundVisible || !pickSeam) {
+      pushBasin(ox, oz, { radius: radius * 0.85, duration, spreadTime: 0.28, heat: 1.08 });
+      segs = buildBranchingNet(ox, oz, { branches: 6, radius, veilScale: 0.92 * sc });
+      if (fissureNets.length >= 6) fissureNets.shift();
+      fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.26, heat: 1.18, smokeOp: 0.86, seed: rng() });
+    }
 
     for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU + rand(-0.2, 0.2);
-      const r = rand(0.6, radius * 0.65);
-      spawnBlanket(ox + Math.cos(a) * r, oz + Math.sin(a) * r, {
-        vx: Math.cos(a) * rand(0.30, 0.65), vz: Math.sin(a) * rand(0.30, 0.65),
-        r0: 1.45 * sc, r1: rand(2.4, 3.5) * sc, alpha: 0.72, heat: 1.05,
+      let bx, bz, vx, vz;
+      if (pickSeam) {
+        const sp = pickSeam(0.18 * sc);
+        bx = sp.x; bz = sp.z;
+        const side = i % 2 === 0 ? 1 : -1;
+        vx = sp.nx * side * rand(0.28, 0.58) + (bx - ox) * 0.08;
+        vz = sp.nz * side * rand(0.28, 0.58) + (bz - oz) * 0.08;
+      } else {
+        const a = (i / 14) * TAU + rand(-0.2, 0.2);
+        const r = rand(0.6, radius * 0.65);
+        bx = ox + Math.cos(a) * r; bz = oz + Math.sin(a) * r;
+        vx = Math.cos(a) * rand(0.30, 0.65); vz = Math.sin(a) * rand(0.30, 0.65);
+      }
+      spawnBlanket(bx, bz, {
+        vx, vz,
+        r0: 1.38 * sc, r1: rand(2.3, 3.4) * sc, alpha: 0.68, heat: 1.05,
         cx: ox, cz: oz, life: rand(2.5, 3.5),
       });
     }
 
-    // Cohesive central + radial interlocking cumulus body over crack junctions
-    for (let i = 0; i < 26; i++) {
-      const u = i / 25;
-      const a = i * 2.39996;
-      const rad = Math.sqrt(u) * radius * 0.56;
-      const px = ox + Math.cos(a) * rad;
-      const pz = oz + Math.sin(a) * rad;
-      const py = heightAt(px, pz) + mix(0.45, 2.35, 1.0 - Math.sqrt(u) * 0.65) * sc;
+    // Cohesive central + real-crack interlocking cumulus body
+    for (let i = 0; i < 24; i++) {
+      let px, pz, py;
+      if (pickSeam && i >= 8) {
+        const sp = pickSeam(0.16 * sc);
+        px = sp.x; pz = sp.z;
+        py = sp.y + rand(0.45, 1.85) * sc;
+      } else {
+        const u = i / 23;
+        const a = i * 2.39996;
+        const rad = Math.sqrt(u) * radius * 0.48;
+        px = ox + Math.cos(a) * rad;
+        pz = oz + Math.sin(a) * rad;
+        py = heightAt(px, pz) + mix(0.55, 2.35, 1.0 - Math.sqrt(u) * 0.65) * sc;
+      }
       spawnBillow(px, py, pz, {
         vx: (px - ox) * 0.14 + rand(-0.15, 0.15),
         vy: rand(0.70, 1.35) * sc,
         vz: (pz - oz) * 0.14 + rand(-0.15, 0.15),
-        r0: rand(1.18, 1.72) * sc, r1: rand(2.35, 3.25) * sc,
-        alpha: rand(0.74, 0.86), fire: 1.08,
+        r0: rand(1.12, 1.62) * sc, r1: rand(2.25, 3.15) * sc,
+        alpha: rand(0.70, 0.82), fire: 1.12,
         cx: ox, cy: oy + 0.85 * sc, cz: oz, glowR: radius * 0.95,
         life: rand(2.4, 3.3),
       });
     }
-    for (let i = 0; i < Math.min(7, segs.length); i++) {
-      const sg = segs[Math.floor((i / 7) * segs.length)];
-      const px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
-      const pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
-      spawnBillow(px, heightAt(px, pz) + rand(0.22, 0.48) * sc, pz, {
-        vx: (px - ox) * 0.14, vy: rand(0.52, 0.98) * sc, vz: (pz - oz) * 0.14,
-        r0: rand(0.95, 1.25) * sc, r1: rand(2.15, 2.95) * sc,
-        alpha: rand(0.68, 0.80), fire: 1.25,
+    const lowCount = pickSeam ? 8 : Math.min(7, segs.length);
+    for (let i = 0; i < lowCount; i++) {
+      let px, pz;
+      if (pickSeam) {
+        const sp = pickSeam(0.10 * sc);
+        px = sp.x; pz = sp.z;
+      } else {
+        const sg = segs[Math.floor((i / 7) * segs.length)];
+        px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
+        pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
+      }
+      spawnBillow(px, heightAt(px, pz) + rand(0.24, 0.52) * sc, pz, {
+        vx: (px - ox) * 0.14, vy: rand(0.55, 1.02) * sc, vz: (pz - oz) * 0.14,
+        r0: rand(0.90, 1.22) * sc, r1: rand(2.05, 2.85) * sc,
+        alpha: rand(0.64, 0.76), fire: 1.25,
         cx: ox, cy: oy + 0.78 * sc, cz: oz, glowR: radius * 0.95, life: rand(2.4, 3.3),
       });
     }
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU + rand(-0.2, 0.2);
       const r = rand(0.45, radius * 0.34);
-      spawnBillow(ox + Math.cos(a) * r, oy + rand(1.4, 2.6) * sc, oz + Math.sin(a) * r, {
+      const px = ox + Math.cos(a) * r;
+      const pz = oz + Math.sin(a) * r;
+      spawnBillow(px, heightAt(px, pz) + rand(1.4, 2.6) * sc, pz, {
         vx: Math.cos(a + 0.6) * 0.36, vy: rand(1.4, 2.0) * sc, vz: Math.sin(a + 0.6) * 0.36,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
-        alpha: rand(0.56, 0.68), fire: 0.92, curlStr: 1.15,
+        alpha: rand(0.54, 0.66), fire: 0.92, curlStr: 1.15,
         cx: ox, cy: oy + 0.85 * sc, cz: oz, glowR: radius * 0.95, life: rand(2.3, 3.1),
       });
     }
@@ -1464,21 +1523,28 @@ export function createVfxSmokeAftermath({
     emitters.push({
       life: duration * 0.78, t: 0, rate: 0.082, acc: 0,
       tick() {
-        const sg = segs[Math.floor(rng() * segs.length)];
-        const px = mix(sg.ax, sg.bx, rng()) * 0.75 + ox * 0.25 + rand(-0.22, 0.22);
-        const pz = mix(sg.az, sg.bz, rng()) * 0.75 + oz * 0.25 + rand(-0.22, 0.22);
-        spawnBillow(px, heightAt(px, pz) + rand(0.28, 0.65), pz, {
+        let px, pz, py;
+        if (pickSeam) {
+          const sp = pickSeam(0.10 * sc);
+          px = sp.x; py = sp.y; pz = sp.z;
+        } else {
+          const sg = segs[Math.floor(rng() * segs.length)];
+          px = mix(sg.ax, sg.bx, rng()) * 0.75 + ox * 0.25 + rand(-0.22, 0.22);
+          pz = mix(sg.az, sg.bz, rng()) * 0.75 + oz * 0.25 + rand(-0.22, 0.22);
+          py = heightAt(px, pz);
+        }
+        spawnBillow(px, py + rand(0.32, 0.70), pz, {
           vx: (px - ox) * 0.12 + rand(-0.14, 0.14),
           vy: rand(0.85, 1.45) * sc,
           vz: (pz - oz) * 0.12 + rand(-0.14, 0.14),
-          r0: rand(1.15, 1.62) * sc, r1: rand(2.45, 3.35) * sc,
-          alpha: rand(0.70, 0.82), fire: 1.05,
+          r0: rand(1.10, 1.54) * sc, r1: rand(2.35, 3.25) * sc,
+          alpha: rand(0.66, 0.78), fire: 1.08,
           cx: ox, cy: oy + 0.85 * sc, cz: oz, glowR: radius * 0.95,
           life: rand(2.4, 3.1),
         });
-        if (rng() < 0.78) {
-          spawnMote(px, heightAt(px, pz) + 0.12, pz, {
-            vy: rand(1.1, 2.2) * sc, size: rand(0.10, 0.20) * sc, life: rand(1.5, 2.6),
+        if (rng() < 0.82) {
+          spawnMote(px, py + 0.14, pz, {
+            vy: rand(1.2, 2.4) * sc, size: rand(0.10, 0.20) * sc, life: rand(1.5, 2.6),
           });
         }
       },
@@ -1492,53 +1558,77 @@ export function createVfxSmokeAftermath({
     const sc = opts.scale ?? 1.0;
     const duration = opts.duration ?? 5.6;
     const radius = (opts.radius ?? 4.8) * sc;
+    const pickSeam = makeSeamPicker(opts.seams);
 
-    pushBasin(ox, oz, { radius, duration, spreadTime: 0.22, heat: 1.25 });
-    const segs = buildBranchingNet(ox, oz, { branches: 7, radius: radius * 1.0, veilScale: 0.78 * sc });
-    if (fissureNets.length >= 6) fissureNets.shift();
-    fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.22, heat: 1.22, smokeOp: 0.80, seed: rng() });
+    let segs = null;
+    if (groundVisible || !pickSeam) {
+      pushBasin(ox, oz, { radius, duration, spreadTime: 0.22, heat: 1.25 });
+      segs = buildBranchingNet(ox, oz, { branches: 7, radius: radius * 1.0, veilScale: 0.78 * sc });
+      if (fissureNets.length >= 6) fissureNets.shift();
+      fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.22, heat: 1.22, smokeOp: 0.80, seed: rng() });
+    }
 
     for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * TAU + rand(-0.18, 0.18);
-      const r = rand(1.0, radius * 0.72);
-      spawnBlanket(ox + Math.cos(a) * r, oz + Math.sin(a) * r, {
-        vx: Math.cos(a) * rand(0.45, 0.95), vz: Math.sin(a) * rand(0.45, 0.95),
-        r0: 1.4 * sc, r1: rand(2.6, 3.8) * sc, alpha: 0.74, heat: 1.12, cx: ox, cz: oz, life: rand(2.6, 3.6),
+      let bx, bz, vx, vz;
+      if (pickSeam) {
+        const sp = pickSeam(0.18 * sc);
+        bx = sp.x; bz = sp.z;
+        const d = Math.hypot(bx - ox, bz - oz) || 1;
+        vx = ((bx - ox) / d) * rand(0.42, 0.88);
+        vz = ((bz - oz) / d) * rand(0.42, 0.88);
+      } else {
+        const a = (i / 16) * TAU + rand(-0.18, 0.18);
+        const r = rand(1.0, radius * 0.72);
+        bx = ox + Math.cos(a) * r; bz = oz + Math.sin(a) * r;
+        vx = Math.cos(a) * rand(0.45, 0.95); vz = Math.sin(a) * rand(0.45, 0.95);
+      }
+      spawnBlanket(bx, bz, {
+        vx, vz,
+        r0: 1.35 * sc, r1: rand(2.5, 3.6) * sc, alpha: 0.68, heat: 1.12, cx: ox, cz: oz, life: rand(2.6, 3.6),
       });
     }
 
-    // Creamy S-curved rising cumulus column
-    for (let i = 0; i < 26; i++) {
-      const u = i / 25;
+    // Creamy S-curved rising cumulus column anchored above crater core
+    for (let i = 0; i < 24; i++) {
+      const u = i / 23;
       const sx = ox + Math.sin(u * 3.8) * 0.58 * sc + rand(-0.38, 0.38) * sc;
       const sz = oz + Math.cos(u * 3.4) * 0.48 * sc + rand(-0.38, 0.38) * sc;
-      const py = oy + (0.35 + u * 4.5) * sc;
+      const py = heightAt(sx, sz) + (0.45 + u * 4.5) * sc;
       spawnBillow(sx, py, sz, {
         vx: Math.cos(u * 3.8) * 0.30, vy: rand(1.05, 1.65) * sc, vz: Math.sin(u * 3.4) * 0.30,
-        r0: (1.35 - u * 0.22) * sc, r1: (2.55 + (1 - u) * 0.85) * sc,
-        alpha: mix(0.84, 0.70, u), fire: 1.18,
+        r0: (1.28 - u * 0.22) * sc, r1: (2.45 + (1 - u) * 0.82) * sc,
+        alpha: mix(0.80, 0.66, u), fire: 1.18,
         cx: ox, cy: oy + 1.3 * sc, cz: oz, glowR: radius,
         life: rand(2.5, 3.5),
       });
     }
-    for (let i = 0; i < Math.min(6, segs.length); i++) {
-      const sg = segs[Math.floor((i / 6) * segs.length)];
-      const px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
-      const pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
-      spawnBillow(px, heightAt(px, pz) + rand(0.22, 0.48) * sc, pz, {
-        vx: (px - ox) * 0.15, vy: rand(0.55, 1.05) * sc, vz: (pz - oz) * 0.15,
-        r0: rand(0.95, 1.25) * sc, r1: rand(2.15, 2.95) * sc,
-        alpha: rand(0.66, 0.78), fire: 1.25,
+    const lowCount = pickSeam ? 8 : Math.min(6, segs.length);
+    for (let i = 0; i < lowCount; i++) {
+      let px, pz;
+      if (pickSeam) {
+        const sp = pickSeam(0.10 * sc);
+        px = sp.x; pz = sp.z;
+      } else {
+        const sg = segs[Math.floor((i / 6) * segs.length)];
+        px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
+        pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
+      }
+      spawnBillow(px, heightAt(px, pz) + rand(0.28, 0.56) * sc, pz, {
+        vx: (px - ox) * 0.15, vy: rand(0.58, 1.08) * sc, vz: (pz - oz) * 0.15,
+        r0: rand(0.88, 1.18) * sc, r1: rand(2.05, 2.85) * sc,
+        alpha: rand(0.62, 0.74), fire: 1.25,
         cx: ox, cy: oy + 1.15 * sc, cz: oz, glowR: radius, life: rand(2.3, 3.2),
       });
     }
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU + rand(-0.2, 0.2);
       const r = rand(0.35, 1.05) * sc;
-      spawnBillow(ox + Math.cos(a) * r, oy + rand(2.0, 3.8) * sc, oz + Math.sin(a) * r, {
+      const px = ox + Math.cos(a) * r;
+      const pz = oz + Math.sin(a) * r;
+      spawnBillow(px, heightAt(px, pz) + rand(2.0, 3.8) * sc, pz, {
         vx: Math.cos(a + 0.8) * 0.42, vy: rand(1.4, 2.0) * sc, vz: Math.sin(a + 0.8) * 0.42,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
-        alpha: rand(0.56, 0.68), fire: 0.92, curlStr: 1.15,
+        alpha: rand(0.54, 0.66), fire: 0.92, curlStr: 1.15,
         cx: ox, cy: oy + 1.3 * sc, cz: oz, glowR: radius, life: rand(2.2, 3.0),
       });
     }
@@ -1547,15 +1637,24 @@ export function createVfxSmokeAftermath({
       life: duration * 0.78, t: 0, rate: 0.078, acc: 0,
       tick(age) {
         const sw = age * 2.3;
-        const px = ox + Math.cos(sw) * 0.48 * sc;
-        const pz = oz + Math.sin(sw) * 0.44 * sc;
-        spawnBillow(px, oy + 0.40 * sc, pz, {
-          vx: Math.cos(sw + 1.1) * 0.48, vy: rand(1.30, 1.95) * sc, vz: Math.sin(sw + 1.1) * 0.48,
-          r0: rand(1.15, 1.55) * sc, r1: rand(2.55, 3.45) * sc,
-          alpha: 0.78, fire: 1.12, cx: ox, cy: oy + 1.35 * sc, cz: oz, glowR: radius, life: rand(2.4, 3.2),
+        const fromSeam = pickSeam && rng() < 0.55;
+        let px, py, pz;
+        if (fromSeam) {
+          const sp = pickSeam(0.08 * sc);
+          px = sp.x; py = sp.y; pz = sp.z;
+        } else {
+          px = ox + Math.cos(sw) * 0.48 * sc;
+          pz = oz + Math.sin(sw) * 0.44 * sc;
+          py = heightAt(px, pz);
+        }
+        spawnBillow(px, py + 0.44 * sc, pz, {
+          vx: Math.cos(sw + 1.1) * 0.42, vy: rand(1.25, 1.90) * sc, vz: Math.sin(sw + 1.1) * 0.42,
+          r0: rand(1.10, 1.48) * sc, r1: rand(2.45, 3.30) * sc,
+          alpha: 0.72, fire: 1.14, cx: ox, cy: oy + 1.35 * sc, cz: oz, glowR: radius, life: rand(2.4, 3.2),
         });
-        if (rng() < 0.8) {
-          spawnMote(ox + rand(-1.4, 1.4) * sc, oy + 0.15, oz + rand(-1.4, 1.4) * sc, {
+        if (rng() < 0.84) {
+          const mp = pickSeam ? pickSeam(0.08 * sc) : { x: ox + rand(-1.4, 1.4) * sc, z: oz + rand(-1.4, 1.4) * sc };
+          spawnMote(mp.x, heightAt(mp.x, mp.z) + 0.16, mp.z, {
             vy: rand(1.4, 2.7) * sc, size: rand(0.11, 0.23) * sc, life: rand(1.4, 2.4),
           });
         }
@@ -1574,79 +1673,93 @@ export function createVfxSmokeAftermath({
     const yaw = opts.yaw ?? 0.35;
     const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
     const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    const pickSeam = makeSeamPicker(opts.seams);
 
-    pushBasin(ox, oz, { radius: 1.80 * sc, halfLen, yaw, duration, spreadTime: 0.30, heat: 1.15 });
+    if (groundVisible || !pickSeam) {
+      pushBasin(ox, oz, { radius: 1.80 * sc, halfLen, yaw, duration, spreadTime: 0.30, heat: 1.15 });
+      const segs = [];
+      const mainPts = [];
+      const steps = 10;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const along = mix(-halfLen, halfLen, u);
+        const zig = (i > 0 && i < steps ? (rng() - 0.5) * 0.62 : 0) * sc;
+        const wx = ox + dirX * along + rightX * zig;
+        const wz = oz + dirZ * along + rightZ * zig;
+        const endFade = Math.sin(u * Math.PI);
+        const w = Math.max(0.12 * sc, mix(0.24, 0.14, u * 0.4) * endFade * sc);
+        const h = endFade * 1.05 * sc;
+        const s = 1.1 * (0.25 + 0.75 * endFade);
+        mainPts.push({ x: wx, z: wz, w, h, s: i === 0 || i === steps ? 0.0 : s });
 
-    const segs = [];
-    const mainPts = [];
-    const steps = 10;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const along = mix(-halfLen, halfLen, u);
-      const zig = (i > 0 && i < steps ? (rng() - 0.5) * 0.62 : 0) * sc;
-      const wx = ox + dirX * along + rightX * zig;
-      const wz = oz + dirZ * along + rightZ * zig;
-      const endFade = Math.sin(u * Math.PI);
-      const w = Math.max(0.12 * sc, mix(0.24, 0.14, u * 0.4) * endFade * sc);
-      const h = endFade * 1.05 * sc;
-      const s = 1.1 * (0.25 + 0.75 * endFade);
-      mainPts.push({ x: wx, z: wz, w, h, s: i === 0 || i === steps ? 0.0 : s });
-
-      if (i > 1 && i < steps - 1 && i % 2 === 0) {
-        for (const side of [-1, 1]) {
-          if (rng() > 0.72) continue;
-          const sLen = rand(1.2, 2.4) * sc;
-          const sPts = [{ x: wx, z: wz, w: Math.max(0.12 * sc, 0.15 * sc), h: h * 0.78, s: 0.95 }];
-          let sx = wx, sz = wz;
-          for (let j = 1; j <= 3; j++) {
-            const su = j / 3;
-            sx += (rightX * side * 0.82 + dirX * 0.56 + (rng() - 0.5) * 0.22) * (sLen / 3);
-            sz += (rightZ * side * 0.82 + dirZ * 0.56 + (rng() - 0.5) * 0.22) * (sLen / 3);
-            sPts.push({
-              x: sx, z: sz,
-              w: Math.max(0.12 * sc, mix(0.14, 0.12, su) * sc),
-              h: h * (1.0 - su) * 0.8,
-              s: j === 3 ? 0.0 : (1.0 - su) * 0.95,
-            });
+        if (i > 1 && i < steps - 1 && i % 2 === 0) {
+          for (const side of [-1, 1]) {
+            if (rng() > 0.72) continue;
+            const sLen = rand(1.2, 2.4) * sc;
+            const sPts = [{ x: wx, z: wz, w: Math.max(0.12 * sc, 0.15 * sc), h: h * 0.78, s: 0.95 }];
+            let sx = wx, sz = wz;
+            for (let j = 1; j <= 3; j++) {
+              const su = j / 3;
+              sx += (rightX * side * 0.82 + dirX * 0.56 + (rng() - 0.5) * 0.22) * (sLen / 3);
+              sz += (rightZ * side * 0.82 + dirZ * 0.56 + (rng() - 0.5) * 0.22) * (sLen / 3);
+              sPts.push({
+                x: sx, z: sz,
+                w: Math.max(0.12 * sc, mix(0.14, 0.12, su) * sc),
+                h: h * (1.0 - su) * 0.8,
+                s: j === 3 ? 0.0 : (1.0 - su) * 0.95,
+              });
+            }
+            appendPolylineSegments(sPts, u * len, segs);
           }
-          appendPolylineSegments(sPts, u * len, segs);
         }
       }
+      appendPolylineSegments(mainPts, 0, segs);
+      if (fissureNets.length >= 6) fissureNets.shift();
+      fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.30, heat: 1.15, smokeOp: 0.86, seed: rng() });
     }
-    appendPolylineSegments(mainPts, 0, segs);
-    if (fissureNets.length >= 6) fissureNets.shift();
-    fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.30, heat: 1.15, smokeOp: 0.86, seed: rng() });
 
     for (let i = 0; i < 24; i++) {
-      const u = i / 23;
-      const along = mix(-halfLen * 0.84, halfLen * 0.84, u);
-      const px = ox + dirX * along + rightX * rand(-0.42, 0.42);
-      const pz = oz + dirZ * along + rightZ * rand(-0.42, 0.42);
-      const gy = heightAt(px, pz);
-      spawnBillow(px, gy + rand(0.32, 1.38) * sc, pz, {
+      let px, pz, gy;
+      if (pickSeam) {
+        const sp = pickSeam(0.14 * sc);
+        px = sp.x; pz = sp.z; gy = sp.y;
+      } else {
+        const u = i / 23;
+        const along = mix(-halfLen * 0.84, halfLen * 0.84, u);
+        px = ox + dirX * along + rightX * rand(-0.42, 0.42);
+        pz = oz + dirZ * along + rightZ * rand(-0.42, 0.42);
+        gy = heightAt(px, pz);
+      }
+      spawnBillow(px, gy + rand(0.35, 1.38) * sc, pz, {
         vx: rightX * rand(-0.35, 0.35) + dirX * 0.18,
         vy: rand(0.75, 1.35) * sc,
         vz: rightZ * rand(-0.35, 0.35) + dirZ * 0.18,
-        r0: 1.15 * sc, r1: rand(2.15, 3.05) * sc,
-        alpha: 0.76, fire: 1.08,
+        r0: 1.10 * sc, r1: rand(2.05, 2.95) * sc,
+        alpha: 0.72, fire: 1.08,
         cx: px, cy: gy + 0.55, cz: pz, glowR: 3.6 * sc, life: rand(2.4, 3.2),
       });
       if (i % 2 === 0) {
         spawnBlanket(px, pz, {
           vx: rightX * (i % 4 === 0 ? 0.52 : -0.52), vz: rightZ * (i % 4 === 0 ? 0.52 : -0.52),
-          r0: 1.25 * sc, r1: 2.55 * sc, alpha: 0.68, heat: 1.0, cx: px, cz: pz, life: 2.9,
+          r0: 1.22 * sc, r1: 2.48 * sc, alpha: 0.64, heat: 1.0, cx: px, cz: pz, life: 2.9,
         });
       }
     }
     for (let i = 0; i < 6; i++) {
-      const along = mix(-halfLen * 0.78, halfLen * 0.78, (i + 0.5) / 6);
-      const px = ox + dirX * along + rightX * rand(-0.24, 0.24) * sc;
-      const pz = oz + dirZ * along + rightZ * rand(-0.24, 0.24) * sc;
-      const gy = heightAt(px, pz);
-      spawnBillow(px, gy + rand(0.22, 0.48) * sc, pz, {
+      let px, pz, gy;
+      if (pickSeam) {
+        const sp = pickSeam(0.10 * sc);
+        px = sp.x; pz = sp.z; gy = sp.y;
+      } else {
+        const along = mix(-halfLen * 0.78, halfLen * 0.78, (i + 0.5) / 6);
+        px = ox + dirX * along + rightX * rand(-0.24, 0.24) * sc;
+        pz = oz + dirZ * along + rightZ * rand(-0.24, 0.24) * sc;
+        gy = heightAt(px, pz);
+      }
+      spawnBillow(px, gy + rand(0.24, 0.52) * sc, pz, {
         vx: rightX * rand(-0.28, 0.28), vy: rand(0.55, 0.95) * sc, vz: rightZ * rand(-0.28, 0.28),
-        r0: rand(0.95, 1.25) * sc, r1: rand(2.05, 2.85) * sc,
-        alpha: rand(0.68, 0.78), fire: 1.25,
+        r0: rand(0.90, 1.18) * sc, r1: rand(1.98, 2.75) * sc,
+        alpha: rand(0.64, 0.74), fire: 1.25,
         cx: px, cy: gy + 0.50 * sc, cz: pz, glowR: 3.5 * sc, life: rand(2.3, 3.1),
       });
     }
@@ -1658,7 +1771,7 @@ export function createVfxSmokeAftermath({
       spawnBillow(px, gy + rand(1.1, 2.1) * sc, pz, {
         vx: rightX * rand(-0.3, 0.3) + dirX * 0.16, vy: rand(1.4, 2.0) * sc, vz: rightZ * rand(-0.3, 0.3) + dirZ * 0.16,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
-        alpha: rand(0.56, 0.68), fire: 0.92, curlStr: 1.15,
+        alpha: rand(0.54, 0.66), fire: 0.92, curlStr: 1.15,
         cx: px, cy: gy + 0.55 * sc, cz: pz, glowR: 3.6 * sc, life: rand(2.2, 3.0),
       });
     }
@@ -1666,16 +1779,22 @@ export function createVfxSmokeAftermath({
     emitters.push({
       life: duration * 0.75, t: 0, rate: 0.082, acc: 0,
       tick() {
-        const along = rand(-halfLen * 0.84, halfLen * 0.84);
-        const px = ox + dirX * along + rightX * rand(-0.32, 0.32);
-        const pz = oz + dirZ * along + rightZ * rand(-0.32, 0.32);
-        const gy = heightAt(px, pz);
-        spawnBillow(px, gy + rand(0.28, 0.58), pz, {
+        let px, pz, gy;
+        if (pickSeam) {
+          const sp = pickSeam(0.10 * sc);
+          px = sp.x; pz = sp.z; gy = sp.y;
+        } else {
+          const along = rand(-halfLen * 0.84, halfLen * 0.84);
+          px = ox + dirX * along + rightX * rand(-0.32, 0.32);
+          pz = oz + dirZ * along + rightZ * rand(-0.32, 0.32);
+          gy = heightAt(px, pz);
+        }
+        spawnBillow(px, gy + rand(0.32, 0.64), pz, {
           vx: rightX * rand(-0.30, 0.30), vy: rand(0.85, 1.45) * sc, vz: rightZ * rand(-0.30, 0.30),
-          r0: 1.05 * sc, r1: rand(2.2, 3.0) * sc, alpha: 0.74, fire: 1.02,
+          r0: 1.02 * sc, r1: rand(2.1, 2.9) * sc, alpha: 0.70, fire: 1.05,
           cx: px, cy: gy + 0.5, cz: pz, glowR: 3.5 * sc, life: rand(2.2, 3.0),
         });
-        if (rng() < 0.7) {
+        if (rng() < 0.76) {
           spawnMote(px, gy + 0.14, pz, { vy: rand(1.1, 2.2) * sc, size: rand(0.09, 0.19) * sc, life: 2.0 });
         }
       },
@@ -1689,40 +1808,66 @@ export function createVfxSmokeAftermath({
     const sc = opts.scale ?? 1.0;
     const duration = opts.duration ?? 5.6;
     const radius = (opts.radius ?? 5.2) * sc;
+    const pickSeam = makeSeamPicker(opts.seams);
 
-    pushBasin(ox, oz, { radius: radius * 0.9, duration, spreadTime: 0.30, heat: 1.12 });
-    const segs = buildBranchingNet(ox, oz, { branches: 5, radius: radius * 0.90, veilScale: 0.62 * sc });
-    if (fissureNets.length >= 6) fissureNets.shift();
-    fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.28, heat: 1.15, smokeOp: 0.76, seed: rng() });
+    let segs = null;
+    if (groundVisible || !pickSeam) {
+      pushBasin(ox, oz, { radius: radius * 0.9, duration, spreadTime: 0.30, heat: 1.12 });
+      segs = buildBranchingNet(ox, oz, { branches: 5, radius: radius * 0.90, veilScale: 0.62 * sc });
+      if (fissureNets.length >= 6) fissureNets.shift();
+      fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.28, heat: 1.15, smokeOp: 0.76, seed: rng() });
+    }
 
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * TAU + rand(-0.18, 0.18);
-      const r = rand(0.7, radius * 0.78);
-      spawnBlanket(ox + Math.cos(a) * r, oz + Math.sin(a) * r, {
-        vx: Math.cos(a) * rand(0.55, 1.15), vz: Math.sin(a) * rand(0.55, 1.15),
-        r0: 1.55 * sc, r1: rand(2.9, 4.2) * sc, alpha: 0.78, heat: 1.12, cx: ox, cz: oz, life: rand(2.8, 3.8),
+    for (let i = 0; i < 22; i++) {
+      let bx, bz, vx, vz;
+      if (pickSeam) {
+        const sp = pickSeam(0.18 * sc);
+        bx = sp.x; bz = sp.z;
+        const side = i % 2 === 0 ? 1 : -1;
+        vx = sp.nx * side * rand(0.45, 0.95);
+        vz = sp.nz * side * rand(0.45, 0.95);
+      } else {
+        const a = (i / 22) * TAU + rand(-0.18, 0.18);
+        const r = rand(0.7, radius * 0.78);
+        bx = ox + Math.cos(a) * r; bz = oz + Math.sin(a) * r;
+        vx = Math.cos(a) * rand(0.55, 1.15); vz = Math.sin(a) * rand(0.55, 1.15);
+      }
+      spawnBlanket(bx, bz, {
+        vx, vz,
+        r0: 1.48 * sc, r1: rand(2.8, 4.0) * sc, alpha: 0.72, heat: 1.12, cx: ox, cz: oz, life: rand(2.8, 3.8),
       });
     }
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * TAU + rand(-0.22, 0.22);
-      const r = rand(0.5, radius * 0.62);
-      const px = ox + Math.cos(a) * r;
-      const pz = oz + Math.sin(a) * r;
-      const gy = heightAt(px, pz);
-      spawnBillow(px, gy + rand(0.32, 1.35) * sc, pz, {
-        vx: Math.cos(a + 0.65) * 0.65, vy: rand(0.45, 0.95) * sc, vz: Math.sin(a + 0.65) * 0.65,
-        r0: 1.25 * sc, r1: rand(2.45, 3.45) * sc,
-        alpha: 0.68, fire: 1.12, cx: ox, cy: oy + 0.45, cz: oz, glowR: radius, life: rand(2.6, 3.5),
+    for (let i = 0; i < 18; i++) {
+      let px, pz, gy;
+      if (pickSeam) {
+        const sp = pickSeam(0.15 * sc);
+        px = sp.x; pz = sp.z; gy = sp.y;
+      } else {
+        const a = (i / 18) * TAU + rand(-0.22, 0.22);
+        const r = rand(0.5, radius * 0.62);
+        px = ox + Math.cos(a) * r; pz = oz + Math.sin(a) * r; gy = heightAt(px, pz);
+      }
+      spawnBillow(px, gy + rand(0.32, 1.30) * sc, pz, {
+        vx: (px - ox) * 0.14 + rand(-0.22, 0.22), vy: rand(0.45, 0.95) * sc, vz: (pz - oz) * 0.14 + rand(-0.22, 0.22),
+        r0: 1.18 * sc, r1: rand(2.35, 3.30) * sc,
+        alpha: 0.64, fire: 1.12, cx: ox, cy: oy + 0.45, cz: oz, glowR: radius, life: rand(2.6, 3.5),
       });
     }
-    for (let i = 0; i < Math.min(6, segs.length); i++) {
-      const sg = segs[Math.floor((i / 6) * segs.length)];
-      const px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
-      const pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
+    const lowCount = pickSeam ? 7 : Math.min(6, segs.length);
+    for (let i = 0; i < lowCount; i++) {
+      let px, pz;
+      if (pickSeam) {
+        const sp = pickSeam(0.10 * sc);
+        px = sp.x; pz = sp.z;
+      } else {
+        const sg = segs[Math.floor((i / 6) * segs.length)];
+        px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
+        pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
+      }
       spawnBillow(px, heightAt(px, pz) + rand(0.22, 0.48) * sc, pz, {
         vx: (px - ox) * 0.16, vy: rand(0.42, 0.85) * sc, vz: (pz - oz) * 0.16,
-        r0: rand(0.95, 1.25) * sc, r1: rand(2.15, 2.95) * sc,
-        alpha: rand(0.64, 0.76), fire: 1.25,
+        r0: rand(0.90, 1.20) * sc, r1: rand(2.05, 2.85) * sc,
+        alpha: rand(0.60, 0.72), fire: 1.25,
         cx: ox, cy: oy + 0.42 * sc, cz: oz, glowR: radius, life: rand(2.4, 3.3),
       });
     }
@@ -1734,7 +1879,7 @@ export function createVfxSmokeAftermath({
       spawnBillow(px, heightAt(px, pz) + rand(1.1, 2.0) * sc, pz, {
         vx: Math.cos(a + 0.7) * 0.38, vy: rand(1.4, 2.0) * sc, vz: Math.sin(a + 0.7) * 0.38,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
-        alpha: rand(0.56, 0.68), fire: 0.92, curlStr: 1.15,
+        alpha: rand(0.54, 0.66), fire: 0.92, curlStr: 1.15,
         cx: ox, cy: oy + 0.45 * sc, cz: oz, glowR: radius, life: rand(2.3, 3.1),
       });
     }
@@ -1742,22 +1887,28 @@ export function createVfxSmokeAftermath({
     emitters.push({
       life: duration * 0.78, t: 0, rate: 0.088, acc: 0,
       tick() {
-        const a = rand(0, TAU);
-        const r = rand(0.4, radius * 0.55);
-        const px = ox + Math.cos(a) * r;
-        const pz = oz + Math.sin(a) * r;
-        const gy = heightAt(px, pz);
+        let px, pz, gy, vx, vz;
+        if (pickSeam) {
+          const sp = pickSeam(0.12 * sc);
+          px = sp.x; pz = sp.z; gy = sp.y;
+          const side = rng() < 0.5 ? 1 : -1;
+          vx = sp.nx * side * 0.65;
+          vz = sp.nz * side * 0.65;
+        } else {
+          const a = rand(0, TAU);
+          const r = rand(0.4, radius * 0.55);
+          px = ox + Math.cos(a) * r; pz = oz + Math.sin(a) * r; gy = heightAt(px, pz);
+          vx = Math.cos(a) * 0.75; vz = Math.sin(a) * 0.75;
+        }
         spawnBlanket(px, pz, {
-          vx: Math.cos(a) * 0.75, vz: Math.sin(a) * 0.75,
-          r0: 1.45 * sc, r1: 3.5 * sc, alpha: 0.68, heat: 1.05, cx: ox, cz: oz, life: rand(2.6, 3.4),
+          vx, vz,
+          r0: 1.40 * sc, r1: 3.35 * sc, alpha: 0.64, heat: 1.05, cx: ox, cz: oz, life: rand(2.6, 3.4),
         });
         spawnBillow(px, gy + 0.34 * sc, pz, {
-          vx: Math.cos(a + 0.7) * 0.58, vy: rand(0.55, 1.02) * sc, vz: Math.sin(a + 0.7) * 0.58,
-          r0: 1.15 * sc, r1: 2.75 * sc, alpha: 0.62, fire: 1.05, cx: ox, cy: oy + 0.42, cz: oz, glowR: radius, life: rand(2.4, 3.2),
+          vx: vx * 0.75, vy: rand(0.55, 1.02) * sc, vz: vz * 0.75,
+          r0: 1.12 * sc, r1: 2.65 * sc, alpha: 0.60, fire: 1.05, cx: ox, cy: oy + 0.42, cz: oz, glowR: radius, life: rand(2.4, 3.2),
         });
-        const mx = ox + rand(-2.2, 2.2) * sc;
-        const mz = oz + rand(-2.2, 2.2) * sc;
-        spawnMote(mx, heightAt(mx, mz) + 0.18, mz, {
+        spawnMote(px, gy + 0.18, pz, {
           vy: rand(0.85, 1.75) * sc, size: rand(0.11, 0.22) * sc, life: 2.4,
         });
       },
@@ -1769,6 +1920,7 @@ export function createVfxSmokeAftermath({
     if (opts.palette) setPalette(opts.palette);
     const [ox, oy, oz] = extractOrigin(origin);
     const sc = opts.scale ?? 1.0;
+    const pickSeam = makeSeamPicker(opts.seams);
 
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + rand(-0.15, 0.15);
@@ -1777,19 +1929,28 @@ export function createVfxSmokeAftermath({
       const pz = oz + Math.sin(a) * 0.8 * sc;
       spawnBillow(px, heightAt(px, pz) + rand(0.35, 0.95) * sc, pz, {
         vx: Math.cos(a) * spd, vy: rand(1.0, 2.2) * sc, vz: Math.sin(a) * spd,
-        drag: 2.35, r0: 1.15 * sc, r1: rand(2.8, 3.8) * sc,
-        alpha: 0.82, fire: 1.35, cx: ox, cy: oy + 0.8 * sc, cz: oz, glowR: 5.4 * sc, life: rand(2.3, 3.1),
+        drag: 2.35, r0: 1.12 * sc, r1: rand(2.7, 3.7) * sc,
+        alpha: 0.78, fire: 1.35, cx: ox, cy: oy + 0.8 * sc, cz: oz, glowR: 5.4 * sc, life: rand(2.3, 3.1),
       });
     }
     for (let i = 0; i < 24; i++) {
-      const a = rand(0, TAU);
-      spawnMote(ox, oy + 0.3, oz, {
-        vx: Math.cos(a) * rand(1.5, 4.2) * sc, vy: rand(2.1, 4.8) * sc, vz: Math.sin(a) * rand(1.5, 4.2) * sc,
-        size: rand(0.14, 0.28) * sc, life: rand(1.2, 2.2),
-      });
+      if (pickSeam && i >= 10) {
+        const sp = pickSeam(0.08 * sc);
+        spawnMote(sp.x, sp.y + 0.18, sp.z, {
+          vx: (sp.x - ox) * 0.45 + rand(-0.6, 0.6), vy: rand(1.8, 4.2) * sc, vz: (sp.z - oz) * 0.45 + rand(-0.6, 0.6),
+          size: rand(0.13, 0.26) * sc, life: rand(1.3, 2.3),
+        });
+      } else {
+        const a = rand(0, TAU);
+        spawnMote(ox, oy + 0.3, oz, {
+          vx: Math.cos(a) * rand(1.5, 4.2) * sc, vy: rand(2.1, 4.8) * sc, vz: Math.sin(a) * rand(1.5, 4.2) * sc,
+          size: rand(0.14, 0.28) * sc, life: rand(1.2, 2.2),
+        });
+      }
     }
-    craterSmoke([ox, oy, oz], { scale: sc * 1.06, duration: opts.duration ?? 5.6, radius: 5.0 });
+    craterSmoke([ox, oy, oz], { scale: sc * 1.06, duration: opts.duration ?? 5.6, radius: 5.0, seams: opts.seams });
   }
+
 
   function setPalette(idOrObj) {
     const next = typeof idOrObj === 'string' ? SMOKE_AFTERMATH_PALETTES[idOrObj] : idOrObj;

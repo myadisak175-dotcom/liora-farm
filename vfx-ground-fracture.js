@@ -1,22 +1,26 @@
 /* ==========================================================================
-   vfx-ground-fracture.js — Modular Terrain-Reading 3D Ground Fracture VFX Kit
+   vfx-ground-fracture.js — Modular Terrain-Reading 3D Ground Fracture &
+   Real-Crack Flame Curtain VFX Kit
 
-   One job: read real terrain data from the game — heightAt(x, z), normalAt(x, z),
-   surfaceColorAt(x, z), and the game's own cracked-earth kit (broken-earth.js:
-   assets/ground/dry-paint.webp + assets/ground/dry-plates.json) — and construct
-   true 3D terrain-conforming fracture meshes that hug slopes, hills, paths, and
-   cave floors seamlessly without editing the base terrain mesh.
-
-   Designed to pair cleanly with vfx-smoke-aftermath.js (modular smoke after-effects)
-   or stand alone on any level/trial page:
-     - Layer 1: Terrain-conforming fractured earth bed (NormalBlending scorch/cracks
-                using real dry-paint.webp + local terrain colour + Additive HDR glow).
-     - Layer 2: Terrain-conforming subdivided mitered fault fissures (every vertex
-                across width and length sampled on heightAt + surface normal).
-     - Layer 3: Real 3D heaved terrain plates cut along dry-plates.json cracks
+   One job: read REAL terrain height, surface normals, surface colour, and the
+   game's own cracked-earth polygon graph (broken-earth.js:
+   assets/ground/dry-paint.webp + assets/ground/dry-plates.json) and drive EVERY
+   ground-fracture layer from the EXACT SAME real crack-seam geometry:
+     - Layer 1: Terrain-conforming subtle scorch & real dry-paint micro-crack bed.
+     - Layer 2: Razor-fine terrain-hugging real crack seams extracted directly from
+                shared boundaries of dry-plates.json polygons (never oversized
+                synthetic stripes cutting across intact plates!).
+     - Layer 3: True 3D UE5 Fissure-Flame Curtains (Planckian Blackbody + spirit
+                palette tint, dark pyro-soot backing + HDR additive fire tongues)
+                welded millimeter-for-millimeter at v = 0 into the EXACT SAME real
+                crack-seam polylines!
+     - Layer 4: Real 3D heaved terrain plates cut along dry-plates.json cracks
                 (heavy slams/craters only, per docs/world-rules.md; top faces sample
-                heightAt & local surface colour, vertical fracture walls glow from
-                the deep crack floor with selective HDR bloom).
+                heightAt & local surface colour; vertical walls glow ONLY along
+                active glowing crack seams).
+     - Data Bridge: getCrackSeams() hands the exact active 3D real crack segments
+                to vfx-smoke-aftermath.js so smoke billows, creeping mist, and
+                embers rise straight out of the real cracks too!
 
    Usage:
      import { createVfxGroundFracture, GROUND_FRACTURE_PALETTES } from './vfx-ground-fracture.js';
@@ -24,25 +28,19 @@
      const groundFx = createVfxGroundFracture({
        heightAt: (x, z) => level.heightAt(x, z),
        surfaceColorAt: (x, z, out) => { out[0] = r; out[1] = g; out[2] = b; return true; },
-       worldOffset: [0, 0],            // optional world XZ offset for dry-paint/plates
+       worldOffset: [0, 0],
        fog: { colour: 0x161922, density: 0.008 },
        sunDir: new THREE.Vector3(0.45, 0.82, 0.36),
+       flamesVisible: true,
        seed: 20261206,
      });
      scene.add(groundFx.object);
-     await groundFx.ready;             // resolves when dry-plates.json has loaded
+     await groundFx.ready;
      groundFx.warm(renderer);
 
-     groundFx.fissure([x, y, z], { palette: 'ember', radius: 4.7, duration: 5.4 });
      groundFx.crater([x, y, z], { palette: 'ember', radius: 4.8, duration: 5.6 });
-     groundFx.trench([x, y, z], { palette: 'ember', yaw: 0.42, length: 11.5, duration: 5.4 });
-     groundFx.rift([x, y, z], { palette: 'aqua', radius: 5.2, duration: 5.6 });
-     groundFx.impactToAftermath([x, y, z], { palette: 'ember', radius: 5.0, duration: 5.6 });
-
-     // Every frame:
+     const seams = groundFx.getCrackSeams(); // pass to smokeAfter.*(..., { seams })
      groundFx.update(dt, camera);
-     // Active impact zones for optional grass-parting shader integration:
-     const zones = groundFx.getImpactZones(); // [{ x, y, z, radius, strength }]
    ========================================================================== */
 import * as THREE from 'three';
 import { brokenEarth, earthUniforms, BROKEN_EARTH_GLSL } from './broken-earth.js';
@@ -66,49 +64,112 @@ function mulberry32(seed) {
 }
 
 // ============================================================================
+// Physically-Based Planckian Blackbody Radiator 1D LUT (600 K -> 4,850 K)
+// Shared across instances — matches our UE5 VFX standard (vfx-aftermath.js)
+// ============================================================================
+let sharedBlackbodyTex = null;
+function getBlackbodyTexture() {
+  if (sharedBlackbodyTex) return sharedBlackbodyTex;
+  const width = 256;
+  const data = new Uint8Array(width * 4);
+
+  function planck(wNm, T) {
+    const w = wNm * 1e-9;
+    const c1 = 3.741771e-16;
+    const c2 = 1.438777e-2;
+    const ex = Math.min(700, c2 / (w * T));
+    return c1 / (Math.pow(w, 5) * (Math.exp(ex) - 1.0));
+  }
+
+  for (let i = 0; i < width; i++) {
+    const tNorm = i / (width - 1);
+    const T = 600 + Math.pow(tNorm, 1.40) * 4250;
+    let X = 0, Y = 0, Z = 0;
+    for (let w = 380; w <= 780; w += 10) {
+      const M = planck(w, T);
+      const xBar = 1.056 * Math.exp(-0.5 * Math.pow((w - 599.8) / (w < 599.8 ? 37.9 : 31.0), 2))
+                 + 0.362 * Math.exp(-0.5 * Math.pow((w - 442.0) / (w < 442.0 ? 16.0 : 26.7), 2))
+                 - 0.065 * Math.exp(-0.5 * Math.pow((w - 501.1) / (w < 501.1 ? 20.4 : 26.2), 2));
+      const yBar = 0.821 * Math.exp(-0.5 * Math.pow((w - 568.8) / (w < 568.8 ? 46.9 : 40.5), 2))
+                 + 0.286 * Math.exp(-0.5 * Math.pow((w - 530.9) / (w < 530.9 ? 16.3 : 31.1), 2));
+      const zBar = 1.217 * Math.exp(-0.5 * Math.pow((w - 437.0) / (w < 437.0 ? 11.8 : 36.0), 2))
+                 + 0.681 * Math.exp(-0.5 * Math.pow((w - 459.0) / (w < 459.0 ? 26.0 : 13.8), 2));
+      X += M * xBar; Y += M * yBar; Z += M * zBar;
+    }
+    let r =  3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+    let g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+    let b =  0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    const maxC = Math.max(r, g, b, 1e-9);
+    const gain = Math.pow(tNorm, 0.52);
+    r = clamp((r / maxC) * gain, 0, 1);
+    g = clamp((g / maxC) * gain, 0, 1);
+    b = clamp((b / maxC) * gain, 0, 1);
+
+    const idx = i * 4;
+    data[idx]     = Math.round(Math.pow(r, 0.88) * 255);
+    data[idx + 1] = Math.round(Math.pow(g, 0.92) * 255);
+    data[idx + 2] = Math.round(Math.pow(b, 0.96) * 255);
+    data[idx + 3] = 255;
+  }
+
+  const tex = new THREE.DataTexture(data, width, 1, THREE.RGBAFormat);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  sharedBlackbodyTex = tex;
+  return tex;
+}
+
+// ============================================================================
 // Element Palettes — Linear-space colours synced 1:1 with SMOKE_AFTERMATH_PALETTES
-// Selective HDR bloom triggers at luminance > 1.02 (hot crack cores & deep seams)
+// Selective HDR bloom triggers at luminance > 1.02 (hot crack seams & flame cores)
 // ============================================================================
 export const GROUND_FRACTURE_PALETTES = {
   ember: {
     id: 'ember',
     label: '🔥 เพลิงถ่านไฟ',
-    scorchBase: [0.055, 0.042, 0.036],
+    scorchBase: [0.050, 0.038, 0.032],
     sideCol:    [0.145, 0.118, 0.095],
-    crackEdge:  [0.72, 0.14, 0.03],
-    crackMid:   [1.22, 0.44, 0.07],
-    crackCore:  [1.75, 1.18, 0.48],
-    rimTint:    [0.92, 0.34, 0.08],
+    crackEdge:  [0.78, 0.16, 0.03],
+    crackMid:   [1.26, 0.46, 0.07],
+    crackCore:  [1.82, 1.24, 0.52],
+    rimTint:    [0.94, 0.34, 0.08],
+    flameTint:  0.14, // mostly pure Planckian blackbody fire!
   },
   aqua: {
     id: 'aqua',
     label: '❄️ ไอเวทฟ้าวีวี่',
-    scorchBase: [0.042, 0.068, 0.115],
+    scorchBase: [0.038, 0.062, 0.108],
     sideCol:    [0.120, 0.155, 0.215],
-    crackEdge:  [0.08, 0.34, 0.85],
-    crackMid:   [0.24, 0.82, 1.38],
-    crackCore:  [1.12, 1.56, 1.92],
+    crackEdge:  [0.08, 0.36, 0.88],
+    crackMid:   [0.24, 0.84, 1.40],
+    crackCore:  [1.14, 1.58, 1.94],
     rimTint:    [0.26, 0.68, 1.10],
+    flameTint:  0.94, // Vivi translucent cyan-frost spirit flame
   },
   emerald: {
     id: 'emerald',
     label: '🌿 เพลิงมรกตงู',
-    scorchBase: [0.042, 0.075, 0.050],
+    scorchBase: [0.038, 0.070, 0.046],
     sideCol:    [0.115, 0.150, 0.112],
-    crackEdge:  [0.08, 0.56, 0.18],
-    crackMid:   [0.34, 1.18, 0.44],
-    crackCore:  [1.18, 1.72, 0.92],
+    crackEdge:  [0.08, 0.58, 0.18],
+    crackMid:   [0.34, 1.20, 0.44],
+    crackCore:  [1.20, 1.76, 0.94],
     rimTint:    [0.26, 0.88, 0.36],
+    flameTint:  0.92, // Serpent jade-emerald flame
   },
   ink: {
     id: 'ink',
     label: '🖤 หมึกอนิเมะ',
-    scorchBase: [0.048, 0.050, 0.062],
+    scorchBase: [0.044, 0.046, 0.058],
     sideCol:    [0.140, 0.142, 0.158],
     crackEdge:  [0.44, 0.48, 0.56],
     crackMid:   [0.88, 0.92, 1.00],
     crackCore:  [1.38, 1.42, 1.52],
     rimTint:    [0.58, 0.62, 0.72],
+    flameTint:  0.96, // Monochrome sakuga spirit flame
   },
 };
 
@@ -132,7 +193,9 @@ float fbm3(vec2 p) {
 }`;
 
 // ============================================================================
-// 1. Terrain-Conforming Fracture Bed Shader (reads real dry-paint.webp + surface)
+// 1. Terrain-Conforming Subtle Fracture Bed Shader (reads real dry-paint.webp)
+//    Focused tightly on real dry-paint.webp hairline cracks & char — NEVER a
+//    broad glowing smudge that competes with the razor-sharp real seam network.
 // ============================================================================
 const BED_VS = /* glsl */`
 attribute vec2 aLocal;    // local XZ in fracture frame (metres)
@@ -178,72 +241,71 @@ void main() {
   if (uHalfLen > 0.05) {
     float hl = uHalfLen;
     float alongProg = mix(-hl, hl, uSpread);
-    float alongMask = smoothstep(-hl - 0.65, -hl + 0.85, vLocal.y)
-                    * (1.0 - smoothstep(alongProg - 0.55, alongProg + 0.85, vLocal.y));
+    float alongMask = smoothstep(-hl - 0.55, -hl + 0.75, vLocal.y)
+                    * (1.0 - smoothstep(alongProg - 0.45, alongProg + 0.75, vLocal.y));
     if (alongMask <= 0.004) discard;
-    float widthMod = 0.74 + 0.34 * fbm3(vec2(vLocal.y * 0.42, seed));
-    float across = abs(vLocal.x + warp.x * uRadius * 0.44) / max(0.22, uRadius * widthMod);
+    float widthMod = 0.70 + 0.34 * fbm3(vec2(vLocal.y * 0.42, seed));
+    float across = abs(vLocal.x + warp.x * uRadius * 0.38) / max(0.22, uRadius * widthMod);
     distNorm = across / max(0.05, alongMask);
   } else {
-    vec2 q = wp + warp * 0.46;
+    vec2 q = wp + warp * 0.44;
     float r = length(q);
     float ang = r > 1e-4 ? atan(q.y, q.x) : 0.0;
-    float lobes = 0.74 + 0.17 * sin(ang * 5.0 + seed) + 0.12 * cos(ang * 8.0 - seed * 1.3);
+    float lobes = 0.74 + 0.16 * sin(ang * 5.0 + seed) + 0.11 * cos(ang * 8.0 - seed * 1.3);
     distNorm = r / max(0.26, lobes * max(0.08, uSpread));
   }
 
   if (distNorm >= 1.02) discard;
-  float outerMask = 1.0 - smoothstep(0.38, 1.00, distNorm);
-  float innerCore = 1.0 - smoothstep(0.0, 0.72, distNorm);
+  float outerMask = 1.0 - smoothstep(0.35, 1.00, distNorm);
+  float innerCore = 1.0 - smoothstep(0.0, 0.64, distNorm);
 
-  // Sample the game's real painted dry-earth & crack network at true world XZ
+  // Sample the game's real painted dry-earth & hairline crack network at true world XZ
   vec4 e = earthAt(vWorldXZ);
   float realCrack = e.a;
   float realGlow = crackGlowAt(vWorldXZ);
-  float fDetail = fbm3(vWorldXZ * 0.92 + warp * 0.65);
+  float fDetail = fbm3(vWorldXZ * 0.95 + warp * 0.60);
 
   if (uGlowPass < 0.5) {
-    // Ghibli 3-step sun lighting following the REAL terrain normal
     float ndl = dot(normalize(vN), normalize(uSun));
     float sunStep = ndl > 0.72 ? 1.08 : (ndl > 0.38 ? 0.96 : 0.78);
 
-    // Blend real dry-paint earth with local terrain surface (meadow grass / dirt path / stone)
-    vec3 baseEarth = mix(e.rgb, mix(vSurf.rgb * 0.72, e.rgb, 0.68), vSurf.a) * sunStep;
-    float scorch = clamp((innerCore * 0.78 + (1.0 - fDetail) * 0.28) * uScorchAmt, 0.0, 0.90);
-    vec3 col = mix(baseEarth, uScorchBase * (0.78 + 0.25 * sunStep), scorch);
+    vec3 baseEarth = mix(e.rgb, mix(vSurf.rgb * 0.76, e.rgb, 0.58), vSurf.a) * sunStep;
+    float scorch = clamp((innerCore * 0.74 + (1.0 - fDetail) * 0.22) * uScorchAmt, 0.0, 0.86);
+    vec3 col = mix(baseEarth, uScorchBase * (0.76 + 0.24 * sunStep), scorch);
 
-    // Dark recessed crevices along real dry-paint.webp cracks
-    float crackCut = smoothstep(0.18, 0.68, realCrack);
-    col = mix(col, uScorchBase * 0.34, crackCut * 0.88);
+    // Crisp recessed hairline crevices straight from dry-paint.webp alpha
+    float crackCut = smoothstep(0.28, 0.76, realCrack);
+    col = mix(col, uScorchBase * 0.26, crackCut * 0.92);
 
-    float edgeAlpha = outerMask * smoothstep(0.10, 0.72, fDetail * 0.55 + outerMask * 0.62 + realCrack * 0.55);
-    float a = clamp((edgeAlpha * 0.82 + crackCut * outerMask * 0.38) * uFade, 0.0, 0.92);
+    float edgeAlpha = outerMask * smoothstep(0.14, 0.76, fDetail * 0.50 + outerMask * 0.58 + realCrack * 0.65);
+    float a = clamp((edgeAlpha * 0.72 + crackCut * outerMask * 0.44) * uFade, 0.0, 0.88);
     if (a <= 0.008) discard;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
     gl_FragColor = vec4(mix(col, uFog, fogAmt), a);
     return;
   }
 
-  // Selective HDR glow rising through the game's real crack network + smoldering hearth
+  // Subtle hairline glow strictly through real dry-paint.webp micro-cracks (never a broad wash!)
   float flick = 0.88 + 0.12 * sin(uT * 8.5 + fDetail * 9.0 + seed);
-  float seamHot = smoothstep(0.22, 0.78, realCrack) * (0.45 + 0.85 * innerCore);
-  float haloHot = realGlow * (0.28 + 0.52 * innerCore) * outerMask;
-  float coalBed = smoothstep(0.56, 0.90, fDetail) * innerCore * 0.36;
-  float val = (seamHot * 1.15 + haloHot * 0.52 + coalBed) * outerMask * uHeat * flick * uFade;
-  if (val <= 0.005) discard;
+  float hairline = smoothstep(0.36, 0.86, realCrack) * (0.38 + 0.72 * innerCore);
+  float tightHalo = realGlow * innerCore * 0.24;
+  float val = (hairline * 0.82 + tightHalo) * outerMask * uHeat * flick * uFade;
+  if (val <= 0.006) discard;
 
-  float t = clamp(seamHot * 0.78 + haloHot * 0.35 + coalBed * 0.4, 0.05, 1.0);
-  vec3 col = mix(uCrackEdge, uCrackMid, smoothstep(0.22, 0.64, t));
-  col = mix(col, uCrackCore, smoothstep(0.68, 0.96, t) * clamp(uHeat, 0.0, 1.15));
+  float t = clamp(hairline * 0.76 + tightHalo * 0.35, 0.08, 1.0);
+  vec3 col = mix(uCrackEdge, uCrackMid, smoothstep(0.24, 0.66, t));
+  col = mix(col, uCrackCore, smoothstep(0.72, 0.97, t) * clamp(uHeat, 0.0, 1.08));
   float atten = exp(-vDist * uFogD * 0.45);
   gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 1.0));
 }`;
 
 // ============================================================================
-// 2. Terrain-Conforming Subdivided Mitered Fault Fissures (CPU sloped vertices)
+// 2. Razor-Fine Real Crack Seams (extracted directly from dry-plates.json edges)
+//    * Every vertex lies on a true inter-plate boundary sampled on heightAt(x, z)
+//    * Razor-narrow (~5..11 cm half-width, ~2..4 cm bright molten core!)
 // ============================================================================
 const FAULT_VS = /* glsl */`
-attribute vec3 aUvHeat; // x: side (-1..1), y: uMeters, z: baseHeat (0..1.2)
+attribute vec3 aUvHeat; // x: side (-1..1), y: uMeters, z: baseHeat (0..1.25)
 varying vec2 vFissUv;
 varying float vHeat, vDist;
 
@@ -265,55 +327,180 @@ varying float vHeat, vDist;
 void main() {
   if (uFade <= 0.004 || vHeat <= 0.004) discard;
   float uM = vFissUv.y;
-  float runMask = 1.0 - smoothstep(uSpreadDist - 0.55, uSpreadDist + 0.15, uM);
+  float runMask = 1.0 - smoothstep(uSpreadDist - 0.45, uSpreadDist + 0.12, uM);
   if (runMask <= 0.004) discard;
 
   float heat = vHeat * uHeatMul * runMask;
-  float jag = (noise2(vec2(uM * 3.2, 2.1)) - 0.5) * 0.22
-            + (noise2(vec2(uM * 8.2, 6.7)) - 0.5) * 0.10;
+  // Fine chiseled micro-jag along the already-real polygonal crack edge
+  float jag = (noise2(vec2(uM * 5.2, 2.1)) - 0.5) * 0.14
+            + (noise2(vec2(uM * 12.4, 6.7)) - 0.5) * 0.07;
   float d = abs(vFissUv.x + jag);
   if (d >= 1.0) discard;
 
-  float edgeSafe = 1.0 - smoothstep(0.56, 0.95, abs(vFissUv.x));
-  float grain = noise2(vec2(uM * 4.4, vFissUv.x * 5.0 + 1.3)) * 0.65
-              + noise2(vec2(uM * 10.0, vFissUv.x * 10.5 - 2.4)) * 0.35;
-  float tipFade = smoothstep(0.05, 0.34, heat);
+  float edgeSafe = 1.0 - smoothstep(0.62, 0.98, abs(vFissUv.x));
+  float grain = noise2(vec2(uM * 5.4, vFissUv.x * 6.0 + 1.3)) * 0.65
+              + noise2(vec2(uM * 12.0, vFissUv.x * 12.5 - 2.4)) * 0.35;
+  float tipFade = smoothstep(0.04, 0.32, heat);
 
   if (uGlowPass < 0.5) {
-    float charMask = (1.0 - smoothstep(0.16, 0.68, d + (0.5 - grain) * 0.20)) * edgeSafe * tipFade * uFade;
-    float cleftDark = (1.0 - smoothstep(0.0, 0.36, d)) * edgeSafe * tipFade * 0.72 * uFade;
-    float a = clamp(charMask * 0.68 + cleftDark, 0.0, 0.92);
+    // Pass A (NormalBlending): Deep narrow obsidian fissure cleft + crisp charred lip
+    float charLip = (1.0 - smoothstep(0.22, 0.88, d + (0.5 - grain) * 0.18)) * edgeSafe * tipFade * uFade;
+    float cleft   = (1.0 - smoothstep(0.0, 0.34, d)) * edgeSafe * tipFade * 0.88 * uFade;
+    float a = clamp(charLip * 0.72 + cleft, 0.0, 0.95);
     if (a <= 0.006) discard;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
-    gl_FragColor = vec4(mix(uScorchBase * 0.48, uFog, fogAmt), a);
+    gl_FragColor = vec4(mix(uScorchBase * 0.32, uFog, fogAmt), a);
     return;
   }
 
-  float pulse = 0.88 + 0.12 * sin(uM * 2.8 - uT * 7.5);
-  float seamWidth = 0.28 * clamp(heat, 0.50, 1.18);
-  float tipQuiet = mix(0.0, 0.05, smoothstep(0.20, 0.55, heat));
-  float coreSeam = (1.0 - smoothstep(seamWidth * 0.26, seamWidth, d + (0.48 - grain) * tipQuiet)) * edgeSafe;
-  float rimGlow = exp(-max(0.0, d - seamWidth * 0.35) * 5.4) * edgeSafe * 0.46 * (0.65 + 0.35 * grain);
-  float val = (coreSeam * 1.30 + rimGlow) * clamp(heat, 0.0, 1.25) * tipFade * pulse * uFade;
+  // Pass B (AdditiveBlending): Razor-sharp incandescent hairline right down the real crack center
+  float pulse = 0.88 + 0.12 * sin(uM * 3.4 - uT * 8.2);
+  float seamWidth = 0.24 * clamp(heat, 0.42, 1.12);
+  float coreSeam = (1.0 - smoothstep(seamWidth * 0.20, seamWidth, d + (0.48 - grain) * 0.04)) * edgeSafe;
+  float tightRim = exp(-max(0.0, d - seamWidth * 0.25) * 7.8) * edgeSafe * 0.42 * (0.68 + 0.32 * grain);
+  float val = (coreSeam * 1.42 + tightRim) * clamp(heat, 0.0, 1.25) * tipFade * pulse * uFade;
   if (val <= 0.005) discard;
 
-  float t = clamp(0.20 + (coreSeam * 0.72 + rimGlow * 0.24) * clamp(heat, 0.28, 1.08), 0.08, 1.0);
-  vec3 col = mix(uCrackEdge, uCrackMid, smoothstep(0.22, 0.64, t));
+  float t = clamp(0.22 + (coreSeam * 0.74 + tightRim * 0.22) * clamp(heat, 0.26, 1.08), 0.08, 1.0);
+  vec3 col = mix(uCrackEdge, uCrackMid, smoothstep(0.22, 0.62, t));
   col = mix(col, uCrackCore, smoothstep(0.68, 0.96, t));
   float atten = exp(-vDist * uFogD * 0.45);
   gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 1.0));
 }`;
 
 // ============================================================================
-// 3. True 3D Terrain-Conforming Heaved Earth Plates (cut along dry-plates.json)
+// 3. Real-Crack 3D UE5 Fissure-Flame Curtain Shader
+//    * Built from the EXACT SAME real dry-plates.json crack polylines!
+//    * v = 0 sits millimeter-for-millimeter inside the sloped real crack mouth
+//    * Pass A (NormalBlending): dark pyro-soot flame rim so fire reads crisply in daylight
+//    * Pass B (AdditiveBlending): UE5 Planckian Blackbody / spirit-fire curling tongues
+// ============================================================================
+const CURTAIN_VS = /* glsl */`
+attribute vec3 aCurtMeta; // x: uMeters, y: vHeight (0..1), z: baseHeat (0..1.25)
+attribute vec3 aCurtDir;  // x: miterX,  y: flameHeight (m), z: miterZ
+uniform float uT, uFade, uHeatMul, uSpreadDist, uFlameScale;
+varying vec2 vCurtUv;
+varying float vHeat, vFade, vDist;
+
+void main() {
+  float uM = aCurtMeta.x;
+  float v  = aCurtMeta.y;
+  float runMask = 1.0 - smoothstep(uSpreadDist - 0.55, uSpreadDist + 0.05, uM);
+  float heat = aCurtMeta.z * uHeatMul * runMask;
+  float h = aCurtDir.y * uFlameScale * clamp(heat * 0.92, 0.0, 1.22);
+
+  if (uFade <= 0.004 || heat <= 0.04 || h <= 0.025) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+
+  // Continuous 3D S-curve turbulent flame whip — strictly 0 at v = 0 crack mouth!
+  float vBend = pow(max(1e-4, v), 1.28);
+  float whip = sin(uM * 1.65 - uT * 5.8 + v * 2.3) * 0.62
+             + cos(uM * 3.10 - uT * 8.9 - v * 1.6 + 1.1) * 0.38;
+  float latOff = whip * (0.075 + 0.125 * h) * vBend;
+
+  // Subtle camera-right billow at mid-height so cracks viewed edge-on still read as lush 3D fire
+  vec3 camRight = vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]);
+  float crLen = length(camRight);
+  camRight = crLen > 1e-3 ? camRight / crLen : vec3(1.0, 0.0, 0.0);
+  float edgeBillow = sin(uM * 3.6 - uT * 7.4 + v * 1.9) * 0.068 * sin(v * 3.14159265);
+
+  vec3 wp = vec3(
+    position.x + aCurtDir.x * latOff + camRight.x * edgeBillow,
+    position.y + h * v,
+    position.z + aCurtDir.z * latOff + camRight.z * edgeBillow
+  );
+
+  vCurtUv = vec2(uM, v);
+  vHeat = heat;
+  vFade = uFade;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const CURTAIN_FS = /* glsl */`
+${NOISE_GLSL}
+uniform sampler2D uBlackbody;
+uniform float uT, uDarkPass, uFogD, uTint;
+uniform vec3 uFog, uCrackEdge, uCrackMid, uCrackCore;
+varying vec2 vCurtUv;
+varying float vHeat, vFade, vDist;
+
+void main() {
+  float uM = vCurtUv.x;
+  float v  = vCurtUv.y;
+  if (vFade <= 0.004 || vHeat <= 0.04) discard;
+
+  // Buoyant S-curve horizontal curl advection so tongues sweep & lick organically along the real crack
+  float sway = sin(uM * 1.52 - uT * 4.8 + v * 2.45) * 0.24 * v
+             + cos(uM * 2.85 - uT * 7.4 - v * 1.55) * 0.11 * v * v;
+  float uAdv = uM + sway;
+
+  float wx = fbm3(vec2(uAdv * 0.88, v * 1.38 - uT * 3.8)) - 0.5;
+  float wy = fbm3(vec2(uAdv * 0.88 + 4.9, v * 1.38 - uT * 4.4)) - 0.5;
+
+  float bigTongues = fbm3(vec2(uAdv * 0.96 + wx * 0.84, v * 1.26 - uT * 4.7 + wy * 0.66));
+  float midLicks   = fbm3(vec2(uAdv * 2.05 - wx * 0.98, v * 2.12 - uT * 7.5 + wy * 0.54));
+  float fineCurl   = noise2(vec2(uAdv * 3.85 + wy * 1.15, v * 3.25 - uT * 10.6));
+
+  // Unbroken blazing root right inside the real crack mouth (v < 0.11), sculpting into leaping tongues above
+  float rootSeam = (1.0 - smoothstep(0.0, 0.11, v)) * 0.48;
+  float tongueArch = pow(max(1e-4, bigTongues), 1.14) * 0.65 + midLicks * 0.35;
+  float flameField = tongueArch * 0.78 + fineCurl * 0.16 + rootSeam + (1.0 - v) * 0.21;
+  float thresh = mix(0.32, 0.96, pow(max(1e-4, v), 0.74));
+  float topGuard = 1.0 - smoothstep(0.84, 1.0, v);
+  float tipFade = smoothstep(0.06, 0.34, vHeat);
+
+  if (uDarkPass > 0.5) {
+    // Pass A (NormalBlending): Crisp dark pyro-soot silhouette rim so curling tongues read richly in Ghibli daylight!
+    float sootBand = smoothstep(thresh - 0.16, thresh + 0.04, flameField)
+                   * (1.0 - smoothstep(thresh + 0.08, thresh + 0.28, flameField));
+    float sootAlpha = sootBand * smoothstep(0.10, 0.48, v) * topGuard * vFade * tipFade * 0.46;
+    if (sootAlpha <= 0.005) discard;
+    float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
+    vec3 sootCol = mix(vec3(0.032, 0.028, 0.034) + uCrackEdge * 0.07, uFog, fogAmt);
+    gl_FragColor = vec4(sootCol, clamp(sootAlpha, 0.0, 0.48));
+    return;
+  }
+
+  // Pass B (AdditiveBlending): UE5 4-stop Planckian Blackbody / Spirit-Fire Curtain
+  float mask = smoothstep(thresh - 0.08, thresh + 0.10, flameField) * topGuard * tipFade;
+  if (mask <= 0.005) discard;
+
+  float excess = clamp((flameField - thresh) * 2.65, 0.0, 1.0);
+  float mouthHot = 1.0 - smoothstep(0.0, 0.12, v);
+  float spineHot = pow(max(1e-4, excess), 1.85) * (1.0 - smoothstep(0.05, 0.54, v));
+  float heatScale = clamp(0.62 + 0.38 * vHeat, 0.40, 1.05);
+  float temp = clamp(
+    (0.12 + 0.44 * pow(max(1e-4, excess), 0.85) * (1.0 - 0.36 * v) + 0.36 * mouthHot + 0.22 * spineHot) * heatScale,
+    0.10, 0.98
+  );
+
+  // Selective HDR core right at real crack mouth & tongue spines so bloom adds luminous fire aura without washing out!
+  float coreBoost = 1.08 + 0.72 * max(mouthHot, spineHot * 0.85);
+  vec3 bbCol = texture2D(uBlackbody, vec2(temp, 0.5)).rgb * coreBoost;
+
+  vec3 deepOuter = uCrackEdge * uCrackEdge * 0.65 + uCrackEdge * 0.30;
+  vec3 palCol = mix(deepOuter, uCrackEdge * 1.18, smoothstep(0.12, 0.44, temp));
+  palCol = mix(palCol, uCrackMid * 1.32, smoothstep(0.42, 0.74, temp));
+  palCol = mix(palCol, uCrackCore * 1.65, smoothstep(0.75, 0.96, temp));
+  vec3 col = mix(bbCol, palCol, uTint);
+
+  float atten = exp(-vDist * uFogD * 0.45);
+  float val = mask * vFade * clamp(vHeat * 0.92, 0.0, 1.08);
+  gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 1.0));
+}`;
+
+// ============================================================================
+// 4. True 3D Terrain-Conforming Heaved Earth Plates (cut along dry-plates.json)
 //    * Every top vertex sits on the real terrain heightAt(ex, ez)
-//    * Heaves along real terrain normal & tilts outward away from impact center
-//    * Top face blends real game terrain colour + dry-paint.webp + scorch
-//    * Vertical fracture walls glow HDR up from the deep crack floor
+//    * Vertical fracture side walls glow ONLY on edges lying along active real cracks!
 // ============================================================================
 const PLATE_VS = /* glsl */`
 attribute vec4 aPivot;   // xyz: plate center on terrain, w: liftStartTime (sec)
-attribute vec4 aAxis;    // xyz: tangent tilt axis (perpendicular to radial), w: tiltAngle (rad)
+attribute vec4 aAxis;    // xyz: tangent tilt axis, w: tiltAngle (rad)
 attribute vec4 aMotion;  // x: heaveHeight (m), y: dice (0..1), z: isSide (0 top, 1 side), w: sideDown (0 top .. 1 foot)
 attribute vec4 aSurf;    // rgb: local terrain colour, a: surfWeight (0..1)
 attribute vec2 aEarth;   // true world XZ where this vertex lay (for dry-paint.webp)
@@ -331,7 +518,6 @@ vec3 rotAxis(vec3 v, vec3 k, float a) {
 
 void main() {
   float x = clamp((uAge - aPivot.w) / 0.22, 0.0, 1.0);
-  // Snappy outBack spring heave on impact, smooth settle when sinking
   float xm = x - 1.0;
   float pop = (1.0 + 2.2 * xm * xm * xm + 1.2 * xm * xm);
   float heave = clamp(pop, 0.0, 1.22) * (1.0 - uSink);
@@ -369,25 +555,21 @@ void main() {
   vec3 col;
 
   if (vMotion.z > 0.5) {
-    // Chiseled fracture side wall: dark subsoil lit by sun, glowing HDR molten/magic near bottom seam
     float wallShade = l > 0.30 ? 1.22 : (l > -0.10 ? 0.92 : 0.68);
     vec3 rockCol = uSideCol * wallShade;
-    float seam = smoothstep(0.28, 0.96, vMotion.w) * uHeat * (0.45 + 0.55 * vHeave);
+    float seam = smoothstep(0.24, 0.96, vMotion.w) * uHeat * (0.45 + 0.55 * vHeave);
     float flick = 0.90 + 0.10 * sin(uT * 9.0 + vMotion.y * 23.0);
-    vec3 glowCol = mix(uCrackEdge, uCrackMid, smoothstep(0.25, 0.68, seam));
-    glowCol = mix(glowCol, uCrackCore * 1.15, smoothstep(0.68, 0.98, seam));
-    col = mix(rockCol, glowCol * (0.95 + 0.45 * seam) * flick, clamp(seam * 1.05, 0.0, 1.0));
+    vec3 glowCol = mix(uCrackEdge, uCrackMid, smoothstep(0.24, 0.66, seam));
+    glowCol = mix(glowCol, uCrackCore * 1.15, smoothstep(0.66, 0.98, seam));
+    col = mix(rockCol, glowCol * (0.95 + 0.48 * seam) * flick, clamp(seam * 1.05, 0.0, 1.0));
   } else {
-    // Top face: true game terrain surface (grass/path/stone) preserved on outer slabs, scorched dry-earth near crater core
     vec3 dryCol = earthAt(vEarth).rgb;
     float dryBlend = clamp(0.14 + 0.42 * uScorch * (1.0 - vMotion.y * 0.45), 0.14, 0.52);
     vec3 topBase = mix(dryCol, mix(vSurf.rgb, dryCol, dryBlend), vSurf.a);
-    // Ghibli 3-step painterly sun shading matching hill-village terrain lighting
     float tone = l > 0.72 ? 1.12 : (l > 0.36 ? 0.98 : 0.78);
     col = topBase * tone;
-    // Scorched inner rim + warm crack bounce light on underside-tilted edges
-    col = mix(col, uScorchBase * (0.85 + 0.25 * tone), clamp(uScorch * 0.42 * vHeave, 0.0, 0.50));
-    float bounce = clamp((0.45 - l * 0.35) * uHeat * 0.22 * vHeave, 0.0, 0.26);
+    col = mix(col, uScorchBase * (0.85 + 0.25 * tone), clamp(uScorch * 0.40 * vHeave, 0.0, 0.48));
+    float bounce = clamp((0.45 - l * 0.35) * uHeat * 0.20 * vHeave, 0.0, 0.24);
     col = mix(col, max(col, uRimTint * 0.85), bounce);
   }
 
@@ -406,8 +588,9 @@ export function createVfxGroundFracture({
   worldOffset = [0, 0],
   fog = { colour: 0x161922, density: 0.008 },
   sunDir = new THREE.Vector3(0.48, 0.80, 0.36),
+  flamesVisible = true,
   seed = 20261206,
-  lift = 0.036,
+  lift = 0.030,
 } = {}) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + (b - a) * rng();
@@ -420,6 +603,7 @@ export function createVfxGroundFracture({
   let sampleSurfCol = surfaceColorAt;
   let wOffX = worldOffset[0] || 0;
   let wOffZ = worldOffset[1] || 0;
+  let showFlamesUser = !!flamesVisible;
 
   const tmpN = [0, 1, 0];
   const tmpC = [0.5, 0.5, 0.5];
@@ -452,6 +636,7 @@ export function createVfxGroundFracture({
 
   let pal = GROUND_FRACTURE_PALETTES.ember;
   const earthLand = brokenEarth();
+  const blackbodyTex = getBlackbodyTexture();
   const sun = sunDir.clone().normalize();
   const fogCol = new THREE.Color(fog?.colour ?? 0x161922);
 
@@ -465,8 +650,9 @@ export function createVfxGroundFracture({
   const uCrackMid = { value: new THREE.Vector3(...pal.crackMid) };
   const uCrackCore = { value: new THREE.Vector3(...pal.crackCore) };
   const uRimTint = { value: new THREE.Vector3(...pal.rimTint) };
+  const uTint = { value: pal.flameTint };
 
-  // ---- Layer 1: Terrain-Conforming Fracture Bed (38 x 38 grid, rebuilt in-place on spawn)
+  // ---- Layer 1: Terrain-Conforming Subtle Fracture Bed (38 x 38 grid)
   const BED_SEG = 38;
   const bedVertCount = (BED_SEG + 1) * (BED_SEG + 1);
   const bedPosArr = new Float32Array(bedVertCount * 3);
@@ -507,7 +693,7 @@ export function createVfxGroundFracture({
     uFade: { value: 0 },
     uHeat: { value: 1 },
     uSeed: { value: 0.3 },
-    uScorchAmt: { value: 0.82 },
+    uScorchAmt: { value: 0.80 },
   };
   const bedDarkMesh = new THREE.Mesh(
     bedGeo,
@@ -540,9 +726,9 @@ export function createVfxGroundFracture({
   bedGlowMesh.visible = false;
   object.add(bedDarkMesh, bedGlowMesh);
 
-  // ---- Layer 2: Terrain-Conforming Subdivided Mitered Fault Fissures
-  const MAX_FAULT_VERTS = 4200;
-  const MAX_FAULT_INDICES = 14000;
+  // ---- Layer 2: Razor-Fine Real Crack Seams (extracted from dry-plates.json)
+  const MAX_FAULT_VERTS = 7200;
+  const MAX_FAULT_INDICES = 24000;
   const fltPosArr = new Float32Array(MAX_FAULT_VERTS * 3);
   const fltUvHArr = new Float32Array(MAX_FAULT_VERTS * 3);
   const fltIdxArr = new Uint16Array(MAX_FAULT_INDICES);
@@ -592,7 +778,63 @@ export function createVfxGroundFracture({
   faultGlowMesh.visible = false;
   object.add(faultDarkMesh, faultGlowMesh);
 
-  // ---- Layer 3: Real 3D Terrain-Conforming Heaved Earth Plates (dry-plates.json)
+  // ---- Layer 3: Real-Crack 3D UE5 Fissure-Flame Curtains (welded 1:1 to real seams!)
+  const CURT_V_STEPS = 5;
+  const MAX_CURT_VERTS = 11000;
+  const MAX_CURT_INDICES = 48000;
+  const crtPosArr  = new Float32Array(MAX_CURT_VERTS * 3);
+  const crtMetaArr = new Float32Array(MAX_CURT_VERTS * 3);
+  const crtDirArr  = new Float32Array(MAX_CURT_VERTS * 3);
+  const crtIdxArr  = new Uint16Array(MAX_CURT_INDICES);
+  const curtGeo = new THREE.BufferGeometry();
+  const attrCrtPos  = new THREE.BufferAttribute(crtPosArr, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrCrtMeta = new THREE.BufferAttribute(crtMetaArr, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrCrtDir  = new THREE.BufferAttribute(crtDirArr, 3).setUsage(THREE.DynamicDrawUsage);
+  const attrCrtIdx  = new THREE.BufferAttribute(crtIdxArr, 1).setUsage(THREE.DynamicDrawUsage);
+  curtGeo.setAttribute('position', attrCrtPos);
+  curtGeo.setAttribute('aCurtMeta', attrCrtMeta);
+  curtGeo.setAttribute('aCurtDir', attrCrtDir);
+  curtGeo.setIndex(attrCrtIdx);
+  curtGeo.setDrawRange(0, 0);
+
+  const curtU = {
+    uBlackbody: { value: blackbodyTex },
+    uT, uFog, uFogD, uCrackEdge, uCrackMid, uCrackCore, uTint,
+    uFade: { value: 0 },
+    uHeatMul: { value: 1 },
+    uSpreadDist: { value: 0 },
+    uFlameScale: { value: 1 },
+  };
+  const curtainDarkMesh = new THREE.Mesh(
+    curtGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { ...curtU, uDarkPass: { value: 1 } },
+      vertexShader: CURTAIN_VS,
+      fragmentShader: CURTAIN_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+    }),
+  );
+  curtainDarkMesh.frustumCulled = false;
+  curtainDarkMesh.renderOrder = 6;
+  curtainDarkMesh.visible = false;
+
+  const curtainGlowMesh = new THREE.Mesh(
+    curtGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { ...curtU, uDarkPass: { value: 0 } },
+      vertexShader: CURTAIN_VS,
+      fragmentShader: CURTAIN_FS,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  curtainGlowMesh.frustumCulled = false;
+  curtainGlowMesh.renderOrder = 7;
+  curtainGlowMesh.visible = false;
+  object.add(curtainDarkMesh, curtainGlowMesh);
+
+  // ---- Layer 4: Real 3D Terrain-Conforming Heaved Earth Plates (dry-plates.json)
   const plateU = {
     ...earthUniforms(earthLand),
     uT, uSun, uFog, uFogD, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint,
@@ -615,11 +857,13 @@ export function createVfxGroundFracture({
   plateMesh.visible = false;
   object.add(plateMesh);
 
-  // ---- Active Fracture State
+  // ---- Active Fracture State & Exposed Real Crack Seam Data
   let active = null;
   let hasPlates = false;
   let plateCount = 0;
   let faultTriCount = 0;
+  let flameTriCount = 0;
+  let activeSeams = []; // [{ ax, ay, az, bx, by, bz, mx, my, mz, nx, nz, len, heat, u0, u1 }]
 
   function extractOrigin(origin) {
     if (!origin) return [0, sampleHeight(0, 0), 0];
@@ -631,9 +875,478 @@ export function createVfxGroundFracture({
     return [x, Number.isFinite(origin.y) ? origin.y : sampleHeight(x, z), z];
   }
 
+  // ==========================================================================
+  // Real Crack Graph Extractor — reads dry-plates.json polygons directly!
+  // Welds shared plate boundary vertices into a topological crack graph where
+  // every edge lies dead-center inside the real ground cracks.
+  // ==========================================================================
+  function buildRealCrackGraph(ox, oz, searchRadius) {
+    const cells = earthLand.platesAround(ox + wOffX, oz + wOffZ, 0, searchRadius);
+    if (!cells.length) return null;
+
+    const nodes = [];
+    const cellSize = 0.16;
+    const grid = new Map();
+
+    function getNode(x, z) {
+      const gx = Math.floor(x / cellSize);
+      const gz = Math.floor(z / cellSize);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const arr = grid.get(`${gx + dx},${gz + dz}`);
+          if (!arr) continue;
+          for (const id of arr) {
+            const nd = nodes[id];
+            if (Math.hypot(nd.x - x, nd.z - z) < 0.13) {
+              nd.sx += x; nd.sz += z; nd.c++;
+              nd.x = nd.sx / nd.c;
+              nd.z = nd.sz / nd.c;
+              return id;
+            }
+          }
+        }
+      }
+      const id = nodes.length;
+      nodes.push({ id, x, z, sx: x, sz: z, c: 1, adj: [] });
+      const key = `${gx},${gz}`;
+      let bucket = grid.get(key);
+      if (!bucket) { bucket = []; grid.set(key, bucket); }
+      bucket.push(id);
+      return id;
+    }
+
+    const edgeSet = new Set();
+    for (const cell of cells) {
+      const ids = cell.pts.map(([ex, ez]) => getNode(ex - wOffX, ez - wOffZ));
+      for (let i = 0; i < ids.length; i++) {
+        const a = ids[i];
+        const b = ids[(i + 1) % ids.length];
+        if (a === b) continue;
+        const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+        if (!edgeSet.has(key)) {
+          edgeSet.add(key);
+          nodes[a].adj.push(b);
+          nodes[b].adj.push(a);
+        }
+      }
+    }
+
+    function nearestNode(tx, tz) {
+      let bestId = -1;
+      let bestD = Infinity;
+      for (let i = 0; i < nodes.length; i++) {
+        const d = Math.hypot(nodes[i].x - tx, nodes[i].z - tz);
+        if (d < bestD) { bestD = d; bestId = i; }
+      }
+      return bestId;
+    }
+
+    return { nodes, edgeSet, nearestNode };
+  }
+
+  function edgeKey(a, b) {
+    return a < b ? `${a}_${b}` : `${b}_${a}`;
+  }
+
+  function makeSeamPointHash(polylines) {
+    // Spatial hash of active real crack midpoints so 3D plates glow ONLY on edges on active cracks!
+    const cellSz = 0.30;
+    const map = new Map();
+    for (const poly of polylines) {
+      const pts = poly.pts;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const mx = (a.x + b.x) * 0.5;
+        const mz = (a.z + b.z) * 0.5;
+        const h = (a.s + b.s) * 0.5;
+        if (h <= 0.08) continue;
+        const key = `${Math.floor(mx / cellSz)},${Math.floor(mz / cellSz)}`;
+        let arr = map.get(key);
+        if (!arr) { arr = []; map.set(key, arr); }
+        arr.push(mx, mz, h);
+      }
+    }
+    return {
+      heatNear(x, z) {
+        const gx = Math.floor(x / cellSz);
+        const gz = Math.floor(z / cellSz);
+        let best = 0;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            const arr = map.get(`${gx + dx},${gz + dz}`);
+            if (!arr) continue;
+            for (let k = 0; k < arr.length; k += 3) {
+              const d = Math.hypot(arr[k] - x, arr[k + 1] - z);
+              if (d < 0.28) {
+                const w = (1 - d / 0.28) * arr[k + 2];
+                if (w > best) best = w;
+              }
+            }
+          }
+        }
+        return clamp(best, 0, 1.2);
+      },
+    };
+  }
+
+  // Fallback slim radial cracks only if dry-plates.json has not finished loading yet
+  function makeFallbackRadial(ox, oz, { branches = 6, radius = 4.6, flameH = 1.0 }) {
+    const polylines = [];
+    const yawOff = rand(0, TAU);
+    for (let b = 0; b < branches; b++) {
+      const a0 = yawOff + (b / branches) * TAU + rand(-0.22, 0.22);
+      const steps = 6;
+      const len = radius * rand(0.68, 0.92);
+      const pts = [];
+      let cx = ox, cz = oz, curA = a0;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const w = mix(0.085, 0.025, u);
+        const s = i === steps ? 0.0 : (1.0 - Math.pow(u, 1.6)) * 1.18;
+        pts.push({ x: cx, z: cz, w, s, fh: flameH * (1.0 - Math.pow(u, 1.35)) });
+        curA += rand(-0.34, 0.34);
+        const dl = (len / steps) * rand(0.84, 1.16);
+        cx += Math.cos(curA) * dl;
+        cz += Math.sin(curA) * dl;
+      }
+      polylines.push({ pts, uStart: 0 });
+    }
+    return polylines;
+  }
+
+  // Extract genuine branching radial crack paths directly along dry-plates.json boundaries!
+  function extractRadialRealCracks(ox, oz, {
+    branches = 6,
+    radius = 4.7,
+    scale = 1.0,
+    flameH = 1.05,
+    coreWeb = false,
+  }) {
+    const graph = buildRealCrackGraph(ox, oz, radius + 1.4);
+    if (!graph) return makeFallbackRadial(ox, oz, { branches, radius, flameH });
+
+    const { nodes, nearestNode } = graph;
+    const startId = nearestNode(ox, oz);
+    if (startId < 0) return makeFallbackRadial(ox, oz, { branches, radius, flameH });
+
+    const usedGlobal = new Set();
+    const polylines = [];
+    const yawOff = rand(0, TAU);
+
+    function walkBranch(fromId, dirAngle, targetLen, uStart, width0, heat0, fh0, allowForks) {
+      const targetDx = Math.cos(dirAngle);
+      const targetDz = Math.sin(dirAngle);
+      const ids = [fromId];
+      const visitedLocal = new Set([fromId]);
+      let cur = fromId;
+      let prev = -1;
+      let walked = 0;
+
+      for (let step = 0; step < 34; step++) {
+        const nd = nodes[cur];
+        let bestNb = -1;
+        let bestScore = -1e9;
+
+        for (const nb of nd.adj) {
+          if (nb === prev || visitedLocal.has(nb)) continue;
+          const nbd = nodes[nb];
+          const dx = nbd.x - nd.x;
+          const dz = nbd.z - nd.z;
+          const segL = Math.hypot(dx, dz);
+          if (segL < 1e-3) continue;
+          const ux = dx / segL;
+          const uz = dz / segL;
+
+          const align = ux * targetDx + uz * targetDz;
+          // Outward progress relative to origin so radial cracks never curl back onto center
+          const distCur = Math.hypot(nd.x - ox, nd.z - oz);
+          const distNb = Math.hypot(nbd.x - ox, nbd.z - oz);
+          const outDelta = (distNb - distCur) / segL;
+          if (step > 1 && outDelta < -0.25 && align < 0.25) continue;
+
+          const used = usedGlobal.has(edgeKey(cur, nb));
+          const usedPen = used ? (step < 2 ? 0.55 : 1.85) : 0;
+          const jitter = (rng() - 0.5) * 0.24;
+          const score = align * 1.35 + outDelta * 0.55 - usedPen + jitter;
+          if (score > bestScore) {
+            bestScore = score;
+            bestNb = nb;
+          }
+        }
+        if (bestNb < 0 || bestScore < -0.55) break;
+
+        const nbd = nodes[bestNb];
+        const segL = Math.hypot(nbd.x - nd.x, nbd.z - nd.z);
+        usedGlobal.add(edgeKey(cur, bestNb));
+        visitedLocal.add(bestNb);
+        ids.push(bestNb);
+        walked += segL;
+        prev = cur;
+        cur = bestNb;
+
+        if (walked >= targetLen || Math.hypot(nbd.x - ox, nbd.z - oz) >= radius * 1.02) break;
+      }
+
+      if (ids.length < 2) return;
+
+      // Convert graph vertex IDs into razor-fine crack polyline with tapered width, heat & flame height
+      const pts = [];
+      let accum = 0;
+      const totalL = Math.max(0.25, walked);
+      const forkCandidates = [];
+      for (let i = 0; i < ids.length; i++) {
+        const nd = nodes[ids[i]];
+        if (i > 0) {
+          const pnd = nodes[ids[i - 1]];
+          accum += Math.hypot(nd.x - pnd.x, nd.z - pnd.z);
+        }
+        const u = clamp(accum / totalL, 0, 1);
+        const w = mix(width0, 0.022 * scale, Math.pow(u, 0.85));
+        const s = i === ids.length - 1 ? 0.0 : heat0 * (1.0 - Math.pow(u, 1.55));
+        const fh = i === ids.length - 1 ? 0.0 : fh0 * (1.0 - Math.pow(u, 1.28));
+        pts.push({ x: nd.x, z: nd.z, w, s, fh });
+
+        if (allowForks && i >= 2 && i < ids.length - 2 && u > 0.26 && u < 0.72 && nd.adj.length >= 3) {
+          forkCandidates.push({ id: ids[i], u, uHere: uStart + accum, wHere: w, sHere: s, fhHere: fh });
+        }
+      }
+      polylines.push({ pts, uStart });
+
+      // Spawn 1-2 secondary forks right off real triple-junction corners!
+      if (allowForks && forkCandidates.length > 0) {
+        const pick = forkCandidates[Math.floor(rng() * forkCandidates.length)];
+        const side = rng() < 0.5 ? 1 : -1;
+        const forkAngle = dirAngle + side * rand(0.58, 1.08);
+        walkBranch(
+          pick.id,
+          forkAngle,
+          targetLen * rand(0.32, 0.54),
+          pick.uHere,
+          Math.max(0.045 * scale, pick.wHere * 0.78),
+          pick.sHere * 0.90,
+          pick.fhHere * 0.76,
+          false,
+        );
+      }
+    }
+
+    for (let b = 0; b < branches; b++) {
+      const a0 = yawOff + (b / branches) * TAU + rand(-0.22, 0.22);
+      const targetLen = radius * rand(0.72, 0.96);
+      walkBranch(startId, a0, targetLen, 0, 0.092 * scale, 1.20, flameH * rand(0.86, 1.14), true);
+    }
+
+    // For heavy craters/slams, also ignite the inner inter-plate seams immediately ringing the crater heart!
+    if (coreWeb) {
+      const coreR = radius * 0.44;
+      const coreEdges = [];
+      for (const nd of nodes) {
+        const d0 = Math.hypot(nd.x - ox, nd.z - oz);
+        if (d0 > coreR) continue;
+        for (const nb of nd.adj) {
+          if (nb <= nd.id) continue;
+          const k = edgeKey(nd.id, nb);
+          if (usedGlobal.has(k)) continue;
+          const nbd = nodes[nb];
+          const d1 = Math.hypot(nbd.x - ox, nbd.z - oz);
+          if (d1 > coreR * 1.08) continue;
+          coreEdges.push([nd.id, nb, (d0 + d1) * 0.5]);
+        }
+      }
+      // Chain adjacent core edges into smooth continuous micro-seams (fewer discontinuities, smoother flames!)
+      const coreAdj = new Map();
+      for (const [a, b] of coreEdges) {
+        if (!coreAdj.has(a)) coreAdj.set(a, []);
+        if (!coreAdj.has(b)) coreAdj.set(b, []);
+        coreAdj.get(a).push(b);
+        coreAdj.get(b).push(a);
+      }
+      const coreUsed = new Set();
+      for (const [a, b] of coreEdges) {
+        const k0 = edgeKey(a, b);
+        if (coreUsed.has(k0)) continue;
+        coreUsed.add(k0);
+        const chain = [a, b];
+        let tail = b;
+        for (let step = 0; step < 5; step++) {
+          const nbs = coreAdj.get(tail) || [];
+          let next = -1;
+          for (const cand of nbs) {
+            if (!coreUsed.has(edgeKey(tail, cand)) && !chain.includes(cand)) {
+              next = cand;
+              break;
+            }
+          }
+          if (next < 0) break;
+          coreUsed.add(edgeKey(tail, next));
+          chain.push(next);
+          tail = next;
+        }
+        const pts = [];
+        for (let i = 0; i < chain.length; i++) {
+          const nd = nodes[chain[i]];
+          const d = Math.hypot(nd.x - ox, nd.z - oz);
+          const f = 1.0 - smooth(coreR * 0.35, coreR * 1.08, d);
+          const endTaper = chain.length > 2 ? Math.sin(((i + 0.35) / (chain.length - 0.3)) * Math.PI) : 0.85;
+          const s = clamp(0.88 * f * (0.45 + 0.55 * endTaper), 0.08, 1.02);
+          pts.push({
+            x: nd.x, z: nd.z,
+            w: (0.044 + 0.024 * f) * scale,
+            s,
+            fh: flameH * 0.62 * f * endTaper,
+          });
+        }
+        const dStart = Math.hypot(nodes[chain[0]].x - ox, nodes[chain[0]].z - oz);
+        polylines.push({ pts, uStart: dStart });
+      }
+    }
+
+    return polylines;
+  }
+
+  // Extract genuine directional cleave trench following REAL dry-plates.json crack boundaries!
+  function extractTrenchRealCracks(ox, oz, { length = 11.5, yaw = 0.42, scale = 1.0, flameH = 0.96 }) {
+    const halfLen = length * 0.5;
+    const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+
+    const graph = buildRealCrackGraph(ox, oz, halfLen + 2.4);
+    if (!graph) {
+      const pts = [];
+      for (let i = 0; i <= 10; i++) {
+        const u = i / 10;
+        const along = mix(-halfLen, halfLen, u);
+        const endFade = Math.sin(u * Math.PI);
+        pts.push({
+          x: ox + dirX * along, z: oz + dirZ * along,
+          w: mix(0.085, 0.032, Math.abs(u - 0.5) * 2) * scale,
+          s: i === 0 || i === 10 ? 0 : 1.18 * (0.25 + 0.75 * endFade),
+          fh: i === 0 || i === 10 ? 0 : flameH * endFade,
+        });
+      }
+      return [{ pts, uStart: 0 }];
+    }
+
+    const { nodes, nearestNode } = graph;
+    const startX = ox - dirX * halfLen;
+    const startZ = oz - dirZ * halfLen;
+    let cur = nearestNode(startX, startZ);
+    const usedGlobal = new Set();
+    const visited = new Set([cur]);
+    const mainIds = [cur];
+
+    for (let step = 0; step < 90; step++) {
+      const nd = nodes[cur];
+      const alongCur = (nd.x - ox) * dirX + (nd.z - oz) * dirZ;
+      if (alongCur >= halfLen - 0.15) break;
+
+      let bestNb = -1;
+      let bestScore = -1e9;
+      for (const nb of nd.adj) {
+        if (visited.has(nb)) continue;
+        const nbd = nodes[nb];
+        const dx = nbd.x - nd.x;
+        const dz = nbd.z - nd.z;
+        const segL = Math.hypot(dx, dz);
+        if (segL < 1e-3) continue;
+        const fwd = (dx * dirX + dz * dirZ) / segL;
+        if (fwd < -0.15) continue;
+        const latNext = Math.abs((nbd.x - ox) * rightX + (nbd.z - oz) * rightZ);
+        const score = fwd * 1.65 - latNext * 0.52 + (rng() - 0.5) * 0.14;
+        if (score > bestScore) {
+          bestScore = score;
+          bestNb = nb;
+        }
+      }
+      if (bestNb < 0) break;
+      usedGlobal.add(edgeKey(cur, bestNb));
+      visited.add(bestNb);
+      mainIds.push(bestNb);
+      cur = bestNb;
+    }
+
+    const polylines = [];
+    const mainPts = [];
+    let accum = 0;
+    let totalL = 0;
+    for (let i = 1; i < mainIds.length; i++) {
+      totalL += Math.hypot(nodes[mainIds[i]].x - nodes[mainIds[i - 1]].x, nodes[mainIds[i]].z - nodes[mainIds[i - 1]].z);
+    }
+    totalL = Math.max(0.5, totalL);
+
+    const spurNodes = [];
+    let nextSpurAt = 1.6 * scale;
+    for (let i = 0; i < mainIds.length; i++) {
+      const nd = nodes[mainIds[i]];
+      if (i > 0) accum += Math.hypot(nd.x - nodes[mainIds[i - 1]].x, nd.z - nodes[mainIds[i - 1]].z);
+      const u = clamp(accum / totalL, 0, 1);
+      const endFade = Math.sin(u * Math.PI);
+      const w = Math.max(0.030 * scale, (0.042 + 0.056 * endFade) * scale);
+      const s = i === 0 || i === mainIds.length - 1 ? 0.0 : 1.20 * (0.28 + 0.72 * endFade);
+      const fh = i === 0 || i === mainIds.length - 1 ? 0.0 : flameH * (0.24 + 0.76 * endFade);
+      mainPts.push({ x: nd.x, z: nd.z, w, s, fh });
+
+      if (accum >= nextSpurAt && u > 0.12 && u < 0.88 && nd.adj.length >= 3) {
+        spurNodes.push({ id: mainIds[i], uStart: accum, side: spurNodes.length % 2 === 0 ? 1 : -1, s, fh });
+        nextSpurAt = accum + rand(1.45, 2.25) * scale;
+      }
+    }
+    polylines.push({ pts: mainPts, uStart: 0 });
+
+    // Herringbone side cracks branching off REAL plate corners along the cleave!
+    for (const sp of spurNodes) {
+      const targetDx = rightX * sp.side * 0.80 + dirX * 0.60;
+      const targetDz = rightZ * sp.side * 0.80 + dirZ * 0.60;
+      const targetLen = rand(1.1, 2.1) * scale;
+      const ids = [sp.id];
+      const visLocal = new Set([sp.id]);
+      let sc = sp.id, walked = 0;
+      for (let step = 0; step < 12; step++) {
+        const nd = nodes[sc];
+        let bestNb = -1, bestScore = -1e9;
+        for (const nb of nd.adj) {
+          if (visLocal.has(nb) || usedGlobal.has(edgeKey(sc, nb))) continue;
+          const nbd = nodes[nb];
+          const dx = nbd.x - nd.x, dz = nbd.z - nd.z;
+          const segL = Math.hypot(dx, dz);
+          if (segL < 1e-3) continue;
+          const align = (dx * targetDx + dz * targetDz) / segL;
+          if (align < 0.10) continue;
+          const score = align + (rng() - 0.5) * 0.20;
+          if (score > bestScore) { bestScore = score; bestNb = nb; }
+        }
+        if (bestNb < 0) break;
+        usedGlobal.add(edgeKey(sc, bestNb));
+        visLocal.add(bestNb);
+        walked += Math.hypot(nodes[bestNb].x - nd.x, nodes[bestNb].z - nd.z);
+        ids.push(bestNb);
+        sc = bestNb;
+        if (walked >= targetLen) break;
+      }
+      if (ids.length < 2) continue;
+      const sPts = [];
+      let sAcc = 0;
+      const sTot = Math.max(0.2, walked);
+      for (let j = 0; j < ids.length; j++) {
+        const nd = nodes[ids[j]];
+        if (j > 0) sAcc += Math.hypot(nd.x - nodes[ids[j - 1]].x, nd.z - nodes[ids[j - 1]].z);
+        const su = clamp(sAcc / sTot, 0, 1);
+        sPts.push({
+          x: nd.x, z: nd.z,
+          w: mix(0.056 * scale, 0.022 * scale, su),
+          s: j === ids.length - 1 ? 0.0 : sp.s * 0.88 * (1.0 - su),
+          fh: j === ids.length - 1 ? 0.0 : sp.fh * 0.70 * (1.0 - Math.pow(su, 1.2)),
+        });
+      }
+      polylines.push({ pts: sPts, uStart: sp.uStart });
+    }
+
+    return polylines;
+  }
+
   function buildSlopedBed(ox, oz, { radius, halfLen = 0, yaw = 0 }) {
-    const hw = radius * 1.24;
-    const hl = (halfLen > 0.05 ? halfLen + radius * 0.65 : radius) * 1.24;
+    const hw = radius * 1.22;
+    const hl = (halfLen > 0.05 ? halfLen + radius * 0.60 : radius) * 1.22;
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
 
@@ -682,11 +1395,17 @@ export function createVfxGroundFracture({
     bedGeo.computeBoundingSphere();
   }
 
-  function buildSlopedFaults(polylines) {
-    let vCur = 0;
-    let iCur = 0;
-    const faultLift = lift + 0.014;
+  // Build BOTH:
+  //   (1) Razor-fine sloped crack ribbons (`faultGeo`)
+  //   (2) Continuous 3D UE5 Fissure-Flame Curtains (`curtGeo`) welded 1:1 into every crack
+  //   (3) Exportable `activeSeams` array so `vfx-smoke-aftermath.js` reads the exact same cracks!
+  function buildRealSeamsAndFlames(polylines) {
+    let fVert = 0, fIdx = 0;
+    let cVert = 0, cIdx = 0;
+    const faultLift = lift + 0.012;
+    const flameLift = lift + 0.008;
     let maxDist = 0.5;
+    activeSeams = [];
 
     for (const poly of polylines) {
       const pts = poly.pts;
@@ -720,80 +1439,149 @@ export function createVfxGroundFracture({
           } else {
             const ux = sx / sl;
             const uz = sz / sl;
-            const dot = Math.max(0.50, ux * nxArr[i] + uz * nzArr[i]);
-            const scale = Math.min(1.9, 1 / dot);
-            mxArr[i] = ux * scale;
-            mzArr[i] = uz * scale;
+            const dot = Math.max(0.55, ux * nxArr[i] + uz * nzArr[i]);
+            const sc = Math.min(1.65, 1 / dot);
+            mxArr[i] = ux * sc;
+            mzArr[i] = uz * sc;
           }
         }
       }
 
-      // Build dense 3-across ribbon (-1, 0, +1) subdivided every ~0.42 m so cracks conform tightly over hills
       let uCur = poly.uStart || 0;
-      const rowStart = vCur;
-      let rowsAdded = 0;
+      const fRowStart = fVert;
+      let fRows = 0;
+      const cColStart = cVert;
+      let cCols = 0;
 
       for (let i = 0; i < n - 1; i++) {
         const p0 = pts[i], p1 = pts[i + 1];
         const segLen = lenArr[i];
-        const subSteps = Math.max(1, Math.min(6, Math.ceil(segLen / 0.42)));
+        const ay = sampleHeight(p0.x, p0.z);
+        const by = sampleHeight(p1.x, p1.z);
+        const segHeat = (p0.s + p1.s) * 0.5;
+        if (segHeat > 0.08 && segLen > 0.04) {
+          activeSeams.push({
+            ax: p0.x, ay, az: p0.z,
+            bx: p1.x, by, bz: p1.z,
+            mx: (p0.x + p1.x) * 0.5,
+            my: (ay + by) * 0.5,
+            mz: (p0.z + p1.z) * 0.5,
+            nx: nxArr[i], nz: nzArr[i],
+            len: segLen,
+            heat: segHeat,
+            u0: uCur,
+            u1: uCur + segLen,
+          });
+        }
+
+        const subSteps = Math.max(1, Math.min(4, Math.ceil(segLen / 0.34)));
         const kStart = i === 0 ? 0 : 1;
 
         for (let k = kStart; k <= subSteps; k++) {
-          if (vCur + 3 > MAX_FAULT_VERTS) break;
           const t = k / subSteps;
           const bx = mix(p0.x, p1.x, t);
           const bz = mix(p0.z, p1.z, t);
           const mx = mix(mxArr[i], mxArr[i + 1], t);
           const mz = mix(mzArr[i], mzArr[i + 1], t);
-          const hw = mix(p0.w, p1.w, t) * 2.15;
+          // Razor-fine half-width directly from real crack data (approx 0.04..0.11 m!)
+          const hw = mix(p0.w, p1.w, t) * 1.38;
           const uM = uCur + segLen * t;
           const s = mix(p0.s, p1.s, t);
+          const fh = mix(p0.fh || 0, p1.fh || 0, t);
           if (uM > maxDist) maxDist = uM;
 
-          for (let col = 0; col < 3; col++) {
-            const side = col - 1; // -1, 0, +1
-            const wx = bx + mx * side * hw;
-            const wz = bz + mz * side * hw;
-            const wy = sampleHeight(wx, wz);
-            getNormal(wx, wz, tmpN);
-            const o3 = vCur * 3;
-            fltPosArr[o3]     = wx + tmpN[0] * faultLift;
-            fltPosArr[o3 + 1] = wy + tmpN[1] * faultLift;
-            fltPosArr[o3 + 2] = wz + tmpN[2] * faultLift;
-            fltUvHArr[o3]     = side;
-            fltUvHArr[o3 + 1] = uM;
-            fltUvHArr[o3 + 2] = s;
-            vCur++;
+          // 1) Crack seam 3-vertex cross section (-1, 0, +1) draped on real terrain heightAt
+          if (fVert + 3 <= MAX_FAULT_VERTS) {
+            for (let col = 0; col < 3; col++) {
+              const side = col - 1;
+              const wx = bx + mx * side * hw;
+              const wz = bz + mz * side * hw;
+              const wy = sampleHeight(wx, wz);
+              getNormal(wx, wz, tmpN);
+              const o3 = fVert * 3;
+              fltPosArr[o3]     = wx + tmpN[0] * faultLift;
+              fltPosArr[o3 + 1] = wy + tmpN[1] * faultLift;
+              fltPosArr[o3 + 2] = wz + tmpN[2] * faultLift;
+              fltUvHArr[o3]     = side;
+              fltUvHArr[o3 + 1] = uM;
+              fltUvHArr[o3 + 2] = s;
+              fVert++;
+            }
+            fRows++;
           }
-          rowsAdded++;
+
+          // 2) Welded 3D Fissure-Flame Curtain column (v = 0 .. 1 anchored strictly on real crack!)
+          const vertsPerCol = CURT_V_STEPS + 1;
+          if (cVert + vertsPerCol <= MAX_CURT_VERTS) {
+            const byCenter = sampleHeight(bx, bz) + flameLift;
+            const mLen = Math.hypot(mx, mz) || 1;
+            const unx = mx / mLen;
+            const unz = mz / mLen;
+            for (let iv = 0; iv <= CURT_V_STEPS; iv++) {
+              const v = iv / CURT_V_STEPS;
+              const o3 = cVert * 3;
+              crtPosArr[o3]      = bx;
+              crtPosArr[o3 + 1]  = byCenter;
+              crtPosArr[o3 + 2]  = bz;
+              crtMetaArr[o3]     = uM;
+              crtMetaArr[o3 + 1] = v;
+              crtMetaArr[o3 + 2] = s;
+              crtDirArr[o3]      = unx;
+              crtDirArr[o3 + 1]  = fh;
+              crtDirArr[o3 + 2]  = unz;
+              cVert++;
+            }
+            cCols++;
+          }
         }
         uCur += segLen;
       }
 
-      for (let r = 0; r < rowsAdded - 1; r++) {
-        if (iCur + 12 > MAX_FAULT_INDICES) break;
-        const a0 = rowStart + r * 3;
+      for (let r = 0; r < fRows - 1; r++) {
+        if (fIdx + 12 > MAX_FAULT_INDICES) break;
+        const a0 = fRowStart + r * 3;
         const b0 = a0 + 3;
-        // Left strip (-1 to 0)
-        fltIdxArr[iCur++] = a0;     fltIdxArr[iCur++] = a0 + 1; fltIdxArr[iCur++] = b0;
-        fltIdxArr[iCur++] = a0 + 1; fltIdxArr[iCur++] = b0 + 1; fltIdxArr[iCur++] = b0;
-        // Right strip (0 to +1)
-        fltIdxArr[iCur++] = a0 + 1; fltIdxArr[iCur++] = a0 + 2; fltIdxArr[iCur++] = b0 + 1;
-        fltIdxArr[iCur++] = a0 + 2; fltIdxArr[iCur++] = b0 + 2; fltIdxArr[iCur++] = b0 + 1;
+        fltIdxArr[fIdx++] = a0;     fltIdxArr[fIdx++] = a0 + 1; fltIdxArr[fIdx++] = b0;
+        fltIdxArr[fIdx++] = a0 + 1; fltIdxArr[fIdx++] = b0 + 1; fltIdxArr[fIdx++] = b0;
+        fltIdxArr[fIdx++] = a0 + 1; fltIdxArr[fIdx++] = a0 + 2; fltIdxArr[fIdx++] = b0 + 1;
+        fltIdxArr[fIdx++] = a0 + 2; fltIdxArr[fIdx++] = b0 + 2; fltIdxArr[fIdx++] = b0 + 1;
+      }
+
+      const vStride = CURT_V_STEPS + 1;
+      for (let c = 0; c < cCols - 1; c++) {
+        if (cIdx + CURT_V_STEPS * 6 > MAX_CURT_INDICES) break;
+        const colA = cColStart + c * vStride;
+        const colB = colA + vStride;
+        for (let iv = 0; iv < CURT_V_STEPS; iv++) {
+          const a = colA + iv;
+          const b = colB + iv;
+          const d = colA + iv + 1;
+          const e = colB + iv + 1;
+          crtIdxArr[cIdx++] = a; crtIdxArr[cIdx++] = d; crtIdxArr[cIdx++] = b;
+          crtIdxArr[cIdx++] = b; crtIdxArr[cIdx++] = d; crtIdxArr[cIdx++] = e;
+        }
       }
     }
 
     attrFltPos.needsUpdate = true;
     attrFltUvH.needsUpdate = true;
     attrFltIdx.needsUpdate = true;
-    faultGeo.setDrawRange(0, iCur);
+    faultGeo.setDrawRange(0, fIdx);
     faultGeo.computeBoundingSphere();
-    faultTriCount = Math.floor(iCur / 3);
+    faultTriCount = Math.floor(fIdx / 3);
+
+    attrCrtPos.needsUpdate = true;
+    attrCrtMeta.needsUpdate = true;
+    attrCrtDir.needsUpdate = true;
+    attrCrtIdx.needsUpdate = true;
+    curtGeo.setDrawRange(0, cIdx);
+    curtGeo.computeBoundingSphere();
+    flameTriCount = Math.floor(cIdx / 3);
+
     return maxDist;
   }
 
-  function buildSlopedPlates(ox, oz, { rInner, rOuter, scale = 1.0, maxHeave = 0.28, maxTilt = 0.34, depth = 0.42 }) {
+  function buildSlopedPlates(ox, oz, { rInner, rOuter, scale = 1.0, maxHeave = 0.28, maxTilt = 0.34, depth = 0.42 }, seamHash) {
     const rawCells = earthLand.platesAround(ox + wOffX, oz + wOffZ, rInner, rOuter);
     if (!rawCells.length) {
       hasPlates = false;
@@ -815,7 +1603,7 @@ export function createVfxGroundFracture({
       return pos.length / 3 - 1;
     };
 
-    const gap = 0.036 * scale;
+    const gap = 0.030 * scale;
     let built = 0;
     for (const cell of rawCells) {
       const cx = cell.cx - wOffX;
@@ -830,8 +1618,7 @@ export function createVfxGroundFracture({
       const cCol = [0.5, 0.5, 0.5];
       const cSw = getSurface(cx, cz, cCol);
 
-      // Pull vertices slightly toward center to create real 3D physical seam gap (wider near core, tight at outer edge)
-      const localGap = gap * (0.45 + 0.75 * (1.0 - frac));
+      const localGap = gap * (0.40 + 0.80 * (1.0 - frac));
       const pts = [];
       for (const [ex, ez] of cell.pts) {
         const lx = ex - wOffX;
@@ -845,11 +1632,10 @@ export function createVfxGroundFracture({
         const vy = sampleHeight(vx, vz);
         const vCol = [0.5, 0.5, 0.5];
         const vSw = getSurface(vx, vz, vCol);
-        pts.push({ vx, vy, vz, ex, ez, col: vCol, sw: vSw });
+        pts.push({ vx, vy, vz, lx, lz, ex, ez, col: vCol, sw: vSw });
       }
       if (pts.length < 3) continue;
 
-      // Tangent axis perpendicular to outward radial direction on the slope plane so plates tilt OUTWARD from crater
       const rLen = dist > 1e-3 ? dist : 1;
       const radX = dxC / rLen;
       const radZ = dzC / rLen;
@@ -861,17 +1647,14 @@ export function createVfxGroundFracture({
       tx /= tLen; ty /= tLen; tz /= tLen;
 
       const dice = rng();
-      // Smoothly taper heave, thickness, and tilt down to flush at the outer perimeter!
       const rimFall = Math.pow(1.0 - frac, 1.45);
-      const thick = (0.012 + (0.068 + dice * 0.055) * rimFall) * scale;
+      const thick = (0.012 + (0.068 + dice * 0.052) * rimFall) * scale;
       const heaveH = maxHeave * rimFall * (0.76 + 0.48 * rng());
       const tiltAng = maxTilt * Math.pow(1.0 - frac, 1.20) * (0.76 + 0.48 * rng());
       const when = 0.02 + frac * 0.14 + rng() * 0.05;
       const footDepth = (0.14 + depth * rimFall) * scale;
-      // Confine molten/magic seam glow strictly to inner-facing & core seams — NEVER outer grass edge!
-      const seamHeatMask = 1.0 - smooth(0.32, 0.78, frac);
+      const seamHeatMask = 1.0 - smooth(0.34, 0.80, frac);
 
-      // Top face (terrain-conforming triangle fan!)
       const topCenter = pushVert(
         cx + cNorm[0] * thick, cy + cNorm[1] * thick, cz + cNorm[2] * thick,
         cNorm[0], cNorm[1], cNorm[2],
@@ -899,7 +1682,7 @@ export function createVfxGroundFracture({
         else idx.push(topCenter, topRing[i], topRing[iNext]);
       }
 
-      // Chiseled fracture side walls extending down into the terrain
+      // Vertical fracture walls: glow brightest on edges actually touching active real crack seams!
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i];
         const b = pts[(i + 1) % pts.length];
@@ -910,9 +1693,11 @@ export function createVfxGroundFracture({
         if (nx * ((a.vx + b.vx) * 0.5 - cx) + nz * ((a.vz + b.vz) * 0.5 - cz) < 0) {
           nx = -nx; nz = -nz;
         }
-        // Faces looking INWARD toward crater center glow hot; outer-facing rim stays dark earthy rock
-        const inward = clamp(0.45 - (nx * radX + nz * radZ) * 0.55, 0.15, 1.0);
-        const wallGlow = seamHeatMask * inward;
+        const edgeMidX = (a.lx + b.lx) * 0.5;
+        const edgeMidZ = (a.lz + b.lz) * 0.5;
+        const seamNear = seamHash ? seamHash.heatNear(edgeMidX, edgeMidZ) : 0.4;
+        const inward = clamp(0.35 - (nx * radX + nz * radZ) * 0.55, 0.08, 0.95);
+        const wallGlow = clamp(seamHeatMask * Math.max(inward * 0.45, seamNear * 1.05), 0.0, 1.0);
         const nA = getNormal(a.vx, a.vz, [0, 1, 0]);
         const nB = getNormal(b.vx, b.vz, [0, 1, 0]);
         const vA = pushVert(
@@ -965,50 +1750,6 @@ export function createVfxGroundFracture({
     plateCount = built;
   }
 
-  function makeRadialBranches(ox, oz, { branches = 6, radius = 4.6 }) {
-    const polylines = [];
-    const yawOff = rand(0, TAU);
-    for (let b = 0; b < branches; b++) {
-      const a0 = yawOff + (b / branches) * TAU + rand(-0.22, 0.22);
-      const steps = 4 + Math.floor(rng() * 3);
-      const len = radius * rand(0.64, 0.88);
-      const pts = [];
-      let cx = ox + Math.cos(a0) * 0.12;
-      let cz = oz + Math.sin(a0) * 0.12;
-      let curA = a0;
-      for (let i = 0; i <= steps; i++) {
-        const u = i / steps;
-        const w = Math.max(0.14, mix(0.25, 0.14, u) * (radius / 4.2));
-        const s = i === steps ? 0.0 : (1.0 - Math.pow(u, 1.75)) * 1.15;
-        pts.push({ x: cx, z: cz, w, s });
-        curA += rand(-0.34, 0.34);
-        const dl = (len / steps) * rand(0.84, 1.16);
-        cx += Math.cos(curA) * dl;
-        cz += Math.sin(curA) * dl;
-
-        if (i === 2 && rng() < 0.72) {
-          const subA = curA + (rng() < 0.5 ? 1 : -1) * rand(0.50, 0.88);
-          const subPts = [{ x: cx, z: cz, w: Math.max(0.12, w * 0.78), s: s * 0.92 }];
-          let sx = cx, sz = cz, sa = subA;
-          for (let j = 1; j <= 3; j++) {
-            const su = j / 3;
-            sa += rand(-0.30, 0.30);
-            sx += Math.cos(sa) * (len * 0.19);
-            sz += Math.sin(sa) * (len * 0.19);
-            subPts.push({
-              x: sx, z: sz,
-              w: Math.max(0.12, mix(w * 0.78, 0.12, su)),
-              s: j === 3 ? 0.0 : s * (1.0 - su),
-            });
-          }
-          polylines.push({ pts: subPts, uStart: u * len });
-        }
-      }
-      polylines.push({ pts, uStart: 0 });
-    }
-    return polylines;
-  }
-
   function startFracture(ox, oy, oz, {
     radius = 4.6,
     halfLen = 0,
@@ -1016,14 +1757,17 @@ export function createVfxGroundFracture({
     duration = 5.4,
     spreadTime = 0.28,
     heat = 1.18,
-    scorchAmt = 0.82,
+    scorchAmt = 0.80,
+    flameScale = 1.0,
     polylines = [],
     plates = null,
   }) {
     buildSlopedBed(ox, oz, { radius, halfLen, yaw });
-    const maxDist = buildSlopedFaults(polylines);
-    if (plates) buildSlopedPlates(ox, oz, plates);
-    else {
+    const maxDist = buildRealSeamsAndFlames(polylines);
+    if (plates) {
+      const seamHash = makeSeamPointHash(polylines);
+      buildSlopedPlates(ox, oz, plates, seamHash);
+    } else {
       hasPlates = false;
       plateCount = 0;
       plateMesh.visible = false;
@@ -1043,26 +1787,30 @@ export function createVfxGroundFracture({
       heat,
       maxDist,
       scorchAmt,
+      flameScale,
     };
   }
 
   // --------------------------------------------------------------------------
-  // 5 Modular Presets (matched 1:1 with vfx-smoke-aftermath.js!)
+  // 5 Modular Presets (all driven by real dry-plates.json crack boundaries!)
   // --------------------------------------------------------------------------
 
-  /** 1) `fissure`: Branching terrain-hugging fault cracks + subtle rim fracture bed */
+  /** 1) `fissure`: Razor-thin real plate-boundary cracks + leaping real-crack flames */
   function fissure(origin, opts = {}) {
     if (opts.palette) setPalette(opts.palette);
     const [ox, oy, oz] = extractOrigin(origin);
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 4.7) * sc;
-    const polylines = makeRadialBranches(ox, oz, { branches: 6, radius });
+    const polylines = extractRadialRealCracks(ox, oz, {
+      branches: 6, radius, scale: sc, flameH: 1.08 * sc, coreWeb: true,
+    });
     startFracture(ox, oy, oz, {
       radius: radius * 0.90,
       duration: opts.duration ?? 5.4,
       spreadTime: 0.26,
-      heat: 1.18,
-      scorchAmt: 0.78,
+      heat: 1.20,
+      scorchAmt: 0.76,
+      flameScale: opts.flames === false ? 0 : 1.05,
       polylines,
       plates: opts.heavePlates
         ? { rInner: radius * 0.22, rOuter: radius * 0.68, scale: sc, maxHeave: 0.14 * sc, maxTilt: 0.16, depth: 0.34 }
@@ -1070,19 +1818,22 @@ export function createVfxGroundFracture({
     });
   }
 
-  /** 2) `crater`: Heavy impact crater bed + real 3D heaved terrain slabs around rim */
+  /** 2) `crater`: Heavy slam — 3D heaved terrain slabs + real inter-plate seam cracks & flames */
   function crater(origin, opts = {}) {
     if (opts.palette) setPalette(opts.palette);
     const [ox, oy, oz] = extractOrigin(origin);
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 4.8) * sc;
-    const polylines = makeRadialBranches(ox, oz, { branches: 7, radius: radius * 0.98 });
+    const polylines = extractRadialRealCracks(ox, oz, {
+      branches: 7, radius: radius * 0.98, scale: sc, flameH: 1.15 * sc, coreWeb: true,
+    });
     startFracture(ox, oy, oz, {
       radius,
       duration: opts.duration ?? 5.6,
       spreadTime: 0.22,
       heat: 1.26,
-      scorchAmt: 0.88,
+      scorchAmt: 0.84,
+      flameScale: opts.flames === false ? 0 : 1.08,
       polylines,
       plates: {
         rInner: radius * 0.16,
@@ -1095,7 +1846,7 @@ export function createVfxGroundFracture({
     });
   }
 
-  /** 3) `trench`: Directional cleave corridor hugging the slope + herringbone cracks (no rock burst) */
+  /** 3) `trench`: Directional cleave following REAL plate boundaries + real-crack fire wall */
   function trench(origin, opts = {}) {
     if (opts.palette) setPalette(opts.palette);
     const [ox, oy, oz] = extractOrigin(origin);
@@ -1103,89 +1854,60 @@ export function createVfxGroundFracture({
     const len = (opts.length ?? 11.5) * sc;
     const halfLen = len * 0.5;
     const yaw = opts.yaw ?? 0.42;
-    const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
-    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
-
-    const polylines = [];
-    const mainPts = [];
-    const steps = 10;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const along = mix(-halfLen, halfLen, u);
-      const zig = (i > 0 && i < steps ? (rng() - 0.5) * 0.60 : 0) * sc;
-      const wx = ox + dirX * along + rightX * zig;
-      const wz = oz + dirZ * along + rightZ * zig;
-      const endFade = Math.sin(u * Math.PI);
-      const w = Math.max(0.13 * sc, mix(0.24, 0.14, u * 0.4) * endFade * sc);
-      const s = i === 0 || i === steps ? 0.0 : 1.15 * (0.25 + 0.75 * endFade);
-      mainPts.push({ x: wx, z: wz, w, s });
-
-      if (i > 1 && i < steps - 1 && i % 2 === 0) {
-        for (const side of [-1, 1]) {
-          if (rng() > 0.72) continue;
-          const sLen = rand(1.2, 2.3) * sc;
-          const sPts = [{ x: wx, z: wz, w: Math.max(0.12 * sc, 0.15 * sc), s: 0.95 }];
-          let sx = wx, sz = wz;
-          for (let j = 1; j <= 3; j++) {
-            const su = j / 3;
-            sx += (rightX * side * 0.82 + dirX * 0.56 + (rng() - 0.5) * 0.22) * (sLen / 3);
-            sz += (rightZ * side * 0.82 + dirZ * 0.56 + (rng() - 0.5) * 0.22) * (sLen / 3);
-            sPts.push({
-              x: sx, z: sz,
-              w: Math.max(0.12 * sc, mix(0.14, 0.12, su) * sc),
-              s: j === 3 ? 0.0 : (1.0 - su) * 0.95,
-            });
-          }
-          polylines.push({ pts: sPts, uStart: u * len });
-        }
-      }
-    }
-    polylines.push({ pts: mainPts, uStart: 0 });
-
+    const polylines = extractTrenchRealCracks(ox, oz, {
+      length: len, yaw, scale: sc, flameH: 1.02 * sc,
+    });
     startFracture(ox, oy, oz, {
-      radius: 1.85 * sc,
+      radius: 1.75 * sc,
       halfLen,
       yaw,
       duration: opts.duration ?? 5.4,
       spreadTime: 0.30,
-      heat: 1.18,
-      scorchAmt: 0.80,
+      heat: 1.20,
+      scorchAmt: 0.78,
+      flameScale: opts.flames === false ? 0 : 1.02,
       polylines,
-      plates: null, // slashes/cleaves stay sleek & grounded without throwing rock slabs
+      plates: null, // slashes/cleaves never burst into rock slabs
     });
   }
 
-  /** 4) `rift`: Arcane/ice glowing terrain-hugging fissure web (no rock burst) */
+  /** 4) `rift`: Arcane/ice glowing real-crack web + gentle ethereal flame wisps */
   function rift(origin, opts = {}) {
     if (opts.palette) setPalette(opts.palette);
     const [ox, oy, oz] = extractOrigin(origin);
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 5.2) * sc;
-    const polylines = makeRadialBranches(ox, oz, { branches: 5, radius: radius * 0.88 });
+    const polylines = extractRadialRealCracks(ox, oz, {
+      branches: 6, radius: radius * 0.90, scale: sc, flameH: 0.68 * sc, coreWeb: false,
+    });
     startFracture(ox, oy, oz, {
       radius: radius * 0.92,
       duration: opts.duration ?? 5.6,
       spreadTime: 0.28,
-      heat: 1.16,
-      scorchAmt: 0.62,
+      heat: 1.18,
+      scorchAmt: 0.60,
+      flameScale: opts.flames === false ? 0 : 0.72,
       polylines,
       plates: null,
     });
   }
 
-  /** 5) `impactToAftermath`: Heavy ultimate slam — radial burst + prominent 3D heaved terrain slabs */
+  /** 5) `impactToAftermath`: Heavy ultimate slam — 3D slabs + real inter-plate cracks & blazing curtains */
   function impactToAftermath(origin, opts = {}) {
     if (opts.palette) setPalette(opts.palette);
     const [ox, oy, oz] = extractOrigin(origin);
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 5.1) * sc;
-    const polylines = makeRadialBranches(ox, oz, { branches: 7, radius });
+    const polylines = extractRadialRealCracks(ox, oz, {
+      branches: 7, radius, scale: sc, flameH: 1.28 * sc, coreWeb: true,
+    });
     startFracture(ox, oy, oz, {
       radius,
       duration: opts.duration ?? 5.6,
       spreadTime: 0.20,
-      heat: 1.32,
-      scorchAmt: 0.90,
+      heat: 1.30,
+      scorchAmt: 0.88,
+      flameScale: opts.flames === false ? 0 : 1.16,
       polylines,
       plates: {
         rInner: radius * 0.16,
@@ -1208,6 +1930,7 @@ export function createVfxGroundFracture({
     uCrackMid.value.set(...pal.crackMid);
     uCrackCore.value.set(...pal.crackCore);
     uRimTint.value.set(...pal.rimTint);
+    uTint.value = pal.flameTint ?? 0.5;
     return pal;
   }
 
@@ -1235,17 +1958,30 @@ export function createVfxGroundFracture({
     }
   }
 
+  function setFlamesVisible(v) {
+    showFlamesUser = !!v;
+    if (!showFlamesUser) {
+      curtainDarkMesh.visible = false;
+      curtainGlowMesh.visible = false;
+    }
+  }
+
   function clear() {
     active = null;
     hasPlates = false;
     plateCount = 0;
     faultTriCount = 0;
+    flameTriCount = 0;
+    activeSeams = [];
     bedDarkMesh.visible = false;
     bedGlowMesh.visible = false;
     faultDarkMesh.visible = false;
     faultGlowMesh.visible = false;
+    curtainDarkMesh.visible = false;
+    curtainGlowMesh.visible = false;
     plateMesh.visible = false;
     faultGeo.setDrawRange(0, 0);
+    curtGeo.setDrawRange(0, 0);
   }
 
   function update(dt) {
@@ -1262,7 +1998,8 @@ export function createVfxGroundFracture({
     const u = active.t / active.life;
     const spread = smooth(0, 1, clamp(active.t / active.spreadTime, 0, 1));
     const fade = smooth(0.0, 0.08, u) * (1.0 - smooth(0.68, 1.0, u));
-    const heatCool = active.heat * (1.0 - smooth(0.28, 0.96, u) * 0.62);
+    const heatCool = active.heat * (1.0 - smooth(0.28, 0.96, u) * 0.58);
+    const spreadDist = mix(0.25, active.maxDist + 0.65, spread);
 
     bedU.uSpread.value = spread;
     bedU.uFade.value = fade;
@@ -1273,10 +2010,21 @@ export function createVfxGroundFracture({
 
     faultU.uFade.value = fade;
     faultU.uHeatMul.value = heatCool;
-    faultU.uSpreadDist.value = mix(0.25, active.maxDist + 0.65, spread);
+    faultU.uSpreadDist.value = spreadDist;
     const showFault = showBed && faultTriCount > 0;
     faultDarkMesh.visible = showFault;
     faultGlowMesh.visible = showFault;
+
+    // 3D Fissure-Flame Curtains ignite smoothly right along the racing real cracks!
+    const flameFade = smooth(0.02, 0.14, u) * (1.0 - smooth(0.62, 0.96, u));
+    const flameScale = active.flameScale * (1.0 - smooth(0.45, 0.98, u) * 0.35);
+    curtU.uFade.value = flameFade;
+    curtU.uHeatMul.value = heatCool;
+    curtU.uSpreadDist.value = spreadDist;
+    curtU.uFlameScale.value = flameScale;
+    const showFlames = showFlamesUser && flameFade > 0.005 && flameScale > 0.01 && flameTriCount > 0;
+    curtainDarkMesh.visible = showFlames;
+    curtainGlowMesh.visible = showFlames;
 
     if (hasPlates) {
       const sink = smooth(0.74, 0.98, u);
@@ -1300,17 +2048,24 @@ export function createVfxGroundFracture({
     return [{ x: active.x, y: active.y, z: active.z, radius: active.radius, strength }];
   }
 
+  function getCrackSeams() {
+    return activeSeams;
+  }
+
   function warm(renderer) {
+    renderer.initTexture(blackbodyTex);
     const saved = [
       bedDarkMesh.visible, bedGlowMesh.visible,
       faultDarkMesh.visible, faultGlowMesh.visible,
+      curtainDarkMesh.visible, curtainGlowMesh.visible,
       plateMesh.visible,
     ];
     bedDarkMesh.visible = true;
     bedGlowMesh.visible = true;
     faultDarkMesh.visible = true;
     faultGlowMesh.visible = true;
-    // Build a tiny 1-tri placeholder for plate shader compile if plates aren't built yet
+    curtainDarkMesh.visible = true;
+    curtainGlowMesh.visible = true;
     const needDummyPlate = !plateMesh.geometry.attributes.aPivot;
     if (needDummyPlate) {
       const dg = new THREE.BufferGeometry();
@@ -1331,6 +2086,7 @@ export function createVfxGroundFracture({
     [
       bedDarkMesh.visible, bedGlowMesh.visible,
       faultDarkMesh.visible, faultGlowMesh.visible,
+      curtainDarkMesh.visible, curtainGlowMesh.visible,
       plateMesh.visible,
     ] = saved;
   }
@@ -1347,7 +2103,9 @@ export function createVfxGroundFracture({
     setSunDir,
     setFog,
     setSurfaceSampler,
+    setFlamesVisible,
     getImpactZones,
+    getCrackSeams,
     update,
     clear,
     warm,
@@ -1356,6 +2114,9 @@ export function createVfxGroundFracture({
         active: !!active,
         plates: plateCount,
         faultTris: faultTriCount,
+        flameTris: flameTriCount,
+        seamSegs: activeSeams.length,
+        flamesVisible: showFlamesUser,
         palette: pal.id,
       };
     },
