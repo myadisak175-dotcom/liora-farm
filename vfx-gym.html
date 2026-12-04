@@ -223,7 +223,8 @@
     "./vfx-fireball.js": "./vfx-fireball.js?v=7",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=6",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=2",
+    "./vfx-vat.js": "./vfx-vat.js?v=3",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=2",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=1",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -320,6 +321,7 @@ import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
 import { createVfxVat } from './vfx-vat.js';
+import { createVfxCurlParticles } from './vfx-curl-particles.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
@@ -380,7 +382,10 @@ airShear.setSize(innerWidth, innerHeight, dpr);
 const ribbons = createVfxRibbonTrail({ fog: initFog });
 vfxRoot.add(ribbons.object);
 
-const vatFx = createVfxVat({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR });
+const curlParticles = createVfxCurlParticles({ heightAt: stage.heightAt, fog: initFog, seed: 20261285 });
+vfxRoot.add(curlParticles.object);
+
+const vatFx = createVfxVat({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR, curlParticles });
 vfxRoot.add(vatFx.object);
 
 const juice = createVfxCameraJuice({ heightAt: stage.heightAt });
@@ -843,6 +848,7 @@ function clearAllVfx() {
   fireball.clear();
   iceBolt.clear();
   vatFx.clear();
+  curlParticles.clear();
   ribbons.clear();
   juice.clear();
   airShear.clear();
@@ -912,6 +918,7 @@ function applyStageMode(modeId) {
   fireball.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
   vatFx.setFog(fogCfg);
+  curlParticles.setFog(fogCfg);
   ribbons.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
   groundFx.setFog(fogCfg);
@@ -1111,6 +1118,7 @@ function stepSim(rawDt) {
   fireball.update(dt, camera);
   iceBolt.update(dt, camera);
   vatFx.update(dt);
+  curlParticles.update(dt);
   ribbons.update(dt);
   juice.update(dt, camera, baseFov);
   airShear.update(dt, camera);
@@ -1210,6 +1218,7 @@ async function boot() {
   // Warm shaders, 6-Way Pyro atlases & VAT 3.0 textures before first cast so phones never hitch
   pyro.warm(renderer);
   vatFx.warm(renderer);
+  curlParticles.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   ribbons.warm(renderer);
@@ -1259,6 +1268,7 @@ window.__vfxGym = {
   vatReady: () => vatFx.isReady(),
   airShear,
   vatFx,
+  curlParticles,
   player,
   camera,
   setElement: (el) => { setElement(el); renderOnce(); },
