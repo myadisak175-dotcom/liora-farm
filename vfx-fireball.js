@@ -295,19 +295,19 @@ void main() {
   float w2 = fbm3(flow * 1.85 + vec2(w1 * 1.6, -uT * 4.4));
   float flames = w1 * 0.55 + w2 * 0.45;
 
-  // Carve licking flame tongues that taper & dissolve cleanly toward tail tip!
-  float env = smoothstep(0.02, 0.16, v) * (1.0 - smoothstep(0.55, 0.99, v));
-  float cut = smoothstep(0.24 + v * 0.42, 0.68 + v * 0.22, flames);
-  float mask = cut * env * (0.45 + 0.55 * (1.0 - vNdotV * 0.55));
-  if (mask * vAlpha <= 0.015) discard;
+  // Smooth silky flame tongues tapering cleanly into the Catmull-Rom ribbon tail!
+  float env = smoothstep(0.02, 0.14, v) * pow(max(0.0, 1.0 - v), 1.35);
+  float cut = smoothstep(0.16 + v * 0.36, 0.72 + v * 0.18, flames);
+  float mask = cut * env * (0.48 + 0.52 * (1.0 - vNdotV * 0.55));
+  if (mask * vAlpha <= 0.014) discard;
 
   // Anime dark-soot contrast edge at flame tips & outer curl ridges so fire pops even on bright Unreal gray!
-  float heat = clamp((1.0 - v * 0.72) * 0.78 + (flames - 0.35) * 0.65, 0.0, 1.0) * vHeat;
-  float sootEdge = smoothstep(0.20, 0.48, v) * (1.0 - smoothstep(0.28, 0.56, heat));
-  vec3 col = mix(fireRamp(heat), vec3(0.08, 0.055, 0.06), sootEdge * 0.78);
+  float heat = clamp((1.0 - v * 0.70) * 0.80 + (flames - 0.35) * 0.62, 0.0, 1.0) * vHeat;
+  float sootEdge = smoothstep(0.24, 0.56, v) * (1.0 - smoothstep(0.26, 0.56, heat));
+  vec3 col = mix(fireRamp(heat), vec3(0.06, 0.045, 0.05), sootEdge * 0.72);
 
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.62), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.55), clamp(mask * vAlpha * 0.92, 0.0, 0.94));
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.52), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.42), clamp(mask * vAlpha * 0.90, 0.0, 0.92));
 }`;
 
 // ---- 3C. Arcane Solar Fire-Rune Charge Sigil (fwidth Anti-Aliased, Instanced)
@@ -1098,9 +1098,9 @@ export function createVfxFireball({
       }
     }
 
-    if (orb.ribbonId && ribbons) {
-      ribbons.end(orb.ribbonId);
-      orb.ribbonId = 0;
+    if (ribbons) {
+      if (orb.ribbonId) { ribbons.end(orb.ribbonId); orb.ribbonId = 0; }
+      if (orb.smokeRibbonId) { ribbons.end(orb.smokeRibbonId); orb.smokeRibbonId = 0; }
     }
 
     if (onImpact) {
@@ -1155,6 +1155,7 @@ export function createVfxFireball({
       launched: false,
       done: false,
       ribbonId: 0,
+      smokeRibbonId: 0,
       trailAcc: 0,
       heatAcc: 0,
       spin: rng() * TAU,
@@ -1271,15 +1272,24 @@ export function createVfxFireball({
         // Launch beat!
         if (!o.launched) {
           o.launched = true;
+          o.ox = o.x; o.oy = o.y; o.oz = o.z;
           o.heatAcc = 0;
           if (ribbons) {
             o.ribbonId = ribbons.begin({
               palette: 'fire',
-              width: o.radius * (o.tier >= 1 ? 1.55 : 1.35),
-              life: o.tier >= 1 ? 0.52 : 0.36,
+              width: o.radius * (o.tier >= 1 ? 2.10 : 1.65),
+              life: o.tier >= 1 ? 0.68 : 0.48,
               minStep: 0.14,
             });
+            o.smokeRibbonId = ribbons.begin({
+              palette: 'fireSmoke',
+              width: o.radius * (o.tier >= 1 ? 1.75 : 1.42),
+              life: o.tier >= 1 ? 0.88 : 0.64,
+              minStep: 0.16,
+              expand: 1.50,
+            });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+            ribbons.push(o.smokeRibbonId, [o.x, o.y, o.z]);
           }
           if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true });
         }
@@ -1300,39 +1310,35 @@ export function createVfxFireball({
         o.curR = o.radius * (1.0 + Math.sin(fu * Math.PI) * 0.12);
         o.stretch = 1.0;
         o.alpha = 1.0;
-        if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+        if (ribbons) {
+          if (o.ribbonId) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+          if (o.smokeRibbonId) ribbons.push(o.smokeRibbonId, [o.x - o.fx * o.curR * 0.35, o.y - o.fy * o.curR * 0.35, o.z - o.fz * o.curR * 0.35]);
+        }
 
-        // Continuous rolling flame-to-smoke comet wake behind the flying orb!
-        o.trailAcc += dt * (o.tier >= 1 ? 44 : 28);
-        while (o.trailAcc >= 1) {
-          o.trailAcc -= 1;
-          const jx = (rng() - 0.5) * o.curR * 0.7;
-          const jy = (rng() - 0.5) * o.curR * 0.7;
-          const jz = (rng() - 0.5) * o.curR * 0.7;
-          spawnBillow(
-            o.x - o.fx * o.curR * 0.7 + jx,
-            o.y - o.fy * o.curR * 0.7 + jy,
-            o.z - o.fz * o.curR * 0.7 + jz,
-            -o.fx * 1.1 + (rng() - 0.5) * 0.7,
-            0.55 + rng() * 0.75,
-            -o.fz * 1.1 + (rng() - 0.5) * 0.7,
-            o.curR * 0.78, o.curR * 2.25,
-            0.58 + rng() * 0.34,
-            0.46,
-            2.4,
-          );
-          if (rng() < 0.75) {
+        // Gliding golden embers streaming smoothly off the dual Catmull-Rom ribbon tail (zero lumpy puffs!)
+        o.trailAcc += dt * (o.tier >= 1 ? 42 : 26);
+        const steps = Math.floor(o.trailAcc);
+        if (steps > 0) {
+          o.trailAcc -= steps;
+          for (let sIdx = 0; sIdx < steps; sIdx++) {
+            const sf = (sIdx + 0.5) / steps;
+            const bx = lerp(prevX, o.x, sf);
+            const by = lerp(prevY, o.y, sf);
+            const bz = lerp(prevZ, o.z, sf);
+            const jx = (rng() - 0.5) * o.curR * 0.55;
+            const jy = (rng() - 0.5) * o.curR * 0.55;
+            const jz = (rng() - 0.5) * o.curR * 0.55;
             spawnEmber(
-              o.x - o.fx * o.curR * 0.5 + jx,
-              o.y + jy,
-              o.z - o.fz * o.curR * 0.5 + jz,
-              -o.fx * (2.5 + rng() * 3.5) + (rng() - 0.5) * 2.8,
-              0.6 + rng() * 2.2,
-              -o.fz * (2.5 + rng() * 3.5) + (rng() - 0.5) * 2.8,
-              0.055 + rng() * 0.05,
-              0.42 + rng() * 0.45,
-              0.9,
-              4.2,
+              bx - o.fx * o.curR * 0.45 + jx,
+              by + jy,
+              bz - o.fz * o.curR * 0.45 + jz,
+              -o.fx * (2.2 + rng() * 3.0) + (rng() - 0.5) * 1.8,
+              0.4 + rng() * 1.5,
+              -o.fz * (2.2 + rng() * 3.0) + (rng() - 0.5) * 1.8,
+              0.048 + rng() * 0.042,
+              0.42 + rng() * 0.42,
+              0.94,
+              3.6,
             );
           }
         }

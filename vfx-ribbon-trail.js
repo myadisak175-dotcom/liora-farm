@@ -1,39 +1,69 @@
 /* ==========================================================================
-   vfx-ribbon-trail.js  —  Reusable Unreal Niagara-Style 3D Ribbon Trail Kit
-   (แถบพลังงาน 3 มิติไหลตามวิถีโค้งจริง พร้อม Soft Particles DepthFade).
+   vfx-ribbon-trail.js  —  Silky Unreal Niagara-Style 3D Catmull-Rom Dual
+   Ribbon Trail Kit (หางพลังงาน + หางควัน/ไอเย็น 3 มิติโค้ง Catmull-Rom
+   เนียนกริบไร้ก้อนปุ่ม พร้อม World-Space Arc-Length UV + Soft Particles).
 
-   One job: render silky, camera-facing, curved 3D triangle-strip ribbons that
-   follow ANY moving projectile, blade arc, or spell orbital in world space:
-     - 1 single batched draw call for up to 16 simultaneous ribbons (0 draws idle!)
-     - Smooth Catmull/interpolated width taper + scroll curl-noise edge erosion
-     - High-contrast anime/UE5 shading (dark/deep outer trim + luminous HDR core)
-       for both 'fire' (charred-crimson -> amber -> white-gold) and
-       'ice' (sapphire -> electric cyan -> crystal diamond white)
-     - Optional Unreal-style DepthFade (Soft Particles) against opaque world depth!
+   One job: render ultra-smooth, camera-facing, cubic-spline 3D triangle-strip
+   ribbons that flow seamlessly off any moving fireball, ice arrow, or blade:
+     - 1 single batched draw call for up to 24 live ribbons (0 draws idle!)
+     - 48-segment Catmull-Rom cubic spline resampling with analytic tangents
+       -> zero polygon kinks even on curved volleys or 30fps phones!
+     - World-space arc-length UV (meters) -> silk curls never stretch or jump!
+     - Continuous fractional tail erosion -> zero tail-popping stutter!
+     - 4 silky Niagara palettes:
+         'fire'      (0): luminous molten white-gold -> amber comet core ribbon
+         'ice'       (1): luminous diamond-white -> electric cyan comet core ribbon
+         'fireSmoke' (2): widening dark volcanic charcoal-black silk smoke veil
+         'iceMist'   (3): widening sheer glacial frost-vapor silk veil
+       rendered with back-to-front ordering (veil first, luminous core on top!)
+       and Unreal Soft Particles (DepthFade).
 
    Usage:
      const ribbons = createVfxRibbonTrail({ fog });
      scene.add(ribbons.object);
-     const id = ribbons.begin({ palette: 'fire' | 'ice', width: 0.45, life: 0.42 });
-     ribbons.push(id, [x, y, z]);   // each frame while moving
-     ribbons.end(id);               // detaches cleanly; tail fades smoothly out
-     ribbons.update(dt, camera);
+     const id = ribbons.begin({ palette: 'fire'|'ice'|'fireSmoke'|'iceMist', width, life });
+     ribbons.push(id, [x, y, z]);
+     ribbons.end(id);
+     ribbons.update(dt);
    ========================================================================== */
 import * as THREE from 'three';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function catmullPos(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * (
+    (2 * p1) +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+function catmullTan(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  return 0.5 * (
+    (-p0 + p2) +
+    2 * (2 * p0 - 5 * p1 + 4 * p2 - p3) * t +
+    3 * (-p0 + 3 * p1 - 3 * p2 + p3) * t2
+  );
+}
+
+const PAL_ID = { fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0 };
 
 const RIBBON_VS = /* glsl */`
-attribute vec3 aPrev;
-attribute vec3 aNext;
-attribute vec4 aMeta; // x: u (0 head .. 1 tail), y: side (-1 or +1), z: halfWidth, w: alpha
-attribute vec2 aStyle; // x: palette (0 fire, 1 ice), y: seed
+attribute vec3 aTang;  // analytic unit tangent along cubic Catmull-Rom spline
+attribute vec4 aMeta;  // x: u (0 head .. 1 tail), y: side (-1 or +1), z: halfWidth, w: alpha
+attribute vec3 aStyle; // x: palette (0..3), y: seed, z: world arcLen (meters)
 
 varying vec2 vUv;
-varying float vAlpha, vPal, vSeed, vDist, vViewZ;
+varying float vAlpha, vPal, vSeed, vArc, vDist, vViewZ;
 
 void main() {
-  vec3 tang = aNext - aPrev;
+  vec3 tang = aTang;
   float tl = length(tang);
   tang = tl > 1e-4 ? tang / tl : vec3(0.0, 0.0, 1.0);
 
@@ -45,10 +75,11 @@ void main() {
   vec3 wp = position + sideDir * (aMeta.y * aMeta.z);
   vec4 mv = viewMatrix * vec4(wp, 1.0);
 
-  vUv = vec2(aMeta.x, aMeta.y * 0.5 + 0.5); // x: 0 head..1 tail, y: 0..1 across width
+  vUv = vec2(aMeta.x, aMeta.y * 0.5 + 0.5);
   vAlpha = aMeta.w;
   vPal = aStyle.x;
   vSeed = aStyle.y;
+  vArc = aStyle.z;
   vDist = length(mv.xyz);
   vViewZ = -mv.z;
   gl_Position = projectionMatrix * mv;
@@ -62,7 +93,7 @@ uniform vec3 uFog;
 uniform float uT, uFogD;
 
 varying vec2 vUv;
-varying float vAlpha, vPal, vSeed, vDist, vViewZ;
+varying float vAlpha, vPal, vSeed, vArc, vDist, vViewZ;
 
 float h21(vec2 p) {
   p = fract(p * vec2(127.1, 311.7));
@@ -79,7 +110,7 @@ float n2(vec2 p) {
   );
 }
 float fbm3(vec2 p) {
-  return n2(p) * 0.56 + n2(p * 2.09 + vec2(3.7, -2.1)) * 0.29 + n2(p * 4.23 - vec2(1.5, 4.2)) * 0.15;
+  return n2(p) * 0.56 + n2(p * 2.05 + vec2(3.7, -2.1)) * 0.29 + n2(p * 4.15 - vec2(1.5, 4.2)) * 0.15;
 }
 float linearizeDepth(float d) {
   float z = d * 2.0 - 1.0;
@@ -87,24 +118,10 @@ float linearizeDepth(float d) {
 }
 
 void main() {
-  float u = vUv.x;                 // 0 = projectile head, 1 = fading tail
-  float across = abs(vUv.y - 0.5) * 2.0; // 0 = center spine, 1 = outer edge
+  float u = vUv.x;                       // 0 = projectile head, 1 = needle/wispy tail tip
+  float across = abs(vUv.y - 0.5) * 2.0; // 0 = center spine, 1 = outer feathered edge
 
-  // Scrolling 2-stage curl-fluid wind/flame ribbon erosion (Niagara Ribbon style!)
-  vec2 uv1 = vec2(u * 3.8 - uT * 5.2, vUv.y * 2.2 + vSeed * 17.0);
-  float w = fbm3(uv1);
-  float n = fbm3(uv1 * 1.65 + vec2(w * 1.25, -w * 0.95));
-
-  // Head-to-tail smooth envelope + wispy torn tail breakup
-  float headFade = smoothstep(0.0, 0.08, u);
-  float tailFade = pow(max(0.0, 1.0 - u), 1.35);
-  float edgeMask = 1.0 - smoothstep(0.28 + (1.0 - u) * 0.36, 0.98, across + (n - 0.45) * 0.52);
-  float dissolve = smoothstep(0.14 + u * 0.52, 0.70 + u * 0.22, n * 0.72 + (1.0 - across) * 0.48);
-
-  // Crisp inner luminous core spine running down the ribbon center!
-  float coreSpine = exp(-pow(across * 3.2, 2.0)) * (0.65 + 0.35 * n) * (1.0 - smoothstep(0.55, 1.0, u));
-
-  // Unreal-style DepthFade (Soft Particles) so ribbon never cuts sharply into floor or dummies!
+  // Unreal Soft Particles (DepthFade)
   float soft = 1.0;
   if (uHasDepth > 0.5) {
     float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
@@ -114,36 +131,92 @@ void main() {
     }
   }
 
-  float alpha = clamp((edgeMask * dissolve * 0.76 + coreSpine * 0.42) * headFade * tailFade * vAlpha * soft, 0.0, 0.88);
-  if (alpha <= 0.015) discard;
+  // World-space arc-length UV -> curl flow NEVER stretches or jumps as ribbon grows/shrinks!
+  float turbRamp = smoothstep(0.04, 0.65, u);
+
+  if (vPal >= 1.5) {
+    // ---- OUTER SILKY SMOKE / FROST-VAPOR VEIL RIBBON (zero lumpy puffs!)
+    float flowS = vArc * 0.48 + uT * 1.55;
+    vec2 uv1 = vec2(flowS, vUv.y * 1.65 + vSeed * 23.0);
+    float w1 = fbm3(uv1);
+    float w2 = fbm3(uv1 * 1.65 + vec2(w1 * 1.15 * turbRamp, -w1 * 0.95 * turbRamp));
+    float wisp = w1 * 0.54 + w2 * 0.46;
+
+    // Lush continuous veil across 0..0.75, dissolving silkily into wisps 0.75..1.0 (no double-fade!)
+    float headIn = smoothstep(0.0, 0.08, u);
+    float tailOut = smoothstep(1.0, 0.25, u);
+    float crossMask = 1.0 - smoothstep(0.24 + (1.0 - u) * 0.20, 0.99, across + (w2 - 0.5) * 0.40 * turbRamp);
+    float dissolve = smoothstep(u * 0.36, u * 0.36 + 0.42, wisp * 0.80 + (1.0 - across) * 0.52);
+    float alpha = clamp(crossMask * dissolve * headIn * tailOut * sqrt(max(0.0, vAlpha)) * soft * (vPal < 2.5 ? 0.86 : 0.62), 0.0, 0.88);
+    if (alpha <= 0.012) discard;
+
+    vec3 col;
+    if (vPal < 2.5) {
+      // 'fireSmoke': rich volcanic charcoal-black silk veil w/ blazing ember inner reflection!
+      vec3 sDark = vec3(0.020, 0.018, 0.025);
+      vec3 sMid  = vec3(0.095, 0.084, 0.092);
+      col = mix(sDark, sMid, smoothstep(0.24, 0.80, wisp));
+      float innerEmber = exp(-pow(across * 2.1, 2.0)) * smoothstep(0.75, 0.04, u) * (0.55 + 0.45 * w1);
+      col += vec3(1.12, 0.38, 0.07) * innerEmber * 0.78;
+      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+      gl_FragColor = vec4(mix(col, uFog, fg * 0.20), alpha);
+    } else {
+      // 'iceMist': sheer silky cryogenic vapor veil w/ sapphire-white shimmer!
+      vec3 mDeep = vec3(0.16, 0.42, 0.82);
+      vec3 mLit  = vec3(0.78, 0.95, 1.08);
+      col = mix(mDeep, mLit, smoothstep(0.20, 0.78, wisp * 0.62 + (1.0 - across) * 0.48));
+      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
+      gl_FragColor = vec4(mix(col, uFog, fg * 0.30), alpha);
+    }
+    return;
+  }
+
+  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT COMET CORE RIBBON!
+  float flowS = vArc * 0.72 + uT * 3.0;
+  vec2 uv1 = vec2(flowS, vUv.y * 1.85 + vSeed * 19.0);
+  float w1 = fbm3(uv1);
+  float w2 = fbm3(uv1 * 1.55 + vec2(w1 * 0.80 * turbRamp, -w1 * 0.60 * turbRamp));
+  float silk = mix(0.74, w1 * 0.54 + w2 * 0.46, 0.25 + 0.75 * turbRamp);
+
+  // Sleek aerodynamic longitudinal speed-lines streaming off the projectile!
+  float streamLine = n2(vec2(flowS * 0.58, vUv.y * 5.6 + w1 * 0.50 + vSeed * 11.0));
+  float streak = smoothstep(0.24, 0.80, streamLine) * (1.0 - across * 0.78);
+
+  float headBlend = smoothstep(0.0, 0.03, u);
+  float tailBlend = smoothstep(1.0, 0.14, u);
+  float edgeFeather = 1.0 - smoothstep(0.22 + (1.0 - u) * 0.24, 0.99, across + (w2 - 0.5) * 0.28 * turbRamp);
+  float tailErode = smoothstep(u * 0.38, u * 0.38 + 0.44, silk * 0.84 + (1.0 - across) * 0.50);
+  float coreSpine = exp(-pow(across * 2.25, 2.0)) * (0.78 + 0.22 * w1) * smoothstep(1.0, 0.08, u);
+
+  float body = edgeFeather * tailErode * (0.76 + 0.28 * streak);
+  float alpha = clamp((body * 0.84 + coreSpine * 0.62) * headBlend * tailBlend * sqrt(max(0.0, vAlpha)) * soft, 0.0, 0.94);
+  if (alpha <= 0.012) discard;
 
   vec3 col;
   if (vPal < 0.5) {
-    // Fire Ribbon: dark crimson-soot trim -> molten orange -> sunlit cream-gold core!
-    vec3 cEdge = vec3(0.46, 0.10, 0.04);
-    vec3 cMid  = vec3(1.18, 0.48, 0.09);
-    vec3 cCore = vec3(1.48, 1.34, 0.92);
-    float h = clamp((1.0 - across) * 0.78 + n * 0.34 - u * 0.32, 0.0, 1.0);
-    col = mix(cEdge, cMid, smoothstep(0.18, 0.58, h));
-    col = mix(col, cCore, smoothstep(0.56, 0.92, h + coreSpine * 0.45));
+    vec3 cOuter = vec3(0.46, 0.10, 0.03);
+    vec3 cMid   = vec3(1.26, 0.52, 0.09);
+    vec3 cCore  = vec3(1.52, 1.38, 0.96);
+    float h = clamp((1.0 - across) * 0.76 + silk * 0.30 + streak * 0.18 - u * 0.32, 0.0, 1.0);
+    col = mix(cOuter, cMid, smoothstep(0.10, 0.50, h));
+    col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.46));
   } else {
-    // Ice Ribbon: deep glacial sapphire trim -> electric frost-cyan -> diamond-white spine!
-    vec3 cEdge = vec3(0.09, 0.28, 0.68);
-    vec3 cMid  = vec3(0.38, 0.86, 1.24);
-    vec3 cCore = vec3(1.36, 1.48, 1.56);
-    float h = clamp((1.0 - across) * 0.78 + n * 0.34 - u * 0.28, 0.0, 1.0);
-    col = mix(cEdge, cMid, smoothstep(0.18, 0.58, h));
-    col = mix(col, cCore, smoothstep(0.56, 0.92, h + coreSpine * 0.45));
+    vec3 cOuter = vec3(0.12, 0.36, 0.82);
+    vec3 cMid   = vec3(0.44, 0.92, 1.30);
+    vec3 cCore  = vec3(1.40, 1.50, 1.56);
+    float h = clamp((1.0 - across) * 0.78 + silk * 0.26 + streak * 0.18 - u * 0.24, 0.0, 1.0);
+    col = mix(cOuter, cMid, smoothstep(0.10, 0.48, h));
+    col = mix(col, cCore, smoothstep(0.48, 0.86, h + coreSpine * 0.48));
   }
 
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.52), 0.0, 1.0);
-  gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.42), alpha);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+  gl_FragColor = vec4(mix(min(col, vec3(1.54)), uFog, fg * 0.28), alpha);
 }`;
 
 export function createVfxRibbonTrail({
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
-  maxTrails = 16,
-  samplesPerTrail = 20,
+  maxTrails = 24,
+  curveSegments = 48,
 } = {}) {
   const object = new THREE.Group();
   object.name = 'vfx-ribbon-trail-root';
@@ -158,22 +231,21 @@ export function createVfxRibbonTrail({
   const uCamFar = { value: 260 };
   const uRes = { value: new THREE.Vector2(1, 1) };
 
-  const vertsPerTrail = samplesPerTrail * 2;
-  const trisPerTrail = (samplesPerTrail - 1) * 2;
+  const vertsPerTrail = curveSegments * 2;
+  const trisPerTrail = (curveSegments - 1) * 2;
   const maxVerts = maxTrails * vertsPerTrail;
   const maxIdx = maxTrails * trisPerTrail * 3;
 
   const posArr = new Float32Array(maxVerts * 3);
-  const prevArr = new Float32Array(maxVerts * 3);
-  const nextArr = new Float32Array(maxVerts * 3);
+  const tangArr = new Float32Array(maxVerts * 3);
   const metaArr = new Float32Array(maxVerts * 4);
-  const styleArr = new Float32Array(maxVerts * 2);
+  const styleArr = new Float32Array(maxVerts * 3);
   const idxArr = new Uint16Array(maxIdx);
 
   let ip = 0;
   for (let t = 0; t < maxTrails; t++) {
     const base = t * vertsPerTrail;
-    for (let s = 0; s < samplesPerTrail - 1; s++) {
+    for (let s = 0; s < curveSegments - 1; s++) {
       const a = base + s * 2;
       const b = a + 1;
       const c = a + 2;
@@ -185,13 +257,11 @@ export function createVfxRibbonTrail({
 
   const geo = new THREE.BufferGeometry();
   const posBuf = new THREE.BufferAttribute(posArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const prevBuf = new THREE.BufferAttribute(prevArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const nextBuf = new THREE.BufferAttribute(nextArr, 3).setUsage(THREE.DynamicDrawUsage);
+  const tangBuf = new THREE.BufferAttribute(tangArr, 3).setUsage(THREE.DynamicDrawUsage);
   const metaBuf = new THREE.BufferAttribute(metaArr, 4).setUsage(THREE.DynamicDrawUsage);
-  const styleBuf = new THREE.BufferAttribute(styleArr, 2).setUsage(THREE.DynamicDrawUsage);
+  const styleBuf = new THREE.BufferAttribute(styleArr, 3).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('position', posBuf);
-  geo.setAttribute('aPrev', prevBuf);
-  geo.setAttribute('aNext', nextBuf);
+  geo.setAttribute('aTang', tangBuf);
   geo.setAttribute('aMeta', metaBuf);
   geo.setAttribute('aStyle', styleBuf);
   geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
@@ -215,19 +285,25 @@ export function createVfxRibbonTrail({
 
   const trails = [];
   let nextId = 1;
+  const MAX_CTRL = 36;
 
-  function begin({ palette = 'fire', width = 0.42, life = 0.40, minStep = 0.14 } = {}) {
+  function begin({ palette = 'fire', width = 0.42, life = 0.46, minStep = 0.16, expand = 0 } = {}) {
     if (trails.length >= maxTrails) trails.shift();
     const id = nextId++;
+    const pal = PAL_ID[palette] ?? 0.0;
+    const isVeil = pal >= 1.5;
     trails.push({
       id,
-      pal: palette === 'ice' ? 1.0 : 0.0,
+      pal,
+      isVeil,
       width,
+      expand: expand || (isVeil ? 1.55 : 0.0), // smoke/mist veils widen softly toward tail!
       life,
       minStep,
       seed: ((id * 0.6180339887) % 1),
       ended: false,
-      samples: [], // newest at index 0: { x, y, z, age, w }
+      totalArc: 0,
+      pts: [],
     });
     return id;
   }
@@ -242,18 +318,29 @@ export function createVfxRibbonTrail({
     if (!tr || tr.ended) return;
     const x = pos[0], y = pos[1], z = pos[2];
     const w = widthOverride !== undefined ? widthOverride : tr.width;
-    if (tr.samples.length === 0) {
-      tr.samples.unshift({ x, y, z, age: 0, w });
+    if (tr.pts.length === 0) {
+      tr.pts.unshift({ x, y, z, age: 0, w, arc: 0 });
       return;
     }
-    const head = tr.samples[0];
+    const head = tr.pts[0];
     const d = Math.hypot(x - head.x, y - head.y, z - head.z);
-    if (d >= tr.minStep) {
-      tr.samples.unshift({ x, y, z, age: 0, w });
-      if (tr.samples.length > samplesPerTrail) tr.samples.length = samplesPerTrail;
+    if (d < 1e-4) return;
+
+    if (tr.pts.length === 1) {
+      tr.totalArc += d;
+      tr.pts.unshift({ x, y, z, age: 0, w, arc: tr.totalArc });
+      return;
+    }
+    const prevKnot = tr.pts[1];
+    const distFromKnot = Math.hypot(x - prevKnot.x, y - prevKnot.y, z - prevKnot.z);
+    if (distFromKnot >= tr.minStep) {
+      tr.totalArc = prevKnot.arc + distFromKnot;
+      tr.pts.unshift({ x, y, z, age: 0, w, arc: tr.totalArc });
+      if (tr.pts.length > MAX_CTRL) tr.pts.length = MAX_CTRL;
     } else {
-      // Smoothly advance live head so ribbon always attaches seamlessly to moving projectile!
       head.x = x; head.y = y; head.z = z; head.age = 0; head.w = w;
+      head.arc = prevKnot.arc + distFromKnot;
+      tr.totalArc = head.arc;
     }
   }
 
@@ -266,54 +353,106 @@ export function createVfxRibbonTrail({
     uTime.value += dt;
     for (let i = trails.length - 1; i >= 0; i--) {
       const tr = trails[i];
-      for (let s = tr.samples.length - 1; s >= 0; s--) {
-        tr.samples[s].age += dt;
-        if (tr.samples[s].age >= tr.life) {
-          tr.samples.splice(s, 1);
+      for (let s = 0; s < tr.pts.length; s++) {
+        tr.pts[s].age += dt;
+        // Smoke veils gently drift upward with soft buoyancy as they trail behind!
+        if (tr.isVeil && s > 0) {
+          tr.pts[s].y += (tr.pal < 2.5 ? 0.42 : -0.14) * dt;
         }
       }
-      if (tr.ended && tr.samples.length < 2) {
+      while (tr.pts.length > 2 && tr.pts[tr.pts.length - 2].age >= tr.life) {
+        tr.pts.pop();
+      }
+      if (tr.ended && (tr.pts.length < 2 || tr.pts[0].age >= tr.life)) {
         trails.splice(i, 1);
       }
     }
 
+    // Draw outer smoke/mist veils FIRST, then luminous fire/ice core ribbons ON TOP!
     let activeCount = 0;
-    for (let t = 0; t < trails.length; t++) {
-      const tr = trails[t];
-      const n = tr.samples.length;
-      if (n < 2) continue;
-      const baseV = activeCount * vertsPerTrail;
-      for (let s = 0; s < samplesPerTrail; s++) {
-        const si = Math.min(s, n - 1);
-        const cur = tr.samples[si];
-        const prev = tr.samples[Math.max(0, si - 1)];
-        const next = tr.samples[Math.min(n - 1, si + 1)];
-        const u = n > 1 ? si / (n - 1) : 1;
-        const lifeA = clamp(1 - cur.age / tr.life, 0, 1);
-        const hw = s >= n ? 0 : cur.w * 0.5 * (1 - u * 0.58) * (0.4 + 0.6 * lifeA);
-        const alpha = s >= n ? 0 : lifeA;
+    for (let pass = 0; pass < 2; pass++) {
+      const wantVeil = pass === 0;
+      for (let t = 0; t < trails.length; t++) {
+        const tr = trails[t];
+        if (tr.isVeil !== wantVeil) continue;
+        const pts = tr.pts;
+        const n = pts.length;
+        if (n < 2) continue;
 
-        for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
-          const vi = baseV + s * 2 + sideIdx;
-          const v3 = vi * 3, v4 = vi * 4, v2 = vi * 2;
-          posArr[v3] = cur.x; posArr[v3 + 1] = cur.y; posArr[v3 + 2] = cur.z;
-          prevArr[v3] = prev.x; prevArr[v3 + 1] = prev.y; prevArr[v3 + 2] = prev.z;
-          nextArr[v3] = next.x; nextArr[v3 + 1] = next.y; nextArr[v3 + 2] = next.z;
-          metaArr[v4] = u;
-          metaArr[v4 + 1] = sideIdx === 0 ? -1 : 1;
-          metaArr[v4 + 2] = hw;
-          metaArr[v4 + 3] = alpha;
-          styleArr[v2] = tr.pal;
-          styleArr[v2 + 1] = tr.seed;
+        let maxSeg = n - 1;
+        for (let k = 1; k < n; k++) {
+          if (pts[k].age >= tr.life) {
+            const prevA = pts[k - 1].age;
+            const span = Math.max(1e-4, pts[k].age - prevA);
+            const frac = clamp((tr.life - prevA) / span, 0, 1);
+            maxSeg = (k - 1) + frac;
+            break;
+          }
         }
+        if (maxSeg <= 0.02) continue;
+
+        const baseV = activeCount * vertsPerTrail;
+        for (let s = 0; s < curveSegments; s++) {
+          const u = s / (curveSegments - 1);
+          const segPos = u * maxSeg;
+          const i1 = Math.min(n - 2, Math.floor(segPos));
+          const localT = clamp(segPos - i1, 0, 1);
+          const i0 = Math.max(0, i1 - 1);
+          const i2 = Math.min(n - 1, i1 + 1);
+          const i3 = Math.min(n - 1, i1 + 2);
+
+          const p0 = pts[i0], p1 = pts[i1], p2 = pts[i2], p3 = pts[i3];
+          const cx = catmullPos(p0.x, p1.x, p2.x, p3.x, localT);
+          const cy = catmullPos(p0.y, p1.y, p2.y, p3.y, localT);
+          const cz = catmullPos(p0.z, p1.z, p2.z, p3.z, localT);
+
+          let tx = catmullTan(p0.x, p1.x, p2.x, p3.x, localT);
+          let ty = catmullTan(p0.y, p1.y, p2.y, p3.y, localT);
+          let tz = catmullTan(p0.z, p1.z, p2.z, p3.z, localT);
+          const tLen = Math.hypot(tx, ty, tz);
+          if (tLen > 1e-5) { tx /= tLen; ty /= tLen; tz /= tLen; }
+          else { tx = 0; ty = 0; tz = 1; }
+
+          const age = p1.age + (p2.age - p1.age) * localT;
+          const arc = p1.arc + (p2.arc - p1.arc) * localT;
+          const wHere = p1.w + (p2.w - p1.w) * localT;
+          const lifeA = smoothstep(1.0, 0.0, clamp(age / tr.life, 0, 1));
+
+          let hw;
+          if (tr.isVeil) {
+            // Smoke/frost veil widens smoothly as it trails & diffuses, tapering softly at head & tip!
+            const veilSpread = 0.55 + Math.pow(u, 0.55) * tr.expand;
+            const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
+            hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
+          } else {
+            // Luminous comet core hugs head smoothly and tapers gracefully into a silky needle!
+            const headPinch = 0.86 + 0.14 * smoothstep(0.0, 0.10, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.56);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.45 + 0.55 * lifeA);
+          }
+
+          for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+            const vi = baseV + s * 2 + sideIdx;
+            const v3 = vi * 3, v4 = vi * 4;
+            posArr[v3] = cx; posArr[v3 + 1] = cy; posArr[v3 + 2] = cz;
+            tangArr[v3] = tx; tangArr[v3 + 1] = ty; tangArr[v3 + 2] = tz;
+            metaArr[v4] = u;
+            metaArr[v4 + 1] = sideIdx === 0 ? -1 : 1;
+            metaArr[v4 + 2] = hw;
+            metaArr[v4 + 3] = lifeA;
+            styleArr[v3] = tr.pal;
+            styleArr[v3 + 1] = tr.seed;
+            styleArr[v3 + 2] = arc;
+          }
+        }
+        activeCount++;
       }
-      activeCount++;
     }
 
     mesh.visible = activeCount > 0;
     geo.setDrawRange(0, activeCount * trisPerTrail * 3);
     if (activeCount > 0) {
-      posBuf.needsUpdate = prevBuf.needsUpdate = nextBuf.needsUpdate = metaBuf.needsUpdate = styleBuf.needsUpdate = true;
+      posBuf.needsUpdate = tangBuf.needsUpdate = metaBuf.needsUpdate = styleBuf.needsUpdate = true;
     }
   }
 
