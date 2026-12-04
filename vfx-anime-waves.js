@@ -1,38 +1,39 @@
 /* ==========================================================================
    vfx-anime-waves.js — Modular 3D Fluid-Painted Sakuga / Anime Shockwave,
    Charge Gate, Explosive Beam Ignition, Chromatic Mach Cloud-Ring Tunnel,
-   Ground Press & Hex Barrier Deflection VFX Kit
+   Curved Misty Ground Wave & Air-Distortion Wake VFX Kit (?v=3)
 
-   One job: render organic, fluid-swirling, painterly 3D anime shockwaves
-   (zero stiff wireframe/spaghetti lines!) with true 3-beat sakuga animation
-   choreography (Anticipation Charge -> Explosive Release -> Smooth Swirling
-   Dissipation) in electric cyan, starlight white, iridescent magenta-pink,
-   and deep royal-sapphire contrast.
+   One job: render organic, sculpted 3D curved thick shockwaves with soft
+   misty/smoke-like fading edges, Sedov-Taylor momentum deceleration, restrained
+   bloom (never swallowing 3D wave shape or washing out the caster), and a
+   built-in Half-Float Air-Distortion pass warping the background behind every
+   passing wave front (Schlieren leading compression step + turbulent wake).
 
    Low-level reusable primitives:
-     - ring(pos, dir, opts)         — fluid-swirling Mach cloud-ring / razor gate disc / feathered burst halo
-     - curtain(pos, dir, opts)      — wide silky 3D volumetric plasma-wind flare funnel / sweeping fluid wave sheet
+     - ring(pos, dir, opts)         — sculpted 3D curved misty Mach cloud-ring / AA gate disc / burst halo
+     - curtain(pos, dir, opts)      — wide silky 3D volumetric plasma-wind flare funnel / sweeping fluid sheet
      - arc(pos, dir, opts)          — smooth organic multi-frequency sinuous electric plasma tendril
-     - groundRing(pos, opts)        — terrain-conforming multi-ring shockwave on real slope heightAt(x, z)
-     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam (white core + cyan/magenta/sapphire bands)
-     - dome(pos, dir, opts)         — soft 3D compression dome OR Frieren honeycomb hex deflection shield
+     - groundRing(pos, opts)        — sculpted 3D curved terrain-conforming misty ground wave crest + wake
+     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam
+     - dome(pos, dir, opts)         — sheer 3D air-compression dome OR Frieren honeycomb hex deflection shield
      - flare(pos, opts)             — razor horizontal anamorphic lens flare burst
      - sparks(pos, dir, opts)       — drifting stardust glints & speed-streaks
 
-   5 Curated High-Level Presets:
-     1. muzzleStack(origin, target, opts)    — 3-beat Charge Gate (razor stacked rings + floor ring + sinuous arcs) -> Explosive Beam Ignition + sweeping fluid plasma curtains!
-     2. machTunnel(origin, target, opts)     — Sleek crystalline beam piercing 5 giant organic fluid-swirling cyan/magenta/white Mach cloud-rings!
-     3. animeBlast(pos, opts)                — Anticipation pull-in -> fluid-swirling chromatic shockwave rings + silky billowing plasma wind curtains + compression dome!
-     4. groundPress(pos, opts)               — Smooth terrain-conforming multi-ring ground shockwaves + wide painterly swirling wind curtains rising off the slope!
-     5. impactDeflect(origin, target, opts)  — Beam slamming into a curved glowing honeycomb hex shield + fluid chromatic impact ring + silky sideways deflection curtains!
+   Air-Distortion Pass API:
+     - waves.setDistortionSize(w, h, dpr)
+     - waves.setDistortionEnabled(bool)
+     - waves.renderDistortion(renderer, camera) -> boolean (0 draws when idle)
+     - waves.distortTexture (RG = screen UV deflection, B = dispersion, A = caustic)
 
    Usage:
      import { createVfxAnimeWaves } from './vfx-anime-waves.js';
      const waves = createVfxAnimeWaves({ heightAt, fog, onTrigger, onImpact });
      scene.add(waves.object);
+     waves.setDistortionSize(innerWidth, innerHeight, dpr);
      waves.warm(renderer);
-     waves.muzzleStack(origin, target);
+     waves.groundPress(pos);
      waves.update(dt, camera);
+     const hasDist = waves.renderDistortion(renderer, camera);
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -844,17 +845,19 @@ void main() {
   float cNorm = 0.0;
   if (uMode >= 0.5) {
     float d1 = r - f1;
-    float s1 = d1 >= 0.0 ? d1 / (0.055 + 0.048 * uAge) : d1 / (0.21 + 0.11 * uAge);
+    float s1 = d1 >= 0.0 ? d1 / (0.065 + 0.050 * uAge) : d1 / (0.30 + 0.14 * uAge);
     float crest1 = exp(-s1 * s1);
     float d2 = r - f2;
-    float s2 = d2 >= 0.0 ? d2 / (0.055 + 0.042 * uAge) : d2 / (0.16 + 0.08 * uAge);
-    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.48;
-    h = (crest1 + crest2) * uCrestH * (0.62 + 0.38 * mom) * (1.0 - smoothstep(0.84, 1.0, r));
+    float s2 = d2 >= 0.0 ? d2 / (0.060 + 0.045 * uAge) : d2 / (0.22 + 0.10 * uAge);
+    float crest2 = exp(-s2 * s2) * smoothstep(0.10, 0.28, uAge) * 0.58;
+    // Compressed transparent air-density column rises ~2.2x higher than the visible mist crest
+    // so cliffs, trees & horizon directly behind the passing shockwave visibly warp and shimmer!
+    h = (crest1 + crest2) * (uCrestH * 2.25) * (0.68 + 0.32 * mom) * (1.0 - smoothstep(0.84, 1.0, r));
     cNorm = clamp(crest1 + crest2 * 0.72, 0.0, 1.0);
   }
 
   vec3 wp = position + vec3(0.0, h, 0.0);
-  vec3 worldRad = vec3(radDir.x, 0.18, radDir.y);
+  vec3 worldRad = vec3(radDir.x, 0.24, radDir.y);
   vec3 worldTan = vec3(-radDir.y, 0.0, radDir.x);
 
   // Project outward shock propagation direction into screen UV space!
@@ -889,30 +892,30 @@ void main() {
   vec2 circ = vec2(cos(ang + uT * 0.35), sin(ang + uT * 0.35));
 
   float d1 = r - vFront1;
-  float wStep = 0.065 + 0.040 * uAge;
+  float wStep = 0.075 + 0.045 * uAge;
   // 1) Schlieren S-wave density-compression lensing right across the leading curved front!
-  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.15), 2.0));
+  float sWave = sin(clamp(d1 / wStep, -1.0, 1.0) * 3.14159265) * exp(-pow(d1 / (wStep * 1.25), 2.0));
 
   // 2) Trailing turbulent rarefaction & momentum wake BEHIND the passing shockwave (r < vFront1)!
-  float behindFront = (1.0 - smoothstep(-0.02, 0.04, d1)) * smoothstep(0.08, 0.24, r);
-  float wakeEnv = behindFront * smoothstep(max(0.05, vFront1 - 0.56), vFront1 - 0.06, r);
+  float behindFront = (1.0 - smoothstep(-0.02, 0.05, d1)) * smoothstep(0.06, 0.20, r);
+  float wakeEnv = behindFront * smoothstep(max(0.04, vFront1 - 0.62), vFront1 - 0.04, r);
   vec2 wUv = circ * 3.8 + vec2(r * 8.5 - uAge * 6.5 - uT * 1.4, uSeed * 23.0);
   float nx = fbm3(wUv) - 0.5;
   float ny = fbm3(wUv + vec2(5.2, -3.7)) - 0.5;
   // Secondary echo pressure ripple behind the primary front!
   float d2 = r - vFront2;
-  float echoWave = sin(clamp(d2 / 0.06, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.075, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.55;
+  float echoWave = sin(clamp(d2 / 0.065, -1.0, 1.0) * 3.14159265) * exp(-pow(d2 / 0.080, 2.0)) * smoothstep(0.10, 0.28, uAge) * 0.62;
 
   float edgeFade = 1.0 - smoothstep(0.84, 0.99, r);
   float modeScale = uMode < 0.5 ? 0.55 : 1.0;
   float amp = uDistortGain * modeScale * vMom * edgeFade * clamp(uAlpha, 0.0, 1.15);
 
-  vec2 radialDeflect = vScreenRad * ((sWave * 0.026 + echoWave * 0.016) * amp);
-  vec2 wakeDeflect   = (vScreenRad * (nx * 0.026) + vScreenTan * (ny * 0.022)) * (wakeEnv * amp);
+  vec2 radialDeflect = vScreenRad * ((sWave * 0.038 + echoWave * 0.024) * amp);
+  vec2 wakeDeflect   = (vScreenRad * (nx * 0.036) + vScreenTan * (ny * 0.032)) * (wakeEnv * amp);
   vec2 totalOff = radialDeflect + wakeDeflect;
 
-  float disp = clamp((abs(sWave) * 0.62 + wakeEnv * 0.34) * amp, 0.0, 0.85);
-  float caustic = clamp(exp(-pow(d1 / (wStep * 0.65), 2.0)) * 0.55 * amp, 0.0, 0.70);
+  float disp = clamp((abs(sWave) * 0.68 + wakeEnv * 0.38) * amp, 0.0, 0.90);
+  float caustic = clamp(exp(-pow(d1 / (wStep * 0.65), 2.0)) * 0.60 * amp, 0.0, 0.72);
   gl_FragColor = vec4(totalOff, disp, caustic);
 }`;
 
