@@ -340,13 +340,13 @@ void main() {
   float edgeSafe = 1.0 - smoothstep(0.62, 0.98, abs(vFissUv.x));
   float grain = noise2(vec2(uM * 5.4, vFissUv.x * 6.0 + 1.3)) * 0.65
               + noise2(vec2(uM * 12.0, vFissUv.x * 12.5 - 2.4)) * 0.35;
-  float tipFade = smoothstep(0.04, 0.32, heat);
+  float tipFade = smoothstep(0.10, 0.44, heat);
 
   if (uGlowPass < 0.5) {
     // Pass A (NormalBlending): Deep narrow obsidian fissure cleft + crisp charred lip
     float charLip = (1.0 - smoothstep(0.22, 0.88, d + (0.5 - grain) * 0.18)) * edgeSafe * tipFade * uFade;
-    float cleft   = (1.0 - smoothstep(0.0, 0.34, d)) * edgeSafe * tipFade * 0.88 * uFade;
-    float a = clamp(charLip * 0.72 + cleft, 0.0, 0.95);
+    float cleft   = (1.0 - smoothstep(0.0, 0.34, d)) * edgeSafe * tipFade * 0.86 * uFade;
+    float a = clamp(charLip * 0.68 + cleft, 0.0, 0.94);
     if (a <= 0.006) discard;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
     gl_FragColor = vec4(mix(uScorchBase * 0.32, uFog, fogAmt), a);
@@ -387,24 +387,24 @@ void main() {
   float v  = aCurtMeta.y;
   float runMask = 1.0 - smoothstep(uSpreadDist - 0.55, uSpreadDist + 0.05, uM);
   float heat = aCurtMeta.z * uHeatMul * runMask;
-  float h = aCurtDir.y * uFlameScale * clamp(heat * 0.92, 0.0, 1.22);
+  float h = aCurtDir.y * uFlameScale * clamp(heat * 0.96, 0.0, 1.25);
 
-  if (uFade <= 0.004 || heat <= 0.04 || h <= 0.025) {
+  if (uFade <= 0.004 || heat <= 0.05 || h <= 0.025) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
 
   // Continuous 3D S-curve turbulent flame whip — strictly 0 at v = 0 crack mouth!
-  float vBend = pow(max(1e-4, v), 1.28);
-  float whip = sin(uM * 1.65 - uT * 5.8 + v * 2.3) * 0.62
-             + cos(uM * 3.10 - uT * 8.9 - v * 1.6 + 1.1) * 0.38;
-  float latOff = whip * (0.075 + 0.125 * h) * vBend;
+  float vBend = pow(max(1e-4, v), 1.25);
+  float whip = sin(uM * 1.85 - uT * 6.0 + v * 2.5) * 0.62
+             + cos(uM * 3.40 - uT * 9.2 - v * 1.7 + 1.1) * 0.38;
+  float latOff = whip * (0.08 + 0.14 * h) * vBend;
 
   // Subtle camera-right billow at mid-height so cracks viewed edge-on still read as lush 3D fire
   vec3 camRight = vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]);
   float crLen = length(camRight);
   camRight = crLen > 1e-3 ? camRight / crLen : vec3(1.0, 0.0, 0.0);
-  float edgeBillow = sin(uM * 3.6 - uT * 7.4 + v * 1.9) * 0.068 * sin(v * 3.14159265);
+  float edgeBillow = sin(uM * 3.8 - uT * 7.6 + v * 2.1) * 0.075 * sin(v * 3.14159265);
 
   vec3 wp = vec3(
     position.x + aCurtDir.x * latOff + camRight.x * edgeBillow,
@@ -431,65 +431,68 @@ varying float vHeat, vFade, vDist;
 void main() {
   float uM = vCurtUv.x;
   float v  = vCurtUv.y;
-  if (vFade <= 0.004 || vHeat <= 0.04) discard;
+  if (vFade <= 0.004 || vHeat <= 0.05) discard;
 
-  // Buoyant S-curve horizontal curl advection so tongues sweep & lick organically along the real crack
-  float sway = sin(uM * 1.52 - uT * 4.8 + v * 2.45) * 0.24 * v
-             + cos(uM * 2.85 - uT * 7.4 - v * 1.55) * 0.11 * v * v;
+  // Buoyant S-curve horizontal curl advection so tongues sweep & whip organically along each real crack
+  float sway = sin(uM * 1.65 - uT * 5.0 + v * 2.65) * 0.28 * v
+             + cos(uM * 3.10 - uT * 7.8 - v * 1.75) * 0.14 * v * v;
   float uAdv = uM + sway;
 
-  float wx = fbm3(vec2(uAdv * 0.88, v * 1.38 - uT * 3.8)) - 0.5;
-  float wy = fbm3(vec2(uAdv * 0.88 + 4.9, v * 1.38 - uT * 4.4)) - 0.5;
+  float wx = fbm3(vec2(uAdv * 0.92, v * 1.25 - uT * 4.0)) - 0.5;
+  float wy = fbm3(vec2(uAdv * 0.92 + 4.9, v * 1.25 - uT * 4.6)) - 0.5;
 
-  float bigTongues = fbm3(vec2(uAdv * 0.96 + wx * 0.84, v * 1.26 - uT * 4.7 + wy * 0.66));
-  float midLicks   = fbm3(vec2(uAdv * 2.05 - wx * 0.98, v * 2.12 - uT * 7.5 + wy * 0.54));
-  float fineCurl   = noise2(vec2(uAdv * 3.85 + wy * 1.15, v * 3.25 - uT * 10.6));
+  // Distinct leaping flame peaks & deep open valleys (NEVER a uniform flat tape!)
+  float peakMod    = 0.5 + 0.5 * sin(uAdv * 2.45 + wx * 3.6 - uT * 2.2);
+  float bigTongues = fbm3(vec2(uAdv * 1.15 + wx * 0.92, v * 1.10 - uT * 5.1 + wy * 0.72));
+  float midLicks   = fbm3(vec2(uAdv * 2.35 - wx * 1.05, v * 1.95 - uT * 8.0 + wy * 0.58));
+  float fineCurl   = noise2(vec2(uAdv * 4.20 + wy * 1.20, v * 3.15 - uT * 11.2));
 
-  // Unbroken blazing root right inside the real crack mouth (v < 0.11), sculpting into leaping tongues above
-  float rootSeam = (1.0 - smoothstep(0.0, 0.11, v)) * 0.48;
-  float tongueArch = pow(max(1e-4, bigTongues), 1.14) * 0.65 + midLicks * 0.35;
-  float flameField = tongueArch * 0.78 + fineCurl * 0.16 + rootSeam + (1.0 - v) * 0.21;
-  float thresh = mix(0.32, 0.96, pow(max(1e-4, v), 0.74));
-  float topGuard = 1.0 - smoothstep(0.84, 1.0, v);
-  float tipFade = smoothstep(0.06, 0.34, vHeat);
+  // Thin blazing root right at the crack lip (v < 0.06), sculpting quickly into dramatic tall tongues & valleys!
+  float rootSeam = (1.0 - smoothstep(0.0, 0.065, v)) * 0.34;
+  float tongueArch = pow(max(1e-4, bigTongues), 1.28) * 0.62 + midLicks * 0.38;
+  float valleyBreak = mix(0.68, 1.18, smoothstep(0.18, 0.88, peakMod));
+  float flameField = tongueArch * valleyBreak * 0.84 + fineCurl * 0.16 + rootSeam + (1.0 - v) * 0.11;
+  float thresh = mix(0.36, 0.88, pow(max(1e-4, v), 0.82));
+  float topGuard = 1.0 - smoothstep(0.86, 1.0, v);
+  float tipFade = smoothstep(0.08, 0.36, vHeat);
 
   if (uDarkPass > 0.5) {
-    // Pass A (NormalBlending): Crisp dark pyro-soot silhouette rim so curling tongues read richly in Ghibli daylight!
-    float sootBand = smoothstep(thresh - 0.16, thresh + 0.04, flameField)
-                   * (1.0 - smoothstep(thresh + 0.08, thresh + 0.28, flameField));
-    float sootAlpha = sootBand * smoothstep(0.10, 0.48, v) * topGuard * vFade * tipFade * 0.46;
+    // Pass A (NormalBlending): Crisp dark pyro-soot rim framing upper curling flame tips in daylight
+    float sootBand = smoothstep(thresh - 0.14, thresh + 0.03, flameField)
+                   * (1.0 - smoothstep(thresh + 0.07, thresh + 0.24, flameField));
+    float sootAlpha = sootBand * smoothstep(0.16, 0.52, v) * topGuard * vFade * tipFade * 0.38;
     if (sootAlpha <= 0.005) discard;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
-    vec3 sootCol = mix(vec3(0.032, 0.028, 0.034) + uCrackEdge * 0.07, uFog, fogAmt);
-    gl_FragColor = vec4(sootCol, clamp(sootAlpha, 0.0, 0.48));
+    vec3 sootCol = mix(vec3(0.032, 0.026, 0.032) + uCrackEdge * 0.06, uFog, fogAmt);
+    gl_FragColor = vec4(sootCol, clamp(sootAlpha, 0.0, 0.40));
     return;
   }
 
-  // Pass B (AdditiveBlending): UE5 4-stop Planckian Blackbody / Spirit-Fire Curtain
-  float mask = smoothstep(thresh - 0.08, thresh + 0.10, flameField) * topGuard * tipFade;
+  // Pass B (AdditiveBlending): Crisp UE5 4-stop Planckian Blackbody / Spirit-Fire Tongues
+  float mask = smoothstep(thresh - 0.06, thresh + 0.09, flameField) * topGuard * tipFade;
   if (mask <= 0.005) discard;
 
-  float excess = clamp((flameField - thresh) * 2.65, 0.0, 1.0);
-  float mouthHot = 1.0 - smoothstep(0.0, 0.12, v);
-  float spineHot = pow(max(1e-4, excess), 1.85) * (1.0 - smoothstep(0.05, 0.54, v));
-  float heatScale = clamp(0.62 + 0.38 * vHeat, 0.40, 1.05);
+  float excess = clamp((flameField - thresh) * 2.85, 0.0, 1.0);
+  float mouthHot = 1.0 - smoothstep(0.0, 0.10, v);
+  float spineHot = pow(max(1e-4, excess), 1.55) * (1.0 - smoothstep(0.06, 0.62, v));
+  float heatScale = clamp(0.68 + 0.36 * vHeat, 0.44, 1.08);
   float temp = clamp(
-    (0.12 + 0.44 * pow(max(1e-4, excess), 0.85) * (1.0 - 0.36 * v) + 0.36 * mouthHot + 0.22 * spineHot) * heatScale,
-    0.10, 0.98
+    (0.18 + 0.48 * pow(max(1e-4, excess), 0.78) * (1.0 - 0.32 * v) + 0.38 * mouthHot + 0.28 * spineHot) * heatScale,
+    0.14, 0.99
   );
 
-  // Selective HDR core right at real crack mouth & tongue spines so bloom adds luminous fire aura without washing out!
-  float coreBoost = 1.08 + 0.72 * max(mouthHot, spineHot * 0.85);
+  // Vivid golden-amber heart -> white-hot crack lip & tongue spine -> crimson outer tips
+  float coreBoost = 1.18 + 0.82 * max(mouthHot, spineHot * 0.90);
   vec3 bbCol = texture2D(uBlackbody, vec2(temp, 0.5)).rgb * coreBoost;
 
-  vec3 deepOuter = uCrackEdge * uCrackEdge * 0.65 + uCrackEdge * 0.30;
-  vec3 palCol = mix(deepOuter, uCrackEdge * 1.18, smoothstep(0.12, 0.44, temp));
-  palCol = mix(palCol, uCrackMid * 1.32, smoothstep(0.42, 0.74, temp));
-  palCol = mix(palCol, uCrackCore * 1.65, smoothstep(0.75, 0.96, temp));
+  vec3 deepOuter = uCrackEdge * uCrackEdge * 0.62 + uCrackEdge * 0.30;
+  vec3 palCol = mix(deepOuter, uCrackEdge * 1.22, smoothstep(0.14, 0.44, temp));
+  palCol = mix(palCol, uCrackMid * 1.38, smoothstep(0.42, 0.72, temp));
+  palCol = mix(palCol, uCrackCore * 1.72, smoothstep(0.74, 0.96, temp));
   vec3 col = mix(bbCol, palCol, uTint);
 
   float atten = exp(-vDist * uFogD * 0.45);
-  float val = mask * vFade * clamp(vHeat * 0.92, 0.0, 1.08);
+  float val = mask * vFade * clamp(vHeat * 0.88, 0.0, 1.02);
   gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 1.0));
 }`;
 
@@ -1193,7 +1196,7 @@ export function createVfxGroundFracture({
             x: nd.x, z: nd.z,
             w: (0.044 + 0.024 * f) * scale,
             s,
-            fh: flameH * 0.62 * f * endTaper,
+            fh: flameH * 0.34 * f * endTaper,
           });
         }
         const dStart = Math.hypot(nodes[chain[0]].x - ox, nodes[chain[0]].z - oz);
@@ -1802,7 +1805,7 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 4.7) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 6, radius, scale: sc, flameH: 1.08 * sc, coreWeb: true,
+      branches: 6, radius, scale: sc, flameH: 1.28 * sc, coreWeb: true,
     });
     startFracture(ox, oy, oz, {
       radius: radius * 0.90,
@@ -1810,7 +1813,7 @@ export function createVfxGroundFracture({
       spreadTime: 0.26,
       heat: 1.20,
       scorchAmt: 0.76,
-      flameScale: opts.flames === false ? 0 : 1.05,
+      flameScale: opts.flames === false ? 0 : 1.08,
       polylines,
       plates: opts.heavePlates
         ? { rInner: radius * 0.22, rOuter: radius * 0.68, scale: sc, maxHeave: 0.14 * sc, maxTilt: 0.16, depth: 0.34 }
@@ -1825,7 +1828,7 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 4.8) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 7, radius: radius * 0.98, scale: sc, flameH: 1.15 * sc, coreWeb: true,
+      branches: 7, radius: radius * 0.98, scale: sc, flameH: 1.38 * sc, coreWeb: true,
     });
     startFracture(ox, oy, oz, {
       radius,
@@ -1833,7 +1836,7 @@ export function createVfxGroundFracture({
       spreadTime: 0.22,
       heat: 1.26,
       scorchAmt: 0.84,
-      flameScale: opts.flames === false ? 0 : 1.08,
+      flameScale: opts.flames === false ? 0 : 1.12,
       polylines,
       plates: {
         rInner: radius * 0.16,
@@ -1855,7 +1858,7 @@ export function createVfxGroundFracture({
     const halfLen = len * 0.5;
     const yaw = opts.yaw ?? 0.42;
     const polylines = extractTrenchRealCracks(ox, oz, {
-      length: len, yaw, scale: sc, flameH: 1.02 * sc,
+      length: len, yaw, scale: sc, flameH: 1.32 * sc,
     });
     startFracture(ox, oy, oz, {
       radius: 1.75 * sc,
@@ -1865,7 +1868,7 @@ export function createVfxGroundFracture({
       spreadTime: 0.30,
       heat: 1.20,
       scorchAmt: 0.78,
-      flameScale: opts.flames === false ? 0 : 1.02,
+      flameScale: opts.flames === false ? 0 : 1.08,
       polylines,
       plates: null, // slashes/cleaves never burst into rock slabs
     });
@@ -1878,7 +1881,7 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 5.2) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 6, radius: radius * 0.90, scale: sc, flameH: 0.68 * sc, coreWeb: false,
+      branches: 6, radius: radius * 0.90, scale: sc, flameH: 0.88 * sc, coreWeb: false,
     });
     startFracture(ox, oy, oz, {
       radius: radius * 0.92,
@@ -1886,7 +1889,7 @@ export function createVfxGroundFracture({
       spreadTime: 0.28,
       heat: 1.18,
       scorchAmt: 0.60,
-      flameScale: opts.flames === false ? 0 : 0.72,
+      flameScale: opts.flames === false ? 0 : 0.85,
       polylines,
       plates: null,
     });
@@ -1899,7 +1902,7 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 5.1) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 7, radius, scale: sc, flameH: 1.28 * sc, coreWeb: true,
+      branches: 7, radius, scale: sc, flameH: 1.48 * sc, coreWeb: true,
     });
     startFracture(ox, oy, oz, {
       radius,
@@ -1907,7 +1910,7 @@ export function createVfxGroundFracture({
       spreadTime: 0.20,
       heat: 1.30,
       scorchAmt: 0.88,
-      flameScale: opts.flames === false ? 0 : 1.16,
+      flameScale: opts.flames === false ? 0 : 1.18,
       polylines,
       plates: {
         rInner: radius * 0.16,
