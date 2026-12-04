@@ -486,14 +486,14 @@ void main() {
   if (tex.a <= 0.015) discard;
 
   // Separate crisp pure-white filigree lines (high luminance) from glowing ice-blue aura!
-  float lineBright = smoothstep(0.42, 0.90, tex.r);
-  vec3 iceCyan = vec3(0.14, 0.66, 1.38);
-  vec3 pureFrost = vec3(1.24, 1.56, 1.92);
+  float lineBright = smoothstep(0.34, 0.86, tex.r);
+  vec3 iceCyan = vec3(0.18, 0.74, 1.52);
+  vec3 pureFrost = vec3(1.48, 1.82, 2.20);
   vec3 col = mix(iceCyan, pureFrost, lineBright);
   // Subtle surge right at launch or bloom pop
-  col *= (1.0 + 0.42 * vFlare) * pulse;
+  col *= (1.0 + 0.48 * vFlare) * pulse;
 
-  float val = tex.a * vAlpha * (vKind > 0.5 ? 0.85 : 1.08) * atten;
+  float val = tex.a * vAlpha * (vKind > 0.5 ? 0.94 : 1.24) * atten;
   gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
 }`;
 
@@ -970,8 +970,8 @@ export function createVfxSigilBarrage({
         hz: cz + rz * off + dirZ * 4.5,
         dx: dirX, dy: dirY, dz: dirZ,
         len: rand(12.0, 16.5),
-        width: rand(0.95, 1.65),
-        alpha: rand(0.11, 0.18),
+        width: rand(1.05, 1.75),
+        alpha: rand(0.15, 0.23),
         life,
         t: 0,
         seed: rng(),
@@ -989,13 +989,13 @@ export function createVfxSigilBarrage({
 
     // [rightOff, upOff, backOff, sigilRadius, lanceLen, aimRightOff, aimFwdOff]
     const slots = [
-      [-2.15, 3.65, -0.55, 1.18, 1.95, -1.65,  0.45], // top-left dramatic sigil
-      [-0.25, 4.15, -0.85, 1.32, 2.20, -0.25,  0.00], // high crown hero sigil
-      [ 1.75, 3.35, -0.45, 1.16, 1.95,  1.40, -0.30], // upper-right sigil
-      [-2.35, 2.05, -0.10, 1.12, 1.85, -1.95, -0.85], // mid-left shoulder sigil
-      [ 2.15, 2.15,  0.25, 1.02, 1.75,  1.85,  0.65], // mid-right inner sigil
-      [ 2.55, 1.08,  0.75, 1.14, 1.90,  0.75, -1.05], // low-right hand sigil (just like Pinterest!)
-      [-1.05, 2.75, -0.95, 1.06, 1.80,  0.15,  1.25], // back-left depth sigil
+      [-2.10, 3.70, -0.55, 1.18, 1.95, -1.65,  0.45], // top-left dramatic sigil
+      [-0.20, 4.25, -0.85, 1.32, 2.20, -0.25,  0.00], // high crown hero sigil
+      [ 1.75, 3.45, -0.45, 1.16, 1.95,  1.40, -0.30], // upper-right sigil
+      [-2.25, 2.15, -0.10, 1.10, 1.85, -1.95, -0.85], // mid-left shoulder sigil
+      [ 2.05, 2.25,  0.25, 1.02, 1.75,  1.85,  0.65], // mid-right inner sigil
+      [ 2.35, 1.38,  0.70, 1.12, 1.90,  0.75, -1.05], // low-right hand sigil (just like Pinterest!)
+      [-1.00, 2.85, -0.95, 1.06, 1.80,  0.15,  1.25], // back-left depth sigil
     ];
 
     return slots.map(([ro, uo, bo, rad, len, aro, afo]) => {

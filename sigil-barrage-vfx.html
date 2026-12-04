@@ -20,16 +20,16 @@
   }
   .title {
     pointer-events: auto;
-    padding: 8px 13px; border-radius: 14px; max-width: 360px;
-    background: rgba(8, 16, 36, 0.80); border: 1px solid rgba(145, 215, 255, 0.24);
+    padding: 6px 11px; border-radius: 13px; max-width: 285px;
+    background: rgba(8, 16, 36, 0.78); border: 1px solid rgba(145, 215, 255, 0.24);
     color: #f0f7ff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   }
-  .title h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
-  .title p  { margin: 3px 0 0; font-size: 11px; color: #bed8f5; line-height: 1.38; }
+  .title h1 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.2px; }
+  .title p  { margin: 2px 0 0; font-size: 10.5px; color: #bed8f5; line-height: 1.32; }
   #fxPhase {
-    margin-top: 6px; padding: 3px 8px; border-radius: 999px;
-    display: inline-block; font-size: 10.5px; font-weight: 600;
+    margin-top: 5px; padding: 2px 8px; border-radius: 999px;
+    display: inline-block; font-size: 10px; font-weight: 600;
     color: #d8f4ff; background: rgba(70, 175, 255, 0.18);
     border: 1px solid rgba(140, 222, 255, 0.42);
   }
@@ -50,7 +50,7 @@
     font: inherit; font-size: 11.5px; font-weight: 600; color: #e8f4ff;
     background: rgba(120, 195, 255, 0.10); border: 1px solid rgba(155, 220, 255, 0.18);
     border-radius: 999px; padding: 5px 11px; cursor: pointer; white-space: nowrap;
-    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    transition: transform 0.1s;
   }
   button:active { transform: scale(0.95); }
   button.on {
@@ -241,12 +241,18 @@ const skyDome = new THREE.Mesh(
         vec3 col = h > 0.56
           ? mix(uMid, uTop, smoothstep(0.56, 0.94, h))
           : mix(uBot, uMid, smoothstep(0.49, 0.56, h));
-        // Subtle cold moonlit twilight haze & soft distant stars at night
-        if (uStarAmt > 0.05 && vD.y > 0.02) {
-          vec2 cell = floor(vD.xz / (vD.y + 0.35) * 44.0);
-          float s = h21(cell);
-          float star = smoothstep(0.992, 0.999, s) * smoothstep(0.05, 0.35, vD.y);
-          col += vec3(0.55, 0.80, 1.0) * star * 0.65 * uStarAmt;
+        // Crisp pinpoint twilight stars at night (smooth circular glow, no square grid!)
+        if (uStarAmt > 0.05 && vD.y > 0.04) {
+          vec2 sp = vD.xz / (vD.y + 0.42) * 34.0;
+          vec2 cell = floor(sp);
+          vec2 f = fract(sp) - 0.5;
+          float rnd = h21(cell);
+          if (rnd > 0.945) {
+            vec2 off = vec2(h21(cell + 7.3) - 0.5, h21(cell + 19.1) - 0.5) * 0.52;
+            float d = length(f - off);
+            float pin = smoothstep(0.11, 0.0, d) * smoothstep(0.06, 0.32, vD.y);
+            col += vec3(0.68, 0.88, 1.12) * pin * (0.45 + 0.55 * fract(rnd * 73.1)) * uStarAmt;
+          }
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -767,12 +773,13 @@ const finalPass = new ShaderPass({
 });
 composer.addPass(finalPass);
 
-// ---- 6. VRM Vivi Caster Anchor (1.75 m, stands on real hillside facing the target clearing!)
-const CASTER_XZ = [-3.95, 0.25];
-const TARGET_XZ = [3.65, 0.45];
+// ---- 6. VRM Vivi Caster Anchor (1.75 m, stands proudly on the open village road/meadow!)
+const CASTER_XZ = [-1.85, 2.35];
+const TARGET_XZ = [3.55, -1.65];
 const CAST_YAW = Math.atan2(TARGET_XZ[0] - CASTER_XZ[0], TARGET_XZ[1] - CASTER_XZ[1]);
 
 let hero = null;
+let heroReady = false;
 let heroClip = '';
 function setHeroPose(clip, fade = 0.2) {
   if (!hero || heroClip === clip) return;
@@ -784,6 +791,7 @@ function placeHeroOnGround() {
   const hy = activeHeightAt(CASTER_XZ[0], CASTER_XZ[1]);
   hero.object.position.set(CASTER_XZ[0], hy, CASTER_XZ[1]);
   hero.object.rotation.set(0, CAST_YAW, 0);
+  sigilLight.position.set(CASTER_XZ[0] + 0.6, hy + 2.6, CASTER_XZ[1]);
 }
 function getCasterPos() {
   return [CASTER_XZ[0], activeHeightAt(CASTER_XZ[0], CASTER_XZ[1]), CASTER_XZ[1]];
@@ -798,7 +806,7 @@ const PRESETS = {
     label: '❄️ กางวงเวท & ยิงถล่ม',
     desc: 'กางวงเวทน้ำแข็ง 7 วงรอบตัววีวี่ → หอกคริสตัล 6 เหลี่ยมผุดกลางวง → ยิงถล่มแหวกอากาศกระแทกพื้นแตกน้ำแข็งจริง!',
     loopLen: 6.2,
-    cam: { target: [-0.35, 1.75, 0.25], pos: [-0.15, 4.15, 15.8], tall: 1.44 },
+    cam: { target: [0.65, 1.85, 0.35], pos: [3.2, 4.35, 14.6], tall: 1.44 },
     start() {
       sigils.barrage(getCasterPos(), getTargetPos(), { yaw: CAST_YAW, duration: 5.9 });
       setHeroPose('mc_charge', 0.14);
@@ -816,7 +824,7 @@ const PRESETS = {
     label: '✨ ท่ากางวงเวทค้าง',
     desc: 'ท่ากางวงเวท 7 วงแบบภาพอ้างอิงให้หมุนดูใกล้ๆ รอบทิศ 360° ทั้งลวดลายรูน-ดาว 6 แฉกและเหลี่ยมหอกคริสตัล',
     loopLen: 6.6,
-    cam: { target: [-3.25, 2.30, 0.25], pos: [-0.45, 3.15, 10.6], tall: 1.42 },
+    cam: { target: [-1.15, 1.85, 1.85], pos: [4.25, 2.65, 8.8], tall: 1.44 },
     start() {
       sigils.summonHold(getCasterPos(), getTargetPos(), { yaw: CAST_YAW, duration: 6.4 });
       setHeroPose('mc_charge', 0.16);
@@ -829,7 +837,7 @@ const PRESETS = {
     label: '🗡️ ยิงเรียงต่อเนื่อง',
     desc: 'วงเวท 11 วงเปิดเรียงจังหวะต่อเนื่องแล้วยิงหอกน้ำแข็งถล่มเป็นสายฝนเหนือเนินหมู่บ้าน',
     loopLen: 6.0,
-    cam: { target: [-0.15, 1.85, 0.25], pos: [0.45, 4.45, 16.4], tall: 1.42 },
+    cam: { target: [0.85, 1.90, 0.25], pos: [3.6, 4.55, 15.2], tall: 1.42 },
     start() {
       sigils.rapidSalvo(getCasterPos(), getTargetPos(), { yaw: CAST_YAW, duration: 5.8 });
       setHeroPose('mc_4', 0.12);
@@ -844,7 +852,7 @@ const PRESETS = {
     label: '🌠 พิพากษาวงเวทใหญ่',
     desc: 'วงเวทคุ้มกัน 8 วง + มหาวงเวทเหนือศีรษะและมหหอกธารน้ำแข็งยักษ์พุ่งทะลวงเปิดหลุมผลึกน้ำแข็ง!',
     loopLen: 6.6,
-    cam: { target: [-0.25, 2.35, 0.25], pos: [0.15, 4.95, 18.0], tall: 1.44 },
+    cam: { target: [0.75, 2.40, 0.30], pos: [3.4, 5.05, 16.8], tall: 1.44 },
     start() {
       sigils.grandArch(getCasterPos(), getTargetPos(), { yaw: CAST_YAW, duration: 6.3 });
       setHeroPose('mc_charge', 0.14);
@@ -879,11 +887,12 @@ function applyCamera(presetKey) {
   const k = tall ? P.cam.tall : 1.0;
   camera.fov = tall ? FOV_TALL : FOV_WIDE;
   camera.updateProjectionMatrix();
-  const tx = P.cam.target[0], ty = P.cam.target[1], tz = P.cam.target[2];
+  const baseY = activeHeightAt(CASTER_XZ[0], CASTER_XZ[1]);
+  const tx = P.cam.target[0], ty = P.cam.target[1] + baseY, tz = P.cam.target[2];
   controls.target.set(tx, ty, tz);
   camera.position.set(
     tx + (P.cam.pos[0] - tx) * k,
-    ty + (P.cam.pos[1] - ty) * (tall ? 1.12 : 1.0),
+    ty + (P.cam.pos[1] - P.cam.target[1]) * (tall ? 1.10 : 1.0),
     tz + (P.cam.pos[2] - tz) * k,
   );
   controls.update();
@@ -1042,14 +1051,18 @@ function stepSim(dt) {
   airShear.update(dt, camera);
   groundFx.update(dt, camera);
   smokeAfter.update(dt, camera);
-  if (hero) hero.update(dt);
+  if (hero) {
+    hero.update(dt);
+    if (hero.springs) hero.springs.update(dt);
+  }
 
   // Sync grass parting & crystalline ground frost rime with real ground fractures!
   const zones = groundFx.getImpactZones();
   if (zones.length > 0) {
     const z0 = zones[zones.length - 1];
-    grassU.uImpact.value.set(z0.x, z0.z, Math.max(0.1, z0.r), z0.strength);
-    terrainU.uFrostPos.value.set(z0.x, z0.z, Math.max(0.1, z0.r * 1.25), z0.strength);
+    const rad = Math.max(0.1, z0.radius ?? z0.r ?? 2.5);
+    grassU.uImpact.value.set(z0.x, z0.z, rad, z0.strength);
+    terrainU.uFrostPos.value.set(z0.x, z0.z, rad * 1.25, z0.strength);
   } else {
     grassU.uImpact.value.w = Math.max(0, grassU.uImpact.value.w - dt * 1.2);
     terrainU.uFrostPos.value.w = Math.max(0, terrainU.uFrostPos.value.w - dt * 0.8);
@@ -1088,28 +1101,31 @@ function animate(now) {
   renderOnce();
 }
 
-// ---- 10. Boot (Real Hill Village terrain + VRM Vivi + Shader Warm-Up)
+// ---- 10. Boot (Real Hill Village terrain + dry-plates + VRM Vivi + Shader Warm-Up)
 async function boot() {
   const wait = document.getElementById('wait');
   const heroPromise = (async () => {
     try {
-      const mergedClips = withSkyThrow({ ...CHARACTER_ANIM, ...COMBO_ANIM });
-      const ch = await loadCharacter(VIVI_GLB, {
-        height: 1.75,
-        clips: mergedClips,
-        springs: createSprings,
+      const mergedAnim = withSkyThrow({
+        ...CHARACTER_ANIM,
+        clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips },
       });
+      const [ch, spData] = await Promise.all([
+        loadCharacter(VIVI_GLB, mergedAnim),
+        fetch('./assets/characters/vivi.springs.json').then((r) => r.json()),
+      ]);
       hero = ch;
+      hero.attachSprings(createSprings(hero.model, spData));
+      hero.setSize(1.75 / hero.baseHeight);
       hero.object.visible = state.hero;
       scene.add(hero.object);
-      placeHeroOnGround();
-      setHeroPose('mc_charge', 0);
+      heroReady = true;
     } catch (err) {
       console.warn('Hero Vivi load skipped:', err);
     }
   })();
 
-  await Promise.all([loadRealHillTerrain(), heroPromise]);
+  await Promise.all([loadRealHillTerrain(), groundFx.ready, heroPromise]);
   applyBackdrop(state.bg);
   applyTerrainMode(state.terrain);
 
@@ -1128,6 +1144,8 @@ boot();
 // ---- 11. Headless Inspection API (`window.__sigilLab`)
 window.__sigilLab = {
   isReady: () => state.ready,
+  heroReady: () => heroReady,
+  hillReady: () => hillReady,
   setPreset: (k, resetCam = true) => { playPreset(k, resetCam); renderOnce(); },
   replay: () => { playPreset(state.preset, false); renderOnce(); },
   setBg: (b) => { applyBackdrop(b); renderOnce(); },
