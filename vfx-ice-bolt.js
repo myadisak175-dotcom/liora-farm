@@ -613,6 +613,48 @@ ${PYRO_FLIPBOOK_GLSL}
 
 void main() {
   float soft = depthFade(vViewZ, 0.95);
+  float rad = length(vUv);
+  if (rad >= 1.0) discard;
+
+  // Dedicated ultra-silky volumetric cold-vapor trail (vGlow < 0.0):
+  // Gaussian-feathered sheer glacial mist streaming smoothly behind ice arrows!
+  if (vGlow < 0.0) {
+    float trailGlow = -vGlow;
+    vec2 localUv = vUv * 0.5 + 0.5;
+    if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
+
+    vec2 wUv = vUv * 1.45 + vec2(vSeed * 17.7, -vAge * 1.25);
+    float w1 = fbm3(wUv);
+    float w2 = fbm3(wUv * 1.65 + vec2(w1 * 1.05, -w1 * 0.85));
+    float curl = w1 * 0.55 + w2 * 0.45;
+
+    float gauss = pow(max(0.0, 1.0 - rad), 1.65);
+    float wispBreak = smoothstep(vAge * 0.50, vAge * 0.50 + 0.50, curl * 0.78 + (1.0 - rad) * 0.56);
+    float lifeEnv = smoothstep(0.0, 0.14, vAge) * pow(max(0.0, 1.0 - vAge), 1.35);
+
+    float sun6 = 0.65;
+    if (uHasPyro > 0.5) {
+      float animU = clamp(0.16 + vAge * 0.72, 0.0, 0.99);
+      PyroSample s = samplePyroFlipbook(localUv, animU);
+      sun6 = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
+      gauss *= mix(0.62, 1.0, smoothstep(0.05, 0.75, s.pos.a));
+    }
+
+    float alpha = clamp(gauss * wispBreak * lifeEnv * soft * 0.36, 0.0, 0.42);
+    if (alpha <= 0.012) discard;
+
+    vec3 mDeep = vec3(0.18, 0.40, 0.76);
+    vec3 mMid  = vec3(0.56, 0.84, 1.04);
+    vec3 mLit  = vec3(0.92, 0.98, 1.06);
+    vec3 col = mix(mDeep, mMid, smoothstep(0.18, 0.56, sun6 * 0.65 + curl * 0.38));
+    col = mix(col, mLit, smoothstep(0.56, 1.0, sun6 * 0.65 + curl * 0.38));
+    float cryoKiss = trailGlow * pow(max(0.0, 1.0 - vAge * 1.9), 1.5) * (1.0 - rad * 0.7);
+    col += vec3(0.30, 0.78, 1.15) * cryoKiss * 0.55;
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.48), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.36), alpha);
+    return;
+  }
 
   if (uHasPyro > 0.5) {
     // True Houdini Pyro 32-Frame 6-Way Lit + Optical-Flow Cryogenic Dry-Ice Plume!
@@ -885,7 +927,7 @@ export function createVfxIceBolt({
   const MAX_BOLTS = 12;
   const MAX_SIGILS = 12;
   const MAX_SPIRES = 72;
-  const MAX_MIST = 160;
+  const MAX_MIST = 240;
   const MAX_WAVES = 18;
   const MAX_SHARDS = 220;
 
@@ -1335,23 +1377,16 @@ export function createVfxIceBolt({
       } else {
         if (!b.launched) {
           b.launched = true;
+          b.ox = b.x; b.oy = b.y; b.oz = b.z;
           b.heatAcc = 0;
           if (ribbons) {
             b.ribbonId = ribbons.begin({
               palette: 'ice',
-              width: b.scale * (b.tier >= 1 ? 1.42 : 1.12),
-              life: b.tier >= 1 ? 0.56 : 0.42,
+              width: b.scale * (b.tier >= 1 ? 1.38 : 1.08),
+              life: b.tier >= 1 ? 0.54 : 0.40,
               minStep: 0.14,
             });
-            b.mistRibbonId = ribbons.begin({
-              palette: 'iceMist',
-              width: b.scale * (b.tier >= 1 ? 1.38 : 1.15),
-              life: b.tier >= 1 ? 0.72 : 0.55,
-              minStep: 0.16,
-              expand: 1.35,
-            });
             ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
-            ribbons.push(b.mistRibbonId, [b.x - b.fx * b.scale * 0.4, b.y - b.fy * b.scale * 0.4, b.z - b.fz * b.scale * 0.4]);
           }
           if (onFly) onFly([b.x, b.y, b.z], [b.fx, b.fy, b.fz], { kind: b.kind, scale: b.scale, launching: true });
         }
@@ -1368,13 +1403,10 @@ export function createVfxIceBolt({
         b.curLen = b.lengthScale * 1.15;
         b.alpha = 1.0;
         b.chargeU = 1.0;
-        if (ribbons) {
-          if (b.ribbonId) ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
-          if (b.mistRibbonId) ribbons.push(b.mistRibbonId, [b.x - b.fx * b.scale * 0.35, b.y - b.fy * b.scale * 0.35, b.z - b.fz * b.scale * 0.35]);
-        }
+        if (b.ribbonId && ribbons) ribbons.push(b.ribbonId, [b.x, b.y, b.z]);
 
-        // Gliding diamond crystal flecks streaming smoothly off the dual Catmull-Rom ice ribbon (zero lumpy puffs!)
-        b.trailAcc += dt * (b.tier >= 1 ? 34 : 20);
+        // Dense sub-stepped silky volumetric cold-vapor trail (negative glow = velvety trail mode!) + crystal flecks
+        b.trailAcc += dt * (b.tier >= 1 ? 82 : 60);
         const steps = Math.floor(b.trailAcc);
         if (steps > 0) {
           b.trailAcc -= steps;
@@ -1383,14 +1415,26 @@ export function createVfxIceBolt({
             const mx = lerp(prevX, b.x, sf);
             const my = lerp(prevY, b.y, sf);
             const mz = lerp(prevZ, b.z, sf);
-            const jx = (rng() - 0.5) * b.scale * 0.42;
-            const jy = (rng() - 0.5) * b.scale * 0.42;
-            const jz = (rng() - 0.5) * b.scale * 0.42;
-            spawnShard(
-              mx + jx, my + jy, mz + jz,
-              -b.fx * 1.8 + (rng() - 0.5) * 1.8, (rng() - 0.3) * 1.4, -b.fz * 1.8 + (rng() - 0.5) * 1.8,
-              0.040 + rng() * 0.036, 0.36 + rng() * 0.26, 4.8,
+            const jx = (rng() - 0.5) * b.scale * 0.14;
+            const jy = (rng() - 0.5) * b.scale * 0.14;
+            const jz = (rng() - 0.5) * b.scale * 0.14;
+            spawnMist(
+              mx - b.fx * b.scale * 0.45 + jx,
+              my - b.fy * b.scale * 0.45 + jy,
+              mz - b.fz * b.scale * 0.45 + jz,
+              -b.fx * 0.55 + jx * 0.8, -0.22 + rng() * 0.24, -b.fz * 0.55 + jz * 0.8,
+              b.scale * 0.30, b.scale * 1.72,
+              0.56 + rng() * 0.24,
+              -0.78, // negative = ultra-silky Gaussian-feathered volumetric cold-vapor trail!
+              2.5,
             );
+            if (rng() < 0.34) {
+              spawnShard(
+                mx + jx * 2.5, my + jy * 2.5, mz + jz * 2.5,
+                -b.fx * 1.8 + (rng() - 0.5) * 1.6, (rng() - 0.3) * 1.3, -b.fz * 1.8 + (rng() - 0.5) * 1.6,
+                0.040 + rng() * 0.036, 0.36 + rng() * 0.26, 4.8,
+              );
+            }
           }
         }
         b.heatAcc += dt;

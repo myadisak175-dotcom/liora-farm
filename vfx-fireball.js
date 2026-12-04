@@ -460,6 +460,49 @@ void main() {
   float rad = length(vUv);
   if (rad >= 1.0) discard;
 
+  // Dedicated ultra-silky volumetric flight trail smoke (vHeat < 0.0):
+  // Gaussian-feathered velvety overlapping puffs -> zero lumpy blobs, zero hard edges!
+  if (vHeat < 0.0) {
+    float trailHeat = -vHeat;
+    vec2 localUv = vUv * 0.5 + 0.5;
+    if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
+
+    vec2 wUv = vUv * 1.45 + vec2(vSeed * 19.3, -vAge * 1.35);
+    float w1 = fbm3(wUv);
+    float w2 = fbm3(wUv * 1.65 + vec2(w1 * 1.15, -w1 * 0.95));
+    float curl = w1 * 0.55 + w2 * 0.45;
+
+    // Soft velvety Gaussian radial envelope + smooth wispy late-life breakup
+    float gauss = pow(max(0.0, 1.0 - rad), 1.65);
+    float wispBreak = smoothstep(vAge * 0.52, vAge * 0.52 + 0.48, curl * 0.78 + (1.0 - rad) * 0.56);
+    float lifeEnv = smoothstep(0.0, 0.14, vAge) * pow(max(0.0, 1.0 - vAge), 1.35);
+
+    float sun6 = 0.5;
+    if (uHasPyro > 0.5) {
+      float animU = clamp(0.18 + vAge * 0.72, 0.0, 0.99);
+      PyroSample s = samplePyroFlipbook(localUv, animU);
+      sun6 = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
+      // Gently blend Pyro silhouette w/ Gaussian feather so puffs fuse seamlessly into one velvet stream!
+      gauss *= mix(0.62, 1.0, smoothstep(0.05, 0.75, s.pos.a));
+    }
+
+    float alpha = clamp(gauss * wispBreak * lifeEnv * soft * 0.46, 0.0, 0.52);
+    if (alpha <= 0.012) discard;
+
+    // Rich deep volcanic charcoal-black trailing smoke w/ subtle molten amber kiss right behind orb!
+    vec3 sootDeep = vec3(0.020, 0.018, 0.024);
+    vec3 sootMid  = vec3(0.068, 0.062, 0.070);
+    vec3 sootLit  = vec3(0.155, 0.145, 0.152);
+    vec3 col = mix(sootDeep, sootMid, smoothstep(0.18, 0.58, sun6 * 0.7 + curl * 0.35));
+    col = mix(col, sootLit, smoothstep(0.58, 1.02, sun6 * 0.7 + curl * 0.35));
+    float warmKiss = trailHeat * pow(max(0.0, 1.0 - vAge * 2.1), 1.6) * (1.0 - rad * 0.75);
+    col += vec3(1.10, 0.38, 0.06) * warmKiss * (0.45 + 0.55 * curl);
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.22), alpha);
+    return;
+  }
+
   if (uHasPyro > 0.5) {
     // True Houdini Pyro 32-Frame 6-Way Lit + Optical-Flow Cohesive Dark Volcanic Smoke!
     vec2 localUv = vUv * 0.5 + 0.5;
@@ -795,7 +838,7 @@ export function createVfxFireball({
   // ---- Instanced Pool Builders
   const MAX_ORBS = 10;
   const MAX_SIGILS = 10;
-  const MAX_BILLOWS = 160;
+  const MAX_BILLOWS = 240;
   const MAX_COLLARS = 18;
   const MAX_EMBERS = 220;
   const MAX_CHUNKS = 64;
@@ -1277,19 +1320,11 @@ export function createVfxFireball({
           if (ribbons) {
             o.ribbonId = ribbons.begin({
               palette: 'fire',
-              width: o.radius * (o.tier >= 1 ? 2.10 : 1.65),
-              life: o.tier >= 1 ? 0.68 : 0.48,
+              width: o.radius * (o.tier >= 1 ? 1.85 : 1.48),
+              life: o.tier >= 1 ? 0.58 : 0.42,
               minStep: 0.14,
             });
-            o.smokeRibbonId = ribbons.begin({
-              palette: 'fireSmoke',
-              width: o.radius * (o.tier >= 1 ? 1.75 : 1.42),
-              life: o.tier >= 1 ? 0.88 : 0.64,
-              minStep: 0.16,
-              expand: 1.50,
-            });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
-            ribbons.push(o.smokeRibbonId, [o.x, o.y, o.z]);
           }
           if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true });
         }
@@ -1310,13 +1345,10 @@ export function createVfxFireball({
         o.curR = o.radius * (1.0 + Math.sin(fu * Math.PI) * 0.12);
         o.stretch = 1.0;
         o.alpha = 1.0;
-        if (ribbons) {
-          if (o.ribbonId) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
-          if (o.smokeRibbonId) ribbons.push(o.smokeRibbonId, [o.x - o.fx * o.curR * 0.35, o.y - o.fy * o.curR * 0.35, o.z - o.fz * o.curR * 0.35]);
-        }
+        if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
 
-        // Gliding golden embers streaming smoothly off the dual Catmull-Rom ribbon tail (zero lumpy puffs!)
-        o.trailAcc += dt * (o.tier >= 1 ? 42 : 26);
+        // Dense sub-stepped silky volumetric dark volcanic smoke trail (negative heat = velvety trail mode!) + embers
+        o.trailAcc += dt * (o.tier >= 1 ? 92 : 70);
         const steps = Math.floor(o.trailAcc);
         if (steps > 0) {
           o.trailAcc -= steps;
@@ -1325,21 +1357,35 @@ export function createVfxFireball({
             const bx = lerp(prevX, o.x, sf);
             const by = lerp(prevY, o.y, sf);
             const bz = lerp(prevZ, o.z, sf);
-            const jx = (rng() - 0.5) * o.curR * 0.55;
-            const jy = (rng() - 0.5) * o.curR * 0.55;
-            const jz = (rng() - 0.5) * o.curR * 0.55;
-            spawnEmber(
+            const jx = (rng() - 0.5) * o.curR * 0.16;
+            const jy = (rng() - 0.5) * o.curR * 0.16;
+            const jz = (rng() - 0.5) * o.curR * 0.16;
+            spawnBillow(
               bx - o.fx * o.curR * 0.45 + jx,
-              by + jy,
+              by - o.fy * o.curR * 0.45 + jy,
               bz - o.fz * o.curR * 0.45 + jz,
-              -o.fx * (2.2 + rng() * 3.0) + (rng() - 0.5) * 1.8,
-              0.4 + rng() * 1.5,
-              -o.fz * (2.2 + rng() * 3.0) + (rng() - 0.5) * 1.8,
-              0.048 + rng() * 0.042,
-              0.42 + rng() * 0.42,
-              0.94,
-              3.6,
+              -o.fx * 0.65 + (rng() - 0.5) * 0.24,
+              0.38 + rng() * 0.34,
+              -o.fz * 0.65 + (rng() - 0.5) * 0.24,
+              o.curR * 0.36, o.curR * 2.05,
+              0.68 + rng() * 0.28,
+              -0.62, // negative = ultra-silky Gaussian-feathered volumetric trail smoke!
+              2.6,
             );
+            if (rng() < 0.34) {
+              spawnEmber(
+                bx - o.fx * o.curR * 0.45 + jx * 2.5,
+                by + jy * 2.5,
+                bz - o.fz * o.curR * 0.45 + jz * 2.5,
+                -o.fx * (2.2 + rng() * 2.8) + (rng() - 0.5) * 1.6,
+                0.4 + rng() * 1.4,
+                -o.fz * (2.2 + rng() * 2.8) + (rng() - 0.5) * 1.6,
+                0.048 + rng() * 0.040,
+                0.42 + rng() * 0.42,
+                0.94,
+                3.6,
+              );
+            }
           }
         }
 
