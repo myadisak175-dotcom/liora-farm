@@ -137,17 +137,19 @@ export const GROUND_FRACTURE_PALETTES = {
     crackCore:  [1.82, 1.24, 0.52],
     rimTint:    [0.94, 0.34, 0.08],
     flameTint:  0.14, // mostly pure Planckian blackbody fire!
+    iceMode:    0.0,
   },
   aqua: {
     id: 'aqua',
-    label: '❄️ ไอเวทฟ้าวีวี่',
-    scorchBase: [0.038, 0.062, 0.108],
-    sideCol:    [0.120, 0.155, 0.215],
-    crackEdge:  [0.08, 0.36, 0.88],
-    crackMid:   [0.24, 0.84, 1.40],
-    crackCore:  [1.14, 1.58, 1.94],
-    rimTint:    [0.26, 0.68, 1.10],
-    flameTint:  0.94, // Vivi translucent cyan-frost spirit flame
+    label: '❄️ น้ำแข็งและไอเย็น',
+    scorchBase: [0.045, 0.185, 0.420],
+    sideCol:    [0.068, 0.305, 0.660],
+    crackEdge:  [0.08, 0.44, 0.96],
+    crackMid:   [0.32, 0.88, 1.38],
+    crackCore:  [1.22, 1.66, 2.02],
+    rimTint:    [0.42, 0.86, 1.24],
+    flameTint:  0.96,
+    iceMode:    1.0, // Frozen glacial ice-coated plates + zero-flame freezing cold vapor!
   },
   emerald: {
     id: 'emerald',
@@ -159,6 +161,7 @@ export const GROUND_FRACTURE_PALETTES = {
     crackCore:  [1.20, 1.76, 0.94],
     rimTint:    [0.26, 0.88, 0.36],
     flameTint:  0.92, // Serpent jade-emerald flame
+    iceMode:    0.0,
   },
   ink: {
     id: 'ink',
@@ -170,6 +173,7 @@ export const GROUND_FRACTURE_PALETTES = {
     crackCore:  [1.38, 1.42, 1.52],
     rimTint:    [0.58, 0.62, 0.72],
     flameTint:  0.96, // Monochrome sakuga spirit flame
+    iceMode:    0.0,
   },
 };
 
@@ -220,7 +224,7 @@ void main() {
 const BED_FS = /* glsl */`
 ${NOISE_GLSL}
 ${BROKEN_EARTH_GLSL}
-uniform float uT, uGlowPass, uFogD;
+uniform float uT, uGlowPass, uFogD, uIceMode;
 uniform float uRadius, uHalfLen, uSpread, uFade, uHeat, uSeed, uScorchAmt;
 uniform vec3 uFog, uSun, uScorchBase, uCrackEdge, uCrackMid, uCrackCore;
 varying vec2 vLocal, vWorldXZ;
@@ -268,17 +272,28 @@ void main() {
   if (uGlowPass < 0.5) {
     float ndl = dot(normalize(vN), normalize(uSun));
     float sunStep = ndl > 0.72 ? 1.08 : (ndl > 0.38 ? 0.96 : 0.78);
-
-    vec3 baseEarth = mix(e.rgb, mix(vSurf.rgb * 0.76, e.rgb, 0.58), vSurf.a) * sunStep;
-    float scorch = clamp((innerCore * 0.74 + (1.0 - fDetail) * 0.22) * uScorchAmt, 0.0, 0.86);
-    vec3 col = mix(baseEarth, uScorchBase * (0.76 + 0.24 * sunStep), scorch);
-
-    // Crisp recessed hairline crevices straight from dry-paint.webp alpha
+    vec3 col;
     float crackCut = smoothstep(0.28, 0.76, realCrack);
-    col = mix(col, uScorchBase * 0.26, crackCut * 0.92);
+
+    if (uIceMode > 0.5) {
+      // Frozen glacial ice crust & rime frost bed (no charred dirt!)
+      float frostTex = fbm3(vWorldXZ * 2.4 + vec2(3.1, -1.7));
+      float microCrystal = noise2(vWorldXZ * 7.8);
+      vec3 deepGlacier = vec3(0.055, 0.255, 0.580);
+      vec3 frostWhite  = vec3(0.620, 0.895, 1.120);
+      vec3 iceBed = mix(deepGlacier, frostWhite, clamp(frostTex * 0.72 + (1.0 - innerCore) * 0.32 + microCrystal * 0.16, 0.0, 1.0));
+      col = iceBed * (0.82 + 0.28 * sunStep);
+      // Recessed deep sapphire glacier clefts along real crack lines
+      col = mix(col, vec3(0.018, 0.115, 0.320), crackCut * 0.86);
+    } else {
+      vec3 baseEarth = mix(e.rgb, mix(vSurf.rgb * 0.76, e.rgb, 0.58), vSurf.a) * sunStep;
+      float scorch = clamp((innerCore * 0.74 + (1.0 - fDetail) * 0.22) * uScorchAmt, 0.0, 0.86);
+      col = mix(baseEarth, uScorchBase * (0.76 + 0.24 * sunStep), scorch);
+      col = mix(col, uScorchBase * 0.26, crackCut * 0.92);
+    }
 
     float edgeAlpha = outerMask * smoothstep(0.14, 0.76, fDetail * 0.50 + outerMask * 0.58 + realCrack * 0.65);
-    float a = clamp((edgeAlpha * 0.72 + crackCut * outerMask * 0.44) * uFade, 0.0, 0.88);
+    float a = clamp((edgeAlpha * (uIceMode > 0.5 ? 0.82 : 0.72) + crackCut * outerMask * 0.44) * uFade, 0.0, 0.90);
     if (a <= 0.008) discard;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
     gl_FragColor = vec4(mix(col, uFog, fogAmt), a);
@@ -286,7 +301,7 @@ void main() {
   }
 
   // Subtle hairline glow strictly through real dry-paint.webp micro-cracks (never a broad wash!)
-  float flick = 0.88 + 0.12 * sin(uT * 8.5 + fDetail * 9.0 + seed);
+  float flick = 0.88 + 0.12 * sin(uT * (uIceMode > 0.5 ? 3.2 : 8.5) + fDetail * 9.0 + seed);
   float hairline = smoothstep(0.36, 0.86, realCrack) * (0.38 + 0.72 * innerCore);
   float tightHalo = realGlow * innerCore * 0.24;
   float val = (hairline * 0.82 + tightHalo) * outerMask * uHeat * flick * uFade;
@@ -302,7 +317,7 @@ void main() {
 // ============================================================================
 // 2. Razor-Fine Real Crack Seams (extracted directly from dry-plates.json edges)
 //    * Every vertex lies on a true inter-plate boundary sampled on heightAt(x, z)
-//    * Razor-narrow (~5..11 cm half-width, ~2..4 cm bright molten core!)
+//    * Razor-narrow (~5..11 cm half-width, ~2..4 cm bright molten/glacial core!)
 // ============================================================================
 const FAULT_VS = /* glsl */`
 attribute vec3 aUvHeat; // x: side (-1..1), y: uMeters, z: baseHeat (0..1.25)
@@ -319,7 +334,7 @@ void main() {
 
 const FAULT_FS = /* glsl */`
 ${NOISE_GLSL}
-uniform float uT, uGlowPass, uFogD, uFade, uHeatMul, uSpreadDist;
+uniform float uT, uGlowPass, uFogD, uFade, uHeatMul, uSpreadDist, uIceMode;
 uniform vec3 uFog, uScorchBase, uCrackEdge, uCrackMid, uCrackCore;
 varying vec2 vFissUv;
 varying float vHeat, vDist;
@@ -331,7 +346,6 @@ void main() {
   if (runMask <= 0.004) discard;
 
   float heat = vHeat * uHeatMul * runMask;
-  // Fine chiseled micro-jag along the already-real polygonal crack edge
   float jag = (noise2(vec2(uM * 5.2, 2.1)) - 0.5) * 0.14
             + (noise2(vec2(uM * 12.4, 6.7)) - 0.5) * 0.07;
   float d = abs(vFissUv.x + jag);
@@ -343,18 +357,19 @@ void main() {
   float tipFade = smoothstep(0.10, 0.44, heat);
 
   if (uGlowPass < 0.5) {
-    // Pass A (NormalBlending): Deep narrow obsidian fissure cleft + crisp charred lip
-    float charLip = (1.0 - smoothstep(0.22, 0.88, d + (0.5 - grain) * 0.18)) * edgeSafe * tipFade * uFade;
+    float lipMask = (1.0 - smoothstep(0.22, 0.88, d + (0.5 - grain) * 0.18)) * edgeSafe * tipFade * uFade;
     float cleft   = (1.0 - smoothstep(0.0, 0.34, d)) * edgeSafe * tipFade * 0.86 * uFade;
-    float a = clamp(charLip * 0.68 + cleft, 0.0, 0.94);
+    float a = clamp(lipMask * 0.68 + cleft, 0.0, 0.94);
     if (a <= 0.006) discard;
+    vec3 lipCol = uIceMode > 0.5
+      ? mix(vec3(0.42, 0.78, 1.05), vec3(0.02, 0.12, 0.34), clamp(cleft / max(a, 1e-3), 0.0, 1.0))
+      : uScorchBase * 0.32;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
-    gl_FragColor = vec4(mix(uScorchBase * 0.32, uFog, fogAmt), a);
+    gl_FragColor = vec4(mix(lipCol, uFog, fogAmt), a);
     return;
   }
 
-  // Pass B (AdditiveBlending): Razor-sharp incandescent hairline right down the real crack center
-  float pulse = 0.88 + 0.12 * sin(uM * 3.4 - uT * 8.2);
+  float pulse = 0.90 + 0.10 * sin(uM * 3.4 - uT * (uIceMode > 0.5 ? 2.8 : 8.2));
   float seamWidth = 0.24 * clamp(heat, 0.42, 1.12);
   float coreSeam = (1.0 - smoothstep(seamWidth * 0.20, seamWidth, d + (0.48 - grain) * 0.04)) * edgeSafe;
   float tightRim = exp(-max(0.0, d - seamWidth * 0.25) * 7.8) * edgeSafe * 0.42 * (0.68 + 0.32 * grain);
@@ -369,16 +384,15 @@ void main() {
 }`;
 
 // ============================================================================
-// 3. Real-Crack 3D UE5 Fissure-Flame Curtain Shader
-//    * Built from the EXACT SAME real dry-plates.json crack polylines!
-//    * v = 0 sits millimeter-for-millimeter inside the sloped real crack mouth
-//    * Pass A (NormalBlending): dark pyro-soot flame rim so fire reads crisply in daylight
-//    * Pass B (AdditiveBlending): UE5 Planckian Blackbody / spirit-fire curling tongues
+// 3. Real-Crack 3D Curtain Shader:
+//    * Fire/Spirit palettes (`uIceMode < 0.5`): UE5 Fissure-Flame Curtains!
+//    * Ice palette (`uIceMode > 0.5`): ZERO FLAMES -> Silky Cryogenic Freezing
+//      Cold Vapor Veils & Frost-Sublimation Shimmer rising from the real cracks!
 // ============================================================================
 const CURTAIN_VS = /* glsl */`
 attribute vec3 aCurtMeta; // x: uMeters, y: vHeight (0..1), z: baseHeat (0..1.25)
 attribute vec3 aCurtDir;  // x: miterX,  y: flameHeight (m), z: miterZ
-uniform float uT, uFade, uHeatMul, uSpreadDist, uFlameScale;
+uniform float uT, uFade, uHeatMul, uSpreadDist, uFlameScale, uIceMode;
 varying vec2 vCurtUv;
 varying float vHeat, vFade, vDist;
 
@@ -387,24 +401,25 @@ void main() {
   float v  = aCurtMeta.y;
   float runMask = 1.0 - smoothstep(uSpreadDist - 0.55, uSpreadDist + 0.05, uM);
   float heat = aCurtMeta.z * uHeatMul * runMask;
-  float h = aCurtDir.y * uFlameScale * clamp(heat * 0.96, 0.0, 1.25);
+  float hMul = uIceMode > 0.5 ? 0.72 : 1.0;
+  float h = aCurtDir.y * uFlameScale * hMul * clamp(heat * 0.96, 0.0, 1.25);
 
   if (uFade <= 0.004 || heat <= 0.05 || h <= 0.025) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
 
-  // Continuous 3D S-curve turbulent flame whip — strictly 0 at v = 0 crack mouth!
   float vBend = pow(max(1e-4, v), 1.25);
-  float whip = sin(uM * 1.85 - uT * 6.0 + v * 2.5) * 0.62
-             + cos(uM * 3.40 - uT * 9.2 - v * 1.7 + 1.1) * 0.38;
-  float latOff = whip * (0.08 + 0.14 * h) * vBend;
+  float spd = uIceMode > 0.5 ? 1.35 : 6.0;
+  float whip = sin(uM * 1.55 - uT * spd + v * 2.2) * 0.62
+             + cos(uM * 2.85 - uT * (spd * 1.45) - v * 1.6 + 1.1) * 0.38;
+  float latAmp = uIceMode > 0.5 ? (0.14 + 0.24 * h) : (0.08 + 0.14 * h);
+  float latOff = whip * latAmp * vBend;
 
-  // Subtle camera-right billow at mid-height so cracks viewed edge-on still read as lush 3D fire
   vec3 camRight = vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]);
   float crLen = length(camRight);
   camRight = crLen > 1e-3 ? camRight / crLen : vec3(1.0, 0.0, 0.0);
-  float edgeBillow = sin(uM * 3.8 - uT * 7.6 + v * 2.1) * 0.075 * sin(v * 3.14159265);
+  float edgeBillow = sin(uM * 3.2 - uT * (uIceMode > 0.5 ? 1.8 : 7.6) + v * 2.1) * (uIceMode > 0.5 ? 0.14 : 0.075) * sin(v * 3.14159265);
 
   vec3 wp = vec3(
     position.x + aCurtDir.x * latOff + camRight.x * edgeBillow,
@@ -423,7 +438,7 @@ void main() {
 const CURTAIN_FS = /* glsl */`
 ${NOISE_GLSL}
 uniform sampler2D uBlackbody;
-uniform float uT, uDarkPass, uFogD, uTint;
+uniform float uT, uDarkPass, uFogD, uTint, uIceMode;
 uniform vec3 uFog, uCrackEdge, uCrackMid, uCrackCore;
 varying vec2 vCurtUv;
 varying float vHeat, vFade, vDist;
@@ -433,7 +448,39 @@ void main() {
   float v  = vCurtUv.y;
   if (vFade <= 0.004 || vHeat <= 0.05) discard;
 
-  // Buoyant S-curve horizontal curl advection so tongues sweep & whip organically along each real crack
+  // ---- ICE MODE: Silky Cryogenic Freezing Vapor & Frost-Sublimation Veils (ZERO FLAMES!)
+  if (uIceMode > 0.5) {
+    float drift = sin(uM * 1.10 - uT * 0.95 + v * 2.1) * 0.42 * v;
+    float uAdv = uM + drift;
+    float w1 = fbm3(vec2(uAdv * 0.72, v * 0.95 - uT * 0.65));
+    float w2 = fbm3(vec2(uAdv * 1.48 + w1 * 0.85, v * 1.55 - uT * 1.05));
+    float vaporCloud = w1 * 0.58 + w2 * 0.42;
+    float vEnv = smoothstep(0.0, 0.12, v) * pow(max(0.0, 1.0 - v), 1.15);
+    float tipFade = smoothstep(0.08, 0.36, vHeat);
+
+    if (uDarkPass > 0.5) {
+      // Pass A (NormalBlending): Soft translucent chilly white-cyan cryogenic mist rising out of cracks
+      float mistMask = smoothstep(0.28, 0.72, vaporCloud) * vEnv * tipFade * vFade * 0.44;
+      if (mistMask <= 0.005) discard;
+      vec3 mistCol = mix(vec3(0.46, 0.78, 1.02), vec3(0.84, 0.95, 1.04), smoothstep(0.35, 0.82, vaporCloud));
+      float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
+      gl_FragColor = vec4(mix(mistCol, uFog, fogAmt), clamp(mistMask, 0.0, 0.46));
+      return;
+    }
+
+    // Pass B (AdditiveBlending): Ethereal frost-aura shimmer & diamond cold-sublimation glints (NO fire!)
+    float mouthChill = (1.0 - smoothstep(0.0, 0.24, v)) * (0.45 + 0.55 * w2);
+    float veil = smoothstep(0.38, 0.82, vaporCloud) * vEnv * 0.52;
+    float glint = pow(max(0.0, noise2(vec2(uAdv * 9.5, v * 10.5 - uT * 1.6))), 12.0) * vEnv * 1.35;
+    float val = (mouthChill * 0.42 + veil + glint) * tipFade * vFade * clamp(vHeat * 0.75, 0.0, 0.95);
+    if (val <= 0.005) discard;
+    vec3 chillCol = mix(vec3(0.22, 0.74, 1.28), vec3(1.18, 1.54, 1.88), clamp(mouthChill * 0.5 + glint * 1.4, 0.0, 1.0));
+    float atten = exp(-vDist * uFogD * 0.45);
+    gl_FragColor = vec4(chillCol * val * atten, clamp(val, 0.0, 1.0));
+    return;
+  }
+
+  // ---- FIRE / SPIRIT MODE: Original UE5 Planckian Blackbody / Spirit-Fire Curtains
   float sway = sin(uM * 1.65 - uT * 5.0 + v * 2.65) * 0.28 * v
              + cos(uM * 3.10 - uT * 7.8 - v * 1.75) * 0.14 * v * v;
   float uAdv = uM + sway;
@@ -441,13 +488,11 @@ void main() {
   float wx = fbm3(vec2(uAdv * 0.92, v * 1.25 - uT * 4.0)) - 0.5;
   float wy = fbm3(vec2(uAdv * 0.92 + 4.9, v * 1.25 - uT * 4.6)) - 0.5;
 
-  // Distinct leaping flame peaks & deep open valleys (NEVER a uniform flat tape!)
   float peakMod    = 0.5 + 0.5 * sin(uAdv * 2.45 + wx * 3.6 - uT * 2.2);
   float bigTongues = fbm3(vec2(uAdv * 1.15 + wx * 0.92, v * 1.10 - uT * 5.1 + wy * 0.72));
   float midLicks   = fbm3(vec2(uAdv * 2.35 - wx * 1.05, v * 1.95 - uT * 8.0 + wy * 0.58));
   float fineCurl   = noise2(vec2(uAdv * 4.20 + wy * 1.20, v * 3.15 - uT * 11.2));
 
-  // Thin blazing root right at the crack lip (v < 0.06), sculpting quickly into dramatic tall tongues & valleys!
   float rootSeam = (1.0 - smoothstep(0.0, 0.065, v)) * 0.34;
   float tongueArch = pow(max(1e-4, bigTongues), 1.28) * 0.62 + midLicks * 0.38;
   float valleyBreak = mix(0.68, 1.18, smoothstep(0.18, 0.88, peakMod));
@@ -457,7 +502,6 @@ void main() {
   float tipFade = smoothstep(0.08, 0.36, vHeat);
 
   if (uDarkPass > 0.5) {
-    // Pass A (NormalBlending): Crisp dark pyro-soot rim framing upper curling flame tips in daylight
     float sootBand = smoothstep(thresh - 0.14, thresh + 0.03, flameField)
                    * (1.0 - smoothstep(thresh + 0.07, thresh + 0.24, flameField));
     float sootAlpha = sootBand * smoothstep(0.16, 0.52, v) * topGuard * vFade * tipFade * 0.38;
@@ -468,7 +512,6 @@ void main() {
     return;
   }
 
-  // Pass B (AdditiveBlending): Crisp UE5 4-stop Planckian Blackbody / Spirit-Fire Tongues
   float mask = smoothstep(thresh - 0.06, thresh + 0.09, flameField) * topGuard * tipFade;
   if (mask <= 0.005) discard;
 
@@ -481,7 +524,6 @@ void main() {
     0.14, 0.99
   );
 
-  // Vivid golden-amber heart -> white-hot crack lip & tongue spine -> crimson outer tips
   float coreBoost = 1.18 + 0.82 * max(mouthHot, spineHot * 0.90);
   vec3 bbCol = texture2D(uBlackbody, vec2(temp, 0.5)).rgb * coreBoost;
 
@@ -497,9 +539,11 @@ void main() {
 }`;
 
 // ============================================================================
-// 4. True 3D Terrain-Conforming Heaved Earth Plates (cut along dry-plates.json)
-//    * Every top vertex sits on the real terrain heightAt(ex, ez)
-//    * Vertical fracture side walls glow ONLY on edges lying along active real cracks!
+// 4. True 3D Terrain-Conforming Heaved Plates (cut along dry-plates.json)
+//    * Fire/Spirit modes: real earth & grass surface + molten glowing side walls
+//    * Ice mode (`uIceMode > 0.5`): FROZEN GLACIAL ICE-TEXTURED PLATES — glossy
+//      translucent sapphire-cyan cut-ice side walls + frosted crystalline snow/ice
+//      tops with internal Voronoi fracture patterns & crisp specular sheen!
 // ============================================================================
 const PLATE_VS = /* glsl */`
 attribute vec4 aPivot;   // xyz: plate center on terrain, w: liftStartTime (sec)
@@ -544,20 +588,76 @@ void main() {
 }`;
 
 const PLATE_FS = /* glsl */`
+${NOISE_GLSL}
 ${BROKEN_EARTH_GLSL}
 uniform vec3 uSun, uFog, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint;
-uniform float uFogD, uHeat, uScorch, uT;
+uniform float uFogD, uHeat, uScorch, uT, uIceMode;
 varying vec3 vN, vW;
 varying vec4 vMotion, vSurf;
 varying vec2 vEarth;
 varying float vDist, vHeave;
 
+// Crisp 2D cellular fracture distance for glossy frozen-ice plate texture
+float iceCell(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0;
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 o = vec2(hash21(i + g), hash21(i + g + vec2(17.3, 31.1)));
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; }
+      else if (d < d2) { d2 = d; }
+    }
+  }
+  return sqrt(d2) - sqrt(d1);
+}
+
 void main() {
   vec3 n = normalize(vN);
-  float l = dot(n, normalize(uSun));
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 L = normalize(uSun);
+  vec3 H = normalize(L + V);
+  float l = dot(n, L);
   vec3 col;
 
-  if (vMotion.z > 0.5) {
+  if (uIceMode > 0.5) {
+    // ---- FROZEN GLACIAL ICE-TEXTURED PLATES (matching our crystal spikes!)
+    float fres = pow(1.0 - clamp(abs(dot(n, V)), 0.0, 1.0), 2.1);
+    float spec = pow(max(0.0, dot(n, H)), 30.0);
+    float cellD = iceCell(vEarth * 2.6 + vec2(vMotion.y * 5.0));
+    float iceVein = 1.0 - smoothstep(0.02, 0.11, cellD);
+    float frostPatch = fbm3(vEarth * 2.2 + vec2(2.7, -4.1));
+    float fineFrost  = noise2(vEarth * 9.0);
+
+    if (vMotion.z > 0.5) {
+      // Fractured cut-ice side walls: deep glacial sapphire -> luminous cyan -> frosty white lip!
+      float wallShade = l > 0.25 ? 1.18 : (l > -0.15 ? 0.92 : 0.72);
+      vec3 deepCut = vec3(0.032, 0.190, 0.520) * wallShade;
+      vec3 cyanCut = vec3(0.180, 0.680, 1.120);
+      vec3 iceWall = mix(deepCut, cyanCut, clamp(0.35 + (1.0 - vMotion.w) * 0.45 + fres * 0.45, 0.0, 1.0));
+      iceWall += vec3(0.55, 0.96, 1.35) * iceVein * 0.45;
+      float seam = smoothstep(0.24, 0.96, vMotion.w) * uHeat * (0.45 + 0.55 * vHeave);
+      vec3 glowCol = mix(uCrackEdge, uCrackMid, smoothstep(0.24, 0.66, seam));
+      glowCol = mix(glowCol, uCrackCore * 1.12, smoothstep(0.66, 0.98, seam));
+      col = mix(iceWall, glowCol, clamp(seam * 0.85, 0.0, 0.85));
+      col += vec3(0.95, 1.25, 1.50) * spec * 0.65;
+    } else {
+      // Frosted glacial ice crust covering the heaved plate top (translucent blue-white ice + snow rime!)
+      vec3 deepGlacier = vec3(0.065, 0.300, 0.680);
+      vec3 midIce      = vec3(0.240, 0.660, 1.020);
+      vec3 frostCrust  = vec3(0.760, 0.950, 1.120);
+      float tone = l > 0.70 ? 1.14 : (l > 0.32 ? 0.98 : 0.80);
+      vec3 iceTop = mix(deepGlacier, midIce, smoothstep(0.18, 0.65, frostPatch));
+      iceTop = mix(iceTop, frostCrust, smoothstep(0.50, 0.86, frostPatch * 0.78 + fineFrost * 0.28 + vHeave * 0.18));
+      iceTop *= tone;
+      // Internal bright fracture spiderwebs + glossy specular & Fresnel rim!
+      iceTop += vec3(0.45, 0.92, 1.32) * iceVein * (0.45 + 0.35 * vHeave);
+      iceTop = mix(iceTop, vec3(1.18, 1.52, 1.85), clamp(fres * 0.58 + spec * 0.85, 0.0, 0.82));
+      col = iceTop;
+    }
+  } else if (vMotion.z > 0.5) {
     float wallShade = l > 0.30 ? 1.22 : (l > -0.10 ? 0.92 : 0.68);
     vec3 rockCol = uSideCol * wallShade;
     float seam = smoothstep(0.24, 0.96, vMotion.w) * uHeat * (0.45 + 0.55 * vHeave);
@@ -654,6 +754,7 @@ export function createVfxGroundFracture({
   const uCrackCore = { value: new THREE.Vector3(...pal.crackCore) };
   const uRimTint = { value: new THREE.Vector3(...pal.rimTint) };
   const uTint = { value: pal.flameTint };
+  const uIceMode = { value: pal.iceMode ?? 0 };
 
   // ---- Layer 1: Terrain-Conforming Subtle Fracture Bed (38 x 38 grid)
   const BED_SEG = 38;
@@ -689,7 +790,7 @@ export function createVfxGroundFracture({
 
   const bedU = {
     ...earthUniforms(earthLand),
-    uT, uFog, uFogD, uSun, uScorchBase, uCrackEdge, uCrackMid, uCrackCore,
+    uT, uFog, uFogD, uSun, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uIceMode,
     uRadius: { value: 4.5 },
     uHalfLen: { value: 0 },
     uSpread: { value: 0 },
@@ -745,7 +846,7 @@ export function createVfxGroundFracture({
   faultGeo.setDrawRange(0, 0);
 
   const faultU = {
-    uT, uFog, uFogD, uScorchBase, uCrackEdge, uCrackMid, uCrackCore,
+    uT, uFog, uFogD, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uIceMode,
     uFade: { value: 0 },
     uHeatMul: { value: 1 },
     uSpreadDist: { value: 0 },
@@ -781,7 +882,7 @@ export function createVfxGroundFracture({
   faultGlowMesh.visible = false;
   object.add(faultDarkMesh, faultGlowMesh);
 
-  // ---- Layer 3: Real-Crack 3D UE5 Fissure-Flame Curtains (welded 1:1 to real seams!)
+  // ---- Layer 3: Real-Crack 3D UE5 Fissure-Flame / Freezing Cold-Vapor Curtains
   const CURT_V_STEPS = 5;
   const MAX_CURT_VERTS = 11000;
   const MAX_CURT_INDICES = 48000;
@@ -802,7 +903,7 @@ export function createVfxGroundFracture({
 
   const curtU = {
     uBlackbody: { value: blackbodyTex },
-    uT, uFog, uFogD, uCrackEdge, uCrackMid, uCrackCore, uTint,
+    uT, uFog, uFogD, uCrackEdge, uCrackMid, uCrackCore, uTint, uIceMode,
     uFade: { value: 0 },
     uHeatMul: { value: 1 },
     uSpreadDist: { value: 0 },
@@ -837,10 +938,10 @@ export function createVfxGroundFracture({
   curtainGlowMesh.visible = false;
   object.add(curtainDarkMesh, curtainGlowMesh);
 
-  // ---- Layer 4: Real 3D Terrain-Conforming Heaved Earth Plates (dry-plates.json)
+  // ---- Layer 4: Real 3D Terrain-Conforming Heaved Earth / Frozen Ice Plates
   const plateU = {
     ...earthUniforms(earthLand),
-    uT, uSun, uFog, uFogD, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint,
+    uT, uSun, uFog, uFogD, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint, uIceMode,
     uAge: { value: 0 },
     uSink: { value: 0 },
     uWob: { value: 0 },
@@ -1934,6 +2035,7 @@ export function createVfxGroundFracture({
     uCrackCore.value.set(...pal.crackCore);
     uRimTint.value.set(...pal.rimTint);
     uTint.value = pal.flameTint ?? 0.5;
+    uIceMode.value = pal.iceMode ?? 0;
     return pal;
   }
 
