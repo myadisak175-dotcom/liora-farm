@@ -570,6 +570,7 @@ const BLANKET_VS = /* glsl */`
 attribute vec4 iPos;    // xyz: world pos, w: radius
 attribute vec4 iMeta;   // x: lifeU, y: spin, z: heatGlow, w: alpha
 attribute vec4 iMeta2;  // x: tile 0..3, y: seed, z: cx, w: cz
+attribute vec2 iSlope;  // x: dh/dx, y: dh/dz local terrain slope
 varying vec2 vUv, vLocal;
 varying vec3 vW;
 varying vec4 vMeta, vMeta2;
@@ -585,7 +586,8 @@ void main() {
   vec2 rp = vec2(p.x * cs - p.y * ss, p.x * ss + p.y * cs);
   float rNorm = clamp(length(position.xy) * 2.0, 0.0, 1.0);
   float lift = (0.5 + 0.5 * sin(rNorm * 3.0 - iMeta.x * 4.0 + iMeta2.y * 6.28)) * 0.06 * rNorm;
-  vec3 wp = vec3(iPos.x + rp.x, iPos.y + lift, iPos.z + rp.y);
+  float slopeY = rp.x * iSlope.x + rp.y * iSlope.y;
+  vec3 wp = vec3(iPos.x + rp.x, iPos.y + lift + slopeY, iPos.z + rp.y);
 
   vW = wp;
   vLocal = position.xy * 2.0;
@@ -887,6 +889,7 @@ void main() {
 
 export function createVfxSmokeAftermath({
   heightAt = () => 0,
+  groundVisible = true,
   fog = { colour: 0x161922, density: 0.008 },
   seed = 20261205,
   maxBillows = 180,
@@ -1053,12 +1056,15 @@ export function createVfxSmokeAftermath({
   const blPosArr = new Float32Array(MAX_BLANKETS * 4);
   const blMetaArr = new Float32Array(MAX_BLANKETS * 4);
   const blMeta2Arr = new Float32Array(MAX_BLANKETS * 4);
+  const blSlopeArr = new Float32Array(MAX_BLANKETS * 2);
   const attrBlPos = new THREE.InstancedBufferAttribute(blPosArr, 4).setUsage(THREE.DynamicDrawUsage);
   const attrBlMeta = new THREE.InstancedBufferAttribute(blMetaArr, 4).setUsage(THREE.DynamicDrawUsage);
   const attrBlMeta2 = new THREE.InstancedBufferAttribute(blMeta2Arr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrBlSlope = new THREE.InstancedBufferAttribute(blSlopeArr, 2).setUsage(THREE.DynamicDrawUsage);
   blGeo.setAttribute('iPos', attrBlPos);
   blGeo.setAttribute('iMeta', attrBlMeta);
   blGeo.setAttribute('iMeta2', attrBlMeta2);
+  blGeo.setAttribute('iSlope', attrBlSlope);
   blGeo.instanceCount = 0;
 
   const blanketMesh = new THREE.Mesh(
@@ -1286,8 +1292,9 @@ export function createVfxSmokeAftermath({
   function spawnBlanket(x, z, opts = {}) {
     if (blankets.length >= MAX_BLANKETS) blankets.shift();
     const gy = heightAt(x, z);
+    const yOff = opts.yOff ?? rand(0.10, 0.20);
     blankets.push({
-      x, y: gy + (opts.yOff ?? rand(0.08, 0.18)), z,
+      x, y: gy + yOff, yOff, z,
       vx: opts.vx ?? 0, vz: opts.vz ?? 0,
       drag: opts.drag ?? 1.25,
       r0: opts.r0 ?? 1.35,
@@ -1615,13 +1622,14 @@ export function createVfxSmokeAftermath({
       const along = mix(-halfLen * 0.84, halfLen * 0.84, u);
       const px = ox + dirX * along + rightX * rand(-0.42, 0.42);
       const pz = oz + dirZ * along + rightZ * rand(-0.42, 0.42);
-      spawnBillow(px, oy + rand(0.32, 1.38) * sc, pz, {
+      const gy = heightAt(px, pz);
+      spawnBillow(px, gy + rand(0.32, 1.38) * sc, pz, {
         vx: rightX * rand(-0.35, 0.35) + dirX * 0.18,
         vy: rand(0.75, 1.35) * sc,
         vz: rightZ * rand(-0.35, 0.35) + dirZ * 0.18,
         r0: 1.15 * sc, r1: rand(2.15, 3.05) * sc,
         alpha: 0.76, fire: 1.08,
-        cx: px, cy: oy + 0.55, cz: pz, glowR: 3.6 * sc, life: rand(2.4, 3.2),
+        cx: px, cy: gy + 0.55, cz: pz, glowR: 3.6 * sc, life: rand(2.4, 3.2),
       });
       if (i % 2 === 0) {
         spawnBlanket(px, pz, {
@@ -1634,22 +1642,24 @@ export function createVfxSmokeAftermath({
       const along = mix(-halfLen * 0.78, halfLen * 0.78, (i + 0.5) / 6);
       const px = ox + dirX * along + rightX * rand(-0.24, 0.24) * sc;
       const pz = oz + dirZ * along + rightZ * rand(-0.24, 0.24) * sc;
-      spawnBillow(px, heightAt(px, pz) + rand(0.22, 0.48) * sc, pz, {
+      const gy = heightAt(px, pz);
+      spawnBillow(px, gy + rand(0.22, 0.48) * sc, pz, {
         vx: rightX * rand(-0.28, 0.28), vy: rand(0.55, 0.95) * sc, vz: rightZ * rand(-0.28, 0.28),
         r0: rand(0.95, 1.25) * sc, r1: rand(2.05, 2.85) * sc,
         alpha: rand(0.68, 0.78), fire: 1.25,
-        cx: px, cy: oy + 0.50 * sc, cz: pz, glowR: 3.5 * sc, life: rand(2.3, 3.1),
+        cx: px, cy: gy + 0.50 * sc, cz: pz, glowR: 3.5 * sc, life: rand(2.3, 3.1),
       });
     }
     for (let i = 0; i < 5; i++) {
       const along = mix(-halfLen * 0.68, halfLen * 0.68, i / 4);
       const px = ox + dirX * along + rightX * rand(-0.25, 0.25) * sc;
       const pz = oz + dirZ * along + rightZ * rand(-0.25, 0.25) * sc;
-      spawnBillow(px, oy + rand(1.1, 2.1) * sc, pz, {
+      const gy = heightAt(px, pz);
+      spawnBillow(px, gy + rand(1.1, 2.1) * sc, pz, {
         vx: rightX * rand(-0.3, 0.3) + dirX * 0.16, vy: rand(1.4, 2.0) * sc, vz: rightZ * rand(-0.3, 0.3) + dirZ * 0.16,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
         alpha: rand(0.56, 0.68), fire: 0.92, curlStr: 1.15,
-        cx: px, cy: oy + 0.55 * sc, cz: pz, glowR: 3.6 * sc, life: rand(2.2, 3.0),
+        cx: px, cy: gy + 0.55 * sc, cz: pz, glowR: 3.6 * sc, life: rand(2.2, 3.0),
       });
     }
 
@@ -1659,13 +1669,14 @@ export function createVfxSmokeAftermath({
         const along = rand(-halfLen * 0.84, halfLen * 0.84);
         const px = ox + dirX * along + rightX * rand(-0.32, 0.32);
         const pz = oz + dirZ * along + rightZ * rand(-0.32, 0.32);
-        spawnBillow(px, oy + rand(0.28, 0.58), pz, {
+        const gy = heightAt(px, pz);
+        spawnBillow(px, gy + rand(0.28, 0.58), pz, {
           vx: rightX * rand(-0.30, 0.30), vy: rand(0.85, 1.45) * sc, vz: rightZ * rand(-0.30, 0.30),
           r0: 1.05 * sc, r1: rand(2.2, 3.0) * sc, alpha: 0.74, fire: 1.02,
-          cx: px, cy: oy + 0.5, cz: pz, glowR: 3.5 * sc, life: rand(2.2, 3.0),
+          cx: px, cy: gy + 0.5, cz: pz, glowR: 3.5 * sc, life: rand(2.2, 3.0),
         });
         if (rng() < 0.7) {
-          spawnMote(px, oy + 0.12, pz, { vy: rand(1.1, 2.2) * sc, size: rand(0.09, 0.19) * sc, life: 2.0 });
+          spawnMote(px, gy + 0.14, pz, { vy: rand(1.1, 2.2) * sc, size: rand(0.09, 0.19) * sc, life: 2.0 });
         }
       },
     });
@@ -1695,7 +1706,10 @@ export function createVfxSmokeAftermath({
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * TAU + rand(-0.22, 0.22);
       const r = rand(0.5, radius * 0.62);
-      spawnBillow(ox + Math.cos(a) * r, oy + rand(0.32, 1.35) * sc, oz + Math.sin(a) * r, {
+      const px = ox + Math.cos(a) * r;
+      const pz = oz + Math.sin(a) * r;
+      const gy = heightAt(px, pz);
+      spawnBillow(px, gy + rand(0.32, 1.35) * sc, pz, {
         vx: Math.cos(a + 0.65) * 0.65, vy: rand(0.45, 0.95) * sc, vz: Math.sin(a + 0.65) * 0.65,
         r0: 1.25 * sc, r1: rand(2.45, 3.45) * sc,
         alpha: 0.68, fire: 1.12, cx: ox, cy: oy + 0.45, cz: oz, glowR: radius, life: rand(2.6, 3.5),
@@ -1715,7 +1729,9 @@ export function createVfxSmokeAftermath({
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU + rand(-0.2, 0.2);
       const r = rand(0.45, radius * 0.35);
-      spawnBillow(ox + Math.cos(a) * r, oy + rand(1.1, 2.0) * sc, oz + Math.sin(a) * r, {
+      const px = ox + Math.cos(a) * r;
+      const pz = oz + Math.sin(a) * r;
+      spawnBillow(px, heightAt(px, pz) + rand(1.1, 2.0) * sc, pz, {
         vx: Math.cos(a + 0.7) * 0.38, vy: rand(1.4, 2.0) * sc, vz: Math.sin(a + 0.7) * 0.38,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
         alpha: rand(0.56, 0.68), fire: 0.92, curlStr: 1.15,
@@ -1728,15 +1744,20 @@ export function createVfxSmokeAftermath({
       tick() {
         const a = rand(0, TAU);
         const r = rand(0.4, radius * 0.55);
-        spawnBlanket(ox + Math.cos(a) * r, oz + Math.sin(a) * r, {
+        const px = ox + Math.cos(a) * r;
+        const pz = oz + Math.sin(a) * r;
+        const gy = heightAt(px, pz);
+        spawnBlanket(px, pz, {
           vx: Math.cos(a) * 0.75, vz: Math.sin(a) * 0.75,
           r0: 1.45 * sc, r1: 3.5 * sc, alpha: 0.68, heat: 1.05, cx: ox, cz: oz, life: rand(2.6, 3.4),
         });
-        spawnBillow(ox + Math.cos(a) * r, oy + 0.34 * sc, oz + Math.sin(a) * r, {
+        spawnBillow(px, gy + 0.34 * sc, pz, {
           vx: Math.cos(a + 0.7) * 0.58, vy: rand(0.55, 1.02) * sc, vz: Math.sin(a + 0.7) * 0.58,
           r0: 1.15 * sc, r1: 2.75 * sc, alpha: 0.62, fire: 1.05, cx: ox, cy: oy + 0.42, cz: oz, glowR: radius, life: rand(2.4, 3.2),
         });
-        spawnMote(ox + rand(-2.2, 2.2) * sc, oy + 0.15, oz + rand(-2.2, 2.2) * sc, {
+        const mx = ox + rand(-2.2, 2.2) * sc;
+        const mz = oz + rand(-2.2, 2.2) * sc;
+        spawnMote(mx, heightAt(mx, mz) + 0.18, mz, {
           vy: rand(0.85, 1.75) * sc, size: rand(0.11, 0.22) * sc, life: 2.4,
         });
       },
@@ -1752,7 +1773,9 @@ export function createVfxSmokeAftermath({
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU + rand(-0.15, 0.15);
       const spd = rand(3.2, 5.2) * sc;
-      spawnBillow(ox + Math.cos(a) * 0.8 * sc, oy + rand(0.35, 0.95) * sc, oz + Math.sin(a) * 0.8 * sc, {
+      const px = ox + Math.cos(a) * 0.8 * sc;
+      const pz = oz + Math.sin(a) * 0.8 * sc;
+      spawnBillow(px, heightAt(px, pz) + rand(0.35, 0.95) * sc, pz, {
         vx: Math.cos(a) * spd, vy: rand(1.0, 2.2) * sc, vz: Math.sin(a) * spd,
         drag: 2.35, r0: 1.15 * sc, r1: rand(2.8, 3.8) * sc,
         alpha: 0.82, fire: 1.35, cx: ox, cy: oy + 0.8 * sc, cz: oz, glowR: 5.4 * sc, life: rand(2.3, 3.1),
@@ -1859,10 +1882,10 @@ export function createVfxSmokeAftermath({
       bStyleArr[j] = b.seed; bStyleArr[j + 1] = b.heat * (1.0 - smooth(0.45, 0.98, u) * 0.55); bStyleArr[j + 2] = 0; bStyleArr[j + 3] = 0;
       bCount++;
     }
-    basGeo.instanceCount = bCount;
-    basinDarkMesh.visible = bCount > 0;
-    basinGlowMesh.visible = bCount > 0;
-    if (bCount > 0) {
+    basGeo.instanceCount = groundVisible ? bCount : 0;
+    basinDarkMesh.visible = groundVisible && bCount > 0;
+    basinGlowMesh.visible = groundVisible && bCount > 0;
+    if (groundVisible && bCount > 0) {
       attrBBed.needsUpdate = true; attrBShape.needsUpdate = true; attrBStyle.needsUpdate = true;
     }
 
@@ -1887,9 +1910,9 @@ export function createVfxSmokeAftermath({
         fCount++;
       }
     }
-    fisGeo.instanceCount = fCount;
+    fisGeo.instanceCount = groundVisible ? fCount : 0;
     veilGeo.instanceCount = 0;
-    const fVis = fCount > 0;
+    const fVis = groundVisible && fCount > 0;
     fissureDarkMesh.visible = fVis;
     fissureGlowMesh.visible = fVis;
     veilMesh.visible = false;
@@ -1899,6 +1922,7 @@ export function createVfxSmokeAftermath({
     }
 
     let blCount = 0;
+    const slopeEps = 0.55;
     for (let i = blankets.length - 1; i >= 0; i--) {
       const b = blankets[i];
       b.t += dt;
@@ -1908,6 +1932,10 @@ export function createVfxSmokeAftermath({
       computeCurl3(b.x, b.y, b.z, tNow, 0.35, curlTmp);
       b.x += (b.vx + curlTmp[0] * 0.42) * dt;
       b.z += (b.vz + curlTmp[2] * 0.42) * dt;
+      const gy = heightAt(b.x, b.z);
+      b.y = gy + b.yOff;
+      const sx = clamp((heightAt(b.x + slopeEps, b.z) - heightAt(b.x - slopeEps, b.z)) / (2 * slopeEps), -0.65, 0.65);
+      const sz = clamp((heightAt(b.x, b.z + slopeEps) - heightAt(b.x, b.z - slopeEps)) / (2 * slopeEps), -0.65, 0.65);
       b.spin += b.spinRate * dt;
       const u = b.t / b.life;
       const rad = mix(b.r0, b.r1, smooth(0, 0.85, u));
@@ -1916,12 +1944,13 @@ export function createVfxSmokeAftermath({
       blPosArr[j] = b.x; blPosArr[j + 1] = b.y; blPosArr[j + 2] = b.z; blPosArr[j + 3] = rad;
       blMetaArr[j] = u; blMetaArr[j + 1] = b.spin; blMetaArr[j + 2] = b.heat * (1.0 - smooth(0.35, 0.95, u) * 0.6); blMetaArr[j + 3] = a;
       blMeta2Arr[j] = b.tile; blMeta2Arr[j + 1] = b.seed; blMeta2Arr[j + 2] = b.cx; blMeta2Arr[j + 3] = b.cz;
+      blSlopeArr[blCount * 2] = sx; blSlopeArr[blCount * 2 + 1] = sz;
       blCount++;
     }
     blGeo.instanceCount = blCount;
     blanketMesh.visible = blCount > 0;
     if (blCount > 0) {
-      attrBlPos.needsUpdate = true; attrBlMeta.needsUpdate = true; attrBlMeta2.needsUpdate = true;
+      attrBlPos.needsUpdate = true; attrBlMeta.needsUpdate = true; attrBlMeta2.needsUpdate = true; attrBlSlope.needsUpdate = true;
     }
 
     const camX = camera ? camera.position.x : 0;
@@ -1937,6 +1966,8 @@ export function createVfxSmokeAftermath({
       p.x += (p.vx + curlTmp[0] * p.curlStr) * dt;
       p.y += (p.vy + curlTmp[1] * p.curlStr * 0.32) * dt;
       p.z += (p.vz + curlTmp[2] * p.curlStr) * dt;
+      p.groundY = heightAt(p.x, p.z);
+      if (p.y < p.groundY + 0.14) p.y = p.groundY + 0.14;
       p.spin += p.spinRate * dt;
       const dx = p.x - camX, dy = p.y - camY, dz = p.z - camZ;
       p.dist2 = dx * dx + dy * dy + dz * dz;
@@ -1988,6 +2019,20 @@ export function createVfxSmokeAftermath({
     }
   }
 
+  function setHeightAt(fn) {
+    if (typeof fn === 'function') heightAt = fn;
+  }
+
+  function setGroundVisible(v) {
+    groundVisible = !!v;
+    if (!groundVisible) {
+      basinDarkMesh.visible = false;
+      basinGlowMesh.visible = false;
+      fissureDarkMesh.visible = false;
+      fissureGlowMesh.visible = false;
+    }
+  }
+
   function warm(renderer) {
     renderer.initTexture(atlasTex);
     const saved = [
@@ -2032,18 +2077,21 @@ export function createVfxSmokeAftermath({
     setPalette,
     setLightDir,
     setFog,
+    setHeightAt,
+    setGroundVisible,
     update,
     clear,
     warm,
     get stats() {
       return {
-        basins: basins.length,
-        fissureSegs: fisGeo.instanceCount,
+        basins: groundVisible ? basins.length : 0,
+        fissureSegs: groundVisible ? fisGeo.instanceCount : 0,
         blankets: blankets.length,
         billows: billows.length,
         ribbons: ribbons.length,
         motes: motes.length,
         palette: pal.id,
+        groundVisible,
       };
     },
   };
