@@ -220,8 +220,9 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=1",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=3",
-    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=2",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=4",
+    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=3",
+    "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=1",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=1",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -315,6 +316,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
+import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
@@ -1181,10 +1183,12 @@ async function boot() {
     }
   })();
 
-  await Promise.all([stage.loadHillTerrain(), groundFx.ready, heroPromise]);
+  const pyro = loadPyroFlipbook();
+  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, heroPromise]);
   applyStageMode(state.mode);
 
-  // Warm shaders before first cast so phones never hitch
+  // Warm shaders & 6-Way Pyro atlases before first cast so phones never hitch
+  pyro.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   ribbons.warm(renderer);
@@ -1212,18 +1216,25 @@ async function boot() {
     requestAnimationFrame(loop);
     const dt = Math.min((now - prev) / 1000, 0.05);
     prev = now;
-    if (!state.paused) stepSim(dt * state.speed);
-    renderOnce();
+    if (!state.paused) {
+      stepSim(dt * state.speed);
+      renderOnce();
+    } else if (state.camMode === 'orbit') {
+      orbit.update();
+      renderOnce();
+    }
   }
   requestAnimationFrame(loop);
 }
 boot();
 
 // ---- 10. Deterministic Headless Inspection Handle (`window.__vfxGym`)
+const _pyroRef = loadPyroFlipbook();
 window.__vfxGym = {
   isReady: () => state.ready,
   heroReady: () => heroReady,
   hillReady: () => stage.isHillReady(),
+  pyroReady: () => _pyroRef.isReady(),
   airShear,
   player,
   camera,
@@ -1246,6 +1257,7 @@ window.__vfxGym = {
   setMode: (m) => { applyStageMode(m); renderOnce(); },
   setDistort: (v) => { state.distort = !!v; syncUI(); renderOnce(); },
   setSoftParticles: (v) => { state.softParticles = !!v; syncUI(); renderOnce(); },
+  setPyro: (v) => { _pyroRef.setEnabled(!!v); renderOnce(); },
   setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncUI(); renderOnce(); },
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },

@@ -21,6 +21,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
+import { loadPyroFlipbook, PYRO_FLIPBOOK_GLSL } from './vfx-pyro-flipbook.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -561,9 +562,11 @@ float depthFade(float viewZ, float fadeDist) {
 `;
 
 const MIST_VS = /* glsl */`
+uniform vec3 uSun;
 attribute vec4 iPos;   // xyz: world pos, w: radius
 attribute vec4 iMeta;  // x: ageU (0..1), y: glow (0 pale mist .. 1 cryo cyan), z: spin, w: seed
 varying vec2 vUv;
+varying vec3 vSunLocal, vBounceLocal;
 varying float vAge, vGlow, vSeed, vDist, vViewZ;
 
 void main() {
@@ -573,9 +576,20 @@ void main() {
   }
   vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  float cs = cos(iMeta.z), sn = sin(iMeta.z);
+  float spin = iMeta.z * 0.35;
+  float cs = cos(spin), sn = sin(spin);
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
   vec3 wp = iPos.xyz + (camR * rp.x + camU * rp.y) * iPos.w;
+
+  vec3 bR = camR * cs + camU * sn;
+  vec3 bU = -camR * sn + camU * cs;
+  vec3 bF = normalize(cameraPosition - iPos.xyz);
+  float flipX = iMeta.w > 0.5 ? -1.0 : 1.0;
+
+  vec3 Lsun = normalize(uSun);
+  vec3 Lbot = normalize(vec3(0.0, -1.0, 0.28));
+  vSunLocal = vec3(dot(Lsun, bR) * flipX, dot(Lsun, bU), dot(Lsun, bF));
+  vBounceLocal = vec3(dot(Lbot, bR) * flipX, dot(Lbot, bU), dot(Lbot, bF));
 
   vUv = position.xy * 2.0;
   vAge = iMeta.x;
@@ -588,14 +602,54 @@ void main() {
 }`;
 
 const MIST_FS = /* glsl */`
-uniform vec3 uFog;
+uniform vec3 uSun, uFog;
 uniform float uFogD;
 varying vec2 vUv;
+varying vec3 vSunLocal, vBounceLocal;
 varying float vAge, vGlow, vSeed, vDist, vViewZ;
 ${NOISE_GLSL}
 ${SOFT_DEPTH_GLSL}
+${PYRO_FLIPBOOK_GLSL}
 
 void main() {
+  float soft = depthFade(vViewZ, 0.95);
+
+  if (uHasPyro > 0.5) {
+    // True Houdini Pyro 32-Frame 6-Way Lit + Optical-Flow Cryogenic Dry-Ice Plume!
+    vec2 localUv = vUv * 0.5 + 0.5;
+    if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
+    float animU = clamp(vAge * 0.94 + fract(vSeed * 7.3) * 0.06, 0.0, 0.995);
+    PyroSample s = samplePyroFlipbook(localUv, animU);
+
+    float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.68, 1.0, vAge));
+    float alpha = clamp(s.pos.a * lifeFade * soft * 0.72, 0.0, 0.76);
+    if (alpha <= 0.015) discard;
+
+    float sun6 = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
+    float bounce6 = evalPyro6Way(s.pos, s.neg, normalize(vBounceLocal));
+    float silverRim = s.neg.b * 0.36;
+
+    // 1) Crisp Glacial Sunlight + Sapphire-Slate Shadowed Crevices
+    vec3 mistDeep = vec3(0.18, 0.31, 0.54);
+    vec3 mistMid  = vec3(0.54, 0.76, 0.92);
+    vec3 mistLit  = vec3(0.92, 0.97, 1.03);
+    vec3 col = mix(mistDeep, mistMid, smoothstep(0.16, 0.56, sun6));
+    col = mix(col, mistLit, smoothstep(0.56, 1.04, sun6));
+    col += vec3(0.28, 0.44, 0.62) * silverRim;
+
+    // 2) 6-Way Glacial Floor Under-Bounce illuminating undersides (-Y) in electric cyan!
+    float underGlow = bounce6 * (0.35 + 0.65 * vGlow) * (1.0 - vAge * 0.68);
+    col += vec3(0.26, 0.82, 1.24) * smoothstep(0.16, 0.88, underGlow) * 0.54;
+
+    // 3) Subsurface Cryo-Mist Core Scattering inside early turbulent folds!
+    float cryoCore = clamp(s.neg.a * (0.22 + 0.85 * vGlow) * (1.0 - vAge * 0.65), 0.0, 1.0);
+    col = mix(col, vec3(0.46, 0.94, 1.32), smoothstep(0.18, 0.72, cryoCore) * 0.76);
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.68), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.50), alpha);
+    return;
+  }
+
   float r = length(vUv);
   if (r >= 1.0) discard;
 
@@ -604,7 +658,6 @@ void main() {
   float n = fbm3(p * 1.7 + vec2(w * 1.35, -w * 1.1));
   float erode = smoothstep(0.18 + vAge * 0.56, 0.64 + vAge * 0.22, (1.0 - r * 0.88) * 0.72 + n * 0.52);
   float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.62, 1.0, vAge));
-  float soft = depthFade(vViewZ, 0.95);
   float alpha = erode * lifeFade * soft * 0.68;
   if (alpha <= 0.015) discard;
 
@@ -921,12 +974,13 @@ export function createVfxIceBolt({
     4,
   );
 
-  // 5) Billowing Cryogenic Dry-Ice Vapor Plumes (+ Unreal DepthFade!)
+  // 5) Billowing Houdini 6-Way Pyro Cryogenic Dry-Ice Vapor Plumes (+ Unreal DepthFade!)
+  const pyro = loadPyroFlipbook();
   const mistLayer = makeInstanced(
     new THREE.PlaneGeometry(1, 1),
     [['iPos', MAX_MIST, 4], ['iMeta', MAX_MIST, 4]],
     new THREE.ShaderMaterial({
-      uniforms: { uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
+      uniforms: pyro.bind({ uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes }),
       vertexShader: MIST_VS,
       fragmentShader: MIST_FS,
       transparent: true,
