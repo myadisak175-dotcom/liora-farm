@@ -383,42 +383,41 @@ void main() {
   float fluidA = fbm4(fCoord * 1.35 + warp * 1.85);
   float fluidB = fbm3(circSlow * 4.4 + warp * 1.4 + vec2(v * 3.2 - uT * 0.6, vSeed * 7.1));
 
-  // ---- MODE 1: Panel 1 Razor-Thin Concentric Holographic Gate / Charge Disc!
+  // ---- MODE 1: Panel 1 Crisp Anti-Aliased Concentric Holographic Gate / Charge Disc!
   if (vMode > 0.5 && vMode < 1.5) {
     if (uPass < 0.5) {
-      // Delicate sapphire shadow backing only right behind the razor lines
-      float r1 = exp(-pow((v - 0.44) * 24.0, 2.0));
-      float r2 = exp(-pow((v - 0.56) * 28.0, 2.0)) * 0.7;
-      float a = clamp((r1 + r2) * vAlpha * 0.35, 0.0, 0.45);
+      float r1 = exp(-pow((v - 0.44) * 14.0, 2.0));
+      float r2 = exp(-pow((v - 0.58) * 16.0, 2.0)) * 0.65;
+      float a = clamp((r1 + r2) * vAlpha * 0.34, 0.0, 0.44);
       if (a <= 0.008) discard;
       gl_FragColor = vec4(uDeep, a);
       return;
     }
     float atten = exp(-vDist * uFogD * 0.30);
-    // Razor-sharp multi-concentric holographic anime gate rings!
-    float lineMain  = exp(-pow((v - 0.44) * 42.0, 2.0));
-    float lineOuter = exp(-pow((v - 0.56) * 52.0, 2.0)) * 0.85;
-    float lineInner = exp(-pow((v - 0.28) * 38.0, 2.0)) * 0.55;
-    float haloSoft  = exp(-pow((v - 0.47) * 7.5, 2.0)) * (0.28 + 0.32 * fluidA);
-    // Subtle shimmering arc brightness variation along the circumference
-    float arcVar = 0.72 + 0.28 * sin(ang * 2.0 + vSeed * 21.0 + uT * 4.0) + 0.18 * (fluidB - 0.5);
-    float fadeBreak = smoothstep(vAge * 0.72, vAge * 0.72 + 0.22, fluidA + 0.35);
+    // Smooth, screen-space anti-aliased multi-concentric holographic anime gate rings (zero dotted aliasing even edge-on!)
+    float fw = max(0.024, fwidth(v) * 1.45);
+    float lineMain  = exp(-pow((v - 0.44) / max(0.048, fw * 1.15), 2.0));
+    float lineOuter = exp(-pow((v - 0.58) / max(0.042, fw * 1.05), 2.0)) * 0.84;
+    float lineInner = exp(-pow((v - 0.28) / max(0.052, fw * 1.20), 2.0)) * 0.56;
+    float haloSoft  = exp(-pow((v - 0.46) * 5.8, 2.0)) * (0.36 + 0.34 * fluidA);
+    float arcVar = 0.80 + 0.20 * sin(ang * 2.0 + vSeed * 21.0 + uT * 4.0) + 0.14 * (fluidB - 0.5);
+    float fadeBreak = smoothstep(vAge * 0.72, vAge * 0.72 + 0.24, fluidA + 0.42);
 
-    float core = (lineMain * 1.35 + lineOuter * 0.95 + lineInner * 0.60) * arcVar * fadeBreak;
-    float body = (haloSoft + lineMain * 0.65 + lineOuter * 0.55) * arcVar * fadeBreak;
-    float val = (body * 0.72 + core * 0.95) * vAlpha * vInt * atten;
+    float core = (lineMain * 1.25 + lineOuter * 0.85 + lineInner * 0.52) * arcVar * fadeBreak;
+    float body = (haloSoft + lineMain * 0.72 + lineOuter * 0.58) * arcVar * fadeBreak;
+    float val = (body * 0.74 + core * 0.92) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp((v - 0.42) * 2.2 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 1.1, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.95)), clamp(val, 0.0, 1.0));
+    vec3 col = mix(uCyan, uMagenta, clamp((v - 0.40) * 2.1 * vChroma, 0.0, 1.0));
+    col = mix(col, uCore, clamp(core * 1.05, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
     return;
   }
 
   // ---- MODE 2: Panel 2 Explosive Feathered Fluid-Plasma Burst Halo!
   if (vMode > 1.5) {
     float env = smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.45, 1.0, v));
-    float tendrils = smoothstep(0.24 + vAge * 0.38, 0.78 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.38 + (1.0 - v) * 0.22);
-    float innerFlare = exp(-pow((v - 0.18) * 8.5, 2.0)) * (0.6 + 0.5 * tendrils);
+    float tendrils = smoothstep(0.20 + vAge * 0.38, 0.76 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.38 + (1.0 - v) * 0.26);
+    float innerFlare = exp(-pow((v - 0.18) * 7.5, 2.0)) * (0.65 + 0.45 * tendrils);
     if (uPass < 0.5) {
       float a = clamp(env * tendrils * vAlpha * 0.36, 0.0, 0.46);
       if (a <= 0.008) discard;
@@ -426,7 +425,7 @@ void main() {
       return;
     }
     float atten = exp(-vDist * uFogD * 0.32);
-    float val = (env * tendrils * 0.92 + innerFlare * 1.15) * vAlpha * vInt * atten;
+    float val = (env * tendrils * 0.96 + innerFlare * 1.22) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(uCyan, uMagenta, clamp(smoothstep(0.25, 0.82, v) * vChroma + (fluidB - 0.4) * 0.5, 0.0, 1.0));
     col = mix(col, uCore, clamp(innerFlare * 1.2, 0.0, 1.0));
@@ -434,45 +433,47 @@ void main() {
     return;
   }
 
-  // ---- MODE 0: Panel 3 Masterpiece — Fluid-Swirling Chromatic Mach Cloud-Ring!
-  // Softly feathered inner & outer silhouette (ZERO hard plastic edges!)
-  float bandEnv = smoothstep(0.02, 0.26, v) * (1.0 - smoothstep(0.46, 1.0, v));
-  float mistMass = smoothstep(0.18 + vAge * 0.38, 0.76 + vAge * 0.16, fluidA * 0.76 + fluidB * 0.24 + bandEnv * 0.26);
+  // ---- MODE 0: Panel 3 Masterpiece — Complete 360° Fluid-Swirling Chromatic Mach Cloud-Ring!
+  float bandEnv = smoothstep(0.02, 0.24, v) * (1.0 - smoothstep(0.48, 1.0, v));
+  float mistMass = smoothstep(0.10 + vAge * 0.36, 0.72 + vAge * 0.16, fluidA * 0.74 + fluidB * 0.26 + bandEnv * 0.34);
 
-  // Multiple silky curved brush-stroke light filaments swirling organically inside the ring!
-  float vWarped1 = v + (fluidA - 0.5) * 0.22;
-  float vWarped2 = v + (fluidB - 0.5) * 0.26;
-  float fil1 = exp(-pow((vWarped1 - 0.24) * 16.0, 2.0)) * smoothstep(0.28, 0.72, fluidA);
-  float fil2 = exp(-pow((vWarped2 - 0.46) * 13.0, 2.0)) * smoothstep(0.34, 0.78, fluidB) * 0.82;
-  float fil3 = exp(-pow((vWarped1 - 0.68) * 10.0, 2.0)) * smoothstep(0.42, 0.82, fluidA) * 0.55;
+  // Multiple silky curved brush-stroke light filaments swirling continuously around 360°!
+  float vWarped1 = v + (fluidA - 0.5) * 0.18;
+  float vWarped2 = v + (fluidB - 0.5) * 0.22;
+  float continuousRim = exp(-pow((vWarped1 - 0.22) * 14.0, 2.0)) * (0.52 + 0.48 * smoothstep(0.20, 0.72, fluidA));
+  float fil2 = exp(-pow((vWarped2 - 0.44) * 11.0, 2.0)) * smoothstep(0.24, 0.74, fluidB) * 0.86;
+  float fil3 = exp(-pow((vWarped1 - 0.66) * 9.0, 2.0)) * smoothstep(0.32, 0.78, fluidA) * 0.60;
 
-  // Iridescent magenta-pink watercolor patches painted organically along specific swirling arcs!
-  float magPatch = smoothstep(0.36, 0.76, fbm3(circSlow * 2.5 + vec2(v * 1.8, vSeed * 19.3) + warp * 1.2));
-  float magRibbon = (fil2 * 0.95 + fil3 * 0.85 + mistMass * smoothstep(0.32, 0.85, v) * 0.55) * magPatch * vChroma;
+  // Iridescent magenta-pink watercolor patches painted organically along swirling arcs!
+  float magPatch = smoothstep(0.34, 0.74, fbm3(circSlow * 2.4 + vec2(v * 1.8, vSeed * 19.3) + warp * 1.2));
+  float magRibbon = (fil2 * 0.95 + fil3 * 0.88 + mistMass * smoothstep(0.28, 0.82, v) * 0.58) * magPatch * vChroma;
 
-  // Delicate pinpoint stardust sparkles woven inside the swirling ring cloud!
-  float starCell = h21(floor(vec2(vUv.x * 110.0, v * 28.0) + floor(vSeed * 100.0)));
-  float sparkles = smoothstep(0.972, 0.995, starCell) * bandEnv * mistMass * (0.6 + 0.4 * sin(uT * 9.0 + starCell * 90.0));
+  // Smooth circular pinpoint stardust sparkles woven inside the swirling cloud (zero square pixels!)
+  vec2 spGrid = vec2(vUv.x * 78.0, v * 20.0);
+  vec2 spCell = floor(spGrid);
+  vec2 spLocal = fract(spGrid) - 0.5;
+  float spRnd = h21(spCell + floor(vSeed * 100.0));
+  vec2 spOff = vec2(h21(spCell + 13.1) - 0.5, h21(spCell + 29.7) - 0.5) * 0.42;
+  float spDot = smoothstep(0.18, 0.0, length(spLocal - spOff)) * step(0.94, spRnd);
+  float sparkles = spDot * bandEnv * mistMass * (0.65 + 0.35 * sin(uT * 9.0 + spRnd * 90.0));
 
   if (uPass < 0.5) {
-    // Pass A (NormalBlending): Translucent royal-sapphire & violet watercolor mist body!
-    float a = clamp(bandEnv * mistMass * vAlpha * 0.44, 0.0, 0.54);
+    float a = clamp(bandEnv * mistMass * vAlpha * 0.46, 0.0, 0.56);
     if (a <= 0.008) discard;
-    vec3 mistCol = mix(uDeep, mix(uCyan * 0.42, uMagenta * 0.42, magPatch * vChroma), fluidA * 0.68);
+    vec3 mistCol = mix(uDeep, mix(uCyan * 0.44, uMagenta * 0.44, magPatch * vChroma), fluidA * 0.68);
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
     gl_FragColor = vec4(mix(mistCol, uFog, fg), a);
     return;
   }
 
-  // Pass B (AdditiveBlending): Silky Cyan-Mist + Vibrant Magenta-Pink Swirls + Razor Starlight Filaments!
   float atten = exp(-vDist * uFogD * 0.32);
-  float bodyGlow = bandEnv * mistMass * 0.48;
-  float hotFil = (fil1 * 1.15 + fil2 * 0.75 + sparkles * 1.35) * (1.0 - smoothstep(0.68, 1.0, vAge) * 0.5);
-  float val = (bodyGlow + hotFil + magRibbon * 0.65) * vAlpha * vInt * atten;
+  float bodyGlow = bandEnv * mistMass * 0.52;
+  float hotFil = (continuousRim * 1.15 + fil2 * 0.78 + sparkles * 1.25) * (1.0 - smoothstep(0.68, 1.0, vAge) * 0.5);
+  float val = (bodyGlow + hotFil + magRibbon * 0.68) * vAlpha * vInt * atten;
   if (val <= 0.005) discard;
 
-  vec3 col = mix(uCyan, uMagenta, clamp(magRibbon * 1.25 + magPatch * smoothstep(0.30, 0.78, v) * vChroma * 0.75, 0.0, 1.0));
-  col = mix(col, uCore, clamp(fil1 * 1.15 + sparkles * 1.4 + fil2 * 0.45 * (1.0 - magPatch * 0.5), 0.0, 1.0));
+  vec3 col = mix(uCyan, uMagenta, clamp(magRibbon * 1.25 + magPatch * smoothstep(0.28, 0.76, v) * vChroma * 0.75, 0.0, 1.0));
+  col = mix(col, uCore, clamp(continuousRim * 1.15 + sparkles * 1.35 + fil2 * 0.45 * (1.0 - magPatch * 0.5), 0.0, 1.0));
   gl_FragColor = vec4(min(col * val, vec3(1.92)), clamp(val, 0.0, 1.0));
 }`;
 
@@ -542,33 +543,31 @@ void main() {
   float silk = fbm4(uv1 * 1.45 + warp * 1.75);
   float fine = fbm3(circ * 5.5 + vec2(v * 5.2 - uT * vFlow * 1.35, vSeed * 9.1) + warp * 1.1);
 
-  float lenEnv = smoothstep(0.0, 0.16, v) * (1.0 - smoothstep(0.48, 1.0, v));
-  float dissolve = smoothstep(0.24 + vAge * 0.42 + v * 0.16, 0.78 + vAge * 0.14, silk * 0.68 + fine * 0.38);
-  // Softly brighter along grazing curved folds for true 3D volumetric silk depth!
-  float foldBoost = mix(1.35, 0.62, pow(vNdotV, 0.8));
+  float lenEnv = smoothstep(0.0, 0.14, v) * (1.0 - smoothstep(0.46, 1.0, v));
+  float dissolve = smoothstep(0.20 + vAge * 0.42 + v * 0.16, 0.76 + vAge * 0.14, silk * 0.68 + fine * 0.38);
+  float foldBoost = mix(1.38, 0.65, pow(vNdotV, 0.8));
 
-  float coreStreaks = smoothstep(0.56, 0.88, fine) * smoothstep(0.04, 0.35, 1.0 - v) * dissolve;
-  float val = (dissolve * 0.72 + coreStreaks * 0.95) * lenEnv * foldBoost * vAlpha * atten;
+  float coreStreaks = smoothstep(0.52, 0.86, fine) * smoothstep(0.04, 0.42, 1.0 - v) * dissolve;
+  float val = (dissolve * 0.78 + coreStreaks * 1.02) * lenEnv * foldBoost * vAlpha * atten;
   if (val <= 0.005) discard;
 
-  float magT = clamp(smoothstep(0.22, 0.82, v) * 0.85 + (silk - 0.42) * 0.75, 0.0, 1.0) * vChroma;
+  float magT = clamp(smoothstep(0.20, 0.82, v) * 0.88 + (silk - 0.42) * 0.75, 0.0, 1.0) * vChroma;
   vec3 col = mix(uCyan, uMagenta, magT);
-  col = mix(col, uCore, clamp(coreStreaks * 1.25 + (1.0 - v) * 0.45 * dissolve, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.88)), clamp(val, 0.0, 1.0));
+  col = mix(col, uCore, clamp(coreStreaks * 1.25 + (1.0 - v) * 0.50 * dissolve, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.90)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2C. Organic Multi-Frequency Sinuous Electric Plasma Tendrils (Panel 1 & 2!)
 const ARC_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: origin, w: length (m)
 attribute vec4 iAxis;  // xyz: unit main dir, w: spread radius (m)
-attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: phase (rad), w: arcType (0 rising ground tendril, 1 beam crackle arc)
+attribute vec4 iState; // x: alpha (0..1), y: ageU (0..1), z: phase (rad), w: arcType
 attribute vec4 iStyle; // x: width (m), y: curlAmt, z: seed, w: chromaMix
 
 uniform float uT;
 varying vec2 vUv;
 varying float vAlpha, vAge, vChroma, vSeed, vDist;
 
-// Smooth continuous multi-octave sine-fractal displacement (NO blocky zig-zags, organic flowing plasma!)
 vec2 smoothNoise2(float s, float seed, float t) {
   float a1 = s * 7.5 + seed * 31.0 - t * 3.8;
   float a2 = s * 17.0 - seed * 19.0 + t * 6.2;
@@ -607,9 +606,8 @@ void main() {
   float bl = length(binorm);
   binorm = bl > 1e-4 ? binorm / bl : right;
 
-  // Delicate tapering at both root & wispy tip!
-  float taper = smoothstep(0.0, 0.14, s) * pow(max(0.0, 1.0 - s), 0.72);
-  vec3 wp = p0 + binorm * (side * 2.0 * iStyle.x * taper);
+  float taper = smoothstep(0.0, 0.14, s) * pow(max(0.0, 1.0 - s), 0.65);
+  vec3 wp = p0 + binorm * (side * 2.0 * max(0.095, iStyle.x * 1.65) * taper);
 
   vUv = vec2(s, side * 2.0);
   vAlpha = iState.x;
@@ -630,14 +628,15 @@ varying float vAlpha, vAge, vChroma, vSeed, vDist;
 void main() {
   float across = abs(vUv.y);
   float atten = exp(-vDist * uFogD * 0.32);
-  float core = exp(-across * across * 18.0);
-  float glow = pow(max(0.0, 1.0 - across), 2.2) * 0.78;
-  float pulse = 0.76 + 0.24 * sin(uT * 22.0 + vUv.x * 16.0 + vSeed * 41.0);
-  float val = (core * 1.35 + glow) * pulse * vAlpha * atten;
+  // Anti-aliased silky glow core + soft aura (zero dotted sub-pixel aliasing!)
+  float core = exp(-across * across * 6.2);
+  float glow = pow(max(0.0, 1.0 - across), 1.55) * 0.78;
+  float pulse = 0.82 + 0.18 * sin(uT * 18.0 + vUv.x * 12.0 + vSeed * 41.0);
+  float val = (core * 1.22 + glow) * pulse * vAlpha * atten;
   if (val <= 0.006) discard;
   vec3 col = mix(uCyan, uMagenta, clamp(across * 0.85 * vChroma, 0.0, 1.0));
-  col = mix(col, uCore, clamp(core * 1.25, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.90)), clamp(val, 0.0, 1.0));
+  col = mix(col, uCore, clamp(core * 1.18, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.88)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2D. Terrain-Conforming 3D Ground Shockwave Sheet (Panel 1 Silky Floor Ring + Solo Leveling Press!)
@@ -1535,15 +1534,15 @@ export function createVfxAnimeWaves({
         },
       );
     }
-    // Panel 1 silky glowing arcane ground ring unfurling under Vivi's feet
-    groundRing([ox, 0, oz], { mode: 0, radius: 5.4 * sc, chroma: 0.68, alpha: 1.28, delay: 0.02, life: 2.25 });
+    // Panel 1 silky glowing arcane ground ring unfurling flat & wide under Vivi's feet!
+    groundRing([ox, 0, oz], { mode: 0, radius: 4.6 * sc, chroma: 0.68, alpha: 1.24, delay: 0.02, life: 2.25 });
 
     // Panel 1 delicate sinuous cyan electric tendrils rising gracefully off the floor & gate!
     for (let i = 0; i < 6; i++) {
       arc([ox + dir[0] * 0.7 * sc, oy - 0.8 * sc, oz + dir[2] * 0.7 * sc], [0, 1, 0], {
         len0: 0.5 * sc, len1: rand(2.4, 4.4) * sc,
         rad0: 0.4 * sc, rad1: rand(1.4, 2.5) * sc,
-        width: rand(0.032, 0.055) * sc,
+        width: rand(0.055, 0.085) * sc,
         curl: rand(-1.8, 1.8), phase: (i / 6) * TAU,
         chroma: 0.65, delay: 0.08 + i * 0.07, life: 0.95,
       });
@@ -1557,21 +1556,21 @@ export function createVfxAnimeWaves({
 
     // Blazing rounded-head plasma beam roaring forward!
     beam([mx, my, mz], dir, {
-      len: len * 1.12, radius: 0.68 * sc, chroma: 0.88, styleMode: 0, alpha: 1.35, delay: ign, life: 1.75,
+      len: len * 1.12, radius: 0.72 * sc, chroma: 0.88, styleMode: 0, alpha: 1.35, delay: ign, life: 1.75,
     });
     // Razor horizontal anamorphic lens flare right on the blazing beam head!
     flare([mx + dir[0] * 0.35 * sc, my + dir[1] * 0.35 * sc, mz + dir[2] * 0.35 * sc], {
-      size0: 0.85 * sc, size1: 2.55 * sc, stretch: 4.8, chroma: 0.85, alpha: 1.45, delay: ign, life: 1.15,
+      size0: 0.95 * sc, size1: 2.85 * sc, stretch: 4.8, chroma: 0.85, alpha: 1.45, delay: ign, life: 1.15,
     });
 
     // Wide silky volumetric fluid cyan-violet plasma curtains billowing forward AND backward off the muzzle!
     curtain([mx, my, mz], dir, {
-      len0: 1.6 * sc, len1: 10.5 * sc, rad0: 0.65 * sc, rad1: 2.75 * sc,
-      twist: 1.35, flowSpeed: 10.5, chroma: 0.96, alpha: 1.08, delay: ign, life: 1.55,
+      len0: 1.6 * sc, len1: 10.5 * sc, rad0: 0.70 * sc, rad1: 2.85 * sc,
+      twist: 1.35, flowSpeed: 10.5, chroma: 0.96, alpha: 1.12, delay: ign, life: 1.55,
     });
     curtain([mx + dir[0] * 0.6 * sc, my + dir[1] * 0.6 * sc, mz + dir[2] * 0.6 * sc], dir, {
-      len0: 1.2 * sc, len1: 8.2 * sc, rad0: 0.55 * sc, rad1: 2.10 * sc,
-      twist: -1.65, flowSpeed: 12.5, chroma: 0.72, alpha: 0.92, delay: ign + 0.06, life: 1.35,
+      len0: 1.2 * sc, len1: 8.2 * sc, rad0: 0.58 * sc, rad1: 2.15 * sc,
+      twist: -1.65, flowSpeed: 12.5, chroma: 0.72, alpha: 0.96, delay: ign + 0.06, life: 1.35,
     });
     // Feathered recoil blast halo + 2 fluid-swirling chromatic Mach shock rings!
     ring([mx, my, mz], backDir, {
@@ -1592,12 +1591,12 @@ export function createVfxAnimeWaves({
       arc([mx + dir[0] * 1.4 * sc, my + dir[1] * 1.4 * sc, mz + dir[2] * 1.4 * sc], dir, {
         len0: 1.0 * sc, len1: rand(4.5, 7.2) * sc,
         rad0: 0.75 * sc, rad1: rand(2.2, 3.6) * sc,
-        width: rand(0.055, 0.095) * sc,
+        width: rand(0.065, 0.105) * sc,
         curl: rand(-1.2, 1.2), phase: (i / 5) * TAU + 0.3,
         chroma: 0.92, delay: ign + 0.03 + i * 0.05, life: 1.15,
       });
     }
-    groundRing([ox, 0, oz], { mode: 0, radius: 7.0 * sc, chroma: 0.92, alpha: 1.15, delay: ign, life: 1.55 });
+    groundRing([ox, 0, oz], { mode: 0, radius: 5.8 * sc, chroma: 0.92, alpha: 1.12, delay: ign, life: 1.55 });
     sparks([mx, my, mz], dir, {
       count: 42, spread: 0.78, spdMin: 7.0, spdMax: 18.0, spawnRad: 0.65 * sc, chroma: 0.88, delay: ign, stagger: 0.25,
     });
@@ -1670,7 +1669,7 @@ export function createVfxAnimeWaves({
       count: 44, spread: 0.55, spdMin: 8.0, spdMax: 18.0, spawnRad: 1.35 * sc, chroma: 0.96, delay: 0.08, stagger: 0.45,
     });
 
-    groundRing([ox, 0, oz], { mode: 0, radius: 4.8 * sc, chroma: 0.88, alpha: 0.95, delay: 0.02, life: 1.85 });
+    groundRing([ox, 0, oz], { mode: 0, radius: 4.0 * sc, chroma: 0.88, alpha: 0.96, delay: 0.02, life: 1.85 });
 
     if (onTrigger) {
       scheduleEvent(0.08, () => onTrigger([ox + dir[0] * 1.8 * sc, oy + dir[1] * 1.8 * sc, oz + dir[2] * 1.8 * sc], dir, { kind: 'machTunnel', scale: sc, len }));

@@ -289,7 +289,7 @@ flatFloor.position.y = -1.78;
 scene.add(flatFloor);
 
 // ---- 3B. Real Hill Village Heightmap Terrain Slice + Grass Parting!
-const HILL_SPOT = { wx: 4.0, wz: -3.0 };
+const HILL_SPOT = { wx: 18.0, wz: 5.6 };
 const hillGroup = new THREE.Group();
 hillGroup.name = 'real-hill-village-slice';
 scene.add(hillGroup);
@@ -750,14 +750,14 @@ const PRESETS = {
     label: '⚡ ชาร์จเกต & ยิงบีม',
     desc: 'จังหวะชาร์จวงแหวนเกตบางคม 5 ชั้น + สายฟ้าพริ้ว → ระเบิดยิงลำแสงหัวมนพร้อมม่านพลาสมาฟ้า-ม่วงพัดกระจาย',
     loopLen: 3.6,
-    heroXZ: [-3.5, 1.35],
+    heroXZ: [-3.2, 1.0],
     heroYaw: BEAM_YAW,
-    cam: { target: [0.45, 1.85, 0.35], pos: [0.25, 3.6, 13.8], tall: 1.56 },
+    cam: { target: [0.85, 2.05, 0.35], pos: [0.65, 3.35, 13.8], tall: 1.54 },
     start() {
-      const hx = -3.5, hz = 1.35;
+      const hx = -3.2, hz = 1.0;
       const hy = activeHeightAt(hx, hz);
       const origin = [hx + Math.sin(BEAM_YAW) * 0.65, hy + 1.32, hz + Math.cos(BEAM_YAW) * 0.65];
-      const target = [hx + Math.sin(BEAM_YAW) * 12.6, hy + 3.45, hz + Math.cos(BEAM_YAW) * 12.6];
+      const target = [hx + Math.sin(BEAM_YAW) * 12.6, hy + 4.35, hz + Math.cos(BEAM_YAW) * 12.6];
       animeWaves.muzzleStack(origin, target, { scale: 1.0 });
       setHeroPose('mc_sky', 0.10);
     },
@@ -773,14 +773,14 @@ const PRESETS = {
     label: '🌀 อุโมงค์คลื่นโซนิคบูม',
     desc: 'ลำแสงผลึกเรียวพุ่งทะลุวงคลื่นเมฆฟลูอิด 5 ชั้นหมุนวนไล่สีฟ้า-น้ำเงินเข้ม-ชมพูม่วง (ไร้เส้นแข็ง)',
     loopLen: 3.8,
-    heroXZ: [-4.4, 1.65],
+    heroXZ: [-3.8, 1.15],
     heroYaw: BEAM_YAW,
-    cam: { target: [1.15, 2.25, 0.25], pos: [1.85, 4.1, 15.6], tall: 1.62 },
+    cam: { target: [1.55, 2.65, 0.25], pos: [1.75, 3.65, 15.6], tall: 1.58 },
     start() {
-      const hx = -4.4, hz = 1.65;
+      const hx = -3.8, hz = 1.15;
       const hy = activeHeightAt(hx, hz);
-      const origin = [hx + Math.sin(BEAM_YAW) * 0.70, hy + 1.38, hz + Math.cos(BEAM_YAW) * 0.70];
-      const target = [hx + Math.sin(BEAM_YAW) * 14.0, hy + 3.95, hz + Math.cos(BEAM_YAW) * 14.0];
+      const origin = [hx + Math.sin(BEAM_YAW) * 0.70, hy + 1.42, hz + Math.cos(BEAM_YAW) * 0.70];
+      const target = [hx + Math.sin(BEAM_YAW) * 14.0, hy + 5.35, hz + Math.cos(BEAM_YAW) * 14.0];
       animeWaves.machTunnel(origin, target, { scale: 1.0 });
       setHeroPose('mc_4', 0.10);
     },
@@ -816,7 +816,7 @@ const PRESETS = {
     loopLen: 3.8,
     heroXZ: [0.0, 0.25],
     heroYaw: 0.25,
-    cam: { target: [0.0, 1.35, 0.25], pos: [0.85, 5.4, 13.6], tall: 1.46 },
+    cam: { target: [0.0, 1.45, 0.25], pos: [0.85, 6.2, 13.4], tall: 1.48 },
     start() {
       const oy = activeHeightAt(0.0, 0.25);
       animeWaves.groundPress([0.0, oy, 0.25], { scale: 1.0 });
