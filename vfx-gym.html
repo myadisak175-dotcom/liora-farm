@@ -221,8 +221,9 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=1",
     "./vfx-fireball.js": "./vfx-fireball.js?v=7",
-    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=5",
+    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=6",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
+    "./vfx-vat.js": "./vfx-vat.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=2",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=1",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -289,6 +290,7 @@
       <button id="tBloom"   class="chip on">✨ บลูม</button>
     </div>
     <div class="dRow">
+      <button id="tVat"     class="chip on">🧊 VAT 3D</button>
       <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
     </div>
@@ -317,6 +319,7 @@ import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
+import { createVfxVat } from './vfx-vat.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
@@ -377,6 +380,9 @@ airShear.setSize(innerWidth, innerHeight, dpr);
 const ribbons = createVfxRibbonTrail({ fog: initFog });
 vfxRoot.add(ribbons.object);
 
+const vatFx = createVfxVat({ heightAt: stage.heightAt, fog: initFog, sunDir: SUN_DIR });
+vfxRoot.add(vatFx.object);
+
 const juice = createVfxCameraJuice({ heightAt: stage.heightAt });
 vfxRoot.add(juice.object);
 
@@ -403,7 +409,7 @@ vfxRoot.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
-// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=3)
+// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=7)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -468,6 +474,7 @@ const fireball = createVfxFireball({
       duration: heavy ? 0.72 : 0.48,
       flashGain: heavy ? 0.82 : 0.56,
     });
+    vatFx.fireBurst([ix, iy, iz], { scale: info.scale, heavy });
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
     if (heavy) {
@@ -489,7 +496,7 @@ const fireball = createVfxFireball({
 });
 vfxRoot.add(fireball.object);
 
-// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=2)
+// 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=6)
 const iceBolt = createVfxIceBolt({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -554,6 +561,7 @@ const iceBolt = createVfxIceBolt({
       duration: heavy ? 0.70 : 0.46,
       flashGain: heavy ? 0.80 : 0.54,
     });
+    vatFx.iceShatter([ix, iy, iz], { scale: info.scale, heavy });
     groundFx.setPalette('aqua');
     smokeAfter.setPalette('aqua');
     if (heavy) {
@@ -573,6 +581,7 @@ const iceBolt = createVfxIceBolt({
     }
   },
 });
+iceBolt.setVatSpires(true);
 vfxRoot.add(iceBolt.object);
 
 // ---- 4. Half-Float MSAA Composer + 0.5x Opaque Depth Pre-Pass (Unreal Soft Particles) + Selective HDR Bloom + Air Distortion
@@ -668,6 +677,7 @@ const state = {
   distort: true,
   softParticles: true,
   bloom: true,
+  vat: true,
   dummies: true,
   autoLoop: false,
   autoKind: 'quick',
@@ -832,6 +842,7 @@ function castSkill(kind = 'quick') {
 function clearAllVfx() {
   fireball.clear();
   iceBolt.clear();
+  vatFx.clear();
   ribbons.clear();
   juice.clear();
   airShear.clear();
@@ -872,6 +883,7 @@ function syncUI() {
   document.getElementById('tDistort').classList.toggle('on', state.distort);
   document.getElementById('tSoft').classList.toggle('on', state.softParticles);
   document.getElementById('tBloom').classList.toggle('on', state.bloom);
+  document.getElementById('tVat').classList.toggle('on', state.vat);
   document.getElementById('tDummies').classList.toggle('on', state.dummies);
   document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
 }
@@ -899,6 +911,7 @@ function applyStageMode(modeId) {
   const fogCfg = { colour: new THREE.Color(...M.fog), density: M.fogD };
   fireball.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
+  vatFx.setFog(fogCfg);
   ribbons.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
   groundFx.setFog(fogCfg);
@@ -997,6 +1010,12 @@ document.getElementById('sPause').onclick = () => { state.paused = !state.paused
 document.getElementById('tDistort').onclick = () => { state.distort = !state.distort; syncUI(); };
 document.getElementById('tSoft').onclick    = () => { state.softParticles = !state.softParticles; syncUI(); };
 document.getElementById('tBloom').onclick   = () => { state.bloom = !state.bloom; bloomPass.enabled = state.bloom; syncUI(); };
+document.getElementById('tVat').onclick     = () => {
+  state.vat = !state.vat;
+  vatFx.setEnabled(state.vat);
+  iceBolt.setVatSpires(state.vat);
+  syncUI();
+};
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
@@ -1091,6 +1110,7 @@ function stepSim(rawDt) {
   // Step Fire + Ice kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
   fireball.update(dt, camera);
   iceBolt.update(dt, camera);
+  vatFx.update(dt);
   ribbons.update(dt);
   juice.update(dt, camera, baseFov);
   airShear.update(dt, camera);
@@ -1184,11 +1204,12 @@ async function boot() {
   })();
 
   const pyro = loadPyroFlipbook();
-  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, heroPromise]);
+  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, vatFx.ready, heroPromise]);
   applyStageMode(state.mode);
 
-  // Warm shaders & 6-Way Pyro atlases before first cast so phones never hitch
+  // Warm shaders, 6-Way Pyro atlases & VAT 3.0 textures before first cast so phones never hitch
   pyro.warm(renderer);
+  vatFx.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   ribbons.warm(renderer);
@@ -1235,7 +1256,9 @@ window.__vfxGym = {
   heroReady: () => heroReady,
   hillReady: () => stage.isHillReady(),
   pyroReady: () => _pyroRef.isReady(),
+  vatReady: () => vatFx.isReady(),
   airShear,
+  vatFx,
   player,
   camera,
   setElement: (el) => { setElement(el); renderOnce(); },
@@ -1258,6 +1281,7 @@ window.__vfxGym = {
   setDistort: (v) => { state.distort = !!v; syncUI(); renderOnce(); },
   setSoftParticles: (v) => { state.softParticles = !!v; syncUI(); renderOnce(); },
   setPyro: (v) => { _pyroRef.setEnabled(!!v); renderOnce(); },
+  setVat: (v) => { state.vat = !!v; vatFx.setEnabled(state.vat); iceBolt.setVatSpires(state.vat); syncUI(); renderOnce(); },
   setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncUI(); renderOnce(); },
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },

@@ -912,6 +912,7 @@ export function createVfxIceBolt({
   const rng = mulberry32(seed);
   const object = new THREE.Group();
   object.name = 'vfx-ice-bolt-root';
+  let vatSpires = false;
 
   const fogCol = fog.colour?.isColor ? fog.colour.clone() : new THREE.Color(...(fog.colour || [0.83, 0.86, 0.90]));
   const uTime = { value: 0 };
@@ -1138,22 +1139,25 @@ export function createVfxIceBolt({
     const heavy = sc >= 1.25;
 
     // 1) Houdini-Style Radial Cut-Crystal Spire Burst erupting from impact!
-    const spireCount = heavy ? 14 : Math.round(5 * sc);
-    for (let i = 0; i < spireCount; i++) {
-      const ringT = i / spireCount;
-      const a = ringT * TAU + (rng() - 0.5) * 0.35;
-      const isCenter = heavy && i < 3;
-      const dist = isCenter ? (0.18 + rng() * 0.55) * sc : (0.55 + rng() * (heavy ? 1.85 : 0.95)) * sc;
-      const sx = ix + Math.cos(a) * dist;
-      const sz = iz + Math.sin(a) * dist;
-      const sy = heightAt(sx, sz) - 0.08;
-      const tilt = isCenter ? 0.18 + rng() * 0.22 : 0.42 + rng() * 0.48;
-      const ax = Math.cos(a) * Math.sin(tilt);
-      const ay = Math.cos(tilt);
-      const az = Math.sin(a) * Math.sin(tilt);
-      const h = (isCenter ? (2.1 + rng() * 1.1) : (0.95 + rng() * 1.25)) * sc;
-      const w = (isCenter ? 0.72 : 0.42 + rng() * 0.26) * sc;
-      spawnSpire(sx, sy, sz, ax, ay, az, h, w, (heavy ? 2.8 : 1.7) + rng() * 0.6, i * 0.014);
+    // (Yields center stage cleanly when 30-piece Houdini VAT Crystal Growth+RBD Shatter is active)
+    if (!vatSpires) {
+      const spireCount = heavy ? 14 : Math.round(5 * sc);
+      for (let i = 0; i < spireCount; i++) {
+        const ringT = i / spireCount;
+        const a = ringT * TAU + (rng() - 0.5) * 0.35;
+        const isCenter = heavy && i < 3;
+        const dist = isCenter ? (0.18 + rng() * 0.55) * sc : (0.55 + rng() * (heavy ? 1.85 : 0.95)) * sc;
+        const sx = ix + Math.cos(a) * dist;
+        const sz = iz + Math.sin(a) * dist;
+        const sy = heightAt(sx, sz) - 0.08;
+        const tilt = isCenter ? 0.18 + rng() * 0.22 : 0.42 + rng() * 0.48;
+        const ax = Math.cos(a) * Math.sin(tilt);
+        const ay = Math.cos(tilt);
+        const az = Math.sin(a) * Math.sin(tilt);
+        const h = (isCenter ? (2.1 + rng() * 1.1) : (0.95 + rng() * 1.25)) * sc;
+        const w = (isCenter ? 0.72 : 0.42 + rng() * 0.26) * sc;
+        spawnSpire(sx, sy, sz, ax, ay, az, h, w, (heavy ? 2.8 : 1.7) + rng() * 0.6, i * 0.014);
+      }
     }
 
     // 2) Billowing Cryogenic Dry-Ice Vapor Cloud (sinks & rolls outward cleanly!)
@@ -1676,6 +1680,7 @@ export function createVfxIceBolt({
     update,
     setDepth,
     setFog,
+    setVatSpires: (v) => { vatSpires = !!v; },
     clear,
     warm,
     isActive: () => bolts.length > 0 || sigils.length > 0 || spires.length > 0 || mists.length > 0 || waves.length > 0 || shards.length > 0 || sched.length > 0,
