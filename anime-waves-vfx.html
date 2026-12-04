@@ -84,7 +84,7 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=1",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=4",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=3"
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4"
   }
 }
 </script>
@@ -643,13 +643,13 @@ const animeWaves = createVfxAnimeWaves({
         radius: info.kind === 'machTunnel' ? 3.2 : 2.3,
         length: info.kind === 'machTunnel' ? 11.5 : 8.5,
         speed: 22.0,
-        refract: 0.026, dispersion: 0.94, rimGain: 0.32,
+        refract: 0.014, dispersion: 0.38, rimGain: 0.24,
         life: 0.68, core: '#f6fcff', edge: '#8c6eff',
       });
     } else if (info.kind === 'impactDeflect') {
       airShear.dome(pos, {
         radius: 6.8, height: 5.0, life: 0.64,
-        refract: 0.028, dispersion: 0.96, rimGain: 0.34,
+        refract: 0.016, dispersion: 0.42, rimGain: 0.26,
         core: '#f6fcff', edge: '#b85eff',
       });
     }
@@ -666,17 +666,12 @@ const animeWaves = createVfxAnimeWaves({
       smokeAfter.riftVapor([ix, iy, iz], { scale: 0.42, duration: 3.4, radius: 3.8, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.2, iz], {
         radius: 9.8, height: 5.0, life: 0.72,
-        refract: 0.028, dispersion: 0.96, rimGain: 0.34,
+        refract: 0.016, dispersion: 0.36, rimGain: 0.24,
         core: '#f6fcff', edge: '#8868ff',
       });
     } else if (info.kind === 'groundPress') {
       groundFx.fissure([ix, iy, iz], { scale: 0.95, duration: 4.0, radius: 4.4 });
       smokeAfter.riftVapor([ix, iy, iz], { scale: 0.36, duration: 3.2, radius: 3.6, seams: groundFx.getCrackSeams() });
-      airShear.dome([ix, iy + 0.15, iz], {
-        radius: 8.8, height: 4.2, life: 0.66,
-        refract: 0.026, dispersion: 0.92, rimGain: 0.30,
-        core: '#f6fcff', edge: '#46c6ff',
-      });
     }
   },
 });
@@ -701,8 +696,8 @@ composer.addPass(bloomPass);
 const finalPass = new ShaderPass({
   uniforms: {
     tDiffuse:     { value: null },
-    tDistort:     { value: airShear.distortTexture },
-    tWaveDistort: { value: animeWaves.distortTexture },
+    tDistort:     { value: null },
+    tWaveDistort: { value: null },
     uHasDist:     { value: 0 },
     uHasWaveDist: { value: 0 },
     uFlash:       { value: 0 },
@@ -724,16 +719,23 @@ const finalPass = new ShaderPass({
     }
     void main() {
       vec4 wDist = uHasWaveDist > 0.5 ? texture2D(tWaveDistort, vUv) : vec4(0.0);
-      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, wDist.xy, wDist.z);
-      // Subtle Schlieren compression-crest highlight from air-density gradient
-      float wCaustic = clamp(wDist.w, 0.0, 0.85);
-      raw *= (1.0 + wCaustic * 0.14);
-      raw += vec3(0.84, 0.94, 1.0) * (wCaustic * wCaustic * 0.025);
+      vec2 wOff = vec2(wDist.r - wDist.g, wDist.b - wDist.a) * 0.085;
+      float wMag = length(wOff);
+      // Physical clear-air refraction with subtle prism hint (never muddy rainbow stains!)
+      float wDisp = clamp(wMag * 6.5, 0.0, 0.30);
+      vec3 raw = sampleAirShear(tDiffuse, tDistort, vUv, uHasDist, wOff, wDisp);
+      // Crisp subtle Schlieren air-density compression sheen
+      float wCaustic = smoothstep(0.008, 0.036, wMag);
+      raw *= (1.0 + wCaustic * 0.12);
+      raw += vec3(0.86, 0.95, 1.0) * (wCaustic * wCaustic * 0.018);
       vec3 col = shoulder(max(raw, vec3(0.0)));
       col = clamp(col + vec3(0.75, 0.88, 1.0) * (uFlash * 0.10), 0.0, 1.0);
       gl_FragColor = vec4(col, 1.0);
     }`,
 });
+// Three.js r170 UniformsUtils.clone() drops RenderTarget textures passed into ShaderPass — bind after construction!
+finalPass.uniforms.tDistort.value = airShear.distortTexture;
+finalPass.uniforms.tWaveDistort.value = animeWaves.distortTexture;
 composer.addPass(finalPass);
 
 // ---- 6. VRM Vivi Anchor
