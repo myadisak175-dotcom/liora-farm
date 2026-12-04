@@ -9,6 +9,9 @@
         1) 🔥 ธาตุไฟ      (`vfx-fireball.js`): บอลไฟเร็ว · อุกกาบาตสุริยะ · ยิงรัว 5 ลูก
         2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-bolt.js`): ศรน้ำแข็งเร็ว · ชาร์จมหาน้ำแข็ง · ยิงรัว 5 ศร
         3) 💧 ธาตุน้ำ      (`vfx-water-ball.js`): บอลน้ำเร็ว · ชาร์จน้ำพุยักษ์ · ยิงรัว 5 ลูก
+    - ☀️ ตะวันถล่ม, the fire element's ultimate (`vfx-sunfall.js`, the ☀️ อัลติ button, key 4): a circle of fire,
+      lances into the sky, the world dark as in an eclipse, a sun through the clouds, meteors, its fall, a phoenix of
+      flame; its own camera in Player mode (🎬 กล้องซีน in ⚙️ turns it off).
     - Under-the-hood Unreal × Houdini ingredients (`vfx-vat.js`, `vfx-curl-particles.js`,
       `vfx-parallax-decal.js`, `vfx-anticipation.js`, `vfx-camera-juice.js`, `vfx-air-shear.js`,
       `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`) compose with every element automatically.
@@ -241,11 +244,11 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=9",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=10",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=1",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=4",
+    "./vfx-vat.js": "./vfx-vat.js?v=5",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=2",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
@@ -453,7 +456,7 @@ vfxRoot.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
-// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=9)
+// 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=10)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
   fog: initFog,
