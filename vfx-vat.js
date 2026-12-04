@@ -358,21 +358,22 @@ void main() {
 }
 `;
 
-// ---- 💧 Water Geyser & Spiral Splash Crown VAT Fragment Shader (Ghibli/Genshin Hydro Turquoise + Foam-Lace Erosion!)
+// ---- 💧 AAA Stylized Liquid Crown VAT Fragment Shader
+//      (True Screen-Space Refraction + Beer-Lambert Depth Absorption + Hard-Cut Voronoi Liquid Erosion + Cel-Glossy Specular!)
 const WATER_VAT_FS = /* glsl */`
-uniform float uT;
-uniform vec3 uSun;
-uniform vec3 uFog;
-uniform float uFogD;
+uniform float uT, uHasScene, uFogD;
+uniform vec2 uRes;
+uniform vec3 uSun, uFog;
+uniform sampler2D uSceneTex;
 
 varying vec3 vWorldPos;
 varying vec3 vLocalPos;
 varying vec3 vWorldNorm;
 varying vec3 vViewDir;
-varying float vA0;     // Baked foam / crest energy (0 = clear teal body, 1 = frothy white lip)
+varying float vA0;     // Baked foam / crown lip (0 = crystal-clear body, 1 = thin white breaking lip)
 varying float vA1;     // Baked solidity / directional dissolve (1 -> 0)
 varying float vNormA;  // Tip / vertical height weight
-varying float vPartId;
+varying float vPartId; // 0 = crown bowl, 0.25..0.55 = wave crescents, 0.62..0.97 = 3D droplets
 varying float vAge;
 varying float vHeavy;
 varying float vSeed;
@@ -380,76 +381,132 @@ varying vec2 vUv;
 
 ${NOISE_GLSL}
 
+// Fast 2D Voronoi cell distance for classic Genshin / Riot Hard-Cut Liquid Holes!
+float voro2(vec2 p) {
+  vec2 g = floor(p), f = fract(p);
+  float md = 4.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 o = vec2(float(x), float(y));
+      vec2 h = fract(sin(vec2(dot(g + o, vec2(127.1, 311.7)), dot(g + o, vec2(269.5, 183.3)))) * 43758.5453);
+      vec2 r = o + (0.18 + 0.64 * h) - f;
+      md = min(md, dot(r, r));
+    }
+  }
+  return sqrt(md);
+}
+
 void main() {
-  // Masked Directional Foam-Lace Erosion (breaks into sparkling seafoam lace from outer tips inward — ZERO ghost fade!)
-  vec3 flowP = vLocalPos * 2.5 + vec3(vSeed * 4.7, -uT * 3.8, vPartId * 3.1);
-  float n1 = fbm3(flowP);
-  float n2 = fbm3(flowP * 1.9 + vec2(n1 * 1.3, -uT * 2.2).xyx);
-  float lace = n1 * 0.56 + n2 * 0.44;
-  float waterField = clamp((1.0 - vNormA * 0.36) * 0.52 + lace * 0.68, 0.0, 1.18);
-  float erodeThresh = (1.0 - vA1) * 1.20;
-  float margin = waterField - erodeThresh;
+  bool isDroplet = vPartId > 0.58;
+  bool isSheet   = vPartId > 0.15 && vPartId <= 0.58;
+
+  // ---- 1. Hard-Cut Scrolling Voronoi Liquid Erosion (Genshin / Riot crisp liquid holes — ZERO foggy alpha fade!)
+  vec2 scrollUv = vec2(vUv.x * (isSheet ? 3.2 : 6.4) + vSeed * 2.1, vUv.y * 3.8 - uT * 2.6);
+  float wDisp = fbm3(vec3(scrollUv * 0.75, uT * 0.85)) - 0.5;
+  float v1 = voro2(scrollUv + vec2(wDisp * 0.85, -wDisp * 0.65));
+  float v2 = voro2(scrollUv * 1.85 + vec2(-uT * 0.9, uT * 1.4) + vec2(wDisp * 0.5));
+  float liquidField = isDroplet
+    ? 1.0
+    : clamp(v1 * 0.68 + v2 * 0.42 + (1.0 - vNormA) * 0.28, 0.0, 1.35);
+
+  // Taper sheet side borders cleanly into curved liquid blades
+  float sideCut = isSheet ? (1.0 - smoothstep(0.64, 0.98, abs(vUv.x - 0.5) * 2.0)) : 1.0;
+  // Crisp organic wavy foot blend at ground level (no stiff straight polygon edge!)
+  float footCut = isDroplet ? 1.0 : smoothstep(0.01, 0.22, vLocalPos.y + wDisp * 0.22);
+
+  float erodeThresh = isDroplet
+    ? (1.0 - vA1)
+    : (0.28 + (1.0 - vA1) * 0.90 + smoothstep(0.22, 0.96, vAge) * 0.28);
+  float margin = (liquidField * sideCut * footCut) - erodeThresh;
   if (vA1 < 0.015 || margin < 0.0) discard;
 
-  // Sparkling HDR seafoam lace rim right along every eroding water edge!
-  float foamEdge = (1.0 - smoothstep(0.0, 0.14, margin)) * smoothstep(0.50, 0.78, vAge);
-  float mistRim  = (1.0 - smoothstep(0.0, 0.26, margin)) * smoothstep(0.50, 0.78, vAge);
+  // Razor-sharp anti-aliased liquid cut edge (crisp cel-liquid silhouette!)
+  float cutAA = smoothstep(0.0, 0.045, margin);
+  // Crisp thin white seafoam highlight rim right along torn liquid holes & outer wave lip!
+  float holeRim   = (1.0 - smoothstep(0.015, 0.115, margin)) * (isDroplet ? 0.0 : 1.0);
+  float inkBorder = (1.0 - smoothstep(0.0, 0.030, margin)) * (isDroplet ? 0.0 : 1.0);
 
   vec3 N = normalize(gl_FrontFacing ? vWorldNorm : -vWorldNorm);
   vec3 V = normalize(vViewDir);
   vec3 L = normalize(uSun);
-  vec3 L2 = normalize(vec3(-L.x, 0.62, -L.z));
+  vec3 L2 = normalize(vec3(-L.x, 0.58, -L.z));
 
-  float ndl = max(dot(N, L), 0.0);
-  float ndlWrap = clamp(dot(N, L) * 0.55 + 0.45, 0.0, 1.0);
-  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  // Perturb liquid normal subtly with flowing capillary wave ripples for living glass refraction!
+  vec3 rippleN = normalize(N + vec3(wDisp * 0.26, (v1 - 0.5) * 0.16, -wDisp * 0.26));
+  float ndl = dot(rippleN, L);
+  float ndv = clamp(abs(dot(rippleN, V)), 0.0, 1.0);
   float fres = pow(1.0 - ndv, 2.4);
 
-  // Flowing internal sunlit caustics gliding upward along the spiraling hydro column!
-  float caust = pow(1.0 - abs(n2 * 2.0 - 1.0), 3.2);
+  // ---- 2. True Screen-Space Liquid Refraction + Crystal-Clear Beer-Lambert Absorption! ----
+  vec3 viewN = normalize((viewMatrix * vec4(rippleN, 0.0)).xyz);
+  vec2 suv = clamp(gl_FragCoord.xy / max(vec2(1.0), uRes), vec2(0.002), vec2(0.998));
+  float refrGain = (isDroplet ? 0.055 : 0.042) * (0.45 + 0.55 * (1.0 - ndv));
+  vec2 refrOff = viewN.xy * refrGain;
+  vec2 refrR = clamp(suv + refrOff * 1.12, vec2(0.002), vec2(0.998));
+  vec2 refrG = clamp(suv + refrOff,        vec2(0.002), vec2(0.998));
+  vec2 refrB = clamp(suv + refrOff * 0.88, vec2(0.002), vec2(0.998));
 
-  // Studio Ghibli / Genshin Hydro Turquoise-Aqua Palette (deep sea-teal shadows -> vibrant turquoise -> crisp white seafoam!)
-  vec3 deepTeal   = vec3(0.012, 0.20, 0.32);
-  vec3 midTurq    = vec3(0.035, 0.56, 0.68);
-  vec3 brightAqua = vec3(0.18,  0.82, 0.88);
-  vec3 seaFoam    = vec3(0.94,  0.99, 1.00);
+  vec3 bgRefr = vec3(0.42, 0.62, 0.72);
+  if (uHasScene > 0.5) {
+    bgRefr = vec3(
+      texture2D(uSceneTex, refrR).r,
+      texture2D(uSceneTex, refrG).g,
+      texture2D(uSceneTex, refrB).b
+    );
+  }
 
-  float tone = clamp(ndl * 0.46 + ndlWrap * 0.26 + vNormA * 0.18 + n1 * 0.14, 0.0, 1.0);
-  vec3 col = mix(deepTeal, midTurq, smoothstep(0.12, 0.58, tone));
-  col = mix(col, brightAqua, smoothstep(0.58, 0.96, tone));
+  // Sunlit tropical Beer-Lambert absorption: crystal-clear sparkling glass bending the live world behind it!
+  float thickness = isDroplet ? (0.35 + 0.55 * ndv) : clamp(0.18 + (1.0 - vNormA) * 0.44 + (1.0 - ndv) * 0.42, 0.16, 1.05);
+  vec3 absorption = exp(-thickness * vec3(1.85, 0.34, 0.16));
+  vec3 refracted = bgRefr * absorption;
 
-  // Translucent emerald-turquoise subsurface backlight through thin curling wave crests (kept below bloom threshold!)
-  float backLight = pow(clamp(dot(V, -L + N * 0.40), 0.0, 1.0), 2.4);
-  float sss = (0.30 + 0.70 * vNormA) * (0.32 + 0.68 * backLight);
-  col += vec3(0.04, 0.36, 0.38) * sss;
+  // ---- 3. Vibrant Sunlit Ghibli / Genshin Aquamarine + Crisp Ocean-Teal Cel Contrast ----
+  vec3 deepOcean  = vec3(0.020, 0.32, 0.52);
+  vec3 jewelTeal  = vec3(0.06,  0.72, 0.86);
+  vec3 brightAqua = vec3(0.34,  0.94, 0.96);
 
-  // Glossy liquid sun specular (pinpoint HDR glint ONLY!) + subtle Fresnel glass rim + sunlit caustic web
+  float celShadow = smoothstep(-0.22, 0.24, ndl);
+  float celBright = smoothstep(0.38, 0.72, ndl);
+  vec3 waterTint = mix(deepOcean, jewelTeal, celShadow);
+  waterTint = mix(waterTint, brightAqua, celBright * 0.70);
+
+  // Let the live refracted background shine cleanly through the sparkling liquid!
+  float bodyTintMix = clamp(0.22 + (1.0 - celShadow) * 0.24 + fres * 0.28, 0.20, 0.62);
+  vec3 col = mix(refracted, waterTint, bodyTintMix);
+
+  // Internal sunlit aqua caustic glow inside the liquid belly
+  float innerGlow = smoothstep(0.28, 0.76, v2) * (0.35 + 0.65 * celShadow);
+  col += vec3(0.10, 0.52, 0.58) * innerGlow * 0.45;
+
+  // ---- 4. Crisp Cel-Glossy 2-Band Specular Crescent + Sky Mirror Rim + Thin Foam Lip ----
   vec3 H  = normalize(L + V);
   vec3 H2 = normalize(L2 + V);
-  float specSharp = pow(max(dot(N, H), 0.0), 110.0) * 1.45;
-  float specBroad = pow(max(dot(N, H), 0.0), 22.0) * 0.18;
-  float specSky   = pow(max(dot(N, H2), 0.0), 28.0) * 0.22;
-  col += vec3(0.14, 0.42, 0.48) * fres * (0.55 + 0.25 * vNormA);
-  col += vec3(0.18, 0.56, 0.60) * caust * (0.45 + 0.30 * ndlWrap);
-  col += vec3(0.45, 0.92, 0.96) * specSky + vec3(0.96, 1.00, 1.00) * specBroad;
+  float ndh = max(dot(rippleN, H), 0.0);
+  float celSpec   = smoothstep(0.89, 0.945, ndh) * 0.92;
+  float pinGlint  = pow(ndh, 130.0) * 1.38;
+  float skyMirror = smoothstep(0.78, 0.92, max(dot(rippleN, H2), 0.0)) * 0.48;
 
-  // Crisp Ghibli white seafoam crests ONLY on curling waterfall lip & swirling spiral ridges (stays clean white, no white-out!)
-  float foamMask = smoothstep(0.54, 0.88, clamp(vA0 * 0.78 + n1 * 0.28, 0.0, 1.0));
-  col = mix(col, seaFoam, clamp(foamMask * 0.76, 0.0, 0.80));
-  // Selective HDR sparkle strictly on razor-tight sunlit glints & thin eroding foam-lace rim!
-  col += vec3(1.18, 1.24, 1.26) * specSharp;
-  col += vec3(0.68, 1.18, 1.26) * foamEdge * 0.95 + vec3(0.16, 0.62, 0.72) * mistRim * 0.42;
+  // Subtle crisp ocean-teal rim along grazing edges & cut borders
+  float darkRim = smoothstep(0.62, 0.92, fres) * (1.0 - celBright * 0.60);
+  col = mix(col, vec3(0.014, 0.22, 0.42), clamp(darkRim * 0.36 + inkBorder * 0.45, 0.0, 0.54));
 
-  // Soft organic lacy feather at the ground foot so the geyser blends seamlessly into the 5-layer lagoon pool!
-  float footFeather = smoothstep(-0.02, 0.30, vLocalPos.y + lace * 0.18);
-  if (footFeather < 0.04) discard;
-  float alpha = clamp((0.76 + fres * 0.18 + foamMask * 0.20) * footFeather, 0.0, 0.94);
+  // Crisp pure white foam ONLY along razor-thin breaking crown lip & tearing Voronoi hole rims!
+  float lipFoam = smoothstep(0.56, 0.86, vA0 + (v1 - 0.5) * 0.35) * (isDroplet ? 0.0 : 1.0);
+  float crispFoam = clamp(max(lipFoam * 0.88, holeRim * 0.82), 0.0, 0.92);
+  col = mix(col, vec3(0.96, 0.995, 1.00), crispFoam);
+
+  // Crisp white anime glass specular + pinpoint sunlight sparkle
+  col = mix(col, vec3(0.98, 1.00, 1.00), clamp(celSpec + skyMirror * 0.55, 0.0, 0.94));
+  col += vec3(1.22, 1.28, 1.30) * pinGlint;
 
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
-  col = mix(col, uFog, clamp(fogF * 0.55, 0.0, 0.70));
+  col = mix(col, uFog, clamp(fogF * 0.45, 0.0, 0.65));
 
-  gl_FragColor = vec4(col, alpha);
+  // True refracting glass uses opaque-style compositing where uSceneTex is live (already blended bg inside!),
+  // and clean crisp alpha fallback if scene copy is off!
+  float outAlpha = uHasScene > 0.5 ? cutAA : (cutAA * clamp(0.68 + fres * 0.24 + crispFoam * 0.28, 0.0, 0.96));
+  gl_FragColor = vec4(col, outAlpha);
 }
 `;
 
@@ -608,6 +665,9 @@ export function createVfxVat({
     uSun: { value: sunDir.clone().normalize() },
     uFog: { value: fogCol },
     uFogD: { value: fog.density ?? 0.011 },
+    uSceneTex: { value: null },
+    uHasScene: { value: 0 },
+    uRes: { value: new THREE.Vector2(1024, 1024) },
   };
 
   const loader = new THREE.TextureLoader();
@@ -615,8 +675,8 @@ export function createVfxVat({
   const fireNorm = loadNearestVatTex(`${basePath}vat-fire-norm.png?v=2`, loader);
   const icePos = loadNearestVatTex(`${basePath}vat-ice-pos.png?v=2`, loader);
   const iceNorm = loadNearestVatTex(`${basePath}vat-ice-norm.png?v=2`, loader);
-  const waterPos = loadNearestVatTex(`${basePath}vat-water-pos.png?v=1`, loader);
-  const waterNorm = loadNearestVatTex(`${basePath}vat-water-norm.png?v=1`, loader);
+  const waterPos = loadNearestVatTex(`${basePath}vat-water-pos.png?v=2`, loader);
+  const waterNorm = loadNearestVatTex(`${basePath}vat-water-norm.png?v=2`, loader);
   const phoenixPos = loadNearestVatTex(`${basePath}vat-phoenix-pos.png?v=1`, loader);
   const phoenixNorm = loadNearestVatTex(`${basePath}vat-phoenix-norm.png?v=1`, loader);
 
@@ -636,7 +696,7 @@ export function createVfxVat({
   const ready = Promise.all([
     fetch(`${basePath}vat-fire-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch(`${basePath}vat-ice-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    fetch(`${basePath}vat-water-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-water-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     firePos.done,
     fireNorm.done,
     icePos.done,
@@ -656,7 +716,7 @@ export function createVfxVat({
       object.add(iceLayer.mesh);
     }
     if (waterJson && wpOk && wnOk) {
-      waterLayer = buildVatInstancedMesh(waterJson, waterPos.tex, waterNorm.tex, WATER_VAT_FS, sharedUniforms, 4);
+      waterLayer = buildVatInstancedMesh(waterJson, waterPos.tex, waterNorm.tex, WATER_VAT_FS, sharedUniforms, 5);
       waterLayer.mat.side = THREE.DoubleSide;
       waterLayer.mat.transparent = true;
       waterLayer.mat.depthWrite = true;
@@ -708,8 +768,8 @@ export function createVfxVat({
 
   function waterGeyser(pos, opts = {}) {
     const heavy = !!opts.heavy;
-    const baseScale = (opts.scale ?? 1.0) * (heavy ? 1.12 : 0.74);
-    const duration = opts.duration ?? (heavy ? 2.45 : 1.75);
+    const baseScale = (opts.scale ?? 1.0) * (heavy ? 1.06 : 0.72);
+    const duration = opts.duration ?? (heavy ? 2.15 : 1.48);
     pushSlot(waterSlots, pos, { scale: baseScale, heavy, duration });
   }
 
@@ -808,8 +868,8 @@ export function createVfxVat({
           if (cnt > 0) {
             s.emitAcc -= cnt;
             curlParticles.emitWaterDissolve([s.x, s.y, s.z], {
-              radius: (1.35 + u * 1.85) * s.scale,
-              height: (2.65 - u * 0.65) * s.scale,
+              radius: (1.45 + u * 1.95) * s.scale,
+              height: (2.25 - u * 0.65) * s.scale,
               yBase: 0.22 * s.scale,
               count: Math.min(cnt, 26),
               scale: s.scale,
@@ -837,6 +897,16 @@ export function createVfxVat({
       else fogCol.setRGB(colour[0], colour[1], colour[2]);
     }
     if (density !== undefined) sharedUniforms.uFogD.value = density;
+  }
+
+  function setSceneCopy(tex, rw = 1024, rh = 1024) {
+    if (tex) {
+      sharedUniforms.uSceneTex.value = tex;
+      sharedUniforms.uHasScene.value = 1.0;
+      sharedUniforms.uRes.value.set(rw, rh);
+    } else {
+      sharedUniforms.uHasScene.value = 0.0;
+    }
   }
 
   function setEnabled(v) {
@@ -875,11 +945,13 @@ export function createVfxVat({
     phoenixRise,
     update,
     setFog,
+    setSceneCopy,
     setEnabled,
     clear,
     warm,
     isReady: () => loaded,
     isEnabled: () => enabled,
+    isWaterActive: () => enabled && waterSlots.length > 0,
     isActive: () => enabled && (fireSlots.length > 0 || iceSlots.length > 0 || waterSlots.length > 0 || phoenixSlots.length > 0),
   };
 }

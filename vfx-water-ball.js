@@ -1,46 +1,47 @@
 /* ==========================================================================
-   vfx-water-ball.js  —  Modular 3D Anime–UE5 Isekai Water / Hydro VFX Kit
+   vfx-water-ball.js  —  AAA Stylized 5-Technique Liquid Water / Hydro VFX Kit
    (💧 บอลน้ำยิงเร็ว · 🌊 ชาร์จน้ำพุยักษ์ · 💦 ยิงรัว 5 ลูก).
 
-   One job: render an AAA Studio Ghibli / Genshin Hydro / UE5 Niagara-grade 3D
-   water projectile, 8-petal water-lily & concentric ripple charge sigil,
-   wobbling translucent turquoise-aqua liquid core with sunlit Voronoi caustics,
-   swept seafoam slipstream mantle, 6-Way Lit Pyro sea-spray mist + DepthFade,
-   curved 3D breaking-wave splash collars, and arcing droplets + iridescent
-   bubbles — composing cleanly with `vfx-vat.js` (96-frame 3D Water Geyser &
-   Splash Crown), `vfx-parallax-decal.js` (5-Layer Tropical Caustic Lagoon Pool),
-   `vfx-curl-particles.js`, `vfx-ribbon-trail.js`, `vfx-anticipation.js`,
-   `vfx-camera-juice.js`, and `vfx-air-shear.js`.
+   Built specifically for CRYSTAL-CLEAR LIQUID WATER (Genshin Impact × Riot ×
+   Unreal Engine SingleLayerWater × Studio Ghibli Ponyo — ZERO milky smoke!):
+     1. True Screen-Space Liquid Refraction (`uSceneTex`) + Beer-Lambert Depth
+        Absorption (thin edges stay crystal-clear glass bending the live world;
+        thick interiors deepen into jewel emerald-teal & ocean sapphire).
+     2. Hard-Cut Alpha-Clipped Scrolling Voronoi Liquid Erosion (crisp cel-cut
+        liquid holes tearing off wave sheets & ribbons with thin white foam rims).
+     3. Analytic 4-Lobe Pinching Metaball Liquid Splash Cards (replaces smoky
+        Pyro billboards with glossy pinching FLIP-style liquid arcs & beads!).
+     4. Cel-Glossy 2-Band Specular + Deep Ocean-Indigo Underside Contrast
+        (water pops dramatically even over bright studio floors & green grass).
+     5. Composes cleanly with `vfx-vat.js` (96-frame FLIP Liquid Crown + 5
+        Wave Crescents + 16 Ballistic 3D Droplet Blobs), `vfx-parallax-decal.js`
+        (Wet Mirror Puddle), `vfx-curl-particles.js`, `vfx-ribbon-trail.js`,
+        `vfx-anticipation.js`, `vfx-camera-juice.js`, and `vfx-air-shear.js`.
 
    Public API:
      const water = createVfxWaterBall({ heightAt, fog, sunDir, seed, ribbons, onCast, onFly, onImpact });
      scene.add(water.object);
      water.quick(origin, target, opts)         // 💧 Quick Splash Water Ball
-     water.geyser(origin, target, opts)        // 🌊 Charged Hydro Geyser Sphere
+     water.geyser(origin, target, opts)        // 🌊 Charged Hydro Crown Sphere
      water.volley(origin, targets, opts)       // 💦 5-Orb Rapid Hydro Volley
-     water.launch(origin, target, opts)        // Low-level single water ball
+     water.launch(origin, target, opts)
      water.update(dt, camera)
      water.setFog({ colour, density })
      water.setDepth(depthTex, near, far, rw, rh)
+     water.setSceneCopy(sceneTex, rw, rh)
      water.clear()
      water.warm(renderer)
      water.isActive()
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
-import { loadPyroFlipbook, PYRO_FLIPBOOK_GLSL } from './vfx-pyro-flipbook.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const tmpV = new THREE.Vector3();
-const tmpV2 = new THREE.Vector3();
-const tmpV3 = new THREE.Vector3();
-const tmpQ = new THREE.Quaternion();
-
 // ============================================================================
-// 1. Shared GLSL Noise, Voronoi Caustics, Soft Depth & Ghibli Hydro Palette
+// 1. Shared GLSL Noise, Voronoi Hard-Cut Cells, Soft Depth & Liquid Refraction
 //    (STRICT WebGL2/SwiftShader rule: EVERY smoothstep(lo, hi, x) is ascending!)
 // ============================================================================
 const NOISE_GLSL = /* glsl */`
@@ -66,42 +67,43 @@ float n2(vec2 p) {
 float fbm3(vec2 p) {
   return n2(p) * 0.55 + n2(p * 2.07 + vec2(3.1, -2.4)) * 0.30 + n2(p * 4.19 - vec2(1.7, 3.8)) * 0.15;
 }
-// Animated Voronoi sunlit water caustic web (bright sharp ridges along cell seams!)
-float causticWeb(vec2 p, float t) {
+// 2D Voronoi cell distance for Genshin / Riot Hard-Cut Liquid Erosion holes!
+float voro2(vec2 p) {
   vec2 g = floor(p), f = fract(p);
-  float d1 = 8.0, d2 = 8.0;
+  float md = 4.0;
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
       vec2 o = vec2(float(x), float(y));
-      vec2 r = h22(g + o);
-      r = 0.5 + 0.42 * sin(t * 2.2 + 6.2831 * r);
-      vec2 diff = o + r - f;
-      float d = dot(diff, diff);
-      if (d < d1) { d2 = d1; d1 = d; }
-      else if (d < d2) { d2 = d; }
+      vec2 r = o + (0.18 + 0.64 * h22(g + o)) - f;
+      md = min(md, dot(r, r));
     }
   }
-  float edge = sqrt(max(0.0, d2)) - sqrt(max(0.0, d1));
-  return 1.0 - smoothstep(0.02, 0.24, edge);
+  return sqrt(md);
 }
-// Ghibli / Genshin Hydro Turquoise-Aqua + Crisp White Seafoam ramp (distinct from frosty Ice!)
-vec3 waterRamp(float t) {
-  vec3 deepTeal = vec3(0.014, 0.20, 0.30);
-  vec3 lagoon   = vec3(0.045, 0.54, 0.66);
-  vec3 aqua     = vec3(0.18,  0.84, 0.88);
-  vec3 foam     = vec3(0.92,  0.99, 1.00);
-  vec3 glint    = vec3(1.38,  1.44, 1.46); // selective HDR caustic glint ONLY!
-  vec3 c = mix(deepTeal, lagoon, smoothstep(0.06, 0.34, t));
-  c = mix(c, aqua,  smoothstep(0.30, 0.64, t));
-  c = mix(c, foam,  smoothstep(0.62, 0.86, t));
-  return mix(c, glint, smoothstep(0.86, 0.99, t));
+`;
+
+const SCENE_REFRACT_GLSL = /* glsl */`
+uniform sampler2D uSceneTex;
+uniform float uHasScene;
+uniform vec2 uRes;
+vec3 sampleRefractScene(vec2 viewNxy, float strength) {
+  if (uHasScene < 0.5) return vec3(0.42, 0.58, 0.68);
+  vec2 suv = clamp(gl_FragCoord.xy / max(vec2(1.0), uRes), vec2(0.002), vec2(0.998));
+  vec2 off = viewNxy * strength;
+  vec2 uvR = clamp(suv + off * 1.14, vec2(0.002), vec2(0.998));
+  vec2 uvG = clamp(suv + off,        vec2(0.002), vec2(0.998));
+  vec2 uvB = clamp(suv + off * 0.86, vec2(0.002), vec2(0.998));
+  return vec3(
+    texture2D(uSceneTex, uvR).r,
+    texture2D(uSceneTex, uvG).g,
+    texture2D(uSceneTex, uvB).b
+  );
 }
 `;
 
 const SOFT_DEPTH_GLSL = /* glsl */`
 uniform sampler2D uDepthTex;
 uniform float uHasDepth, uCamNear, uCamFar;
-uniform vec2 uRes;
 float linearEyeZ(float d) {
   float z = d * 2.0 - 1.0;
   return (2.0 * uCamNear * uCamFar) / max(0.0001, (uCamFar + uCamNear - z * (uCamFar - uCamNear)));
@@ -120,24 +122,24 @@ float depthFade(float viewZ, float range) {
 // 2. Procedural 3D Geometries
 // ============================================================================
 
-/** Swept aerodynamic teardrop water-foam slipstream mantle oriented along +Z. */
-function buildWaterMantleGeo(segU = 36, segV = 22) {
+/** Swept aerodynamic teardrop liquid slipstream shell oriented along +Z. */
+function buildWaterMantleGeo(segU = 36, segV = 20) {
   const pos = [], nor = [], uv = [], idx = [];
   const cols = segU + 1;
   for (let j = 0; j <= segV; j++) {
-    const v = j / segV; // 0 = nose apex, 1 = streaming splash tail tip
-    const r = v < 0.36
-      ? Math.sin((v / 0.36) * Math.PI * 0.5) * 1.18
-      : Math.pow(Math.max(0, 1.0 - (v - 0.36) / 0.64), 0.78) * 1.18;
-    const z = v < 0.36
-      ? Math.cos((v / 0.36) * Math.PI * 0.5) * 1.06
-      : -Math.pow((v - 0.36) / 0.64, 1.06) * 2.75;
+    const v = j / segV;
+    const r = v < 0.34
+      ? Math.sin((v / 0.34) * Math.PI * 0.5) * 1.24
+      : Math.pow(Math.max(0, 1.0 - (v - 0.34) / 0.66), 0.72) * 1.24;
+    const z = v < 0.34
+      ? Math.cos((v / 0.34) * Math.PI * 0.5) * 1.04
+      : -Math.pow((v - 0.34) / 0.66, 1.05) * 2.95;
     for (let i = 0; i <= segU; i++) {
       const u = i / segU;
       const a = u * TAU;
       const ca = Math.cos(a), sa = Math.sin(a);
       pos.push(ca * r, sa * r, z);
-      const nx = ca, ny = sa, nz = v < 0.36 ? 0.52 * (1 - v / 0.36) : -0.18;
+      const nx = ca, ny = sa, nz = v < 0.34 ? 0.52 * (1 - v / 0.34) : -0.18;
       const nl = Math.hypot(nx, ny, nz) || 1;
       nor.push(nx / nl, ny / nl, nz / nl);
       uv.push(u, v);
@@ -160,13 +162,13 @@ function buildWaterMantleGeo(segU = 36, segV = 22) {
 /** Swept curved 3D anime breaking-wave splash collar lying in XZ plane. */
 function buildSplashCollarGeo(seg = 72) {
   const prof = [
-    [0.24, 0.02, 0.00],
-    [0.42, 0.14, 0.16],
-    [0.60, 0.42, 0.34],
-    [0.78, 0.78, 0.54],
-    [0.92, 1.00, 0.74],
-    [1.04, 0.90, 0.90],
-    [1.10, 0.46, 1.00],
+    [0.28, 0.01, 0.00],
+    [0.48, 0.14, 0.18],
+    [0.66, 0.44, 0.38],
+    [0.82, 0.82, 0.58],
+    [0.95, 1.00, 0.78],
+    [1.06, 0.84, 0.92],
+    [1.12, 0.40, 1.00],
   ];
   const pos = [], nor = [], uv = [], idx = [];
   const rings = prof.length;
@@ -202,10 +204,10 @@ function buildSplashCollarGeo(seg = 72) {
 }
 
 // ============================================================================
-// 3. Shaders (ALL smoothstep calls strictly ascending!)
+// 3. AAA Water Shaders (ALL smoothstep calls strictly ascending!)
 // ============================================================================
 
-// ---- 3A. Translucent Wobbling Liquid Sphere Core w/ Sunlit Voronoi Caustics
+// ---- 3A. Crystal-Clear Refracting Wobbling Liquid Sphere Core (True SceneColor Refraction + Beer-Lambert Jewel Tint!)
 const CORE_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: radius
 attribute vec4 iDir;   // xyz: flight forward dir, w: chargeFrac (0..1)
@@ -224,20 +226,19 @@ void main() {
   vec3 right = normalize(cross(refU, fwd));
   vec3 up = cross(fwd, right);
 
-  // Surface-tension liquid wobble modes (organic sloshing water orb, never stiff!)
-  float ph = uT * 7.8 + iMeta.y * 23.0;
+  // Living surface-tension liquid wobble modes (organic sloshing water globe!)
+  float ph = uT * 8.4 + iMeta.y * 23.0;
   float w1 = sin(position.x * 3.4 + ph) * cos(position.y * 3.1 - ph * 0.85);
-  float w2 = sin(position.z * 4.2 - ph * 1.15) * 0.55 + cos((position.x + position.y) * 5.0 + ph * 0.9) * 0.45;
-  float wobble = 1.0 + (w1 * 0.095 + w2 * 0.055) * (0.65 + 0.35 * iDir.w);
+  float w2 = sin(position.z * 4.2 - ph * 1.15) * 0.55 + cos((position.x + position.y) * 5.2 + ph * 0.9) * 0.45;
+  float wobble = 1.0 + (w1 * 0.11 + w2 * 0.06) * (0.65 + 0.35 * iDir.w);
 
-  // Velocity squash-and-stretch (elongates slightly along flight path!)
   float st = max(0.72, iMeta.z);
   float invSq = 1.0 / sqrt(st);
   vec3 lp = position * wobble;
   vec3 stretched = vec3(lp.x * invSq, lp.y * invSq, lp.z * st);
   vec3 wp = iPos.xyz + (right * stretched.x + up * stretched.y + fwd * stretched.z) * iPos.w;
 
-  vec3 ln = normalize(vec3(normal.x * st, normal.y * st, normal.z * invSq) + vec3(w1, w2, -w1) * 0.16);
+  vec3 ln = normalize(vec3(normal.x * st, normal.y * st, normal.z * invSq) + vec3(w1, w2, -w1) * 0.22);
   vN = normalize(right * ln.x + up * ln.y + fwd * ln.z);
   vV = normalize(cameraPosition - wp);
   vLocal = position;
@@ -257,49 +258,73 @@ uniform float uT, uFogD;
 varying vec3 vN, vV, vLocal;
 varying float vAge, vSeed, vCharge, vAlpha, vDist;
 ${NOISE_GLSL}
+${SCENE_REFRACT_GLSL}
 
 void main() {
   vec3 N = normalize(vN);
   vec3 V = normalize(vV);
   vec3 L = normalize(uSun);
-  float ndv = clamp(dot(N, V), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 2.25);
 
-  // Spherical UV for swirling liquid caustics & surface-tension foam bands
+  // Subtle flowing surface capillary ripple perturbing normal for living glass refraction!
   float lon = atan(vLocal.x, vLocal.z);
   float lat = asin(clamp(vLocal.y, -1.0, 1.0));
-  vec2 cUv1 = vec2(lon * 1.45 - uT * 1.35 + vSeed * 9.0, lat * 2.1 + uT * 0.85);
-  vec2 cUv2 = vec2(lon * 2.35 + uT * 0.95 - vSeed * 5.0, lat * 2.9 - uT * 1.25);
+  float rip1 = fbm3(vec2(lon * 2.2 - uT * 2.6 + vSeed * 9.0, lat * 2.8 + uT * 1.4)) - 0.5;
+  float rip2 = fbm3(vec2(lon * 3.4 + uT * 1.9 - vSeed * 5.0, lat * 3.8 - uT * 2.0)) - 0.5;
+  vec3 rN = normalize(N + vec3(rip1 * 0.24, rip2 * 0.24, -rip1 * 0.16));
 
-  float caustA = causticWeb(cUv1, uT * 0.85 + vSeed * 6.0);
-  float caustB = causticWeb(cUv2, uT * 1.10 + vSeed * 11.0);
-  float caust = clamp(caustA * 0.68 + caustB * 0.48, 0.0, 1.0);
+  float ndv = clamp(dot(rN, V), 0.0, 1.0);
+  float fres = pow(1.0 - ndv, 2.5);
+  float ndl = dot(rN, L);
 
-  // Anime Ghibli hydro depth shading: deep sea-teal heart -> vibrant turquoise body -> sunlit aquamarine rim
-  float sunLit = dot(N, L) * 0.5 + 0.5;
-  float backlit = pow(clamp(dot(-V, L), 0.0, 1.0), 2.5) * 0.45 + (1.0 - ndv) * 0.35;
+  // 1) True Screen-Space Glass-Water Refraction bending the world behind the water globe!
+  vec3 viewN = normalize((viewMatrix * vec4(rN, 0.0)).xyz);
+  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.068 * (0.45 + 0.55 * (1.0 - ndv)));
+
+  // 2) Beer-Lambert Optical Depth Absorption: thick center absorbs red -> jewel aquamarine-sapphire; thin rim stays crystal glass!
+  float thickness = 0.35 + ndv * 0.85;
+  vec3 absorption = exp(-thickness * vec3(2.85, 0.52, 0.24));
+  vec3 refracted = bgRefr * absorption;
+
+  // 3) Crisp 2-Step Anime Cel Value Contrast (deep ocean-indigo underside shadow + bright turquoise skylight!)
+  vec3 deepOcean  = vec3(0.010, 0.14, 0.34);
+  vec3 jewelTeal  = vec3(0.030, 0.58, 0.76);
+  vec3 brightAqua = vec3(0.24,  0.90, 0.94);
+
+  float celLight = smoothstep(-0.18, 0.26, ndl);
+  float celRim   = smoothstep(0.45, 0.85, fres);
+  vec3 waterBody = mix(deepOcean, jewelTeal, celLight);
+  waterBody = mix(waterBody, brightAqua, smoothstep(0.42, 0.82, ndl) * 0.65);
+
+  // Crystal-clear blend: background refracts visibly right through the liquid globe!
+  float tintMix = clamp(0.28 + (1.0 - celLight) * 0.34 + fres * 0.28, 0.26, 0.78);
+  vec3 col = mix(refracted, waterBody, tintMix);
+
+  // Swirling subtle interior sunlit caustics + internal aqua refraction band at bottom crescent!
+  float caust = pow(max(0.0, sin(lon * 3.0 - uT * 4.2 + rip1 * 5.0) * cos(lat * 4.0 + uT * 2.8) * 0.5 + 0.5), 3.5);
+  float botRefr = smoothstep(-0.85, -0.15, -rN.y) * smoothstep(0.18, 0.65, ndv);
+  col += vec3(0.10, 0.62, 0.74) * (caust * 0.38 + botRefr * 0.42);
+
+  // 4) Razor-Sharp 2-Band Cel-Glossy Specular Crescent + Sky Rim + Deep Indigo Silhouette Outline!
   vec3 H = normalize(L + V);
-  float spec = pow(max(0.0, dot(N, H)), 42.0);
-  float specBroad = pow(max(0.0, dot(N, H)), 10.0);
+  float ndh = max(dot(rN, H), 0.0);
+  float celSpec1 = smoothstep(0.89, 0.935, ndh);
+  float celSpec2 = smoothstep(0.955, 0.985, ndh);
+  float pinGlint = pow(ndh, 140.0) * 1.40;
 
-  // Swirling white seafoam ribbons hugging the orb waist
-  float foamNoise = fbm3(vec2(lon * 2.6 + uT * 2.4 + vSeed * 13.0, lat * 3.4 - uT * 1.6));
-  float foamBand = smoothstep(0.56, 0.80, foamNoise + fres * 0.28) * smoothstep(0.12, 0.85, fres);
+  // Crisp dark ocean-indigo silhouette outline makes the transparent water globe POP on bright floors!
+  col = mix(col, vec3(0.008, 0.12, 0.30), celRim * (1.0 - celLight * 0.48) * 0.55);
+  // Crisp thin white rim highlight on sunlit edge
+  col = mix(col, vec3(0.96, 1.00, 1.00), celRim * celLight * 0.62);
+  // Razor-sharp anime specular crescent + tiny HDR sparkle dot (>1.22 ONLY on pinpoint glint!)
+  col = mix(col, vec3(0.96, 1.00, 1.00), celSpec1 * 0.88);
+  col += vec3(1.24, 1.30, 1.32) * (celSpec2 * 0.35 + pinGlint);
 
-  float tone = clamp(0.16 + sunLit * 0.32 + backlit * 0.28 + caust * 0.28 + fres * 0.30, 0.0, 0.96);
-  vec3 col = waterRamp(tone);
-  // Crisp sunlit seafoam lace + sparkling HDR specular highlight (selective bloom > 1.18 ONLY on glint!)
-  col = mix(col, vec3(0.95, 0.995, 1.0), clamp(foamBand * 0.82 + specBroad * 0.28, 0.0, 0.92));
-  col += vec3(0.75, 1.18, 1.22) * caust * (0.28 + 0.42 * vCharge);
-  col += vec3(1.42, 1.48, 1.50) * spec * 0.92;
-
-  // Translucent glass-water alpha: clear enough to feel liquid, rich enough to read cleanly in bright daylight!
-  float alpha = clamp((0.64 + fres * 0.32 + foamBand * 0.22 + spec * 0.30) * vAlpha, 0.0, 0.95);
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.26), alpha);
+  float alpha = uHasScene > 0.5 ? vAlpha : clamp((0.68 + fres * 0.28 + celSpec1 * 0.25) * vAlpha, 0.0, 0.96);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.22), alpha);
 }`;
 
-// ---- 3B. Swept Liquid Seafoam Slipstream Mantle (Hugging Flying Water Orb)
+// ---- 3B. Hard-Cut Scrolling Voronoi Liquid Slipstream Mantle (Genshin / Riot Liquid Ribbon Shell!)
 const MANTLE_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: scale
 attribute vec4 iDir;   // xyz: flight forward dir, w: chargeFrac
@@ -323,9 +348,8 @@ void main() {
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
   vec2 rn = vec2(normal.x * cs - normal.y * sn, normal.x * sn + normal.y * cs);
 
-  // Flowing spiral liquid flutter along the trailing skirt
   float ang = uv.x * 6.2831853;
-  float ripple = sin(ang * 4.0 - uT * 10.5 + uv.y * 6.0 + iMeta.y * 17.0) * 0.08 * smoothstep(0.20, 0.95, uv.y);
+  float ripple = sin(ang * 4.0 - uT * 11.5 + uv.y * 6.0 + iMeta.y * 17.0) * 0.09 * smoothstep(0.18, 0.95, uv.y);
   rp *= (1.0 + ripple);
 
   vec3 wp = iPos.xyz + (right * rp.x + up * rp.y + fwd * position.z) * iPos.w;
@@ -348,33 +372,45 @@ varying vec2 vUv;
 varying vec3 vN, vV;
 varying float vAge, vSeed, vAlpha, vDist;
 ${NOISE_GLSL}
+${SCENE_REFRACT_GLSL}
 
 void main() {
-  float v = vUv.y; // 0 = front nose, 1 = trailing splash tail
-  float ang = vUv.x * 6.2831853;
+  float v = vUv.y; // 0 = front nose, 1 = trailing liquid whips
   vec3 N = normalize(vN);
   vec3 V = normalize(vV);
+  vec3 L = normalize(uSun);
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 1.65);
+  float fres = pow(1.0 - ndv, 2.0);
+  float ndl = dot(N, L) * 0.5 + 0.5;
 
-  // Seamless spiraling water curtains & white seafoam ribbons streaming backward
-  vec2 p = vec2(cos(ang + v * 2.2), sin(ang + v * 2.2)) * 2.2 + vec2(v * 3.2 - uT * 5.2, vSeed * 14.0);
-  float w1 = fbm3(p);
-  float w2 = fbm3(p * 1.85 + vec2(w1 * 1.25, -w1 * 0.95));
-  float streaks = smoothstep(0.28 + v * 0.34, 0.72 + v * 0.14, w1 * 0.56 + w2 * 0.44);
+  // Hard-Cut Scrolling Voronoi Liquid Erosion tearing crisp liquid ribbons & droplets off the flying orb!
+  vec2 sUv = vec2(vUv.x * 4.5 + v * 1.4, v * 4.2 - uT * 5.2 + vSeed * 9.0);
+  float disp = fbm3(sUv * 0.9) - 0.5;
+  float v1 = voro2(sUv + vec2(disp * 0.9, -disp * 0.7));
+  float v2 = voro2(sUv * 1.7 + vec2(0.0, -uT * 2.2));
+  float noseCut = smoothstep(0.08, 0.24, v);
+  float tailCut = 1.0 - smoothstep(0.32, 0.98, v);
+  float field = (v1 * 0.65 + v2 * 0.45) * noseCut * tailCut;
 
-  float noseFade = smoothstep(0.06, 0.24, v);
-  float tailFade = 1.0 - smoothstep(0.55, 0.98, v);
-  float alpha = clamp(streaks * noseFade * tailFade * (0.48 + 0.52 * fres) * vAlpha * 0.78, 0.0, 0.80);
-  if (alpha <= 0.014) discard;
+  float margin = field - (0.34 + v * 0.22);
+  if (margin < 0.0) discard;
 
-  float foamEdge = smoothstep(0.54, 0.84, w2 + fres * 0.30);
-  vec3 col = mix(vec3(0.05, 0.62, 0.76), vec3(0.32, 0.92, 0.95), smoothstep(0.20, 0.75, w1));
-  col = mix(col, vec3(0.96, 1.0, 1.0), foamEdge * 0.85);
-  col += vec3(0.35, 0.55, 0.58) * fres * foamEdge;
+  float cutAA = smoothstep(0.0, 0.045, margin);
+  float foamBorder = 1.0 - smoothstep(0.01, 0.09, margin);
+  float darkInk = 1.0 - smoothstep(0.0, 0.032, margin);
 
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.48), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.30), alpha);
+  vec3 viewN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
+  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.035);
+  vec3 refracted = bgRefr * exp(-0.42 * vec3(2.8, 0.56, 0.28));
+
+  vec3 waterTint = mix(vec3(0.012, 0.22, 0.42), vec3(0.08, 0.76, 0.88), smoothstep(0.22, 0.76, ndl));
+  vec3 col = mix(refracted, waterTint, 0.46 + fres * 0.28);
+  col = mix(col, vec3(0.010, 0.14, 0.32), darkInk * 0.58);
+  col = mix(col, vec3(0.96, 1.00, 1.00), clamp(foamBorder * 0.85, 0.0, 0.88));
+
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.44), 0.0, 1.0);
+  float outA = (uHasScene > 0.5 ? cutAA : cutAA * 0.82) * vAlpha;
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.24), outA);
 }`;
 
 // ---- 3C. fwidth-AA 8-Petal Water-Lily & Concentric Hydro Ripple Charge Sigil
@@ -425,50 +461,44 @@ void main() {
   if (r > 1.02) discard;
   float ang = atan(vUv.y, vUv.x);
 
-  // Outer twin hydro rings + counter-rotating 8-petal water-lily mandala!
-  float ringOuter = aaLine(r - 0.88, 0.016) + aaLine(r - 0.80, 0.010) * 0.72;
-  float ringMid   = aaLine(r - 0.56, 0.012) * 0.85;
-  float ringInner = aaLine(r - 0.30, 0.010) * 0.75;
+  float ringOuter = aaLine(r - 0.88, 0.014) + aaLine(r - 0.80, 0.009) * 0.70;
+  float ringMid   = aaLine(r - 0.56, 0.011) * 0.82;
+  float ringInner = aaLine(r - 0.30, 0.009) * 0.72;
+  float waveRing  = aaLine(r - (0.70 + 0.052 * sin(ang * 8.0 + uT * 3.2)), 0.010) * 0.86;
 
-  // Flowing wave ripple modulated around the outer border
-  float waveRing = aaLine(r - (0.70 + 0.055 * sin(ang * 8.0 + uT * 3.2)), 0.011) * 0.90;
-
-  // 8 sculpted lotus/water-drop petals!
   float p8 = abs(cos(ang * 4.0 - uT * 0.9));
   float petalCurve = 0.32 + 0.44 * pow(p8, 0.65);
-  float petalLine = aaLine(r - petalCurve, 0.012) * smoothstep(0.24, 0.36, r);
-  float petalFill = (1.0 - smoothstep(petalCurve - 0.04, petalCurve + 0.02, r)) * smoothstep(0.28, 0.52, r) * 0.22;
+  float petalLine = aaLine(r - petalCurve, 0.011) * smoothstep(0.24, 0.36, r);
+  float petalFill = (1.0 - smoothstep(petalCurve - 0.04, petalCurve + 0.02, r)) * smoothstep(0.28, 0.52, r) * 0.16;
 
-  // Expanding concentric water ripple pulse (inward during charge, outward on burst!)
   float rip1 = fract(r * 2.2 + uT * 1.45);
-  float ripRing = exp(-pow((rip1 - 0.5) * 12.0, 2.0)) * smoothstep(0.14, 0.35, r) * (1.0 - smoothstep(0.75, 0.98, r)) * 0.34;
+  float ripRing = exp(-pow((rip1 - 0.5) * 12.0, 2.0)) * smoothstep(0.14, 0.35, r) * (1.0 - smoothstep(0.75, 0.98, r)) * 0.26;
 
-  // 8 sparkling dewdrop dots on the outer ring
   float segAng = mod(ang + 3.14159265 + 0.392699, 0.785398) - 0.392699;
   vec2 dotP = vec2(r - 0.84, segAng * 0.84);
   float dots = 1.0 - smoothstep(0.018, 0.036, length(dotP));
 
-  float lineMask = clamp(ringOuter + ringMid + ringInner + waveRing + petalLine + dots * 1.15, 0.0, 1.4);
-  float softGlow = (petalFill + ripRing) + exp(-r * r * 7.5) * 0.26 * (0.65 + 0.35 * vPulse);
-  float mask = clamp(lineMask * 0.92 + softGlow, 0.0, 1.0);
+  float lineMask = clamp(ringOuter + ringMid + ringInner + waveRing + petalLine + dots * 1.10, 0.0, 1.3);
+  float softGlow = (petalFill + ripRing) + exp(-r * r * 8.5) * 0.18 * (0.65 + 0.35 * vPulse);
+  float mask = clamp(lineMask * 0.90 + softGlow, 0.0, 1.0);
   float alpha = mask * vAlpha * (1.0 - smoothstep(0.92, 1.02, r));
   if (alpha <= 0.012) discard;
 
-  vec3 col = mix(vec3(0.06, 0.72, 0.82), vec3(0.54, 0.98, 1.00), smoothstep(0.18, 0.85, lineMask));
-  col = mix(col, vec3(1.36, 1.44, 1.46), smoothstep(0.72, 1.25, lineMask) * (0.55 + 0.45 * vPulse));
+  vec3 col = mix(vec3(0.04, 0.64, 0.82), vec3(0.36, 0.94, 0.98), smoothstep(0.18, 0.85, lineMask));
+  col = mix(col, vec3(1.24, 1.34, 1.38), smoothstep(0.76, 1.25, lineMask) * (0.45 + 0.40 * vPulse));
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.25), alpha);
 }`;
 
-// ---- 3D. 6-Way Lit Houdini Pyro Flipbook Sea-Spray Mist & Foaming Splash Clouds + 0.5x Soft Particles
-const SPRAY_VS = /* glsl */`
+// ---- 3D. FLIP / Metaball Hard-Cut Liquid Splash Cards (REPLACES SMOKE BILLBOARDS COMPLETELY!)
+//      Analytic 4-lobe pinching metaballs: glossy cel-refracting water arcs & breaking droplets!
+const SPLASH_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: size
-attribute vec4 iMeta;  // x: ageU (0..1), y: kind (<0 flight sea-spray, >=0 impact sea-mist foaminess), z: spin, w: seed
-uniform vec3 uSun;
+attribute vec4 iMeta;  // x: ageU (0..1), y: aspect/stretch (0.8..1.8), z: spin, w: seed
 varying vec2 vUv;
-varying vec3 vSunLocal, vBounceLocal;
-varying float vAge, vKind, vSeed, vDist, vViewZ;
+varying float vAge, vSeed, vDist, vViewZ;
+varying vec3 vCamR, vCamU, vCamF;
 
 void main() {
   if (iMeta.x < 0.0 || iMeta.x >= 1.0 || iPos.w <= 0.01) {
@@ -477,134 +507,112 @@ void main() {
   }
   vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  float spin = iMeta.z * 0.45;
+  vec3 camF = normalize(cameraPosition - iPos.xyz);
+
+  float spin = iMeta.z;
   float cs = cos(spin), sn = sin(spin);
-  vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+  vec2 scaled = vec2(position.x, position.y * iMeta.y);
+  vec2 rp = vec2(scaled.x * cs - scaled.y * sn, scaled.x * sn + scaled.y * cs);
   vec3 wp = iPos.xyz + (camR * rp.x + camU * rp.y) * iPos.w;
-
-  vec3 bR = camR * cs + camU * sn;
-  vec3 bU = -camR * sn + camU * cs;
-  vec3 bF = normalize(cameraPosition - iPos.xyz);
-  float flipX = iMeta.w > 0.5 ? -1.0 : 1.0;
-
-  vec3 Lsun = normalize(uSun);
-  vec3 Lbot = normalize(vec3(0.0, -1.0, 0.25));
-  vSunLocal    = vec3(dot(Lsun, bR) * flipX, dot(Lsun, bU), dot(Lsun, bF));
-  vBounceLocal = vec3(dot(Lbot, bR) * flipX, dot(Lbot, bU), dot(Lbot, bF));
 
   vUv = position.xy * 2.0; // -1..1
   vAge = iMeta.x;
-  vKind = iMeta.y;
   vSeed = iMeta.w;
+  vCamR = camR * cs + camU * sn;
+  vCamU = -camR * sn + camU * cs;
+  vCamF = camF;
+
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   vViewZ = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
 
-const SPRAY_FS = /* glsl */`
+const SPLASH_FS = /* glsl */`
 uniform vec3 uSun, uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
-varying vec3 vSunLocal, vBounceLocal;
-varying float vAge, vKind, vSeed, vDist, vViewZ;
+varying float vAge, vSeed, vDist, vViewZ;
+varying vec3 vCamR, vCamU, vCamF;
 ${NOISE_GLSL}
+${SCENE_REFRACT_GLSL}
 ${SOFT_DEPTH_GLSL}
-${PYRO_FLIPBOOK_GLSL}
 
 void main() {
-  float soft = depthFade(vViewZ, 0.85);
-  float rad = length(vUv);
-  if (rad >= 1.0) discard;
+  float soft = depthFade(vViewZ, 0.45);
 
-  // Dedicated silky Gaussian-feathered sea-spray flight wake (vKind < 0.0 -> zero lumpy blobs!)
-  if (vKind < 0.0) {
-    float wakeStrength = -vKind;
-    vec2 localUv = vUv * 0.5 + 0.5;
-    if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
+  // 4-Lobe Animated Pinching Metaball Liquid Field:
+  // Starts as a cohesive curved anime splash arc -> stretches & pinches off into glossy liquid beads!
+  float spread = 0.22 + vAge * 0.62;
+  float shrink = (1.0 - smoothstep(0.55, 1.0, vAge) * 0.72) * smoothstep(0.0, 0.08, vAge);
+  float ph = vSeed * 6.2831;
 
-    vec2 wUv = vUv * 1.55 + vec2(vSeed * 19.3, -vAge * 1.45);
-    float w1 = fbm3(wUv);
-    float w2 = fbm3(wUv * 1.7 + vec2(w1 * 1.15, -w1 * 0.90));
-    float curl = w1 * 0.55 + w2 * 0.45;
+  vec2 c0 = vec2(cos(ph) * 0.14 * spread, -0.18 + vAge * 0.10);
+  vec2 c1 = vec2(cos(ph + 1.8) * 0.42 * spread, 0.16 + 0.36 * spread);
+  vec2 c2 = vec2(cos(ph + 3.7) * 0.56 * spread, -0.05 + 0.48 * spread);
+  vec2 c3 = vec2(cos(ph + 5.1) * 0.48 * spread, 0.36 * spread - vAge * 0.22);
 
-    float gauss = pow(max(0.0, 1.0 - rad), 1.70);
-    float wispBreak = smoothstep(vAge * 0.54, vAge * 0.54 + 0.46, curl * 0.78 + (1.0 - rad) * 0.54);
-    float lifeEnv = smoothstep(0.0, 0.14, vAge) * pow(max(0.0, 1.0 - vAge), 1.38);
+  float r0 = 0.25 * shrink;
+  float r1 = 0.19 * shrink;
+  float r2 = 0.15 * shrink;
+  float r3 = 0.13 * shrink;
 
-    float sun6 = 0.62;
-    if (uHasPyro > 0.5) {
-      float animU = clamp(0.18 + vAge * 0.72, 0.0, 0.99);
-      PyroSample s = samplePyroFlipbook(localUv, animU);
-      sun6 = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
-      gauss *= mix(0.60, 1.0, smoothstep(0.05, 0.75, s.pos.a));
-    }
+  vec2 d0 = vUv - c0; float f0 = (r0 * r0) / max(0.004, dot(d0, d0));
+  vec2 d1 = vUv - c1; float f1 = (r1 * r1) / max(0.004, dot(d1, d1));
+  vec2 d2 = vUv - c2; float f2 = (r2 * r2) / max(0.004, dot(d2, d2));
+  vec2 d3 = vUv - c3; float f3 = (r3 * r3) / max(0.004, dot(d3, d3));
 
-    float alpha = clamp(gauss * wispBreak * lifeEnv * soft * 0.42 * wakeStrength, 0.0, 0.48);
-    if (alpha <= 0.012) discard;
+  // Subtle organic ripple warp on the metaball contour
+  float wobble = (n2(vUv * 3.8 + vec2(vSeed * 13.0, -uT * 3.2)) - 0.5) * 0.16;
+  float field = (f0 + f1 + f2 + f3) + wobble;
 
-    vec3 mistDeep = vec3(0.08, 0.56, 0.68);
-    vec3 mistMid  = vec3(0.42, 0.88, 0.94);
-    vec3 mistLit  = vec3(0.94, 0.995, 1.00);
-    vec3 col = mix(mistDeep, mistMid, smoothstep(0.16, 0.56, sun6 * 0.68 + curl * 0.34));
-    col = mix(col, mistLit, smoothstep(0.56, 0.98, sun6 * 0.68 + curl * 0.34));
+  // Hard-cut glossy liquid threshold (pinches cleanly into sparkling liquid pearls!)
+  float thresh = 1.08 + vAge * 0.56;
+  float margin = field - thresh;
+  if (margin < 0.0) discard;
 
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.25), alpha);
-    return;
-  }
+  float cutAA = smoothstep(0.0, 0.18, margin) * soft;
+  if (cutAA <= 0.02) discard;
 
-  // Impact foaming sea-mist clouds (6-Way Sunlit Pyro Flipbook + Turquoise Lagoon Under-Bounce!)
-  float radialFeather = 1.0 - smoothstep(0.34, 1.0, rad);
-  vec2 wUv = vUv * 2.1 + vec2(vSeed * 17.3, -vAge * 1.5);
-  float wCurl = fbm3(wUv);
-  float wisp = fbm3(wUv * 1.8 + vec2(wCurl * 1.35, -wCurl * 1.05));
-  float lifeFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.62, 1.0, vAge));
+  // Analytic gradient of the metaball field -> true curved 3D liquid normal for glass refraction & cel specular!
+  vec2 grad =
+    -2.0 * (f0 * d0 / max(0.004, dot(d0, d0))
+          + f1 * d1 / max(0.004, dot(d1, d1))
+          + f2 * d2 / max(0.004, dot(d2, d2))
+          + f3 * d3 / max(0.004, dot(d3, d3)));
+  vec2 n2d = clamp(-grad * 0.14, vec2(-0.85), vec2(0.85));
+  float nz = sqrt(max(0.08, 1.0 - dot(n2d, n2d)));
+  vec3 worldN = normalize(vCamR * n2d.x + vCamU * n2d.y + vCamF * nz);
 
-  if (uHasPyro > 0.5) {
-    vec2 localUv = vUv * 0.5 + 0.5;
-    if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
-    float animU = clamp(vAge * 0.90 + fract(vSeed * 7.3) * 0.10, 0.0, 0.995);
-    PyroSample s = samplePyroFlipbook(localUv, animU);
+  vec3 L = normalize(uSun);
+  vec3 H = normalize(L + vCamF);
+  float ndl = dot(worldN, L);
+  float ndh = max(dot(worldN, H), 0.0);
+  float fres = pow(1.0 - nz, 2.2);
 
-    float breakupThresh = smoothstep(0.28, 0.94, vAge) * 0.68;
-    float breakup = smoothstep(breakupThresh, breakupThresh + 0.44, s.pos.a * 0.78 + wisp * 0.42 + s.detail * 0.14);
-    float alpha = clamp(s.pos.a * radialFeather * breakup * lifeFade * soft * 0.68, 0.0, 0.72);
-    if (alpha <= 0.014) discard;
+  // Crystal-clear Screen-Space Refraction + Sunlit Tropical Beer-Lambert Tint!
+  vec3 bgRefr = sampleRefractScene(n2d, 0.048);
+  vec3 refracted = bgRefr * exp(-(0.22 + nz * 0.36) * vec3(1.85, 0.34, 0.16));
 
-    float sun6    = evalPyro6Way(s.pos, s.neg, normalize(vSunLocal));
-    float bounce6 = evalPyro6Way(s.pos, s.neg, normalize(vBounceLocal));
-    float rimBack = s.neg.b;
+  // Sparkling sunlit aquamarine liquid shading w/ crisp ocean-teal rim!
+  float celLight = smoothstep(-0.20, 0.28, ndl);
+  vec3 waterTint = mix(vec3(0.022, 0.34, 0.54), vec3(0.14, 0.84, 0.92), celLight);
+  vec3 col = mix(refracted, waterTint, 0.28 + (1.0 - celLight) * 0.24 + fres * 0.24);
 
-    vec3 mistDeep = vec3(0.05, 0.42, 0.56);
-    vec3 mistMid  = vec3(0.26, 0.78, 0.86);
-    vec3 mistLit  = vec3(0.92, 0.99, 1.00);
-    vec3 col = mix(mistDeep, mistMid, smoothstep(0.14, 0.54, sun6));
-    col = mix(col, mistLit, smoothstep(0.52, 0.96, sun6 + vKind * 0.18));
-    // Sunlit white rim on outer spray wisps
-    col += vec3(0.24, 0.30, 0.32) * rimBack * smoothstep(0.32, 0.90, sun6);
-    // Vibrant turquoise lagoon bounce-light on the underside belly (-Y)!
-    float underAqua = bounce6 * (0.35 + 0.65 * vKind) * pow(max(0.0, 1.0 - vAge), 1.15);
-    col = mix(col, vec3(0.10, 0.86, 0.90), smoothstep(0.24, 0.88, underAqua) * 0.45);
+  // Crisp ocean-teal rim + bright white anime specular crescent!
+  float rimInk = 1.0 - smoothstep(0.04, 0.42, margin);
+  float celSpec = smoothstep(0.84, 0.92, ndh);
+  float pinGlint = pow(ndh, 100.0) * 1.28;
+  col = mix(col, vec3(0.016, 0.26, 0.46), rimInk * 0.42);
+  col = mix(col, vec3(0.96, 1.00, 1.00), clamp(celSpec * 0.92 + rimInk * celLight * 0.55, 0.0, 0.94));
+  col += vec3(1.22, 1.28, 1.30) * pinGlint;
 
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.46), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.28), alpha);
-    return;
-  }
-
-  // Procedural fallback when Pyro flipbook is disabled
-  float erode = smoothstep(0.20 + vAge * 0.54, 0.64 + vAge * 0.22, (1.0 - rad * 0.86) * 0.70 + wisp * 0.50);
-  float alpha = erode * lifeFade * soft * 0.64;
-  if (alpha <= 0.014) discard;
-  float z = sqrt(max(0.0, 1.0 - rad * rad));
-  vec3 N = normalize(vec3(vUv.x, vUv.y, z));
-  float sunLit = dot(N, normalize(vec3(0.35, 0.80, 0.48))) * 0.5 + 0.5;
-  vec3 col = mix(vec3(0.08, 0.54, 0.68), vec3(0.93, 0.99, 1.00), smoothstep(0.24, 0.84, sunLit));
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.46), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.30), alpha);
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+  float outA = uHasScene > 0.5 ? cutAA : (cutAA * clamp(0.76 + celSpec * 0.20, 0.0, 0.94));
+  gl_FragColor = vec4(mix(col, uFog, fg * 0.22), outA);
 }`;
 
-// ---- 3E. Curved 3D Anime Breaking-Wave Splash Collar (Kind 0: Turquoise Breaking Crest + White Foam, Kind 1: Sea-Mist Skirt)
+// ---- 3E. Hard-Cut Refracting 3D Breaking-Wave Splash Collar (Kind 0: Refracting Wave Crest, Kind 1: Hard-Cut Surf Lace)
 const COLLAR_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world origin, w: radius
 attribute vec4 iState; // x: ageU (0..1), y: height, z: spin, w: kind (0 or 1) + fract seed
@@ -622,11 +630,10 @@ void main() {
   float ang = uv.x * 6.2831853;
   float ph = seed * 37.0;
 
-  // Fluid anime splash crown undulation (smooth wave lobes rising & curling outward!)
-  float lobeA = sin(ang * 4.0 + ph) * 0.48 + sin(ang * 7.0 - ph * 1.3 + iState.x * 2.4) * 0.32 + sin(ang * 11.0 + ph * 2.0) * 0.20;
-  float lobeB = cos(ang * 5.0 - ph * 1.1) * 0.52 + cos(ang * 9.0 + ph * 1.8) * 0.34;
-  float radSurge = 1.0 + lobeA * (kind < 0.5 ? 0.085 : 0.105) * smoothstep(0.10, 0.82, uv.y);
-  float hSurge   = 1.0 + lobeB * (kind < 0.5 ? 0.26 : 0.22) * sin(uv.y * 3.14159265);
+  float lobeA = sin(ang * 5.0 + ph) * 0.45 + sin(ang * 9.0 - ph * 1.3 + iState.x * 2.2) * 0.34 + sin(ang * 13.0 + ph * 2.0) * 0.21;
+  float lobeB = cos(ang * 6.0 - ph * 1.1) * 0.50 + cos(ang * 11.0 + ph * 1.8) * 0.34;
+  float radSurge = 1.0 + lobeA * (kind < 0.5 ? 0.09 : 0.11) * smoothstep(0.10, 0.82, uv.y);
+  float hSurge   = 1.0 + lobeB * (kind < 0.5 ? 0.28 : 0.22) * sin(uv.y * 3.14159265);
 
   float cs = cos(iState.z), sn = sin(iState.z);
   vec2 rp = vec2(position.x * cs - position.z * sn, position.x * sn + position.z * cs) * radSurge;
@@ -647,82 +654,79 @@ void main() {
 }`;
 
 const COLLAR_FS = /* glsl */`
-uniform vec3 uFog;
+uniform vec3 uSun, uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
 varying vec3 vN, vV;
 varying float vAge, vSeed, vKind, vDist, vViewZ;
 ${NOISE_GLSL}
+${SCENE_REFRACT_GLSL}
 ${SOFT_DEPTH_GLSL}
 
 void main() {
-  float ang = vUv.x * 6.2831853;
   float v = vUv.y;
-  vec3 N = normalize(vN);
+  vec3 N = normalize(gl_FrontFacing ? vN : -vN);
   vec3 V = normalize(vV);
+  vec3 L = normalize(uSun);
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 1.75);
-  float topLit = dot(N, normalize(vec3(0.36, 0.84, 0.42))) * 0.5 + 0.5;
-  float soft = depthFade(vViewZ, 0.42);
+  float fres = pow(1.0 - ndv, 2.2);
+  float ndl = dot(N, L);
+  float soft = depthFade(vViewZ, 0.36);
 
-  vec2 circ = vec2(cos(ang + vSeed * 6.283), sin(ang + vSeed * 6.283));
-  vec2 circSlow = vec2(cos(ang - vAge * 0.5 + vSeed * 9.1), sin(ang - vAge * 0.5 + vSeed * 9.1));
-  vec2 fCoord = circ * 2.6 + vec2(v * 2.8 - vAge * 3.4, vSeed * 15.7);
-  vec2 warp = vec2(fbm3(fCoord) - 0.5, fbm3(fCoord + vec2(4.1, -2.7)) - 0.5);
-  float fluidA = fbm3(fCoord * 1.45 + warp * 1.65);
-  float fluidB = fbm3(circSlow * 4.5 + warp * 1.20 + vec2(v * 3.8 - vAge * 4.6, vSeed * 7.3));
+  // Seamless periodic circular coordinates + Hard-Cut Voronoi Liquid Holes!
+  vec2 sUv = vec2(vUv.x * 8.0 + vSeed * 5.0, v * 3.2 - vAge * 3.6);
+  float wDisp = fbm3(sUv * 0.85) - 0.5;
+  float v1 = voro2(sUv + vec2(wDisp * 0.85, -wDisp * 0.65));
+  float v2 = voro2(sUv * 1.9 + vec2(-vAge * 1.4, vAge * 2.4));
+
+  float edgeEnv = smoothstep(0.04, 0.24, v) * (1.0 - smoothstep(0.84, 0.99, v));
+  float lifeCut = smoothstep(0.0, 0.05, vAge) * (1.0 - smoothstep(0.38, 0.98, vAge));
 
   if (vKind < 0.5) {
-    // ---- MODE 0: Sweeping Ghibli Turquoise Breaking-Wave Crest w/ Pure White Seafoam Lip!
-    float vWarp = v + (fluidA - 0.5) * 0.16;
-    float edgeFade = smoothstep(0.02, 0.22, v) * (1.0 - smoothstep(0.84, 0.99, v));
+    // ---- MODE 0: Hard-Cut Refracting Breaking-Wave Crest w/ Deep Ocean Shadow & Crisp White Foam Lip!
+    float field = (v1 * 0.62 + v2 * 0.44 + (1.0 - abs(v - 0.62) * 1.4) * 0.34) * edgeEnv;
+    float thresh = 0.28 + smoothstep(0.24, 0.98, vAge) * 0.68;
+    float margin = field - thresh;
+    if (margin < 0.0) discard;
 
-    float foamBreak = smoothstep(0.20 + vAge * 0.36, 0.66 + vAge * 0.18, fluidA * 0.64 + fluidB * 0.36);
-    float crestLip  = exp(-pow((vWarp - 0.78) * 10.0, 2.0)) * (0.48 + 0.72 * foamBreak);
-    float midRibbon = exp(-pow((vWarp - 0.52) * 8.2, 2.0)) * smoothstep(0.30 + vAge * 0.28, 0.76, fluidB) * 0.58;
-    float bodySheet = smoothstep(0.14, 0.72, v) * (1.0 - smoothstep(0.80, 0.98, v)) * (0.38 + 0.52 * fluidA);
+    float cutAA = smoothstep(0.0, 0.045, margin) * soft * smoothstep(0.0, 0.05, vAge);
+    float holeRim = 1.0 - smoothstep(0.015, 0.095, margin);
+    float darkInk = 1.0 - smoothstep(0.0, 0.032, margin);
 
-    float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge));
-    float density = (crestLip * 0.85 + midRibbon * 0.48 + bodySheet * 0.54) * edgeFade * (0.72 + 0.38 * fres);
-    float alpha = clamp(density * lifeFade * soft, 0.0, 0.82);
-    if (alpha <= 0.012) discard;
+    vec3 viewN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
+    vec3 bgRefr = sampleRefractScene(viewN.xy, 0.038);
+    vec3 refracted = bgRefr * exp(-0.52 * vec3(2.8, 0.54, 0.26));
 
-    vec3 deepTeal = vec3(0.014, 0.28, 0.42);
-    vec3 aqua     = vec3(0.075, 0.70, 0.80);
-    vec3 foam     = vec3(0.92,  0.98, 0.99);
-    vec3 glint    = vec3(1.10,  1.16, 1.18);
+    float celLight = smoothstep(-0.15, 0.28, ndl);
+    vec3 waterTint = mix(vec3(0.012, 0.18, 0.36), vec3(0.05, 0.72, 0.84), celLight);
+    vec3 col = mix(refracted, waterTint, 0.42 + (1.0 - celLight) * 0.30 + fres * 0.22);
 
-    vec3 col = mix(deepTeal, aqua, clamp(0.24 + 0.76 * topLit, 0.0, 1.0));
-    float foamAmt = clamp(crestLip * 1.05 + midRibbon * 0.45 + fres * 0.30, 0.0, 1.0);
-    col = mix(col, foam, smoothstep(0.34, 0.78, foamAmt));
-    col = mix(col, glint, smoothstep(0.80, 0.99, foamAmt) * (1.0 - vAge * 0.55));
+    vec3 H = normalize(L + V);
+    float celSpec = smoothstep(0.89, 0.94, max(dot(N, H), 0.0));
+    float crestLip = exp(-pow((v - 0.76) * 9.5, 2.0));
 
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
-    gl_FragColor = vec4(mix(min(col, vec3(1.14)), uFog, fg * 0.36), alpha);
+    col = mix(col, vec3(0.010, 0.14, 0.32), darkInk * 0.55);
+    col = mix(col, vec3(0.96, 1.00, 1.00), clamp(max(crestLip * 0.85, holeRim * 0.78) + celSpec * 0.85, 0.0, 0.92));
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.48), 0.0, 1.0);
+    float outA = uHasScene > 0.5 ? cutAA : (cutAA * clamp(0.76 + crestLip * 0.20, 0.0, 0.92));
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.28), outA);
   } else {
-    // ---- MODE 1: Frothy Translucent Sea-Mist Splash Skirt Skimming Over Ground
-    float bandEnv = smoothstep(0.02, 0.24, v) * (1.0 - smoothstep(0.62, 0.98, v));
-    float mistDensity = smoothstep(0.18 + vAge * 0.44, 0.74 + vAge * 0.16, fluidA * 0.62 + fluidB * 0.38 + bandEnv * 0.24);
-    float vWarp = v + (fluidB - 0.5) * 0.14;
-    float foamRim = exp(-pow((vWarp - 0.64) * 9.0, 2.0)) * (0.38 + 0.62 * fluidA) * (1.0 - vAge * 0.52);
+    // ---- MODE 1: Low-Skimming Hard-Cut Seafoam Surf Lace (crisp breaking ocean foam bubbles, ZERO muddy fog!)
+    float field = (v1 * 0.55 + v2 * 0.55) * edgeEnv;
+    float thresh = 0.44 + smoothstep(0.20, 0.98, vAge) * 0.52;
+    float margin = field - thresh;
+    if (margin < 0.0) discard;
 
-    float lifeFade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.54, 1.0, vAge));
-    float alpha = clamp((bandEnv * mistDensity * (0.46 + 0.24 * fres) + foamRim * 0.30) * lifeFade * soft, 0.0, 0.64);
-    if (alpha <= 0.012) discard;
-
-    vec3 mDeep = vec3(0.06, 0.48, 0.60);
-    vec3 mMid  = vec3(0.32, 0.84, 0.90);
-    vec3 mLit  = vec3(0.94, 0.995, 1.00);
-    float shade = clamp(topLit * 0.68 + fluidA * 0.36, 0.0, 1.0);
-    vec3 col = mix(mDeep, mMid, smoothstep(0.20, 0.58, shade));
-    col = mix(col, mLit, smoothstep(0.56, 0.88, shade + foamRim * 0.45));
-
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.62), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.44), alpha);
+    float cutAA = smoothstep(0.0, 0.04, margin) * soft * lifeCut;
+    float edgeHighlight = 1.0 - smoothstep(0.01, 0.08, margin);
+    vec3 col = mix(vec3(0.04, 0.56, 0.72), vec3(0.95, 0.995, 1.00), clamp(0.55 + edgeHighlight * 0.45, 0.0, 1.0));
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.52), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.32), clamp(cutAA * 0.82, 0.0, 0.86));
   }
 }`;
 
-// ---- 3F. Velocity-Stretched Sparkling Water Droplets (kind 0) & Glossy Iridescent Bubbles (kind 1)
+// ---- 3F. Velocity-Stretched Jewel Teardrop Water Droplets (kind 0) & Glossy Iridescent Bubbles (kind 1)
 const DROP_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: size
 attribute vec4 iVel;   // xyz: vel, w: alpha (0..1)
@@ -743,14 +747,13 @@ void main() {
   vec3 up = camU;
   float lenScale = 1.0;
 
-  // Droplets stretch smoothly along velocity vector like anime splash teardrops; bubbles stay round!
   if (iMeta.x < 0.5) {
     vec3 vProj = iVel.xyz - camF * dot(iVel.xyz, camF);
     float vLen = length(vProj);
     if (vLen > 0.35) {
       up = vProj / vLen;
       right = normalize(cross(camF, up));
-      lenScale = clamp(1.0 + vLen * 0.24, 1.0, 4.2);
+      lenScale = clamp(1.0 + vLen * 0.25, 1.0, 4.4);
     }
   }
 
@@ -775,30 +778,33 @@ void main() {
   if (r >= 1.0) discard;
 
   if (vKind < 0.5) {
-    // Glossy turquoise-white teardrop splash droplet w/ sunlit specular spark!
-    float body = 1.0 - smoothstep(0.28, 0.98, r);
-    float spec = 1.0 - smoothstep(0.0, 0.34, length(vUv - vec2(-0.24, 0.26)));
-    float rim  = smoothstep(0.42, 0.82, r) * (1.0 - smoothstep(0.84, 1.0, r));
-    vec3 col = mix(vec3(0.06, 0.72, 0.84), vec3(0.82, 0.99, 1.00), clamp(rim * 0.7 + spec * 0.8, 0.0, 1.0));
-    col += vec3(1.38, 1.44, 1.46) * spec * 0.75;
-    float alpha = clamp((body * 0.88 + spec * 0.25) * vAlpha, 0.0, 0.96);
-    if (alpha <= 0.015) discard;
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.22), alpha);
+    // High-contrast glossy jewel-sapphire & turquoise anime water teardrop (pops even on bright white floor!)
+    float cut = 1.0 - smoothstep(0.82, 0.98, r);
+    float rimInk = smoothstep(0.60, 0.88, r);
+    float botShade = smoothstep(-0.75, 0.55, vUv.y);
+    float spec = 1.0 - smoothstep(0.0, 0.30, length(vUv - vec2(-0.24, 0.28)));
+    vec3 col = mix(vec3(0.012, 0.24, 0.46), vec3(0.14, 0.84, 0.92), botShade);
+    col = mix(col, vec3(0.010, 0.16, 0.36), rimInk * 0.65);
+    col = mix(col, vec3(0.98, 1.00, 1.00), spec * 0.92);
+    col += vec3(1.24, 1.30, 1.34) * pow(spec, 3.0) * 0.45;
+    float alpha = clamp(cut * vAlpha * 0.95, 0.0, 0.96);
+    if (alpha <= 0.02) discard;
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.20), alpha);
   } else {
-    // Iridescent translucent soap/sea bubble (crisp rim + pastel rainbow tint + twin sun dots!)
-    float rim  = smoothstep(0.54, 0.86, r) * (1.0 - smoothstep(0.88, 1.0, r));
-    float fill = (1.0 - smoothstep(0.0, 0.92, r)) * 0.16;
+    // Crisp iridescent translucent bubble w/ dark-teal contrast rim + twin sunlight pearls!
+    float rim   = smoothstep(0.56, 0.86, r) * (1.0 - smoothstep(0.88, 1.0, r));
+    float fill  = (1.0 - smoothstep(0.0, 0.92, r)) * 0.14;
     float spec1 = 1.0 - smoothstep(0.0, 0.24, length(vUv - vec2(-0.32, 0.34)));
     float spec2 = (1.0 - smoothstep(0.0, 0.16, length(vUv - vec2(0.28, -0.30)))) * 0.55;
-    float irid = sin(atan(vUv.y, vUv.x) * 2.0 + uT * 3.5 + vSeed * 12.0) * 0.5 + 0.5;
-    vec3 iridCol = mix(vec3(0.26, 0.96, 0.98), vec3(0.78, 0.92, 1.00), irid);
-    vec3 col = mix(vec3(0.18, 0.82, 0.90), iridCol, rim * 0.85);
-    col += vec3(1.35, 1.42, 1.45) * (spec1 + spec2);
-    float alpha = clamp((rim * 0.86 + fill + spec1 * 0.9 + spec2 * 0.5) * vAlpha, 0.0, 0.95);
-    if (alpha <= 0.015) discard;
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
-    gl_FragColor = vec4(mix(col, uFog, fg * 0.22), alpha);
+    float irid  = sin(atan(vUv.y, vUv.x) * 2.0 + uT * 3.5 + vSeed * 12.0) * 0.5 + 0.5;
+    vec3 iridCol = mix(vec3(0.04, 0.78, 0.90), vec3(0.76, 0.92, 1.00), irid);
+    vec3 col = mix(vec3(0.02, 0.44, 0.64), iridCol, rim * 0.88);
+    col = mix(col, vec3(0.98, 1.00, 1.00), clamp(spec1 + spec2, 0.0, 1.0));
+    float alpha = clamp((rim * 0.88 + fill + spec1 * 0.92 + spec2 * 0.55) * vAlpha, 0.0, 0.96);
+    if (alpha <= 0.02) discard;
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col, uFog, fg * 0.20), alpha);
   }
 }`;
 
@@ -823,7 +829,6 @@ export function createVfxWaterBall({
     ? fog.colour.clone()
     : new THREE.Color(...(fog.colour || [0.83, 0.86, 0.90]));
   const sunVec = sunDir.clone().normalize();
-  const pyro = loadPyroFlipbook();
 
   const shared = {
     uT: { value: 0 },
@@ -834,6 +839,8 @@ export function createVfxWaterBall({
     uHasDepth: { value: 0 },
     uCamNear: { value: 0.15 },
     uCamFar: { value: 260 },
+    uSceneTex: { value: null },
+    uHasScene: { value: 0 },
     uRes: { value: new THREE.Vector2(1024, 1024) },
   };
 
@@ -841,8 +848,7 @@ export function createVfxWaterBall({
     blending = THREE.NormalBlending,
     side = THREE.FrontSide,
     depthWrite = false,
-    renderOrder = 5,
-    extraUniforms = null,
+    renderOrder = 6,
   } = {}) {
     const geo = new THREE.InstancedBufferGeometry();
     geo.index = baseGeo.index;
@@ -860,7 +866,7 @@ export function createVfxWaterBall({
     }
     geo.instanceCount = 0;
     const mat = new THREE.ShaderMaterial({
-      uniforms: extraUniforms ? { ...shared, ...extraUniforms } : shared,
+      uniforms: shared,
       vertexShader: vs,
       fragmentShader: fs,
       transparent: true,
@@ -879,9 +885,9 @@ export function createVfxWaterBall({
 
   const MAX_ORBS = 18;
   const MAX_SIGILS = 18;
-  const MAX_SPRAY = 260;
+  const MAX_SPLASH = 180;
   const MAX_COLLARS = 24;
-  const MAX_DROPS = 340;
+  const MAX_DROPS = 360;
 
   const coreLayer = makeInstanced(
     new THREE.IcosahedronGeometry(1, 3),
@@ -889,11 +895,11 @@ export function createVfxWaterBall({
     [['iPos', 4], ['iDir', 4], ['iMeta', 4]],
     CORE_VS,
     CORE_FS,
-    { blending: THREE.NormalBlending, side: THREE.FrontSide, depthWrite: false, renderOrder: 6 },
+    { blending: THREE.NormalBlending, side: THREE.FrontSide, depthWrite: true, renderOrder: 6 },
   );
 
   const mantleLayer = makeInstanced(
-    buildWaterMantleGeo(34, 20),
+    buildWaterMantleGeo(36, 20),
     MAX_ORBS,
     [['iPos', 4], ['iDir', 4], ['iMeta', 4]],
     MANTLE_VS,
@@ -910,19 +916,13 @@ export function createVfxWaterBall({
     { blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, renderOrder: 5 },
   );
 
-  const sprayLayer = makeInstanced(
+  const splashLayer = makeInstanced(
     new THREE.PlaneGeometry(1, 1),
-    MAX_SPRAY,
+    MAX_SPLASH,
     [['iPos', 4], ['iMeta', 4]],
-    SPRAY_VS,
-    SPRAY_FS,
-    {
-      blending: THREE.NormalBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      renderOrder: 5,
-      extraUniforms: pyro.uniforms,
-    },
+    SPLASH_VS,
+    SPLASH_FS,
+    { blending: THREE.NormalBlending, side: THREE.DoubleSide, depthWrite: false, renderOrder: 6 },
   );
 
   const collarLayer = makeInstanced(
@@ -948,20 +948,20 @@ export function createVfxWaterBall({
   // ==========================================================================
   const orbs = [];
   const sigils = [];
-  const sprays = [];
+  const splashes = [];
   const collars = [];
   const drops = [];
   const queue = [];
 
-  function spawnSpray(x, y, z, vx, vy, vz, r0, r1, life, kind, spinRate) {
-    if (sprays.length >= MAX_SPRAY) sprays.shift();
-    sprays.push({
+  function spawnSplash(x, y, z, vx, vy, vz, r0, r1, life, aspect, spin, spinV) {
+    if (splashes.length >= MAX_SPLASH) splashes.shift();
+    splashes.push({
       x, y, z, vx, vy, vz,
       r0, r1,
       age: 0, life,
-      kind,
-      spin: rng() * TAU,
-      spinV: spinRate ?? (rng() - 0.5) * 1.4,
+      aspect: aspect ?? (0.9 + rng() * 0.55),
+      spin: spin ?? rng() * TAU,
+      spinV: spinV ?? (rng() - 0.5) * 2.2,
       seed: rng(),
     });
   }
@@ -972,7 +972,7 @@ export function createVfxWaterBall({
       x, y, z, vx, vy, vz,
       size,
       age: 0, life,
-      kind, // 0 = droplet (gravity + splash bounce), 1 = floating iridescent bubble
+      kind, // 0 = droplet (ballistic + splash bounce), 1 = floating iridescent bubble
       seed: rng(),
       bounced: false,
     });
@@ -1006,66 +1006,62 @@ export function createVfxWaterBall({
     const gy = heightAt(ix, iz);
     const y0 = Math.max(iy, gy + 0.05);
 
-    // 1) Dual curved 3D breaking-wave splash collars (turquoise crest + frothy sea-mist skirt!)
-    spawnCollar(ix, gy + 0.04, iz, 0.35 * scale, (heavy ? 5.6 : 3.4) * scale, 0.35 * scale, (heavy ? 1.85 : 1.05) * scale, heavy ? 0.84 : 0.62, 0);
-    spawnCollar(ix, gy + 0.03, iz, 0.45 * scale, (heavy ? 6.6 : 4.0) * scale, 0.25 * scale, (heavy ? 1.10 : 0.68) * scale, heavy ? 1.02 : 0.74, 1);
-    if (heavy) {
-      // Echo second surge wave slightly later for dramatic hydro geyser punch!
-      spawnCollar(ix, gy + 0.06, iz, 0.28 * scale, 4.4 * scale, 0.45 * scale, 2.35 * scale, 0.72, 0);
-    }
+    // 1) Crisp Hard-Cut Refracting Breaking-Wave Crown + Low Surf Lace!
+    spawnCollar(ix, gy + 0.03, iz, 0.40 * scale, (heavy ? 5.2 : 3.1) * scale, 0.30 * scale, (heavy ? 1.55 : 0.90) * scale, heavy ? 0.78 : 0.56, 0);
+    spawnCollar(ix, gy + 0.02, iz, 0.50 * scale, (heavy ? 6.0 : 3.6) * scale, 0.16 * scale, (heavy ? 0.58 : 0.36) * scale, heavy ? 0.92 : 0.66, 1);
 
-    // 2) 6-Way Lit Houdini Pyro foaming sea-mist clouds rising & spreading gently!
-    const mistCount = heavy ? 28 : 16;
-    for (let i = 0; i < mistCount; i++) {
-      const a = (i / mistCount) * TAU + (rng() - 0.5) * 0.38;
-      const ringR = (0.35 + rng() * (heavy ? 1.85 : 1.05)) * scale;
-      const outSpd = (heavy ? 2.4 : 1.5) * (0.45 + rng() * 0.85) * scale;
-      const upSpd = (heavy ? 2.8 : 1.7) * (0.35 + rng() * 0.90) * scale;
-      spawnSpray(
+    // 2) FLIP-Style Hard-Cut Metaball Liquid Splash Arcs bursting radially (ZERO smoke clouds!)
+    const splashCount = heavy ? 22 : 12;
+    for (let i = 0; i < splashCount; i++) {
+      const a = (i / splashCount) * TAU + (rng() - 0.5) * 0.35;
+      const ringR = (0.45 + rng() * (heavy ? 1.55 : 0.85)) * scale;
+      const outSpd = (heavy ? 3.8 : 2.5) * (0.55 + rng() * 0.80) * scale;
+      const upSpd = (heavy ? 4.4 : 2.9) * (0.50 + rng() * 0.85) * scale;
+      spawnSplash(
         ix + Math.cos(a) * ringR,
-        y0 + 0.15 + rng() * (heavy ? 1.1 : 0.55) * scale,
+        y0 + 0.18 + rng() * (heavy ? 0.85 : 0.42) * scale,
         iz + Math.sin(a) * ringR,
         Math.cos(a) * outSpd,
         upSpd,
         Math.sin(a) * outSpd,
-        (heavy ? 0.95 : 0.60) * scale,
-        (heavy ? 2.75 : 1.75) * scale,
-        (heavy ? 1.25 : 0.88) + rng() * 0.45,
-        0.55 + rng() * 0.45,
+        (heavy ? 0.46 : 0.30) * scale,
+        (heavy ? 0.96 : 0.64) * scale,
+        (heavy ? 0.68 : 0.48) + rng() * 0.22,
+        0.95 + rng() * 0.55,
       );
     }
 
-    // 3) Arcing sparkling turquoise teardrop droplets (kind 0)
-    const dropCount = heavy ? 56 : 30;
+    // 3) Crisp jewel-sapphire/turquoise arcing teardrop droplets (kind 0)
+    const dropCount = heavy ? 68 : 34;
     for (let i = 0; i < dropCount; i++) {
       const a = rng() * TAU;
-      const spd = (heavy ? 4.2 : 2.8) + rng() * (heavy ? 6.2 : 3.8);
-      const up = (heavy ? 4.6 : 3.0) + rng() * (heavy ? 5.8 : 3.4);
+      const spd = (heavy ? 4.4 : 2.9) + rng() * (heavy ? 6.4 : 3.8);
+      const up = (heavy ? 4.8 : 3.2) + rng() * (heavy ? 6.0 : 3.6);
       spawnDrop(
-        ix + Math.cos(a) * 0.28 * scale,
-        y0 + 0.18 + rng() * 0.5 * scale,
-        iz + Math.sin(a) * 0.28 * scale,
+        ix + Math.cos(a) * 0.30 * scale,
+        y0 + 0.20 + rng() * 0.5 * scale,
+        iz + Math.sin(a) * 0.30 * scale,
         Math.cos(a) * spd * scale * 0.82,
-        up * scale * 0.86,
+        up * scale * 0.88,
         Math.sin(a) * spd * scale * 0.82,
-        (0.065 + rng() * 0.085) * (heavy ? 1.18 : 0.92),
+        (0.068 + rng() * 0.088) * (heavy ? 1.18 : 0.92),
         0.65 + rng() * 0.55,
         0,
       );
     }
 
-    // 4) Floating glossy iridescent bubbles rising out of the splash (kind 1)
-    const bubCount = heavy ? 32 : 16;
+    // 4) Glossy floating iridescent bubbles rising gently from the splash (kind 1)
+    const bubCount = heavy ? 28 : 14;
     for (let i = 0; i < bubCount; i++) {
       const a = rng() * TAU;
-      const rr = (0.35 + rng() * (heavy ? 2.6 : 1.5)) * scale;
+      const rr = (0.40 + rng() * (heavy ? 2.5 : 1.4)) * scale;
       spawnDrop(
         ix + Math.cos(a) * rr,
-        y0 + 0.25 + rng() * (heavy ? 1.6 : 0.85) * scale,
+        y0 + 0.25 + rng() * (heavy ? 1.4 : 0.75) * scale,
         iz + Math.sin(a) * rr,
-        Math.cos(a) * (0.45 + rng() * 0.95),
-        0.85 + rng() * 1.45,
-        Math.sin(a) * (0.45 + rng() * 0.95),
+        Math.cos(a) * (0.40 + rng() * 0.85),
+        0.85 + rng() * 1.35,
+        Math.sin(a) * (0.40 + rng() * 0.85),
         (0.075 + rng() * 0.115) * (heavy ? 1.15 : 0.92),
         1.15 + rng() * 0.95,
         1,
@@ -1109,7 +1105,7 @@ export function createVfxWaterBall({
       chargeTime,
       flightTime: Math.max(0.18, dist / Math.max(4, speed)),
       age: 0,
-      phase: 'charge', // 'charge' -> 'fly' -> done
+      phase: 'charge',
       heavy,
       kind,
       seed: rng(),
@@ -1171,6 +1167,11 @@ export function createVfxWaterBall({
   // ==========================================================================
   // 6. Update Loop & Buffer Packing
   // ==========================================================================
+  function smoothstepJS(lo, hi, x) {
+    const t = clamp((x - lo) / Math.max(1e-5, hi - lo), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
   function update(dt) {
     if (dt <= 0) return;
     shared.uT.value += dt;
@@ -1193,20 +1194,19 @@ export function createVfxWaterBall({
 
       if (o.phase === 'charge') {
         const u = clamp(o.age / Math.max(0.01, o.chargeTime), 0, 1);
-        // Sakuga final-14% recoil pull-back + anticipation pinch on heavy hydro sphere!
         const recoil = o.heavy ? Math.pow(smoothstepJS(0.70, 1.0, u), 1.6) * 0.34 : 0;
         const bob = Math.sin(o.age * 9.0 + o.seed * 6.0) * 0.04;
         o.x = o.sx - o.dx * recoil;
         o.y = o.sy - o.dy * recoil + bob;
         o.z = o.sz - o.dz * recoil;
 
-        // Swirl droplets & bubbles inward around charging sphere
+        // Swirl crisp droplets & bubbles inward around charging sphere
         o.wakeAcc += dt * (o.heavy ? 24 : 10);
         while (o.wakeAcc >= 1) {
           o.wakeAcc -= 1;
           const a = rng() * TAU;
           const r = (o.heavy ? 1.45 : 0.72) * o.scale;
-          const isBub = rng() < 0.45 ? 1 : 0;
+          const isBub = rng() < 0.42 ? 1 : 0;
           spawnDrop(
             o.x + Math.cos(a) * r,
             o.y + (rng() - 0.5) * r * 0.8,
@@ -1214,7 +1214,7 @@ export function createVfxWaterBall({
             -Math.cos(a) * 2.2 - Math.sin(a) * 1.4,
             isBub ? 0.9 : (rng() - 0.3) * 1.2,
             -Math.sin(a) * 2.2 + Math.cos(a) * 1.4,
-            (isBub ? 0.075 : 0.055) * o.scale,
+            (isBub ? 0.075 : 0.058) * o.scale,
             0.42 + rng() * 0.25,
             isBub,
           );
@@ -1236,16 +1236,16 @@ export function createVfxWaterBall({
           if (ribbons) {
             o.ribbonId = ribbons.begin({
               palette: 'water',
-              width: (o.heavy ? 0.62 : 0.36) * o.scale,
-              life: o.heavy ? 0.56 : 0.38,
+              width: (o.heavy ? 0.58 : 0.34) * o.scale,
+              life: o.heavy ? 0.54 : 0.36,
               minStep: 0.14,
             });
             o.mistRibbonId = ribbons.begin({
               palette: 'waterMist',
-              width: (o.heavy ? 0.98 : 0.58) * o.scale,
-              life: o.heavy ? 0.72 : 0.48,
+              width: (o.heavy ? 0.88 : 0.50) * o.scale,
+              life: o.heavy ? 0.64 : 0.44,
               minStep: 0.18,
-              expand: 1.55,
+              expand: 1.35,
             });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
             ribbons.push(o.mistRibbonId, [o.x, o.y, o.z]);
@@ -1253,7 +1253,6 @@ export function createVfxWaterBall({
           if (onFly) onFly([o.x, o.y, o.z], [o.dx, o.dy, o.dz], { charging: false, launching: true, kind: o.kind });
         }
       } else {
-        // Flying along graceful parabolic arc!
         const t = clamp(o.age / o.flightTime, 0, 1);
         const prevX = o.x, prevY = o.y, prevZ = o.z;
         const arc = 4.0 * t * (1.0 - t) * o.arcHeight;
@@ -1270,37 +1269,37 @@ export function createVfxWaterBall({
           if (o.mistRibbonId) ribbons.push(o.mistRibbonId, [o.x, o.y, o.z]);
         }
 
-        // Silky Gaussian sea-spray flight wake + sparkling droplets & bubbles!
-        o.wakeAcc += dt * (o.heavy ? 58 : 34);
+        // Crisp pinching metaball liquid beads & flying droplets trailing behind orb (ZERO smoke!)
+        o.wakeAcc += dt * (o.heavy ? 32 : 20);
         while (o.wakeAcc >= 1) {
           o.wakeAcc -= 1;
-          const jit = 0.24 * o.scale;
-          spawnSpray(
-            o.x - o.dx * 0.35 * o.scale + (rng() - 0.5) * jit,
-            o.y - o.dy * 0.35 * o.scale + (rng() - 0.5) * jit,
-            o.z - o.dz * 0.35 * o.scale + (rng() - 0.5) * jit,
-            -o.dx * 1.4 + (rng() - 0.5) * 0.9,
-            0.35 + rng() * 0.65,
-            -o.dz * 1.4 + (rng() - 0.5) * 0.9,
-            (o.heavy ? 0.44 : 0.26) * o.scale,
-            (o.heavy ? 1.18 : 0.70) * o.scale,
-            o.heavy ? 0.56 : 0.40,
-            o.heavy ? -1.0 : -0.78, // negative kind -> ultra-silky Gaussian sea-spray flight wake!
-          );
-          if (rng() < 0.52) {
-            const isBub = rng() < 0.38 ? 1 : 0;
-            spawnDrop(
-              o.x + (rng() - 0.5) * 0.42 * o.scale,
-              o.y + (rng() - 0.5) * 0.42 * o.scale,
-              o.z + (rng() - 0.5) * 0.42 * o.scale,
-              -o.dx * (1.2 + rng() * 2.2) + (rng() - 0.5) * 2.2,
-              (isBub ? 0.65 : 1.1) + rng() * 1.4,
-              -o.dz * (1.2 + rng() * 2.2) + (rng() - 0.5) * 2.2,
-              (isBub ? 0.068 : 0.052) * o.scale,
-              isBub ? (0.75 + rng() * 0.55) : (0.45 + rng() * 0.32),
-              isBub,
+          if (rng() < 0.45) {
+            const jit = 0.22 * o.scale;
+            spawnSplash(
+              o.x - o.dx * 0.38 * o.scale + (rng() - 0.5) * jit,
+              o.y - o.dy * 0.38 * o.scale + (rng() - 0.5) * jit,
+              o.z - o.dz * 0.38 * o.scale + (rng() - 0.5) * jit,
+              -o.dx * 1.6 + (rng() - 0.5) * 1.6,
+              0.45 + rng() * 1.15,
+              -o.dz * 1.6 + (rng() - 0.5) * 1.6,
+              (o.heavy ? 0.38 : 0.24) * o.scale,
+              (o.heavy ? 0.72 : 0.46) * o.scale,
+              o.heavy ? 0.44 : 0.34,
+              1.1 + rng() * 0.4,
             );
           }
+          const isBub = rng() < 0.34 ? 1 : 0;
+          spawnDrop(
+            o.x + (rng() - 0.5) * 0.42 * o.scale,
+            o.y + (rng() - 0.5) * 0.42 * o.scale,
+            o.z + (rng() - 0.5) * 0.42 * o.scale,
+            -o.dx * (1.2 + rng() * 2.2) + (rng() - 0.5) * 2.2,
+            (isBub ? 0.65 : 1.1) + rng() * 1.4,
+            -o.dz * (1.2 + rng() * 2.2) + (rng() - 0.5) * 2.2,
+            (isBub ? 0.068 : 0.056) * o.scale,
+            isBub ? (0.75 + rng() * 0.55) : (0.45 + rng() * 0.32),
+            isBub,
+          );
         }
 
         o.flyCbAcc += dt;
@@ -1338,24 +1337,24 @@ export function createVfxWaterBall({
       if (s.age >= s.life) sigils.splice(i, 1);
     }
 
-    // 4) Step sea-spray mist clouds
-    for (let i = sprays.length - 1; i >= 0; i--) {
-      const p = sprays[i];
+    // 4) Step FLIP metaball liquid splash cards (ballistic arc w/ gravity!)
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const p = splashes[i];
       p.age += dt;
-      if (p.age >= p.life) { sprays.splice(i, 1); continue; }
-      const damp = Math.exp(-1.85 * dt);
+      if (p.age >= p.life) { splashes.splice(i, 1); continue; }
+      const damp = Math.exp(-1.15 * dt);
       p.vx *= damp;
-      p.vy = p.vy * damp + (p.kind < 0 ? 0.32 : 0.55) * dt;
       p.vz *= damp;
+      p.vy = p.vy * damp - 8.2 * dt; // true liquid gravity pull!
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
       p.spin += p.spinV * dt;
-      const gy = heightAt(p.x, p.z) + 0.08;
-      if (p.y < gy) { p.y = gy; p.vy = Math.abs(p.vy) * 0.22; }
+      const gy = heightAt(p.x, p.z) + 0.12;
+      if (p.y < gy) { p.y = gy; p.vy = Math.abs(p.vy) * 0.20; }
     }
 
-    // 5) Step splash wave collars
+    // 5) Step breaking-wave collars
     for (let i = collars.length - 1; i >= 0; i--) {
       const c = collars[i];
       c.age += dt;
@@ -1369,7 +1368,6 @@ export function createVfxWaterBall({
       d.age += dt;
       if (d.age >= d.life) { drops.splice(i, 1); continue; }
       if (d.kind < 0.5) {
-        // Droplet: crisp ballistic arc + light skim splash on ground
         d.vy -= 13.8 * dt;
         const damp = Math.exp(-0.55 * dt);
         d.vx *= damp;
@@ -1392,7 +1390,6 @@ export function createVfxWaterBall({
           }
         }
       } else {
-        // Bubble: airy buoyant float with gentle sinusoidal sway!
         const damp = Math.exp(-1.75 * dt);
         d.vx = d.vx * damp + Math.sin(shared.uT.value * 3.8 + d.seed * 19.0) * 0.75 * dt;
         d.vz = d.vz * damp + Math.cos(shared.uT.value * 3.3 + d.seed * 13.0) * 0.75 * dt;
@@ -1403,17 +1400,11 @@ export function createVfxWaterBall({
       }
     }
 
-    // ---- Upload Instance Buffers (0 draws when empty!) ----
     packOrbs();
     packSigils();
-    packSprays();
+    packSplashes();
     packCollars();
     packDrops();
-  }
-
-  function smoothstepJS(lo, hi, x) {
-    const t = clamp((x - lo) / Math.max(1e-5, hi - lo), 0, 1);
-    return t * t * (3 - 2 * t);
   }
 
   function packOrbs() {
@@ -1432,22 +1423,21 @@ export function createVfxWaterBall({
       let r = 0.44 * o.scale;
       let chargeF = 1.0;
       let stretch = 1.24;
-      let mantleAlpha = 0.92;
+      let mantleAlpha = 0.96;
       if (o.phase === 'charge') {
         const u = clamp(o.age / Math.max(0.01, o.chargeTime), 0, 1);
-        // Sakuga Anticipation: smooth swell then final-14% compression pinch before launch snap!
         const swell = Math.pow(smoothstepJS(0, 0.86, u), 0.72);
         const pinch = o.heavy ? 1.0 - smoothstepJS(0.84, 1.0, u) * 0.24 : 1.0;
         r = (0.14 + 0.38 * swell) * o.scale * pinch;
         chargeF = u;
         stretch = 1.0 - (1.0 - pinch) * 0.35;
-        mantleAlpha = smoothstepJS(0.35, 0.95, u) * 0.42;
+        mantleAlpha = smoothstepJS(0.35, 0.95, u) * 0.55;
       }
       cP[k] = o.x; cP[k + 1] = o.y; cP[k + 2] = o.z; cP[k + 3] = r;
       cD[k] = o.dx; cD[k + 1] = o.dy; cD[k + 2] = o.dz; cD[k + 3] = chargeF;
       cM[k] = o.age; cM[k + 1] = o.seed; cM[k + 2] = stretch; cM[k + 3] = 1.0;
 
-      mP[k] = o.x; mP[k + 1] = o.y; mP[k + 2] = o.z; mP[k + 3] = r * 1.12;
+      mP[k] = o.x; mP[k + 1] = o.y; mP[k + 2] = o.z; mP[k + 3] = r * 1.14;
       mD[k] = o.dx; mD[k + 1] = o.dy; mD[k + 2] = o.dz; mD[k + 3] = chargeF;
       mM[k] = o.age; mM[k + 1] = o.seed; mM[k + 2] = o.spin; mM[k + 3] = mantleAlpha;
     }
@@ -1475,30 +1465,30 @@ export function createVfxWaterBall({
       const k = i * 4;
       pB[k] = s.x; pB[k + 1] = s.y; pB[k + 2] = s.z; pB[k + 3] = r;
       dB[k] = s.dx; dB[k + 1] = s.dy; dB[k + 2] = s.dz; dB[k + 3] = s.spin;
-      mB[k] = u; mB[k + 1] = s.seed; mB[k + 2] = grow * fade * 0.92; mB[k + 3] = 0.5 + 0.5 * Math.sin(u * Math.PI * 3.0);
+      mB[k] = u; mB[k + 1] = s.seed; mB[k + 2] = grow * fade * 0.90; mB[k + 3] = 0.5 + 0.5 * Math.sin(u * Math.PI * 3.0);
     }
     sigilLayer.attrs.iPos.needsUpdate = true;
     sigilLayer.attrs.iDir.needsUpdate = true;
     sigilLayer.attrs.iMeta.needsUpdate = true;
   }
 
-  function packSprays() {
-    const n = sprays.length;
-    sprayLayer.mesh.visible = n > 0;
-    sprayLayer.geo.instanceCount = n;
+  function packSplashes() {
+    const n = splashes.length;
+    splashLayer.mesh.visible = n > 0;
+    splashLayer.geo.instanceCount = n;
     if (n === 0) return;
 
-    const pB = sprayLayer.bufs.iPos, mB = sprayLayer.bufs.iMeta;
+    const pB = splashLayer.bufs.iPos, mB = splashLayer.bufs.iMeta;
     for (let i = 0; i < n; i++) {
-      const p = sprays[i];
+      const p = splashes[i];
       const u = clamp(p.age / p.life, 0, 1);
-      const r = lerp(p.r0, p.r1, Math.pow(u, 0.58));
+      const r = lerp(p.r0, p.r1, Math.pow(u, 0.52));
       const k = i * 4;
       pB[k] = p.x; pB[k + 1] = p.y; pB[k + 2] = p.z; pB[k + 3] = r;
-      mB[k] = u; mB[k + 1] = p.kind; mB[k + 2] = p.spin; mB[k + 3] = p.seed;
+      mB[k] = u; mB[k + 1] = p.aspect; mB[k + 2] = p.spin; mB[k + 3] = p.seed;
     }
-    sprayLayer.attrs.iPos.needsUpdate = true;
-    sprayLayer.attrs.iMeta.needsUpdate = true;
+    splashLayer.attrs.iPos.needsUpdate = true;
+    splashLayer.attrs.iMeta.needsUpdate = true;
   }
 
   function packCollars() {
@@ -1563,6 +1553,16 @@ export function createVfxWaterBall({
     }
   }
 
+  function setSceneCopy(sceneTex, rw = 1024, rh = 1024) {
+    if (sceneTex) {
+      shared.uSceneTex.value = sceneTex;
+      shared.uHasScene.value = 1.0;
+      shared.uRes.value.set(rw, rh);
+    } else {
+      shared.uHasScene.value = 0.0;
+    }
+  }
+
   function clear() {
     for (const o of orbs) {
       if (ribbons) {
@@ -1572,11 +1572,11 @@ export function createVfxWaterBall({
     }
     orbs.length = 0;
     sigils.length = 0;
-    sprays.length = 0;
+    splashes.length = 0;
     collars.length = 0;
     drops.length = 0;
     queue.length = 0;
-    for (const l of [coreLayer, mantleLayer, sigilLayer, sprayLayer, collarLayer, dropLayer]) {
+    for (const l of [coreLayer, mantleLayer, sigilLayer, splashLayer, collarLayer, dropLayer]) {
       l.mesh.visible = false;
       l.geo.instanceCount = 0;
     }
@@ -1587,7 +1587,7 @@ export function createVfxWaterBall({
     const tmpScene = new THREE.Scene();
     const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
     tmpCam.position.set(0, 1, 4);
-    const meshes = [coreLayer.mesh, mantleLayer.mesh, sigilLayer.mesh, sprayLayer.mesh, collarLayer.mesh, dropLayer.mesh];
+    const meshes = [coreLayer.mesh, mantleLayer.mesh, sigilLayer.mesh, splashLayer.mesh, collarLayer.mesh, dropLayer.mesh];
     const vis = meshes.map((m) => m.visible);
     for (const m of meshes) { m.visible = true; tmpScene.add(m); }
     renderer.compile(tmpScene, tmpCam);
@@ -1606,8 +1606,9 @@ export function createVfxWaterBall({
     update,
     setFog,
     setDepth,
+    setSceneCopy,
     clear,
     warm,
-    isActive: () => orbs.length > 0 || sigils.length > 0 || sprays.length > 0 || collars.length > 0 || drops.length > 0 || queue.length > 0,
+    isActive: () => orbs.length > 0 || sigils.length > 0 || splashes.length > 0 || collars.length > 0 || drops.length > 0 || queue.length > 0,
   };
 }
