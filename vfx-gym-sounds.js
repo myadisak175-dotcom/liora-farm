@@ -17,8 +17,11 @@
      ☀️ ตะวันถล่ม, by vfx-sunfall.js' beats:
        cast       ult-open     the circle drawn, its rim catching, the rise to the lances going up (1.50 s), the pillar
        skyStar    ult-sky      the star's crack, then the ring of fire tearing across the sky
-       sunRise    ult-sun      the sun hanging and burning (it dies as the sun draws together), and ult-streak for
-                               each of the twelve meteors, its moment the landing; a meteor's burst is a fire hit
+       sunRise    ult-sun      the sun hanging and burning (it dies as the sun draws together); ult-meteor-in for
+                               each of the twelve meteors, heard coming down, its moment the landing; ult-meteor-bed,
+                               the ground rumbling from the first landing until the sun falls
+       meteorHit  ult-meteor-hit-big (the four big ones, near) or ult-meteor-hit (the others, farther: softer, a
+                               little late) ("เหมือน เสียงปืนกล แก้ เป็น เสียง อุกกาบาต ตก ลง มา")
        condense   ult-fall     it draws together and falls: a rise cut dead a moment before
        impact     ult-nuke     the crack, the boom, and the long roll under the mushroom cloud as it climbs
        phoenix    ult-phoenix  fire rushing up, the cry as its wings break out of the cloud, three beats of great
@@ -60,7 +63,7 @@
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 4;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 5;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -104,7 +107,16 @@ export const PIECES = {
   'ult-open':     { top: 0.000, gain: 0.72 },      // (from her cast: the launch is 1.5 s into it, as it is into the skill)
   'ult-sky':      { top: 0.080, gain: 0.75 },
   'ult-sun':      { top: 0.000, gain: 0.85 },
-  'ult-streak':   { top: 0.480, gain: 0.55 },
+  'ult-meteor-in-1':  { top: 0.560, gain: 0.68 },     // (a meteor coming down: its moment, the landing, is its end)
+  'ult-meteor-in-2':  { top: 0.505, gain: 0.68 },
+  'ult-meteor-in-3':  { top: 0.506, gain: 0.68 },
+  'ult-meteor-hit-big-1': { top: 0.010, gain: 0.80 },
+  'ult-meteor-hit-big-2': { top: 0.010, gain: 0.80 },
+  'ult-meteor-hit-1': { top: 0.000, gain: 0.24 },
+  'ult-meteor-hit-2': { top: 0.000, gain: 0.24 },
+  'ult-meteor-hit-3': { top: 0.000, gain: 0.24 },
+  'ult-meteor-hit-4': { top: 0.000, gain: 0.24 },
+  'ult-meteor-bed':   { top: 0.000, gain: 0.45 },
   'ult-fall':     { top: 0.000, gain: 0.70 },      // (from the sun drawing together: silent as it lands, 0.8 s on)
   'ult-nuke':     { top: 0.050, gain: 1.00 },      // (the loudest thing there is: everything else stands under it)
   'ult-phoenix':  { top: 0.000, gain: 0.62 },      // (from the phoenix's beat: its cry 0.88 s on, as its wings break out)
@@ -112,7 +124,9 @@ export const PIECES = {
 };
 const BIG = { fire: ['fire-meteor', 'fire-blast'], ice: ['ice-grand', 'ice-shatter'], water: ['water-geyser', 'water-burst'] };
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
-const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2 };
+const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
+  'ult-meteor-in': 3, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 2 };
+const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
 const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
 const LANDS = 0.07;           // s its own sound takes to die where it lands
@@ -213,10 +227,17 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   }
   // one sound dies away over `secs` (not begun yet: it never is)
   function end(h, secs) { h.over = true; if (h.voice && ctx) quiet(h.voice, secs); }
-  // every voice of a piece dies away over `secs`
+  // every voice of a piece (or of all whose names begin NAME-) dies away over `secs`
   function fade(name, secs = 0.4) {
     if (!ctx) return;
-    for (const v of voices) if (!name || v.name === name) quiet(v, secs);
+    for (const v of voices) if (!name || v.name === name || v.name.startsWith(name + '-')) quiet(v, secs);
+  }
+  // one sound's level brought to so much of itself over `secs`, from `after` s from now (the page's pace counted)
+  function duck(h, to, after, secs) {
+    const v = h && h.voice;
+    if (!v || !ctx) return;
+    const t = ctx.currentTime + after / Math.max(0.05, pace);
+    try { v.g.gain.setValueAtTime(v.level, t); v.g.gain.linearRampToValueAtTime(v.level * to, t + secs); } catch (err) { /* (ended already) */ }
   }
   // a sound's next take: each of them once, in a new order every round, before any comes again
   function pick(name) {
@@ -283,13 +304,24 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       if (name === 'cast') play('ult-open');
       else if (name === 'skyStar') play('ult-sky');
       else if (name === 'sunRise') {
-        play('ult-sun');
-        // the twelve meteors, each heard coming down so that it lands as it is seen to (their bursts: 'meteorHit')
+        const sun = play('ult-sun');
+        // the twelve meteors, each heard coming down so that it lands as it is seen to (their landings: 'meteorHit'),
+        // the big ones louder and lower; and the ground rumbling under them from the first
         const first = (T.rain ?? 3.9) - (T.sun ?? 3.2) + (T.rainFlight ?? 0.48), n = T.rainCount ?? 12, step = T.rainStep ?? 0.115;
-        for (let i = 0; i < n; i++) play('ult-streak', { due: first + i * step, gain: 0.8 + 0.4 * rnd(), rate: sway(0.14) });
-      } else if (name === 'meteorHit') play(pick('fire-hit'), d.hero ? { gain: 0.95, rate: 0.84 + 0.06 * rnd() } : { gain: 0.5, rate: sway(0.12) });
-      else if (name === 'condense') { fade('ult-sun', 0.45); play('ult-fall'); }
-      else if (name === 'impact') { fade('ult-fall', 0.03); fade('ult-streak', 0.05); play('ult-nuke'); }
+        for (let i = 0; i < n; i++) {
+          const big = HERO(i);      // (and the first at its full: the rain begins)
+          play(pick('ult-meteor-in'), { due: first + i * step, gain: big || !i ? 1 : 0.55 + 0.15 * rnd(), rate: big ? 0.88 + 0.06 * rnd() : sway(0.08) });
+        }
+        play('ult-meteor-bed', { due: first });
+        duck(sun, 0.55, first, 0.4);      // (the sun's bed steps back as they land, so that they are heard coming down)
+      } else if (name === 'meteorHit') {
+        // a big one near, on the moment; the others farther: softer, and a little late, as sound from farther is (no two
+        // alike, none sharp: twelve sharp blows evenly spaced were heard as a machine gun)
+        if (d.hero) play(pick('ult-meteor-hit-big'), { gain: 0.9 + 0.1 * rnd(), rate: sway(0.05) });
+        else play(pick('ult-meteor-hit'), { due: d.index ? 0.012 + 0.035 * rnd() : 0, gain: 0.75 + 0.3 * rnd(), rate: sway(0.07) });      // (the first on its moment: the rain begins)
+      } else if (name === 'condense') { fade('ult-sun', 0.45); play('ult-fall'); }
+      else if (name === 'fall') fade('ult-meteor-bed', 0.3);
+      else if (name === 'impact') { fade('ult-fall', 0.03); fade('ult-meteor', 0.05); play('ult-nuke'); }
       else if (name === 'phoenix') { play('ult-phoenix'); play('ult-fade', { due: (T.lift ?? 10.8) - (T.phoenix ?? 8.4) }); }
     },
     stop() { for (const f of flights) f.h.over = true; flights.length = 0; fade(null, STOP); },

@@ -24,7 +24,8 @@
 #   faster (rate: lower and longer together), less what lies under hp and over lp (Hz), what lies over tilt's Hz
 #   lifted by its dB (her takes are mostly under 400 Hz: a phone gives little of that), faded in and out (fin, fout;
 #   pin, pout: each fade's power, 2 if not said, 0.5 where one layer runs on into the next; even: a bed made steady,
-#   its swells over so many seconds levelled out; pan: to one side, -1 left to 1 right), at its gain (db), laid either
+#   its swells over so many seconds levelled out; pan: to one side, -1 left to 1 right; bend: its rate going from
+#   one to the other as it plays, a thing coming down falling in pitch as it comes), at its gain (db), laid either
 #   where it begins (at, s) or so that its own loudest moment falls at `peak` s: that is how a whoosh is made to
 #   crest, and a blow to land, exactly at the piece's moment. pre: no more than so many seconds of it kept before that
 #   loudest moment (a blow is heard when it is seen: it cannot begin before).
@@ -86,8 +87,8 @@ SEED = 7
 OUT = 'assets/audio/gym'
 
 
-def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0, even=None, pan=None):
-    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout, even=even, pan=pan)
+def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0, even=None, pan=None, bend=None):
+    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout, even=even, pan=pan, bend=bend)
 
 
 # ---- rocks. A stone landing is one of these knocks (earshot's: a heel on stone, four of them; a jump landed on
@@ -385,10 +386,79 @@ PIECES = {
         L('fire/large', -8, at=0.00, frm=0.50, secs=2.80, hp=120, lp=3500, fin=0.70, fout=0.5),
         L('rumble/quake', -15, at=0.30, secs=2.00, hp=60, lp=250, fin=0.50, fout=0.5),
     ]),
-    # one of the twelve meteors coming down (top: it lands; its burst is fire-hit)
-    'ult-streak': dict(top=0.48, loud=-17, stereo=False, layers=[
-        L('whoosh/pass', -5, peak=0.44, frm=0.10, secs=0.70, rate=1.3, hp=300, fout=0.08),
-        L('dash/air', -8, peak=0.46, rate=0.8, hp=200),
+    # ---- the twelve meteors ("ถ้าไม้ ตาย ตอน อุกาบาทตก อะ เหมือน เสียงปืนกล แก้ เป็น เสียง อุกกาบาต ตก ลง มา ได้ไหม",
+    # 5 Dec 2026: a short whoosh and the fire's small sharp burst, twelve times 0.115 s apart, was heard as a machine
+    # gun). Each is now heard COMING DOWN: a roar of fire and air swelling and falling in pitch over its 0.48 s in the
+    # sky, dying under its blow (top: the landing, 0.08 s before the piece ends: ult-meteor-in, three); and LANDING as a heavy
+    # boom with the ground breaking, no crack: the four big ones near (ult-meteor-hit-big, two), the eight others far,
+    # muffled and soft at the front (ult-meteor-hit, four; vfx-gym-sounds.js lets them come a little late, as sound
+    # from farther does); the ground rumbling under them while they fall (ult-meteor-bed). Her ElevenLabs takes for the
+    # roar and the booms (a charge's swell, the great explosions), earshot's for air, thud, rock and rumble
+    'ult-meteor-in-1': dict(top=0.50, loud=-19, stereo=False, hp=90, cut=0.58, layers=[
+        L('el:charge-3', 0, peak=0.50, frm=0.30, secs=0.56, bend=(1.15, 0.85), hp=120, tilt=(900, 8), fin=0.20, fout=0.07),
+        L('whoosh_big/jet', -4, peak=0.49, frm=0.05, secs=0.58, bend=(1.20, 0.80), hp=150, fin=0.10, fout=0.07),
+        L('fire/whoosh', -8, peak=0.50, frm=0.20, secs=0.64, bend=(1.10, 0.85), hp=200, fin=0.15, fout=0.07),
+    ]),
+    'ult-meteor-in-2': dict(top=0.50, loud=-19, stereo=False, hp=90, cut=0.58, layers=[
+        L('el:charge-2', 0, peak=0.50, frm=0.32, secs=0.54, bend=(1.20, 0.85), hp=120, tilt=(900, 8), fin=0.20, fout=0.07),
+        L('pass/flyby', -3, peak=0.49, frm=0.42, secs=0.62, bend=(1.25, 0.90), hp=150, tilt=(800, 6), fin=0.10, fout=0.07),
+        L('whoosh_big/deep', -6, peak=0.50, frm=0.25, secs=0.58, bend=(1.15, 0.85), hp=120, tilt=(800, 6), fin=0.15, fout=0.07),
+    ]),
+    'ult-meteor-in-3': dict(top=0.50, loud=-19, stereo=False, hp=90, cut=0.58, layers=[
+        L('el:charge-3', 0, peak=0.50, frm=0.28, secs=0.58, bend=(1.25, 0.90), hp=120, tilt=(900, 8), fin=0.20, fout=0.07),
+        L('pass/flyby', -5, peak=0.49, frm=0.42, secs=0.62, bend=(1.10, 0.80), hp=150, tilt=(800, 6), fin=0.10, fout=0.07),
+        L('whoosh_big/jet', -6, peak=0.50, frm=0.05, secs=0.58, bend=(1.10, 0.75), hp=150, fin=0.10, fout=0.07),
+    ]),
+    # a big one lands near: one of her great explosions slowed, a near explosion's front softened, a deep punch, the
+    # ground breaking, grit
+    'ult-meteor-hit-big-1': dict(top=0.01, loud=-14, stereo=True, hp=55, layers=[
+        L('el:boom-1', 0, at=0.00, secs=1.40, rate=0.85, hp=50, tilt=(900, 4), fin=0.004, fout=0.70),
+        L('explosion/near', -8, peak=0.012, pre=0.012, rate=0.80, lp=3500, fout=0.50),
+        L('pro_impact/deep', -5, peak=0.02, pre=0.02, lp=300),
+        L('break/rock@1', -6, peak=0.02, pre=0.02, rate=0.75, hp=150, tilt=(500, 9), fout=0.30, pan=-0.3),
+        L('step/gravel@2', -13, at=0.08, rate=0.75, hp=700, fout=0.15, pan=0.4),
+    ]),
+    'ult-meteor-hit-big-2': dict(top=0.01, loud=-14, stereo=True, hp=55, layers=[
+        L('el:boom-4', 0, at=0.00, secs=1.40, rate=0.82, hp=50, tilt=(900, 4), fin=0.004, fout=0.70),
+        L('explosion/near', -8, peak=0.012, pre=0.012, rate=0.72, lp=3500, fout=0.50),
+        L('pro_impact/deep', -5, peak=0.02, pre=0.02, rate=0.9, lp=300),
+        L('break/rock@2', -6, peak=0.02, pre=0.02, rate=0.70, hp=150, tilt=(500, 9), fout=0.30, pan=0.3),
+        L('step/gravel@3', -13, at=0.09, rate=0.70, hp=700, fout=0.15, pan=-0.4),
+    ]),
+    # one lands farther off: a dull thump of earth on its moment (a phone gives nothing of the thud under it), a great
+    # explosion's roar from its start (two of them swell into it: softer at the front still), muffled (lp: what is far
+    # loses its top first), its front softened over 12 ms, no longer than 0.75 s (eight of them a long roar would be a
+    # wall the big ones are lost in), a low thud, the ground crumbling
+    'ult-meteor-hit-1': dict(top=0.0, loud=-17, stereo=False, hp=55, layers=[
+        L('land/dirt', -4, at=0.00, rate=0.80, hp=120, lp=1500, fin=0.004, fout=0.15),
+        L('el:boom-2', 0, at=0.00, secs=0.75, rate=0.90, lp=1800, tilt=(500, 3), fin=0.012, fout=0.40),
+        L('land/heavy', -3, at=0.00, rate=0.9, lp=500, fin=0.008),
+        L('break/rock@3', -9, at=0.00, rate=0.85, hp=150, lp=2500, tilt=(500, 6), fin=0.010, fout=0.25),
+    ]),
+    'ult-meteor-hit-2': dict(top=0.0, loud=-17, stereo=False, hp=55, layers=[
+        L('land/dirt', -4, at=0.00, rate=0.85, hp=120, lp=1500, fin=0.004, fout=0.15),
+        L('el:boom-3', 0, at=0.00, secs=0.75, rate=0.92, lp=1800, tilt=(500, 3), fin=0.012, fout=0.40),
+        L('land/heavy', -3, at=0.00, rate=0.8, lp=500, fin=0.008),
+        L('break/rock@4', -9, at=0.00, rate=0.80, hp=150, lp=2500, tilt=(500, 6), fin=0.010, fout=0.25),
+    ]),
+    'ult-meteor-hit-3': dict(top=0.0, loud=-17, stereo=False, hp=55, layers=[
+        L('land/dirt', -4, at=0.00, rate=0.90, hp=120, lp=1500, fin=0.004, fout=0.15),
+        L('el:boom-1', 0, at=0.00, secs=0.70, rate=0.95, lp=1500, tilt=(500, 3), fin=0.012, fout=0.40),
+        L('land/heavy', -3, at=0.00, rate=1.0, lp=500, fin=0.008),
+        L('break/rock@1', -9, at=0.00, rate=0.90, hp=150, lp=2500, tilt=(500, 6), fin=0.010, fout=0.25),
+    ]),
+    'ult-meteor-hit-4': dict(top=0.0, loud=-17, stereo=False, hp=55, layers=[
+        L('land/dirt', -4, at=0.00, rate=0.75, hp=120, lp=1500, fin=0.004, fout=0.15),
+        L('el:boom-4', 0, at=0.00, secs=0.70, rate=0.97, lp=1600, tilt=(500, 3), fin=0.012, fout=0.40),
+        L('land/heavy', -3, at=0.00, rate=0.85, lp=500, fin=0.008),
+        L('break/rock@2', -9, at=0.00, rate=0.85, hp=150, lp=2500, tilt=(500, 6), fin=0.010, fout=0.25),
+    ]),
+    # the ground rumbling while they fall (from the first landing; vfx-gym-sounds.js lets it die as the sun falls)
+    'ult-meteor-bed': dict(top=0.0, loud=-21, stereo=True, hp=50, layers=[
+        L('rumble/quake', -5, at=0.00, secs=2.00, lp=300, fin=0.20, fout=0.30),
+        L('rumble/quake', -6, at=1.70, secs=1.00, lp=300, fin=0.30, fout=0.60),
+        L('thunder/roll', 0, at=0.10, frm=0.80, secs=2.40, rate=0.85, hp=150, lp=900, fin=0.30, fout=1.00),     # (what a phone gives of
+        L('fire/large', -2, at=0.05, frm=6.00, secs=2.50, hp=150, lp=3000, fin=0.30, fout=0.90),                  # it: the quake is all under 300 Hz)
     ]),
     # the sun draws together and falls (top: it lands, where this piece is already silent)
     'ult-fall': dict(top=0.80, loud=-13, stereo=True, layers=[
@@ -506,7 +576,13 @@ def layer(src_dir, a):
     y = y[i0:i1]
     if a['rev']:
         y = y[::-1]
-    if a['rate'] != 1.0:                                    # slower or faster: lower and longer together
+    if a['bend']:                                           # its rate going from one to the other as it plays
+        r0, r1 = a['bend']
+        r = np.linspace(r0, r1, int(2 * len(y) / (r0 + r1)))
+        x = np.cumsum(r) - r[0]
+        x = x[x <= len(y) - 1]
+        y = np.stack([np.interp(x, np.arange(len(y)), y[:, c]) for c in range(2)], 1)
+    elif a['rate'] != 1.0:                                  # slower or faster: lower and longer together
         n = int(len(y) / a['rate'])
         x = np.arange(n) * a['rate']
         y = np.stack([np.interp(x, np.arange(len(y)), y[:, c]) for c in range(2)], 1)
