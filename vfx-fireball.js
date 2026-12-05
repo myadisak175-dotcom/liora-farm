@@ -26,7 +26,8 @@
          opts.burst: 'dome'    (meteor) the explosion as it is, for a caller that stands a dome of fire over it
                                (vfx-gym.html: vfx-vat.js fireBurst, heavy): its mass of smoke is born later, inside that
                                dome's skin, and goes out through it while the dome burns away: the fire goes to smoke;
-                               and the six biggest of its thrown rocks trail fire that dies to smoke (ROCK_TAILS)
+                               and the six biggest of its thrown rocks trail fire that dies to smoke (ROCK_TAILS);
+                               all its smoke is of the flipbook simulated in three dimensions (PUFF_3D)
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -39,6 +40,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
 import { loadPyroFlipbook, PYRO_FLIPBOOK_GLSL } from './vfx-pyro-flipbook.js';
+import { loadPyro3d, PYRO3D_GLSL } from './vfx-pyro3d-flipbook.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -422,7 +424,7 @@ float depthFade(float viewZ, float fadeDist) {
 const BILLOW_VS = /* glsl */`
 uniform vec3 uSun;
 attribute vec4 iPos;   // xyz: world pos, w: radius
-attribute vec4 iMeta;  // x: ageU (0..1), y: heat (0 soot .. 1 blazing fire), z: spin, w: seed
+attribute vec4 iMeta;  // x: ageU (0..1), y: heat (0 soot .. 1 blazing fire; < 0: a trail's smoke; 2: flame alone; 3 .. 4: a puff of the 3D flipbook), z: spin, w: seed
 varying vec2 vUv;
 varying vec3 vSunLocal, vBounceLocal;
 varying float vAge, vHeat, vSeed, vDist, vViewZ;
@@ -434,8 +436,9 @@ void main() {
   }
   vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  // Mild billboard tilt for Houdini pyro puffs (keeps mushroom buoyancy feeling natural!)
-  float spin = iMeta.z * 0.35;
+  // Mild billboard tilt for Houdini pyro puffs (keeps mushroom buoyancy feeling natural!); a puff of the 3D flipbook
+  // leans a little one way and stays so: its smoke moves by itself, and its hot top is its top
+  float spin = iMeta.y > 2.5 ? (fract(iMeta.w * 13.7) - 0.5) * 0.9 : iMeta.z * 0.35;
   float cs = cos(spin), sn = sin(spin);
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
   vec3 wp = iPos.xyz + (camR * rp.x + camU * rp.y) * iPos.w;
@@ -470,15 +473,43 @@ varying float vAge, vHeat, vSeed, vDist, vViewZ;
 ${NOISE_GLSL}
 ${SOFT_DEPTH_GLSL}
 ${PYRO_FLIPBOOK_GLSL}
+${PYRO3D_GLSL}
 
 void main() {
   float soft = depthFade(vViewZ, 0.95);
   float rad = length(vUv);
   if (rad >= 1.0) discard;
 
-  // A puff of flame alone (vHeat > 1.5): what a small fireball bursts into. Fire that cools from white gold in its
+  // A puff of the flipbook simulated in three dimensions (iMeta.y 3 .. 4: vfx-pyro3d-flipbook.js): a ball of fire that
+  // rolls over, cools to smoke from its edges in and thins to wisps as it ages. Its smoke is lit by the sun and the
+  // sky from the six sides baked with it, and by the fire inside it; how much of that fire is shown is iMeta.y - 3
+  // (0: smoke from the start, a glow in its folds at 0.3, a ball of fire at 1).
+  if (vHeat > 2.5 && uHasPyro3 > 0.5) {
+    vec2 uv3 = vUv * 0.5 + 0.5;
+    if (vSeed > 0.5) uv3.x = 1.0 - uv3.x;
+    Pyro3d p3 = samplePyro3d(uv3, vAge, floor(fract(vSeed * 5.31) * 3.0));
+    float a3 = p3.alpha * smoothstep(0.0, 0.05, vAge) * (1.0 - smoothstep(0.88, 1.0, vAge)) * soft;
+    if (a3 <= 0.012) discard;
+    float fiery = vHeat - 3.0;
+    float sun3 = pyro3dLit(p3, normalize(vSunLocal));
+    float sky3 = p3.pos.r * 0.6 + (p3.pos.g + p3.pos.b) * 0.2;
+    // (charcoal: near black where the sun does not reach, a warm dark grey where it does, so its lobes read as round)
+    vec3 smoke3 = mix(vec3(0.030, 0.028, 0.034), vec3(0.105, 0.098, 0.100), smoothstep(0.06, 0.45, sun3));
+    smoke3 = mix(smoke3, vec3(0.330, 0.305, 0.285), smoothstep(0.40, 0.95, sun3));
+    smoke3 += vec3(0.030, 0.036, 0.046) * sky3;
+    smoke3 += vec3(1.05, 0.30, 0.05) * (p3.fireLit * fiery * 0.55);
+    float hot3 = p3.heat * fiery;
+    vec3 col3 = mix(smoke3, fireRamp(clamp(hot3 * 1.08, 0.0, 1.0)), smoothstep(0.08, 0.50, hot3));
+    float fog3 = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
+    gl_FragColor = vec4(mix(col3, uFog, fog3 * 0.22), min(a3, 0.96));
+    return;
+  }
+  // (a puff of the 3D flipbook whose atlases have not loaded: drawn as the older flipbook's smoke, a little warm)
+  float heat = vHeat > 2.5 ? 0.2 : vHeat;
+
+  // A puff of flame alone (heat > 1.5): what a small fireball bursts into. Fire that cools from white gold in its
   // heart to red at its ragged edge, thinning away from the edge in as it ages, with no shell of soot
-  if (vHeat > 1.5) {
+  if (heat > 1.5) {
     vec2 fUv = vUv * 0.5 + 0.5;
     if (vSeed > 0.5) fUv.x = 1.0 - fUv.x;
     vec2 lUv = vUv * 1.7 + vec2(vSeed * 13.7, -vAge * 2.4 - uT * 0.7);
@@ -499,10 +530,10 @@ void main() {
     return;
   }
 
-  // Dedicated ultra-silky volumetric flight trail smoke (vHeat < 0.0):
+  // Dedicated ultra-silky volumetric flight trail smoke (heat < 0.0):
   // Gaussian-feathered velvety overlapping puffs -> zero lumpy blobs, zero hard edges!
-  if (vHeat < 0.0) {
-    float trailHeat = -vHeat;
+  if (heat < 0.0) {
+    float trailHeat = -heat;
     vec2 localUv = vUv * 0.5 + 0.5;
     if (vSeed > 0.5) localUv.x = 1.0 - localUv.x;
 
@@ -576,13 +607,13 @@ void main() {
     smokeCol += vec3(0.065, 0.060, 0.062) * rimBack * smoothstep(0.35, 0.92, sun6) * (0.4 + 0.6 * vAge);
 
     // 3) Deep Volcanic Crimson-Amber Under-Bounce ONLY on the underside belly (-Y) near blast!
-    float underGlow = bounce6 * (0.18 + 0.82 * vHeat) * pow(max(0.0, 1.0 - vAge), 1.35);
+    float underGlow = bounce6 * (0.18 + 0.82 * heat) * pow(max(0.0, 1.0 - vAge), 1.35);
     smokeCol += vec3(0.95, 0.24, 0.04) * smoothstep(0.24, 0.92, underGlow) * 0.46;
 
     // 4) Blazing Molten Core Fire strictly inside hot inner crevices (outer smoke stays dramatic black!)
     float coreCenter = smoothstep(0.88, 0.14, rad) * smoothstep(0.18, 0.84, s.pos.a);
     float crevice = clamp(1.22 - s.detail * 0.72 - sun6 * 0.26, 0.14, 1.18);
-    float heatFade = smoothstep(0.38, 0.92, vHeat) * pow(max(0.0, 1.0 - vAge * 1.05), 1.15);
+    float heatFade = smoothstep(0.38, 0.92, heat) * pow(max(0.0, 1.0 - vAge * 1.05), 1.15);
     float pyroTemp = clamp(s.neg.a * heatFade * crevice * (0.34 + 0.66 * coreCenter) * 1.48, 0.0, 1.0);
     float emberMask = smoothstep(0.14, 0.62, pyroTemp) * coreCenter;
     vec3 col = mix(smokeCol, fireRamp(clamp(pyroTemp * 1.18, 0.0, 1.0)), clamp(emberMask, 0.0, 0.96));
@@ -606,7 +637,7 @@ void main() {
   vec3 N = normalize(vec3(vUv.x, vUv.y, z));
   float sunLit = dot(N, normalize(vec3(0.35, 0.78, 0.52))) * 0.5 + 0.5;
 
-  float fireCore = clamp(vHeat * (1.0 - vAge * 1.05) * (0.45 + 0.85 * n) * (1.0 - rad * 0.62), 0.0, 1.0);
+  float fireCore = clamp(heat * (1.0 - vAge * 1.05) * (0.45 + 0.85 * n) * (1.0 - rad * 0.62), 0.0, 1.0);
   vec3 sootDark = vec3(0.02, 0.018, 0.024);
   vec3 sootLit  = vec3(0.13, 0.12, 0.125);
   vec3 smokeCol = mix(sootDark, sootLit, smoothstep(0.28, 0.82, sunLit));
@@ -958,12 +989,13 @@ export function createVfxFireball({
 
   // 4) Rolling Fire-to-Soot Comet Plumes & Houdini 6-Way Pyro Explosion Billows (+ Unreal DepthFade!)
   const pyro = loadPyroFlipbook();
+  const pyro3d = loadPyro3d();
   const billowQuad = new THREE.PlaneGeometry(1, 1);
   const billowLayer = makeInstanced(
     billowQuad,
     [['iPos', MAX_BILLOWS, 4], ['iMeta', MAX_BILLOWS, 4]],
     new THREE.ShaderMaterial({
-      uniforms: pyro.bind({ uT: uTime, uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes }),
+      uniforms: pyro3d.bind(pyro.bind({ uT: uTime, uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes })),
       vertexShader: BILLOW_VS,
       fragmentShader: BILLOW_FS,
       transparent: true,
@@ -1122,9 +1154,15 @@ export function createVfxFireball({
   // scale × 1.08: vfx-gym.html): how long it plays (s), and its half-width and its height by its age u (0..1), metres
   // per unit of the blast's scale: [at 0, more by 1] (measured from the baked dome, a little inside its lobes)
   const DOME = { life: 2.15, wide: [1.75, 1.8], tall: [1.65, 2.6] };
+  // A billow of this heat and up to one more is a puff of the flipbook simulated in three dimensions
+  // (vfx-pyro3d-flipbook.js; the billows' shader): what is over PUFF_3D is how much of its fire it shows. A burst
+  // 'dome' makes all its smoke of them (6 Dec 2026: "ทำ ไง ดี ให้ effect เราใกล้เคียง unreal. Houdini Niagara
+  // กว่านี้"; of four things found missing she chose this first: smoke that really rolls, no two puffs alike, its
+  // fire going to smoke inside the one picture).
+  const PUFF_3D = 3;
   // The smoke that dome of fire becomes (explosionMass): how many puffs; s after the blast when the first is born,
   // and over how long the rest; how far out from the blast's foot to the dome's skin they are born (1: on the skin)
-  const SMOKE_OVER = { puffs: 16, from: 0.58, over: 0.40, inside: 0.80 };
+  const SMOKE_OVER = { puffs: 14, from: 0.58, over: 0.40, inside: 1.12 };
   // The tails of the rocks a burst 'dome' throws (6 Dec 2026: "ของ ที่ แตกออกมา มี หางไฟ หางควันด้วย ดี ไหม เหมือน
   // Houdini Niagara"; of three she chose the big ones only: a tail on every rock was eighteen lines round the blast).
   // The `rocks` biggest go trailing fire that thins to nothing in `fireFor` s and smoke that thins in `smokeFor` s (or
@@ -1151,7 +1189,7 @@ export function createVfxFireball({
         0.95 * sc,
         2.65 * sc,
         (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + sc * 0.28),
-        0.92 + rng() * 0.08,
+        (dome ? PUFF_3D : 0) + 0.92 + rng() * 0.08,
         3.1,
       );
     }
@@ -1188,14 +1226,17 @@ export function createVfxFireball({
         const th = i * 2.39996 + (rng() - 0.5) * 0.35;
         const pol = 0.25 + k * 0.80;                       // radians from the crown: 0.25 (its top) .. 1.05 (its shoulder: its bright foot is left clear)
         const delay = SMOKE_OVER.from + k * SMOKE_OVER.over;
-        const out = (2.4 + rng() * 0.7) * (sc / 1.65), size = 0.92 + rng() * 0.2, life = 1.3 + rng() * 0.9, heat = 0.12 + rng() * 0.18;
+        const out = (2.4 + rng() * 0.7) * (sc / 1.65), size = 0.92 + rng() * 0.2, life = 1.3 + rng() * 0.9;
+        // (how much of its fire a puff shows: the crown's, out of a top already dark, a glow in their folds; the
+        // shoulder's, out of fire still bright, balls of fire)
+        const heat = PUFF_3D + 0.30 + 0.60 * k + (rng() - 0.5) * 0.12;
         sched.push({
           delay,
           fn: () => {
             const u = delay / DOME.life;
             const R = sc * (DOME.wide[0] + DOME.wide[1] * u) * SMOKE_OVER.inside, H = sc * (DOME.tall[0] + DOME.tall[1] * u) * SMOKE_OVER.inside;
             const sx = Math.sin(pol) * Math.cos(th), sy = Math.cos(pol), sz = Math.sin(pol) * Math.sin(th);
-            spawnBillow(ix + sx * R, gy + sy * H, iz + sz * R, sx * out, sy * out * 0.8 + 0.4, sz * out, 1.5 * size * sc, 2.85 * size * sc, life, heat, 1.5);
+            spawnBillow(ix + sx * R, gy + sy * H, iz + sz * R, sx * out, sy * out * 0.8 + 0.4, sz * out, 1.15 * size * sc, 2.2 * size * sc, life, heat, 1.5);
           },
         });
       }
@@ -1231,9 +1272,9 @@ export function createVfxFireball({
         Math.cos(a) * (0.45 + rng() * 0.45) * sc,
         (1.45 + i * 0.28) * sc,
         Math.sin(a) * (0.45 + rng() * 0.45) * sc,
-        0.92 * sc, (3.25 + rng() * 0.65) * sc,
+        0.92 * sc, (3.25 + rng() * 0.65) * sc * (dome ? 0.85 : 1),      // (a puff of the 3D flipbook fills more of its card)
         1.85 + rng() * 0.65,
-        0.08 + rng() * 0.12,
+        (dome ? PUFF_3D + 0.2 : 0) + 0.08 + rng() * 0.12,
         1.85,
       );
     }
