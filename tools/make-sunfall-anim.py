@@ -37,7 +37,7 @@ posing kits, tools/make-fire-casts-anim.py and tools/make-magic-combo-anim.py, a
   - Nothing held still while she hangs: her hips bob, her legs change places, her arms move from one shape to the next.
 
 SUNFALL_BODY says how long it is (`dur`), when she may act again (`again`), the beats of her move (`beats`: s from the
-press: takeoff, hang, fall, land) and where things are (her left, up, ahead from her root, in hips heights): her palms
+press: slam (her palms lowest), takeoff, hang, fall, land) and where things are (her left, up, ahead from her root, in hips heights): her palms
 as the power gathers in them (`gather`), her palms as she slams them down (`slam`), the middle of her feet as they
 leave the ground (`feetOff`) and as they come down (`feetDown`). Usage (from the repo folder; needs numpy, and the two
 Mixamo moves made .vrma first; Mixamo's moves are not kept in the repo):
@@ -90,10 +90,11 @@ def sunfall_time():
 TL = sunfall_time()
 CS, AA = "Standing_2H_Cast_Spell_01", "Standing_2H_Magic_Area_Attack_01"
 
-# ---- the opening (her time s -> Cast Spell's s): up slowly over her head (its 0 .. 0.42) as the circle opens, slammed
-# down as the lances stand up (its 0.74: low), the crouch's bottom (its 1.0), sprung up (its 1.36: both hands at the sky)
+# ---- the opening (her time s -> Cast Spell's s): up slowly over her head (its 0 .. 0.40) as the circle opens, slammed
+# down as the lances stand up (its 0.78: her palms at their lowest), the crouch's bottom (its 1.0), sprung up (its 1.36:
+# both hands at the sky)
 OFF = 1.42               # s: her toes leave the ground (the lances shoot up at TL.launch)
-OPEN_WARP = [(0.0, 0.0), (0.34, 0.16), (0.84, 0.40), (TL["lances"], 0.74), (TL["lances"] + 0.14, 1.0), (OFF, 1.36)]
+OPEN_WARP = [(0.0, 0.0), (0.32, 0.16), (0.76, 0.40), (TL["lances"] - 0.03, 0.78), (TL["lances"] + 0.14, 1.0), (OFF, 1.36)]
 OPEN_DEPTH = 1.0         # of the capture's crouch (its hips 0.24 m down)
 GATHER_AT = 0.80         # s: where her palms are then is where the power gathers (the page's: anticipation)
 RISE_KEEP = 0.45         # of a capture's hips going up over its standing height, kept
@@ -433,8 +434,12 @@ def build():
         q = np.mean([P[f"{s}Toes"] for s in SIDES], axis=0)
         return [round(float(q[0]) / HH, 4), 0.0, round(float(q[2]) / HH, 4)]
 
+    # the moment her palms come down lowest in the slam: what is made of it is made then (the page's `slam` beat)
+    t_slam = min((TL["lances"] - 0.20 + i / 120 for i in range(int(0.5 * 120))),
+                 key=lambda t: float((fc.palm_at(pose(t), "left") + fc.palm_at(pose(t), "right"))[1]))
     marks = {"dur": dur, "again": round(t_low + HOLD_LOW, 3),
-             "beats": {"takeoff": OFF, "hang": round(TOP, 3), "fall": TL["fall"], "land": round(t_touch, 3)},
+             "beats": {"slam": round(t_slam, 3), "takeoff": OFF, "hang": round(TOP, 3), "fall": TL["fall"],
+                       "land": round(t_touch, 3)},
              "gather": mid_palm(GATHER_AT), "slam": mid_palm(TL["lances"]),
              "feetOff": mid_feet(pose(OFF - 0.07)), "feetDown": mid_feet(pose(t_touch))}
 
@@ -477,7 +482,7 @@ def main():
             "// \"Standing 2H Cast Spell 01\" and \"Standing 2H Magic Area Attack 01\" (Adobe: free to use in this game, not\n"
             "// CC0), posed again for her, and her hang in the air made in code; timed to SUNFALL_TIME. Hips path in hips\n"
             "// heights. SUNFALL_BODY: how long it is (dur), when she may act again (again), the beats of her move (beats:\n"
-            "// s from the press), and where her palms are as the power gathers in them (gather) and as she slams them\n"
+            "// s from the press: slam, takeoff, hang, fall, land), and where her palms are as the power gathers in them (gather) and as she slams them\n"
             "// down (slam), and the middle of her feet as they leave the ground (feetOff) and come down (feetDown): her\n"
             "// left, up, ahead from her root, in hips heights.\n")
     path = os.path.join(REPO, "sunfall-anim.js")

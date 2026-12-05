@@ -26,7 +26,7 @@
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
-     fireball.blast(pos, { scale, kind, silent }) // Explosion alone, where another skill lands (vfx-sunfall.js)
+     fireball.blast(pos, { scale, kind, silent, burst }) // Explosion alone, where another skill lands (vfx-sunfall.js); burst 'small': a puff of flame
      fireball.update(dt, camera)
      fireball.setFog({ colour, density })
      fireball.clear()
@@ -1258,9 +1258,10 @@ export function createVfxFireball({
   }
 
   /** Detonate at a spot with no orb flown there (a skill that lands something of its own, as vfx-sunfall.js does):
-   *  the same explosion mass, shock arcs, embers and chunks. silent: onImpact is not called (the caller composes the rest). */
-  function blast(pos, { scale = 1.0, kind = 'blast', silent = false } = {}) {
-    detonate({ x: pos[0], y: pos[1], z: pos[2], blastScale: scale, kind, ribbonId: 0, smokeRibbonId: 0 }, silent);
+   *  the same explosion mass, shock arcs, embers and chunks. silent: onImpact is not called (the caller composes the rest).
+   *  burst: as a flown orb's ('small': the puff of flame alone, as her hands or feet strike the ground). */
+  function blast(pos, { scale = 1.0, kind = 'blast', silent = false, burst = null } = {}) {
+    detonate({ x: pos[0], y: pos[1], z: pos[2], blastScale: scale, kind, burst, ribbonId: 0, smokeRibbonId: 0 }, silent);
   }
 
   /** Low-level launch primitive: charge at origin -> fly toward target -> detonate! */
