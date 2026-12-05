@@ -40,7 +40,9 @@
      ambient    what is left        fire-smoulder after a small one (no more than one in half a second); fire-burn
                 burning             for five seconds where the meteor came down
      rock       the ground          ("น่าจะ มี พวก เสียง หิน แตก กระจายมา ด้วยนะ"; earshot's stone, none of her takes)
-                                    fire-rocks (three): the ground cracks where a small one lands. fire-rocks-big
+                                    fire-rocks (three): the ground cracks under a blow that cracks it (her own
+                                    landing from the charged leap). A hit with info.small (the fire's quick shot and
+                                    volley: a puff of flame that breaks nothing) has none. fire-rocks-big
                                     (two): the meteor breaks it and throws its rocks (the kit's eighteen chunks):
                                     the break under the blast, then 0.8 to 2.3 s on the rocks coming down, a knock
                                     where each lands and where it bounces
@@ -289,9 +291,11 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       if (i >= 0) end(flights.splice(i, 1)[0].h, LANDS);
       if (heavy) play(pick(BIG[element][1]));
       else play(pick(`${element}-hit`), { gain: volley ? 0.85 : 1, rate: sway(0.07) });
-      // the ground it lands on: it cracks; under the charged one it breaks, and its rocks come down
+      // the ground it lands on: it cracks; under the charged one it breaks, and its rocks come down. (info.small: it
+      // burst into a puff of flame and broke nothing, as the fire's quick shot and volley do since they were given
+      // their tier of force: no ground is heard cracking that is not seen to)
       const rocks = heavy ? `${element}-rocks-big` : `${element}-rocks`;
-      if (has(rocks)) play(pick(rocks), { gain: volley ? 0.75 : 1, rate: sway(heavy ? 0.04 : 0.08) });
+      if (has(rocks) && !info.small) play(pick(rocks), { gain: volley ? 0.75 : 1, rate: sway(heavy ? 0.04 : 0.08) });
       // its embers, a moment after
       const embers = heavy ? `${element}-embers-big` : `${element}-embers`;
       if (has(embers)) play(pick(embers), { due: heavy ? 0.10 : 0.04 + 0.05 * rnd(), gain: volley ? 0.75 : 1, rate: sway(0.10) });
