@@ -22,6 +22,7 @@
      vat.fireBurst(pos, { scale, heavy, duration });
      vat.iceShatter(pos, { scale, heavy, duration });
      vat.phoenixRise(pos, { scale, yaw, lift, duration });   // yaw: which way it faces (0: +Z); it sheds curl embers as it opens and burns away
+     vat.pillarRise(pos, { scale, yaw, duration });          // a pillar of fire, about 7 m at scale 1: a white-gold core, tongues winding up round it, a crown at its foot (1.6 s)
      vat.nukeRise(pos, { scale, duration });                 // a mushroom cloud, about 18 m at scale 1: a white ball, the lift, the rolled cap, burnt away rim last (4.4 s)
      vat.update(dt, camera);
      vat.setFog({ colour, density });
@@ -774,6 +775,8 @@ export function createVfxVat({
   const waterNorm = loadNearestVatTex(`${basePath}vat-water-norm.png?v=2`, loader);
   const phoenixPos = loadNearestVatTex(`${basePath}vat-phoenix-pos.png?v=1`, loader);
   const phoenixNorm = loadNearestVatTex(`${basePath}vat-phoenix-norm.png?v=1`, loader);
+  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=1`, loader);
+  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=1`, loader);
   const nukePos = loadNearestVatTex(`${basePath}vat-nuke-pos.png?v=1`, loader);
   const nukeNorm = loadNearestVatTex(`${basePath}vat-nuke-norm.png?v=1`, loader);
 
@@ -782,6 +785,7 @@ export function createVfxVat({
   let waterLayer = null;
   let phoenixLayer = null;
   let nukeLayer = null;
+  let pillarLayer = null;
   let loaded = false;
   let enabled = true;
   let seedCounter = 1;
@@ -791,6 +795,7 @@ export function createVfxVat({
   const waterSlots = [];
   const phoenixSlots = [];
   const nukeSlots = [];
+  const pillarSlots = [];
 
   const ready = Promise.all([
     fetch(`${basePath}vat-fire-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -808,7 +813,15 @@ export function createVfxVat({
     fetch(`${basePath}vat-nuke-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     nukePos.done,
     nukeNorm.done,
-  ]).then(([fireJson, iceJson, waterJson, fpOk, fnOk, ipOk, inOk, wpOk, wnOk, phoenixJson, ppOk, pnOk, nukeJson, npOk, nnOk]) => {
+    fetch(`${basePath}vat-pillar-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    pillarPos.done,
+    pillarNorm.done,
+  ]).then(([fireJson, iceJson, waterJson, fpOk, fnOk, ipOk, inOk, wpOk, wnOk, phoenixJson, ppOk, pnOk, nukeJson, npOk, nnOk, pillarJson, plpOk, plnOk]) => {
+    if (pillarJson && plpOk && plnOk) {
+      // (the pillar of fire: blades of flame, as the phoenix is, and its shader)
+      pillarLayer = buildVatInstancedMesh(pillarJson, pillarPos.tex, pillarNorm.tex, PHOENIX_VAT_FS, sharedUniforms, 3, THREE.DoubleSide);
+      object.add(pillarLayer.mesh);
+    }
     if (fireJson && fpOk && fnOk) {
       fireLayer = buildVatInstancedMesh(fireJson, firePos.tex, fireNorm.tex, FIRE_VAT_FS, sharedUniforms, 3);
       object.add(fireLayer.mesh);
@@ -886,6 +899,12 @@ export function createVfxVat({
     pushSlot(phoenixSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 3.6, yaw: opts.yaw ?? 0, lift: opts.lift ?? 0 });
   }
 
+  /** A pillar of fire shot up where pos is (the fire's charged skill: "เสาไฟพุ่งขึ้นฟ้า"), turned by yaw; it sheds curl embers and burns away from its tips (1.6 s). */
+  function pillarRise(pos, opts = {}) {
+    if (!pillarLayer) return;
+    pushSlot(pillarSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 1.6, yaw: opts.yaw });
+  }
+
   /** A mushroom cloud where pos is: a white ball on the ground, the lift, the rolled cap (about 18 m at scale 1), burnt away rim last (4.4 s). */
   function nukeRise(pos, opts = {}) {
     if (!nukeLayer) return;
@@ -952,6 +971,24 @@ export function createVfxVat({
               const lx = side * (0.8 + 6.4 * out) * s.scale, ly = (6.0 + 8.5 * out * (0.4 + 0.6 * r1) + (burn ? 2.0 : 0)) * s.scale;
               curlParticles.emitFireDissolve([s.x + lx * cy, s.y + ly, s.z + lx * sy], {
                 radius: 1.1 * s.scale, height: 1.8 * s.scale, yBase: 0, count: Math.ceil(cnt / n), scale: s.scale, strength: burn ? 1.1 : 0.85,
+              });
+            }
+          }
+        } else if (kind === 'pillar' && u >= 0.06 && u <= 0.95) {
+          // Sparks up its height as it stands, more as it burns away
+          s.emitAcc += dt * (u > 0.5 ? 150 : 70);
+          const cnt = Math.floor(s.emitAcc);
+          if (cnt > 0) {
+            s.emitAcc -= cnt;
+            const n = Math.min(cnt, 5);
+            for (let k = 0; k < n; k++) {
+              seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0;
+              const a = (seedCounter / 4294967296) * TAU;
+              seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0;
+              const hh = seedCounter / 4294967296;
+              const rr = 0.55 * (1 - 0.5 * hh) * s.scale;
+              curlParticles.emitFireDissolve([s.x + Math.cos(a) * rr, s.y + (0.4 + 5.2 * hh + 1.3 * u) * s.scale, s.z + Math.sin(a) * rr], {
+                radius: 0.7 * s.scale, height: 1.4 * s.scale, yBase: 0, count: Math.ceil(cnt / n), scale: s.scale, strength: 1.0,
               });
             }
           }
@@ -1028,6 +1065,7 @@ export function createVfxVat({
     syncLayer(waterLayer, waterSlots, dt, 'water');
     syncLayer(phoenixLayer, phoenixSlots, dt, 'phoenix');
     syncLayer(nukeLayer, nukeSlots, dt, 'nuke');
+    syncLayer(pillarLayer, pillarSlots, dt, 'pillar');
   }
 
   function setFog({ colour, density } = {}) {
@@ -1059,6 +1097,8 @@ export function createVfxVat({
     waterSlots.length = 0;
     phoenixSlots.length = 0;
     nukeSlots.length = 0;
+    pillarSlots.length = 0;
+    if (pillarLayer) { pillarLayer.mesh.visible = false; pillarLayer.geo.instanceCount = 0; }
     if (nukeLayer) { nukeLayer.mesh.visible = false; nukeLayer.geo.instanceCount = 0; }
     if (phoenixLayer) { phoenixLayer.mesh.visible = false; phoenixLayer.geo.instanceCount = 0; }
     if (fireLayer)  { fireLayer.mesh.visible = false;  fireLayer.geo.instanceCount = 0; }
@@ -1076,9 +1116,10 @@ export function createVfxVat({
     renderer.initTexture(waterNorm.tex);
     if (phoenixLayer) { renderer.initTexture(phoenixPos.tex); renderer.initTexture(phoenixNorm.tex); }
     if (nukeLayer) { renderer.initTexture(nukePos.tex); renderer.initTexture(nukeNorm.tex); }
+    if (pillarLayer) { renderer.initTexture(pillarPos.tex); renderer.initTexture(pillarNorm.tex); }
     // every layer's shader made now too (a phone freezes a moment for each it has to make in play: the mushroom
     // cloud's would be made on the very frame the sun lands)
-    const layers = [fireLayer, iceLayer, waterLayer, phoenixLayer, nukeLayer].filter(Boolean);
+    const layers = [fireLayer, iceLayer, waterLayer, phoenixLayer, nukeLayer, pillarLayer].filter(Boolean);
     const was = layers.map((l) => l.mesh.visible);
     for (const l of layers) l.mesh.visible = true;
     renderer.compile(object, new THREE.PerspectiveCamera());
@@ -1093,6 +1134,7 @@ export function createVfxVat({
     waterGeyser,
     phoenixRise,
     nukeRise,
+    pillarRise,
     update,
     setFog,
     setSceneCopy,
@@ -1102,6 +1144,6 @@ export function createVfxVat({
     isReady: () => loaded,
     isEnabled: () => enabled,
     isWaterActive: () => enabled && waterSlots.length > 0,
-    isActive: () => enabled && (fireSlots.length > 0 || iceSlots.length > 0 || waterSlots.length > 0 || phoenixSlots.length > 0 || nukeSlots.length > 0),
+    isActive: () => enabled && (fireSlots.length > 0 || iceSlots.length > 0 || waterSlots.length > 0 || phoenixSlots.length > 0 || nukeSlots.length > 0 || pillarSlots.length > 0),
   };
 }
