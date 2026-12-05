@@ -39,6 +39,23 @@
      airShear.threads([0, 2.4, 0], { count: 28, dir: [0, 0, 1], spread: 0.7, ... })
      airShear.update(dt, camera)
      airShear.renderDistortion(renderer, camera)   // call before composer.render()
+
+   What the bending air leaves alone (5 Dec 2026: "เวลาภาพมัน บิด ตัว ละคร [บิด] ไป ด้วยอะ"; she chose: only her own
+   character, the dummies and monsters still bend with the wave):
+     airShear.keepClear(heroRoot)                              // once; the root may still be empty (she loads later)
+     Object.assign(finalPass.uniforms, airShear.keepUniforms)  // once, after the pass is made (as tDistort is bound)
+   The buffer holds no depth and the last pass bends the whole picture, so a wave anywhere over her on the screen bent
+   her too, in front of her or behind. Now, after the waves, renderDistortion() draws what was kept over them as a
+   mark (all four channels full: +x and -x, +y and -y cancel, so it reads as no bend at all, and no wave writes the
+   like), and from the mark a small picture of how near her each part of the screen is. sampleAirShear() bends
+   nothing on her; beside her no bend is longer than 0.45 of the way to her, so the air stills toward her outline
+   (her colours were smeared into the air beside her otherwise), and it walks each bend out from its pixel so that
+   no tap lands on her whatever happens.
+   Costs, only while a wave is alive: her meshes drawn once more into the 0.75x buffer, three draws into a buffer
+   1/6 of that each way, and in the last pass, for the pixels of the box round her, one read more (up to ten more
+   within reach of her). keepUniforms.uAirKeep is all 0 when nothing is kept: the pass is then as it was.
+   A page that never calls keepClear, or never binds keepUniforms, draws exactly what it drew before.
+   Not yet: what stands in front of her (a pillar she is behind) is left unbent in her shape (no depth here).
    ========================================================================== */
 import * as THREE from 'three';
 import { mulberry32, _internal as natureInternal } from './stylized-nature.js';
@@ -66,11 +83,31 @@ function toRgb3(c, fallback = [1, 1, 1]) {
 // Reusable 5-Tap Smooth Cauchy Prismatic Spectral Sampler for any Post Pass
 // ============================================================================
 export const AIR_SHEAR_SAMPLE_GLSL = /* glsl */`
+// What the air leaves alone (airShear.keepClear), from airShear.keepUniforms. A page that binds none of them has
+// uAirKeep all 0: nothing is kept, nothing more is read, and this pass is as it always was.
+uniform vec4 uAirKeep;          // the box on the screen (u0, v0, u1, v1) round what is kept and the stillness round it
+uniform sampler2D tAirKeep;     // how near her: 1 on her .. 0 at uAirKeepReach from her (a small buffer)
+uniform float uAirKeepReach;    // that reach, as a part of the screen's width
+// Kept things are drawn into the distortion buffer as a mark: all four channels full (airShear's KEEP pass).
+float airShearKept(sampler2D tDistort, vec2 uv) {
+  vec4 k = texture2D(tDistort, clamp(uv, 0.001, 0.999));
+  return min(min(k.r, k.g), min(k.b, k.a));
+}
 vec3 sampleAirShear(sampler2D tScene, sampler2D tDistort, vec2 uv, float hasDistort, vec2 extraOff, float extraDisp) {
+  vec2 airPx = max(fwidth(uv), vec2(1e-6));   // a pixel of the screen, in uv (asked here, before anything branches)
+
   // Split-sign RGBA8 decoding (MAX_DEFLECT = 0.085): 100% compatible with EVERY mobile GPU (Android/iOS/Desktop)!
   vec4 dField = hasDistort > 0.5 ? texture2D(tDistort, uv) : vec4(0.0);
   vec2 dOff = vec2(dField.r - dField.g, dField.b - dField.a) * 0.085;
   float dMag = length(dOff);
+
+  // Near what is kept clear? (only there is anything more read)
+  bool nearKept = hasDistort > 0.5 && uAirKeep.z > uAirKeep.x
+    && uv.x > uAirKeep.x && uv.x < uAirKeep.z && uv.y > uAirKeep.y && uv.y < uAirKeep.w;
+  // On her: nothing bends, the page's own extra bend neither
+  if (nearKept && min(min(dField.r, dField.g), min(dField.b, dField.a)) > 0.5) {
+    return texture2D(tScene, uv).rgb;
+  }
 
   // Clamp combined deflection so extreme triple-blade intersections bend cleanly without tearing screen edges
   vec2 off = dOff + extraOff;
@@ -84,6 +121,37 @@ vec3 sampleAirShear(sampler2D tScene, sampler2D tDistort, vec2 uv, float hasDist
   // Chromatic dispersion factor (Cauchy n(lambda) = n0 + B/lambda^2) scaled smoothly by compression magnitude
   float dDisp = clamp(dMag * 16.0, 0.0, 0.78);
   float disp = clamp(dDisp + extraDisp, 0.14, 1.25);
+
+  if (nearKept) {
+    float reachPx = uAirKeepReach / airPx.x;
+    float nearness = texture2D(tAirKeep, uv).r;
+    float wayPx = max(length(off * (1.0 + disp * 0.34) / airPx), 1.0);   // the farthest tap's way, in pixels
+    // 1) The air stills toward her: within reach of her, no bend is longer than 0.45 of the way to her, so the
+    //    ground beside her is drawn a little larger, never folded or smeared, and the bend is nothing at her outline.
+    if (nearness > 0.0) {
+      float ease = clamp(0.45 * (1.0 - nearness) * reachPx / wayPx, 0.0, 1.0);
+      off *= ease;
+      wayPx = max(wayPx * ease, 1.0);
+    }
+    // 2) And no tap may land on her, whatever 1) made of it (a thin arm, a bend longer than the reach): the
+    //    farthest tap's way, and 3 pixels more, is walked out from this pixel in 8 steps; where a step touches her
+    //    the bend stops 3 pixels short of it (found to 1/32 of the way: her outline's soft pixels are hers too).
+    if (nearness > 0.0 || wayPx + 3.0 > reachPx) {
+      vec2 walk = off * (1.0 + disp * 0.34) * ((wayPx + 3.0) / wayPx);
+      float lo = 1.0, hi = 1.0;
+      for (int i = 1; i <= 8; i++) {
+        float t = float(i) * 0.125;
+        if (airShearKept(tDistort, uv + walk * t) > 0.5) { lo = t - 0.125; hi = t; break; }
+      }
+      if (hi > lo) {
+        for (int j = 0; j < 2; j++) {
+          float mid = 0.5 * (lo + hi);
+          if (airShearKept(tDistort, uv + walk * mid) > 0.5) hi = mid; else lo = mid;
+        }
+        off *= clamp((lo * (wayPx + 3.0) - 3.0) / wayPx, 0.0, 1.0);
+      }
+    }
+  }
   vec3 c0 = texture2D(tScene, clamp(uv + off * (1.0 + disp * 0.34), 0.001, 0.999)).rgb; // Red-Orange
   vec3 c1 = texture2D(tScene, clamp(uv + off * (1.0 + disp * 0.17), 0.001, 0.999)).rgb; // Amber-Gold
   vec3 c2 = texture2D(tScene, clamp(uv + off * 1.00,                0.001, 0.999)).rgb; // Emerald-Green
@@ -531,6 +599,80 @@ void main() {
   float val = vAlpha * atten;
   gl_FragColor = vec4(col * val, clamp((halo * 0.5 + core) * val, 0.0, 1.0));
 }`;
+
+// ============================================================================
+// 5) What the bending air leaves alone: its mark in the distortion buffer
+//    (her meshes as they stand this frame: skinned, her face's morphs too; drawn over the waves, all four channels
+//     full; grown a texel and a half so the soft pixels of her outline are hers as well)
+// ============================================================================
+const KEEP_VS = /* glsl */`
+#include <common>
+#include <skinning_pars_vertex>
+#include <morphtarget_pars_vertex>
+uniform vec2 uGrow;          // a texel and a half of the buffer, in clip space
+void main() {
+  #include <beginnormal_vertex>
+  #include <morphinstance_vertex>
+  #include <morphnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  #include <morphtarget_vertex>
+  #include <skinning_vertex>
+  #include <project_vertex>
+  vec2 outward = (projectionMatrix * vec4(normalize(normalMatrix * objectNormal), 0.0)).xy;
+  float ol = length(outward);
+  if (ol > 1e-5) gl_Position.xy += outward / ol * uGrow * gl_Position.w;
+}`;
+
+const KEEP_FS = /* glsl */`
+void main() {
+  gl_FragColor = vec4(1.0);
+}`;
+
+// How near her every part of the screen is, made from the mark each frame a wave is alive: a buffer 1/6 the
+// distortion buffer's size each way (1 where any of its 6 x 6 texels holds the mark), then the straight-line distance
+// to her, found across and then up (the two-pass way: 1 - (dx/R)^2 across, the nearest of those less (dy/R)^2 up),
+// written as 1 on her .. 0 at R = 16 of its texels away. Three small draws; the last pass reads it once a pixel.
+const KEEP_DOWN = 6;
+const KEEP_REACH = 16;       // (16: its squares are whole 256ths, what an 8-bit buffer holds between the two passes)
+
+const KEEP_QUAD_VS = /* glsl */`
+void main() {
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+const KEEP_DOWN_FS = /* glsl */`
+uniform sampler2D tMark;
+void main() {
+  ivec2 base = ivec2(gl_FragCoord.xy) * KEEP_DOWN;
+  ivec2 top = textureSize(tMark, 0) - 1;
+  float m = 0.0;
+  for (int y = 0; y < KEEP_DOWN; y++) {
+    for (int x = 0; x < KEEP_DOWN; x++) {
+      vec4 k = texelFetch(tMark, min(base + ivec2(x, y), top), 0);
+      m = max(m, step(0.9, min(min(k.r, k.g), min(k.b, k.a))));     // (the mark itself: no wave fills all four)
+    }
+  }
+  gl_FragColor = vec4(m);
+}`;
+
+const KEEP_SPREAD_FS = /* glsl */`
+uniform sampler2D tNear;
+uniform ivec2 uStep;         // (1, 0) across, then (0, 1) up
+uniform float uLast;         // 0: across, kept as 1 - (dx/R)^2.  1: up, written as 1 - d/R
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy), top = textureSize(tNear, 0) - 1;
+  float m = 0.0;
+  for (int k = -KEEP_REACH; k <= KEEP_REACH; k++) {
+    float q = float(k) / float(KEEP_REACH);
+    m = max(m, texelFetch(tNear, clamp(at + uStep * k, ivec2(0), top), 0).r - q * q);
+  }
+  gl_FragColor = vec4(uLast > 0.5 ? 1.0 - sqrt(max(0.0, 1.0 - m)) : m);
+}`;
+
+const KEEP_PAD_M = 0.35;     // hair, skirt and hands reach this far past her joints, at most
+const KEEP_PAD_UV = 0.10;    // the longest a tap can reach: 0.068 * (1 + 1.25 * 0.34) of the screen
 
 // ============================================================================
 // Factory: createVfxAirShear
@@ -1010,9 +1152,151 @@ export function createVfxAirShear({
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 5) What the bending air leaves alone ("ตัวละครบิดไปด้วย": her, never bent)
+  // --------------------------------------------------------------------------
+  const kept = [];                 // the roots a page asked to keep clear (they stay where they are in the page's scene)
+  const keptShown = [];            // those of them that are drawn this frame
+  const keepMat = new THREE.ShaderMaterial({
+    uniforms: { uGrow: { value: new THREE.Vector2() } },
+    vertexShader: KEEP_VS,
+    fragmentShader: KEEP_FS,
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  // A scene of its own for the mark's material: the kept roots are only listed as its children while it is drawn,
+  // never moved into it (their parent stays the page's own), so nothing of the page's scene changes.
+  const keepScene = new THREE.Scene();
+  keepScene.name = 'vfx-air-shear-keep';
+  keepScene.overrideMaterial = keepMat;
+  keepScene.children = keptShown;
+
+  // How near her (KEEP_DOWN_FS, KEEP_SPREAD_FS): two small buffers, a triangle over the whole of each
+  const nearOpts = {
+    type: THREE.UnsignedByteType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: false,
+    stencilBuffer: false,
+  };
+  const nearSize = Math.floor(512 / KEEP_DOWN);                   // (the distortion buffer is 512 x 512 until setSize)
+  const nearRT = [new THREE.WebGLRenderTarget(nearSize, nearSize, nearOpts), new THREE.WebGLRenderTarget(nearSize, nearSize, nearOpts)];
+  const quadOpts = { vertexShader: KEEP_QUAD_VS, blending: THREE.NoBlending, depthTest: false, depthWrite: false };
+  const downMat = new THREE.ShaderMaterial({
+    ...quadOpts,
+    defines: { KEEP_DOWN },
+    uniforms: { tMark: { value: distortRT.texture } },
+    fragmentShader: KEEP_DOWN_FS,
+  });
+  const spreadMat = new THREE.ShaderMaterial({
+    ...quadOpts,
+    defines: { KEEP_REACH },
+    uniforms: { tNear: { value: null }, uStep: { value: new THREE.Vector2(1, 0) }, uLast: { value: 0 } },
+    fragmentShader: KEEP_SPREAD_FS,
+  });
+  const quadGeo = new THREE.BufferGeometry();
+  quadGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const quad = new THREE.Mesh(quadGeo, downMat);
+  quad.frustumCulled = false;
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  // What the page's last pass reads (sampleAirShear): Object.assign(finalPass.uniforms, airShear.keepUniforms)
+  const keepUniforms = {
+    uAirKeep: { value: new THREE.Vector4(0, 0, 0, 0) },      // all 0: nothing is kept this frame
+    tAirKeep: { value: nearRT[0].texture },
+    uAirKeepReach: { value: KEEP_REACH / nearSize },
+  };
+  const keepRect = keepUniforms.uAirKeep.value;
+  const keepBox = new THREE.Box3();
+  const keepPt = new THREE.Vector3();
+  const keepSphere = new THREE.Sphere();
+
+  function keepClear(root) {
+    if (root && root.isObject3D && !kept.includes(root)) kept.push(root);
+  }
+
+  function isShown(o) {
+    for (let p = o; p; p = p.parent) if (p.visible === false) return false;
+    return true;
+  }
+
+  // Their box on the screen (0..1), with room for the stillness round them and for the longest bend: only pixels
+  // inside it look for her
+  function measureKept(camera) {
+    keepBox.makeEmpty();
+    for (const root of keptShown) {
+      root.traverse((o) => {
+        if (o.isMesh && !o.isSkinnedMesh && o.geometry) {
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          keepSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          keepBox.expandByPoint(keepPt.copy(keepSphere.center).addScalar(keepSphere.radius));
+          keepBox.expandByPoint(keepPt.copy(keepSphere.center).addScalar(-keepSphere.radius));
+        } else {
+          keepBox.expandByPoint(keepPt.setFromMatrixPosition(o.matrixWorld));   // (a skinned body: its joints)
+        }
+      });
+    }
+    if (keepBox.isEmpty()) { keepRect.set(0, 0, 0, 0); return; }
+    keepBox.expandByScalar(KEEP_PAD_M);
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      keepPt.set(
+        i & 1 ? keepBox.max.x : keepBox.min.x,
+        i & 2 ? keepBox.max.y : keepBox.min.y,
+        i & 4 ? keepBox.max.z : keepBox.min.z,
+      ).applyMatrix4(camera.matrixWorldInverse);
+      if (keepPt.z > -camera.near) {            // a corner beside or behind the eye: the box has no outline, the whole screen looks
+        keepRect.set(0, 0, 1, 1);
+        return;
+      }
+      keepPt.applyMatrix4(camera.projectionMatrix);
+      const u = keepPt.x * 0.5 + 0.5, v = keepPt.y * 0.5 + 0.5;
+      if (u < u0) u0 = u;
+      if (u > u1) u1 = u;
+      if (v < v0) v0 = v;
+      if (v > v1) v1 = v;
+    }
+    const padU = Math.max(KEEP_PAD_UV, KEEP_REACH / nearRT[0].width);
+    const padV = Math.max(KEEP_PAD_UV, KEEP_REACH / nearRT[0].height);
+    u0 -= padU; v0 -= padV; u1 += padU; v1 += padV;
+    if (u1 <= 0 || v1 <= 0 || u0 >= 1 || v0 >= 1) { keepRect.set(0, 0, 0, 0); return; }   // (off the screen)
+    keepRect.set(Math.max(0, u0), Math.max(0, v0), Math.min(1, u1), Math.min(1, v1));
+  }
+
+  // Their mark over the waves in the distortion buffer (which is bound: renderDistortion, warm), then how near them
+  function drawKept(renderer, camera) {
+    keptShown.length = 0;
+    for (const root of kept) if (isShown(root)) keptShown.push(root);
+    if (!keptShown.length) { keepRect.set(0, 0, 0, 0); return; }
+    keepMat.uniforms.uGrow.value.set(3 / distortRT.width, 3 / distortRT.height);   // 1.5 texels (clip space is 2 wide)
+    renderer.render(keepScene, camera);       // (this also brings their places and bones up to this frame)
+
+    quad.material = downMat;
+    renderer.setRenderTarget(nearRT[0]);
+    renderer.render(quad, quadCam);
+    quad.material = spreadMat;
+    spreadMat.uniforms.tNear.value = nearRT[0].texture;
+    spreadMat.uniforms.uStep.value.set(1, 0);
+    spreadMat.uniforms.uLast.value = 0;
+    renderer.setRenderTarget(nearRT[1]);
+    renderer.render(quad, quadCam);
+    spreadMat.uniforms.tNear.value = nearRT[1].texture;
+    spreadMat.uniforms.uStep.value.set(0, 1);
+    spreadMat.uniforms.uLast.value = 1;
+    renderer.setRenderTarget(nearRT[0]);
+    renderer.render(quad, quadCam);
+    renderer.setRenderTarget(distortRT);
+
+    measureKept(camera);
+  }
+
   const prevClearColor = new THREE.Color();
   function renderDistortion(renderer, camera) {
     if (!renderer || !camera || activeDistortCount <= 0 || !object.visible) {
+      keepRect.set(0, 0, 0, 0);
       return false;
     }
     const prevTarget = renderer.getRenderTarget();
@@ -1025,6 +1309,7 @@ export function createVfxAirShear({
     renderer.clear(true, false, false);
     renderer.autoClear = false;
     renderer.render(distortScene, camera);
+    if (kept.length) drawKept(renderer, camera);
 
     renderer.autoClear = prevAutoClear;
     renderer.setClearColor(prevClearColor, prevClearAlpha);
@@ -1039,6 +1324,12 @@ export function createVfxAirShear({
     if (distortRT.width !== w || distortRT.height !== h) {
       distortRT.setSize(w, h);
     }
+    const nw = Math.max(4, Math.floor(w / KEEP_DOWN)), nh = Math.max(4, Math.floor(h / KEEP_DOWN));
+    if (nearRT[0].width !== nw || nearRT[0].height !== nh) {
+      nearRT[0].setSize(nw, nh);
+      nearRT[1].setSize(nw, nh);
+    }
+    keepUniforms.uAirKeepReach.value = KEEP_REACH / nw;
   }
 
   function clear() {
@@ -1089,6 +1380,18 @@ export function createVfxAirShear({
     renderer.compile(distortScene, cam);
     layers.forEach((l, i) => { l.sceneMesh.visible = visS[i]; l.distortMesh.visible = visD[i]; });
     threadMesh.visible = visT;
+    // The mark's shader is the kept meshes' own kind (skinned, morphed), and compile() does not make an override
+    // material: draw it once for real into its buffer (cleared again before any wave is read from it).
+    if (kept.length) {
+      const prevTarget = renderer.getRenderTarget();
+      const prevAutoClear = renderer.autoClear;
+      renderer.setRenderTarget(distortRT);
+      renderer.autoClear = false;
+      drawKept(renderer, cam);
+      renderer.autoClear = prevAutoClear;
+      renderer.setRenderTarget(prevTarget);
+      keepRect.set(0, 0, 0, 0);
+    }
   }
 
   return {
@@ -1107,5 +1410,7 @@ export function createVfxAirShear({
     setFog,
     recolor,
     warm,
+    keepClear,
+    keepUniforms,
   };
 }

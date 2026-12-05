@@ -273,7 +273,7 @@
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=7",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
-    "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
+    "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./player-input.js": "./player-input.js?v=5",
@@ -1027,11 +1027,13 @@ const finalPass = new ShaderPass({
 });
 // Three.js r170 UniformsUtils.clone() drops RenderTarget textures passed into ShaderPass — bind after construction!
 finalPass.uniforms.tDistort.value = airShear.distortTexture;
+Object.assign(finalPass.uniforms, airShear.keepUniforms);  // (where she is on the screen: the bending air leaves her alone)
 composer.addPass(finalPass);
 
 // ---- 5. Playable VRM Vivi + Real Third-Person Follow Camera & Optional Free Orbit
 const heroRoot = new THREE.Group();
 scene.add(heroRoot);
+airShear.keepClear(heroRoot);       // "ตัวละครบิดไปด้วย": the waves bend the world round her, never her (only her: the dummies still bend)
 let hero = null, springs = null;
 let heroReady = false;
 let heroClip = '';
