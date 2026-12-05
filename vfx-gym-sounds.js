@@ -48,8 +48,10 @@
                                     the break under the blast, then 0.8 to 2.3 s on the rocks coming down, a knock
                                     where each lands and where it bounces
    THE ICE'S, the same layers (KIT, below, names each element's pieces):
-     cast       ice-shot (four), its crest as the arrow leaves her hand; the charged one: ice-grand (two), frost
-                crackling as it gathers, the snap of ice and a cold roar as the spear goes
+     cast       ice-shot (four), its crest as the arrow leaves her hand; ice-circle (three), each of a volley's
+                five rune circles as it appears and opens, a soft clear wind; the charged one: ice-grand (two),
+                its two circles opening, the gathering heard as it grows (cold wind, rising air, ice cracking
+                as it freezes), the air drawn in, then the snap of ice and a cold roar as the spear goes
      impact     ice-hit (four); the spear's: ice-burst (four), the ground erupting in ice
      object     ice-fly (two; the spear: ice-fly-big), the cold air it cuts, until it lands
      particle   ice-frost (two) spat as it leaves; ice-crackle (three; the spear's: ice-crackle-big), frost crackling
@@ -79,7 +81,7 @@
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 7;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 8;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -116,6 +118,9 @@ export const PIECES = {
   'ice-shot-2':      { top: 0.200, gain: 0.88, layer: 'cast' },
   'ice-shot-3':      { top: 0.200, gain: 0.88, layer: 'cast' },
   'ice-shot-4':      { top: 0.200, gain: 0.88, layer: 'cast' },
+  'ice-circle-1':    { top: 0.000, gain: 0.85, layer: 'cast' },      // (as the circle appears: it opens 0.075 s on)
+  'ice-circle-2':    { top: 0.000, gain: 0.85, layer: 'cast' },
+  'ice-circle-3':    { top: 0.000, gain: 0.85, layer: 'cast' },
   'ice-grand-1':     { top: 0.900, gain: 1.00, layer: 'cast' },
   'ice-grand-2':     { top: 0.900, gain: 1.00, layer: 'cast' },
   'ice-hit-1':       { top: 0.010, gain: 0.92, layer: 'impact' },
@@ -171,6 +176,7 @@ export const PIECES = {
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
 //   big     its charged one: the cast, the blow
 //   sparks  spat as it leaves her hand
+//   circle  a volley's rune circles, each heard as it appears (the charged one's are in its own piece)
 //   after   a moment after it lands (a small one, the charged one)
 //   left    what is left there (a small one: no more than one in half a second; the charged one)
 //   ground  what breaks where it lands (small, charged), and how far its pitch may stray: the ice's crown shatters
@@ -178,13 +184,13 @@ export const PIECES = {
 const KIT = {
   fire: { big: ['fire-meteor', 'fire-blast'], sparks: 'fire-sparks', after: ['fire-embers', 'fire-embers-big'],
           left: ['fire-smoulder', 'fire-burn'], ground: ['fire-rocks', 'fire-rocks-big'], stray: [0.08, 0.04] },
-  ice: { big: ['ice-grand', 'ice-burst'], sparks: 'ice-frost', after: ['ice-crackle', 'ice-crackle-big'],
+  ice: { big: ['ice-grand', 'ice-burst'], sparks: 'ice-frost', circle: 'ice-circle', after: ['ice-crackle', 'ice-crackle-big'],
          left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015] },
   water: { big: ['water-geyser', 'water-burst'] },
 };
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
-  'ice-shot': 4, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
+  'ice-shot': 4, 'ice-circle': 3, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
@@ -328,6 +334,8 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       if (!K) return;
       if (info.heavy) { play(pick(K.big[0]), { due: leaves }); return; }
       const volley = info.kind === 'volley';
+      // a volley's rune circle, heard as it appears and opens ("เสียงวงเวท ตอนปล่อยน้ำแข็ง5 อัน"): its arrow goes through it
+      if (volley && K.circle && has(K.circle)) play(pick(K.circle), { rate: sway(0.05) });
       play(pick(`${element}-shot`), { due: leaves, gain: volley ? 0.82 : 1, rate: sway(volley ? 0.07 : 0.035) });
       // sparks (the ice's frost) spat as it leaves her hand
       if (K.sparks && has(K.sparks)) play(pick(K.sparks), { due: leaves, gain: volley ? 0.7 : 1, rate: sway(0.12) });
