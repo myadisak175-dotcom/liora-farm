@@ -59,8 +59,8 @@
      - anti-gravity levitating basalt debris around the caster (36 shards) that rise, tremble and slam down with her
      - the meteors (12 streaks, with the kit's ribbons behind them), the burst's petals of flame (32), secondary ground
        fire-sweep, 42 arcing molten lava ejecta, 2 soft Wilson condensation rings around the mushroom stem/cap,
-       16 volcanic pyro-lightning bolts + sub-branches, phoenix wingtip & tail fire ribbons + 72 swirling glowing
-       fire feathers, and 240 embers left glowing over the ground
+       16 volcanic pyro-lightning bolts + sub-branches, 4 S-curving phoenix wingtip & tail flame streamers + 72
+       swirling glowing fire feathers, and 240 embers left glowing over the ground
    Phone-safe shaders: no arrays, no loops; no power of a negative number; smoothstep's edges always in order.
    ========================================================================== */
 import * as THREE from 'three';
@@ -82,7 +82,7 @@ const SUN_UP = 34, SUN_FWD = 7;    // where the sun hangs: over the target, a li
 const SUN_R = 5.2;
 const CLOUD_IN = 15, CLOUD_OUT = 58, SKY_REACH = 72;
 const LANCES = 76, CLOUDS = 56, METEORS = TL.rainCount, PETALS = 32, EMBERS = 240;
-const MAX_ARC_SEGS = 360, FEATHERS = 72, DEBRIS = 36, GOD_RAYS = 10, PROMS = 8, SUCTION = 48, EJECTA = 42;
+const MAX_ARC_SEGS = 360, FEATHERS = 72, PHOENIX_STREAMS = 4, DEBRIS = 36, GOD_RAYS = 10, PROMS = 8, SUCTION = 48, EJECTA = 42;
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const seg = (t, a, b) => clamp01((t - a) / (b - a));
@@ -818,6 +818,64 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// ---- 2B. Billowing 3D S-curving phoenix wingtip & tail flame streamers (replaces stiff static ribbons)
+const PHOENIX_STREAM_VS = /* glsl */`
+attribute vec4 iAnchor, iFlow, iStyle; // iAnchor: root xyz, len; iFlow: dir xyz, baseWidth; iStyle: seed, liftBias, phase, active
+uniform float uT;
+varying vec2 vUv;
+varying float vSeed, vActive;
+vec3 phStreamPos(float v, vec3 root, float len, vec3 flow, vec3 lat, vec3 upV, float seed, float liftBias, float phase) {
+  float env = v * v;
+  float swLat = sin(v * 5.6 - uT * 6.2 + seed * 6.283185) * 0.14 * len * env;
+  float swUp = cos(v * 3.8 - uT * 4.4 + phase * 6.283185) * 0.10 * len * env;
+  float thermal = liftBias * env * len * 0.18;
+  return root + flow * (v * len) + lat * swLat + upV * swUp + vec3(0.0, thermal, 0.0);
+}
+void main() {
+  if (iAnchor.w <= 0.001 || iStyle.w <= 0.001) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    vUv = vec2(0.0); vSeed = 0.0; vActive = 0.0;
+    return;
+  }
+  float v = position.y;
+  vec3 flow = normalize(iFlow.xyz + vec3(1e-5, 0.0, 0.0));
+  vec3 refUp = abs(flow.y) > 0.92 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  vec3 lat = normalize(cross(flow, refUp));
+  vec3 upV = normalize(cross(lat, flow));
+  vec3 p = phStreamPos(v, iAnchor.xyz, iAnchor.w, flow, lat, upV, iStyle.x, iStyle.y, iStyle.z);
+  vec3 pPrev = phStreamPos(max(0.0, v - 0.03), iAnchor.xyz, iAnchor.w, flow, lat, upV, iStyle.x, iStyle.y, iStyle.z);
+  vec3 pNext = phStreamPos(min(1.0, v + 0.03), iAnchor.xyz, iAnchor.w, flow, lat, upV, iStyle.x, iStyle.y, iStyle.z);
+  vec3 tang = normalize(pNext - pPrev + vec3(1e-5, 0.0, 0.0));
+  vec3 side = normalize(cross(tang, cameraPosition - p) + vec3(1e-5, 0.0, 0.0));
+  float taper = (0.45 + 0.55 * smoothstep(0.0, 0.10, v)) * pow(max(1e-4, 1.0 - v), 1.15);
+  vec3 wp = p + side * (position.x * iFlow.w * taper);
+  vUv = vec2(position.x + 0.5, v);
+  vSeed = iStyle.x;
+  vActive = iStyle.w;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}`;
+const PHOENIX_STREAM_FS = /* glsl */`
+uniform float uT, uPhU, uGain;
+varying vec2 vUv;
+varying float vSeed, vActive;
+${NOISE}
+void main() {
+  if (uGain <= 0.002 || vActive <= 0.002) discard;
+  float x = abs(vUv.x * 2.0 - 1.0), v = vUv.y;
+  float n = fbm(vec2(v * 6.5 - uT * 4.8, x * 2.8 + vSeed * 19.0));
+  float n2 = fbm(vec2(v * 12.0 - uT * 7.2 + vSeed * 7.0, x * 4.2));
+  float body = exp(-x * x * 2.2) * (0.55 + 0.68 * n);
+  float core = exp(-x * x * 9.5) * (1.0 - smoothstep(0.15, 0.88, v)) * (0.60 + 0.50 * n2);
+  float burnAt = smoothstep(0.62, 0.90, uPhU) * 1.25 - 0.05;
+  float field = (1.0 - v) * 0.74 + n * 0.26;
+  float alive = smoothstep(burnAt - 0.10, burnAt + 0.02, field);
+  float seam = (1.0 - smoothstep(0.0, 0.10, max(0.0, field - burnAt))) * alive * step(0.01, burnAt);
+  float edge = (1.0 - smoothstep(0.66, 0.98, x)) * smoothstep(0.0, 0.035, v) * (1.0 - smoothstep(0.70, 1.0, v));
+  float heat = clamp(0.34 + 0.44 * body + 0.34 * core - 0.26 * v, 0.0, 0.96);
+  vec3 col = fireRamp(heat) * (body * 0.96) + vec3(2.3, 0.94, 0.18) * (seam * 0.70);
+  gl_FragColor = vec4(col * (alive * edge * uGain * vActive), 1.0);
+}`;
+
 // ---- 3. Anti-gravity levitating basalt debris around the caster (1.45..4.6 m clear of Vivi)
 function makeRockGeo() {
   const V = [
@@ -996,7 +1054,7 @@ void main() {
   float across = exp(-x * x * 4.5) * (1.0 - smoothstep(0.68, 0.98, x));
   float along = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.86, 1.0, u));
   float core = exp(-x * x * 16.0) * (0.4 + 0.8 * flow);
-  vec3 col = mix(vec3(1.75, 0.36, 0.03), vec3(2.45, 1.18, 0.22), clamp(core, 0.0, 1.0));
+  vec3 col = mix(vec3(1.75, 0.36, 0.03), vec3(2.15, 0.98, 0.16), clamp(core, 0.0, 1.0));
   float a = across * along * (0.35 + 0.85 * flow) * (0.65 + 0.35 * arch) * uGain;
   gl_FragColor = vec4(col * a, 1.0);
 }`;
@@ -1215,14 +1273,16 @@ function phoenixLocalPoint(u, kind, side, out) {
     const dx = side * Math.sin(phi), dy = -Math.cos(phi), dz = 0.06;
     const dl = Math.hypot(dx, dy, dz) || 1;
     const ext = phEaseOutBack((u - 0.17) / 0.24);
-    const len = 3.5 * (0.30 + 0.70 * ext), s = 0.88;
+    const sBurn = 1 - (u - 0.54 - 0.35 * 0.12) / 0.18;
+    const len = 3.5 * (0.30 + 0.70 * ext), s = Math.max(0.12, Math.min(0.86, sBurn - 0.06));
     out[0] = rx + (dx / dl) * len * s + side * 0.25 * len * 0.22 * s * s;
     out[1] = ry + (dy / dl) * len * s + 0.75 * len * 0.22 * s * s;
     out[2] = rz + (dz / dl) * len * s + 0.15 * len * 0.22 * s * s;
   } else {
     const km = side * 2;
     const rootY = 3.182 + rise, rootZ = -0.1488;
-    const drop = Math.max(0.3, rootY - 0.45), s = 0.86 * phEaseOut(u / 0.22), s2 = s * s;
+    const sBurn = 1 - (u - 0.50 - 0.35 * 0.12) / 0.28;
+    const drop = Math.max(0.3, rootY - 0.45), s = Math.max(0.12, Math.min(0.78, sBurn - 0.06)) * phEaseOut(u / 0.22), s2 = s * s;
     out[0] = Math.sin(km * 0.5) * (1.7 * s + 4.4 * s2);
     out[1] = Math.max(0.22, rootY - drop * (1 - Math.pow(1 - s, 1.6)) + (1.5 - Math.abs(km) * 0.25) * s2 * s2);
     out[2] = rootZ - 0.05 + (0.9 - Math.abs(km) * 0.15) * s;
@@ -1390,6 +1450,10 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
   const featherI = instanced(QUAD, { iOrigin: 4, iMotion: 4, iSeed: 4 }, FEATHERS);
   const feathers = add(new THREE.Mesh(featherI.geo, mat(FEATHER_VS, FEATHER_FS, { uT }, ADD)), 10);
 
+  const phoenixStreamI = instanced(makeStrip(22), { iAnchor: 4, iFlow: 4, iStyle: 4 }, PHOENIX_STREAMS);
+  const phoenixStreamU = { uT, uPhU: { value: 0 }, uGain: { value: 0 } };
+  const phoenixStreams = add(new THREE.Mesh(phoenixStreamI.geo, mat(PHOENIX_STREAM_VS, PHOENIX_STREAM_FS, phoenixStreamU, ADD)), 8.8);
+
   let run = null;                    // the cast going on
   let eclipse = 0, warmth = 0;
   const S = new THREE.Vector3(), T = new THREE.Vector3(), F = new THREE.Vector3(), R = new THREE.Vector3(), C = new THREE.Vector3();
@@ -1417,7 +1481,7 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     F.normalize();
     R.set(-F.z, 0, F.x);
     S.copy(T).addScaledVector(F, SUN_FWD).addScaledVector(Y, SUN_UP);
-    run = { t: 0, radius, fired: new Set(), bursts: 0, meteors: [], phoenixRibs: null, phoenixYaw: Math.atan2(-(C.x - T.x), C.z - T.z) };
+    run = { t: 0, radius, fired: new Set(), bursts: 0, meteors: [], phoenixYaw: Math.atan2(-(C.x - T.x), C.z - T.z) };
 
     layDisc(sigilGeo, T.x, T.z, radius * SIGIL_EXT, 0.05);
     layDisc(poolGeo, T.x, T.z, POOL_R, 0.07);
@@ -1776,7 +1840,7 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
       promU.uSunPos.value.copy(sunNow);
       promU.uSunSc.value = sc;
       promU.uCond.value = ease(cond);
-      promU.uGain.value = sunIn * (1 - falling) * (0.72 + 0.35 * cond);
+      promU.uGain.value = sunIn * (1 - falling) * (0.56 + 0.30 * cond);
       corona.position.copy(sunNow);
       coronaU.uSize.value = sc * 5.2;
       coronaU.uR0.value = 0.385;
@@ -1875,31 +1939,42 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     bolts.visible = boltI.geo.instanceCount > 0 && t >= TL.impact + 0.14 && t < TL.lift + 0.45;
     feathers.visible = t >= TL.phoenix + 0.25 && t < TL.end - 0.15;
 
-    // phoenix wingtip & tail plume fire ribbons (matching VAT scale 1.15, lift 9.0, duration 3.6 s)
-    if (ribbons) {
-      if (t >= TL.phoenix + 0.14 && t < TL.phoenix + 2.85) {
-        if (!run.phoenixRibs) {
-          run.phoenixRibs = [
-            { kind: 'wing', side: 1, id: ribbons.begin({ palette: 'fire', width: 0.95, life: 0.95, minStep: 0.16 }) },
-            { kind: 'wing', side: -1, id: ribbons.begin({ palette: 'fire', width: 0.95, life: 0.95, minStep: 0.16 }) },
-            { kind: 'tail', side: 1, id: ribbons.begin({ palette: 'fire', width: 0.62, life: 0.80, minStep: 0.16 }) },
-            { kind: 'tail', side: -1, id: ribbons.begin({ palette: 'fire', width: 0.62, life: 0.80, minStep: 0.16 }) },
-          ];
-        }
-        const phU = clamp01((t - TL.phoenix) / 3.6);
+    // 4 billowing 3D S-curving phoenix wingtip & tail flame streamers (matching VAT scale 1.15, lift 9.0, duration 3.6 s)
+    if (t >= TL.phoenix + 0.34 && t < TL.phoenix + 3.45) {
+      const phU = clamp01((t - TL.phoenix) / 3.6);
+      const unfurl = easeOut(seg(phU, 0.14, 0.42));
+      const wingAlive = 1 - ease(seg(phU, 0.66, 0.82));
+      const tailAlive = 1 - ease(seg(phU, 0.64, 0.82));
+      if (unfurl > 0.005 && (wingAlive > 0.005 || tailAlive > 0.005)) {
+        phoenixStreams.visible = true;
+        phoenixStreamU.uPhU.value = phU;
+        phoenixStreamU.uGain.value = unfurl * (1 - ease(seg(phU, 0.86, 1.0)));
         const cy = Math.cos(run.phoenixYaw), sy = Math.sin(run.phoenixYaw);
-        for (const pr of run.phoenixRibs) {
-          phoenixLocalPoint(phU, pr.kind, pr.side, phPt);
-          ribbons.push(pr.id, [
+        const specs = [
+          ['wing', 1, 0.82, 0.44, -0.36, 7.4 * unfurl * (0.35 + 0.65 * wingAlive), 1.25, 0.85, 0.13, 0.11, wingAlive],
+          ['wing', -1, -0.82, 0.44, -0.36, 7.4 * unfurl * (0.35 + 0.65 * wingAlive), 1.25, 0.85, 0.41, 0.53, wingAlive],
+          ['tail', 1, 0.56, -0.52, -0.64, 5.4 * unfurl * (0.35 + 0.65 * tailAlive), 0.95, -0.25, 0.67, 0.29, tailAlive],
+          ['tail', -1, -0.56, -0.52, -0.64, 5.4 * unfurl * (0.35 + 0.65 * tailAlive), 0.95, -0.25, 0.89, 0.79, tailAlive],
+        ];
+        for (let i = 0; i < PHOENIX_STREAMS; i++) {
+          const [kind, side, dx, dy, dz, len, w, liftBias, sd, ph, active] = specs[i];
+          phoenixLocalPoint(phU, kind, side, phPt);
+          phoenixStreamI.iAnchor.setXYZW(
+            i,
             T.x + (phPt[0] * cy - phPt[2] * sy) * 1.15,
             T.y + 9.0 + phPt[1] * 1.15,
             T.z + (phPt[0] * sy + phPt[2] * cy) * 1.15,
-          ]);
+            len,
+          );
+          phoenixStreamI.iFlow.setXYZW(i, dx * cy - dz * sy, dy, dx * sy + dz * cy, w);
+          phoenixStreamI.iStyle.setXYZW(i, sd, liftBias, ph, active);
         }
-      } else if (run.phoenixRibs) {
-        for (const pr of run.phoenixRibs) ribbons.end(pr.id);
-        run.phoenixRibs = null;
+        phoenixStreamI.iAnchor.needsUpdate = phoenixStreamI.iFlow.needsUpdate = phoenixStreamI.iStyle.needsUpdate = true;
+      } else {
+        phoenixStreams.visible = false;
       }
+    } else {
+      phoenixStreams.visible = false;
     }
 
     if (t >= TL.end) { const done = run; clear(); if (done) beat('end', {}); }
@@ -1962,7 +2037,6 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
   function clear() {
     if (run && ribbons) {
       for (const m of run.meteors) { if (m.rib && !m.landed) ribbons.end(m.rib); if (m.smoke && !m.landed) ribbons.end(m.smoke); }
-      if (run.phoenixRibs) { for (const pr of run.phoenixRibs) ribbons.end(pr.id); run.phoenixRibs = null; }
     }
     run = null;
     eclipse = 0; warmth = 0;
