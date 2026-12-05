@@ -77,6 +77,10 @@
      heard.mix.particle = 0.6              a layer's gain (cast, impact, object, particle, ambient, rock: 1 each)
      heard.volume = 1      heard.stats (for a test, or the console)
 
+   Her live parry (6 Dec 2026), earshot's: heard.parry('cast' | 'raise' | 'take' | 'struck' | 'back', info), told by
+   parry-drill.js' and hex-parry.js' events (the method says what each is). Dark for what is thrown at her, clear and
+   short for her shield, nothing glassy; a perfect parry rings once as steel does.
+
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
@@ -171,6 +175,19 @@ export const PIECES = {
   'ult-nuke':     { top: 0.050, gain: 1.00 },      // (the loudest thing there is: everything else stands under it)
   'ult-phoenix':  { top: 0.000, gain: 0.62 },      // (from the phoenix's beat: its cry 0.88 s on, as its wings break out)
   'ult-fade':     { top: 0.000, gain: 0.90 },
+  // her live parry (heard.parry, below)
+  'parry-cast-1':    { top: 0.950, gain: 0.90, layer: 'cast' },
+  'parry-cast-2':    { top: 0.950, gain: 0.90, layer: 'cast' },
+  'parry-raise-1':   { top: 0.030, gain: 0.90, layer: 'cast' },
+  'parry-raise-2':   { top: 0.030, gain: 0.90, layer: 'cast' },
+  'parry-take-1':    { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-take-2':    { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-take-3':    { top: 0.013, gain: 0.90, layer: 'impact' },
+  'parry-perfect-1': { top: 0.013, gain: 1.00, layer: 'impact' },
+  'parry-perfect-2': { top: 0.010, gain: 1.00, layer: 'impact' },
+  'parry-struck-1':  { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-struck-2':  { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-back':      { top: 0.010, gain: 0.85, layer: 'particle' },
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
@@ -191,7 +208,8 @@ const KIT = {
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
   'ice-shot': 4, 'ice-circle': 3, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
-  'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4 };
+  'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
+  'parry-cast': 2, 'parry-raise': 2, 'parry-take': 3, 'parry-perfect': 2, 'parry-struck': 2 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
 const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
@@ -206,6 +224,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   const raw = {}, bufs = {}, voices = new Set(), flights = [], last = {}, bags = {};
   const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1, rock: 1 };
   const stats = { played: 0, late: 0, dropped: 0, by: {}, layers: {}, last: [] };
+  const parried = {};     // her parry's sounds: when each kind was last told, and how many in that same moment
   const lefted = {};      // when each element's small one last left something (no more than one in half a second)
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
@@ -399,6 +418,31 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       else if (name === 'fall') fade('ult-meteor-bed', 0.3);
       else if (name === 'impact') { fade('ult-fall', 0.03); fade('ult-meteor', 0.05); play('ult-nuke'); }
       else if (name === 'phoenix') { play('ult-phoenix'); play('ult-fade', { due: (T.lift ?? 10.8) - (T.phoenix ?? 8.4) }); }
+    },
+    // Her live parry (hex-parry.js, parry-drill.js; "ทำ เสียง ค่ะ", 6 Dec 2026), on the drill's and the guard's events:
+    //   cast    a circle of magic opens; its bolt leaves in d.leaves s (the piece's moment). A volley's circles open
+    //           together: one sound for them (no more than one in 0.3 s)
+    //   raise   she presses: the shields open
+    //   take    a blow taken on a shield (d.perfect: at the last moment: it rings, and the bolt goes back)
+    //   struck  a blow not taken
+    //   back    the bolt thrown back bursts in its circle, some nine metres off (heard that much later)
+    // Several blows in the same moment (a ring of six): the first as it is, the second softer and a breath after,
+    // the rest not heard: six of one sound at once is one sound six times as loud.
+    parry(what, d = {}) {
+      const t = performance.now();
+      const crowd = (key, within) => {
+        const k = t - (parried[key] ?? -1e9) < within ? (parried[key + 'N'] = (parried[key + 'N'] || 0) + 1) : (parried[key + 'N'] = 0);
+        parried[key] = t;
+        return k;
+      };
+      if (what === 'cast') { if (!crowd('cast', 300)) play(pick('parry-cast'), { due: d.leaves ?? 0.95, rate: sway(0.04) }); }
+      else if (what === 'raise') play(pick('parry-raise'), { rate: sway(0.05) });
+      else if (what === 'take' || what === 'struck') {
+        const k = crowd(what, 60);
+        if (k > 1) return;
+        const name = what === 'struck' ? 'parry-struck' : d.perfect ? 'parry-perfect' : 'parry-take';
+        play(pick(name), { due: k ? 0.035 : 0, gain: k ? 0.6 : 1, rate: sway(k ? 0.08 : 0.03) });
+      } else if (what === 'back') { const k = crowd('back', 60); if (k < 2) play('parry-back', { due: 0.026 + 0.03 * k, gain: k ? 0.6 : 1, rate: sway(0.06) }); }
     },
     stop() { for (const f of flights) f.h.over = true; flights.length = 0; fade(null, STOP); },
   };
