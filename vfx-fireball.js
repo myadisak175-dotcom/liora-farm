@@ -1114,10 +1114,11 @@ export function createVfxFireball({
     }
   }
 
-  // the explosion's mass of smoke and its shock arcs: an ordinary landing's, and blast's
+  // the explosion's mass of smoke and its shock arcs: the Charged Fire meteor's signature Houdini Pyro blast (and blast()'s)
   function explosionMass(ix, iy, iz, gy, sc) {
+    const heavy = sc >= 1.25;
     // 1) Cohesive Unified Houdini Pyro Explosion Mass:
-    //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
+    //    (A) Tight inner molten heart -> (A2) Punchy blazing flame tongues on heavy meteor -> (B) Heavy dark-black soot dome -> (C) Rising crown!
     const coreCount = Math.round(7 * Math.min(1.6, sc));
     for (let i = 0; i < coreCount; i++) {
       const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
@@ -1136,6 +1137,26 @@ export function createVfxFireball({
         3.1,
       );
     }
+    if (heavy) {
+      // Crisp blazing ignition flame licks bursting from the crater heart during the first 0.42s!
+      for (let i = 0; i < 4; i++) {
+        const th = (i / 4) * TAU + (rng() - 0.5) * 0.5;
+        const spd = (1.15 + rng() * 0.85) * sc;
+        spawnBillow(
+          ix + Math.cos(th) * 0.42 * sc,
+          gy + 0.32 + rng() * 0.30 * sc,
+          iz + Math.sin(th) * 0.42 * sc,
+          Math.cos(th) * spd,
+          (1.45 + rng() * 0.95) * sc,
+          Math.sin(th) * spd,
+          0.88 * sc,
+          2.25 * sc,
+          0.38 + rng() * 0.12,
+          2.0,
+          2.9,
+        );
+      }
+    }
     const domeCount = Math.round(14 * Math.min(1.6, sc));
     for (let i = 0; i < domeCount; i++) {
       // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
@@ -1151,13 +1172,13 @@ export function createVfxFireball({
         iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
         vx, vy, vz,
         (1.08 + rng() * 0.28) * sc,
-        (3.45 + rng() * 0.85) * sc,
+        (3.40 + rng() * 0.80) * sc,
         (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
-        0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
+        (heavy ? 0.14 : 0.10) + rng() * 0.22, // deep volcanic charcoal-black outer shell w/ crisp molten under-glow!
         2.9,
       );
     }
-    // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
+    // Rising cohesive volcanic crown that slowly drifts & breaks apart into natural wisps
     for (let i = 0; i < 6; i++) {
       const a = i * 2.39996 + rng() * 0.4;
       const rad = (0.18 + rng() * 0.42) * sc;
@@ -1168,17 +1189,17 @@ export function createVfxFireball({
         Math.sin(a) * (0.45 + rng() * 0.45) * sc,
         0.92 * sc, (3.25 + rng() * 0.65) * sc,
         1.85 + rng() * 0.65,
-        0.06 + rng() * 0.12,
+        0.08 + rng() * 0.12,
         1.85,
       );
     }
 
     // 2) Dual-Layer Fluid-Painted Anime Post-Explosion Shockwaves (airy smoke-mist crest + sweeping translucent flame-wind shock arcs!)
-    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.65 * sc, 0.36 * sc, 1.06 * sc, 0.92 + sc * 0.20, 1);
-    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
-    if (sc >= 1.25) {
-      // Giant meteor adds a fast wide outer anime wind-flame shock echo!
-      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.62 * sc, 0.72, 0);
+    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.75 * sc, 0.36 * sc, 1.08 * sc, 0.96 + sc * 0.20, 1);
+    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.55 * sc, 0.24 * sc, 0.74 * sc, 0.56 + sc * 0.14, 0);
+    if (heavy) {
+      // Giant meteor adds a crisp wide outer anime wind-flame shock echo!
+      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.45 * sc, 0.28 * sc, 0.66 * sc, 0.78, 0);
     }
   }
 
