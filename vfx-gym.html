@@ -260,17 +260,17 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=19",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=20",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=14",
+    "./vfx-vat.js": "./vfx-vat.js?v=15",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=5",
     "./skill-cast.js": "./skill-cast.js?v=2",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=8",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=9",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
@@ -559,7 +559,9 @@ const fireball = createVfxFireball({
   //                                               the air and the camera hardly stirred: no mushroom, no cracked ground
   //   the charged one (the meteor)                the original AAA Houdini Pyro volcanic explosion (vat.fireBurst +
   //                                               6-Way Lit charcoal-lava dome + dual anime shockwave collars) over a
-  //                                               crater: rocks thrown, the ground broken, the sakuga frame
+  //                                               crater: rocks thrown, the ground broken, the sakuga frame. Its fire
+  //                                               goes to smoke a little at a time (6 Dec 2026): the meteor is cast
+  //                                               burst 'dome', so the kit's smoke comes out through the dome's skin
   //   ☀️ ตะวันถล่ม                                  the whole of it (below): not touched
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
@@ -1517,7 +1519,7 @@ function launchSkill(kind) {
       if (kind === 'charged') {
         const m = FIRE_CASTS.clips.fc_c, at = herPoint(m.at, aimYaw);
         leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
-        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0 }) };
+        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'dome' }) };
       }
       else {
         const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));

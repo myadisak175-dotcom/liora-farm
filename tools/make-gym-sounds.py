@@ -94,6 +94,8 @@
 #   (0.28 to 0.7 s in), then the eruption (from 0.67 / 0.47 / 0.325 / 0.85 s), then cracks trailing. None rings as
 #   glass: glassiness (NO GLASS, above) 0.17 to 0.28, no ringing moment. In the fire's layers, beside each piece below;
 #   and a sixth, the crown (vfx-vat.js' crown of crystals shattering where an arrow lands: ice-crown, below).
+#   With earshot's, 6 Dec 2026 ("ขอ เสียงตอน ชารจ กับ เสียงวงเวท ตอนปล่อยน้ำแข็ง5 อันด้วย ใช้ earshot ก็ได้"): the charge
+#   heard as it grows (ice-grand) and the volley's rune circles (ice-circle): airy, clear, cold, nothing that rings.
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -346,21 +348,67 @@ PIECES = {
     'ice-shot-4': dict(top=0.20, loud=-13.5, stereo=False, layers=[
         L('el:icecast-4', 0, peak=0.20, pre=0.20, secs=0.85, hp=150, tilt=(1500, 5), fin=0.03, fout=0.30),
     ]),
-    # the charged spear (LEAVES.ice: 0.90 s): a charge take's rise drawn over the 0.82 s it gathers (frost crackling as
-    # it freezes), dying in the last 0.07 s as the circle is seen to draw in; another take's crackle drawn in over it;
-    # then as it leaves, the snap of ice (a hit take's crunch, lower), a cast take slowed to a great one, and that
-    # charge take's own loudest part with its crack: the roar as it goes. (The takes rise into their loudest part and
-    # stop: nothing in them leaves, as the fire's did not)
+    # the volley's rune circles ("ขอ เสียงตอน ชารจ กับ เสียงวงเวท ตอนปล่อยน้ำแข็ง5 อันด้วย ใช้ earshot ก็ได้", 6 Dec 2026):
+    # each of the five opens (vfx-ice-bolt.js: in 14 % of its 0.54 s, its arrow through it at 0.16 s, gone from 0.35
+    # to 0.54 s), heard as she wants a magic circle: clear and light, a soft clear wind, never a chime ("วิ้ง"). A
+    # breathy whoosh cresting as it opens (0.075 s; the piece begins as the circle appears), a bright breath of air
+    # snapping into it, frost forming (snow, high), the circle's cold air while it spins, gone as it goes. Earshot's
+    # (its chimes, its glitter, its magical shimmers ring: heal/glow 0.91, teleport/in 0.84, magic/cast 0.41 glassy;
+    # none of those)
+    'ice-circle-1': dict(top=0.0, loud=-22, stereo=False, hp=300, layers=[
+        L('whoosh/airy', 0, peak=0.075, pre=0.06, hp=350, tilt=(2500, 4), fout=0.30),
+        L('shine/air', -5, peak=0.08, pre=0.05, hp=1500, fout=0.05),
+        L('step/powder', -10, at=0.06, frm=0.32, secs=0.30, hp=2500, fin=0.03, fout=0.20),
+        L('wind/mountain', -9, at=0.10, frm=2.20, secs=0.42, hp=900, fin=0.08, fout=0.25),
+    ]),
+    'ice-circle-2': dict(top=0.0, loud=-22, stereo=False, hp=300, layers=[
+        L('whoosh/airy', 0, peak=0.075, pre=0.06, rate=1.12, hp=350, tilt=(2500, 4), fout=0.30),
+        L('shine/air', -5, peak=0.08, pre=0.05, rate=1.10, hp=1500, fout=0.05),
+        L('step/powder', -10, at=0.06, frm=0.40, secs=0.30, hp=2500, fin=0.03, fout=0.20),
+        L('wind/mountain', -9, at=0.10, frm=2.60, secs=0.42, hp=900, fin=0.08, fout=0.25),
+    ]),
+    'ice-circle-3': dict(top=0.0, loud=-22, stereo=False, hp=300, layers=[
+        L('whoosh/airy', 0, peak=0.075, pre=0.06, rate=0.92, hp=350, tilt=(2500, 4), fout=0.30),
+        L('shine/air', -5, peak=0.08, pre=0.05, rate=0.95, hp=1500, fout=0.05),
+        L('el:icecharge-3', -10, at=0.07, frm=0.40, secs=0.25, hp=2500, fin=0.005, fout=0.15),
+        L('wind/mountain', -9, at=0.10, frm=1.80, secs=0.42, hp=900, fin=0.08, fout=0.25),
+    ]),
+    # the charged spear (LEAVES.ice: 0.90 s). Its two rune circles open (in 0.18 s, turning against each other: a
+    # breathy whoosh slowed on either side, a bright breath, frost forming); then the gathering, heard as it grows
+    # ("ขอ เสียงตอน ชารจ": the take's rise alone was 15 to 20 dB under the spear's going, as a phone gives it: nothing
+    # heard): a clear airy breath rising, a rush of air rising to a cut, cold wind rising, ice cracking as it freezes,
+    # her take's rise and crackle; the air sucked in to a cut (0.873 s) as the circles are seen to draw in; then as it
+    # leaves, the snap of ice (a hit take's crunch, lower), a cast take slowed to a great one, and the charge take's own
+    # loudest part with its crack: the roar as it goes. (Her takes rise into their loudest part and stop: nothing in
+    # them leaves, as the fire's did not.) 6 Dec 2026: earshot's circles, breath, rush, wind, crack and suck added
     'ice-grand-1': dict(top=0.90, loud=-17.4, stereo=True, layers=[
+        L('whoosh/airy', -9, peak=0.16, pre=0.12, rate=0.78, hp=250, tilt=(2500, 4), pan=-0.3, fout=0.35),
+        L('whoosh/airy', -11, peak=0.19, pre=0.12, rate=0.70, hp=250, tilt=(2500, 4), pan=0.3, fout=0.35),
+        L('shine/air', -13, peak=0.17, pre=0.10, rate=0.85, hp=1500, fout=0.05),
+        L('step/powder', -16, at=0.12, frm=0.30, secs=0.40, hp=2500, fin=0.04, fout=0.25),
+        L('rise/breath', -7, at=0.195, frm=0.82, secs=0.68, hp=1200, fin=0.15, fout=0.010),
+        L('rise/air', -8, at=0.155, frm=1.75, secs=0.72, hp=350, tilt=(2000, 3), fin=0.20, fout=0.010),
+        L('wind/mountain', -9, at=0.16, frm=1.00, secs=0.71, hp=600, even=0.3, fin=0.08, fout=0.020),
+        L('ice/crack', -9, at=0.32, frm=0.10, secs=0.55, rate=1.15, hp=1500, fin=0.02, fout=0.10),
         L('el:icecharge-2', -3, at=0.00, frm=0.42, secs=0.86, hp=110, tilt=(900, 5), fin=0.20, fout=0.07),
         L('el:icecharge-3', -10, at=0.12, frm=0.38, secs=0.50, hp=2500, fin=0.05, fout=0.10),
+        L('suck/in', -6, peak=0.873, pre=0.30, hp=300, fout=0.004),
         L('el:icehit-4', -5, at=0.895, secs=0.22, rate=0.85, hp=300, tilt=(1500, 3), fin=0.002, fout=0.15),
         L('el:icecast-2', -1, peak=0.92, rate=0.78, hp=90, tilt=(1500, 4), fout=0.30),
         L('el:icecharge-2', 0, at=0.90, frm=1.33, secs=0.30, hp=90, tilt=(1000, 4), fin=0.004, fout=0.22),
     ]),
     'ice-grand-2': dict(top=0.90, loud=-16, stereo=True, layers=[
-        L('el:icecharge-4', -3, at=0.00, frm=0.40, secs=0.86, hp=110, tilt=(900, 5), fin=0.20, fout=0.07),
-        L('el:icecharge-1', -10, at=0.10, frm=0.40, secs=0.70, hp=2800, fin=0.05, fout=0.10),
+        L('whoosh/airy', -9, peak=0.16, pre=0.12, rate=0.74, hp=250, tilt=(2500, 4), pan=0.3, fout=0.35),
+        L('whoosh/airy', -11, peak=0.20, pre=0.12, rate=0.82, hp=250, tilt=(2500, 4), pan=-0.3, fout=0.35),
+        L('shine/air', -13, peak=0.17, pre=0.10, rate=0.80, hp=1500, fout=0.05),
+        L('step/powder', -16, at=0.12, frm=0.40, secs=0.40, hp=2500, fin=0.04, fout=0.25),
+        L('rise/breath', -8.5, at=0.174, frm=0.82, secs=0.68, rate=0.97, hp=1200, fin=0.15, fout=0.010),
+        L('rise/air', -9.5, at=0.155, frm=1.75, secs=0.72, hp=350, tilt=(2000, 3), fin=0.20, fout=0.010),
+        L('wind/mountain', -10.5, at=0.16, frm=1.20, secs=0.71, hp=600, even=0.3, fin=0.08, fout=0.020),
+        L('ice/crack', -13, at=0.30, frm=0.62, secs=0.55, rate=1.1, hp=1500, fin=0.02, fout=0.10),
+        L('el:icecharge-4', -8, at=0.00, frm=0.40, secs=0.86, hp=110, tilt=(900, 5), fin=0.20, fout=0.07),
+        L('el:icecharge-1', -14, at=0.10, frm=0.40, secs=0.60, hp=2800, fin=0.05, fout=0.12),
+        L('suck/in', -7.5, peak=0.873, pre=0.30, hp=300, fout=0.004),
         L('el:icehit-3', -5, at=0.895, secs=0.22, rate=0.85, hp=300, tilt=(1500, 3), fin=0.002, fout=0.15),
         L('el:icecast-4', -1, peak=0.92, rate=0.78, hp=90, tilt=(1500, 4), fout=0.30),
         L('el:icecharge-1', 0, at=0.90, frm=1.44, secs=0.32, hp=90, tilt=(1000, 4), fin=0.004, fout=0.24),
