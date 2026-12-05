@@ -532,6 +532,49 @@ const FIRE_LAMP = {
 };
 let lampLit = false, lampK = 0;
 const lampAt = new THREE.Vector3();
+
+// ---- The camera at the fire's charged blast (6 Dec 2026: the third of "ทำทั้ง 3 อย่างที่เหลือ"): two things a film
+// camera does that the page's last pass now does (finalPass: uBlastBlur, uBlurKeep, uExposure).
+//   blur      what flies out of the blast is blurred along its way for 0.4 s: the picture blurred out from
+//             where the blast is on the screen, as it is through a camera pushed in (the kit pushes the view in then:
+//             juice.impulse's fovPunch), more the further out, none at the blast itself, none on her
+//   exposure  the picture comes down while the blast is at its brightest, as a camera's exposure does, and comes back:
+//             what was brighter than white (the fire's heart) stays white, so the fire stands out of a darker picture
+// Only the charged fire's blast (its onImpact, heavy): not ☀️ ตะวันถล่ม, not the ice's or the water's yet.
+const BLAST_CAM = {
+  blur: 0.18,          // how far in toward the blast the furthest pixel reads, as a part of its way there, at the blast's first moment
+  blurFor: 0.40,       // s: the blur is gone by then (eased out: half of it in the first 0.12 s)
+  dim: 0.26,           // how much of the picture's light is taken at the most
+  dimIn: 16,           // per s: how fast the exposure comes down
+  dimHold: 0.30,       // s at the most before it starts back
+  dimBack: 2.4,        // per s: how fast it comes back (half back in 0.3 s, all but a twentieth in 1.25 s)
+};
+const blast = { at: -100, pos: new THREE.Vector3(), exposure: 1 };
+const blastV = new THREE.Vector3();
+function updateBlastCam(dt, time) {
+  const since = time - blast.at, on = since >= 0 && !sunfall.isActive();
+  const want = on && since < 6 ? 1 - BLAST_CAM.dim * (since < BLAST_CAM.dimHold ? 1 : Math.exp(-(since - BLAST_CAM.dimHold) * BLAST_CAM.dimBack)) : 1;
+  blast.exposure += (want - blast.exposure) * Math.min(1, dt * BLAST_CAM.dimIn);
+  if (Math.abs(1 - blast.exposure) < 0.002 && want === 1) blast.exposure = 1;
+  const u = finalPass.uniforms;
+  u.uExposure.value = blast.exposure;
+  // where the blast is on the screen now, and where she is (her feet to her head: an oval round her is left sharp)
+  let blur = 0;
+  if (on && since < BLAST_CAM.blurFor) {
+    blastV.copy(blast.pos).project(camera);
+    if (blastV.z < 1) {
+      const k = 1 - since / BLAST_CAM.blurFor;
+      blur = BLAST_CAM.blur * k * k;
+      u.uBlastBlur.value.set(blastV.x * 0.5 + 0.5, blastV.y * 0.5 + 0.5, blur);
+      blastV.set(player.pos.x, player.pos.y, player.pos.z).project(camera);
+      const fx = blastV.x * 0.5 + 0.5, fy = blastV.y * 0.5 + 0.5;
+      blastV.set(player.pos.x, player.pos.y + player.height, player.pos.z).project(camera);
+      const hy = blastV.y * 0.5 + 0.5, half = Math.max(0.01, Math.abs(hy - fy) * 0.5);
+      u.uBlurKeep.value.set((fx + blastV.x * 0.5 + 0.5) * 0.5, (fy + hy) * 0.5, half * 0.62 * innerHeight / Math.max(1, innerWidth), half * 1.1);
+    }
+  }
+  if (blur === 0) u.uBlastBlur.value.z = 0;
+}
 function updateLamp(dt, time) {
   if (sunfall.isActive() || state.element !== 'fire') lampLit = false;
   lampK += ((lampLit ? 1 : 0) - lampK) * Math.min(1, dt * 12);
@@ -660,6 +703,7 @@ const fireball = createVfxFireball({
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.5 : 6.8;
     lampLit = true;
+    if (heavy) { blast.at = clockTime; blast.pos.set(ix, iy + 1.2, iz); }      // (the camera at the blast: BLAST_CAM)
     flashTimer = heavy ? 0.095 : 0.065;
     stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
     anticipation.implode([ix, iy, iz], { element: 'fire', scale: info.scale, heavy });
@@ -1116,12 +1160,18 @@ const finalPass = new ShaderPass({
     uImpactUv:    { value: new THREE.Vector2(0.5, 0.5) },
     uImpactElem:  { value: 0 },
     uAspect:      { value: innerWidth / Math.max(1, innerHeight) },
+    uExposure:    { value: 1 },                                  // (the camera at a blast: BLAST_CAM, below)
+    uBlastBlur:   { value: new THREE.Vector3(0.5, 0.5, 0) },
+    uBlurKeep:    { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse, tDistort;
     uniform float uHasDist, uFlash, uImpactInk, uImpactShock, uImpactElem, uAspect;
     uniform vec2 uImpactUv;
+    uniform float uExposure;      // the camera's exposure: 1 as it is; under 1 the picture is darker, what was brighter than white still white
+    uniform vec3 uBlastBlur;      // a blast: where it is on the screen (uv), and how much the picture is blurred out from it (0: none)
+    uniform vec4 uBlurKeep;       // her on the screen: her middle (uv), her half width and half height: that blur leaves her alone
     varying vec2 vUv;
     ${AIR_SHEAR_SAMPLE_GLSL}
     // Filmic ACES-style HDR Highlight Shoulder: leaves SDR (<0.85) 100% untouched (Studio Ghibli colors intact!)
@@ -1162,6 +1212,49 @@ const finalPass = new ShaderPass({
         float rim = smoothstep(0.32, 0.95, dist);
         raw += elemTint * (rim * uImpactShock * 0.14);
       }
+
+      // ---- The camera at a blast (BLAST_CAM): what flies out of it is blurred along its way, as a camera that is
+      // pushed in is (each pixel takes in what lies between it and the blast, further for what is further out; none at
+      // the blast itself, none on her), and the exposure comes down: with both at rest this is as it was to the pixel.
+      // Not while the impact frame's ink is on the picture (it chooses what is ink by how bright the picture is: under
+      // a lower exposure its wall went to ink, and the blur softened its lines): both come in as the ink goes
+      float camK = 1.0 - smoothstep(0.0, 0.25, uImpactInk);
+      if (uBlastBlur.z * camK > 0.002) {
+        vec2 d = vUv - uBlastBlur.xy;
+        // (none on her and in the stillness the bending air keeps round her, then little by little: a short edge to
+        // it showed as a box round her)
+        float keep = smoothstep(1.4, 4.0, length((vUv - uBlurKeep.xy) / max(uBlurKeep.zw, vec2(1e-4))));
+        if (uAirKeep.z > uAirKeep.x) {      // (and none in the box the bending air stills round her, uAirKeep: raw is stilled there, the taps below are not)
+          vec2 out2 = max(uAirKeep.xy - vUv, vUv - uAirKeep.zw);
+          keep *= smoothstep(0.0, 0.10, length(max(out2, vec2(0.0))));
+        }
+        float sBlur = uBlastBlur.z * camK * smoothstep(0.04, 0.50, length(vec2(d.x * uAspect, d.y))) * keep;
+        if (sBlur > 0.0005) {
+          // what lies between this pixel and the blast is read where the bending air shows it, as raw was (the
+          // blast's own dome of bent air moves the picture a long way: read unbent, the blur was a second picture
+          // beside the first, everywhere but in the stillness round her, which showed as a column)
+          vec2 at = vUv;
+          if (uHasDist > 0.5) {
+            vec4 f = texture2D(tDistort, vUv);
+            if (min(min(f.r, f.g), min(f.b, f.a)) <= 0.5) {
+              vec2 bend = vec2(f.r - f.g, f.b - f.a) * 0.085;
+              float bent = length(bend);
+              at += bent > 0.068 ? bend * (0.068 / bent) : bend;
+            }
+          }
+          vec3 acc = raw * 0.26;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.17), 0.001, 0.999)).rgb * 0.20;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.34), 0.001, 0.999)).rgb * 0.16;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.51), 0.001, 0.999)).rgb * 0.13;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.68), 0.001, 0.999)).rgb * 0.11;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.85), 0.001, 0.999)).rgb * 0.08;
+          acc += texture2D(tDiffuse, clamp(at - d * sBlur, 0.001, 0.999)).rgb * 0.06;
+          // (little by little from the picture as it was: read plainly, the taps are not raw even at no length at all,
+          // and where the blur began, at the still box round her and at its last moment, that showed as an edge)
+          raw = mix(raw, acc, smoothstep(0.0, 0.03, sBlur));
+        }
+      }
+      raw *= mix(1.0, uExposure, camK);
 
       vec3 col = shoulder(max(raw, vec3(0.0)));
       col = clamp(col + vec3(0.88, 0.94, 1.0) * (uFlash * 0.10), 0.0, 1.0);
@@ -1909,6 +2002,8 @@ function clearAllVfx() {
   smokeAfter.clear();
   lightTarget = 0;
   lightHeld.until = 0;
+  blast.at = -100;
+  blast.exposure = 1;
   flashTimer = 0;
   cast.reset({ cooldowns: true });
   fxWait = null;
@@ -2250,6 +2345,7 @@ function stepSim(rawDt) {
   spellLight.intensity += (lightTarget - spellLight.intensity) * Math.min(1, dt * 10);
   lightTarget = Math.max(clockTime < lightHeld.until ? lightHeld.level : 0, lightTarget - simDt * 5.2);
   updateLamp(dt, clockTime);
+  updateBlastCam(dt, clockTime);
   flashTimer = Math.max(0, flashTimer - dt);
 }
 
