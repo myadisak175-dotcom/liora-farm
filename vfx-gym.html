@@ -260,10 +260,11 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=21",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=22",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
+    "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=15",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
@@ -374,6 +375,7 @@ import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { createVfxWaterBall } from './vfx-water-ball.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
+import { loadPyro3d } from './vfx-pyro3d-flipbook.js';
 import { createVfxVat } from './vfx-vat.js';
 import { createVfxCurlParticles } from './vfx-curl-particles.js';
 import { createVfxParallaxDecal } from './vfx-parallax-decal.js';
@@ -2011,7 +2013,8 @@ async function boot() {
   })();
 
   const pyro = loadPyroFlipbook();
-  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, vatFx.ready, heroPromise]);
+  const pyro3d = loadPyro3d();      // (the smoke simulated in three dimensions: the fire's charged blast)
+  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, pyro3d.ready, vatFx.ready, heroPromise]);
   applyStageMode(state.mode);
 
   // Warm shaders, 6-Way Pyro atlases & VAT 3.0 textures before first cast so phones never hitch
@@ -2019,6 +2022,7 @@ async function boot() {
   // keys them by where they draw, and every kit's was being made a second time in the middle of its first cast)
   renderer.setRenderTarget(rt);
   pyro.warm(renderer);
+  pyro3d.warm(renderer);
   vatFx.warm(renderer);
   curlParticles.warm(renderer);
   parallaxDecals.warm(renderer);
