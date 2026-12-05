@@ -2199,13 +2199,13 @@ Of the painted mushroom, once she had seen it move: "ไม่ค่อยสว
 
 **Not yet**: her phone; whether she likes it.
 
-#### Redesigned as a 5-Layer Anime Studio Fire Tornado (5 Dec 2026: `tools/make-vat-assets.mjs`, `assets/vfx/vat-pillar-*` `?v=3`, `vfx-vat.js` `?v=12`, `vfx-fireball.js` `?v=17`, `vfx-gym.html`)
+#### Redesigned as a Sakuga Cel-Shaded Golden-Orange Fire Tornado (5 Dec 2026: `tools/make-vat-assets.mjs`, `assets/vfx/vat-pillar-*` `?v=4`, `vfx-vat.js` `?v=13`, `vfx-fireball.js` `?v=18`, `vfx-gym.html`)
 
-Rebuilt from scratch and upgraded with Anime Studio tornado techniques in ONE instanced VAT draw call (`2,996` verts, `5,160` tris, 96 frames):
-- **5-Part Living S-Curve Tornado VAT (`bakePillarVat` → `vat-pillar-*?v=3`)**: (1) Outer fire-tornado mantle (`36×24`) with wide suction base, tight pinched tornado waist, grand flared funnel crown & traveling S-curve whip centerline (`swayAt`), (2) Inner S-bending solar plasma core (`28×20`), (3) 5 silky 36-segment anime helical wind-fire ribbons spinning 1.5× faster, (4) 3 counter-rotating tilted kinetic halos locked to the S-curve, and (5) 22 asymmetric jagged volcanic basalt rock chips & glowing ember slivers sucked inward at the base and flung spiraling up the funnel (0 extra draw calls).
-- **Cel-Painted Negative-Space Shader (`PILLAR_VAT_FS` in `vfx-vat.js?v=12`)**: `transparent: true`, `depthWrite: false`, strictly ascending `smoothstep`, ~38% negative-space cel-painted flame brushstrokes with dark volcanic-ink rims, noise-carved Fresnel edges (0 flat cuts, balanced HDR bloom keeping Vivi crisp), and smooth curl-ember dissolve (`2.05 s`, scale `0.90`).
-- **Tornado Suction Foot (`pillarFoot` in `vfx-fireball.js?v=17`)**: cauldron base flames, 10 tangentially swirling dark volcanic 6-Way Lit Pyro smoke billows, an inward-pulling suction collar (`r0 > r1`) + dual sweeping 3D anime shockwave collars, and 28 high-torque helical vortex sparks.
-- **Frames** (heaviest charged fire frame): upright (`412×892`) `133` draws / `121.0k` tris; landscape (`892×412`) `158` draws / `122.1k` tris; `0` console/page errors across Light, Dark, Hill, DPR 2, and quick/volley/ice/water checks.
+Rebuilt 1-to-1 from the user's Pinterest anime Sakuga reference ("นึกว่าจะออก มา แนวๆ นี้") in ONE instanced VAT draw call (`2,720` verts, `4,260` tris, 96 frames):
+- **3-Part Sakuga Fire Tornado VAT (`bakePillarVat` → `vat-pillar-*?v=4`)**: (1) Sculpted ribbed inverted-cone tornado funnel (`40×32`, narrow foot `r~0.78m` → bold S-curve lean → chunky ribbed upper cone `r~1.92m` with 3D diagonal cyclone ribs), (2) 3 sleek wide golden-yellow whip-arcs with jagged sakuga lightning-kinks + 2 thin companion hairlines (`40×5` each), and (3) 110 vivid scarlet-red painted petal-embers & dark crimson flecks swirling densely around the golden body (`110×4` curved quads, 0 extra draw calls).
+- **Inverted Emissive Cel-Shading (`PILLAR_VAT_FS` in `vfx-vat.js?v=13`, `depthWrite: true`)**: front-facing solid-read funnel with tight electric lemon-yellow Fresnel silhouette rim + stepped vibrant tangerine-orange/gold diagonal spiral cel-bands + vermilion paint speckles (carefully balanced below ACES whitewash so colors stay pure electric yellow & deep tangerine while whip-arcs and 110 scarlet petals wrap cleanly in front AND behind the trunk).
+- **Clean Crater Base (`pillarFoot` in `vfx-fireball.js?v=18`)**: ultra-low crater-rim wisps (no muddy smoke covering the golden trunk), inward-pulling suction collar + outward golden shockwave arc, and 32 red-gold swirling sparks.
+- **Frames** (heaviest charged fire frame): upright (`412×892`) `133` draws / `117.8k` tris; landscape (`892×412`) `158` draws / `120.1k` tris; `0` console/page errors across Light, Dark, Hill, DPR 2, and quick/volley/ice/water checks.
 
 ## The blink, วาร์ป (in the game since 24 Nov 2026; `?blink=0`: without, and nothing of it is loaded; by itself on `blink.html`)
 
