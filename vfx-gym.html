@@ -261,7 +261,7 @@
     "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
-    "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
+    "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=22",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
@@ -277,12 +277,12 @@
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
-    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
+    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./player-input.js": "./player-input.js?v=5",
     "./player-camera.js": "./player-camera.js?v=5",
     "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
-    "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203",
+    "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
     "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
@@ -469,6 +469,7 @@ const groundFx = createVfxGroundFracture({
   fog: initFog,
   sunDir: SUN_DIR,
   seed: 20261213,
+  lamp: stage.lamp,      // (the fire's light on the heaved plates too: FIRE_LAMP, below)
 });
 groundFx.setPalette('ember');
 vfxRoot.add(groundFx.object);
@@ -483,7 +484,36 @@ smokeAfter.setPalette('ember');
 vfxRoot.add(smokeAfter.object);
 
 let lightTarget = 0;
+const lightHeld = { level: 0, until: 0 };      // spellLight is not let under this until then (an orb's light, while it burns in her hand and while it flies)
 let flashTimer = 0;
+
+// ---- The fire's light on her and on the ground (6 Dec 2026: of what was still missing beside Unreal, "ทำทั้ง 3 อย่างที่เหลือ",
+// the first): one lamp, where spellLight is and as strong, while that light is the fire kit's own (its onCast / onFly /
+// onImpact say so): on her (stylized-character.js: useLamp) and on the stage's ground and walls (vfx-gym-stage.js: lamp).
+// Not the ultimate's light (it tints her itself, and is not to be changed), and not yet the ice's or the water's.
+const FIRE_LAMP = {
+  colour: [1.0, 0.56, 0.20],      // as it shows on screen
+  reach: 22,                      // m (spellLight's own)
+  per: 0.1,                       // the lamp's strength for one of spellLight's intensity (a charged blast's 10.5: about 1)
+};
+let lampLit = false, lampK = 0;
+const lampAt = new THREE.Vector3();
+function updateLamp(dt, time) {
+  if (sunfall.isActive() || state.element !== 'fire') lampLit = false;
+  lampK += ((lampLit ? 1 : 0) - lampK) * Math.min(1, dt * 12);
+  // it goes with the fire: eased to where the light is now; a far jump (her hand, then where the last one landed) is not flown
+  if (lampK * spellLight.intensity < 0.05 || lampAt.distanceToSquared(spellLight.position) > 16) lampAt.copy(spellLight.position);
+  else lampAt.lerp(spellLight.position, Math.min(1, dt * 14));
+  // a fire's light is not steady: a few slow beats over each other, a tenth up and down
+  const flicker = 1 + 0.055 * Math.sin(time * 19.0) + 0.04 * Math.sin(time * 31.7 + 1.3) + 0.03 * Math.sin(time * 47.3 + 4.1);
+  const k = lampK * spellLight.intensity * FIRE_LAMP.per * flicker, [r, g, b] = FIRE_LAMP.colour;
+  stage.lamp.at.set(lampAt.x, lampAt.y, lampAt.z, FIRE_LAMP.reach);
+  stage.lamp.colour.set(r, g, b, k);
+  if (hero) {
+    hero.lamp.at.set(lampAt.x, lampAt.y, lampAt.z, FIRE_LAMP.reach);
+    hero.lamp.colour.set(r, g, b, k);
+  }
+}
 
 // ---- What is heard (vfx-gym-sounds.js): the kits' onCast / onFly / onImpact and the ultimate's beats say when
 const heard = createGymSounds({ sunfall: SUNFALL_TIME });
@@ -508,6 +538,7 @@ const fireball = createVfxFireball({
     spellLight.color.setHex(0xff8428);
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
     lightTarget = info.heavy ? 6.5 : 4.2;
+    lampLit = true;
     if (info.heavy) {
       anticipation.chargeGather([pos[0] + dir[0] * 0.35, pos[1] + dir[1] * 0.35, pos[2] + dir[2] * 0.35], {
         element: 'fire', radius: 2.75, duration: 0.88, rate: 36,
@@ -521,6 +552,15 @@ const fireball = createVfxFireball({
   },
   onFly(pos, dir, info) {
     heard.fly('fire', info);
+    // its light goes with it, held up while it burns in her hand and while it flies (one orb's: the volley's five
+    // would pass it from one to another)
+    if (info.kind !== 'volley') {
+      spellLight.color.setHex(0xff8428);
+      spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
+      lightHeld.level = info.charging ? 6.5 : info.kind === 'meteor' ? 5.2 : 3.0;
+      lightHeld.until = clockTime + (info.charging ? 0.40 : 0.22);      // (the kit says where it is every 0.32 s in her hand, every 0.16 s in flight)
+      lampLit = true;
+    }
     if (info.charging) {
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
         radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.38, rimGain: 0.25,
@@ -576,6 +616,7 @@ const fireball = createVfxFireball({
       spellLight.color.setHex(0xff7818);
       spellLight.position.set(ix, iy + 1.2, iz);
       lightTarget = 3.2 * k;
+      lampLit = true;
       stage.pulseImpact(pos, 1.4 * k, 0.4);
       juice.impulse(pos, { strength: 0.12 * k, fovPunch: 0.4 * k, color: [1.0, 0.50, 0.12], radius: 3.0 * k, duration: 0.26, flashGain: 0.2 });
       parallaxDecals.lavaCrater([ix, iy, iz], { radius: FIRE_SCORCH * k, duration: 2.2, heavy: false });
@@ -584,6 +625,7 @@ const fireball = createVfxFireball({
     spellLight.color.setHex(0xff7818);
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.5 : 6.8;
+    lampLit = true;
     flashTimer = heavy ? 0.095 : 0.065;
     stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
     anticipation.implode([ix, iy, iz], { element: 'fire', scale: info.scale, heavy });
@@ -1689,6 +1731,7 @@ function clearAllVfx() {
   groundFx.clear();
   smokeAfter.clear();
   lightTarget = 0;
+  lightHeld.until = 0;
   flashTimer = 0;
   cast.reset({ cooldowns: true });
   fxWait = null;
@@ -2016,7 +2059,8 @@ function stepSim(rawDt) {
   stage.update(simDt, clockTime);
 
   spellLight.intensity += (lightTarget - spellLight.intensity) * Math.min(1, dt * 10);
-  lightTarget = Math.max(0, lightTarget - simDt * 5.2);
+  lightTarget = Math.max(clockTime < lightHeld.until ? lightHeld.level : 0, lightTarget - simDt * 5.2);
+  updateLamp(dt, clockTime);
   flashTimer = Math.max(0, flashTimer - dt);
 }
 
@@ -2118,6 +2162,7 @@ async function boot() {
         hero.attachSprings(springs);
       }
       hero.setSize(player.height / hero.baseHeight);
+      hero.useLamp();      // (the fire's light on her: FIRE_LAMP; before the warm-up below makes her shaders)
       heroRoot.add(hero.object);
       placeHero(player.pos.x, player.pos.z, player.heading);
       setHeroClip('idle', 0);

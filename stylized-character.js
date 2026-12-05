@@ -10,6 +10,10 @@
 //   less by their weight (in the air: magic-jump.js's held and upside)
 //   vivi.setSize(k)                    // k times her modelled size: height and the clips' ground speeds go with it
 //   vivi.tint.set(r, g, b, k)          // a colour washed over all of her, k 0..1 (0: none, as she starts): poisoned, she glows green
+//   vivi.useLamp()                     // once, before the page makes its shaders: she can take one lamp's light (a spell's fire
+//                                      // near her). The lamp is a define: on a page that never calls this she is as she was
+//   vivi.lamp.at.set(x, y, z, reach)   // then: where the lamp is in the world, and how far its light reaches (m)
+//   vivi.lamp.colour.set(r, g, b, k)   // its colour (as it shows on screen), how strong (0: none, as she starts; 1: a blast near her)
 //
 // In water (player.js tells her: vivi.water.level, vivi.water.wet): what is under the surface says how deep it is in the
 // picture's alpha, for the water drawn over it (stylized-water.js), and what has been under stays darker until it dries.
@@ -25,7 +29,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const SUN = new THREE.Vector3(-0.4, 0.9, 0.5).normalize();   // same sun as the trees and rocks
 
-function celMaterial(src, water, tint) {
+function celMaterial(src, water, tint, lamp) {
   const ex = src.userData || {};
   const map = src.map || null;
   if (map) { map.colorSpace = THREE.NoColorSpace; map.needsUpdate = true; }   // raw sRGB, like the rest of the kit
@@ -42,6 +46,7 @@ function celMaterial(src, water, tint) {
       uCut: { value: mask ? src.alphaTest : (hair ? 0.5 : 0.0) },
       uWaterY: water.level, uWet: water.wet,
       uTint: tint,
+      uLamp: lamp.at, uLampCol: lamp.colour,
       uSolid: { value: blend && !hair ? 0 : 1 },         // (a blended overlay keeps its own alpha)
     },
     vertexShader: /* glsl */`
@@ -51,6 +56,9 @@ function celMaterial(src, water, tint) {
       varying vec2 vUv;
       varying vec3 vWN;
       varying float vWY;
+      #ifdef USE_LAMP
+        varying vec3 vWP;
+      #endif
       void main() {
         vUv = uv;
         #include <beginnormal_vertex>
@@ -63,7 +71,11 @@ function celMaterial(src, water, tint) {
         #include <skinning_vertex>
         #include <project_vertex>
         vWN = normalize(mat3(modelMatrix) * objectNormal);
-        vWY = (modelMatrix * vec4(transformed, 1.0)).y;
+        vec4 wp = modelMatrix * vec4(transformed, 1.0);
+        vWY = wp.y;
+        #ifdef USE_LAMP
+          vWP = wp.xyz;
+        #endif
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uMap;
@@ -75,6 +87,11 @@ function celMaterial(src, water, tint) {
       varying vec2 vUv;
       varying vec3 vWN;
       varying float vWY;
+      #ifdef USE_LAMP
+        uniform vec4 uLamp;          // one lamp near her (a spell's fire): where it is in the world, how far its light reaches (m)
+        uniform vec4 uLampCol;       // its colour, and how strong (0: none)
+        varying vec3 vWP;
+      #endif
       void main() {
         vec4 t = texture2D(uMap, vUv) * uColor;
         if (t.a < uCut) discard;
@@ -88,6 +105,27 @@ function celMaterial(src, water, tint) {
         col *= mix(vec3(1.0), vec3(0.76, 0.81, 0.88), wet);
         // a colour washed over her: her light and shade kept, her own colours taken toward it
         col = mix(col, uTint.rgb * (0.35 + 1.15 * dot(col, vec3(0.3, 0.59, 0.11))), uTint.w);
+        #ifdef USE_LAMP
+          // a lamp's light, drawn as her own light is: what is turned to it is taken toward its colour up to one crisp edge
+          // (a face: a soft one), and a band of it runs along her outline wherever the lamp is not right behind that
+          // edge: with the fire before her and the camera behind, that band is all of it that shows. Taken toward the
+          // lamp's colour, not added to hers (her pale clothes would only go white); and what is turned from the lamp
+          // falls back a little, cooler, as it does beside a bright fire: that is what makes the lit edge read
+          if (uLampCol.w > 0.001) {
+            vec3 toL = uLamp.xyz - vWP;
+            float r2 = dot(toL, toL);
+            vec3 L = toL * inversesqrt(max(r2, 1e-4));
+            float w = 1.0 - min(1.0, r2 / (uLamp.w * uLamp.w));
+            float k = min(1.0, uLampCol.w * w * 1.4);
+            float nl = dot(n, L);
+            float side = mix(smoothstep(0.10, 0.18, nl), smoothstep(-0.25, 0.65, nl), uFlat);
+            float edge = 1.0 - abs(dot(n, normalize(cameraPosition - vWP)));
+            float rim = smoothstep(0.32, 0.44, edge) * smoothstep(-0.90, -0.35, nl);
+            vec3 glow = uLampCol.rgb * (0.50 + 0.60 * dot(col, vec3(0.3, 0.59, 0.11))) + col * 0.12;
+            col *= mix(vec3(1.0), vec3(0.78, 0.76, 0.82), k * (1.0 - smoothstep(-0.55, 0.10, nl)) * (1.0 - 0.5 * uFlat));
+            col = mix(col, glow, max(side * 0.36, rim * 0.90) * k);
+          }
+        #endif
         // under the water: how far under (0 at the surface .. 0.5 a metre down) goes out as alpha. Nothing on screen reads it;
         // the water does, in the picture of what lies under it, and shows her through as much water as really covers her.
         float a = mix(t.a, vWY < uWaterY ? clamp(uWaterY - vWY, 0.0, 1.0) * 0.5 : 1.0, uSolid);
@@ -127,9 +165,10 @@ export async function loadCharacter(source, anim) {
   const made = new Map();
   const water = { level: { value: -1e5 }, wet: { value: new THREE.Vector2(-1e5, 0) } };      // shared by all her materials; on land: no water, dry
   const tint = { value: new THREE.Vector4(0, 0, 0, 0) };                                       // shared too: no colour washed over her
+  const lamp = { at: { value: new THREE.Vector4(0, 0, 0, 1) }, colour: { value: new THREE.Vector4(1, 1, 1, 0) } };   // and no lamp lit
   model.traverse(o => {
     if (!o.isMesh) return;
-    if (!made.has(o.material)) made.set(o.material, celMaterial(o.material, water, tint));
+    if (!made.has(o.material)) made.set(o.material, celMaterial(o.material, water, tint, lamp));
     const queue = (o.material.userData && o.material.userData.queue) || 2000;
     o.material = made.get(o.material);
     o.renderOrder = queue > 2500 ? 10 + (queue - 2500) / 1000 : 0;      // face overlays (brows, lashes, highlights) after the skin
@@ -162,6 +201,9 @@ export async function loadCharacter(source, anim) {
   const ch = {
     face,
     object, model, mixer, actions, height: baseHeight, water, tint: tint.value, baseHeight, hipsHeight, size: 1,
+    lamp: { at: lamp.at.value, colour: lamp.colour.value },
+    // she can take one lamp's light from now on (her shaders are made again with it: call before the page warms them)
+    useLamp() { made.forEach(m => { m.defines.USE_LAMP = ''; m.needsUpdate = true; }); },
     speeds: { ...baseSpeeds },
     // k times her modelled size (1 = as the GLB is, ~1.41 m). A bigger step covers more ground: the clips' speeds grow with her
     setSize(k) {
