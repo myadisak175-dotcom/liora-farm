@@ -33,6 +33,9 @@
        sunDir: new THREE.Vector3(0.45, 0.82, 0.36),
        flamesVisible: true,
        seed: 20261206,
+       lamp: { at, colour },   // optional: a spell's lamp over the ground (a fire's light), two Vector4 the caller keeps:
+                               // where it is (world) and how far it reaches (m); its colour as it shows on screen and
+                               // how strong (0: none). The heaved plates take its light (vfx-gym.html: the stage's own lamp)
      });
      scene.add(groundFx.object);
      await groundFx.ready;
@@ -592,6 +595,7 @@ ${NOISE_GLSL}
 ${BROKEN_EARTH_GLSL}
 uniform vec3 uSun, uFog, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint;
 uniform float uFogD, uHeat, uScorch, uT, uIceMode;
+uniform vec4 uLamp, uLampCol;      // a spell's lamp (the lamp option): where and how far it reaches; its colour and how strong
 varying vec3 vN, vW;
 varying vec4 vMotion, vSurf;
 varying vec2 vEarth;
@@ -676,6 +680,18 @@ void main() {
     col = mix(col, max(col, uRimTint * 0.85), bounce);
   }
 
+  // a spell's lamp on the plates, as on the ground they were cut from (vfx-gym-stage.js: lampLit): brighter by it, and
+  // taken toward its colour
+  if (uLampCol.w > 0.001) {
+    vec3 toL = uLamp.xyz - vW;
+    float r2 = dot(toL, toL);
+    float w = 1.0 - min(1.0, r2 / (uLamp.w * uLamp.w));
+    float facing = 0.55 + 0.45 * max(0.0, dot(n, toL * inversesqrt(max(r2, 1e-4))));
+    float k = uLampCol.w * facing * w * w * (0.85 / (1.0 + r2 * 0.05) + 0.15 / (1.0 + r2 * 0.006));
+    vec3 lit = col + (col * 0.90 + 0.16) * uLampCol.rgb * k;
+    col = mix(lit, uLampCol.rgb * (0.25 + dot(lit, vec3(0.3, 0.59, 0.11))), min(0.6, k * 0.9));
+  }
+
   float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
   col = mix(col, uFog, fogAmt * (vMotion.z > 0.5 ? (1.0 - clamp(vMotion.w * uHeat * 0.55, 0.0, 0.55)) : 1.0));
   gl_FragColor = vec4(col, 1.0);
@@ -694,6 +710,7 @@ export function createVfxGroundFracture({
   flamesVisible = true,
   seed = 20261206,
   lift = 0.030,
+  lamp = null,
 } = {}) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + (b - a) * rng();
@@ -942,6 +959,8 @@ export function createVfxGroundFracture({
   const plateU = {
     ...earthUniforms(earthLand),
     uT, uSun, uFog, uFogD, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint, uIceMode,
+    uLamp: { value: lamp ? lamp.at : new THREE.Vector4(0, -100, 0, 1) },
+    uLampCol: { value: lamp ? lamp.colour : new THREE.Vector4(1, 1, 1, 0) },
     uAge: { value: 0 },
     uSink: { value: 0 },
     uWob: { value: 0 },

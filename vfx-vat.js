@@ -19,7 +19,7 @@
      vfxRoot.add(vat.object);
      await vat.ready;
      vat.warm(renderer);
-     vat.fireBurst(pos, { scale, heavy, duration });
+     vat.fireBurst(pos, { scale, heavy, duration, soft });   // soft: the dome's outline is soft, like gas (FIRE_FRINGE: one more draw)
      vat.iceShatter(pos, { scale, heavy, duration });
      vat.phoenixRise(pos, { scale, yaw, lift, duration });   // yaw: which way it faces (0: +Z); it sheds curl embers as it opens and burns away
      vat.pillarRise(pos, { scale, yaw, duration });          // a pillar of fire, about 7 m at scale 1: a white-gold core, tongues winding up round it, a crown at its foot (1.6 s)
@@ -68,6 +68,7 @@ uniform vec3 uMinPos;
 uniform vec3 uMaxPos;
 uniform float uVertCount;
 uniform float uFrameCount;
+uniform float uPuff;       // each vertex pushed this far out along its normal, in the mesh's own units (0: none; the fire's fringe: FIRE_FRINGE)
 
 attribute float aVatId;
 attribute float aPartId;
@@ -141,6 +142,7 @@ void main() {
   vec3 n0 = nr0.rgb * 2.0 - 1.0;
   vec3 n1 = nr1.rgb * 2.0 - 1.0;
   vec3 localN = normalize(mix(n0, n1, frac) + vec3(1e-5));
+  localP += localN * uPuff;
 
   // Per-instance yaw rotation around Y so repeated casts never look identical
   float cy = cos(iState.y);
@@ -167,7 +169,17 @@ void main() {
 `;
 
 // ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Erosion from its crown and outline in)
-const FIRE_VAT_FS = /* glsl */`
+// The fire dome's outline, soft like gas (6 Dec 2026: of what was still missing beside Unreal, the second; the dome is
+// one coarse opaque mesh, and its outline was in straight facets with a bright line along it). fireBurst's soft option
+// draws the dome once more behind itself: the same mesh pushed out along its normals (puff, in the mesh's own units), its
+// back faces only, so the dome hides all of it but a ring round its outline (an outline's inverted hull); the same
+// colours, see-through: nothing where that shell's own outline is (its facets are never seen), rising to solid where
+// the dome's outline lies before it. How far out it reaches is uneven and moves upward, as flames do. It is gone as
+// the dome begins to burn away: from then the dome's outline is its burning edge, and the shell would show through
+// the holes burnt in it.
+const FIRE_FRINGE = { puff: 0.34 };
+
+const fireVatFs = (fringe) => /* glsl */`
 uniform float uT;
 uniform vec3 uSun;
 uniform vec3 uFog;
@@ -238,6 +250,17 @@ void main() {
   float directionalField = ndv * ndv * 0.28 + (1.0 - heightU) * 0.50 + smoothstep(0.24, 0.76, flameMask) * 0.22;
   float margin = directionalField - (burn * 1.06 - 0.03);
   if (vA1 < 0.02 || margin < 0.0) discard;
+  ${fringe ? `
+  // the fringe (see FIRE_FRINGE): how see-through, by how far in from the shell's own outline (ndv 0) toward where the
+  // dome's outline lies before it (about 0.5: solid by 0.46, whatever the tongues, or the dome's facets show against it)
+  float lick = fbm3(vLocalPos * vec3(3.1, 1.15, 3.1) + vec3(vSeed * 5.1, -vAge * 11.0 - uT * 1.1, vSeed * 3.3));
+  lick = smoothstep(0.22, 0.78, lick);
+  float from = 0.02 + 0.28 * lick;
+  float fringeA = smoothstep(from, from + 0.16, ndv) * (1.0 - smoothstep(0.66, 0.92, ndv))
+                * smoothstep(0.0, 0.05, vAge) * (1.0 - smoothstep(BURN_FROM - 0.04, BURN_FROM + 0.10, vAge));
+  float tip = smoothstep(0.04, 0.46, ndv);      // (0 at a tongue's tip .. 1 at the dome's outline)
+  fres = 1.0;      // (all of it is the dome's glowing edge: its colour goes on out from the bright line along the dome's outline)
+  if (fringeA < 0.004) discard;` : ''}
 
   // A thin ember seam along the eroding edge (wide and white as it was, it lit the whole dome at once)
   float rims = smoothstep(0.0, 0.10, burn) * 0.22;
@@ -271,10 +294,13 @@ void main() {
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
   col = mix(col, uFog, clamp(fogF * 0.60, 0.0, 0.72));
+  ${fringe ? 'col *= mix(vec3(0.62, 0.42, 0.34), vec3(1.0), tip);      // (a tongue cools toward its tip: redder, darker)' : ''}
 
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, ${fringe ? 'fringeA' : '1.0'});
 }
 `;
+const FIRE_VAT_FS = fireVatFs(false);
+const FIRE_FRINGE_FS = fireVatFs(true);
 
 // ---- ❄️ Ice Crystal Cluster Growth + RBD Shatter VAT Fragment Shader (Voronoi Crystal Facet Erosion!)
 const ICE_VAT_FS = /* glsl */`
@@ -878,6 +904,7 @@ function buildVatInstancedMesh(meshJson, posTex, normTex, fragShader, sharedUnif
       uMaxPos: { value: new THREE.Vector3(...meshJson.maxPos) },
       uVertCount: { value: meshJson.vertCount },
       uFrameCount: { value: meshJson.frameCount },
+      uPuff: { value: 0 },
     },
     vertexShader: VAT_COMMON_VS,
     fragmentShader: fragShader,
@@ -930,6 +957,7 @@ export function createVfxVat({
   const nukeNorm = loadNearestVatTex(`${basePath}vat-nuke-norm.png?v=1`, loader);
 
   let fireLayer = null;
+  let fringeLayer = null;      // (the fire dome's soft outline: FIRE_FRINGE)
   let iceLayer = null;
   let waterLayer = null;
   let phoenixLayer = null;
@@ -940,6 +968,7 @@ export function createVfxVat({
   let seedCounter = 1;
 
   const fireSlots = [];
+  const fringeSlots = [];
   const iceSlots = [];
   const waterSlots = [];
   const phoenixSlots = [];
@@ -976,6 +1005,13 @@ export function createVfxVat({
     if (fireJson && fpOk && fnOk) {
       fireLayer = buildVatInstancedMesh(fireJson, firePos.tex, fireNorm.tex, FIRE_VAT_FS, sharedUniforms, 3);
       object.add(fireLayer.mesh);
+      // (drawn after the fire kit's smoke, 4: smoke rising behind the dome's crown would be drawn over it, and the
+      // crown's hard outline shows against that smoke most of all)
+      fringeLayer = buildVatInstancedMesh(fireJson, firePos.tex, fireNorm.tex, FIRE_FRINGE_FS, sharedUniforms, 4.5, THREE.BackSide);
+      fringeLayer.mat.transparent = true;
+      fringeLayer.mat.depthWrite = false;
+      fringeLayer.mat.uniforms.uPuff.value = FIRE_FRINGE.puff;
+      object.add(fringeLayer.mesh);
     }
     if (iceJson && ipOk && inOk) {
       iceLayer = buildVatInstancedMesh(iceJson, icePos.tex, iceNorm.tex, ICE_VAT_FS, sharedUniforms, 3);
@@ -1009,7 +1045,7 @@ export function createVfxVat({
     const gy = heightAt ? heightAt(x, z) : (pos[1] || 0);
     seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0;
     const rnd = seedCounter / 4294967296;
-    list.push({
+    const slot = {
       x,
       y: gy + lift,
       z,
@@ -1020,14 +1056,21 @@ export function createVfxVat({
       age: 0,
       duration,
       emitAcc: 0,
-    });
+    };
+    list.push(slot);
+    return slot;
   }
 
   function fireBurst(pos, opts = {}) {
     const heavy = !!opts.heavy;
     const baseScale = (opts.scale ?? 1.0) * (heavy ? 0.84 : 0.72);
     const duration = opts.duration ?? (heavy ? 2.15 : 1.62);
-    pushSlot(fireSlots, pos, { scale: baseScale, heavy, duration });
+    const slot = pushSlot(fireSlots, pos, { scale: baseScale, heavy, duration });
+    // its soft outline: the same burst once more in the fringe's layer (a slot of its own: each layer ages its own)
+    if (slot && opts.soft && fringeLayer) {
+      if (fringeSlots.length >= MAX_SLOTS) fringeSlots.shift();
+      fringeSlots.push({ ...slot });
+    }
   }
 
   function iceShatter(pos, opts = {}) {
@@ -1214,6 +1257,7 @@ export function createVfxVat({
   function update(dt) {
     sharedUniforms.uT.value += dt;
     syncLayer(fireLayer, fireSlots, dt, 'fire');
+    syncLayer(fringeLayer, fringeSlots, dt, 'fringe');
     syncLayer(iceLayer, iceSlots, dt, 'ice');
     syncLayer(waterLayer, waterSlots, dt, 'water');
     syncLayer(phoenixLayer, phoenixSlots, dt, 'phoenix');
@@ -1246,6 +1290,7 @@ export function createVfxVat({
 
   function clear() {
     fireSlots.length = 0;
+    fringeSlots.length = 0;
     iceSlots.length = 0;
     waterSlots.length = 0;
     phoenixSlots.length = 0;
@@ -1255,6 +1300,7 @@ export function createVfxVat({
     if (nukeLayer) { nukeLayer.mesh.visible = false; nukeLayer.geo.instanceCount = 0; }
     if (phoenixLayer) { phoenixLayer.mesh.visible = false; phoenixLayer.geo.instanceCount = 0; }
     if (fireLayer)  { fireLayer.mesh.visible = false;  fireLayer.geo.instanceCount = 0; }
+    if (fringeLayer) { fringeLayer.mesh.visible = false; fringeLayer.geo.instanceCount = 0; }
     if (iceLayer)   { iceLayer.mesh.visible = false;   iceLayer.geo.instanceCount = 0; }
     if (waterLayer) { waterLayer.mesh.visible = false; waterLayer.geo.instanceCount = 0; }
   }
@@ -1272,7 +1318,7 @@ export function createVfxVat({
     if (pillarLayer) { renderer.initTexture(pillarPos.tex); renderer.initTexture(pillarNorm.tex); }
     // every layer's shader made now too (a phone freezes a moment for each it has to make in play: the mushroom
     // cloud's would be made on the very frame the sun lands)
-    const layers = [fireLayer, iceLayer, waterLayer, phoenixLayer, nukeLayer, pillarLayer].filter(Boolean);
+    const layers = [fireLayer, fringeLayer, iceLayer, waterLayer, phoenixLayer, nukeLayer, pillarLayer].filter(Boolean);
     const was = layers.map((l) => l.mesh.visible);
     for (const l of layers) l.mesh.visible = true;
     renderer.compile(object, new THREE.PerspectiveCamera());
