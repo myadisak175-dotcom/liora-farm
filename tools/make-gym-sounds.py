@@ -94,6 +94,8 @@
 #   (0.28 to 0.7 s in), then the eruption (from 0.67 / 0.47 / 0.325 / 0.85 s), then cracks trailing. None rings as
 #   glass: glassiness (NO GLASS, above) 0.17 to 0.28, no ringing moment. In the fire's layers, beside each piece below;
 #   and a sixth, the crown (vfx-vat.js' crown of crystals shattering where an arrow lands: ice-crown, below).
+#   With earshot's, 6 Dec 2026 ("ขอ เสียงตอน ชารจ กับ เสียงวงเวท ตอนปล่อยน้ำแข็ง5 อันด้วย ใช้ earshot ก็ได้"): the charge
+#   heard as it grows (ice-grand) and the volley's rune circles (ice-circle): airy, clear, cold, nothing that rings.
 
 import sys, os, subprocess, shutil
 import numpy as np
