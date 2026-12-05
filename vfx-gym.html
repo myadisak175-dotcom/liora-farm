@@ -18,7 +18,7 @@
     - Stage switcher (`vfx-gym-stage.js`): 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง (Hill Village).
     - Her live parry (`hex-parry.js`, `parry-drill.js`, `vfx-hex-parry.js`; 6 Dec 2026): the ปัด button (P), and 🛡️ ซ้อมปัด in ⚙️
       (or `?drill=1`): circles of magic open round her and throw bolts; pressed in time, a shield of hexagons opens
-      wherever each will land.
+      wherever each will land. 🤖 ปัดอัตโนมัติ (or `?autoparry=1`): pressed for her, to watch it.
 -->
 <html lang="th">
 <head>
@@ -371,6 +371,7 @@
       <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
       <button id="tDrill"   class="chip">🛡️ ซ้อมปัด</button>
+      <button id="tAutoParry" class="chip">🤖 ปัดอัตโนมัติ</button>
     </div>
   </div>
 </div>
@@ -1651,6 +1652,11 @@ const chestV = new THREE.Vector3(), viewV = new THREE.Vector3();
 const herSize = () => player.height / 1.75;
 const herChest = () => chestV.set(player.pos.x, player.pos.y + HEX_PARRY.chest * herSize(), player.pos.z);
 let drillOn = false, parryCd = -1;
+// 🤖 ปัดอัตโนมัติ ("ปุ่ม แพรี่ อัตโนมัติ ค่ะ จะ ดูกราฟฟิก"): the parry pressed for her, to watch it. One volley taken as a
+// parry in good time is (the shields break), the next at the last moment (gold, the bolts thrown back), in turn (the
+// drill's nine volleys come round against that two: each kind is seen both ways)
+const AUTO_PARRY = { early: 0.24, last: 0.06, every: 2 };      // s before the volley's first bolt lands (early: or as late as its last bolt needs to be inside the window)
+let autoParry = false, autoWhen = AUTO_PARRY.early, autoSeen = false, autoLast = false, autoCount = 0;
 
 // a blow not taken: she flinches back from it (the one thing of the parry her body does)
 const struckDef = () => (hero && hero.actions.hurt ? { cooldown: 0, release: 0.22, end: HURT, cues: [{ at: 0, clip: 'hurt', fade: 0.06 }] } : null);
@@ -1689,6 +1695,13 @@ function setDrill(v) {
   drill.on = drillOn;
   if (!drillOn) guard.clear();
   document.getElementById('tDrill').classList.toggle('on', drillOn);
+  if (!drillOn && autoParry) setAutoParry(false);
+}
+function setAutoParry(v) {
+  autoParry = !!v;
+  autoSeen = false;
+  document.getElementById('tAutoParry').classList.toggle('on', autoParry);
+  if (autoParry && !drillOn) setDrill(true);      // (there must be something to parry)
 }
 
 // Every frame, after the cast's own step: the circles and bolts, the parry's window, and all of it drawn
@@ -1696,6 +1709,17 @@ function parryStep(dt) {
   const hill = state.mode === 'hill';
   drill.bounds = hill ? { minX: -21, maxX: 21, minZ: -21, maxZ: 21 } : { minX: -19, maxX: 19, minZ: -9.8, maxZ: 19 };
   camera.getWorldDirection(viewV);
+  // 🤖 the parry pressed for her: when the volley's first bolt is so near (a new volley: the next of the two timings)
+  if (autoParry) {
+    const on = drill.coming(herChest(), 10, HEX_PARRY.radius * herSize()), first = on[0];
+    if (!first) autoSeen = false;
+    else {
+      // (a volley's bolts are let go up to a tenth of a second apart: its span is read every frame until the press)
+      if (!autoSeen) { autoSeen = true; autoLast = ++autoCount % AUTO_PARRY.every === 0; }
+      autoWhen = autoLast ? AUTO_PARRY.last : Math.min(AUTO_PARRY.early, HEX_PARRY.window - 0.02 - (on[on.length - 1].eta - first.eta));
+      if (first.eta <= autoWhen && !guard.hot && guard.left <= 0) guard.press();
+    }
+  }
   // a press kept, and it may be raised: the shields open now, for every blow on its way
   if (guard.wanted) {
     const chest = herChest();
@@ -2048,6 +2072,7 @@ document.getElementById('tCine').onclick = () => { state.cine = !state.cine; syn
 document.getElementById('tSound').onclick = () => { heard.on = !heard.on; syncUI(); };
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tDrill').onclick = () => setDrill(!drillOn);
+document.getElementById('tAutoParry').onclick = () => setAutoParry(!autoParry);
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
   state.autoTimer = 0;
@@ -2329,6 +2354,7 @@ async function boot() {
 
   state.ready = true;
   if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
+  if (new URLSearchParams(location.search).get('autoparry') === '1') setAutoParry(true);
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
@@ -2403,6 +2429,7 @@ window.__vfxGym = {
   setAutoLoop: (v) => { state.autoLoop = !!v; syncUI(); },
   parry: { guard, drill, fx: hexFx, press: parryPress },
   setDrill: (v) => { setDrill(v); },
+  setAutoParry: (v) => { setAutoParry(v); },
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
   toggleFullscreen,
   step: (sec, sub = 0.025) => {
