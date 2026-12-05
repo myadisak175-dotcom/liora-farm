@@ -1937,6 +1937,33 @@ Asked for on 5 Dec 2026 with a clip (a screen recording of an Unreal student's p
 
 **Not yet**: her phone. What a headless frame cannot say is the cost of filling the screen: while the camera looks up, the clouds, the sun and the bloom cover all of it, several layers deep. No sound (the gym has none). The ice and the water have no ultimate. Into the game: on her word.
 
+### How she casts in the gym: cooldowns, a wind-up that holds her, a recovery that can be cut (5 Dec 2026: `skill-cast.js`, `vfx-gym.html`)
+
+Asked on 5 Dec 2026, after playing the gym on her phone: "พวก แอนิเมชั่นเหมือน ไม่มี_คูล ดาว ไม่มีจังหวะ cancel บัก_เยอะ แก้ได้ไหม". Asked which of three things each, she chose: the gym only (not the game); cooldowns as in a real game ("แบบเกมจริง"); and a cast that can be cut once the skill has left her hand ("ตัดได้หลังสกิลออก"), not at any time and not locked to the end.
+
+**What was wrong.** The page cast whatever was pressed, the moment it was pressed. So: skills on top of each other without end (a second ultimate inside the first); the same move pressed twice not played again (the character's `play()` leaves a clip that is playing alone, so the VFX left and she stood); the stick sliding her about in her charging pose while the cast's clock stood still (it was only counted down while she stood); walking cutting a cast on its first frame; and every skill leaving a good while before or after her hand did (the quick shot left at 0.24 s under a move whose hands come out at 0.50 s; the charged one 0.22 s before her throw let go).
+
+**The rules** (`skill-cast.js` `?v=1`: it draws nothing and knows no skill; the page gives each skill's numbers and does the casting). A cast has two parts: **the wind-up**, from the press till the skill leaves her, in which she is held (no walking, no other skill), and **the recovery**, what is left of her move, which walking or another skill cuts at once. The cooldown runs from the press. A skill pressed a little early (in a wind-up, or just before its cooldown is over) is remembered for 0.35 s and cast the moment it may be, so a press a few frames early is not lost.
+
+| | cooldown | she is held till | her move, timed to the skill's own VFX |
+|---|---|---|---|
+| เร็ว | 0.5 s | the shot leaves (0.20 to 0.24 s by element) | the combo's first two casts in turn (`mc_1`, `mc_2`: her hand through at 0.18 / 0.20 s) |
+| รัว 5 | 5 s | its last shot (fire 0.94 s, ice 0.80 s, water 0.52 s) | `mc_4` begun part way in, so both hands are out as the first shot leaves; slowed to a crawl while the rest follow (her hands held out); then let go on |
+| ชาร์จ | 8 s | it leaves (0.88 to 0.96 s) | `mc_charge_in`, `mc_charge`, then the throw (`mc_sky`) begun 0.30 s before, so it leaves her hand as the skill does |
+| ☀️ อัลติ | 30 s | the sun lands (6.05 s) | she charges as the circle opens, throws as the lances go up (1.50 s), holds the sun while it hangs (`mc_charge`), and brings it down (`mc_4` begun 0.50 s before it lands) |
+
+When each element's skills leave her hand is `LEAVES` in the page (the kits' own charge times: change a kit's and change it there); the clips' own moments are read from `MAGIC_COMBO` and `SKY_THROW`.
+
+**On the buttons**: a dark sweep that runs out clockwise and, for a cooldown of seconds, the seconds left; the button pops as it comes back. While a long wind-up holds her the four are dimmed.
+
+**After the ultimate lands** she may walk or cast again, and if she does its camera is hers again (half a second) instead of staying on the cloud while she acts out of sight; standing still, she is shown all of it as before. A thumb only resting on the stick since before the landing is not taken for walking: the stick is let go and pushed anew.
+
+**Not the player's**: the demo loop (🔁) and a test's `__vfxGym.cast(kind)` cast now, whatever she is doing, and begin no cooldown; `__vfxGym.press(kind)` is the button's way, `__vfxGym.castState()` what she is doing, `__vfxGym.clear()` also ends every cooldown.
+
+**Checked**: headless Chrome, the real page: nine presses in a frame are one cast; the press remembered and cast as the cooldown ends, the other hand's move; held in a charge with the stick pushed, walking off the moment it has left her hand; a skill pressed mid wind-up not cast, pressed in the recovery cast at once; the ultimate one cast all through its five moves, nothing else and no second one, 30 s; a resting thumb, then a fresh push; a real tap on a real button with the page running; pictures of her from the side at each skill's moments (her hand through as it leaves); the ultimate's pictures as before. Nothing drawn changes: the frame costs what it did.
+
+**Not yet**: her phone. The game's own moves (the water combo, the lance, the blink, the barrier) are not touched: this is the gym's.
+
 ## The blink, วาร์ป (in the game since 24 Nov 2026; `?blink=0`: without, and nothing of it is loaded; by itself on `blink.html`)
 
 Asked for on 24 Nov 2026 with ten seconds of a clip made with Gemini (a girl at night: cyan sparks gather at her feet, a magic circle opens, a dome of light bursts round her and she runs off trailing cyan afterimages of herself and ribbons of light, then lands crouched on another circle in a splash of sparks; once more the other way, the ribbons winding up round her first): "ในวีดีโอมันวิ่ง แต่เราจะทำเป็น Blink แทน ให้เหมือนตัวละครวาร์ปได้ แต่ทำ effect คล้ายๆ ในวีดีโอ เอาเสียงในวีดีโอมาใช้กับ effect Blink ได้ทำให้เข้ากัน" (in the clip she runs; here she blinks instead, warps, with an effect like the clip's, and the clip's own sound made to go with it). Tried first on a page of its own, then put in the game the same day ("อันนี้ขึ้นเมนเลย"), the same modules: `player-moves.js` takes a blink from the page that gives it one (`createPlayer({ blink })`, `player.blink()`, her mode `'blink'` while it has her), and `index.html` gives it, unless `?blink=0` (or `?move=0`, the old walker), when none of its files is fetched and the game is as it was.
