@@ -96,6 +96,9 @@
 #   and a sixth, the crown (vfx-vat.js' crown of crystals shattering where an arrow lands: ice-crown, below).
 #   With earshot's, 6 Dec 2026 ("ขอ เสียงตอน ชารจ กับ เสียงวงเวท ตอนปล่อยน้ำแข็ง5 อันด้วย ใช้ earshot ก็ได้"): the charge
 #   heard as it grows (ice-grand) and the volley's rune circles (ice-circle): airy, clear, cold, nothing that rings.
+# HER LIVE PARRY (6 Dec 2026; "ทำ เสียง ค่ะ", after she was told the perfect parry's ring is half of how it feels): all
+#   earshot's, with the pieces themselves below (parry-*). Dark for what is thrown at her, clear and short for her
+#   shield, nothing glassy; a perfect parry rings once as steel does.
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -750,6 +753,89 @@ PIECES = {
         L('swell/air', -8, at=0.00, rate=0.8, hp=600, fin=0.05, fout=2.5),
         L('heal/glow', -12, at=0.10, rate=0.6, fout=2.0),
         L('fire/camp', -13, at=0.00, frm=8.00, secs=3.2, hp=1500, fin=0.2, fout=2.5),
+    ]),
+    # ---------------------------------------------------------------- her live parry (6 Dec 2026: "ทำ เสียง ค่ะ")
+    # All earshot's. What is thrown at her is dark (a swell drawn in, a low fizz as it goes); her shield is clear and
+    # short: a shield's own thunk, air, and where its cells break a crack of ice. Nothing glassy (NO GLASS, above):
+    # no glint, no sparkle, no chime. A perfect parry rings once, as steel does (a blade on armour), over a deep blow.
+    # a circle of magic opens, gathers for 0.95 s (parry-drill.js' charge) and lets go its bolt: its moment
+    'parry-cast-1': dict(top=0.95, loud=-19, stereo=False, hp=90, layers=[
+        L('whoosh_big/reverse', -3, peak=0.93, tilt=(700, 7), fin=0.25, fout=0.10),
+        L('teleport/out', -6, peak=0.93, secs=0.31, rate=0.5, lp=3500, fin=0.3, fout=0.05),
+        L('zap/laser', -4, peak=0.955, secs=0.15, rate=0.62, lp=3200, pre=0.01, fout=0.14),
+        L('whoosh_fast/tight', -5, peak=1.02, hp=250, fout=0.2),
+        L('hit/drop', -6, peak=0.955, pre=0.02),
+    ]),
+    'parry-cast-2': dict(top=0.95, loud=-19, stereo=False, hp=90, layers=[
+        L('whoosh_big/reverse', -3, peak=0.93, rate=1.08, tilt=(700, 7), fin=0.25, fout=0.10),
+        L('whoosh_fast/reverse', -5, peak=0.93, rate=0.7, tilt=(900, 5), fin=0.2, fout=0.06),
+        L('zap/laser', -4, peak=0.955, secs=0.15, rate=0.7, lp=3400, pre=0.01, fout=0.14),
+        L('whoosh_fast/tight', -5, peak=1.02, rate=1.1, hp=250, fout=0.2),
+        L('hit/drop', -6, peak=0.955, pre=0.02),
+    ]),
+    # she presses: the shields open (a breath of air, a soft pop as the cells click out)
+    'parry-raise-1': dict(top=0.03, loud=-23, stereo=False, hp=250, layers=[
+        L('whoosh/airy', 0, peak=0.035, pre=0.03, rate=1.25, hp=400, fout=0.16),
+        L('shine/air', -6, peak=0.05, pre=0.04, hp=1500, fout=0.05),
+        L('pop/soft', -9, peak=0.03, pre=0.02, rate=1.3),
+    ]),
+    'parry-raise-2': dict(top=0.03, loud=-23, stereo=False, hp=250, layers=[
+        L('whoosh/airy', 0, peak=0.035, pre=0.03, rate=1.4, hp=400, fout=0.16),
+        L('shine/air', -6, peak=0.05, pre=0.04, rate=1.1, hp=1500, fout=0.05),
+        L('pop/pluck', -10, peak=0.03, pre=0.02, rate=1.4),
+    ]),
+    # a blow taken: the shield's thunk (its ring cut short and dulled: a thunk, not a bell) and a thud under it, the bolt glancing away, and 0.09 s on (the shield stands
+    # that long: vfx-hex-parry.js' hold) its cells cracking off
+    'parry-take-1': dict(top=0.01, loud=-16, stereo=False, hp=70, layers=[
+        L('shield/block@1', 0, peak=0.01, pre=0.01, secs=0.24, lp=3200, fout=0.18),
+        L('hit/drop', -3, peak=0.012, pre=0.012),
+        L('whoosh_fast/tight', -7, peak=0.09, pre=0.08, hp=300, fout=0.2),
+        L('ice/crack', -8, at=0.09, frm=0.58, secs=0.32, hp=1200, fin=0.004, fout=0.2),
+    ]),
+    'parry-take-2': dict(top=0.01, loud=-16, stereo=False, hp=70, layers=[
+        L('shield/block@2', 0, peak=0.01, pre=0.01, secs=0.24, rate=1.07, lp=3200, fout=0.18),
+        L('hit/drop', -3, peak=0.012, pre=0.012, rate=0.92),
+        L('swish/zing', -8, peak=0.09, pre=0.08, hp=300, fout=0.2),
+        L('ice/crack@1', -8, at=0.09, frm=0.70, secs=0.32, hp=1200, fin=0.004, fout=0.2),
+    ]),
+    'parry-take-3': dict(top=0.01, loud=-16, stereo=False, hp=70, layers=[
+        L('shield/block', 0, peak=0.01, pre=0.01, secs=0.24, rate=0.94, lp=3200, fout=0.18),
+        L('hit/punch', -5, peak=0.012, pre=0.012),
+        L('whoosh_fast/tight', -7, peak=0.09, pre=0.08, rate=1.15, hp=300, fout=0.2),
+        L('ice/crack', -8, at=0.09, frm=0.30, secs=0.32, hp=1200, fin=0.004, fout=0.2),
+    ]),
+    # taken at the last moment: it rings once, as steel, over a deep blow; then the bolt going back, falling away
+    'parry-perfect-1': dict(top=0.01, loud=-13, stereo=True, hp=45, layers=[
+        L('hit/metal', 0, peak=0.01, pre=0.01, rate=1.22, fout=0.45),
+        L('shield/block', -3, peak=0.01, pre=0.01, fout=0.3),
+        L('hit/crit', -2, peak=0.03, pre=0.03, tilt=(150, 6)),
+        L('shine/air', -9, peak=0.05, pre=0.05, hp=1500),
+        L('whoosh/pass', -8, peak=0.30, pre=0.29, hp=300, fin=0.12, fout=0.4, pan=0.2),
+    ]),
+    'parry-perfect-2': dict(top=0.01, loud=-13, stereo=True, hp=45, layers=[
+        L('hit/metal@1', 0, peak=0.01, pre=0.01, rate=1.3, fout=0.45),
+        L('shield/block@1', -3, peak=0.01, pre=0.01, fout=0.3),
+        L('hit/crit', -2, peak=0.03, pre=0.03, rate=1.06, tilt=(150, 6)),
+        L('shine/air', -9, peak=0.05, pre=0.05, rate=1.1, hp=1500),
+        L('whoosh/pass', -8, peak=0.30, pre=0.29, rate=1.1, hp=300, fin=0.12, fout=0.4, pan=-0.2),
+    ]),
+    # not taken: it strikes her (a body blow, the bolt's dark fizz: earshot's laser slowed, only its first 0.16 s, its
+    # echoes are an arcade's)
+    'parry-struck-1': dict(top=0.01, loud=-13.5, stereo=False, hp=60, layers=[
+        L('hit/punch', 0, peak=0.01, pre=0.01),
+        L('hit/drop', -4, peak=0.015, pre=0.015),
+        L('zap/laser', -4, peak=0.012, pre=0.01, secs=0.16, rate=0.55, lp=3000, fout=0.15),
+    ]),
+    'parry-struck-2': dict(top=0.01, loud=-13.5, stereo=False, hp=60, layers=[
+        L('hit/punch', 0, peak=0.01, pre=0.01, rate=0.9),
+        L('hit/drop', -4, peak=0.015, pre=0.015, rate=1.1),
+        L('zap/laser', -4, peak=0.012, pre=0.01, secs=0.16, rate=0.48, lp=3000, fout=0.15),
+    ]),
+    # the bolt thrown back bursts in the circle it came from, nine metres off: small and soft
+    'parry-back': dict(top=0.01, loud=-22, stereo=False, hp=200, layers=[
+        L('pop/soft', 0, peak=0.01, pre=0.01, rate=0.8),
+        L('whoosh/airy', -4, peak=0.03, pre=0.03, lp=4500, fout=0.25),
+        L('hit/drop', -8, peak=0.012, pre=0.012, rate=1.3),
     ]),
 }
 

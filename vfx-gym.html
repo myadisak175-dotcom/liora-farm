@@ -16,6 +16,9 @@
       `vfx-parallax-decal.js`, `vfx-anticipation.js`, `vfx-camera-juice.js`, `vfx-air-shear.js`,
       `vfx-ground-fracture.js`, `vfx-smoke-aftermath.js`) compose with every element automatically.
     - Stage switcher (`vfx-gym-stage.js`): 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง (Hill Village).
+    - Her live parry (`hex-parry.js`, `parry-drill.js`, `vfx-hex-parry.js`; 6 Dec 2026): the ปัด button (P), and 🛡️ ซ้อมปัด in ⚙️
+      (or `?drill=1`): circles of magic open round her and throw bolts; pressed in time, a shield of hexagons opens
+      wherever each will land.
 -->
 <html lang="th">
 <head>
@@ -201,6 +204,19 @@
     box-shadow: 0 6px 22px rgba(255, 150, 30, 0.55), inset 0 1px 0 rgba(255, 252, 230, 0.6);
   }
 
+  /* her live parry (hex-parry.js): its own button, left of the arc; every element's (a shield is no element's) */
+  #skParry {
+    position: fixed; z-index: 14; width: 58px; height: 58px;
+    right: calc(max(14px, env(safe-area-inset-right)) + 166px);
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 6px);
+    background: radial-gradient(circle at 35% 28%, rgba(150, 226, 255, 0.90), rgba(40, 92, 200, 0.86));
+    border: 1.5px solid rgba(226, 248, 255, 0.95);
+    box-shadow: 0 6px 20px rgba(64, 160, 255, 0.45), inset 0 1px 0 rgba(240, 252, 255, 0.6);
+  }
+  @media (max-height: 480px) {
+    #skParry { width: 50px; height: 50px; right: calc(max(12px, env(safe-area-inset-right)) + 152px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); }
+  }
+
   /* Element button color themes */
   body.theme-fire .skBtn {
     background: radial-gradient(circle at 35% 28%, rgba(255, 148, 52, 0.86), rgba(164, 44, 16, 0.84));
@@ -273,12 +289,17 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=5",
     "./skill-cast.js": "./skill-cast.js?v=2",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=9",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=10",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
+    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=1",
+    "./hex-parry.js": "./hex-parry.js?v=2",
+    "./parry-drill.js": "./parry-drill.js?v=1",
+    "./parry.js": "./parry.js?v=2",
+    "./parry-anim.js": "./parry-anim.js?v=1",
     "./player-input.js": "./player-input.js?v=5",
     "./player-camera.js": "./player-camera.js?v=5",
     "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
@@ -349,6 +370,7 @@
       <button id="tSound"   class="chip on">🔊 เสียง</button>
       <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
+      <button id="tDrill"   class="chip">🛡️ ซ้อมปัด</button>
     </div>
   </div>
 </div>
@@ -361,6 +383,8 @@
   <button id="skVolley"  class="skBtn" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span><span class="cd"></span><span class="cdn"></span></button>
   <button id="skQuick"   class="skBtn" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span><span class="cd"></span><span class="cdn"></span></button>
 </div>
+
+<button id="skParry" class="skBtn" aria-label="ปัด"><span class="ico">🛡️</span><span class="lbl">ปัด</span><span class="cd"></span><span class="cdn"></span></button>
 
 <div id="toast">ลากซ้ายเดิน · ลากขวาหมุนกล้อง · กดขวาล่างปล่อยสกิล</div>
 
@@ -399,6 +423,10 @@ import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
 import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
+import { createVfxHexParry } from './vfx-hex-parry.js';
+import { createHexParry, HEX_PARRY } from './hex-parry.js';
+import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
+import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
 
 // ---- 1. Renderer, Scene & Studio Lighting
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -1606,9 +1634,85 @@ function skillDef(kind) {
   return null;
 }
 
+// ---- 6g. Her live parry (6 Dec 2026: "เวท ยิง มา จาก ทุก ทิศ พอ เรา กด แพรี่ ทัน โล่ ก็ จะ กัน ให้ เป็น live parry").
+// 🛡️ ซ้อมปัด in ⚙️ (or ?drill=1): circles open round her and each lets go a bolt (parry-drill.js). ปัด pressed in time
+// (hex-parry.js: the plant boss's parry's window): a shield of hexagons opens just where each bolt will land, all
+// round her at once (vfx-hex-parry.js). Taken: the bolt glances away; taken at the last moment: it is thrown back.
+// She does nothing for it ("ไม่ ต้อง มี อนิเมชั้น ก็ ได้นะ ใน การตูน ก็ไม่มี"): no move, no turning, nothing holding her;
+// so it is not a cast, and may be pressed whatever she is doing. Struck, she flinches (parry-anim.js' `hurt`, through
+// the cast). Every element's: a shield is none's.
+const skParry = document.getElementById('skParry');
+const hexFx = createVfxHexParry();
+vfxRoot.add(hexFx.object);
+const guard = createHexParry({ fx: hexFx });
+const drill = createParryDrill({ fx: hexFx, guard, heightAt: stage.heightAt, seed: 20261206 });
+const HURT = 0.4667;                 // her flinch's length (parry-anim.js' `hurt`)
+const chestV = new THREE.Vector3(), viewV = new THREE.Vector3();
+const herSize = () => player.height / 1.75;
+const herChest = () => chestV.set(player.pos.x, player.pos.y + HEX_PARRY.chest * herSize(), player.pos.z);
+let drillOn = false, parryCd = -1;
+
+// a blow not taken: she flinches back from it (the one thing of the parry her body does)
+const struckDef = () => (hero && hero.actions.hurt ? { cooldown: 0, release: 0.22, end: HURT, cues: [{ at: 0, clip: 'hurt', fade: 0.06 }] } : null);
+
+// The button: kept a moment by the guard, raised as soon as it may be (parryStep)
+function parryPress() {
+  dismissToast();
+  guard.press();
+}
+
+const CYAN = [0.42, 0.86, 1.0], GOLD = [1.0, 0.82, 0.36], VIOLET = [0.85, 0.36, 1.0];
+drill.onGather = () => heard.parry('cast', { leaves: PARRY_DRILL.charge });
+drill.onTake = (point, dir, perfect) => {
+  const at = [point.x, point.y, point.z];
+  heard.parry('take', { perfect });
+  hexFx.pop(point, { size: perfect ? 1.3 : 0.75, hers: 1, life: perfect ? 0.3 : 0.2, star: 1 });
+  curlParticles.emitIceDissolve(at, { radius: 0.3, height: 0.3, yBase: -0.15, count: perfect ? 14 : 7, scale: 0.6, strength: perfect ? 1.5 : 1.0 });
+  juice.impulse(at, { strength: perfect ? 0.34 : 0.14, fovPunch: perfect ? 2.4 : 0.8, color: perfect ? GOLD : CYAN, radius: perfect ? 5.2 : 3.6, duration: 0.4, flashGain: perfect ? 0.6 : 0.4 });
+  juice.impactFrame([at[0], at[1] - (perfect ? 0.8 : 0.4), at[2]], { element: 'ice', heavy: perfect });
+};
+drill.onStruck = (point) => {
+  heard.parry('struck');
+  juice.impulse([point.x, point.y, point.z], { strength: 0.3, fovPunch: 1.3, color: VIOLET, radius: 3.4, duration: 0.42, flashGain: 0.45 });
+  // (she flinches, unless she is in the middle of some other skill: that is not cut by a drill's bolt)
+  if (!cast.busy() || cast.state().kind === 'struck') cast.press('struck', { force: true });
+};
+drill.onReturn = (pos) => {
+  const at = [pos.x, pos.y, pos.z];
+  heard.parry('back');
+  curlParticles.emitIceDissolve(at, { radius: 0.5, height: 0.5, yBase: -0.25, count: 12, scale: 0.7, strength: 1.4 });
+  juice.impulse(at, { strength: 0.12, fovPunch: 0.6, color: CYAN, radius: 4.0, duration: 0.4, flashGain: 0.4 });
+};
+
+function setDrill(v) {
+  drillOn = !!v;
+  drill.on = drillOn;
+  if (!drillOn) guard.clear();
+  document.getElementById('tDrill').classList.toggle('on', drillOn);
+}
+
+// Every frame, after the cast's own step: the circles and bolts, the parry's window, and all of it drawn
+function parryStep(dt) {
+  const hill = state.mode === 'hill';
+  drill.bounds = hill ? { minX: -21, maxX: 21, minZ: -21, maxZ: 21 } : { minX: -19, maxX: 19, minZ: -9.8, maxZ: 19 };
+  camera.getWorldDirection(viewV);
+  // a press kept, and it may be raised: the shields open now, for every blow on its way
+  if (guard.wanted) {
+    const chest = herChest();
+    guard.raise(chest, drill.coming(chest, HEX_PARRY.window, HEX_PARRY.radius * herSize()), player.heading, herSize());
+    heard.parry('raise');
+  }
+  drill.update(dt, { chest: herChest(), view: Math.atan2(viewV.x, viewV.z) });
+  guard.update(dt, herChest());
+  hexFx.update(dt);
+  // its button's sweep (the page is touched only when it moves)
+  const f = guard.left / guard.again, q = Math.ceil(f * 60);
+  if (q !== parryCd) { parryCd = q; skParry.style.setProperty('--cd', f.toFixed(3)); skParry.classList.toggle('cooling', q > 0); }
+}
+
 const cast = createSkillCast({
-  skill: skillDef,
-  onCast: launchSkill,
+  skill: (kind) => (kind === 'struck' ? struckDef() : skillDef(kind)),
+  onCast: (kind) => { if (kind !== 'struck') launchSkill(kind); },
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
   onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); },
@@ -1717,6 +1821,7 @@ function syncCooldowns() {
 }
 
 function clearAllVfx() {
+  drill.clear(); guard.clear(); hexFx.clear();
   sunfall.clear();
   fireball.clear();
   iceBolt.clear();
@@ -1857,6 +1962,13 @@ bindSkillBtn(skQuick, 'quick');
 bindSkillBtn(skCharged, 'charged');
 bindSkillBtn(skVolley, 'volley');
 bindSkillBtn(skUlt, 'ult');
+skParry.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  skParry.classList.add('hit');
+  parryPress();
+  setTimeout(() => skParry.classList.remove('hit'), 130);
+});
 
 // Keyboard cast shortcuts (1/2/3 or J/K/L, Q to cycle Fire -> Ice -> Water)
 addEventListener('keydown', (e) => {
@@ -1865,6 +1977,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Digit2' || e.code === 'KeyK') castSkill('charged');
   else if (e.code === 'Digit3' || e.code === 'KeyL') castSkill('volley');
   else if (e.code === 'Digit4' || e.code === 'KeyU') castSkill('ult');
+  else if (e.code === 'KeyP' || e.code === 'KeyF') parryPress();
   else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : (state.element === 'ice' ? 'water' : 'fire'));
 });
 
@@ -1934,6 +2047,7 @@ document.getElementById('tImpact').onclick  = () => {
 document.getElementById('tCine').onclick = () => { state.cine = !state.cine; syncUI(); };
 document.getElementById('tSound').onclick = () => { heard.on = !heard.on; syncUI(); };
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
+document.getElementById('tDrill').onclick = () => setDrill(!drillOn);
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
   state.autoTimer = 0;
@@ -1984,6 +2098,7 @@ function stepSim(rawDt) {
     if (!cast.busy()) setHeroClip('idle', 0.18);
   }
   cast.update(simDt);
+  parryStep(simDt);
   followLeap();
   if (fxWait && clockTime >= fxWait.at) { const w = fxWait; fxWait = null; w.run(); }
   syncCooldowns();
@@ -2156,7 +2271,7 @@ async function boot() {
         import('./vivi-data.js'),
         fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips } }));
+      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips } }));
       if (spData) {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
@@ -2191,6 +2306,7 @@ async function boot() {
   parallaxDecals.warm(renderer);
   anticipation.warm(renderer);
   sunfall.warm(renderer);
+  hexFx.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   waterBall.warm(renderer);
@@ -2212,6 +2328,7 @@ async function boot() {
   });
 
   state.ready = true;
+  if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
@@ -2284,6 +2401,8 @@ window.__vfxGym = {
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },
   setAutoLoop: (v) => { state.autoLoop = !!v; syncUI(); },
+  parry: { guard, drill, fx: hexFx, press: parryPress },
+  setDrill: (v) => { setDrill(v); },
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
   toggleFullscreen,
   step: (sec, sub = 0.025) => {
