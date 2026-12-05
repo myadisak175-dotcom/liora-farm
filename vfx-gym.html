@@ -18,7 +18,9 @@
     - Stage switcher (`vfx-gym-stage.js`): 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง (Hill Village).
     - Her live parry (`hex-parry.js`, `parry-drill.js`, `vfx-hex-parry.js`; 6 Dec 2026): the ปัด button (P), and 🛡️ ซ้อมปัด in ⚙️
       (or `?drill=1`): circles of magic open round her and throw bolts; pressed in time, a shield of hexagons opens
-      wherever each will land. 🤖 ปัดอัตโนมัติ (or `?autoparry=1`): pressed for her, to watch it.
+      wherever each will land. 🤖 ปัดอัตโนมัติ (or `?autoparry=1`): pressed for her, to watch it. 🌠 ยิงรัว (or
+      `?barrage=1`): a barrage from circles all round her, bolts and beams, her guard held up (the anime waves kit,
+      `vfx-anime-waves.js`, where they land).
 -->
 <html lang="th">
 <head>
@@ -295,9 +297,10 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
-    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=1",
-    "./hex-parry.js": "./hex-parry.js?v=2",
-    "./parry-drill.js": "./parry-drill.js?v=1",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
+    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=2",
+    "./hex-parry.js": "./hex-parry.js?v=3",
+    "./parry-drill.js": "./parry-drill.js?v=2",
     "./parry.js": "./parry.js?v=2",
     "./parry-anim.js": "./parry-anim.js?v=1",
     "./player-input.js": "./player-input.js?v=5",
@@ -372,6 +375,7 @@
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
       <button id="tDrill"   class="chip">🛡️ ซ้อมปัด</button>
       <button id="tAutoParry" class="chip">🤖 ปัดอัตโนมัติ</button>
+      <button id="tBarrage" class="chip">🌠 ยิงรัว</button>
     </div>
   </div>
 </div>
@@ -425,6 +429,7 @@ import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js'
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
 import { createVfxHexParry } from './vfx-hex-parry.js';
+import { createVfxAnimeWaves } from './vfx-anime-waves.js';
 import { createHexParry, HEX_PARRY } from './hex-parry.js';
 import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
@@ -1646,6 +1651,13 @@ const skParry = document.getElementById('skParry');
 const hexFx = createVfxHexParry();
 vfxRoot.add(hexFx.object);
 const guard = createHexParry({ fx: hexFx });
+// the anime waves kit (vfx-anime-waves.js, the one her picture of the beam on a shield of hexagons came from: "เอา เอฟเฟค
+// ที่ เรา ทำไว้ มาใส่ พวก ตอน กระทบโล่ คลื่น บีม แสง บีม"): its rings, flares, sparks, curtains, arcs and beams, where a
+// blow lands on a shield and for a barrage's beam. Drawn in the scene only: its own bending of the air is left off
+// (the gym bends air with vfx-air-shear.js, which leaves her alone; this kit's pass would bend her)
+const waves = createVfxAnimeWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261207 });
+waves.setDistortionEnabled(false);
+vfxRoot.add(waves.object);
 const drill = createParryDrill({ fx: hexFx, guard, heightAt: stage.heightAt, seed: 20261206 });
 const HURT = 0.4667;                 // her flinch's length (parry-anim.js' `hurt`)
 const chestV = new THREE.Vector3(), viewV = new THREE.Vector3();
@@ -1657,6 +1669,12 @@ let drillOn = false, parryCd = -1;
 // drill's nine volleys come round against that two: each kind is seen both ways)
 const AUTO_PARRY = { early: 0.24, last: 0.06, every: 2 };      // s before the volley's first bolt lands (early: or as late as its last bolt needs to be inside the window)
 let autoParry = false, autoWhen = AUTO_PARRY.early, autoSeen = false, autoLast = false, autoCount = 0;
+// 🌠 ยิงรัว ("เอา แบบ ยิง มา รัว แบบ ใน อนิเมะ เลย ค่ะ อยาก เห็น ความอลังการ เหมืุ เรา นั่งดู การ์ตูน ขอ เปิดเปิด ได้"): the
+// drill's barrage, to watch. It turns 🤖 on: with both, her guard is held up and a shield opens for every bolt as it
+// comes (0.2 s before it lands; one in five only 0.07 s before: a perfect one, gold, thrown back). 🤖 turned off
+// with it on: the barrage comes on and the parry is hers to press.
+const BARRAGE = { ahead: 0.2, last: 0.07, every: 5 };
+let barrage = false;
 
 // a blow not taken: she flinches back from it (the one thing of the parry her body does)
 const struckDef = () => (hero && hero.actions.hurt ? { cooldown: 0, release: 0.22, end: HURT, cues: [{ at: 0, clip: 'hurt', fade: 0.06 }] } : null);
@@ -1669,13 +1687,19 @@ function parryPress() {
 
 const CYAN = [0.42, 0.86, 1.0], GOLD = [1.0, 0.82, 0.36], VIOLET = [0.85, 0.36, 1.0];
 drill.onGather = () => heard.parry('cast', { leaves: PARRY_DRILL.charge });
-drill.onTake = (point, dir, perfect) => {
-  const at = [point.x, point.y, point.z];
+drill.onTake = (point, dir, perfect, normal) => {
+  const at = [point.x, point.y, point.z], out = [normal.x, normal.y, normal.z];
   heard.parry('take', { perfect });
+  // where it lands on the shield: a ring of force out over it, a flare, sparks thrown back off it
+  waves.ring(at, out, { r0: 0.1, r1: perfect ? 1.5 : 0.85, depth0: 0.06, depth1: perfect ? 0.4 : 0.22, mode: 0, chroma: 0.9, intensity: perfect ? 1.15 : 0.95, easeKind: 'expo', life: perfect ? 0.6 : 0.42 });
+  waves.flare(at, { size0: 0.25, size1: perfect ? 1.5 : 0.8, stretch: 3.6, chroma: 0.9, alpha: perfect ? 1.2 : 0.95, life: perfect ? 0.42 : 0.3 });
+  waves.sparks(at, out, { count: perfect ? 18 : 8, spread: 1.3, radialOnly: true, spdMin: 3.0, spdMax: perfect ? 11 : 8, spawnRad: 0.12, chroma: 0.9, stagger: 0.08 });
   hexFx.pop(point, { size: perfect ? 1.3 : 0.75, hers: 1, life: perfect ? 0.3 : 0.2, star: 1 });
   curlParticles.emitIceDissolve(at, { radius: 0.3, height: 0.3, yBase: -0.15, count: perfect ? 14 : 7, scale: 0.6, strength: perfect ? 1.5 : 1.0 });
   juice.impulse(at, { strength: perfect ? 0.34 : 0.14, fovPunch: perfect ? 2.4 : 0.8, color: perfect ? GOLD : CYAN, radius: perfect ? 5.2 : 3.6, duration: 0.4, flashGain: perfect ? 0.6 : 0.4 });
-  juice.impactFrame([at[0], at[1] - (perfect ? 0.8 : 0.4), at[2]], { element: 'ice', heavy: perfect });
+  // (a held guard's perfect ones come about once a second: the heavy frame, black with focus lines, would strobe)
+  const heavy = perfect && !guard.held;
+  juice.impactFrame([at[0], at[1] - (heavy ? 0.8 : 0.4), at[2]], { element: 'ice', heavy });
 };
 drill.onStruck = (point) => {
   heard.parry('struck');
@@ -1690,12 +1714,41 @@ drill.onReturn = (pos) => {
   juice.impulse(at, { strength: 0.12, fovPunch: 0.6, color: CYAN, radius: 4.0, duration: 0.4, flashGain: 0.4 });
 };
 
+// A barrage's beam: from its circle to where it lands, for `secs` (the waves kit's beam and what it throws up where it
+// lands: rings of force, a flare, a curtain of light pushed out sideways over the shield, arcs along its rim, sparks)
+drill.onBeam = (from, point, dir, secs, taken, normal) => {
+  const o = [from.x, from.y, from.z], at = [point.x, point.y, point.z], d = [dir.x, dir.y, dir.z], out = [normal.x, normal.y, normal.z];
+  const len = from.distanceTo(point), SC = 0.27;      // (bigger, its rings go into the ground and are cut by it)
+  waves.ring([o[0] + d[0] * 0.3, o[1] + d[1] * 0.3, o[2] + d[2] * 0.3], d, { r0: 0.2, r1: 1.3, depth0: 0.05, depth1: 0.08, mode: 1, chroma: 0.65, intensity: 1.15, easeKind: 'back', life: secs + 0.2 });
+  waves.beam([o[0] + d[0] * 0.2, o[1] + d[1] * 0.2, o[2] + d[2] * 0.2], d, { len: len - 0.2, radius: 0.19, chroma: 0.86, styleMode: 0, alpha: 1.25, life: secs + 0.25 });
+  heard.parry(taken ? 'take' : 'struck', {});
+  juice.impulse(at, { strength: 0.3, fovPunch: 1.8, color: taken ? CYAN : VIOLET, radius: 5.5, duration: secs, flashGain: 0.6 });
+  if (!taken) return;
+  waves.ring(at, out, { r0: 0.4 * SC, r1: 4.5 * SC, depth0: 0.32 * SC, depth1: 1.25 * SC, slide: 0.4 * SC, mode: 0, chroma: 0.96, swirlSpeed: 1.4, intensity: 1.15, delay: 0.03, life: secs });
+  waves.ring(at, out, { r0: 0.35 * SC, r1: 5.2 * SC, depth0: 0.22 * SC, depth1: 0.85 * SC, mode: 2, chroma: 0.98, intensity: 1.05, delay: 0.07, life: secs * 0.8 });
+  waves.ring(at, out, { r0: 0.38 * SC, r1: 4.8 * SC, depth0: 0.3 * SC, depth1: 1.15 * SC, slide: 0.35 * SC, mode: 0, chroma: 0.9, swirlSpeed: -1.3, intensity: 1.0, delay: secs * 0.45, life: secs * 0.8 });
+  waves.flare(at, { size0: 0.75 * SC, size1: 2.7 * SC, stretch: 4.5, chroma: 0.92, alpha: 1.25, delay: 0.03, life: secs * 0.8 });
+  waves.curtain([at[0] + out[0] * 0.05, at[1] + out[1] * 0.05, at[2] + out[2] * 0.05], out, { len0: 0.55 * SC, len1: 2.6 * SC, rad0: 0.65 * SC, rad1: 3.4 * SC, twist: 1.5, flowSpeed: 9.5, chroma: 0.96, alpha: 0.85, delay: 0.04, life: secs });
+  for (let i = 0; i < 4; i++) {
+    waves.arc(at, out, { len0: 0.4 * SC, len1: (1.6 + Math.random() * 1.2) * SC, rad0: 0.55 * SC, rad1: (2.2 + Math.random() * 1.1) * SC, width: 0.05 * SC * 1.6, curl: Math.random() * 2.8 - 1.4, phase: (i / 4) * Math.PI * 2, chroma: 0.96, delay: 0.05 + i * 0.07, life: secs * 0.75 });
+  }
+  waves.sparks(at, out, { count: 30, spread: 1.45, radialOnly: true, spdMin: 4.0, spdMax: 12.0, spawnRad: 0.12, chroma: 0.92, delay: 0.03, stagger: secs * 0.6 });
+  curlParticles.emitIceDissolve(at, { radius: 0.4, height: 0.4, yBase: -0.2, count: 10, scale: 0.6, strength: 1.3 });
+};
+
 function setDrill(v) {
   drillOn = !!v;
   drill.on = drillOn;
   if (!drillOn) guard.clear();
   document.getElementById('tDrill').classList.toggle('on', drillOn);
   if (!drillOn && autoParry) setAutoParry(false);
+  if (!drillOn && barrage) setBarrage(false);
+}
+function setBarrage(v) {
+  barrage = !!v;
+  document.getElementById('tBarrage').classList.toggle('on', barrage);
+  if (barrage && !autoParry) setAutoParry(true);      // (to watch: it turns the drill on too)
+  drill.barrage = barrage;
 }
 function setAutoParry(v) {
   autoParry = !!v;
@@ -1709,8 +1762,14 @@ function parryStep(dt) {
   const hill = state.mode === 'hill';
   drill.bounds = hill ? { minX: -21, maxX: 21, minZ: -21, maxZ: 21 } : { minX: -19, maxX: 19, minZ: -9.8, maxZ: 19 };
   camera.getWorldDirection(viewV);
+  // 🌠 with 🤖: her guard held up, a shield for every bolt as it comes (one in five late: a perfect one)
+  guard.held = barrage && autoParry && drillOn;
+  if (guard.held) {
+    const all = drill.coming(herChest(), BARRAGE.ahead, HEX_PARRY.radius * herSize());
+    guard.foresee(all.filter((c) => c.eta <= (c.id % BARRAGE.every ? BARRAGE.ahead : BARRAGE.last)));
+  }
   // 🤖 the parry pressed for her: when the volley's first bolt is so near (a new volley: the next of the two timings)
-  if (autoParry) {
+  if (autoParry && !guard.held) {
     const on = drill.coming(herChest(), 10, HEX_PARRY.radius * herSize()), first = on[0];
     if (!first) autoSeen = false;
     else {
@@ -1729,6 +1788,7 @@ function parryStep(dt) {
   drill.update(dt, { chest: herChest(), view: Math.atan2(viewV.x, viewV.z) });
   guard.update(dt, herChest());
   hexFx.update(dt);
+  waves.update(dt);
   // its button's sweep (the page is touched only when it moves)
   const f = guard.left / guard.again, q = Math.ceil(f * 60);
   if (q !== parryCd) { parryCd = q; skParry.style.setProperty('--cd', f.toFixed(3)); skParry.classList.toggle('cooling', q > 0); }
@@ -1845,7 +1905,7 @@ function syncCooldowns() {
 }
 
 function clearAllVfx() {
-  drill.clear(); guard.clear(); hexFx.clear();
+  drill.clear(); guard.clear(); hexFx.clear(); waves.clear();
   sunfall.clear();
   fireball.clear();
   iceBolt.clear();
@@ -2073,6 +2133,7 @@ document.getElementById('tSound').onclick = () => { heard.on = !heard.on; syncUI
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tDrill').onclick = () => setDrill(!drillOn);
 document.getElementById('tAutoParry').onclick = () => setAutoParry(!autoParry);
+document.getElementById('tBarrage').onclick = () => setBarrage(!barrage);
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
   state.autoTimer = 0;
@@ -2332,6 +2393,7 @@ async function boot() {
   anticipation.warm(renderer);
   sunfall.warm(renderer);
   hexFx.warm(renderer);
+  waves.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   waterBall.warm(renderer);
@@ -2355,6 +2417,7 @@ async function boot() {
   state.ready = true;
   if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
   if (new URLSearchParams(location.search).get('autoparry') === '1') setAutoParry(true);
+  if (new URLSearchParams(location.search).get('barrage') === '1') setBarrage(true);
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
@@ -2430,6 +2493,8 @@ window.__vfxGym = {
   parry: { guard, drill, fx: hexFx, press: parryPress },
   setDrill: (v) => { setDrill(v); },
   setAutoParry: (v) => { setAutoParry(v); },
+  setBarrage: (v) => { setBarrage(v); },
+  waves,
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
   toggleFullscreen,
   step: (sec, sub = 0.025) => {
