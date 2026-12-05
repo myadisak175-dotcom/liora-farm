@@ -65,6 +65,10 @@
 #     what is left       fire-smoulder: two hits' tails slowed. fire-burn: two blasts' tails slowed to a low roar
 #     burning            that dies over five seconds, with earshot's large fire and its crackle
 #   AND THE GROUND ("น่าจะ มี พวก เสียง หิน แตก กระจายมา ด้วยนะ", the same day): nothing of her takes, earshot's stone.
+#   NO GLASS in the charged one ("เอา เสียง แก้วแตก ของ ท่าชาจ ไฟ ออก ค่ะ", the same evening): a plate breaking (in the
+#     ground's break) and magic's glitter (in its ember shower) were heard as glass. What rings as glass does is told
+#     by measure: of a sound's energy between 2.5 and 10 kHz, the share in its strongest 3 % of frequencies, frame by
+#     frame: earshot's glass 0.6 to 0.8, its glitter 0.8, a stone's knock, grit, crackle and her fire 0.14 to 0.3.
 #     fire-rocks-1..3    where a small one lands the ground cracks: rock cracking and crumbling, a stone's knock, grit
 #     fire-rocks-big-1, -2   the meteor breaks the ground and throws eighteen rocks (vfx-fireball.js): the break under
 #                        the blast, then the rocks coming down, each a stone's knock where it lands and again where
@@ -90,6 +94,8 @@ def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp
 # concrete; something very heavy dropped on a hard floor), played lower the bigger the stone; its grit, a step on gravel
 KNOCKS = ['step/stone', 'step/stone@1', 'step/stone@2', 'step/stone@3', 'land/concrete', 'heavy_drop/floor']
 GRIT = ['step/gravel', 'step/gravel@1', 'step/gravel@2', 'step/gravel@3']
+RINGS = {'land/concrete': 4000, 'heavy_drop/floor': 4000}     # what of a knock rings over so many Hz (a floor's, a
+                                                              # dropped thing's): taken off, a stone does not ring
 
 
 def scatter(r, n, t0, t1, db=0.0):
@@ -103,8 +109,9 @@ def scatter(r, n, t0, t1, db=0.0):
         rate, lvl, pan = 1.15 - 0.55 * size, db - 8 + 8 * size - 4 * i / n, float(r.uniform(-0.85, 0.85))      # (the last a little less: farther off)
         air, tb = 0.34 * t, t
         for b in range(3):
-            out.append(L(KNOCKS[int(r.integers(len(KNOCKS)))], lvl - 6.5 * b, peak=tb, pre=0.015, rate=rate * (1 + 0.06 * b) * float(r.uniform(0.95, 1.05)),
-                         hp=170 + 60 * b, fout=0.12, pan=pan))
+            src = KNOCKS[int(r.integers(len(KNOCKS)))]
+            out.append(L(src, lvl - 6.5 * b, peak=tb, pre=0.015, rate=rate * (1 + 0.06 * b) * float(r.uniform(0.95, 1.05)),
+                         hp=170 + 60 * b, lp=RINGS.get(src), fout=0.12, pan=pan))
             tb += air
             air *= 0.34
             if air < 0.05:
@@ -128,13 +135,13 @@ def rocks(k, big):
             L(KNOCKS[(k + 2) % 4], -12, peak=0.27 + 0.06 * r.random(), pre=0.015, rate=1.2, hp=300, fout=0.08),
         ]
     return [
-        # the ground breaks under the blast: rock cracking and crumbling, twice, slowed to great slabs; slate splitting
-        # (a plate breaking, at less than half its speed); two great knocks; then it crumbles on and grit slides
+        # the ground breaks under the blast: rock cracking and crumbling, twice, slowed to great slabs; two great
+        # knocks; then it crumbles on and grit slides. (No plate breaking in it, nor anything that rings: heard as glass,
+        # "เอา เสียง แก้วแตก ของ ท่าชาจ ไฟ ออก ค่ะ")
         L('break/rock@%d' % k, 0, peak=0.02, pre=0.02, rate=0.80, hp=120, tilt=(500, 9), fout=0.30),
         L('break/rock@%d' % (k + 2), -4, at=0.09, rate=0.65, hp=150, tilt=(500, 9), fout=0.40, pan=-0.4),
-        L('plate/break', -9, peak=0.03, pre=0.03, rate=0.42, hp=350, lp=5000, fout=0.50),
-        L('heavy_drop/floor', -3, peak=0.02, pre=0.02, rate=0.60, hp=150),
-        L('land/concrete', -5, peak=0.07, pre=0.02, rate=0.70, hp=150, pan=0.4),
+        L('heavy_drop/floor', -3, peak=0.02, pre=0.02, rate=0.60, hp=150, lp=RINGS['heavy_drop/floor']),
+        L('land/concrete', -5, peak=0.07, pre=0.02, rate=0.70, hp=150, lp=RINGS['land/concrete'], pan=0.4),
         L('step/pebbles', -10, at=0.15, rate=0.55, hp=300, fin=0.03, fout=0.30, pan=0.3),
         L('step/pebbles', -12, at=0.45, rate=0.70, hp=300, fin=0.03, fout=0.30, pan=-0.5),
     ] + scatter(r, 16, 0.80, 2.25, db=-8)
@@ -251,12 +258,13 @@ PIECES = {
         L('el:hit-2', -8, at=0.00, frm=0.40, secs=0.52, hp=2500, fin=0.03, fout=0.30),
         L('fire/camp', 0, at=0.02, frm=9.10, secs=0.90, hp=1800, fin=0.02, fout=0.55),
     ]),
-    # a shower of them after the meteor: the blast's own, a camp fire's, and magic's glitter ("a sparkling magic
-    # shockwave")
+    # a shower of them after the meteor: the blast's own, and a camp fire's crackling on either side. (Magic's
+    # glitter was in it: it rings as glass does, and was heard as glass breaking, "เอา เสียง แก้วแตก ของ ท่าชาจ ไฟ
+    # ออก ค่ะ")
     'fire-embers-big': dict(top=0.0, loud=-21, stereo=True, hp=1000, layers=[
         L('el:boom-1', -8, at=0.00, frm=0.25, secs=1.30, hp=3000, fin=0.05, fout=0.80),
-        L('fire/camp', 0, at=0.05, frm=5.30, secs=2.60, hp=1200, fin=0.05, fout=1.60),
-        L('sparkle/magic', -9, at=0.05, frm=2.30, secs=1.50, hp=3000, fin=0.10, fout=1.00),
+        L('fire/camp', 0, at=0.05, frm=5.30, secs=2.60, hp=1200, fin=0.05, fout=1.60, pan=-0.35),
+        L('fire/camp', -2, at=0.12, frm=12.40, secs=2.40, hp=1200, fin=0.05, fout=1.50, pan=0.35),
     ]),
     # ---- what is left burning. After a small one: two hits' flame slowed, low, and a little crackle
     'fire-smoulder': dict(top=0.0, loud=-27, stereo=False, hp=110, layers=[
