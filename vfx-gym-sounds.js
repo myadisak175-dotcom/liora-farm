@@ -59,12 +59,12 @@ export const MADE = 2;        // raise when the files are made again (they are f
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
 export const PIECES = {
-  'fire-shot-1':     { top: 0.240, gain: 0.80, layer: 'cast' },
-  'fire-shot-2':     { top: 0.240, gain: 0.80, layer: 'cast' },
-  'fire-shot-3':     { top: 0.240, gain: 0.80, layer: 'cast' },
-  'fire-shot-4':     { top: 0.240, gain: 0.80, layer: 'cast' },
-  'fire-meteor-1':   { top: 0.960, gain: 0.85, layer: 'cast' },
-  'fire-meteor-2':   { top: 0.960, gain: 0.85, layer: 'cast' },
+  'fire-shot-1':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-shot-2':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-shot-3':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-shot-4':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-meteor-1':   { top: 0.960, gain: 1.00, layer: 'cast' },
+  'fire-meteor-2':   { top: 0.960, gain: 1.00, layer: 'cast' },
   'fire-hit-1':      { top: 0.010, gain: 0.80, layer: 'impact' },
   'fire-hit-2':      { top: 0.010, gain: 0.80, layer: 'impact' },
   'fire-hit-3':      { top: 0.010, gain: 0.80, layer: 'impact' },
@@ -79,7 +79,7 @@ export const PIECES = {
   'fire-embers-1':   { top: 0.000, gain: 0.90, layer: 'particle' },
   'fire-embers-2':   { top: 0.000, gain: 0.90, layer: 'particle' },
   'fire-embers-3':   { top: 0.000, gain: 0.90, layer: 'particle' },
-  'fire-embers-big': { top: 0.000, gain: 0.90, layer: 'particle' },
+  'fire-embers-big': { top: 0.000, gain: 0.65, layer: 'particle' },
   'fire-smoulder':   { top: 0.000, gain: 1.00, layer: 'ambient' },
   'fire-burn':       { top: 0.000, gain: 0.90, layer: 'ambient' },
   'ice-shot':     { top: 0.200, gain: 0.85 },

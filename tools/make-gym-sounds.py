@@ -22,7 +22,8 @@
 #   A piece is layers of those renders and takes. Each layer (L, below): a part of one (frm, secs), played slower or
 #   faster (rate: lower and longer together), less what lies under hp and over lp (Hz), what lies over tilt's Hz
 #   lifted by its dB (her takes are mostly under 400 Hz: a phone gives little of that), faded in and out (fin, fout;
-#   pin, pout: each fade's power, 2 if not said, 0.5 where one layer runs on into the next), at its gain (db), laid either
+#   pin, pout: each fade's power, 2 if not said, 0.5 where one layer runs on into the next; even: a bed made steady,
+#   its swells over so many seconds levelled out), at its gain (db), laid either
 #   where it begins (at, s) or so that its own loudest moment falls at `peak` s: that is how a whoosh is made to
 #   crest, and a blow to land, exactly at the piece's moment. pre: no more than so many seconds of it kept before that
 #   loudest moment (a blow is heard when it is seen: it cannot begin before).
@@ -75,8 +76,8 @@ SEED = 7
 OUT = 'assets/audio/gym'
 
 
-def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0):
-    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout)
+def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0, even=None):
+    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout, even=even)
 
 
 # her ElevenLabs takes ('el:NAME' in a layer): how each one's file name ends, as she downloaded it
@@ -208,8 +209,8 @@ PIECES = {
     'fire-burn': dict(top=0.0, loud=-21, stereo=True, hp=70, layers=[
         L('el:boom-2', 0, at=0.00, frm=0.85, secs=1.50, rate=0.55, hp=70, lp=3000, fin=0.40, fout=1.90),
         L('el:boom-3', -5, at=0.90, frm=0.85, secs=1.50, rate=0.50, hp=70, lp=2500, fin=1.20, fout=2.20),
-        L('fire/large', -3, at=0.20, frm=10.0, secs=4.60, rate=0.90, hp=100, lp=3500, fin=0.60, fout=3.40),
-        L('fire/camp', -9, at=0.30, frm=8.00, secs=4.40, hp=1200, fin=0.30, fout=3.00),
+        L('fire/large', 5, at=0.20, frm=2.00, secs=4.30, rate=0.90, hp=100, lp=3500, fin=0.70, fout=3.80, pout=1.0, even=0.5),
+        L('fire/camp', -4, at=0.30, frm=8.00, secs=4.60, hp=1200, fin=0.30, fout=3.20, pout=1.3),
     ]),
     # ---------------------------------------------------------------- ice
     # a quick bolt: frost creaks as it forms, then a thin cold cut of air and a glass note
@@ -440,6 +441,9 @@ def layer(src_dir, a):
     if a['tilt']:                                           # what lies over so many Hz, lifted by so many dB
         f, db = a['tilt']
         y = y + (10 ** (db / 20) - 1) * signal.sosfiltfilt(signal.butter(1, f, 'hp', fs=SR, output='sos'), y, axis=0)
+    if a['even']:                                           # a bed made steady: its swells over so many s levelled out
+        e = np.sqrt(ndimage.uniform_filter1d((y ** 2).mean(1), size=int(a['even'] * SR), mode='nearest'))
+        y = y / np.maximum(e, e.max() * 0.05)[:, None] ** 0.8
     y = y / max(1e-9, np.max(np.abs(y)))                    # (each layer from its own peak: db is then its level)
     if a['pre'] is not None:
         y = y[max(0, int((env_peak(y) - a['pre']) * SR)):]
