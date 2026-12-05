@@ -77,15 +77,16 @@
      heard.mix.particle = 0.6              a layer's gain (cast, impact, object, particle, ambient, rock: 1 each)
      heard.volume = 1      heard.stats (for a test, or the console)
 
-   Her live parry (6 Dec 2026), earshot's: heard.parry('cast' | 'raise' | 'take' | 'struck' | 'back', info), told by
-   parry-drill.js' and hex-parry.js' events (the method says what each is). Dark for what is thrown at her, clear and
-   short for her shield, nothing glassy; a perfect parry rings once as steel does.
+   Her live parry (6 Dec 2026): heard.parry('cast' | 'raise' | 'take' | 'struck' | 'back', info), told by
+   parry-drill.js' and hex-parry.js' events (the method says what each is). First earshot's; then, the same night, her
+   ElevenLabs takes ("Eleven lab"; she chose "บาเรียเวทอนิเมะ": a barrier of clear magic, its perfect parry a clear keen
+   ring): every piece but the far burst. What each take is and how it is cut: tools/make-gym-sounds.py.
 
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 8;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 9;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -175,18 +176,23 @@ export const PIECES = {
   'ult-nuke':     { top: 0.050, gain: 1.00 },      // (the loudest thing there is: everything else stands under it)
   'ult-phoenix':  { top: 0.000, gain: 0.62 },      // (from the phoenix's beat: its cry 0.88 s on, as its wings break out)
   'ult-fade':     { top: 0.000, gain: 0.90 },
-  // her live parry (heard.parry, below)
+  // her live parry (heard.parry, below): her ElevenLabs takes; the far burst earshot's
   'parry-cast-1':    { top: 0.950, gain: 0.90, layer: 'cast' },
   'parry-cast-2':    { top: 0.950, gain: 0.90, layer: 'cast' },
-  'parry-raise-1':   { top: 0.030, gain: 0.90, layer: 'cast' },
-  'parry-raise-2':   { top: 0.030, gain: 0.90, layer: 'cast' },
+  'parry-cast-3':    { top: 0.950, gain: 0.90, layer: 'cast' },
+  'parry-raise-1':   { top: 0.010, gain: 0.90, layer: 'cast' },
+  'parry-raise-2':   { top: 0.010, gain: 0.90, layer: 'cast' },
+  'parry-raise-3':   { top: 0.010, gain: 0.90, layer: 'cast' },
   'parry-take-1':    { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-take-2':    { top: 0.010, gain: 0.90, layer: 'impact' },
-  'parry-take-3':    { top: 0.013, gain: 0.90, layer: 'impact' },
-  'parry-perfect-1': { top: 0.013, gain: 1.00, layer: 'impact' },
+  'parry-take-3':    { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-take-4':    { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-perfect-1': { top: 0.010, gain: 1.00, layer: 'impact' },
   'parry-perfect-2': { top: 0.010, gain: 1.00, layer: 'impact' },
   'parry-struck-1':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-struck-2':  { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-struck-3':  { top: 0.010, gain: 0.90, layer: 'impact' },
+  'parry-struck-4':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-back':      { top: 0.010, gain: 0.85, layer: 'particle' },
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
@@ -209,7 +215,7 @@ const KIT = {
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
   'ice-shot': 4, 'ice-circle': 3, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
-  'parry-cast': 2, 'parry-raise': 2, 'parry-take': 3, 'parry-perfect': 2, 'parry-struck': 2 };
+  'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
 const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
@@ -419,7 +425,8 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       else if (name === 'impact') { fade('ult-fall', 0.03); fade('ult-meteor', 0.05); play('ult-nuke'); }
       else if (name === 'phoenix') { play('ult-phoenix'); play('ult-fade', { due: (T.lift ?? 10.8) - (T.phoenix ?? 8.4) }); }
     },
-    // Her live parry (hex-parry.js, parry-drill.js; "ทำ เสียง ค่ะ", 6 Dec 2026), on the drill's and the guard's events:
+    // Her live parry (hex-parry.js, parry-drill.js; "ทำ เสียง ค่ะ", then "Eleven lab", 6 Dec 2026), on the drill's and the
+    // guard's events:
     //   cast    a circle of magic opens; its bolt leaves in d.leaves s (the piece's moment). A volley's circles open
     //           together: one sound for them (no more than one in 0.3 s)
     //   raise   she presses: the shields open
