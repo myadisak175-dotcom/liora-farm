@@ -269,7 +269,7 @@
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=3",
-    "./skill-cast.js": "./skill-cast.js?v=1",
+    "./skill-cast.js": "./skill-cast.js?v=2",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=4",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
@@ -283,7 +283,7 @@
     "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
-    "./fire-casts-anim.js": "./fire-casts-anim.js?v=1",
+    "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
@@ -1203,10 +1203,73 @@ function fireDef(kind) {
     return { cooldown: COOLDOWN.volley, release: L.volley[1], end: m.dur, cues: [{ at: 0, clip: 'fc_v', fade: 0.06 }] };
   }
   if (kind === 'charged') {
-    const m = FIRE_CASTS.clips.fc_c;
-    return { cooldown: COOLDOWN.charged, release: L.charged, end: m.dur, cues: [{ at: 0, clip: 'fc_c', fade: 0.06 }] };
+    // held till she is down again (a leap is not cut in the air); its beats tell the page what goes with her move
+    const m = FIRE_CASTS.clips.fc_c, b = m.beats;
+    return {
+      cooldown: COOLDOWN.charged, release: m.again, end: m.dur,
+      cues: [{ at: 0, clip: 'fc_c', fade: 0.06 }, { at: b.takeoff, beat: 'takeoff' }, { at: b.hang, beat: 'hang' },
+        { at: b.hurl, beat: 'hurl' }, { at: b.land, beat: 'land' }],
+    };
   }
   return null;
+}
+
+// ---- 6d. The meteor's leap (fc_c): her root goes forward with her along FIRE_CASTS' `path` (from where she stood, the
+// way she faced: `leap`), and what goes with her move is made on its beats: a push of air as she leaves the ground, her
+// hair and skirt lifting while she hangs at the top, a cone of air torn open as she is thrown down after the meteor,
+// and her landing: a shock of air over the ground, the camera shaken, the ground lit and the screen's light pop, and the
+// fire's small blow and its ground cracking heard (the kit's embers were tried there: their ash flakes hung about her
+// like scraps of black paper) (5 Dec 2026: "ค้าง อยู่ใน อากาศ นิดนิด แล้ว ลง แบบมีแรงที่โมเมนตัมเลย
+// อาจจะ เพิ่ม เอฟเฟค อะไร เพิ่ม ก็ แล้วแต่ ที่เกี่ยวกับ พวกการเคลื่อนที่")
+let leap = null;                // { x, y, z, yaw }: where she stood and the way she faced as the leap began
+function leapPoint(at) {
+  const u = hero ? hero.hipsHeight * hero.size : 0.92;
+  const fx = Math.sin(leap.yaw), fz = Math.cos(leap.yaw), lx = Math.cos(leap.yaw), lz = -Math.sin(leap.yaw);
+  return [leap.x + (lx * at[0] + fx * at[2]) * u, leap.y + at[1] * u, leap.z + (lz * at[0] + fz * at[2]) * u];
+}
+
+function followLeap() {
+  if (!leap) return;
+  const st = cast.state();
+  if (!cast.busy() || st.kind !== 'charged') { leap = null; return; }
+  const path = FIRE_CASTS.clips.fc_c.path, n = path.length / 2;
+  const f = Math.max(0, st.t * FIRE_CASTS.fps), i = Math.min(Math.floor(f), n - 2), u = Math.min(1, f - i);
+  const x = path[2 * i] + (path[2 * i + 2] - path[2 * i]) * u, z = path[2 * i + 1] + (path[2 * i + 3] - path[2 * i + 1]) * u;
+  const p = leapPoint([x, 0, z]);
+  const zMin = state.mode === 'hill' ? -22 : -14.2;
+  const px = Math.max(-22, Math.min(22, p[0])), pz = Math.max(zMin, Math.min(22, p[2]));
+  player.pos.set(px, stage.heightAt(px, pz), pz);
+}
+
+function leapBeat(kind, name) {
+  if (kind !== 'charged' || !leap || state.element !== 'fire') return;
+  const m = FIRE_CASTS.clips.fc_c;
+  if (name === 'takeoff') {
+    const p = leapPoint(m.feetOff);
+    airShear.dome([p[0], stage.heightAt(p[0], p[2]) + 0.05, p[2]], {
+      radius: 2.0, height: 0.7, life: 0.38, refract: 0.016, dispersion: 0.4, rimGain: 0.28, core: '#fff4e2', edge: '#ff9b4a',
+    });
+    juice.impulse(p, { strength: 0.1, fovPunch: 0.5 });
+  } else if (name === 'hang') {
+    if (hero) hero.holdSprings(0.75, -0.35);        // (her hair and skirt lift while she hangs)
+  } else if (name === 'hurl') {
+    if (hero) hero.holdSprings(1, 1);
+    const p = leapPoint(m.diveFrom), d = m.dive;
+    const fx = Math.sin(leap.yaw), fz = Math.cos(leap.yaw), lx = Math.cos(leap.yaw), lz = -Math.sin(leap.yaw);
+    const dir = [lx * d[0] + fx * d[2], d[1], lz * d[0] + fz * d[2]], speed = Math.hypot(dir[0], dir[1], dir[2]);
+    airShear.cone(p, {
+      dir, speed: speed * 1.1, radius: 1.0, length: 2.6, life: 0.3, refract: 0.026, dispersion: 0.7, rimGain: 0.42,
+    });
+  } else if (name === 'land') {
+    const p = leapPoint(m.feetDown), gy = stage.heightAt(p[0], p[2]);
+    airShear.dome([p[0], gy + 0.05, p[2]], {
+      radius: 3.4, height: 1.1, life: 0.5, refract: 0.024, dispersion: 0.6, rimGain: 0.42, core: '#fff1dc', edge: '#ff8a2a',
+      echo: true,
+    });
+    juice.impulse([p[0], gy, p[2]], { strength: 0.42, fovPunch: 2.2, color: [1.0, 0.48, 0.16], radius: 4.2, duration: 0.5, flashGain: 0.45 });
+    juice.impactFrame([p[0], gy, p[2]], { element: 'fire', heavy: false });
+    heard.hit('fire', { kind: 'land' });            // (the fire's small blow and its ground cracking)
+  }
 }
 
 // Where in the world a point of hers is that FIRE_CASTS gives as [her left, up, ahead] from her root in hips heights
@@ -1265,7 +1328,8 @@ const cast = createSkillCast({
   onCast: launchSkill,
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
-  onEnd() { if (hero) hero.setRate(1); },
+  onBeat: leapBeat,
+  onEnd() { if (hero) { hero.setRate(1); hero.holdSprings(1, 1); } },
 });
 
 // A button (or a key): cast if she may, remembered a moment if it is a little early. force: a demo loop's or a test's
@@ -1317,7 +1381,11 @@ function launchSkill(kind) {
       else fireball.quick(at, target, { scale });
     } else {
       chain.beat = -1;
-      if (kind === 'charged') fireball.meteor(herPoint(FIRE_CASTS.clips.fc_c.at, aimYaw), target, { scale: 1.0 });
+      if (kind === 'charged') {
+        const m = FIRE_CASTS.clips.fc_c, at = herPoint(m.at, aimYaw);
+        leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
+        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0 }) };
+      }
       else {
         const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));
         fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0, origins });
@@ -1375,6 +1443,7 @@ function clearAllVfx() {
   cast.reset({ cooldowns: true });
   fxWait = null;
   chain.beat = -1;
+  leap = null;
   heard.stop();
 }
 
@@ -1617,6 +1686,7 @@ function stepSim(rawDt) {
     if (!cast.busy()) setHeroClip('idle', 0.18);
   }
   cast.update(simDt);
+  followLeap();
   if (fxWait && clockTime >= fxWait.at) { const w = fxWait; fxWait = null; w.run(); }
   syncCooldowns();
 
