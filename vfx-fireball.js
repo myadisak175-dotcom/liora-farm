@@ -20,9 +20,9 @@
        ยิง รัว ก็ ตูมตามไป เห็ดไฟ ควรเป็น เอฟเฟคท่าที่มัน แรง"):
          opts.burst: 'small'   (quick, volley) it bursts into a puff of flame and sparks and a wisp of smoke, half a
                                second of it, in place of the explosion's mass of smoke, its shock arcs and its fountain
-         opts.mass: 0.5        (meteor) the size of its explosion's mass of smoke alone (as blast's scale), its arcs,
-                               embers and thrown rocks as they were: for a caller that stands a cloud of its own over
-                               it (vfx-gym.html: the small mushroom cloud)
+         opts.burst: 'mushroom' (meteor) a small mushroom of fire, painted (MUSH_FS: a head of puffs thrown up on a
+                               short stem, its fire going to smoke, 1.4 s), in place of the explosion's mass of smoke
+                               and its smoke-mist crest; its sparks and thrown rocks as they were
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -614,6 +614,185 @@ void main() {
   gl_FragColor = vec4(mix(col, uFog, fg * 0.24), alpha);
 }`;
 
+// ---- 3D2. A strong fireball's small mushroom of fire, painted (burst 'mushroom', 5 Dec 2026: "ไม่ อยากให้ เห็ด เหมือน
+// นิวเคลียร์ มัน ดู อลังการไป"; she chose "เห็ดไฟแบบภาพวาด เล็กๆ"). One upright quad turned to the camera about its own
+// axis, on which the mushroom is drawn as a shape (a head of eight puffs run together, wider than tall, on a stem flared
+// at its foot, fire on the ground) and painted in flat patches with wavering brush edges: white gold, gold, orange, red,
+// deep red in each puff's heart outward, then smoke in three tones, each puff lit as a ball from the sun's side. Thrown up
+// in a third of a second, its puffs going to smoke from the crown down as it tops out, broken up from the edge in, the
+// ground's fire first and the head last (MUSH_LIFE)
+const MUSH_VS = /* glsl */`
+uniform vec3 uSun;
+attribute vec4 iPos;   // xyz: its foot, on the ground; w: its scale
+attribute vec4 iMeta;  // x: seconds it has lived, y: its life (s), z: seed
+varying vec2 vQ, vSunQ;
+varying float vT, vLife, vSeed, vDist, vViewZ;
+
+void main() {
+  if (iMeta.x < 0.0 || iMeta.x >= iMeta.y || iPos.w <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 toCam = cameraPosition - iPos.xyz;
+  toCam.y = 0.0;
+  vec3 F = dot(toCam, toCam) > 1e-6 ? normalize(toCam) : vec3(0.0, 0.0, 1.0);
+  vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), F));
+  vec2 q = vec2(position.x * 5.2, (position.y + 0.5) * 4.6 - 0.15);      // metres at scale 1: 5.2 across, from 0.15 under its foot to 4.45 up
+  vec3 wp = iPos.xyz + (R * q.x + vec3(0.0, q.y, 0.0)) * iPos.w;
+  vec3 L = normalize(uSun);
+  vSunQ = normalize(vec2(dot(L, R), max(0.25, L.y)));
+  vQ = q;
+  vT = iMeta.x;
+  vLife = iMeta.y;
+  vSeed = iMeta.z;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  vViewZ = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const MUSH_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uFogD;
+varying vec2 vQ, vSunQ;
+varying float vT, vLife, vSeed, vDist, vViewZ;
+${NOISE_GLSL}
+${SOFT_DEPTH_GLSL}
+
+// the head's puffs: where (from the head's middle, in units of its size) and how big. A cauliflower wider than tall
+const vec3 PUFFS[8] = vec3[8](
+  vec3( 0.00,  0.05, 0.60),
+  vec3(-0.62, -0.10, 0.46),
+  vec3( 0.64, -0.08, 0.45),
+  vec3(-0.40,  0.38, 0.46),
+  vec3( 0.38,  0.40, 0.47),
+  vec3( 0.02,  0.60, 0.42),
+  vec3(-0.95, -0.18, 0.30),
+  vec3( 0.95, -0.15, 0.30)
+);
+
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// painted in flat patches: deep red, red, orange, gold, white gold over what is under (the smoke)
+vec3 paint(vec3 under, float T) {
+  float e = 0.035;
+  vec3 c = mix(under, vec3(0.36, 0.075, 0.035), smoothstep(0.16 - e, 0.16 + e, T));
+  c = mix(c, vec3(0.80, 0.16, 0.035), smoothstep(0.32 - e, 0.32 + e, T));
+  c = mix(c, vec3(1.22, 0.46, 0.06), smoothstep(0.50 - e, 0.50 + e, T));
+  c = mix(c, vec3(1.42, 0.95, 0.32), smoothstep(0.70 - e, 0.70 + e, T));
+  return mix(c, vec3(1.70, 1.52, 1.05), smoothstep(0.94 - e, 0.94 + e, T));
+}
+// smoke, in three flat tones by how much sun it takes
+vec3 smokeTone(float lit) {
+  float e = 0.035;
+  vec3 c = mix(vec3(0.075, 0.066, 0.070), vec3(0.15, 0.135, 0.14), smoothstep(0.42 - e, 0.42 + e, lit));
+  return mix(c, vec3(0.27, 0.245, 0.245), smoothstep(0.70 - e, 0.70 + e, lit));
+}
+
+void main() {
+  float t = vT;
+  vec2 q = vQ;
+  // (its seed made whole here: a varying is not quite the same at every pixel, and a hash of it was, edges speckled)
+  float sd = floor(vSeed * 97.0 + 0.5) * 0.17;
+  float flash = 1.25 * (1.0 - smoothstep(0.0, 0.14, t));
+
+  // where its head is and how big (metres at scale 1): thrown up off the ground and slowing, then only drifting;
+  // its puffs part a little as it rolls
+  float hc = 0.45 + 1.75 * (1.0 - exp(-t / 0.16)) + 0.20 * t;
+  float rh = 0.35 + 0.80 * (1.0 - exp(-t / 0.10)) + 0.10 * t;
+  float spread = smoothstep(0.10, 1.20, t);
+
+  // the head: its puffs run together, each with a wavering edge, laid over each other as a painter lays them, the lower
+  // in front (so where two meet, the line is the front one's round edge, with a little shadow on the one behind); the
+  // puff a pixel is on gives its light and its heat
+  vec2 p = (q - vec2(0.0, hc)) / rh;
+  float dH = 1e5, best = 1e5, front = -1e5, br = 1.0, nr = 1.0;
+  vec2 bc = vec2(0.0), nc = vec2(0.0);
+  float DK[8], PR[8];
+  for (int k = 0; k < 8; k++) {
+    vec3 P = PUFFS[k];
+    float fk = float(k);
+    vec2 c = (P.xy + (vec2(h21(vec2(fk, sd)), h21(vec2(sd, fk + 3.1))) - 0.5) * 0.10) * (1.0 + 0.18 * spread);
+    c.y += 0.06 * spread * (P.y + 0.5);
+    float r = P.z * (0.94 + 0.12 * h21(vec2(fk * 1.7, sd * 0.3))) * (1.0 + 0.10 * spread);
+    vec2 w = p - c;
+    float dk = length(w) - r * (1.0 + 0.10 * (fbm3(vec2(atan(w.y, w.x) * 1.3 + fk * 4.0, t * 0.9 + sd)) - 0.5));
+    float pr = -c.y + 0.20 * h21(vec2(fk + 7.0, sd));
+    DK[k] = dk;
+    PR[k] = pr;
+    dH = smin(dH, dk, 0.10);
+    if (dk < 0.0 && pr > front) { front = pr; bc = c; br = r; }
+    if (dk < best) { best = dk; nc = c; nr = r; }
+  }
+  if (front < -1e4) { bc = nc; br = nr; }
+  float behind = 0.0;
+  for (int k = 0; k < 8; k++) {
+    if (PR[k] > front && DK[k] > 0.0) behind = max(behind, 1.0 - smoothstep(0.0, 0.12, DK[k]));
+  }
+  float dHead = dH * rh;
+
+  // the stem, drawn up under it as it goes: flared at its foot, opening into the head
+  float yt = hc - 0.30 * rh;
+  float grow = smoothstep(0.03, 0.18, t);
+  float wob = 0.07 * sin(q.y * 2.6 + t * 3.0 + sd) + 0.08 * (fbm3(vec2(q.y * 1.3 - t * 1.5, sd)) - 0.5);
+  float ws = (0.30 + 0.30 * exp(-max(q.y, 0.0) / 0.35) + 0.26 * smoothstep(yt - 0.9, yt, q.y)) * grow;
+  float dStem = max(abs(q.x - wob) - ws, max(-q.y, q.y - yt));
+
+  // the fire on the ground at its foot, going down as the head goes up
+  float rb = 0.85 + 0.55 * (1.0 - exp(-t / 0.08));
+  float hb = 0.08 + 0.42 * (1.0 - smoothstep(0.20, 0.75, t));
+  float dBase = (length(q / vec2(rb, hb)) - 1.0) * hb;
+
+  float inHead = 1.0 - smoothstep(-0.06, 0.06, dHead - min(dStem, dBase));
+  float inBase = (1.0 - inHead) * (1.0 - smoothstep(-0.06, 0.06, dBase - dStem));
+  float inStem = 1.0 - inHead - inBase;
+
+  float d = smin(smin(dHead, dStem, 0.26), dBase, 0.30);
+  float strokes = mix(fbm3(vec2(q.x * 5.0, q.y * 1.2 - t * 1.6) + sd), fbm3(vec2(q.x * 3.2 + t * 0.3, q.y * 3.2 - t * 0.9) + sd), inHead);
+  d += 0.04 * (fbm3(q * vec2(2.6, 1.4) + vec2(sd, -t * 0.8)) - 0.5);      // (a brush's wavering edge)
+
+  // going: broken up into puffs from the edge in, the ground's fire first, then the stem, the head last
+  float go = inHead * smoothstep(0.80, vLife, t) + inStem * smoothstep(0.50, 1.00, t) + inBase * smoothstep(0.35, 0.80, t);
+  d += go * (0.20 + 1.20 * fbm3(q * 1.9 + vec2(sd * 0.7, -t * 0.4))) * 0.8 * rh;
+
+  // how hot: the head's heart, low in its middle, and a little each puff's own; the crown's puffs going to smoke first
+  // and the underside's last; the stem and the ground's fire a little sooner
+  vec2 v = (p - bc) / br;
+  float inner = clamp(1.0 - length(v), 0.0, 1.0);
+  float crownness = clamp(bc.y * 1.2 + 0.3, 0.0, 1.0);
+  float cool = 0.70 - 0.28 * crownness;
+  float fireH = 1.0 - smoothstep(cool - 0.30, cool + 0.25, t);
+  float fireS = 1.0 - smoothstep(0.25, 0.70, t);
+  float fireB = 1.0 - smoothstep(0.15, 0.55, t);
+  float innerS = clamp(1.0 - abs(q.x - wob) / max(ws, 0.01), 0.0, 1.0);
+  float innerB = clamp(-dBase / max(hb, 0.05), 0.0, 1.0);
+  float coreHead = clamp(1.0 - length((p - vec2(0.0, -0.08)) / vec2(1.05, 0.78)), 0.0, 1.0);
+  float T = inHead * fireH * (0.28 + 0.62 * coreHead + 0.22 * inner + 0.28 * (strokes - 0.5) - 0.22 * behind)
+          + inStem * fireS * (0.45 + 0.60 * innerS + 0.30 * (strokes - 0.5))
+          + inBase * fireB * (0.50 + 0.60 * innerB + 0.30 * (strokes - 0.5)) + flash;
+
+  // the smoke's light: each puff lit as a ball from the sun's side (the stem and the ground's fire from above)
+  vec3 n3 = normalize(vec3(v, sqrt(max(0.0, 1.0 - dot(v, v)))));
+  float smokyH = 1.0 - fireH;
+  float lit = mix(0.55 + 0.20 * (strokes - 0.5), dot(n3, normalize(vec3(vSunQ, 0.55))) * 0.5 + 0.5 + 0.18 * (strokes - 0.5) - 0.30 * behind * (1.0 - 0.6 * smokyH), inHead);
+  vec3 under = smokeTone(lit) + vec3(0.50, 0.14, 0.03) * (1.0 - crownness) * fireH * inHead * (1.0 - n3.y) * 0.5;
+  vec3 c = paint(under, T);
+
+  // (as it goes to smoke its edge feathers and it lets the light through: smoke is one soft mass, never lumps with an
+  // outline, docs/world-rules.md)
+  float smoky = 1.0 - smoothstep(0.10, 0.40, T);
+  float a = smoothstep(0.0, mix(0.05, 0.32, smoky), -d);
+  if (a <= 0.01) discard;
+  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+  c = mix(c, uFog, fg * 0.2);
+  float alpha = a * mix(0.97, 0.74, smoky) * (1.0 - smoothstep(vLife - 0.25, vLife, t)) * depthFade(vViewZ, 0.45);
+  if (alpha <= 0.01) discard;
+  gl_FragColor = vec4(c, alpha);
+}`;
+
 // ---- 3E. Fluid-Painted Anime Post-Explosion Shockwave (Kind 0: Sweeping Translucent Anime Flame-Wind Arcs, Kind 1: Curved Wispy Anime Smoke-Mist Crest)
 const COLLAR_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world origin, w: radius
@@ -877,6 +1056,8 @@ export function createVfxFireball({
   const MAX_COLLARS = 18;
   const MAX_EMBERS = 220;
   const MAX_CHUNKS = 64;
+  const MAX_MUSH = 4;
+  const MUSH_LIFE = 1.4;      // s: the painted mushroom's whole life
 
   function makeInstanced(baseGeo, attrs, mat, renderOrder) {
     const geo = new THREE.InstancedBufferGeometry();
@@ -970,6 +1151,24 @@ export function createVfxFireball({
     4,
   );
 
+  // 4b) A strong fireball's small mushroom of fire, painted (MUSH_VS / MUSH_FS: one upright quad each; drawn after the
+  // crater's smoke, vfx-smoke-aftermath.js's plume (6, 7), so that its head of fire is not muddied by the column rising
+  // through it, and before that module's soot and motes (8, 9))
+  const mushLayer = makeInstanced(
+    billowQuad,
+    [['iPos', MAX_MUSH, 4], ['iMeta', MAX_MUSH, 4]],
+    new THREE.ShaderMaterial({
+      uniforms: { uSun, uFog, uFogD, uDepthTex, uHasDepth, uCamNear, uCamFar, uRes },
+      vertexShader: MUSH_VS,
+      fragmentShader: MUSH_FS,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    }),
+    7.5,
+  );
+
   // 5) Curved 3D Fluid-Painted Anime Post-Explosion Shockwave Rings (+ Unreal DepthFade!)
   const collarBase = buildBlastCollarGeo(72);
   const collarLayer = makeInstanced(
@@ -1026,6 +1225,7 @@ export function createVfxFireball({
   const collars = [];
   const embers = [];
   const chunks = [];
+  const mushes = [];
   const sched = []; // delayed actions for staggered volley
 
   function spawnBillow(x, y, z, vx, vy, vz, r0, r1, life, heat, drag = 1.6) {
@@ -1059,6 +1259,98 @@ export function createVfxFireball({
       spin: rng() * TAU,
       seed: rng(),
     });
+  }
+
+  // A strong fireball's own (the charged one's meteor: opts.burst 'mushroom'): a small mushroom of fire, painted (5 Dec
+  // 2026, of the baked mushroom cloud made small for it: "ไม่ อยากให้ เห็ด เหมือน นิวเคลียร์ มัน ดู อลังการไป"; she
+  // chose "เห็ดไฟแบบภาพวาด เล็กๆ"): flame bursting over the ground, and the mushroom painted (MUSH_FS): a round head of
+  // fire thrown up on a short stem in a third of a second, its fire going to smoke as it tops out, gone in MUSH_LIFE.
+  // No rolled rim, no ring of dust, nothing baked. Its size: sc 1.65 (the meteor's), its head about 3.9 m up at most
+  function mushroom(ix, gy, iz, sc) {
+    const m = sc / 1.65;
+    // flame bursting over the ground
+    for (let i = 0; i < 6; i++) {
+      const th = (i / 6) * TAU + (rng() - 0.5) * 0.8;
+      const spd = (1.6 + rng() * 1.4) * m;
+      spawnBillow(
+        ix + Math.cos(th) * 0.30 * m, gy + (0.25 + rng() * 0.30) * m, iz + Math.sin(th) * 0.30 * m,
+        Math.cos(th) * spd, (0.8 + rng() * 0.8) * m, Math.sin(th) * spd,
+        1.30 * m, (3.20 + rng() * 0.60) * m, 0.30 + rng() * 0.12, 2.0, 3.2,
+      );
+    }
+    // the mushroom itself, painted
+    if (mushes.length >= MAX_MUSH) mushes.shift();
+    mushes.push({ x: ix, y: gy, z: iz, scale: m, age: 0, life: MUSH_LIFE, seed: rng() });
+    // one arc of flame-wind over the ground (no smoke-mist crest: no ring of dust)
+    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
+  }
+
+  // the explosion's mass of smoke and its shock arcs: an ordinary landing's, and blast's
+  function explosionMass(ix, iy, iz, gy, sc) {
+    // 1) Cohesive Unified Houdini Pyro Explosion Mass:
+    //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
+    const coreCount = Math.round(7 * Math.min(1.6, sc));
+    for (let i = 0; i < coreCount; i++) {
+      const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
+      const spd = (0.45 + rng() * 0.95) * sc;
+      spawnBillow(
+        ix + Math.cos(th) * 0.22 * sc,
+        iy + 0.30 + rng() * 0.45 * sc,
+        iz + Math.sin(th) * 0.22 * sc,
+        Math.cos(th) * spd,
+        (0.95 + rng() * 1.15) * sc,
+        Math.sin(th) * spd,
+        0.95 * sc,
+        2.65 * sc,
+        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + sc * 0.28),
+        0.92 + rng() * 0.08,
+        3.1,
+      );
+    }
+    const domeCount = Math.round(14 * Math.min(1.6, sc));
+    for (let i = 0; i < domeCount; i++) {
+      // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
+      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
+      const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
+      const spd = (0.85 + rng() * 1.65) * sc;
+      const vx = Math.cos(th) * Math.sin(ph) * spd;
+      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * sc;
+      const vz = Math.sin(th) * Math.sin(ph) * spd;
+      spawnBillow(
+        ix + Math.cos(th) * Math.sin(ph) * 0.38 * sc,
+        gy + 0.38 + Math.cos(ph) * 0.52 * sc,
+        iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
+        vx, vy, vz,
+        (1.08 + rng() * 0.28) * sc,
+        (3.45 + rng() * 0.85) * sc,
+        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
+        0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
+        2.9,
+      );
+    }
+    // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.39996 + rng() * 0.4;
+      const rad = (0.18 + rng() * 0.42) * sc;
+      spawnBillow(
+        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * sc, iz + Math.sin(a) * rad,
+        Math.cos(a) * (0.45 + rng() * 0.45) * sc,
+        (1.45 + i * 0.28) * sc,
+        Math.sin(a) * (0.45 + rng() * 0.45) * sc,
+        0.92 * sc, (3.25 + rng() * 0.65) * sc,
+        1.85 + rng() * 0.65,
+        0.06 + rng() * 0.12,
+        1.85,
+      );
+    }
+
+    // 2) Dual-Layer Fluid-Painted Anime Post-Explosion Shockwaves (airy smoke-mist crest + sweeping translucent flame-wind shock arcs!)
+    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.65 * sc, 0.36 * sc, 1.06 * sc, 0.92 + sc * 0.20, 1);
+    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
+    if (sc >= 1.25) {
+      // Giant meteor adds a fast wide outer anime wind-flame shock echo!
+      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.62 * sc, 0.72, 0);
+    }
   }
 
   function detonate(orb, silent = false) {
@@ -1104,74 +1396,8 @@ export function createVfxFireball({
       landed(orb, ix, gy, iz, sc, silent, true);
       return;
     }
-    // (the explosion's mass of smoke at a size of its own, where a caller stands a cloud over it: its arcs, embers and
-    // rocks stay the explosion's)
-    const ms = orb.mass ?? sc;
-
-    // 1) Cohesive Unified Houdini Pyro Explosion Mass:
-    //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
-    const coreCount = Math.round(7 * Math.min(1.6, ms));
-    for (let i = 0; i < coreCount; i++) {
-      const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
-      const spd = (0.45 + rng() * 0.95) * ms;
-      spawnBillow(
-        ix + Math.cos(th) * 0.22 * ms,
-        iy + 0.30 + rng() * 0.45 * ms,
-        iz + Math.sin(th) * 0.22 * ms,
-        Math.cos(th) * spd,
-        (0.95 + rng() * 1.15) * ms,
-        Math.sin(th) * spd,
-        0.95 * ms,
-        2.65 * ms,
-        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + ms * 0.28),
-        0.92 + rng() * 0.08,
-        3.1,
-      );
-    }
-    const domeCount = Math.round(14 * Math.min(1.6, ms));
-    for (let i = 0; i < domeCount; i++) {
-      // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
-      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
-      const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
-      const spd = (0.85 + rng() * 1.65) * ms;
-      const vx = Math.cos(th) * Math.sin(ph) * spd;
-      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * ms;
-      const vz = Math.sin(th) * Math.sin(ph) * spd;
-      spawnBillow(
-        ix + Math.cos(th) * Math.sin(ph) * 0.38 * ms,
-        gy + 0.38 + Math.cos(ph) * 0.52 * ms,
-        iz + Math.sin(th) * Math.sin(ph) * 0.38 * ms,
-        vx, vy, vz,
-        (1.08 + rng() * 0.28) * ms,
-        (3.45 + rng() * 0.85) * ms,
-        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + ms * 0.30),
-        0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
-        2.9,
-      );
-    }
-    // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.39996 + rng() * 0.4;
-      const rad = (0.18 + rng() * 0.42) * ms;
-      spawnBillow(
-        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * ms, iz + Math.sin(a) * rad,
-        Math.cos(a) * (0.45 + rng() * 0.45) * ms,
-        (1.45 + i * 0.28) * ms,
-        Math.sin(a) * (0.45 + rng() * 0.45) * ms,
-        0.92 * ms, (3.25 + rng() * 0.65) * ms,
-        1.85 + rng() * 0.65,
-        0.06 + rng() * 0.12,
-        1.85,
-      );
-    }
-
-    // 2) Dual-Layer Fluid-Painted Anime Post-Explosion Shockwaves (airy smoke-mist crest + sweeping translucent flame-wind shock arcs!)
-    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.65 * sc, 0.36 * sc, 1.06 * sc, 0.92 + sc * 0.20, 1);
-    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
-    if (sc >= 1.25) {
-      // Giant meteor adds a fast wide outer anime wind-flame shock echo!
-      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.62 * sc, 0.72, 0);
-    }
+    if (orb.burst === 'mushroom') mushroom(ix, gy, iz, sc);
+    else explosionMass(ix, iy, iz, gy, sc);
 
     // 3) Radial glowing coal sparks & embers fountain!
     const spCount = Math.round(32 * Math.min(1.9, sc));
@@ -1255,7 +1481,6 @@ export function createVfxFireball({
     sigilScale = 1.0,
     tier = 0,
     burst = null,
-    mass = null,
   } = {}) {
     if (orbs.length >= MAX_ORBS) orbs.shift();
     const ox = origin[0], oy = origin[1], oz = origin[2];
@@ -1284,7 +1509,6 @@ export function createVfxFireball({
       radius,
       blastScale,
       burst,
-      mass: mass ?? undefined,
       tier,
       age: 0,
       launched: false,
@@ -1317,7 +1541,7 @@ export function createVfxFireball({
     });
   }
 
-  function meteor(origin, target, { scale = 1.0, mass = null } = {}) {
+  function meteor(origin, target, { scale = 1.0, burst = null } = {}) {
     launch(origin, target, {
       kind: 'meteor',
       chargeTime: 0.96,
@@ -1327,7 +1551,7 @@ export function createVfxFireball({
       blastScale: 1.65 * scale,
       sigilScale: 1.18,
       tier: 1,
-      mass,
+      burst,
     });
   }
 
@@ -1529,6 +1753,12 @@ export function createVfxFireball({
       b.spin += b.spinV * dt;
     }
 
+    // 4b) Step the painted mushrooms
+    for (let i = mushes.length - 1; i >= 0; i--) {
+      mushes[i].age += dt;
+      if (mushes[i].age >= mushes[i].life) mushes.splice(i, 1);
+    }
+
     // 5) Step blast collars
     for (let i = collars.length - 1; i >= 0; i--) {
       const c = collars[i];
@@ -1612,6 +1842,19 @@ export function createVfxFireball({
         billowLayer.arrays.iMeta[j] = u; billowLayer.arrays.iMeta[j + 1] = b.heat; billowLayer.arrays.iMeta[j + 2] = b.spin; billowLayer.arrays.iMeta[j + 3] = b.seed;
       }
       billowLayer.buffers.iPos.needsUpdate = billowLayer.buffers.iMeta.needsUpdate = true;
+    }
+
+    // The painted mushrooms
+    const nMush = mushes.length;
+    mushLayer.geo.instanceCount = nMush;
+    mushLayer.mesh.visible = nMush > 0;
+    if (nMush > 0) {
+      for (let i = 0; i < nMush; i++) {
+        const mu = mushes[i], j = i * 4;
+        mushLayer.arrays.iPos[j] = mu.x; mushLayer.arrays.iPos[j + 1] = mu.y; mushLayer.arrays.iPos[j + 2] = mu.z; mushLayer.arrays.iPos[j + 3] = mu.scale;
+        mushLayer.arrays.iMeta[j] = mu.age; mushLayer.arrays.iMeta[j + 1] = mu.life; mushLayer.arrays.iMeta[j + 2] = mu.seed; mushLayer.arrays.iMeta[j + 3] = 0;
+      }
+      mushLayer.buffers.iPos.needsUpdate = mushLayer.buffers.iMeta.needsUpdate = true;
     }
 
     // Sakuga Anime Post-Explosion Shockwaves (Sedov-Taylor decelerating expansion!)
@@ -1712,8 +1955,9 @@ export function createVfxFireball({
     collars.length = 0;
     embers.length = 0;
     chunks.length = 0;
+    mushes.length = 0;
     sched.length = 0;
-    for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer]) {
+    for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, mushLayer, collarLayer, emberLayer, chunkLayer]) {
       l.geo.instanceCount = 0;
       l.mesh.visible = false;
     }
@@ -1724,7 +1968,7 @@ export function createVfxFireball({
     const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     cam.position.set(0, 4, 14);
     cam.lookAt(0, 1.5, 0);
-    const layers = [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer];
+    const layers = [coreLayer, mantleLayer, sigilLayer, billowLayer, mushLayer, collarLayer, emberLayer, chunkLayer];
     const prev = layers.map((l) => l.mesh.visible);
     layers.forEach((l) => { l.mesh.visible = true; });
     renderer.compile(object, cam);
@@ -1743,7 +1987,7 @@ export function createVfxFireball({
     setFog,
     clear,
     warm,
-    isActive: () => orbs.length > 0 || sigils.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || sched.length > 0,
+    isActive: () => orbs.length > 0 || sigils.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || mushes.length > 0 || sched.length > 0,
     get stats() {
       return {
         orbs: orbs.length,

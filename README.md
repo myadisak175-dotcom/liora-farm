@@ -2113,7 +2113,7 @@ What she said, once she had played the fire with its own body: "ปรับ เ
 | | what lands | the ground | the screen |
 |---|---|---|---|
 | เร็ว, รัว 5 | a puff of flame (five puffs and three tongues, white gold cooling to red, 0.4 to 0.6 s), a thin ring, a dozen sparks, one wisp of smoke after | a scorch 1.7 m across that glows and cools (2.2 s); nothing broken | a small push of the camera; no white frame, no hit-stop, no dome of air |
-| ชาร์จ | the mushroom cloud at 0.28 of the ultimate's (its top about 3.5 m up, inside the picture both ways up), 3 s, with the kit's explosion under it at half its mass | broken as before, its rocks thrown | the white frame, the hit-stop, the dome of air, as before |
+| ชาร์จ | the mushroom cloud at 0.28 of the ultimate's (its top about 3.5 m up, inside the picture both ways up), 3 s, with the kit's explosion under it at half its mass (the same evening: a small painted mushroom instead, *The charged one's mushroom, painted*, below) | broken as before, its rocks thrown | the white frame, the hit-stop, the dome of air, as before |
 | ☀️ ตะวันถล่ม | as it was | as it was | as it was |
 
 The third beat of the quick chain (the heavy lunge, 1.3 times the size) is the same small burst, a third bigger.
@@ -2129,6 +2129,22 @@ The third beat of the quick chain (the heavy lunge, 1.3 times the size) is the s
 **Checked**: headless Chrome on the real page, pressed as the buttons are; pictures of each skill before and after at the same moments, both ways up, close on the landing, on the plain stage and the hill; the ultimate on `main` and here at 4.6, 6.3, 7.0 and 8.0 s: no pixel differs; the sounds' page test (20 checks); `python3 tools/check-versions.py`: 0 errors.
 
 **Not yet**: her phone (no agent has seen it there); the ice's and the water's skills in the same tiers, if she wants them.
+
+### The charged one's mushroom, painted (5 Dec 2026: `vfx-fireball.js` `?v=13`, `vfx-vat.js` `?v=9`, `vfx-gym.html`)
+
+She played the small mushroom cloud: "เห็น ดู แปลกๆ มัน ดู ช้าๆ อนิชั่ร ก็ แปลก มัน ดู ไม่ เข้า กับ ท่าชาร์จ ระเบิด ของเรา อะ" (it went through its part of the bake over 3 s, slower than the ultimate's own, a quarter of its size). She chose it fast and strong, and it was made so (the cap up in a third of a second); then, before it landed: "ไม่ อยากให้ เห็ด เหมือน นิวเคลียร์ มัน ดู อลังการไป", and of two choices "เห็ดไฟแบบภาพวาด เล็กๆ" (the other: a big burst of fire and no mushroom, the mushroom the ultimate's alone). The baked cloud is the ultimate's alone again (`vfx-vat.js` as it was before #305: its pictures the same pixel for pixel), and the charged one's meteor lands as `burst: 'mushroom'`.
+
+- **What it is**: one upright quad turned to the camera about its own axis (a mushroom is the same all round), 5.2 m by 4.6 m at scale 1, the mushroom drawn on it as a shape (`MUSH_FS`): a head of eight round puffs run together, wider than tall, on a stem flared at its foot, and fire on the ground at its foot. Painted in flat patches with a brush's wavering edge: white gold, gold, orange, red, deep red, from the head's heart (low in its middle) out; then smoke in three tones. The puffs are laid over each other as a painter lays them, the lower in front: where two meet, the line is the front one's round edge, with a little shadow on the one behind. Each is lit as a ball from the sun's side once it is smoke.
+- **How it goes** (`MUSH_LIFE` 1.4 s): a white flash for a tenth of a second; the head thrown up off the ground and slowing (63 % of its climb in 0.16 s), its stem drawn up under it, its top 3.9 m up at most; the crown's puffs go to smoke first, the underside's last (from 0.4 to 0.9 s); as they go to smoke their edge feathers and they let the light through, so that the smoke is one soft mass with the crater's (no grey stones); broken up from the edge in, the ground's fire first, the stem, the head last.
+- **Round it, the kit's own**: six puffs of flame bursting over the ground, one arc of flame-wind (no smoke-mist crest: no ring of dust), the sparks and the eighteen rocks as before; the page's crater, the ground broken, the white frame, the hit-stop and the dome of air as before. It is drawn after the crater's plume of smoke (`renderOrder` 7.5): drawn before, the column rose through its head and muddied it.
+- **Tried on the way**: the head as the kit's own billows (a dark smoke ball, not a mushroom); one painted ellipse (a jelly, then a grey boulder); its puffs each hot in its own heart (bullseyes) and each owned by the nearest (straight seams across the head); its seed hashed straight from a varying (every edge speckled: a varying is not quite the same at each pixel, so the seed is rounded in the shader).
+
+**Frames** (the heaviest frame of the charged skill, before → after; draws the same, the baked cloud's triangles gone): upright (412 × 892) 132 draws / 121,566 triangles → 132 / 115,302; on its side (874 × 402) 159 / 124,438 → 159 / 118,174. One shader more, made at the warm-up (`metrics().programs` 153 throughout, none made in play).
+
+**Checked**: headless Chrome on the real page; a film of the charged skill at 30 frames a second, `main` against this, both ways up, close up, and on the hill; the ultimate, the quick shot and the volley on `main` and here: no pixel differs.
+
+**Not yet**: her phone.
+
 
 ## The blink, วาร์ป (in the game since 24 Nov 2026; `?blink=0`: without, and nothing of it is loaded; by itself on `blink.html`)
 

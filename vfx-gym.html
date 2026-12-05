@@ -260,11 +260,11 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=12",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=13",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=8",
+    "./vfx-vat.js": "./vfx-vat.js?v=9",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
@@ -481,9 +481,8 @@ let flashTimer = 0;
 
 // ---- What is heard (vfx-gym-sounds.js): the kits' onCast / onFly / onImpact and the ultimate's beats say when
 const heard = createGymSounds({ sunfall: SUNFALL_TIME });
-// the fire's tiers of force (its kit's onImpact, below): the charged one's mushroom cloud (vat.nukeRise's small: 12.5 m
-// tall at 1) and how long it lives; what of the explosion's own mass of smoke stands under it; the quick shot's scorch (m)
-const FIRE_CLOUD = 0.28, FIRE_CLOUD_TIME = 3.0, FIRE_CLOUD_MASS = 0.5, FIRE_SCORCH = 0.85;
+// the fire's tiers of force (its kit's onImpact, below): the quick shot's scorch (m)
+const FIRE_SCORCH = 0.85;
 // s from an orb's making to its leaving her hand: its kit's charge time (LEAVES, below)
 function shotLeaves(element, info) {
   const L = LEAVES[element];
@@ -551,10 +550,11 @@ const fireball = createVfxFireball({
   },
   // The fire's skills in tiers of force (5 Dec 2026: "ท่า มันควร มีระดับ ความแรง ท่ายิง ธรรดา ดู ตูมตามมาก ยิง รัว ก็
   // ตูมตามไป เห็ดไฟ ควรเป็น เอฟเฟคท่าที่มัน แรง"; she chose a small burst of fire for the quick shot and the volley, and
-  // the ultimate's mushroom cloud made smaller for the charged one):
+  // for the charged one a small mushroom of fire, painted, not the ultimate's: "ไม่ อยากให้ เห็ด เหมือน นิวเคลียร์ มัน
+  // ดู อลังการไป"):
   //   the quick shot, each of the volley's five   a puff of flame and sparks (the kit's small burst), a small scorch,
   //                                               the air and the camera hardly stirred: no mushroom, no cracked ground
-  //   the charged one (the meteor)                the ultimate's mushroom cloud at FIRE_CLOUD of its size, over a
+  //   the charged one (the meteor)                a small painted mushroom of fire (the kit's burst 'mushroom'), over a
   //                                               crater: rocks thrown, the ground broken, the sakuga frame
   //   ☀️ ตะวันถล่ม                                  the whole of it (below): not touched
   onImpact(pos, info) {
@@ -586,8 +586,7 @@ const fireball = createVfxFireball({
       duration: heavy ? 0.72 : 0.48,
       flashGain: heavy ? 0.82 : 0.56,
     });
-    if (heavy) vatFx.nukeRise([ix, iy, iz], { scale: FIRE_CLOUD, duration: FIRE_CLOUD_TIME, small: true });      // (the mushroom cloud is the strong one's)
-    else vatFx.fireBurst([ix, iy, iz], { scale: info.scale, heavy });
+    if (!heavy) vatFx.fireBurst([ix, iy, iz], { scale: info.scale, heavy });      // (the charged one's mushroom is its kit's own: burst 'mushroom')
     parallaxDecals.lavaCrater([ix, iy, iz], { radius: heavy ? 4.35 : 2.95 * info.scale, duration: heavy ? 5.8 : 4.4, heavy });
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
@@ -1411,7 +1410,7 @@ function launchSkill(kind) {
       if (kind === 'charged') {
         const m = FIRE_CASTS.clips.fc_c, at = herPoint(m.at, aimYaw);
         leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
-        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, mass: FIRE_CLOUD_MASS }) };
+        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'mushroom' }) };
       }
       else {
         const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));
