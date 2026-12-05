@@ -172,7 +172,7 @@
   }
   .skBtn:active, .skBtn.hit { transform: scale(0.90); }
   .skBtn .ico { font-size: 21px; line-height: 1; }
-  .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; }
+  .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; white-space: nowrap; line-height: 1.05; }
   /* a skill cooling down (skill-cast.js): a dark sweep that runs out clockwise, and over it the seconds left */
   .skBtn .cd {
     position: absolute; inset: -1.5px; border-radius: 50%; pointer-events: none; opacity: 0;
@@ -258,7 +258,9 @@
     #skVolley  { right: 72px; bottom: 10px; width: 48px; height: 48px; }
     #skUlt     { right: 66px; bottom: 68px; width: 48px; height: 48px; }
     .skBtn .ico { font-size: 18px; }
+    .skBtn .lbl { font-size: 8.5px; }
     #skQuick .ico { font-size: 22px; }
+    #skQuick .lbl { font-size: 9.5px; }
   }
 
   #loading {
@@ -278,7 +280,7 @@
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
     "./vfx-fireball.js": "./vfx-fireball.js?v=22",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
-    "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
+    "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=15",
@@ -744,7 +746,7 @@ const iceBolt = createVfxIceBolt({
 iceBolt.setVatSpires(true);
 vfxRoot.add(iceBolt.object);
 
-// 3C) Brand-New Starter Water / Hydro Element Kit (`vfx-water-ball.js` ?v=1)
+// 3C) Water / Hydro Element Kit (`vfx-water-ball.js` ?v=3: 3-beat Crescent Slash, Sweeping Hydro Beam, Hokusai Tsunami)
 const waterBall = createVfxWaterBall({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -752,84 +754,173 @@ const waterBall = createVfxWaterBall({
   seed: 20261242,
   ribbons,
   onCast(pos, dir, info) {
-    heard.shot('water', info, shotLeaves('water', info));
+    if (!info.silent) {
+      const sndInfo = info.kind === 'beam' ? { ...info, kind: 'volley' } : info;
+      heard.shot('water', sndInfo, shotLeaves('water', sndInfo));
+    }
     spellLight.color.setHex(0x16dce2);
-    spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
-    lightTarget = info.heavy ? 6.2 : 4.0;
+    spellLight.position.set(pos[0], pos[1] + 0.55, pos[2]);
+    lightTarget = info.heavy ? 7.4 : (info.kind === 'beam' ? 5.8 : 4.2);
     if (info.heavy) {
       anticipation.chargeGather([pos[0] + dir[0] * 0.35, pos[1] + dir[1] * 0.35, pos[2] + dir[2] * 0.35], {
-        element: 'water', radius: 2.80, duration: 0.86, rate: 36,
+        element: 'water', radius: 3.10, duration: 0.85, rate: 40,
       });
-      juice.beginCharge(0.86, { fovPull: -3.5, tremor: 0.12 });
+      juice.beginCharge(0.85, { fovPull: -3.8, tremor: 0.14 });
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
-        radius: 4.2, height: 3.0, life: 0.55, refract: 0.020, dispersion: 0.52, rimGain: 0.36,
+        radius: 4.5, height: 3.2, life: 0.56, refract: 0.022, dispersion: 0.54, rimGain: 0.38,
         core: '#effffe', edge: '#14d4dc',
+      });
+    } else if (info.kind === 'slash') {
+      const fin = (info.beat || 0) === 2;
+      anticipation.launchSnap(pos, { element: 'water', scale: fin ? 1.04 : 0.78, heavy: fin });
+      juice.impulse(pos, { strength: fin ? 0.22 : 0.11, fovPunch: fin ? 1.4 : 0.65 });
+      airShear.blade(pos, {
+        radius: fin ? 4.4 : 3.1,
+        vel: [dir[0] * 22, dir[1] * 4, dir[2] * 22],
+        life: fin ? 0.40 : 0.28,
+        refract: fin ? 0.030 : 0.022,
+        dispersion: fin ? 0.74 : 0.54,
+        rimGain: fin ? 0.48 : 0.34,
+        core: '#f2ffff', edge: '#18dce4',
+      });
+    } else if (info.kind === 'beam') {
+      anticipation.launchSnap(pos, { element: 'water', scale: 1.0, heavy: false });
+      juice.impulse(pos, { strength: 0.24, fovPunch: 1.6 });
+      airShear.cone(pos, {
+        dir, radius: 1.9, length: 6.4, speed: 24.0,
+        refract: 0.028, dispersion: 0.68, rimGain: 0.46, life: 0.52,
+        core: '#f4ffff', edge: '#16dce4',
       });
     }
   },
   onFly(pos, dir, info) {
     if (info.charging) {
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
-        radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.44, rimGain: 0.26,
+        radius: 3.6, height: 2.8, life: 0.36, refract: 0.018, dispersion: 0.44, rimGain: 0.28,
         core: '#effffe', edge: '#18d8e0',
       });
-    } else {
-      const heavy = info.kind === 'geyser';
+    } else if (info.kind === 'beam' || info.kind === 'beamSweep') {
+      spellLight.position.set(pos[0], pos[1] + 0.65, pos[2]);
+      lightTarget = 5.4;
+      airShear.cone(pos, {
+        dir, radius: 1.45, length: 4.8, speed: 22.0,
+        refract: 0.022, dispersion: 0.56, rimGain: 0.36, life: info.launching ? 0.42 : 0.24,
+        core: '#f4ffff', edge: '#16dce4',
+      });
       if (info.launching) {
-        anticipation.launchSnap(pos, { element: 'water', scale: heavy ? 1.15 : 0.82, heavy });
-        juice.impulse(pos, { strength: heavy ? 0.34 : 0.14, fovPunch: heavy ? 3.0 : 0.9 });
+        airShear.threads(pos, {
+          dir, count: 14, span: 1.4, spread: 0.34,
+          speed: 22.0, length: 2.6, life: 0.34, core: '#ffffff', edge: '#2ce8ec',
+        });
+      }
+    } else if (info.kind === 'slash') {
+      if (info.launching) {
+        airShear.threads(pos, {
+          dir, count: (info.beat || 0) === 2 ? 16 : 10, span: 1.3, spread: 0.38,
+          speed: 20.0, length: 2.3, life: 0.32, core: '#ffffff', edge: '#2ce8ec',
+        });
+      }
+    } else {
+      const heavy = info.kind === 'tsunami' || info.kind === 'geyser';
+      spellLight.position.set(pos[0], pos[1] + (heavy ? 1.8 : 0.8), pos[2]);
+      lightTarget = heavy ? 6.8 : 4.2;
+      if (info.launching) {
+        anticipation.launchSnap(pos, { element: 'water', scale: heavy ? 1.24 : 0.84, heavy });
+        juice.impulse(pos, { strength: heavy ? 0.38 : 0.14, fovPunch: heavy ? 3.2 : 0.9 });
+        airShear.threads(pos, {
+          dir, count: heavy ? 24 : 12, span: heavy ? 2.6 : 1.3, spread: 0.42,
+          speed: 19.5, length: heavy ? 3.6 : 2.2, life: 0.40, core: '#ffffff', edge: '#2ce8ec',
+        });
       }
       airShear.cone(pos, {
         dir,
-        radius: heavy ? 2.6 : 1.45,
-        length: heavy ? 7.8 : 4.6,
+        radius: heavy ? 3.0 : 1.45,
+        length: heavy ? 8.4 : 4.6,
         speed: heavy ? 17.5 : 19.5,
         refract: heavy ? 0.032 : 0.024,
         dispersion: heavy ? 0.82 : 0.60,
         rimGain: heavy ? 0.54 : 0.36,
-        life: info.launching ? 0.56 : 0.30,
+        life: info.launching ? 0.58 : 0.28,
         core: '#f2ffff',
         edge: '#16d6de',
       });
-      if (info.launching) {
-        airShear.threads(pos, {
-          dir, count: heavy ? 22 : 12, span: heavy ? 2.4 : 1.3, spread: 0.40,
-          speed: 19.5, length: heavy ? 3.4 : 2.2, life: 0.38, core: '#ffffff', edge: '#2ce8ec',
-        });
-      }
     }
   },
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
-    heard.hit('water', info);
+    const scale = info.scale || 1.0;
+    const radius = info.radius || (heavy ? 5.2 : 2.6);
+    if (!info.silent) {
+      const sndInfo = info.kind === 'beam' ? { ...info, kind: 'volley' } : info;
+      heard.hit('water', sndInfo);
+    }
     spellLight.color.setHex(0x18e0e4);
-    spellLight.position.set(ix, iy + 2.2, iz);
-    lightTarget = heavy ? 9.8 : 6.2;
-    flashTimer = heavy ? 0.088 : 0.056;
-    stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.48 : 0.96);
-    anticipation.implode([ix, iy, iz], { element: 'water', scale: info.scale, heavy });
-    juice.impactFrame([ix, iy, iz], { element: 'water', heavy });
+    spellLight.position.set(ix, iy + (heavy ? 2.6 : 1.6), iz);
+    if (info.kind === 'beamSweep') {
+      lightTarget = 5.0;
+      flashTimer = 0.024;
+      stage.pulseImpact(pos, radius + 1.1, 0.62 * scale);
+      curlParticles.emitWaterDissolve([ix, iy, iz], {
+        radius: 1.85 * scale, height: 2.3 * scale, yBase: iy + 0.14,
+        count: 14, scale: 0.92 * scale, strength: 1.05,
+      });
+      airShear.dome([ix, iy + 0.14, iz], {
+        radius: 3.8 * scale, height: 2.2 * scale, life: 0.34,
+        refract: 0.020, dispersion: 0.54, rimGain: 0.36,
+        core: '#f2ffff', edge: '#1adce2',
+      });
+      if (info.firstHit) {
+        juice.impulse(pos, {
+          strength: 0.26, fovPunch: 1.2,
+          color: [0.10, 0.88, 0.92], radius: 5.8 * scale, duration: 0.38, flashGain: 0.36,
+        });
+        parallaxDecals.waterPool([ix, iy, iz], { radius: 2.8 * scale, duration: 4.0, heavy: false });
+      }
+      return;
+    }
+    const isFinisher = info.kind === 'slash' && (info.beat || 0) === 2;
+    lightTarget = heavy ? 10.4 : (isFinisher ? 7.2 : 5.8);
+    flashTimer = heavy ? 0.095 : (isFinisher ? 0.062 : 0.044);
+    stage.pulseImpact(pos, radius + (heavy ? 2.2 : 1.4), heavy ? 1.60 : (isFinisher ? 1.10 : 0.86));
+    anticipation.implode([ix, iy, iz], { element: 'water', scale, heavy: heavy || isFinisher });
+    if (heavy || isFinisher) {
+      juice.impactFrame([ix, iy, iz], { element: 'water', heavy });
+    }
     juice.impulse(pos, {
-      strength: heavy ? 0.80 : 0.36,
-      fovPunch: heavy ? 4.3 : 1.7,
+      strength: heavy ? 0.86 : (isFinisher ? 0.44 : 0.28),
+      fovPunch: heavy ? 4.5 : (isFinisher ? 2.1 : 1.2),
       color: [0.10, 0.88, 0.92],
-      radius: heavy ? 11.4 : 6.8 * info.scale,
-      duration: heavy ? 0.72 : 0.46,
-      flashGain: heavy ? 0.78 : 0.52,
+      radius: heavy ? 12.0 : 6.8 * scale,
+      duration: heavy ? 0.76 : 0.46,
+      flashGain: heavy ? 0.80 : (isFinisher ? 0.56 : 0.42),
     });
-    // 96-Frame 3D VAT Water Geyser + Splash Crown (erodes into curl-noise bubbles & droplets!)
-    vatFx.waterGeyser([ix, iy, iz], { scale: info.scale, heavy });
-    // 5-Layer Steep Parallax Deep Tropical Caustic Lagoon Pool (NO broken rock slabs on Water!)
-    parallaxDecals.waterPool([ix, iy, iz], { radius: heavy ? 4.60 : 3.15 * info.scale, duration: heavy ? 6.2 : 4.6, heavy });
+    if (heavy || isFinisher || info.kind === 'beam') {
+      vatFx.waterGeyser([ix, iy, iz], { scale: heavy ? scale * 1.15 : scale * 0.86, heavy });
+    }
+    curlParticles.emitWaterDissolve([ix, iy, iz], {
+      radius: (heavy ? 3.4 : 2.1) * scale,
+      height: (heavy ? 4.2 : 2.4) * scale,
+      yBase: iy + (heavy ? 0.25 : 0.16),
+      count: heavy ? 28 : (isFinisher ? 18 : 12),
+      scale: (heavy ? 1.25 : 0.92) * scale,
+      strength: heavy ? 1.25 : 1.0,
+    });
+    parallaxDecals.waterPool([ix, iy, iz], {
+      radius: heavy ? 5.0 * scale : (isFinisher ? 3.4 : 2.5) * scale,
+      duration: heavy ? 6.6 : 4.4,
+      heavy,
+    });
     if (heavy) {
-      airShear.dome([ix, iy + 0.15, iz], {
-        radius: 11.2, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.88, rimGain: 0.66,
+      airShear.dome([ix, iy + 0.16, iz], {
+        radius: 11.8 * scale, height: 6.4 * scale, echo: true, life: 0.92,
+        refract: 0.040, dispersion: 0.90, rimGain: 0.68,
         core: '#f2ffff', edge: '#14d4dc',
       });
     } else {
-      airShear.dome([ix, iy + 0.15, iz], {
-        radius: 7.2 * info.scale, height: 4.0 * info.scale, life: 0.62, refract: 0.028, dispersion: 0.72, rimGain: 0.50,
+      airShear.dome([ix, iy + 0.14, iz], {
+        radius: (isFinisher ? 6.8 : 4.8) * scale, height: (isFinisher ? 3.8 : 2.8) * scale, life: 0.56,
+        refract: 0.026, dispersion: 0.68, rimGain: 0.46,
         core: '#f2ffff', edge: '#1adce2',
       });
     }
@@ -1245,7 +1336,7 @@ const COOLDOWN = { quick: 0.5, volley: 5, charged: 8, ult: 30 };      // s from 
 const LEAVES = {
   fire:  { quick: 0.24, charged: 0.96, volley: [0.18, 0.94] },      // vfx-fireball.js
   ice:   { quick: 0.20, charged: 0.90, volley: [0.16, 0.80] },      // vfx-ice-bolt.js
-  water: { quick: 0.20, charged: 0.88, volley: [0.14, 0.52] },      // vfx-water-ball.js
+  water: { quick: 0.18, charged: 0.85, volley: [0.34, 1.78] },      // vfx-water-ball.js
 };
 let quickHand = 0;      // the quick shot's two moves (the combo's first and second), taken in turn
 
@@ -1260,6 +1351,12 @@ const HEAVY_SCALE = 1.3;        // the heavy beat's orb
 const chain = { beat: -1, at: -1e9 };
 const nextBeat = () => (clockTime - chain.at <= CHAIN_GAP && chain.beat >= 0 ? (chain.beat + 1) % FIRE_BEATS.length : 0);
 let fxWait = null;              // { kind, beat, at }: a cast whose VFX is begun a moment after the press (the heavy beat)
+
+const CHAIN_GAP_W = 1.25;       // s between water slashes that advances the 3-beat hydro crescent combo
+const WATER_BEATS = ['mc_1', 'mc_2', 'mc_4'];
+const waterChain = { beat: -1, at: -1e9 };
+let waterPendingBeat = -1;
+const nextWaterBeat = () => (clockTime - waterChain.at <= CHAIN_GAP_W && waterChain.beat >= 0 ? (waterChain.beat + 1) % WATER_BEATS.length : 0);
 
 function fireDef(kind) {
   const L = LEAVES.fire;
@@ -1450,7 +1547,14 @@ function skillDef(kind) {
   if (state.element === 'fire' && kind !== 'ult') return fireDef(kind);
   const L = LEAVES[state.element], sky = SKY_THROW, push = MAGIC_COMBO.clips.mc_4;
   if (kind === 'quick') {
-    const clip = quickHand ? 'mc_2' : 'mc_1', c = MAGIC_COMBO.clips[clip];
+    let clip;
+    if (state.element === 'water') {
+      waterPendingBeat = nextWaterBeat();
+      clip = WATER_BEATS[waterPendingBeat];
+    } else {
+      clip = quickHand ? 'mc_2' : 'mc_1';
+    }
+    const c = MAGIC_COMBO.clips[clip];
     const from = Math.max(0, c.hit - L.quick);
     return { cooldown: COOLDOWN.quick, release: L.quick, end: c.dur - from, cues: [{ at: 0, clip, fade: 0.06, from }] };
   }
@@ -1633,9 +1737,18 @@ function launchSkill(kind) {
       }
     }
   } else if (state.element === 'water') {
-    if (kind === 'quick') waterBall.quick(origin, target, { scale: 1.0 });
-    else if (kind === 'charged') waterBall.geyser(origin, target, { scale: 1.0 });
-    else waterBall.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+    if (kind === 'quick') {
+      const wBeat = waterPendingBeat >= 0 ? waterPendingBeat : nextWaterBeat();
+      waterPendingBeat = -1;
+      waterChain.beat = wBeat;
+      waterChain.at = clockTime;
+      waterBall.quick(origin, target, { scale: 1.0, beat: wBeat });
+    } else {
+      waterChain.beat = -1;
+      waterPendingBeat = -1;
+      if (kind === 'charged') waterBall.geyser(origin, target, { scale: 1.0 });
+      else waterBall.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+    }
   } else {
     groundFx.setPalette('aqua');
     smokeAfter.setPalette('aqua');
@@ -1685,6 +1798,8 @@ function clearAllVfx() {
   cast.reset({ cooldowns: true });
   fxWait = null;
   chain.beat = -1;
+  waterChain.beat = -1;
+  waterPendingBeat = -1;
   leap = null;
   heard.stop();
 }
@@ -1712,6 +1827,9 @@ function syncUI() {
   skQuick.querySelector('.ico').textContent = isFire ? '🔥' : (isWater ? '💧' : '❄️');
   skCharged.querySelector('.ico').textContent = isFire ? '☄️' : (isWater ? '🌊' : '🧊');
   skVolley.querySelector('.ico').textContent = isFire ? '🌋' : (isWater ? '💦' : '🌨️');
+  skQuick.querySelector('.lbl').textContent = isWater ? 'ฟันคลื่น' : 'เร็ว';
+  skCharged.querySelector('.lbl').textContent = isWater ? 'สึนามิ' : 'ชาร์จ';
+  skVolley.querySelector('.lbl').textContent = isWater ? 'ลำน้ำ' : 'รัว 5';
 
   document.getElementById('mLight').classList.toggle('on', state.mode === 'light');
   document.getElementById('mDark').classList.toggle('on', state.mode === 'dark');
