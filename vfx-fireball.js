@@ -25,7 +25,8 @@
                                mass of smoke and its smoke-mist crest; its sparks and thrown rocks as they were
          opts.burst: 'dome'    (meteor) the explosion as it is, for a caller that stands a dome of fire over it
                                (vfx-gym.html: vfx-vat.js fireBurst, heavy): its mass of smoke is born later, inside that
-                               dome's skin, and goes out through it while the dome burns away: the fire goes to smoke
+                               dome's skin, and goes out through it while the dome burns away: the fire goes to smoke;
+                               and the six biggest of its thrown rocks trail fire that dies to smoke (ROCK_TAILS)
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -1124,6 +1125,11 @@ export function createVfxFireball({
   // The smoke that dome of fire becomes (explosionMass): how many puffs; s after the blast when the first is born,
   // and over how long the rest; how far out from the blast's foot to the dome's skin they are born (1: on the skin)
   const SMOKE_OVER = { puffs: 16, from: 0.58, over: 0.40, inside: 0.80 };
+  // The tails of the rocks a burst 'dome' throws (6 Dec 2026: "ของ ที่ แตกออกมา มี หางไฟ หางควันด้วย ดี ไหม เหมือน
+  // Houdini Niagara"; of three she chose the big ones only: a tail on every rock was eighteen lines round the blast).
+  // The `rocks` biggest go trailing fire that thins to nothing in `fireFor` s and smoke that thins in `smokeFor` s (or
+  // ends where the rock first lands); `fire` and `smoke`: how long (s) any one part of a tail lasts, its length in time
+  const ROCK_TAILS = { rocks: 6, fireFor: 0.5, fire: 0.16, smokeFor: 1.25, smoke: 0.5 };
 
   // the explosion's mass of smoke and its shock arcs: the Charged Fire meteor's signature Houdini Pyro blast (and blast()'s);
   // dome: a dome of fire stands over it (opts.burst 'dome')
@@ -1241,6 +1247,27 @@ export function createVfxFireball({
     }
   }
 
+  // a thrown rock's tails (ROCK_TAILS): drawn out behind it as it flies, each thinner as the rock cools; ended when
+  // they have thinned to nothing, where the rock first lands, or with the rock
+  function endRockTails(c) {
+    if (!c || !ribbons) return;
+    if (c.fireTail) { ribbons.end(c.fireTail); c.fireTail = 0; }
+    if (c.smokeTail) { ribbons.end(c.smokeTail); c.smokeTail = 0; }
+  }
+  function drawRockTails(c) {
+    const at = [c.x, c.y, c.z];
+    if (c.fireTail) {
+      const left = 1 - c.age / (ROCK_TAILS.fireFor * c.tailK);
+      if (left <= 0) { ribbons.end(c.fireTail); c.fireTail = 0; }
+      else ribbons.push(c.fireTail, at, c.size * 1.6 * Math.sqrt(left));
+    }
+    if (c.smokeTail) {
+      const left = 1 - c.age / (ROCK_TAILS.smokeFor * c.tailK);
+      if (left <= 0) { ribbons.end(c.smokeTail); c.smokeTail = 0; }
+      else ribbons.push(c.smokeTail, at, c.size * 2.0 * Math.sqrt(left));
+    }
+  }
+
   function detonate(orb, silent = false) {
     const ix = orb.x, iz = orb.z;
     const gy = heightAt(ix, iz);
@@ -1312,7 +1339,7 @@ export function createVfxFireball({
         [0.88, 0.74, 1.18], // chunky rock block
       ];
       for (let i = 0; i < 18; i++) {
-        if (chunks.length >= MAX_CHUNKS) chunks.shift();
+        if (chunks.length >= MAX_CHUNKS) endRockTails(chunks.shift());
         const a = rng() * TAU;
         const spd = (2.6 + rng() * 6.8) * sc;
         const vy = (3.6 + rng() * 6.2) * sc;
@@ -1328,6 +1355,14 @@ export function createVfxFireball({
           rvx: (rng() - 0.5) * 12, rvy: (rng() - 0.5) * 12, rvz: (rng() - 0.5) * 12,
           age: 0, life: 2.2 + rng() * 1.1, settled: false,
         });
+      }
+      if (orb.burst === 'dome' && ribbons) {
+        const biggest = chunks.slice(-18).sort((a, b) => b.size - a.size).slice(0, ROCK_TAILS.rocks);
+        for (const c of biggest) {
+          c.smokeTail = ribbons.begin({ palette: 'fireSmoke', width: c.size * 2.0, life: ROCK_TAILS.smoke, minStep: 0.22 });
+          c.fireTail = ribbons.begin({ palette: 'fire', width: c.size * 1.6, life: ROCK_TAILS.fire, minStep: 0.14 });
+          c.tailK = 0.8 + rng() * 0.4;      // (not all six alike: this one's tails last this much of the usual)
+        }
       }
     }
 
@@ -1764,12 +1799,13 @@ export function createVfxFireball({
     for (let i = chunks.length - 1; i >= 0; i--) {
       const c = chunks[i];
       c.age += dt;
-      if (c.age >= c.life) { chunks.splice(i, 1); continue; }
+      if (c.age >= c.life) { endRockTails(c); chunks.splice(i, 1); continue; }
       if (!c.settled) {
         c.vy -= 14.5 * dt;
         c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
         c.rx += c.rvx * dt; c.ry += c.rvy * dt; c.rz += c.rvz * dt;
         const gy = heightAt(c.x, c.z) + c.size * c.sy * 0.52;
+        if (c.fireTail || c.smokeTail) { if (c.y <= gy) endRockTails(c); else drawRockTails(c); }
         if (c.y <= gy) {
           c.y = gy;
           if (Math.abs(c.vy) < 1.1) {
@@ -1824,6 +1860,7 @@ export function createVfxFireball({
     billows.length = 0;
     collars.length = 0;
     embers.length = 0;
+    for (const c of chunks) endRockTails(c);
     chunks.length = 0;
     sched.length = 0;
     for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer]) {
