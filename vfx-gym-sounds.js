@@ -63,7 +63,7 @@
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 5;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 6;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -107,16 +107,19 @@ export const PIECES = {
   'ult-open':     { top: 0.000, gain: 0.72 },      // (from her cast: the launch is 1.5 s into it, as it is into the skill)
   'ult-sky':      { top: 0.080, gain: 0.75 },
   'ult-sun':      { top: 0.000, gain: 0.85 },
-  'ult-meteor-in-1':  { top: 0.560, gain: 0.68 },     // (a meteor coming down: its moment, the landing, is its end)
-  'ult-meteor-in-2':  { top: 0.505, gain: 0.68 },
-  'ult-meteor-in-3':  { top: 0.506, gain: 0.68 },
-  'ult-meteor-hit-big-1': { top: 0.010, gain: 0.80 },
-  'ult-meteor-hit-big-2': { top: 0.010, gain: 0.80 },
-  'ult-meteor-hit-1': { top: 0.000, gain: 0.24 },
-  'ult-meteor-hit-2': { top: 0.000, gain: 0.24 },
-  'ult-meteor-hit-3': { top: 0.000, gain: 0.24 },
-  'ult-meteor-hit-4': { top: 0.000, gain: 0.24 },
-  'ult-meteor-bed':   { top: 0.000, gain: 0.45 },
+  'ult-meteor-in-1':  { top: 0.516, gain: 0.72 },     // (a meteor coming down: its moment, the landing, is its end)
+  'ult-meteor-in-2':  { top: 0.500, gain: 0.72 },
+  'ult-meteor-in-3':  { top: 0.500, gain: 0.72 },
+  'ult-meteor-in-4':  { top: 0.500, gain: 0.72 },
+  'ult-meteor-hit-big-1': { top: 0.010, gain: 0.85 },
+  'ult-meteor-hit-big-2': { top: 0.010, gain: 0.85 },
+  'ult-meteor-hit-big-3': { top: 0.010, gain: 0.85 },
+  'ult-meteor-hit-big-4': { top: 0.010, gain: 0.85 },
+  'ult-meteor-hit-1': { top: 0.000, gain: 0.30 },
+  'ult-meteor-hit-2': { top: 0.000, gain: 0.30 },
+  'ult-meteor-hit-3': { top: 0.000, gain: 0.30 },
+  'ult-meteor-hit-4': { top: 0.000, gain: 0.30 },
+  'ult-meteor-bed':   { top: 0.000, gain: 0.50 },
   'ult-fall':     { top: 0.000, gain: 0.70 },      // (from the sun drawing together: silent as it lands, 0.8 s on)
   'ult-nuke':     { top: 0.050, gain: 1.00 },      // (the loudest thing there is: everything else stands under it)
   'ult-phoenix':  { top: 0.000, gain: 0.62 },      // (from the phoenix's beat: its cry 0.88 s on, as its wings break out)
@@ -125,7 +128,7 @@ export const PIECES = {
 const BIG = { fire: ['fire-meteor', 'fire-blast'], ice: ['ice-grand', 'ice-shatter'], water: ['water-geyser', 'water-burst'] };
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
-  'ult-meteor-in': 3, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 2 };
+  'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
 const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
