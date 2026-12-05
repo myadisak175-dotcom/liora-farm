@@ -16,7 +16,16 @@
      fireball.quick(origin, target, opts)        // 🔥 Quick Isekai Fireball
      fireball.meteor(origin, target, opts)       // ☄️ Charged Giant Solar Fireball
      fireball.volley(origin, targets, opts)      // 🌋 5-Orb Fireball Volley (opts.origins: where each is made)
+       How hard each lands is the caller's to say (5 Dec 2026: "ท่า มันควร มีระดับ ความแรง ท่ายิง ธรรดา ดู ตูมตามมาก
+       ยิง รัว ก็ ตูมตามไป เห็ดไฟ ควรเป็น เอฟเฟคท่าที่มัน แรง"):
+         opts.burst: 'small'   (quick, volley) it bursts into a puff of flame and sparks and a wisp of smoke, half a
+                               second of it, in place of the explosion's mass of smoke, its shock arcs and its fountain
+         opts.mass: 0.5        (meteor) the size of its explosion's mass of smoke alone (as blast's scale), its arcs,
+                               embers and thrown rocks as they were: for a caller that stands a cloud of its own over
+                               it (vfx-gym.html: the small mushroom cloud)
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
+       onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
+       what the caller hangs on its flight should not outlast it
      fireball.blast(pos, { scale, kind, silent }) // Explosion alone, where another skill lands (vfx-sunfall.js)
      fireball.update(dt, camera)
      fireball.setFog({ colour, density })
@@ -462,6 +471,29 @@ void main() {
   float soft = depthFade(vViewZ, 0.95);
   float rad = length(vUv);
   if (rad >= 1.0) discard;
+
+  // A puff of flame alone (vHeat > 1.5): what a small fireball bursts into. Fire that cools from white gold in its
+  // heart to red at its ragged edge, thinning away from the edge in as it ages, with no shell of soot
+  if (vHeat > 1.5) {
+    vec2 fUv = vUv * 0.5 + 0.5;
+    if (vSeed > 0.5) fUv.x = 1.0 - fUv.x;
+    vec2 lUv = vUv * 1.7 + vec2(vSeed * 13.7, -vAge * 2.4 - uT * 0.7);
+    float l1 = fbm3(lUv);
+    float l2 = fbm3(lUv * 1.9 + vec2(l1 * 1.3, -l1 * 1.2));
+    float shape = (1.0 - rad) * 0.92 + (l1 * 0.55 + l2 * 0.45 - 0.5) * 0.62;      // (tongues: its edge is never round)
+    if (uHasPyro > 0.5) {
+      PyroSample fs = samplePyroFlipbook(fUv, clamp(0.06 + vAge * 0.80, 0.0, 0.99));
+      shape *= mix(0.55, 1.0, smoothstep(0.05, 0.70, fs.pos.a));
+    }
+    float thin = 0.10 + vAge * 0.60;
+    float flameA = smoothstep(thin, thin + 0.22, shape) * smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.60, 1.0, vAge)) * soft;
+    if (flameA <= 0.012) discard;
+    float flameT = clamp((shape - thin) * 1.9 + 0.30, 0.0, 1.0) * (1.08 - vAge * 0.62);
+    vec3 flameC = fireRamp(clamp(flameT, 0.0, 1.0)) * (1.0 + 0.55 * (1.0 - vAge));
+    float flameFog = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
+    gl_FragColor = vec4(mix(flameC, uFog, flameFog * 0.15), min(flameA, 0.96));
+    return;
+  }
 
   // Dedicated ultra-silky volumetric flight trail smoke (vHeat < 0.0):
   // Gaussian-feathered velvety overlapping puffs -> zero lumpy blobs, zero hard edges!
@@ -1035,43 +1067,84 @@ export function createVfxFireball({
     const iy = Math.max(gy + 0.15, orb.y);
     const sc = orb.blastScale;
 
+    if (orb.burst === 'small') {
+      // A small fireball: it bursts into a puff of flame (heat 2: flame alone), a few tongues going up, one small
+      // ring of flame-wind over the ground, a handful of sparks, and one wisp of smoke after: half a second of it
+      for (let i = 0; i < 5; i++) {
+        const th = (i / 5) * TAU + (rng() - 0.5) * 0.9;
+        const spd = (0.5 + rng() * 1.0) * sc;
+        spawnBillow(
+          ix + Math.cos(th) * 0.16 * sc, iy + (0.05 + rng() * 0.30) * sc, iz + Math.sin(th) * 0.16 * sc,
+          Math.cos(th) * spd, (0.5 + rng() * 1.0) * sc, Math.sin(th) * spd,
+          0.90 * sc, (2.40 + rng() * 0.50) * sc, 0.36 + rng() * 0.14, 2.0, 2.8,
+        );
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = rng() * TAU;
+        spawnBillow(
+          ix + Math.cos(a) * 0.10 * sc, iy + (0.25 + i * 0.16) * sc, iz + Math.sin(a) * 0.10 * sc,
+          Math.cos(a) * 0.3 * sc, (1.7 + rng() * 0.8) * sc, Math.sin(a) * 0.3 * sc,
+          0.72 * sc, (1.75 + rng() * 0.40) * sc, 0.44 + rng() * 0.18, 2.0, 2.2,
+        );
+      }
+      // (its wisp of smoke comes when the flame has thinned: made with it, it stood in the flame's heart as a black ball)
+      const wx = ix + (rng() - 0.5) * 0.2 * sc, wz = iz + (rng() - 0.5) * 0.2 * sc, wy = iy + 0.75 * sc;
+      sched.push({ delay: 0.30, fn: () => spawnBillow(wx, wy, wz, 0, 0.9 * sc, 0, 0.70 * sc, 1.70 * sc, 0.75, -0.12, 1.6) });
+      spawnCollar(ix, gy + 0.04, iz, 0.25 * sc, 1.50 * sc, 0.12 * sc, 0.40 * sc, 0.36, 0);
+      const sparks = Math.round(12 * Math.min(1.4, sc));
+      for (let i = 0; i < sparks; i++) {
+        const a = rng() * TAU;
+        const spd = (1.4 + rng() * 3.6) * sc;
+        spawnEmber(
+          ix + Math.cos(a) * 0.15 * sc, iy + 0.15, iz + Math.sin(a) * 0.15 * sc,
+          Math.cos(a) * spd, (1.8 + rng() * 3.6) * sc, Math.sin(a) * spd,
+          0.050 + rng() * 0.045, 0.40 + rng() * 0.50, 0.55 + rng() * 0.45, 8.5,
+        );
+      }
+      landed(orb, ix, gy, iz, sc, silent, true);
+      return;
+    }
+    // (the explosion's mass of smoke at a size of its own, where a caller stands a cloud over it: its arcs, embers and
+    // rocks stay the explosion's)
+    const ms = orb.mass ?? sc;
+
     // 1) Cohesive Unified Houdini Pyro Explosion Mass:
     //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
-    const coreCount = Math.round(7 * Math.min(1.6, sc));
+    const coreCount = Math.round(7 * Math.min(1.6, ms));
     for (let i = 0; i < coreCount; i++) {
       const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
-      const spd = (0.45 + rng() * 0.95) * sc;
+      const spd = (0.45 + rng() * 0.95) * ms;
       spawnBillow(
-        ix + Math.cos(th) * 0.22 * sc,
-        iy + 0.30 + rng() * 0.45 * sc,
-        iz + Math.sin(th) * 0.22 * sc,
+        ix + Math.cos(th) * 0.22 * ms,
+        iy + 0.30 + rng() * 0.45 * ms,
+        iz + Math.sin(th) * 0.22 * ms,
         Math.cos(th) * spd,
-        (0.95 + rng() * 1.15) * sc,
+        (0.95 + rng() * 1.15) * ms,
         Math.sin(th) * spd,
-        0.95 * sc,
-        2.65 * sc,
-        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + sc * 0.28),
+        0.95 * ms,
+        2.65 * ms,
+        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + ms * 0.28),
         0.92 + rng() * 0.08,
         3.1,
       );
     }
-    const domeCount = Math.round(14 * Math.min(1.6, sc));
+    const domeCount = Math.round(14 * Math.min(1.6, ms));
     for (let i = 0; i < domeCount; i++) {
       // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
       const th = i * 2.39996 + (rng() - 0.5) * 0.35;
       const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
-      const spd = (0.85 + rng() * 1.65) * sc;
+      const spd = (0.85 + rng() * 1.65) * ms;
       const vx = Math.cos(th) * Math.sin(ph) * spd;
-      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * sc;
+      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * ms;
       const vz = Math.sin(th) * Math.sin(ph) * spd;
       spawnBillow(
-        ix + Math.cos(th) * Math.sin(ph) * 0.38 * sc,
-        gy + 0.38 + Math.cos(ph) * 0.52 * sc,
-        iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
+        ix + Math.cos(th) * Math.sin(ph) * 0.38 * ms,
+        gy + 0.38 + Math.cos(ph) * 0.52 * ms,
+        iz + Math.sin(th) * Math.sin(ph) * 0.38 * ms,
         vx, vy, vz,
-        (1.08 + rng() * 0.28) * sc,
-        (3.45 + rng() * 0.85) * sc,
-        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
+        (1.08 + rng() * 0.28) * ms,
+        (3.45 + rng() * 0.85) * ms,
+        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + ms * 0.30),
         0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
         2.9,
       );
@@ -1079,13 +1152,13 @@ export function createVfxFireball({
     // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
     for (let i = 0; i < 6; i++) {
       const a = i * 2.39996 + rng() * 0.4;
-      const rad = (0.18 + rng() * 0.42) * sc;
+      const rad = (0.18 + rng() * 0.42) * ms;
       spawnBillow(
-        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * sc, iz + Math.sin(a) * rad,
-        Math.cos(a) * (0.45 + rng() * 0.45) * sc,
-        (1.45 + i * 0.28) * sc,
-        Math.sin(a) * (0.45 + rng() * 0.45) * sc,
-        0.92 * sc, (3.25 + rng() * 0.65) * sc,
+        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * ms, iz + Math.sin(a) * rad,
+        Math.cos(a) * (0.45 + rng() * 0.45) * ms,
+        (1.45 + i * 0.28) * ms,
+        Math.sin(a) * (0.45 + rng() * 0.45) * ms,
+        0.92 * ms, (3.25 + rng() * 0.65) * ms,
         1.85 + rng() * 0.65,
         0.06 + rng() * 0.12,
         1.85,
@@ -1144,6 +1217,11 @@ export function createVfxFireball({
       }
     }
 
+    landed(orb, ix, gy, iz, sc, silent, false);
+  }
+
+  // it has landed: its trails end, and the caller is told (small: it burst small, a puff of flame: opts.burst)
+  function landed(orb, ix, gy, iz, sc, silent, small) {
     if (ribbons) {
       if (orb.ribbonId) { ribbons.end(orb.ribbonId); orb.ribbonId = 0; }
       if (orb.smokeRibbonId) { ribbons.end(orb.smokeRibbonId); orb.smokeRibbonId = 0; }
@@ -1152,9 +1230,10 @@ export function createVfxFireball({
     if (onImpact && !silent) {
       onImpact([ix, gy, iz], {
         kind: orb.kind,
-        radius: 3.4 * sc,
+        radius: small ? 1.4 * sc : 3.4 * sc,
         scale: sc,
-        heavy: sc >= 1.25,
+        heavy: !small && sc >= 1.25,
+        small,
       });
     }
   }
@@ -1175,6 +1254,8 @@ export function createVfxFireball({
     blastScale = 1.0,
     sigilScale = 1.0,
     tier = 0,
+    burst = null,
+    mass = null,
   } = {}) {
     if (orbs.length >= MAX_ORBS) orbs.shift();
     const ox = origin[0], oy = origin[1], oz = origin[2];
@@ -1202,6 +1283,8 @@ export function createVfxFireball({
       arcLift,
       radius,
       blastScale,
+      burst,
+      mass: mass ?? undefined,
       tier,
       age: 0,
       launched: false,
@@ -1220,7 +1303,7 @@ export function createVfxFireball({
   }
 
   // ---- 3 Curated Isekai Fireball Presets
-  function quick(origin, target, { scale = 1.0 } = {}) {
+  function quick(origin, target, { scale = 1.0, burst = null } = {}) {
     launch(origin, target, {
       kind: 'quick',
       chargeTime: 0.24,
@@ -1230,10 +1313,11 @@ export function createVfxFireball({
       blastScale: 1.0 * scale,
       sigilScale: 1.0,
       tier: 0,
+      burst,
     });
   }
 
-  function meteor(origin, target, { scale = 1.0 } = {}) {
+  function meteor(origin, target, { scale = 1.0, mass = null } = {}) {
     launch(origin, target, {
       kind: 'meteor',
       chargeTime: 0.96,
@@ -1243,12 +1327,13 @@ export function createVfxFireball({
       blastScale: 1.65 * scale,
       sigilScale: 1.18,
       tier: 1,
+      mass,
     });
   }
 
   // origins (optional): where each shot is made, one for each target (her palm as it strikes: vfx-gym.html's fire
   // casts); without them they stand in a row over origin
-  function volley(origin, targets, { scale = 1.0, origins = null } = {}) {
+  function volley(origin, targets, { scale = 1.0, origins = null, burst = null } = {}) {
     const list = Array.isArray(targets) && targets.length
       ? targets
       : [[0, 1.0, -3.4], [-2.5, 1.0, -2.8], [2.5, 1.0, -2.8], [-4.5, 1.0, -1.8], [4.5, 1.0, -1.8]];
@@ -1272,6 +1357,7 @@ export function createVfxFireball({
             blastScale: 0.85 * scale,
             sigilScale: 0.88,
             tier: 0,
+            burst,
           },
         ),
       });
@@ -1342,7 +1428,7 @@ export function createVfxFireball({
             });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
           }
-          if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true });
+          if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true, left: o.flightDur });
         }
         const fu = clamp((o.age - o.chargeTime) / o.flightDur, 0, 1);
         const prevX = o.x, prevY = o.y, prevZ = o.z;
@@ -1409,7 +1495,7 @@ export function createVfxFireball({
         o.heatAcc += dt;
         if (o.heatAcc >= 0.16 && onFly) {
           o.heatAcc = 0;
-          onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.curR, flying: true });
+          onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.curR, flying: true, left: (1 - fu) * o.flightDur });
         }
 
         if (fu >= 1.0) {

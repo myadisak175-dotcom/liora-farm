@@ -23,6 +23,8 @@
      vat.iceShatter(pos, { scale, heavy, duration });
      vat.phoenixRise(pos, { scale, yaw, lift, duration });   // yaw: which way it faces (0: +Z); it sheds curl embers as it opens and burns away
      vat.nukeRise(pos, { scale, duration });                 // a mushroom cloud, about 18 m at scale 1: a white ball, the lift, the rolled cap, burnt away rim last (4.4 s)
+     vat.nukeRise(pos, { scale, duration, small: true });    // a small one, for a strong skill that is not an ultimate (12.5 m at scale 1; 2.8 s): the bake's young part
+                                                             // alone, its own cooling and burning away, no rings (NUKE_VAT_FS: "The small cloud")
      vat.update(dt, camera);
      vat.setFog({ colour, density });
      vat.setEnabled(bool);
@@ -34,6 +36,7 @@ import * as THREE from 'three';
 
 const MAX_SLOTS = 6;
 const TAU = Math.PI * 2;
+const NUKE_YOUNG = 0.34;      // how much of the mushroom cloud's bake the small cloud lives through (vat.nukeRise's small)
 
 const NOISE_GLSL = /* glsl */`
 float hash31(vec3 p) {
@@ -146,6 +149,10 @@ void main() {
   float sy = sin(iState.y);
   vec3 rotP = vec3(localP.x * cy - localP.z * sy, localP.y, localP.x * sy + localP.z * cy);
   vec3 rotN = vec3(localN.x * cy - localN.z * sy, localN.y, localN.x * sy + localN.z * cy);
+  // (the small mushroom cloud, iState.z below zero: taller and narrower than the bake, a round cap up on its stem)
+  float tall = step(iState.z, -0.0005);
+  rotP *= mix(vec3(1.0), vec3(0.85, 1.15, 0.85), tall);
+  rotN = normalize(rotN * mix(vec3(1.0), vec3(1.15, 0.85, 1.15), tall));
 
   vec3 wp = iTransform.xyz + rotP * iTransform.w;
   vWorldPos = wp;
@@ -622,8 +629,17 @@ void main() {
   float isSurge = step(1.5, vPartId) * (1.0 - step(2.5, vPartId));
   float isRing = step(2.5, vPartId);
 
+  // The small cloud (vat.nukeRise's small: a charged fireball's, 4 m and seen whole in daylight, where the ultimate's is
+  // 18 m and seen from under it in a darkened sky): vHeavy is below zero, and -vHeavy how far through its own life it is.
+  // It has no vapour rings (hoops of wire at that size), boils finer, cools and burns away by its own life (the stem and
+  // the surge first), and keeps its fire to its folds and its underside under sooty crowns. The great cloud's every
+  // number is as it was (each mix below is by small, which is 0 for it)
+  float small = step(vHeavy, -0.0005);
+  float life = clamp(-vHeavy - 0.001, 0.0, 1.0);
+  if (small * isRing > 0.5) discard;
+
   // the boil, finer than the baked billows (0 in a crease, 1 on a crown): drawn up the stem in streaks, rolling with the cap
-  vec3 pn = vLocalPos * mix(vec3(0.44), vec3(0.80, 0.21, 0.80), isStem) + vec3(vSeed * 3.1, -uT * mix(0.42, 0.75, isStem), vSeed * 1.7);
+  vec3 pn = vLocalPos * mix(vec3(0.44), vec3(0.80, 0.21, 0.80), isStem) * mix(1.0, 1.55, small) + vec3(vSeed * 3.1, -uT * mix(0.42, 0.75, isStem), vSeed * 1.7);
   float n1 = fbm3(pn);
   float n2 = fbm3(pn * 2.6 + vec3(5.1, -uT * 0.8, -3.3));
   float boil = clamp(abs(n1 * 2.0 - 1.0) * 1.6, 0.0, 1.0) * 0.62 + clamp(abs(n2 * 2.0 - 1.0) * 1.6, 0.0, 1.0) * 0.38;
@@ -637,9 +653,11 @@ void main() {
   vec3 N = normalize(abs(det) * N0 - 0.85 * (1.0 - isRing) * sign(det) * (hx * r1 + hy * r2) + N0 * 1e-6);
 
   // burning away, from the folds outward: an ember seam along the edge of what is left (the rings only thin to nothing)
-  float margin = mix((boil * 0.50 + n1 * 0.20 + 0.36) - (1.0 - vA1) * 1.10, vA1 - 0.5, isRing);
-  if (vA1 < 0.02 || margin < 0.0) discard;
-  float burning = step(vA1, 0.985) * (1.0 - isRing) * (1.0 - 0.75 * isSurge);
+  float low = max(isStem, isSurge);
+  float left = mix(vA1, 1.0 - smoothstep(mix(0.50, 0.36, low), mix(1.0, 0.82, low), life), small);
+  float margin = mix((boil * 0.50 + n1 * 0.20 + 0.36) - (1.0 - left) * 1.10, left - 0.5, isRing);
+  if (left < 0.02 || margin < 0.0) discard;
+  float burning = step(left, 0.985) * (1.0 - isRing) * (1.0 - 0.75 * isSurge);
   float seamHot = (1.0 - smoothstep(0.0, 0.055, margin)) * burning;
   float seamWarm = (1.0 - smoothstep(0.0, 0.18, margin)) * burning;
 
@@ -650,11 +668,12 @@ void main() {
   float under = clamp(-N0.y * 0.8 - N.y * 0.2, 0.0, 1.0);
 
   // the first white moment, then fire in the folds under a cooling crust (the cooler, the narrower the folds that still glow)
-  float flash = 1.0 - smoothstep(0.015, 0.10, vAge);
+  float flash = 1.0 - smoothstep(0.015, 0.10, mix(vAge, life * 0.75, small));
+  float heat = vA0 * mix(1.0, 1.0 - 0.22 * smoothstep(0.02, 0.20, life) - 0.10 * smoothstep(0.20, 0.90, life), small);
   float deep = vNormA * 0.62 + (1.0 - boil) * 0.72;
-  float fold = smoothstep(0.50 - 0.42 * vA0, 1.10 - 0.30 * vA0, deep);
-  float temp = vA0 * (0.20 + 0.94 * fold) + flash * 0.80 + seamWarm * 0.30;
-  temp = clamp(temp * (1.0 - 0.30 * isSurge) + 0.22 * vA0 * isSurge, 0.0, 1.15);
+  float fold = smoothstep(0.50 - 0.42 * heat, 1.10 - 0.30 * heat, deep);
+  float temp = heat * (0.20 + 0.94 * fold) + flash * 0.80 + seamWarm * 0.30;
+  temp = clamp(temp * (1.0 - 0.30 * isSurge) + 0.22 * heat * isSurge, 0.0, 1.15);
   vec3 col = nukeRamp(temp);
 
   // the crust: soot that takes the sun on its crowns, and the fire's own light from below and at its edges
@@ -662,7 +681,7 @@ void main() {
   vec3 smoke = mix(vec3(0.046, 0.036, 0.040), vec3(0.34, 0.27, 0.24), wrap * wrap);
   vec3 dust = mix(vec3(0.058, 0.046, 0.042), vec3(0.34, 0.28, 0.24), wrap);
   col += mix(smoke, dust, isSurge) * sooty * (0.60 + 0.40 * boil);
-  col += vec3(1.05, 0.30, 0.045) * (under * 0.62 + fres * 0.16) * vA0 * vA0 * (1.0 - isSurge) * (1.0 + isStem * 0.3);
+  col += vec3(1.05, 0.30, 0.045) * (under * 0.62 + fres * 0.16) * heat * heat * (1.0 - isSurge) * (1.0 + isStem * 0.3);
   col += vec3(3.0, 1.3, 0.26) * seamHot + vec3(1.2, 0.28, 0.04) * seamWarm * 0.5;
 
   // the rings round the stem: pale vapour, warmed by the fire they circle
@@ -838,7 +857,7 @@ export function createVfxVat({
     return loaded;
   });
 
-  function pushSlot(list, pos, { scale = 1.0, heavy = false, duration = 1.65, yaw, lift = 0 } = {}) {
+  function pushSlot(list, pos, { scale = 1.0, heavy = false, duration = 1.65, yaw, lift = 0, small = false } = {}) {
     if (!enabled || !loaded) return;
     if (list.length >= MAX_SLOTS) list.shift();
     const x = pos[0], z = pos[2];
@@ -851,6 +870,7 @@ export function createVfxVat({
       z,
       scale,
       heavy: heavy ? 1.0 : 0.0,
+      small,
       yaw: yaw ?? rnd * TAU,
       seed: rnd * 17.0,
       age: 0,
@@ -886,10 +906,16 @@ export function createVfxVat({
     pushSlot(phoenixSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 3.6, yaw: opts.yaw ?? 0, lift: opts.lift ?? 0 });
   }
 
-  /** A mushroom cloud where pos is: a white ball on the ground, the lift, the rolled cap (about 18 m at scale 1), burnt away rim last (4.4 s). */
+  /** A mushroom cloud where pos is: a white ball on the ground, the lift, the rolled cap (about 18 m at scale 1), burnt away rim last (4.4 s).
+   *  small: the small cloud of a strong blow that is not the ultimate (5 Dec 2026: "เห็ดไฟ ควรเป็น เอฟเฟคท่าที่มัน แรง", and of
+   *  the cloud itself "ทำตัว เห็ด ให้สวย ขึ้น ด้วย นะ"): the bake's young cloud only, a round cap on its stem (NUKE_YOUNG of the
+   *  bake: later the cap spreads into a wide thin lens, which from a little above and at a few metres is a flat red disc),
+   *  drawn a little taller and narrower (a wide cap low on the ground is a bun, not a mushroom): about 12.5 m tall and
+   *  13 m across at scale 1; no vapour rings; it cools and burns away by its own life, stem first; painted for daylight. */
   function nukeRise(pos, opts = {}) {
     if (!nukeLayer) return;
-    pushSlot(nukeSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 4.4, yaw: opts.yaw });
+    const small = !!opts.small;
+    pushSlot(nukeSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? (small ? 2.8 : 4.4), yaw: opts.yaw, small });
   }
 
   function syncLayer(layer, list, dt, kind) {
@@ -912,9 +938,12 @@ export function createVfxVat({
       layer.transformBuf[o + 2] = s.z;
       layer.transformBuf[o + 3] = s.scale;
 
-      layer.stateBuf[o]     = u;
+      // (the small cloud: the bake's young part only, and how far through its own life it is told in place of `heavy`,
+      // below zero: NUKE_VAT_FS)
+      const ub = s.small ? Math.min(0.9999, u * NUKE_YOUNG) : u;
+      layer.stateBuf[o]     = ub;
       layer.stateBuf[o + 1] = s.yaw;
-      layer.stateBuf[o + 2] = s.heavy;
+      layer.stateBuf[o + 2] = s.small ? -(0.001 + u) : s.heavy;
       layer.stateBuf[o + 3] = s.seed;
 
       // Continuously transform the eroding 3D VAT mesh into swirling 3D Curl-Noise micro-particles!
@@ -958,14 +987,14 @@ export function createVfxVat({
         } else if (kind === 'nuke' && u >= 0.10 && u <= 0.97) {
           // Sparks off the cap's rolling rim as it climbs, then the whole cloud going to embers, the rim's ring of fire last
           const burn = u > 0.60;
-          s.emitAcc += dt * (burn ? 170 : 60);
+          s.emitAcc += dt * (burn ? 170 : 60) * (s.small ? 0.55 : 1);
           const cnt = Math.floor(s.emitAcc);
           if (cnt > 0) {
             s.emitAcc -= cnt;
             // (where the cap is now: the bake's own curve, nukeCapAt in tools/make-vat-assets.mjs)
             const c01 = (x) => Math.min(1, Math.max(0, x));
-            const lt = c01((u - 0.45) / 0.55), late = lt * lt * (3 - 2 * lt);
-            const rise = 1 - Math.pow(1 - c01((u - 0.07) / 0.60), 2.4);
+            const lt = c01((ub - 0.45) / 0.55), late = lt * lt * (3 - 2 * lt);
+            const rise = 1 - Math.pow(1 - c01((ub - 0.07) / 0.60), 2.4);
             const Rc = (5.5 + 2.9 * rise + 1.1 * late) * s.scale, H = (1.4 + 9.6 * rise + 1.3 * late) * s.scale;
             const n = Math.min(cnt, 6);
             for (let k = 0; k < n; k++) {

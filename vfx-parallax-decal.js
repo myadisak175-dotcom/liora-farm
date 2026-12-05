@@ -10,7 +10,7 @@
    and deep layered translucent glacier cracks & trapped frost bubbles beneath
    a glossy reflective ice surface (❄️, sublimating organically inward).
 
-   Zero idle draw calls (0 draws when no decals active; max 4 concurrent
+   Zero idle draw calls (0 draws when no decals active; max 6 concurrent
    terrain-conforming decals).
 
    Public API:
@@ -26,7 +26,7 @@
    ========================================================================== */
 import * as THREE from 'three';
 
-const MAX_SLOTS = 4;
+const MAX_SLOTS = 6;      // (4 until 5 Dec 2026: the fire's quick shots leave a small scorch each, 2.2 s of it, two a second)
 const GRID_SEG = 20;
 
 const DECAL_VS = /* glsl */`

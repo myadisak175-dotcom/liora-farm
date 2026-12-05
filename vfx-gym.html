@@ -260,17 +260,17 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=11",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=12",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=7",
+    "./vfx-vat.js": "./vfx-vat.js?v=8",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
-    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
+    "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=3",
     "./skill-cast.js": "./skill-cast.js?v=2",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=6",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=7",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
@@ -481,6 +481,9 @@ let flashTimer = 0;
 
 // ---- What is heard (vfx-gym-sounds.js): the kits' onCast / onFly / onImpact and the ultimate's beats say when
 const heard = createGymSounds({ sunfall: SUNFALL_TIME });
+// the fire's tiers of force (its kit's onImpact, below): the charged one's mushroom cloud (vat.nukeRise's small: 12.5 m
+// tall at 1) and how long it lives; what of the explosion's own mass of smoke stands under it; the quick shot's scorch (m)
+const FIRE_CLOUD = 0.28, FIRE_CLOUD_TIME = 3.0, FIRE_CLOUD_MASS = 0.5, FIRE_SCORCH = 0.85;
 // s from an orb's making to its leaving her hand: its kit's charge time (LEAVES, below)
 function shotLeaves(element, info) {
   const L = LEAVES[element];
@@ -523,7 +526,10 @@ const fireball = createVfxFireball({
         anticipation.launchSnap(pos, { element: 'fire', scale: heavy ? 1.15 : 0.82, heavy });
         juice.impulse(pos, { strength: heavy ? 0.36 : 0.16, fovPunch: heavy ? 3.2 : 1.0 });
       }
-      airShear.cone(pos, {
+      // (a small one's haze of bent air never outlasts its flight: its burst is a puff of flame now, and the haze still
+      // standing where it landed was a ball of dark glass round the target; none in its last tenth of a second)
+      const haze = heavy ? (info.launching ? 0.55 : 0.30) : Math.min(info.launching ? 0.55 : 0.30, (info.left ?? 1) - 0.04);
+      if (haze > 0.08) airShear.cone(pos, {
         dir,
         radius: heavy ? 2.6 : 1.45,
         length: heavy ? 7.8 : 4.6,
@@ -531,7 +537,7 @@ const fireball = createVfxFireball({
         refract: heavy ? 0.032 : 0.024,
         dispersion: heavy ? 0.85 : 0.62,
         rimGain: heavy ? 0.55 : 0.36,
-        life: info.launching ? 0.55 : 0.30,
+        life: haze,
         core: '#fff5d8',
         edge: '#ff7a20',
       });
@@ -543,10 +549,28 @@ const fireball = createVfxFireball({
       }
     }
   },
+  // The fire's skills in tiers of force (5 Dec 2026: "ท่า มันควร มีระดับ ความแรง ท่ายิง ธรรดา ดู ตูมตามมาก ยิง รัว ก็
+  // ตูมตามไป เห็ดไฟ ควรเป็น เอฟเฟคท่าที่มัน แรง"; she chose a small burst of fire for the quick shot and the volley, and
+  // the ultimate's mushroom cloud made smaller for the charged one):
+  //   the quick shot, each of the volley's five   a puff of flame and sparks (the kit's small burst), a small scorch,
+  //                                               the air and the camera hardly stirred: no mushroom, no cracked ground
+  //   the charged one (the meteor)                the ultimate's mushroom cloud at FIRE_CLOUD of its size, over a
+  //                                               crater: rocks thrown, the ground broken, the sakuga frame
+  //   ☀️ ตะวันถล่ม                                  the whole of it (below): not touched
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
     heard.hit('fire', info);
+    if (info.small) {
+      const k = info.scale;      // (1: a quick shot; 0.85: one of the volley's; HEAVY_SCALE: the chain's heavy beat)
+      spellLight.color.setHex(0xff7818);
+      spellLight.position.set(ix, iy + 1.2, iz);
+      lightTarget = 3.2 * k;
+      stage.pulseImpact(pos, 1.4 * k, 0.4);
+      juice.impulse(pos, { strength: 0.12 * k, fovPunch: 0.4 * k, color: [1.0, 0.50, 0.12], radius: 3.0 * k, duration: 0.26, flashGain: 0.2 });
+      parallaxDecals.lavaCrater([ix, iy, iz], { radius: FIRE_SCORCH * k, duration: 2.2, heavy: false });
+      return;      // (no dome of bent air: at this size it was a ball of dark glass round the target)
+    }
     spellLight.color.setHex(0xff7818);
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.5 : 6.8;
@@ -562,7 +586,8 @@ const fireball = createVfxFireball({
       duration: heavy ? 0.72 : 0.48,
       flashGain: heavy ? 0.82 : 0.56,
     });
-    vatFx.fireBurst([ix, iy, iz], { scale: info.scale, heavy });
+    if (heavy) vatFx.nukeRise([ix, iy, iz], { scale: FIRE_CLOUD, duration: FIRE_CLOUD_TIME, small: true });      // (the mushroom cloud is the strong one's)
+    else vatFx.fireBurst([ix, iy, iz], { scale: info.scale, heavy });
     parallaxDecals.lavaCrater([ix, iy, iz], { radius: heavy ? 4.35 : 2.95 * info.scale, duration: heavy ? 5.8 : 4.4, heavy });
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
@@ -1379,18 +1404,18 @@ function launchSkill(kind) {
       chain.beat = beat;
       chain.at = clockTime;
       const at = herPoint(m.at, aimYaw), scale = beat === FIRE_BEATS.length - 1 ? HEAVY_SCALE : 1.0;
-      if (m.fx) fxWait = { at: clockTime + m.fx, run: () => fireball.quick(at, target, { scale }) };
-      else fireball.quick(at, target, { scale });
+      if (m.fx) fxWait = { at: clockTime + m.fx, run: () => fireball.quick(at, target, { scale, burst: 'small' }) };
+      else fireball.quick(at, target, { scale, burst: 'small' });
     } else {
       chain.beat = -1;
       if (kind === 'charged') {
         const m = FIRE_CASTS.clips.fc_c, at = herPoint(m.at, aimYaw);
         leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
-        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0 }) };
+        fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, mass: FIRE_CLOUD_MASS }) };
       }
       else {
         const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));
-        fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0, origins });
+        fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0, origins, burst: 'small' });
       }
     }
   } else if (state.element === 'water') {
