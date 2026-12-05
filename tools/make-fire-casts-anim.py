@@ -132,11 +132,22 @@ V_END = (1.12, 1.60)     # s she goes back into her standing pose
 V_AGAIN = 1.24
 V_LEAN = 9.0             # degrees she leans into the double palm
 
-# ---- ชาร์จ, the meteor: down, up off the ground, the top, the hurl, down, the landing (s from the press)
-C = dict(crouch=(0.0, 0.30), drive=0.42, top=0.70, hold=0.86, hit=KIT["meteor"], down=None, land=0.22, stand=(1.36, 1.92))
+# ---- ชาร์จ, the meteor: down, up off the ground, a hang at the top, the hurl, a hard dive down, the landing (s from
+# the press). Asked again the same day, with Mixamo's "Jumping Down 4" sent for its landing: "ตอนโดด ชาจ อยากให้ ค้าง อยู่ใน
+# อากาศ นิดนิด แล้ว ลง แบบมีแรงที่โมเมนตัมเลย"
+C = dict(crouch=(0.0, 0.30), drive=0.42, top=0.70, hang=0.86, hold=1.02, hit=1.14, drop=1.10)   # drop: she begins to fall
+C_FX = round(C["hit"] - KIT["meteor"], 3)   # s after the press the kit's meteor is begun: it leaves as her hands hurl it
 C_UP = 0.95              # m her hips go up off the ground at the top (the game's own first jump: about a metre)
 G_LIB = 22.0             # m/s² the pull on her, in the library's lengths (the game's 24.8 at 1.75 m)
-C_FLOAT = 0.18           # of that pull while she is at the top, the meteor over her (the move needs the time there)
+C_FLOAT = 0.07           # of that pull while she hangs at the top, the meteor over her (the move needs the time there)
+C_KICK = 2.4             # m/s she is thrown down as she hurls it
+C_HEAVY = 1.5            # times the pull as she comes down after it
+C_TRAVEL = (0.30, 0.38, 1.05)   # m ahead of where she left the ground she is at the top, at the hang's end, and down
+LAND_SRC = "Jumping_Down_4"     # her Mixamo landing (Adobe's: assets/animations/mixamo, not in the repo)
+LAND_AT = dict(touch=1.62, low=1.85, hands=(1.68, 1.84), hold=2.30)   # its own times: toes down, lowest, palms down
+LAND = dict(low=0.20, hold=0.44, up=1.02, centre=0.50)    # s after her toes touch: lowest, rising from, standing; her
+#                                                           root brought under her feet over `centre`
+LAND_LOOK = 52.0         # degrees her head (and a little her chest) is lifted out of the capture's look at its hands
 C_AHEAD = 0.55           # m ahead of her palms the meteor is made (the kit grows it out a half metre further, 1 m round:
 #                          its back is at her palms as she strikes it, and she is not inside it on her way up)
 
@@ -336,10 +347,11 @@ class Keys:
         return Pose(L, base.hips, base.feet)
 
 
-def lift_of(t, off, top, hold, g=G_LIB, float_=C_FLOAT, up=C_UP, floor=0.0):
+def lift_of(t, off, top, hold, g=G_LIB, float_=C_FLOAT, up=C_UP, kick=C_KICK, heavy=C_HEAVY, floor=0.0):
     """How high (m) her hips are over where they were as her toes left the ground (`off`): up under the game's pull to
-    `up` at `top`, held there under a little of it until `hold` (the meteor over her), then down under all of it, no
-    lower than `floor` (under 0: her legs reach down further than they were as she left)."""
+    `up` at `top`, hung there under a little of it until `hold` (the meteor over her), then thrown down by `kick` m/s
+    as she hurls it and pulled down `heavy` times as hard, no lower than `floor` (under 0: her legs reach down further
+    than they were as she left)."""
     v0 = g * (top - off)
     up_ = v0 * (top - off) - 0.5 * g * (top - off) ** 2
     k = up / up_
@@ -354,7 +366,9 @@ def lift_of(t, off, top, hold, g=G_LIB, float_=C_FLOAT, up=C_UP, floor=0.0):
         return up - 0.5 * gh * s * s
     yh, vh = up - 0.5 * gh * (hold - top) ** 2, -gh * (hold - top)
     s = t - hold
-    return max(floor, yh + vh * s - 0.5 * g * k * s * s)
+    # (the kick comes on over a tenth of a second: no step in how fast she goes)
+    kick_s = kick * (s - 0.1 + 0.1 * math.exp(-s / 0.1) - 0.0) if s > 0 else 0.0
+    return max(floor, yh + vh * s - kick_s - 0.5 * g * k * heavy * s * s)
 
 
 class Joined:
@@ -514,9 +528,16 @@ def build():
         ats.append([round(float(v) / HH, 4) for v in q])
     done("fc_v", vm, pose_v, extra={"at": ats, "hands": [h[0].upper() if h != "both" else "B" for h in V_HANDS]})
 
-    # ---- ชาร์จ: the meteor. On the ground (her feet where she stands), in the air (her legs as posed), down again
-    off, top, hold = C["drive"], C["top"], C["hold"]
-    land = ClipFeet("NinjaJump_Land", ref=0.6)
+    # ---- ชาร์จ: the meteor. On the ground (her feet where she stands); in the air (her legs as posed), hung at the top
+    # while she winds up, the hurl; thrown down after it into her Mixamo landing (Jumping Down 4: down hard, both palms
+    # on the ground); up into her standing pose. Her root goes forward under her as she flies (FIRE_CASTS: `path`)
+    off, top, hang, hold, hit, drop = C["drive"], C["top"], C["hang"], C["hold"], C["hit"], C["drop"]
+    land_lib = ClipFeet("NinjaJump_Land", ref=0.6)
+    jd_path = os.path.join(mj.MOCAP, f"{LAND_SRC}.vrma")
+    if not os.path.exists(jd_path):
+        raise SystemExit(f"no {LAND_SRC}.vrma in {mj.MOCAP}: make it first: node tools/mixamo-to-vrma.mjs "
+                         f"assets/animations/mixamo {LAND_SRC}.fbx (Mixamo's, kept out of the repo)")
+    jd = mj.Clip(jd_path)
     sgn = {"left": 1.0, "right": -1.0}
 
     def posed(base, lean_deg=0.0, look_up=0.0, arms=None, legs=None, feet=None, hips_y=None):
@@ -553,8 +574,7 @@ def build():
         "leftUpperLeg": ry(math.radians(out)) @ rx(math.radians(-th_l)), "leftLowerLeg": rx(math.radians(sh_l)),
         "leftFoot": rx(math.radians(ft_l)), "rightUpperLeg": ry(math.radians(-out)) @ rx(math.radians(-th_r)),
         "rightLowerLeg": rx(math.radians(sh_r)), "rightFoot": rx(math.radians(ft_r))}
-    low = land.at(0.085)           # (the library's landing on its way down: her hips 0.6 m up)
-    deep = land.at(0.15)
+    low = land_lib.at(0.085)           # (the library's landing on its way down: her hips 0.6 m up)
     k_crouch = posed(low, 14.0, 22.0, ((0.32, -0.72, -0.62), (0.16, -0.82, -0.55), 12.0), feet=stand_feet)
     k_swing = posed(blend(low, IDLE, 0.5), 8.0, 24.0, ((0.2, -0.96, 0.18), (0.12, -0.6, 0.79), 18.0), feet=stand_feet)
     k_drive = posed(IDLE, -4.0, 26.0, ((0.24, 0.55, 0.80), (0.1, 0.72, 0.68), 30.0), feet=tip_feet,
@@ -562,73 +582,191 @@ def build():
     ground_a = Keys([(0.0, IDLE), (C["crouch"][1] - 0.06, k_crouch), (C["crouch"][1] + 0.04, k_swing), (off, k_drive)])
     k_rise = posed(k_drive, -6.0, 30.0, ((0.22, 0.97, 0.10), (0.08, 0.99, 0.16), 45.0), LEG(48, 92, 30, 28, 70, 36))
     k_top = posed(k_drive, -12.0, 28.0, ((0.30, 0.94, -0.10), (0.05, 0.85, -0.52), 30.0), LEG(10, 88, 38, -4, 78, 40))
-    k_wind = posed(k_drive, -20.0, 22.0, ((0.42, 0.82, -0.34), (-0.48, -0.22, -0.85), 18.0), LEG(-6, 92, 42, -14, 82, 40))
+    # hung at the top: her hands going back over her head, her back bending, her knees drawn back (never held still)
+    k_hang = posed(k_drive, -16.0, 25.0, ((0.36, 0.90, -0.22), (-0.2, 0.3, -0.93), 22.0), LEG(2, 90, 40, -10, 84, 40))
+    k_wind = posed(k_drive, -22.0, 22.0, ((0.42, 0.82, -0.34), (-0.48, -0.22, -0.85), 18.0), LEG(-8, 94, 42, -16, 84, 40))
     k_hurl = posed(k_drive, 26.0, 0.0, ((0.2, 0.2, 0.96), (0.02, 0.55, 0.83), 66.0), LEG(40, 70, 34, 28, 80, 30))
-    # (her elbows bent the same way, a little, from the hurl to her landing: an arm near straight has no way it turns)
+    # (her arms on after the hurl, forward and down: the landing's own arms are up from its leap, and take over only as
+    # her feet touch)
     k_follow = posed(k_drive, 18.0, 6.0, ((0.28, -0.45, 0.85), (0.1, -0.25, 0.96), 32.0), LEG(30, 40, 24, 16, 30, 22))
-    k_reach = posed(k_drive, 12.0, 8.0, ((0.34, -0.55, 0.76), (0.12, -0.35, 0.93), 24.0), LEG(16, 22, 12, 6, 14, 10))
-    air = Keys([(off, k_drive), (off + 0.14, k_rise), (top, k_top), (hold - 0.02, k_wind), (C["hit"], k_hurl),
-                (C["hit"] + 0.1, k_follow), (C["hit"] + 0.16, k_reach)], a=0.12)
-    floor = [-1.0]                              # (how low her hips go: where they are as her toes touch, found below)
+    air = Keys([(off, k_drive), (off + 0.14, k_rise), (top, k_top), (hang, k_hang), (hold, k_wind), (hit, k_hurl),
+                (hit + 0.12, k_follow)], a=0.12)
+    ARM_BONES = {b_ for b_ in sk.node if b_.startswith(("left", "right")) and not b_.endswith(("UpperLeg", "LowerLeg", "Foot", "Toes"))}
 
-    def in_air(t):
+    # her root's way forward (m), and how high her hips are off the ground as she left it
+    def ahead_of(t):
+        z0, z1, z2 = C_TRAVEL
+        if t <= off:
+            return 0.0
+        if t <= top:                                                  # (off at her run-up's pace, slower to the top)
+            u = (t - off) / (top - off)
+            return z0 * (2 * u - u * u)
+        if t <= drop:
+            return z0 + (z1 - z0) * (t - top) / (drop - top)
+        return None                                                   # (down: below, once her landing is known)
+
+    def mocap_at(m_):
+        """Her Mixamo landing at its own time m_: her bones' turns, its hips and its toes and palms (its own lengths)."""
+        L_, h_ = jd.at(m_)
+        R_, P_ = mj.fk(L_, h_)
+        return L_, h_, P_
+
+    def dive_at(t, t_land, floor):
+        """In the air after the hurl: from her hurl into the landing's fall (its own time ending at its touch as hers
+        does), her hips as the pull has them."""
         p = air.at(t)
-        h = np.array(p.hips, dtype=float)
-        h[1] = k_drive.hips[1] + lift_of(t, off, top, hold, floor=floor[0])
-        return Pose(p.L, h, {})
+        m_ = LAND_AT["touch"] + (t - t_land)
+        L_, _, _ = mocap_at(m_)
+        w = ease((t - hit - 0.02) / max(0.02, t_land - 0.03 - hit - 0.02))
+        q = blend(Pose(p.L, p.hips, {}), Pose(dict(L_), p.hips, {}), w)
+        L = {b_: (p.L[b_] if b_ in ARM_BONES else q.L[b_]) for b_ in q.L}     # (her arms her own till she is down)
+        h = np.array([mj.IDLE_HIPS[0], k_drive.hips[1] + lift_of(t, off, top, drop, floor=floor), mj.IDLE_HIPS[2]])
+        return Pose(L, h, {})
 
-    # her feet down: the first moment her lowest toes, as her legs are then (each a little behind), are on the ground
-    t_land = hold
-    while True:
-        q = in_air(t_land)
+    def lowest_toe(q):
         _, P_ = mj.fk(q.L, q.hips)
-        if min(P_[f"{s}Toes"][1] for s in SIDES) <= GROUND:
-            break
-        t_land += 1.0 / 600
-    floor[0] = lift_of(t_land, off, top, hold, floor=-1.0)
+        return min(P_[f"{s_}Toes"][1] for s_ in SIDES)
 
-    touch = in_air(t_land)
-    R_, P_ = mj.fk(touch.L, touch.hips)
-    land_feet = {s: (np.array([P_[f"{s}Toes"][0], GROUND, P_[f"{s}Toes"][2]]), foot_turned(s, mc.IDLE_YAW[s]), None)
-                 for s in SIDES}
-    # (her toes touch first, her feet still pointed as they were in the air; her heels come down as she sinks)
-    toes_first = {s: (land_feet[s][0], foot_turned(s, mc.IDLE_YAW[s], max(0.0, mj.pitch_of(R_[f"{s}Foot"], s))), None)
-                  for s in SIDES}
-    k_touch = posed(touch, feet=toes_first)
-    k_deep = posed(deep, 6.0, 30.0, ((0.38, -0.52, 0.76), (0.14, -0.38, 0.91), 20.0), feet=land_feet)
-    # (not each other's mirror: her right hand down before her, her left swept back and out)
-    k_deep = laid(k_deep, "left", ((0.55, -0.45, -0.70), (0.45, -0.15, -0.88), 15.0), 1.0)
-    k_deep = laid(k_deep, "right", ((0.12, -0.70, 0.70), (0.05, -0.80, 0.60), 25.0), 1.0)
-    rise_from = 0.17                                                   # (the library's landing, out of its crouch, standing at 0.8)
-    sink = t_land + C["land"] * 0.75
-    ground_c = Keys([(t_land, k_touch), (sink, k_deep)], a=0.06)
+    # her toes down: found as her legs are then (the landing's fall reaching for the ground), three times over
+    t_land = hit + 0.14
+    for _ in range(4):
+        t = hit
+        while lowest_toe(dive_at(t, t_land, -2.0)) > GROUND and t < hit + 0.6:
+            t += 1.0 / 600
+        t_land = t
+    floor = lift_of(t_land, off, top, drop, floor=-2.0)
+    touch = dive_at(t_land, t_land, floor)
+    _, P_t = mj.fk(touch.L, touch.hips)
+    base = {s_: np.array([P_t[f"{s_}Toes"][0], GROUND, P_t[f"{s_}Toes"][2]]) for s_ in SIDES}
+    L0, h0, P0 = mocap_at(LAND_AT["touch"])
+    toe0 = {s_: P0[f"{s_}Toes"] for s_ in SIDES}
+    c0 = np.mean([toe0[s_] for s_ in SIDES], axis=0)
+    cb = np.mean([base[s_] for s_ in SIDES], axis=0)
+    # her root brought under where she came down, as her body sinks (what is hers in the clip goes back by as much)
+    under = np.array([cb[0] - np.mean([IDLE_TOE[s_][0] for s_ in SIDES]), 0.0, cb[2] - np.mean([IDLE_TOE[s_][2] for s_ in SIDES])])
+    shift = lambda t: under * ease((t - t_land) / LAND["centre"])
+    z_down = C_TRAVEL[2]
+
+    def way(t):
+        """Her root's way, (her left, ahead) m from where she stood."""
+        a_ = ahead_of(t)
+        if a_ is not None:
+            return 0.0, a_
+        z1 = C_TRAVEL[1]
+        if t <= t_land:                                               # (driven down and on after it, faster and faster)
+            u = (t - drop) / (t_land - drop)
+            v1 = (z1 - C_TRAVEL[0]) / (drop - top)                    # (her pace through the hang)
+            # a curve from z1 at that pace to z_down
+            return 0.0, z1 + v1 * (t - drop) + (z_down - z1 - v1 * (t_land - drop)) * u * u
+        sh = shift(t)
+        return float(sh[0]), z_down + float(sh[2])
+
+    palm_flat = {"left": ry(-math.pi / 2 + math.radians(18)), "right": ry(math.pi / 2 - math.radians(18))}
+    climb = _tool("climb_top", "make-climb-top-anim.py")              # (its reach: a limb's tip brought to a place)
+
+    def landing_at(t):
+        """Down: her Mixamo landing on her feet where they came down, its hips over them as its are over its own; its
+        palms put flat on the ground where its are; then up out of it (the library's landing's rise)."""
+        sh = shift(t)
+        m_ = LAND_AT["touch"] + (t - t_land) * ((LAND_AT["low"] - LAND_AT["touch"]) / LAND["low"])
+        if t - t_land > LAND["low"]:                                  # (held low, a little rising, as its own)
+            m_ = LAND_AT["low"] + (t - t_land - LAND["low"]) * ((LAND_AT["hold"] - LAND_AT["low"]) / (LAND["hold"] - LAND["low"]))
+        m_ = min(m_, LAND_AT["hold"] + 0.3)
+        L_, h_, P_ = mocap_at(m_)
+        feet = {}
+        for s_ in SIDES:
+            d = P_[f"{s_}Toes"] - toe0[s_]
+            toe = base[s_] + np.array([d[0], max(0.0, P_[f"{s_}Toes"][1] - 0.008), d[2]]) - sh
+            Rf = mj.fk(L_, h_)[0][f"{s_}Foot"]
+            feet[s_] = (toe, Rf, None)
+        hips = cb + (np.array(h_) - c0) - sh
+        hips[1] = GROUND + (h_[1] - c0[1])
+        La = dict(L_)
+        k_arms = ease((t - t_land) / 0.12)                            # (her arms from the hurl's on into the landing's)
+        if k_arms < 1.0:
+            for b_ in ARM_BONES:
+                La[b_] = slerp_m(touch.L[b_], L_[b_], k_arms)
+        p = Pose(La, hips, feet)
+        Ls, hs = settle(p)
+        p = Pose(Ls, hs, feet)
+        # her palms on the ground where its are (her arms are shorter than the capture's)
+        w = ease((m_ - LAND_AT["hands"][0]) / (LAND_AT["hands"][1] - LAND_AT["hands"][0])) * (1 - ease((t - t_land - LAND["hold"]) / 0.16))
+        if w > 1e-3:
+            R_, P_h = mj.fk(p.L, p.hips)
+            for s_ in SIDES:
+                tip = f"{s_}MiddleProximal"
+                pm = P_[tip] if tip in P_ else P_[f"{s_}Hand"]
+                at = cb + np.array([pm[0] - c0[0], 0.0, pm[2] - c0[2]]) - sh
+                at[1] = GROUND + 0.012
+                end_R = slerp_m(R_[f"{s_}Hand"], palm_flat[s_], w)  # (her hand turned flat as it comes down)
+                climb.reach(R_, P_h, (f"{s_}UpperArm", f"{s_}LowerArm", f"{s_}Hand", tip), at, w, end_R)
+            p = Pose(mj.locals_from(R_), p.hips, p.feet)
+        # her head up, on where she hurled it (the capture looks down at its hands): lifted smoothly, not by look_ahead,
+        # whose turn back starts only once her face is a way off the ground and would snap in
+        lift_head = LAND_LOOK * ease((t - t_land) / 0.16)
+        L = dict(p.L)
+        for b_, part in (("upperChest", 0.2), ("neck", 0.35), ("head", 0.45)):    # (her chest a little up with it)
+            L[b_] = L[b_] @ rx(math.radians(-lift_head * part))
+        return open_hands(Pose(L, p.hips, p.feet), 0.9, 0.9)
+
+    rise_from = 0.17                                                  # (the library's landing, out of its crouch, standing at 0.8)
 
     def after(t):
-        if t <= sink:
-            return ground_c.at(t)
-        r = land.at(rise_from + (t - sink) * 1.25)
-        r = Pose(r.L, r.hips, land_feet)                              # (her feet stay where she came down)
-        return blend(k_deep, look_ahead(r), ease((t - sink) / 0.25))
+        if t <= t_land + LAND["hold"]:
+            return landing_at(t)
+        u = (t - t_land - LAND["hold"]) / (LAND["up"] - LAND["hold"])
+        r = land_lib.at(rise_from + u * (0.8 - rise_from))
+        sh = shift(t)
+        held = landing_at(t_land + LAND["hold"])
+        feet = {s_: (held.feet[s_][0], held.feet[s_][1], None) for s_ in SIDES}
+        r = Pose(r.L, r.hips - sh + np.array([cb[0], 0.0, cb[2]]) - np.array([mj.IDLE_HIPS[0], 0.0, mj.IDLE_HIPS[2]]) * 0.0, feet)
+        return blend(held, r, ease(u / 0.35))
+
+    stand_at = t_land + LAND["up"]
 
     def pose_c(t):
         if t < off:
             p = ground_a.at(t)
+        elif t < hit:
+            p = air.at(t)
+            p = Pose(p.L, np.array([mj.IDLE_HIPS[0], k_drive.hips[1] + lift_of(t, off, top, drop), mj.IDLE_HIPS[2]]), {})
         elif t < t_land:
-            p = in_air(t)
+            p = dive_at(t, t_land, floor)
         else:
             p = after(t)
-        k = bump(t, 0.36, 0.5, C["hit"] + 0.06, C["hit"] + 0.35)
-        p = open_hands(p, 0.5 + 0.45 * k, 0.5 + 0.45 * k)
-        return blend(p, IDLE, ease((t - C["stand"][0]) / (C["stand"][1] - C["stand"][0])))
+        k = bump(t, 0.36, 0.5, hit + 0.06, hit + 0.35)
+        if t < t_land:
+            p = open_hands(p, 0.5 + 0.45 * k, 0.5 + 0.45 * k)
+        return blend(p, IDLE, ease((t - stand_at + 0.25) / 0.25))
 
-    cm = dict(hand="B", hit=C["hit"], again=round(t_land + 0.35, 3), leave=C["stand"])
-    pc = pose_c(C["hit"])
-    at_c = (palm_at(pc, "left") + palm_at(pc, "right")) / 2 + np.array([0.0, 0.0, C_AHEAD])
-    lifts = [round(lift_of(i / FPS, off, top, hold) / HH, 4) for i in range(int(round(C["stand"][1] * FPS)) + 1)]
-    done("fc_c", cm, pose_c, extra={"at": [round(float(v) / HH, 4) for v in at_c], "lift": lifts,
-                                     "air": [off, round(t_land, 3)]})
-    print(f"   the meteor: off the ground {off:.2f} s, at the top {top:.2f} s, held to {hold:.2f}, down {t_land:.3f} s; "
-          f"her palms {at_c[1]:.2f} m up as it leaves")
+    dur = stand_at + 0.05
+    cm = dict(hand="B", hit=hit, again=round(t_land + LAND["hold"] - 0.05, 3), leave=(stand_at - 0.25, dur), fx=C_FX)
+    pc = pose_c(hit)
+    wx, wz = way(hit)
+    at_c = (palm_at(pc, "left") + palm_at(pc, "right")) / 2 + np.array([wx, 0.0, wz + C_AHEAD])
+    n = int(round(dur * FPS)) + 1
+    path = []
+    for i in range(n):
+        x_, z_ = way(i / FPS)
+        path += [round(x_ / HH, 4), round(z_ / HH, 4)]
+    # where her feet are as they leave the ground and as they come down, and the way she is going as she dives (her
+    # left, up, ahead from where she stood; the effects that go with her move are made there: vfx-gym.html)
+    c_off = np.mean([IDLE_TOE[s_] for s_ in SIDES], axis=0)
+    wl = way(t_land)
+    c_land = cb + np.array([wl[0], 0.0, wl[1]])
+    t1, t2 = hit + 0.02, hit + 0.06
+    dv = np.array([way(t2)[0] - way(t1)[0], lift_of(t2, off, top, drop, floor=floor) - lift_of(t1, off, top, drop, floor=floor),
+                   way(t2)[1] - way(t1)[1]]) / (t2 - t1)
+    hh = lambda v: [round(float(x) / HH, 4) for x in v]
+    dive_from = np.array(pc.hips) + np.array([way(hit)[0], 0.0, way(hit)[1]])
+    done("fc_c", cm, pose_c, dur=dur, extra={"at": hh(at_c), "path": path, "feetOff": hh(c_off), "feetDown": hh(c_land),
+                                             "diveFrom": hh(dive_from),
+                                             "dive": [round(float(x), 3) for x in dv],
+                                             "beats": {"takeoff": off, "hang": top, "hurl": hit, "land": round(t_land, 3)}})
+    vland = (lift_of(t_land - 0.005, off, top, drop, floor=floor) - lift_of(t_land, off, top, drop, floor=floor)) / 0.005
+    print(f"   the meteor: off the ground {off:.2f} s, at the top {top:.2f} s, hung to {hold:.2f}, hurled at {hit:.2f} "
+          f"(the kit's meteor begun at {C_FX:.2f}), down {t_land:.3f} s at {vland:.1f} m/s, standing {stand_at:.2f} s; "
+          f"{way(t_land)[1]:.2f} m on, her root under her by {LAND['centre']:.2f} s after; her hips {pc.hips[1]:.2f} m up as she hurls")
 
     return clips, marks, notes
 
@@ -644,11 +782,15 @@ def main():
         c["hips"] = [round(x, 3) + 0.0 for x in c["hips"]]
     casts = {"fps": FPS, "kit": KIT, "clips": marks}
     head = ("// fire-casts-anim.js: written by tools/make-fire-casts-anim.py; do not edit by hand.\n"
-            "// Her fire casts in the VFX gym (vfx-gym.html), for VRoid bones: the library's moves (Quaternius, CC0) posed\n"
+            "// Her fire casts in the VFX gym (vfx-gym.html), for VRoid bones: the library's moves (Quaternius, CC0) and,\n"
+            "// for the meteor's landing, Mixamo's \"Jumping Down 4\" (Adobe: free to use in this game, not CC0), posed\n"
             "// again for her and timed to the fire kit's (vfx-fireball.js). Hips path in hips heights.\n"
             "// FIRE_CASTS: how long each is (dur), when the cast leaves her hand (hit), which (hand: L, R, B both, LR in\n"
             "// turn), when the next beat may begin (cancel) or she may act again (again), where her palm is as it leaves\n"
-            "// (at: her left, up, ahead from her root, hips heights); fx: s after the press the kit's orb is begun.\n"
+            "// (at: her left, up, ahead from where she stood, hips heights); fx: s after the press the kit's orb is begun.\n"
+            "// The meteor (fc_c) also: her root's way (path: her left, ahead, hips heights, per frame), the beats of her\n"
+            "// move (beats: s), where her feet leave the ground and come down (feetOff, feetDown), where her hips are as she\n"
+            "// hurls it (diveFrom) and how she dives then (dive: m/s her left, up, ahead).\n"
             + "\n".join(notes) + "\n")
     path = os.path.join(REPO, "fire-casts-anim.js")
     with open(path, "w", encoding="utf-8") as fh:

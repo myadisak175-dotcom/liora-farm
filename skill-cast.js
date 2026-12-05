@@ -18,12 +18,15 @@
    It draws nothing and knows no skill: the page gives each skill's numbers and does the casting.
 
      const cast = createSkillCast({
-       skill(kind),              // -> { cooldown, release, end, cues: [{ at, clip, fade, from, rate }] }, or null
+       skill(kind),              // -> { cooldown, release, end, cues: [{ at, clip, fade, from, rate, beat }] }, or null
                                  //    (no such skill now). cues, in order of `at` (s from the press): a clip to play
-                                 //    from `from` s into it, and/or the pace of the clip playing (a held pose: slow)
+                                 //    from `from` s into it, and/or the pace of the clip playing (a held pose: slow),
+                                 //    and/or a beat of her move (`beat`: a name, told to onBeat: her feet leave the
+                                 //    ground, she lands; what goes with it is the page's)
        onCast(kind),             // it is cast now: aim her, start its VFX
        play(clip, fade, from),   // her clip
        setRate(rate),
+       onBeat(kind, name),       // (optional) a beat of her move has come; a cast cut before it never tells it
        onEnd(),                  // the cast's move is over, or cut: her clip is the page's again
      })
      cast.press(kind, { force })   a button. true: cast, or remembered. force: now, whatever she is doing (a demo loop,
@@ -39,7 +42,7 @@
 
 export const BUFFER = 0.35;      // s a press too early is remembered
 
-export function createSkillCast({ skill, onCast, play, setRate, onEnd }) {
+export function createSkillCast({ skill, onCast, play, setRate, onBeat, onEnd }) {
   const cooling = new Map();     // kind -> { left, total }
   let cur = null;                // { kind, def, t, cue }: the cast being made
   let wish = null;               // { kind, age }: a press remembered
@@ -56,6 +59,7 @@ export function createSkillCast({ skill, onCast, play, setRate, onEnd }) {
       const c = cues[cur.cue++];
       if (c.clip) play(c.clip, c.fade ?? 0.1, c.from ?? 0);
       if (c.rate !== undefined) setRate(c.rate);
+      if (c.beat && onBeat) onBeat(cur.kind, c.beat);
     }
   }
 
