@@ -1,23 +1,32 @@
-# make-gym-sounds.py  —  the gym's skills heard: every file vfx-gym-sounds.js plays, made with earshot
+# make-gym-sounds.py  —  the gym's skills heard: every file vfx-gym-sounds.js plays
 #
 # ("มา ทำเสียง ให้ สกิล เรา กัน ค่ะ ใช้ของ ที่เรามี howler.js earshot อะไรก็แล้วแต่ใส่มา ให้หมดเลยค่ะ ถ้าไม่พอ เอา
-# eleven lab", 5 Dec 2026.) Writes assets/audio/gym/<name>.mp3. Run from the repository's root, with earshot's python
-# (it needs numpy, scipy and soundfile, which earshot has; ffmpeg with libmp3lame; and earshot itself to render):
+# eleven lab", 5 Dec 2026: made with earshot. Then, of the fire: "มา ออก แบบ กับ eleven lab กัน เอา ของธาตุไฟค่ะ", and
+# with her sixteen takes: "ใส่มา จัดให้หน่อย เลย ค่ะ ทั้ง จังหวะ กระแทก จังหวะร่าย เสียง ambient เสียงวัตถุ เสียง อนุภาค":
+# the fire's pieces are her ElevenLabs takes, in those five layers. THE FIRE'S TAKES, below.)
+# Writes assets/audio/gym/<name>.mp3. Run from the repository's root, with earshot's python (it needs numpy, scipy and
+# soundfile, which earshot has; ffmpeg with libmp3lame; and earshot itself to render):
 #
 #   python tools/make-gym-sounds.py SOURCE_DIR [name ...]        all of them, or only the ones named
 #
-#   SOURCE_DIR  where earshot's renders are kept between runs (not in the repository): each sound in SOURCES is made
+#   SOURCE_DIR  where earshot's renders are kept between runs (not in the repository): each sound a layer names is made
 #               there once, as    earshot make --sound <id> --seed 7 -o SOURCE_DIR/<id with _ for />.wav
 #               (earshot: github.com/Leonxlnx/earshot, MIT, the tool the user sent; EARSHOT=/path/to/earshot if it is
 #               not on the PATH). Its sounds are computed, the real ones from models learned from public-domain
 #               recordings: nothing recorded is shipped, and what it makes is ours to use.
+#   TAKES=DIR   where her ElevenLabs takes are, as she downloaded them (SOURCE_DIR/takes if not said). They are not
+#               kept in the repository (as the serpent's: tools/make-serpent-sounds.py). A piece that needs one that
+#               is not there is left as it is in the repository, and said.
 #
 # WHAT IS DONE
-#   A piece is layers of those renders. Each layer (L, below): a part of a render (frm, secs), played slower or
-#   faster (rate: lower and longer together), less what lies under hp and over lp (Hz), faded in and out (fin, fout),
-#   at its gain (db), laid either where it begins (at, s) or so that its own loudest moment falls at `peak` s: that
-#   is how a whoosh is made to crest, and a blow to land, exactly at the piece's moment. pre: no more than so many
-#   seconds of it kept before that loudest moment (a blow is heard when it is seen: it cannot begin before).
+#   A piece is layers of those renders and takes. Each layer (L, below): a part of one (frm, secs), played slower or
+#   faster (rate: lower and longer together), less what lies under hp and over lp (Hz), what lies over tilt's Hz
+#   lifted by its dB (her takes are mostly under 400 Hz: a phone gives little of that), faded in and out (fin, fout;
+#   pin, pout: each fade's power, 2 if not said, 0.5 where one layer runs on into the next; even: a bed made steady,
+#   its swells over so many seconds levelled out), at its gain (db), laid either
+#   where it begins (at, s) or so that its own loudest moment falls at `peak` s: that is how a whoosh is made to
+#   crest, and a blow to land, exactly at the piece's moment. pre: no more than so many seconds of it kept before that
+#   loudest moment (a blow is heard when it is seen: it cannot begin before).
 #   The piece is then levelled and written as an MP3, mono (stereo: the long wide ones). Levelled by what a phone's
 #   speaker gives of it: its loudest 0.1 s between 120 Hz and 9 kHz is brought to `loud` dB (a boom that is mostly
 #   under 100 Hz is heard on a phone by what it has above; nothing is kept under 45 Hz), and its peaks are then held
@@ -27,6 +36,33 @@
 #   its MADE so phones fetch the files again).
 #   The phoenix's cry is no bird earshot has: a macaw's scream slowed to a great bird's, an elephant's trumpet under
 #   it, and a falling screech made here (screech(), below) for its shape.
+#
+# THE FIRE'S TAKES (ElevenLabs sound effects v3, 5 Dec 2026; she chose "ไฟเวทแฟนตาซี", and the three plain skills
+#   first; four takes of each of four sounds, every one used). What each was asked for, and what was found in it:
+#     cast-1..4    1.0 s  "Magic fireball cast, short fiery whoosh with a bright magical shimmer and crackling flame"
+#                         a whoosh that crests 0.44 / 0.36 / 0.07 / 0.28 s in, then 0.4 s of flame
+#     hit-1..4     1.2 s  "Small magic fireball impact, punchy fire burst with crackling embers and a quick magical
+#                         sizzle"      the blow at once (the third: after a 0.2 s rise), then 0.6 s of flame, crackling
+#     charge-1..4  2.0 s  "Fire magic charging up, roaring flames swelling with a rising magical hum, then a powerful
+#                         fiery launch whoosh"      2: a hum, then the roar from 0.74 s; 3: one long swell, the roar
+#                         from 0.74 s; 4: a roar that flutters twelve times a second and dies away; 1: nearly all under
+#                         120 Hz (not used: a phone gives nothing of it)
+#     boom-1..4    2.5 s  "Huge magical fire explosion, deep booming blast with roaring flames and a sparkling magic
+#                         shockwave"      1 and 4: the blast at once; 2 and 3: a blast that swells over 0.2 to 0.4 s
+#   THE FIVE LAYERS she named, and what each is made of (vfx-gym-sounds.js says when each is heard):
+#     the cast's beat    fire-shot-1..4: each cast take, its crest laid where the orb leaves her hand (the third,
+#                        which bursts at once, behind a part of itself played backwards: drawn in, then out).
+#                        fire-meteor-1, -2: a charge take's swell drawn out over the 0.96 s the meteor gathers, its roar
+#                        where it leaves, and a cast take slowed to a great one on that moment
+#     the impact's beat  fire-hit-1..4: each hit take, from its blow. fire-blast-1, -2: the two blasts that land at
+#                        once, a hit take's crack on each, and a swelling one rolling behind
+#     the thing itself   fire-fly-1, -2: the flame after a cast's crest run on into the flame after a hit's blow: the
+#                        fireball in the air, until it lands. fire-fly-big: the fluttering roar, for the meteor
+#     its particles      fire-sparks-1, -2: what a cast take has over 3 kHz at its crest, and a spark of earshot's.
+#                        fire-embers-1..3, fire-embers-big: what the hits' and a blast's tails have over 2.5 kHz
+#                        (their crackle, 30 dB under the blow in the takes: lifted out) with earshot's camp fire
+#     what is left       fire-smoulder: two hits' tails slowed. fire-burn: two blasts' tails slowed to a low roar
+#     burning            that dies over five seconds, with earshot's large fire and its crackle
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -40,42 +76,141 @@ SEED = 7
 OUT = 'assets/audio/gym'
 
 
-def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None):
-    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre)
+def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0, even=None):
+    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout, even=even)
 
+
+# her ElevenLabs takes ('el:NAME' in a layer): how each one's file name ends, as she downloaded it
+TAKES = {
+    'cast-1': 'Magic fireball _2026-12-05T10-05-29', 'cast-2': 'Magic fireball _2026-12-05T10-05-33',
+    'cast-3': 'Magic fireball _2026-12-05T10-05-40', 'cast-4': 'Magic fireball _2026-12-05T10-05-49',
+    'hit-1': 'Small magic fir_2026-12-05T10-05-29', 'hit-2': 'Small magic fir_2026-12-05T10-05-37',
+    'hit-3': 'Small magic fir_2026-12-05T10-05-40', 'hit-4': 'Small magic fir_2026-12-05T10-05-42',
+    'charge-1': 'Fire magic char_2026-12-05T10-05-29', 'charge-2': 'Fire magic char_2026-12-05T10-05-31',
+    'charge-3': 'Fire magic char_2026-12-05T10-05-38', 'charge-4': 'Fire magic char_2026-12-05T10-05-41',
+    'boom-1': 'Huge magical fi_2026-12-05T10-05-29', 'boom-2': 'Huge magical fi_2026-12-05T10-05-41',
+    'boom-3': 'Huge magical fi_2026-12-05T10-05-42', 'boom-4': 'Huge magical fi_2026-12-05T10-05-45',
+}
 
 # name: top (s), loud (dB), stereo, its layers (hp: nothing kept under so many Hz, 45 if not said; cut: silent from there)
 PIECES = {
-    # ---------------------------------------------------------------- fire
-    # a quick shot (and each of a volley's five): it catches, and leaves with a short heavy whoosh
-    'fire-shot': dict(top=0.22, loud=-17, stereo=False, layers=[
-        L('match/strike', -8, at=0.00, frm=0.05, secs=0.36, hp=300, lp=9000, fout=0.12),
-        L('whoosh_fast/heavy', -4, peak=0.22, hp=120, lp=6500),
-        L('fire/whoosh', -5, peak=0.26, frm=0.50, secs=0.75, rate=1.35, hp=150, fin=0.06, fout=0.30),
-        L('boom/deep', -9, peak=0.22, rate=1.2, lp=420),
+    # ---------------------------------------------------------------- fire: her ElevenLabs takes, in five layers
+    # ---- the cast's beat. A quick shot (and each of a volley's five): a take's crest where the orb leaves her hand,
+    # no more of its flame after than a third of a second (the fireball's own sound carries on: fire-fly)
+    'fire-shot-1': dict(top=0.24, loud=-17, stereo=False, layers=[
+        L('el:cast-1', 0, peak=0.24, pre=0.24, secs=0.80, hp=70, tilt=(1500, 4), fin=0.03, fout=0.25),
     ]),
-    # it lands: a small burst, a flare of flame, crackle
-    'fire-hit': dict(top=0.03, loud=-15, stereo=False, layers=[
-        L('explosion/small', -3, peak=0.03, rate=0.9, hp=70, lp=7500, pre=0.03),
-        L('fire/whoosh', -8, at=0.03, frm=0.60, secs=0.80, rate=1.2, hp=150, fin=0.02, fout=0.45),
-        L('fire/camp', -11, at=0.05, frm=5.50, secs=0.70, hp=1500, fin=0.02, fout=0.35),
+    'fire-shot-2': dict(top=0.24, loud=-17, stereo=False, layers=[
+        L('el:cast-2', 0, peak=0.24, pre=0.24, secs=0.72, hp=70, tilt=(1500, 4), fin=0.03, fout=0.25),
     ]),
-    # the charged shot: a roar gathering for 0.96 s, then it goes
-    'fire-meteor': dict(top=0.96, loud=-15, stereo=True, layers=[
-        L('riser/swell', -9, at=0.00, frm=1.19, secs=0.98, hp=150, lp=8000, fin=0.35, fout=0.03),
-        L('fire/large', -9, at=0.00, frm=10.0, secs=1.00, rate=0.9, hp=100, lp=5000, fin=0.60, fout=0.18),
-        L('sub/swell', -9, at=0.02, frm=0.90, secs=0.94, lp=200, fin=0.40, fout=0.08),
-        L('whoosh_big/jet', -3, peak=0.96, rate=1.1, hp=80, lp=7000),
-        L('fire/whoosh', -4, peak=0.98, frm=0.40, secs=1.70, rate=0.85, hp=90, fin=0.10, fout=0.70),
-        L('boom/heavy', -7, peak=0.96, secs=1.3, lp=320, fout=0.7),
+    # (the third bursts at once: before it, a part of its own flame backwards: drawn in, then out)
+    'fire-shot-3': dict(top=0.24, loud=-17, stereo=False, layers=[
+        L('el:cast-3', -8, at=0.00, frm=0.12, secs=0.17, rev=True, hp=200, tilt=(1500, 4), fin=0.10, fout=0.015),
+        L('el:cast-3', 0, peak=0.24, pre=0.07, secs=0.50, hp=70, tilt=(1500, 4), fin=0.004, fout=0.25),
     ]),
-    # it lands: the big burst
-    'fire-blast': dict(top=0.04, loud=-12.5, stereo=True, layers=[
-        L('explosion/big', -2, peak=0.04, rate=0.92, hp=40, pre=0.04),
-        L('impact/punch', -6, peak=0.04, lp=260, secs=1.8, fout=0.9, pre=0.04),
-        L('fire/whoosh', -7, at=0.04, frm=0.70, secs=1.55, rate=0.8, hp=90, fin=0.03, fout=1.0),      # (from its crest: one burst, not two)
-        L('break/rock', -10, at=0.09, rate=0.8, hp=200),
-        L('fire/camp', -13, at=0.30, frm=5.30, secs=1.70, hp=1200, fin=0.10, fout=0.9),
+    'fire-shot-4': dict(top=0.24, loud=-17, stereo=False, layers=[
+        L('el:cast-4', 0, peak=0.24, pre=0.24, secs=0.66, hp=70, tilt=(1500, 4), fin=0.03, fout=0.25),
+    ]),
+    # the charged shot: it catches in her hand; a charge take's swell drawn out over the 0.96 s it gathers (slowed:
+    # lower too, so lifted more), dying in the last tenth of a second, as the orb is seen to draw in before it goes;
+    # the take's roar from where it leaves; a cast take slowed to a great one on that moment (the takes swell into
+    # their roar: nothing in them leaves); sparks drawn in, over it all
+    'fire-meteor-1': dict(top=0.96, loud=-15, stereo=True, layers=[
+        L('el:cast-3', -11, at=0.00, frm=0.03, secs=0.30, hp=250, fin=0.004, fout=0.20),
+        L('el:charge-3', -9, at=0.04, frm=0.08, secs=0.66, rate=0.72, hp=110, tilt=(900, 7), fin=0.25, fout=0.11),
+        L('el:charge-3', 0, at=0.93, frm=0.71, secs=0.95, hp=85, tilt=(1000, 5), fin=0.03, fout=0.50, pin=1.0),
+        L('el:cast-1', -1, peak=0.97, rate=0.80, hp=90, tilt=(1500, 3), fout=0.30),
+        L('shine/sweep', -16, at=0.10, secs=0.86, hp=2500, fin=0.50, fout=0.05),
+    ]),
+    'fire-meteor-2': dict(top=0.96, loud=-15, stereo=True, layers=[
+        L('el:cast-3', -11, at=0.00, frm=0.03, secs=0.30, rate=1.15, hp=250, fin=0.004, fout=0.20),
+        L('el:charge-2', -3, at=0.06, frm=0.02, secs=0.58, rate=0.65, hp=110, tilt=(900, 7), fin=0.20, fout=0.10),
+        L('el:charge-2', 0, at=0.93, frm=0.71, secs=0.95, hp=85, tilt=(1000, 5), fin=0.03, fout=0.50, pin=1.0),
+        L('el:cast-4', -1, peak=0.97, rate=0.75, hp=90, tilt=(1500, 3), fout=0.30),
+        L('shine/sweep', -16, at=0.10, secs=0.86, hp=2500, fin=0.50, fout=0.05),
+    ]),
+    # ---- the thing itself: the fireball in the air, from her hand until it lands (vfx-gym-sounds.js lets it die
+    # there). The flame after a cast's crest run on into the flame after a hit's blow; it goes away from her, so it
+    # falls as it goes
+    'fire-fly-1': dict(top=0.0, loud=-21, stereo=False, layers=[
+        L('el:cast-1', 0, at=0.00, frm=0.50, secs=0.38, hp=150, tilt=(1500, 4), fin=0.04, fout=0.14, pout=0.5),
+        L('el:hit-1', -3, at=0.25, frm=0.36, secs=0.56, hp=150, tilt=(1500, 4), fin=0.13, fout=0.38, pin=0.5),
+    ]),
+    'fire-fly-2': dict(top=0.0, loud=-21, stereo=False, layers=[
+        L('el:cast-4', 0, at=0.00, frm=0.42, secs=0.38, hp=150, tilt=(1500, 4), fin=0.04, fout=0.14, pout=0.5),
+        L('el:hit-2', -3, at=0.25, frm=0.40, secs=0.50, hp=150, tilt=(1500, 4), fin=0.13, fout=0.36, pin=0.5),
+    ]),
+    # the meteor's: the take whose roar flutters, from its crest
+    'fire-fly-big': dict(top=0.0, loud=-18, stereo=True, layers=[
+        L('el:charge-4', 0, at=0.00, frm=0.27, secs=1.25, hp=80, tilt=(1000, 5), fin=0.03, fout=0.60),
+    ]),
+    # ---- the impact's beat. It lands: each hit take from its blow (they begin on it; the third after a rise, which
+    # a blow told as it lands cannot have)
+    'fire-hit-1': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:hit-1', 0, at=0.00, secs=1.05, hp=60, tilt=(1500, 3), fin=0.002, fout=0.12),
+    ]),
+    'fire-hit-2': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:hit-2', 0, at=0.00, secs=1.05, hp=60, tilt=(1500, 3), fin=0.002, fout=0.12),
+    ]),
+    'fire-hit-3': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:hit-3', 0, peak=0.012, pre=0.012, secs=1.00, hp=60, tilt=(1500, 3), fin=0.003, fout=0.12),
+    ]),
+    'fire-hit-4': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:hit-4', 0, at=0.00, secs=0.95, hp=60, tilt=(1500, 3), fin=0.002, fout=0.12),
+    ]),
+    # the meteor lands: a blast that lands at once, a hit take's crack on it, a swelling blast rolling behind
+    'fire-blast-1': dict(top=0.01, loud=-12.5, stereo=True, layers=[
+        L('el:boom-1', 0, at=0.00, hp=45, tilt=(1200, 3), fin=0.002, fout=0.30),
+        L('el:hit-1', -6, at=0.00, secs=0.30, hp=500, fin=0.002, fout=0.20),
+        L('el:boom-3', -8, at=0.06, frm=0.14, secs=2.20, lp=1800, fin=0.08, fout=1.20),
+    ]),
+    'fire-blast-2': dict(top=0.01, loud=-12.5, stereo=True, layers=[
+        L('el:boom-4', 0, at=0.00, hp=45, tilt=(1200, 3), fin=0.002, fout=0.30),
+        L('el:hit-4', -6, at=0.00, secs=0.30, hp=500, fin=0.002, fout=0.20),
+        L('el:boom-2', -5, at=0.05, frm=0.08, secs=2.30, lp=2500, fin=0.10, fout=1.20),
+    ]),
+    # ---- its particles. Sparks as it leaves her hand: what a cast take has over 3 kHz at its crest, and a spark
+    'fire-sparks-1': dict(top=0.03, loud=-25, stereo=False, hp=1500, layers=[
+        L('el:cast-4', 0, peak=0.03, pre=0.03, secs=0.60, hp=3000, fout=0.20),
+        L('sparkle/burst', -6, peak=0.04, pre=0.04, secs=0.45, hp=3500, fout=0.25),
+    ]),
+    'fire-sparks-2': dict(top=0.03, loud=-25, stereo=False, hp=1500, layers=[
+        L('el:cast-1', 0, peak=0.03, pre=0.03, secs=0.75, hp=3000, fout=0.20),
+        L('match/strike', -6, at=0.00, frm=0.05, secs=0.30, hp=2500, fout=0.20),
+    ]),
+    # embers after it lands: what a hit's tail has over 2.5 kHz (its crackle and sizzle), and a camp fire's crackle
+    'fire-embers-1': dict(top=0.0, loud=-24, stereo=False, hp=1200, layers=[
+        L('el:hit-4', -8, at=0.00, frm=0.22, secs=0.60, hp=2500, fin=0.03, fout=0.35),
+        L('fire/camp', 0, at=0.02, frm=5.50, secs=0.90, hp=1800, fin=0.02, fout=0.55),
+    ]),
+    'fire-embers-2': dict(top=0.0, loud=-24, stereo=False, hp=1200, layers=[
+        L('el:hit-3', -8, at=0.00, frm=0.32, secs=0.60, hp=2500, fin=0.03, fout=0.35),
+        L('fire/camp', 0, at=0.02, frm=7.30, secs=0.90, hp=1800, fin=0.02, fout=0.55),
+    ]),
+    'fire-embers-3': dict(top=0.0, loud=-24, stereo=False, hp=1200, layers=[
+        L('el:hit-2', -8, at=0.00, frm=0.40, secs=0.52, hp=2500, fin=0.03, fout=0.30),
+        L('fire/camp', 0, at=0.02, frm=9.10, secs=0.90, hp=1800, fin=0.02, fout=0.55),
+    ]),
+    # a shower of them after the meteor: the blast's own, a camp fire's, and magic's glitter ("a sparkling magic
+    # shockwave")
+    'fire-embers-big': dict(top=0.0, loud=-21, stereo=True, hp=1000, layers=[
+        L('el:boom-1', -8, at=0.00, frm=0.25, secs=1.30, hp=3000, fin=0.05, fout=0.80),
+        L('fire/camp', 0, at=0.05, frm=5.30, secs=2.60, hp=1200, fin=0.05, fout=1.60),
+        L('sparkle/magic', -9, at=0.05, frm=2.30, secs=1.50, hp=3000, fin=0.10, fout=1.00),
+    ]),
+    # ---- what is left burning. After a small one: two hits' flame slowed, low, and a little crackle
+    'fire-smoulder': dict(top=0.0, loud=-27, stereo=False, hp=110, layers=[
+        L('el:hit-2', 0, at=0.00, frm=0.36, secs=0.54, rate=0.60, hp=120, lp=5000, fin=0.20, fout=0.60),
+        L('el:hit-1', -5, at=0.30, frm=0.36, secs=0.56, rate=0.50, hp=120, lp=4000, fin=0.45, fout=0.85),
+        L('fire/camp', -8, at=0.10, frm=11.0, secs=1.50, hp=1500, fin=0.20, fout=1.00),
+    ]),
+    # after the meteor, where the ground burns: two blasts' tails slowed to a low roar, a large fire, its crackle,
+    # dying over five seconds
+    'fire-burn': dict(top=0.0, loud=-21, stereo=True, hp=70, layers=[
+        L('el:boom-2', 0, at=0.00, frm=0.85, secs=1.50, rate=0.55, hp=70, lp=3000, fin=0.40, fout=1.90),
+        L('el:boom-3', -5, at=0.90, frm=0.85, secs=1.50, rate=0.50, hp=70, lp=2500, fin=1.20, fout=2.20),
+        L('fire/large', 5, at=0.20, frm=2.00, secs=4.30, rate=0.90, hp=100, lp=3500, fin=0.70, fout=3.80, pout=1.0, even=0.5),
+        L('fire/camp', -4, at=0.30, frm=8.00, secs=4.60, hp=1200, fin=0.30, fout=3.20, pout=1.3),
     ]),
     # ---------------------------------------------------------------- ice
     # a quick bolt: frost creaks as it forms, then a thin cold cut of air and a glass note
@@ -250,9 +385,26 @@ def screech():
     return np.stack([y, y], 1) / np.max(np.abs(y))
 
 
+class NoTake(Exception):
+    pass
+
+
+def take(src_dir, tid):
+    """One of her ElevenLabs takes (TAKES: its name is how her download's file name ends), 48 kHz, two channels."""
+    d = os.environ.get('TAKES') or os.path.join(src_dir, 'takes')
+    found = [f for f in (os.listdir(d) if os.path.isdir(d) else []) if f.endswith(TAKES[tid] + '.mp3')]
+    if not found:
+        raise NoTake('%s (…%s.mp3) is not in %s' % (tid, TAKES[tid], d))
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(d, found[0]), '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64).reshape(-1, 2)
+
+
 def source(src_dir, sid):
     if sid == 'synth:screech':
         return screech()
+    if sid.startswith('el:'):
+        return take(src_dir, sid[3:])
     wav = os.path.join(src_dir, sid.replace('/', '_') + '.wav')
     if not os.path.exists(wav):
         earshot = os.environ.get('EARSHOT') or shutil.which('earshot')
@@ -286,14 +438,20 @@ def layer(src_dir, a):
         y = signal.sosfiltfilt(signal.butter(2, a['hp'], 'hp', fs=SR, output='sos'), y, axis=0)
     if a['lp']:
         y = signal.sosfiltfilt(signal.butter(2, a['lp'], 'lp', fs=SR, output='sos'), y, axis=0)
+    if a['tilt']:                                           # what lies over so many Hz, lifted by so many dB
+        f, db = a['tilt']
+        y = y + (10 ** (db / 20) - 1) * signal.sosfiltfilt(signal.butter(1, f, 'hp', fs=SR, output='sos'), y, axis=0)
+    if a['even']:                                           # a bed made steady: its swells over so many s levelled out
+        e = np.sqrt(ndimage.uniform_filter1d((y ** 2).mean(1), size=int(a['even'] * SR), mode='nearest'))
+        y = y / np.maximum(e, e.max() * 0.05)[:, None] ** 0.8
     y = y / max(1e-9, np.max(np.abs(y)))                    # (each layer from its own peak: db is then its level)
     if a['pre'] is not None:
         y = y[max(0, int((env_peak(y) - a['pre']) * SR)):]
     nin, nout = min(len(y), int(a['fin'] * SR)), min(len(y), int(a['fout'] * SR))
     if nin > 1:
-        y[:nin] *= np.linspace(0, 1, nin)[:, None] ** 2
+        y[:nin] *= np.linspace(0, 1, nin)[:, None] ** a['pin']
     if nout > 1:
-        y[-nout:] *= np.linspace(1, 0, nout)[:, None] ** 2
+        y[-nout:] *= np.linspace(1, 0, nout)[:, None] ** a['pout']
     at = a['at'] if a['peak'] is None else a['peak'] - env_peak(y)
     return y * 10 ** (a['db'] / 20), at
 
@@ -364,4 +522,7 @@ if __name__ == '__main__':
     os.makedirs(src_dir, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     for name in names:
-        make(src_dir, name)
+        try:
+            make(src_dir, name)
+        except NoTake as err:
+            print('  %-13s left as it is: %s' % (name, err))

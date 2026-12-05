@@ -4,46 +4,84 @@
    eleven lab", 5 Dec 2026.) One job: each piece of sound begun so that its moment is heard as the thing it belongs
    to is seen.
 
-   The pieces (assets/audio/gym/*.mp3) are made with earshot, the tool she sent, by tools/make-gym-sounds.py: what is
-   in each is told there. No library plays them: the browser's own Web Audio, as the game's other skills use
-   (spear-rain-sounds.js); the gym has no steps to wake the sound, so this file wakes its own at the first touch
-   or key.
+   The pieces (assets/audio/gym/*.mp3) are made by tools/make-gym-sounds.py: what is in each is told there. Ice,
+   water and the ultimate: made with earshot, the tool she sent. Fire: her ElevenLabs takes ("ใส่มา จัดให้หน่อย เลย ค่ะ
+   ทั้ง จังหวะ กระแทก จังหวะร่าย เสียง ambient เสียงวัตถุ เสียง อนุภาค"), in the five layers she named, below. No
+   library plays them: the browser's own Web Audio, as the game's other skills use (spear-rain-sounds.js); the gym has
+   no steps to wake the sound, so this file wakes its own at the first touch or key.
 
      shot      an orb is made in her hand and will leave it: the element's shot (a quick one, each of a volley's five)
                or its charged one (a roar that gathers and goes). Its moment: it leaves her hand
+     fly       it has left her hand: its own sound in the air, until it lands
      hit       it lands: the element's small burst, or the charged one's great one
      ☀️ ตะวันถล่ม, by vfx-sunfall.js' beats:
        cast       ult-open     the circle drawn, its rim catching, the rise to the lances going up (1.50 s), the pillar
        skyStar    ult-sky      the star's crack, then the ring of fire tearing across the sky
        sunRise    ult-sun      the sun hanging and burning (it dies as the sun draws together), and ult-streak for
-                               each of the twelve meteors, its moment the landing; a meteor's burst is fire-hit
+                               each of the twelve meteors, its moment the landing; a meteor's burst is a fire hit
        condense   ult-fall     it draws together and falls: a rise cut dead a moment before
        impact     ult-nuke     the crack, the boom, and the long roll under the mushroom cloud as it climbs
        phoenix    ult-phoenix  fire rushing up, the cry as its wings break out of the cloud, three beats of great
                                wings; ult-fade as it burns away
 
+   THE FIRE'S FIVE LAYERS (a piece's `layer`; heard.mix has a gain for each, to tune by ear):
+     cast       the cast's beat     shot: fire-shot (four takes, one after another), its crest as the orb leaves her
+                                    hand; the charged one: fire-meteor (two), a swell over the 0.96 s it gathers,
+                                    a breath drawn in, and the roar as it goes
+     impact     the impact's beat   hit: fire-hit (four), the blow as it is seen; the meteor's: fire-blast (two)
+     object     the thing itself    fly: fire-fly (two; the meteor: fire-fly-big), the fireball's own flame in the
+                                    air, falling a little as it goes away from her; it dies where it lands
+     particle   its particles       fire-sparks (two) spat as it leaves her hand; fire-embers (three; the meteor's:
+                                    fire-embers-big) crackling a moment after it lands
+     ambient    what is left        fire-smoulder after a small one (no more than one in half a second); fire-burn
+                burning             for five seconds where the meteor came down
+   Ice and water have the cast's and the impact's beats only, until their takes are made: a layer an element has no
+   piece for is simply not heard.
+
      const heard = createGymSounds({ sunfall: SUNFALL_TIME })
      heard.shot(element, info, leaves)     the kits' onCast: element 'fire' | 'ice' | 'water'; info.heavy: the charged
                                            one; info.kind 'volley': one of five; leaves: s from now it leaves her hand
+     heard.fly(element, info)              the kits' onFly: heard only as it leaves (info.launching)
      heard.hit(element, info)              the kits' onImpact (info.heavy)
      heard.ult(name, data)                 vfx-sunfall.js' onBeat
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
      heard.pace = 0.5                      the page runs slow: what is timed ahead comes that much later
+     heard.mix.particle = 0.6              a layer's gain (cast, impact, object, particle, ambient: 1 each)
      heard.volume = 1      heard.stats (for a test, or the console)
 
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 1;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 2;        // raise when the files are made again (they are fetched with ?v=MADE)
 
-// name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level
+// name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
+// of the five it is (the fire's)
 export const PIECES = {
-  'fire-shot':    { top: 0.220, gain: 0.80 },
-  'fire-hit':     { top: 0.030, gain: 0.80 },
-  'fire-meteor':  { top: 0.960, gain: 0.85 },
-  'fire-blast':   { top: 0.040, gain: 0.72 },
+  'fire-shot-1':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-shot-2':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-shot-3':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-shot-4':     { top: 0.240, gain: 0.88, layer: 'cast' },
+  'fire-meteor-1':   { top: 0.960, gain: 1.00, layer: 'cast' },
+  'fire-meteor-2':   { top: 0.960, gain: 1.00, layer: 'cast' },
+  'fire-hit-1':      { top: 0.010, gain: 0.80, layer: 'impact' },
+  'fire-hit-2':      { top: 0.010, gain: 0.80, layer: 'impact' },
+  'fire-hit-3':      { top: 0.010, gain: 0.80, layer: 'impact' },
+  'fire-hit-4':      { top: 0.010, gain: 0.80, layer: 'impact' },
+  'fire-blast-1':    { top: 0.010, gain: 0.72, layer: 'impact' },
+  'fire-blast-2':    { top: 0.010, gain: 0.72, layer: 'impact' },
+  'fire-fly-1':      { top: 0.000, gain: 0.80, layer: 'object' },
+  'fire-fly-2':      { top: 0.000, gain: 0.80, layer: 'object' },
+  'fire-fly-big':    { top: 0.000, gain: 0.80, layer: 'object' },
+  'fire-sparks-1':   { top: 0.030, gain: 0.80, layer: 'particle' },
+  'fire-sparks-2':   { top: 0.030, gain: 0.80, layer: 'particle' },
+  'fire-embers-1':   { top: 0.000, gain: 0.90, layer: 'particle' },
+  'fire-embers-2':   { top: 0.000, gain: 0.90, layer: 'particle' },
+  'fire-embers-3':   { top: 0.000, gain: 0.90, layer: 'particle' },
+  'fire-embers-big': { top: 0.000, gain: 0.65, layer: 'particle' },
+  'fire-smoulder':   { top: 0.000, gain: 1.00, layer: 'ambient' },
+  'fire-burn':       { top: 0.000, gain: 0.90, layer: 'ambient' },
   'ice-shot':     { top: 0.200, gain: 0.85 },
   'ice-hit':      { top: 0.030, gain: 0.80 },
   'ice-grand':    { top: 0.900, gain: 0.85 },
@@ -62,6 +100,11 @@ export const PIECES = {
   'ult-fade':     { top: 0.000, gain: 0.90 },
 };
 const BIG = { fire: ['fire-meteor', 'fire-blast'], ice: ['ice-grand', 'ice-shatter'], water: ['water-geyser', 'water-burst'] };
+// a sound that has several takes (NAME-1 ...): one after another, never the same twice running
+const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3 };
+const has = (name) => !!(PIECES[name] || SETS[name]);
+const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
+const LANDS = 0.07;           // s its own sound takes to die where it lands
 const AT = new URL('./assets/audio/gym/', import.meta.url).href;
 const MASTER = 1.0;           // the whole of it, at volume 1
 const STOP = 0.12;            // s what is heard takes to die away when it is stopped
@@ -69,8 +112,10 @@ const WAIT = 8, EVERY = 80;   // a sound told before the sound is awake: looked 
 
 export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   let ctx = null, out = null, vol = volume, on = true, pace = 1, failed = null, seed = 20261205;
-  const raw = {}, bufs = {}, voices = new Set();
-  const stats = { played: 0, late: 0, dropped: 0, by: {}, last: [] };
+  const raw = {}, bufs = {}, voices = new Set(), flights = [], last = {};
+  const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1 };
+  const stats = { played: 0, late: 0, dropped: 0, by: {}, layers: {}, last: [] };
+  let smouldered = -1e9;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
   // the files: fetched at once (no touch is needed for that), decoded when the sound is awake
@@ -104,7 +149,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   const lag = () => Math.min(0.15, (ctx && (ctx.outputLatency || ctx.baseLatency)) || 0);
 
   // a piece, its moment `due` s from now (told `gone` s ago)
-  function begin(name, due, gain, rate, gone) {
+  function begin(name, due, gain, rate, gone, glide) {
     const p = PIECES[name], buf = bufs[name];
     if (!buf) { stats.dropped++; return null; }
     const now = ctx.currentTime;
@@ -117,8 +162,9 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     if (skip > p.top + 0.12) stats.late++;
     if (skip <= p.top + 0.02) skip = Math.max(0, skip - 0.010);
     if (skip >= buf.duration - 0.05) { stats.dropped++; return null; }      // (nothing of it left to hear)
-    const src = ctx.createBufferSource(), g = ctx.createGain(), level = p.gain * gain;
+    const src = ctx.createBufferSource(), g = ctx.createGain(), level = p.gain * gain * (p.layer ? mix[p.layer] : 1);
     src.buffer = buf; src.playbackRate.value = rate;
+    if (glide) { src.playbackRate.setValueAtTime(rate, start); src.playbackRate.linearRampToValueAtTime(rate * GLIDE[0], start + GLIDE[1]); }
     g.gain.value = level;
     if (skip > 0.004) { g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(level, start + 0.003); }      // (no click where it is cut into)
     src.connect(g).connect(out);
@@ -127,32 +173,48 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     voices.add(voice);
     src.onended = () => { voices.delete(voice); try { g.disconnect(); } catch (err) { /* (gone already) */ } };
     stats.played++; stats.by[name] = (stats.by[name] || 0) + 1;
+    if (p.layer) stats.layers[p.layer] = (stats.layers[p.layer] || 0) + 1;
     stats.last.push({ name, due: +due.toFixed(3), begins: +(start - now).toFixed(3), skip: +skip.toFixed(3) });
     if (stats.last.length > 12) stats.last.shift();
     return voice;
   }
-  function play(name, { due = 0, gain = 1, rate = 1 } = {}) {
-    if (!on || !PIECES[name]) return;
+  // (what it gives back: for end(), below)
+  function play(name, { due = 0, gain = 1, rate = 1, glide = false } = {}) {
+    const h = { voice: null, over: false };
+    if (!on || !PIECES[name]) return h;
     wake();
     const told = performance.now(), d = due / Math.max(0.05, pace);
     const go = (left) => {
-      if (ctx && ctx.state === 'running' && bufs[name]) begin(name, d, gain, rate, (performance.now() - told) / 1000);
+      if (h.over) return;
+      if (ctx && ctx.state === 'running' && bufs[name]) h.voice = begin(name, d, gain, rate, (performance.now() - told) / 1000, glide);
       else if (left > 0 && !failed) setTimeout(go, EVERY, left - 1);
       else stats.dropped++;
     };
     go(WAIT);
+    return h;
   }
+  function quiet(v, secs) {
+    const t = ctx.currentTime;
+    try {
+      v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + secs);
+      v.src.stop(t + secs + 0.03);
+    } catch (err) { /* (ended already) */ }
+  }
+  // one sound dies away over `secs` (not begun yet: it never is)
+  function end(h, secs) { h.over = true; if (h.voice && ctx) quiet(h.voice, secs); }
   // every voice of a piece dies away over `secs`
   function fade(name, secs = 0.4) {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    for (const v of voices) {
-      if (name && v.name !== name) continue;
-      try {
-        v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + secs);
-        v.src.stop(t + secs + 0.03);
-      } catch (err) { /* (ended already) */ }
-    }
+    for (const v of voices) if (!name || v.name === name) quiet(v, secs);
+  }
+  // a sound's next take
+  function pick(name) {
+    const n = SETS[name];
+    if (!n) return name;
+    let k = 1 + Math.floor(rnd() * n);
+    if (k === last[name]) k = 1 + (k % n);
+    last[name] = k;
+    return `${name}-${k}`;
   }
   const sway = (by) => 1 + (rnd() * 2 - 1) * by;      // a little higher or lower each time: never the same thing twice
 
@@ -163,18 +225,41 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     set on(v) { on = !!v; if (out) out.gain.value = on ? MASTER * vol : 0; if (!on) fade(null, STOP); },
     get pace() { return pace; },
     set pace(v) { pace = Math.max(0.05, +v || 1); },
-    get stats() { return { ...stats, by: { ...stats.by }, state: ctx ? ctx.state : 'asleep', ready: Object.keys(bufs).length, of: Object.keys(PIECES).length, failed: failed ? String(failed) : null, sounding: voices.size }; },
+    get mix() { return mix; },
+    get stats() { return { ...stats, by: { ...stats.by }, layers: { ...stats.layers }, flying: flights.length, state: ctx ? ctx.state : 'asleep', ready: Object.keys(bufs).length, of: Object.keys(PIECES).length, failed: failed ? String(failed) : null, sounding: voices.size }; },
 
     shot(element, info = {}, leaves = 0.2) {
       if (!BIG[element]) return;
-      if (info.heavy) play(BIG[element][0], { due: leaves });
-      else if (info.kind === 'volley') play(`${element}-shot`, { due: leaves, gain: 0.82, rate: sway(0.07) });
-      else play(`${element}-shot`, { due: leaves, rate: sway(0.035) });
+      if (info.heavy) { play(pick(BIG[element][0]), { due: leaves }); return; }
+      const volley = info.kind === 'volley';
+      play(pick(`${element}-shot`), { due: leaves, gain: volley ? 0.82 : 1, rate: sway(volley ? 0.07 : 0.035) });
+      // sparks spat as it leaves her hand
+      if (has(`${element}-sparks`)) play(pick(`${element}-sparks`), { due: leaves, gain: volley ? 0.7 : 1, rate: sway(0.12) });
+    },
+    fly(element, info = {}) {
+      if (!BIG[element] || !info.launching) return;
+      const heavy = info.kind !== 'quick' && info.kind !== 'volley', name = heavy ? `${element}-fly-big` : `${element}-fly`;
+      if (!has(name)) return;
+      flights.push({ element, heavy, h: play(pick(name), { gain: info.kind === 'volley' ? 0.8 : 1, rate: sway(0.06), glide: true }) });
+      if (flights.length > 12) end(flights.shift().h, STOP);      // (one that never landed)
     },
     hit(element, info = {}) {
       if (!BIG[element]) return;
-      if (info.heavy) play(BIG[element][1]);
-      else play(`${element}-hit`, { gain: info.kind === 'volley' ? 0.85 : 1, rate: sway(0.07) });
+      const heavy = !!info.heavy, volley = info.kind === 'volley';
+      // the thing that flew is no more: its own sound dies where it lands (the one longest in the air, of its kind)
+      const i = flights.findIndex((f) => f.element === element && f.heavy === heavy);
+      if (i >= 0) end(flights.splice(i, 1)[0].h, LANDS);
+      if (heavy) play(pick(BIG[element][1]));
+      else play(pick(`${element}-hit`), { gain: volley ? 0.85 : 1, rate: sway(0.07) });
+      // its embers, a moment after
+      const embers = heavy ? `${element}-embers-big` : `${element}-embers`;
+      if (has(embers)) play(pick(embers), { due: heavy ? 0.10 : 0.04 + 0.05 * rnd(), gain: volley ? 0.75 : 1, rate: sway(0.10) });
+      // what is left burning (after small ones: no more than one in half a second, a volley lands five)
+      const left = heavy ? `${element}-burn` : `${element}-smoulder`, now = performance.now();
+      if (has(left) && (heavy || now - smouldered > 500)) {
+        if (!heavy) smouldered = now;
+        play(left, { due: heavy ? 0.30 : 0.12, rate: heavy ? 1 : sway(0.08) });
+      }
     },
     ult(name, d = {}) {
       const T = sunfall || {};
@@ -185,11 +270,11 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         // the twelve meteors, each heard coming down so that it lands as it is seen to (their bursts: 'meteorHit')
         const first = (T.rain ?? 3.9) - (T.sun ?? 3.2) + (T.rainFlight ?? 0.48), n = T.rainCount ?? 12, step = T.rainStep ?? 0.115;
         for (let i = 0; i < n; i++) play('ult-streak', { due: first + i * step, gain: 0.8 + 0.4 * rnd(), rate: sway(0.14) });
-      } else if (name === 'meteorHit') play('fire-hit', d.hero ? { gain: 0.95, rate: 0.84 + 0.06 * rnd() } : { gain: 0.5, rate: sway(0.12) });
+      } else if (name === 'meteorHit') play(pick('fire-hit'), d.hero ? { gain: 0.95, rate: 0.84 + 0.06 * rnd() } : { gain: 0.5, rate: sway(0.12) });
       else if (name === 'condense') { fade('ult-sun', 0.45); play('ult-fall'); }
       else if (name === 'impact') { fade('ult-fall', 0.03); fade('ult-streak', 0.05); play('ult-nuke'); }
       else if (name === 'phoenix') { play('ult-phoenix'); play('ult-fade', { due: (T.lift ?? 10.8) - (T.phoenix ?? 8.4) }); }
     },
-    stop() { fade(null, STOP); },
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; fade(null, STOP); },
   };
 }
