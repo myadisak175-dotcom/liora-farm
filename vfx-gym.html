@@ -270,7 +270,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=4",
     "./skill-cast.js": "./skill-cast.js?v=2",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=7",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=8",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
@@ -639,6 +639,7 @@ const iceBolt = createVfxIceBolt({
     }
   },
   onFly(pos, dir, info) {
+    heard.fly('ice', info);
     if (info.charging) {
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
         radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.45, rimGain: 0.28,
@@ -673,7 +674,7 @@ const iceBolt = createVfxIceBolt({
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
-    heard.hit('ice', info);
+    heard.hit('ice', { ...info, ground: vatFx.isEnabled() });      // (its crown of crystals is heard shattering only when it is drawn: 🧊 VAT)
     spellLight.color.setHex(0x64d6ff);
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.0 : 6.4;

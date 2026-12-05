@@ -3,7 +3,8 @@
 # ("มา ทำเสียง ให้ สกิล เรา กัน ค่ะ ใช้ของ ที่เรามี howler.js earshot อะไรก็แล้วแต่ใส่มา ให้หมดเลยค่ะ ถ้าไม่พอ เอา
 # eleven lab", 5 Dec 2026: made with earshot. Then, of the fire: "มา ออก แบบ กับ eleven lab กัน เอา ของธาตุไฟค่ะ", and
 # with her sixteen takes: "ใส่มา จัดให้หน่อย เลย ค่ะ ทั้ง จังหวะ กระแทก จังหวะร่าย เสียง ambient เสียงวัตถุ เสียง อนุภาค":
-# the fire's pieces are her ElevenLabs takes, in those five layers. THE FIRE'S TAKES, below.)
+# the fire's pieces are her ElevenLabs takes, in those five layers. THE FIRE'S TAKES, below. The ice's too, the same
+# evening: THE ICE'S TAKES.)
 # Writes assets/audio/gym/<name>.mp3. Run from the repository's root, with earshot's python (it needs numpy, scipy and
 # soundfile, which earshot has; ffmpeg with libmp3lame; and earshot itself to render):
 #
@@ -75,6 +76,24 @@
 #     fire-rocks-big-1, -2   the meteor breaks the ground and throws eighteen rocks (vfx-fireball.js): the break under
 #                        the blast, then the rocks coming down, each a stone's knock where it lands and again where
 #                        it bounces, with grit: rocks(), scatter(), below
+#
+# THE ICE'S TAKES (ElevenLabs sound effects v3, 5 Dec 2026: "มา ทำ เสียง ให้ท่า น้ำแข็ง กัน ดี กว่า สั่ง eleven lab เอา";
+#   on her flow "Loria – เสียงสกิลธาตุน้ำแข็ง (vfx-gym)", 88 credits). Asked, she chose "น้ำแข็งเวท กรุบ คม": ice that
+#   cracks and crunches and a cold wind's whoosh, with nothing shrill nor glass in it ("ไม่มีเสียงวิ้งหรือแก้วแตก
+#   แหลมๆ"), and four sounds as the fire's, four takes of each (prompt influence 0.4). What each was asked for:
+#     icecast-1..4     1.0 s  "Ice magic arrow fired, short sharp whoosh of freezing wind with crisp crackling frost"
+#     icehit-1..4      1.2 s  "Small ice spell impact, punchy crunchy crack of packed ice breaking, quick cold hiss"
+#     icecharge-1..4   2.0 s  "Ice magic charging up, frost crackling and thick ice creaking as it freezes, rising
+#                             cold wind" (the gathering alone: what leaves, a cast take slowed, as the fire's meteor)
+#     iceburst-1..4    2.5 s  "Massive ice eruption, huge ice spikes bursting from frozen ground, deep crunching crack
+#                             and heavy ice chunks breaking"
+#   What was found in them: the casts a whoosh rising from 0.1 s to its crest at 0.20 to 0.30 s, its air gone by 0.4 s;
+#   the hits, the 1st and 2nd beginning with a crack (0.073, 0.118 s) and their crunch 0.1 s on, the 3rd and 4th on the
+#   blow, all with a crackling tail; the charges risers, crackle over a hiss rising from 0.2 s to their loudest at 1.35
+#   to 1.6 s, then stopping dead (the 3rd nearly all under 120 Hz: only its crackles used); the bursts, cracks first
+#   (0.28 to 0.7 s in), then the eruption (from 0.67 / 0.47 / 0.325 / 0.85 s), then cracks trailing. None rings as
+#   glass: glassiness (NO GLASS, above) 0.17 to 0.28, no ringing moment. In the fire's layers, beside each piece below;
+#   and a sixth, the crown (vfx-vat.js' crown of crystals shattering where an arrow lands: ice-crown, below).
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -169,6 +188,15 @@ TAKES = {
     'far-3': 'Distant meteor _2026-12-05T12-05-35', 'far-4': 'Distant meteor _2026-12-05T12-05-46',
     'shower-1': 'Meteor shower r_2026-12-05T12-05-21', 'shower-2': 'Meteor shower r_2026-12-05T12-05-25',
     'shower-3': 'Meteor shower r_2026-12-05T12-05-29', 'shower-4': 'Meteor shower r_2026-12-05T12-05-30',
+    # the ice's (16:08 the same day; two of the bursts were downloaded in the same second: " (2)" the second)
+    'icecast-1': 'Ice magic arrow_2026-12-05T16-08-32', 'icecast-2': 'Ice magic arrow_2026-12-05T16-08-58',
+    'icecast-3': 'Ice magic arrow_2026-12-05T16-08-59', 'icecast-4': 'Ice magic arrow_2026-12-05T16-09-02',
+    'icehit-1': 'Small ice spell_2026-12-05T16-08-32', 'icehit-2': 'Small ice spell_2026-12-05T16-08-43',
+    'icehit-3': 'Small ice spell_2026-12-05T16-08-46', 'icehit-4': 'Small ice spell_2026-12-05T16-08-47',
+    'icecharge-1': 'Ice magic charg_2026-12-05T16-08-32', 'icecharge-2': 'Ice magic charg_2026-12-05T16-08-36',
+    'icecharge-3': 'Ice magic charg_2026-12-05T16-08-43', 'icecharge-4': 'Ice magic charg_2026-12-05T16-08-44',
+    'iceburst-1': 'Massive ice eru_2026-12-05T16-08-33', 'iceburst-2': 'Massive ice eru_2026-12-05T16-08-50',
+    'iceburst-3': 'Massive ice eru_2026-12-05T16-08-50 (2)', 'iceburst-4': 'Massive ice eru_2026-12-05T16-08-51',
 }
 
 # name: top (s), loud (dB), stereo, its layers (hp: nothing kept under so many Hz, 45 if not said; cut: silent from there)
@@ -298,42 +326,177 @@ PIECES = {
     'fire-rocks-3': dict(top=0.01, loud=-22, stereo=False, hp=150, layers=rocks(3, False)),
     'fire-rocks-big-1': dict(top=0.01, loud=-18, stereo=True, hp=100, layers=rocks(1, True)),
     'fire-rocks-big-2': dict(top=0.01, loud=-18, stereo=True, hp=100, layers=rocks(2, True)),
-    # ---------------------------------------------------------------- ice
-    # a quick bolt: frost creaks as it forms, then a thin cold cut of air and a glass note
-    'ice-shot': dict(top=0.20, loud=-18, stereo=False, layers=[
-        L('ice/crack', -9, at=0.00, frm=0.45, secs=0.30, rate=1.5, hp=1500, fout=0.06),
-        L('whoosh/blade', -5, peak=0.20, rate=0.9, hp=400, lp=12000),
-        L('whoosh_fast/crisp', -9, peak=0.21, hp=1200),
-        L('note/glass_pluck', -10, at=0.20, secs=0.55, rate=1.5, hp=800, fout=0.40),
-        L('sparkle/burst', -13, peak=0.22, hp=3000, fout=0.30),
+    # ---------------------------------------------------------------- ice: her ElevenLabs takes, in the fire's layers
+    # ("มา ทำ เสียง ให้ท่า น้ำแข็ง กัน ดี กว่า สั่ง eleven lab เอา", and with the sixteen takes: "จัดเต็ม มา เลยค่ะ". She
+    # chose "น้ำแข็งเวท กรุบ คม": nothing that rings shrill nor as glass. Earshot's glass, wine glass, chimes and pane
+    # were what these four pieces had been made of: none of it is left. THE ICE'S TAKES, in the header.)
+    # ---- the cast's beat. A quick arrow (and each of a volley's five): a cast take's crest where it leaves her hand
+    # (LEAVES.ice in vfx-gym.html: 0.20 s), what is over 1.5 kHz lifted: a crisp cut of cold air
+    'ice-shot-1': dict(top=0.20, loud=-18, stereo=False, layers=[
+        L('el:icecast-1', 0, peak=0.20, pre=0.20, secs=0.85, hp=80, tilt=(1500, 5), fin=0.03, fout=0.30),
     ]),
-    # it lands: ice breaks
-    'ice-hit': dict(top=0.03, loud=-15, stereo=False, layers=[
-        L('glass/break', -4, peak=0.03, rate=1.1, hp=300, pre=0.03),
-        L('ice/crack', -7, at=0.00, frm=0.55, secs=0.45, rate=1.2, hp=400, fout=0.2),
-        L('boom/deep', -10, peak=0.03, lp=300, pre=0.03),
-        L('sparkle/burst', -14, at=0.05, hp=3500, fout=0.4),
+    'ice-shot-2': dict(top=0.20, loud=-18, stereo=False, layers=[
+        L('el:icecast-2', 0, peak=0.20, pre=0.20, secs=0.85, hp=80, tilt=(1500, 5), fin=0.03, fout=0.30),
     ]),
-    # the charged bolt: glass singing and frost growing for 0.90 s, then a wide cold rush
-    'ice-grand': dict(top=0.90, loud=-15.5, stereo=True, layers=[
-        L('pad/glass', -9, at=0.00, frm=0.10, secs=0.92, hp=300, fin=0.50, fout=0.06),
-        L('riser/air', -10, at=0.00, frm=1.50, secs=0.90, hp=800, fin=0.40, fout=0.02),
-        L('ice/crack', -9, at=0.02, frm=0.00, secs=0.75, rate=0.85, hp=900, fin=0.30, fout=0.05),
-        L('shine/sweep', -12, at=0.05, secs=0.90, hp=1500, fin=0.2, fout=0.1),
-        L('whoosh_big/swell', -4, peak=0.90, hp=200, lp=9000),
-        L('whoosh/blade', -6, peak=0.91, rate=0.7, hp=300),
-        L('note/wine_glass', -10, at=0.90, secs=1.3, hp=500, fout=0.9),
-        L('boom/deep', -9, peak=0.90, lp=260),
+    # (the dullest of the four, its highs 7 dB under its body at its crest: a hit take's crunch on its crest)
+    'ice-shot-3': dict(top=0.20, loud=-18, stereo=False, layers=[
+        L('el:icecast-3', 0, peak=0.20, pre=0.20, secs=0.85, hp=80, tilt=(1500, 5), fin=0.03, fout=0.30),
+        L('el:icehit-4', -12, at=0.195, secs=0.12, hp=1500, fin=0.002, fout=0.08),
     ]),
-    # it lands: a great pane goes, and rings away
-    'ice-shatter': dict(top=0.04, loud=-14, stereo=True, layers=[
-        L('break/glass', -3, peak=0.04, rate=0.85, hp=150, pre=0.04),
-        L('glass/break', -5, peak=0.05, rate=0.8, hp=200, pre=0.05),
-        L('bulb/burst', -8, peak=0.04, rate=0.9, pre=0.04),
-        L('ice/crack', -5, peak=0.05, rate=0.75, hp=200, pre=0.05),
-        L('impact/punch', -7, peak=0.04, lp=220, secs=1.5, fout=1.0, pre=0.04),
-        L('note/wind_chime', -14, at=0.10, secs=1.8, hp=2000, fout=1.3),
-        L('sparkle/magic', -15, at=0.20, frm=2.30, secs=1.3, hp=2500, fin=0.1, fout=0.9),
+    'ice-shot-4': dict(top=0.20, loud=-13.5, stereo=False, layers=[
+        L('el:icecast-4', 0, peak=0.20, pre=0.20, secs=0.85, hp=150, tilt=(1500, 5), fin=0.03, fout=0.30),
+    ]),
+    # the charged spear (LEAVES.ice: 0.90 s): a charge take's rise drawn over the 0.82 s it gathers (frost crackling as
+    # it freezes), dying in the last 0.07 s as the circle is seen to draw in; another take's crackle drawn in over it;
+    # then as it leaves, the snap of ice (a hit take's crunch, lower), a cast take slowed to a great one, and that
+    # charge take's own loudest part with its crack: the roar as it goes. (The takes rise into their loudest part and
+    # stop: nothing in them leaves, as the fire's did not)
+    'ice-grand-1': dict(top=0.90, loud=-17.4, stereo=True, layers=[
+        L('el:icecharge-2', -3, at=0.00, frm=0.42, secs=0.86, hp=110, tilt=(900, 5), fin=0.20, fout=0.07),
+        L('el:icecharge-3', -10, at=0.12, frm=0.38, secs=0.50, hp=2500, fin=0.05, fout=0.10),
+        L('el:icehit-4', -5, at=0.895, secs=0.22, rate=0.85, hp=300, tilt=(1500, 3), fin=0.002, fout=0.15),
+        L('el:icecast-2', -1, peak=0.92, rate=0.78, hp=90, tilt=(1500, 4), fout=0.30),
+        L('el:icecharge-2', 0, at=0.90, frm=1.33, secs=0.30, hp=90, tilt=(1000, 4), fin=0.004, fout=0.22),
+    ]),
+    'ice-grand-2': dict(top=0.90, loud=-16, stereo=True, layers=[
+        L('el:icecharge-4', -3, at=0.00, frm=0.40, secs=0.86, hp=110, tilt=(900, 5), fin=0.20, fout=0.07),
+        L('el:icecharge-1', -10, at=0.10, frm=0.40, secs=0.70, hp=2800, fin=0.05, fout=0.10),
+        L('el:icehit-3', -5, at=0.895, secs=0.22, rate=0.85, hp=300, tilt=(1500, 3), fin=0.002, fout=0.15),
+        L('el:icecast-4', -1, peak=0.92, rate=0.78, hp=90, tilt=(1500, 4), fout=0.30),
+        L('el:icecharge-1', 0, at=0.90, frm=1.44, secs=0.32, hp=90, tilt=(1000, 4), fin=0.004, fout=0.24),
+    ]),
+    # ---- the thing itself: the arrow in the air, from her hand until it lands (vfx-gym-sounds.js lets it die there):
+    # the cold air after a cast's crest run on into a charge take's frosty hiss, made steady (`even`)
+    'ice-fly-1': dict(top=0.0, loud=-21, stereo=False, layers=[
+        L('el:icecast-1', 0, at=0.00, frm=0.30, secs=0.40, hp=200, tilt=(1500, 4), fin=0.03, fout=0.16, pout=0.5),
+        L('el:icecharge-2', -2, at=0.22, frm=0.45, secs=0.75, hp=300, tilt=(1500, 3), even=0.2, fin=0.16, fout=0.40, pin=0.5),
+    ]),
+    'ice-fly-2': dict(top=0.0, loud=-21, stereo=False, layers=[
+        L('el:icecast-4', 0, at=0.00, frm=0.34, secs=0.40, hp=200, tilt=(1500, 4), fin=0.03, fout=0.16, pout=0.5),
+        L('el:icecharge-4', -2, at=0.22, frm=0.40, secs=0.75, hp=300, tilt=(1500, 3), even=0.2, fin=0.16, fout=0.40, pin=0.5),
+    ]),
+    # the spear's: two charge takes' loud parts, slowed, before their cracks (a crack in the air would be heard as a
+    # blow): a cold roar
+    'ice-fly-big': dict(top=0.0, loud=-18, stereo=True, layers=[
+        L('el:icecharge-4', 0, at=0.00, frm=0.95, secs=0.37, rate=0.85, hp=120, tilt=(1000, 4), fin=0.02, fout=0.12, pout=0.5),
+        L('el:icecharge-1', 0, at=0.33, frm=1.05, secs=0.40, rate=0.85, hp=120, tilt=(1000, 4), fin=0.12, fout=0.35, pin=0.5),
+    ]),
+    # ---- the impact's beat. It lands: each hit take from its blow (the first two from the crack that begins it: a
+    # crack, then the crunch of the ice breaking a tenth of a second on)
+    'ice-hit-1': dict(top=0.01, loud=-14, stereo=False, layers=[
+        L('el:icehit-1', 0, at=0.00, frm=0.066, secs=1.05, hp=60, tilt=(1500, 3), fin=0.002, fout=0.15),
+    ]),
+    'ice-hit-2': dict(top=0.01, loud=-13.8, stereo=False, layers=[
+        L('el:icehit-2', 0, at=0.00, frm=0.100, secs=1.05, hp=60, tilt=(1500, 3), fin=0.002, fout=0.15),
+    ]),
+    'ice-hit-3': dict(top=0.01, loud=-15.7, stereo=False, layers=[
+        L('el:icehit-3', 0, at=0.00, secs=1.05, hp=60, tilt=(1500, 3), fin=0.002, fout=0.15),
+    ]),
+    'ice-hit-4': dict(top=0.01, loud=-14.1, stereo=False, layers=[
+        L('el:icehit-4', 0, at=0.00, secs=1.05, hp=60, tilt=(1500, 3), fin=0.002, fout=0.15),
+    ]),
+    # the spear lands and the ground erupts in ice: each burst take from where its eruption begins (the cracks that
+    # come before it in the takes are the crowns' shattering, below), a hit take's crunch lower on the blow
+    'ice-burst-1': dict(top=0.01, loud=-10.5, stereo=True, hp=90, layers=[
+        L('el:iceburst-1', 0, at=0.00, frm=0.672, secs=1.60, hp=50, tilt=(1500, 4), fin=0.002, fout=0.50),
+        L('el:icehit-3', -5, at=0.00, secs=0.30, rate=0.75, hp=150, tilt=(1500, 3), fin=0.002, fout=0.20),
+    ]),
+    'ice-burst-2': dict(top=0.01, loud=-10, stereo=True, hp=90, layers=[
+        L('el:iceburst-2', 0, at=0.00, frm=0.470, secs=1.60, hp=50, tilt=(1500, 4), fin=0.002, fout=0.50),
+        L('el:icehit-4', -5, at=0.00, secs=0.30, rate=0.75, hp=150, tilt=(1500, 3), fin=0.002, fout=0.20),
+    ]),
+    'ice-burst-3': dict(top=0.01, loud=-12.3, stereo=True, hp=90, layers=[
+        L('el:iceburst-3', 0, at=0.00, frm=0.325, secs=1.60, hp=50, tilt=(1500, 4), fin=0.002, fout=0.50),
+        L('el:icehit-3', -5, at=0.00, secs=0.30, rate=0.70, hp=150, tilt=(1500, 3), fin=0.002, fout=0.20),
+    ]),
+    'ice-burst-4': dict(top=0.01, loud=-11.8, stereo=True, hp=90, layers=[
+        L('el:iceburst-4', 0, at=0.00, frm=0.850, secs=1.50, hp=50, tilt=(1500, 4), fin=0.002, fout=0.50),
+        L('el:icehit-4', -5, at=0.00, secs=0.30, rate=0.80, hp=150, tilt=(1500, 3), fin=0.002, fout=0.20),
+    ]),
+    # ---- its particles. Frost spat as it leaves her hand: what a cast take has over 3 kHz at its crest, and a charge
+    # take's crackle
+    'ice-frost-1': dict(top=0.03, loud=-25, stereo=False, hp=1500, layers=[
+        L('el:icecast-1', 0, peak=0.03, pre=0.03, secs=0.70, hp=3000, fout=0.30),
+        L('el:icecharge-3', -5, at=0.02, frm=0.40, secs=0.48, hp=2500, fin=0.005, fout=0.25),
+    ]),
+    'ice-frost-2': dict(top=0.03, loud=-25, stereo=False, hp=1500, layers=[
+        L('el:icecast-4', 0, peak=0.03, pre=0.03, secs=0.70, hp=3000, fout=0.30),
+        L('el:icecharge-1', -6, at=0.02, frm=0.45, secs=0.50, hp=3000, fin=0.005, fout=0.25),
+    ]),
+    # the frost crackling over the ground a moment after it lands (the frozen pool spreading): what the hits' tails
+    # have over 2.5 kHz, 30 dB under their blows in the takes, lifted out
+    'ice-crackle-1': dict(top=0.0, loud=-24, stereo=False, hp=1200, layers=[
+        L('el:icehit-1', 0, at=0.00, frm=0.24, secs=0.85, hp=2500, fin=0.02, fout=0.40),
+    ]),
+    'ice-crackle-2': dict(top=0.0, loud=-24, stereo=False, hp=1200, layers=[
+        L('el:icehit-2', 0, at=0.00, frm=0.26, secs=0.85, hp=2500, fin=0.02, fout=0.40),
+    ]),
+    'ice-crackle-3': dict(top=0.0, loud=-24, stereo=False, hp=1200, layers=[
+        L('el:icehit-3', 0, at=0.00, frm=0.20, secs=0.80, hp=2500, fin=0.02, fout=0.40),
+        L('el:icehit-4', -4, at=0.15, frm=0.25, secs=0.75, hp=2500, fin=0.02, fout=0.40),
+    ]),
+    # the spear's: the bursts' tails over 2.5 kHz with the cracks in them, on either side
+    'ice-crackle-big': dict(top=0.0, loud=-21, stereo=True, hp=1000, layers=[
+        L('el:iceburst-2', 0, at=0.00, frm=0.75, secs=1.40, hp=2500, pan=-0.5, fin=0.03, fout=0.60),
+        L('el:iceburst-3', -1, at=0.05, frm=0.62, secs=1.40, hp=2500, pan=0.5, fin=0.03, fout=0.60),
+        L('el:iceburst-4', -4, at=0.40, frm=1.20, secs=1.00, hp=2500, pan=0.0, fin=0.05, fout=0.50),
+    ]),
+    # ---- what is left: the cold. After a small one: the charge takes' quiet beginnings slowed, made steady, high: a
+    # soft hiss of cold air over the frozen pool, two seconds
+    'ice-chill': dict(top=0.0, loud=-28.5, stereo=False, hp=300, layers=[
+        L('el:icecharge-4', 0, at=0.00, frm=0.30, secs=0.70, rate=0.80, hp=400, even=0.3, fin=0.25, fout=0.25, pout=0.5),
+        L('el:icecharge-2', -2, at=0.70, frm=0.30, secs=0.90, rate=0.75, hp=400, even=0.3, fin=0.25, fout=0.80, pin=0.5),
+    ]),
+    # after the spear: the frozen ground settling for five seconds: three charge takes slowed to half and a little
+    # more (their crackle becomes a creak, their hiss a cold wind), a crackle now and then on either side
+    'ice-freeze': dict(top=0.0, loud=-22.5, stereo=True, hp=150, layers=[
+        L('el:icecharge-2', 0, at=0.00, frm=0.30, secs=1.20, rate=0.60, hp=180, even=0.5, fin=0.30, fout=0.40, pout=0.5),
+        L('el:icecharge-4', -1, at=1.60, frm=0.30, secs=1.20, rate=0.55, hp=180, even=0.5, fin=0.40, fout=0.50, pin=0.5, pout=0.5),
+        L('el:icecharge-1', -2, at=3.30, frm=0.25, secs=1.00, rate=0.55, hp=180, even=0.5, fin=0.40, fout=1.40, pin=0.5),
+        L('el:icecharge-3', -8, at=0.50, frm=0.38, secs=0.50, rate=0.80, hp=1500, pan=-0.6, fin=0.01, fout=0.30),
+        L('el:icecharge-3', -10, at=2.20, frm=0.55, secs=0.35, rate=0.70, hp=1500, pan=0.6, fin=0.01, fout=0.25),
+    ]),
+    # ---- the crown. Where an ice arrow lands a crown of crystals grows (vfx-vat.js' iceShatter, when the 🧊 VAT
+    # chip is on: vfx-gym-sounds.js is told), stands, trembles and shatters: what is seen is heard. Its numbers (the
+    # bake's, tools/make-vat-assets.mjs): its pieces shatter at frames 43 to 47 of 96, of 2.05 s (a small one) or
+    # 2.55 s (the spear's); the impact's hit-stop holds it 0.014 s (small) or 0.068 s (the spear's): shattering 0.94 to
+    # 1.03 s after the blow, or 1.22 to 1.33 s. Before it the strain: a charge take's rise, high, in the 0.2 s it is
+    # seen to tremble and brighten. Then a crack as the small inner shards go, and the crown's own crack: cracks that
+    # come before the eruption in the burst takes (none of the hit takes, which are the blows). Then its shards'
+    # crackle. The piece begins at the blow (its top), silent until the strain.
+    'ice-crown-1': dict(top=0.01, loud=-21, stereo=False, hp=150, layers=[
+        L('el:icecharge-2', -9, at=0.74, frm=1.08, secs=0.22, hp=700, fin=0.18, fout=0.015),
+        L('el:iceburst-2', -3, peak=0.95, pre=0.008, frm=0.33, secs=0.07, hp=250, fout=0.05),
+        L('el:iceburst-1', 0, peak=0.995, pre=0.008, frm=0.60, secs=0.12, hp=200, fout=0.08),
+        L('el:icehit-3', -9, at=1.01, frm=0.20, secs=0.55, hp=2500, fout=0.30),
+    ]),
+    'ice-crown-2': dict(top=0.01, loud=-21, stereo=False, hp=150, layers=[
+        L('el:icecharge-4', -9, at=0.74, frm=1.10, secs=0.22, hp=700, fin=0.18, fout=0.015),
+        L('el:iceburst-3', -3, peak=0.95, pre=0.008, frm=0.27, secs=0.05, hp=250, fout=0.035),
+        L('el:iceburst-1', 0, peak=0.995, pre=0.008, frm=0.672, secs=0.10, hp=200, fout=0.07),
+        L('el:icehit-4', -9, at=1.01, frm=0.25, secs=0.55, hp=2500, fout=0.30),
+    ]),
+    'ice-crown-3': dict(top=0.01, loud=-21, stereo=False, hp=150, layers=[
+        L('el:icecharge-1', -9, at=0.74, frm=1.20, secs=0.22, hp=700, fin=0.18, fout=0.015),
+        L('el:iceburst-4', -3, peak=0.95, pre=0.008, frm=0.55, secs=0.07, hp=250, fout=0.05),
+        L('el:iceburst-2', 0, peak=0.995, pre=0.008, frm=0.975, secs=0.12, hp=200, fout=0.08),
+        L('el:icehit-2', -9, at=1.01, frm=0.30, secs=0.55, hp=2500, fout=0.30),
+    ]),
+    # the spear's crown, greater: its strain longer, its own break a hit take's crack and crunch slowed to a great
+    # one (not the bursts again, heard a second before), a crack on either side, the bursts' tails as its shards
+    'ice-crown-big-1': dict(top=0.01, loud=-18, stereo=True, hp=100, layers=[
+        L('el:icecharge-4', -8, at=0.98, frm=1.05, secs=0.27, rate=0.9, hp=400, fin=0.22, fout=0.015),
+        L('el:iceburst-3', -4, peak=1.23, pre=0.008, frm=0.27, secs=0.05, rate=0.9, hp=200, pan=-0.3, fout=0.04),
+        L('el:icehit-1', 0, at=1.285, frm=0.066, secs=0.60, rate=0.72, hp=100, tilt=(1500, 3), fin=0.002, fout=0.30),
+        L('el:iceburst-1', -5, peak=1.33, pre=0.008, frm=0.60, secs=0.10, hp=200, pan=0.4, fout=0.06),
+        L('el:iceburst-4', -8, at=1.36, frm=1.25, secs=0.90, hp=2500, fout=0.50),
+    ]),
+    'ice-crown-big-2': dict(top=0.01, loud=-18, stereo=True, hp=100, layers=[
+        L('el:icecharge-2', -8, at=0.98, frm=1.05, secs=0.27, rate=0.9, hp=400, fin=0.22, fout=0.015),
+        L('el:iceburst-4', -4, peak=1.23, pre=0.008, frm=0.55, secs=0.07, rate=0.9, hp=200, pan=0.3, fout=0.05),
+        L('el:icehit-2', 0, at=1.285, frm=0.100, secs=0.60, rate=0.68, hp=100, tilt=(1500, 3), fin=0.002, fout=0.30),
+        L('el:iceburst-4', -5, peak=1.33, pre=0.008, frm=0.705, secs=0.09, hp=200, pan=-0.4, fout=0.06),
+        L('el:iceburst-1', -8, at=1.36, frm=0.95, secs=0.90, hp=2500, fout=0.50),
     ]),
     # ---------------------------------------------------------------- water
     # a quick ball: it gathers with a bubble, and leaves soft and wet

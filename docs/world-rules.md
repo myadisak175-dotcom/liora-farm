@@ -59,6 +59,7 @@ She asked for them in one place ("มาทำกันค่ะ"), so that whoe
 **Sound, the screen, getting about**
 - Soft: steps on grass light as grass in the wind, nothing that thumps or is sharp, no shrill "วิ้ง" (a magic circle clear and light); the music heard over the air (*Her steps heard*, *Music*).
 - No glass breaking in the fire's charged skill ("เอา เสียง แก้วแตก ของ ท่าชาจ ไฟ ออก ค่ะ"): its ground breaks as stone, its embers crackle; nothing that rings as glass, a plate or glitter does (*The fire's sounds*, README).
+- The ice's skills sound as crisp magic ice (5 Dec 2026, she chose "น้ำแข็งเวท กรุบ คม"): ice cracking and crunching, a cold wind's whoosh; nothing shrill, no glass ("ไม่มีเสียงวิ้งหรือแก้วแตกแหลมๆ"). What is seen breaking is heard breaking when it is seen (the crown of crystals, *The ice's sounds*).
 - Meteors are heard coming down and landing, never as a machine gun ("ถ้าไม้ ตาย ตอน อุกาบาทตก อะ เหมือน เสียงปืนกล แก้ เป็น เสียง อุกกาบาต ตก ลง มา"): many blows close together are not each sharp, alike and evenly spaced (*The ultimate's meteors heard falling*, README).
 - Only what is played with is on the screen (*The screen*, in README's *Splashes and footsteps*); nothing new on it unasked; of the credits only the deer's is shown.
 - Getting about is easy: no long ways round ("เบื่อพวกหน้าผาเตี้ยๆ… ต้องเดินลัดตลอด"); the whole map hers to walk and explore; her run about 4.2 m/s (*The moves*).
