@@ -15,7 +15,7 @@
      scene.add(fireball.object);
      fireball.quick(origin, target, opts)        // 🔥 Quick Isekai Fireball
      fireball.meteor(origin, target, opts)       // ☄️ Charged Giant Solar Fireball
-     fireball.volley(origin, targets, opts)      // 🌋 5-Orb Fireball Volley
+     fireball.volley(origin, targets, opts)      // 🌋 5-Orb Fireball Volley (opts.origins: where each is made)
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
      fireball.blast(pos, { scale, kind, silent }) // Explosion alone, where another skill lands (vfx-sunfall.js)
      fireball.update(dt, camera)
@@ -1246,7 +1246,9 @@ export function createVfxFireball({
     });
   }
 
-  function volley(origin, targets, { scale = 1.0 } = {}) {
+  // origins (optional): where each shot is made, one for each target (her palm as it strikes: vfx-gym.html's fire
+  // casts); without them they stand in a row over origin
+  function volley(origin, targets, { scale = 1.0, origins = null } = {}) {
     const list = Array.isArray(targets) && targets.length
       ? targets
       : [[0, 1.0, -3.4], [-2.5, 1.0, -2.8], [2.5, 1.0, -2.8], [-4.5, 1.0, -1.8], [4.5, 1.0, -1.8]];
@@ -1255,10 +1257,11 @@ export function createVfxFireball({
       const t = list[i];
       const sideOff = (i - (list.length - 1) * 0.5) * 0.42;
       const liftOff = (i % 2 === 0 ? 0.15 : 0.45);
+      const at = origins && origins[i] ? origins[i] : [ox + sideOff, oy + liftOff, oz];
       sched.push({
         delay: i * 0.19,
         fn: () => launch(
-          [ox + sideOff, oy + liftOff, oz],
+          at,
           t,
           {
             kind: 'volley',
