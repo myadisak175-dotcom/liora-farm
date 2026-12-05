@@ -193,9 +193,9 @@ vec3 blackbodyRamp(float temp) {
   vec3 soot    = vec3(0.026, 0.022, 0.026);
   vec3 charRed = vec3(0.28,  0.032, 0.008);
   vec3 crimson = vec3(0.95,  0.14,  0.015);
-  vec3 orange  = vec3(2.05,  0.58,  0.05);
-  vec3 gold    = vec3(2.85,  1.65,  0.38);
-  vec3 core    = vec3(3.40,  2.75,  1.65);
+  vec3 orange  = vec3(1.88,  0.54,  0.045);
+  vec3 gold    = vec3(2.45,  1.45,  0.32);
+  vec3 core    = vec3(2.85,  2.28,  1.25);
   vec3 c = mix(soot, charRed, smoothstep(0.05, 0.24, temp));
   c = mix(c, crimson, smoothstep(0.24, 0.46, temp));
   c = mix(c, orange,  smoothstep(0.46, 0.68, temp));
@@ -255,7 +255,7 @@ void main() {
   vec3 col = mix(fireCol, crustLit, crustMask * 0.88);
 
   // Sizzling HDR white-gold/orange burn edge triggers Selective Bloom as the 3D mesh turns into Curl Embers!
-  col += vec3(3.8, 1.65, 0.35) * seamHot + vec3(1.5, 0.35, 0.04) * seamWarm * 0.65;
+  col += vec3(2.85, 1.28, 0.25) * seamHot + vec3(1.35, 0.32, 0.04) * seamWarm * 0.65;
 
   float rimFire = mix(crevice * 0.55 + vA0 * 0.35, 0.95, isBlade);
   col += vec3(1.65, 0.52, 0.08) * fres * rimFire * (0.40 + 0.20 * vHeavy);
