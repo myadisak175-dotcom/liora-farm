@@ -23,6 +23,10 @@
      stage.setMode('light' | 'dark' | 'hill');
      stage.setDummiesVisible(true);
      stage.pulseImpact([x, z], radius, strength);
+     stage.lamp.at.set(x, y, z, reach);     // a spell's lamp over the ground (a fire's light): where, how far it reaches (m)
+     stage.lamp.colour.set(r, g, b, k);     // its colour as it shows on screen, how strong (0: none, as it starts; 1: a blast's)
+                                            // the floor, the walls, the hill and its grass take its light; while one is lit,
+                                            // pulseImpact's wash on the ground is of its colour (blue with none)
      stage.update(dt, time);
    ========================================================================== */
 import * as THREE from 'three';
@@ -148,6 +152,31 @@ function makeBox(w, h, d, x, y, z) {
   return g;
 }
 
+// A spell's lamp on the stage's own surfaces (one, for all of them): a wide source like a ball of fire, so soft where a
+// surface turns from it, and gone at its reach. Colours here are as they show on screen.
+const LAMP_GLSL = /* glsl */`
+  uniform vec4 uLamp;        // where the lamp is (world), how far its light reaches (m)
+  uniform vec4 uLampCol;     // its colour, how strong (0: none)
+  float lampOn(vec3 p, vec3 n) {
+    vec3 d = uLamp.xyz - p;
+    float r2 = dot(d, d);
+    float w = 1.0 - min(1.0, r2 / (uLamp.w * uLamp.w));
+    float facing = 0.55 + 0.45 * max(0.0, dot(n, d * inversesqrt(max(r2, 1e-4))));
+    return uLampCol.w * facing * w * w * (0.85 / (1.0 + r2 * 0.05) + 0.15 / (1.0 + r2 * 0.006));      // (a pool under it, and a faint wide wash)
+  }
+  // a surface's colour with the lamp's light on it: brighter by it (a dark floor too), and taken toward its colour (a
+  // bright floor would only go white under it) as far as toward says (the grey stage: 0.6; the hill's grass, which goes
+  // the colour of dry grass if it is taken far: 0.25)
+  vec3 lampLit(vec3 col, vec3 p, vec3 n, float toward) {
+    if (uLampCol.w <= 0.001) return col;
+    float k = lampOn(p, n);
+    vec3 lit = col + (col * 0.90 + 0.16) * uLampCol.rgb * k;
+    return mix(lit, uLampCol.rgb * (0.25 + dot(lit, vec3(0.3, 0.59, 0.11))), min(toward, k * toward * 1.5));
+  }
+  // the colour of an impact's wash on the ground: the lamp's while one is lit
+  vec3 washColour(vec3 plain) { return mix(plain, uLampCol.rgb, clamp(uLampCol.w * 3.0, 0.0, 1.0)); }
+`;
+
 export function createVfxGymStage({
   scene,
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
@@ -168,6 +197,9 @@ export function createVfxGymStage({
   const dummyGroup = new THREE.Group();
   dummyGroup.name = 'gym-training-dummies';
   stageGroup.add(dummyGroup);
+
+  // a spell's lamp (stage.lamp): one pair of uniforms in every surface's shader
+  const lampU = { at: { value: new THREE.Vector4(0, -100, 0, 1) }, colour: { value: new THREE.Vector4(1, 1, 1, 0) } };
 
   // ---- 1. Studio / Daylight Sky Dome
   const skyU = {
@@ -206,6 +238,7 @@ export function createVfxGymStage({
     uFog:    { value: new THREE.Color(...GYM_MODES.light.fog) },
     uFogD:   { value: GYM_MODES.light.fogD },
     uImpact: { value: new THREE.Vector4(0, 0, 0.01, 0) }, // xy: xz pos, z: radius, w: strength
+    uLamp: lampU.at, uLampCol: lampU.colour,
   };
   const floorGeo = new THREE.PlaneGeometry(140, 140);
   floorGeo.rotateX(-Math.PI / 2);
@@ -229,6 +262,7 @@ export function createVfxGymStage({
         uniform vec4 uImpact;
         varying vec3 vW;
         varying float vDist;
+        ${LAMP_GLSL}
 
         float gridLine(vec2 coord, float stepSize, float widthPx) {
           vec2 g = coord / stepSize;
@@ -274,8 +308,9 @@ export function createVfxGymStage({
           if (uImpact.w > 0.01) {
             float id = length(p - uImpact.xy) / max(0.2, uImpact.z);
             float wash = (1.0 - smoothstep(0.15, 1.35, id)) * uImpact.w;
-            col += vec3(0.28, 0.62, 0.96) * wash * 0.24;
+            col += washColour(vec3(0.28, 0.62, 0.96)) * wash * 0.24;
           }
+          col = lampLit(col, vW, vec3(0.0, 1.0, 0.0), 0.6);
 
           float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
           float edge = smoothstep(32.0, 62.0, r);
@@ -324,6 +359,7 @@ export function createVfxGymStage({
     uFogD:  { value: GYM_MODES.light.fogD },
     uSun:   { value: sunDir.clone() },
     uDark:  { value: 0 },
+    uLamp: lampU.at, uLampCol: lampU.colour,
   };
   const archMesh = new THREE.Mesh(
     archGeo,
@@ -345,6 +381,7 @@ export function createVfxGymStage({
         uniform float uFogD, uDark;
         varying vec3 vW, vN;
         varying float vDist;
+        ${LAMP_GLSL}
 
         float aaGrid(vec2 uv, float stepS, float px) {
           vec2 g = uv / stepS;
@@ -381,7 +418,7 @@ export function createVfxGymStage({
           float shade = mix(0.68, 1.08, ndl * 0.5 + 0.5);
           // Top faces slightly brighter for clean architectural readability
           shade += max(0.0, N.y) * (uDark > 0.5 ? 0.08 : 0.10);
-          vec3 col = surf * shade * ao;
+          vec3 col = lampLit(surf * shade * ao, vW, N, 0.6);
 
           float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
           col = mix(col, uFog, fg);
@@ -543,12 +580,14 @@ export function createVfxGymStage({
     uFog:  { value: new THREE.Color(...GYM_MODES.hill.fog) },
     uFogD: { value: GYM_MODES.hill.fogD },
     uImpact: { value: new THREE.Vector4(0, 0, 0.01, 0) },
+    uLamp: lampU.at, uLampCol: lampU.colour,
   };
   const grassU = {
     uTime: { value: 0 },
     uFog:  { value: new THREE.Color(...GYM_MODES.hill.fog) },
     uFogD: { value: GYM_MODES.hill.fogD },
     uImpact: { value: new THREE.Vector4(0, 0, 0.01, 0) },
+    uLamp: lampU.at, uLampCol: lampU.colour,
   };
 
   async function loadHillTerrain() {
@@ -601,6 +640,7 @@ export function createVfxGymStage({
             uniform vec4 uImpact;
             varying vec3 vW, vN;
             varying float vPath, vDist;
+            ${LAMP_GLSL}
             float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
             float vn(vec2 p){
               vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -621,8 +661,9 @@ export function createVfxGymStage({
               vec3 col = surf * (0.48 + 0.52 * lit);
               if (uImpact.w > 0.01) {
                 float gd = length(vW.xz - uImpact.xy) / max(0.2, uImpact.z);
-                col += vec3(0.18, 0.56, 0.98) * (1.0 - smoothstep(0.15, 1.35, gd)) * uImpact.w * 0.28;
+                col += washColour(vec3(0.18, 0.56, 0.98)) * (1.0 - smoothstep(0.15, 1.35, gd)) * uImpact.w * 0.28;
               }
+              col = lampLit(col, vW, N, 0.25);
               float fg = clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0);
               float edge = smoothstep(19.0, 26.0, length(vW.xz));
               gl_FragColor = vec4(mix(col, uFog, clamp(max(fg, edge), 0.0, 1.0)), 1.0);
@@ -680,6 +721,7 @@ export function createVfxGymStage({
             uniform float uTime;
             uniform vec4 uImpact;
             varying float vH, vSeed, vDist, vPart;
+            varying vec3 vW;
             void main() {
               float h = uv.y, yaw = iMeta.x;
               float cs = cos(yaw), sn = sin(yaw);
@@ -695,7 +737,7 @@ export function createVfxGymStage({
                 rp.y *= (1.0 - 0.88 * part);
               }
               vec3 wp = iPos.xyz + rp;
-              vH = h; vSeed = iMeta.y; vPart = part;
+              vH = h; vSeed = iMeta.y; vPart = part; vW = wp;
               vec4 mv = viewMatrix * vec4(wp, 1.0);
               vDist = length(mv.xyz);
               gl_Position = projectionMatrix * mv;
@@ -704,9 +746,12 @@ export function createVfxGymStage({
             uniform vec3 uFog;
             uniform float uFogD;
             varying float vH, vSeed, vDist, vPart;
+            varying vec3 vW;
+            ${LAMP_GLSL}
             void main() {
               if (vPart > 0.88) discard;
               vec3 col = mix(vec3(0.20, 0.30, 0.05), mix(vec3(0.32, 0.45, 0.08), vec3(0.42, 0.53, 0.10), vSeed), smoothstep(0.15, 0.85, vH));
+              col = lampLit(col, vW, vec3(0.0, 1.0, 0.0), 0.25);      // (lit as the ground under it is: a tuft has no side of its own)
               col = mix(col, uFog, clamp(1.0 - exp(-vDist * uFogD * 0.92), 0.0, 1.0));
               gl_FragColor = vec4(col, 1.0);
             }`,
@@ -836,6 +881,7 @@ export function createVfxGymStage({
     setMode,
     setDummiesVisible,
     pulseImpact,
+    lamp: { at: lampU.at.value, colour: lampU.colour.value },
     update,
   };
 }
