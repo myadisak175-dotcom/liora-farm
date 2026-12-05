@@ -15,7 +15,7 @@
    Usage:
      const ant = createVfxAnticipation({ maxItems: 96 });
      scene.add(ant.object);
-     ant.chargeGather(pos, { element: 'fire', radius: 2.6, duration: 0.72 });
+     ant.chargeGather(pos, { element: 'fire', radius: 2.6, duration: 0.72, ring: true });
      ant.implode(pos, { element: 'ice', scale: 1.4, heavy: true });
      ant.launchSnap(pos, { element: 'fire', scale: 1.1 });
      ant.update(dt, camera);
@@ -266,12 +266,14 @@ export function createVfxAnticipation({
     });
   }
 
-  /** Continuous inward charge-gather emitter (for Charged Meteor / Grand Glacial Spear). */
+  /** Continuous inward charge-gather emitter (for Charged Meteor / Grand Glacial Spear). ring: false, the streamers
+   *  alone (no contracting ring at 62%: a gathering made again and again, as into her hand, would ring each time). */
   function chargeGather(pos, {
     element = 'fire',
     radius = 2.4,
     duration = 0.78,
     rate = 32,
+    ring = true,
   } = {}) {
     const [cx, cy, cz] = pos;
     emitters.push({
@@ -282,7 +284,7 @@ export function createVfxAnticipation({
       duration,
       rate,
       acc: 0,
-      ringSent: false,
+      ringSent: !ring,
     });
     for (let i = 0; i < 6; i++) {
       spawnSuctionRay(cx, cy, cz, radius, element, { life: 0.28, length: 0.74, width: 0.055, gain: 0.82 });

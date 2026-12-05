@@ -260,14 +260,14 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=14",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=15",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=10",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
-    "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
+    "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=4",
     "./skill-cast.js": "./skill-cast.js?v=2",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=7",
@@ -284,7 +284,7 @@
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
-    "./sunfall-anim.js": "./sunfall-anim.js?v=1",
+    "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
@@ -1308,14 +1308,42 @@ function leapBeat(kind, name) {
   }
 }
 
-// ---- 6e. ☀️ ตะวันถล่ม's body (fc_u): what goes with her move on its beats, from the kit only (as the meteor's leap's): a
-// push of air at her feet as she leaves the ground, her hair and skirt lifted while she hangs (and let fall again as
-// she is thrown down), and a shock of air over the ground where she comes down (the sun lands a moment after: its own
-// blow is the big one)
+// ---- 6e. ☀️ ตะวันถล่ม's body (fc_u): what goes with her move on its beats, from the kit only (as the meteor's leap's).
+// Her slam (5 Dec 2026, asked for more impact on her own moves: "ทำ เอฟเฟคให้ตัวละคร ดูมี อิมแพค กว่านี้ได้ ไหม"; she chose
+// the landing, the slam and the hang): the ground under her palms breaks in fire, a puff of flame and sparks, a wave of
+// air running out over the ground to the circle, the picture shaken a moment. A push of air at her feet as she leaves
+// the ground; her hair and skirt lifted while she hangs (and the fire about her, and the sun's power drawn into her
+// reaching hand: ultBody), let fall as she is thrown down (a trail of fire behind her); where she comes down the ground
+// melts and cracks, a puff of flame, a shock of air, the picture shaken (the sun lands a moment after: its blow is the
+// big one)
+const ultTrail = [];             // her trail's ribbons while she is thrown down
+function handsGround() {
+  const l = heroBones.lHand.getWorldPosition(_ultA), r = heroBones.rHand.getWorldPosition(_ultB);
+  const x = (l.x + r.x) / 2, z = (l.z + r.z) / 2;
+  return [x, stage.heightAt(x, z), z];
+}
+function endUltTrail() {
+  for (const id of ultTrail) ribbons.end(id);
+  ultTrail.length = 0;
+}
 function ultBeat(kind, name) {
   if (kind !== 'ult' || state.element !== 'fire') return;
   const m = SUNFALL_BODY.clips.fc_u;
-  if (name === 'takeoff') {
+  if (name === 'slam' && hero) {
+    const g = handsGround(), fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+    groundFx.setPalette('ember');
+    groundFx.fissure(g, { scale: 0.7, radius: 3.4, duration: 2.8 });
+    parallaxDecals.lavaCrater(g, { radius: 1.3, duration: 2.4, heavy: false });
+    fireball.blast([g[0], g[1] + 0.05, g[2]], { scale: 0.7, kind: 'slam', silent: true, burst: 'small' });
+    curlParticles.emitFireDissolve(g, { radius: 0.7, height: 0.5, yBase: 0.05, count: 14, scale: 1.0, strength: 1.1, ash: 0 });
+    airShear.blade([g[0] + fx * 0.4, g[1] + 0.35, g[2] + fz * 0.4], {
+      radius: 2.2, vel: [fx * 15, 0, fz * 15], life: 0.55, refract: 0.034, dispersion: 0.8, rimGain: 0.4, core: FIRE_CORE, edge: FIRE_EDGE,
+    });
+    airShear.dome([g[0], g[1] + 0.05, g[2]], {
+      radius: 2.6, height: 0.9, life: 0.45, refract: 0.022, dispersion: 0.55, rimGain: 0.32, core: FIRE_CORE, edge: FIRE_EDGE,
+    });
+    juice.impulse(g, { strength: 0.32, fovPunch: 1.4, color: [1.0, 0.5, 0.12], radius: 3.4, duration: 0.42, flashGain: 0.45 });
+  } else if (name === 'takeoff') {
     const p = herPoint(m.feetOff, player.heading);
     airShear.dome([p[0], stage.heightAt(p[0], p[2]) + 0.05, p[2]], {
       radius: 2.4, height: 0.8, life: 0.42, refract: 0.016, dispersion: 0.4, rimGain: 0.28, core: FIRE_CORE, edge: FIRE_EDGE,
@@ -1324,12 +1352,57 @@ function ultBeat(kind, name) {
     if (hero) hero.holdSprings(0.75, -0.35);
   } else if (name === 'fall') {
     if (hero) hero.holdSprings(1, 1);
+    endUltTrail();
+    ultTrail.push(ribbons.begin({ palette: 'fireSmoke', width: 0.55, life: 0.55, minStep: 0.06 }),
+      ribbons.begin({ palette: 'fire', width: 0.34, life: 0.30, minStep: 0.06 }));
   } else if (name === 'land') {
+    endUltTrail();
     const p = herPoint(m.feetDown, player.heading), gy = stage.heightAt(p[0], p[2]);
+    parallaxDecals.lavaCrater([p[0], gy, p[2]], { radius: 1.8, duration: 3.2, heavy: false });
+    fireball.blast([p[0], gy + 0.05, p[2]], { scale: 0.65, kind: 'land', silent: true, burst: 'small' });      // (bigger hid her)
     airShear.dome([p[0], gy + 0.05, p[2]], {
-      radius: 3.0, height: 1.0, life: 0.48, refract: 0.022, dispersion: 0.55, rimGain: 0.36, core: FIRE_CORE, edge: FIRE_EDGE,
+      radius: 4.2, height: 1.3, life: 0.5, refract: 0.026, dispersion: 0.6, rimGain: 0.4, core: FIRE_CORE, edge: FIRE_EDGE,
       echo: true,
     });
+    juice.impulse([p[0], gy, p[2]], { strength: 0.5, fovPunch: 2.2, color: [1.0, 0.48, 0.14], radius: 4.0, duration: 0.45, flashGain: 0.5 });
+  }
+}
+
+// ---- 6f. ☀️ ตะวันถล่ม's body, every frame, after her bones have moved: while she hangs, fire about her (sparks rising
+// round her body and swirling, no ash) and, while she reaches for the sun, its power drawn into her hand (the kit's
+// gathering streamers, made again where her hand now is); while she is thrown down, her trail
+const ULT_AURA = { every: 0.09, count: 3, radius: 0.45, height: 1.2, below: 0.55 };
+const ULT_HAND = { every: 0.32, radius: 0.9, life: 0.36, rate: 18 };
+const _ultA = new THREE.Vector3(), _ultB = new THREE.Vector3();
+let heroBones = null;            // { hips, lHand, rHand, rPalm } (her bones the effects are made at)
+let ultAura = 0, ultHand = 0;
+function ultBody(dt) {
+  const st = cast.state();
+  if (!hero || !heroBones || st.kind !== 'ult' || state.element !== 'fire') { if (ultTrail.length) endUltTrail(); return; }
+  const t = st.t, b = SUNFALL_BODY.clips.fc_u.beats, T = SUNFALL_TIME;
+  if (t > b.hang - 0.15 && t < T.condense + 0.05) {
+    ultAura -= dt;
+    if (ultAura <= 0) {
+      ultAura += ULT_AURA.every;
+      const h = heroBones.hips.getWorldPosition(_ultA);
+      curlParticles.emitFireDissolve([h.x, h.y, h.z], {
+        radius: ULT_AURA.radius, height: ULT_AURA.height, yBase: -ULT_AURA.below, count: ULT_AURA.count, scale: 0.8, strength: 0.7, ash: 0,
+      });
+    }
+  } else ultAura = 0;
+  if (t > T.sun - 0.15 && t < T.condense) {
+    ultHand -= dt;
+    if (ultHand <= 0) {
+      ultHand += ULT_HAND.every;
+      const a = heroBones.rHand.getWorldPosition(_ultA), c = heroBones.rPalm.getWorldPosition(_ultB);
+      anticipation.chargeGather([(a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2], {
+        element: 'fire', radius: ULT_HAND.radius, duration: ULT_HAND.life, rate: ULT_HAND.rate, ring: false,      // (no rings of light)
+      });
+    }
+  } else ultHand = 0;
+  if (ultTrail.length) {
+    const h = heroBones.hips.getWorldPosition(_ultA);
+    for (const id of ultTrail) ribbons.push(id, [h.x, h.y + 0.25, h.z]);
   }
 }
 
@@ -1375,8 +1448,8 @@ function skillDef(kind) {
     const m = SUNFALL_BODY.clips.fc_u, b = m.beats;
     return {
       cooldown: COOLDOWN.ult, release: m.again, end: m.dur,
-      cues: [{ at: 0, clip: 'fc_u', fade: 0.10 }, { at: b.takeoff, beat: 'takeoff' }, { at: b.hang, beat: 'hang' },
-        { at: b.fall, beat: 'fall' }, { at: b.land, beat: 'land' }],
+      cues: [{ at: 0, clip: 'fc_u', fade: 0.10 }, { at: b.slam, beat: 'slam' }, { at: b.takeoff, beat: 'takeoff' },
+        { at: b.hang, beat: 'hang' }, { at: b.fall, beat: 'fall' }, { at: b.land, beat: 'land' }],
     };
   }
   return null;
@@ -1763,6 +1836,7 @@ function stepSim(rawDt) {
     hero.object.rotation.set(0, player.heading, 0);
     hero.update(simDt);
     hero.updateSprings(simDt);      // her hair and skirt (they were never moved here: `hero.springs` is not a thing)
+    ultBody(simDt);                 // (the ultimate's fire about her and her trail: where her bones now are)
   }
 
   // Update Third-Person Player Camera (or Orbit Inspect) at full smooth dt
@@ -1924,6 +1998,9 @@ async function boot() {
       placeHero(player.pos.x, player.pos.z, player.heading);
       setHeroClip('idle', 0);
       heroReady = true;
+      const bone = (n) => hero.model.getObjectByName(n);
+      heroBones = { hips: bone('J_Bip_C_Hips'), lHand: bone('J_Bip_L_Hand'), rHand: bone('J_Bip_R_Hand'),
+        rPalm: bone('J_Bip_R_Middle1') || bone('J_Bip_R_Hand') };
     } catch (err) {
       console.warn('Vivi load fallback:', err);
     }

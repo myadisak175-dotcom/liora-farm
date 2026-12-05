@@ -2175,6 +2175,16 @@ She played the small mushroom cloud: "เห็น ดู แปลกๆ มั
 **Not yet**: her phone.
 
 
+### ☀️ ตะวันถล่ม: more impact on her own moves (5 Dec 2026: `vfx-gym.html`; the kit: `vfx-fireball.js` `?v=15`, `vfx-curl-particles.js` `?v=3`, `vfx-anticipation.js` `?v=3`; `sunfall-anim.js` `?v=2`)
+
+Asked once she had seen her body for it: "ทำ เอฟเฟคให้ตัวละคร ดูมี อิมแพค กว่านี้ได้ ไหม แต่อันนี้สวย ละ"; of four moments she chose three: the landing, the slam that opens the circle, and the hang (not the spring up). All of it from the kit (the VFX standard), nothing new drawn:
+
+- **The slam** (a new beat, `slam`: when her palms are lowest, 1.09 s, now on the lances' own beat): the ground under her palms melts and cracks (`parallaxDecals.lavaCrater`, 1.3 m) and breaks in fire along the real cracks round her (`groundFx.fissure`); a puff of flame and its sparks (`fireball.blast` with `burst: 'small'`) and a few more sparks with no ash; a crescent of air running out over the ground to the circle (`airShear.blade`, flat, 15 m/s) and a dome of air at her hands; the picture shaken a moment (`juice.impulse`).
+- **The hang**: fire about her, sparks rising round her body and swirling (`curlParticles.emitFireDissolve` every 0.09 s at her hips, `ash: 0`: the ash flakes had hung about her like scraps of black paper on the charged landing); while she reaches for the sun (from 3.05 s) its power drawn into her hand (`anticipation.chargeGather` made again every 0.32 s where her hand now is, `ring: false`: no ring of light).
+- **The landing**: a trail of fire behind her as she is thrown down (two ribbons: flame and smoke, from her hips); where she comes down the ground melts and cracks (`lavaCrater`, 1.8 m), a puff of flame (small: a bigger one hid her), a shock of air with its echo, the picture shaken. The sun's own blow comes 0.07 s after.
+
+The kit's three small additions, each a default that changes nothing for anyone else: `emitFireDissolve`'s `ash` (how many are ash flakes, 0.44 as before), `chargeGather`'s `ring` (true as before), `blast`'s `burst` (as a flown orb's). Effects are made where her bones are that frame (`heroBones`; `ultBody`, after her springs). **Frames**: the heaviest frame of the ultimate 169 → 171 draws, 156,989 → 160,871 triangles upright, 158,797 → 162,679 on its side; no shader made in play that was not before. **Checked**: pictures at each moment from its own camera both ways up, every frame of the landing close up; random presses at 20 to 120 frames a second: no error, she stands as she stands after. **Not yet**: her phone.
+
 ### The charged one's pillar of fire (5 Dec 2026: `tools/make-vat-assets.mjs`, `assets/vfx/vat-pillar-*`, `vfx-vat.js` `?v=10`, `vfx-fireball.js` `?v=14`, `vfx-gym.html`)
 
 Of the painted mushroom, once she had seen it move: "ไม่ค่อยสวย เท่าไหร่ ช่วยอ่านขั้นตอน workflow แล้ว แก้ สกิล ชาร์จ ไฟ ใหม่ ได้ไหม ทำ ใหม่ ก็ ได้แต่ต้องสวย ดูอลังว่าเดิม". Of three choices she took "เสาไฟพุ่งขึ้นฟ้า" (the others: a flower of fire opening on the ground; a mushroom modelled as the ultimate's is), and then: "ออก แบบ ใหม่ ค่ะไม่ ต้อง ทำ ตามอันติ ถ้าไม่ต้อง เล่นใหญ่เหมือนอันติ". So it is made by the workflow (`docs/agent-notes.md`, the six techniques), a thing of its own and smaller than the ultimate. The painted mushroom is gone from the fire kit.
