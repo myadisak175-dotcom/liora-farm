@@ -285,7 +285,7 @@
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=15",
+    "./vfx-vat.js": "./vfx-vat.js?v=16",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
@@ -672,7 +672,7 @@ const fireball = createVfxFireball({
       duration: heavy ? 0.72 : 0.48,
       flashGain: heavy ? 0.82 : 0.56,
     });
-    vatFx.fireBurst([ix, iy, iz], { scale: heavy ? info.scale * 1.08 : info.scale, heavy });
+    vatFx.fireBurst([ix, iy, iz], { scale: heavy ? info.scale * 1.08 : info.scale, heavy, soft: true });      // (soft: its outline like gas, not in facets)
     parallaxDecals.lavaCrater([ix, iy, iz], { radius: heavy ? 4.35 : 2.95 * info.scale, duration: heavy ? 5.8 : 4.4, heavy });
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
