@@ -260,7 +260,7 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=10",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=11",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
@@ -283,6 +283,7 @@
     "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+    "./fire-casts-anim.js": "./fire-casts-anim.js?v=1",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
@@ -389,6 +390,7 @@ import { CHARACTER_ANIM } from './character-anim.js';
 import { createSprings } from './character-springs.js';
 import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
 import { withSkyThrow, SKY_THROW } from './spear-rain-anim.js';
+import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
 
@@ -1096,6 +1098,8 @@ function placeHero(x, z, heading = player.heading) {
   if (hero) {
     hero.object.position.set(0, 0, 0);
     hero.object.rotation.set(0, heading, 0);
+    heroRoot.updateMatrixWorld(true);
+    hero.resetSprings();            // (put somewhere: her hair starts at rest there)
   }
 }
 
@@ -1175,7 +1179,44 @@ const LEAVES = {
 };
 let quickHand = 0;      // the quick shot's two moves (the combo's first and second), taken in turn
 
+// ---- 6c. The fire's own body (fire-casts-anim.js, 5 Dec 2026: each element its own way of moving; the fire's a
+// fighter's). เร็ว is a chain of three beats, quick, quick, heavy: left palm, right palm, a lunge with her right; pressed
+// again within CHAIN_GAP s of the last it goes on to the next beat, else it begins again. รัว 5: a palm on each shot
+// from a wide stance. ชาร์จ: a leap up under the meteor and a blow down. Each orb is made at the palm it leaves from
+// (FIRE_CASTS: `at`); the heavy beat's orb is begun `fx` s into the move (it leaves as her palm does) and is bigger.
+const FIRE_BEATS = ['fc_q1', 'fc_q2', 'fc_q3'];
+const CHAIN_GAP = 1.1;          // s from one quick press to the next that still goes on with the chain
+const HEAVY_SCALE = 1.3;        // the heavy beat's orb
+const chain = { beat: -1, at: -1e9 };
+const nextBeat = () => (clockTime - chain.at <= CHAIN_GAP && chain.beat >= 0 ? (chain.beat + 1) % FIRE_BEATS.length : 0);
+let fxWait = null;              // { kind, beat, at }: a cast whose VFX is begun a moment after the press (the heavy beat)
+
+function fireDef(kind) {
+  const L = LEAVES.fire;
+  if (kind === 'quick') {
+    const clip = FIRE_BEATS[nextBeat()], m = FIRE_CASTS.clips[clip];
+    return { cooldown: COOLDOWN.quick, release: (m.fx || 0) + L.quick, end: m.dur, cues: [{ at: 0, clip, fade: 0.06 }] };
+  }
+  if (kind === 'volley') {
+    const m = FIRE_CASTS.clips.fc_v;
+    return { cooldown: COOLDOWN.volley, release: L.volley[1], end: m.dur, cues: [{ at: 0, clip: 'fc_v', fade: 0.06 }] };
+  }
+  if (kind === 'charged') {
+    const m = FIRE_CASTS.clips.fc_c;
+    return { cooldown: COOLDOWN.charged, release: L.charged, end: m.dur, cues: [{ at: 0, clip: 'fc_c', fade: 0.06 }] };
+  }
+  return null;
+}
+
+// Where in the world a point of hers is that FIRE_CASTS gives as [her left, up, ahead] from her root in hips heights
+function herPoint(at, yaw) {
+  const u = hero ? hero.hipsHeight * hero.size : 0.92;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
+  return [player.pos.x + (lx * at[0] + fx * at[2]) * u, player.pos.y + at[1] * u, player.pos.z + (lz * at[0] + fz * at[2]) * u];
+}
+
 function skillDef(kind) {
+  if (state.element === 'fire' && kind !== 'ult') return fireDef(kind);
   const L = LEAVES[state.element], sky = SKY_THROW, push = MAGIC_COMBO.clips.mc_4;
   if (kind === 'quick') {
     const clip = quickHand ? 'mc_2' : 'mc_1', c = MAGIC_COMBO.clips[clip];
@@ -1265,9 +1306,22 @@ function launchSkill(kind) {
   if (state.element === 'fire') {
     groundFx.setPalette('ember');
     smokeAfter.setPalette('ember');
-    if (kind === 'quick') fireball.quick(origin, target, { scale: 1.0 });
-    else if (kind === 'charged') fireball.meteor(origin, target, { scale: 1.0 });
-    else fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+    if (kind === 'quick') {
+      // the beat skillDef gave her move for (the same: nothing has moved on since), made at her striking palm
+      const beat = nextBeat(), m = FIRE_CASTS.clips[FIRE_BEATS[beat]];
+      chain.beat = beat;
+      chain.at = clockTime;
+      const at = herPoint(m.at, aimYaw), scale = beat === FIRE_BEATS.length - 1 ? HEAVY_SCALE : 1.0;
+      if (m.fx) fxWait = { at: clockTime + m.fx, run: () => fireball.quick(at, target, { scale }) };
+      else fireball.quick(at, target, { scale });
+    } else {
+      chain.beat = -1;
+      if (kind === 'charged') fireball.meteor(herPoint(FIRE_CASTS.clips.fc_c.at, aimYaw), target, { scale: 1.0 });
+      else {
+        const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));
+        fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0, origins });
+      }
+    }
   } else if (state.element === 'water') {
     if (kind === 'quick') waterBall.quick(origin, target, { scale: 1.0 });
     else if (kind === 'charged') waterBall.geyser(origin, target, { scale: 1.0 });
@@ -1318,6 +1372,8 @@ function clearAllVfx() {
   lightTarget = 0;
   flashTimer = 0;
   cast.reset({ cooldowns: true });
+  fxWait = null;
+  chain.beat = -1;
   heard.stop();
 }
 
@@ -1560,6 +1616,7 @@ function stepSim(rawDt) {
     if (!cast.busy()) setHeroClip('idle', 0.18);
   }
   cast.update(simDt);
+  if (fxWait && clockTime >= fxWait.at) { const w = fxWait; fxWait = null; w.run(); }
   syncCooldowns();
 
   // Optional auto-loop demo mode
@@ -1575,7 +1632,7 @@ function stepSim(rawDt) {
     hero.object.position.set(0, 0, 0);
     hero.object.rotation.set(0, player.heading, 0);
     hero.update(simDt);
-    if (hero.springs) hero.springs.update(simDt);
+    hero.updateSprings(simDt);      // her hair and skirt (they were never moved here: `hero.springs` is not a thing)
   }
 
   // Update Third-Person Player Camera (or Orbit Inspect) at full smooth dt
@@ -1727,7 +1784,7 @@ async function boot() {
         import('./vivi-data.js'),
         fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips } }));
+      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips } }));
       if (spData) {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
@@ -1816,6 +1873,7 @@ window.__vfxGym = {
   waterBall,
   player,
   camera,
+  hero: () => hero,
   setElement: (el) => { setElement(el); renderOnce(); },
   cast: (kind = 'quick') => { castSkill(kind, true); renderOnce(); },                       // a test's: now, whatever she is doing
   press: (kind = 'quick') => { const ok = castSkill(kind); renderOnce(); return ok; },      // as a button does: cooldowns, wind-ups
