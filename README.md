@@ -2146,6 +2146,20 @@ She played the small mushroom cloud: "เห็น ดู แปลกๆ มั
 **Not yet**: her phone.
 
 
+### The charged one's pillar of fire (5 Dec 2026: `tools/make-vat-assets.mjs`, `assets/vfx/vat-pillar-*`, `vfx-vat.js` `?v=10`, `vfx-fireball.js` `?v=14`, `vfx-gym.html`)
+
+Of the painted mushroom, once she had seen it move: "ไม่ค่อยสวย เท่าไหร่ ช่วยอ่านขั้นตอน workflow แล้ว แก้ สกิล ชาร์จ ไฟ ใหม่ ได้ไหม ทำ ใหม่ ก็ ได้แต่ต้องสวย ดูอลังว่าเดิม". Of three choices she took "เสาไฟพุ่งขึ้นฟ้า" (the others: a flower of fire opening on the ground; a mushroom modelled as the ultimate's is), and then: "ออก แบบ ใหม่ ค่ะไม่ ต้อง ทำ ตามอันติ ถ้าไม่ต้อง เล่นใหญ่เหมือนอันติ". So it is made by the workflow (`docs/agent-notes.md`, the six techniques), a thing of its own and smaller than the ultimate. The painted mushroom is gone from the fire kit.
+
+- **Baked** (`bakePillarVat` → `vat-pillar`, 741 verts, 1,344 triangles, 96 frames, 650 kB): a core of white gold (a lathe) shot up to 5 m and flared at its foot; nine tongues of flame winding up round it, each to its own height (3 to 5.6 m), the whole of it turning; seven petals thrown out round its foot like a crown, soon gone. Shot up with an overshoot in the first eighth of its life, then licking and turning, then lifting off the ground and burning away from the tips inward. A long fade along each blade, so it goes in rags (with a short one, what was left stood as a drum cut flat across).
+- **Drawn** by the phoenix's shader (blades of flame: edges torn into tongues, white gold on the spine, crimson at the edges, an ember seam where it burns away), on a layer of its own in `vfx-vat.js` (`vat.pillarRise`, 1.6 s; one draw while it stands, none idle), shedding curl embers up its height. The page raises it at 0.78 of its size where the meteor lands.
+- **Round it**: the fire kit's `burst: 'pillar'` (flame bursting over the ground, one arc of flame-wind, the sparks and the eighteen rocks; no mass of smoke to hide it), and the page's crater, broken ground, white frame, hit-stop and dome of air as before.
+
+**Frames** (the charged skill's heaviest frame, `main` → this): upright (412 × 892) 132 draws / 115,302 triangles → 132 / 116,656; on its side (874 × 402) 159 / 118,174 → 160 / 119,528. No shader made in play (`metrics().programs` the same throughout a cast; one fewer than `main`, the painted mushroom's gone, the pillar using the phoenix's).
+
+**Checked**: headless Chrome on the real page: a film at 30 frames a second, close up at a phone's sharpness, its end frame by frame (nothing cut flat). The quick shot, the volley and the ultimate: their code is not touched (the diff adds the pillar and takes the mushroom out); their pictures no longer match `main`'s pixel for pixel in a headless run, by a few levels in the flames (one more asset loads, and the page's clock is that much further on when a test begins).
+
+**Not yet**: her phone; whether she likes it.
+
 ## The blink, วาร์ป (in the game since 24 Nov 2026; `?blink=0`: without, and nothing of it is loaded; by itself on `blink.html`)
 
 Asked for on 24 Nov 2026 with ten seconds of a clip made with Gemini (a girl at night: cyan sparks gather at her feet, a magic circle opens, a dome of light bursts round her and she runs off trailing cyan afterimages of herself and ribbons of light, then lands crouched on another circle in a splash of sparks; once more the other way, the ribbons winding up round her first): "ในวีดีโอมันวิ่ง แต่เราจะทำเป็น Blink แทน ให้เหมือนตัวละครวาร์ปได้ แต่ทำ effect คล้ายๆ ในวีดีโอ เอาเสียงในวีดีโอมาใช้กับ effect Blink ได้ทำให้เข้ากัน" (in the clip she runs; here she blinks instead, warps, with an effect like the clip's, and the clip's own sound made to go with it). Tried first on a page of its own, then put in the game the same day ("อันนี้ขึ้นเมนเลย"), the same modules: `player-moves.js` takes a blink from the page that gives it one (`createPlayer({ blink })`, `player.blink()`, her mode `'blink'` while it has her), and `index.html` gives it, unless `?blink=0` (or `?move=0`, the old walker), when none of its files is fetched and the game is as it was.
