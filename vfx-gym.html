@@ -252,7 +252,7 @@
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
-    "./vfx-sunfall.js": "./vfx-sunfall.js?v=2",
+    "./vfx-sunfall.js": "./vfx-sunfall.js?v=3",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -765,7 +765,7 @@ const sunfall = createVfxSunfall({
       const [x, y, z] = d.pos;
       anticipation.launchSnap([x, y + 1.4, z], { element: 'fire', scale: 2.4, heavy: true });
       airShear.cone([x, y + 0.6, z], {
-        dir: [0, 1, 0], radius: 3.4, length: 18, speed: 34, refract: 0.032, dispersion: 0.85, rimGain: 0.55, life: 0.6, core: FIRE_CORE, edge: FIRE_EDGE,
+        dir: [0, 1, 0], radius: 3.4, length: 18, speed: 34, refract: 0.018, dispersion: 0.85, rimGain: 0.06, life: 0.6, core: FIRE_CORE, edge: FIRE_EDGE,      // (hardly any rim: the camera looks up along it, and a lit rim was a sheet of glass with a cut edge)
       });
       juice.impulse(d.pos, { strength: 0.32, fovPunch: 2.6, color: [1.0, 0.55, 0.15], radius: 11, duration: 0.6, flashGain: 0.7 });
     } else if (name === 'skyRing') {
