@@ -269,7 +269,7 @@
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
-    "./vfx-sunfall.js": "./vfx-sunfall.js?v=4",
+    "./vfx-sunfall.js": "./vfx-sunfall.js?v=5",
     "./skill-cast.js": "./skill-cast.js?v=2",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=9",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
@@ -900,7 +900,7 @@ const sunfall = createVfxSunfall({
   },
 });
 vfxRoot.add(sunfall.object);
-const cineOut = { w: 0, fov: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+const cineOut = { w: 0, fov: 0, roll: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
 // Her body for it (sunfall-anim.js) is timed to SUNFALL_TIME as it was when it was made: a beat moved since needs
 // tools/make-sunfall-anim.py run again (said in the console, not on her screen)
 if (['rim', 'lances', 'launch', 'pillar', 'ring', 'sun', 'sunFull', 'condense', 'fall', 'impact']
@@ -1866,10 +1866,11 @@ function stepSim(rawDt) {
     sunfall.cine(player.pos, innerHeight > innerWidth, cineOut);
     cineBack = cineTaken ? Math.min(1, cineBack + dt / 0.5) : 0;
     const back = cineBack * cineBack * (3 - 2 * cineBack);
-    cineOut.w *= 1 - back; cineOut.fov *= 1 - back;
+    cineOut.w *= 1 - back; cineOut.fov *= 1 - back; cineOut.roll *= 1 - back;
     if (cineOut.w > 0.001) {
       cineCam.position.copy(cineOut.pos);
       cineCam.lookAt(cineOut.look);
+      if (Math.abs(cineOut.roll) > 1e-4) cineCam.rotateZ(cineOut.roll);
       camera.position.lerp(cineOut.pos, cineOut.w);
       camera.quaternion.slerp(cineCam.quaternion, cineOut.w);
       camera.updateMatrixWorld();
