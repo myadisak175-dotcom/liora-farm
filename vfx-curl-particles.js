@@ -12,7 +12,7 @@
    Public API:
      const curlFx = createVfxCurlParticles({ heightAt, fog, seed });
      vfxRoot.add(curlFx.object);
-     curlFx.emitFireDissolve(pos, { radius, height, count, scale, strength });
+     curlFx.emitFireDissolve(pos, { radius, height, count, scale, strength, ash });   (ash: 0..1, of them ash flakes)
      curlFx.emitIceDissolve(pos, { radius, height, count, scale, strength });
      curlFx.update(dt, camera);
      curlFx.setFog({ colour, density });
@@ -363,6 +363,8 @@ export function createVfxCurlParticles({
     count = 16,
     scale = 1.0,
     strength = 1.0,
+    ash = 0.44,          // how many of them are charred ash flakes (0: sparks alone: an aura about her, where ash flakes
+                         // hung about her like scraps of black paper)
   } = {}) {
     const cx = pos[0], cy = pos[1], cz = pos[2];
     for (let i = 0; i < count; i++) {
@@ -375,7 +377,7 @@ export function createVfxCurlParticles({
       const py = cy + yBase + hFrac * height;
       const pz = cz + Math.sin(a) * shellR;
 
-      const isAsh = rng() < 0.44 ? 1 : 0; // 44% charred glowing-rim ash flakes, 56% hot swirling ember sparks
+      const isAsh = rng() < ash ? 1 : 0; // (44% by default) charred glowing-rim ash flakes, the rest hot swirling ember sparks
       const radOut = (0.55 + rng() * 1.45) * strength;
       const swirl = (rng() < 0.5 ? 1 : -1) * (0.4 + rng() * 0.9);
       const tx = -Math.sin(a), tz = Math.cos(a);
