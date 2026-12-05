@@ -75,6 +75,18 @@
 #     fire-rocks-big-1, -2   the meteor breaks the ground and throws eighteen rocks (vfx-fireball.js): the break under
 #                        the blast, then the rocks coming down, each a stone's knock where it lands and again where
 #                        it bounces, with grit: rocks(), scatter(), below
+#
+# THE ICE'S TAKES (ElevenLabs sound effects v3, 5 Dec 2026: "มา ทำ เสียง ให้ท่า น้ำแข็ง กัน ดี กว่า สั่ง eleven lab เอา";
+#   on her flow "Loria – เสียงสกิลธาตุน้ำแข็ง (vfx-gym)", 88 credits). Asked, she chose "น้ำแข็งเวท กรุบ คม": ice that
+#   cracks and crunches and a cold wind's whoosh, with nothing shrill nor glass in it ("ไม่มีเสียงวิ้งหรือแก้วแตก
+#   แหลมๆ"), and four sounds as the fire's, four takes of each (prompt influence 0.4). What each was asked for:
+#     icecast-1..4     1.0 s  "Ice magic arrow fired, short sharp whoosh of freezing wind with crisp crackling frost"
+#     icehit-1..4      1.2 s  "Small ice spell impact, punchy crunchy crack of packed ice breaking, quick cold hiss"
+#     icecharge-1..4   2.0 s  "Ice magic charging up, frost crackling and thick ice creaking as it freezes, rising
+#                             cold wind" (the gathering alone: what leaves, a cast take slowed, as the fire's meteor)
+#     iceburst-1..4    2.5 s  "Massive ice eruption, huge ice spikes bursting from frozen ground, deep crunching crack
+#                             and heavy ice chunks breaking"
+#   (what was found in them, and the ice's pieces made of them in the fire's five layers: when she has sent them)
 
 import sys, os, subprocess, shutil
 import numpy as np
