@@ -306,7 +306,7 @@ void main() {
   float core = 1.0 - smoothstep(0.0, 0.14 * max(w, 0.05), x);
   float tail = smoothstep(0.0, 0.40, v);
   vec3 col = (vec3(1.05, 0.30, 0.045) * shape + vec3(1.7, 1.15, 0.5) * core) * tail * vFade;
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col * (1.0 - smoothstep(0.78, 1.0, x)), 1.0);              // (its torn edge may reach the strip's: never a straight cut there)
 }`;
 
 // ---- a beam between two points (the pillar going up, the sun's fall coming down), turned to the camera about its line
@@ -324,13 +324,16 @@ uniform float uT, uHead, uTail, uGain, uLen; varying vec2 vUv;
 ${NOISE}
 void main() {
   float x = abs(vUv.x), v = vUv.y;
-  float core = exp(-x * x * 40.0), glow = exp(-x * x * 5.5);
+  // (it narrows to a point at its head: a strip that just stops is a flat end, a picture cut off)
+  float xx = x / (0.06 + 0.94 * smoothstep(0.0, 0.085, uHead - v));
+  float core = exp(-xx * xx * 40.0), glow = exp(-xx * xx * 5.5);
   float n = fbm(vec2(x * 2.5 + 3.0, v * uLen * 0.22 - uT * 9.0));
   float filled = (1.0 - smoothstep(uHead - 0.02, uHead + 0.001, v)) * smoothstep(uTail - 0.001, uTail + 0.05, v);
   float hd = (v - uHead) * uLen * 0.35;
   float head = exp(-hd * hd) * exp(-x * x * 9.0);
   vec3 col = (vec3(2.6, 2.1, 1.3) * core + vec3(1.3, 0.42, 0.07) * glow * (0.5 + 0.9 * n)) * filled + vec3(3.0, 2.4, 1.5) * head;
-  gl_FragColor = vec4(col * uGain * (1.0 - smoothstep(0.85, 1.0, x)), 1.0);
+  // (down to nothing well before the strip's own edges, its far end too: the light at its head was cut flat there)
+  gl_FragColor = vec4(col * uGain * (1.0 - smoothstep(0.50, 1.0, x)) * (1.0 - smoothstep(0.86, 1.0, v)), 1.0);
 }`;
 
 const FLARE_VS = /* glsl */`
@@ -405,7 +408,7 @@ void main() {
   vAtt = 1.0 / (1.0 + sd * sd / 420.0);
   vAgeU = 0.34 + 0.32 * (0.5 + 0.5 * sin(uT * 0.24 + iInfo.y * 6.2831853));
   vNear = 1.0 - iInfo.z;
-  vReveal = 1.0 - smoothstep(uFront - 7.0, uFront, rl);
+  vReveal = 1.0 - smoothstep(uFront - 9.0, uFront, rl);
   vDie = iInfo.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
@@ -418,6 +421,10 @@ void main() {
   if (uHasPyro > 0.5) {
     PyroSample s = samplePyroFlipbook(vUv, vAgeU);
     a = s.pos.a; detail = s.detail;
+    // a puff's picture reaches its square's edge (and the sampler holds the last pixel there: streaks): thinned to
+    // nothing before it, by a little more or less with its own detail, so the puff ends in its own shape
+    float rad = length(vUv - 0.5) * 2.0;
+    a *= 1.0 - smoothstep(0.46 + 0.14 * detail, 0.86 + 0.10 * detail, rad);
     lit = evalPyro6Way(s.pos, s.neg, normalize(vL + vec3(0.0, 0.0, 1e-4)));
   } else {
     float d = length(vUv - 0.5) * 2.0;
@@ -433,7 +440,7 @@ void main() {
   vec3 col = vec3(0.040, 0.026, 0.044) * (0.5 + 0.8 * lit)
            + vec3(0.62, 0.13, 0.035) * lit * (0.05 + 1.5 * sunK)
            + vec3(1.6, 0.62, 0.13) * l2 * l2 * sunK * sunK * 1.5
-           + vec3(1.1, 0.55, 0.18) * uFlash * (0.2 + lit);
+           + vec3(1.1, 0.55, 0.18) * uFlash * (0.04 + 1.1 * l2);
   // the edge being eaten glows like paper burning
   float burn = (1.0 - smoothstep(0.0, 0.10, a * (0.72 + 0.56 * detail) + vDie * 0.10 - th)) * step(0.02, uDissolve + (1.0 - vReveal));
   col += vec3(1.9, 0.62, 0.10) * burn * 0.8;
@@ -551,13 +558,17 @@ uniform float uT; varying vec2 vUv; varying float vOn;
 ${NOISE}
 void main() {
   float x = abs(vUv.x * 2.0 - 1.0), v = vUv.y;
-  float w = v * v;                                               // a teardrop: wide at the head
+  // a teardrop: widest a little behind its nose (v 0.88), rounded off ahead of that, so the strip never ends on
+  // anything: where its head ran to the strip's end it was a flat end, a picture cut off
+  float k = v / 0.88, c = clamp((v - 0.88) / 0.12, 0.0, 1.0);
+  float w = mix(k * k, sqrt(max(0.0, 1.0 - c * c)), step(0.88, v));
   float n = vn(vec2(v * 7.0 + uT * 11.0, x * 3.0));
   float shape = 1.0 - smoothstep(w * 0.45, w + 0.002, x + (n - 0.5) * 0.3 * (1.0 - v));
   float core = 1.0 - smoothstep(0.0, 0.26 * (w + 0.03), x);
-  float hx = (1.0 - v) * 5.0;
+  float hx = (0.88 - v) * 6.0;
   float head = exp(-hx * hx) * exp(-x * x * 5.0);
-  gl_FragColor = vec4((vec3(1.7, 0.46, 0.06) * shape * v + vec3(2.4, 1.9, 1.05) * (core * v * v + head)) * vOn, 1.0);
+  float ends = (1.0 - smoothstep(0.78, 1.0, x)) * (1.0 - smoothstep(0.94, 1.0, v));
+  gl_FragColor = vec4((vec3(1.7, 0.46, 0.06) * shape * v + vec3(2.4, 1.9, 1.05) * (core * v * v + head)) * (vOn * ends), 1.0);
 }`;
 
 // ---- the burst's petals: streaks of flame thrown out from where it lands
@@ -587,7 +598,7 @@ void main() {
   float shape = 1.0 - smoothstep(w * 0.35, w + 0.002, x + (n - 0.5) * 0.5);
   float core = 1.0 - smoothstep(0.0, 0.3 * (w + 0.02), x);
   float temp = (0.26 + 0.36 * core) * (0.35 + 0.65 * sqrt(vK)) + 0.14 * v;
-  gl_FragColor = vec4(fireRamp(temp) * (shape * sqrt(vK) * 0.9), 1.0);
+  gl_FragColor = vec4(fireRamp(temp) * (shape * sqrt(vK) * 0.9 * (1.0 - smoothstep(0.78, 1.0, x))), 1.0);      // (never a straight cut at the strip's edge)
 }`;
 
 // ---- the embers left over the ground: they blink and lift a little
@@ -733,7 +744,7 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     skyGeo.setIndex(idx);
   }
   const skyU = { uT, uCenter: { value: new THREE.Vector3() }, uR: { value: 1 }, uW: { value: 6 }, uGain: { value: 0 } };
-  const skyRing = add(new THREE.Mesh(skyGeo, mat(SKYRING_VS, SKYRING_FS, skyU, ADD)), -4);
+  const skyRing = add(new THREE.Mesh(skyGeo, mat(SKYRING_VS, SKYRING_FS, skyU, ADD)), -0.5);      // (after the clouds, -1: it runs under them, and they come right behind its front)
 
   const sunU = { uT, uHeat: { value: 0 } };
   const sun = add(new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), mat(SUN_VS, SUN_FS, sunU, { transparent: true, depthWrite: true, side: THREE.FrontSide })), -3);
@@ -969,11 +980,11 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     skyU.uGain.value = 1.25 * (1 - ease(seg(t, TL.ring + 1.2, TL.ring + 2.3)));
     const cloudsOn = t >= TL.ring + 0.05 && post < 3.3;
     clouds.visible = cloudsOn;
-    cloudU.uFront.value = ringR - 3;
+    cloudU.uFront.value = ringR + 1;
     cloudU.uSunGlow.value = Math.max(sunGlow, post > 0 ? 1.2 * Math.exp(-post * 1.2) : 0);
     cloudU.uDissolve.value = post > 0 ? ease(seg(post, 0.35, 3.2)) : 0;
     cloudU.uBlast.value = post > 0 ? 1 - Math.exp(-post * 0.9) : 0;
-    cloudU.uFlash.value = post > 0 ? Math.exp(-post * 5) : 0.3 * Math.max(0, Math.sin(seg(t, TL.ring, TL.ring + 0.9) * Math.PI));
+    cloudU.uFlash.value = post > 0 ? Math.exp(-post * 5) : 0.22 * Math.max(0, Math.sin(seg(t, TL.ring, TL.ring + 0.9) * Math.PI));
 
     // the sun: down through the hole, hanging, drawing together, falling
     const sunOn = t >= TL.sun && post < 0;
@@ -1047,7 +1058,8 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
       if (ribbons) {
         if (!m.rib) {
           m.rib = ribbons.begin({ palette: 'fire', width: m.hero ? 0.44 : 0.28, life: 0.40 });
-          if (m.hero) m.smoke = ribbons.begin({ palette: 'fireSmoke', width: 0.7, life: 0.8 });
+          // (no smoke ribbon behind the big ones: a meteor crosses the sky in half a second, and a trail of smoke that
+          // stays 0.8 s was a brown pole standing from the clouds to the ground)
         }
         ribbons.push(m.rib, [hx, hy, hz]);
         if (m.smoke) ribbons.push(m.smoke, [hx, hy, hz]);
