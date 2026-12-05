@@ -296,7 +296,7 @@
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=3",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=1",
-    "./hex-parry.js": "./hex-parry.js?v=1",
+    "./hex-parry.js": "./hex-parry.js?v=2",
     "./parry-drill.js": "./parry-drill.js?v=1",
     "./parry.js": "./parry.js?v=2",
     "./parry-anim.js": "./parry-anim.js?v=1",
@@ -1596,39 +1596,27 @@ function skillDef(kind) {
 // 🛡️ ซ้อมปัด in ⚙️ (or ?drill=1): circles open round her and each lets go a bolt (parry-drill.js). ปัด pressed in time
 // (hex-parry.js: the plant boss's parry's window): a shield of hexagons opens just where each bolt will land, all
 // round her at once (vfx-hex-parry.js). Taken: the bolt glances away; taken at the last moment: it is thrown back.
-// Her body is the parry page's (parry-anim.js), through the cast like any skill. Every element's: a shield is none's.
+// She does nothing for it ("ไม่ ต้อง มี อนิเมชั้น ก็ ได้นะ ใน การตูน ก็ไม่มี"): no move, no turning, nothing holding her;
+// so it is not a cast, and may be pressed whatever she is doing. Struck, she flinches (parry-anim.js' `hurt`, through
+// the cast). Every element's: a shield is none's.
 const skParry = document.getElementById('skParry');
 const hexFx = createVfxHexParry();
 vfxRoot.add(hexFx.object);
 const guard = createHexParry({ fx: hexFx });
 const drill = createParryDrill({ fx: hexFx, guard, heightAt: stage.heightAt, seed: 20261206 });
-const PARRY_BODY = { parry: 0.6167, parry_hit: 0.5, hurt: 0.4667 };      // her clips' lengths (parry-anim.js)
-const PARRY_KINDS = { parry: 1, parryHit: 1, struck: 1 };
+const HURT = 0.4667;                 // her flinch's length (parry-anim.js' `hurt`)
 const chestV = new THREE.Vector3(), viewV = new THREE.Vector3();
 const herSize = () => player.height / 1.75;
 const herChest = () => chestV.set(player.pos.x, player.pos.y + HEX_PARRY.chest * herSize(), player.pos.z);
-let drillOn = false;
+let drillOn = false, parryCd = -1;
 
-function parryDef(kind) {
-  if (!hero || !hero.actions.parry) return null;
-  // the press: her palm thrown out, held while it is hot; then let down (walking cuts it)
-  if (kind === 'parry') return { cooldown: HEX_PARRY.again, release: HEX_PARRY.window, end: PARRY_BODY.parry, cues: [{ at: 0, clip: 'parry', fade: 0.05 }] };
-  // a blow taken: knocked back a hand's width, her palm driven out after it
-  if (kind === 'parryHit') return { cooldown: 0, release: 0.06, end: PARRY_BODY.parry_hit, cues: [{ at: 0, clip: 'parry_hit', fade: 0.04 }] };
-  // a blow not taken: she flinches back from it
-  return { cooldown: 0, release: 0.22, end: PARRY_BODY.hurt, cues: [{ at: 0, clip: 'hurt', fade: 0.06 }] };
-}
+// a blow not taken: she flinches back from it (the one thing of the parry her body does)
+const struckDef = () => (hero && hero.actions.hurt ? { cooldown: 0, release: 0.22, end: HURT, cues: [{ at: 0, clip: 'hurt', fade: 0.06 }] } : null);
 
-// The cast of the parry itself: she turns to the blow that will reach her first, and the shields open
-function parryCast(kind) {
-  if (kind !== 'parry') return;
-  const chest = herChest();
-  const coming = drill.coming(chest, HEX_PARRY.window, HEX_PARRY.radius * herSize());
-  if (coming.length) {
-    player.heading = Math.atan2(coming[0].from.x, coming[0].from.z);
-    if (hero) hero.object.rotation.set(0, player.heading, 0);
-  }
-  guard.raise(chest, coming, player.heading, herSize());
+// The button: kept a moment by the guard, raised as soon as it may be (parryStep)
+function parryPress() {
+  dismissToast();
+  guard.press();
 }
 
 const CYAN = [0.42, 0.86, 1.0], GOLD = [1.0, 0.82, 0.36], VIOLET = [0.85, 0.36, 1.0];
@@ -1638,12 +1626,11 @@ drill.onTake = (point, dir, perfect) => {
   curlParticles.emitIceDissolve(at, { radius: 0.3, height: 0.3, yBase: -0.15, count: perfect ? 14 : 7, scale: 0.6, strength: perfect ? 1.5 : 1.0 });
   juice.impulse(at, { strength: perfect ? 0.34 : 0.14, fovPunch: perfect ? 2.4 : 0.8, color: perfect ? GOLD : CYAN, radius: perfect ? 5.2 : 3.6, duration: 0.4, flashGain: perfect ? 0.6 : 0.4 });
   juice.impactFrame([at[0], at[1] - (perfect ? 0.8 : 0.4), at[2]], { element: 'ice', heavy: perfect });
-  if (cast.state().kind in PARRY_KINDS) cast.press('parryHit', { force: true });
 };
 drill.onStruck = (point) => {
   juice.impulse([point.x, point.y, point.z], { strength: 0.3, fovPunch: 1.3, color: VIOLET, radius: 3.4, duration: 0.42, flashGain: 0.45 });
   // (she flinches, unless she is in the middle of some other skill: that is not cut by a drill's bolt)
-  if (!cast.busy() || cast.state().kind in PARRY_KINDS) cast.press('struck', { force: true });
+  if (!cast.busy() || cast.state().kind === 'struck') cast.press('struck', { force: true });
 };
 drill.onReturn = (pos) => {
   const at = [pos.x, pos.y, pos.z];
@@ -1663,14 +1650,22 @@ function parryStep(dt) {
   const hill = state.mode === 'hill';
   drill.bounds = hill ? { minX: -21, maxX: 21, minZ: -21, maxZ: 21 } : { minX: -19, maxX: 19, minZ: -9.8, maxZ: 19 };
   camera.getWorldDirection(viewV);
+  // a press kept, and it may be raised: the shields open now, for every blow on its way
+  if (guard.wanted) {
+    const chest = herChest();
+    guard.raise(chest, drill.coming(chest, HEX_PARRY.window, HEX_PARRY.radius * herSize()), player.heading, herSize());
+  }
   drill.update(dt, { chest: herChest(), view: Math.atan2(viewV.x, viewV.z) });
-  guard.update(dt);
+  guard.update(dt, herChest());
   hexFx.update(dt);
+  // its button's sweep (the page is touched only when it moves)
+  const f = guard.left / guard.again, q = Math.ceil(f * 60);
+  if (q !== parryCd) { parryCd = q; skParry.style.setProperty('--cd', f.toFixed(3)); skParry.classList.toggle('cooling', q > 0); }
 }
 
 const cast = createSkillCast({
-  skill: (kind) => (kind in PARRY_KINDS ? parryDef(kind) : skillDef(kind)),
-  onCast: (kind) => (kind in PARRY_KINDS ? parryCast(kind) : launchSkill(kind)),
+  skill: (kind) => (kind === 'struck' ? struckDef() : skillDef(kind)),
+  onCast: (kind) => { if (kind !== 'struck') launchSkill(kind); },
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
   onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); },
@@ -1759,9 +1754,9 @@ function launchSkill(kind) {
 }
 
 // The buttons' cooldowns: the sweep and the seconds left (the page is touched only when a sweep moves)
-const cdShown = { quick: -1, charged: -1, volley: -1, ult: -1, parry: -1 };
+const cdShown = { quick: -1, charged: -1, volley: -1, ult: -1 };
 function syncCooldowns() {
-  const btns = { quick: skQuick, charged: skCharged, volley: skVolley, ult: skUlt, parry: skParry };
+  const btns = { quick: skQuick, charged: skCharged, volley: skVolley, ult: skUlt };
   for (const kind in btns) {
     const el = btns[kind], left = cast.left(kind), total = cast.total(kind);
     const f = total > 0 ? left / total : 0, q = Math.ceil(f * 120), was = cdShown[kind];
@@ -1919,7 +1914,13 @@ bindSkillBtn(skQuick, 'quick');
 bindSkillBtn(skCharged, 'charged');
 bindSkillBtn(skVolley, 'volley');
 bindSkillBtn(skUlt, 'ult');
-bindSkillBtn(skParry, 'parry');
+skParry.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  skParry.classList.add('hit');
+  parryPress();
+  setTimeout(() => skParry.classList.remove('hit'), 130);
+});
 
 // Keyboard cast shortcuts (1/2/3 or J/K/L, Q to cycle Fire -> Ice -> Water)
 addEventListener('keydown', (e) => {
@@ -1928,7 +1929,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Digit2' || e.code === 'KeyK') castSkill('charged');
   else if (e.code === 'Digit3' || e.code === 'KeyL') castSkill('volley');
   else if (e.code === 'Digit4' || e.code === 'KeyU') castSkill('ult');
-  else if (e.code === 'KeyP' || e.code === 'KeyF') castSkill('parry');
+  else if (e.code === 'KeyP' || e.code === 'KeyF') parryPress();
   else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : (state.element === 'ice' ? 'water' : 'fire'));
 });
 
@@ -2350,7 +2351,7 @@ window.__vfxGym = {
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },
   setAutoLoop: (v) => { state.autoLoop = !!v; syncUI(); },
-  parry: { guard, drill, fx: hexFx },
+  parry: { guard, drill, fx: hexFx, press: parryPress },
   setDrill: (v) => { setDrill(v); },
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
   toggleFullscreen,

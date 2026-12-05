@@ -4,7 +4,10 @@
    magic comes at her from every side, and pressed in time a shield stands wherever each blow lands.)
 
    One job: say when her parry is hot, which blows it takes, and where a shield stands for each. It draws nothing
-   (vfx-hex-parry.js), throws nothing (parry-drill.js) and moves no bone of hers (the page's cast, skill-cast.js).
+   (vfx-hex-parry.js) and throws nothing (parry-drill.js). And she does nothing for it ("ไม่ ต้อง มี อนิเมชั้น ก็ ได้นะ
+   ใน การตูน ก็ไม่มี", 6 Dec 2026): no move of hers, no turning, nothing holding her. She stands, walks or casts as she
+   was, and the shields open about her. So it is not a cast (skill-cast.js is for what her body does): its press and
+   its wait before the next are here.
 
    Its numbers are the plant boss's parry's (parry.js' PARRY, settled with her on 26 Nov 2026: hot for about a
    quarter of a second from the press, wide enough for a phone; taken at the last moment, a perfect parry). What is
@@ -13,13 +16,17 @@
    about to land.
 
      const guard = createHexParry({ fx })           fx: vfx-hex-parry.js'
-     guard.raise(chest, coming, heading)            she pressed (the cast began). chest: its middle (world, kept: she
-                                                    is held while it is hot). coming: the blows that will reach her
-                                                    within guard.window, [{ id, point, from }] (point: where it will
-                                                    come onto the guard's sphere; from: unit, toward where it comes
-                                                    from): a shield opens for each at once. None coming: one shield
-                                                    before her, the way she faces
-     guard.update(dt)                               every frame. Hot and over with nothing taken: the shields let go
+     guard.press()                                  the button: kept HEX_PARRY.buffer s, so one a moment early counts
+     guard.wanted                                   a press is kept and it may be raised now: the page raises it
+     guard.raise(chest, coming, heading)            it is raised. chest: its middle now (world). coming: the blows
+                                                    that will reach her within guard.window, [{ id, point, from }]
+                                                    (point: where it will come onto the guard's sphere; from: unit,
+                                                    toward where it comes from): a shield opens for each at once.
+                                                    None coming: one shield before her, the way she faces
+     guard.update(dt, chest)                        every frame. chest: hers now (the guard goes with her; a shield
+                                                    stays where it opened). Hot and over with nothing taken: the
+                                                    shields let go
+     guard.left, guard.again                        s before another press is taken, and of how many (the button)
      guard.meet(p0, p1)                             where a blow going p0 -> p1 this frame comes onto the guard's
                                                     sphere while it is hot (a Vector3 of its own), or null
      guard.take(id, point, dir)                     that blow is taken there (dir: unit, the way it flew): its shield
@@ -32,7 +39,8 @@ import { PARRY } from './parry.js';
 export const HEX_PARRY = {
   window: PARRY.window,      // s it is hot from the press
   perfect: PARRY.perfect,    // a blow taken within this of the press is a perfect parry
-  again: PARRY.again,        // s after a press before another is taken (the page's cooldown)
+  again: PARRY.again,        // s after a press before another is taken
+  buffer: PARRY.buffer,      // s a press is kept (pressed a moment before it may be raised)
   radius: 1.12,              // m, the sphere round her chest the shields stand on (at 1.75 m)
   chest: 1.12,               // m, her chest over her feet (parry.js')
   body: 0.36,                // m round her chest a blow strikes her
@@ -40,7 +48,7 @@ export const HEX_PARRY = {
 };
 
 export function createHexParry({ fx }) {
-  let clock = 0, hotUntil = -1, pressedAt = -9, took = false, size = 1;
+  let clock = 0, hotUntil = -1, pressedAt = -9, took = false, size = 1, pressT = 0;
   const chest = new THREE.Vector3(), tmp = new THREE.Vector3(), d = new THREE.Vector3(), f = new THREE.Vector3(), on = new THREE.Vector3();
   const up = new Map();             // a blow's id -> its shield
   let idle = null;                  // the one shield raised when nothing was coming
@@ -59,6 +67,7 @@ export function createHexParry({ fx }) {
     chest.copy(at);
     hotUntil = clock + HEX_PARRY.window;
     pressedAt = clock;
+    pressT = 0;
     took = false;
     stats.presses++;
     for (const c of coming) up.set(c.id, fx.shield(c.point, c.from, { size }));
@@ -68,9 +77,11 @@ export function createHexParry({ fx }) {
     }
   }
 
-  function update(dt) {
+  function update(dt, at = null) {
     const was = hot();
     clock += dt;
+    pressT = Math.max(0, pressT - dt);
+    if (at) chest.copy(at);
     if (was && !hot()) {
       if (!took) stats.whiffs++;
       letGo();
@@ -108,7 +119,11 @@ export function createHexParry({ fx }) {
 
   return {
     raise, update, meet, take,
-    clear() { letGo(); hotUntil = -1; },
+    press() { pressT = HEX_PARRY.buffer; },
+    clear() { letGo(); hotUntil = -1; pressT = 0; },
+    get wanted() { return pressT > 0 && clock - pressedAt >= HEX_PARRY.again; },
+    get left() { return Math.max(0, HEX_PARRY.again - (clock - pressedAt)); },
+    get again() { return HEX_PARRY.again; },
     get hot() { return hot(); },
     get window() { return HEX_PARRY.window; },
     get radius() { return HEX_PARRY.radius * size; },
