@@ -27,6 +27,13 @@
                                                     stays where it opened). Hot and over with nothing taken: the
                                                     shields let go
      guard.left, guard.again                        s before another press is taken, and of how many (the button)
+     guard.held = true / false                      held up without a press (a barrage watched: 🤖 with 🌠): hot all
+                                                    the while. Then, every frame: guard.foresee(coming): a shield
+                                                    opens for each blow in the list that has none yet, and one whose
+                                                    blow is no longer in it lets go. A blow whose shield opened within
+                                                    HEX_PARRY.perfect of its landing is a perfect parry (so the page
+                                                    chooses which: it lists that blow late)
+     guard.take(id, point, dir, { hold })           hold: s the shield stands after (a beam's length)
      guard.meet(p0, p1)                             where a blow going p0 -> p1 this frame comes onto the guard's
                                                     sphere while it is hot (a Vector3 of its own), or null
      guard.take(id, point, dir)                     that blow is taken there (dir: unit, the way it flew): its shield
@@ -48,16 +55,17 @@ export const HEX_PARRY = {
 };
 
 export function createHexParry({ fx }) {
-  let clock = 0, hotUntil = -1, pressedAt = -9, took = false, size = 1, pressT = 0;
+  let clock = 0, hotUntil = -1, pressedAt = -9, took = false, size = 1, pressT = 0, held = false;
   const chest = new THREE.Vector3(), tmp = new THREE.Vector3(), d = new THREE.Vector3(), f = new THREE.Vector3(), on = new THREE.Vector3();
   const up = new Map();             // a blow's id -> its shield
+  const upAt = new Map();           // a blow's id -> when its shield opened (a held guard's)
   let idle = null;                  // the one shield raised when nothing was coming
   const stats = { presses: 0, takes: 0, perfects: 0, whiffs: 0 };
-  const hot = () => clock < hotUntil;
+  const hot = () => held || clock < hotUntil;
 
   function letGo() {
     for (const s of up.values()) fx.release(s);
-    up.clear();
+    up.clear(); upAt.clear();
     if (idle) { fx.release(idle); idle = null; }
   }
 
@@ -103,14 +111,25 @@ export function createHexParry({ fx }) {
     return on.copy(p0).addScaledVector(d, u);
   }
 
-  function take(id, point, dir) {
+  // a held guard: a shield for each blow on its way that has none; one whose blow is gone lets go
+  function foresee(coming) {
+    if (!held) return;
+    const seen = new Set();
+    for (const c of coming) {
+      seen.add(c.id);
+      if (!up.has(c.id)) { up.set(c.id, fx.shield(c.point, c.from, { size })); upAt.set(c.id, clock); }
+    }
+    for (const [id, s] of up) if (!seen.has(id)) { fx.release(s); up.delete(id); upAt.delete(id); }
+  }
+
+  function take(id, point, dir, { hold } = {}) {
     if (!hot()) return null;
     let s = up.get(id);
+    const perfect = held ? upAt.has(id) && clock - upAt.get(id) <= HEX_PARRY.perfect : clock - pressedAt <= HEX_PARRY.perfect;
     if (!s) s = fx.shield(point, tmp.copy(dir).negate(), { size });       // (not foreseen at the press: it opens now)
-    up.delete(id);
+    up.delete(id); upAt.delete(id);
     if (idle) { fx.release(idle); idle = null; }
-    const perfect = clock - pressedAt <= HEX_PARRY.perfect;
-    fx.hit(s, point, { perfect, strength: perfect ? 1.25 : 1 });
+    fx.hit(s, point, { perfect, strength: perfect ? 1.25 : 1, hold });
     took = true;
     stats.takes++;
     if (perfect) stats.perfects++;
@@ -118,9 +137,11 @@ export function createHexParry({ fx }) {
   }
 
   return {
-    raise, update, meet, take,
+    raise, update, meet, take, foresee,
+    get held() { return held; },
+    set held(v) { if (held && !v) letGo(); held = !!v; },
     press() { pressT = HEX_PARRY.buffer; },
-    clear() { letGo(); hotUntil = -1; pressT = 0; },
+    clear() { letGo(); hotUntil = -1; pressT = 0; },      // (a held guard stays held)
     get wanted() { return pressT > 0 && clock - pressedAt >= HEX_PARRY.again; },
     get left() { return Math.max(0, HEX_PARRY.again - (clock - pressedAt)); },
     get again() { return HEX_PARRY.again; },
