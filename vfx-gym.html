@@ -260,11 +260,11 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=2",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=14",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=15",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=10",
+    "./vfx-vat.js": "./vfx-vat.js?v=11",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
@@ -481,9 +481,9 @@ let flashTimer = 0;
 
 // ---- What is heard (vfx-gym-sounds.js): the kits' onCast / onFly / onImpact and the ultimate's beats say when
 const heard = createGymSounds({ sunfall: SUNFALL_TIME });
-// the fire's tiers of force (its kit's onImpact, below): the charged one's pillar of fire (vat.pillarRise: about 7 m
-// tall at 1) and how long it stands; the quick shot's scorch (m)
-const FIRE_PILLAR = 0.78, FIRE_PILLAR_TIME = 1.6, FIRE_SCORCH = 0.85;
+// the fire's tiers of force (its kit's onImpact, below): the charged one's AAA Inferno Vortex Pillar
+// (vat.pillarRise: ~7.4 m sculpted fire tornado at scale 1) and how long it stands; the quick shot's scorch (m)
+const FIRE_PILLAR = 0.90, FIRE_PILLAR_TIME = 2.05, FIRE_SCORCH = 0.85;
 // s from an orb's making to its leaving her hand: its kit's charge time (LEAVES, below)
 function shotLeaves(element, info) {
   const L = LEAVES[element];
@@ -594,7 +594,7 @@ const fireball = createVfxFireball({
     smokeAfter.setPalette('soot');
     if (heavy) {
       groundFx.crater([ix, iy, iz], { scale: 1.15, duration: 5.0, radius: 4.8 });
-      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.72, duration: 4.4, radius: 4.5, seams: groundFx.getCrackSeams() });
+      smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.50, duration: 4.2, radius: 4.5, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
         radius: 11.4, height: 6.0, echo: true, life: 0.88, refract: 0.038, dispersion: 0.92, rimGain: 0.68,
         core: '#fff6da', edge: '#ff781c',
