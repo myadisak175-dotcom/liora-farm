@@ -24,7 +24,8 @@
        phoenix    ult-phoenix  fire rushing up, the cry as its wings break out of the cloud, three beats of great
                                wings; ult-fade as it burns away
 
-   THE FIRE'S FIVE LAYERS (a piece's `layer`; heard.mix has a gain for each, to tune by ear):
+   THE FIRE'S LAYERS: the five she named, and the ground (a piece's `layer`; heard.mix has a gain for each, to tune
+   by ear):
      cast       the cast's beat     shot: fire-shot (four takes, one after another), its crest as the orb leaves her
                                     hand; the charged one: fire-meteor (two), a swell over the 0.96 s it gathers,
                                     a breath drawn in, and the roar as it goes
@@ -35,6 +36,11 @@
                                     fire-embers-big) crackling a moment after it lands
      ambient    what is left        fire-smoulder after a small one (no more than one in half a second); fire-burn
                 burning             for five seconds where the meteor came down
+     rock       the ground          ("น่าจะ มี พวก เสียง หิน แตก กระจายมา ด้วยนะ"; earshot's stone, none of her takes)
+                                    fire-rocks (three): the ground cracks where a small one lands. fire-rocks-big
+                                    (two): the meteor breaks it and throws its rocks (the kit's eighteen chunks):
+                                    the break under the blast, then 0.8 to 2.3 s on the rocks coming down, a knock
+                                    where each lands and where it bounces
    Ice and water have the cast's and the impact's beats only, until their takes are made: a layer an element has no
    piece for is simply not heard.
 
@@ -47,14 +53,14 @@
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
      heard.pace = 0.5                      the page runs slow: what is timed ahead comes that much later
-     heard.mix.particle = 0.6              a layer's gain (cast, impact, object, particle, ambient: 1 each)
+     heard.mix.particle = 0.6              a layer's gain (cast, impact, object, particle, ambient, rock: 1 each)
      heard.volume = 1      heard.stats (for a test, or the console)
 
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 2;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 3;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -82,6 +88,11 @@ export const PIECES = {
   'fire-embers-big': { top: 0.000, gain: 0.65, layer: 'particle' },
   'fire-smoulder':   { top: 0.000, gain: 1.00, layer: 'ambient' },
   'fire-burn':       { top: 0.000, gain: 0.90, layer: 'ambient' },
+  'fire-rocks-1':    { top: 0.010, gain: 0.80, layer: 'rock' },
+  'fire-rocks-2':    { top: 0.010, gain: 0.80, layer: 'rock' },
+  'fire-rocks-3':    { top: 0.010, gain: 0.80, layer: 'rock' },
+  'fire-rocks-big-1': { top: 0.010, gain: 0.80, layer: 'rock' },
+  'fire-rocks-big-2': { top: 0.010, gain: 0.80, layer: 'rock' },
   'ice-shot':     { top: 0.200, gain: 0.85 },
   'ice-hit':      { top: 0.030, gain: 0.80 },
   'ice-grand':    { top: 0.900, gain: 0.85 },
@@ -100,8 +111,8 @@ export const PIECES = {
   'ult-fade':     { top: 0.000, gain: 0.90 },
 };
 const BIG = { fire: ['fire-meteor', 'fire-blast'], ice: ['ice-grand', 'ice-shatter'], water: ['water-geyser', 'water-burst'] };
-// a sound that has several takes (NAME-1 ...): one after another, never the same twice running
-const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3 };
+// a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
+const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2 };
 const has = (name) => !!(PIECES[name] || SETS[name]);
 const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
 const LANDS = 0.07;           // s its own sound takes to die where it lands
@@ -112,8 +123,8 @@ const WAIT = 8, EVERY = 80;   // a sound told before the sound is awake: looked 
 
 export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   let ctx = null, out = null, vol = volume, on = true, pace = 1, failed = null, seed = 20261205;
-  const raw = {}, bufs = {}, voices = new Set(), flights = [], last = {};
-  const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1 };
+  const raw = {}, bufs = {}, voices = new Set(), flights = [], last = {}, bags = {};
+  const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1, rock: 1 };
   const stats = { played: 0, late: 0, dropped: 0, by: {}, layers: {}, last: [] };
   let smouldered = -1e9;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -207,14 +218,17 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     if (!ctx) return;
     for (const v of voices) if (!name || v.name === name) quiet(v, secs);
   }
-  // a sound's next take
+  // a sound's next take: each of them once, in a new order every round, before any comes again
   function pick(name) {
     const n = SETS[name];
     if (!n) return name;
-    let k = 1 + Math.floor(rnd() * n);
-    if (k === last[name]) k = 1 + (k % n);
-    last[name] = k;
-    return `${name}-${k}`;
+    let bag = bags[name];
+    if (!bag || !bag.length) {
+      bag = bags[name] = Array.from({ length: n }, (_, i) => i + 1);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      if (n > 1 && bag[n - 1] === last[name]) bag.reverse();      // (taken from its end: never the same twice running)
+    }
+    return `${name}-${last[name] = bag.pop()}`;
   }
   const sway = (by) => 1 + (rnd() * 2 - 1) * by;      // a little higher or lower each time: never the same thing twice
 
@@ -251,6 +265,9 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       if (i >= 0) end(flights.splice(i, 1)[0].h, LANDS);
       if (heavy) play(pick(BIG[element][1]));
       else play(pick(`${element}-hit`), { gain: volley ? 0.85 : 1, rate: sway(0.07) });
+      // the ground it lands on: it cracks; under the charged one it breaks, and its rocks come down
+      const rocks = heavy ? `${element}-rocks-big` : `${element}-rocks`;
+      if (has(rocks)) play(pick(rocks), { gain: volley ? 0.75 : 1, rate: sway(heavy ? 0.04 : 0.08) });
       // its embers, a moment after
       const embers = heavy ? `${element}-embers-big` : `${element}-embers`;
       if (has(embers)) play(pick(embers), { due: heavy ? 0.10 : 0.04 + 0.05 * rnd(), gain: volley ? 0.75 : 1, rate: sway(0.10) });

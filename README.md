@@ -2016,17 +2016,26 @@ The same day: "มา ออก แบบ กับ eleven lab กัน เอ�
 | what is left burning (ambient) | `fire-smoulder` | two hits' flame slowed, low | after a small one (no more than one in half a second: a volley lands five) |
 | | `fire-burn` | two explosions' tails slowed to a low roar, earshot's large fire and its crackle, dying over five seconds | where the meteor came down |
 
-**Its takes in turn.** A sound that has several (`SETS` in the module) plays one after another, never the same twice running: four quick shots are four different casts and four different blows. The ultimate's twelve meteors burst with the same four hits.
+**Its takes in turn.** A sound that has several (`SETS` in the module) plays each of them once, in a new order every round, before any comes again, and never the same twice running: four quick shots are four different casts and four different blows. The ultimate's twelve meteors burst with the same four hits.
 
 **The fireball's own sound** is the one piece that is ended by what happens: `heard.fly(element, info)` (the kit's `onFly`, as it leaves) begins it, and the next `hit` of its kind lets the one longest in the air die. One that never lands ends by itself. Ice and water have no such pieces yet: a layer an element has no piece for is simply not heard.
 
 **Her takes are not kept in the repository** (as the serpent's): `TAKES=DIR python tools/make-gym-sounds.py SOURCE_DIR [name ...]` reads them by the names she downloaded them under (`TAKES` in the tool); a piece that needs one that is not there is left as it is, and said.
 
-**Levels**, as a phone gives them (200 Hz to 8 kHz, loudest 0.1 s): a quick shot's cast −20 dB, its blow −18, its flight −24, its sparks and embers −25 to −28, its smoulder −29; the charged one's roar −17.5, its blast −17, its flight −21, its ember shower −25, its burning −24. The beats stand where the earshot fire's did, and ice's and water's do. `assets/audio/gym/`: 39 files, 860 kB.
+**Levels**, as a phone gives them (200 Hz to 8 kHz, loudest 0.1 s): a quick shot's cast −20 dB, its blow −18, its flight −24, its sparks and embers −25 to −28, its smoulder −29; the charged one's roar −17.5, its blast −17, its flight −21, its ember shower −25, its burning −24. The beats stand where the earshot fire's did, and ice's and water's do. `assets/audio/gym/`: 39 files, 807 kB.
 
 **Checked**: a spectrogram and an envelope of each take and of each piece; the three skills mixed as the page plays them, by layer; and in headless Chrome on the real page, sound woken by a real touch: 39 pieces decoded; a quick shot its six pieces, one of each layer and two of particles, the cast told as the orb is made with its moment 0.24 s on, its flight in the air until the hit and not after; four quick shots four different takes; a volley five of each; the charged one its five pieces; ice and water as they were; a clear in mid-flight leaves nothing sounding; the ultimate's twelve bursts; 🔊 off: silent. Nothing drawn changes.
 
 **Not yet**: her ears, on her phone: the mix between the layers is measured, not heard. The ultimate's sounds from ElevenLabs (she chose the plain skills first); ice's and water's takes.
+
+**And the ground** (the same day, when she had heard it: "น่าจะ มี พวก เสียง หิน แตก กระจายมา ด้วยนะ"; `vfx-gym-sounds.js` `?v=3`, a sixth layer, `rock`, with `heard.mix.rock`). What is heard is what is seen: a small fireball cracks the ground (`groundFx.fissure`), the meteor breaks it and throws eighteen basalt chunks that fall, bounce and settle (`vfx-fireball.js`).
+
+| pieces | made of | heard |
+|---|---|---|
+| `fire-rocks-1..3` | rock cracking and crumbling, a stone's knock on the blow, grit, one bit thrown out and landing: half a second | with the blow of a quick shot, and of each of a volley's five |
+| `fire-rocks-big-1`, `-2` | the break under the blast (rock cracking twice, slowed to great slabs; slate splitting; two great knocks; grit sliding), then **the rocks coming down**: sixteen of them landing 0.8 to 2.3 s on, as the kit's chunks do (thrown up at 6 to 16 m/s), each to one side, lower the bigger, a knock where it lands and again where it bounces, a third as long in the air each time (the chunks keep 0.34 of their speed) | with the meteor's blast; the last knocks 3.3 s on |
+
+None of her takes is in these: they are earshot's stone (a rock cracking, a heel on stone in four seeds, a jump landed on concrete, something very heavy dropped, steps on gravel, a plate breaking at 0.42 of its speed), laid by `rocks()` and `scatter()` in the tool. earshot's rock is nine tenths under 200 Hz: what a phone can give of it is lifted. The landings are not told by the chunks themselves (the kit says nothing of them, and #296 is at work in it): they are laid where the chunks' own numbers put them. Levels as a phone gives them: the crack −24 dB under a quick blow's −18, crumbling on for half a second over the blow's tail; the break −21 under the blast's −17, the landings about −30 with their knocks standing over the burning. Checked as the rest: the page's test with a rock piece at every blow, a round of each sound's takes each once. `assets/audio/gym/`: 44 files, 916 kB. **Not yet**: her ears; whether she wants them from ElevenLabs like the rest.
 
 ## The blink, วาร์ป (in the game since 24 Nov 2026; `?blink=0`: without, and nothing of it is loaded; by itself on `blink.html`)
 

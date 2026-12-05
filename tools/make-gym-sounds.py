@@ -11,6 +11,7 @@
 #
 #   SOURCE_DIR  where earshot's renders are kept between runs (not in the repository): each sound a layer names is made
 #               there once, as    earshot make --sound <id> --seed 7 -o SOURCE_DIR/<id with _ for />.wav
+#               ('<id>@3': its seed 3, another of the same thing: <id>_s3.wav)
 #               (earshot: github.com/Leonxlnx/earshot, MIT, the tool the user sent; EARSHOT=/path/to/earshot if it is
 #               not on the PATH). Its sounds are computed, the real ones from models learned from public-domain
 #               recordings: nothing recorded is shipped, and what it makes is ours to use.
@@ -23,7 +24,7 @@
 #   faster (rate: lower and longer together), less what lies under hp and over lp (Hz), what lies over tilt's Hz
 #   lifted by its dB (her takes are mostly under 400 Hz: a phone gives little of that), faded in and out (fin, fout;
 #   pin, pout: each fade's power, 2 if not said, 0.5 where one layer runs on into the next; even: a bed made steady,
-#   its swells over so many seconds levelled out), at its gain (db), laid either
+#   its swells over so many seconds levelled out; pan: to one side, -1 left to 1 right), at its gain (db), laid either
 #   where it begins (at, s) or so that its own loudest moment falls at `peak` s: that is how a whoosh is made to
 #   crest, and a blow to land, exactly at the piece's moment. pre: no more than so many seconds of it kept before that
 #   loudest moment (a blow is heard when it is seen: it cannot begin before).
@@ -63,6 +64,11 @@
 #                        (their crackle, 30 dB under the blow in the takes: lifted out) with earshot's camp fire
 #     what is left       fire-smoulder: two hits' tails slowed. fire-burn: two blasts' tails slowed to a low roar
 #     burning            that dies over five seconds, with earshot's large fire and its crackle
+#   AND THE GROUND ("น่าจะ มี พวก เสียง หิน แตก กระจายมา ด้วยนะ", the same day): nothing of her takes, earshot's stone.
+#     fire-rocks-1..3    where a small one lands the ground cracks: rock cracking and crumbling, a stone's knock, grit
+#     fire-rocks-big-1, -2   the meteor breaks the ground and throws eighteen rocks (vfx-fireball.js): the break under
+#                        the blast, then the rocks coming down, each a stone's knock where it lands and again where
+#                        it bounces, with grit: rocks(), scatter(), below
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -76,8 +82,62 @@ SEED = 7
 OUT = 'assets/audio/gym'
 
 
-def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0, even=None):
-    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout, even=even)
+def L(src, db=0.0, at=None, peak=None, frm=0.0, secs=None, rate=1.0, hp=None, lp=None, fin=0.005, fout=0.04, rev=False, pre=None, tilt=None, pin=2.0, pout=2.0, even=None, pan=None):
+    return dict(src=src, db=db, at=at, peak=peak, frm=frm, secs=secs, rate=rate, hp=hp, lp=lp, fin=fin, fout=fout, rev=rev, pre=pre, tilt=tilt, pin=pin, pout=pout, even=even, pan=pan)
+
+
+# ---- rocks. A stone landing is one of these knocks (earshot's: a heel on stone, four of them; a jump landed on
+# concrete; something very heavy dropped on a hard floor), played lower the bigger the stone; its grit, a step on gravel
+KNOCKS = ['step/stone', 'step/stone@1', 'step/stone@2', 'step/stone@3', 'land/concrete', 'heavy_drop/floor']
+GRIT = ['step/gravel', 'step/gravel@1', 'step/gravel@2', 'step/gravel@3']
+
+
+def scatter(r, n, t0, t1, db=0.0):
+    """Rocks coming down: n of them landing between t0 and t1 s after they were thrown (the kit throws its chunks up
+    at 6 to 16 m/s: they land 0.8 to 2.2 s on, evenly), each to one side, a knock where it lands and again where it
+    bounces, a third as long in the air each time (the kit's chunks keep 0.34 of their speed), and grit after some."""
+    out = []
+    for i in range(n):
+        t = t0 + (t1 - t0) * (i + r.random()) / n
+        size = r.random()                                   # 0: a small one .. 1: a great one
+        rate, lvl, pan = 1.15 - 0.55 * size, db - 8 + 8 * size - 4 * i / n, float(r.uniform(-0.85, 0.85))      # (the last a little less: farther off)
+        air, tb = 0.34 * t, t
+        for b in range(3):
+            out.append(L(KNOCKS[int(r.integers(len(KNOCKS)))], lvl - 6.5 * b, peak=tb, pre=0.015, rate=rate * (1 + 0.06 * b) * float(r.uniform(0.95, 1.05)),
+                         hp=170 + 60 * b, fout=0.12, pan=pan))
+            tb += air
+            air *= 0.34
+            if air < 0.05:
+                break
+        if r.random() < 0.6:
+            out.append(L(GRIT[int(r.integers(len(GRIT)))], lvl - 7, at=t + 0.015, rate=float(r.uniform(0.7, 1.0)), hp=700, fout=0.15, pan=pan))
+    return out
+
+
+def rocks(k, big):
+    """The ground where a fireball lands (k: which take)."""
+    r = np.random.default_rng(20261205 + k + (50 if big else 0))
+    if not big:
+        # a crack in the ground: rock cracking and crumbling (nine tenths of it is under 200 Hz: what a phone can give
+        # of it lifted), a stone's knock on the blow, grit, and one bit thrown out and landing
+        return [
+            L('break/rock@%d' % k, 0, peak=0.015, pre=0.015, rate=1.1, secs=0.60, hp=200, tilt=(600, 9), fout=0.25),
+            L(KNOCKS[k % 4], -4, peak=0.02, pre=0.015, rate=0.85, hp=200, fout=0.10),
+            L(GRIT[k % 4], -8, at=0.07 + 0.04 * r.random(), rate=0.8, hp=700, fout=0.15),
+            L(GRIT[(k + 1) % 4], -11, at=0.19 + 0.05 * r.random(), rate=0.9, hp=700, fout=0.15),
+            L(KNOCKS[(k + 2) % 4], -12, peak=0.27 + 0.06 * r.random(), pre=0.015, rate=1.2, hp=300, fout=0.08),
+        ]
+    return [
+        # the ground breaks under the blast: rock cracking and crumbling, twice, slowed to great slabs; slate splitting
+        # (a plate breaking, at less than half its speed); two great knocks; then it crumbles on and grit slides
+        L('break/rock@%d' % k, 0, peak=0.02, pre=0.02, rate=0.80, hp=120, tilt=(500, 9), fout=0.30),
+        L('break/rock@%d' % (k + 2), -4, at=0.09, rate=0.65, hp=150, tilt=(500, 9), fout=0.40, pan=-0.4),
+        L('plate/break', -9, peak=0.03, pre=0.03, rate=0.42, hp=350, lp=5000, fout=0.50),
+        L('heavy_drop/floor', -3, peak=0.02, pre=0.02, rate=0.60, hp=150),
+        L('land/concrete', -5, peak=0.07, pre=0.02, rate=0.70, hp=150, pan=0.4),
+        L('step/pebbles', -10, at=0.15, rate=0.55, hp=300, fin=0.03, fout=0.30, pan=0.3),
+        L('step/pebbles', -12, at=0.45, rate=0.70, hp=300, fin=0.03, fout=0.30, pan=-0.5),
+    ] + scatter(r, 16, 0.80, 2.25, db=-8)
 
 
 # her ElevenLabs takes ('el:NAME' in a layer): how each one's file name ends, as she downloaded it
@@ -212,6 +272,12 @@ PIECES = {
         L('fire/large', 5, at=0.20, frm=2.00, secs=4.30, rate=0.90, hp=100, lp=3500, fin=0.70, fout=3.80, pout=1.0, even=0.5),
         L('fire/camp', -4, at=0.30, frm=8.00, secs=4.60, hp=1200, fin=0.30, fout=3.20, pout=1.3),
     ]),
+    # ---- and the ground it lands on (earshot's stone: rocks(), above)
+    'fire-rocks-1': dict(top=0.01, loud=-22, stereo=False, hp=150, layers=rocks(1, False)),
+    'fire-rocks-2': dict(top=0.01, loud=-22, stereo=False, hp=150, layers=rocks(2, False)),
+    'fire-rocks-3': dict(top=0.01, loud=-22, stereo=False, hp=150, layers=rocks(3, False)),
+    'fire-rocks-big-1': dict(top=0.01, loud=-18, stereo=True, hp=100, layers=rocks(1, True)),
+    'fire-rocks-big-2': dict(top=0.01, loud=-18, stereo=True, hp=100, layers=rocks(2, True)),
     # ---------------------------------------------------------------- ice
     # a quick bolt: frost creaks as it forms, then a thin cold cut of air and a glass note
     'ice-shot': dict(top=0.20, loud=-18, stereo=False, layers=[
@@ -405,12 +471,14 @@ def source(src_dir, sid):
         return screech()
     if sid.startswith('el:'):
         return take(src_dir, sid[3:])
-    wav = os.path.join(src_dir, sid.replace('/', '_') + '.wav')
+    sid, _, seed = sid.partition('@')                       # 'step/stone@2': earshot's seed 2 of it, another stone
+    seed = int(seed or SEED)
+    wav = os.path.join(src_dir, sid.replace('/', '_') + ('' if seed == SEED else '_s%d' % seed) + '.wav')
     if not os.path.exists(wav):
         earshot = os.environ.get('EARSHOT') or shutil.which('earshot')
         if not earshot:
             sys.exit('earshot is not on the PATH (EARSHOT=/path/to/earshot): cannot make ' + sid)
-        subprocess.run([earshot, 'make', '--sound', sid, '--seed', str(SEED), '-o', wav], check=True, capture_output=True)
+        subprocess.run([earshot, 'make', '--sound', sid, '--seed', str(seed), '-o', wav], check=True, capture_output=True)
     y, sr = sf.read(wav, dtype='float64', always_2d=True)
     assert sr == SR, (wav, sr)
     return y if y.shape[1] == 2 else np.repeat(y, 2, 1)
@@ -445,6 +513,9 @@ def layer(src_dir, a):
         e = np.sqrt(ndimage.uniform_filter1d((y ** 2).mean(1), size=int(a['even'] * SR), mode='nearest'))
         y = y / np.maximum(e, e.max() * 0.05)[:, None] ** 0.8
     y = y / max(1e-9, np.max(np.abs(y)))                    # (each layer from its own peak: db is then its level)
+    if a['pan'] is not None:                                # to one side (-1 left .. 1 right): a thing thrown there
+        m, th = y.mean(1), (a['pan'] + 1) * np.pi / 4
+        y = np.stack([m * np.cos(th), m * np.sin(th)], 1) * 2 ** 0.5
     if a['pre'] is not None:
         y = y[max(0, int((env_peak(y) - a['pre']) * SR)):]
     nin, nout = min(len(y), int(a['fin'] * SR)), min(len(y), int(a['fout'] * SR))
