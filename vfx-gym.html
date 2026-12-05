@@ -270,6 +270,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=3",
     "./skill-cast.js": "./skill-cast.js?v=1",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -340,6 +341,7 @@
       <button id="tVat"     class="chip on">🧊 VAT 3D</button>
       <button id="tImpact"  class="chip on">⚡ อิมแพค</button>
       <button id="tCine"    class="chip on">🎬 กล้องซีน</button>
+      <button id="tSound"   class="chip on">🔊 เสียง</button>
       <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
     </div>
@@ -388,6 +390,7 @@ import { createSprings } from './character-springs.js';
 import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
 import { withSkyThrow, SKY_THROW } from './spear-rain-anim.js';
 import { createSkillCast } from './skill-cast.js';
+import { createGymSounds } from './vfx-gym-sounds.js';
 
 // ---- 1. Renderer, Scene & Studio Lighting
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -474,6 +477,14 @@ vfxRoot.add(smokeAfter.object);
 let lightTarget = 0;
 let flashTimer = 0;
 
+// ---- What is heard (vfx-gym-sounds.js): the kits' onCast / onImpact and the ultimate's beats say when
+const heard = createGymSounds({ sunfall: SUNFALL_TIME });
+// s from an orb's making to its leaving her hand: its kit's charge time (LEAVES, below)
+function shotLeaves(element, info) {
+  const L = LEAVES[element];
+  return info.heavy ? L.charged : info.kind === 'volley' ? L.volley[0] : L.quick;
+}
+
 // 3A) Starter Fire Element Kit (`vfx-fireball.js` ?v=10)
 const fireball = createVfxFireball({
   heightAt: stage.heightAt,
@@ -482,6 +493,7 @@ const fireball = createVfxFireball({
   seed: 20261221,
   ribbons,
   onCast(pos, dir, info) {
+    heard.shot('fire', info, shotLeaves('fire', info));
     spellLight.color.setHex(0xff8428);
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
     lightTarget = info.heavy ? 6.5 : 4.2;
@@ -531,6 +543,7 @@ const fireball = createVfxFireball({
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
+    heard.hit('fire', info);
     spellLight.color.setHex(0xff7818);
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.5 : 6.8;
@@ -577,6 +590,7 @@ const iceBolt = createVfxIceBolt({
   seed: 20261224,
   ribbons,
   onCast(pos, dir, info) {
+    heard.shot('ice', info, shotLeaves('ice', info));
     spellLight.color.setHex(0x64d2ff);
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
     lightTarget = info.heavy ? 6.5 : 4.2;
@@ -626,6 +640,7 @@ const iceBolt = createVfxIceBolt({
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
+    heard.hit('ice', info);
     spellLight.color.setHex(0x64d6ff);
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.0 : 6.4;
@@ -673,6 +688,7 @@ const waterBall = createVfxWaterBall({
   seed: 20261242,
   ribbons,
   onCast(pos, dir, info) {
+    heard.shot('water', info, shotLeaves('water', info));
     spellLight.color.setHex(0x16dce2);
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
     lightTarget = info.heavy ? 6.2 : 4.0;
@@ -722,6 +738,7 @@ const waterBall = createVfxWaterBall({
   onImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
+    heard.hit('water', info);
     spellLight.color.setHex(0x18e0e4);
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 9.8 : 6.2;
@@ -764,6 +781,7 @@ const sunfall = createVfxSunfall({
   seed: 20261305,
   ribbons,
   onBeat(name, d) {
+    heard.ult(name, d);
     if (name === 'cast') {
       const hx = player.pos.x + Math.sin(player.heading) * 0.5, hz = player.pos.z + Math.cos(player.heading) * 0.5;
       spellLight.color.setHex(0xff7a22);
@@ -1300,6 +1318,7 @@ function clearAllVfx() {
   lightTarget = 0;
   flashTimer = 0;
   cast.reset({ cooldowns: true });
+  heard.stop();
 }
 
 // ---- 7. UI Wiring, Element Switcher, Settings Drawer & Fullscreen Toggle
@@ -1341,6 +1360,8 @@ function syncUI() {
   document.getElementById('tVat').classList.toggle('on', state.vat);
   document.getElementById('tImpact').classList.toggle('on', state.impact);
   document.getElementById('tCine').classList.toggle('on', state.cine);
+  document.getElementById('tSound').classList.toggle('on', heard.on);
+  heard.pace = state.speed;
   document.getElementById('tDummies').classList.toggle('on', state.dummies);
   document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
 }
@@ -1487,6 +1508,7 @@ document.getElementById('tImpact').onclick  = () => {
   syncUI();
 };
 document.getElementById('tCine').onclick = () => { state.cine = !state.cine; syncUI(); };
+document.getElementById('tSound').onclick = () => { heard.on = !heard.on; syncUI(); };
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
@@ -1820,6 +1842,8 @@ window.__vfxGym = {
   setVat: (v) => { state.vat = !!v; vatFx.setEnabled(state.vat); iceBolt.setVatSpires(state.vat); syncUI(); renderOnce(); },
   setImpact: (v) => { state.impact = !!v; juice.setImpactEnabled(state.impact); syncUI(); renderOnce(); },
   setCine: (v) => { state.cine = !!v; syncUI(); },
+  sounds: heard,
+  setSound: (v) => { heard.on = !!v; syncUI(); },
   setBloom: (v) => { state.bloom = !!v; bloomPass.enabled = state.bloom; syncUI(); renderOnce(); },
   setDummies: (v) => { state.dummies = !!v; stage.setDummiesVisible(state.dummies); syncUI(); renderOnce(); },
   setPaused: (v) => { state.paused = !!v; syncUI(); },
