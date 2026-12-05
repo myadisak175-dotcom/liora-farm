@@ -248,11 +248,11 @@
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=2",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
-    "./vfx-vat.js": "./vfx-vat.js?v=6",
+    "./vfx-vat.js": "./vfx-vat.js?v=7",
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
-    "./vfx-sunfall.js": "./vfx-sunfall.js?v=1",
+    "./vfx-sunfall.js": "./vfx-sunfall.js?v=2",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -809,20 +809,20 @@ const sunfall = createVfxSunfall({
       stage.pulseImpact(d.pos, d.radius + 6, 2.2);
       anticipation.implode([ix, iy, iz], { element: 'fire', scale: 2.6, heavy: true });
       juice.impactFrame([ix, iy, iz], { element: 'fire', heavy: true });
-      juice.impulse(d.pos, { strength: 1.0, fovPunch: 6.0, color: [1.0, 0.50, 0.12], radius: 20, duration: 1.0, flashGain: 0.95 });
+      juice.impulse(d.pos, { strength: 1.0, fovPunch: 6.0, color: [1.0, 0.50, 0.12], radius: 24, duration: 1.3, flashGain: 0.95 });
       fireball.blast([ix, iy + 0.3, iz], { scale: 1.7, kind: 'sunfall', silent: true });
-      vatFx.fireBurst([ix, iy, iz], { scale: 2.1, heavy: true, duration: 1.9 });      // (gone as the phoenix comes up through it)
+      vatFx.nukeRise([ix, iy, iz], { scale: 1.0, duration: SUNFALL_TIME.cloud });      // (the mushroom cloud: the phoenix breaks out of it as it burns away)
       parallaxDecals.lavaCrater([ix, iy, iz], { radius: d.radius * 1.12, duration: 7.5, heavy: true });
       groundFx.setPalette('ember');
       smokeAfter.setPalette('soot');
       groundFx.crater([ix, iy, iz], { scale: 1.25, duration: 6.5, radius: 5.6 });
       smokeAfter.craterSmoke([ix, iy, iz], { scale: 0.9, duration: 5.5, radius: 5.4, seams: groundFx.getCrackSeams() });
       airShear.dome([ix, iy + 0.15, iz], {
-        radius: 20, height: 10, echo: true, life: 1.1, refract: 0.045, dispersion: 1.0, rimGain: 0.75, core: FIRE_CORE, edge: FIRE_EDGE,
+        radius: 26, height: 12, echo: true, life: 1.3, refract: 0.045, dispersion: 1.0, rimGain: 0.75, core: FIRE_CORE, edge: FIRE_EDGE,
       });
     } else if (name === 'phoenix') {
       const [ix, iy, iz] = d.pos;
-      vatFx.phoenixRise([ix, iy, iz], { yaw: d.yaw, scale: 0.8, lift: 0.6 });
+      vatFx.phoenixRise([ix, iy, iz], { yaw: d.yaw, scale: 1.15, lift: 9.0 });      // (up through the cloud's cap and out over it)
       airShear.dome([ix, iy + 0.15, iz], {
         radius: 27, height: 12, life: 1.3, refract: 0.030, dispersion: 0.8, rimGain: 0.5, core: FIRE_CORE, edge: FIRE_EDGE,
       });
@@ -1646,6 +1646,9 @@ async function boot() {
   applyStageMode(state.mode);
 
   // Warm shaders, 6-Way Pyro atlases & VAT 3.0 textures before first cast so phones never hitch
+  // (with the composer's target bound: a shader made for the canvas is another shader than the one play uses, three.js
+  // keys them by where they draw, and every kit's was being made a second time in the middle of its first cast)
+  renderer.setRenderTarget(rt);
   pyro.warm(renderer);
   vatFx.warm(renderer);
   curlParticles.warm(renderer);
@@ -1661,6 +1664,7 @@ async function boot() {
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
   renderer.compile(scene, camera);
+  renderer.setRenderTarget(null);
 
   // Snap player camera cleanly behind Vivi looking toward training dummies!
   followCam.update(0.016, {
@@ -1749,7 +1753,7 @@ window.__vfxGym = {
     }
     renderOnce();
   },
-  metrics: () => ({ draws: totalDraws, triangles: totalTris }),
+  metrics: () => ({ draws: totalDraws, triangles: totalTris, programs: renderer.info.programs.length }),   // (programs: shaders made so far; a cast that raises it froze a phone a moment)
 };
 </script>
 </body>

@@ -30,12 +30,13 @@
      - `vat-*-mesh.json`: compact indexed base geometry + VAT bounds metadata.
 
    Also baked here, each described over its own function: 💧 the water geyser (`vat-water-*`, `bakeWaterVat`) and
-   🔥🕊 the phoenix of flame (`vat-phoenix-*`, `bakePhoenixVat`, for vfx-sunfall.js).
+   🔥🕊 the phoenix of flame (`vat-phoenix-*`, `bakePhoenixVat`) and ☢️ the mushroom cloud (`vat-nuke-*`,
+   `bakeNukeVat`), both for vfx-sunfall.js.
 
    Usage:
      node tools/make-vat-assets.mjs                 (every asset)
      node tools/make-vat-assets.mjs --only-water    (the water alone)
-     node tools/make-vat-assets.mjs phoenix         (only the ones named: fire, ice, water, phoenix)
+     node tools/make-vat-assets.mjs phoenix nuke    (only the ones named: fire, ice, water, phoenix, nuke)
    ========================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1511,9 +1512,197 @@ function bakePhoenixVat() {
   packAndSaveVat('vat-phoenix', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
 }
 
+/* ==========================================================================
+   ASSET 5: ☢️ MUSHROOM CLOUD VAT (`vat-nuke`), where ☀️ ตะวันถล่ม lands (vfx-sunfall.js, 5 Dec 2026:
+   "โดมเห็ดไฟ อะ อยาก ให้มัน ดู เหมือน ระเบิด นิวเคลียร์ไป เลย")
+   A mushroom cloud in four parts, 2,017 verts, 3,960 tris, about 18 m tall and 19 m across at its end:
+     part 0  the cap (a lathe, 1,145 verts): a white-hot ball swelling on the ground, that lifts, flattens and
+             grows a rolled rim (a vortex ring: its skin rolls outward and under all the while)
+     part 1  the stem (336): from the ground up into the cap, a flared skirt at its foot, its skin drawn upward
+     part 2  the base surge (320): a low ring of dust and fire rolling out round the stem's foot (inside 6.8 m: never as far as she stands)
+     part 3, 4  two condensation rings (108 each) round the stem: thin hoops, running outward
+   It burns away from the cap's middle and the stem's foot, the cap's rolled rim last: a ring of fire in the sky
+   (what the phoenix opens its wings in). Alpha channels as the fire's: A0 heat, A1 how much is left, the normal's
+   A how deep a fold the point is in (1: a hot valley between two billows).
+   The cap's size over its life is `nukeCapAt` here and in vfx-vat.js (where its embers are shed): keep them alike.
+   ========================================================================== */
+function nukeCapAt(u) {
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const ball = easeOut(u / 0.055);                                      // the ball of fire swelling on the ground
+  const rise = 1 - Math.pow(1 - clamp((u - 0.07) / 0.60, 0, 1), 2.4);   // the lift: fast off the ground, slowing as it tops out
+  const late = smoothstep(0.45, 1.0, u);                                // its last slow climb and spread
+  return {
+    ball, rise, late,
+    Rc: 1.2 + 4.3 * ball + 2.9 * rise + 1.1 * late,                     // the cap's radius
+    H: 0.5 + 0.9 * ball + 9.6 * rise + 1.3 * late,                      // the height of its widest
+  };
+}
+function bakeNukeVat() {
+  const CAP_RINGS = 26, CAP_SEG = 44, STEM_RINGS = 14, STEM_SEG = 24, SURGE_MIN = 8, SURGE_SEG = 40, RING_SEG = 36;
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const puffs = (n) => clamp(Math.abs(n * 2 - 1) * 1.9, 0, 1);          // 0 in a crease between two billows, 1 on a billow's crown
+  const uvs = [], partIds = [], indices = [];
+  let cursor = 0;
+  const lattice = (rows, seg, part, wrapRows) => {          // rows x seg points, closed round; wrapRows: closed along the rows too (a torus)
+    const start = cursor;
+    for (let r = 0; r < rows; r++) for (let j = 0; j < seg; j++) { uvs.push(j / seg, r / Math.max(1, rows - 1)); partIds.push(part); cursor++; }
+    const rmax = wrapRows ? rows : rows - 1;
+    for (let r = 0; r < rmax; r++) for (let j = 0; j < seg; j++) {
+      const rn = (r + 1) % rows, jn = (j + 1) % seg;
+      const a = start + r * seg + j, b = start + r * seg + jn, c = start + rn * seg + j, d = start + rn * seg + jn;
+      indices.push(a, c, b, b, c, d);
+    }
+    return start;
+  };
+  const capPole = cursor++; uvs.push(0.5, 0); partIds.push(0);
+  const capStart = lattice(CAP_RINGS, CAP_SEG, 0, false);
+  for (let j = 0; j < CAP_SEG; j++) indices.push(capPole, capStart + j, capStart + (j + 1) % CAP_SEG);
+  const stemStart = lattice(STEM_RINGS, STEM_SEG, 1, false);
+  const surgeStart = lattice(SURGE_MIN, SURGE_SEG, 2, true);
+  const ringStart = [lattice(3, RING_SEG, 3, true), lattice(3, RING_SEG, 4, true)];
+  const vertCount = cursor;
+
+  const framesPos = [], framesNorm = [], framesA0 = [], framesA1 = [], framesNormA = [];
+  for (let f = 0; f < FRAMES; f++) {
+    const u = f / (FRAMES - 1);
+    const posArr = new Float32Array(vertCount * 3), normArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount), a1Arr = new Float32Array(vertCount), naArr = new Float32Array(vertCount);
+
+    const { rise, Rc, H } = nukeCapAt(u);
+    const ht = Rc * (1.0 - 0.56 * rise);                                // how high its top stands over its widest
+    const b = Rc * (0.12 + 0.30 * rise);                                // the rolled rim's radius
+    const Rs = Rc * 0.22;                                               // the stem's
+    const born = smoothstep(0.0, 0.02, u);
+    const capHeat = 1.0 - 0.28 * smoothstep(0.05, 0.30, u) - 0.27 * smoothstep(0.30, 0.60, u) - 0.15 * smoothstep(0.60, 0.90, u);
+    const roll = u * 4.0;                                               // how far its skin has rolled
+
+    // 1) the cap: an arc over the top, round the rolled rim, and in under it to the stem
+    const capPoint = (v, th, out) => {
+      let rr, yy, nr, ny;
+      if (v <= 0.46) {
+        const t = (v / 0.46) * Math.PI * 0.5;
+        rr = Rc * Math.sin(t); yy = H + ht * Math.cos(t);
+        nr = Math.sin(t) * ht; ny = Math.cos(t) * Rc;
+      } else if (v <= 0.92) {
+        const be = ((v - 0.46) / 0.46) * Math.PI;
+        rr = (Rc - b) + b * Math.cos(be); yy = H - b * Math.sin(be);
+        nr = Math.cos(be); ny = -Math.sin(be);
+      } else {
+        const k = (v - 0.92) / 0.08;
+        rr = (Rc - 2 * b) + (Rs * 0.95 - (Rc - 2 * b)) * k; yy = H - 0.30 * b * k;
+        nr = 0; ny = -1;
+      }
+      const nl = Math.hypot(nr, ny) || 1; nr /= nl; ny /= nl;
+      const cx = Math.cos(th), cz = Math.sin(th);
+      // billows that roll with the skin: big ones, smaller ones on them, creases between
+      const q = 0.55 + 0.75 * (rr / Rc);
+      const big = puffs(fbm3(cx * q + 3.1, cz * q - 1.7, v * 2.6 - roll));
+      const small = puffs(fbm3(cx * q * 2.3 - 7.3, cz * q * 2.3 + 4.2, v * 6.0 - roll * 1.8));
+      const billow = big * 0.70 + small * 0.30;
+      const amp = Rc * 0.26 * (0.15 + 0.85 * rise) * (v < 0.05 ? v / 0.05 : 1) * (v > 0.92 ? 0.3 : 1);
+      const disp = (billow - 0.35) * amp;
+      out[0] = cx * (rr + nr * disp); out[1] = Math.max(0.05, yy + ny * disp); out[2] = cz * (rr + nr * disp);
+      out[3] = clamp(1.0 - billow * 1.8, 0, 1);                         // how deep a fold
+      return out;
+    };
+    const tmp = [0, 0, 0, 0];
+    capPoint(0, 0, tmp);
+    posArr.set([0, tmp[1], 0], capPole * 3);
+    a0Arr[capPole] = clamp(capHeat - 0.08, 0.05, 1); a1Arr[capPole] = (1 - smoothstep(0.62, 0.73, u)) * born; naArr[capPole] = 0.3;
+    for (let r = 0; r < CAP_RINGS; r++) {
+      const v = (r + 1) / CAP_RINGS;
+      const tE = 0.62 + 0.24 * Math.exp(-Math.pow((v - 0.62) / 0.20, 2));
+      for (let j = 0; j < CAP_SEG; j++) {
+        const i = capStart + r * CAP_SEG + j;
+        capPoint(v, (j / CAP_SEG) * TAU, tmp);
+        posArr[i * 3] = tmp[0]; posArr[i * 3 + 1] = tmp[1]; posArr[i * 3 + 2] = tmp[2];
+        // (its underside glows; its crown cools first)
+        a0Arr[i] = clamp(capHeat + 0.22 * smoothstep(0.62, 0.85, v) - 0.08 * (1 - smoothstep(0.0, 0.30, v)), 0.05, 1);
+        a1Arr[i] = (1 - smoothstep(tE, tE + 0.11, u)) * born;
+        naArr[i] = tmp[3];
+      }
+    }
+
+    // 2) the stem: from the ground into the cap, a skirt at its foot, its skin drawn upward and a little round
+    const yTop = Math.max(0.6, H - b * 0.25), stemGrow = smoothstep(0.04, 0.14, u);
+    for (let r = 0; r < STEM_RINGS; r++) {
+      const h = r / (STEM_RINGS - 1), y = h * yTop;
+      const rad = Rs * (1 + 1.6 * Math.exp(-y / 1.8) + 0.70 * smoothstep(0.70, 1.0, h)) * stemGrow;
+      const tE = 0.58 + 0.14 * h;
+      for (let j = 0; j < STEM_SEG; j++) {
+        const i = stemStart + r * STEM_SEG + j, th = (j / STEM_SEG) * TAU + u * 1.3 * h;
+        const cx = Math.cos(th), cz = Math.sin(th);
+        const big = puffs(fbm3(cx * 1.1 + 9.0, y * 0.30 - u * 6.0, cz * 1.1 - 4.0));
+        const small = puffs(fbm3(cx * 2.6, y * 0.75 - u * 10.0, cz * 2.6 + 2.0));
+        const billow = big * 0.7 + small * 0.3;
+        const rr = rad + (billow - 0.35) * Rs * 0.75 * stemGrow;
+        posArr[i * 3] = cx * rr; posArr[i * 3 + 1] = Math.max(0.03, y); posArr[i * 3 + 2] = cz * rr;
+        a0Arr[i] = clamp(0.85 - 0.45 * smoothstep(0.10, 0.60, u) + 0.15 * h, 0.05, 1);
+        a1Arr[i] = (1 - smoothstep(tE, tE + 0.12, u)) * smoothstep(0.04, 0.09, u);
+        naArr[i] = clamp(1.0 - billow * 1.8, 0, 1);
+      }
+    }
+
+    // 3) the base surge: a low ring of dust and fire rolling out round the stem's foot
+    const Rm = 1.8 + 3.4 * easeOut((u - 0.02) / 0.40), am = 0.45 + 0.65 * smoothstep(0.05, 0.36, u);      // (never as far as she stands: inside 6.8 m)
+    for (let r = 0; r < SURGE_MIN; r++) {
+      const ph = (r / SURGE_MIN) * TAU - u * 6.0;                                   // (it rolls as it runs)
+      for (let j = 0; j < SURGE_SEG; j++) {
+        const i = surgeStart + r * SURGE_SEG + j, th = (j / SURGE_SEG) * TAU;
+        const cx = Math.cos(th), cz = Math.sin(th);
+        const n = fbm3(cx * Rm * 0.20 + 1.3, cz * Rm * 0.20 - 2.2, (r / SURGE_MIN) * 1.5 + u * 3.0);
+        const lump = puffs(fbm3(cx * 2.4 + 6.0, cz * 2.4 + 1.0, Math.sin(ph) * 0.8 + u * 2.0));
+        const a = am * (0.60 + 0.50 * n + 0.30 * lump);
+        posArr[i * 3] = cx * (Rm + a * Math.cos(ph));
+        posArr[i * 3 + 1] = Math.max(0.03, am * 0.70 + a * Math.sin(ph) * 0.70);
+        posArr[i * 3 + 2] = cz * (Rm + a * Math.cos(ph));
+        a0Arr[i] = clamp(0.90 - 0.38 * smoothstep(0.05, 0.36, u), 0.05, 1);      // (it stays fire: gone before it could cool to a grey wall)
+        a1Arr[i] = (1 - smoothstep(0.24 + 0.08 * n, 0.38 + 0.08 * n, u)) * smoothstep(0.02, 0.05, u);
+        naArr[i] = clamp(1.0 - lump * 1.6, 0, 1);
+      }
+    }
+
+    // 4) two condensation rings round the stem: thin hoops of vapour, running outward as the cloud climbs
+    for (let k = 0; k < 2; k++) {
+      const t0 = 0.12 + 0.08 * k;
+      const run = easeOut((u - t0) / 0.42);
+      const gone = smoothstep(0.34 + 0.05 * k, 0.50 + 0.05 * k, u);                  // (it thins to nothing: vapour does not break into pieces)
+      const Rk = Rs * 1.5 + Rc * (0.50 + 0.22 * k) * run, yk = H * (0.38 + 0.25 * k), w = (0.10 + 0.12 * run) * (1 - gone);
+      for (let r = 0; r < 3; r++) {
+        for (let j = 0; j < RING_SEG; j++) {
+          const i = ringStart[k] + r * RING_SEG + j, th = (j / RING_SEG) * TAU;
+          const wob = 0.22 * Math.sin(th * 3 + k * 2 + u * 6);
+          const rr = Rk + (r === 0 ? -w : r === 1 ? 0 : w);
+          const yy = yk + wob + (r === 1 ? 1.5 * w : 0);
+          posArr[i * 3] = Math.cos(th) * rr; posArr[i * 3 + 1] = Math.max(0.05, yy); posArr[i * 3 + 2] = Math.sin(th) * rr;
+          a0Arr[i] = 0.2;
+          a1Arr[i] = smoothstep(t0, t0 + 0.04, u) * (gone < 0.98 ? 1 : 0);
+          naArr[i] = r === 1 ? 0 : 1;
+        }
+      }
+    }
+
+    // this frame's normals
+    for (let tIdx = 0; tIdx < indices.length; tIdx += 3) {
+      const ia = indices[tIdx], ib = indices[tIdx + 1], ic = indices[tIdx + 2];
+      const ax = posArr[ia * 3], ay = posArr[ia * 3 + 1], az = posArr[ia * 3 + 2];
+      const e1x = posArr[ib * 3] - ax, e1y = posArr[ib * 3 + 1] - ay, e1z = posArr[ib * 3 + 2] - az;
+      const e2x = posArr[ic * 3] - ax, e2y = posArr[ic * 3 + 1] - ay, e2z = posArr[ic * 3 + 2] - az;
+      const fnx = e1y * e2z - e1z * e2y, fny = e1z * e2x - e1x * e2z, fnz = e1x * e2y - e1y * e2x;
+      for (const i of [ia, ib, ic]) { normArr[i * 3] += fnx; normArr[i * 3 + 1] += fny; normArr[i * 3 + 2] += fnz; }
+    }
+    for (let i = 0; i < vertCount; i++) {
+      const l = Math.hypot(normArr[i * 3], normArr[i * 3 + 1], normArr[i * 3 + 2]);
+      if (l > 1e-8) { normArr[i * 3] /= l; normArr[i * 3 + 1] /= l; normArr[i * 3 + 2] /= l; } else { normArr[i * 3 + 1] = 1; }
+    }
+    framesPos.push(posArr); framesNorm.push(normArr); framesA0.push(a0Arr); framesA1.push(a1Arr); framesNormA.push(naArr);
+  }
+  packAndSaveVat('vat-nuke', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
+}
+
 // node tools/make-vat-assets.mjs                 every asset
 // node tools/make-vat-assets.mjs --only-water    the water alone
-// node tools/make-vat-assets.mjs phoenix         only the ones named (fire, ice, water, phoenix)
+// node tools/make-vat-assets.mjs phoenix nuke    only the ones named (fire, ice, water, phoenix, nuke)
 const named = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const onlyWater = process.argv.includes('--only-water');
 const want = (name) => (onlyWater ? name === 'water' : !named.length || named.includes(name));
@@ -1521,3 +1710,4 @@ if (want('fire')) bakeFireVat();
 if (want('ice')) bakeIceVat();
 if (want('water')) bakeWaterVat();
 if (want('phoenix')) bakePhoenixVat();
+if (want('nuke')) bakeNukeVat();

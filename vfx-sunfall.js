@@ -7,9 +7,13 @@
    stands where it lands, a phoenix's shadow in the embers. "ทำ VFX แนวๆ นี้ค่ะ แต่อลังการกว่า": so here the whole world dims
    as in an eclipse while the fire keeps its light, the camera looks up past her into the sky and whips down with the
    fall, and the phoenix is real: a baked mesh that opens its wings and burns away (vfx-vat.js, `phoenixRise`).
+   And where the sun lands, a mushroom cloud ("โดมเห็ดไฟ อะ อยาก ให้มัน ดู เหมือน ระเบิด นิวเคลียร์ไป เลย", the same day):
+   the page's, on the 'impact' beat (vfx-vat.js, `nukeRise`, SUNFALL_TIME.cloud seconds long); this module times the
+   phoenix to come up inside it and out through its cap as it burns away, lights the world with its flash, keeps the
+   sky's glow and the clouds' light on its cap as it climbs, and pulls its camera back to hold all of it.
 
    One job: draw what is this skill's own, and say when each beat comes. Everything the kit already has (the explosion's
-   6-way-lit smoke, the baked fire dome and phoenix, curl embers, the crater's parallax decal, the real cracks, air
+   6-way-lit smoke, the baked mushroom cloud and phoenix, curl embers, the crater's parallax decal, the real cracks, air
    distortion, the impact frame and hit-stop, the suction before) is called by the page on those beats, as the fire and
    ice kits' pages do (vfx-gym.html).
 
@@ -36,8 +40,8 @@
      'meteorHit'  { pos, hero, index }               a meteor lands (hero: one in three, the big ones)
      'condense'   { pos }                            the sun draws itself together
      'fall'       { from, to }                       it falls
-     'impact'     { pos, radius }                    it lands
-     'phoenix'    { pos, yaw }                       the phoenix rises (yaw: facing the caster)
+     'impact'     { pos, radius }                    it lands (the page: the mushroom cloud)
+     'phoenix'    { pos, yaw }                       the phoenix rises, inside the cloud (yaw: facing the caster)
      'end'        {}
 
    What it draws (15 draws at most, about 12 k triangles; nothing when idle):
@@ -62,7 +66,8 @@ import { loadPyroFlipbook, PYRO_FLIPBOOK_GLSL } from './vfx-pyro-flipbook.js';
 export const SUNFALL_TIME = {
   rim: 0.30, lances: 1.10, launch: 1.50, pillar: 2.12, star: 2.62, ring: 2.76, sun: 3.20, sunFull: 4.10,
   rain: 3.90, rainStep: 0.115, rainCount: 12, rainFlight: 0.48, condense: 5.25, fall: 5.75, impact: 6.05,
-  phoenix: 6.60, lift: 9.0, end: 11.2,
+  phoenix: 8.40, lift: 10.8, end: 13.0,
+  cloud: 4.4,           // how long the mushroom cloud stands where it lands (the page's: vfx-vat.js nukeRise)
 };
 const TL = SUNFALL_TIME;
 const TAU = Math.PI * 2;
@@ -910,17 +915,17 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
 
     // the eclipse and the sun's light
     let k = 0.55 * ease(seg(t, 0.8, 2.3)) + 0.45 * ease(seg(t, 2.6, 3.4));
-    if (post > 0) k = (0.30 + 0.36 * ease(seg(post, 0.18, 0.75))) * (1 - ease(seg(t, TL.lift, TL.lift + 1.7)));       // (lit by the flash as it lands, then dark again under the phoenix)
+    if (post > 0) k = (0.14 + 0.66 * ease(seg(post, 0.22, 1.6))) * (1 - ease(seg(t, TL.lift, TL.lift + 1.7)));       // (lit by the flash as it lands, then dark again under the cloud and the phoenix)
     eclipse = k;
     veilU.uK.value = k;
     veilU.uAspect.value = camera ? camera.aspect : 1;
     veil.visible = k > 0.002;
     const sunIn = ease(seg(t, TL.sun, TL.sunFull)), cond = seg(t, TL.condense, TL.fall), falling = seg(t, TL.fall, TL.impact);
     const sunGlow = post > 0 ? 0 : sunIn * (1 + 0.6 * cond);
-    warmth = post > 0 ? 1.6 * Math.exp(-post * 1.6) : 0.25 * seg(t, 0.3, 1.2) * (1 - sunIn) + sunGlow;
-    poolU.uGain.value = post > 0 ? 1.2 * Math.exp(-post * 2.4) + 0.45 * Math.exp(-post * 0.7) : 0.18 * seg(t, 0.2, 1.0) + 0.34 * sunGlow;
+    warmth = post > 0 ? 1.6 * Math.exp(-post * 1.1) : 0.25 * seg(t, 0.3, 1.2) * (1 - sunIn) + sunGlow;
+    poolU.uGain.value = post > 0 ? 1.2 * Math.exp(-post * 2.0) + 0.55 * Math.exp(-post * 0.55) : 0.18 * seg(t, 0.2, 1.0) + 0.34 * sunGlow;
     // the glow on the sky: the star as it lights, the sun while it hangs, the burst after
-    veilU.uGlow.value = post > 0 ? 0.9 * Math.exp(-post * 1.5) : Math.max(sunGlow * 0.9, 0.7 * Math.sin(seg(t, TL.star, TL.sun + 0.5) * Math.PI));
+    veilU.uGlow.value = post > 0 ? 1.15 * Math.exp(-post * 0.85) : Math.max(sunGlow * 0.9, 0.7 * Math.sin(seg(t, TL.star, TL.sun + 0.5) * Math.PI));
     pool.visible = poolU.uGain.value > 0.004;
 
     // the circle and its flames
@@ -1027,7 +1032,8 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
         flareU.uGain.value = Math.sin(u * Math.PI) * 1.35;
       }
     } else {
-      cloudU.uSun.value.copy(post > 0 ? v0.copy(T).addScaledVector(Y, 6) : S);
+      // (after it lands: the ball of fire, then the mushroom cloud's cap as it climbs)
+      cloudU.uSun.value.copy(post > 0 ? v0.copy(T).addScaledVector(Y, 2.5 + 9.5 * (1 - Math.pow(1 - seg(post, 0.3, 2.95), 2.4))) : S);
       veilU.uGlowPos.value.copy(cloudU.uSun.value);
     }
 
@@ -1076,7 +1082,8 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     if (t >= TL.end) { const done = run; clear(); if (done) beat('end', {}); }
   }
 
-  // ---- its camera: low behind her as the circle opens, up into the sky with the lances, down with the fall, back for the phoenix
+  // ---- its camera: low behind her as the circle opens, up into the sky with the lances, down with the fall, then back
+  // and back again as the mushroom cloud climbs, and held there for the phoenix
   const shots = (tall) => [
     //  t      back  right                  up     look            fov
     [0.90, -3.6, 1.3, 1.25, 'circle', -2],
@@ -1085,9 +1092,11 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     [3.10, -2.3, tall ? 0.45 : 0.95, 0.45, 'sky', 8],
     [5.35, -2.0, tall ? 0.45 : 0.95, 0.45, 'sun', 8],
     [5.98, tall ? -8.5 : -5.6, tall ? 1.5 : 2.3, 2.3, 'land', 2],
-    [6.50, tall ? -9.2 : -6.0, tall ? 1.5 : 2.4, 2.2, 'burst', 3],
-    [7.90, tall ? -19.0 : -8.2, tall ? 1.4 : 2.6, 2.0, 'bird', 6],
-    [10.0, tall ? -20.0 : -8.8, tall ? 1.4 : 2.6, 2.1, 'bird', 6],
+    [6.45, tall ? -10.5 : -6.6, tall ? 1.5 : 2.5, 2.1, 'burst', 4],
+    [7.60, tall ? -22.0 : -9.8, tall ? 1.4 : 2.8, 1.7, 'cloud', 9],
+    [8.40, tall ? -24.0 : -10.8, tall ? 1.4 : 2.8, 1.6, 'cap', 10],
+    [9.20, tall ? -26.5 : -12.4, tall ? 1.4 : 2.8, 1.6, 'bird', 10],
+    [12.2, tall ? -27.0 : -12.8, tall ? 1.4 : 2.8, 1.7, 'bird', 10],
   ];
   const lookAt = (name, out) => {
     if (name === 'circle') return out.copy(T).addScaledVector(Y, 0.8);
@@ -1097,14 +1106,16 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     if (name === 'sun') return out.copy(T).lerp(S, 0.78);
     if (name === 'land') return out.copy(T).addScaledVector(Y, 2.6);
     if (name === 'burst') return out.copy(T).addScaledVector(Y, 3.4);
-    return out.copy(T).addScaledVector(Y, 7.4);
+    if (name === 'cloud') return out.copy(T).addScaledVector(Y, 7.8);
+    if (name === 'cap') return out.copy(T).addScaledVector(Y, 11.0);
+    return out.copy(T).addScaledVector(Y, 14.4);
   };
   const cA = new THREE.Vector3(), cB = new THREE.Vector3(), lA = new THREE.Vector3(), lB = new THREE.Vector3();
   function cine(playerPos, tall, out) {
     out.w = 0; out.fov = 0;
     if (!run) return out;
     const t = run.t;
-    const w = ease(seg(t, 0.15, 0.9)) * (1 - ease(seg(t, 10.0, 11.0)));
+    const w = ease(seg(t, 0.15, 0.9)) * (1 - ease(seg(t, TL.end - 1.2, TL.end - 0.2)));
     if (w <= 0.001) return out;
     const ks = shots(tall);
     let i = 0;
