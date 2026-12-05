@@ -493,9 +493,10 @@ void main() {
     float fiery = vHeat - 3.0;
     float sun3 = pyro3dLit(p3, normalize(vSunLocal));
     float sky3 = p3.pos.r * 0.6 + (p3.pos.g + p3.pos.b) * 0.2;
-    vec3 smoke3 = mix(vec3(0.010, 0.010, 0.014), vec3(0.050, 0.046, 0.050), smoothstep(0.06, 0.45, sun3));
-    smoke3 = mix(smoke3, vec3(0.190, 0.172, 0.160), smoothstep(0.40, 0.95, sun3));
-    smoke3 += vec3(0.018, 0.022, 0.030) * sky3;
+    // (charcoal: near black where the sun does not reach, a warm dark grey where it does, so its lobes read as round)
+    vec3 smoke3 = mix(vec3(0.030, 0.028, 0.034), vec3(0.105, 0.098, 0.100), smoothstep(0.06, 0.45, sun3));
+    smoke3 = mix(smoke3, vec3(0.330, 0.305, 0.285), smoothstep(0.40, 0.95, sun3));
+    smoke3 += vec3(0.030, 0.036, 0.046) * sky3;
     smoke3 += vec3(1.05, 0.30, 0.05) * (p3.fireLit * fiery * 0.55);
     float hot3 = p3.heat * fiery;
     vec3 col3 = mix(smoke3, fireRamp(clamp(hot3 * 1.08, 0.0, 1.0)), smoothstep(0.08, 0.50, hot3));
@@ -1161,7 +1162,7 @@ export function createVfxFireball({
   const PUFF_3D = 3;
   // The smoke that dome of fire becomes (explosionMass): how many puffs; s after the blast when the first is born,
   // and over how long the rest; how far out from the blast's foot to the dome's skin they are born (1: on the skin)
-  const SMOKE_OVER = { puffs: 16, from: 0.58, over: 0.40, inside: 0.80 };
+  const SMOKE_OVER = { puffs: 14, from: 0.58, over: 0.40, inside: 1.12 };
   // The tails of the rocks a burst 'dome' throws (6 Dec 2026: "ของ ที่ แตกออกมา มี หางไฟ หางควันด้วย ดี ไหม เหมือน
   // Houdini Niagara"; of three she chose the big ones only: a tail on every rock was eighteen lines round the blast).
   // The `rocks` biggest go trailing fire that thins to nothing in `fireFor` s and smoke that thins in `smokeFor` s (or
@@ -1235,7 +1236,7 @@ export function createVfxFireball({
             const u = delay / DOME.life;
             const R = sc * (DOME.wide[0] + DOME.wide[1] * u) * SMOKE_OVER.inside, H = sc * (DOME.tall[0] + DOME.tall[1] * u) * SMOKE_OVER.inside;
             const sx = Math.sin(pol) * Math.cos(th), sy = Math.cos(pol), sz = Math.sin(pol) * Math.sin(th);
-            spawnBillow(ix + sx * R, gy + sy * H, iz + sz * R, sx * out, sy * out * 0.8 + 0.4, sz * out, 1.5 * size * sc, 2.85 * size * sc, life, heat, 1.5);
+            spawnBillow(ix + sx * R, gy + sy * H, iz + sz * R, sx * out, sy * out * 0.8 + 0.4, sz * out, 1.15 * size * sc, 2.2 * size * sc, life, heat, 1.5);
           },
         });
       }
@@ -1271,7 +1272,7 @@ export function createVfxFireball({
         Math.cos(a) * (0.45 + rng() * 0.45) * sc,
         (1.45 + i * 0.28) * sc,
         Math.sin(a) * (0.45 + rng() * 0.45) * sc,
-        0.92 * sc, (3.25 + rng() * 0.65) * sc,
+        0.92 * sc, (3.25 + rng() * 0.65) * sc * (dome ? 0.85 : 1),      // (a puff of the 3D flipbook fills more of its card)
         1.85 + rng() * 0.65,
         (dome ? PUFF_3D + 0.2 : 0) + 0.08 + rng() * 0.12,
         1.85,

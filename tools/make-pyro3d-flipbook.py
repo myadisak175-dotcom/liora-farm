@@ -21,6 +21,7 @@ still. This one is a real volume:
                 it, so 32 frames play smoothly however slowly).
   the atlases   VARIANTS clips of FRAMES frames, no two puffs alike:
                   assets/vfx/pyro3d-pos.webp   R from above, G from the right, B from the left, A how opaque
+                                               (the two light atlases: 1920 x 1920, WebP, colours a little lossy)
                   assets/vfx/pyro3d-neg.webp   R from below, G from the front, B from behind, A 1 - how hot (so that
                                                a browser that multiplies a picture's colours by its alpha loses
                                                them only under the fire, where they are not looked at)
@@ -28,7 +29,7 @@ still. This one is a real volume:
                                                G up the picture), B how much the fire inside lights it
                 tile `variant * FRAMES + frame`, COLS to a row, from the top left. Read by vfx-pyro3d-flipbook.js.
 
-  python3 tools/make-pyro3d-flipbook.py                    everything, at full size (about a quarter of an hour)
+  python3 tools/make-pyro3d-flipbook.py                    everything, at full size (about six minutes on two cores)
   python3 tools/make-pyro3d-flipbook.py --n 64 --look DIR  a quick look: a small simulation, its pictures put in DIR and
                                                            nothing written to assets (--variants 0,2: only those)
 
@@ -400,8 +401,10 @@ def write(clips):
     mv = atlas(mot, MOT_TILE, lambda t: (0.5 + 0.5 * t['mx'] / FLOW_MAX, 0.5 + 0.5 * t['my'] / FLOW_MAX, t['firelit']))
     over = max(max(np.abs(t['mx']).max(), np.abs(t['my']).max()) for t in mot) / FLOW_MAX
     os.makedirs(OUT, exist_ok=True)
-    Image.fromarray(pos, 'RGBA').save(os.path.join(OUT, 'pyro3d-pos.webp'), lossless=True, quality=100, method=6, exact=True)
-    Image.fromarray(neg, 'RGBA').save(os.path.join(OUT, 'pyro3d-neg.webp'), lossless=True, quality=100, method=6, exact=True)
+    # (WebP, its colours a little lossy, its alpha exact: a third of the size of the same pictures kept exactly, 1.2 MB
+    # for 3.4, and the light on smoke is too soft a thing for the difference to show: 1 part in 255 on average)
+    for name, img in (('pyro3d-pos.webp', pos), ('pyro3d-neg.webp', neg)):
+        Image.fromarray(img, 'RGBA').save(os.path.join(OUT, name), quality=92, method=6, exact=True, alpha_quality=100, use_sharp_yuv=True)
     Image.fromarray(mv, 'RGB').save(os.path.join(OUT, 'pyro3d-mot.png'), optimize=True)
     for name in ('pyro3d-pos.webp', 'pyro3d-neg.webp', 'pyro3d-mot.png'):
         print(f'{name}: {os.path.getsize(os.path.join(OUT, name)) / 1024:.0f} KB')
