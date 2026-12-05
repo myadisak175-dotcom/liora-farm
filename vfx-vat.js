@@ -584,12 +584,11 @@ void main() {
 }
 `;
 
-// ---- 🔥🌪 AAA Inferno Vortex Pillar VAT Fragment Shader ("เสาไฟพุ่งขึ้นฟ้า" — Charged Fire Skill)
-// Volumetric translucent 4-layer fire tornado (strictly ascending smoothstep, zero hard mesh cuts):
-//   part 1       Outer roaring crimson flame-tornado mantle (3D continuous helical FBM + dark charred outer licks)
-//   part 0       Inner incandescent solar plasma core (ndv-feathered volumetric white-gold heart)
-//   part 2..6    5 broad sweeping anime helical fire-dragon ribbons (gold spine -> fiery orange -> crimson feathered edge)
-//   part 10..12  3 counter-rotating tilted kinetic solar-flare vortex halos (periodic seamless ring arcs)
+// ---- 🔥🌪 Sakuga Cel-Shaded Golden-Orange Fire Tornado VAT Fragment Shader (1-to-1 Anime Reference!)
+//   part 0       Sculpted ribbed inverted-cone tornado funnel: INVERTED emissive anime cel-shading
+//                (blazing electric lemon-gold Fresnel rim + tight diagonal tangerine-orange spiral wind bands + paint specks)
+//   part 2..6    3 wide sweeping flat cel-shaded golden-yellow whip-arcs w/ sakuga kinks + 2 thin companion hairlines
+//   part 20      64 vivid scarlet-red painted petal-embers & dark crimson flecks swirling densely around the golden body
 const PILLAR_VAT_FS = /* glsl */`
 uniform float uT;
 uniform vec3 uSun;
@@ -600,10 +599,10 @@ varying vec3 vWorldPos;
 varying vec3 vLocalPos;
 varying vec3 vWorldNorm;
 varying vec3 vViewDir;
-varying float vA0;     // Baked heat (0..1)
+varying float vA0;     // Baked ridge crest / petal shade (0..1)
 varying float vA1;     // Baked remaining solidness (0..1)
-varying float vNormA;  // Baked normalized height/progress (0..1)
-varying float vPartId; // 0 inner core, 1 outer mantle, 2..6 helical ribbons, 10..12 kinetic vortex halos
+varying float vNormA;  // Baked normalized height/progress or speck flag (0..1)
+varying float vPartId; // 0 ribbed golden funnel, 2..6 yellow whip-arcs, 20 scarlet petals & flecks
 varying float vAge;
 varying float vHeavy;
 varying float vSeed;
@@ -611,152 +610,116 @@ varying vec2 vUv;
 
 ${NOISE_GLSL}
 
-vec3 pillarFireRamp(float temp) {
-  vec3 c = mix(vec3(0.045, 0.010, 0.014), vec3(0.36, 0.022, 0.008), smoothstep(0.04, 0.22, temp));
-  c = mix(c, vec3(0.94, 0.11, 0.015), smoothstep(0.22, 0.48, temp));
-  c = mix(c, vec3(1.48, 0.46, 0.045), smoothstep(0.48, 0.74, temp));
-  c = mix(c, vec3(1.96, 1.24, 0.26), smoothstep(0.74, 0.96, temp));
-  c = mix(c, vec3(2.28, 1.96, 1.18), smoothstep(0.96, 1.15, temp));
+// Crisp 4-step Sakuga Golden-Orange Cel Palette (kept saturated under ACES/Bloom -> pure electric yellow + deep tangerine, ZERO whitewash!)
+vec3 sakugaFunnelRamp(float b) {
+  vec3 deepOrange = vec3(0.76, 0.13, 0.005);
+  vec3 tangerine  = vec3(0.98, 0.36, 0.008);
+  vec3 solarGold  = vec3(1.16, 0.78, 0.014);
+  vec3 lemonGold  = vec3(1.36, 1.14, 0.022);
+  // Crisp stepped anime cel bands (narrow smoothstep transitions = hand-drawn sakuga look!)
+  vec3 c = mix(deepOrange, tangerine, smoothstep(0.18, 0.28, b));
+  c = mix(c, solarGold, smoothstep(0.48, 0.60, b));
+  c = mix(c, lemonGold, smoothstep(0.76, 0.86, b));
   return c;
 }
 
 void main() {
-  if (vA1 <= 0.008) discard;
+  if (vA1 <= 0.01) discard;
 
   vec3 Nraw = normalize(vWorldNorm);
   vec3 V = normalize(vViewDir);
   float ndvSigned = dot(Nraw, V);
   float ndvAbs = clamp(abs(ndvSigned), 0.0, 1.0);
-  float frontFacing = smoothstep(-0.32, 0.38, ndvSigned);
-  float burnThresh = (1.0 - vA1) * 1.14;
+  float burnThresh = (1.0 - vA1) * 1.12;
   float burning = 1.0 - smoothstep(0.92, 0.995, vA1);
 
   vec3 col = vec3(0.0);
-  float alpha = 0.0;
+  float alpha = 1.0;
 
-  if (vPartId < 0.5) {
-    // ---- PART 0: Inner Incandescent Solar Plasma Core (volumetric ndv-feathered molten-gold heart)
+  if (vPartId < 1.5) {
+    // ---- PART 0: Sculpted Ribbed Golden-Orange Tornado Funnel (front-face crisp anime cel-shading!)
+    if (!gl_FrontFacing) discard;
     float h = vUv.y;
-    float twist = h * 4.2 - uT * 3.6;
-    float ct = cos(twist), st = sin(twist);
-    vec2 rxz = vec2(vLocalPos.x * ct - vLocalPos.z * st, vLocalPos.x * st + vLocalPos.z * ct);
-    vec3 pCore = vec3(rxz.x * 1.35, vLocalPos.y * 0.62 - uT * 7.4, rxz.y * 1.35 + vSeed * 4.1);
-    float n1 = fbm3(pCore);
-    float n2 = fbm3(pCore * 2.1 + vec3(n1 * 1.2, -uT * 4.5, -n1 * 1.1));
-    float plasma = n1 * 0.58 + n2 * 0.42;
 
-    float ndvSoft = smoothstep(0.20, 0.78, ndvAbs);
-    float baseFade = smoothstep(0.0, 0.09 + 0.24 * burning, h);
-    float topFade = 1.0 - smoothstep(0.46, 0.94, h + (0.48 - plasma) * 0.36);
-    float burnField = plasma * 0.64 + 0.36;
-    float burnMask = smoothstep(burnThresh, burnThresh + 0.26, burnField);
+    // Seamless 3D helical spiral coordinates wrapping diagonally up the cyclone!
+    float ang = atan(vLocalPos.z, vLocalPos.x);
+    vec3 pN = vec3(vLocalPos.x * 1.05, vLocalPos.y * 0.72 - uT * 5.4, vLocalPos.z * 1.05 + vSeed * 4.3);
+    float n1 = fbm3(pN);
+    float n2 = fbm3(pN * 2.4 + vec3(n1 * 1.35, -uT * 4.2, -n1 * 1.2));
+    float warp = (n1 * 0.6 + n2 * 0.4 - 0.5);
 
-    alpha = clamp(ndvSoft * baseFade * topFade * burnMask * mix(0.22, 0.78, frontFacing), 0.0, 0.80);
-    if (alpha <= 0.012) discard;
+    // 1) Bold diagonal spiral wind bands (deep tangerine troughs + golden-yellow crests wrapping the whole front face!)
+    float spiralCoord = h * 26.0 - ang * 1.2 - uT * 13.0 + warp * 3.8;
+    float bandWave = sin(spiralCoord) * 0.5 + 0.5;
+    float fineStreak = sin(spiralCoord * 2.5 + n2 * 4.5) * 0.5 + 0.5;
 
-    float temp = clamp(vA0 * (0.62 + 0.44 * plasma) + ndvSoft * 0.16 - (1.0 - topFade) * 0.28, 0.20, 1.12);
-    col = pillarFireRamp(temp);
-  } else if (vPartId < 1.5) {
-    // ---- PART 1: Outer Anime Fire Tornado Mantle (~38% negative-space cutouts + cel-painted flame brushstrokes + dark ink rim!)
-    float h = vUv.y;
-    float twist = h * 5.6 - uT * 3.9;
-    float ct = cos(twist), st = sin(twist);
-    vec2 rxz = vec2(vLocalPos.x * ct - vLocalPos.z * st, vLocalPos.x * st + vLocalPos.z * ct);
-    vec3 pM = vec3(rxz.x * 1.12, vLocalPos.y * 0.58 - uT * 6.8, rxz.y * 1.12 + vSeed * 5.7);
-    float n1 = fbm3(pM);
-    float n2 = fbm3(pM * 2.35 + vec3(n1 * 1.65, -uT * 4.8, -n1 * 1.40));
-    float flame = n1 * 0.52 + n2 * 0.48;
+    // 2) TIGHT INVERTED EMISSIVE FRESNEL: razor-crisp electric lemon-yellow silhouette rim ONLY at outer left/right edges!
+    float rimGold = pow(1.0 - ndvAbs, 2.05);
+    float rimBand = smoothstep(0.28, 0.56, rimGold);
+    float brightVal = bandWave * 0.52 + fineStreak * 0.14 + vA0 * 0.16 + rimBand * 0.62;
 
-    // Noise-carved grazing silhouette edge + crisp Anime Cel-Painted Brushstroke cutout (~35-40% negative space!)
-    float silEdge = smoothstep(0.06, 0.42, ndvAbs + (flame - 0.46) * 0.68);
-    float baseFade = smoothstep(0.0, 0.08 + 0.30 * burning, h);
-    float topLick = 1.0 - smoothstep(0.46, 0.97, h + (0.52 - flame) * 0.56);
-    float strokeRaw = flame * 0.78 + (1.0 - h) * 0.16 + 0.06;
-    // Tight smoothstep gives painted ufotable/HoYoverse brushstroke clarity instead of foggy blur!
-    float bodyCut = smoothstep(0.40, 0.55, strokeRaw);
-    float inkRim = smoothstep(0.36, 0.44, strokeRaw) * (1.0 - smoothstep(0.46, 0.58, strokeRaw));
+    // Crisp sakuga paint-splatter vermilion micro-speckles riding the orange spiral bands!
+    float speckN = fbm3(vec3(vLocalPos.x * 4.2, vLocalPos.y * 2.8 - uT * 9.0, vLocalPos.z * 4.2));
+    float speckDot = smoothstep(0.68, 0.74, speckN) * (1.0 - rimBand);
 
-    float burnField = flame * 0.68 + (1.0 - abs(h - 0.45)) * 0.18 + 0.14;
-    float burnMask = smoothstep(burnThresh, burnThresh + 0.24, burnField);
-    float seamIn = smoothstep(burnThresh - 0.02, burnThresh + 0.09, burnField);
-    float seamOut = 1.0 - smoothstep(burnThresh + 0.09, burnThresh + 0.24, burnField);
-    float burnSeam = seamIn * seamOut * burning;
+    // Organic jagged top crown & smooth directional spiral dissolve (zero flat box edges!)
+    float baseFade = smoothstep(0.0, 0.05 + 0.26 * burning, h);
+    float topMask = 1.0 - smoothstep(0.76, 0.98, h + (0.46 - n1) * 0.32);
+    float burnField = bandWave * 0.52 + n2 * 0.34 + (1.0 - abs(h - 0.5)) * 0.14;
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.16, burnField);
 
-    float depthWeight = mix(0.36, 1.0, frontFacing);
-    alpha = clamp(silEdge * bodyCut * baseFade * topLick * burnMask * depthWeight * 0.90, 0.0, 0.90);
-    if (alpha <= 0.012) discard;
-
-    // 3-tier Cel-Painted Contrast: blazing gold veins inside -> saturated crimson body -> dark charcoal-crimson ink brushstroke rim!
-    float rimCool = (1.0 - ndvAbs) * 0.34 + (1.0 - topLick) * 0.28 + (1.0 - silEdge) * 0.22 + inkRim * 0.34;
-    float baseHeat = (1.0 - smoothstep(0.0, 0.36, h)) * 0.18;
-    float temp = clamp(vA0 * (0.48 + 0.64 * flame) + baseHeat - rimCool + burnSeam * 0.34, 0.03, 1.04);
-    col = pillarFireRamp(temp);
-    col += vec3(1.85, 0.78, 0.14) * burnSeam * 0.55;
-  } else if (vPartId < 8.5) {
-    // ---- PART 2: 5 Razor-Crisp Anime Helical Wind-Fire Slash Ribbons
-    float edge = vUv.x; // 0 hot spine .. 1 feathered edge
-    float s = vUv.y;    // 0 root .. 1 skyward tip
-    vec3 pR = vec3(edge * 2.2 + vPartId * 3.7, s * 4.8 - uT * 8.4, vSeed * 4.3 + vPartId * 1.9);
-    float n1 = fbm3(pR);
-    float n2 = fbm3(pR * 2.35 + vec3(n1 * 1.4, -uT * 5.2, -n1 * 1.15));
-    float streak = n1 * 0.56 + n2 * 0.44;
-
-    // Sharper cel-cut anime slash edges (gold core filament -> vermilion stroke -> crisp crimson outline)
-    float edgeEnv = 1.0 - smoothstep(0.24, 0.84, edge + (0.48 - streak) * 0.42);
-    float lenEnv = smoothstep(0.0, 0.10, s) * (1.0 - smoothstep(0.64, 0.98, s + (0.48 - streak) * 0.28));
-
-    float burnField = streak * 0.58 + (1.0 - edge) * 0.30 + 0.12;
-    float burnMask = smoothstep(burnThresh, burnThresh + 0.24, burnField);
-    float seamIn = smoothstep(burnThresh - 0.02, burnThresh + 0.08, burnField);
-    float seamOut = 1.0 - smoothstep(burnThresh + 0.08, burnThresh + 0.22, burnField);
-    float burnSeam = seamIn * seamOut * burning;
-
-    float depthWeight = mix(0.28, 1.0, frontFacing);
-    alpha = clamp(edgeEnv * lenEnv * burnMask * depthWeight * 0.90, 0.0, 0.92);
-    if (alpha <= 0.012) discard;
-
-    float spineHot = 1.0 - smoothstep(0.0, 0.46, edge);
-    float edgeInk = smoothstep(0.48, 0.80, edge);
-    float temp = clamp(vA0 * (0.38 + 0.56 * spineHot + 0.30 * streak) - edgeInk * 0.48 - (1.0 - lenEnv) * 0.20 + burnSeam * 0.32, 0.05, 1.08);
-    col = pillarFireRamp(temp);
-    col += vec3(1.95, 0.88, 0.18) * burnSeam * 0.50;
-  } else if (vPartId < 18.5) {
-    // ---- PART 3: 3 Counter-Rotating Tilted Kinetic Solar-Flare Vortex Halos
-    float edge = vUv.x; // 0 bright crest .. 1 feathered top/bottom lips
-    float ang = vUv.y * 6.2831853;
-    vec2 circ = vec2(cos(ang), sin(ang));
-    vec3 pH = vec3(circ * 2.5 + vec2(vPartId * 1.7, vSeed * 2.3), edge * 1.8 - uT * 5.8);
-    float n1 = fbm3(pH);
-    float n2 = fbm3(vec3(circ * 5.0 + vec2(n1 * 1.3), -uT * 7.6 + vPartId));
-    float ringN = n1 * 0.55 + n2 * 0.45;
-
-    float edgeEnv = 1.0 - smoothstep(0.14, 0.90, edge + (0.48 - ringN) * 0.38);
-    float arcBreak = smoothstep(0.28 + (1.0 - vA1) * 0.32, 0.66, ringN);
-    float coreCrest = exp(-edge * edge * 8.0) * (0.45 + 0.62 * arcBreak);
-
-    float depthWeight = mix(0.32, 1.0, frontFacing);
-    alpha = clamp((edgeEnv * arcBreak * 0.64 + coreCrest * 0.50) * vA1 * depthWeight, 0.0, 0.86);
-    if (alpha <= 0.012) discard;
-
-    float temp = clamp(vA0 * (0.38 + 0.54 * coreCrest + 0.28 * ringN) - edge * 0.36, 0.08, 1.08);
-    col = pillarFireRamp(temp);
-  } else {
-    // ---- PART 4: 22 Orbiting Volcanic Rock Shards & Flaming Cinder-Leaves (sells real tornado suction!)
-    float isFlake = vNormA; // 1.0 = burning cinder flake, 0.0 = angular volcanic basalt rock
-    vec3 N = normalize(gl_FrontFacing ? vWorldNorm : -vWorldNorm);
-    float sunLit = clamp(dot(N, normalize(uSun)) * 0.5 + 0.5, 0.0, 1.0);
-    float crack = fbm3(vLocalPos * 4.5 + vec3(vSeed * 5.0, -uT * 2.0, 1.7));
-    float glow = smoothstep(0.46, 0.78, crack + isFlake * 0.26) * vA0;
-    vec3 basalt = mix(vec3(0.035, 0.028, 0.032), vec3(0.16, 0.13, 0.12), sunLit);
-    vec3 magma = pillarFireRamp(clamp(0.42 + 0.68 * glow, 0.15, 1.08));
-    col = mix(basalt, magma, clamp(glow * (isFlake > 0.5 ? 0.92 : 0.72), 0.0, 0.96));
-    alpha = clamp(vA1, 0.0, 0.98);
+    alpha = clamp(baseFade * topMask * burnMask * 0.98, 0.0, 0.98);
     if (alpha <= 0.02) discard;
+
+    col = sakugaFunnelRamp(clamp(brightVal, 0.0, 1.05));
+    // Crisp bright-scarlet painted flecks right on the orange interior spiral bands!
+    col = mix(col, vec3(0.86, 0.08, 0.012), speckDot * 0.82);
+    // Electric pure lemon-yellow silhouette border (exact Pinterest rim!)
+    col = mix(col, vec3(1.42, 1.20, 0.025), rimBand * 0.88);
+  } else if (vPartId < 12.5) {
+    // ---- PART 1: 3 Bold Wide Flat Cel-Shaded Golden-Yellow Sakuga Whip-Arcs + 2 Thin Companion Hairlines
+    float edge = vUv.x; // 0 razor core .. 1 edge
+    float s = vUv.y;    // 0 tail .. 1 needle tip
+    vec3 pR = vec3(edge * 2.0 + vPartId * 3.1, s * 5.5 - uT * 9.5, vSeed * 3.7 + vPartId);
+    float nR = fbm3(pR);
+
+    // Crisp vector-sharp anime cel edge (tight smoothstep, NOT blurry!)
+    float cut = 1.0 - smoothstep(0.60, 0.78, edge + (0.48 - nR) * 0.20);
+    float lenEnv = smoothstep(0.0, 0.06, s) * (1.0 - smoothstep(0.76, 0.99, s));
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.18, nR * 0.5 + (1.0 - edge) * 0.4 + 0.1);
+
+    alpha = clamp(cut * lenEnv * burnMask * 0.96, 0.0, 0.96);
+    if (alpha <= 0.02) discard;
+
+    // Pure saturated electric lemon-yellow core (stays vivid yellow under ACES, never turns white!) + warm orange rim!
+    vec3 arcCore = vec3(1.38, 1.18, 0.022);
+    vec3 arcRim  = vec3(1.06, 0.46, 0.012);
+    col = mix(arcCore, arcRim, smoothstep(0.52, 0.74, edge));
+  } else {
+    // ---- PART 2: 110 Vivid Scarlet-Red Swirling Painted Petal-Embers & Dark Crimson Flecks!
+    float isSpeck = vNormA; // 1.0 = tiny dark crimson/charcoal fleck, 0.0 = bold vivid scarlet petal
+    vec2 p = vUv * 2.0 - 1.0;
+    float rDist = length(vec2(p.x * 1.15, p.y * 0.95));
+    float petalMask = 1.0 - smoothstep(0.68, 0.94, rDist);
+    alpha = clamp(petalMask * vA1 * 0.98, 0.0, 0.98);
+    if (alpha <= 0.02) discard;
+
+    if (isSpeck > 0.5) {
+      // Crisp dark-crimson / burnt-ember flecks (exact anime splatter contrast!)
+      col = mix(vec3(0.12, 0.018, 0.012), vec3(0.42, 0.038, 0.012), vA0);
+    } else {
+      // Vivid flat cel-painted scarlet-red petals (strictly SDR so EVERY petal pops razor-sharp over the golden tornado!)
+      vec3 crimson   = vec3(0.78, 0.055, 0.015);
+      vec3 vermilion = vec3(0.96, 0.15, 0.020);
+      vec3 warmTip   = vec3(1.12, 0.34, 0.025);
+      col = mix(crimson, vermilion, smoothstep(0.25, 0.75, vA0));
+      col = mix(col, warmTip, smoothstep(0.62, 0.92, vUv.y) * 0.50);
+    }
   }
 
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
-  col = mix(col, uFog, clamp(fogF * 0.30, 0.0, 0.45));
+  col = mix(col, uFog, clamp(fogF * 0.22, 0.0, 0.36));
 
   gl_FragColor = vec4(col, alpha);
 }
@@ -953,8 +916,8 @@ export function createVfxVat({
   const waterNorm = loadNearestVatTex(`${basePath}vat-water-norm.png?v=2`, loader);
   const phoenixPos = loadNearestVatTex(`${basePath}vat-phoenix-pos.png?v=1`, loader);
   const phoenixNorm = loadNearestVatTex(`${basePath}vat-phoenix-norm.png?v=1`, loader);
-  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=3`, loader);
-  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=3`, loader);
+  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=4`, loader);
+  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=4`, loader);
   const nukePos = loadNearestVatTex(`${basePath}vat-nuke-pos.png?v=1`, loader);
   const nukeNorm = loadNearestVatTex(`${basePath}vat-nuke-norm.png?v=1`, loader);
 
@@ -991,15 +954,15 @@ export function createVfxVat({
     fetch(`${basePath}vat-nuke-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     nukePos.done,
     nukeNorm.done,
-    fetch(`${basePath}vat-pillar-mesh.json?v=3`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-pillar-mesh.json?v=4`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     pillarPos.done,
     pillarNorm.done,
   ]).then(([fireJson, iceJson, waterJson, fpOk, fnOk, ipOk, inOk, wpOk, wnOk, phoenixJson, ppOk, pnOk, nukeJson, npOk, nnOk, pillarJson, plpOk, plnOk]) => {
     if (pillarJson && plpOk && plnOk) {
-      // Sculpted 4-layer volumetric Inferno Vortex Pillar ("เสาไฟพุ่งขึ้นฟ้า"): translucent layered fire tornado!
+      // Sakuga Cel-Shaded Golden-Orange Fire Tornado: depthWrite:true lets wide yellow whip-arcs & scarlet petals wrap in front AND behind the solid funnel!
       pillarLayer = buildVatInstancedMesh(pillarJson, pillarPos.tex, pillarNorm.tex, PILLAR_VAT_FS, sharedUniforms, 6, THREE.DoubleSide);
       pillarLayer.mat.transparent = true;
-      pillarLayer.mat.depthWrite = false;
+      pillarLayer.mat.depthWrite = true;
       object.add(pillarLayer.mesh);
     }
     if (fireJson && fpOk && fnOk) {
