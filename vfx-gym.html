@@ -170,6 +170,22 @@
   .skBtn:active, .skBtn.hit { transform: scale(0.90); }
   .skBtn .ico { font-size: 21px; line-height: 1; }
   .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; }
+  /* a skill cooling down (skill-cast.js): a dark sweep that runs out clockwise, and over it the seconds left */
+  .skBtn .cd {
+    position: absolute; inset: -1.5px; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: conic-gradient(rgba(8, 10, 18, 0) calc((1 - var(--cd, 0)) * 360deg), rgba(8, 10, 18, 0.68) 0);
+  }
+  .skBtn .cdn {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+    font-size: 18px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); opacity: 0;
+  }
+  .skBtn.cooling .cd { opacity: 1; }
+  .skBtn.counting .cdn { opacity: 1; }
+  .skBtn.counting .ico, .skBtn.counting .lbl { opacity: 0.30; }
+  .skBtn.ready { animation: skReady 0.32s ease-out; }
+  @keyframes skReady { 0% { transform: scale(1.16); filter: brightness(1.7); } 100% { transform: scale(1); filter: brightness(1); } }
+  /* a long wind-up holds her: the other skills cannot be cast till it has left her hand */
+  #skills.held .skBtn { filter: brightness(0.66) saturate(0.7); }
 
   #skQuick { right: 0; bottom: 0; width: 68px; height: 68px; }
   #skQuick .ico { font-size: 25px; }
@@ -253,6 +269,7 @@
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=3",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=3",
+    "./skill-cast.js": "./skill-cast.js?v=1",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=2",
@@ -332,10 +349,10 @@
 <div id="stick"><div class="knob"></div></div>
 
 <div id="skills">
-  <button id="skUlt"     class="skBtn" aria-label="อัลติ ตะวันถล่ม"><span class="ico">☀️</span><span class="lbl">อัลติ</span></button>
-  <button id="skCharged" class="skBtn" aria-label="ชาร์จใหญ่"><span class="ico">☄️</span><span class="lbl">ชาร์จ</span></button>
-  <button id="skVolley"  class="skBtn" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span></button>
-  <button id="skQuick"   class="skBtn" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span></button>
+  <button id="skUlt"     class="skBtn" aria-label="อัลติ ตะวันถล่ม"><span class="ico">☀️</span><span class="lbl">อัลติ</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skCharged" class="skBtn" aria-label="ชาร์จใหญ่"><span class="ico">☄️</span><span class="lbl">ชาร์จ</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skVolley"  class="skBtn" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skQuick"   class="skBtn" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span><span class="cd"></span><span class="cdn"></span></button>
 </div>
 
 <div id="toast">ลากซ้ายเดิน · ลากขวาหมุนกล้อง · กดขวาล่างปล่อยสกิล</div>
@@ -368,8 +385,9 @@ import { createFollowCamera } from './player-camera.js';
 import { loadCharacter } from './stylized-character.js';
 import { CHARACTER_ANIM } from './character-anim.js';
 import { createSprings } from './character-springs.js';
-import { CHARACTER_ANIM as COMBO_ANIM } from './magic-combo-game-anim.js';
-import { withSkyThrow } from './spear-rain-anim.js';
+import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
+import { withSkyThrow, SKY_THROW } from './spear-rain-anim.js';
+import { createSkillCast } from './skill-cast.js';
 
 // ---- 1. Renderer, Scene & Studio Lighting
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -789,10 +807,8 @@ const sunfall = createVfxSunfall({
         if (d.index % 6 === 4) parallaxDecals.lavaCrater(p, { radius: 2.3, duration: 3.0, heavy: false });   // (two of them: the decals hold four at a time, and the landing takes one)
       }
     } else if (name === 'condense') {
-      setHeroClip('mc_charge', 0.12);
       juice.beginCharge(0.5, { fovPull: -3.0, tremor: 0.20 });
     } else if (name === 'fall') {
-      setHeroClip('mc_4', 0.06);
       const dx = d.to[0] - d.from[0], dy = d.to[1] - d.from[1], dz = d.to[2] - d.from[2], dl = Math.hypot(dx, dy, dz) || 1;
       airShear.cone(d.from, {
         dir: [dx / dl, dy / dl, dz / dl], radius: 5.0, length: 30, speed: 115, refract: 0.040, dispersion: 0.95, rimGain: 0.12, life: 0.45,
@@ -805,7 +821,6 @@ const sunfall = createVfxSunfall({
       spellLight.position.set(ix, iy + 3.0, iz);
       lightTarget = 14;
       flashTimer = 0.11;
-      player.castTimer = Math.min(player.castTimer, 0.9);        // (her cast is over: back to standing as the burst clears)
       stage.pulseImpact(d.pos, d.radius + 6, 2.2);
       anticipation.implode([ix, iy, iz], { element: 'fire', scale: 2.6, heavy: true });
       juice.impactFrame([ix, iy, iz], { element: 'fire', heavy: true });
@@ -832,6 +847,10 @@ const sunfall = createVfxSunfall({
 });
 vfxRoot.add(sunfall.object);
 const cineOut = { w: 0, fov: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+// Once the sun has landed she may walk or cast again (skill-cast.js), and if she does the ultimate's camera is hers
+// again (cineBack 0 -> 1, half a second) instead of staying on the cloud while she acts out of sight. A thumb only
+// resting on the stick since before it landed is not that: the stick must be let go and pushed anew (stickWaits).
+let cineBack = 0, cineTaken = false, stickWaits = false;
 const cineCam = new THREE.PerspectiveCamera();
 let heroTinted = false;
 
@@ -975,9 +994,6 @@ const player = {
   pos: new THREE.Vector3(0, 0, 4.2),
   heading: Math.PI, // facing -Z toward training dummies!
   height: 1.75,
-  castTimer: 0,
-  castPhase: '',
-  chargeReleaseAt: 0,
 };
 
 const camLevel = { heightAt: (x, z) => stage.heightAt(x, z), crowns: [], cameraTrunks: [] };
@@ -1035,6 +1051,17 @@ function setHeroClip(clip, fade = 0.14) {
   if (!hero || heroClip === clip) return;
   heroClip = clip;
   hero.play(clip, fade, false);
+}
+
+// A cast's clip (skill-cast.js): begun from `from` s into it, and begun again even when it is the one playing (the
+// character's own play() leaves a clip that is playing alone: a move pressed twice was not played twice)
+function castClip(clip, fade = 0.1, from = 0) {
+  const a = hero && hero.actions[clip];
+  if (!a) return;
+  if (hero.state === clip) a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+  else hero.play(clip, fade, false);
+  if (from > 0) a.time = from;
+  heroClip = clip;
 }
 
 function wrapAngle(a) {
@@ -1119,11 +1146,80 @@ function computeVolleyTargets(aimYaw) {
   return out;
 }
 
-function castSkill(kind = 'quick') {
+// ---- 6b. Her casts: cooldowns, the wind-up that holds her, the recovery that can be cut (skill-cast.js)
+const COOLDOWN = { quick: 0.5, volley: 5, charged: 8, ult: 30 };      // s from the press (she chose "แบบเกมจริง", 5 Dec 2026)
+// When each element's skills leave her hand, s from the press: their kits' own charge times (a volley: its first shot
+// and its last). Her moves are timed to these, so her hand comes through as the skill goes.
+const LEAVES = {
+  fire:  { quick: 0.24, charged: 0.96, volley: [0.18, 0.94] },      // vfx-fireball.js
+  ice:   { quick: 0.20, charged: 0.90, volley: [0.16, 0.80] },      // vfx-ice-bolt.js
+  water: { quick: 0.20, charged: 0.88, volley: [0.14, 0.52] },      // vfx-water-ball.js
+};
+let quickHand = 0;      // the quick shot's two moves (the combo's first and second), taken in turn
+
+function skillDef(kind) {
+  const L = LEAVES[state.element], sky = SKY_THROW, push = MAGIC_COMBO.clips.mc_4;
+  if (kind === 'quick') {
+    const clip = quickHand ? 'mc_2' : 'mc_1', c = MAGIC_COMBO.clips[clip];
+    const from = Math.max(0, c.hit - L.quick);
+    return { cooldown: COOLDOWN.quick, release: L.quick, end: c.dur - from, cues: [{ at: 0, clip, fade: 0.06, from }] };
+  }
+  if (kind === 'volley') {
+    // both hands thrown out as the first shot leaves (the move begun part way in), held out while the rest follow
+    // (the clip slowed to a crawl), then let go on
+    const [first, last] = L.volley, HOLD = 0.14;
+    const from = Math.max(0, push.hit - first), out = push.hit - from;
+    return {
+      cooldown: COOLDOWN.volley, release: last, end: last + (push.dur - push.hit - HOLD),
+      cues: [{ at: 0, clip: 'mc_4', fade: 0.08, from }, { at: out, rate: HOLD / Math.max(0.05, last - out) }, { at: last, rate: 1 }],
+    };
+  }
+  if (kind === 'charged') {
+    // into her charging pose, held, then the throw begun so that it leaves her hand as the skill does
+    const go = Math.max(0.34, L.charged - sky.let);
+    return {
+      cooldown: COOLDOWN.charged, release: go + sky.let, end: go + sky.dur,
+      cues: [{ at: 0, clip: 'mc_charge_in', fade: 0.08 }, { at: 0.30, clip: 'mc_charge', fade: 0.06 }, { at: go, clip: sky.clip, fade: 0.08 }],
+    };
+  }
+  if (kind === 'ult') {
+    if (state.element !== 'fire') return null;      // (only the fire has an ultimate yet)
+    // ☀️ ตะวันถล่ม holds her till the sun has landed: she charges as the circle opens, throws as the lances go up,
+    // holds the sun while it hangs, and brings it down, her hands out as it lands
+    const T = SUNFALL_TIME, go = T.launch - sky.let, down = T.impact - push.hit;
+    return {
+      cooldown: COOLDOWN.ult, release: T.impact, end: down + push.dur,
+      cues: [
+        { at: 0, clip: 'mc_charge_in', fade: 0.10 }, { at: 0.30, clip: 'mc_charge', fade: 0.06 },
+        { at: go, clip: sky.clip, fade: 0.08 },
+        { at: go + sky.dur, clip: 'mc_charge', fade: 0.35 },
+        { at: down, clip: 'mc_4', fade: 0.12 },
+      ],
+    };
+  }
+  return null;
+}
+
+const cast = createSkillCast({
+  skill: skillDef,
+  onCast: launchSkill,
+  play: castClip,
+  setRate(r) { if (hero) hero.setRate(r); },
+  onEnd() { if (hero) hero.setRate(1); },
+});
+
+// A button (or a key): cast if she may, remembered a moment if it is a little early. force: a demo loop's or a test's
+// cast, now, whatever she is doing.
+function castSkill(kind = 'quick', force = false) {
   dismissToast();
-  if (kind === 'ult' && state.element !== 'fire') return;      // (only the fire has an ultimate yet)
+  return cast.press(kind, { force });
+}
+
+// The casting itself: she turns to her aim and the skill's VFX begin (what her body does: skillDef's cues)
+function launchSkill(kind) {
   state.autoKind = kind;
   state.autoTimer = 0;
+  if (kind === 'ult') { cineTaken = false; cineBack = 0; stickWaits = false; } else if (sunfall.isActive()) cineTaken = true;
   const { target, aimYaw } = computeAimTarget();
   player.heading = aimYaw;
   if (hero) hero.object.rotation.set(0, aimYaw, 0);
@@ -1144,58 +1240,47 @@ function castSkill(kind = 'quick') {
       radius: RAD,
       bounds: hill ? { minX: -22, maxX: 22, minZ: -22, maxZ: 22 } : { minX: -20, maxX: 20, minZ: -10.6, maxZ: 20 },
     });
-    player.castTimer = 10.4; player.castPhase = 'charge'; player.chargeReleaseAt = SUNFALL_TIME.launch - 0.12;
-    setHeroClip('mc_charge', 0.10);
     return;
   }
 
+  if (kind === 'quick') quickHand ^= 1;
   if (state.element === 'fire') {
     groundFx.setPalette('ember');
     smokeAfter.setPalette('ember');
-    if (kind === 'quick') {
-      fireball.quick(origin, target, { scale: 1.0 });
-      player.castTimer = 0.65; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
-      setHeroClip('mc_4', 0.08);
-    } else if (kind === 'charged') {
-      fireball.meteor(origin, target, { scale: 1.0 });
-      player.castTimer = 1.65; player.castPhase = 'charge'; player.chargeReleaseAt = 0.88;
-      setHeroClip('mc_charge', 0.10);
-    } else {
-      fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
-      player.castTimer = 1.25; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
-      setHeroClip('mc_4', 0.08);
-    }
+    if (kind === 'quick') fireball.quick(origin, target, { scale: 1.0 });
+    else if (kind === 'charged') fireball.meteor(origin, target, { scale: 1.0 });
+    else fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
   } else if (state.element === 'water') {
-    if (kind === 'quick') {
-      waterBall.quick(origin, target, { scale: 1.0 });
-      player.castTimer = 0.62; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
-      setHeroClip('mc_4', 0.08);
-    } else if (kind === 'charged') {
-      waterBall.geyser(origin, target, { scale: 1.0 });
-      player.castTimer = 1.62; player.castPhase = 'charge'; player.chargeReleaseAt = 0.86;
-      setHeroClip('mc_charge', 0.10);
-    } else {
-      waterBall.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
-      player.castTimer = 1.20; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
-      setHeroClip('mc_4', 0.08);
-    }
+    if (kind === 'quick') waterBall.quick(origin, target, { scale: 1.0 });
+    else if (kind === 'charged') waterBall.geyser(origin, target, { scale: 1.0 });
+    else waterBall.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
   } else {
     groundFx.setPalette('aqua');
     smokeAfter.setPalette('aqua');
-    if (kind === 'quick') {
-      iceBolt.quick(origin, target, { scale: 1.0 });
-      player.castTimer = 0.60; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
-      setHeroClip('mc_4', 0.08);
-    } else if (kind === 'charged') {
-      iceBolt.grand(origin, target, { scale: 1.0 });
-      player.castTimer = 1.55; player.castPhase = 'charge'; player.chargeReleaseAt = 0.84;
-      setHeroClip('mc_charge', 0.10);
-    } else {
-      iceBolt.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
-      player.castTimer = 1.15; player.castPhase = 'quick'; player.chargeReleaseAt = 0;
-      setHeroClip('mc_4', 0.08);
-    }
+    if (kind === 'quick') iceBolt.quick(origin, target, { scale: 1.0 });
+    else if (kind === 'charged') iceBolt.grand(origin, target, { scale: 1.0 });
+    else iceBolt.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
   }
+}
+
+// The buttons' cooldowns: the sweep and the seconds left (the page is touched only when a sweep moves)
+const cdShown = { quick: -1, charged: -1, volley: -1, ult: -1 };
+function syncCooldowns() {
+  const btns = { quick: skQuick, charged: skCharged, volley: skVolley, ult: skUlt };
+  for (const kind in btns) {
+    const el = btns[kind], left = cast.left(kind), total = cast.total(kind);
+    const f = total > 0 ? left / total : 0, q = Math.ceil(f * 120), was = cdShown[kind];
+    if (q === was) continue;
+    cdShown[kind] = q;
+    const counting = q > 0 && total >= 1.5;      // (the quick shot's half second: the sweep alone)
+    el.style.setProperty('--cd', f.toFixed(3));
+    el.classList.toggle('cooling', q > 0);
+    el.classList.toggle('counting', counting);
+    el.querySelector('.cdn').textContent = counting ? String(Math.ceil(left)) : '';
+    if (q === 0 && was > 0 && total >= 1.5) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
+  }
+  const st = cast.state();
+  document.getElementById('skills').classList.toggle('held', st.phase === 'windup' && st.release >= 0.5);
 }
 
 function clearAllVfx() {
@@ -1214,6 +1299,7 @@ function clearAllVfx() {
   smokeAfter.clear();
   lightTarget = 0;
   flashTimer = 0;
+  cast.reset({ cooldowns: true });
 }
 
 // ---- 7. UI Wiring, Element Switcher, Settings Drawer & Fullscreen Toggle
@@ -1405,7 +1491,7 @@ document.getElementById('tDummies').onclick = () => { state.dummies = !state.dum
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
   state.autoTimer = 0;
-  if (state.autoLoop) castSkill(state.autoKind);
+  if (state.autoLoop) castSkill(state.autoKind, true);
   syncUI();
 };
 
@@ -1420,12 +1506,15 @@ function stepSim(rawDt) {
   const simDt = dt * juice.getTimeScale();
   clockTime += simDt;
 
-  // 1) Read real player stick/WASD movement!
+  // 1) Read real player stick/WASD movement! In a cast's wind-up she is held where she stands; once the skill has
+  // left her hand, walking cuts what is left of her move (skill-cast.js)
   const mag = input.stick(stickVec);
-  if (mag > 0.12) {
+  const ultHeld = cast.held() && cast.state().kind === 'ult';
+  if (mag <= 0.12) stickWaits = false; else if (ultHeld) stickWaits = true;
+  if (mag > 0.12 && !cast.held() && !stickWaits) {
     dismissToast();
-    // Moving cancels post-cast recovery smoothly (snappy action-RPG feel!)
-    if (player.castTimer > 0 && player.castPhase !== 'charge') player.castTimer = 0;
+    cast.cut();
+    if (sunfall.isActive()) cineTaken = true;
 
     const camYaw = state.camMode === 'player' ? followCam.yaw : Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
     const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
@@ -1443,32 +1532,19 @@ function stepSim(rawDt) {
 
     const targetYaw = Math.atan2(nx, nz);
     player.heading = wrapAngle(player.heading + wrapAngle(targetYaw - player.heading) * Math.min(1, simDt * 13));
-    if (player.castTimer <= 0) setHeroClip(runMode ? 'run' : 'walk', 0.14);
+    setHeroClip(runMode ? 'run' : 'walk', 0.14);
   } else {
     player.pos.y = stage.heightAt(player.pos.x, player.pos.z);
-    if (player.castTimer > 0) {
-      player.castTimer -= simDt;
-      if (player.castPhase === 'charge' && player.chargeReleaseAt > 0) {
-        player.chargeReleaseAt -= simDt;
-        if (player.chargeReleaseAt <= 0) {
-          player.castPhase = 'release';
-          setHeroClip('mc_sky', 0.10);
-        }
-      }
-      if (player.castTimer <= 0) {
-        player.castPhase = '';
-        setHeroClip('idle', 0.22);
-      }
-    } else {
-      setHeroClip('idle', 0.18);
-    }
+    if (!cast.busy()) setHeroClip('idle', 0.18);
   }
+  cast.update(simDt);
+  syncCooldowns();
 
   // Optional auto-loop demo mode
   if (state.autoLoop && state.ready) {
     state.autoTimer += simDt;
     const interval = state.autoKind === 'ult' ? SUNFALL_TIME.end + 1.0 : state.autoKind === 'charged' ? 4.8 : state.autoKind === 'volley' ? 4.4 : 3.2;
-    if (state.autoTimer >= interval) castSkill(state.autoKind);
+    if (state.autoTimer >= interval) castSkill(state.autoKind, true);      // (the demo loop is not a player: no cooldown)
   }
 
   // Sync VRM Vivi transform + springbones
@@ -1500,6 +1576,9 @@ function stepSim(rawDt) {
   let cineFov = 0;
   if (state.camMode === 'player' && state.cine && sunfall.isActive()) {
     sunfall.cine(player.pos, innerHeight > innerWidth, cineOut);
+    cineBack = cineTaken ? Math.min(1, cineBack + dt / 0.5) : 0;
+    const back = cineBack * cineBack * (3 - 2 * cineBack);
+    cineOut.w *= 1 - back; cineOut.fov *= 1 - back;
     if (cineOut.w > 0.001) {
       cineCam.position.copy(cineOut.pos);
       cineCam.lookAt(cineOut.look);
@@ -1716,7 +1795,10 @@ window.__vfxGym = {
   player,
   camera,
   setElement: (el) => { setElement(el); renderOnce(); },
-  cast: (kind = 'quick') => { castSkill(kind); renderOnce(); },
+  cast: (kind = 'quick') => { castSkill(kind, true); renderOnce(); },                       // a test's: now, whatever she is doing
+  press: (kind = 'quick') => { const ok = castSkill(kind); renderOnce(); return ok; },      // as a button does: cooldowns, wind-ups
+  castState: () => ({ ...cast.state(), held: cast.held(), busy: cast.busy(), clip: heroClip, heading: player.heading, cineBack,
+    pos: [player.pos.x, player.pos.z], left: { quick: cast.left('quick'), volley: cast.left('volley'), charged: cast.left('charged'), ult: cast.left('ult') } }),
   clear: () => { clearAllVfx(); renderOnce(); },
   moveHero: (x, z, yaw) => {
     placeHero(x, z, yaw !== undefined ? yaw : player.heading);
