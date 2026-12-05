@@ -1701,147 +1701,370 @@ function bakeNukeVat() {
 }
 
 /* ==========================================================================
-   ASSET 6: 🔥 PILLAR OF FIRE VAT (`vat-pillar`), where the fire's charged meteor lands (vfx-gym.html, 5 Dec 2026:
-   "ทำ ใหม่ ก็ ได้แต่ต้องสวย", she chose "เสาไฟพุ่งขึ้นฟ้า"; "ออก แบบ ใหม่ ค่ะไม่ ต้อง ทำ ตามอันติ": its own design, not
-   the ultimate's and not as big). Blades of flame, as the phoenix is (the same shader tears their edges):
-     part 0       the core: a column of white gold (a lathe, 14 rings of 8), shot up to 5 m, flared at its foot
-     part 1..9    nine tongues winding up round it, each to its own height (3 to 5.6 m), turning as they climb
-     part 20..26  seven petals thrown out round its foot, a crown, soon gone
-   Over its 96 frames: shot up with an overshoot (f0..12), turning and licking (f12..55), then lifting away and
-   burning from the tips inward and the foot up, the core's tip last (f45..95). 741 verts, 1,344 tris.
-   Alpha channels as the phoenix's: A0 heat, A1 how much is left, the normal's A how far along the blade (0 on the core).
+   ASSET 6: 🔥🌪 AAA Inferno Vortex Pillar VAT (`vat-pillar`, "เสาไฟพุ่งขึ้นฟ้า" — Charged Fire Skill)
+   Sculpted 4-layer volumetric fire tornado built in ONE instanced VAT draw call
+   (drawn in exact volumetric layer order inside the index buffer):
+     - Part 1 (drawn 1st, 36x24): Outer roaring crimson flame-tornado mantle
+       — wide cauldron base (r ~ 2.45m) hugging the crater, muscular pinched
+       twisting waist (r ~ 1.25m), surging flared crown (r ~ 2.1m, H ~ 8.4m)
+       with 6 helical ridges & curl-noise crest sway.
+     - Part 0 (drawn 2nd, 28x20): Inner incandescent white-gold solar plasma
+       core (ndv-feathered in PILLAR_VAT_FS so it radiates through the mantle).
+     - Part 2 (drawn 3rd, 5 x 24x5): 5 broad sweeping anime crescent helical
+       fire-dragon ribbons whipping 1.35 turns upward & flaring into the sky.
+     - Part 3 (drawn 4th, 3 x 36x5): 3 counter-rotating tilted kinetic
+       solar-flare vortex halos (cauldron base, mid-waist +13°, upper -15°).
+   2,564 verts, 4,504 tris, 96 frames. All outward normals verified.
+   Alpha channels: A0 = heat (0..1), A1 = remaining solidness (0..1),
+   NormA = normalized height/progress s (0..1) for smooth directional burn-out.
    ========================================================================== */
 function bakePillarVat() {
-  const N_T = 9, N_P = 7, CORE_RINGS = 14, CORE_RAD = 8, HC = 5.0;
   const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
-  const easeOutBack = (x) => { x = clamp(x, 0, 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const easeOutBack = (x) => {
+    x = clamp(x, 0, 1);
+    const c1 = 1.35, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
   const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const rng = makeRng(20261205);
+  const rng = makeRng(20261209);
 
   const uvs = [], partIds = [], indices = [];
   let vertCursor = 0;
-  for (let r = 0; r < CORE_RINGS; r++) for (let j = 0; j < CORE_RAD; j++) { uvs.push(0, r / (CORE_RINGS - 1)); partIds.push(0); vertCursor++; }
-  const coreTip = vertCursor++; uvs.push(0, 1); partIds.push(0);
-  for (let r = 0; r < CORE_RINGS - 1; r++) for (let j = 0; j < CORE_RAD; j++) {
-    const jn = (j + 1) % CORE_RAD, a = r * CORE_RAD + j, b = r * CORE_RAD + jn, c = (r + 1) * CORE_RAD + j, d = (r + 1) * CORE_RAD + jn;
-    indices.push(a, c, b, b, c, d);
-  }
-  for (let j = 0; j < CORE_RAD; j++) indices.push(coreTip, (CORE_RINGS - 1) * CORE_RAD + (j + 1) % CORE_RAD, (CORE_RINGS - 1) * CORE_RAD + j);
 
-  const blades = [];
-  const addBlade = (def) => {
-    def.start = vertCursor;
-    for (let r = 0; r < def.rings; r++) for (let j = 0; j < 4; j++) { uvs.push(j % 2 === 0 ? 1 : 0, r / (def.rings - 1)); partIds.push(def.part); vertCursor++; }
-    for (let r = 0; r < def.rings - 1; r++) for (let j = 0; j < 4; j++) {
-      const jn = (j + 1) % 4, a = def.start + r * 4 + j, b = def.start + r * 4 + jn, c = def.start + (r + 1) * 4 + j, d = def.start + (r + 1) * 4 + jn;
-      indices.push(a, c, b, b, c, d);
+  // ---- Part 1 (drawn FIRST): Outer Crimson Flame Tornado Mantle (36 radial x 24 height)
+  const M_RAD = 36, M_RINGS = 24, M_START = vertCursor;
+  for (let r = 0; r < M_RINGS; r++) {
+    const v = r / (M_RINGS - 1);
+    for (let j = 0; j < M_RAD; j++) {
+      uvs.push(j / M_RAD, v);
+      partIds.push(1);
+      vertCursor++;
     }
-    blades.push(def);
-  };
-  for (let k = 0; k < N_T; k++) addBlade({ kind: 'tongue', k, rings: 12, part: 1 + k, len: 3.0 + 2.6 * rng(), th: (k / N_T) * TAU + (rng() - 0.5) * 0.4, tw: 1.3 + 0.9 * rng(), ph: rng() * TAU });
-  for (let k = 0; k < N_P; k++) addBlade({ kind: 'petal', k, rings: 7, part: 20 + k, len: 1.5 + 0.7 * rng(), th: (k / N_P) * TAU + (rng() - 0.5) * 0.5, ph: rng() * TAU });
-  const vertCount = vertCursor;
+  }
+  for (let r = 0; r < M_RINGS - 1; r++) {
+    for (let j = 0; j < M_RAD; j++) {
+      const jn = (j + 1) % M_RAD;
+      const a = M_START + r * M_RAD + j;
+      const b = M_START + r * M_RAD + jn;
+      const c = M_START + (r + 1) * M_RAD + j;
+      const d = M_START + (r + 1) * M_RAD + jn;
+      indices.push(a, c, b, b, c, d); // outward radial normal
+    }
+  }
 
+  // ---- Part 0 (drawn SECOND): Inner Incandescent Solar Plasma Core (28 radial x 20 height)
+  const C_RAD = 28, C_RINGS = 20, C_START = vertCursor;
+  for (let r = 0; r < C_RINGS; r++) {
+    const v = r / (C_RINGS - 1);
+    for (let j = 0; j < C_RAD; j++) {
+      uvs.push(j / C_RAD, v);
+      partIds.push(0);
+      vertCursor++;
+    }
+  }
+  for (let r = 0; r < C_RINGS - 1; r++) {
+    for (let j = 0; j < C_RAD; j++) {
+      const jn = (j + 1) % C_RAD;
+      const a = C_START + r * C_RAD + j;
+      const b = C_START + r * C_RAD + jn;
+      const c = C_START + (r + 1) * C_RAD + j;
+      const d = C_START + (r + 1) * C_RAD + jn;
+      indices.push(a, c, b, b, c, d); // outward radial normal
+    }
+  }
+
+  // ---- Part 2 (drawn THIRD): 5 Broad Sweeping Anime Helical Fire-Dragon Ribbons (24 x 5 curved shells)
+  const N_RIB = 5, RIB_RINGS = 24, RIB_W = 5;
+  const ribbons = [];
+  for (let k = 0; k < N_RIB; k++) {
+    const start = vertCursor;
+    const part = 2 + k;
+    for (let r = 0; r < RIB_RINGS; r++) {
+      const s = r / (RIB_RINGS - 1);
+      for (let j = 0; j < RIB_W; j++) {
+        // uv.x = 0 on hot central spine .. 1 at both feathered ribbon edges
+        uvs.push(Math.abs((j / (RIB_W - 1)) * 2 - 1), s);
+        partIds.push(part);
+        vertCursor++;
+      }
+    }
+    for (let r = 0; r < RIB_RINGS - 1; r++) {
+      for (let j = 0; j < RIB_W - 1; j++) {
+        const a = start + r * RIB_W + j;
+        const b = start + r * RIB_W + (j + 1);
+        const c = start + (r + 1) * RIB_W + j;
+        const d = start + (r + 1) * RIB_W + (j + 1);
+        indices.push(a, b, c, b, d, c); // wAx x t = outward normal
+      }
+    }
+    ribbons.push({
+      k,
+      start,
+      part,
+      th0: (k / N_RIB) * TAU + (rng() - 0.5) * 0.22,
+      height: 6.2 + (k % 2 === 0 ? 1.05 : 0.35) + rng() * 0.45,
+      turns: 1.25 + rng() * 0.32,
+      width: 0.44 + rng() * 0.16,
+      rBase: 1.95 + rng() * 0.32,
+      rTop: 2.15 + rng() * 0.48,
+      delay: 0.012 * k,
+      ph: rng() * TAU,
+    });
+  }
+
+  // ---- Part 3 (drawn FOURTH): 3 Counter-Rotating Tilted Kinetic Solar-Flare Vortex Halos (36 x 5)
+  const H_RAD = 36, H_W = 5;
+  const halos = [
+    { part: 10, y0: 0.30, y1: 1.20, r0: 1.55, r1: 3.35, bandH: 0.36, tiltX: 0.05,  tiltZ: -0.04, spinDir: 1.0,  uStart: 0.00, uEnd: 0.50, ph: 0.4 },
+    { part: 11, y0: 1.50, y1: 3.75, r0: 1.35, r1: 2.55, bandH: 0.34, tiltX: 0.22,  tiltZ: 0.13,  spinDir: -1.2, uStart: 0.04, uEnd: 0.70, ph: 2.1 },
+    { part: 12, y0: 3.10, y1: 5.75, r0: 1.45, r1: 2.85, bandH: 0.38, tiltX: -0.24, tiltZ: 0.15,  spinDir: 1.35, uStart: 0.08, uEnd: 0.78, ph: 4.3 },
+  ];
+  for (const h of halos) {
+    h.start = vertCursor;
+    for (let k = 0; k < H_W; k++) {
+      const edgeU = Math.abs((k / (H_W - 1)) * 2 - 1); // 0 center crest .. 1 feathered top/bottom edges
+      for (let j = 0; j < H_RAD; j++) {
+        uvs.push(edgeU, j / H_RAD);
+        partIds.push(h.part);
+        vertCursor++;
+      }
+    }
+    for (let k = 0; k < H_W - 1; k++) {
+      for (let j = 0; j < H_RAD; j++) {
+        const jn = (j + 1) % H_RAD;
+        const a = h.start + k * H_RAD + j;
+        const b = h.start + k * H_RAD + jn;
+        const c = h.start + (k + 1) * H_RAD + j;
+        const d = h.start + (k + 1) * H_RAD + jn;
+        indices.push(a, c, b, b, c, d); // outward normal
+      }
+    }
+  }
+
+  const vertCount = vertCursor;
   const framesPos = [], framesNorm = [], framesA0 = [], framesA1 = [], framesNormA = [];
   const curlTmp = [0, 0, 0], line = [], rads = [];
+
+  const H_MANTLE = 6.9;
+  const H_CORE = 5.8;
+
   for (let f = 0; f < FRAMES; f++) {
     const u = f / (FRAMES - 1);
-    const posArr = new Float32Array(vertCount * 3), normArr = new Float32Array(vertCount * 3);
-    const a0Arr = new Float32Array(vertCount), a1Arr = new Float32Array(vertCount), naArr = new Float32Array(vertCount);
-    const born = smoothstep(0.0, 0.03, u);
-    const cool = 1 - 0.40 * smoothstep(0.55, 1.0, u);
-    const flash = 0.25 * (1 - smoothstep(0.04, 0.22, u));
-    const away = 1.3 * smoothstep(0.55, 1.0, u);                         // (it lifts off the ground as it burns away)
-    const spin = u * 3.2;                                                // (the whole of it turning)
+    const posArr = new Float32Array(vertCount * 3);
+    const normArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount);
+    const a1Arr = new Float32Array(vertCount);
+    const naArr = new Float32Array(vertCount);
 
-    // 1) the core
+    const born = smoothstep(0.0, 0.035, u);
     const grow = easeOutBack(u / 0.13);
-    for (let r = 0; r < CORE_RINGS; r++) {
-      const h = r / (CORE_RINGS - 1), y = h * HC * grow;
-      const rad = (0.40 * (1 - Math.pow(h, 1.6)) + 0.45 * Math.exp(-y / 0.55) + 0.02) * Math.min(1, grow) * (1 + 0.10 * Math.sin(u * 46 - h * 11));
-      const bx = 0.16 * h * Math.sin(u * 13 + h * 4.0), bz = 0.16 * h * Math.cos(u * 11 + h * 3.1);
-      for (let j = 0; j < CORE_RAD; j++) {
-        const th = (j / CORE_RAD) * TAU + spin * 0.6 + h * 1.2, i = r * CORE_RAD + j;
-        posArr[i * 3] = bx + Math.cos(th) * rad; posArr[i * 3 + 1] = Math.max(0.03, y + away * (0.3 + 0.7 * h)); posArr[i * 3 + 2] = bz + Math.sin(th) * rad;
-        const tE = 0.56 + 0.20 * h;
-        a0Arr[i] = clamp(cool + flash, 0.05, 1);
-        a1Arr[i] = (1 - smoothstep(tE, tE + 0.16, u)) * born;
-        naArr[i] = 0;
+    const growClamp = Math.min(1.05, grow);
+    const flash = 0.22 * (1 - smoothstep(0.03, 0.18, u));
+    const cool = 1.0 - 0.42 * smoothstep(0.52, 1.0, u);
+    const lift = 0.55 * Math.pow(smoothstep(0.58, 1.0, u), 1.35);
+    const pinchEnd = 1.0 - 0.46 * smoothstep(0.56, 1.0, u);
+    const spin = u * 4.8;
+
+    // 1) Outer Crimson Flame Tornado Mantle (Part 1)
+    for (let r = 0; r < M_RINGS; r++) {
+      const h = r / (M_RINGS - 1);
+      const yBase = h * H_MANTLE * growClamp + lift * (0.15 + 0.85 * h);
+      // Iconic hourglass tornado silhouette: crater cauldron skirt -> sleek muscular waist -> flaring flame crown tapering to leaping spires!
+      const baseSkirt = 1.15 * Math.exp(-h * 5.4);
+      const waist = 0.92 + 0.14 * Math.sin(h * Math.PI);
+      const crownFlare = 0.72 * Math.pow(smoothstep(0.38, 0.84, h), 1.35);
+      const topTaper = 1.0 - 0.42 * smoothstep(0.76, 1.0, h);
+      const rProfile = (baseSkirt + waist + crownFlare) * topTaper * Math.min(1.0, grow) * pinchEnd;
+      // Gentle living S-sway along the column
+      const swayX = 0.20 * h * Math.sin(u * 10.5 + h * 3.4);
+      const swayZ = 0.20 * h * Math.cos(u * 9.2 + h * 2.9);
+
+      for (let j = 0; j < M_RAD; j++) {
+        const th = (j / M_RAD) * TAU;
+        const i = M_START + r * M_RAD + j;
+        // 6 sweeping helical ridges climbing rapidly up the tornado!
+        const helixA = Math.sin(6 * th - h * 7.5 - spin * 2.4);
+        const helixB = Math.cos(4 * th - h * 4.8 - spin * 1.7 + 1.3);
+        const wave = 1.0 + (0.16 * helixA + 0.10 * helixB) * (0.25 + 0.75 * smoothstep(0.06, 0.45, h));
+        // Uneven leaping flame crown spires around the top!
+        const crownLeap = (0.68 * helixA + 0.42 * helixB) * smoothstep(0.50, 1.0, h) * Math.min(1.0, grow);
+        const rr = rProfile * wave;
+        let px = swayX + Math.cos(th) * rr;
+        let py = Math.max(0.02, yBase + crownLeap);
+        let pz = swayZ + Math.sin(th) * rr;
+        // Organic upper curl turbulence
+        curl3(px * 0.42, py * 0.36 - u * 6.8, pz * 0.42, curlTmp);
+        const cAmt = 0.34 * Math.pow(h, 1.35);
+        px += curlTmp[0] * cAmt;
+        pz += curlTmp[2] * cAmt;
+
+        posArr[i * 3] = px;
+        posArr[i * 3 + 1] = py;
+        posArr[i * 3 + 2] = pz;
+
+        const crestHot = 0.09 * Math.max(0, helixA);
+        a0Arr[i] = clamp((0.86 - 0.38 * h + crestHot) * cool + flash, 0.08, 1.0);
+        // Smooth organic burn-away from crown & lower skirt cleanly into center spires
+        const tE = 0.54 + 0.22 * (1.0 - Math.abs(h - 0.45));
+        a1Arr[i] = (1.0 - smoothstep(tE, tE + 0.22, u)) * born;
+        naArr[i] = h;
       }
     }
-    posArr.set([0.16 * Math.sin(u * 13 + 4.0), HC * grow + 0.5 * Math.min(1, grow) + away, 0.16 * Math.cos(u * 11 + 3.1)], coreTip * 3);
-    a0Arr[coreTip] = clamp(cool + flash, 0.05, 1); a1Arr[coreTip] = (1 - smoothstep(0.84, 0.92, u)) * born;
 
-    // 2) the blades
-    for (const bl of blades) {
-      const rings = bl.rings;
-      line.length = 0; rads.length = 0;
-      let width0, thick = 0.22, heat0, heatDrop, tE0, tESpan, tEFade, appear;
-      if (bl.kind === 'tongue') {
-        const ext = easeOutBack((u - 0.008 * bl.k) / 0.15);
-        const len = bl.len * (0.12 + 0.88 * ext) * (1 + 0.06 * Math.sin(u * 30 + bl.ph));
-        for (let r = 0; r < rings; r++) {
-          const s = r / (rings - 1), s2 = s * s;
-          const th = bl.th + spin + bl.tw * s + 0.25 * Math.sin(u * 17 + bl.ph + s * 3);
-          const rr = 0.80 * (1 - 0.60 * s) + 0.10 * Math.sin(s * 5 + bl.ph - u * 21) * s + 0.25 * s2 * smoothstep(0.5, 1.0, u);
-          const c = [Math.cos(th) * rr, len * s + away * (0.2 + 0.8 * s), Math.sin(th) * rr];
-          curl3(c[0] * 0.5 + bl.k * 1.9, c[1] * 0.4 - u * 9, c[2] * 0.5, curlTmp);
-          c[0] += curlTmp[0] * 0.30 * s2; c[2] += curlTmp[2] * 0.30 * s2;
-          line.push(c); rads.push([Math.cos(th), 0, Math.sin(th)]);
-        }
-        width0 = 0.74 * (0.5 + 0.5 * Math.min(1, ext)); heat0 = 0.96; heatDrop = 0.45;
-        tE0 = 0.50 + 0.06 * (bl.len - 3.0) / 2.6 + 0.05 * Math.sin(bl.ph); tESpan = 0.16; tEFade = 0.24; appear = 0.008 * bl.k;      // (a long fade along it: it goes in rags, not cut flat across)
-      } else {
-        const ext = easeOutBack(u / 0.11);
-        const len = bl.len * (0.15 + 0.85 * ext);
-        const lean = 0.95 + 0.25 * smoothstep(0.08, 0.5, u);           // (thrown out, then laid over)
-        for (let r = 0; r < rings; r++) {
-          const s = r / (rings - 1), s2 = s * s;
-          const th = bl.th + spin * 0.3 + 0.20 * Math.sin(u * 15 + bl.ph) * s;
-          const out = 0.55 + Math.sin(lean) * len * s, y = 0.08 + Math.cos(lean) * len * s + 0.55 * len * s2 * (1 - 0.6 * smoothstep(0.1, 0.5, u));
-          line.push([Math.cos(th) * out, Math.max(0.06, y), Math.sin(th) * out]); rads.push([Math.cos(th), 0, Math.sin(th)]);
-        }
-        width0 = 0.50; heat0 = 0.90; heatDrop = 0.50; tE0 = 0.20; tESpan = 0.18; tEFade = 0.12; appear = 0.0;
+    // 2) Inner Incandescent Solar Plasma Core (Part 0)
+    const coreGrow = easeOutBack(u / 0.11);
+    for (let r = 0; r < C_RINGS; r++) {
+      const h = r / (C_RINGS - 1);
+      const yBase = h * H_CORE * Math.min(1.04, coreGrow) + lift * (0.15 + 0.85 * h);
+      const basePool = 0.62 * Math.exp(-h * 5.0);
+      const colRad = 0.54 + 0.30 * Math.pow(smoothstep(0.32, 0.86, h), 1.3);
+      const tipTaper = 1.0 - 0.72 * smoothstep(0.68, 1.0, h);
+      const rProfile = (basePool + colRad) * tipTaper * Math.min(1.0, coreGrow) * pinchEnd;
+      const swayX = 0.14 * h * Math.sin(u * 11.2 + h * 3.8 + 0.5);
+      const swayZ = 0.14 * h * Math.cos(u * 9.8 + h * 3.1 + 0.5);
+
+      for (let j = 0; j < C_RAD; j++) {
+        const th = (j / C_RAD) * TAU;
+        const i = C_START + r * C_RAD + j;
+        const flute = Math.sin(5 * th - h * 6.8 - spin * 3.0);
+        const rr = rProfile * (1.0 + 0.13 * flute * (0.3 + 0.7 * h));
+        posArr[i * 3] = swayX + Math.cos(th) * rr;
+        posArr[i * 3 + 1] = Math.max(0.04, yBase + 0.26 * flute * smoothstep(0.5, 1.0, h));
+        posArr[i * 3 + 2] = swayZ + Math.sin(th) * rr;
+
+        a0Arr[i] = clamp((0.96 - 0.28 * h) * cool + flash, 0.10, 1.0);
+        const tE = 0.50 + 0.24 * (1.0 - h * 0.6);
+        a1Arr[i] = (1.0 - smoothstep(tE, tE + 0.20, u)) * born;
+        naArr[i] = h;
       }
-      for (let r = 0; r < rings; r++) {
-        const s = r / (rings - 1);
-        const p = line[r], pa = line[Math.max(0, r - 1)], pb = line[Math.min(rings - 1, r + 1)];
+    }
+
+    // 3) 5 Broad Sweeping Anime Helical Fire-Dragon Ribbons (Part 2)
+    for (const rb of ribbons) {
+      const ext = easeOutBack((u - rb.delay) / 0.16);
+      const extClamp = Math.min(1.04, Math.max(0, ext));
+      const ribBorn = smoothstep(rb.delay, rb.delay + 0.04, u);
+      line.length = 0;
+      rads.length = 0;
+
+      for (let r = 0; r < RIB_RINGS; r++) {
+        const s = r / (RIB_RINGS - 1);
+        const th = rb.th0 + spin * 1.15 + rb.turns * TAU * s + 0.22 * Math.sin(u * 14 + rb.ph + s * 4.5);
+        // Sweeps wide around crater base -> hugs sleek tornado waist -> flares dramatically outward into upper crown!
+        const rBase = rb.rBase * Math.exp(-s * 3.8);
+        const rWaist = 1.32 * (1.0 - 0.14 * Math.sin(s * Math.PI));
+        const rFlare = (rb.rTop - 1.25) * Math.pow(smoothstep(0.42, 1.0, s), 1.45);
+        const rr = (rBase + rWaist + rFlare) * (0.35 + 0.65 * Math.min(1.0, extClamp)) * (1.0 - 0.28 * smoothstep(0.60, 1.0, u));
+        const yy = (0.16 + rb.height * s) * (0.14 + 0.86 * extClamp) + lift * (0.20 + 0.80 * s);
+        const c = [Math.cos(th) * rr, Math.max(0.06, yy), Math.sin(th) * rr];
+        curl3(c[0] * 0.45 + rb.k * 2.3, c[1] * 0.36 - u * 7.5, c[2] * 0.45, curlTmp);
+        c[0] += curlTmp[0] * 0.26 * s * s;
+        c[2] += curlTmp[2] * 0.26 * s * s;
+        line.push(c);
+        rads.push([Math.cos(th), 0, Math.sin(th)]);
+      }
+
+      for (let r = 0; r < RIB_RINGS; r++) {
+        const s = r / (RIB_RINGS - 1);
+        const p = line[r], pa = line[Math.max(0, r - 1)], pb = line[Math.min(RIB_RINGS - 1, r + 1)];
         const t = norm3([pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]]);
-        let wAx = cross(t, rads[r]);                                    // (its flat faces outward: its width lies round the pillar)
+        let wAx = cross(t, rads[r]);
         if (Math.hypot(wAx[0], wAx[1], wAx[2]) < 1e-3) wAx = [-rads[r][2], 0, rads[r][0]];
         wAx = norm3(wAx);
-        const nAx = cross(t, wAx);
-        const leaf = Math.sin(Math.PI * Math.pow(s, 0.70)) * 0.9 + 0.1 * (1 - s);
-        const W = width0 * leaf * (r === rings - 1 ? 0 : 1), Th = W * thick + (r === rings - 1 ? 0 : 0.015);
-        for (let j = 0; j < 4; j++) {
-          const i = bl.start + r * 4 + j, ca = j === 0 ? 1 : j === 2 ? -1 : 0, sa = j === 1 ? 1 : j === 3 ? -1 : 0;
-          posArr[i * 3] = p[0] + wAx[0] * ca * W + nAx[0] * sa * Th;
-          posArr[i * 3 + 1] = Math.max(0.02, p[1] + wAx[1] * ca * W + nAx[1] * sa * Th);
-          posArr[i * 3 + 2] = p[2] + wAx[2] * ca * W + nAx[2] * sa * Th;
-          const tE = tE0 + tESpan * (1 - s);
-          a0Arr[i] = clamp((heat0 - heatDrop * s) * cool + flash, 0.05, 1);
-          a1Arr[i] = (1 - smoothstep(tE, tE + tEFade, u)) * smoothstep(appear, appear + 0.04, u);
+        const nAx = norm3(cross(wAx, t)); // strictly outward radial normal!
+
+        // Graceful crescent taper: 0 at root & tip, broad sweeping anime belly in middle
+        const profile = Math.sin(Math.PI * Math.pow(s, 0.72));
+        const W = rb.width * profile * (0.45 + 0.55 * Math.min(1.0, extClamp));
+        for (let j = 0; j < RIB_W; j++) {
+          const sW = (j / (RIB_W - 1)) * 2 - 1; // -1..+1 across width
+          const cup = (1 - sW * sW) * 0.18 * W; // subtle outward sculptural curve
+          const i = rb.start + r * RIB_W + j;
+          posArr[i * 3]     = p[0] + wAx[0] * sW * W + nAx[0] * cup;
+          posArr[i * 3 + 1] = Math.max(0.04, p[1] + wAx[1] * sW * W + nAx[1] * cup);
+          posArr[i * 3 + 2] = p[2] + wAx[2] * sW * W + nAx[2] * cup;
+
+          a0Arr[i] = clamp((0.98 - 0.34 * s) * cool + flash * 0.85, 0.12, 1.0);
+          // Burns away cleanly along its tail -> head (no disconnected bits!)
+          const tE = 0.48 + 0.24 * s + 0.03 * Math.sin(rb.ph);
+          a1Arr[i] = (1.0 - smoothstep(tE, tE + 0.20, u)) * ribBorn;
           naArr[i] = s;
         }
       }
     }
 
-    // 3) this frame's normals
+    // 4) 3 Counter-Rotating Tilted Kinetic Solar-Flare Vortex Halos (Part 3)
+    for (const hl of halos) {
+      const hu = clamp((u - hl.uStart) / (hl.uEnd - hl.uStart), 0, 1);
+      const alive = u >= hl.uStart && u <= hl.uEnd;
+      const expand = easeOut(hu);
+      const rMid = lerp(hl.r0, hl.r1, expand);
+      const yMid = lerp(hl.y0, hl.y1, Math.pow(hu, 0.78));
+      const bandScale = Math.sin(Math.PI * Math.pow(hu, 0.55));
+      const cX = Math.cos(hl.tiltX), sX = Math.sin(hl.tiltX);
+      const cZ = Math.cos(hl.tiltZ), sZ = Math.sin(hl.tiltZ);
+      const hSpin = hl.spinDir * u * 7.5 + hl.ph;
+
+      for (let k = 0; k < H_W; k++) {
+        const sK = (k / (H_W - 1)) * 2 - 1; // -1 bottom lip .. +1 top lip
+        for (let j = 0; j < H_RAD; j++) {
+          const th = (j / H_RAD) * TAU + hSpin;
+          const i = hl.start + k * H_RAD + j;
+          // Subtle kinetic flame-wave undulation around ring circumference
+          const wave = 1.0 + 0.075 * Math.sin(3 * th + hl.ph) + 0.045 * Math.cos(5 * th - u * 16);
+          // Gently flared funnel cross-section so it catches light from BOTH top-down and low camera angles!
+          const rr = (rMid + sK * hl.bandH * 0.65 * bandScale) * wave;
+          const lx = Math.cos(th) * rr;
+          const ly = sK * hl.bandH * 0.55 * bandScale + (1 - sK * sK) * 0.08;
+          const lz = Math.sin(th) * rr;
+          // Apply slight anime tilt (rotX then rotZ)
+          const y1 = ly * cX - lz * sX;
+          const z1 = ly * sX + lz * cX;
+          const x2 = lx * cZ - y1 * sZ;
+          const y2 = lx * sZ + y1 * cZ;
+
+          posArr[i * 3] = x2;
+          posArr[i * 3 + 1] = Math.max(0.05, yMid + y2);
+          posArr[i * 3 + 2] = z1;
+
+          a0Arr[i] = clamp((0.96 - 0.35 * hu) + flash * 0.6, 0.15, 1.0);
+          a1Arr[i] = alive ? smoothstep(0.0, 0.12, hu) * (1.0 - smoothstep(0.58, 1.0, hu)) : 0.0;
+          naArr[i] = hu;
+        }
+      }
+    }
+
+    // 5) Smooth per-frame vertex normals
     for (let tIdx = 0; tIdx < indices.length; tIdx += 3) {
       const ia = indices[tIdx], ib = indices[tIdx + 1], ic = indices[tIdx + 2];
       const ax = posArr[ia * 3], ay = posArr[ia * 3 + 1], az = posArr[ia * 3 + 2];
       const e1x = posArr[ib * 3] - ax, e1y = posArr[ib * 3 + 1] - ay, e1z = posArr[ib * 3 + 2] - az;
       const e2x = posArr[ic * 3] - ax, e2y = posArr[ic * 3 + 1] - ay, e2z = posArr[ic * 3 + 2] - az;
       const fnx = e1y * e2z - e1z * e2y, fny = e1z * e2x - e1x * e2z, fnz = e1x * e2y - e1y * e2x;
-      for (const i of [ia, ib, ic]) { normArr[i * 3] += fnx; normArr[i * 3 + 1] += fny; normArr[i * 3 + 2] += fnz; }
+      for (const idx of [ia, ib, ic]) {
+        normArr[idx * 3] += fnx;
+        normArr[idx * 3 + 1] += fny;
+        normArr[idx * 3 + 2] += fnz;
+      }
     }
     for (let i = 0; i < vertCount; i++) {
       const l = Math.hypot(normArr[i * 3], normArr[i * 3 + 1], normArr[i * 3 + 2]);
-      if (l > 1e-8) { normArr[i * 3] /= l; normArr[i * 3 + 1] /= l; normArr[i * 3 + 2] /= l; } else { normArr[i * 3 + 1] = 1; }
+      if (l > 1e-8) {
+        normArr[i * 3] /= l;
+        normArr[i * 3 + 1] /= l;
+        normArr[i * 3 + 2] /= l;
+      } else {
+        normArr[i * 3 + 1] = 1;
+      }
     }
-    framesPos.push(posArr); framesNorm.push(normArr); framesA0.push(a0Arr); framesA1.push(a1Arr); framesNormA.push(naArr);
+    framesPos.push(posArr);
+    framesNorm.push(normArr);
+    framesA0.push(a0Arr);
+    framesA1.push(a1Arr);
+    framesNormA.push(naArr);
   }
+
   packAndSaveVat('vat-pillar', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
 }
 

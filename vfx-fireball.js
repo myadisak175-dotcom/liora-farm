@@ -1061,21 +1061,54 @@ export function createVfxFireball({
     });
   }
 
-  // A strong fireball's own (the charged one's meteor: opts.burst 'pillar'): what bursts at the foot of the pillar of
-  // fire its caller raises there (vfx-vat.js pillarRise; 5 Dec 2026: "เสาไฟพุ่งขึ้นฟ้า"): flame over the ground and one
-  // arc of flame-wind, in place of the explosion's mass of smoke (which would hide the pillar) and its smoke-mist crest
+  // Ground-coupled volcanic cauldron & shockwaves at the foot of the Charged Fire Inferno Vortex Pillar
+  // (`vfx-vat.js pillarRise`, "เสาไฟพุ่งขึ้นฟ้า"):
+  //   1) Blazing inner cauldron flame ring fusing the VAT vortex base seamlessly into the crater pit
+  //   2) Low rolling outer volcanic charcoal smoke ring (6-Way Lit Pyro, r ~ 2.0-2.6m) framing the pillar OUTSIDE its core
+  //   3) Dual curved 3D anime shockwave collars (razor flame-wind arc + ground smoke-ember wave crest)
+  //   4) Upward-spiraling vortex spark fountain launching into the tornado updraft!
   function pillarFoot(ix, gy, iz, sc) {
     const m = sc / 1.65;
-    for (let i = 0; i < 7; i++) {
-      const th = (i / 7) * TAU + (rng() - 0.5) * 0.8;
-      const spd = (2.0 + rng() * 1.6) * m;
+    // 1) Blazing inner cauldron flame skirt (flame-only mode heat=2.0) fusing VAT base into lava pit
+    for (let i = 0; i < 5; i++) {
+      const th = (i / 5) * TAU + (rng() - 0.5) * 0.45;
+      const spd = (1.5 + rng() * 1.1) * m;
       spawnBillow(
-        ix + Math.cos(th) * 0.35 * m, gy + (0.25 + rng() * 0.30) * m, iz + Math.sin(th) * 0.35 * m,
-        Math.cos(th) * spd, (0.8 + rng() * 0.8) * m, Math.sin(th) * spd,
-        1.30 * m, (3.30 + rng() * 0.70) * m, 0.32 + rng() * 0.14, 2.0, 3.2,
+        ix + Math.cos(th) * 0.85 * m, gy + (0.20 + rng() * 0.20) * m, iz + Math.sin(th) * 0.85 * m,
+        Math.cos(th) * spd, (0.9 + rng() * 0.85) * m, Math.sin(th) * spd,
+        0.95 * m, (2.15 + rng() * 0.40) * m, 0.38 + rng() * 0.14, 2.0, 2.9,
       );
     }
-    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
+    // 2) Low outer ring of dark volcanic charcoal-black Pyro smoke framing the pillar base (stays low & outside core!)
+    for (let i = 0; i < 10; i++) {
+      const th = (i / 10) * TAU + (rng() - 0.5) * 0.32;
+      const rad0 = (1.85 + rng() * 0.55) * m;
+      const spd = (1.75 + rng() * 1.15) * m;
+      spawnBillow(
+        ix + Math.cos(th) * rad0, gy + (0.22 + rng() * 0.22) * m, iz + Math.sin(th) * rad0,
+        Math.cos(th) * spd, (0.55 + rng() * 0.55) * m, Math.sin(th) * spd,
+        (0.95 + rng() * 0.25) * m, (2.65 + rng() * 0.65) * m, 1.10 + rng() * 0.48,
+        0.18 + rng() * 0.18, // rich dark charcoal with warm crimson under-bounce!
+        2.6,
+      );
+    }
+    // 3) Dual sweeping curved 3D anime shockwave collars across the crater rim
+    spawnCollar(ix, gy + 0.05, iz, 0.90 * m, 5.65 * m, 0.26 * m, 0.78 * m, 0.62, 0);
+    spawnCollar(ix, gy + 0.04, iz, 1.05 * m, 4.95 * m, 0.34 * m, 0.95 * m, 1.02, 1);
+    // 4) Upward-spiraling vortex spark fountain riding the fire tornado updraft!
+    for (let i = 0; i < 24; i++) {
+      const th = rng() * TAU;
+      const rr = (1.1 + rng() * 1.5) * m;
+      const tang = (2.8 + rng() * 3.4) * m;
+      const out = (0.8 + rng() * 1.8) * m;
+      spawnEmber(
+        ix + Math.cos(th) * rr, gy + 0.25 + rng() * 1.6 * m, iz + Math.sin(th) * rr,
+        Math.cos(th) * out - Math.sin(th) * tang,
+        (5.5 + rng() * 7.5) * m,
+        Math.sin(th) * out + Math.cos(th) * tang,
+        0.065 + rng() * 0.065, 0.85 + rng() * 0.85, 0.72 + rng() * 0.28, 3.8,
+      );
+    }
   }
 
   // the explosion's mass of smoke and its shock arcs: an ordinary landing's, and blast's

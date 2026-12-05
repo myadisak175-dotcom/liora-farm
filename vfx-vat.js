@@ -584,6 +584,167 @@ void main() {
 }
 `;
 
+// ---- 🔥🌪 AAA Inferno Vortex Pillar VAT Fragment Shader ("เสาไฟพุ่งขึ้นฟ้า" — Charged Fire Skill)
+// Volumetric translucent 4-layer fire tornado (strictly ascending smoothstep, zero hard mesh cuts):
+//   part 1       Outer roaring crimson flame-tornado mantle (3D continuous helical FBM + dark charred outer licks)
+//   part 0       Inner incandescent solar plasma core (ndv-feathered volumetric white-gold heart)
+//   part 2..6    5 broad sweeping anime helical fire-dragon ribbons (gold spine -> fiery orange -> crimson feathered edge)
+//   part 10..12  3 counter-rotating tilted kinetic solar-flare vortex halos (periodic seamless ring arcs)
+const PILLAR_VAT_FS = /* glsl */`
+uniform float uT;
+uniform vec3 uSun;
+uniform vec3 uFog;
+uniform float uFogD;
+
+varying vec3 vWorldPos;
+varying vec3 vLocalPos;
+varying vec3 vWorldNorm;
+varying vec3 vViewDir;
+varying float vA0;     // Baked heat (0..1)
+varying float vA1;     // Baked remaining solidness (0..1)
+varying float vNormA;  // Baked normalized height/progress (0..1)
+varying float vPartId; // 0 inner core, 1 outer mantle, 2..6 helical ribbons, 10..12 kinetic vortex halos
+varying float vAge;
+varying float vHeavy;
+varying float vSeed;
+varying vec2 vUv;
+
+${NOISE_GLSL}
+
+vec3 pillarFireRamp(float temp) {
+  vec3 c = mix(vec3(0.045, 0.010, 0.014), vec3(0.36, 0.022, 0.008), smoothstep(0.04, 0.22, temp));
+  c = mix(c, vec3(0.94, 0.11, 0.015), smoothstep(0.22, 0.48, temp));
+  c = mix(c, vec3(1.48, 0.46, 0.045), smoothstep(0.48, 0.74, temp));
+  c = mix(c, vec3(1.96, 1.24, 0.26), smoothstep(0.74, 0.96, temp));
+  c = mix(c, vec3(2.28, 1.96, 1.18), smoothstep(0.96, 1.15, temp));
+  return c;
+}
+
+void main() {
+  if (vA1 <= 0.008) discard;
+
+  vec3 Nraw = normalize(vWorldNorm);
+  vec3 V = normalize(vViewDir);
+  float ndvSigned = dot(Nraw, V);
+  float ndvAbs = clamp(abs(ndvSigned), 0.0, 1.0);
+  float frontFacing = smoothstep(-0.32, 0.38, ndvSigned);
+  float burnThresh = (1.0 - vA1) * 1.14;
+  float burning = 1.0 - smoothstep(0.92, 0.995, vA1);
+
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+
+  if (vPartId < 0.5) {
+    // ---- PART 0: Inner Incandescent Solar Plasma Core (volumetric ndv-feathered molten-gold heart)
+    float h = vUv.y;
+    float twist = h * 4.2 - uT * 3.6;
+    float ct = cos(twist), st = sin(twist);
+    vec2 rxz = vec2(vLocalPos.x * ct - vLocalPos.z * st, vLocalPos.x * st + vLocalPos.z * ct);
+    vec3 pCore = vec3(rxz.x * 1.35, vLocalPos.y * 0.62 - uT * 7.4, rxz.y * 1.35 + vSeed * 4.1);
+    float n1 = fbm3(pCore);
+    float n2 = fbm3(pCore * 2.1 + vec3(n1 * 1.2, -uT * 4.5, -n1 * 1.1));
+    float plasma = n1 * 0.58 + n2 * 0.42;
+
+    float ndvSoft = smoothstep(0.20, 0.78, ndvAbs);
+    float baseFade = smoothstep(0.0, 0.09 + 0.24 * burning, h);
+    float topFade = 1.0 - smoothstep(0.46, 0.94, h + (0.48 - plasma) * 0.36);
+    float burnField = plasma * 0.64 + 0.36;
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.26, burnField);
+
+    alpha = clamp(ndvSoft * baseFade * topFade * burnMask * mix(0.22, 0.78, frontFacing), 0.0, 0.80);
+    if (alpha <= 0.012) discard;
+
+    float temp = clamp(vA0 * (0.62 + 0.44 * plasma) + ndvSoft * 0.16 - (1.0 - topFade) * 0.28, 0.20, 1.12);
+    col = pillarFireRamp(temp);
+  } else if (vPartId < 1.5) {
+    // ---- PART 1: Outer Roaring Crimson Flame Tornado Mantle (organic noise-carved silhouette edge, zero straight tube lines!)
+    float h = vUv.y;
+    float twist = h * 4.6 - uT * 3.1;
+    float ct = cos(twist), st = sin(twist);
+    vec2 rxz = vec2(vLocalPos.x * ct - vLocalPos.z * st, vLocalPos.x * st + vLocalPos.z * ct);
+    vec3 pM = vec3(rxz.x * 1.05, vLocalPos.y * 0.56 - uT * 6.0, rxz.y * 1.05 + vSeed * 5.7);
+    float n1 = fbm3(pM);
+    float n2 = fbm3(pM * 2.2 + vec3(n1 * 1.55, -uT * 4.4, -n1 * 1.30));
+    float flame = n1 * 0.54 + n2 * 0.46;
+
+    // Noise-carved grazing silhouette edge: licks out into roaring flame tongues instead of a straight cylinder edge!
+    float silEdge = smoothstep(0.08, 0.46, ndvAbs + (flame - 0.46) * 0.62);
+    float baseFade = smoothstep(0.0, 0.08 + 0.32 * burning, h);
+    float topLick = 1.0 - smoothstep(0.46, 0.96, h + (0.54 - flame) * 0.52);
+    float bodyCut = smoothstep(0.22, 0.62, flame + (1.0 - h) * 0.22);
+
+    float burnField = flame * 0.66 + (1.0 - abs(h - 0.45)) * 0.18 + 0.16;
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.26, burnField);
+    float seamIn = smoothstep(burnThresh - 0.02, burnThresh + 0.09, burnField);
+    float seamOut = 1.0 - smoothstep(burnThresh + 0.09, burnThresh + 0.24, burnField);
+    float burnSeam = seamIn * seamOut * burning;
+
+    float depthWeight = mix(0.40, 1.0, frontFacing);
+    alpha = clamp(silEdge * bodyCut * baseFade * topLick * burnMask * depthWeight * 0.88, 0.0, 0.88);
+    if (alpha <= 0.012) discard;
+
+    // High-contrast anime blackbody: golden-orange helical veins inside, deep crimson-charcoal tips & licking outer rim!
+    float rimCool = (1.0 - ndvAbs) * 0.34 + (1.0 - topLick) * 0.30 + (1.0 - silEdge) * 0.22;
+    float baseHeat = (1.0 - smoothstep(0.0, 0.38, h)) * 0.16;
+    float temp = clamp(vA0 * (0.44 + 0.64 * flame) + baseHeat - rimCool + burnSeam * 0.32, 0.04, 1.02);
+    col = pillarFireRamp(temp);
+    col += vec3(1.85, 0.78, 0.14) * burnSeam * 0.55;
+  } else if (vPartId < 8.5) {
+    // ---- PART 2: 5 Broad Sweeping Anime Helical Fire-Dragon Ribbons
+    float edge = vUv.x; // 0 hot spine .. 1 feathered edge
+    float s = vUv.y;    // 0 root .. 1 skyward tip
+    vec3 pR = vec3(edge * 2.2 + vPartId * 3.7, s * 4.6 - uT * 7.8, vSeed * 4.3 + vPartId * 1.9);
+    float n1 = fbm3(pR);
+    float n2 = fbm3(pR * 2.3 + vec3(n1 * 1.35, -uT * 4.8, -n1 * 1.1));
+    float streak = n1 * 0.58 + n2 * 0.42;
+
+    float edgeEnv = 1.0 - smoothstep(0.12, 0.95, edge + (0.50 - streak) * 0.46);
+    float lenEnv = smoothstep(0.0, 0.11, s) * (1.0 - smoothstep(0.62, 0.98, s + (0.48 - streak) * 0.28));
+
+    float burnField = streak * 0.56 + (1.0 - edge) * 0.32 + 0.12;
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.26, burnField);
+    float seamIn = smoothstep(burnThresh - 0.02, burnThresh + 0.08, burnField);
+    float seamOut = 1.0 - smoothstep(burnThresh + 0.08, burnThresh + 0.22, burnField);
+    float burnSeam = seamIn * seamOut * burning;
+
+    float depthWeight = mix(0.30, 1.0, frontFacing);
+    alpha = clamp(edgeEnv * lenEnv * burnMask * depthWeight * 0.86, 0.0, 0.88);
+    if (alpha <= 0.012) discard;
+
+    float spineHot = 1.0 - smoothstep(0.0, 0.52, edge);
+    float temp = clamp(vA0 * (0.36 + 0.54 * spineHot + 0.30 * streak) - edge * 0.42 - (1.0 - lenEnv) * 0.22 + burnSeam * 0.32, 0.06, 1.08);
+    col = pillarFireRamp(temp);
+    col += vec3(1.95, 0.88, 0.18) * burnSeam * 0.50;
+  } else {
+    // ---- PART 3: 3 Counter-Rotating Tilted Kinetic Solar-Flare Vortex Halos
+    float edge = vUv.x; // 0 bright crest .. 1 feathered top/bottom lips
+    float ang = vUv.y * 6.2831853;
+    vec2 circ = vec2(cos(ang), sin(ang));
+    vec3 pH = vec3(circ * 2.5 + vec2(vPartId * 1.7, vSeed * 2.3), edge * 1.8 - uT * 5.6);
+    float n1 = fbm3(pH);
+    float n2 = fbm3(vec3(circ * 4.9 + vec2(n1 * 1.3), -uT * 7.2 + vPartId));
+    float ringN = n1 * 0.55 + n2 * 0.45;
+
+    float edgeEnv = 1.0 - smoothstep(0.10, 0.95, edge + (0.48 - ringN) * 0.38);
+    float arcBreak = smoothstep(0.24 + (1.0 - vA1) * 0.32, 0.72, ringN);
+    float coreCrest = exp(-edge * edge * 7.5) * (0.42 + 0.62 * arcBreak);
+
+    float depthWeight = mix(0.35, 1.0, frontFacing);
+    alpha = clamp((edgeEnv * arcBreak * 0.62 + coreCrest * 0.48) * vA1 * depthWeight, 0.0, 0.82);
+    if (alpha <= 0.012) discard;
+
+    float temp = clamp(vA0 * (0.36 + 0.54 * coreCrest + 0.28 * ringN) - edge * 0.34, 0.10, 1.06);
+    col = pillarFireRamp(temp);
+  }
+
+  float dist = length(cameraPosition - vWorldPos);
+  float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
+  col = mix(col, uFog, clamp(fogF * 0.32, 0.0, 0.48));
+
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
 // ---- ☢️ Mushroom Cloud VAT Fragment Shader: a body of fire under a crust of soot. Its folds glow (white, then gold,
 // then a dull red as it cools), its billows' crowns are dark and take the sun; the cap's underside and the stem are lit
 // from the fire within; the base surge is dust, the rings round the stem pale vapour. It burns away from its folds
@@ -775,8 +936,8 @@ export function createVfxVat({
   const waterNorm = loadNearestVatTex(`${basePath}vat-water-norm.png?v=2`, loader);
   const phoenixPos = loadNearestVatTex(`${basePath}vat-phoenix-pos.png?v=1`, loader);
   const phoenixNorm = loadNearestVatTex(`${basePath}vat-phoenix-norm.png?v=1`, loader);
-  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=1`, loader);
-  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=1`, loader);
+  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=2`, loader);
+  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=2`, loader);
   const nukePos = loadNearestVatTex(`${basePath}vat-nuke-pos.png?v=1`, loader);
   const nukeNorm = loadNearestVatTex(`${basePath}vat-nuke-norm.png?v=1`, loader);
 
@@ -813,13 +974,15 @@ export function createVfxVat({
     fetch(`${basePath}vat-nuke-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     nukePos.done,
     nukeNorm.done,
-    fetch(`${basePath}vat-pillar-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-pillar-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     pillarPos.done,
     pillarNorm.done,
   ]).then(([fireJson, iceJson, waterJson, fpOk, fnOk, ipOk, inOk, wpOk, wnOk, phoenixJson, ppOk, pnOk, nukeJson, npOk, nnOk, pillarJson, plpOk, plnOk]) => {
     if (pillarJson && plpOk && plnOk) {
-      // (the pillar of fire: blades of flame, as the phoenix is, and its shader)
-      pillarLayer = buildVatInstancedMesh(pillarJson, pillarPos.tex, pillarNorm.tex, PHOENIX_VAT_FS, sharedUniforms, 3, THREE.DoubleSide);
+      // Sculpted 4-layer volumetric Inferno Vortex Pillar ("เสาไฟพุ่งขึ้นฟ้า"): translucent layered fire tornado!
+      pillarLayer = buildVatInstancedMesh(pillarJson, pillarPos.tex, pillarNorm.tex, PILLAR_VAT_FS, sharedUniforms, 6, THREE.DoubleSide);
+      pillarLayer.mat.transparent = true;
+      pillarLayer.mat.depthWrite = false;
       object.add(pillarLayer.mesh);
     }
     if (fireJson && fpOk && fnOk) {
@@ -899,10 +1062,10 @@ export function createVfxVat({
     pushSlot(phoenixSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 3.6, yaw: opts.yaw ?? 0, lift: opts.lift ?? 0 });
   }
 
-  /** A pillar of fire shot up where pos is (the fire's charged skill: "เสาไฟพุ่งขึ้นฟ้า"), turned by yaw; it sheds curl embers and burns away from its tips (1.6 s). */
+  /** AAA Inferno Vortex Pillar shot up where pos is (the fire's charged skill: "เสาไฟพุ่งขึ้นฟ้า"), turned by yaw; sheds rising curl embers as it burns away (2.05 s). */
   function pillarRise(pos, opts = {}) {
     if (!pillarLayer) return;
-    pushSlot(pillarSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 1.6, yaw: opts.yaw });
+    pushSlot(pillarSlots, pos, { scale: opts.scale ?? 1.0, heavy: true, duration: opts.duration ?? 2.05, yaw: opts.yaw });
   }
 
   /** A mushroom cloud where pos is: a white ball on the ground, the lift, the rolled cap (about 18 m at scale 1), burnt away rim last (4.4 s). */
@@ -974,21 +1137,23 @@ export function createVfxVat({
               });
             }
           }
-        } else if (kind === 'pillar' && u >= 0.06 && u <= 0.95) {
-          // Sparks up its height as it stands, more as it burns away
-          s.emitAcc += dt * (u > 0.5 ? 150 : 70);
+        } else if (kind === 'pillar' && u >= 0.05 && u <= 0.96) {
+          // Swirling glowing embers streaming upward around the full 8.5m tornado mantle & flaring crown!
+          const burn = u > 0.52;
+          s.emitAcc += dt * (burn ? 175 : 85);
           const cnt = Math.floor(s.emitAcc);
           if (cnt > 0) {
             s.emitAcc -= cnt;
-            const n = Math.min(cnt, 5);
+            const n = Math.min(cnt, 6);
             for (let k = 0; k < n; k++) {
               seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0;
               const a = (seedCounter / 4294967296) * TAU;
               seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0;
               const hh = seedCounter / 4294967296;
-              const rr = 0.55 * (1 - 0.5 * hh) * s.scale;
-              curlParticles.emitFireDissolve([s.x + Math.cos(a) * rr, s.y + (0.4 + 5.2 * hh + 1.3 * u) * s.scale, s.z + Math.sin(a) * rr], {
-                radius: 0.7 * s.scale, height: 1.4 * s.scale, yBase: 0, count: Math.ceil(cnt / n), scale: s.scale, strength: 1.0,
+              // Match sleek hourglass tornado radius: wide base & flared upper crown, pinched mid-waist
+              const rr = (1.10 + 0.72 * Math.abs(hh - 0.38) * 1.5) * s.scale;
+              curlParticles.emitFireDissolve([s.x + Math.cos(a) * rr, s.y + (0.40 + 6.2 * hh + 0.65 * u) * s.scale, s.z + Math.sin(a) * rr], {
+                radius: 0.85 * s.scale, height: 1.5 * s.scale, yBase: 0, count: Math.ceil(cnt / n), scale: s.scale, strength: burn ? 1.15 : 0.92,
               });
             }
           }
