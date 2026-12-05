@@ -169,7 +169,7 @@
   }
   .skBtn:active, .skBtn.hit { transform: scale(0.90); }
   .skBtn .ico { font-size: 21px; line-height: 1; }
-  .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; }
+  .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; white-space: nowrap; line-height: 1.05; }
   /* a skill cooling down (skill-cast.js): a dark sweep that runs out clockwise, and over it the seconds left */
   .skBtn .cd {
     position: absolute; inset: -1.5px; border-radius: 50%; pointer-events: none; opacity: 0;
@@ -242,7 +242,9 @@
     #skVolley  { right: 72px; bottom: 10px; width: 48px; height: 48px; }
     #skUlt     { right: 66px; bottom: 68px; width: 48px; height: 48px; }
     .skBtn .ico { font-size: 18px; }
+    .skBtn .lbl { font-size: 8.5px; }
     #skQuick .ico { font-size: 22px; }
+    #skQuick .lbl { font-size: 9.5px; }
   }
 
   #loading {
@@ -1715,12 +1717,12 @@ function syncUI() {
   document.getElementById('btnIce').classList.toggle('on', isIce);
   document.getElementById('btnWater').classList.toggle('on', isWater);
 
-  skQuick.querySelector('.ico').textContent = isFire ? '🔥' : (isWater ? '🌊' : '❄️');
+  skQuick.querySelector('.ico').textContent = isFire ? '🔥' : (isWater ? '💧' : '❄️');
   skCharged.querySelector('.ico').textContent = isFire ? '☄️' : (isWater ? '🌊' : '🧊');
   skVolley.querySelector('.ico').textContent = isFire ? '🌋' : (isWater ? '💦' : '🌨️');
   skQuick.querySelector('.lbl').textContent = isWater ? 'ฟันคลื่น' : 'เร็ว';
   skCharged.querySelector('.lbl').textContent = isWater ? 'สึนามิ' : 'ชาร์จ';
-  skVolley.querySelector('.lbl').textContent = isWater ? 'ลำน้ำกวาด' : 'รัว 5';
+  skVolley.querySelector('.lbl').textContent = isWater ? 'ลำน้ำ' : 'รัว 5';
 
   document.getElementById('mLight').classList.toggle('on', state.mode === 'light');
   document.getElementById('mDark').classList.toggle('on', state.mode === 'dark');

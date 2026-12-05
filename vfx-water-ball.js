@@ -206,34 +206,38 @@ function buildSplashCollarGeo(seg = 72) {
   return g;
 }
 
-/** Curved 3D crescent liquid blade in XZ plane facing +Z (tapered razor tips). */
-function buildHydroCrescentGeo(segU = 44, segV = 10) {
+/** Curved 3D arched crescent liquid wave blade in XZ plane facing +Z (sculpted 3D height + tapered razor tips). */
+function buildHydroCrescentGeo(segU = 48, segV = 12) {
   const pos = [], nor = [], uv = [], idx = [];
   const cols = segV + 1;
-  const arcSpan = Math.PI * 0.88;
+  const arcSpan = Math.PI * 0.94;
   for (let i = 0; i <= segU; i++) {
     const u = i / segU;
     const ang = (u - 0.5) * arcSpan;
     const sa = Math.sin(ang), ca = Math.cos(ang);
     const tipTaper = Math.sin(u * Math.PI);
     const rOuter = 1.0;
-    const rInner = 1.0 - 0.56 * Math.pow(Math.max(0, tipTaper), 0.72);
+    const rInner = 1.0 - 0.70 * Math.pow(Math.max(0, tipTaper), 0.58);
+    const archTip = Math.pow(Math.max(0, tipTaper), 0.70);
     for (let j = 0; j <= segV; j++) {
       const v = j / segV; // 0 = front razor edge, 1 = trailing wake
       const r = lerp(rOuter, rInner, v);
-      const y = Math.sin(v * Math.PI) * 0.14 * tipTaper;
+      const y = Math.sin(Math.pow(v, 0.72) * Math.PI) * 0.44 * archTip
+              + (1.0 - v) * 0.06 * tipTaper
+              - v * 0.14 * tipTaper;
       pos.push(sa * r, y, ca * r);
-      const tilt = 0.25 + 0.55 * (1.0 - v);
-      const nx = sa * tilt, ny = 0.82, nz = ca * tilt;
+      const tilt = 0.28 + 0.52 * (1.0 - v);
+      const nx = sa * tilt, ny = 0.88, nz = ca * tilt;
       const nl = Math.hypot(nx, ny, nz) || 1;
       nor.push(nx / nl, ny / nl, nz / nl);
       uv.push(u, v);
     }
   }
-  for (let i = 0; i < segU; i++) {
-    for (let j = 0; j < segV; j++) {
+  for (let j = 0; j < segV; j++) {
+    for (let i = 0; i < segU; i++) {
       const a = i * cols + j, b = a + 1, d = a + cols, e = d + 1;
-      idx.push(a, d, b, b, d, e);
+      if (i < (segU >> 1)) idx.push(a, d, b, b, d, e);
+      else idx.push(a, d, e, a, e, b);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -244,22 +248,22 @@ function buildHydroCrescentGeo(segU = 44, segV = 10) {
   return g;
 }
 
-/** Pressurized hydro cannon tube along +Z (tapered nozzle entry -> expanding torrent -> impact flare). */
-function buildHydroBeamGeo(segU = 28, segV = 40) {
+/** Pressurized hydro cannon tube along +Z (sleek nozzle throat -> focused torrent -> pressure impact flare). */
+function buildHydroBeamGeo(segU = 28, segV = 44) {
   const pos = [], nor = [], uv = [], idx = [];
   const cols = segU + 1;
   for (let j = 0; j <= segV; j++) {
     const v = j / segV;
     let r;
-    if (v < 0.07) r = 0.28 + 0.60 * Math.sin((v / 0.07) * Math.PI * 0.5);
-    else if (v <= 0.88) r = 0.88 + 0.34 * ((v - 0.07) / 0.81);
-    else r = 1.22 + 0.42 * Math.pow((v - 0.88) / 0.12, 1.3);
+    if (v < 0.06) r = 0.35 + 0.65 * Math.sin((v / 0.06) * Math.PI * 0.5);
+    else if (v <= 0.86) r = 1.00 + 0.24 * ((v - 0.06) / 0.80);
+    else r = 1.24 + 0.48 * Math.pow((v - 0.86) / 0.14, 1.4);
     for (let i = 0; i <= segU; i++) {
       const u = i / segU;
       const a = u * TAU;
       const ca = Math.cos(a), sa = Math.sin(a);
       pos.push(ca * r, sa * r, v);
-      const nx = ca, ny = sa, nz = v < 0.07 ? -0.35 : -0.06;
+      const nx = ca, ny = sa, nz = v < 0.06 ? -0.32 : -0.05;
       const nl = Math.hypot(nx, ny, nz) || 1;
       nor.push(nx / nl, ny / nl, nz / nl);
       uv.push(u, v);
@@ -314,10 +318,11 @@ function buildTsunamiWaveGeo(segU = 48, segV = 24) {
       uv.push(u, v);
     }
   }
-  for (let i = 0; i < segU; i++) {
-    for (let j = 0; j < segV; j++) {
+  for (let j = segV - 1; j >= 0; j--) {
+    for (let i = 0; i < segU; i++) {
       const a = i * cols + j, b = a + 1, d = a + cols, e = d + 1;
-      idx.push(a, d, b, b, d, e);
+      if (i < (segU >> 1)) idx.push(a, d, b, b, d, e);
+      else idx.push(a, d, e, a, e, b);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -542,18 +547,22 @@ void main() {
   }
   vec3 fwd = normalize(length(iDir.xyz) > 0.001 ? iDir.xyz : vec3(0.0, 0.0, -1.0));
   vec3 refU = abs(fwd.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-  vec3 right = normalize(cross(refU, fwd));
-  vec3 up = cross(fwd, right);
+  vec3 right = normalize(cross(fwd, refU));
+  vec3 up = cross(right, fwd);
 
   float cs = cos(iDir.w), sn = sin(iDir.w);
   vec3 rRight = right * cs + up * sn;
   vec3 rUp = -right * sn + up * cs;
 
-  float rip = sin(uv.x * 16.0 - uT * 14.0 + iMeta.y * 19.0) * 0.035 * sin(uv.x * 3.14159265);
+  float rip = sin(uv.x * 16.0 - uT * 14.0 + iMeta.y * 19.0) * 0.04 * sin(uv.x * 3.14159265);
   vec3 localP = vec3(position.x * iMeta.z, position.y + rip, position.z);
-  vec3 wp = iPos.xyz + (rRight * localP.x + rUp * localP.y + fwd * localP.z) * iPos.w;
+  float cp = cos(0.30), sp = sin(0.30);
+  vec3 pTilt = vec3(localP.x, localP.y * cp + localP.z * sp, -localP.y * sp + localP.z * cp);
+  vec3 nTilt = vec3(normal.x, normal.y * cp + normal.z * sp, -normal.y * sp + normal.z * cp);
 
-  vN = normalize(rRight * normal.x + rUp * normal.y + fwd * normal.z);
+  vec3 wp = iPos.xyz + (rRight * pTilt.x + rUp * pTilt.y + fwd * pTilt.z) * iPos.w;
+
+  vN = normalize(rRight * nTilt.x + rUp * nTilt.y + fwd * nTilt.z);
   vV = normalize(cameraPosition - wp);
   vUv = uv;
   vAge = iMeta.x;
@@ -578,7 +587,7 @@ ${SOFT_DEPTH_GLSL}
 
 void main() {
   float u = vUv.x, v = vUv.y;
-  vec3 N = normalize(gl_FrontFacing ? vN : -vN);
+  vec3 N = normalize(vN);
   vec3 V = normalize(vV);
   vec3 L = normalize(uSun);
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
@@ -590,14 +599,14 @@ void main() {
   float disp = fbm3(sUv * 0.85) - 0.5;
   float vor = voro2(sUv + vec2(disp * 0.85, -disp * 0.65));
 
-  float tipMask = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.90, 1.0, u));
-  float trailEdge = 1.0 - smoothstep(0.86, 0.995, v);
-  float leadSolid = (1.0 - smoothstep(0.18, 0.68, v)) * 0.72;
-  float trailDrop = smoothstep(0.28, 0.96, v) * 0.42;
-  float fadeOut = smoothstep(0.32, 0.98, vAge) * 0.64;
+  float tipMask = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.92, 1.0, u));
+  float trailEdge = 1.0 - smoothstep(0.84, 0.995, v);
+  float leadSolid = (1.0 - smoothstep(0.24, 0.78, v)) * 0.92;
+  float trailDrop = smoothstep(0.42, 0.98, v) * 0.36;
+  float fadeOut = smoothstep(0.62, 1.0, vAge) * 0.72;
 
-  float field = (vor * 0.72 + leadSolid) * tipMask * trailEdge;
-  float thresh = 0.24 + trailDrop + fadeOut;
+  float field = (vor * 0.62 + leadSolid) * tipMask * trailEdge;
+  float thresh = 0.16 + trailDrop + fadeOut;
   float margin = field - thresh;
   if (margin < 0.0) discard;
 
@@ -606,17 +615,19 @@ void main() {
               * smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.74, 1.0, vAge)) * vAlpha;
   if (cutAA <= 0.01) discard;
 
-  float leadEdge = (1.0 - smoothstep(0.0, 0.17, v)) * tipMask;
+  float leadEdge = (1.0 - smoothstep(0.0, 0.20, v)) * tipMask;
   float holeRim = 1.0 - smoothstep(0.012, 0.088, margin);
   float darkInk = 1.0 - smoothstep(0.0, 0.032, margin);
 
   vec3 viewN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
-  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.046);
+  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.028);
   vec3 refracted = bgRefr * exp(-(0.36 + (1.0 - v) * 0.36) * vec3(2.45, 0.48, 0.22));
 
   float celLight = smoothstep(-0.18, 0.28, ndl);
-  vec3 waterTint = mix(vec3(0.010, 0.22, 0.46), vec3(0.10, 0.84, 0.92), celLight);
-  vec3 col = mix(refracted, waterTint, 0.42 + (1.0 - celLight) * 0.28 + fres * 0.26);
+  vec3 brightAqua = vec3(0.14, 0.92, 0.98);
+  vec3 deepSapphire = vec3(0.015, 0.30, 0.62);
+  vec3 waterTint = mix(brightAqua, deepSapphire, smoothstep(0.14, 0.72, v)) * (0.78 + 0.28 * celLight);
+  vec3 col = mix(refracted, waterTint, clamp(0.62 + (1.0 - celLight) * 0.22 + fres * 0.18, 0.56, 0.92));
 
   vec3 H = normalize(L + V);
   float ndh = max(dot(N, H), 0.0);
@@ -624,11 +635,11 @@ void main() {
   float pinGlint = pow(max(1e-4, ndh), 110.0) * 1.24;
 
   col = mix(col, vec3(0.008, 0.14, 0.34), darkInk * 0.62);
-  col = mix(col, vec3(0.97, 1.00, 1.00), clamp(max(leadEdge * 0.92, holeRim * 0.82) + celSpec * 0.86, 0.0, 0.95));
+  col = mix(col, vec3(0.97, 1.00, 1.00), clamp(max(leadEdge * 0.94, holeRim * 0.84) + celSpec * 0.86, 0.0, 0.96));
   col += vec3(1.22, 1.28, 1.32) * pinGlint;
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
-  float outA = uHasScene > 0.5 ? cutAA : (cutAA * clamp(0.78 + leadEdge * 0.18, 0.0, 0.95));
+  float outA = uHasScene > 0.5 ? cutAA : (cutAA * clamp(0.84 + leadEdge * 0.14, 0.0, 0.96));
   gl_FragColor = vec4(mix(col, uFog, fg * 0.22), outA);
 }`;
 
@@ -720,17 +731,18 @@ void main() {
   if (alpha <= 0.01) discard;
 
   vec3 viewN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
-  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.052 * (0.45 + 0.55 * (1.0 - ndv)));
-  vec3 refracted = bgRefr * exp(-(0.32 + ndv * 0.65) * vec3(2.6, 0.50, 0.22));
+  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.032 * (0.45 + 0.55 * (1.0 - ndv)));
+  vec3 refracted = bgRefr * exp(-(0.28 + ndv * 0.50) * vec3(2.4, 0.48, 0.22));
 
   float celLight = smoothstep(-0.20, 0.30, ndl);
-  vec3 waterTint = mix(vec3(0.010, 0.22, 0.46), vec3(0.06, 0.76, 0.90), celLight);
-  vec3 col = mix(refracted, waterTint, 0.44 + (1.0 - celLight) * 0.26 + fres * 0.26);
+  vec3 waterTint = mix(vec3(0.015, 0.34, 0.58), vec3(0.08, 0.86, 0.96), celLight);
+  vec3 col = mix(refracted, waterTint, 0.52 + fres * 0.26);
 
-  // Pressurized aerated white-aqua froth core streaks rushing through the jet center
-  float coreMask = clamp(1.0 - fres * 1.15, 0.0, 1.0);
-  float froth = pow(max(1e-4, streak), 1.8) * coreMask;
-  col = mix(col, vec3(0.74, 0.99, 1.00), clamp(froth * 0.85, 0.0, 0.88));
+  // Pressurized aerated white-aqua inner jet core & longitudinal speed streaks
+  float axisCore = pow(ndv, 1.15);
+  col = mix(col, vec3(0.92, 1.00, 1.00), clamp(axisCore * (0.72 + streak * 0.28), 0.0, 0.94));
+  float speedStreak = pow(max(1e-4, streak), 1.5) * axisCore * 0.42;
+  col = mix(col, vec3(0.96, 1.00, 1.00), clamp(speedStreak, 0.0, 0.65));
 
   // Crisp deep ocean-indigo contrast rim + cel-glossy specular highlight + HDR nozzle sparkle
   vec3 H = normalize(L + V);
@@ -739,12 +751,12 @@ void main() {
   float pinGlint = pow(max(1e-4, ndh), 96.0) * 1.24;
   float celRim = smoothstep(0.46, 0.84, fres);
 
-  col = mix(col, vec3(0.008, 0.13, 0.34), celRim * (1.0 - celLight * 0.45) * 0.62);
+  col = mix(col, vec3(0.008, 0.16, 0.38), celRim * (1.0 - celLight * 0.45) * 0.56);
   col = mix(col, vec3(0.96, 1.00, 1.00), clamp(max(celSpec * 0.88, foamCut * 0.85) + celRim * celLight * 0.48, 0.0, 0.95));
-  col += vec3(1.20, 1.28, 1.32) * pinGlint;
+  col += vec3(1.18, 1.28, 1.34) * (pinGlint + axisCore * pow(max(1e-4, streak), 2.4) * 0.35);
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
-  float outA = uHasScene > 0.5 ? alpha : (alpha * clamp(0.76 + froth * 0.20, 0.0, 0.95));
+  float outA = uHasScene > 0.5 ? alpha : (alpha * clamp(0.80 + axisCore * 0.16, 0.0, 0.96));
   gl_FragColor = vec4(mix(col, uFog, fg * 0.22), outA);
 }`;
 
@@ -760,8 +772,8 @@ varying float vCutoff, vSeed, vAlpha, vDist, vViewZ;
 
 vec3 helixSpine(float v, vec3 startP, vec3 fwd, vec3 right, vec3 up, float len, float baseR, float strand, float seed) {
   float dir = strand < 0.5 ? 1.0 : -1.0;
-  float ang = (v * 22.0 - uT * 18.0) * dir + strand * 3.14159265 + seed * 6.283185;
-  float r = baseR * (1.42 + 0.36 * v) * (0.45 + 0.55 * sin(v * 3.14159265));
+  float ang = (v * 11.5 - uT * 20.0) * dir + strand * 3.14159265 + seed * 6.283185;
+  float r = baseR * (1.12 + 0.22 * v) * (0.55 + 0.45 * sin(v * 3.14159265));
   return startP + fwd * (v * len) + (right * cos(ang) + up * sin(ang)) * r;
 }
 
@@ -790,7 +802,7 @@ void main() {
   vec3 toCam = normalize(cameraPosition - c);
   vec3 side = normalize(cross(tang, toCam) + vec3(1e-5, 0.0, 0.0));
 
-  float w = iStart.w * 0.58 * smoothstep(0.0, 0.14, v) * (1.0 - smoothstep(0.84, 1.0, v));
+  float w = iStart.w * 0.34 * smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.86, 1.0, v));
   vec3 wp = c + side * (position.x * w);
   vN = normalize(toCam + side * position.x * 0.45);
   vV = normalize(cameraPosition - wp);
@@ -821,7 +833,7 @@ void main() {
   vec3 V = normalize(vV);
   float soft = depthFade(vViewZ, 0.45);
 
-  vec2 sUv = vec2(vUv.x * 2.4 + v * 1.2, v * 9.0 - uT * 14.0 + vSeed * 15.0);
+  vec2 sUv = vec2(vUv.x * 2.4 + v * 1.1, v * 11.0 - uT * 18.0 + vSeed * 15.0);
   float vor = voro2(sUv + vec2((fbm3(sUv) - 0.5) * 0.6, 0.0));
 
   float endFeath = smoothstep(0.0, 0.08, v) * (1.0 - smoothstep(0.88, 1.0, v));
@@ -829,7 +841,7 @@ void main() {
   float cutSub = vCutoff > 0.001 ? smoothstep(0.0, 0.95, vCutoff) * (1.0 - v * 0.65) * 0.85 : 0.0;
 
   float field = (vor * 0.65 + (1.0 - x) * 0.45) * endFeath * sideFeath;
-  float margin = field - (0.32 + cutSub);
+  float margin = field - (0.36 + cutSub);
   if (margin < 0.0) discard;
 
   float cutAA = smoothstep(0.0, 0.04, margin) * soft * vAlpha;
@@ -839,11 +851,11 @@ void main() {
   float darkInk = 1.0 - smoothstep(0.0, 0.030, margin);
 
   vec3 viewN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
-  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.032);
+  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.024);
   vec3 refracted = bgRefr * exp(-0.38 * vec3(2.2, 0.45, 0.22));
-  vec3 col = mix(refracted, vec3(0.08, 0.84, 0.94), 0.46);
-  col = mix(col, vec3(0.008, 0.14, 0.34), darkInk * 0.58);
-  col = mix(col, vec3(0.98, 1.00, 1.00), clamp(foamRim * 0.90 + (1.0 - x) * 0.32, 0.0, 0.95));
+  vec3 col = mix(refracted, vec3(0.08, 0.86, 0.96), 0.56);
+  col = mix(col, vec3(0.008, 0.14, 0.34), darkInk * 0.52);
+  col = mix(col, vec3(0.98, 1.00, 1.00), clamp(foamRim * 0.90 + (1.0 - x) * 0.36, 0.0, 0.95));
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
   gl_FragColor = vec4(mix(col, uFog, fg * 0.22), cutAA);
@@ -861,22 +873,22 @@ varying float vAge, vCurl, vCrash, vSeed, vAlpha, vDist, vViewZ;
 
 vec3 evalWave(float u, float v, vec3 orig, float width, vec3 fwd, vec3 right, float height, float curlAmt, float seed) {
   float s = u * 2.0 - 1.0;
-  float wingH = pow(max(1e-4, 1.0 - s * s), 0.68);
-  float bowZ = (1.0 - s * s) * 0.24 * width;
+  float wingH = pow(max(1e-4, 1.0 - s * s), 0.54);
+  float bowZ = (1.0 - s * s) * 0.16 * width;
 
-  float clawPh = u * 18.0 + seed * 7.0 - uT * 2.4;
-  float claws = (sin(clawPh) * 0.55 + sin(clawPh * 2.1 + 1.3) * 0.45) * 0.12 * smoothstep(0.68, 1.0, v) * wingH;
-  float boil = sin(u * 22.0 - uT * 5.0 + v * 9.0 + seed * 11.0) * 0.04 * wingH * smoothstep(0.10, 0.85, v);
+  float clawPh = u * 16.0 + seed * 7.0 - uT * 2.2;
+  float claws = (sin(clawPh) * 0.55 + sin(clawPh * 2.3 + 1.1) * 0.45) * 0.09 * smoothstep(0.60, 1.0, v) * wingH;
+  float boil = sin(u * 22.0 - uT * 5.0 + v * 9.0 + seed * 11.0) * 0.035 * wingH * smoothstep(0.10, 0.85, v);
 
-  float yCurve = sin(clamp(v / 0.78, 0.0, 1.0) * 1.5707963);
-  float curlOver = max(0.0, v - 0.64) / 0.36;
-  float dropY = curlOver * curlOver * (0.28 + 0.54 * curlAmt);
-  float localY = (yCurve * (0.94 + 0.14 * curlAmt) - dropY + claws) * height * wingH + boil * height;
+  float yCurve = sin(clamp(v / 0.80, 0.0, 1.0) * 1.5707963);
+  float curlOver = max(0.0, v - 0.74) / 0.26;
+  float dropY = curlOver * curlOver * (0.18 + 0.32 * curlAmt);
+  float localY = (yCurve * (0.94 + 0.12 * curlAmt) - dropY + claws) * height * wingH + boil * height;
 
-  float footSkirt = (1.0 - smoothstep(0.0, 0.24, v)) * -0.45;
-  float concavePush = pow(max(1e-4, smoothstep(0.10, 0.85, v)), 1.4) * (1.25 + 1.45 * curlAmt);
-  float curlTip = curlOver * curlOver * (0.55 + 0.95 * curlAmt);
-  float localZ = bowZ + (footSkirt + concavePush + curlTip) * wingH * (height * 0.44) + boil;
+  float footSkirt = (1.0 - smoothstep(0.0, 0.24, v)) * -0.35;
+  float concavePush = pow(max(1e-4, smoothstep(0.10, 0.85, v)), 1.35) * (0.85 + 0.90 * curlAmt);
+  float curlTip = curlOver * curlOver * (0.40 + 0.65 * curlAmt);
+  float localZ = bowZ + (footSkirt + concavePush + curlTip) * wingH * (height * 0.30) + boil;
   float localX = s * (width * 0.5) * (1.0 + 0.08 * (1.0 - v));
 
   return orig + right * localX + vec3(0.0, max(-0.05, localY), 0.0) + fwd * localZ;
@@ -889,13 +901,15 @@ void main() {
   }
   vec2 d2 = length(iDir.xy) > 0.001 ? normalize(iDir.xy) : vec2(0.0, -1.0);
   vec3 fwd = vec3(d2.x, 0.0, d2.y);
-  vec3 right = vec3(d2.y, 0.0, -d2.x); // right x fwd = +Y
+  vec3 right = vec3(-d2.y, 0.0, d2.x); // screen right (+X when fwd = -Z)
 
   float u = uv.x, v = uv.y;
   vec3 wp = evalWave(u, v, iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
-  vec3 pU = evalWave(min(1.0, u + 0.02), v, iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
-  vec3 pV = evalWave(u, min(1.0, v + 0.02), iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
-  vec3 nW = cross(pV - wp, pU - wp);
+  vec3 pU0 = evalWave(max(0.0, u - 0.018), v, iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
+  vec3 pU1 = evalWave(min(1.0, u + 0.018), v, iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
+  vec3 pV0 = evalWave(u, max(0.0, v - 0.018), iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
+  vec3 pV1 = evalWave(u, min(1.0, v + 0.018), iPos.xyz, iPos.w, fwd, right, iDir.z, iState.y, iState.w);
+  vec3 nW = cross(pU1 - pU0, pV1 - pV0);
   if (length(nW) < 1e-5) nW = vec3(0.0, 1.0, 0.0);
 
   vN = normalize(nW);
@@ -925,7 +939,7 @@ ${SOFT_DEPTH_GLSL}
 
 void main() {
   float u = vUv.x, v = vUv.y;
-  vec3 N = normalize(gl_FrontFacing ? vN : -vN);
+  vec3 N = normalize(vN);
   vec3 V = normalize(vV);
   vec3 L = normalize(uSun);
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
@@ -956,41 +970,47 @@ void main() {
   float alpha = cutMask * sideFeath * vertFeath * soft * vAlpha;
   if (alpha <= 0.01) discard;
 
-  // Live Screen-Space Liquid Refraction + Ghibli Ponyo Beer-Lambert Jewel Gradient!
+  float crestBand = smoothstep(0.68, 0.94, v);
+  float jadeBand = smoothstep(0.46, 0.86, v);
+
+  // Live Screen-Space Liquid Refraction (attenuated at backlit upper crest) + Ghibli Ponyo Jewel Jade Gradient
   vec3 viewN = normalize((viewMatrix * vec4(N, 0.0)).xyz);
-  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.056 * (0.45 + 0.55 * (1.0 - ndv)));
+  vec3 bgRefr = sampleRefractScene(viewN.xy, 0.022 * (0.4 + 0.6 * (1.0 - ndv)) * (1.0 - crestBand * 0.75));
   vec3 refracted = bgRefr * exp(-(0.38 + (1.0 - v) * 0.58) * vec3(2.35, 0.44, 0.18));
 
-  vec3 deepTrough  = vec3(0.008, 0.15, 0.38);
-  vec3 midEmerald  = vec3(0.03, 0.66, 0.80);
-  vec3 brightJade  = vec3(0.24, 0.94, 0.94);
+  vec3 deepTrough  = vec3(0.008, 0.14, 0.38);
+  vec3 midEmerald  = vec3(0.02,  0.58, 0.78);
+  vec3 brightJade  = vec3(0.18,  0.92, 0.94);
 
   float celLight = smoothstep(-0.18, 0.26, ndl);
-  vec3 waterBody = mix(deepTrough, midEmerald, smoothstep(0.08, 0.64, v) * (0.55 + 0.45 * celLight));
-  waterBody = mix(waterBody, brightJade, smoothstep(0.45, 0.88, v) * (0.45 + 0.55 * celLight));
+  vec3 waterBody = mix(deepTrough, midEmerald, smoothstep(0.08, 0.60, v) * (0.65 + 0.35 * celLight));
+  waterBody = mix(waterBody, brightJade, jadeBand * (0.72 + 0.28 * celLight));
 
-  float tintMix = clamp(0.44 + (1.0 - v) * 0.26 + fres * 0.24, 0.38, 0.82);
+  float tintMix = clamp(0.56 + (1.0 - v) * 0.22 + crestBand * 0.18, 0.54, 0.92);
   vec3 col = mix(refracted, waterBody, tintMix);
 
-  // Hokusai curling crest seafoam fingers & ground skirt froth (Hard-Cut Voronoi cells!)
-  float crestBand = smoothstep(0.56, 0.92, v);
-  float footBand = 1.0 - smoothstep(0.04, 0.24, v);
-  float foamField = (v1 * 0.55 + v2 * 0.45) + crestBand * 0.48 + footBand * 0.34;
-  float foamMask = smoothstep(0.74, 0.88, foamField) * max(crestBand, footBand * 0.85);
-  float foamRimLine = (smoothstep(0.68, 0.76, foamField) * (1.0 - smoothstep(0.84, 0.94, foamField))) * max(crestBand, footBand);
+  // Hokusai curling crest seafoam fingers, flowing back-face water ribs, & ground surf apron (Hard-Cut Voronoi cells!)
+  float footBand = (1.0 - smoothstep(0.02, 0.16, v)) * 0.52;
+  float ribStreak = pow(max(1e-4, fbm3(vec2(u * 13.0 + vSeed * 4.0, v * 2.8 - uT * 3.4))), 2.2) * smoothstep(0.18, 0.86, v) * 0.52;
+  float foamField = (v1 * 0.58 + v2 * 0.44) + crestBand * 0.48 + footBand * 0.16 + ribStreak * 0.42;
+  float foamMask = smoothstep(0.75, 0.88, foamField) * max(crestBand, max(footBand * 0.52, ribStreak * 0.65));
+  float foamRimLine = (smoothstep(0.70, 0.77, foamField) * (1.0 - smoothstep(0.84, 0.94, foamField))) * max(crestBand, footBand * 0.65);
 
+  float rip1 = fbm3(vec2(u * 10.0 + vSeed * 5.0, v * 6.0 - uT * 3.8)) - 0.5;
+  float rip2 = fbm3(vec2(u * 16.0 - uT * 2.1, v * 9.0 + vSeed * 7.0)) - 0.5;
+  vec3 rN = normalize(N + vec3(rip1 * 0.42, rip2 * 0.36, -rip1 * 0.24));
   vec3 H = normalize(L + V);
-  float ndh = max(dot(N, H), 0.0);
-  float celSpec1 = smoothstep(0.85, 0.92, ndh);
-  float pinGlint = pow(max(1e-4, ndh), 96.0) * 1.24;
+  float ndh = max(dot(rN, H), 0.0);
+  float celSpec1 = smoothstep(0.955, 0.988, ndh) * smoothstep(0.35, 0.85, v1);
+  float pinGlint = pow(max(1e-4, ndh), 180.0) * 0.85;
   float celRim = smoothstep(0.45, 0.85, fres);
 
   col = mix(col, vec3(0.008, 0.13, 0.32), (celRim * 0.55 + foamRimLine * 0.45) * (1.0 - celLight * 0.35));
-  col = mix(col, vec3(0.97, 1.00, 1.00), clamp(max(foamMask * 0.92, foamCut * 0.86) + celSpec1 * 0.84, 0.0, 0.96));
+  col = mix(col, vec3(0.97, 1.00, 1.00), clamp(max(foamMask * 0.92, foamCut * 0.86) + celSpec1 * 0.58, 0.0, 0.94));
   col += vec3(1.22, 1.28, 1.32) * pinGlint;
 
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
-  float outA = uHasScene > 0.5 ? alpha : (alpha * clamp(0.78 + foamMask * 0.18, 0.0, 0.95));
+  float outA = uHasScene > 0.5 ? alpha * (0.86 + foamMask * 0.12) : (alpha * clamp(0.82 + foamMask * 0.14, 0.0, 0.96));
   gl_FragColor = vec4(mix(col, uFog, fg * 0.24), outA);
 }`;
 
@@ -1608,14 +1628,16 @@ export function createVfxWaterBall({
 
   function spawnSigil(x, y, z, dx, dy, dz, rMax, life) {
     if (sigils.length >= MAX_SIGILS) sigils.shift();
-    sigils.push({
+    const s = {
       x, y, z, dx, dy, dz,
       rMax,
       age: 0, life,
       spin: rng() * TAU,
       spinV: 1.55,
       seed: rng(),
-    });
+    };
+    sigils.push(s);
+    return s;
   }
 
   function explodeWater(ix, iy, iz, scale, heavy) {
@@ -1702,8 +1724,9 @@ export function createVfxWaterBall({
     const dl = Math.hypot(fdx, dy, fdz) || 1;
     const dir = [fdx / dl, dy / dl, fdz / dl];
 
-    const startX = sx + dir[0] * 0.85, startY = sy + dir[1] * 0.85, startZ = sz + dir[2] * 0.85;
-    const spawnCrescent = (rollRad, sc, arcScale, alphaGain, r0, r1, reach, delay) => {
+    const reach = clamp(hLen + 0.5, 5.5, 10.5);
+    const startX = sx + dir[0] * 0.65, startY = sy - 0.12 + dir[1] * 0.65, startZ = sz + dir[2] * 0.65;
+    const spawnCrescent = (rollRad, sc, arcScale, alphaGain, r0, r1, reachDist, delay) => {
       if (crescents.length >= MAX_CRESCENTS) crescents.shift();
       crescents.push({
         sx: startX, sy: startY, sz: startZ,
@@ -1711,10 +1734,10 @@ export function createVfxWaterBall({
         rollRad,
         r0: r0 * sc,
         r1: r1 * sc,
-        reach: reach * sc,
+        reach: reachDist * sc,
         arcScale,
         alphaGain,
-        life: b === 2 ? 0.52 : 0.46,
+        life: b === 2 ? 0.54 : 0.48,
         age: -delay,
         beat: b,
         scale: sc,
@@ -1727,12 +1750,12 @@ export function createVfxWaterBall({
     };
 
     if (b === 0) {
-      spawnCrescent(0.38, scale, 1.0, 0.96, 2.55, 4.60, 11.0, 0.0);
+      spawnCrescent(0.46, scale, 1.0, 0.98, 1.95, 3.55, reach, 0.0);
     } else if (b === 1) {
-      spawnCrescent(-0.38, scale, 1.0, 0.96, 2.55, 4.60, 11.0, 0.0);
+      spawnCrescent(-0.46, scale, 1.0, 0.98, 1.95, 3.55, reach, 0.0);
     } else {
-      spawnCrescent(0.0, scale * 1.18, 1.12, 0.98, 2.95, 5.40, 12.2, 0.0);
-      spawnCrescent(0.14, scale * 1.06, 1.02, 0.82, 2.55, 4.75, 11.6, 0.045);
+      spawnCrescent(0.24, scale * 1.12, 1.14, 0.99, 2.05, 3.75, reach, 0.0);
+      spawnCrescent(-0.24, scale * 1.05, 1.08, 0.90, 1.90, 3.50, reach, 0.045);
     }
 
     if (onCast) onCast([sx, sy, sz], dir, { kind: 'slash', beat: b, heavy: false, scale });
@@ -1750,33 +1773,36 @@ export function createVfxWaterBall({
     } else if (Array.isArray(targetsOrTarget)) {
       [tx, ty, tz] = targetsOrTarget;
     } else {
-      tx = sx; ty = sy; tz = sz - 11.5;
+      tx = sx; ty = sy; tz = sz - 9.5;
     }
 
+    const targetDist = Math.hypot(tx - sx, tz - sz);
+    const reach = clamp(targetDist, 6.2, 10.6) * scale;
     const baseYaw = Math.atan2(tx - sx, tz - sz);
     const fx = Math.sin(baseYaw), fz = Math.cos(baseYaw);
-    const noz = [sx + fx * 0.42, sy + 0.02, sz + fz * 0.42];
+    const noz = [sx + fx * 0.55, sy + 0.04, sz + fz * 0.55];
     const dir = [fx, -0.05, fz];
     const chargeTime = 0.34;
     const sweepDur = 1.45;
     const cutoffDur = 0.28;
 
-    spawnSigil(noz[0], noz[1], noz[2], fx, 0, fz, 1.38 * scale, chargeTime + sweepDur + 0.16);
+    const sigil = spawnSigil(noz[0], noz[1], noz[2], fx, 0, fz, 0.82 * scale, chargeTime + sweepDur + 0.16);
     if (beams.length >= MAX_BEAMS) beams.shift();
     beams.push({
       nozX: noz[0], nozY: noz[1], nozZ: noz[2],
       baseYaw,
-      reach: 13.0 * scale,
-      baseRadius: 0.46 * scale,
+      reach,
+      baseRadius: 0.24 * scale,
       scale,
       chargeTime,
       sweepDur,
       cutoffDur,
       age: 0,
       seed: rng(),
-      ix: noz[0] + fx * 12.0,
-      iy: heightAt(noz[0] + fx * 12.0, noz[2] + fz * 12.0) + 0.2,
-      iz: noz[2] + fz * 12.0,
+      sigil,
+      ix: noz[0] + fx * reach,
+      iy: heightAt(noz[0] + fx * reach, noz[2] + fz * reach) + 0.55,
+      iz: noz[2] + fz * reach,
       dirX: fx, dirY: -0.06, dirZ: fz,
       launched: false,
       wakeAcc: 0,
@@ -1797,25 +1823,27 @@ export function createVfxWaterBall({
     const hLen = Math.hypot(hdx, hdz) || 1;
     const fx = hdx / hLen, fz = hdz / hLen;
     const dir = [fx, 0, fz];
+    const targetDist = clamp(hLen, 6.2, 10.5);
     const chargeTime = 0.85;
-    const surgeDur = 0.90;
-    const washDur = 0.75;
+    const surgeDur = 0.70;
+    const washDur = 0.70;
 
-    const sigX = sx + fx * 2.1, sigZ = sz + fz * 2.1;
-    spawnSigil(sigX, heightAt(sigX, sigZ) + 0.08, sigZ, 0, 1, 0, 2.85 * scale, chargeTime + 0.45);
-    spawnCollar(sigX, heightAt(sigX, sigZ) + 0.03, sigZ, 0.8 * scale, 4.4 * scale, 0.25 * scale, 1.05 * scale, chargeTime + 0.2, 1);
+    const sigX = sx + fx * 1.8, sigZ = sz + fz * 1.8;
+    spawnSigil(sigX, heightAt(sigX, sigZ) + 0.08, sigZ, 0, 1, 0, 2.4 * scale, chargeTime + 0.40);
+    spawnCollar(sigX, heightAt(sigX, sigZ) + 0.03, sigZ, 0.7 * scale, 3.8 * scale, 0.22 * scale, 0.90 * scale, chargeTime + 0.2, 1);
 
+    const sxPos = sx + fx * 1.4, szPos = sz + fz * 1.4;
     if (tsunamis.length >= MAX_TSUNAMIS) tsunamis.shift();
     tsunamis.push({
-      sx: sx + fx * 2.2,
-      sz: sz + fz * 2.2,
-      x: sx + fx * 2.2,
-      y: heightAt(sx + fx * 2.2, sz + fz * 2.2),
-      z: sz + fz * 2.2,
+      sx: sxPos,
+      sz: szPos,
+      x: sxPos,
+      y: heightAt(sxPos, szPos),
+      z: szPos,
       fx, fz,
-      dist: 13.5 * scale,
-      width: 9.2 * scale,
-      height: 5.0 * scale,
+      dist: Math.max(2.6, targetDist - 3.0) * scale,
+      width: 8.4 * scale,
+      height: 4.3 * scale,
       scale,
       chargeTime,
       surgeDur,
@@ -1965,9 +1993,9 @@ export function createVfxWaterBall({
           (isBub ? 0.068 : 0.056) * c.scale, 0.48 + rng() * 0.32, isBub);
       }
 
-      if (!c.impacted && u >= 0.65) {
+      if (!c.impacted && u >= 0.68) {
         c.impacted = true;
-        const hitX = c.sx + c.dx * (c.reach * 0.85), hitZ = c.sz + c.dz * (c.reach * 0.85);
+        const hitX = c.sx + c.dx * (c.reach * 0.88), hitZ = c.sz + c.dz * (c.reach * 0.88);
         const gy = heightAt(hitX, hitZ);
         explodeWater(hitX, gy + 0.1, hitZ, c.beat === 2 ? 1.05 * c.scale : 0.72 * c.scale, false);
         if (onImpact) {
@@ -2015,24 +2043,25 @@ export function createVfxWaterBall({
       } else {
         const activeT = b.age - b.chargeTime;
         const sweepU = clamp(activeT / b.sweepDur, 0, 1);
-        // Smooth S-curve sweep across -25 deg -> +25 deg
+        // Smooth S-curve sweep across LEFT (+0.46 rad) -> RIGHT (-0.46 rad) on player screen
         const sEase = sweepU * sweepU * (3.0 - 2.0 * sweepU);
-        const yaw = b.baseYaw + lerp(-0.44, 0.44, sEase);
+        const yaw = b.baseYaw + lerp(0.46, -0.46, sEase);
         const fx = Math.sin(yaw), fz = Math.cos(yaw);
         const rx = Math.cos(yaw), rz = -Math.sin(yaw);
 
         const ix = b.nozX + fx * b.reach;
         const iz = b.nozZ + fz * b.reach;
-        const iy = heightAt(ix, iz) + 0.24;
+        const iy = heightAt(ix, iz) + 0.55;
         b.ix = ix; b.iy = iy; b.iz = iz;
 
         const ddx = ix - b.nozX, ddy = iy - b.nozY, ddz = iz - b.nozZ;
         const dl = Math.hypot(ddx, ddy, ddz) || 1;
         b.dirX = ddx / dl; b.dirY = ddy / dl; b.dirZ = ddz / dl;
+        if (b.sigil) { b.sigil.dx = fx; b.sigil.dy = 0; b.sigil.dz = fz; }
 
         if (!b.launched) {
           b.launched = true;
-          spawnCollar(ix, heightAt(ix, iz) + 0.04, iz, 0.35 * b.scale, 2.8 * b.scale, 0.25, 0.95 * b.scale, 0.46, 0);
+          spawnCollar(ix, heightAt(ix, iz) + 0.04, iz, 0.25 * b.scale, 1.55 * b.scale, 0.22, 0.85 * b.scale, 0.22, 0);
           if (onFly) onFly([ix, iy, iz], [b.dirX, b.dirY, b.dirZ], { kind: 'beam', launching: true, charging: false, left: totalLife - b.age });
         }
 
@@ -2054,19 +2083,20 @@ export function createVfxWaterBall({
                 scale: 0.78 * b.scale,
                 heavy: false,
                 small: true,
+                firstHit: (b.sweepTick === 1 || b.sweepTick === 4 || b.sweepTick === 7),
                 silent: (b.sweepTick % 2) === 1,
                 radius: 2.2 * b.scale,
               });
             }
           }
 
-          // Rooster-tail splash collar pulses & violent liquid spray along swept impact point
+          // Snappy rooster-tail splash collar pulses & hydraulic spray right at swept impact point
           b.collarAcc += dt;
-          if (b.collarAcc >= 0.20) {
+          if (b.collarAcc >= 0.15) {
             b.collarAcc = 0;
             const gy = heightAt(ix, iz);
-            spawnCollar(ix, gy + 0.03, iz, 0.32 * b.scale, 2.55 * b.scale, 0.22, 0.85 * b.scale, 0.42, 0);
-            spawnCollar(ix, gy + 0.02, iz, 0.40 * b.scale, 3.10 * b.scale, 0.12, 0.34 * b.scale, 0.50, 1);
+            spawnCollar(ix, gy + 0.03, iz, 0.25 * b.scale, 1.55 * b.scale, 0.22, 0.85 * b.scale, 0.22, 0);
+            spawnCollar(ix, gy + 0.02, iz, 0.30 * b.scale, 1.95 * b.scale, 0.10, 0.28 * b.scale, 0.26, 1);
           }
 
           b.wakeAcc += dt * 78;
@@ -2075,18 +2105,18 @@ export function createVfxWaterBall({
             const spread = (rng() - 0.5) * 1.4;
             if (rng() < 0.44) {
               spawnSplash(
-                ix + rx * spread * 0.5, iy + 0.25 + rng() * 0.5, iz + rz * spread * 0.5,
+                ix + rx * spread * 0.5, iy + 0.15 + rng() * 0.5, iz + rz * spread * 0.5,
                 -fx * 2.2 + rx * spread * 2.8, 3.2 + rng() * 3.8, -fz * 2.2 + rz * spread * 2.8,
-                0.32 * b.scale, 0.78 * b.scale, 0.44 + rng() * 0.18, 1.15,
+                0.32 * b.scale, 0.78 * b.scale, 0.42 + rng() * 0.18, 1.15,
               );
             }
             const isBub = rng() < 0.30 ? 1 : 0;
             spawnDrop(
-              ix + rx * (rng() - 0.5) * 0.85, iy + 0.15 + rng() * 0.45, iz + rz * (rng() - 0.5) * 0.85,
+              ix + rx * (rng() - 0.5) * 0.85, iy + 0.10 + rng() * 0.45, iz + rz * (rng() - 0.5) * 0.85,
               -fx * (1.8 + rng() * 3.2) + rx * (rng() - 0.5) * 5.2,
               (isBub ? 1.8 : 3.6) + rng() * 4.4,
               -fz * (1.8 + rng() * 3.2) + rz * (rng() - 0.5) * 5.2,
-              (isBub ? 0.072 : 0.062) * b.scale, 0.52 + rng() * 0.36, isBub,
+              (isBub ? 0.072 : 0.062) * b.scale, 0.50 + rng() * 0.34, isBub,
             );
           }
         }
@@ -2107,8 +2137,8 @@ export function createVfxWaterBall({
       if (w.age < w.chargeTime) {
         // Rising swell buildup ahead of Vivi
         const u = clamp(w.age / w.chargeTime, 0, 1);
-        w.x = w.sx + w.fx * (0.65 * u);
-        w.z = w.sz + w.fz * (0.65 * u);
+        w.x = w.sx + w.fx * (0.45 * u);
+        w.z = w.sz + w.fz * (0.45 * u);
         w.y = heightAt(w.x, w.z);
         w.curW = w.width * (0.48 + 0.32 * smoothstepJS(0, 1, u));
         w.curH = w.height * (0.14 + 0.50 * Math.pow(u, 1.35));
@@ -2135,8 +2165,8 @@ export function createVfxWaterBall({
         // Towering Hokusai Tidal Wave surging forward!
         const su = clamp((w.age - w.chargeTime) / w.surgeDur, 0, 1);
         const sEase = 1.0 - Math.pow(1.0 - su, 1.65);
-        w.x = w.sx + w.fx * (0.65 + w.dist * sEase);
-        w.z = w.sz + w.fz * (0.65 + w.dist * sEase);
+        w.x = w.sx + w.fx * (0.45 + w.dist * sEase);
+        w.z = w.sz + w.fz * (0.45 + w.dist * sEase);
         w.y = heightAt(w.x, w.z);
         w.curW = w.width * (0.80 + 0.24 * su);
         w.curH = w.height * (0.64 + 0.40 * Math.sin(su * Math.PI * 0.72));
@@ -2179,23 +2209,23 @@ export function createVfxWaterBall({
         const wu = clamp((w.age - w.chargeTime - w.surgeDur) / w.washDur, 0, 1);
         if (!w.crashed) {
           w.crashed = true;
-          const crashX = w.x + w.fx * 1.1;
-          const crashZ = w.z + w.fz * 1.1;
+          const crashX = w.x + w.fx * 1.35;
+          const crashZ = w.z + w.fz * 1.35;
           const gy = heightAt(crashX, crashZ);
-          explodeWater(crashX, gy + 0.15, crashZ, 1.32 * w.scale, true);
+          explodeWater(crashX, gy + 0.15, crashZ, 1.28 * w.scale, true);
           if (onImpact) {
             onImpact([crashX, gy, crashZ], {
               kind: 'tsunami',
               heavy: true,
-              scale: 1.25 * w.scale,
-              radius: 5.2 * w.scale,
+              scale: 1.20 * w.scale,
+              radius: 5.0 * w.scale,
             });
           }
         }
-        w.x += w.fx * 2.2 * dt;
-        w.z += w.fz * 2.2 * dt;
+        w.x += w.fx * 0.9 * dt;
+        w.z += w.fz * 0.9 * dt;
         w.y = heightAt(w.x, w.z);
-        w.curW = w.width * (1.04 + 0.18 * wu);
+        w.curW = w.width * (1.02 + 0.16 * wu);
         w.curH = w.height * Math.max(0.25, 1.0 - wu * 0.72);
         w.curlAmt = 1.0;
         w.crashU = wu;
