@@ -1700,9 +1700,154 @@ function bakeNukeVat() {
   packAndSaveVat('vat-nuke', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
 }
 
+/* ==========================================================================
+   ASSET 6: 🔥 PILLAR OF FIRE VAT (`vat-pillar`), where the fire's charged meteor lands (vfx-gym.html, 5 Dec 2026:
+   "ทำ ใหม่ ก็ ได้แต่ต้องสวย", she chose "เสาไฟพุ่งขึ้นฟ้า"; "ออก แบบ ใหม่ ค่ะไม่ ต้อง ทำ ตามอันติ": its own design, not
+   the ultimate's and not as big). Blades of flame, as the phoenix is (the same shader tears their edges):
+     part 0       the core: a column of white gold (a lathe, 14 rings of 8), shot up to 5 m, flared at its foot
+     part 1..9    nine tongues winding up round it, each to its own height (3 to 5.6 m), turning as they climb
+     part 20..26  seven petals thrown out round its foot, a crown, soon gone
+   Over its 96 frames: shot up with an overshoot (f0..12), turning and licking (f12..55), then lifting away and
+   burning from the tips inward and the foot up, the core's tip last (f45..95). 741 verts, 1,344 tris.
+   Alpha channels as the phoenix's: A0 heat, A1 how much is left, the normal's A how far along the blade (0 on the core).
+   ========================================================================== */
+function bakePillarVat() {
+  const N_T = 9, N_P = 7, CORE_RINGS = 14, CORE_RAD = 8, HC = 5.0;
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const easeOutBack = (x) => { x = clamp(x, 0, 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const rng = makeRng(20261205);
+
+  const uvs = [], partIds = [], indices = [];
+  let vertCursor = 0;
+  for (let r = 0; r < CORE_RINGS; r++) for (let j = 0; j < CORE_RAD; j++) { uvs.push(0, r / (CORE_RINGS - 1)); partIds.push(0); vertCursor++; }
+  const coreTip = vertCursor++; uvs.push(0, 1); partIds.push(0);
+  for (let r = 0; r < CORE_RINGS - 1; r++) for (let j = 0; j < CORE_RAD; j++) {
+    const jn = (j + 1) % CORE_RAD, a = r * CORE_RAD + j, b = r * CORE_RAD + jn, c = (r + 1) * CORE_RAD + j, d = (r + 1) * CORE_RAD + jn;
+    indices.push(a, c, b, b, c, d);
+  }
+  for (let j = 0; j < CORE_RAD; j++) indices.push(coreTip, (CORE_RINGS - 1) * CORE_RAD + (j + 1) % CORE_RAD, (CORE_RINGS - 1) * CORE_RAD + j);
+
+  const blades = [];
+  const addBlade = (def) => {
+    def.start = vertCursor;
+    for (let r = 0; r < def.rings; r++) for (let j = 0; j < 4; j++) { uvs.push(j % 2 === 0 ? 1 : 0, r / (def.rings - 1)); partIds.push(def.part); vertCursor++; }
+    for (let r = 0; r < def.rings - 1; r++) for (let j = 0; j < 4; j++) {
+      const jn = (j + 1) % 4, a = def.start + r * 4 + j, b = def.start + r * 4 + jn, c = def.start + (r + 1) * 4 + j, d = def.start + (r + 1) * 4 + jn;
+      indices.push(a, c, b, b, c, d);
+    }
+    blades.push(def);
+  };
+  for (let k = 0; k < N_T; k++) addBlade({ kind: 'tongue', k, rings: 12, part: 1 + k, len: 3.0 + 2.6 * rng(), th: (k / N_T) * TAU + (rng() - 0.5) * 0.4, tw: 1.3 + 0.9 * rng(), ph: rng() * TAU });
+  for (let k = 0; k < N_P; k++) addBlade({ kind: 'petal', k, rings: 7, part: 20 + k, len: 1.5 + 0.7 * rng(), th: (k / N_P) * TAU + (rng() - 0.5) * 0.5, ph: rng() * TAU });
+  const vertCount = vertCursor;
+
+  const framesPos = [], framesNorm = [], framesA0 = [], framesA1 = [], framesNormA = [];
+  const curlTmp = [0, 0, 0], line = [], rads = [];
+  for (let f = 0; f < FRAMES; f++) {
+    const u = f / (FRAMES - 1);
+    const posArr = new Float32Array(vertCount * 3), normArr = new Float32Array(vertCount * 3);
+    const a0Arr = new Float32Array(vertCount), a1Arr = new Float32Array(vertCount), naArr = new Float32Array(vertCount);
+    const born = smoothstep(0.0, 0.03, u);
+    const cool = 1 - 0.40 * smoothstep(0.55, 1.0, u);
+    const flash = 0.25 * (1 - smoothstep(0.04, 0.22, u));
+    const away = 1.3 * smoothstep(0.55, 1.0, u);                         // (it lifts off the ground as it burns away)
+    const spin = u * 3.2;                                                // (the whole of it turning)
+
+    // 1) the core
+    const grow = easeOutBack(u / 0.13);
+    for (let r = 0; r < CORE_RINGS; r++) {
+      const h = r / (CORE_RINGS - 1), y = h * HC * grow;
+      const rad = (0.40 * (1 - Math.pow(h, 1.6)) + 0.45 * Math.exp(-y / 0.55) + 0.02) * Math.min(1, grow) * (1 + 0.10 * Math.sin(u * 46 - h * 11));
+      const bx = 0.16 * h * Math.sin(u * 13 + h * 4.0), bz = 0.16 * h * Math.cos(u * 11 + h * 3.1);
+      for (let j = 0; j < CORE_RAD; j++) {
+        const th = (j / CORE_RAD) * TAU + spin * 0.6 + h * 1.2, i = r * CORE_RAD + j;
+        posArr[i * 3] = bx + Math.cos(th) * rad; posArr[i * 3 + 1] = Math.max(0.03, y + away * (0.3 + 0.7 * h)); posArr[i * 3 + 2] = bz + Math.sin(th) * rad;
+        const tE = 0.56 + 0.20 * h;
+        a0Arr[i] = clamp(cool + flash, 0.05, 1);
+        a1Arr[i] = (1 - smoothstep(tE, tE + 0.16, u)) * born;
+        naArr[i] = 0;
+      }
+    }
+    posArr.set([0.16 * Math.sin(u * 13 + 4.0), HC * grow + 0.5 * Math.min(1, grow) + away, 0.16 * Math.cos(u * 11 + 3.1)], coreTip * 3);
+    a0Arr[coreTip] = clamp(cool + flash, 0.05, 1); a1Arr[coreTip] = (1 - smoothstep(0.84, 0.92, u)) * born;
+
+    // 2) the blades
+    for (const bl of blades) {
+      const rings = bl.rings;
+      line.length = 0; rads.length = 0;
+      let width0, thick = 0.22, heat0, heatDrop, tE0, tESpan, tEFade, appear;
+      if (bl.kind === 'tongue') {
+        const ext = easeOutBack((u - 0.008 * bl.k) / 0.15);
+        const len = bl.len * (0.12 + 0.88 * ext) * (1 + 0.06 * Math.sin(u * 30 + bl.ph));
+        for (let r = 0; r < rings; r++) {
+          const s = r / (rings - 1), s2 = s * s;
+          const th = bl.th + spin + bl.tw * s + 0.25 * Math.sin(u * 17 + bl.ph + s * 3);
+          const rr = 0.80 * (1 - 0.60 * s) + 0.10 * Math.sin(s * 5 + bl.ph - u * 21) * s + 0.25 * s2 * smoothstep(0.5, 1.0, u);
+          const c = [Math.cos(th) * rr, len * s + away * (0.2 + 0.8 * s), Math.sin(th) * rr];
+          curl3(c[0] * 0.5 + bl.k * 1.9, c[1] * 0.4 - u * 9, c[2] * 0.5, curlTmp);
+          c[0] += curlTmp[0] * 0.30 * s2; c[2] += curlTmp[2] * 0.30 * s2;
+          line.push(c); rads.push([Math.cos(th), 0, Math.sin(th)]);
+        }
+        width0 = 0.74 * (0.5 + 0.5 * Math.min(1, ext)); heat0 = 0.96; heatDrop = 0.45;
+        tE0 = 0.50 + 0.06 * (bl.len - 3.0) / 2.6 + 0.05 * Math.sin(bl.ph); tESpan = 0.16; tEFade = 0.24; appear = 0.008 * bl.k;      // (a long fade along it: it goes in rags, not cut flat across)
+      } else {
+        const ext = easeOutBack(u / 0.11);
+        const len = bl.len * (0.15 + 0.85 * ext);
+        const lean = 0.95 + 0.25 * smoothstep(0.08, 0.5, u);           // (thrown out, then laid over)
+        for (let r = 0; r < rings; r++) {
+          const s = r / (rings - 1), s2 = s * s;
+          const th = bl.th + spin * 0.3 + 0.20 * Math.sin(u * 15 + bl.ph) * s;
+          const out = 0.55 + Math.sin(lean) * len * s, y = 0.08 + Math.cos(lean) * len * s + 0.55 * len * s2 * (1 - 0.6 * smoothstep(0.1, 0.5, u));
+          line.push([Math.cos(th) * out, Math.max(0.06, y), Math.sin(th) * out]); rads.push([Math.cos(th), 0, Math.sin(th)]);
+        }
+        width0 = 0.50; heat0 = 0.90; heatDrop = 0.50; tE0 = 0.20; tESpan = 0.18; tEFade = 0.12; appear = 0.0;
+      }
+      for (let r = 0; r < rings; r++) {
+        const s = r / (rings - 1);
+        const p = line[r], pa = line[Math.max(0, r - 1)], pb = line[Math.min(rings - 1, r + 1)];
+        const t = norm3([pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]]);
+        let wAx = cross(t, rads[r]);                                    // (its flat faces outward: its width lies round the pillar)
+        if (Math.hypot(wAx[0], wAx[1], wAx[2]) < 1e-3) wAx = [-rads[r][2], 0, rads[r][0]];
+        wAx = norm3(wAx);
+        const nAx = cross(t, wAx);
+        const leaf = Math.sin(Math.PI * Math.pow(s, 0.70)) * 0.9 + 0.1 * (1 - s);
+        const W = width0 * leaf * (r === rings - 1 ? 0 : 1), Th = W * thick + (r === rings - 1 ? 0 : 0.015);
+        for (let j = 0; j < 4; j++) {
+          const i = bl.start + r * 4 + j, ca = j === 0 ? 1 : j === 2 ? -1 : 0, sa = j === 1 ? 1 : j === 3 ? -1 : 0;
+          posArr[i * 3] = p[0] + wAx[0] * ca * W + nAx[0] * sa * Th;
+          posArr[i * 3 + 1] = Math.max(0.02, p[1] + wAx[1] * ca * W + nAx[1] * sa * Th);
+          posArr[i * 3 + 2] = p[2] + wAx[2] * ca * W + nAx[2] * sa * Th;
+          const tE = tE0 + tESpan * (1 - s);
+          a0Arr[i] = clamp((heat0 - heatDrop * s) * cool + flash, 0.05, 1);
+          a1Arr[i] = (1 - smoothstep(tE, tE + tEFade, u)) * smoothstep(appear, appear + 0.04, u);
+          naArr[i] = s;
+        }
+      }
+    }
+
+    // 3) this frame's normals
+    for (let tIdx = 0; tIdx < indices.length; tIdx += 3) {
+      const ia = indices[tIdx], ib = indices[tIdx + 1], ic = indices[tIdx + 2];
+      const ax = posArr[ia * 3], ay = posArr[ia * 3 + 1], az = posArr[ia * 3 + 2];
+      const e1x = posArr[ib * 3] - ax, e1y = posArr[ib * 3 + 1] - ay, e1z = posArr[ib * 3 + 2] - az;
+      const e2x = posArr[ic * 3] - ax, e2y = posArr[ic * 3 + 1] - ay, e2z = posArr[ic * 3 + 2] - az;
+      const fnx = e1y * e2z - e1z * e2y, fny = e1z * e2x - e1x * e2z, fnz = e1x * e2y - e1y * e2x;
+      for (const i of [ia, ib, ic]) { normArr[i * 3] += fnx; normArr[i * 3 + 1] += fny; normArr[i * 3 + 2] += fnz; }
+    }
+    for (let i = 0; i < vertCount; i++) {
+      const l = Math.hypot(normArr[i * 3], normArr[i * 3 + 1], normArr[i * 3 + 2]);
+      if (l > 1e-8) { normArr[i * 3] /= l; normArr[i * 3 + 1] /= l; normArr[i * 3 + 2] /= l; } else { normArr[i * 3 + 1] = 1; }
+    }
+    framesPos.push(posArr); framesNorm.push(normArr); framesA0.push(a0Arr); framesA1.push(a1Arr); framesNormA.push(naArr);
+  }
+  packAndSaveVat('vat-pillar', { vertCount, indices, uvs, partIds, framesPos, framesNorm, framesA0, framesA1, framesNormA });
+}
+
 // node tools/make-vat-assets.mjs                 every asset
 // node tools/make-vat-assets.mjs --only-water    the water alone
-// node tools/make-vat-assets.mjs phoenix nuke    only the ones named (fire, ice, water, phoenix, nuke)
+// node tools/make-vat-assets.mjs phoenix nuke    only the ones named (fire, ice, water, phoenix, nuke, pillar)
 const named = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const onlyWater = process.argv.includes('--only-water');
 const want = (name) => (onlyWater ? name === 'water' : !named.length || named.includes(name));
@@ -1711,3 +1856,4 @@ if (want('ice')) bakeIceVat();
 if (want('water')) bakeWaterVat();
 if (want('phoenix')) bakePhoenixVat();
 if (want('nuke')) bakeNukeVat();
+if (want('pillar')) bakePillarVat();

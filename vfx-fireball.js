@@ -20,9 +20,9 @@
        ยิง รัว ก็ ตูมตามไป เห็ดไฟ ควรเป็น เอฟเฟคท่าที่มัน แรง"):
          opts.burst: 'small'   (quick, volley) it bursts into a puff of flame and sparks and a wisp of smoke, half a
                                second of it, in place of the explosion's mass of smoke, its shock arcs and its fountain
-         opts.mass: 0.5        (meteor) the size of its explosion's mass of smoke alone (as blast's scale), its arcs,
-                               embers and thrown rocks as they were: for a caller that stands a cloud of its own over
-                               it (vfx-gym.html: the small mushroom cloud)
+         opts.burst: 'pillar'  (meteor) flame over the ground and one arc of flame-wind only, for a caller that raises
+                               a pillar of fire there (vfx-gym.html: vfx-vat.js pillarRise), in place of the explosion's
+                               mass of smoke and its smoke-mist crest; its sparks and thrown rocks as they were
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -1061,6 +1061,91 @@ export function createVfxFireball({
     });
   }
 
+  // A strong fireball's own (the charged one's meteor: opts.burst 'pillar'): what bursts at the foot of the pillar of
+  // fire its caller raises there (vfx-vat.js pillarRise; 5 Dec 2026: "เสาไฟพุ่งขึ้นฟ้า"): flame over the ground and one
+  // arc of flame-wind, in place of the explosion's mass of smoke (which would hide the pillar) and its smoke-mist crest
+  function pillarFoot(ix, gy, iz, sc) {
+    const m = sc / 1.65;
+    for (let i = 0; i < 7; i++) {
+      const th = (i / 7) * TAU + (rng() - 0.5) * 0.8;
+      const spd = (2.0 + rng() * 1.6) * m;
+      spawnBillow(
+        ix + Math.cos(th) * 0.35 * m, gy + (0.25 + rng() * 0.30) * m, iz + Math.sin(th) * 0.35 * m,
+        Math.cos(th) * spd, (0.8 + rng() * 0.8) * m, Math.sin(th) * spd,
+        1.30 * m, (3.30 + rng() * 0.70) * m, 0.32 + rng() * 0.14, 2.0, 3.2,
+      );
+    }
+    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
+  }
+
+  // the explosion's mass of smoke and its shock arcs: an ordinary landing's, and blast's
+  function explosionMass(ix, iy, iz, gy, sc) {
+    // 1) Cohesive Unified Houdini Pyro Explosion Mass:
+    //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
+    const coreCount = Math.round(7 * Math.min(1.6, sc));
+    for (let i = 0; i < coreCount; i++) {
+      const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
+      const spd = (0.45 + rng() * 0.95) * sc;
+      spawnBillow(
+        ix + Math.cos(th) * 0.22 * sc,
+        iy + 0.30 + rng() * 0.45 * sc,
+        iz + Math.sin(th) * 0.22 * sc,
+        Math.cos(th) * spd,
+        (0.95 + rng() * 1.15) * sc,
+        Math.sin(th) * spd,
+        0.95 * sc,
+        2.65 * sc,
+        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + sc * 0.28),
+        0.92 + rng() * 0.08,
+        3.1,
+      );
+    }
+    const domeCount = Math.round(14 * Math.min(1.6, sc));
+    for (let i = 0; i < domeCount; i++) {
+      // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
+      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
+      const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
+      const spd = (0.85 + rng() * 1.65) * sc;
+      const vx = Math.cos(th) * Math.sin(ph) * spd;
+      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * sc;
+      const vz = Math.sin(th) * Math.sin(ph) * spd;
+      spawnBillow(
+        ix + Math.cos(th) * Math.sin(ph) * 0.38 * sc,
+        gy + 0.38 + Math.cos(ph) * 0.52 * sc,
+        iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
+        vx, vy, vz,
+        (1.08 + rng() * 0.28) * sc,
+        (3.45 + rng() * 0.85) * sc,
+        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
+        0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
+        2.9,
+      );
+    }
+    // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.39996 + rng() * 0.4;
+      const rad = (0.18 + rng() * 0.42) * sc;
+      spawnBillow(
+        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * sc, iz + Math.sin(a) * rad,
+        Math.cos(a) * (0.45 + rng() * 0.45) * sc,
+        (1.45 + i * 0.28) * sc,
+        Math.sin(a) * (0.45 + rng() * 0.45) * sc,
+        0.92 * sc, (3.25 + rng() * 0.65) * sc,
+        1.85 + rng() * 0.65,
+        0.06 + rng() * 0.12,
+        1.85,
+      );
+    }
+
+    // 2) Dual-Layer Fluid-Painted Anime Post-Explosion Shockwaves (airy smoke-mist crest + sweeping translucent flame-wind shock arcs!)
+    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.65 * sc, 0.36 * sc, 1.06 * sc, 0.92 + sc * 0.20, 1);
+    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
+    if (sc >= 1.25) {
+      // Giant meteor adds a fast wide outer anime wind-flame shock echo!
+      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.62 * sc, 0.72, 0);
+    }
+  }
+
   function detonate(orb, silent = false) {
     const ix = orb.x, iz = orb.z;
     const gy = heightAt(ix, iz);
@@ -1104,74 +1189,8 @@ export function createVfxFireball({
       landed(orb, ix, gy, iz, sc, silent, true);
       return;
     }
-    // (the explosion's mass of smoke at a size of its own, where a caller stands a cloud over it: its arcs, embers and
-    // rocks stay the explosion's)
-    const ms = orb.mass ?? sc;
-
-    // 1) Cohesive Unified Houdini Pyro Explosion Mass:
-    //    (A) Tight inner molten heart -> (B) Heavy overlapping dark-black soot dome -> (C) Rising breaking-apart crown!
-    const coreCount = Math.round(7 * Math.min(1.6, ms));
-    for (let i = 0; i < coreCount; i++) {
-      const th = (i / coreCount) * TAU + (rng() - 0.5) * 0.6;
-      const spd = (0.45 + rng() * 0.95) * ms;
-      spawnBillow(
-        ix + Math.cos(th) * 0.22 * ms,
-        iy + 0.30 + rng() * 0.45 * ms,
-        iz + Math.sin(th) * 0.22 * ms,
-        Math.cos(th) * spd,
-        (0.95 + rng() * 1.15) * ms,
-        Math.sin(th) * spd,
-        0.95 * ms,
-        2.65 * ms,
-        (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + ms * 0.28),
-        0.92 + rng() * 0.08,
-        3.1,
-      );
-    }
-    const domeCount = Math.round(14 * Math.min(1.6, ms));
-    for (let i = 0; i < domeCount; i++) {
-      // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
-      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
-      const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
-      const spd = (0.85 + rng() * 1.65) * ms;
-      const vx = Math.cos(th) * Math.sin(ph) * spd;
-      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * ms;
-      const vz = Math.sin(th) * Math.sin(ph) * spd;
-      spawnBillow(
-        ix + Math.cos(th) * Math.sin(ph) * 0.38 * ms,
-        gy + 0.38 + Math.cos(ph) * 0.52 * ms,
-        iz + Math.sin(th) * Math.sin(ph) * 0.38 * ms,
-        vx, vy, vz,
-        (1.08 + rng() * 0.28) * ms,
-        (3.45 + rng() * 0.85) * ms,
-        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + ms * 0.30),
-        0.10 + rng() * 0.20, // deep volcanic charcoal-black outer shell!
-        2.9,
-      );
-    }
-    // Rising cohesive mushroom crown that slowly drifts & breaks apart into natural wisps
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.39996 + rng() * 0.4;
-      const rad = (0.18 + rng() * 0.42) * ms;
-      spawnBillow(
-        ix + Math.cos(a) * rad, gy + 0.45 + i * 0.24 * ms, iz + Math.sin(a) * rad,
-        Math.cos(a) * (0.45 + rng() * 0.45) * ms,
-        (1.45 + i * 0.28) * ms,
-        Math.sin(a) * (0.45 + rng() * 0.45) * ms,
-        0.92 * ms, (3.25 + rng() * 0.65) * ms,
-        1.85 + rng() * 0.65,
-        0.06 + rng() * 0.12,
-        1.85,
-      );
-    }
-
-    // 2) Dual-Layer Fluid-Painted Anime Post-Explosion Shockwaves (airy smoke-mist crest + sweeping translucent flame-wind shock arcs!)
-    spawnCollar(ix, gy + 0.04, iz, 0.55 * sc, 3.65 * sc, 0.36 * sc, 1.06 * sc, 0.92 + sc * 0.20, 1);
-    spawnCollar(ix, gy + 0.05, iz, 0.68 * sc, 4.45 * sc, 0.24 * sc, 0.72 * sc, 0.54 + sc * 0.14, 0);
-    if (sc >= 1.25) {
-      // Giant meteor adds a fast wide outer anime wind-flame shock echo!
-      spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.25 * sc, 0.28 * sc, 0.62 * sc, 0.72, 0);
-    }
+    if (orb.burst === 'pillar') pillarFoot(ix, gy, iz, sc);
+    else explosionMass(ix, iy, iz, gy, sc);
 
     // 3) Radial glowing coal sparks & embers fountain!
     const spCount = Math.round(32 * Math.min(1.9, sc));
@@ -1255,7 +1274,6 @@ export function createVfxFireball({
     sigilScale = 1.0,
     tier = 0,
     burst = null,
-    mass = null,
   } = {}) {
     if (orbs.length >= MAX_ORBS) orbs.shift();
     const ox = origin[0], oy = origin[1], oz = origin[2];
@@ -1284,7 +1302,6 @@ export function createVfxFireball({
       radius,
       blastScale,
       burst,
-      mass: mass ?? undefined,
       tier,
       age: 0,
       launched: false,
@@ -1317,7 +1334,7 @@ export function createVfxFireball({
     });
   }
 
-  function meteor(origin, target, { scale = 1.0, mass = null } = {}) {
+  function meteor(origin, target, { scale = 1.0, burst = null } = {}) {
     launch(origin, target, {
       kind: 'meteor',
       chargeTime: 0.96,
@@ -1327,7 +1344,7 @@ export function createVfxFireball({
       blastScale: 1.65 * scale,
       sigilScale: 1.18,
       tier: 1,
-      mass,
+      burst,
     });
   }
 
