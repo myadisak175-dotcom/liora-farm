@@ -657,89 +657,106 @@ void main() {
     float temp = clamp(vA0 * (0.62 + 0.44 * plasma) + ndvSoft * 0.16 - (1.0 - topFade) * 0.28, 0.20, 1.12);
     col = pillarFireRamp(temp);
   } else if (vPartId < 1.5) {
-    // ---- PART 1: Outer Roaring Crimson Flame Tornado Mantle (organic noise-carved silhouette edge, zero straight tube lines!)
+    // ---- PART 1: Outer Anime Fire Tornado Mantle (~38% negative-space cutouts + cel-painted flame brushstrokes + dark ink rim!)
     float h = vUv.y;
-    float twist = h * 4.6 - uT * 3.1;
+    float twist = h * 5.6 - uT * 3.9;
     float ct = cos(twist), st = sin(twist);
     vec2 rxz = vec2(vLocalPos.x * ct - vLocalPos.z * st, vLocalPos.x * st + vLocalPos.z * ct);
-    vec3 pM = vec3(rxz.x * 1.05, vLocalPos.y * 0.56 - uT * 6.0, rxz.y * 1.05 + vSeed * 5.7);
+    vec3 pM = vec3(rxz.x * 1.12, vLocalPos.y * 0.58 - uT * 6.8, rxz.y * 1.12 + vSeed * 5.7);
     float n1 = fbm3(pM);
-    float n2 = fbm3(pM * 2.2 + vec3(n1 * 1.55, -uT * 4.4, -n1 * 1.30));
-    float flame = n1 * 0.54 + n2 * 0.46;
+    float n2 = fbm3(pM * 2.35 + vec3(n1 * 1.65, -uT * 4.8, -n1 * 1.40));
+    float flame = n1 * 0.52 + n2 * 0.48;
 
-    // Noise-carved grazing silhouette edge: licks out into roaring flame tongues instead of a straight cylinder edge!
-    float silEdge = smoothstep(0.08, 0.46, ndvAbs + (flame - 0.46) * 0.62);
-    float baseFade = smoothstep(0.0, 0.08 + 0.32 * burning, h);
-    float topLick = 1.0 - smoothstep(0.46, 0.96, h + (0.54 - flame) * 0.52);
-    float bodyCut = smoothstep(0.22, 0.62, flame + (1.0 - h) * 0.22);
+    // Noise-carved grazing silhouette edge + crisp Anime Cel-Painted Brushstroke cutout (~35-40% negative space!)
+    float silEdge = smoothstep(0.06, 0.42, ndvAbs + (flame - 0.46) * 0.68);
+    float baseFade = smoothstep(0.0, 0.08 + 0.30 * burning, h);
+    float topLick = 1.0 - smoothstep(0.46, 0.97, h + (0.52 - flame) * 0.56);
+    float strokeRaw = flame * 0.78 + (1.0 - h) * 0.16 + 0.06;
+    // Tight smoothstep gives painted ufotable/HoYoverse brushstroke clarity instead of foggy blur!
+    float bodyCut = smoothstep(0.40, 0.55, strokeRaw);
+    float inkRim = smoothstep(0.36, 0.44, strokeRaw) * (1.0 - smoothstep(0.46, 0.58, strokeRaw));
 
-    float burnField = flame * 0.66 + (1.0 - abs(h - 0.45)) * 0.18 + 0.16;
-    float burnMask = smoothstep(burnThresh, burnThresh + 0.26, burnField);
+    float burnField = flame * 0.68 + (1.0 - abs(h - 0.45)) * 0.18 + 0.14;
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.24, burnField);
     float seamIn = smoothstep(burnThresh - 0.02, burnThresh + 0.09, burnField);
     float seamOut = 1.0 - smoothstep(burnThresh + 0.09, burnThresh + 0.24, burnField);
     float burnSeam = seamIn * seamOut * burning;
 
-    float depthWeight = mix(0.40, 1.0, frontFacing);
-    alpha = clamp(silEdge * bodyCut * baseFade * topLick * burnMask * depthWeight * 0.88, 0.0, 0.88);
+    float depthWeight = mix(0.36, 1.0, frontFacing);
+    alpha = clamp(silEdge * bodyCut * baseFade * topLick * burnMask * depthWeight * 0.90, 0.0, 0.90);
     if (alpha <= 0.012) discard;
 
-    // High-contrast anime blackbody: golden-orange helical veins inside, deep crimson-charcoal tips & licking outer rim!
-    float rimCool = (1.0 - ndvAbs) * 0.34 + (1.0 - topLick) * 0.30 + (1.0 - silEdge) * 0.22;
-    float baseHeat = (1.0 - smoothstep(0.0, 0.38, h)) * 0.16;
-    float temp = clamp(vA0 * (0.44 + 0.64 * flame) + baseHeat - rimCool + burnSeam * 0.32, 0.04, 1.02);
+    // 3-tier Cel-Painted Contrast: blazing gold veins inside -> saturated crimson body -> dark charcoal-crimson ink brushstroke rim!
+    float rimCool = (1.0 - ndvAbs) * 0.34 + (1.0 - topLick) * 0.28 + (1.0 - silEdge) * 0.22 + inkRim * 0.34;
+    float baseHeat = (1.0 - smoothstep(0.0, 0.36, h)) * 0.18;
+    float temp = clamp(vA0 * (0.48 + 0.64 * flame) + baseHeat - rimCool + burnSeam * 0.34, 0.03, 1.04);
     col = pillarFireRamp(temp);
     col += vec3(1.85, 0.78, 0.14) * burnSeam * 0.55;
   } else if (vPartId < 8.5) {
-    // ---- PART 2: 5 Broad Sweeping Anime Helical Fire-Dragon Ribbons
+    // ---- PART 2: 5 Razor-Crisp Anime Helical Wind-Fire Slash Ribbons
     float edge = vUv.x; // 0 hot spine .. 1 feathered edge
     float s = vUv.y;    // 0 root .. 1 skyward tip
-    vec3 pR = vec3(edge * 2.2 + vPartId * 3.7, s * 4.6 - uT * 7.8, vSeed * 4.3 + vPartId * 1.9);
+    vec3 pR = vec3(edge * 2.2 + vPartId * 3.7, s * 4.8 - uT * 8.4, vSeed * 4.3 + vPartId * 1.9);
     float n1 = fbm3(pR);
-    float n2 = fbm3(pR * 2.3 + vec3(n1 * 1.35, -uT * 4.8, -n1 * 1.1));
-    float streak = n1 * 0.58 + n2 * 0.42;
+    float n2 = fbm3(pR * 2.35 + vec3(n1 * 1.4, -uT * 5.2, -n1 * 1.15));
+    float streak = n1 * 0.56 + n2 * 0.44;
 
-    float edgeEnv = 1.0 - smoothstep(0.12, 0.95, edge + (0.50 - streak) * 0.46);
-    float lenEnv = smoothstep(0.0, 0.11, s) * (1.0 - smoothstep(0.62, 0.98, s + (0.48 - streak) * 0.28));
+    // Sharper cel-cut anime slash edges (gold core filament -> vermilion stroke -> crisp crimson outline)
+    float edgeEnv = 1.0 - smoothstep(0.24, 0.84, edge + (0.48 - streak) * 0.42);
+    float lenEnv = smoothstep(0.0, 0.10, s) * (1.0 - smoothstep(0.64, 0.98, s + (0.48 - streak) * 0.28));
 
-    float burnField = streak * 0.56 + (1.0 - edge) * 0.32 + 0.12;
-    float burnMask = smoothstep(burnThresh, burnThresh + 0.26, burnField);
+    float burnField = streak * 0.58 + (1.0 - edge) * 0.30 + 0.12;
+    float burnMask = smoothstep(burnThresh, burnThresh + 0.24, burnField);
     float seamIn = smoothstep(burnThresh - 0.02, burnThresh + 0.08, burnField);
     float seamOut = 1.0 - smoothstep(burnThresh + 0.08, burnThresh + 0.22, burnField);
     float burnSeam = seamIn * seamOut * burning;
 
-    float depthWeight = mix(0.30, 1.0, frontFacing);
-    alpha = clamp(edgeEnv * lenEnv * burnMask * depthWeight * 0.86, 0.0, 0.88);
+    float depthWeight = mix(0.28, 1.0, frontFacing);
+    alpha = clamp(edgeEnv * lenEnv * burnMask * depthWeight * 0.90, 0.0, 0.92);
     if (alpha <= 0.012) discard;
 
-    float spineHot = 1.0 - smoothstep(0.0, 0.52, edge);
-    float temp = clamp(vA0 * (0.36 + 0.54 * spineHot + 0.30 * streak) - edge * 0.42 - (1.0 - lenEnv) * 0.22 + burnSeam * 0.32, 0.06, 1.08);
+    float spineHot = 1.0 - smoothstep(0.0, 0.46, edge);
+    float edgeInk = smoothstep(0.48, 0.80, edge);
+    float temp = clamp(vA0 * (0.38 + 0.56 * spineHot + 0.30 * streak) - edgeInk * 0.48 - (1.0 - lenEnv) * 0.20 + burnSeam * 0.32, 0.05, 1.08);
     col = pillarFireRamp(temp);
     col += vec3(1.95, 0.88, 0.18) * burnSeam * 0.50;
-  } else {
+  } else if (vPartId < 18.5) {
     // ---- PART 3: 3 Counter-Rotating Tilted Kinetic Solar-Flare Vortex Halos
     float edge = vUv.x; // 0 bright crest .. 1 feathered top/bottom lips
     float ang = vUv.y * 6.2831853;
     vec2 circ = vec2(cos(ang), sin(ang));
-    vec3 pH = vec3(circ * 2.5 + vec2(vPartId * 1.7, vSeed * 2.3), edge * 1.8 - uT * 5.6);
+    vec3 pH = vec3(circ * 2.5 + vec2(vPartId * 1.7, vSeed * 2.3), edge * 1.8 - uT * 5.8);
     float n1 = fbm3(pH);
-    float n2 = fbm3(vec3(circ * 4.9 + vec2(n1 * 1.3), -uT * 7.2 + vPartId));
+    float n2 = fbm3(vec3(circ * 5.0 + vec2(n1 * 1.3), -uT * 7.6 + vPartId));
     float ringN = n1 * 0.55 + n2 * 0.45;
 
-    float edgeEnv = 1.0 - smoothstep(0.10, 0.95, edge + (0.48 - ringN) * 0.38);
-    float arcBreak = smoothstep(0.24 + (1.0 - vA1) * 0.32, 0.72, ringN);
-    float coreCrest = exp(-edge * edge * 7.5) * (0.42 + 0.62 * arcBreak);
+    float edgeEnv = 1.0 - smoothstep(0.14, 0.90, edge + (0.48 - ringN) * 0.38);
+    float arcBreak = smoothstep(0.28 + (1.0 - vA1) * 0.32, 0.66, ringN);
+    float coreCrest = exp(-edge * edge * 8.0) * (0.45 + 0.62 * arcBreak);
 
-    float depthWeight = mix(0.35, 1.0, frontFacing);
-    alpha = clamp((edgeEnv * arcBreak * 0.62 + coreCrest * 0.48) * vA1 * depthWeight, 0.0, 0.82);
+    float depthWeight = mix(0.32, 1.0, frontFacing);
+    alpha = clamp((edgeEnv * arcBreak * 0.64 + coreCrest * 0.50) * vA1 * depthWeight, 0.0, 0.86);
     if (alpha <= 0.012) discard;
 
-    float temp = clamp(vA0 * (0.36 + 0.54 * coreCrest + 0.28 * ringN) - edge * 0.34, 0.10, 1.06);
+    float temp = clamp(vA0 * (0.38 + 0.54 * coreCrest + 0.28 * ringN) - edge * 0.36, 0.08, 1.08);
     col = pillarFireRamp(temp);
+  } else {
+    // ---- PART 4: 22 Orbiting Volcanic Rock Shards & Flaming Cinder-Leaves (sells real tornado suction!)
+    float isFlake = vNormA; // 1.0 = burning cinder flake, 0.0 = angular volcanic basalt rock
+    vec3 N = normalize(gl_FrontFacing ? vWorldNorm : -vWorldNorm);
+    float sunLit = clamp(dot(N, normalize(uSun)) * 0.5 + 0.5, 0.0, 1.0);
+    float crack = fbm3(vLocalPos * 4.5 + vec3(vSeed * 5.0, -uT * 2.0, 1.7));
+    float glow = smoothstep(0.46, 0.78, crack + isFlake * 0.26) * vA0;
+    vec3 basalt = mix(vec3(0.035, 0.028, 0.032), vec3(0.16, 0.13, 0.12), sunLit);
+    vec3 magma = pillarFireRamp(clamp(0.42 + 0.68 * glow, 0.15, 1.08));
+    col = mix(basalt, magma, clamp(glow * (isFlake > 0.5 ? 0.92 : 0.72), 0.0, 0.96));
+    alpha = clamp(vA1, 0.0, 0.98);
+    if (alpha <= 0.02) discard;
   }
 
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
-  col = mix(col, uFog, clamp(fogF * 0.32, 0.0, 0.48));
+  col = mix(col, uFog, clamp(fogF * 0.30, 0.0, 0.45));
 
   gl_FragColor = vec4(col, alpha);
 }
@@ -936,8 +953,8 @@ export function createVfxVat({
   const waterNorm = loadNearestVatTex(`${basePath}vat-water-norm.png?v=2`, loader);
   const phoenixPos = loadNearestVatTex(`${basePath}vat-phoenix-pos.png?v=1`, loader);
   const phoenixNorm = loadNearestVatTex(`${basePath}vat-phoenix-norm.png?v=1`, loader);
-  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=2`, loader);
-  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=2`, loader);
+  const pillarPos = loadNearestVatTex(`${basePath}vat-pillar-pos.png?v=3`, loader);
+  const pillarNorm = loadNearestVatTex(`${basePath}vat-pillar-norm.png?v=3`, loader);
   const nukePos = loadNearestVatTex(`${basePath}vat-nuke-pos.png?v=1`, loader);
   const nukeNorm = loadNearestVatTex(`${basePath}vat-nuke-norm.png?v=1`, loader);
 
@@ -974,7 +991,7 @@ export function createVfxVat({
     fetch(`${basePath}vat-nuke-mesh.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     nukePos.done,
     nukeNorm.done,
-    fetch(`${basePath}vat-pillar-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-pillar-mesh.json?v=3`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     pillarPos.done,
     pillarNorm.done,
   ]).then(([fireJson, iceJson, waterJson, fpOk, fnOk, ipOk, inOk, wpOk, wnOk, phoenixJson, ppOk, pnOk, nukeJson, npOk, nnOk, pillarJson, plpOk, plnOk]) => {

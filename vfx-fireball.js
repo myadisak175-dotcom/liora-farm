@@ -1079,34 +1079,40 @@ export function createVfxFireball({
         0.95 * m, (2.15 + rng() * 0.40) * m, 0.38 + rng() * 0.14, 2.0, 2.9,
       );
     }
-    // 2) Low outer ring of dark volcanic charcoal-black Pyro smoke framing the pillar base (stays low & outside core!)
+    // 2) Swirling low outer ring of dark volcanic charcoal-black Pyro smoke rotating around the tornado foot!
     for (let i = 0; i < 10; i++) {
       const th = (i / 10) * TAU + (rng() - 0.5) * 0.32;
       const rad0 = (1.85 + rng() * 0.55) * m;
-      const spd = (1.75 + rng() * 1.15) * m;
+      const radSpd = (0.95 + rng() * 0.75) * m;
+      const swirlSpd = (2.15 + rng() * 1.15) * m; // tangential vortex spin!
       spawnBillow(
-        ix + Math.cos(th) * rad0, gy + (0.22 + rng() * 0.22) * m, iz + Math.sin(th) * rad0,
-        Math.cos(th) * spd, (0.55 + rng() * 0.55) * m, Math.sin(th) * spd,
-        (0.95 + rng() * 0.25) * m, (2.65 + rng() * 0.65) * m, 1.10 + rng() * 0.48,
-        0.18 + rng() * 0.18, // rich dark charcoal with warm crimson under-bounce!
-        2.6,
+        ix + Math.cos(th) * rad0, gy + (0.20 + rng() * 0.22) * m, iz + Math.sin(th) * rad0,
+        Math.cos(th) * radSpd - Math.sin(th) * swirlSpd,
+        (0.65 + rng() * 0.55) * m,
+        Math.sin(th) * radSpd + Math.cos(th) * swirlSpd,
+        (0.95 + rng() * 0.25) * m, (2.75 + rng() * 0.65) * m, 1.15 + rng() * 0.50,
+        0.16 + rng() * 0.18, // rich dark volcanic charcoal with warm crimson under-bounce!
+        2.5,
       );
     }
-    // 3) Dual sweeping curved 3D anime shockwave collars across the crater rim
-    spawnCollar(ix, gy + 0.05, iz, 0.90 * m, 5.65 * m, 0.26 * m, 0.78 * m, 0.62, 0);
-    spawnCollar(ix, gy + 0.04, iz, 1.05 * m, 4.95 * m, 0.34 * m, 0.95 * m, 1.02, 1);
-    // 4) Upward-spiraling vortex spark fountain riding the fire tornado updraft!
-    for (let i = 0; i < 24; i++) {
+    // 3) Anime Tornado Ground Suction & Shockwave Collars:
+    //    (a) Fast inward-sucking flame-wind ring pulling air into the tornado base (r0 > r1!)
+    //    (b) Wide outward sweeping flame-wind shock arc + rolling dust-smoke crest hugging the crater!
+    spawnCollar(ix, gy + 0.08, iz, 4.45 * m, 1.15 * m, 0.22 * m, 0.68 * m, 0.42, 0);
+    spawnCollar(ix, gy + 0.05, iz, 0.90 * m, 5.65 * m, 0.26 * m, 0.78 * m, 0.64, 0);
+    spawnCollar(ix, gy + 0.04, iz, 1.05 * m, 5.05 * m, 0.34 * m, 0.95 * m, 1.08, 1);
+    // 4) High-torque upward-spiraling tornado vortex spark fountain!
+    for (let i = 0; i < 28; i++) {
       const th = rng() * TAU;
-      const rr = (1.1 + rng() * 1.5) * m;
-      const tang = (2.8 + rng() * 3.4) * m;
-      const out = (0.8 + rng() * 1.8) * m;
+      const rr = (0.95 + rng() * 1.65) * m;
+      const tang = (3.8 + rng() * 4.2) * m;
+      const out = (0.45 + rng() * 1.45) * m;
       spawnEmber(
-        ix + Math.cos(th) * rr, gy + 0.25 + rng() * 1.6 * m, iz + Math.sin(th) * rr,
+        ix + Math.cos(th) * rr, gy + 0.22 + rng() * 1.8 * m, iz + Math.sin(th) * rr,
         Math.cos(th) * out - Math.sin(th) * tang,
-        (5.5 + rng() * 7.5) * m,
+        (6.2 + rng() * 7.8) * m,
         Math.sin(th) * out + Math.cos(th) * tang,
-        0.065 + rng() * 0.065, 0.85 + rng() * 0.85, 0.72 + rng() * 0.28, 3.8,
+        0.065 + rng() * 0.065, 0.90 + rng() * 0.85, 0.74 + rng() * 0.26, 3.6,
       );
     }
   }
