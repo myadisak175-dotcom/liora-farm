@@ -23,6 +23,9 @@
          opts.burst: 'pillar'  (meteor) flame over the ground and one arc of flame-wind only, for a caller that raises
                                a pillar of fire there (vfx-gym.html: vfx-vat.js pillarRise), in place of the explosion's
                                mass of smoke and its smoke-mist crest; its sparks and thrown rocks as they were
+         opts.burst: 'dome'    (meteor) the explosion as it is, for a caller that stands a dome of fire over it
+                               (vfx-gym.html: vfx-vat.js fireBurst, heavy): its mass of smoke is born later, inside that
+                               dome's skin, and goes out through it while the dome burns away: the fire goes to smoke
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -1114,8 +1117,17 @@ export function createVfxFireball({
     }
   }
 
-  // the explosion's mass of smoke and its shock arcs: the Charged Fire meteor's signature Houdini Pyro blast (and blast()'s)
-  function explosionMass(ix, iy, iz, gy, sc) {
+  // The dome of fire the caller of a burst 'dome' stands over the blast (vfx-vat.js fireBurst, heavy, at the blast's
+  // scale × 1.08: vfx-gym.html): how long it plays (s), and its half-width and its height by its age u (0..1), metres
+  // per unit of the blast's scale: [at 0, more by 1] (measured from the baked dome, a little inside its lobes)
+  const DOME = { life: 2.15, wide: [1.75, 1.8], tall: [1.65, 2.6] };
+  // The smoke that dome of fire becomes (explosionMass): how many puffs; s after the blast when the first is born,
+  // and over how long the rest; how far out from the blast's foot to the dome's skin they are born (1: on the skin)
+  const SMOKE_OVER = { puffs: 16, from: 0.58, over: 0.40, inside: 0.80 };
+
+  // the explosion's mass of smoke and its shock arcs: the Charged Fire meteor's signature Houdini Pyro blast (and blast()'s);
+  // dome: a dome of fire stands over it (opts.burst 'dome')
+  function explosionMass(ix, iy, iz, gy, sc, dome = false) {
     const heavy = sc >= 1.25;
     // 1) Cohesive Unified Houdini Pyro Explosion Mass:
     //    (A) Tight inner molten heart -> (A2) Punchy blazing flame tongues on heavy meteor -> (B) Heavy dark-black soot dome -> (C) Rising crown!
@@ -1157,26 +1169,52 @@ export function createVfxFireball({
         );
       }
     }
-    const domeCount = Math.round(14 * Math.min(1.6, sc));
-    for (let i = 0; i < domeCount; i++) {
-      // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
-      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
-      const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
-      const spd = (0.85 + rng() * 1.65) * sc;
-      const vx = Math.cos(th) * Math.sin(ph) * spd;
-      const vy = Math.cos(ph) * spd * 1.05 + 0.85 * sc;
-      const vz = Math.sin(th) * Math.sin(ph) * spd;
-      spawnBillow(
-        ix + Math.cos(th) * Math.sin(ph) * 0.38 * sc,
-        gy + 0.38 + Math.cos(ph) * 0.52 * sc,
-        iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
-        vx, vy, vz,
-        (1.08 + rng() * 0.28) * sc,
-        (3.40 + rng() * 0.80) * sc,
-        (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
-        (heavy ? 0.14 : 0.10) + rng() * 0.22, // deep volcanic charcoal-black outer shell w/ crisp molten under-glow!
-        2.9,
-      );
+    if (dome) {
+      // The fire goes to smoke a little at a time (5 Dec 2026: the dome of fire glowed white all over and was gone at
+      // once, the black smoke standing in its place, smaller and of another shape). The caller stands a dome of
+      // fire over this blast (DOME, above). This smoke is the smoke that fire becomes: its puffs are born inside the
+      // dome's skin, the crown's first and on down to the rim's, each already a fair size and swelling, and go out
+      // through the skin, the fire lighting them from under; the dome burns away behind them (vfx-vat.js, BURN_FROM)
+      // and the cloud left standing has the dome's own width and height. (Born with the blast, as they were, they
+      // were hidden in the dome for as long as it stood.)
+      for (let i = 0; i < SMOKE_OVER.puffs; i++) {
+        const k = (i + 0.5) / SMOKE_OVER.puffs;
+        const th = i * 2.39996 + (rng() - 0.5) * 0.35;
+        const pol = 0.25 + k * 0.80;                       // radians from the crown: 0.25 (its top) .. 1.05 (its shoulder: its bright foot is left clear)
+        const delay = SMOKE_OVER.from + k * SMOKE_OVER.over;
+        const out = (2.4 + rng() * 0.7) * (sc / 1.65), size = 0.92 + rng() * 0.2, life = 1.3 + rng() * 0.9, heat = 0.12 + rng() * 0.18;
+        sched.push({
+          delay,
+          fn: () => {
+            const u = delay / DOME.life;
+            const R = sc * (DOME.wide[0] + DOME.wide[1] * u) * SMOKE_OVER.inside, H = sc * (DOME.tall[0] + DOME.tall[1] * u) * SMOKE_OVER.inside;
+            const sx = Math.sin(pol) * Math.cos(th), sy = Math.cos(pol), sz = Math.sin(pol) * Math.sin(th);
+            spawnBillow(ix + sx * R, gy + sy * H, iz + sz * R, sx * out, sy * out * 0.8 + 0.4, sz * out, 1.5 * size * sc, 2.85 * size * sc, life, heat, 1.5);
+          },
+        });
+      }
+    } else {
+      const domeCount = Math.round(14 * Math.min(1.6, sc));
+      for (let i = 0; i < domeCount; i++) {
+        // Fibonacci-jittered hemisphere so overlapping billows fuse into ONE seamless rolling body!
+        const th = i * 2.39996 + (rng() - 0.5) * 0.35;
+        const ph = Math.acos(1 - ((i + 0.5) / domeCount) * 0.82);
+        const spd = (0.85 + rng() * 1.65) * sc;
+        const vx = Math.cos(th) * Math.sin(ph) * spd;
+        const vy = Math.cos(ph) * spd * 1.05 + 0.85 * sc;
+        const vz = Math.sin(th) * Math.sin(ph) * spd;
+        spawnBillow(
+          ix + Math.cos(th) * Math.sin(ph) * 0.38 * sc,
+          gy + 0.38 + Math.cos(ph) * 0.52 * sc,
+          iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
+          vx, vy, vz,
+          (1.08 + rng() * 0.28) * sc,
+          (3.40 + rng() * 0.80) * sc,
+          (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
+          (heavy ? 0.14 : 0.10) + rng() * 0.22, // deep volcanic charcoal-black outer shell w/ crisp molten under-glow!
+          2.9,
+        );
+      }
     }
     // Rising cohesive volcanic crown that slowly drifts & breaks apart into natural wisps
     for (let i = 0; i < 6; i++) {
@@ -1247,7 +1285,7 @@ export function createVfxFireball({
       return;
     }
     if (orb.burst === 'pillar') pillarFoot(ix, gy, iz, sc);
-    else explosionMass(ix, iy, iz, gy, sc);
+    else explosionMass(ix, iy, iz, gy, sc, orb.burst === 'dome');
 
     // 3) Radial glowing coal sparks & embers fountain!
     const spCount = Math.round(32 * Math.min(1.9, sc));

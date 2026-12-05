@@ -6,10 +6,12 @@
    Bakes TWO studio-grade 3D Vertex Animation Texture kits with zero external
    dependencies:
      1) 🔥 Fire Fluid / Pyro-Mesh VAT (`vat-fire-*`):
-        - 997-vertex sculpted 3D boiling magma/plasma mushroom crown (subdivided
-          icosphere + 5 helical erupting 3D flame tongues).
-        - 48-frame Eulerian-Lagrangian fluid advection: explosive blast +
-          toroidal mushroom vortex roll + 3D divergence-free Curl Noise +
+        - 642-vertex sculpted 3D boiling magma/plasma mushroom crown (a
+          subdivided icosphere; the flame blades that curled off its crown
+          are gone: 5 Dec 2026, "ไม่ชอบ เส้นๆ ที่มัน โผล่มา").
+        - 96-frame Eulerian-Lagrangian fluid advection: explosive blast +
+          broad bumps rolling out of its crown and down (a vortex ring's
+          flow: `bakeFireVat`) + 3D divergence-free Curl Noise +
           thermal buoyancy + per-frame recomputed normals + topological
           crevice curvature (hot magma folds vs. cooling crust) + erosion mask.
      2) ❄️ Ice Crystal Cluster Growth + RBD Shatter VAT (`vat-ice-*`):
@@ -279,8 +281,7 @@ function packAndSaveVat(prefix, { vertCount, indices, uvs, partIds, framesPos, f
 
 /* ==========================================================================
    ASSET 1: 🔥 FIRE FLUID / PYRO-MESH VAT (`vat-fire`)
-   Subdivided Icosphere (detail 3 -> 642 verts, 1280 tris) + 5 Swirling 3D
-   Erupting Flame Tongues (355 verts, 665 tris) = 997 verts, 1,945 tris.
+   Subdivided Icosphere (detail 3 -> 642 verts, 1280 tris): the dome alone.
    ========================================================================== */
 function buildIcosphere(detail = 3) {
   const phi = (1 + Math.sqrt(5)) * 0.5;
@@ -327,7 +328,7 @@ function buildIcosphere(detail = 3) {
 
 function bakeFireVat() {
   const rng = makeRng(20261241);
-  const ico = buildIcosphere(3); // 642 verts, 1280 tris
+  const ico = buildIcosphere(3); // 642 verts, 1280 tris (four times as many drew every small fold: busier, and three times the file)
   const coreCount = ico.verts.length;
 
   // Build adjacency lists for topological crevice curvature calculation
@@ -340,70 +341,19 @@ function bakeFireVat() {
     adj[c].add(a); adj[c].add(b);
   }
 
-  // Add 6 razor-thin sculpted 3D Crescent Flame Blades peeling off the upper mushroom crown
-  const TONGUES = 6;
-  const RINGS = 9;
-  const RADIAL = 6;
-  const tongueMeta = [];
-  const tongueConfigs = [];
-  for (let k = 0; k < TONGUES; k++) {
-    const baseAngle = (k / TONGUES) * TAU + (rng() - 0.5) * 0.25;
-    tongueConfigs.push({
-      baseAngle,
-      twist: (k % 2 === 0 ? 1 : -1) * (1.15 + rng() * 0.55),
-      startY: 0.72 + (k % 3) * 0.28,
-      reachR: 1.35 + rng() * 0.45,
-      reachH: 1.75 + rng() * 0.65,
-      thick: 0.13 + rng() * 0.04,
-      delay: 0.04 + k * 0.02,
-      phase: rng() * TAU,
-    });
-  }
+  // (Six thin blades of flame curled off its crown until 5 Dec 2026: "ไม่ชอบ เส้นๆ ที่มัน โผล่มา". Their 36 numbers
+  // are still drawn first, so the lobes below are the lobes of the dome she likes.)
+  for (let i = 0; i < 36; i++) rng();
 
   const uvs = [];
   const partIds = [];
   for (let i = 0; i < coreCount; i++) {
     const v = ico.verts[i];
     uvs.push(Math.atan2(v[2], v[0]) / TAU + 0.5, v[1] * 0.5 + 0.5);
-    partIds.push(0); // 0 = main sculpted 3D cauliflower pyro dome
+    partIds.push(0); // 0 = main sculpted 3D cauliflower pyro dome (the only part now)
   }
 
-  let vertCursor = coreCount;
-  for (let k = 0; k < TONGUES; k++) {
-    const startV = vertCursor;
-    for (let r = 0; r < RINGS; r++) {
-      const s = r / (RINGS - 1);
-      for (let j = 0; j < RADIAL; j++) {
-        const th = (j / RADIAL) * TAU;
-        tongueMeta.push({ k, s, th, isTip: false });
-        uvs.push(j / RADIAL, s);
-        partIds.push(1 + k);
-        vertCursor++;
-      }
-    }
-    const tipIdx = vertCursor;
-    tongueMeta.push({ k, s: 1.04, th: 0, isTip: true });
-    uvs.push(0.5, 1.0);
-    partIds.push(1 + k);
-    vertCursor++;
-
-    for (let r = 0; r < RINGS - 1; r++) {
-      const rowA = startV + r * RADIAL;
-      const rowB = startV + (r + 1) * RADIAL;
-      for (let j = 0; j < RADIAL; j++) {
-        const jn = (j + 1) % RADIAL;
-        indices.push(rowA + j, rowB + jn, rowB + j);
-        indices.push(rowA + j, rowA + jn, rowB + jn);
-      }
-    }
-    const topRow = startV + (RINGS - 1) * RADIAL;
-    for (let j = 0; j < RADIAL; j++) {
-      const jn = (j + 1) % RADIAL;
-      indices.push(topRow + j, topRow + jn, tipIdx);
-    }
-  }
-
-  const vertCount = vertCursor;
+  const vertCount = coreCount;
   const initDir = ico.verts;
 
   // Pre-generate 14 volumetric Houdini cauliflower billow lobes (3D metaball-like puffs)
@@ -427,6 +377,28 @@ function bakeFireVat() {
     });
   }
 
+  // How the dome rolls (5 Dec 2026: it swelled fast and then stood still, "like a rock, not like fire rolling"). The
+  // fire of a rising ball of flame wells up at its crown, flows out over its rim and is drawn down and under: a vortex
+  // ring, its flow along the surface as sin θ from the crown and none at the crown itself. The lobes and folds above
+  // are the dome she likes and are left as they were, its colours with them; over them ride ROLLERS, broad low bumps
+  // that go with that flow: each vertex reads them from where the flow has brought them,
+  // tan(θ0 / 2) = tan(θ / 2) · e^-K. Carried for long the crown would be stretched bare, so three readings take
+  // turns, each fading in small at the crown and out as it goes under, a third of a turn apart and turned round the
+  // dome anew each time: fire wells up and rolls over for as long as the dome is there, and no bump comes round
+  // twice. (Three, not two: their weights (1 - cos) / 3 add to one and their squares to a half at every moment, so
+  // the dome never swells and sinks with the taking of turns.)
+  const ROLLERS = [];
+  for (let l = 0; l < 16; l++) {
+    const y = 1 - ((l + 0.5) / 16) * 2, r = Math.sqrt(1 - y * y), a = l * 2.399963 + rng() * 0.6;      // (even over the ball)
+    ROLLERS.push({ dir: [Math.cos(a) * r, y, Math.sin(a) * r], amp: 0.38 + rng() * 0.14, sharp: 4.5 + rng() * 2.0 });
+  }
+  const BODY = 0.80;                                                        // how much of their height the body's lobes keep under the rollers
+  const ROLL_READS = 3;
+  const ROLL_SPAN = 1.8;                                                    // K from a reading's fading in to its fading out
+  const rollTurns = (u) => 0.5 + 1.3 * u + 0.3 * (1 - Math.exp(-5 * u));    // turns by u: fast in the blast, never still (0.5: it begins on one reading, whole)
+  const ROLL_ROUND = 2.2;                                                   // radians round the dome from one reading to the next
+  const ROLL_GAIN = 1.3;                                                    // (three readings at once stand lower than one)
+
   const framesPos = [];
   const framesNorm = [];
   const framesA0 = []; // Heat (0..1)
@@ -436,11 +408,24 @@ function bakeFireVat() {
 
   for (let f = 0; f < FRAMES; f++) {
     const u = f / (FRAMES - 1);
-    // C-infinity continuous curves: fast punchy initial blast seamlessly decelerating into
-    // uninterrupted buoyant billowing rise & toroidal mushroom roll (ZERO stall or pop!)
-    const grow = 1 - Math.exp(-u * 6.0);
+    // C-infinity continuous curves: a punchy blast easing into a swell and a rise that go on to its end (5 Dec 2026:
+    // by its second half it had all but stopped; a little bigger than it was: 3 % wider at a quarter of its age, 10 % at three quarters)
+    const grow = 1 - Math.exp(-u * 5.0);
     const swell = Math.pow(u, 0.72);
     const rise = u * (0.65 + 0.35 * u);
+
+    // the readings of the rolling bumps at this frame: how far each is carried (e^-K), how much it counts, how far round
+    const turns = rollTurns(u);
+    const reads = [];
+    for (let j = 0; j < ROLL_READS; j++) {
+      const t = turns + j / ROLL_READS, lap = Math.floor(t), p = t - lap;
+      const round = (lap * ROLL_READS + j) * ROLL_ROUND;
+      reads.push({
+        carry: Math.exp(-(p - 0.5) * ROLL_SPAN),
+        w: (1 - Math.cos(TAU * p)) / ROLL_READS * ROLL_GAIN,
+        cr: Math.cos(round), sr: Math.sin(round),
+      });
+    }
 
     const posArr = new Float32Array(vertCount * 3);
     const normArr = new Float32Array(vertCount * 3);
@@ -476,14 +461,37 @@ function bakeFireVat() {
       const nRaw = fbm3(rnx * 2.3 + 4.1, rny * 2.3 - u * 2.4, rnz * 2.3 - 3.2);
       const fineBillow = (1.0 - Math.abs(nRaw * 2.0 - 1.0)) * 0.30;
 
+      // ... and over that body the bumps that roll, read where the roll has carried them
+      const halfTheta = Math.acos(clamp(ny, -1, 1)) * 0.5;
+      const sinHalf = Math.sin(halfTheta), cosHalf = Math.cos(halfTheta);
+      let rolled = 0;
+      for (const r of reads) {
+        const theta0 = 2 * Math.atan2(sinHalf * r.carry, cosHalf);
+        const s0 = Math.sin(theta0);
+        const ax = hx * s0, az = hz * s0;
+        const qx = ax * r.cr - az * r.sr, qy = Math.cos(theta0), qz = ax * r.sr + az * r.cr;
+        let b = 0;
+        for (let l = 0; l < ROLLERS.length; l++) {
+          const L = ROLLERS[l];
+          const d = Math.max(0, qx * L.dir[0] + qy * L.dir[1] + qz * L.dir[2]);
+          const puff = Math.pow(d, L.sharp) * L.amp;
+          b = Math.max(b, puff) + puff * 0.12;
+        }
+        // (as tall as it is wide: where the flow has a bump small, at the crown as it fades in, it is as low; full
+        // height on so small a foot was a sharp peak on the dome's top)
+        rolled += b * r.w * Math.min(1.2, s0 > 1e-4 ? (2 * sinHalf * cosHalf) / s0 : 1 / r.carry);
+      }
+      // (none on the very crown, where the flow stands still: a bump only swelling there was a roof ridge on the dome)
+      rolled *= smoothstep(0.0, 0.55, halfTheta * 2);
+
       // Start smoothly at impact fireball size (0.44m) so there is zero pop-in discontinuity!
-      const radBase = (0.44 + (0.96 + swell * 0.58) * grow) * (stemPinch + baseSkirt + crownFlare);
-      const disp = (billow * 0.68 + fineBillow) * (0.30 + 0.90 * grow);
+      const radBase = (0.44 + (0.72 + swell * 0.72) * grow) * (stemPinch + baseSkirt + crownFlare);
+      const disp = (billow * 0.68 * BODY + fineBillow + rolled) * (0.30 + 0.90 * grow);
       const rOut = radBase + disp;
 
       // Continuous upward buoyancy: hugs crater floor at base, rises smoothly to ~3.6m without stalling
       const yProfile = Math.pow(hNorm, 0.84) * (0.52 + (1.85 + rise * 1.35) * grow);
-      const yLift = Math.max(0.03, yProfile + (billow * 0.44 + fineBillow * 0.32) * grow * hNorm);
+      const yLift = Math.max(0.03, yProfile + (billow * 0.44 * BODY + fineBillow * 0.32 + rolled * 0.44) * grow * hNorm);
 
       // Continuous 3D curl turbulence drift
       curl3(nx * 1.4 + 1.7, ny * 1.4 - u * 2.2, nz * 1.4 + 2.9, curlTmp);
@@ -493,62 +501,8 @@ function bakeFireVat() {
       posArr[i * 3 + 1] = Math.max(0.03, yLift + curlTmp[1] * cw * 0.65);
       posArr[i * 3 + 2] = hz * (horiz * rOut) + curlTmp[2] * cw;
 
-      const valley = clamp(1.0 - billow * 1.25 - fineBillow * 0.8, 0, 1);
+      const valley = clamp(1.0 - billow * 1.25 - fineBillow * 0.8, 0, 1);      // (how hot: by the body's lobes and folds, as it always was)
       naArr[i] = valley;
-    }
-
-    // 2) Evaluate 6 Razor-Thin Crescent 3D Flame Blades curling smoothly off the crown!
-    for (let m = 0; m < tongueMeta.length; m++) {
-      const idx = coreCount + m;
-      const meta = tongueMeta[m];
-      const cfg = tongueConfigs[meta.k];
-      const tu = clamp((u - cfg.delay) / (1 - cfg.delay), 0, 1);
-      const tGrow = 1 - Math.exp(-tu * 5.6);
-      const drift = Math.pow(tu, 0.85);
-      const s = meta.s;
-      const reachS = s * tGrow;
-
-      const angle = cfg.baseAngle + cfg.twist * reachS * (0.72 + 0.52 * drift);
-      const rad = 0.55 + cfg.reachR * Math.pow(reachS, 0.78) * (0.85 + 0.38 * drift);
-      const height = cfg.startY + cfg.reachH * Math.sin(reachS * Math.PI * 0.62) + drift * 0.85 * s;
-
-      const spX = Math.cos(angle) * rad;
-      const spY = height;
-      const spZ = Math.sin(angle) * rad;
-
-      const s2 = Math.min(1.05, reachS + 0.05);
-      const a2 = cfg.baseAngle + cfg.twist * s2 * (0.72 + 0.52 * drift);
-      const r2 = 0.55 + cfg.reachR * Math.pow(s2, 0.78) * (0.85 + 0.38 * drift);
-      const h2 = cfg.startY + cfg.reachH * Math.sin(s2 * Math.PI * 0.62) + drift * 0.85 * Math.min(1, s + 0.05);
-      let tx = Math.cos(a2) * r2 - spX, ty = h2 - spY, tz = Math.sin(a2) * r2 - spZ;
-      const tl = Math.hypot(tx, ty, tz) || 1;
-      tx /= tl; ty /= tl; tz /= tl;
-      let rx = -tz, ry = 0, rz = tx;
-      let rl = Math.hypot(rx, ry, rz);
-      if (rl < 1e-4) { rx = 1; ry = 0; rz = 0; rl = 1; }
-      rx /= rl; rz /= rl;
-      const bx = ty * rz - tz * ry;
-      const by = tz * rx - tx * rz;
-      const bz = tx * ry - ty * rx;
-
-      const flare = Math.sin(clamp(s, 0, 1) * Math.PI) * 0.92 + (1 - clamp(s, 0, 1)) * 0.12;
-      const lifeThick = smoothstep(0.0, 0.12, tu) * (1.0 - smoothstep(0.42, 0.96, tu) * 0.82);
-      const bladeW = meta.isTip ? 0 : cfg.thick * 1.9 * flare * lifeThick;
-      const bladeT = meta.isTip ? 0 : cfg.thick * 0.38 * flare * lifeThick;
-
-      const ca = Math.cos(meta.th), sa = Math.sin(meta.th);
-      const ox = rx * ca * bladeW + bx * sa * bladeT;
-      const oy = ry * ca * bladeW + by * sa * bladeT;
-      const oz = rz * ca * bladeW + bz * sa * bladeT;
-
-      posArr[idx * 3]     = spX + ox;
-      posArr[idx * 3 + 1] = Math.max(0.20, spY + oy);
-      posArr[idx * 3 + 2] = spZ + oz;
-
-      a0Arr[idx] = clamp((0.92 - s * 0.28) * (1.0 - smoothstep(0.22, 0.88, tu) * 0.80), 0.05, 1.0);
-      const erode = 1.0 - smoothstep(0.30 - s * 0.12, 0.92 - s * 0.08, tu);
-      a1Arr[idx] = clamp(erode * smoothstep(0.0, 0.08, tu), 0, 1);
-      naArr[idx] = 0.85;
     }
 
     // Recompute exact area-weighted 3D vertex normals for the entire frame

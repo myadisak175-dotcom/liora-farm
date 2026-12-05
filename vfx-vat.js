@@ -166,7 +166,7 @@ void main() {
 }
 `;
 
-// ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Directional Upward Flame Erosion!)
+// ---- 🔥 Fire Fluid / Pyro-Mesh VAT Fragment Shader (Blackbody Magma + Erosion from its crown and outline in)
 const FIRE_VAT_FS = /* glsl */`
 uniform float uT;
 uniform vec3 uSun;
@@ -180,13 +180,22 @@ varying vec3 vViewDir;
 varying float vA0;     // Baked thermal heat (0..1)
 varying float vA1;     // Baked solidness / erosion mask (0..1)
 varying float vNormA;  // Baked geometric crevice concavity (0=crest, 1=deep hot magma fold)
-varying float vPartId; // 0 = main boiling mushroom dome, 1..6 = razor-thin crescent flame blades
 varying float vAge;
 varying float vHeavy;
 varying float vSeed;
 varying vec2 vUv;
 
 ${NOISE_GLSL}
+
+// How the fire goes to smoke, in the dome's age (0..1): a little at a time (5 Dec 2026: it glowed white all over and
+// was gone at once, the black smoke standing in its place). From BURN_FROM the dome burns away from its dark crown
+// and its outline in, a thin ember rim along the burning edge, towards its bright foot, which is the last of it
+// (BURN_GONE) and goes into the flames left in the crater. A caller that wants the smoke to take its place as it
+// goes stands that smoke round it (vfx-fireball.js, burst 'dome': its puffs come out through the dome's skin).
+// As it burns away it cools too, its white foot to gold and to orange: the last of the fire is not at its brightest
+// as it goes.
+const float BURN_FROM = 0.48;
+const float BURN_GONE = 0.82;
 
 // Physically inspired Blackbody Fire Ramp (HDR > 1.0 triggers Selective Bloom ONLY on blazing fissures & seams!)
 vec3 blackbodyRamp(float temp) {
@@ -221,19 +230,19 @@ void main() {
   float ridge = 1.0 - abs(n1 * 2.0 - 1.0);
   float veins = pow(clamp(ridge, 0.0, 1.0), 3.4);
 
-  // Unreal Masked Directional Upward Erosion (NEVER semi-transparent ghosting!):
-  // Sweeps cleanly from base & outer flanks UPWARD into licking ember tongues before vanishing into Curl Particles!
-  float isBlade = step(0.5, vPartId);
+  // Unreal Masked Erosion (NEVER semi-transparent ghosting!): BURN_FROM .. BURN_GONE, above. What goes first is what
+  // is lowest in this: the dome's outline as the camera sees it (ndv², which is even over the picture: as much of the
+  // dome's picture at any value), its top, and the troughs of the flame mask (spread over 0..1 for the same reason)
   float heightU = clamp(vLocalPos.y / 3.8, 0.0, 1.0);
-  float dissolveWave = smoothstep(0.36, 0.99, vAge);
-  float directionalField = flameMask * 0.72 + heightU * 0.28;
-  float threshold = mix(dissolveWave * 1.16, smoothstep(0.26, 0.94, vAge) * 1.18, isBlade);
-  float margin = directionalField - threshold;
+  float burn = clamp((vAge - BURN_FROM) / (BURN_GONE - BURN_FROM), 0.0, 1.0);
+  float directionalField = ndv * ndv * 0.28 + (1.0 - heightU) * 0.50 + smoothstep(0.24, 0.76, flameMask) * 0.22;
+  float margin = directionalField - (burn * 1.06 - 0.03);
   if (vA1 < 0.02 || margin < 0.0) discard;
 
-  // Razor-sharp incandescent molten burn seam along every eroding edge!
-  float seamHot  = (1.0 - smoothstep(0.0, 0.085, margin)) * smoothstep(0.28, 0.55, vAge);      // (edges in order: reversed is undefined)
-  float seamWarm = (1.0 - smoothstep(0.0, 0.22,  margin)) * smoothstep(0.28, 0.55, vAge);
+  // A thin ember seam along the eroding edge (wide and white as it was, it lit the whole dome at once)
+  float rims = smoothstep(0.0, 0.10, burn) * 0.22;
+  float seamHot  = (1.0 - smoothstep(0.0, 0.030, margin)) * rims;      // (edges in order: reversed is undefined)
+  float seamWarm = (1.0 - smoothstep(0.0, 0.10,  margin)) * rims;
 
   float crevice = smoothstep(0.28, 0.88, vNormA);
   float ignitionFlash = exp(-vAge * 6.5) * 0.34;
@@ -242,12 +251,11 @@ void main() {
                  + ignitionFlash
                  + seamWarm * 0.72
                  + (n2 - 0.5) * 0.18;
-  float bladeTemp = vA0 * (0.98 - vUv.y * 0.34) + veins * 0.28 + seamWarm * 0.65;
-  float temp = clamp(mix(domeTemp, bladeTemp, isBlade), 0.0, 1.15);
+  float temp = clamp(domeTemp * (1.0 - 0.60 * smoothstep(BURN_FROM, BURN_GONE, vAge)), 0.0, 1.15);
 
   vec3 fireCol = blackbodyRamp(temp);
 
-  float crustMask = (1.0 - smoothstep(0.14, 0.44, temp)) * (1.0 - isBlade);
+  float crustMask = 1.0 - smoothstep(0.14, 0.44, temp);
   vec3 sootBase = vec3(0.042, 0.036, 0.040) * (0.35 + 1.05 * ndlWrap)
                 + vec3(0.09, 0.085, 0.095) * pow(ndl, 3.0) * 0.65;
   float underBounce = clamp(-N.y * 0.72 + 0.35, 0.0, 1.0) * (1.0 - vAge * 0.68);
@@ -257,7 +265,7 @@ void main() {
   // Sizzling HDR white-gold/orange burn edge triggers Selective Bloom as the 3D mesh turns into Curl Embers!
   col += vec3(2.85, 1.28, 0.25) * seamHot + vec3(1.35, 0.32, 0.04) * seamWarm * 0.65;
 
-  float rimFire = mix(crevice * 0.55 + vA0 * 0.35, 0.95, isBlade);
+  float rimFire = crevice * 0.55 + vA0 * 0.35;
   col += vec3(1.65, 0.52, 0.08) * fres * rimFire * (0.40 + 0.20 * vHeavy);
 
   float dist = length(cameraPosition - vWorldPos);
@@ -908,8 +916,8 @@ export function createVfxVat({
   };
 
   const loader = new THREE.TextureLoader();
-  const firePos = loadNearestVatTex(`${basePath}vat-fire-pos.png?v=2`, loader);
-  const fireNorm = loadNearestVatTex(`${basePath}vat-fire-norm.png?v=2`, loader);
+  const firePos = loadNearestVatTex(`${basePath}vat-fire-pos.png?v=3`, loader);
+  const fireNorm = loadNearestVatTex(`${basePath}vat-fire-norm.png?v=3`, loader);
   const icePos = loadNearestVatTex(`${basePath}vat-ice-pos.png?v=2`, loader);
   const iceNorm = loadNearestVatTex(`${basePath}vat-ice-norm.png?v=2`, loader);
   const waterPos = loadNearestVatTex(`${basePath}vat-water-pos.png?v=2`, loader);
@@ -939,7 +947,7 @@ export function createVfxVat({
   const pillarSlots = [];
 
   const ready = Promise.all([
-    fetch(`${basePath}vat-fire-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(`${basePath}vat-fire-mesh.json?v=3`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch(`${basePath}vat-ice-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch(`${basePath}vat-water-mesh.json?v=2`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     firePos.done,
