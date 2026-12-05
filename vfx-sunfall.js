@@ -1095,12 +1095,14 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
   }
 
   // ---- its camera: low behind her as the circle opens, up into the sky with the lances, down with the fall, then back
-  // and back again as the mushroom cloud climbs, and held there for the phoenix
+  // and back again as the mushroom cloud climbs, and held there for the phoenix. On a phone held upright the first
+  // three stand nearer behind her (less to her right): the picture is narrow, and her body is in them (her hands up,
+  // her slam, her rise with the lances: sunfall-anim.js), where it was cut off at the picture's edge
   const shots = (tall) => [
     //  t      back  right                  up     look            fov
-    [0.90, -3.6, 1.3, 1.25, 'circle', -2],
-    [1.50, -3.3, 1.5, 0.95, 'rise', -2],
-    [2.35, -2.7, 1.2, 0.60, 'up', 3],
+    [0.90, -3.6, tall ? 0.55 : 1.3, 1.25, 'circle', -2],
+    [1.50, -3.3, tall ? 0.60 : 1.5, 0.95, 'rise', -2],
+    [2.35, -2.7, tall ? 0.50 : 1.2, 0.60, 'up', 3],
     [3.10, -2.3, tall ? 0.45 : 0.95, 0.45, 'sky', 8],
     [5.35, -2.0, tall ? 0.45 : 0.95, 0.45, 'sun', 8],
     [5.98, tall ? -8.5 : -5.6, tall ? 1.5 : 2.3, 2.3, 'land', 2],
