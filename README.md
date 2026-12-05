@@ -2130,6 +2130,35 @@ The third beat of the quick chain (the heavy lunge, 1.3 times the size) is the s
 
 **Not yet**: her phone (no agent has seen it there); the ice's and the water's skills in the same tiers, if she wants them.
 
+### ☀️ ตะวันถล่ม's body: round 2 of the fire's own body (5 Dec 2026: `sunfall-anim.js`, `tools/make-sunfall-anim.py`, `vfx-gym.html`)
+
+The plan she said yes to with round 1 (*The fire's own body* above): "ลอยขึ้นตอนหอกไฟพุ่ง ค้างกลางอากาศให้ผมกับกระโปรงปลิว เรียกดวงอาทิตย์ แล้วดึงมันลงมาพร้อมกับตัวเองที่ลงถึงพื้นตอนกระแทก". Until now the ultimate had no body of its own: her charging pose held, the sky throw, the charging pose held again for three seconds, a push. Mixamo has no *Floating* (she looked: "ไม่เจอ floating"), so the hang is made in code; she sent seven of Mixamo's spell moves and said to choose ("เลือกเอาเลย"):
+
+| her move | what it does | used |
+|---|---|---|
+| Standing 2H Cast Spell 01 | both hands up, slammed down into a crouch, sprung up with both hands at the sky | **the opening** |
+| Standing 2H Magic Area Attack 01 | both hands swung up over the head, slammed down to the ground into a deep crouch | **the fall** |
+| Standing 2H Magic Area Attack 02 | gathers before its chest, bursts with both arms flung out to its sides | no: a star, not a line |
+| Standing 1H Cast Spell 01 | one hand up at the sky | no: too small for it |
+| Standing 2H Magic Attack 02, 03, 05 | pushes and a held beam, forward | no: this goes up and comes down (kept for the ice and the water, perhaps) |
+
+**Her moves** (`fc_u`, 7.6 s; times from the press, SUNFALL_TIME's beats):
+
+- **0 to 0.84**: her hands swept up over her head as the circle opens, the power drawn into them (the page's `anticipation.chargeGather` is made at her palms: `SUNFALL_BODY` `gather`).
+- **1.10, the lances stand up**: her palms slammed down at the ground, her weight forward over them, low (Cast Spell's slam, its crouch held a moment).
+- **1.42**: sprung up, both hands thrust at the sky, off her toes as the lances shoot up (1.50), and carried up with them: her hips 1 m up as the pillar goes up (2.12).
+- **The hang** (made here): her right hand reaching up, her left let down, a line through her; as the ring tears the clouds (2.76) her arms swept apart, her chest open; reaching for the sun as it comes down through the hole (3.20 on). Never still: a 4 cm bob, her back swaying, the air through her arms, her legs changing places; her hair and skirt lifted (`hero.holdSprings(0.75, -0.35)` on the `hang` beat).
+- **5.25, the sun draws itself together**: both hands up over her head, drawn up a little, her knees drawn up (Area Attack's wind-up).
+- **5.75, it falls**: thrown down with it (faster than a fall: it pulls her), her hands brought down, her back held up out of the slam's dive; her legs reach for the ground with soft knees, each toe kept over the spot it comes down on (her left first, her right a moment after); toes down at 5.98, 8.4 m/s.
+- **6.05, it lands**: her palms at the ground in the deep crouch, her weight taken up over 0.14 s; held low through the blast; up into her standing pose by 7.5 s. She may act again from 6.48 (`again`: never in the air).
+
+**How** (`tools/make-sunfall-anim.py`, the fire's and the magic combo's posing kits): on the ground her feet stay where her standing pose has them (`Planted`: only how far each heel is off the ground is the capture's; its own feet shuffle as its weight goes), her legs laid on them by IK; of a capture's rise over its standing height (it stands with bent knees) 0.45 is kept and she goes up on her toes for it. In the air her legs are posed here; she leaves the ground with her legs straight down over where her feet stood (her toes last off it, never slid). Her hips: carried up (from the pace the spring leaves her at, to 0 at the top), hung, drawn up 8 cm, thrown down, taken up by the crouch. The times are read from `vfx-sunfall.js`'s `SUNFALL_TIME`: change a beat there, run the tool again (it needs the two Mixamo moves made `.vrma` into `assets/animations/mixamo/`, not kept here: the command is at its top). Baked at 30 frames a second (a long clip: 273 KB).
+
+**The page** (`vfx-gym.html`): the ultimate plays `fc_u`, held till `again`; on its beats, from the kit only: a small push of air at her feet as she leaves the ground, her hair and skirt lifted while she hangs and let fall as she is thrown down, a shock of air over the ground where she comes down (the sun's own blow a moment after is the big one). **Its camera** (`vfx-sunfall.js` `?v=4`): on a phone held upright its first three shots (the circle, the rise, up into the sky) stand nearer behind her: the picture is narrow, and her hands up, her slam and her rise were cut off at its edge. On its side, and every shot after 2.35 s, as it was.
+
+**Measured** (the tool, and headless Chrome on the real page): a foot on the ground moves at most 6.6 mm in a frame and is never more than 11 mm short of where it is put; no bone turns more than 49° in a frame (the slam's elbows; the landing's knees 36°); her hips 1.98 m up at most, 0.58 m at the bottom of the crouch (standing 0.88). Pictures at every moment from the ultimate's own camera both ways up, from her side and from behind, and every frame of it close on her body.
+
+**Not yet**: her phone; the ice's and the water's ultimates (none yet).
 ### The charged one's mushroom, painted (5 Dec 2026: `vfx-fireball.js` `?v=13`, `vfx-vat.js` `?v=9`, `vfx-gym.html`)
 
 She played the small mushroom cloud: "เห็น ดู แปลกๆ มัน ดู ช้าๆ อนิชั่ร ก็ แปลก มัน ดู ไม่ เข้า กับ ท่าชาร์จ ระเบิด ของเรา อะ" (it went through its part of the bake over 3 s, slower than the ultimate's own, a quarter of its size). She chose it fast and strong, and it was made so (the cap up in a third of a second); then, before it landed: "ไม่ อยากให้ เห็ด เหมือน นิวเคลียร์ มัน ดู อลังการไป", and of two choices "เห็ดไฟแบบภาพวาด เล็กๆ" (the other: a big burst of fire and no mushroom, the mushroom the ultimate's alone). The baked cloud is the ultimate's alone again (`vfx-vat.js` as it was before #305: its pictures the same pixel for pixel), and the charged one's meteor lands as `burst: 'mushroom'`.

@@ -268,7 +268,7 @@
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=2",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=2",
-    "./vfx-sunfall.js": "./vfx-sunfall.js?v=3",
+    "./vfx-sunfall.js": "./vfx-sunfall.js?v=4",
     "./skill-cast.js": "./skill-cast.js?v=2",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=7",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
@@ -284,6 +284,7 @@
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
+    "./sunfall-anim.js": "./sunfall-anim.js?v=1",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
@@ -391,6 +392,7 @@ import { createSprings } from './character-springs.js';
 import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
 import { withSkyThrow, SKY_THROW } from './spear-rain-anim.js';
 import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
+import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
 
@@ -812,11 +814,11 @@ const sunfall = createVfxSunfall({
   onBeat(name, d) {
     heard.ult(name, d);
     if (name === 'cast') {
-      const hx = player.pos.x + Math.sin(player.heading) * 0.5, hz = player.pos.z + Math.cos(player.heading) * 0.5;
+      const g = herPoint(SUNFALL_BODY.clips.fc_u.gather, player.heading);      // (her palms, up over her head, as it gathers)
       spellLight.color.setHex(0xff7a22);
-      spellLight.position.set(hx, player.pos.y + 1.9, hz);
+      spellLight.position.set(g[0], g[1] + 0.4, g[2]);
       lightTarget = 5.5;
-      anticipation.chargeGather([hx, player.pos.y + 1.5, hz], { element: 'fire', radius: 1.9, duration: 1.0, rate: 30 });
+      anticipation.chargeGather(g, { element: 'fire', radius: 1.9, duration: 1.0, rate: 30 });
       juice.beginCharge(1.4, { fovPull: -2.2, tremor: 0.10 });
       airShear.dome([d.target[0], d.target[1] + 0.1, d.target[2]], {
         radius: d.radius * 1.15, height: 2.4, life: 0.95, refract: 0.020, dispersion: 0.5, rimGain: 0.30, core: FIRE_CORE, edge: FIRE_EDGE,
@@ -894,6 +896,12 @@ const sunfall = createVfxSunfall({
 });
 vfxRoot.add(sunfall.object);
 const cineOut = { w: 0, fov: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+// Her body for it (sunfall-anim.js) is timed to SUNFALL_TIME as it was when it was made: a beat moved since needs
+// tools/make-sunfall-anim.py run again (said in the console, not on her screen)
+if (['rim', 'lances', 'launch', 'pillar', 'ring', 'sun', 'sunFull', 'condense', 'fall', 'impact']
+  .some((k) => Math.abs((SUNFALL_BODY.time[k] ?? -1) - SUNFALL_TIME[k]) > 1e-3)) {
+  console.warn('sunfall-anim.js was made for other SUNFALL_TIME beats: run tools/make-sunfall-anim.py again');
+}
 // Once the sun has landed she may walk or cast again (skill-cast.js), and if she does the ultimate's camera is hers
 // again (cineBack 0 -> 1, half a second) instead of staying on the cloud while she acts out of sight. A thumb only
 // resting on the stick since before it landed is not that: the stick must be let go and pushed anew (stickWaits).
@@ -1300,6 +1308,31 @@ function leapBeat(kind, name) {
   }
 }
 
+// ---- 6e. ☀️ ตะวันถล่ม's body (fc_u): what goes with her move on its beats, from the kit only (as the meteor's leap's): a
+// push of air at her feet as she leaves the ground, her hair and skirt lifted while she hangs (and let fall again as
+// she is thrown down), and a shock of air over the ground where she comes down (the sun lands a moment after: its own
+// blow is the big one)
+function ultBeat(kind, name) {
+  if (kind !== 'ult' || state.element !== 'fire') return;
+  const m = SUNFALL_BODY.clips.fc_u;
+  if (name === 'takeoff') {
+    const p = herPoint(m.feetOff, player.heading);
+    airShear.dome([p[0], stage.heightAt(p[0], p[2]) + 0.05, p[2]], {
+      radius: 2.4, height: 0.8, life: 0.42, refract: 0.016, dispersion: 0.4, rimGain: 0.28, core: FIRE_CORE, edge: FIRE_EDGE,
+    });
+  } else if (name === 'hang') {
+    if (hero) hero.holdSprings(0.75, -0.35);
+  } else if (name === 'fall') {
+    if (hero) hero.holdSprings(1, 1);
+  } else if (name === 'land') {
+    const p = herPoint(m.feetDown, player.heading), gy = stage.heightAt(p[0], p[2]);
+    airShear.dome([p[0], gy + 0.05, p[2]], {
+      radius: 3.0, height: 1.0, life: 0.48, refract: 0.022, dispersion: 0.55, rimGain: 0.36, core: FIRE_CORE, edge: FIRE_EDGE,
+      echo: true,
+    });
+  }
+}
+
 // Where in the world a point of hers is that FIRE_CASTS gives as [her left, up, ahead] from her root in hips heights
 function herPoint(at, yaw) {
   const u = hero ? hero.hipsHeight * hero.size : 0.92;
@@ -1335,17 +1368,15 @@ function skillDef(kind) {
   }
   if (kind === 'ult') {
     if (state.element !== 'fire') return null;      // (only the fire has an ultimate yet)
-    // ☀️ ตะวันถล่ม holds her till the sun has landed: she charges as the circle opens, throws as the lances go up,
-    // holds the sun while it hangs, and brings it down, her hands out as it lands
-    const T = SUNFALL_TIME, go = T.launch - sky.let, down = T.impact - push.hit;
+    // ☀️ ตะวันถล่ม: her own body for it (sunfall-anim.js, 5 Dec 2026): her hands up as the circle opens, slammed down as
+    // the lances stand, up off the ground with them, hung in the air calling the sun, thrown down with it as it falls,
+    // her palms at the ground as it lands. Held till she is down and has taken the blow (never cut in the air); its
+    // beats say what goes with her move (ultBeat)
+    const m = SUNFALL_BODY.clips.fc_u, b = m.beats;
     return {
-      cooldown: COOLDOWN.ult, release: T.impact, end: down + push.dur,
-      cues: [
-        { at: 0, clip: 'mc_charge_in', fade: 0.10 }, { at: 0.30, clip: 'mc_charge', fade: 0.06 },
-        { at: go, clip: sky.clip, fade: 0.08 },
-        { at: go + sky.dur, clip: 'mc_charge', fade: 0.35 },
-        { at: down, clip: 'mc_4', fade: 0.12 },
-      ],
+      cooldown: COOLDOWN.ult, release: m.again, end: m.dur,
+      cues: [{ at: 0, clip: 'fc_u', fade: 0.10 }, { at: b.takeoff, beat: 'takeoff' }, { at: b.hang, beat: 'hang' },
+        { at: b.fall, beat: 'fall' }, { at: b.land, beat: 'land' }],
     };
   }
   return null;
@@ -1356,7 +1387,7 @@ const cast = createSkillCast({
   onCast: launchSkill,
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
-  onBeat: leapBeat,
+  onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); },
   onEnd() { if (hero) { hero.setRate(1); hero.holdSprings(1, 1); } },
 });
 
@@ -1883,7 +1914,7 @@ async function boot() {
         import('./vivi-data.js'),
         fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips } }));
+      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips } }));
       if (spData) {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
