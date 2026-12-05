@@ -17,7 +17,7 @@
    additive whiteout.
 
    Public API:
-     const impactBurst = createVfxImpactBurst({ fog, seed });
+     const impactBurst = createVfxImpactBurst({ heightAt, fog, seed });
      vfxRoot.add(impactBurst.object);
      impactBurst.burst(pos, normal, { heavy, scale, life, pierce });
      impactBurst.update(dt, camera);
@@ -81,6 +81,7 @@ uniform vec4 uExtra[MAX_B];  // x: pierce (0/1)
 varying vec2 vLocal;         // normalized disc coords (r in 0.14..1.0)
 varying vec4 vInfo;          // x: age01, y: heavy, z: kind, w: seed
 varying vec3 vWorldPos;
+varying float vGroundY;
 
 ${SHARED_GLSL}
 
@@ -97,19 +98,19 @@ void main() {
   float heavy = st.z;
   float isOuter = aKind;
 
-  // Immediate punch at t=0 (36% open) so hit-stop freeze frames read boldly
-  float ease = 1.0 - pow(max(1e-4, 1.0 - k), isOuter > 0.5 ? 3.2 : 3.8);
-  float baseMaxR = heavy > 0.5 ? 1.85 : 1.36;
-  float maxR = baseMaxR * sc * (isOuter > 0.5 ? 1.44 : 1.0);
-  float radScale = maxR * mix(isOuter > 0.5 ? 0.40 : 0.36, 1.0, ease);
+  // Immediate punch at t=0 (38% open) so hit-stop freeze frames read boldly
+  float ease = 1.0 - pow(max(1e-4, 1.0 - k), isOuter > 0.5 ? 3.1 : 3.7);
+  float baseMaxR = heavy > 0.5 ? 1.88 : 1.36;
+  float maxR = baseMaxR * sc * (isOuter > 0.5 ? 1.52 : 1.0);
+  float radScale = maxR * mix(isOuter > 0.5 ? 0.44 : 0.38, 1.0, ease);
 
   // Saucer cup curvature + outer halo forward displacement along +Z
   float r = position.z; // stored in z: 0.14..1.00
   float v = clamp((r - 0.14) / 0.86, 0.0, 1.0);
-  float zCup = -0.14 * sc * (isOuter > 0.5 ? 0.65 : 1.0) * sin(3.14159265 * v);
+  float zCup = -0.14 * sc * (isOuter > 0.5 ? 0.60 : 1.0) * sin(3.14159265 * v);
   float zPush = isOuter > 0.5
-    ? mix(0.18, heavy > 0.5 ? 0.96 : 0.42, ease) * sc
-    : mix(0.06, heavy > 0.5 ? 0.20 : 0.10, ease) * sc;
+    ? mix(0.28, heavy > 0.5 ? 1.18 : 0.52, ease) * sc
+    : mix(0.06, heavy > 0.5 ? 0.22 : 0.10, ease) * sc;
 
   vec2 unitXY = position.xy;
   vec3 lp = vec3(unitXY * (r * radScale), zCup + zPush);
@@ -118,6 +119,7 @@ void main() {
   vLocal = unitXY * r;
   vInfo = vec4(k, heavy, isOuter, st.w);
   vWorldPos = wp;
+  vGroundY = uExtra[bi].y;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 
@@ -128,6 +130,7 @@ uniform float uFogD;
 varying vec2 vLocal;
 varying vec4 vInfo;
 varying vec3 vWorldPos;
+varying float vGroundY;
 
 ${SHARED_GLSL}
 
@@ -144,33 +147,33 @@ void main() {
   float ang = atan(uDir.y, uDir.x);
 
   // Strict outer & inner geometry safety fade (zero hard quad/mesh cuts)
-  float outerSafe = 1.0 - smoothstep(0.86, 0.99, r);
-  float innerSafe = smoothstep(0.14, 0.21, r);
+  float outerSafe = 1.0 - smoothstep(0.88, 0.99, r);
+  float innerSafe = smoothstep(0.14, 0.22, r);
 
   // Periodic asymmetric harmonics (integer frequencies -> zero seam at +/-PI)
-  float lobes = 0.085 * sin(ang * 3.0 + seed * 6.283)
-              + 0.055 * cos(ang * 5.0 - seed * 11.41)
-              + 0.042 * sin(ang * 2.0 + seed * 4.17);
+  float lobes = 0.095 * sin(ang * 3.0 + seed * 6.283)
+              + 0.062 * cos(ang * 5.0 - seed * 11.41)
+              + 0.048 * sin(ang * 2.0 + seed * 4.17);
 
   vec3 col = vec3(1.0);
   float alpha = 0.0;
 
   if (isOuter < 0.5) {
     // ---- Inner Ragged Painted Sakuga Burst Ring ----
-    float billow = fbm2(uDir * 3.4 + vec2(seed * 13.7, k * 0.45));
-    float spikes = fbm2(uDir * 8.6 + vec2(seed * 27.1, -k * 1.15));
+    float billow = fbm2(uDir * 3.5 + vec2(seed * 13.7, k * 0.45));
+    float spikes = fbm2(uDir * 8.8 + vec2(seed * 27.1, -k * 1.15));
     float notches = fbm2(uDir * 15.5 + vec2(seed * 7.3, r * 3.4));
-    float sliceField = fbm2(uDir * 6.4 + vec2(seed * 19.3, 2.7));
+    float sliceField = fbm2(uDir * 6.6 + vec2(seed * 19.3, 2.7));
 
-    float rMax = clamp(0.73 + lobes + (billow - 0.5) * 0.28 + (notches - 0.5) * 0.08, 0.48, 0.93);
-    float holeGrow = mix(0.18, 0.77, smoothstep(0.02, 0.92, k));
-    float rMin = holeGrow + lobes * 0.55 + (spikes - 0.5) * 0.23 - (notches - 0.5) * 0.05;
+    float rMax = clamp(0.75 + lobes + (billow - 0.5) * 0.28 + (notches - 0.5) * 0.08, 0.50, 0.93);
+    float holeGrow = mix(0.35, 0.78, smoothstep(0.0, 0.90, k));
+    float rMin = holeGrow + lobes * 0.55 + (spikes - 0.5) * 0.27 - (notches - 0.5) * 0.06;
 
-    float outerMask = 1.0 - smoothstep(rMax - 0.028, rMax + 0.016, r);
-    float innerMask = smoothstep(rMin - 0.022, rMin + 0.020, r);
+    float outerMask = 1.0 - smoothstep(rMax - 0.016, rMax + 0.012, r);
+    float innerMask = smoothstep(rMin - 0.014, rMin + 0.014, r);
 
     // Wind-slit gaps slicing cleanly through the ring like in the anime reference
-    float slits = smoothstep(0.24, 0.42, sliceField + (1.0 - k) * 0.14);
+    float slits = smoothstep(0.28, 0.44, sliceField + (1.0 - k) * 0.09);
 
     // Late-life wind-shred erosion (never a flat linear ghost fade)
     float shred = fbm2(uDir * 5.8 + vec2(r * 2.6 - k * 1.3, seed * 31.1));
@@ -179,37 +182,38 @@ void main() {
 
     float lifeFade = 1.0 - smoothstep(0.72, 1.0, k);
     alpha = outerMask * innerMask * slits * erodeMask * lifeFade * outerSafe * innerSafe;
-    alpha *= mix(0.88, 0.94, heavy);
+    alpha *= mix(0.90, 0.96, heavy);
 
-    // Cel shading: crisp white face + subtle sky-slate shadow & edge on bright stages
-    float rimZone = smoothstep(max(0.0, rMax - 0.12), rMax, r);
-    float innerShade = 1.0 - smoothstep(rMin, rMin + 0.09, r);
-    float celShadow = clamp(rimZone * 0.55 + innerShade * 0.35 + (1.0 - billow) * 0.22, 0.0, 1.0);
+    // Cel shading: crisp white face + sky-slate cel shadow & edge for Light Studio contrast
+    float rimZone = smoothstep(max(0.0, rMax - 0.11), rMax, r);
+    float innerRim = 1.0 - smoothstep(rMin, rMin + 0.08, r);
+    float celShadow = clamp(rimZone * 0.58 + innerRim * 0.36 + (1.0 - billow) * 0.24, 0.0, 1.0);
     vec3 pureWhite = vec3(1.00, 1.01, 1.05);
-    vec3 skySlate  = vec3(0.76, 0.85, 0.96);
-    vec3 edgeInk   = vec3(0.52, 0.65, 0.84);
-    col = mix(pureWhite, skySlate, smoothstep(0.38, 0.72, celShadow) * 0.62);
-    col = mix(col, edgeInk, rimZone * 0.32);
+    vec3 skySlate  = vec3(0.70, 0.81, 0.95);
+    vec3 edgeInk   = vec3(0.44, 0.58, 0.78);
+    col = mix(pureWhite, skySlate, smoothstep(0.36, 0.68, celShadow) * 0.66);
+    col = mix(col, edgeInk, max(rimZone * 0.42, innerRim * 0.26));
   } else {
     // ---- Outer Displaced Hazy Wind Halo Ring ----
     float billow = fbm2(uDir * 4.4 + vec2(seed * 17.9 + k * 0.5, r * 2.1));
     float wisp = fbm2(uDir * 8.2 + vec2(r * 3.0 - k * 1.2, seed * 23.5));
 
-    float rMax = clamp(0.82 + lobes * 0.55 + (billow - 0.5) * 0.14, 0.62, 0.94);
-    float holeGrow = mix(0.50, 0.80, smoothstep(0.04, 0.95, k));
-    float rMin = holeGrow + lobes * 0.35 + (wisp - 0.5) * 0.12;
+    float rMax = clamp(0.87 + lobes * 0.45 + (billow - 0.5) * 0.12, 0.70, 0.95);
+    float holeGrow = mix(0.60, 0.83, smoothstep(0.03, 0.95, k));
+    float rMin = holeGrow + lobes * 0.32 + (wisp - 0.5) * 0.10;
 
-    float band = smoothstep(rMin - 0.065, rMin + 0.045, r) * (1.0 - smoothstep(rMax - 0.065, rMax + 0.045, r));
-    float shred = smoothstep(smoothstep(0.28, 0.96, k) * 0.78 - 0.18, smoothstep(0.28, 0.96, k) * 0.78 + 0.08, wisp);
-    float lifeFade = (1.0 - smoothstep(0.55, 1.0, k)) * smoothstep(0.0, 0.06, k + 0.04);
+    float band = smoothstep(rMin - 0.042, rMin + 0.030, r) * (1.0 - smoothstep(rMax - 0.042, rMax + 0.030, r));
+    float shred = smoothstep(smoothstep(0.30, 0.96, k) * 0.78 - 0.18, smoothstep(0.30, 0.96, k) * 0.78 + 0.08, wisp);
+    float lifeFade = (1.0 - smoothstep(0.55, 1.0, k)) * smoothstep(0.0, 0.05, k + 0.04);
 
-    alpha = band * shred * lifeFade * outerSafe * innerSafe * (heavy > 0.5 ? 0.60 : 0.48);
+    alpha = band * shred * lifeFade * outerSafe * innerSafe * (heavy > 0.5 ? 0.72 : 0.56);
 
-    vec3 haloWhite = vec3(0.95, 0.98, 1.03);
-    vec3 haloSlate = vec3(0.68, 0.79, 0.93);
-    col = mix(haloSlate, haloWhite, clamp(band + 0.35, 0.0, 1.0));
+    vec3 haloWhite = vec3(0.96, 0.99, 1.04);
+    vec3 haloSlate = vec3(0.58, 0.71, 0.88);
+    col = mix(haloSlate, haloWhite, clamp(band + 0.25, 0.0, 1.0));
   }
 
+  alpha *= smoothstep(0.04, 0.42, vWorldPos.y - vGroundY);
   if (alpha <= 0.008) discard;
 
   float dist = length(cameraPosition - vWorldPos);
@@ -236,6 +240,7 @@ uniform vec4 uExtra[MAX_B];
 varying vec2 vUv;          // x: u (0 tail -> 1 head), y: v (-1..1 across width)
 varying vec4 vMeta;        // x: age01, y: heavy, z: ridSeed, w: heroFlag
 varying vec3 vWorldPos;
+varying float vGroundY;
 
 ${SHARED_GLSL}
 
@@ -266,7 +271,7 @@ void main() {
   // Spread ribbons evenly in azimuth with organic jitter (hero ribbons bold & diagonal)
   float slotCount = isHero > 0.5 ? 5.0 : 9.0;
   float slotIdx = isHero > 0.5 ? aRid : (aRid - 5.0);
-  float baseAz = (slotIdx / slotCount) * 6.2831853 + st.w * 6.2831853 + (ridSeed - 0.5) * 0.65;
+  float baseAz = (slotIdx / slotCount) * 6.2831853 + st.w * 6.283 + (ridSeed - 0.5) * 0.65;
 
   float h1 = hash11(ridSeed * 31.7 + 0.1);
   float h2 = hash11(ridSeed * 53.3 + 0.7);
@@ -277,14 +282,14 @@ void main() {
   float curveFreq = mix(2.1, 3.6, h3);
   float curvePhase = h1 * 3.14159;
 
-  float maxReach = sc * (heavy > 0.5 ? 1.0 : 0.72) * (isHero > 0.5 ? mix(2.25, 3.35, h2) : mix(1.65, 2.75, h1));
-  float forwardZ = sc * mix(-0.22, 1.35, h3) * (heavy > 0.5 ? 1.0 : 0.62);
-  float bowZ = sc * (h2 - 0.45) * 0.55;
+  float maxReach = sc * (heavy > 0.5 ? 1.0 : 0.72) * (isHero > 0.5 ? mix(2.55, 3.80, h2) : mix(1.85, 3.00, h1));
+  float forwardZ = sc * mix(-0.18, 1.45, h3) * (heavy > 0.5 ? 1.0 : 0.62);
+  float bowZ = sc * (h2 - 0.45) * 0.58;
 
   // Dynamic whip extension: head surges out immediately, tail chases & releases
   float ease = 1.0 - pow(max(1e-4, 1.0 - k), 3.2);
-  float sHead = mix(0.32, 1.00, ease);
-  float sTail = mix(0.03, 0.64, smoothstep(0.10, 0.96, k));
+  float sHead = mix(0.34, 1.00, ease);
+  float sTail = mix(0.05, 0.66, smoothstep(0.10, 0.96, k));
   float u = uv.x;
   float s = mix(sTail, sHead, u);
   float ds = 0.022;
@@ -307,9 +312,9 @@ void main() {
   side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
 
   // Strict calligraphy taper: exact 0 at both u=0 and u=1
-  float baseW = sc * (heavy > 0.5 ? 1.0 : 0.76) * (isHero > 0.5 ? mix(0.13, 0.22, h1) : mix(0.045, 0.095, h2));
-  float taper = pow(max(1e-4, sin(3.14159265 * u)), 0.72) * mix(0.55, 1.12, u);
-  float lifeThin = 1.0 - smoothstep(0.45, 1.0, k) * 0.58;
+  float baseW = sc * (heavy > 0.5 ? 1.0 : 0.78) * (isHero > 0.5 ? mix(0.088, 0.155, h1) : mix(0.032, 0.068, h2));
+  float taper = pow(max(1e-4, sin(3.14159265 * u)), 0.76) * mix(0.50, 1.15, u);
+  float lifeThin = 1.0 - smoothstep(0.42, 1.0, k) * 0.62;
   float halfW = baseW * taper * lifeThin;
 
   float v = position.y; // -1..1
@@ -318,6 +323,7 @@ void main() {
   vUv = vec2(u, v);
   vMeta = vec4(k, heavy, ridSeed, isHero);
   vWorldPos = finalW;
+  vGroundY = uExtra[bi].y;
   gl_Position = projectionMatrix * viewMatrix * vec4(finalW, 1.0);
 }`;
 
@@ -328,6 +334,7 @@ uniform float uFogD;
 varying vec2 vUv;
 varying vec4 vMeta;
 varying vec3 vWorldPos;
+varying float vGroundY;
 
 ${SHARED_GLSL}
 
@@ -344,19 +351,20 @@ void main() {
 
   // Brush-notched edge + wispy dissolution over life
   float brushN = fbm2(vec2(u * 7.8 + ridSeed * 19.0, v * 1.4 - k * 0.8));
-  float halfClip = clamp(0.88 - (1.0 - brushN) * 0.42 - smoothstep(0.42, 1.0, k) * 0.34, 0.14, 0.96);
-  float vSafe = 1.0 - smoothstep(halfClip - 0.16, halfClip, av);
+  float halfClip = clamp(0.86 - (1.0 - brushN) * 0.44 - smoothstep(0.42, 1.0, k) * 0.36, 0.14, 0.96);
+  float vSafe = 1.0 - smoothstep(halfClip - 0.065, halfClip, av);
 
-  float tailWipe = smoothstep(smoothstep(0.26, 0.98, k) * 0.82 - 0.16, smoothstep(0.26, 0.98, k) * 0.82 + 0.04, u * 0.7 + brushN * 0.5);
+  float tailWipe = smoothstep(smoothstep(0.28, 0.98, k) * 0.82 - 0.14, smoothstep(0.28, 0.98, k) * 0.82 + 0.04, u * 0.7 + brushN * 0.5);
   float lifeFade = 1.0 - smoothstep(0.72, 1.0, k);
 
-  float alpha = uSafe * vSafe * tailWipe * lifeFade * (isHero > 0.5 ? 0.92 : 0.80);
+  float alpha = uSafe * vSafe * tailWipe * lifeFade * (isHero > 0.5 ? 0.94 : 0.84);
+  alpha *= smoothstep(0.04, 0.42, vWorldPos.y - vGroundY);
   if (alpha <= 0.008) discard;
 
   vec3 pureWhite = vec3(1.00, 1.01, 1.06);
-  vec3 slateEdge = vec3(0.66, 0.78, 0.93);
-  float rimBand = smoothstep(halfClip * 0.48, halfClip, av);
-  vec3 col = mix(pureWhite, slateEdge, rimBand * 0.58);
+  vec3 slateEdge = vec3(0.54, 0.68, 0.86);
+  float rimBand = smoothstep(halfClip * 0.44, halfClip, av);
+  vec3 col = mix(pureWhite, slateEdge, rimBand * 0.64);
 
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
@@ -381,6 +389,7 @@ uniform vec4 uExtra[MAX_B];
 varying vec2 vUv;
 varying vec4 vInfo;        // x: age01, y: heavy, z: kind, w: viewSquareOn
 varying vec3 vWorldPos;
+varying float vGroundY;
 
 ${SHARED_GLSL}
 
@@ -395,6 +404,7 @@ void main() {
   float sc = max(0.05, org.w);
   float heavy = st.z;
   float pierce = uExtra[bi].x;
+  vGroundY = uExtra[bi].y;
 
   vec3 axis = normalize(turn(uQuat[bi], vec3(0.0, 0.0, 1.0)));
 
@@ -404,11 +414,11 @@ void main() {
     if (lk >= 1.0) return;
 
     float stretch = 1.0 - pow(max(1e-4, 1.0 - lk), 4.2);
-    float maxLen = sc * (heavy > 0.5 ? 3.55 : 2.25) * (pierce > 0.5 ? 1.25 : 1.0);
-    float curLen = maxLen * mix(0.45, 1.0, stretch);
+    float maxLen = sc * (heavy > 0.5 ? 3.85 : 2.40) * (pierce > 0.5 ? 1.25 : 1.0);
+    float curLen = maxLen * mix(0.48, 1.0, stretch);
 
-    float backLen  = curLen * (pierce > 0.5 ? 0.56 : 0.12);
-    float frontLen = curLen * (pierce > 0.5 ? 0.88 : 1.00);
+    float backLen  = curLen * (pierce > 0.5 ? 0.58 : 0.08);
+    float frontLen = curLen * (pierce > 0.5 ? 0.90 : 1.04);
     float along = position.y * 0.5 + 0.5; // 0 = back tip .. 1 = front tip
     vec3 spinePos = org.xyz + axis * mix(-backLen, frontLen, along);
 
@@ -419,7 +429,7 @@ void main() {
     float sl = length(side);
     side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
 
-    float rad = sc * (heavy > 0.5 ? 0.24 : 0.15) * (1.0 - smoothstep(0.35, 1.0, lk) * 0.72);
+    float rad = sc * (heavy > 0.5 ? 0.19 : 0.12) * (1.0 - smoothstep(0.35, 1.0, lk) * 0.70);
     vec3 wp = spinePos + side * (position.x * rad);
 
     vUv = vec2(position.x, along);
@@ -427,14 +437,14 @@ void main() {
     vWorldPos = wp;
     gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
   } else {
-    // Contact starburst flash (first 40% of burst)
-    float fk = clamp(k / 0.42, 0.0, 1.0);
+    // Contact starburst flash (tight center glint, first 30% of burst)
+    float fk = clamp(k / 0.30, 0.0, 1.0);
     if (fk >= 1.0) return;
 
     vec3 center = org.xyz + axis * (0.10 * sc);
     vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 up    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-    float fRad = sc * (heavy > 0.5 ? 1.50 : 1.02) * mix(0.65, 1.22, fk);
+    float fRad = sc * (heavy > 0.5 ? 0.84 : 0.58) * mix(0.65, 1.15, fk);
     vec3 wp = center + (right * position.x + up * position.y) * fRad;
 
     vUv = position.xy;
@@ -451,6 +461,7 @@ uniform float uFogD;
 varying vec2 vUv;
 varying vec4 vInfo;
 varying vec3 vWorldPos;
+varying float vGroundY;
 
 void main() {
   float k = vInfo.x;
@@ -463,10 +474,10 @@ void main() {
   if (kind < 0.5) {
     // Piercing needle lance: sharp at both back & front tips, strictly zero at edges
     float along = vUv.y;
-    float tipPivot = 0.22;
+    float tipPivot = 0.18;
     float profile = along < tipPivot
       ? smoothstep(0.0, tipPivot, along)
-      : pow(max(1e-4, 1.0 - (along - tipPivot) / (1.0 - tipPivot)), 0.72);
+      : pow(max(1e-4, 1.0 - (along - tipPivot) / (1.0 - tipPivot)), 0.70);
     if (profile <= 0.01) discard;
 
     float x = abs(vUv.x) / max(0.02, profile);
@@ -475,9 +486,9 @@ void main() {
     float endFade = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.92, 1.0, along));
     float lifeFade = 1.0 - smoothstep(0.45, 1.0, k);
 
-    alpha = glow * endFade * lifeFade * vInfo.w * 0.95;
-    vec3 slateRim = vec3(0.70, 0.84, 0.98);
-    vec3 hotWhite = mix(vec3(1.04, 1.06, 1.12), vec3(1.20, 1.24, 1.28), heavy);
+    alpha = glow * endFade * lifeFade * vInfo.w * 0.96;
+    vec3 slateRim = vec3(0.62, 0.78, 0.96);
+    vec3 hotWhite = mix(vec3(1.06, 1.08, 1.14), vec3(1.22, 1.25, 1.30), heavy);
     col = mix(slateRim, hotWhite, core);
   } else {
     // Contact starburst flash
@@ -497,6 +508,7 @@ void main() {
     col = mix(vec3(0.86, 0.94, 1.04), vec3(1.24, 1.22, 1.18), coreGlow);
   }
 
+  alpha *= smoothstep(0.02, 0.22, vWorldPos.y - vGroundY);
   if (alpha <= 0.008) discard;
 
   float dist = length(cameraPosition - vWorldPos);
@@ -547,7 +559,7 @@ void main() {
   // Cone direction forward along +Z (flies right through the outer wind halo!)
   float spSlots = heavy > 0.5 ? ${SPARKS_PER_BURST}.0 : 10.0;
   float az = (aSid / spSlots) * 6.2831853 + st.w * 6.283 + (h1 - 0.5) * 0.7;
-  float tilt = mix(0.18, 0.86, pow(max(1e-4, h2), 0.72));
+  float tilt = mix(0.20, 0.94, pow(max(1e-4, h2), 0.72));
   vec3 dirL = vec3(cos(az) * sin(tilt), sin(az) * sin(tilt), cos(tilt));
 
   float t = st.x;
@@ -571,7 +583,7 @@ void main() {
   side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
 
   float fadeW = 1.0 - smoothstep(0.55, 1.0, k);
-  float halfW = sc * mix(0.032, 0.068, h2) * fadeW;
+  float halfW = sc * mix(0.034, 0.080, h2) * fadeW;
   float halfL = clamp(speedNow * 0.032, halfW * 1.4, sc * 0.42) * fadeW;
 
   vec3 wp = posW + fwd * (position.y * halfL) + side * (position.x * halfW);
@@ -692,6 +704,7 @@ function toVec3(v, target, fallback = [0, 0, 1]) {
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 export function createVfxImpactBurst({
+  heightAt = () => 0,
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
   seed = 20261206,
 } = {}) {
@@ -847,10 +860,11 @@ export function createVfxImpactBurst({
     slot.age = 0;
     slot.life = Math.max(0.08, life);
 
+    const groundY = heightAt(tmpPos.x, tmpPos.z);
     sharedUniforms.uOrigin.value[slot.i].set(tmpPos.x, tmpPos.y, tmpPos.z, scale);
     sharedUniforms.uQuat.value[slot.i].set(tmpQuat.x, tmpQuat.y, tmpQuat.z, tmpQuat.w);
     sharedUniforms.uState.value[slot.i].set(0, slot.life, heavy ? 1 : 0, rnd());
-    sharedUniforms.uExtra.value[slot.i].set(pierce ? 1 : 0, 0, 0, 0);
+    sharedUniforms.uExtra.value[slot.i].set(pierce ? 1 : 0, groundY, 0, 0);
 
     ringMesh.visible = ribbonMesh.visible = lanceMesh.visible = sparkMesh.visible = true;
   }
