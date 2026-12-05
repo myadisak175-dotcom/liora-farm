@@ -4,9 +4,10 @@
    eleven lab", 5 Dec 2026.) One job: each piece of sound begun so that its moment is heard as the thing it belongs
    to is seen.
 
-   The pieces (assets/audio/gym/*.mp3) are made by tools/make-gym-sounds.py: what is in each is told there. Ice,
-   water and the ultimate: made with earshot, the tool she sent. Fire: her ElevenLabs takes ("ใส่มา จัดให้หน่อย เลย ค่ะ
-   ทั้ง จังหวะ กระแทก จังหวะร่าย เสียง ambient เสียงวัตถุ เสียง อนุภาค"), in the five layers she named, below. No
+   The pieces (assets/audio/gym/*.mp3) are made by tools/make-gym-sounds.py: what is in each is told there. Water
+   and the ultimate: made with earshot, the tool she sent. Fire: her ElevenLabs takes ("ใส่มา จัดให้หน่อย เลย ค่ะ
+   ทั้ง จังหวะ กระแทก จังหวะร่าย เสียง ambient เสียงวัตถุ เสียง อนุภาค"), in the five layers she named, below. Ice: her
+   ElevenLabs takes too ("จัดเต็ม มา เลยค่ะ"; "น้ำแข็งเวท กรุบ คม": nothing shrill, no glass), in the same layers. No
    library plays them: the browser's own Web Audio, as the game's other skills use (spear-rain-sounds.js); the gym has
    no steps to wake the sound, so this file wakes its own at the first touch or key.
 
@@ -46,14 +47,27 @@
                                     (two): the meteor breaks it and throws its rocks (the kit's eighteen chunks):
                                     the break under the blast, then 0.8 to 2.3 s on the rocks coming down, a knock
                                     where each lands and where it bounces
-   Ice and water have the cast's and the impact's beats only, until their takes are made: a layer an element has no
-   piece for is simply not heard.
+   THE ICE'S, the same layers (KIT, below, names each element's pieces):
+     cast       ice-shot (four), its crest as the arrow leaves her hand; the charged one: ice-grand (two), frost
+                crackling as it gathers, the snap of ice and a cold roar as the spear goes
+     impact     ice-hit (four); the spear's: ice-burst (four), the ground erupting in ice
+     object     ice-fly (two; the spear: ice-fly-big), the cold air it cuts, until it lands
+     particle   ice-frost (two) spat as it leaves; ice-crackle (three; the spear's: ice-crackle-big), frost crackling
+                over the ground a moment after it lands
+     ambient    ice-chill after a small one; ice-freeze, the frozen ground settling for five seconds
+     rock       the crown: where an arrow lands a crown of crystals grows, trembles and shatters (vfx-vat.js'
+                iceShatter): ice-crown (three; the spear's: ice-crown-big), its strain and its cracks where the bake
+                says, 0.95 s after the blow (the spear's: 1.23 s); not heard when the page says no crown is drawn
+                (info.ground false: the 🧊 VAT chip off)
+   Water has the cast's and the impact's beats only, until its takes are made: a layer an element has no piece for is
+   simply not heard.
 
      const heard = createGymSounds({ sunfall: SUNFALL_TIME })
      heard.shot(element, info, leaves)     the kits' onCast: element 'fire' | 'ice' | 'water'; info.heavy: the charged
                                            one; info.kind 'volley': one of five; leaves: s from now it leaves her hand
      heard.fly(element, info)              the kits' onFly: heard only as it leaves (info.launching)
-     heard.hit(element, info)              the kits' onImpact (info.heavy)
+     heard.hit(element, info)              the kits' onImpact (info.heavy; info.small: it broke nothing; info.ground
+                                           false: what would break there is not drawn)
      heard.ult(name, data)                 vfx-sunfall.js' onBeat
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
@@ -65,7 +79,7 @@
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 6;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 7;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -98,10 +112,36 @@ export const PIECES = {
   'fire-rocks-3':    { top: 0.010, gain: 0.80, layer: 'rock' },
   'fire-rocks-big-1': { top: 0.010, gain: 0.80, layer: 'rock' },
   'fire-rocks-big-2': { top: 0.010, gain: 0.80, layer: 'rock' },
-  'ice-shot':     { top: 0.200, gain: 0.85 },
-  'ice-hit':      { top: 0.030, gain: 0.80 },
-  'ice-grand':    { top: 0.900, gain: 0.85 },
-  'ice-shatter':  { top: 0.040, gain: 0.76 },
+  'ice-shot-1':      { top: 0.200, gain: 0.88, layer: 'cast' },
+  'ice-shot-2':      { top: 0.200, gain: 0.88, layer: 'cast' },
+  'ice-shot-3':      { top: 0.200, gain: 0.88, layer: 'cast' },
+  'ice-shot-4':      { top: 0.200, gain: 0.88, layer: 'cast' },
+  'ice-grand-1':     { top: 0.900, gain: 1.00, layer: 'cast' },
+  'ice-grand-2':     { top: 0.900, gain: 1.00, layer: 'cast' },
+  'ice-hit-1':       { top: 0.010, gain: 0.92, layer: 'impact' },
+  'ice-hit-2':       { top: 0.010, gain: 0.92, layer: 'impact' },
+  'ice-hit-3':       { top: 0.010, gain: 0.92, layer: 'impact' },
+  'ice-hit-4':       { top: 0.010, gain: 0.92, layer: 'impact' },
+  'ice-burst-1':     { top: 0.010, gain: 0.85, layer: 'impact' },
+  'ice-burst-2':     { top: 0.010, gain: 0.85, layer: 'impact' },
+  'ice-burst-3':     { top: 0.010, gain: 0.85, layer: 'impact' },
+  'ice-burst-4':     { top: 0.010, gain: 0.85, layer: 'impact' },
+  'ice-fly-1':       { top: 0.000, gain: 0.80, layer: 'object' },
+  'ice-fly-2':       { top: 0.000, gain: 0.80, layer: 'object' },
+  'ice-fly-big':     { top: 0.000, gain: 0.80, layer: 'object' },
+  'ice-frost-1':     { top: 0.030, gain: 0.80, layer: 'particle' },
+  'ice-frost-2':     { top: 0.030, gain: 0.80, layer: 'particle' },
+  'ice-crackle-1':   { top: 0.000, gain: 0.90, layer: 'particle' },
+  'ice-crackle-2':   { top: 0.000, gain: 0.90, layer: 'particle' },
+  'ice-crackle-3':   { top: 0.000, gain: 0.90, layer: 'particle' },
+  'ice-crackle-big': { top: 0.000, gain: 0.65, layer: 'particle' },
+  'ice-chill':       { top: 0.000, gain: 1.00, layer: 'ambient' },
+  'ice-freeze':      { top: 0.000, gain: 0.90, layer: 'ambient' },
+  'ice-crown-1':     { top: 0.010, gain: 0.80, layer: 'rock' },      // (from the blow: its crown shatters 0.95 s on)
+  'ice-crown-2':     { top: 0.010, gain: 0.80, layer: 'rock' },
+  'ice-crown-3':     { top: 0.010, gain: 0.80, layer: 'rock' },
+  'ice-crown-big-1': { top: 0.010, gain: 0.80, layer: 'rock' },      // (the spear's: 1.23 s on)
+  'ice-crown-big-2': { top: 0.010, gain: 0.80, layer: 'rock' },
   'water-shot':   { top: 0.200, gain: 0.90 },
   'water-hit':    { top: 0.030, gain: 0.80 },
   'water-geyser': { top: 0.880, gain: 0.85 },
@@ -127,9 +167,24 @@ export const PIECES = {
   'ult-phoenix':  { top: 0.000, gain: 0.62 },      // (from the phoenix's beat: its cry 0.88 s on, as its wings break out)
   'ult-fade':     { top: 0.000, gain: 0.90 },
 };
-const BIG = { fire: ['fire-meteor', 'fire-blast'], ice: ['ice-grand', 'ice-shatter'], water: ['water-geyser', 'water-burst'] };
+// Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
+// ELEMENT-fly-big); a piece it has none of is simply not heard:
+//   big     its charged one: the cast, the blow
+//   sparks  spat as it leaves her hand
+//   after   a moment after it lands (a small one, the charged one)
+//   left    what is left there (a small one: no more than one in half a second; the charged one)
+//   ground  what breaks where it lands (small, charged), and how far its pitch may stray: the ice's crown shatters
+//           inside its piece where the bake says (a pitch that strays moves that moment with it: hardly at all)
+const KIT = {
+  fire: { big: ['fire-meteor', 'fire-blast'], sparks: 'fire-sparks', after: ['fire-embers', 'fire-embers-big'],
+          left: ['fire-smoulder', 'fire-burn'], ground: ['fire-rocks', 'fire-rocks-big'], stray: [0.08, 0.04] },
+  ice: { big: ['ice-grand', 'ice-burst'], sparks: 'ice-frost', after: ['ice-crackle', 'ice-crackle-big'],
+         left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015] },
+  water: { big: ['water-geyser', 'water-burst'] },
+};
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
+  'ice-shot': 4, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
@@ -145,7 +200,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   const raw = {}, bufs = {}, voices = new Set(), flights = [], last = {}, bags = {};
   const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1, rock: 1 };
   const stats = { played: 0, late: 0, dropped: 0, by: {}, layers: {}, last: [] };
-  let smouldered = -1e9;
+  const lefted = {};      // when each element's small one last left something (no more than one in half a second)
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
   // the files: fetched at once (no touch is needed for that), decoded when the sound is awake
@@ -269,40 +324,46 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     get stats() { return { ...stats, by: { ...stats.by }, layers: { ...stats.layers }, flying: flights.length, state: ctx ? ctx.state : 'asleep', ready: Object.keys(bufs).length, of: Object.keys(PIECES).length, failed: failed ? String(failed) : null, sounding: voices.size }; },
 
     shot(element, info = {}, leaves = 0.2) {
-      if (!BIG[element]) return;
-      if (info.heavy) { play(pick(BIG[element][0]), { due: leaves }); return; }
+      const K = KIT[element];
+      if (!K) return;
+      if (info.heavy) { play(pick(K.big[0]), { due: leaves }); return; }
       const volley = info.kind === 'volley';
       play(pick(`${element}-shot`), { due: leaves, gain: volley ? 0.82 : 1, rate: sway(volley ? 0.07 : 0.035) });
-      // sparks spat as it leaves her hand
-      if (has(`${element}-sparks`)) play(pick(`${element}-sparks`), { due: leaves, gain: volley ? 0.7 : 1, rate: sway(0.12) });
+      // sparks (the ice's frost) spat as it leaves her hand
+      if (K.sparks && has(K.sparks)) play(pick(K.sparks), { due: leaves, gain: volley ? 0.7 : 1, rate: sway(0.12) });
     },
     fly(element, info = {}) {
-      if (!BIG[element] || !info.launching) return;
+      if (!KIT[element] || !info.launching) return;
       const heavy = info.kind !== 'quick' && info.kind !== 'volley', name = heavy ? `${element}-fly-big` : `${element}-fly`;
       if (!has(name)) return;
       flights.push({ element, heavy, h: play(pick(name), { gain: info.kind === 'volley' ? 0.8 : 1, rate: sway(0.06), glide: true }) });
       if (flights.length > 12) end(flights.shift().h, STOP);      // (one that never landed)
     },
     hit(element, info = {}) {
-      if (!BIG[element]) return;
-      const heavy = !!info.heavy, volley = info.kind === 'volley';
+      const K = KIT[element];
+      if (!K) return;
+      const heavy = !!info.heavy, volley = info.kind === 'volley', k = heavy ? 1 : 0;
       // the thing that flew is no more: its own sound dies where it lands (the one longest in the air, of its kind)
       const i = flights.findIndex((f) => f.element === element && f.heavy === heavy);
       if (i >= 0) end(flights.splice(i, 1)[0].h, LANDS);
-      if (heavy) play(pick(BIG[element][1]));
+      if (heavy) play(pick(K.big[1]));
       else play(pick(`${element}-hit`), { gain: volley ? 0.85 : 1, rate: sway(0.07) });
-      // the ground it lands on: it cracks; under the charged one it breaks, and its rocks come down. (info.small: it
-      // burst into a puff of flame and broke nothing, as the fire's quick shot and volley do since they were given
-      // their tier of force: no ground is heard cracking that is not seen to)
-      const rocks = heavy ? `${element}-rocks-big` : `${element}-rocks`;
-      if (has(rocks) && !info.small) play(pick(rocks), { gain: volley ? 0.75 : 1, rate: sway(heavy ? 0.04 : 0.08) });
-      // its embers, a moment after
-      const embers = heavy ? `${element}-embers-big` : `${element}-embers`;
-      if (has(embers)) play(pick(embers), { due: heavy ? 0.10 : 0.04 + 0.05 * rnd(), gain: volley ? 0.75 : 1, rate: sway(0.10) });
-      // what is left burning (after small ones: no more than one in half a second, a volley lands five)
-      const left = heavy ? `${element}-burn` : `${element}-smoulder`, now = performance.now();
-      if (has(left) && (heavy || now - smouldered > 500)) {
-        if (!heavy) smouldered = now;
+      // what breaks where it lands: the fire's ground cracks, and under the charged one breaks and its rocks come
+      // down; the ice's crown of crystals trembles and shatters. Not heard where it is not seen: info.small (the
+      // fire's quick shot and volley, a puff of flame that breaks nothing, since they were given their tier of
+      // force), info.ground false (the page draws no crown: the 🧊 VAT chip is off). A volley's five a little
+      // apart, never evenly
+      const ground = K.ground && K.ground[k];
+      if (ground && has(ground) && !info.small && info.ground !== false) {
+        play(pick(ground), { due: volley ? 0.03 * rnd() : 0, gain: volley ? 0.75 : 1, rate: sway(K.stray[k]) });
+      }
+      // a moment after: the fire's embers, the ice's frost crackling over the ground
+      const after = K.after && K.after[k];
+      if (after && has(after)) play(pick(after), { due: heavy ? 0.10 : 0.04 + 0.05 * rnd(), gain: volley ? 0.75 : 1, rate: sway(0.10) });
+      // what is left: the fire burning, the cold (after small ones: no more than one in half a second, a volley lands five)
+      const left = K.left && K.left[k], now = performance.now();
+      if (left && has(left) && (heavy || now - (lefted[element] ?? -1e9) > 500)) {
+        if (!heavy) lefted[element] = now;
         play(left, { due: heavy ? 0.30 : 0.12, rate: heavy ? 1 : sway(0.08) });
       }
     },
