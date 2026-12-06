@@ -265,7 +265,9 @@ export function createMagicComboFx({ seed = 7 } = {}) {
   // file (as every colour here is), and premultiplied by its alpha as it is uploaded, so that drawn smaller its clear
   // edges do not bleed into it
   const spearIn = { value: 0 };
-  const spear = new THREE.TextureLoader().load(SPEAR, () => { spearIn.value = 1; }, undefined, err => console.warn('[magic combo] the lance picture', err));
+  let spearResolve;
+  const spearReady = new Promise(r => { spearResolve = r; });
+  const spear = new THREE.TextureLoader().load(SPEAR, () => { spearIn.value = 1; spearResolve(); }, undefined, err => { console.warn('[magic combo] the lance picture', err); spearResolve(); });
   spear.premultiplyAlpha = true; spear.anisotropy = 4;
   const spearMap = { value: spear };
   // the looks (fx.look): a thing that may be either has colours of its own (own()), set as it is made (paint)
@@ -302,32 +304,27 @@ export function createMagicComboFx({ seed = 7 } = {}) {
   // cast, they have mostly come. Until a picture has come, nothing of it is drawn (its texture is empty: every square
   // reads as the empty tile). Decoded off the game's own thread where the browser can (createImageBitmap), as they
   // are in the file: no colour made over, nothing multiplied in.
-  const atlases = {}, waiting = [];
-  const FIRST = ['jet', 'bolt', 'hit', 'sweep', 'blade', 'orbit', 'vortex'];      // (what her first cast needs first)
-  let fetching = false, gone = false;
-  function fetchNext() {
-    if (gone) return;
-    waiting.sort((a, b) => FIRST.indexOf(a.name) - FIRST.indexOf(b.name));
-    const job = waiting.shift();
-    fetching = !!job;
-    if (!job) return;
-    const got = image => { if (gone) return; job.atlas.image = image; job.atlas.needsUpdate = true; fetchNext(); };
-    const plain = () => new THREE.ImageLoader().load(job.url, got, undefined, err => { console.warn('[magic combo] a water picture did not come:', job.name, err); fetchNext(); });
-    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { plain(); return; }
-    fetch(job.url, { priority: 'low' })
-      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-      .then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }))
-      .then(got, plain);
+  const atlases = {}, atlasPromises = [];
+  let gone = false;
+  function loadAtlas(job) {
+    return new Promise(resolve => {
+      const got = image => { if (!gone) { job.atlas.image = image; job.atlas.needsUpdate = true; } resolve(job.atlas); };
+      const plain = () => new THREE.ImageLoader().load(job.url, got, undefined, err => { console.warn('[magic combo] a water picture did not come:', job.name, err); resolve(job.atlas); });
+      if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { plain(); return; }
+      fetch(job.url)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        .then(b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }))
+        .then(got, plain);
+    });
   }
   function atlasOf(name) {
     let atlas = atlases[name];
     if (!atlas) {
       atlas = atlases[name] = new THREE.Texture();
-      atlas.format = THREE.RGFormat; atlas.colorSpace = THREE.NoColorSpace;
+      atlas.colorSpace = THREE.NoColorSpace;
       atlas.minFilter = atlas.magFilter = THREE.LinearFilter;
       atlas.generateMipmaps = false; atlas.flipY = false; atlas.premultiplyAlpha = false;
-      if (!waiting.length && !fetching) setTimeout(() => { if (!fetching) fetchNext(); }, 0);      // (once all of them are asked for, below)
-      waiting.push({ name, atlas, url: new URL(`./assets/water-casts/water-${name}.webp?v=6`, import.meta.url).href });
+      atlasPromises.push(loadAtlas({ name, atlas, url: new URL(`./assets/water-casts/water-${name}.webp?v=6`, import.meta.url).href }));
     }
     return atlas;
   }
@@ -453,6 +450,7 @@ export function createMagicComboFx({ seed = 7 } = {}) {
   });
   const orbs = Array.from({ length: 8 }, () => ({ mesh: put(square, orbMat()), live: false, k: 0, kind: null, shed: 0, ribbon: null }));
   const glows = new Map();                                                 // key -> { mesh, seen, k, size }
+  for (const k of ['hand', 'handR', 'handL']) glows.set(k, { mesh: put(square, orbMat()), seen: false, k: 0, size: 0, look: null });
 
   // ---- a ribbon: where something has been, newest first
   function makeRibbon() {
@@ -1170,6 +1168,7 @@ export function createMagicComboFx({ seed = 7 } = {}) {
 
   const fx = {
     object,
+    ready: Promise.all([spearReady, ...atlasPromises]),
     glow(key, at, size) {
       if (look === 'water') return;                                       // (her water casts: the clip's own, nothing of this)
       let g = glows.get(key);

@@ -483,8 +483,8 @@ export function createBlinkFx({ seed = 11 } = {}) {
     if (!s.geo || s.count !== body.count || s.body !== body) {
       if (s.geo) s.geo.dispose();
       s.geo = new THREE.BufferGeometry();
-      s.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(body.count * 3), 3));
-      s.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(body.count * 3), 3));
+      s.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(body.count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      s.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(body.count * 3), 3).setUsage(THREE.DynamicDrawUsage));
       s.geo.setIndex(body.index);
       s.count = body.count; s.body = body;
     }
@@ -781,7 +781,22 @@ export function createBlinkFx({ seed = 11 } = {}) {
       }
       tint(character, 0, F.tint.back, F.tint.land);
     },
-    prepare(character) { if (character) bodyOf(character); },
+    prepare(character) {
+      if (!character) return;
+      const body = bodyOf(character);
+      if (!body || !body.count) return;
+      for (const s of shapes) {
+        if (!s.geo || s.count !== body.count || s.body !== body) {
+          if (s.geo) s.geo.dispose();
+          s.geo = new THREE.BufferGeometry();
+          s.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(body.count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+          s.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(body.count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+          s.geo.setIndex(body.index);
+          s.count = body.count; s.body = body;
+        }
+      }
+      ghosts.forEach((g, i) => { g.a.geometry = g.b.geometry = shapes[i % shapes.length].geo; });
+    },
     stop(character = null) { if (character && character.tint && tinted === character) { character.tint.set(0, 0, 0, 0); tinted = null; } },
     update(dt, camera) {
       clock += dt;

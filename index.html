@@ -150,7 +150,7 @@
   "./water-droplets.js": "./water-droplets.js?v=crown6",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
-  "./anime-tree.js": "./anime-tree.js?v=dry5inv1fall1u261206",
+  "./anime-tree.js": "./anime-tree.js?v=dry5inv1fall1u261206u261206",
   "./frond-pine.js": "./frond-pine.js?v=brush1dry1",
   "./meadow-flowers.js": "./meadow-flowers.js?v=dry1",
   "./ground-cover.js": "./ground-cover.js?v=brush1dry1",
@@ -163,7 +163,7 @@
   "./blockout-level.js": "./blockout-level.js?v=5",
   "./pit-level.js": "./pit-level.js?v=6",
   "./village-level.js": "./village-level.js?v=4",
-  "./hill-village-level.js": "./hill-village-level.js?v=82",
+  "./hill-village-level.js": "./hill-village-level.js?v=83",
   "./east-ruins.js": "./east-ruins.js?v=4",
   "./forest-floor.js": "./forest-floor.js?v=2",
   "./farm-soil.js": "./farm-soil.js?v=3",
@@ -243,17 +243,17 @@
   "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
   "./player-moves.js": "./player-moves.js?v=35u261203",
   "./blink.js": "./blink.js?v=2",
-  "./blink-fx.js": "./blink-fx.js?v=1",
+  "./blink-fx.js": "./blink-fx.js?v=2",
   "./blink-sounds.js": "./blink-sounds.js?v=2",
   "./blink-stop-anim.js": "./blink-stop-anim.js?v=1",
   "./player-spells.js": "./player-spells.js?v=7u261203",
   "./spear-rain.js": "./spear-rain.js?v=1",
-  "./spear-rain-fx.js": "./spear-rain-fx.js?v=3",
+  "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
   "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
   "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
   "./charge-hum.js": "./charge-hum.js?v=1",
   "./magic-combo.js": "./magic-combo.js?v=8u261203",
-  "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203",
+  "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
   "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
   "./player-vault.js": "./player-vault.js?v=2",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
@@ -1231,6 +1231,10 @@ await new Promise(r => requestAnimationFrame(r));                     // (the st
 try {
   if (charShadow && charShadow.update) charShadow.update(renderer, player.position, NOON, 1);
   if (level.warmWater) level.warmWater(renderer, scene, camera);
+  await Promise.race([
+    Promise.all([spellKit && spellKit.comboFx && spellKit.comboFx.ready, spellKit && spellKit.rainFx && spellKit.rainFx.ready]),
+    new Promise(r => setTimeout(r, 4000)),
+  ]);
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera);
   const pictures = new Set(), take = v => { if (v && v.isTexture) pictures.add(v); else if (Array.isArray(v)) v.forEach(take); };
   scene.traverse(o => {
@@ -1240,12 +1244,20 @@ try {
     }
   });
   for (const t of pictures) if (!t.isRenderTargetTexture) renderer.initTexture(t);
-  const warmRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
-  const prevTarget = renderer.getRenderTarget();
+  // Only warm VBOs/VAOs of skill-FX groups (circles, combo, spear rain, blink ghosts) so iOS doesn't upload 2,659 world buffers at boot
+  const skillRoots = [
+    circles && circles.object,
+    spellKit && spellKit.comboFx && spellKit.comboFx.object,
+    spellKit && spellKit.rainFx && spellKit.rainFx.object,
+    blinkKit && blinkKit.fx && blinkKit.fx.object,
+  ].filter(Boolean);
+  const skillSet = new Set(skillRoots);
+  const savedRootVis = scene.children.map(c => [c, c.visible]);
+  for (const c of scene.children) c.visible = skillSet.has(c);
   const savedObj = [];
   const savedGeo = new Map();
-  scene.traverse(o => {
-    if (o !== scene) {
+  for (const root of skillRoots) {
+    root.traverse(o => {
       savedObj.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : -1]);
       o.visible = true;
       if ('frustumCulled' in o) o.frustumCulled = false;
@@ -1257,8 +1269,10 @@ try {
         g.drawRange.count = Math.min(g.drawRange.count, 3);
         if (g.isInstancedBufferGeometry && g.instanceCount > 1) g.instanceCount = 1;
       }
-    }
-  });
+    });
+  }
+  const warmRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
+  const prevTarget = renderer.getRenderTarget();
   try {
     renderer.setRenderTarget(warmRT);
     renderer.render(scene, camera);
@@ -1270,6 +1284,7 @@ try {
       o.frustumCulled = cull;
       if (cnt >= 0) o.count = cnt;
     }
+    for (let i = 0; i < savedRootVis.length; i++) savedRootVis[i][0].visible = savedRootVis[i][1];
     for (const [g, [st, dc, ic]] of savedGeo) {
       g.drawRange.start = st;
       g.drawRange.count = dc;
