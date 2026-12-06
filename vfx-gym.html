@@ -3670,18 +3670,13 @@ async function boot() {
     }
   }
 
-  bloomPass.enabled = true;
-  composer.render();
-
   state.ready = true;
   if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
   if (new URLSearchParams(location.search).get('autoparry') === '1') setAutoParry(true);
   if (new URLSearchParams(location.search).get('barrage') === '1') setBarrage(true);
   // Warm UnrealBloomPass's 8 full-screen shaders once during boot so #343's idle bloom-off never hitches the first cast
-  if (state.bloom) {
-    bloomPass.enabled = true;
-    composer.render();
-  }
+  bloomPass.enabled = true;
+  composer.render();
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
