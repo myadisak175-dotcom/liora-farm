@@ -6,9 +6,11 @@ a blow down), moves that may leave the ground, and the library's moves first, Mi
 
   fc_q1   <- the library's Punch_Jab        เร็ว, the first beat: a palm struck out with her left hand, quick
   fc_q2   <- the library's Punch_Cross      เร็ว, the second: her right palm, her hips turned into it
-  fc_q3   <- the library's Melee_Hook       เร็ว, the third and heavy beat: coiled away, a long step in and a low
-              and Melee_Hook_Rec            lunge, her right palm driven out level at what she casts at; she steps
-                                            back up into her standing pose (the chain is quick, quick, heavy)
+  fc_q3   <- no capture: made here         เร็ว, the third and heavy beat (7 Dec 2026, after two clips she sent): a
+              after her clips               step in, a spin on her left foot with her right knee up, down side on
+                                            with her hands gathered, a long lunge and both palms driven out at
+                                            what she casts at; held, she steps up and stands two strides on (her
+                                            root goes with her: `path`) (made first from the library's Melee_Hook)
   fc_v    <- Punch_Jab and Punch_Cross       รัว 5: down into a wide stance, palms struck out in turn (left, right,
               (their guard and their         left, right), one on each shot of the kit's volley, and both palms
               strikes, laid again here)      together on the fifth; her body turns into each

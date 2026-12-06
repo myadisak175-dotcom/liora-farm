@@ -372,7 +372,7 @@
     "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
-    "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
+    "./fire-casts-anim.js": "./fire-casts-anim.js?v=3",
     "./ice-casts-anim.js": "./ice-casts-anim.js?v=2",
     "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=2",
     "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=6",
@@ -2097,7 +2097,9 @@ const LEAVES = {
 let quickHand = 0;      // the quick shot's two moves (the combo's first and second), taken in turn
 
 // ---- 6c. The fire's own body (fire-casts-anim.js): each element its own way of moving; the fire's a fighter's. คอมโบ is
-// a chain of four beats: left palm, right palm, a lunge with her right (fireball.quick), then a leap up under the meteor
+// a chain of four beats: left palm, right palm, then the heavy one after her clips (7 Dec 2026): a step in, a spin on her
+// left foot with her right knee up, down side on with her hands gathered, a long lunge and both palms pushed out
+// (fireball.quick from between them; her root goes on along its `path`: followLeap), then a leap up under the meteor
 // and a blow down (fc_c -> fireball.meteor dome). Pressed again within CHAIN_GAP s of the last it goes on to the next beat,
 // else it begins again. รัว 5: a palm on each shot from a wide stance. หอกไฟ (charged): held spear charge & swipe-up erupt.
 const FIRE_BEATS = ['fc_q1', 'fc_q2', 'fc_q3', 'fc_c'];
@@ -2889,8 +2891,10 @@ function launchSkill(kind) {
       chain.beat = beat;
       chain.at = clockTime;
       const at = herPoint(m.at, aimYaw);
-      // (a beat that takes her on, the heavy one's stride and the meteor's leap: her root goes along its `path`)
-      if (m.path) leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw, clip: FIRE_BEATS[beat] };
+      // (a beat that takes her on, the heavy one's stride and the meteor's leap: her root goes along its `path`; any
+      // other beat lets go of the last one's, or the first palm pressed as the meteor's leap ended snapped her back to
+      // where that leap began)
+      leap = m.path ? { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw, clip: FIRE_BEATS[beat] } : null;
       if (beat === 3) {
         fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'dome' }) };
       } else {
