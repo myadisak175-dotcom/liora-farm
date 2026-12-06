@@ -209,10 +209,43 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
   // ---- what is drawn: the room she is in; a room beyond, only where a mouth to it is in the camera's view (its opening
   // and the throat round it: her camera may stand in it), or the camera itself has gone through into it
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), box = new THREE.Box3(), mid = new THREE.Vector3();
+  const inAir = (fm, x, y, z) => {
+    const ix = Math.round((x - fm.x0) / fm.cell), iz = Math.round((z - fm.z0) / fm.cell);
+    if (ix < 0 || iz < 0 || ix >= fm.nx || iz >= fm.nz) return true;
+    const spanStride = fm.nx * fm.nz, N = fm.layers * spanStride;
+    for (let q = ix * fm.nz + iz; q < N; q += spanStride) {
+      const f = fm.fl[q];
+      if (f === -32768) break;
+      if (y >= f * 0.01 - 0.18 && y <= fm.ce[q] * 0.01 + 0.18) return true;
+    }
+    return false;
+  };
+  const RAY_U = [-0.42, -0.21, 0, 0.21, 0.42], RAY_V = [0.18, 0.5, 0.82];
+  function mouthSeen(fm, c, m) {
+    if (!fm) return true;
+    const w = m.wide || 3.2, h = m.high || 3.2, step = Math.max(fm.cell * 0.8, 0.4);
+    for (let vi = 0; vi < 3; vi++) {
+      const ty = m.at[1] + h * RAY_V[vi];
+      for (let ui = 0; ui < 5; ui++) {
+        const u = RAY_U[ui] * w;
+        const tx = m.at[0] + (m.axis === 0 ? 0 : u), tz = m.at[2] + (m.axis === 0 ? u : 0);
+        const dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, dist = Math.hypot(dx, dy, dz);
+        if (dist <= 5.5) return true;
+        const end = Math.max(0.6, dist - 1.2);
+        let clear = true;
+        for (let t = 0.6; t < end; t += step) {
+          const s = t / dist;
+          if (!inAir(fm, c.x + dx * s, c.y + dy * s, c.z + dz * s)) { clear = false; break; }
+        }
+        if (clear) return true;
+      }
+    }
+    return false;
+  }
   function see(cam) {
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const c = cam.position;
+    const c = cam.position, fm = current.room.floorMap;
     for (const R of rooms.values()) {
       if (!R.shown) continue;
       let seen = R === current || inPart(R, c.x, c.y, c.z), near = seen;
@@ -222,8 +255,10 @@ export async function createCaveWorld({ start = 'test', base = './assets/caves/'
         box.min.set(m.at[0] - (m.axis === 0 ? along : w), m.at[1] - 1.5, m.at[2] - (m.axis === 0 ? w : along));
         box.max.set(m.at[0] + (m.axis === 0 ? along : w), m.at[1] + h + 1.5, m.at[2] + (m.axis === 0 ? w : along));
         if (!frustum.intersectsBox(box)) continue;
+        const d = c.distanceTo(mid.set(m.at[0], m.at[1] + h / 2, m.at[2]));
+        if (d > 5.5 && !mouthSeen(fm, c, m)) continue;
         seen = true;
-        if (c.distanceTo(mid.set(m.at[0], m.at[1] + h / 2, m.at[2])) < SMALL) near = true;
+        if (d < SMALL) near = true;
       }
       R.room.group.visible = seen;
       if (R.room.grass) R.room.grass.object.visible = near;

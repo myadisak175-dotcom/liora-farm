@@ -743,16 +743,34 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
       const pi = Math.min(pa - 1, Math.floor((c.i + c.k / 2) * pa / (cols - 1))), pj = Math.min(pd - 1, Math.floor((c.j + c.k / 2) * pd / (nr - 1)));
       lists[pj * pa + pi].push(c.tris);
     }
+    const terrainPieces = [];
+    const brookBoxes = P.brooks.map(rows => {
+      const bx = new THREE.Box3(), pv = new THREE.Vector3();
+      for (const q of rows) {
+        const r = (q[3] || 0) + 6;
+        bx.expandByPoint(pv.set(q[0] - r, -1e4, q[1] - r));
+        bx.expandByPoint(pv.set(q[0] + r, 1e4, q[1] + r));
+      }
+      return bx;
+    });
     let drawn = 0;
     for (let pj = 0; pj < pd; pj++) for (let pi = 0; pi < pa; pi++) {
       const idx = Uint32Array.from(lists[pj * pa + pi].flat()), box = new THREE.Box3(), v = new THREE.Vector3();
       if (!idx.length) continue;
-      for (const o of idx) box.expandByPoint(v.set(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]));
+      let nearWater = false;
+      for (let k = 0; k < idx.length; k++) {
+        const o = idx[k];
+        box.expandByPoint(v.set(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]));
+        if (!nearWater && bank[o] < 9.999) nearWater = true;
+      }
+      if (!nearWater) for (let bi = 0; bi < brookBoxes.length; bi++) if (box.intersectsBox(brookBoxes[bi])) { nearWater = true; break; }
       const g = new THREE.BufferGeometry();                                // (every piece reads the one set of points: only its list of triangles is its own)
       for (const name of ['position', 'normal', 'aBank', 'aPath']) g.setAttribute(name, whole.attributes[name]);
-      g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-      const m = new THREE.Mesh(g, mat); m.name = 'terrain-' + pi + '-' + pj; m.layers.enable(W.UNDERWATER);
+      g.setIndex(new THREE.BufferAttribute(idx, 1)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(g, mat); m.name = 'terrain-' + pi + '-' + pj;
+      if (nearWater) m.layers.enable(W.UNDERWATER);
       terrain.add(m); own.push(g); drawn += idx.length / 3;
+      terrainPieces.push({ mesh: m, box, nearWater });
     }
     console.info('[hill-village] the land:', drawn, 'triangles of', (cols - 1) * (nr - 1) * 2);
     if (cliffPaint) own.push(cliffPaint);
@@ -1194,9 +1212,9 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
       }
     },
     update(renderer, dt, scene = null, camera = null) {
-      // the water's ripples: only when some water lies within 45 m of her (FAR, LIGHTER: they are worked out in a square of
-      // 48 m round her, and further off there is none in it to show them)
-      if (FAR_FULL || !camera || stretches.some(s => s.near(herAt) < 45)) sim.step(renderer, dt);
+      const ws = terrain.userData._w || (terrain.userData._w = {
+        box: new THREE.Box3(), pt: new THREE.Vector3(), viewPt: new THREE.Vector3(), hide: [], nearStretches: [],
+      });
       droplets.update(renderer);
       if (mill) mill.update(dt);
       if (camera) { rocks.userData.update(camera); wet.userData.update(camera); }      // (each rock as finely as its distance calls for)
@@ -1206,8 +1224,17 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
         camWorld.setFromMatrixPosition(camera.matrixWorld);
         // what is out of view is not drawn: a grove, a bed of flowers (nor one too far off to see)
         // the water in view: how near the nearest of it is, and at what height it lies (the waters lie at several heights)
+        ws.nearStretches.length = 0;
         let near = Infinity, level = WL;
-        for (const s of stretches) if (frustum.intersectsSphere(s.sphere)) { const d = s.near(camWorld); if (d < near) { near = d; level = s.level; } }
+        for (const s of stretches) {
+          if (!frustum.intersectsSphere(s.sphere)) continue;
+          if (s.box && !frustum.intersectsBox(s.box)) continue;
+          const d = s.near(camWorld);
+          if (d < near) { near = d; level = s.level; }
+          if (d < 45) ws.nearStretches.push(s);
+        }
+        // the water's ripples: simulated only when water is within the 48 m sim square around her AND either water is on screen or she is wading
+        if (FAR_FULL || (stretches.some(s => s.near(herAt) < 34) && (near < 55 || waterDepthAt(herAt.x, herAt.z) > 0))) sim.step(renderer, dt);
         const mirrorY = optics.quality > 0 && near < 75 ? level : null;      // (where the water mirrors the trees: a tree out of view may stand in it)
         for (const g of inView) {
           const d = g.far ? g.box.distanceToPoint(camWorld) : 0;
@@ -1220,17 +1247,61 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
         // the water's two pictures (what lies under it, what is mirrored on it): only when water is on screen and near, made
         // for the height of the stretch she is nearest (found above), and without the far groves
         frameNo++;
-        const q = optics.quality, doThrough = near < 45, doMirror = q > 0 && near < 75 && frameNo % (q === 2 ? 2 : 4) === 0;
+        const q = optics.quality;
+        let doThrough = near < 45 && ws.nearStretches.length > 0;
+        const doMirror = q > 0 && near < 75 && frameNo % (q === 2 ? 2 : 4) === 0;
         if (doThrough || doMirror) {
           if (optics.setLevel) optics.setLevel(level);
-          const out = hidden.slice();
-          for (const g of groves) if (g.obj.visible && g.box.distanceToPoint(camWorld) > 70) out.push(g.obj);
-          if (!FAR_FULL) for (const g of inView) if (g.small && g.obj.visible && g.box.distanceToPoint(camWorld) > 20) out.push(g.obj);      // (nor ferns, tufts or flowers further off than 20 m: FAR, LIGHTER)
-          for (const o of water.small) out.push(o);                           // (nor the spray and billows at the falls' feet: too small to tell in a mirror)
-          optics.render(renderer, scene, camera, out, doThrough, doMirror);
+          let throughOpts = null;
+          if (doThrough) {
+            const wb = ws.box.makeEmpty();
+            for (let i = 0; i < ws.nearStretches.length; i++) {
+              const s = ws.nearStretches[i];
+              if (s.box) wb.union(s.box);
+              else if (s.surface) wb.expandByObject(s.surface);
+            }
+            if (wb.isEmpty()) doThrough = false;
+            else {
+              wb.min.addScalar(-6);
+              wb.max.addScalar(6);
+              ws.hide.length = 0;
+              for (let i = 0; i < terrainPieces.length; i++) {
+                const p = terrainPieces[i];
+                if (p.nearWater && p.mesh.visible && !p.box.intersectsBox(wb)) ws.hide.push(p.mesh);
+              }
+              let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity, behind = false;
+              for (let ci = 0; ci < 8; ci++) {
+                ws.pt.set(ci & 1 ? wb.max.x : wb.min.x, ci & 2 ? wb.max.y : wb.min.y, ci & 4 ? wb.max.z : wb.min.z);
+                ws.viewPt.copy(ws.pt).applyMatrix4(camera.matrixWorldInverse);
+                if (ws.viewPt.z >= -camera.near - 0.05) { behind = true; break; }
+                ws.pt.project(camera);
+                const u = ws.pt.x * 0.5 + 0.5, v = ws.pt.y * 0.5 + 0.5;
+                if (u < minU) minU = u; if (u > maxU) maxU = u;
+                if (v < minV) minV = v; if (v > maxV) maxV = v;
+              }
+              let scissor = null;
+              if (!behind) {
+                minU = Math.max(0, minU - 0.10); minV = Math.max(0, minV - 0.10);
+                maxU = Math.min(1, maxU + 0.10); maxV = Math.min(1, maxV + 0.10);
+                if (maxU <= minU || maxV <= minV) doThrough = false;
+                else scissor = [minU, minV, maxU, maxV];
+              }
+              if (doThrough) throughOpts = { hide: ws.hide, scissor };
+            }
+          }
+          if (doThrough || doMirror) {
+            const out = hidden.slice();
+            for (const g of groves) if (g.obj.visible && g.box.distanceToPoint(camWorld) > 70) out.push(g.obj);
+            if (!FAR_FULL) for (const g of inView) if (g.small && g.obj.visible && g.box.distanceToPoint(camWorld) > 20) out.push(g.obj);      // (nor ferns, tufts or flowers further off than 20 m: FAR, LIGHTER)
+            for (const o of water.small) out.push(o);                           // (nor the spray and billows at the falls' feet: too small to tell in a mirror)
+            optics.render(renderer, scene, camera, out, doThrough, doMirror, throughOpts);
+          }
         }
       }
-      else water.update(renderer);
+      else {
+        if (FAR_FULL || stretches.some(s => s.near(herAt) < 34)) sim.step(renderer, dt);
+        water.update(renderer);
+      }
       if (farm) { farm.soil.update(dt); farm.debris.update(dt); }
       const nowT = N._internal.shared.uTime.value;
       map.send(renderer);                                                  // (the sun's new shadows, a strip a frame: stylized-grassfield.js, SENT A STRIP AT A TIME)
