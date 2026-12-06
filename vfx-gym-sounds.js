@@ -352,6 +352,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     get pace() { return pace; },
     set pace(v) { pace = Math.max(0.05, +v || 1); },
     get mix() { return mix; },
+    get context() { wake(); return ctx; },
     get stats() { return { ...stats, by: { ...stats.by }, layers: { ...stats.layers }, flying: flights.length, state: ctx ? ctx.state : 'asleep', ready: Object.keys(bufs).length, of: Object.keys(PIECES).length, failed: failed ? String(failed) : null, sounding: voices.size }; },
 
     shot(element, info = {}, leaves = 0.2) {
