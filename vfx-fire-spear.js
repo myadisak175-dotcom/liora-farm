@@ -1,41 +1,25 @@
 /* ==========================================================================
-   vfx-fire-spear.js  —  Sleek Solar Piercing Lance & Solar Light Pillars (vfx-gym.html)
-   (6 Dec 2026: "ตูมตามตลอด เลย เอา แบบ เรียบ แต่ ดูทรง พลังได้ไหม หม่ ระเบด แล้ว ระเบิดเยอะ แล้ว"
-    -> Sleek, minimal, restrained-anime yet overwhelmingly powerful:
-       1) 🔱 หอกไฟ (Solar Piercing Lance): sculpted obsidian-gold winged lance +
-          1024px Manhwa Solar Sigil beside Vivi's right shoulder -> pierces clean
-          through targets leaving a razor white-gold Solar Light-Line, twin
-          supersonic shock rings, crisp 4-point starburst, clear airShear, and
-          delicate golden spark-glints (ZERO explosion dome, ZERO rock slabs,
-          ZERO murky smoke!).
+   vfx-fire-spear.js  —  Sakuga Supersonic Crimson Spear-Throw & Solar Pillars
+   (6 Dec 2026: "ไม่สวย ขอ เอฟเฟค ตอน ปาหอก แนวๆ นี้" — 1-to-1 from her Sakuga
+    supersonic spear-throw reference `4cc8c6e5f45228f41a22ccc56f434580.jpg`:
+       1) 🔱 หอกไฟ (Sakuga Supersonic Crimson-Gold Spear Throw):
+          - Held charge: sculpted obsidian-crimson winged halberd-lance + crisp
+            1024px Manhwa Solar Rune Sigil framed beside Vivi's right shoulder.
+          - On Throw & Pierce: blazing razor-long Crimson-Rose / White-Gold
+            Supersonic Spear-Beam (`beamMesh`: needle white-gold core + jagged
+            flame-tongue crimson mantle w/ true RGB cyan/magenta chromatic edge
+            dispersion + 6 swept-back radial supersonic Mach speed-fins!),
+            double-ringed razor Mach Wire Collar + jagged asymmetric Sakuga
+            Flame-Crown Ring (`collarMesh`) perpendicular to the thrust axis at
+            BOTH launch and target pierce, and razor-stretched anime needle
+            speed-lines shooting parallel & radially (`sparkMesh`). ZERO blocky
+            explosion domes, ZERO dark smoke, ZERO rock slabs!
        2) ☀️ เสาแสง (Solar Light Pillars, swipe up Lv.0–3: 1 / 3 / 5 / 7 pillars):
           crisp ground Manhwa Solar Sigils -> pure monumental vertical Solar Light
-          Pillars shooting straight skyward with rising halo rings & clear air
-          distortion, pinching gracefully to a razor gold thread and drifting
-          golden light-motes (ZERO explosions, ZERO smoke, ZERO broken rocks!).)
+          Pillars shooting straight skyward with rising halo rings & golden motes.)
 
    One job: render and simulate Fire's held-charge & swipe-up pair with 0 draws
    and 0 triangles when idle and 0 shader recompilations in play.
-
-   Public API:
-     const fireSpear = createVfxFireSpear({
-       heightAt, getDummies, fog, sunDir, ribbons,
-       onCast, onChargeStep, onFly, onLanceImpact, onEruptBegin, onEruptVent,
-     });
-     vfxRoot.add(fireSpear.object);
-     await fireSpear.ready;
-     fireSpear.warm(renderer);
-     fireSpear.lance(opts);
-     fireSpear.aimLance(yaw, target);
-     fireSpear.releaseLance(opts);
-     fireSpear.eruptFromHeld(opts);
-     fireSpear.erupt(opts);
-     fireSpear.dropLance();
-     fireSpear.update(dt, camera);
-     fireSpear.setFog({ colour, density });
-     fireSpear.setDepth(tex, near, far, w, h);
-     fireSpear.clear();
-     fireSpear.isActive();
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -51,10 +35,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.15, radius: 0.046, speed: 36, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.46, ribbonW: 0.14, beamR: 0.16, heavy: false },
-    { length: 2.48, radius: 0.054, speed: 40, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.56, ribbonW: 0.18, beamR: 0.21, heavy: false },
-    { length: 2.82, radius: 0.062, speed: 44, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.68, ribbonW: 0.22, beamR: 0.26, heavy: true  },
-    { length: 3.16, radius: 0.070, speed: 48, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.78, ribbonW: 0.26, beamR: 0.32, heavy: true  },
+    { length: 2.15, radius: 0.046, speed: 40, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.46, ribbonW: 0.16, beamR: 0.34, collarR: 0.56, heavy: false },
+    { length: 2.48, radius: 0.054, speed: 44, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.56, ribbonW: 0.21, beamR: 0.42, collarR: 0.68, heavy: false },
+    { length: 2.82, radius: 0.062, speed: 48, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.68, ribbonW: 0.26, beamR: 0.50, collarR: 0.80, heavy: true  },
+    { length: 3.16, radius: 0.070, speed: 54, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.78, ribbonW: 0.32, beamR: 0.58, collarR: 0.92, heavy: true  },
   ],
   erupt: [
     { vents: 1, zoneR: 0.0, ventR: 0.56, height: 10.5, centerScale: 1.00, stagger: 0.000 },
@@ -68,12 +52,13 @@ export const FIRE_SPEAR_TIERS = {
 const CHARGE_TILT = 0.15;
 const CHARGE_GRIP = 0.38;
 const GATE_CFG = { ahead: 0.96, up: 1.48, right: 0.84 };
-const MAX_SIGILS = 20; // held gate + satellites + ground pillar sigils (x3 layers each)
-const MAX_PILLARS = 14; // allows rapid consecutive casts without waiting!
-const MAX_BEAMS = 6;
+const MAX_SIGILS = 20;
+const MAX_PILLARS = 14;
+const MAX_BEAMS = 8;
+const MAX_COLLARS = 10;
 const MAX_RINGS = 32;
-const MAX_SPARKS = 96;
-const PASS_PAST = 2.4;
+const MAX_SPARKS = 140;
+const PASS_PAST = 2.6;
 
 const NOISE_GLSL = /* glsl */`
 float fsh21(vec2 p) {
@@ -93,7 +78,7 @@ float fsn2(vec2 p) {
 float fsFbm(vec2 p) {
   return fsn2(p) * 0.56 + fsn2(p * 2.09 + vec2(3.7, -2.1)) * 0.29 + fsn2(p * 4.23 - vec2(1.9, 4.3)) * 0.15;
 }
-// Pure Solar Anime Ramp: deep crimson ink -> molten solar amber -> radiant gold -> pure white-gold core
+// Pure Solar Anime Ramp (for Solar Pillars & Sigils)
 vec3 fsSolarRamp(float t) {
   vec3 ink    = vec3(0.14, 0.022, 0.024);
   vec3 crim   = vec3(0.82, 0.14, 0.032);
@@ -104,6 +89,19 @@ vec3 fsSolarRamp(float t) {
   c = mix(c, amber, smoothstep(0.24, 0.56, t));
   c = mix(c, gold, smoothstep(0.52, 0.80, t));
   return mix(c, core, smoothstep(0.78, 0.98, t));
+}
+// Sakuga Supersonic Crimson-Coral Spear Ramp (matched 1-to-1 to her reference photo!)
+// Deep wine-crimson ink -> blazing ruby-coral -> peach-gold -> blinding white-rose heart
+vec3 fsSakugaRamp(float t) {
+  vec3 ink   = vec3(0.20, 0.015, 0.032);
+  vec3 ruby  = vec3(1.05, 0.085, 0.145);
+  vec3 coral = vec3(1.44, 0.360, 0.210);
+  vec3 peach = vec3(1.68, 0.960, 0.560);
+  vec3 core  = vec3(1.92, 1.820, 1.680);
+  vec3 c = mix(ink, ruby, smoothstep(0.04, 0.26, t));
+  c = mix(c, coral, smoothstep(0.22, 0.52, t));
+  c = mix(c, peach, smoothstep(0.48, 0.78, t));
+  return mix(c, core, smoothstep(0.75, 0.96, t));
 }
 `;
 
@@ -176,15 +174,15 @@ function getSolarSigilMainTex() {
   ctx.clearRect(0, 0, S, S);
 
   const bg = ctx.createRadialGradient(C, C, R * 0.04, C, C, R * 0.98);
-  bg.addColorStop(0.0,  'rgba(255, 236, 175, 0.30)');
-  bg.addColorStop(0.32, 'rgba(255, 122, 30, 0.17)');
-  bg.addColorStop(0.75, 'rgba(190, 32, 10, 0.14)');
-  bg.addColorStop(0.95, 'rgba(115, 14, 6, 0.08)');
-  bg.addColorStop(1.0,  'rgba(115, 14, 6, 0.0)');
+  bg.addColorStop(0.0,  'rgba(255, 232, 185, 0.30)');
+  bg.addColorStop(0.32, 'rgba(255, 86, 48, 0.18)');
+  bg.addColorStop(0.75, 'rgba(195, 22, 30, 0.15)');
+  bg.addColorStop(0.95, 'rgba(115, 12, 18, 0.08)');
+  bg.addColorStop(1.0,  'rgba(115, 12, 18, 0.0)');
   ctx.fillStyle = bg;
   ctx.beginPath(); ctx.arc(C, C, R * 0.98, 0, TAU); ctx.fill();
 
-  const glowStroke = (lw, col = '#fff8e2', blur = 10, blurCol = '#ff6a18') => {
+  const glowStroke = (lw, col = '#fff8ec', blur = 10, blurCol = '#ff442c') => {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.shadowColor = blurCol;
@@ -193,14 +191,14 @@ function getSolarSigilMainTex() {
     ctx.lineWidth = lw;
   };
 
-  glowStroke(3.8, '#fff7de', 12, '#ff6814');
+  glowStroke(3.8, '#fff7e6', 12, '#ff4828');
   ctx.beginPath(); ctx.arc(C, C, R * 0.96, 0, TAU); ctx.stroke();
   ctx.beginPath(); ctx.arc(C, C, R * 0.925, 0, TAU); ctx.stroke();
-  glowStroke(2.4, '#ffcf7a', 8, '#ff4d0e');
+  glowStroke(2.4, '#ffc88c', 8, '#ff3222');
   ctx.beginPath(); ctx.arc(C, C, R * 0.79, 0, TAU); ctx.stroke();
   ctx.beginPath(); ctx.arc(C, C, R * 0.76, 0, TAU); ctx.stroke();
 
-  glowStroke(2.2, '#ffdfb0', 6, '#ff5c12');
+  glowStroke(2.2, '#ffdab8', 6, '#ff4024');
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * TAU;
     const major = i % 6 === 0;
@@ -212,7 +210,7 @@ function getSolarSigilMainTex() {
     ctx.stroke();
   }
 
-  glowStroke(2.6, '#fff2cf', 7, '#ff6a18');
+  glowStroke(2.6, '#fff0d8', 7, '#ff4828');
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * TAU;
     const gx = C + Math.cos(a) * (R * 0.858);
@@ -224,7 +222,7 @@ function getSolarSigilMainTex() {
     ctx.restore();
   }
 
-  glowStroke(3.0, '#ffd485', 10, '#ff5010');
+  glowStroke(3.0, '#ffcb8c', 10, '#ff3420');
   for (let k = 0; k < 2; k++) {
     ctx.beginPath();
     for (let i = 0; i < 4; i++) {
@@ -238,7 +236,7 @@ function getSolarSigilMainTex() {
     ctx.stroke();
   }
 
-  glowStroke(2.2, '#ffc46a', 8, '#ff480c');
+  glowStroke(2.2, '#ffb878', 8, '#ff2e1c');
   ctx.beginPath(); ctx.arc(C, C, R * 0.53, 0, TAU); ctx.stroke();
   ctx.beginPath(); ctx.arc(C, C, R * 0.47, 0, TAU); ctx.stroke();
 
@@ -250,49 +248,49 @@ function getSolarSigilMainTex() {
     const my = C + Math.sin(a) * medDist;
     ctx.save();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(58, 12, 8, 0.80)';
+    ctx.fillStyle = 'rgba(58, 10, 14, 0.82)';
     ctx.beginPath(); ctx.arc(mx, my, medR, 0, TAU); ctx.fill();
     ctx.restore();
 
-    glowStroke(3.2, '#fff6db', 10, '#ff6814');
+    glowStroke(3.2, '#fff5e2', 10, '#ff4828');
     ctx.beginPath(); ctx.arc(mx, my, medR, 0, TAU); ctx.stroke();
-    glowStroke(2.0, '#ffcb74', 6, '#ff4c0e');
+    glowStroke(2.0, '#ffc284', 6, '#ff3420');
     ctx.beginPath(); ctx.arc(mx, my, medR * 0.82, 0, TAU); ctx.stroke();
-    glowStroke(2.8, '#ffffff', 9, '#ff8e24');
+    glowStroke(2.8, '#ffffff', 9, '#ff6a38');
     strokeStar(ctx, mx, my, medR * 0.74, medR * 0.24, 4, a);
-    ctx.fillStyle = 'rgba(255, 145, 42, 0.28)';
+    ctx.fillStyle = 'rgba(255, 110, 62, 0.28)';
     ctx.fill();
     ctx.stroke();
   }
 
-  glowStroke(3.0, '#ffd98a', 12, '#ff5c14');
+  glowStroke(3.0, '#ffd296', 12, '#ff3e24');
   strokeStar(ctx, C, C, R * 0.72, R * 0.15, 8, Math.PI / 8);
-  ctx.fillStyle = 'rgba(255, 92, 22, 0.15)';
+  ctx.fillStyle = 'rgba(255, 68, 38, 0.16)';
   ctx.fill();
   ctx.stroke();
 
-  glowStroke(4.6, '#ffffff', 16, '#ff8e26');
+  glowStroke(4.6, '#ffffff', 16, '#ff6c36');
   strokeStar(ctx, C, C, R * 0.56, R * 0.15, 4, -Math.PI * 0.5);
-  ctx.fillStyle = 'rgba(255, 184, 72, 0.26)';
+  ctx.fillStyle = 'rgba(255, 152, 86, 0.26)';
   ctx.fill();
   ctx.stroke();
 
-  glowStroke(3.0, '#fff9e6', 10, '#ff7a1c');
+  glowStroke(3.0, '#fff7ec', 10, '#ff582c');
   strokeStar(ctx, C, C, R * 0.38, R * 0.12, 8, 0);
   ctx.stroke();
 
   const core = ctx.createRadialGradient(C, C, 0, C, C, R * 0.24);
-  core.addColorStop(0.0, 'rgba(255, 255, 245, 0.96)');
-  core.addColorStop(0.38, 'rgba(255, 198, 86, 0.56)');
-  core.addColorStop(0.76, 'rgba(255, 82, 18, 0.18)');
-  core.addColorStop(1.0, 'rgba(180, 24, 6, 0.0)');
+  core.addColorStop(0.0, 'rgba(255, 255, 250, 0.96)');
+  core.addColorStop(0.38, 'rgba(255, 174, 102, 0.56)');
+  core.addColorStop(0.76, 'rgba(255, 58, 34, 0.18)');
+  core.addColorStop(1.0, 'rgba(180, 18, 22, 0.0)');
   ctx.save();
   ctx.shadowBlur = 0;
   ctx.fillStyle = core;
   ctx.beginPath(); ctx.arc(C, C, R * 0.24, 0, TAU); ctx.fill();
   ctx.restore();
 
-  glowStroke(3.4, '#ffffff', 12, '#ffa438');
+  glowStroke(3.4, '#ffffff', 12, '#ff8644');
   ctx.beginPath(); ctx.arc(C, C, R * 0.14, 0, TAU); ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -318,9 +316,9 @@ function getSolarOuterRingTex() {
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.shadowColor = '#ff6c18';
+  ctx.shadowColor = '#ff4a28';
   ctx.shadowBlur = 10;
-  ctx.strokeStyle = '#fff3d4';
+  ctx.strokeStyle = '#fff2de';
 
   ctx.lineWidth = 2.6;
   const segs = 8;
@@ -334,7 +332,7 @@ function getSolarOuterRingTex() {
   }
 
   ctx.lineWidth = 1.8;
-  ctx.strokeStyle = '#ffbf68';
+  ctx.strokeStyle = '#ffb474';
   ctx.beginPath(); ctx.arc(C, C, R * 0.87, 0, TAU); ctx.stroke();
   for (let i = 0; i < 32; i++) {
     const a = (i / 32) * TAU;
@@ -356,10 +354,10 @@ function getSolarOuterRingTex() {
 }
 
 // ============================================================================
-// 2. Sculpted Sleek Geometries (Zero Explosion Blobs / Zero Cut-Off Edges!)
+// 2. Sculpted Sakuga Geometries (Matched 1-to-1 to her Reference Photo!)
 // ============================================================================
 
-/** Sculpted Anime-UE5 Obsidian-Gold Winged Valkyrie Halberd-Lance (+Z tip = +0.58, tail = -0.66). */
+/** Sculpted Anime-UE5 Obsidian-Crimson Winged Valkyrie Halberd-Lance (+Z tip = +0.58, tail = -0.66). */
 function buildSolarLanceGeo(radSeg = 24) {
   const pos = [], nor = [], uv = [], part = [], idx = [];
   const pushVert = (x, y, z, nx, ny, nz, u, v, p) => {
@@ -409,7 +407,6 @@ function buildSolarLanceGeo(radSeg = 24) {
     }
   }
 
-  // Twin swept-back crescent flame-wing cross-guard blades
   const wSeg = 14;
   for (const side of [-1, 1]) {
     const base = pos.length / 3;
@@ -443,7 +440,7 @@ function buildSolarLanceGeo(radSeg = 24) {
   return g;
 }
 
-/** Sleek twin spiral solar-silk ribbons coiling delicately around the lance. */
+/** Sleek twin spiral crimson-gold ribbons coiling around the held/flying lance. */
 function buildFlameHelixRibbonsGeo(lenSeg = 32) {
   const pos = [], nor = [], uv = [], idx = [];
   for (let h = 0; h < 2; h++) {
@@ -455,7 +452,7 @@ function buildFlameHelixRibbonsGeo(lenSeg = 32) {
       const turns = lerp(-1.65, 0.95, v) * TAU + phase;
       const env = Math.sin(v * Math.PI);
       const rOrbit = (0.092 + 0.090 * Math.sin(v * Math.PI * 0.85)) * (0.50 + 0.50 * (1 - v * 0.45));
-      const width = env * (0.040 + 0.024 * (1 - v));
+      const width = env * (0.042 + 0.026 * (1 - v));
       const cx = Math.cos(turns) * rOrbit;
       const cy = Math.sin(turns) * rOrbit;
       const tx = -Math.sin(turns), ty = Math.cos(turns);
@@ -482,7 +479,7 @@ function buildFlameHelixRibbonsGeo(lenSeg = 32) {
   return g;
 }
 
-/** Unit quad (-0.5..+0.5) for instanced Manhwa Solar Sigils, shock rings & starbursts. */
+/** Unit quad (-0.5..+0.5) for instanced Manhwa Solar Sigils, rings & starbursts. */
 function buildUnitQuadGeo() {
   const pos = new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
   const uv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
@@ -493,23 +490,18 @@ function buildUnitQuadGeo() {
   return g;
 }
 
-/**
- * Pure Open Vertical Solar Light Pillar Cylinder (`y = 0..1`, `radius = 1`, dual concentric shells:
- * `aLayer = 0` outer sculpted luminous sheath, `aLayer = 1` tight blinding-white inner core).
- * Smoothly feathers at both ground root and high sky crown so it NEVER looks cut off!
- */
+/** Pure Open Vertical Solar Light Pillar Cylinder (`y = 0..1`, dual concentric shells). */
 function buildSolarPillarGeo(radSeg = 28, hSeg = 24) {
   const pos = [], nor = [], uv = [], layer = [], idx = [];
   const cols = radSeg + 1;
   const shells = [
-    { id: 0.0, rad: 1.00 }, // outer golden-crimson luminous sheath
-    { id: 1.0, rad: 0.28 }, // razor white-gold inner light spine
+    { id: 0.0, rad: 1.00 },
+    { id: 1.0, rad: 0.28 },
   ];
   for (const sh of shells) {
     const base = pos.length / 3;
     for (let r = 0; r <= hSeg; r++) {
       const v = r / hSeg;
-      // Subtle graceful flare at the ground rune collar -> razor-straight monumental column -> soft flare aloft
       const rootFlare = 1.0 + (1.0 - smoothstep(0.0, 0.14, v)) * (sh.id < 0.5 ? 0.34 : 0.18);
       const topSwell = 1.0 + smoothstep(0.65, 1.0, v) * (sh.id < 0.5 ? 0.14 : 0.0);
       const rad = sh.rad * rootFlare * topSwell;
@@ -540,28 +532,44 @@ function buildSolarPillarGeo(radSeg = 28, hSeg = 24) {
 }
 
 /**
- * Piercing Solar Light-Line (`z = 0..1`, tapered needle points at both ends, dual concentric shells)
- * rendered along the lance's flight path on impact — razor-sharp Frieren / Fate laser-trace!
+ * SAKUGA SUPERSONIC SPEAR-BEAM + SWEPT-BACK MACH SPEED-FINS (1 draw, 3 nested layers!)
+ * Matched 1-to-1 to her reference photo (`4cc8c6e5f45228f41a22ccc56f434580.jpg`):
+ *   - Local Z spans [-0.28 .. +1.00] (0 = Mach collar root, +1 = razor spearhead tip)
+ *   - `aLayer = 0`: Razor needle Pure White-Gold Heart (tapers smoothly to 0 at both ends)
+ *   - `aLayer = 1`: Jagged Flame-Tongue Crimson-Coral Mantle w/ chromatic tip dispersion
+ *   - `aLayer = 2`: 6 Sculpted Swept-Back Radial Mach Speed-Fins flaring diagonally behind
+ *                   the collar & streaming along the supersonic wake!
  */
-function buildPiercingBeamGeo(radSeg = 18, lenSeg = 22) {
+function buildSakugaSpearBeamGeo(radSeg = 22, lenSeg = 32) {
   const pos = [], nor = [], uv = [], layer = [], idx = [];
   const cols = radSeg + 1;
+
+  // Shells 0 (Razor Blinding White-Gold Needle Core) & 1 (Jagged Crimson-Coral Supersonic Flame Lance)
+  // Local Z spans [-0.42 .. +1.00] (0.0 = Mach collar center, -0.42 = chromatic trailing tail, +1.00 = razor spear tip)
   const shells = [
-    { id: 0.0, rad: 1.00 },
-    { id: 1.0, rad: 0.40 },
+    { id: 0.0, rad: 0.24, jag: 0.05 },
+    { id: 1.0, rad: 0.72, jag: 0.38 },
   ];
   for (const sh of shells) {
     const base = pos.length / 3;
     for (let r = 0; r <= lenSeg; r++) {
-      const v = r / lenSeg;
-      // Needle taper at launch origin (v=0) and piercing tip (v=1) -> ZERO cut-off ends!
-      const taper = Math.sin(Math.pow(v, 0.72) * Math.PI);
-      const rad = sh.rad * (0.20 + 0.80 * taper) * smoothstep(0.0, 0.08, v) * smoothstep(1.0, 0.86, v);
+      const v = r / lenSeg; // 0 = rear tail (-0.42), 0.30 = Mach collar (0.0), 1.0 = razor piercing point (+1.0)
+      const z = lerp(-0.42, 1.00, v);
+      // Long razor supersonic double-tapered silhouette:
+      // flares sleekly behind collar (v 0.14..0.34), then stretches into a razor-long flaming spear ahead!
+      const env = v < 0.28
+        ? Math.pow(v / 0.28, 0.65)
+        : Math.pow(Math.max(0.0, 1.0 - (v - 0.28) / 0.72), 0.72);
       for (let c = 0; c <= radSeg; c++) {
         const u = c / radSeg;
         const a = u * TAU;
+        const jag = 1.0 + sh.jag * (
+          0.58 * Math.sin(a * 5.0 + v * 9.5) +
+          0.42 * Math.cos(a * 8.0 - v * 14.0)
+        ) * smoothstep(0.04, 0.20, v) * (1.0 - smoothstep(0.86, 1.0, v));
+        const rad = sh.rad * env * jag;
         const ca = Math.cos(a), sa = Math.sin(a);
-        pos.push(ca * rad, sa * rad, v);
+        pos.push(ca * rad, sa * rad, z);
         nor.push(ca, sa, 0.0);
         uv.push(u, v);
         layer.push(sh.id);
@@ -574,6 +582,42 @@ function buildPiercingBeamGeo(radSeg = 18, lenSeg = 22) {
       }
     }
   }
+
+  // Layer 2: 8 Sleek Swept-Back Supersonic Mach Speed-Fins (narrow 25-deg swept crimson slashes behind collar!)
+  const finCount = 8;
+  const fSeg = 14;
+  for (let f = 0; f < finCount; f++) {
+    const base = pos.length / 3;
+    const ang = (f / finCount) * TAU + (f % 2 ? 0.16 : -0.08);
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const nx = -sa, ny = ca;
+    const finLen = f % 2 === 0 ? 1.0 : 0.76;
+    const sweepBack = f % 2 === 0 ? -0.58 : -0.44;
+    const tipZ = f % 2 === 0 ? 0.88 : 0.66;
+    for (let i = 0; i <= fSeg; i++) {
+      const v = i / fSeg;
+      const z = lerp(sweepBack, tipZ, v);
+      // Narrow supersonic Mach cone sweep: razor thin at nose (+tipZ), flaring sleekly outward behind the collar!
+      const rIn = lerp(0.10, 0.02, v) * smoothstep(0.0, 0.08, v);
+      const wingSpread = v < 0.30
+        ? smoothstep(0.0, 0.30, v) * 2.55 * finLen
+        : Math.pow(Math.max(0, 1.0 - (v - 0.30) / 0.70), 1.08) * 2.55 * finLen;
+      const rOut = rIn + wingSpread * (1.0 + 0.16 * Math.sin(v * 18.0 + f * 2.3));
+      pos.push(ca * rIn,  sa * rIn,  z);
+      nor.push(nx, ny, 0.0);
+      uv.push(0.0, v);
+      layer.push(2.0);
+      pos.push(ca * rOut, sa * rOut, z);
+      nor.push(nx, ny, 0.0);
+      uv.push(1.0, v);
+      layer.push(2.0);
+    }
+    for (let i = 0; i < fSeg; i++) {
+      const a = base + i * 2, b = a + 1, d = a + 2, e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+  }
+
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -583,19 +627,44 @@ function buildPiercingBeamGeo(radSeg = 18, lenSeg = 22) {
   return g;
 }
 
-/** Razor-sleek diamond spark/light-mote octahedron for clean drifting golden embers. */
+/**
+ * SAKUGA SUPERSONIC MACH COLLAR + TIGHT HOLLOW FLAME-CROWN (1 instanced draw, 3 parts!)
+ * Keeps the hollow center crisp & clear so the blazing spear-beam pierces right through the hoop!
+ */
+function buildMachCollarGeo() {
+  const pos = [], uv = [], part = [], idx = [];
+  const addQuad = (s, z, pId) => {
+    const base = pos.length / 3;
+    pos.push(-s, -s, z,  s, -s, z,  s, s, z,  -s, s, z);
+    uv.push(0, 0,  1, 0,  1, 1,  0, 1);
+    part.push(pId, pId, pId, pId);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  addQuad(1.06,  0.14, 0.0); // crisp front razor Mach wire ring
+  addQuad(0.88, -0.14, 1.0); // crisp rear razor Mach wire ring
+  addQuad(1.18,  0.00, 2.0); // tight hollow jagged Sakuga flame-crown collar (never a giant blob!)
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  g.setIndex(idx);
+  return g;
+}
+
+/** Razor-thin anime needle speed-streak / diamond light-mote octahedron. */
 function buildLightSparkGeo() {
-  const g = new THREE.OctahedronGeometry(0.055, 0);
+  const g = new THREE.OctahedronGeometry(0.048, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    p.setXYZ(i, p.getX(i) * 0.55, p.getY(i) * 2.2, p.getZ(i) * 0.55);
+    p.setXYZ(i, p.getX(i) * 0.42, p.getY(i) * 2.6, p.getZ(i) * 0.42);
   }
   g.computeVertexNormals();
   return g;
 }
 
 // ============================================================================
-// 3. Shaders (Sleek, Clean, Razor-Edged, High-Contrast on Light & Dark Stages)
+// 3. Shaders (Sakuga Chromatic Spear-Beam + Jagged Mach Crown + Solar Pillars)
 // ============================================================================
 
 const LANCE_CORE_VS = /* glsl */`
@@ -628,7 +697,7 @@ varying float vPart, vDist;
 ${NOISE_GLSL}
 void main() {
   float ndv = clamp(abs(dot(normalize(vNorm), normalize(vView))), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 2.1);
+  float fres = pow(1.0 - ndv, 2.0);
   float flow = fsFbm(vec2(vUv.x * 4.5 + vUv.y * 1.4 - uTime * 2.2, vUv.y * 6.5 - uTime * 5.4));
   float veins = smoothstep(0.58, 0.88, fsFbm(vec2(vUv.x * 8.0 + uTime * 0.9, vUv.y * 9.0 - uTime * 4.8)));
 
@@ -636,25 +705,25 @@ void main() {
   if (vPart > 0.5) {
     float edgeMask = pow(1.0 - abs(vUv.x - 0.5) * 2.0, 1.8);
     float bladeRim = clamp(fres * 0.85 + smoothstep(0.45, 0.98, vUv.y) * 0.72 + (1.0 - edgeMask) * 0.55, 0.0, 1.0);
-    vec3 darkObs = vec3(0.08, 0.022, 0.024);
-    vec3 wingFire = fsSolarRamp(clamp(0.32 + 0.58 * bladeRim + 0.14 * uCharge, 0.0, 1.0));
+    vec3 darkObs = vec3(0.09, 0.018, 0.028);
+    vec3 wingFire = fsSakugaRamp(clamp(0.32 + 0.60 * bladeRim + 0.14 * uCharge, 0.0, 1.0));
     col = mix(darkObs, wingFire, smoothstep(0.18, 0.76, bladeRim));
   } else {
     float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 3.4);
     float bladeZone = smoothstep(0.42, 0.62, vUv.y);
     float tipHot = smoothstep(0.68, 0.97, vUv.y);
-    float spine = clamp(ridge * (0.45 + 0.55 * bladeZone) + veins * 0.42 + tipHot * 0.78 + fres * 0.48, 0.0, 1.0);
-    vec3 obsidian = mix(vec3(0.14, 0.028, 0.024), vec3(0.58, 0.10, 0.026), flow * 0.65 + bladeZone * 0.35);
-    vec3 magma = fsSolarRamp(clamp(0.36 + 0.60 * spine + 0.10 * (uLevel / 3.0), 0.0, 1.0));
+    float spine = clamp(ridge * (0.45 + 0.55 * bladeZone) + veins * 0.42 + tipHot * 0.80 + fres * 0.50, 0.0, 1.0);
+    vec3 obsidian = mix(vec3(0.15, 0.022, 0.032), vec3(0.66, 0.075, 0.095), flow * 0.65 + bladeZone * 0.35);
+    vec3 magma = fsSakugaRamp(clamp(0.36 + 0.60 * spine + 0.10 * (uLevel / 3.0), 0.0, 1.0));
     col = mix(obsidian, magma, smoothstep(0.14, 0.68, spine));
-    col += vec3(0.64, 0.46, 0.18) * tipHot * (0.55 + 0.45 * uCharge);
+    col += vec3(0.68, 0.42, 0.34) * tipHot * (0.55 + 0.45 * uCharge);
   }
 
   float endFade = smoothstep(0.0, 0.06, vUv.y) * (1.0 - smoothstep(0.95, 1.0, vUv.y));
   float fd = uFogD * vDist;
   float fogF = 1.0 - exp(-(fd * fd));
   col = mix(col, uFog, clamp(fogF, 0.0, 1.0));
-  gl_FragColor = vec4(col, uAlpha * (0.90 + 0.10 * endFade));
+  gl_FragColor = vec4(col, uAlpha * (0.92 + 0.08 * endFade));
 }`;
 
 const MANTLE_VS = /* glsl */`
@@ -663,7 +732,7 @@ varying vec2 vUv;
 varying float vDist, vViewZ;
 void main() {
   vUv = uv;
-  float spin = uTime * (6.4 + 3.2 * uCharge) - uv.y * 2.2;
+  float spin = uTime * (6.6 + 3.4 * uCharge) - uv.y * 2.2;
   float cs = cos(spin), sn = sin(spin);
   vec3 lp = position;
   float swell = 1.0 + 0.14 * sin(uv.y * 12.0 - uTime * 11.0) * sin(uv.y * 3.14159);
@@ -701,10 +770,10 @@ void main() {
       df = clamp((sd - vViewZ) * 1.4, 0.0, 1.0);
     }
   }
-  float a = clamp(erode * ends * df * uAlpha * (0.68 + 0.08 * uLevel), 0.0, 0.94);
+  float a = clamp(erode * ends * df * uAlpha * (0.70 + 0.08 * uLevel), 0.0, 0.94);
   if (a <= 0.006) discard;
   float heat = clamp(across * 0.68 + streak * 0.28 + vUv.y * 0.28, 0.0, 1.0);
-  vec3 col = fsSolarRamp(heat);
+  vec3 col = fsSakugaRamp(heat);
   vec3 preCol = col * a;
   float fd = uFogD * vDist;
   float fogF = 1.0 - exp(-(fd * fd));
@@ -712,11 +781,11 @@ void main() {
   gl_FragColor = vec4(preCol, a);
 }`;
 
-// ---- Manhwa Solar Rune Sigils (Instanced: Crimson-Obsidian Backing + Additive Filigree)
+// ---- Manhwa Solar Rune Sigils (Instanced)
 const SIGIL_VS = /* glsl */`
-attribute vec4 iCenter; // xyz: world center, w: radius (m)
-attribute vec4 iFwd;    // xyz: unit forward normal, w: spinAngle (rad)
-attribute vec4 iState;  // x: alpha (0..1), y: popScale (0..1.15), z: flareBoost (0..2), w: layerKind (0 main, 1 outer ring, 2 inner starburst)
+attribute vec4 iCenter;
+attribute vec4 iFwd;
+attribute vec4 iState;
 varying vec2 vUv;
 varying float vAlpha, vFlare, vKind, vDist;
 void main() {
@@ -761,7 +830,7 @@ void main() {
     float a = clamp((discMask * 0.38 + t.a * 0.42) * vAlpha, 0.0, 0.70);
     if (a <= 0.008) discard;
     float radialCore = 1.0 - smoothstep(0.18, 0.92, r);
-    vec3 backing = mix(vec3(0.055, 0.015, 0.012), vec3(0.24, 0.042, 0.014), radialCore);
+    vec3 backing = mix(vec3(0.06, 0.014, 0.018), vec3(0.28, 0.035, 0.025), radialCore);
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.65), 0.0, 0.80);
     gl_FragColor = vec4(mix(backing, uFog, fg), a);
     return;
@@ -781,7 +850,7 @@ void main() {
     float rayMask = 1.0 - smoothstep(0.08, 0.92, r);
     float val = (core * 0.65 + (rays4 + rays8) * rayMask * 0.54 + ring) * edgeFeather * vAlpha * (0.34 + 0.56 * vFlare) * atten;
     if (val <= 0.006) discard;
-    vec3 col = mix(vec3(1.14, 0.38, 0.06), vec3(1.68, 1.44, 0.88), clamp(core + rays4 * 0.65, 0.0, 1.0));
+    vec3 col = mix(vec3(1.18, 0.28, 0.14), vec3(1.72, 1.44, 0.92), clamp(core + rays4 * 0.65, 0.0, 1.0));
     gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
     return;
   }
@@ -789,17 +858,17 @@ void main() {
   vec4 tex = vKind > 0.5 ? texture2D(uRingTex, vUv) : texture2D(uMainTex, vUv);
   if (tex.a <= 0.015) discard;
   float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-  vec3 tint = mix(vec3(1.14, 0.36, 0.06), vec3(1.60, 1.34, 0.74), smoothstep(0.32, 0.92, lum));
+  vec3 tint = mix(vec3(1.18, 0.26, 0.12), vec3(1.64, 1.32, 0.78), smoothstep(0.32, 0.92, lum));
   float boost = (0.78 + 0.42 * vFlare) * pulse * edgeFeather * vAlpha * atten;
   vec3 col = tint * tex.a * boost;
   gl_FragColor = vec4(col, clamp(tex.a * vAlpha, 0.0, 1.0));
 }`;
 
-// ---- Pure Monumental Vertical Solar Light Pillars (Instanced, ZERO Smoke/Explosions!)
+// ---- Pure Monumental Vertical Solar Light Pillars (Instanced, kept pristine!)
 const PILLAR_VS = /* glsl */`
-attribute float aLayer; // 0 = outer golden-crimson luminous sheath, 1 = pure white-gold core
-attribute vec4 iPos;    // xyz: ground pos, w: live radius
-attribute vec4 iState;  // x: ageU, y: live height, z: seed, w: alpha
+attribute float aLayer;
+attribute vec4 iPos;
+attribute vec4 iState;
 uniform float uTime;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
@@ -815,7 +884,6 @@ void main() {
     return;
   }
   vec3 lp = position;
-  // Subtle clean harmonic breath along the outer sheath (keeps silhouette sleek & regal, never chaotic!)
   float pulse = 1.0 + (1.0 - aLayer) * 0.045 * sin(uv.y * 10.0 - uTime * 14.0 + vSeed * 12.0);
   lp.x *= iPos.w * pulse;
   lp.z *= iPos.w * pulse;
@@ -845,11 +913,9 @@ float linDepthP(float d) {
 }
 void main() {
   float ndv = clamp(abs(dot(normalize(vNorm), normalize(vView))), 0.0, 1.0);
-  // Smooth soft fade at sky crown & ground entry (ZERO cut-off edges!)
   float footSoft = smoothstep(0.0, 0.035, vUv.y);
   float skySoft  = 1.0 - smoothstep(0.62, 1.0, vUv.y);
 
-  // Clean vertical flowing solar energy flutes rising skyward
   float flutes = 0.5 + 0.5 * sin(vUv.x * 18.84955 + vUv.y * 2.5 - uTime * 3.6 + vSeed * 9.0);
   float silk = fsFbm(vec2(vUv.x * 4.0 + vSeed * 5.0, vUv.y * 4.5 - uTime * 7.8));
 
@@ -865,20 +931,17 @@ void main() {
   vec3 col;
   float a;
   if (vLayer > 0.5) {
-    // Sleek radiant white-gold light spine (controlled HDR so bloom halos cleanly without washing out!)
     float coreProfile = pow(ndv, 1.55);
     a = clamp(coreProfile * footSoft * skySoft * df * vAlpha * 0.94, 0.0, 0.96);
     if (a <= 0.005) discard;
     col = mix(vec3(1.36, 0.78, 0.18), vec3(1.62, 1.46, 1.02), pow(ndv, 1.0));
   } else {
-    // Rich translucent molten-amber & deep-crimson solar sheath with crisp rising gold flutes!
     float sheath = pow(ndv, 0.68) * (0.50 + 0.26 * flutes + 0.26 * silk);
     float edgeFade = smoothstep(0.05, 0.36, ndv);
     a = clamp(sheath * edgeFade * footSoft * skySoft * df * vAlpha * 0.84, 0.0, 0.90);
     if (a <= 0.005) discard;
     float heat = clamp(pow(ndv, 1.1) * 0.66 + silk * 0.24 + (1.0 - vUv.y) * 0.18, 0.0, 0.90);
     col = fsSolarRamp(heat);
-    // Refined dark crimson-ink outer edge so every Solar Pillar pops sharply on bright studio floors & daytime sky
     float rimInk = (1.0 - smoothstep(0.16, 0.56, ndv)) * 0.64;
     col = mix(col, vec3(0.42, 0.055, 0.020), rimInk);
   }
@@ -890,30 +953,38 @@ void main() {
   gl_FragColor = vec4(preCol, a);
 }`;
 
-// ---- Piercing Solar Light-Line (Instanced: razor straight beam from sigil through pierced target!)
+// ---- SAKUGA SUPERSONIC SPEAR-BEAM + SWEPT MACH SPEED-FINS (1-to-1 Reference Match!)
 const BEAM_VS = /* glsl */`
-attribute float aLayer;
-attribute vec4 iStart; // xyz: start pos, w: live radius
-attribute vec4 iEnd;   // xyz: end pos, w: alpha
+attribute float aLayer; // 0 = white-gold needle core, 1 = jagged coral-crimson mantle, 2 = swept-back Mach wing-fins
+attribute vec4 iStart;  // xyz: collar origin pos, w: live radius scale
+attribute vec4 iEnd;    // xyz: spear tip pos, w: alpha
+attribute vec4 iMeta;   // x: ageU (0..1), y: seed, z: rollAngle, w: lengthScale
 varying vec3 vNorm, vView;
 varying vec2 vUv;
-varying float vLayer, vAlpha, vDist;
+varying float vLayer, vAlpha, vAge, vSeed, vDist;
 void main() {
   vUv = uv;
   vLayer = aLayer;
   vAlpha = iEnd.w;
+  vAge = iMeta.x;
+  vSeed = iMeta.y;
   if (vAlpha <= 0.003 || iStart.w <= 0.002) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
   vec3 diff = iEnd.xyz - iStart.xyz;
-  float len = max(0.05, length(diff));
+  float len = max(0.2, length(diff));
   vec3 fwd = diff / len;
   vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upRef, fwd));
-  vec3 up = cross(fwd, right);
+  vec3 r0 = normalize(cross(upRef, fwd));
+  vec3 u0 = cross(fwd, r0);
+  float cs = cos(iMeta.z), sn = sin(iMeta.z);
+  vec3 right = r0 * cs + u0 * sn;
+  vec3 up    = -r0 * sn + u0 * cs;
 
-  vec3 wp = iStart.xyz + fwd * (position.z * len) + (right * position.x + up * position.y) * iStart.w;
+  // Swept-back speed-fins flare slightly wider as the sonic wave tears past!
+  float radMul = iStart.w * (aLayer > 1.5 ? (1.0 + vAge * 0.52) : 1.0);
+  vec3 wp = iStart.xyz + fwd * (position.z * len) + (right * position.x + up * position.y) * radMul;
   vNorm = normalize(right * normal.x + up * normal.y);
   vView = normalize(cameraPosition - wp);
   vec4 mv = viewMatrix * vec4(wp, 1.0);
@@ -926,24 +997,56 @@ uniform vec3 uFog;
 uniform float uFogD, uTime;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
-varying float vLayer, vAlpha, vDist;
+varying float vLayer, vAlpha, vAge, vSeed, vDist;
 ${NOISE_GLSL}
 void main() {
   float ndv = clamp(abs(dot(normalize(vNorm), normalize(vView))), 0.0, 1.0);
-  float ends = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
-  float streak = fsFbm(vec2(vUv.x * 3.0, vUv.y * 8.0 - uTime * 16.0));
+  float ends = smoothstep(0.0, 0.10, vUv.y) * (1.0 - smoothstep(0.88, 1.0, vUv.y));
+
   vec3 col;
   float a;
-  if (vLayer > 0.5) {
-    a = clamp(pow(ndv, 1.2) * ends * vAlpha * 0.98, 0.0, 1.0);
+  if (vLayer < 0.5) {
+    // Layer 0: Blinding razor White-Gold / Pale-Rose spear-lance heart!
+    float core = pow(ndv, 1.05);
+    a = clamp(core * ends * vAlpha * 0.98, 0.0, 1.0);
     if (a <= 0.005) discard;
-    col = vec3(1.92, 1.80, 1.44);
+    col = mix(vec3(1.52, 0.66, 0.42), vec3(1.88, 1.80, 1.72), pow(ndv, 0.72));
+  } else if (vLayer < 1.5) {
+    // Layer 1: Vivid jagged Coral-Crimson flame mantle w/ electric Cyan-Blue & Magenta chromatic tip fringe!
+    vec2 flowUv = vec2(vUv.x * 5.0 + vSeed * 7.0, vUv.y * 8.5 - uTime * 24.0);
+    float fC = fsFbm(flowUv);
+    float fR = fsFbm(flowUv + vec2(0.14, 0.24));
+    float fB = fsFbm(flowUv - vec2(0.14, 0.24));
+    float streak = sin(vUv.x * 31.4159 + (fC - 0.5) * 3.8) * 0.5 + 0.5;
+    float cut = smoothstep(0.16 + vAge * 0.44, 0.54 + vAge * 0.26, fC * 0.68 + streak * 0.48);
+    float edgeSoft = smoothstep(0.04, 0.30, ndv);
+    a = clamp(cut * edgeSoft * ends * vAlpha * 0.94, 0.0, 0.96);
+    if (a <= 0.006) discard;
+
+    float heat = clamp(ndv * 0.72 + fC * 0.34 + (1.0 - vAge) * 0.16, 0.0, 0.98);
+    col = fsSakugaRamp(heat);
+    // Electric Cyan-Blue & Magenta chromatic dispersion on BOTH rear supersonic tail (vUv.y < 0.30) and forward spear tip (vUv.y > 0.65)!
+    float tipEnd = max(1.0 - smoothstep(0.06, 0.36, vUv.y), smoothstep(0.62, 0.96, vUv.y));
+    float chromaW = (1.0 - smoothstep(0.14, 0.64, ndv)) * (0.35 + 0.65 * tipEnd);
+    float cyanEdge = clamp(fB - fC + 0.20, 0.0, 1.0) * chromaW;
+    float magEdge  = clamp(fR - fC + 0.16, 0.0, 1.0) * chromaW;
+    col += vec3(0.14, 0.62, 1.85) * cyanEdge * 1.15 + vec3(1.62, 0.14, 0.54) * magEdge * 0.65;
   } else {
-    float edge = smoothstep(0.06, 0.40, ndv);
-    a = clamp(pow(ndv, 0.78) * edge * ends * (0.68 + 0.32 * streak) * vAlpha * 0.82, 0.0, 0.92);
-    if (a <= 0.005) discard;
-    col = fsSolarRamp(clamp(ndv * 0.85 + 0.18, 0.0, 1.0));
+    // Layer 2: 8 Sleek Swept-Back Mach Speed-Fins (translucent crimson-rose supersonic slashes!)
+    float rootToTip = 1.0 - vUv.x;
+    vec2 fUv = vec2(vUv.x * 4.8 + vSeed * 11.0, vUv.y * 6.0 - uTime * 21.0);
+    float n = fsFbm(fUv);
+    float nB = fsFbm(fUv - vec2(0.14, 0.26));
+    float slash = smoothstep(0.20 + vAge * 0.48 + vUv.x * 0.28, 0.58 + vAge * 0.26 + vUv.x * 0.22, n * 0.80 + rootToTip * 0.54);
+    float tipFeather = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.72, 1.0, vUv.x));
+    a = clamp(slash * tipFeather * ends * vAlpha * 0.86, 0.0, 0.90);
+    if (a <= 0.006) discard;
+    float heat = clamp(rootToTip * 0.68 + n * 0.32, 0.0, 0.92);
+    col = fsSakugaRamp(heat);
+    float tipChroma = smoothstep(0.32, 0.88, vUv.x) * clamp(nB - n + 0.18, 0.0, 1.0);
+    col += vec3(0.16, 0.60, 1.75) * tipChroma * 1.05;
   }
+
   vec3 preCol = col * a;
   float fd = uFogD * vDist;
   float fogF = 1.0 - exp(-(fd * fd));
@@ -951,11 +1054,102 @@ void main() {
   gl_FragColor = vec4(preCol, a);
 }`;
 
-// ---- Crisp Concentric Solar Shock Rings & 4-Point Pierce Starbursts (Instanced)
+// ---- SAKUGA SUPERSONIC MACH COLLAR (Double Razor Wire Rings + Tight Hollow Jagged Flame-Crown!)
+const COLLAR_VS = /* glsl */`
+attribute float aPart;
+attribute vec4 iCenter;
+attribute vec4 iFwd;
+attribute vec4 iState;
+varying vec2 vUv;
+varying float vPart, vAge, vSeed, vAlpha, vDist, vWorldY, vFloorY;
+void main() {
+  vUv = uv;
+  vPart = aPart;
+  vAge = iState.x;
+  vSeed = iState.y;
+  vFloorY = iState.z;
+  vAlpha = iState.w;
+  if (vAlpha <= 0.003 || iCenter.w <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iFwd.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upRef, fwd));
+  vec3 up = cross(fwd, right);
+
+  float cs = cos(iFwd.w), sn = sin(iFwd.w);
+  vec2 q = position.xy;
+  vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * iCenter.w;
+  vec3 wp = iCenter.xyz + right * rq.x + up * rq.y + fwd * (position.z * iCenter.w * 0.72);
+  vWorldY = wp.y;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const COLLAR_FS = /* glsl */`
+uniform vec3 uFog;
+uniform float uFogD, uTime;
+varying vec2 vUv;
+varying float vPart, vAge, vSeed, vAlpha, vDist, vWorldY, vFloorY;
+${NOISE_GLSL}
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r >= 0.985) discard;
+  float groundSoft = smoothstep(vFloorY - 0.02, vFloorY + 0.22, vWorldY);
+  if (groundSoft <= 0.005) discard;
+
+  float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
+  float edgeClip = 1.0 - smoothstep(0.88, 0.985, r);
+  vec3 col;
+  float a;
+
+  if (vPart < 1.5) {
+    // Parts 0 & 1: Ultra-crisp double razor golden-white Mach wire hoops (exact clean hoops in her photo!)
+    float ringR = vPart < 0.5 ? 0.80 : 0.74;
+    float w = mix(0.017, 0.009, vAge);
+    float d = abs(r - ringR);
+    float wire = exp(-pow(d / w, 2.0));
+    float halo = exp(-pow(d / (w * 2.8), 2.0)) * 0.34;
+    float gleam = 0.72 + 0.28 * sin(ang * 3.0 + vSeed * 12.0 + uTime * 8.0);
+    a = clamp((wire * 0.96 + halo) * gleam * edgeClip * groundSoft * vAlpha, 0.0, 0.98);
+    if (a <= 0.006) discard;
+    col = mix(vec3(1.18, 0.28, 0.14), vec3(1.68, 1.48, 1.12), clamp(wire * 0.94 + halo * 0.25, 0.0, 1.0));
+  } else {
+    // Part 2: Tight HOLLOW Asymmetric Jagged Sakuga Flame-Crown hugging the Mach hoop!
+    // Wide hollow center (r < 0.48 clear!) so the razor spear-beam shines cleanly through without white bloom blowout!
+    float aWrap = ang + vSeed * 6.2831;
+    float n1 = fsFbm(vec2(cos(aWrap) * 3.4 + sin(aWrap) * 1.4 + vSeed * 9.0, r * 6.2 - uTime * 11.0));
+    float spikes = pow(0.5 + 0.5 * sin(aWrap * 8.0 + n1 * 2.2), 2.0) * 0.24
+                 + pow(0.5 + 0.5 * cos(aWrap * 15.0 - n1 * 3.0), 2.4) * 0.18;
+    float innerHole = smoothstep(0.46, 0.60, r + (n1 - 0.5) * 0.08);
+    float outerReach = 0.68 + spikes + (n1 - 0.45) * 0.18;
+    float outerMask = 1.0 - smoothstep(outerReach - 0.12, outerReach + 0.05, r);
+    // 2–3 blazing asymmetrical flame-burst tufts around the hoop just like her photo!
+    float clump = 0.48 + 0.72 * pow(0.5 + 0.5 * sin(aWrap * 2.0 + 0.8 + vSeed * 6.0), 1.8);
+    float erode = smoothstep(0.24 + vAge * 0.52, 0.56 + vAge * 0.30, (innerHole * outerMask * clump) * (0.64 + 0.54 * n1));
+    a = clamp(erode * edgeClip * groundSoft * vAlpha * 0.92, 0.0, 0.94);
+    if (a <= 0.006) discard;
+
+    float radialHot = 1.0 - smoothstep(0.48, outerReach, r);
+    float heat = clamp(radialHot * 0.78 + clump * 0.22 + n1 * 0.18 - vAge * 0.24, 0.0, 0.92);
+    col = fsSakugaRamp(heat);
+  }
+
+  vec3 preCol = col * a;
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
+  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
+  gl_FragColor = vec4(preCol, a);
+}`;
+
+// ---- Crisp Concentric Solar Halo Rings (for Solar Light Pillars & subtle ground glow)
 const RING_VS = /* glsl */`
-attribute vec4 iCenter; // xyz: world center, w: radius
-attribute vec4 iNormal; // xyz: plane normal, w: kind (0 = sleek shock ring, 1 = 4-point pierce starburst, 2 = subtle ground heat glow)
-attribute vec4 iState;  // x: ageU, y: thickness, z: spin, w: alpha
+attribute vec4 iCenter;
+attribute vec4 iNormal;
+attribute vec4 iState;
 varying vec2 vUv;
 varying float vAge, vThick, vKind, vAlpha, vDist;
 void main() {
@@ -987,7 +1181,6 @@ uniform vec3 uFog;
 uniform float uFogD;
 varying vec2 vUv;
 varying float vAge, vThick, vKind, vAlpha, vDist;
-${NOISE_GLSL}
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
@@ -997,32 +1190,29 @@ void main() {
   vec3 col;
   float a;
   if (vKind > 1.5) {
-    // 2: Clean subtle fading solar ground glow (replaces ugly scorched rock slabs!)
     float glow = exp(-r * r * 5.2) * edgeClip;
-    float innerRing = exp(-pow((r - 0.52) * 14.0, 2.0)) * 0.55;
-    a = clamp((glow * 0.62 + innerRing * 0.50) * vAlpha, 0.0, 0.85);
+    float innerRing = exp(-pow((r - 0.52) * 14.0, 2.0)) * 0.52;
+    a = clamp((glow * 0.58 + innerRing * 0.48) * vAlpha, 0.0, 0.85);
     if (a <= 0.005) discard;
-    col = mix(vec3(0.76, 0.16, 0.03), vec3(1.48, 1.08, 0.44), clamp(glow * 1.1 + innerRing, 0.0, 1.0));
+    col = mix(vec3(0.86, 0.14, 0.12), vec3(1.52, 1.08, 0.52), clamp(glow * 1.1 + innerRing, 0.0, 1.0));
   } else if (vKind > 0.5) {
-    // 1: Crisp Anime 4-Point Solar Impact Starburst (pierce flash!)
     float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
     float cross4 = pow(max(1e-4, abs(cos(ang * 2.0))), 26.0) * (1.0 - smoothstep(0.0, 0.96, r));
     float diag4  = pow(max(1e-4, abs(cos(ang * 2.0 + 0.7854))), 30.0) * (1.0 - smoothstep(0.0, 0.62, r)) * 0.55;
     float core   = exp(-r * r * 28.0);
     float val = clamp((core * 1.0 + cross4 * 0.95 + diag4) * edgeClip * vAlpha, 0.0, 1.0);
     if (val <= 0.006) discard;
-    col = mix(vec3(1.18, 0.40, 0.06), vec3(1.88, 1.78, 1.48), clamp(core + cross4 * 0.75, 0.0, 1.0));
+    col = mix(vec3(1.28, 0.28, 0.16), vec3(1.92, 1.82, 1.56), clamp(core + cross4 * 0.75, 0.0, 1.0));
     a = val;
   } else {
-    // 0: Razor-clean concentric Solar Halo Shock Ring (white-gold core + crisp crimson outer edge!)
     float w = max(0.018, vThick);
     float d = abs(r - 0.82);
     float coreLine = exp(-pow(d / (w * 0.45), 2.0));
     float rimGlow  = exp(-pow(d / (w * 1.35), 2.0));
-    float innerFade = exp(-pow(max(0.0, 0.82 - r) / (w * 2.6), 2.0)) * 0.28 * step(r, 0.82);
+    float innerFade = exp(-pow(max(0.0, 0.82 - r) / (w * 2.6), 2.0)) * 0.26 * step(r, 0.82);
     float val = clamp((coreLine * 0.95 + rimGlow * 0.52 + innerFade) * edgeClip * vAlpha, 0.0, 0.96);
     if (val <= 0.006) discard;
-    col = mix(vec3(0.84, 0.16, 0.03), vec3(1.76, 1.56, 1.12), clamp(coreLine * 0.92 + rimGlow * 0.25, 0.0, 1.0));
+    col = mix(vec3(0.92, 0.16, 0.10), vec3(1.78, 1.56, 1.16), clamp(coreLine * 0.92 + rimGlow * 0.25, 0.0, 1.0));
     a = val;
   }
 
@@ -1033,13 +1223,16 @@ void main() {
   gl_FragColor = vec4(preCol, a);
 }`;
 
-// ---- Delicate Golden Light-Sparks & Rising Solar Motes (Instanced)
+// ---- Razor-Stretched Sakuga Anime Needle Speed-Lines & Golden Solar Motes (Instanced)
 const SPARK_VS = /* glsl */`
 attribute vec4 iPos; // xyz: world pos, w: scale
 attribute vec4 iVel; // xyz: velocity, w: alpha
+attribute vec4 iCol; // rgb: tint, w: stretchBoost (1 = mote, 6..13 = razor anime speed-needle!)
+varying vec3 vTint;
 varying float vAlpha, vDist;
 void main() {
   vAlpha = iVel.w;
+  vTint = iCol.rgb;
   if (vAlpha <= 0.003 || iPos.w <= 0.002) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
@@ -1047,7 +1240,7 @@ void main() {
   vec3 vDir = normalize(iVel.xyz + vec3(0.0, 0.02, 0.0));
   vec3 side = normalize(cross(abs(vDir.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), vDir));
   vec3 bin = cross(vDir, side);
-  float stretch = clamp(length(iVel.xyz) * 0.18, 0.85, 3.6);
+  float stretch = clamp(length(iVel.xyz) * 0.24 * iCol.w, 0.9, 14.0);
   vec3 lp = (side * position.x + bin * position.z + vDir * (position.y * stretch)) * iPos.w;
   vec4 mv = viewMatrix * vec4(iPos.xyz + lp, 1.0);
   vDist = length(mv.xyz);
@@ -1057,9 +1250,10 @@ void main() {
 const SPARK_FS = /* glsl */`
 uniform vec3 uFog;
 uniform float uFogD;
+varying vec3 vTint;
 varying float vAlpha, vDist;
 void main() {
-  vec3 col = vec3(1.66, 1.24, 0.56) * vAlpha;
+  vec3 col = vTint * vAlpha;
   float fd = uFogD * vDist;
   float fogF = 1.0 - exp(-(fd * fd));
   col = mix(col, uFog * vAlpha, clamp(fogF, 0.0, 1.0));
@@ -1121,7 +1315,7 @@ export function createVfxFireSpear({
   const uLevel = { value: 0 };
   const uCoreAlpha = { value: 0 };
 
-  // ---- 1. Sculpted Solar Halberd-Lance + Twin Silk Flame Ribbons (2 draws active, 0 idle)
+  // ---- 1. Sculpted Winged Halberd-Lance + Twin Spiral Silk Ribbons (2 draws active, 0 idle)
   const lanceGroup = new THREE.Group();
   lanceGroup.visible = false;
 
@@ -1215,14 +1409,17 @@ export function createVfxFireSpear({
   pillarMesh.renderOrder = 5;
   object.add(pillarMesh);
 
-  // ---- 4. Piercing Solar Light-Line Beams (1 instanced draw active, 0 idle)
-  const beamGeo = new THREE.InstancedBufferGeometry().copy(buildPiercingBeamGeo());
+  // ---- 4. Sakuga Supersonic Spear-Beam + 6 Swept-Back Speed-Fins (1 instanced draw active, 0 idle)
+  const beamGeo = new THREE.InstancedBufferGeometry().copy(buildSakugaSpearBeamGeo());
   const bmStart = new Float32Array(MAX_BEAMS * 4);
   const bmEnd = new Float32Array(MAX_BEAMS * 4);
+  const bmMeta = new Float32Array(MAX_BEAMS * 4);
   const bmStartAttr = new THREE.InstancedBufferAttribute(bmStart, 4);
   const bmEndAttr = new THREE.InstancedBufferAttribute(bmEnd, 4);
+  const bmMetaAttr = new THREE.InstancedBufferAttribute(bmMeta, 4);
   beamGeo.setAttribute('iStart', bmStartAttr);
   beamGeo.setAttribute('iEnd', bmEndAttr);
+  beamGeo.setAttribute('iMeta', bmMetaAttr);
   beamGeo.instanceCount = 0;
 
   const beamMat = new THREE.ShaderMaterial({
@@ -1238,7 +1435,33 @@ export function createVfxFireSpear({
   beamMesh.renderOrder = 5;
   object.add(beamMesh);
 
-  // ---- 5. Crisp Concentric Solar Shock Rings & 4-Point Impact Starbursts (1 instanced draw active, 0 idle)
+  // ---- 5. Sakuga Supersonic Mach Collar (Double Wire Rings + Jagged Flame-Crown, 1 instanced draw!)
+  const collarGeo = new THREE.InstancedBufferGeometry().copy(buildMachCollarGeo());
+  const clCenter = new Float32Array(MAX_COLLARS * 4);
+  const clFwd = new Float32Array(MAX_COLLARS * 4);
+  const clState = new Float32Array(MAX_COLLARS * 4);
+  const clCenterAttr = new THREE.InstancedBufferAttribute(clCenter, 4);
+  const clFwdAttr = new THREE.InstancedBufferAttribute(clFwd, 4);
+  const clStateAttr = new THREE.InstancedBufferAttribute(clState, 4);
+  collarGeo.setAttribute('iCenter', clCenterAttr);
+  collarGeo.setAttribute('iFwd', clFwdAttr);
+  collarGeo.setAttribute('iState', clStateAttr);
+  collarGeo.instanceCount = 0;
+
+  const collarMat = new THREE.ShaderMaterial({
+    uniforms: { uFog, uFogD, uTime },
+    vertexShader: COLLAR_VS,
+    fragmentShader: COLLAR_FS,
+    side: THREE.DoubleSide,
+    ...PREMUL,
+  });
+  const collarMesh = new THREE.Mesh(collarGeo, collarMat);
+  collarMesh.visible = false;
+  collarMesh.frustumCulled = false;
+  collarMesh.renderOrder = 6;
+  object.add(collarMesh);
+
+  // ---- 6. Crisp Concentric Solar Halo Rings (for Solar Light Pillars & ground glow)
   const ringGeo = new THREE.InstancedBufferGeometry().copy(buildUnitQuadGeo());
   const rgCenter = new Float32Array(MAX_RINGS * 4);
   const rgNormal = new Float32Array(MAX_RINGS * 4);
@@ -1264,14 +1487,17 @@ export function createVfxFireSpear({
   ringMesh.renderOrder = 6;
   object.add(ringMesh);
 
-  // ---- 6. Delicate Golden Light-Sparks & Rising Solar Motes (1 instanced draw active, 0 idle)
+  // ---- 7. Razor-Stretched Anime Needle Speed-Lines & Golden Solar Motes (1 instanced draw!)
   const sparkGeo = new THREE.InstancedBufferGeometry().copy(buildLightSparkGeo());
   const spPos = new Float32Array(MAX_SPARKS * 4);
   const spVel = new Float32Array(MAX_SPARKS * 4);
+  const spCol = new Float32Array(MAX_SPARKS * 4);
   const spPosAttr = new THREE.InstancedBufferAttribute(spPos, 4);
   const spVelAttr = new THREE.InstancedBufferAttribute(spVel, 4);
+  const spColAttr = new THREE.InstancedBufferAttribute(spCol, 4);
   sparkGeo.setAttribute('iPos', spPosAttr);
   sparkGeo.setAttribute('iVel', spVelAttr);
+  sparkGeo.setAttribute('iCol', spColAttr);
   sparkGeo.instanceCount = 0;
 
   const sparkMat = new THREE.ShaderMaterial({
@@ -1285,7 +1511,7 @@ export function createVfxFireSpear({
   const sparkMesh = new THREE.Mesh(sparkGeo, sparkMat);
   sparkMesh.visible = false;
   sparkMesh.frustumCulled = false;
-  sparkMesh.renderOrder = 6;
+  sparkMesh.renderOrder = 7;
   object.add(sparkMesh);
 
   // ---- Active Simulation State ----
@@ -1294,6 +1520,7 @@ export function createVfxFireSpear({
   const sigilFades = [];
   const pillars = [];
   const beams = [];
+  const collars = [];
   const rings = [];
   const sparks = [];
 
@@ -1364,11 +1591,7 @@ export function createVfxFireSpear({
 
   function pushSigilFade({ pos, fwd, r0, r1, dur, flare = 1.0, spin = 0 }) {
     if (sigilFades.length >= 14) sigilFades.shift();
-    sigilFades.push({
-      pos: pos.clone(),
-      fwd: fwd.clone().normalize(),
-      r0, r1, t: 0, dur, flare, spin,
-    });
+    sigilFades.push({ pos: pos.clone(), fwd: fwd.clone().normalize(), r0, r1, t: 0, dur, flare, spin });
   }
 
   function pushRing({ pos, normal, r0, r1, thick = 0.06, kind = 0, dur = 0.42, riseY = 0, spin = 0 }) {
@@ -1385,16 +1608,76 @@ export function createVfxFireSpear({
     beams.push({
       sx: startArr[0], sy: startArr[1], sz: startArr[2],
       ex: endArr[0], ey: endArr[1], ez: endArr[2],
-      rMax, t: 0, dur,
+      rMax, t: 0, dur, seed: rand(), roll: rand() * TAU,
     });
   }
 
-  function pushSpark(x, y, z, vx, vy, vz, scale, life, floatUp = false) {
-    if (sparks.length >= MAX_SPARKS) sparks.shift();
-    sparks.push({ x, y, z, vx, vy, vz, scale, age: 0, life, floatUp });
+  function pushCollar(posArr, fwdArr, r0, r1, dur = 0.42) {
+    if (collars.length >= MAX_COLLARS) collars.shift();
+    collars.push({
+      x: posArr[0], y: posArr[1], z: posArr[2],
+      fx: fwdArr[0], fy: fwdArr[1], fz: fwdArr[2],
+      floorY: heightAt(posArr[0], posArr[2]),
+      r0, r1, t: 0, dur, seed: rand(), spin: rand() * TAU,
+    });
   }
 
-  // ---- 1. Held Solar Piercing Lance (`lance`, `aimLance`, `releaseLance`) ----
+  function pushSpark(x, y, z, vx, vy, vz, scale, life, { floatUp = false, stretch = 1.0, rgb = [1.72, 1.32, 0.72] } = {}) {
+    if (sparks.length >= MAX_SPARKS) sparks.shift();
+    sparks.push({ x, y, z, vx, vy, vz, scale, age: 0, life, floatUp, stretch, r: rgb[0], g: rgb[1], b: rgb[2] });
+  }
+
+  /** Spawn Sakuga razor-long needle speed-lines (parallel streaks + radial Mach collar spikes!). */
+  function spawnSakugaSpeedNeedles(centerArr, dirVec, level, sc, isLaunch) {
+    const upRef = Math.abs(dirVec.y) < 0.94 ? vUp : vTmp.set(1, 0, 0);
+    vRight.crossVectors(upRef, dirVec).normalize();
+    vUp2.crossVectors(dirVec, vRight).normalize();
+
+    const [cx, cy, cz] = centerArr;
+    // A) Parallel supersonic speed-lines streaking along the spear trajectory
+    const parN = (isLaunch ? 10 : 14) + level * 4;
+    for (let i = 0; i < parN; i++) {
+      const a = rand() * TAU;
+      const rad = (0.18 + rand() * 1.15) * sc;
+      const zOff = (rand() - 0.35) * 2.2 * sc;
+      const px = cx + vRight.x * Math.cos(a) * rad + vUp2.x * Math.sin(a) * rad + dirVec.x * zOff;
+      const py = cy + vRight.y * Math.cos(a) * rad + vUp2.y * Math.sin(a) * rad + dirVec.y * zOff;
+      const pz = cz + vRight.z * Math.cos(a) * rad + vUp2.z * Math.sin(a) * rad + dirVec.z * zOff;
+      const spd = (12.0 + rand() * 18.0) * (isLaunch ? 1.1 : 0.95);
+      const hot = rand() > 0.35;
+      pushSpark(
+        px, py, pz,
+        dirVec.x * spd + (vRight.x * Math.cos(a) + vUp2.x * Math.sin(a)) * (0.6 + rand() * 1.8),
+        dirVec.y * spd + (vRight.y * Math.cos(a) + vUp2.y * Math.sin(a)) * (0.6 + rand() * 1.8),
+        dirVec.z * spd + (vRight.z * Math.cos(a) + vUp2.z * Math.sin(a)) * (0.6 + rand() * 1.8),
+        (0.55 + rand() * 0.65) * sc,
+        0.26 + rand() * 0.24,
+        { stretch: 3.4 + rand() * 3.0, rgb: hot ? [1.88, 1.56, 1.04] : [1.62, 0.42, 0.32] },
+      );
+    }
+
+    // B) Radial golden-white & coral-crimson spikes bursting outward off the Mach collar!
+    const radN = (isLaunch ? 10 : 16) + level * 3;
+    for (let i = 0; i < radN; i++) {
+      const a = (i / radN) * TAU + (rand() - 0.5) * 0.35;
+      const rx = vRight.x * Math.cos(a) + vUp2.x * Math.sin(a);
+      const ry = vRight.y * Math.cos(a) + vUp2.y * Math.sin(a);
+      const rz = vRight.z * Math.cos(a) + vUp2.z * Math.sin(a);
+      const rSpd = 6.5 + rand() * 10.5;
+      const backSpd = -(1.5 + rand() * 4.5); // swept diagonally backward from collar!
+      pushSpark(
+        cx + rx * 0.35 * sc, cy + ry * 0.35 * sc, cz + rz * 0.35 * sc,
+        rx * rSpd + dirVec.x * backSpd,
+        ry * rSpd + dirVec.y * backSpd,
+        rz * rSpd + dirVec.z * backSpd,
+        (0.48 + rand() * 0.62) * sc,
+        0.24 + rand() * 0.22,
+        { stretch: 2.8 + rand() * 2.6, rgb: i % 3 === 0 ? [1.74, 0.44, 0.34] : [1.92, 1.66, 1.12] },
+      );
+    }
+  }
+
+  // ---- 1. Held Sakuga Solar Piercing Lance (`lance`, `aimLance`, `releaseLance`) ----
   function lance({
     pos = [0, 1.32, 0],
     target = null,
@@ -1514,21 +1797,31 @@ export function createVfxFireSpear({
       const targetDist = launchTarget ? from.distanceTo(launchTarget) : 8.5 * k;
       const lvl = h.level;
       const stopAt = Math.min(tier.range * k, targetDist + PASS_PAST * k);
+      const sc = (0.84 + 0.14 * lvl) * k;
 
-      // Crisp 0.20 s launch flash sigil dissolve + subtle launch sonic ring
-      pushSigilFade({ pos: h.gatePos, fwd: dir, r0: h.gateR, r1: h.gateR * 1.24, dur: 0.20, flare: 1.65, spin: uTime.value * 1.4 });
-      pushRing({ pos: arrOf(from), normal: arrOf(dir), r0: h.gateR * 0.55, r1: h.gateR * 1.55, thick: 0.055, kind: 0, dur: 0.26 });
+      // === SAKUGA SUPERSONIC LAUNCH SNAP (Instant anime Mach-collar + long blazing spear-beam!) ===
+      const fArr = arrOf(from);
+      const dArr = arrOf(dir);
+      // 1. Compact Supersonic Mach Collar + Hollow Jagged Flame-Crown bursting at launch!
+      const launchCollarPos = [from.x + dir.x * 0.55 * k, from.y + dir.y * 0.55 * k, from.z + dir.z * 0.55 * k];
+      pushCollar(launchCollarPos, dArr, tier.collarR * 0.58 * k, tier.collarR * 1.15 * k, 0.36);
+      // 2. Long Blazing Sakuga Spear-Beam + 8 Swept-Back Speed-Fins shooting dramatically downrange!
+      const launchLen = (7.8 + lvl * 1.3) * k;
+      const launchTip = [launchCollarPos[0] + dir.x * launchLen, launchCollarPos[1] + dir.y * launchLen, launchCollarPos[2] + dir.z * launchLen];
+      pushBeam(launchCollarPos, launchTip, tier.beamR * 1.05 * k, 0.38);
+      // 3. Razor needle speed-lines & radial launch spikes!
+      spawnSakugaSpeedNeedles(launchCollarPos, dir, lvl, sc * 0.90, true);
+
       heldLance = null;
 
-      // Pure white-gold fire ribbon ONLY (ZERO smoky trail!)
       let rFire = 0;
       if (ribbons) {
-        rFire = ribbons.begin({ palette: 'fire', width: tier.ribbonW * k, life: 0.22, minStep: 0.12 });
-        ribbons.push(rFire, arrOf(from));
+        rFire = ribbons.begin({ palette: 'fire', width: tier.ribbonW * k, life: 0.24, minStep: 0.12 });
+        ribbons.push(rFire, fArr);
       }
 
       const estLeft = (stopAt - 0.01) / (tier.speed * k);
-      onFly?.(arrOf(from), arrOf(dir), { kind: 'lance', level: lvl, heavy: tier.heavy, launching: true, left: estLeft });
+      onFly?.(fArr, dArr, { kind: 'lance', level: lvl, heavy: tier.heavy, launching: true, left: estLeft });
 
       flyingLance = {
         level: lvl,
@@ -1550,52 +1843,37 @@ export function createVfxFireSpear({
     }
   }
 
-  function triggerSleekLancePierce(s, posArr, isPrimary) {
+  function triggerSakugaPierce(s, posArr, isPrimary) {
     const [ix, iy, iz] = posArr;
     const gy = heightAt(ix, iz);
-    const sc = (0.85 + 0.16 * s.level) * s.size;
+    const sc = (0.86 + 0.15 * s.level) * s.size;
     const dirArr = arrOf(s.dir);
+    const pierceY = Math.max(iy, gy + 1.02);
+    const pPos = [ix, pierceY, iz];
 
-    // 1. Razor-straight Solar Piercing Light-Line extending cleanly through the target!
+    // === SAKUGA SUPERSONIC PIERCE-THROUGH (1-to-1 Match to `4cc8c6e5f45228f41a22ccc56f434580.jpg`!) ===
+    // 1. Long Blazing Crimson-Coral / White-Gold Supersonic Spear-Beam + 8 Swept-Back Speed-Fins
+    //    cutting cleanly through the hollow Mach collar & streaking dramatically past the target!
+    const beamLen = (isPrimary ? (8.2 + s.level * 1.6) : 5.0) * s.size;
+    const beamTip = [
+      pPos[0] + s.dir.x * beamLen,
+      pPos[1] + s.dir.y * beamLen,
+      pPos[2] + s.dir.z * beamLen,
+    ];
+    pushBeam(pPos, beamTip, s.tier.beamR * (isPrimary ? 1.12 : 0.78) * s.size, isPrimary ? (0.48 + 0.06 * s.level) : 0.34);
+
+    // 2. Hero Compact Double-Ringed Razor Mach Collar + Hollow Jagged Flame-Crown right at the pierce point!
+    pushCollar(pPos, dirArr, s.tier.collarR * 0.62 * s.size, s.tier.collarR * (isPrimary ? 1.28 : 0.85) * s.size, isPrimary ? 0.44 : 0.30);
+
+    // 3. Subtle clean ground heat-ring directly beneath the pierce point (ZERO broken rocks / ZERO smoke!)
     if (isPrimary) {
-      const tipEnd = [ix + s.dir.x * 2.6 * sc, iy + s.dir.y * 2.6 * sc, iz + s.dir.z * 2.6 * sc];
-      pushBeam(arrOf(s.startPos), tipEnd, s.tier.beamR * 1.18 * s.size, 0.50 + 0.06 * s.level);
+      pushRing({ pos: [ix, gy + 0.06, iz], normal: [0, 1, 0], r0: 0.38 * sc, r1: 1.55 * sc, thick: 0.044, kind: 2, dur: 0.82 });
     }
 
-    // 2. Crisp Anime 4-Point Solar Impact Starburst (pierce point!)
-    const ringY = Math.max(iy, gy + 1.15);
-    pushRing({ pos: [ix, ringY, iz], normal: dirArr, r0: 0.32 * sc, r1: 1.38 * sc, thick: 0.08, kind: 1, dur: 0.26, spin: 0.25 });
+    // 4. Razor-long parallel anime speed-lines & radial collar needle spikes!
+    spawnSakugaSpeedNeedles(pPos, s.dir, s.level, sc, false);
 
-    // 3. Twin thin concentric Solar Sonic Shock Rings cleanly above the floor (zero floor-clip!)
-    const maxClearR = Math.max(0.85, (ringY - gy - 0.08));
-    pushRing({ pos: [ix, ringY, iz], normal: dirArr, r0: 0.20 * sc, r1: Math.min(1.52 * sc, maxClearR), thick: 0.048, kind: 0, dur: 0.38 });
-    if (isPrimary) {
-      const backP = [ix - s.dir.x * 0.55 * sc, ringY, iz - s.dir.z * 0.55 * sc];
-      pushRing({ pos: backP, normal: dirArr, r0: 0.16 * sc, r1: Math.min(1.12 * sc, maxClearR * 0.85), thick: 0.040, kind: 0, dur: 0.30 });
-      // Subtle clean ground solar ring & fading heat-glow directly under the pierce point (ZERO broken rocks!)
-      pushRing({ pos: [ix, gy + 0.06, iz], normal: [0, 1, 0], r0: 0.42 * sc, r1: 1.65 * sc, thick: 0.046, kind: 2, dur: 0.92 });
-    }
-
-    // 4. Delicate stretched golden light-sparks streaming cleanly along the pierce wake
-    const sparkN = isPrimary ? (10 + s.level * 4) : 6;
-    for (let i = 0; i < sparkN; i++) {
-      const a = rand() * TAU;
-      const radSp = 1.4 + rand() * 3.8;
-      const fwdSp = 2.5 + rand() * 6.5;
-      pushSpark(
-        ix + (rand() - 0.5) * 0.25,
-        iy + (rand() - 0.5) * 0.25,
-        iz + (rand() - 0.5) * 0.25,
-        s.dir.x * fwdSp + Math.cos(a) * radSp,
-        s.dir.y * fwdSp + (0.6 + rand() * 2.4),
-        s.dir.z * fwdSp + Math.sin(a) * radSp,
-        0.55 + rand() * 0.65,
-        0.42 + rand() * 0.42,
-        true,
-      );
-    }
-
-    onLanceImpact?.([ix, iy, iz], {
+    onLanceImpact?.(pPos, {
       level: s.level,
       heavy: isPrimary && s.tier.heavy,
       scale: sc,
@@ -1628,14 +1906,14 @@ export function createVfxFireSpear({
           const hitPos = [d.pos.x, Math.min(s.pos.y, d.pos.y + (d.height || 1.85) * 0.72), d.pos.z];
           const first = !s.piercedPrimary;
           s.piercedPrimary = true;
-          triggerSleekLancePierce(s, hitPos, first);
-          if (first) s.stopAt = Math.min(s.stopAt, s.far + 1.85 * k);
+          triggerSakugaPierce(s, hitPos, first);
+          if (first) s.stopAt = Math.min(s.stopAt, s.far + 1.95 * k);
         }
       }
 
       if (!s.piercedPrimary && s.target && s.far >= s.targetDist - 0.30 * k) {
         s.piercedPrimary = true;
-        triggerSleekLancePierce(s, arrOf(s.pos), true);
+        triggerSakugaPierce(s, arrOf(s.pos), true);
       }
 
       const gy = heightAt(s.pos.x, s.pos.z);
@@ -1643,7 +1921,7 @@ export function createVfxFireSpear({
         s.pos.y = gy + 0.14 * k;
         if (!s.piercedPrimary) {
           s.piercedPrimary = true;
-          triggerSleekLancePierce(s, arrOf(s.pos), true);
+          triggerSakugaPierce(s, arrOf(s.pos), true);
         }
         over = true;
         break;
@@ -1652,7 +1930,7 @@ export function createVfxFireSpear({
       if (s.far >= s.stopAt) {
         if (!s.piercedPrimary) {
           s.piercedPrimary = true;
-          triggerSleekLancePierce(s, arrOf(s.pos), true);
+          triggerSakugaPierce(s, arrOf(s.pos), true);
         }
         over = true;
         break;
@@ -1714,9 +1992,7 @@ export function createVfxFireSpear({
       const gy = heightAt(sp.x, sp.z);
       const r = cfg.ventR * sp.scale;
       pillars.push({
-        x: sp.x,
-        y: gy,
-        z: sp.z,
+        x: sp.x, y: gy, z: sp.z,
         t: -sp.delay,
         telegraph,
         beamDur: sp.isCenter ? 1.15 : 0.92,
@@ -1755,13 +2031,10 @@ export function createVfxFireSpear({
       }
     }
 
-    // 1. Crisp Solar Halo Ring sweeping outward at ground foot + rising ring gliding up the pillar!
     pushRing({ pos: [p.x, p.y + 0.08, p.z], normal: [0, 1, 0], r0: p.radius * 0.65, r1: p.radius * (p.isCenter ? 3.2 : 2.3), thick: 0.052, kind: 0, dur: 0.48 });
     pushRing({ pos: [p.x, p.y + 0.35, p.z], normal: [0, 1, 0], r0: p.radius * 1.12, r1: p.radius * 1.48, thick: 0.048, kind: 0, dur: 0.62, riseY: p.height * 0.42 });
-    // Subtle fading ground solar glow (clean, no scorched rubble!)
     pushRing({ pos: [p.x, p.y + 0.05, p.z], normal: [0, 1, 0], r0: p.radius * 1.05, r1: p.radius * 1.85, thick: 0.06, kind: 2, dur: 1.05 });
 
-    // 2. Delicate rising golden light-motes & upward spark threads (serene, powerful aftermath!)
     const sparkN = p.isCenter ? (14 + p.level * 4) : 6;
     for (let i = 0; i < sparkN; i++) {
       const a = rand() * TAU;
@@ -1775,7 +2048,7 @@ export function createVfxFireSpear({
         Math.sin(a) * (0.35 + rand() * 0.85),
         0.55 + rand() * 0.68,
         0.75 + rand() * 0.68,
-        true,
+        { floatUp: true, stretch: 1.0, rgb: [1.68, 1.26, 0.56] },
       );
     }
 
@@ -1798,7 +2071,6 @@ export function createVfxFireSpear({
 
       if (!p.sigilStamped) {
         p.sigilStamped = true;
-        // Crisp Manhwa Solar Rune Sigil stamped flat on the ground for each pillar!
         pushSigilFade({
           pos: new THREE.Vector3(p.x, p.y + 0.06, p.z),
           fwd: new THREE.Vector3(0, 1, 0),
@@ -1811,19 +2083,13 @@ export function createVfxFireSpear({
       }
 
       const totalDur = p.telegraph + p.beamDur;
-      if (p.t >= totalDur) {
-        pillars.splice(i, 1);
-        continue;
-      }
+      if (p.t >= totalDur) { pillars.splice(i, 1); continue; }
 
       if (!p.ignited && p.t >= p.telegraph) {
         p.ignited = true;
         triggerPillarIgnition(p);
       }
 
-      // Render pure vertical Solar Light Pillar:
-      // - During telegraph: hair-thin focusing golden lock-on filament
-      // - On ignition: snaps wide with monumental presence -> gracefully pinches to razor gold thread!
       const idx = pCount++;
       const j = idx * 4;
       if (!p.ignited) {
@@ -1848,25 +2114,45 @@ export function createVfxFireSpear({
     if (pCount > 0) pilPosAttr.needsUpdate = pilStateAttr.needsUpdate = true;
   }
 
-  function stepBeamsRingsSparks(dt) {
-    // 1. Piercing Solar Light-Lines
+  function stepSakugaElements(dt) {
+    // 1. Sakuga Supersonic Spear-Beams + Swept Speed-Fins
     let bCount = 0;
     for (let i = beams.length - 1; i >= 0; i--) {
       const b = beams[i];
       b.t += dt;
       if (b.t >= b.dur) { beams.splice(i, 1); continue; }
       const u = b.t / b.dur;
-      const snap = smoothstep(0.0, 0.08, u);
-      const pinch = Math.pow(1.0 - smoothstep(0.18, 1.0, u), 1.15);
+      const snap = smoothstep(0.0, 0.06, u);
+      const pinch = Math.pow(1.0 - smoothstep(0.16, 1.0, u), 0.92);
       const j = (bCount++) * 4;
-      bmStart[j] = b.sx; bmStart[j + 1] = b.sy; bmStart[j + 2] = b.sz; bmStart[j + 3] = b.rMax * snap * (0.05 + 0.95 * pinch);
-      bmEnd[j] = b.ex; bmEnd[j + 1] = b.ey; bmEnd[j + 2] = b.ez; bmEnd[j + 3] = snap * (1.0 - smoothstep(0.55, 1.0, u));
+      bmStart[j] = b.sx; bmStart[j + 1] = b.sy; bmStart[j + 2] = b.sz; bmStart[j + 3] = b.rMax * snap * (0.08 + 0.92 * pinch);
+      bmEnd[j] = b.ex; bmEnd[j + 1] = b.ey; bmEnd[j + 2] = b.ez; bmEnd[j + 3] = snap * (1.0 - smoothstep(0.58, 1.0, u));
+      bmMeta[j] = u; bmMeta[j + 1] = b.seed; bmMeta[j + 2] = b.roll; bmMeta[j + 3] = 1.0;
     }
     beamGeo.instanceCount = bCount;
     beamMesh.visible = bCount > 0;
-    if (bCount > 0) bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = true;
+    if (bCount > 0) bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = bmMetaAttr.needsUpdate = true;
 
-    // 2. Crisp Solar Shock Rings & 4-Point Impact Starbursts
+    // 2. Sakuga Supersonic Mach Collars (Double Razor Wire Rings + Jagged Flame-Crown)
+    let cCount = 0;
+    for (let i = collars.length - 1; i >= 0; i--) {
+      const c = collars[i];
+      c.t += dt;
+      if (c.t >= c.dur) { collars.splice(i, 1); continue; }
+      const u = c.t / c.dur;
+      const ease = 1.0 - Math.pow(1.0 - u, 3.0);
+      const rad = lerp(c.r0, c.r1, ease);
+      const alpha = smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.45, 1.0, u));
+      const j = (cCount++) * 4;
+      clCenter[j] = c.x; clCenter[j + 1] = c.y; clCenter[j + 2] = c.z; clCenter[j + 3] = rad;
+      clFwd[j] = c.fx; clFwd[j + 1] = c.fy; clFwd[j + 2] = c.fz; clFwd[j + 3] = c.spin + u * 0.45;
+      clState[j] = u; clState[j + 1] = c.seed; clState[j + 2] = c.floorY; clState[j + 3] = alpha;
+    }
+    collarGeo.instanceCount = cCount;
+    collarMesh.visible = cCount > 0;
+    if (cCount > 0) clCenterAttr.needsUpdate = clFwdAttr.needsUpdate = clStateAttr.needsUpdate = true;
+
+    // 3. Crisp Solar Halo Rings & Starbursts
     let rCount = 0;
     for (let i = rings.length - 1; i >= 0; i--) {
       const rg = rings[i];
@@ -1885,24 +2171,25 @@ export function createVfxFireSpear({
     ringMesh.visible = rCount > 0;
     if (rCount > 0) rgCenterAttr.needsUpdate = rgNormalAttr.needsUpdate = rgStateAttr.needsUpdate = true;
 
-    // 3. Delicate Golden Light-Sparks & Rising Solar Motes
+    // 4. Razor Anime Needle Speed-Lines & Solar Motes
     let sCount = 0;
     for (let i = sparks.length - 1; i >= 0; i--) {
       const sp = sparks[i];
       sp.age += dt;
       if (sp.age >= sp.life) { sparks.splice(i, 1); continue; }
-      const drag = Math.exp(-2.8 * dt);
+      const drag = Math.exp((sp.stretch > 1.5 ? -3.4 : -2.6) * dt);
       sp.vx *= drag; sp.vz *= drag;
-      sp.vy = sp.vy * Math.exp(-1.8 * dt) + (sp.floatUp ? 1.15 * dt : -8.5 * dt);
+      sp.vy = sp.vy * Math.exp((sp.stretch > 1.5 ? -3.2 : -1.8) * dt) + (sp.floatUp ? 1.15 * dt : 0.0);
       sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
       const u = sp.age / sp.life;
       const j = (sCount++) * 4;
-      spPos[j] = sp.x; spPos[j + 1] = sp.y; spPos[j + 2] = sp.z; spPos[j + 3] = sp.scale * (1.0 - u * 0.55);
-      spVel[j] = sp.vx; spVel[j + 1] = sp.vy; spVel[j + 2] = sp.vz; spVel[j + 3] = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.50, 1.0, u));
+      spPos[j] = sp.x; spPos[j + 1] = sp.y; spPos[j + 2] = sp.z; spPos[j + 3] = sp.scale * (1.0 - u * 0.50);
+      spVel[j] = sp.vx; spVel[j + 1] = sp.vy; spVel[j + 2] = sp.vz; spVel[j + 3] = smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.42, 1.0, u));
+      spCol[j] = sp.r; spCol[j + 1] = sp.g; spCol[j + 2] = sp.b; spCol[j + 3] = sp.stretch;
     }
     sparkGeo.instanceCount = sCount;
     sparkMesh.visible = sCount > 0;
-    if (sCount > 0) spPosAttr.needsUpdate = spVelAttr.needsUpdate = true;
+    if (sCount > 0) spPosAttr.needsUpdate = spVelAttr.needsUpdate = spColAttr.needsUpdate = true;
   }
 
   function stepSigils(dt) {
@@ -1974,7 +2261,7 @@ export function createVfxFireSpear({
     stepHeldLance(dt);
     stepFlyingLance(dt);
     stepPillars(dt);
-    stepBeamsRingsSparks(dt);
+    stepSakugaElements(dt);
     stepSigils(dt);
 
     object.visible = isActive();
@@ -1987,6 +2274,7 @@ export function createVfxFireSpear({
       sigilFades.length ||
       pillars.length ||
       beams.length ||
+      collars.length ||
       rings.length ||
       sparks.length
     );
@@ -1999,6 +2287,7 @@ export function createVfxFireSpear({
     sigilFades.length = 0;
     pillars.length = 0;
     beams.length = 0;
+    collars.length = 0;
     rings.length = 0;
     sparks.length = 0;
     lanceGroup.visible = false;
@@ -2006,11 +2295,13 @@ export function createVfxFireSpear({
     sigilAddMesh.visible = false;
     pillarMesh.visible = false;
     beamMesh.visible = false;
+    collarMesh.visible = false;
     ringMesh.visible = false;
     sparkMesh.visible = false;
     sigilGeo.instanceCount = 0;
     pillarGeo.instanceCount = 0;
     beamGeo.instanceCount = 0;
+    collarGeo.instanceCount = 0;
     ringGeo.instanceCount = 0;
     sparkGeo.instanceCount = 0;
     object.visible = false;
@@ -2038,16 +2329,21 @@ export function createVfxFireSpear({
     prep(sigilAddMesh, sigCenter, sigState);
     prep(pillarMesh, pilPos, pilState);
     prep(beamMesh, bmStart, bmEnd);
+    prep(collarMesh, clCenter, clState);
     prep(ringMesh, rgCenter, rgState);
     prep(sparkMesh, spPos, spVel);
     sigFwd[2] = 1;
     bmEnd[2] = 1;
+    bmMeta[3] = 1;
+    clFwd[2] = 1;
     rgNormal[1] = 1;
+    spCol[0] = 1; spCol[1] = 1; spCol[2] = 1; spCol[3] = 1;
     sigCenterAttr.needsUpdate = sigFwdAttr.needsUpdate = sigStateAttr.needsUpdate = true;
     pilPosAttr.needsUpdate = pilStateAttr.needsUpdate = true;
-    bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = true;
+    bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = bmMetaAttr.needsUpdate = true;
+    clCenterAttr.needsUpdate = clFwdAttr.needsUpdate = clStateAttr.needsUpdate = true;
     rgCenterAttr.needsUpdate = rgNormalAttr.needsUpdate = rgStateAttr.needsUpdate = true;
-    spPosAttr.needsUpdate = spVelAttr.needsUpdate = true;
+    spPosAttr.needsUpdate = spVelAttr.needsUpdate = spColAttr.needsUpdate = true;
 
     renderer.initTexture(mainSigilTex);
     renderer.initTexture(outerRingTex);
@@ -2070,7 +2366,6 @@ export function createVfxFireSpear({
     isActive,
     get holdingLance() { return !!(heldLance && heldLance.holding); },
     get lanceLevel() { return heldLance ? heldLance.level : -1; },
-    // Allow immediate back-to-back testing without waiting for previous pillars to finish!
     get eruptBusy() { return false; },
     lance,
     aimLance,
