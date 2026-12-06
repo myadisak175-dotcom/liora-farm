@@ -7,6 +7,7 @@
 
 ```
 vrma/            ไฟล์ .vrma (ไฟล์ละ 1 ท่า, 30 fps, ไม่มี root motion): 84 จากคลัง + 4 ที่ผู้ใช้ส่งมา + 4 ที่ทำเอง
+cmu/             ท่าบัลเลต์จริงจาก CMU Graphics Lab Motion Capture Database (subject 5, ใช้ได้ทุกงาน เก็บใน repo ได้) แปลงด้วย tools/cmu-to-vrma.py (60 fps, มี root motion): ท่าคอมโบน้ำแข็ง ดู cmu/README.md
 vrma/index.json  รายชื่อท่า: name, file, source (UAL1/UAL2), duration, frames, loop
 ```
 
