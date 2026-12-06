@@ -54,16 +54,16 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.2, radius: 0.11, speed: 34, range: 18, hitRadius: 0.58, hitPower: 0.75, gateR: 0.68, ribbonW: 0.22, heavy: false },
-    { length: 2.7, radius: 0.14, speed: 38, range: 22, hitRadius: 0.72, hitPower: 1.00, gateR: 0.92, ribbonW: 0.30, heavy: false },
-    { length: 3.2, radius: 0.18, speed: 42, range: 26, hitRadius: 0.88, hitPower: 1.30, gateR: 1.18, ribbonW: 0.38, heavy: true  },
-    { length: 3.8, radius: 0.23, speed: 48, range: 30, hitRadius: 1.05, hitPower: 1.65, gateR: 1.48, ribbonW: 0.46, heavy: true  },
+    { length: 2.3, radius: 0.068, speed: 34, range: 18, hitRadius: 0.58, hitPower: 0.75, gateR: 0.68, ribbonW: 0.18, heavy: false },
+    { length: 2.8, radius: 0.086, speed: 38, range: 22, hitRadius: 0.72, hitPower: 1.00, gateR: 0.92, ribbonW: 0.24, heavy: false },
+    { length: 3.3, radius: 0.105, speed: 42, range: 26, hitRadius: 0.88, hitPower: 1.30, gateR: 1.18, ribbonW: 0.30, heavy: true  },
+    { length: 3.9, radius: 0.128, speed: 48, range: 30, hitRadius: 1.05, hitPower: 1.65, gateR: 1.48, ribbonW: 0.38, heavy: true  },
   ],
   erupt: [
-    { vents: 1, zoneR: 0.0, ventR: 1.10, height: 5.2, centerScale: 1.00, stagger: 0.000 },
-    { vents: 3, zoneR: 2.5, ventR: 1.18, height: 6.2, centerScale: 1.08, stagger: 0.110 },
-    { vents: 5, zoneR: 3.6, ventR: 1.28, height: 7.4, centerScale: 1.22, stagger: 0.090 },
-    { vents: 7, zoneR: 4.9, ventR: 1.42, height: 9.2, centerScale: 1.45, stagger: 0.075 },
+    { vents: 1, zoneR: 0.0, ventR: 0.95, height: 3.8, centerScale: 1.00, stagger: 0.000 },
+    { vents: 3, zoneR: 2.5, ventR: 1.00, height: 4.5, centerScale: 1.08, stagger: 0.110 },
+    { vents: 5, zoneR: 3.6, ventR: 1.08, height: 5.3, centerScale: 1.18, stagger: 0.090 },
+    { vents: 7, zoneR: 4.8, ventR: 1.16, height: 6.2, centerScale: 1.32, stagger: 0.075 },
   ],
 };
 
@@ -110,19 +110,20 @@ vec3 fsFireRamp(float t) {
 // Procedural Geometries
 // ============================================================================
 
-/** Sculpted Solar Fire Lance (aligned along +Z: tail = -0.68 .. tip = +0.32, unit length = 1.0 m). */
-function buildSolarLanceGeo(radSeg = 18) {
+/** Sculpted Solar Fire Lance (aligned along +Z: tail = -0.68 .. tip = +0.42, razor crystal profile). */
+function buildSolarLanceGeo(radSeg = 24) {
   // [z, radius] profile along axis (+Z is point tip)
   const prof = [
     [-0.68, 0.00],
-    [-0.60, 0.18],
-    [-0.40, 0.28],
-    [-0.14, 0.34],
-    [ 0.02, 0.44],
-    [ 0.06, 0.94], // cross-guard solar flare shoulder
-    [ 0.12, 0.58],
-    [ 0.22, 0.28],
-    [ 0.32, 0.00], // razor spear tip
+    [-0.58, 0.14],
+    [-0.36, 0.21],
+    [-0.10, 0.25],
+    [-0.02, 0.36],
+    [ 0.02, 0.56], // swept solar cross-guard fin
+    [ 0.08, 0.38],
+    [ 0.20, 0.22],
+    [ 0.33, 0.09],
+    [ 0.42, 0.00], // elongated razor spearhead tip
   ];
   const rows = prof.length, cols = radSeg + 1;
   const pos = [], nor = [], uv = [], idx = [];
@@ -134,8 +135,8 @@ function buildSolarLanceGeo(radSeg = 18) {
     const v = r / (rows - 1);
     for (let c = 0; c <= radSeg; c++) {
       const u = c / radSeg, a = u * TAU;
-      // 4-fluted diamond cross-section near the spearhead & guard
-      const flute = 1.0 + 0.26 * Math.cos(a * 4.0) * smoothstep(0.45, 0.85, v);
+      // 4-fluted diamond crystal blade facets near spearhead & guard
+      const flute = 1.0 + 0.30 * Math.cos(a * 4.0) * smoothstep(0.42, 0.84, v);
       const ca = Math.cos(a), sa = Math.sin(a);
       pos.push(ca * rad * flute, sa * rad * flute, z);
       nor.push((ca * nr) / nl, (sa * nr) / nl, nz / nl);
@@ -156,15 +157,14 @@ function buildSolarLanceGeo(radSeg = 18) {
   return g;
 }
 
-/** Tapered open helical flame sleeve around the spear shaft (v = 0 tail .. v = 1 tip). */
-function buildMantleSleeveGeo(radSeg = 24, lenSeg = 18) {
+/** Slender open helical flame sleeve around the spear shaft (v = 0 tail .. v = 1 tip). */
+function buildMantleSleeveGeo(radSeg = 24, lenSeg = 20) {
   const pos = [], nor = [], uv = [], idx = [];
   const cols = radSeg + 1;
   for (let r = 0; r <= lenSeg; r++) {
     const v = r / lenSeg;
-    const z = lerp(-0.88, 0.34, v);
-    // Open smoothly at tail (-0.88) and converge cleanly round the spearhead (+0.34)
-    const rad = Math.sin(v * Math.PI) * (0.68 + 0.72 * smoothstep(0.2, 0.8, v)) + 0.08 * (1 - v);
+    const z = lerp(-0.84, 0.40, v);
+    const rad = Math.sin(v * Math.PI) * (0.44 + 0.36 * smoothstep(0.2, 0.8, v)) + 0.05 * (1 - v);
     for (let c = 0; c <= radSeg; c++) {
       const u = c / radSeg, a = u * TAU;
       const ca = Math.cos(a), sa = Math.sin(a);
@@ -219,21 +219,21 @@ function buildGroundQuadGeo() {
   return g;
 }
 
-/** Sculpted closed volcanic flame-geyser column (`y = 0` root to `y = 1` tapered tip). */
-function buildEruptColumnGeo(radSeg = 22, hSeg = 18) {
+/** High-resolution tapered volcanic flame-geyser spire (`y = 0` root to `y = 1` sharp flame tip). */
+function buildEruptColumnGeo(radSeg = 28, hSeg = 28) {
   const pos = [], nor = [], uv = [], idx = [];
   const cols = radSeg + 1;
   for (let r = 0; r <= hSeg; r++) {
     const v = r / hSeg;
-    // Narrow ground throat -> flared incandescent belly -> wispy tapered point (never flat top)
-    const waist = 0.42 + 0.58 * Math.sin(clamp(v * 1.15, 0, 1) * Math.PI * 0.5);
-    const tipTaper = Math.pow(Math.max(0, 1.0 - v), 0.72);
-    const crown = 0.55 + 0.50 * Math.sin(clamp((v - 0.08) / 0.85, 0, 1) * Math.PI);
-    const rad = v < 0.03 ? lerp(0.10, 0.42, v / 0.03) : waist * crown * tipTaper * 1.12;
-    const drdv = -0.35;
+    // Flared base -> pinched high-velocity jet waist -> razor spire tip (zero balloon/step banding)
+    const waist = lerp(0.92, 0.46, smoothstep(0.06, 0.45, v));
+    const tipTaper = Math.pow(Math.max(0, 1.0 - v), 0.88);
+    const rootEase = v < 0.04 ? smoothstep(0.0, 0.04, v) : 1.0;
+    const rad = waist * tipTaper * rootEase * 0.95;
+    const drdv = -0.45;
     for (let c = 0; c <= radSeg; c++) {
       const u = c / radSeg, a = u * TAU;
-      const flute = 1.0 + 0.14 * Math.sin(a * 5.0 + v * 3.0) * smoothstep(0.08, 0.35, v) * smoothstep(1.0, 0.75, v);
+      const flute = 1.0 + 0.16 * Math.sin(a * 6.0 + v * 4.2) * smoothstep(0.05, 0.25, v) * (1.0 - smoothstep(0.65, 1.0, v));
       const ca = Math.cos(a), sa = Math.sin(a);
       pos.push(ca * rad * flute, v, sa * rad * flute);
       const nl = Math.hypot(ca, drdv, sa) || 1;
@@ -299,17 +299,17 @@ varying float vDist;
 ${NOISE_GLSL}
 void main() {
   float ndv = clamp(abs(dot(normalize(vNorm), normalize(vView))), 0.0, 1.0);
+  float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 2.2);
   float flow = fsFbm(vec2(vUv.x * 4.0 + vUv.y * 1.6 - uTime * 2.4, vUv.y * 5.2 - uTime * 4.6));
-  // Taper energy heat from molten orange tail/guard to white-gold blazing spearhead
-  float heat = clamp(0.42 + 0.36 * smoothstep(0.25, 0.92, vUv.y) + flow * 0.34 + 0.12 * (uLevel / 3.0), 0.0, 1.0);
+  // Rich obsidian-scarlet flute channels with incandescent magma along 4 crystal ridges and blazing razor tip
+  float heat = clamp(0.16 + 0.36 * smoothstep(0.32, 0.92, vUv.y) + flow * 0.28 + ridge * 0.24 + 0.08 * (uLevel / 3.0), 0.05, 1.0);
   vec3 col = fsFireRamp(heat);
-  // Crisp Fresnel white-gold specular edge highlight + blazing tip core
-  col += vec3(0.45, 0.24, 0.05) * pow(ndv, 1.4);
-  col += vec3(0.42, 0.32, 0.14) * smoothstep(0.66, 0.98, vUv.y) * (0.65 + 0.35 * uCharge);
-  float endFade = smoothstep(0.0, 0.10, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  col += vec3(0.42, 0.24, 0.06) * smoothstep(0.76, 0.98, vUv.y) * (0.45 + 0.55 * uCharge);
+  float endFade = smoothstep(0.0, 0.10, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   col = mix(col, uFog, clamp(fogF, 0.0, 1.0));
-  gl_FragColor = vec4(col, uAlpha * (0.86 + 0.14 * endFade));
+  gl_FragColor = vec4(col, uAlpha * (0.88 + 0.12 * endFade));
 }`;
 
 const MANTLE_VS = /* glsl */`
@@ -350,20 +350,24 @@ void main() {
   // Double-helix flame streaks swirling forward toward the spearhead tip
   float helix = sin((vUv.x * 2.0 + vUv.y * 2.8) * 6.283185 - uTime * 11.0);
   float turb = fsFbm(vec2(vUv.x * 5.0 - uTime * 2.5, vUv.y * 5.5 - uTime * 6.8));
-  float band = smoothstep(-0.15, 0.72, helix * 0.55 + turb * 0.65);
+  float band = smoothstep(-0.08, 0.72, helix * 0.55 + turb * 0.65);
   // Zero cut-off ends: fade cleanly at both vUv.y -> 0 and vUv.y -> 1 + silhouette Fresnel
-  float ends = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+  float ends = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
   float ndv = abs(dot(normalize(vNorm), normalize(vView)));
-  float edge = pow(clamp(ndv, 0.0, 1.0), 0.72);
+  float edge = pow(clamp(ndv, 1e-4, 1.0), 0.85);
   float df = 1.0;
   if (uHasDepth > 0.5) {
-    float sd = linDepthM(texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r);
-    df = clamp((sd - vViewZ) * 1.4, 0.0, 1.0);
+    float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
+    if (rawD < 0.9999) {
+      float sd = linDepthM(rawD);
+      df = clamp((sd - vViewZ) * 1.4, 0.0, 1.0);
+    }
   }
-  float a = band * ends * edge * df * uAlpha * (0.62 + 0.12 * uLevel);
+  float a = band * ends * edge * df * uAlpha * (0.40 + 0.08 * uLevel);
   if (a <= 0.004) discard;
-  vec3 col = fsFireRamp(0.32 + 0.58 * band * ends) * a;
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  vec3 col = fsFireRamp(0.20 + 0.52 * band * ends) * a;
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   col = mix(col, uFog * a, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(col, a);
 }`;
@@ -400,9 +404,9 @@ float ringAA(float r, float r0, float w) {
 void main() {
   vec2 p = vUv - 0.5;
   float r = length(p) * 2.0; // 0..1 at inscribed circle
-  float outerClip = smoothstep(0.99, 0.86, r);
+  float outerClip = 1.0 - smoothstep(0.86, 0.99, r);
   if (outerClip <= 0.003) discard;
-  float ang = atan(p.y, p.x);
+  float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
 
   float rA = ringAA(r, 0.86, 0.022);
   float rB = ringAA(r, 0.72, 0.015);
@@ -414,18 +418,20 @@ void main() {
   float polyD = cos(aMod) * r;
   float star = ringAA(polyD, 0.56, 0.015) * step(r, 0.84);
   // Solar rune ticks along outer collar
-  float ticks = smoothstep(0.68, 0.88, cos(ang * (12.0 + vLayer * 4.0))) * smoothstep(0.05, 0.01, abs(r - 0.79));
+  float ticks = smoothstep(0.68, 0.88, cos(ang * (12.0 + vLayer * 4.0))) * (1.0 - smoothstep(0.01, 0.05, abs(r - 0.79)));
 
   float brightMask = clamp(rA + rB * 0.8 + rC * 0.85 + star + ticks * 0.9, 0.0, 1.0) * outerClip;
   // Subtle dark volcanic-soot backing ring so bright amber runes read clearly on bright floors & daytime sky
-  float darkHalo = exp(-pow((r - 0.80) * 5.2, 2.0)) * 0.42 * outerClip;
+  float dh = (r - 0.80) * 5.2;
+  float darkHalo = exp(-(dh * dh)) * 0.42 * outerClip;
   float a = clamp((darkHalo + brightMask * 0.96) * uAlpha * (0.72 + 0.10 * uLevel), 0.0, 1.0);
   if (a <= 0.004) discard;
 
   vec3 darkCol = vec3(0.04, 0.018, 0.015) * darkHalo;
   vec3 goldCol = mix(vec3(1.18, 0.44, 0.06), vec3(1.52, 1.24, 0.62), clamp(rA * 0.45 + star * 0.55 + (uLevel / 3.0) * 0.35, 0.0, 1.0));
   vec3 col = (darkCol + goldCol * brightMask) * uAlpha * (0.85 + 0.14 * uLevel);
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   col = mix(col, uFog * a, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(col, a);
 }`;
@@ -466,21 +472,21 @@ ${NOISE_GLSL}
 void main() {
   vec2 p = vUv - 0.5;
   float r = length(p) * 2.0; // 0 center .. 1 quad circle edge
-  float radialFade = smoothstep(0.92, 0.42, r);
+  float radialFade = 1.0 - smoothstep(0.42, 0.92, r);
   if (radialFade <= 0.003 || vAlpha <= 0.003) discard;
 
-  float ang = atan(p.y, p.x) + vSeed * 6.2831;
+  float ang = (r > 1e-4 ? atan(p.y, p.x) : 0.0) + vSeed * 6.2831;
   // Jagged branching fissure rays + secondary web cracks
   float nAng = fsFbm(vec2(r * 4.5 + vSeed * 7.0, sin(ang) * 2.2 + cos(ang) * 2.2));
   float sector = abs(sin((ang + (nAng - 0.5) * 0.95) * 3.5));
-  float primaryCrack = smoothstep(0.18 + r * 0.14, 0.02, sector) * smoothstep(0.90, 0.12, r);
+  float primaryCrack = (1.0 - smoothstep(0.02, 0.18 + r * 0.14, sector)) * (1.0 - smoothstep(0.12, 0.90, r));
   float ringWeb = fsFbm(p * 11.5 + vec2(vSeed * 19.0, -vSeed * 11.0));
-  float microCrack = smoothstep(0.065, 0.008, abs(ringWeb - 0.5)) * smoothstep(0.86, 0.25, r);
-  float moltenPool = smoothstep(0.32, 0.05, r + (nAng - 0.5) * 0.14);
+  float microCrack = (1.0 - smoothstep(0.008, 0.065, abs(ringWeb - 0.5))) * (1.0 - smoothstep(0.25, 0.86, r));
+  float moltenPool = 1.0 - smoothstep(0.05, 0.32, r + (nAng - 0.5) * 0.14);
   float lavaMask = clamp(max(primaryCrack, moltenPool) + microCrack * 0.72, 0.0, 1.0);
 
   // Dark basalt scorch bed so fissures read dramatically even on bright floors
-  float scorch = smoothstep(0.90, 0.24, r + (nAng - 0.5) * 0.20) * 0.78;
+  float scorch = (1.0 - smoothstep(0.24, 0.90, r + (nAng - 0.5) * 0.20)) * 0.78;
   float a = clamp((scorch * 0.72 + lavaMask * 0.95) * radialFade * vAlpha, 0.0, 1.0);
   if (a <= 0.004) discard;
 
@@ -488,7 +494,8 @@ void main() {
   float tHot = clamp(lavaMask * vHeat * pulse, 0.0, 1.0);
   vec3 col = mix(vec3(0.055, 0.040, 0.038), fsFireRamp(0.28 + 0.72 * tHot), lavaMask * clamp(vHeat * 1.15, 0.12, 1.0));
   vec3 preCol = col * a;
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(preCol, a);
 }`;
@@ -541,42 +548,51 @@ float linDepthC(float d) {
   return (2.0 * uNear * uFar) / max(1e-4, uFar + uNear - z * (uFar - uNear));
 }
 void main() {
-  // Fast upward roiling magma turbulence + helical flame licks
-  float swirl = fsFbm(vec2(vUv.x * 4.8 - vUv.y * 1.8 - uTime * 1.6 + vSeed * 5.0, vUv.y * 4.5 - uTime * 5.8));
-  float fine  = fsFbm(vec2(vUv.x * 9.0 + uTime * 2.2, vUv.y * 8.0 - uTime * 9.0 + vSeed * 13.0));
-  float val = swirl * 0.68 + fine * 0.32;
-  // Directional erosion from top and edges down as the eruption subsides (zero blunt cylinder top!)
-  float topFeather = smoothstep(1.0, 0.62, vUv.y);
-  float botFeather = smoothstep(0.0, 0.08, vUv.y);
-  float burnCut = smoothstep(vAge * 0.92 + 0.06, vAge * 0.92 + 0.42, val * 0.72 + (1.0 - vUv.y) * 0.44);
+  // Fast upward roiling magma tongues & fine turbulent curls
+  float swirl = fsFbm(vec2(vUv.x * 5.2 - vUv.y * 2.2 - uTime * 1.9 + vSeed * 5.0, vUv.y * 4.8 - uTime * 6.8));
+  float fine  = fsFbm(vec2(vUv.x * 10.0 + uTime * 2.4, vUv.y * 9.0 - uTime * 10.5 + vSeed * 13.0));
+  float tongues = sin(vUv.x * 18.84955 + (swirl - 0.5) * 3.8 - uTime * 3.2) * 0.5 + 0.5;
+  float val = swirl * 0.52 + fine * 0.24 + tongues * 0.32;
+  // Directional erosion carving individual upward flame spires (zero egg/balloon silhouette!)
+  float topFeather = 1.0 - smoothstep(0.48, 1.0, vUv.y);
+  float botFeather = smoothstep(0.0, 0.06, vUv.y);
+  float edgeRise = vAge * 1.15 + vUv.y * 0.34;
+  float burnCut = smoothstep(edgeRise * 0.72 + 0.14, edgeRise * 0.72 + 0.44, val);
   float ndv = abs(dot(normalize(vNorm), normalize(vView)));
-  float fres = smoothstep(0.04, 0.56, ndv);
+  float fres = smoothstep(0.06, 0.42, ndv);
 
   float df = 1.0;
   if (uHasDepth > 0.5) {
-    float sd = linDepthC(texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r);
-    df = clamp((sd - vViewZ) * 0.95, 0.0, 1.0);
+    float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
+    if (rawD < 0.9999) {
+      float sd = linDepthC(rawD);
+      df = clamp((sd - vViewZ) * 0.95, 0.0, 1.0);
+    }
   }
 
-  float a = clamp(burnCut * topFeather * botFeather * fres * df * vAlpha, 0.0, 1.0);
-  if (a <= 0.004) discard;
+  float a = clamp(burnCut * topFeather * botFeather * fres * df * vAlpha * 1.15, 0.0, 1.0);
+  if (a <= 0.005) discard;
 
-  float heat = clamp((0.36 + 0.58 * val + 0.24 * (1.0 - vUv.y)) * (1.0 - vAge * 0.45), 0.05, 1.0);
+  float heat = clamp((0.32 + 0.58 * val + 0.28 * (1.0 - vUv.y)) * (1.0 - vAge * 0.45), 0.05, 1.0);
   vec3 col = fsFireRamp(heat);
-  // Dark outer soot rim along grazing silhouette so the column stays sculptural on bright snow/floor
-  col = mix(vec3(0.05, 0.03, 0.035), col, clamp(ndv * 1.25 + 0.15, 0.0, 1.0));
+  // Dark outer soot rim along grazing silhouette and tongue tips so fire reads boldly on light studio floors
+  float rimDark = (1.0 - smoothstep(0.18, 0.56, ndv)) * 0.65 + smoothstep(0.45, 0.90, vUv.y) * 0.55;
+  col = mix(col, vec3(0.045, 0.028, 0.032), clamp(rimDark * (1.0 - burnCut * 0.35), 0.0, 0.74));
   vec3 preCol = col * a;
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(preCol, a);
 }`;
 
 // ---- Eruption 3: Instanced 3D-Simulated Pyro Smoke Plumes (loadPyro3d)
 const PYRO3D_BILLOW_VS = /* glsl */`
+uniform vec3 uSunDir;
 attribute vec4 iPos;   // xyz: world center, w: radius
 attribute vec4 iMeta;  // x: ageU, y: clip (0..2), z: spin, w: heatBoost
 varying vec2 vUv;
 varying vec4 vMeta;
+varying vec3 vSunLocal, vBounceLocal;
 varying float vDist, vViewZ;
 void main() {
   vUv = uv;
@@ -585,11 +601,22 @@ void main() {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
     return;
   }
-  float cs = cos(iMeta.z), sn = sin(iMeta.z);
+  float spin = iMeta.z * 0.45;
+  float cs = cos(spin), sn = sin(spin);
   vec2 lp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs) * iPos.w;
-  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-  vec3 up    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vec3 wp = iPos.xyz + right * lp.x + up * lp.y;
+  vec3 camR = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vec3 wp = iPos.xyz + camR * lp.x + camU * lp.y;
+
+  // World-space billboard basis so 6-way sun & molten crater under-bounce stay 3D-anchored
+  vec3 bR = camR * cs + camU * sn;
+  vec3 bU = -camR * sn + camU * cs;
+  vec3 bF = normalize(cameraPosition - iPos.xyz);
+  vec3 Lsun = normalize(uSunDir);
+  vec3 Lbot = normalize(vec3(0.0, -1.0, 0.28));
+  vSunLocal = vec3(dot(Lsun, bR), dot(Lsun, bU), dot(Lsun, bF));
+  vBounceLocal = vec3(dot(Lbot, bR), dot(Lbot, bU), dot(Lbot, bF));
+
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   vViewZ = -mv.z;
@@ -597,7 +624,7 @@ void main() {
 }`;
 
 const PYRO3D_BILLOW_FS = /* glsl */`
-uniform vec3 uFog, uSunDir;
+uniform vec3 uFog;
 uniform float uFogD, uHasDepth, uNear, uFar;
 uniform vec2 uRes;
 uniform sampler2D uDepthTex;
@@ -605,6 +632,7 @@ ${PYRO3D_GLSL}
 ${NOISE_GLSL}
 varying vec2 vUv;
 varying vec4 vMeta;
+varying vec3 vSunLocal, vBounceLocal;
 varying float vDist, vViewZ;
 float linDepthP(float d) {
   float z = d * 2.0 - 1.0;
@@ -613,36 +641,38 @@ float linDepthP(float d) {
 void main() {
   float age = clamp(vMeta.x, 0.0, 0.998);
   // Radial edge feather inside quad so no puff ever clips on square boundaries
-  float radFeather = smoothstep(0.50, 0.34, length(vUv - 0.5));
+  float radFeather = 1.0 - smoothstep(0.34, 0.50, length(vUv - 0.5));
   if (radFeather <= 0.003 || uHasPyro3 < 0.5) discard;
 
   Pyro3d s = samplePyro3d(vUv, age, vMeta.y);
-  float lifeEnv = smoothstep(0.0, 0.09, age) * smoothstep(1.0, 0.72, age);
+  float lifeEnv = smoothstep(0.0, 0.09, age) * (1.0 - smoothstep(0.72, 1.0, age));
   float df = 1.0;
   if (uHasDepth > 0.5) {
-    float sd = linDepthP(texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r);
-    df = clamp((sd - vViewZ) * 0.90, 0.0, 1.0);
+    float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
+    if (rawD < 0.9999) {
+      float sd = linDepthP(rawD);
+      df = clamp((sd - vViewZ) * 0.90, 0.0, 1.0);
+    }
   }
-  float a = clamp(s.alpha * radFeather * lifeEnv * df * 0.92, 0.0, 1.0);
+  float a = clamp(s.alpha * radFeather * lifeEnv * df * 0.94, 0.0, 0.96);
   if (a <= 0.004) discard;
 
-  // World-space directional sun + warm magma crater under-bounce on real 3D fluid normals
-  vec3 sunL = normalize(vec3(dot(uSunDir, vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0])),
-                             dot(uSunDir, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])),
-                             dot(uSunDir, vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))));
-  float sunLit = pyro3dLit(s, sunL);
-  float underLit = pyro3dLit(s, vec3(0.0, -1.0, 0.25));
-  vec3 smokeDark = vec3(0.042, 0.036, 0.044);
-  vec3 smokeLit  = vec3(0.26, 0.24, 0.26);
-  vec3 col = mix(smokeDark, smokeLit, clamp(sunLit * 0.90, 0.0, 1.0));
+  // World-space 6-way sun, sky rim & molten crater under-bounce on real 3D fluid normals
+  float sunLit = pyro3dLit(s, normalize(vSunLocal));
+  float underLit = pyro3dLit(s, normalize(vBounceLocal));
+  float skyLit = s.pos.r * 0.6 + (s.pos.g + s.pos.b) * 0.2;
+  vec3 smokeCol = mix(vec3(0.030, 0.028, 0.034), vec3(0.105, 0.098, 0.100), smoothstep(0.06, 0.45, sunLit));
+  smokeCol = mix(smokeCol, vec3(0.330, 0.305, 0.285), smoothstep(0.40, 0.95, sunLit));
+  smokeCol += vec3(0.030, 0.036, 0.046) * skyLit;
   // Fiery molten illumination from inside & magma vents below
   float fireGlow = clamp(s.fireLit * 0.85 + underLit * 0.55, 0.0, 1.0) * vMeta.w * (1.0 - smoothstep(0.25, 0.88, age));
-  col += vec3(1.12, 0.42, 0.07) * fireGlow * 0.68;
-  float emberHeart = smoothstep(0.22, 0.82, s.heat * vMeta.w * (1.0 - age * 0.75));
-  col = mix(col, fsFireRamp(0.45 + 0.55 * emberHeart), emberHeart * 0.82);
+  smokeCol += vec3(1.05, 0.30, 0.05) * (fireGlow * 0.68);
+  float emberHeart = clamp(s.heat * vMeta.w * (1.0 - age * 0.72), 0.0, 1.0);
+  vec3 col = mix(smokeCol, fsFireRamp(clamp(emberHeart * 1.08, 0.0, 1.0)), smoothstep(0.08, 0.50, emberHeart));
 
   vec3 preCol = col * a;
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(preCol, a);
 }`;
@@ -674,7 +704,8 @@ uniform float uFogD;
 varying float vAlpha, vDist;
 void main() {
   vec3 col = vec3(1.48, 0.78, 0.20) * vAlpha;
-  float fogF = 1.0 - exp(-pow(uFogD * vDist, 2.0));
+  float fd = uFogD * vDist;
+  float fogF = 1.0 - exp(-(fd * fd));
   col = mix(col, uFog * vAlpha, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(col, vAlpha);
 }`;
@@ -933,8 +964,8 @@ export function createVfxFireSpear({
     lanceGroup.position.copy(posVec);
     qTmp.setFromUnitVectors(vTmp.set(0, 0, 1), dirVec);
     lanceGroup.quaternion.copy(qTmp);
-    // Mesh local Z spans [-0.68..+0.32] (1.0 m), cross-section radius ~0.34 m at shaft
-    lanceGroup.scale.set(R / 0.34, R / 0.34, L);
+    // Mesh local Z spans [-0.68..+0.42] (1.1 m), cross-section radius ~0.22 m at shaft
+    lanceGroup.scale.set(R / 0.22, R / 0.22, L);
     uCharge.value = chargeU;
     uLevel.value = level;
     uCoreAlpha.value = alpha;
@@ -1403,14 +1434,14 @@ export function createVfxFireSpear({
       crState[c4] = v.t / totalDur; crState[c4 + 1] = v.seed; crState[c4 + 2] = heat; crState[c4 + 3] = crackIn * crackOut;
 
       // Volcanic flame-geyser column instance
-      if (v.erupted && v.t < v.telegraph + v.eruptDur) {
-        const erAge = (v.t - v.telegraph) / v.eruptDur;
+      if (v.erupted && v.t < v.telegraph + v.eruptDur * 0.82) {
+        const erAge = (v.t - v.telegraph) / (v.eruptDur * 0.82);
         const ki = colCount++;
         const k4 = ki * 4;
-        const hRise = smoothstep(0.0, 0.15, erAge);
-        const rShrink = 1.0 - smoothstep(0.55, 1.0, erAge) * 0.35;
-        const colAlpha = smoothstep(0.0, 0.08, erAge) * smoothstep(1.0, 0.62, erAge);
-        colPos[k4] = v.x; colPos[k4 + 1] = v.y - 0.12; colPos[k4 + 2] = v.z; colPos[k4 + 3] = v.radius * 1.15 * rShrink;
+        const hRise = smoothstep(0.0, 0.14, erAge);
+        const rShrink = 1.0 - smoothstep(0.45, 1.0, erAge) * 0.42;
+        const colAlpha = smoothstep(0.0, 0.08, erAge) * smoothstep(1.0, 0.56, erAge);
+        colPos[k4] = v.x; colPos[k4 + 1] = v.y - 0.10; colPos[k4 + 2] = v.z; colPos[k4 + 3] = v.radius * 0.80 * rShrink;
         colState[k4] = erAge; colState[k4 + 1] = v.height * hRise; colState[k4 + 2] = v.seed; colState[k4 + 3] = colAlpha;
       }
     }
