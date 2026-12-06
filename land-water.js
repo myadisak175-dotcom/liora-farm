@@ -261,7 +261,8 @@ export function createLandWater({ stretches, heightAt: H, lookup, material, foam
     const m = new THREE.Mesh(g, material); m.renderOrder = 1; m.name = 'water';
     group.add(m); surfaces.push(m); owned.push(g);
     const box = new THREE.Box3(); for (const q of rows) box.expandByPoint(new THREE.Vector3(q[0], q[2] - low, q[1]));
-    info.push({ level: lv, sphere: box.getBoundingSphere(new THREE.Sphere()), near: c => { let d = Infinity; for (let i = 0; i < n; i += 2) d = Math.min(d, Math.hypot(c.x - rows[i][0], c.y - (rows[i][2] - low), c.z - rows[i][1]) - rows[i][3]); return d; } });
+    if (pos.length) { g.computeBoundingBox(); g.computeBoundingSphere(); }
+    info.push({ level: lv, box: g.boundingBox || box, sphere: g.boundingSphere || box.getBoundingSphere(new THREE.Sphere()), surface: m, near: c => { let d = Infinity; for (let i = 0; i < n; i += 2) d = Math.min(d, Math.hypot(c.x - rows[i][0], c.y - (rows[i][2] - low), c.z - rows[i][1]) - rows[i][3]); return d; } });
 
     // ---- the fall: hung from the lip, landing on the water below (a parted lip: one from each of its runs, told of as one fall)
     let told = null;

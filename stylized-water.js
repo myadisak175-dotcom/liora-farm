@@ -361,7 +361,7 @@ export function createWaterOptics({ level = 0, throughScale = 0.5 } = {}) {
     setLevel(y) { level = y; point.y = y; },
     // hide: objects that must not appear in either picture (the water itself, things floating on it, the grass)
     // doThrough / doMirror: which of the two pictures to refresh this frame
-    render(renderer, scene, camera, hide = [], doThrough = true, doMirror = true) {
+    render(renderer, scene, camera, hide = [], doThrough = true, doMirror = true, throughOpts = null) {
       renderer.getDrawingBufferSize(size);
       const scale = quality === 2 ? 0.5 : 0.34;
       const w = Math.max(2, Math.round(size.x * scale)), h = Math.max(2, Math.round(size.y * scale));
@@ -374,11 +374,27 @@ export function createWaterOptics({ level = 0, throughScale = 0.5 } = {}) {
       const target0 = renderer.getRenderTarget();
       // ---- through the water
       if (doThrough) {
+        const thHide = throughOpts && throughOpts.hide;
+        const thWas = thHide ? thHide.map(o => o.visible) : null;
+        if (thHide) for (let i = 0; i < thHide.length; i++) thHide[i].visible = false;
+        const sc = throughOpts && throughOpts.scissor;
+        if (sc) {
+          const x0 = Math.max(0, Math.floor(sc[0] * tw)), y0 = Math.max(0, Math.floor(sc[1] * th));
+          const x1 = Math.min(tw, Math.ceil(sc[2] * tw)), y1 = Math.min(th, Math.ceil(sc[3] * th));
+          through.scissor.set(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+          through.scissorTest = true;
+        } else {
+          through.scissor.set(0, 0, tw, th);
+          through.scissorTest = false;
+        }
         const mask = camera.layers.mask;
         camera.layers.set(UNDERWATER);
         renderer.setRenderTarget(through);
         renderer.render(scene, camera);
         camera.layers.mask = mask;
+        through.scissor.set(0, 0, tw, th);
+        through.scissorTest = false;
+        if (thHide) for (let i = 0; i < thHide.length; i++) thHide[i].visible = thWas[i];
       }
       // ---- mirrored on the water (camera above the surface only)
       camPos.setFromMatrixPosition(camera.matrixWorld);

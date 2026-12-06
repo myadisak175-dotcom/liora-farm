@@ -162,7 +162,7 @@
   "./blockout-level.js": "./blockout-level.js?v=5",
   "./pit-level.js": "./pit-level.js?v=6",
   "./village-level.js": "./village-level.js?v=4",
-  "./hill-village-level.js": "./hill-village-level.js?v=80",
+  "./hill-village-level.js": "./hill-village-level.js?v=81",
   "./east-ruins.js": "./east-ruins.js?v=4",
   "./forest-floor.js": "./forest-floor.js?v=2",
   "./farm-soil.js": "./farm-soil.js?v=3",
@@ -201,7 +201,7 @@
   "./foliage-editor.js": "./foliage-editor.js?v=2",
   "./foliage-edits.js": "./foliage-edits.js?v=4",
   "./place-edits.js": "./place-edits.js?v=2",
-  "./land-water.js": "./land-water.js?v=11",
+  "./land-water.js": "./land-water.js?v=12",
   "./blockout-layout.js": "./blockout-layout.js?v=1",
   "./terrain-blocks.js": "./terrain-blocks.js?v=1",
   "./rock-editor.js": "./rock-editor.js?v=3",
@@ -218,7 +218,7 @@
   "./characters.js": "./characters.js?v=1",
   "./character-picker.js": "./character-picker.js?v=1",
   "./meadow-level.js": "./meadow-level.js?v=rocks1t4",
-  "./stylized-water.js": "./stylized-water.js?v=wake5shore2wade1murk1",
+  "./stylized-water.js": "./stylized-water.js?v=wake5shore2wade1murk1u261206",
   "./water-tuner.js": "./water-tuner.js?v=cone2puff1w2anime1",
   "./sky-tuner.js": "./sky-tuner.js?v=foamphysics1",
   "./cloud-shadows.js": "./cloud-shadows.js?v=tod3",
@@ -281,8 +281,8 @@
   "./curse-weather.js": "./curse-weather.js?v=3",
   "./drought.js": "./drought.js?v=3",
   "./dark-mist.js": "./dark-mist.js?v=2",
-  "./cave-room.js": "./cave-room.js?v=16",
-  "./cave-world.js": "./cave-world.js?v=3",
+  "./cave-room.js": "./cave-room.js?v=17",
+  "./cave-world.js": "./cave-world.js?v=4",
   "./cave-ground.js": "./cave-ground.js?v=13",
   "./cave-fire.js": "./cave-fire.js?v=1",
   "./cave-shafts.js": "./cave-shafts.js?v=1",
@@ -698,9 +698,12 @@ try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile
 document.getElementById('wait').remove();
 window.caveTrial.ready = true;
 let then = performance.now(), shown = 0;
+function syncClock() { then = performance.now(); shown = 0; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+addEventListener('pageshow', syncClock);
 function tick(now) {
   requestAnimationFrame(tick);
-  if (now - shown < 1000 / 61) return;
+  if (document.hidden || now - shown < 1000 / 61) return;
   shown = now;
   const dt = (now - then) / 1000; then = now;
   if (window.caveTrial.held) return;

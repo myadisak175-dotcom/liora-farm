@@ -88,11 +88,71 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
   g.setAttribute('aLight', new THREE.BufferAttribute(new Uint8Array(bin, M.light, M.vertices * 4), 4, true));
   g.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array(bin, M.info, M.vertices * 4), 4, true));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(bin, M.idx, M.indices), 1));
+  g.computeBoundingBox();
   g.computeBoundingSphere();
   const haze = createCaveHaze({ haze: L.haze });          // (the mist in its clefts: the rock is drawn seen through it)
   const floorPaint = await createCaveGround({ ground, floor: floorMap, scale: B.lightScale, sprite: light.uniforms, look, haze, overgrown: L.overgrown || null, mouths: L.mouths || null, blocks: L.blocks || null });
-  const rock = new THREE.Mesh(g, floorPaint.material);
-  rock.name = 'cave-rock';
+  const rockPieces = [];
+  let rock;
+  {
+    const pos = g.attributes.position.array, idx = g.index.array, CELL = 28;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let k = 0; k < pos.length; k += 3) {
+      const x = pos[k], z = pos[k + 2];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const nxP = Math.max(1, Math.ceil((maxX - minX) / CELL));
+    const nzP = Math.max(1, Math.ceil((maxZ - minZ) / CELL));
+    if (nxP * nzP > 1) {
+      rock = new THREE.Group();
+      rock.name = 'cave-rock';
+      rock.geometry = g;
+      rock.material = floorPaint.material;
+      rock.matrixAutoUpdate = false;
+      const nBuckets = nxP * nzP;
+      const buckets = Array.from({ length: nBuckets }, () => []);
+      const boxes = Array.from({ length: nBuckets }, () => new THREE.Box3());
+      const v3 = new THREE.Vector3();
+      for (let t = 0; t < idx.length; t += 3) {
+        const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+        const a3 = a * 3, b3 = b * 3, c3 = c * 3;
+        const cx = (pos[a3] + pos[b3] + pos[c3]) / 3;
+        const cz = (pos[a3 + 2] + pos[b3 + 2] + pos[c3 + 2]) / 3;
+        const pi = Math.max(0, Math.min(nxP - 1, Math.floor((cx - minX) / CELL)));
+        const pj = Math.max(0, Math.min(nzP - 1, Math.floor((cz - minZ) / CELL)));
+        const bi = pj * nxP + pi;
+        buckets[bi].push(a, b, c);
+        const bx = boxes[bi];
+        bx.expandByPoint(v3.set(pos[a3], pos[a3 + 1], pos[a3 + 2]));
+        bx.expandByPoint(v3.set(pos[b3], pos[b3 + 1], pos[b3 + 2]));
+        bx.expandByPoint(v3.set(pos[c3], pos[c3 + 1], pos[c3 + 2]));
+      }
+      for (let bi = 0; bi < nBuckets; bi++) {
+        const list = buckets[bi];
+        if (!list.length) continue;
+        const pg = new THREE.BufferGeometry();
+        for (const k of ['position', 'normal', 'aLight', 'aInfo']) pg.setAttribute(k, g.attributes[k]);
+        pg.setIndex(new THREE.BufferAttribute(Uint32Array.from(list), 1));
+        const bx = boxes[bi];
+        bx.min.y -= 0.6;
+        bx.max.y += 0.6;
+        pg.boundingBox = bx;
+        pg.boundingSphere = bx.getBoundingSphere(new THREE.Sphere());
+        const pm = new THREE.Mesh(pg, floorPaint.material);
+        pm.name = 'cave-rock-' + bi;
+        pm.matrixAutoUpdate = false;
+        rock.add(pm);
+        rockPieces.push(pg);
+      }
+    } else {
+      rock = new THREE.Mesh(g, floorPaint.material);
+      rock.name = 'cave-rock';
+      rock.matrixAutoUpdate = false;
+    }
+  }
   group.add(rock);
 
   // ---- the water: whatever the bake laid
@@ -187,6 +247,6 @@ export async function createCaveRoom({ name = 'test', base = './assets/caves/', 
       if (runes) runes.update(dt);
       if (atoms) atoms.update(dt);
     },
-    dispose() { g.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glyphs) glyphs.dispose(); if (runes) runes.dispose(); if (atoms) atoms.dispose(); for (const pts of glows) { pts.geometry.dispose(); pts.material.dispose(); } if (glow) glow.material.map.dispose(); },
+    dispose() { g.dispose(); for (const pg of rockPieces) pg.dispose(); floorPaint.dispose(); light.dispose(); if (water) water.dispose(); if (grass) grass.dispose(); if (flowers) flowers.dispose(); if (mist) mist.dispose(); if (embers) embers.dispose(); if (haze) haze.dispose(); if (fire) fire.dispose(); if (shafts) shafts.dispose(); if (sky) sky.dispose(); if (glyphs) glyphs.dispose(); if (runes) runes.dispose(); if (atoms) atoms.dispose(); for (const pts of glows) { pts.geometry.dispose(); pts.material.dispose(); } if (glow) glow.material.map.dispose(); },
   };
 }
