@@ -34,6 +34,25 @@
                                         // stands before it shatters (duration - 1.6, at least 1.8), tall: times their height
      iceFx.impactCluster(origin, opts);
      iceFx.update(dt, camera);
+
+   Not out of the ground (6 Dec 2026, for her ice combo's thrown crystals, vfx-ice-combo.js: "ทำไม่ ไม่ เอา น้ำแข็ง
+   ของเรา มา ใช้ แล้วทำให้สวย": the same crystals, held in the air; nothing above is changed by them):
+     const c = iceFx.crystal(pos, opts);   // ONE crystal whose base is at pos (wherever that is): the caller's to hold,
+                                           // carry and break. opts: dir (its axis, base to tip), height, rad, roll,
+                                           // shape (0..3 the four archetypes; 4 the thrown crystal: pointed at both
+                                           // ends, closed all round, for one seen from every side), grow (s to come to
+                                           // its size: 0.16), hold (s it stands before it shatters; not given: till
+                                           // c.shatter()), shatter (s breaking takes), delay, hero, quiet (true: no
+                                           // shards thrown as it appears), shed (false: no vapour or dust off it as
+                                           // it stands), shards, flecks (how many it breaks into), bits (times their size)
+     c.move(pos, dir, roll);               // carry it (dir, roll: as they were when not given)
+     c.shatter(dur);                       // break it now, over dur s
+     c.alive                               // false once it is gone
+     iceFx.puff(pos, opts);                // the kit's own debris thrown from a point, no crystal: opts shards, flecks,
+                                           // vapor (how many of each: 0), dir (the way thrown; none: every way), speed
+                                           // [lo, hi] m/s, spread (m/s across dir), lift (m/s up), radius (m they start
+                                           // within), size, life (times), kind (flecks: 0 diamonds, 1 streaks, 2 dust;
+                                           // none: mixed)
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -233,6 +252,42 @@ function buildGlacialSlabGeo() {
 
   // Secondary jagged shoulder peak jutting off the opposite side (double-peak mountain ice slab!)
   addTiltedPrism(fb, { ox: -0.22, oy: -0.06, oz: 0.01, tx: -0.44, tz: 0.06, len: 0.72, rx: 0.18, rz: 0.11, sides: 5, seedOff: 19 });
+  return fb.build();
+}
+
+/** Shape 4: the thrown crystal. The same cut ice as the four above (their builder, their heights and facet seeds, so
+ *  the one shader paints it as it paints them), but pointed at both ends and closed all round: a crystal in the air
+ *  is seen from every side, from behind most of all, where the four (made to stand in the ground) are open.
+ *  Along +y: a short broken point behind (y -0.10), its shoulder a third of the way, a long point ahead (y 1). */
+function buildThrownCrystalGeo() {
+  const fb = makeFacetBuilder();
+  // an uneven six-sided cut, broader than it is thick (its broad faces flash as it turns): [x, z], wound as the blade's
+  const profile = [
+    [ 0.00,  1.00],
+    [ 0.60,  0.40],
+    [ 0.54, -0.48],
+    [ 0.00, -0.94],
+    [-0.58, -0.42],
+    [-0.62,  0.46],
+  ];
+  // [y, across (m at rad 1)]
+  const ribs = [
+    [0.02, 0.085],
+    [0.26, 0.160],
+    [0.54, 0.128],
+    [0.80, 0.070],
+  ];
+  const rings = ribs.map(([y, w], r) =>
+    profile.map(([px, pz], i) => [px * w * (i % 2 === r % 2 ? 1.06 : 0.95), y, pz * w]),
+  );
+  fb.loftRings(rings, [0.08, 0.30, 0.56, 0.80], [0.006, 1.00, 0.012], 5);
+  // its tail: a short point behind, wound the other way round (it faces back)
+  const tail = [-0.008, -0.10, 0.010];
+  const first = rings[0];
+  for (let i = 0; i < first.length; i++) {
+    const j = (i + 1) % first.length;
+    fb.tri(first[j], first[i], tail, 0.08, 0.08, 0.0, ((i * 11 + 3) % 17) / 17);
+  }
   return fb.build();
 }
 
@@ -930,6 +985,7 @@ export function createVfxIceEruption({
     buildHexCrystalClusterGeo(), // 1: chunky hexagonal quartz pillar cluster
     buildNeedleBundleGeo(),      // 2: asymmetric 3-needle frost spray
     buildGlacialSlabGeo(),       // 3: broad torn double-peak glacial wall shard
+    buildThrownCrystalGeo(),     // 4: the thrown crystal (only ever asked for by name: crystal({ shape: 4 }))
   ];
 
   const MAX_PER_SHAPE = Math.ceil(maxSpikes * 0.65);
@@ -1113,13 +1169,13 @@ export function createVfxIceEruption({
   }
 
   function spawnSpike(x, z, opts = {}) {
-    if (spikes.length >= maxSpikes) spikes.shift();
-    const y = sampleHeight(x, z);
+    if (spikes.length >= maxSpikes) spikes.shift().gone = true;
+    const y = opts.y ?? sampleHeight(x, z);      // (a held crystal's base is where it is put, not on the ground)
     const dir = opts.dir ? [...opts.dir] : [0, 1, 0];
     const dl = Math.hypot(dir[0], dir[1], dir[2]) || 1;
     dir[0] /= dl; dir[1] /= dl; dir[2] /= dl;
 
-    spikes.push({
+    const spike = {
       x, y, z,
       dx: dir[0], dy: dir[1], dz: dir[2],
       height: opts.height ?? rand(1.4, 2.8),
@@ -1135,7 +1191,17 @@ export function createVfxIceEruption({
       vaporAcc: rand(0, 0.22),
       dustAcc: rand(0, 0.14),
       t: 0,
-    });
+      // (a held crystal's: each as it always was when not given)
+      popDur: opts.grow ?? 0.16,
+      quiet: !!opts.quiet,
+      shed: opts.shed !== false,
+      shN: opts.shards ?? null,
+      flN: opts.flecks ?? null,
+      bits: opts.bits ?? 1,
+      gone: false,
+    };
+    spikes.push(spike);
+    return spike;
   }
 
   function scheduleEvent(delay, fn) {
@@ -1420,6 +1486,77 @@ export function createVfxIceEruption({
     }
   }
 
+  /** 6) `crystal`: ONE crystal not out of the ground, the caller's to hold, carry and break (the header says how) */
+  function crystal(pos, opts = {}) {
+    const [x, y, z] = toVec3(pos);
+    const s = spawnSpike(x, z, {
+      ...opts,
+      y,
+      height: opts.height ?? 1.0,
+      rad: opts.rad ?? 1.0,
+      roll: opts.roll ?? 0,
+      shape: opts.shape ?? 4,
+      holdDur: opts.hold ?? Infinity,
+      shatterDur: opts.shatter ?? 0.3,
+    });
+    return {
+      move(p, dir, roll) {
+        if (s.gone) return;
+        if (Array.isArray(p)) { s.x = p[0]; s.y = p[1]; s.z = p[2]; } else { s.x = p.x; s.y = p.y; s.z = p.z; }
+        if (dir) {
+          const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+          s.dx = dir[0] / l; s.dy = dir[1] / l; s.dz = dir[2] / l;
+        }
+        if (roll !== undefined) s.roll = roll;
+      },
+      shatter(dur) {
+        if (s.gone) return;
+        const age = s.t - s.delay;
+        if (age < s.holdDur) s.holdDur = Math.max(0, age);
+        if (dur !== undefined) s.shatterDur = dur;
+      },
+      get alive() { return !s.gone; },
+    };
+  }
+
+  /** 7) `puff`: the kit's own debris (shards, frost flecks, cold vapour) thrown from a point, with no crystal */
+  function puff(pos, opts = {}) {
+    const [x, y, z] = toVec3(pos);
+    const d = opts.dir ? toVec3(opts.dir) : null;
+    if (d) { const l = Math.hypot(d[0], d[1], d[2]) || 1; d[0] /= l; d[1] /= l; d[2] /= l; }
+    const [lo, hi] = opts.speed || [1.0, 3.0];
+    const spread = opts.spread ?? 1.5, lift = opts.lift ?? 0, r = opts.radius ?? 0.05;
+    const size = opts.size ?? 1, life = opts.life ?? 1;
+    const vel = () => {
+      const sp = rand(lo, hi);
+      if (d) return [d[0] * sp + rand(-spread, spread), d[1] * sp + rand(-spread, spread) + lift, d[2] * sp + rand(-spread, spread)];
+      const a = rand(0, TAU), up = rand(-1, 1), flat = Math.sqrt(1 - up * up);
+      return [Math.cos(a) * flat * sp, up * sp + lift, Math.sin(a) * flat * sp];
+    };
+    for (let i = 0; i < (opts.shards || 0); i++) {
+      const v = vel();
+      spawnShard(x + rand(-r, r), y + rand(-r, r), z + rand(-r, r), {
+        vx: v[0], vy: v[1], vz: v[2], scale: rand(0.10, 0.20) * size, life: rand(0.7, 1.15) * life,
+      });
+    }
+    for (let i = 0; i < (opts.flecks || 0); i++) {
+      const v = vel();
+      const kind = opts.kind ?? (i % 3 === 0 ? 1 : (i % 2 === 0 ? 2 : 0));
+      spawnFleck(x + rand(-r, r), y + rand(-r, r), z + rand(-r, r), {
+        vx: v[0], vy: v[1], vz: v[2], kind,
+        size: (kind === 1 ? rand(0.032, 0.062) : kind === 2 ? rand(0.035, 0.088) : rand(0.045, 0.115)) * size,
+        life: (kind === 1 ? rand(0.38, 0.78) : rand(0.9, 1.8)) * life,
+      });
+    }
+    for (let i = 0; i < (opts.vapor || 0); i++) {
+      const v = vel();
+      spawnVapor(x + rand(-r, r), y + rand(-r, r), z + rand(-r, r), {
+        vx: v[0] * 0.3, vy: v[1] * 0.3 - rand(0.10, 0.30), vz: v[2] * 0.3,
+        r0: rand(0.16, 0.26) * size, r1: rand(0.46, 0.74) * size, alpha: rand(0.16, 0.26), life: rand(0.7, 1.15) * life,
+      });
+    }
+  }
+
   function setHeightAt(fn) {
     if (typeof fn === 'function') sampleHeight = fn;
   }
@@ -1439,6 +1576,7 @@ export function createVfxIceEruption({
   }
 
   function clear() {
+    for (const s of spikes) s.gone = true;
     spikes.length = 0;
     shards.length = 0;
     vapors.length = 0;
@@ -1499,8 +1637,9 @@ export function createVfxIceEruption({
       const age = s.t - s.delay;
       if (age < 0) continue;
       const totalLife = s.holdDur + s.shatterDur;
-      if (age >= totalLife) { spikes.splice(i, 1); continue; }
+      if (age >= totalLife) { spikes.splice(i, 1); s.gone = true; continue; }
 
+      if (!s.erupted && s.quiet) s.erupted = true;
       if (!s.erupted) {
         s.erupted = true;
         const burstN = s.hero ? 5 : 2;
@@ -1540,14 +1679,14 @@ export function createVfxIceEruption({
         }
       }
 
-      const popU = clamp(age / 0.16, 0, 1);
+      const popU = clamp(age / s.popDur, 0, 1);
       const pm = popU - 1.0;
       const popScale = clamp(1.0 + 2.3 * pm * pm * pm + 1.3 * pm * pm, 0, 1.12);
 
       const shatterU = age > s.holdDur ? clamp((age - s.holdDur) / s.shatterDur, 0, 1) : 0;
 
       // Continuous sheer dry-ice cold vapor & drifting frost dust shedding off the ice crystal mesh!
-      if (shatterU < 0.25 && age > 0.14) {
+      if (s.shed && shatterU < 0.25 && age > 0.14) {
         s.vaporAcc += dt;
         const vaporEvery = s.hero ? 0.44 : 1.15;
         if (s.vaporAcc >= vaporEvery) {
@@ -1605,7 +1744,7 @@ export function createVfxIceEruption({
             { r0: 0.46, r1: 1.24, vy: -0.28, alpha: 0.24, life: 1.35 },
           );
         }
-        const shN = s.hero ? 7 : 3;
+        const shN = s.shN ?? (s.hero ? 7 : 3);
         for (let k = 0; k < shN; k++) {
           const frac = rand(0.22, 0.88);
           spawnShard(
@@ -1616,12 +1755,12 @@ export function createVfxIceEruption({
               vx: s.dx * rand(1.0, 3.5) + rand(-2.2, 2.2),
               vy: rand(1.4, 4.4),
               vz: s.dz * rand(1.0, 3.5) + rand(-2.2, 2.2),
-              scale: rand(0.14, s.hero ? 0.34 : 0.24),
+              scale: rand(0.14, s.hero ? 0.34 : 0.24) * s.bits,
               life: rand(0.85, 1.45),
             },
           );
         }
-        for (let k = 0; k < (s.hero ? 6 : 2); k++) {
+        for (let k = 0; k < (s.flN ?? (s.hero ? 6 : 2)); k++) {
           const frac = rand(0.2, 0.9);
           spawnFleck(
             s.x + s.dx * s.height * frac,
@@ -1633,7 +1772,7 @@ export function createVfxIceEruption({
       }
 
       const alpha = smooth(0.0, 0.05, age) * (1.0 - smooth(0.70, 1.0, shatterU));
-      const L = shapeLayers[s.shape & 3];
+      const L = shapeLayers[s.shape === 4 ? 4 : s.shape & 3];
       if (L.count < MAX_PER_SHAPE) {
         const j = L.count * 4;
         L.posArr[j] = s.x; L.posArr[j + 1] = s.y; L.posArr[j + 2] = s.z; L.posArr[j + 3] = s.height;
@@ -1789,6 +1928,8 @@ export function createVfxIceEruption({
     fan,
     crescent,
     impactCluster,
+    crystal,
+    puff,
     setHeightAt,
     setFog,
     setSunDir,
