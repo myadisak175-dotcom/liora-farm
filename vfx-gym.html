@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=23",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=1",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=2",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -929,8 +929,13 @@ const fireSpear = createVfxFireSpear({
     parallaxDecals.lavaCrater(groundPos, { radius: (heavy ? 3.8 : 2.4) * scale, duration: heavy ? 5.2 : 3.8, heavy });
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
-    groundFx.fissure(groundPos, { scale: (heavy ? 1.05 : 0.76) * scale, duration: heavy ? 4.6 : 3.6, radius: (heavy ? 4.0 : 2.8) * scale });
-    smokeAfter.fissureSmoke(groundPos, { scale: (heavy ? 0.68 : 0.52) * scale, duration: heavy ? 4.0 : 3.2, radius: (heavy ? 3.8 : 2.6) * scale, seams: groundFx.getCrackSeams() });
+    if (heavy) {
+      groundFx.crater(groundPos, { scale: 0.96 * scale, duration: 4.8, radius: 4.1 * scale });
+      smokeAfter.craterSmoke(groundPos, { scale: 0.56 * scale, duration: 4.2, radius: 3.9 * scale, seams: groundFx.getCrackSeams() });
+    } else {
+      groundFx.fissure(groundPos, { scale: 0.76 * scale, duration: 3.6, radius: 2.8 * scale });
+      smokeAfter.fissureSmoke(groundPos, { scale: 0.52 * scale, duration: 3.2, radius: 2.6 * scale, seams: groundFx.getCrackSeams() });
+    }
     airShear.dome([ix, gy + 0.15, iz], {
       radius: (heavy ? 9.6 : 5.8) * scale, height: (heavy ? 5.0 : 3.2) * scale, echo: heavy,
       life: heavy ? 0.76 : 0.52, refract: heavy ? 0.032 : 0.024,
@@ -972,7 +977,7 @@ const fireSpear = createVfxFireSpear({
         color: [1.0, 0.48, 0.10], radius: heavy ? 11.8 : 7.2,
         duration: heavy ? 0.76 : 0.48, flashGain: heavy ? 0.80 : 0.54,
       });
-      vatFx.fireBurst(pos, { scale: 0.86 + lv * 0.12, heavy, soft: true });
+      vatFx.fireBurst(pos, { scale: 0.92 + lv * 0.14, heavy, soft: true });
       parallaxDecals.lavaCrater(pos, { radius: 2.8 + lv * 0.55, duration: heavy ? 5.8 : 4.4, heavy });
       groundFx.setPalette('ember');
       smokeAfter.setPalette('soot');
@@ -991,17 +996,18 @@ const fireSpear = createVfxFireSpear({
       });
     } else {
       curlParticles.emitFireDissolve(pos, {
-        radius: info.radius * 1.05, height: info.height * 0.55, yBase: vy + 0.2,
-        count: 10, scale: 0.92, strength: 1.05, ash: 0.25,
+        radius: info.radius * 1.15, height: info.height * 0.65, yBase: vy + 0.18,
+        count: 14, scale: 0.96, strength: 1.12, ash: 0.30,
       });
-      if (info.index % 2 === 1) parallaxDecals.lavaCrater(pos, { radius: info.radius * 1.75, duration: 3.8, heavy: false });
+      if (info.index % 2 === 1) parallaxDecals.lavaCrater(pos, { radius: info.radius * 1.65, duration: 3.8, heavy: false });
       juice.impulse(pos, {
         strength: 0.18, fovPunch: 0.6, color: [1.0, 0.46, 0.10],
         radius: 4.5, duration: 0.30, flashGain: 0.22,
       });
-      airShear.threads([vx, vy + 0.25, vz], {
-        dir: [0, 1, 0], count: 8, span: info.radius * 1.1, spread: 0.24,
-        speed: 14.0, length: info.height * 0.55, life: 0.36, core: '#fff5d8', edge: '#ff7e20',
+      airShear.dome([vx, vy + 0.12, vz], {
+        radius: info.radius * 2.8, height: info.height * 0.65,
+        life: 0.42, refract: 0.018, dispersion: 0.48, rimGain: 0.26,
+        core: '#fff5d8', edge: '#ff7e20',
       });
     }
   },
