@@ -41,28 +41,28 @@ function mulberry32(seed) {
 export const ICE_SIGIL_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   salvo: [
-    { count: 1, heroLen: 2.05, heroRad: 1.25, wingLen: 0,    wingRad: 0,    sigilR: 0.78, wingR: 0,    speed: 36, range: 18, hitPower: 0.85, stagger: 0.000, heavy: false },
-    { count: 3, heroLen: 2.35, heroRad: 1.38, wingLen: 1.80, wingRad: 1.05, sigilR: 0.90, wingR: 0.64, speed: 39, range: 21, hitPower: 1.05, stagger: 0.050, heavy: false },
-    { count: 5, heroLen: 2.75, heroRad: 1.56, wingLen: 2.00, wingRad: 1.12, sigilR: 1.04, wingR: 0.72, speed: 42, range: 24, hitPower: 1.35, stagger: 0.045, heavy: true  },
-    { count: 7, heroLen: 3.25, heroRad: 1.76, wingLen: 2.15, wingRad: 1.18, sigilR: 1.18, wingR: 0.78, speed: 46, range: 27, hitPower: 1.70, stagger: 0.042, heavy: true  },
+    { count: 1, heroLen: 1.85, heroRad: 0.96, wingLen: 0,    wingRad: 0,    sigilR: 0.66, wingR: 0,    speed: 38, range: 18, hitPower: 0.85, stagger: 0.000, heavy: false },
+    { count: 3, heroLen: 2.08, heroRad: 1.04, wingLen: 1.56, wingRad: 0.78, sigilR: 0.74, wingR: 0.50, speed: 41, range: 21, hitPower: 1.05, stagger: 0.050, heavy: false },
+    { count: 5, heroLen: 2.30, heroRad: 1.12, wingLen: 1.70, wingRad: 0.84, sigilR: 0.80, wingR: 0.52, speed: 44, range: 24, hitPower: 1.35, stagger: 0.045, heavy: true  },
+    { count: 7, heroLen: 2.52, heroRad: 1.20, wingLen: 1.84, wingRad: 0.88, sigilR: 0.84, wingR: 0.54, speed: 48, range: 27, hitPower: 1.70, stagger: 0.042, heavy: true  },
   ],
   sky: [
-    { sigils: 3, lances: 5,  grand: false, zoneR: 1.9, heightMin: 4.5, heightMax: 5.5, sigilR: 1.02, lanceLen: 2.15, lanceRad: 1.12, grandR: 0,    grandLen: 0,    grandRad: 0,    cadence: 0.115, speed: 36, skyDur: 1.55 },
-    { sigils: 5, lances: 9,  grand: false, zoneR: 2.8, heightMin: 4.6, heightMax: 5.9, sigilR: 1.12, lanceLen: 2.35, lanceRad: 1.20, grandR: 0,    grandLen: 0,    grandRad: 0,    cadence: 0.100, speed: 38, skyDur: 1.95 },
-    { sigils: 7, lances: 14, grand: true,  zoneR: 3.7, heightMin: 4.7, heightMax: 6.2, sigilR: 1.20, lanceLen: 2.50, lanceRad: 1.24, grandR: 1.95, grandLen: 3.75, grandRad: 1.85, cadence: 0.090, speed: 41, skyDur: 2.45 },
-    { sigils: 9, lances: 20, grand: true,  zoneR: 4.6, heightMin: 4.8, heightMax: 6.5, sigilR: 1.28, lanceLen: 2.65, lanceRad: 1.30, grandR: 2.45, grandLen: 4.45, grandRad: 2.15, cadence: 0.082, speed: 44, skyDur: 2.95 },
+    { sigils: 3, lances: 5,  grand: false, zoneR: 2.1, heightMin: 4.5, heightMax: 5.5, sigilR: 0.92, lanceLen: 2.15, lanceRad: 1.06, grandR: 0,    grandLen: 0,    grandRad: 0,    cadence: 0.115, speed: 36, skyDur: 1.55 },
+    { sigils: 5, lances: 9,  grand: false, zoneR: 3.1, heightMin: 4.6, heightMax: 5.9, sigilR: 0.96, lanceLen: 2.35, lanceRad: 1.14, grandR: 0,    grandLen: 0,    grandRad: 0,    cadence: 0.100, speed: 38, skyDur: 1.95 },
+    { sigils: 7, lances: 14, grand: true,  zoneR: 4.1, heightMin: 4.7, heightMax: 6.2, sigilR: 1.00, lanceLen: 2.50, lanceRad: 1.20, grandR: 1.80, grandLen: 3.65, grandRad: 1.65, cadence: 0.090, speed: 41, skyDur: 2.45 },
+    { sigils: 9, lances: 20, grand: true,  zoneR: 4.9, heightMin: 4.8, heightMax: 6.5, sigilR: 1.04, lanceLen: 2.65, lanceRad: 1.24, grandR: 2.15, grandLen: 4.25, grandRad: 1.85, cadence: 0.082, speed: 44, skyDur: 2.95 },
   ],
 };
 
-// Hero-local [right, up, ahead] offsets scaled by heroSize (framed cleanly behind/beside shoulders)
+// Hero-local [right, up, ahead] offsets scaled by heroSize (unobstructed fan halo framing Vivi)
 const HOLD_SLOTS = [
-  [ 0.64, 1.52,  0.46], // 0: hero hand/shoulder sigil (Lv.0+)
-  [-1.02, 1.84,  0.14], // 1: Lv.1 left inner wing
-  [ 1.18, 1.92,  0.14], // 2: Lv.1 right inner wing
-  [-1.78, 1.48,  0.22], // 3: Lv.2 left mid wing
-  [ 1.86, 1.54,  0.22], // 4: Lv.2 right mid wing
-  [-0.86, 2.52, -0.06], // 5: Lv.3 left high crown
-  [ 0.88, 2.56, -0.06], // 6: Lv.3 right high crown
+  [ 0.90, 1.28,  0.64], // 0: hero hand sigil (Lv.0+, right & forward of hand)
+  [-1.14, 1.48,  0.26], // 1: Lv.1 left wing
+  [-0.06, 2.66,  0.08], // 2: Lv.1 crown apex
+  [-2.24, 1.32,  0.34], // 3: Lv.2 far-left wing
+  [ 2.12, 1.88,  0.24], // 4: Lv.2 far-right wing
+  [-1.24, 2.74,  0.06], // 5: Lv.3 high-left crown
+  [ 1.24, 2.86,  0.06], // 6: Lv.3 high-right crown
 ];
 
 const MAX_SIGILS = 32;
@@ -404,14 +404,14 @@ void main() {
   if (vKind > 1.5) {
     float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
     float rays4 = pow(max(1e-4, abs(cos(ang * 2.0))), 16.0);
-    float rays8 = pow(max(1e-4, abs(cos(ang * 4.0 + 0.39))), 20.0) * 0.55;
-    float core = exp(-r * r * 14.0);
+    float rays8 = pow(max(1e-4, abs(cos(ang * 4.0 + 0.39))), 20.0) * 0.50;
+    float core = exp(-r * r * 16.0);
     float ringD = (r - 0.56) * 14.0;
-    float ring = exp(-ringD * ringD) * 0.62;
+    float ring = exp(-ringD * ringD) * 0.48;
     float rayMask = 1.0 - smoothstep(0.08, 0.94, r);
-    float val = (core * 1.40 + (rays4 + rays8) * rayMask * 1.10 + ring) * edgeFeather * vAlpha * (0.62 + 0.78 * vFlare) * atten;
+    float val = (core * 0.68 + (rays4 + rays8) * rayMask * 0.58 + ring) * edgeFeather * vAlpha * (0.42 + 0.56 * vFlare) * atten;
     if (val <= 0.006) discard;
-    vec3 col = mix(vec3(0.16, 0.72, 1.45), vec3(1.50, 1.82, 2.15), clamp(core + rays4 * 0.7, 0.0, 1.0));
+    vec3 col = mix(vec3(0.14, 0.68, 1.38), vec3(1.10, 1.46, 1.88), clamp(core + rays4 * 0.65, 0.0, 1.0));
     gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
     return;
   }
@@ -419,11 +419,11 @@ void main() {
   vec4 tex = vKind > 0.5 ? texture2D(uRingTex, vUv) : texture2D(uMainTex, vUv);
   if (tex.a <= 0.015) discard;
 
-  float lineBright = smoothstep(0.34, 0.86, tex.r);
-  vec3 iceCyan = vec3(0.18, 0.72, 1.48);
-  vec3 pureFrost = vec3(1.38, 1.72, 2.08);
-  vec3 col = mix(iceCyan, pureFrost, lineBright) * (1.0 + 0.45 * vFlare) * pulse;
-  float val = tex.a * edgeFeather * vAlpha * (vKind > 0.5 ? 0.92 : 1.18) * atten;
+  float lineBright = smoothstep(0.36, 0.88, tex.r);
+  vec3 iceCyan = vec3(0.16, 0.68, 1.44);
+  vec3 pureFrost = vec3(1.12, 1.46, 1.86);
+  vec3 col = mix(iceCyan, pureFrost, lineBright) * (0.96 + 0.36 * vFlare) * pulse;
+  float val = tex.a * edgeFeather * vAlpha * (vKind > 0.5 ? 0.84 : 0.96) * atten;
   gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
 }`;
 
@@ -640,11 +640,11 @@ export function createVfxIceSigil({
     if (h.target) {
       [ax, ay, az] = h.target;
     } else {
-      const aimDist = 11.5;
+      const aimDist = slotIdx === 0 ? 9.2 : 7.8;
       const gx = feet.x + fx * aimDist;
       const gz = feet.z + fz * aimDist;
       ax = gx;
-      ay = heightAt(gx, gz) + (slotIdx === 0 ? 0.55 : 0.35);
+      ay = heightAt(gx, gz) + (slotIdx === 0 ? 0.55 : 0.20);
       az = gz;
     }
     const dir = unitDir(ax - sx, ay - sy, az - szW);
@@ -708,9 +708,9 @@ export function createVfxIceSigil({
     const sigR = isHero ? tier.sigilR : tier.wingR;
     const { pos, dir } = holdAnchorAndDir(slotIdx, h);
     const tail = [
-      pos[0] - dir[0] * (len * 0.55),
-      pos[1] - dir[1] * (len * 0.55),
-      pos[2] - dir[2] * (len * 0.55),
+      pos[0] - dir[0] * (len * 0.28),
+      pos[1] - dir[1] * (len * 0.28),
+      pos[2] - dir[2] * (len * 0.28),
     ];
     const spin = rand(0, TAU);
     const c = ice.crystal(tail, {
@@ -804,9 +804,9 @@ export function createVfxIceSigil({
       spawnSigil(pos, dir, sigR, wait + 0.14, wait + 0.44, 0.35);
 
       const tail = [
-        pos[0] - dir[0] * (len * 0.30),
-        pos[1] - dir[1] * (len * 0.30),
-        pos[2] - dir[2] * (len * 0.30),
+        pos[0] - dir[0] * (len * 0.11),
+        pos[1] - dir[1] * (len * 0.11),
+        pos[2] - dir[2] * (len * 0.11),
       ];
       if (s.c && s.c.alive) s.c.move(tail, dir, s.spin);
       lances.push({
@@ -865,11 +865,12 @@ export function createVfxIceSigil({
     const skySigilSpecs = [];
     for (let i = 0; i < cfg.sigils; i++) {
       const frac = cfg.sigils === 1 ? 0 : (i / (cfg.sigils - 1)) * 2 - 1;
-      const archX = frac * cfg.zoneR * 0.92;
-      const backZ = -1.6 - Math.abs(frac) * 1.15 - (i % 2) * 0.55;
-      const sx = cx + rx * archX + fx * backZ;
-      const sz = cz + rz * archX + fz * backZ;
-      const archY = mix(cfg.heightMin, cfg.heightMax, 1.0 - frac * frac * 0.65);
+      const archX = frac * cfg.zoneR * 0.95;
+      const odd = i % 2 === 1;
+      const aheadZ = 1.55 + Math.abs(frac) * 0.85 + (odd ? 0.95 : 0.0);
+      const sx = cx + rx * archX + fx * aheadZ;
+      const sz = cz + rz * archX + fz * aheadZ;
+      const archY = mix(cfg.heightMin, cfg.heightMax, 1.0 - frac * frac * 0.55) + (odd ? 0.48 : -0.16);
       const sy = gy + archY;
       // Target point inside landing circle biased near crescent zone
       const aG = (i * 2.39996 + 0.5) % TAU;
@@ -888,15 +889,15 @@ export function createVfxIceSigil({
 
     let grandSpec = null;
     if (cfg.grand) {
-      const gx = cx - fx * 2.1;
-      const gz = cz - fz * 2.1;
-      const apexY = gy + cfg.heightMax + 0.72;
+      const gx = cx + fx * 2.25;
+      const gz = cz + fz * 2.25;
+      const apexY = gy + cfg.heightMax + 1.05;
       const gDir = unitDir(cx - gx, gy - apexY, cz - gz);
       grandSpec = {
         pos: [gx, apexY, gz],
         dir: gDir,
         radius: cfg.grandR,
-        spawnAt: 0.24 + Math.max(0.25, cfg.lances * cfg.cadence - 0.16),
+        spawnAt: 0.24 + Math.max(0.25, cfg.lances * cfg.cadence * 0.52),
         spawned: false,
       };
     }
@@ -926,7 +927,7 @@ export function createVfxIceSigil({
     }
     if (grandSpec) {
       skyLances.push({
-        fireAt: grandSpec.spawnAt + 0.30,
+        fireAt: Math.max(grandSpec.spawnAt + 0.36, 0.34 + cfg.lances * cfg.cadence + 0.08),
         fired: false,
         pos: grandSpec.pos,
         dir: grandSpec.dir,
@@ -939,7 +940,7 @@ export function createVfxIceSigil({
       });
     }
 
-    lastPortal.set(cx - fx * 1.4, gy + cfg.heightMax * 0.88, cz - fz * 1.4);
+    lastPortal.set(cx + fx * 1.3, gy + cfg.heightMax * 0.88, cz + fz * 1.3);
     skyOp = {
       centre: [cx, gy, cz],
       yaw,
@@ -1156,6 +1157,23 @@ export function createVfxIceSigil({
       if (nextLv > held.level) {
         held.level = nextLv;
         const tier = ICE_SIGIL_TIERS.salvo[nextLv];
+        const s0 = held.slots[0];
+        if (s0) {
+          if (s0.c && s0.c.alive) s0.c.shatter(0.05);
+          const { pos: p0, dir: d0 } = holdAnchorAndDir(0, held);
+          const tail0 = [
+            p0[0] - d0[0] * (tier.heroLen * 0.14),
+            p0[1] - d0[1] * (tier.heroLen * 0.14),
+            p0[2] - d0[2] * (tier.heroLen * 0.14),
+          ];
+          s0.len = tier.heroLen;
+          s0.rad = tier.heroRad;
+          s0.sigR = tier.sigilR;
+          s0.c = ice.crystal(tail0, {
+            dir: d0, height: tier.heroLen, rad: tier.heroRad, roll: s0.spin, shape: 4,
+            grow: 0.14, quiet: true, shed: false, shards: 0, flecks: 0,
+          });
+        }
         while (held.slots.length < tier.count) openHoldSlot(held, held.slots.length, tier);
         const a0 = holdAnchorAndDir(0, held);
         if (onChargeStep) onChargeStep(a0.pos, nextLv);
@@ -1174,12 +1192,12 @@ export function createVfxIceSigil({
         const pop = smooth(0, 1, popU) * (1.0 + 0.08 * Math.sin(popU * Math.PI));
         const emerge = smooth(0.02, 0.28, s.t);
         const tail = [
-          pos[0] - dir[0] * (len * mix(0.68, 0.30, emerge)),
-          pos[1] - dir[1] * (len * mix(0.68, 0.30, emerge)),
-          pos[2] - dir[2] * (len * mix(0.68, 0.30, emerge)),
+          pos[0] - dir[0] * (len * mix(0.28, 0.11, emerge)),
+          pos[1] - dir[1] * (len * mix(0.28, 0.11, emerge)),
+          pos[2] - dir[2] * (len * mix(0.28, 0.11, emerge)),
         ];
         if (s.c && s.c.alive) s.c.move(tail, dir, s.spin);
-        pushSigilInstance(pos[0], pos[1], pos[2], dir[0], dir[1], dir[2], sigR, uT.value * 0.58 + s.idx * 0.7, clamp(popU * 1.4, 0, 1), pop, 0.25 + 0.25 * (held.level / 3));
+        pushSigilInstance(pos[0], pos[1], pos[2], dir[0], dir[1], dir[2], sigR, uT.value * 0.58 + s.idx * 0.7, clamp(popU * 1.4, 0, 1), pop, 0.10 + 0.16 * (held.level / 3));
       }
     }
 
