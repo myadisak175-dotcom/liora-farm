@@ -1931,7 +1931,7 @@ function iceBeat(kind, name) {
     juice.impactFrame([mx, my, mz], { element: 'ice', heavy: false });
     juice.impulse([mx, my, mz], { strength: 0.30, fovPunch: 1.4, color: [0.24, 0.80, 1.0], radius: 6.4, duration: 0.42, flashGain: 0.22 });
     airShear.blade([c.x + fx * 0.8, c.y + 0.75, c.z + fz * 0.8], {
-      radius: S.radius * 1.15, vel: [fx * 6.5, 0.6, fz * 6.5], life: 0.42, refract: 0.026, dispersion: 0.7, rimGain: 0.44,
+      radius: S.radius * 1.15, vel: [fx * 6.5, 0.6, fz * 6.5], life: 0.42, refract: 0.026, dispersion: 0.7, rimGain: 0.30,
       core: '#f4fcff', edge: '#52c6ff',
     });
   }

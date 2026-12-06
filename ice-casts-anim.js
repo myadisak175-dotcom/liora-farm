@@ -1,6 +1,7 @@
 // ice-casts-anim.js: written by tools/make-ice-casts-anim.py; do not edit by hand.
 // Her ice combo in the VFX gym (vfx-gym.html), for VRoid bones: the library's sword moves (Quaternius, CC0),
-// posed again for her (her right hand the blade) and cut to a fight's pace. Hips path in hips heights.
+// posed again for her (her hand the blade; the sweep, ic_4, with her left) and cut to a fight's pace. Hips
+// path in hips heights.
 // ICE_CASTS: how long each beat is (dur), when the ice leaves her hand (hit), which hand, when the next beat
 // may begin (cancel) or she may act again (again), where her fingers are as it leaves (at: her left, up, ahead
 // from where she stood, hips heights). The sweep (ic_4) also: when her hand's sweep begins and ends (sweep),

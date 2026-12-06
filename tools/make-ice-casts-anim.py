@@ -5,30 +5,36 @@ through the ice's basic combo. Asked for on 6 Dec 2026 ("เรา น่าจ�
 that sweeps thorns of ice up in an arc before her, and the ice's own body: sharp ("ท่าของน้ำแข็งเอง คมๆ"; on 5 Dec she
 had chosen a body language for each element, the ice's sharp and exact, the library's moves first).
 
-The ice's body is a swordswoman's with no sword: her right hand is the blade (flat, fingers together), and what it cuts
+The ice's body is a swordswoman's with no sword: her hand is the blade (flat, fingers together), and what it cuts
 loose is the ice. Four beats, each going on from where the one before leaves her, all from the library's sword moves
-(Quaternius, CC0), which are made to follow each other in one space:
+(Quaternius, CC0):
 
-  ic_1   <- Sword_Regular_A           a step in, low, and a cut up across her: one needle leaves as her hand goes
-            and Sword_Regular_A_Rec    through the line to what she casts at
-  ic_2   <- Sword_Regular_B           the cut back, level, out to her right: two needles
-            and Sword_Regular_B_Rec
-  ic_3   <- Sword_Regular_C           a whole turn on her right foot, her hand over the top and down: three needles as
-                                       it comes down; she lands in a long low stance
-  ic_4   <- Sword_Heavy_Combo          the sweep: coiled round to her right, then her hand swept level right round
-            (its first cut)            before her to her left as she steps through; the thorns of ice come up under it
-            and Sword_Regular_A_Rec    in turn (vfx-gym.html, on the beat `sweep`); she stands up out of it
+  ic_1   <- Sword_Regular_A           her feet switch into a long stance, side on and low, as she drops, and her right
+            and Sword_Regular_A_Rec    hand cuts up across her: one needle leaves as it goes through the line to what
+                                       she casts at; left alone, she steps back up out of it (the library's own way up)
+  ic_2   <- Sword_Regular_B           the cut back, level, out to her right, her feet turning where they stand: two
+            and Sword_Regular_B_Rec    needles
+  ic_3   <- Sword_Attack              her hand up behind her and down through the line: three needles
+  ic_4   <- Sword_Heavy_Combo          the sweep, with her other hand: coiled round to her left where she stands, then
+            (its first cut, left       her left hand swept level right round before her to her right, her feet
+            for right)                 switching under her as she turns (her back foot swung through); the thorns of ice
+                                       come up under her hand in turn (vfx-gym.html, on the beat `thorns`); held, and up
 
-What is kept of each library move: its body, its arms, its steps, its timing within each part. What is made again
-(README, "The animation standard"; the fire casts' kit, tools/make-fire-casts-anim.py, and the magic combo's are used):
+What is kept of each library move: its body, its arms, the turn of its hips, its order. What is made again (README,
+"The animation standard"; the fire casts' kit, tools/make-fire-casts-anim.py, and the magic combo's are used):
 
-  - Her standing pose is the base: ic_1 begins in it, and each beat ends in it (the library's own recoveries). A beat
-    begun as the one before may be cut (`cancel`) begins in the pose that one has then.
-  - Her feet go over the ground as the library's do, from where hers stand, and her legs are laid on them by IK. The
-    library slides a foot that steps: hers is lifted on its way, by how fast it goes.
-  - Her hips go down DEPTH of what the swordsman's do (he sits very low).
-  - Her right hand is a blade while it cuts (flat, fingers together); her left is half open.
-  - Pace: each beat's wind-up and cut at a fight's pace (its warp, below), a held moment after the cut, a quicker rise.
+  - Her feet are put, not copied. The library's feet slide over the ground where they step, and in the heavy cut one
+    goes 1.15 m between two of its frames. Hers stand in the library's stances (measured from where its feet stand at
+    rest, put as far from where hers do) and go from one to the next only where a beat says: a step, lifted on its way
+    by how far it goes, or a turn on the spot, on the ball of the foot. Her legs are laid on them by IK; her hips are
+    over her feet as the library's are over its own, DEPTH of its drop, and brought down until both legs reach.
+  - Pace. The library's cuts go through 150 degrees between two frames and hardly move in the next. Each beat's time
+    is one smooth curve (paced), and through the cut her hand goes at one even pace: 15 to 17 m/s at most, no bone
+    more than 31 degrees in a frame (the tool prints both, and how far a foot on the ground goes in a frame: under a
+    millimetre).
+  - Her standing pose is the base: ic_1 begins in it, and every beat left alone ends in it. A beat begun as the one
+    before may be cut (`cancel`) begins in the pose that one has then.
+  - Her cutting hand is a blade while it cuts (flat, fingers straight); her other hand is half open.
   - Her head stays on what she casts at.
 
 ICE_CASTS says, for each clip: how long it is (`dur`); when the ice leaves her hand (`hit`: the needles; ic_4: the
@@ -37,8 +43,8 @@ after the last, she may act again (`again`); where her fingers are as it leaves 
 root, in hips heights). ic_4 also: `sweep`: [s her hand's sweep begins, s it ends], `arc`: [degrees round her root her
 hand is at those two moments: 0 ahead, + to her left], `reach` and `height` of her hand through it (hips heights),
 `thorns`: [s her hand is over one end of the arc its thorns of ice come up over, s over the other], `thornsArc`: those
-two ends (degrees), and `beats`: { sweep, thorns }: what the page is told as her move comes to them. Times are seconds at the pace the clip is made. Usage (from the repo folder; needs numpy; nothing
-but the library is needed):
+two ends (degrees), and `beats`: { sweep, thorns }: what the page is told as her move comes to them. Times are seconds
+at the pace the clip is made. Usage (from the repo folder; needs numpy; nothing but the library is needed):
 
   python3 tools/make-ice-casts-anim.py
 """
@@ -443,7 +449,8 @@ def main():
     casts = {"fps": FPS, "clips": marks}
     head = ("// ice-casts-anim.js: written by tools/make-ice-casts-anim.py; do not edit by hand.\n"
             "// Her ice combo in the VFX gym (vfx-gym.html), for VRoid bones: the library's sword moves (Quaternius, CC0),\n"
-            "// posed again for her (her right hand the blade) and cut to a fight's pace. Hips path in hips heights.\n"
+            "// posed again for her (her hand the blade; the sweep, ic_4, with her left) and cut to a fight's pace. Hips\n"
+            "// path in hips heights.\n"
             "// ICE_CASTS: how long each beat is (dur), when the ice leaves her hand (hit), which hand, when the next beat\n"
             "// may begin (cancel) or she may act again (again), where her fingers are as it leaves (at: her left, up, ahead\n"
             "// from where she stood, hips heights). The sweep (ic_4) also: when her hand's sweep begins and ends (sweep),\n"
