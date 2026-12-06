@@ -258,10 +258,24 @@ function buildGlacialSlabGeo() {
 /** Shape 4: the thrown crystal. The same cut ice as the four above (their builder, their heights and facet seeds, so
  *  the one shader paints it as it paints them), but pointed at both ends and closed all round: a crystal in the air
  *  is seen from every side, from behind most of all, where the four (made to stand in the ground) are open.
- *  Along +y: a short broken point behind (y -0.10), its shoulder a third of the way, a long point ahead (y 1). */
+ *  Along +y: a point behind (y -0.04), its shoulder a good third of the way, a longer point ahead (y 1): from its
+ *  tail to its shoulder six plain faces, which are what is seen of it from behind, each its own blue.
+ *
+ *  Its faces are wound the other way round from the blade's, their normals left looking outward. The shader's frame
+ *  for a crystal (SPIKE_VS: right, axis, fwd) is a left-handed set: it mirrors the shape, so a face wound to look
+ *  outward here is culled there, and the far side of the crystal is what is seen, from inside (the blade and the
+ *  small prisms are drawn so; standing, seen from the side, it is part of how the thorns look: leave them). Thrown,
+ *  seen from behind, that showed the inside of its long point at a glancing angle: all frost white, no blue.
+ *
+ *  What the shader reads off it is set for one seen from behind with the sun on it:
+ *    - its heights: a thorn's foot (0) glows pale where it stands in the frozen ground; this has no foot: its tail is
+ *      a thorn's middle (0.6: the deepest), its point frost white as theirs;
+ *    - its facet seeds: under 0 (theirs: 0..1), each face its own: a seed is added to how lit a face is, so its lit
+ *      faces keep the deep blue the thorns show, and one face differs from the next as a cut gem's do. */
 function buildThrownCrystalGeo() {
   const fb = makeFacetBuilder();
-  // an uneven six-sided cut, broader than it is thick (its broad faces flash as it turns): [x, z], wound as the blade's
+  const tri = (a, b, c, ha, hb, hc, seedVal) => fb.tri(a, c, b, ha, hc, hb, seedVal);      // (the other way round)
+  // an uneven six-sided cut, broader than it is thick (its broad faces flash as it turns): [x, z]
   const profile = [
     [ 0.00,  1.00],
     [ 0.60,  0.40],
@@ -270,26 +284,38 @@ function buildThrownCrystalGeo() {
     [-0.58, -0.42],
     [-0.62,  0.46],
   ];
-  // [y, across (m at rad 1)]
+  // [y, across (m at rad 1), its height as the shader reads it]
   const ribs = [
-    [0.02, 0.085],
-    [0.26, 0.160],
-    [0.54, 0.128],
-    [0.80, 0.070],
+    [0.16, 0.160, 0.60],
+    [0.46, 0.125, 0.66],
+    [0.76, 0.068, 0.82],
   ];
+  const sides = profile.length;
   const rings = ribs.map(([y, w], r) =>
     profile.map(([px, pz], i) => [px * w * (i % 2 === r % 2 ? 1.06 : 0.95), y, pz * w]),
   );
-  fb.loftRings(rings, [0.08, 0.30, 0.56, 0.80], [0.006, 1.00, 0.012], 5);
-  // its tail: a short point behind, wound the other way round (it faces back)
-  const tail = [-0.008, -0.10, 0.010];
-  const first = rings[0];
-  for (let i = 0; i < first.length; i++) {
-    const j = (i + 1) % first.length;
-    fb.tri(first[j], first[i], tail, 0.08, 0.08, 0.0, ((i * 11 + 3) % 17) / 17);
+  const seed = (k) => THROWN_SEED[0] + (THROWN_SEED[1] - THROWN_SEED[0]) * (((k * 37 + 11) % 23) / 23);
+  for (let r = 0; r < rings.length - 1; r++) {
+    const h0 = ribs[r][2], h1 = ribs[r + 1][2];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides, k = r * sides * 2 + i * 2;
+      tri(rings[r][i], rings[r][j], rings[r + 1][j], h0, h0, h1, seed(k));
+      tri(rings[r][i], rings[r + 1][j], rings[r + 1][i], h0, h1, h1, seed(k + 1));
+    }
   }
-  return fb.build();
+  const tip = [0.006, 1.00, 0.012], top = rings[rings.length - 1], topH = ribs[ribs.length - 1][2];
+  const tail = [-0.008, 0.0, 0.010], first = rings[0], tailH = ribs[0][2];
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    tri(top[i], top[j], tip, topH, topH, 1.0, seed(100 + i));
+    tri(first[j], first[i], tail, tailH, tailH, tailH, seed(200 + i));
+  }
+  const g = fb.build();
+  const n = g.attributes.normal.array;
+  for (let i = 0; i < n.length; i++) n[i] = -n[i];      // (wound the other way, they came out looking inward)
+  return g;
 }
+const THROWN_SEED = [-0.4, -2.4];      // the thrown crystal's facet seeds, from and to
 
 // ============================================================================
 // 2. Angular 3D Ice-Crystal Shatter Chunk Geometry (Tumbling Debris!)

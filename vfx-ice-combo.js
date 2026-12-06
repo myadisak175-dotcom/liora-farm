@@ -1,209 +1,63 @@
 /* ==========================================================================
-   vfx-ice-combo.js  —  the needles of ice of her ice combo (vfx-gym.html, ❄️ น้ำแข็ง, คอมโบ)
-   (6 Dec 2026: "เรา น่าจะต้องทำ คอมโบพื้นฐาน ของ ท่า น้ำแข็ง เหมือน กับ ของท่า น้ำ แล้วละ แบบ ครั้งที่สี่ ปัด น้ำแข็งเป็น
-   วงครึ่งเสี้ยว"; she chose needles of ice for the first three beats, one, then two, then three, and on the fourth a
-   sweep that raises thorns of ice in an arc before her.)
+   vfx-ice-combo.js  —  the thrown crystals of her ice combo (vfx-gym.html, ❄️ น้ำแข็ง, คอมโบ: beats 1 to 3)
+   (6 Dec 2026: "เรา น่าจะต้องทำ คอมโบพื้นฐาน ของ ท่า น้ำแข็ง เหมือน กับ ของท่า น้ำ แล้วละ"; one crystal, then two, then
+   three, and on the fourth beat a sweep that raises thorns of ice in an arc before her.)
 
-   One job: the needles. Slim cut crystals that leave her fingertips one a moment after another, fly fast at what
-   she casts at (a beat's two or three fan a little apart and close on it again, so that from behind her each is
-   seen), and break small where they land: a few splinters and a breath of frost, nothing more (docs/world-rules.md:
-   *A skill's effect is as big as the skill is strong*: this is the ice's smallest). Each trails a hair of light
-   (the kit's ribbons, if given).
+   Redone the same day ("น้ำแข็งที่ ปา ออกไปไม่สวย เลย ทำไม่ ไม่ เอา น้ำแข็ง ของเรา มา ใช้ แล้วทำให้สวย"): what she throws
+   was a thin pale needle of this file's own making, beside the fourth beat's thorns it looked like nothing of hers.
+   Now it IS her ice: the ice eruption kit's own crystals (vfx-ice-eruption.js: the thorns' cut faces, their deep
+   blue, the cracks inside them, their frost-white points, the way they shatter), held in the air by this file. It
+   draws nothing of its own.
+
+   One job: the throw. A beat's crystals form at her fingertips one a moment after another, fly at what she casts
+   at (two or three fan a little apart and close on it again, so that from behind her each is seen), turning as they
+   go, and each
+     - trails a veil of frost with a hair of light in it (the kit's ribbons, if given), and sheds frost dust and
+       wisps of cold that hang where it passed (the eruption kit's flecks and vapour);
+     - stands a moment where it lands, breaking, while small crystals of the same ice come out of what it hit, round
+       the face it landed on, and shatter in their turn (docs/world-rules.md: *A skill's effect is as big as the
+       skill is strong*: this is the ice's smallest, so they are small and soon gone; the beat's last has the most).
 
    What else goes with a beat is the page's, made from the kit on what this file tells it (onCast, onFly, onImpact):
    the sound, the light, the bending air, the glints. The fourth beat's thorns are not here either: they are the
-   ice eruption kit's crescent (vfx-ice-eruption.js), raised by the page on her move's own beat.
+   eruption kit's crescent, raised by the page on her move's own beat.
 
-     const iceCombo = createVfxIceCombo({ fog, sunDir, seed, ribbons, onCast, onFly, onImpact })
-     vfxRoot.add(iceCombo.object)
-     iceCombo.warm(renderer)
-     iceCombo.needles(count, from, target, { beat })   count needles (1..3) leave `from` (her fingertips, [x, y, z])
-                                                        now, ICE_COMBO.gap s apart, for `target`
-     iceCombo.update(dt)
-     iceCombo.setFog({ colour, density })     iceCombo.clear()     iceCombo.isActive()     iceCombo.stats
+     const iceCombo = createVfxIceCombo({ ice, ribbons, seed, onCast, onFly, onImpact })
+         ice       the page's ice eruption kit (createVfxIceEruption): its crystal() and puff() are all this file draws with
+     iceCombo.crystals(count, from, target, { beat, normal })
+         count crystals (1..3) leave `from` (her fingertips, [x, y, z]) now, ICE_COMBO.gap s apart, for `target` (the
+         place on what they hit). normal: the way that face looks ([x, y, z]; not given: back the way they came; the
+         ground: [0, 1, 0]): they land spread over that face, and the small crystals come out round it
+     iceCombo.update(dt)        before the eruption kit's own update (it carries the crystals the kit then draws)
+     iceCombo.clear()     iceCombo.isActive()     iceCombo.stats
 
-     onCast(pos, dir, { beat, count })                         the first of a beat's needles leaves
+     onCast(pos, dir, { beat, count })                         the first of a beat's crystals leaves
      onFly(pos, dir, { beat, index, count, launching, left })  the first one, each frame it flies (left: s to its landing)
-     onImpact(pos, { beat, index, count, last, dir })          one lands (last: the beat's last; dir: the way it came in)
-
-   Nothing is drawn while nothing flies (0 draws); flying: 3 draws (the crystals, their splinters, the frost).
+     onImpact(pos, { beat, index, count, last, dir, normal })  one lands (last: the beat's last; dir: the way it came in)
    ========================================================================== */
-import * as THREE from 'three';
 
 export const ICE_COMBO = {
-  speed: 32,          // m/s a needle flies
-  gap: 0.032,         // s from one needle of a beat leaving to the next
-  length: 0.86,       // m long
-  thick: 0.046,       // m: half its width at its widest
-  grow: 0.05,         // s it takes to come to its size as it leaves her fingers
-  spread: 0.16,       // m a beat's needles land apart
-  bow: 0.55,          // m a beat's outer needles swing out from the straight line at the middle of their way
+  speed: 24,          // m/s a crystal flies (the ice's arrows: 19; the first needles: 32, too fast to be seen)
+  gap: 0.045,         // s from one crystal of a beat leaving to the next
+  length: 0.92,       // m long, its tail's point to its point
+  rad: 1.0,           // of the kit's thrown crystal's own breadth: 0.32 m across (the first needles: 0.09)
+  grow: 0.08,         // s it takes to come to its size as it leaves her fingers
+  turn: [4.5, 7.5],   // rad/s it turns about itself (its broad faces flash)
+  spread: 0.20,       // m a beat's crystals land apart
+  leave: 0.13,        // m apart they leave her fingers
+  bow: 0.55,          // m a beat's outer crystals swing out from the straight line at the middle of their way
   bowFull: 7,         // m of flight from which they swing out that far (nearer: less, by as much)
+  sink: 0.18,         // m its point goes into what it hits
+  stick: 0.17,        // s it stands there, breaking
+  dust: 0.26,         // m of flight for each fleck of frost dust it sheds
+  wisp: 1.15,         // m of flight for each wisp of cold
+  // the small crystals out of what it hit: how many, how tall (m), for one that is not the beat's last, and the last;
+  // how far they lean from straight out of the face (its tangent) where that face looks back at her (seen face on,
+  // from behind her: they open round it like a star) and where it is given (the ground: they stand out of it)
+  bloom: { few: 3, most: 5, small: [0.26, 0.38], big: [0.36, 0.54], heart: 0.62, hold: [0.20, 0.32], shatter: 0.34, star: [1.7, 3.4], stand: [0.5, 1.15] },
 };
-const MAX_NEEDLES = 12, MAX_SPLINTERS = 96, MAX_FROST = 32;
+const MAX_FLYING = 12;
 const TAU = Math.PI * 2;
-
-// a slim cut crystal along +z, one long, one wide at its widest: a long point ahead, a short one behind
-function buildNeedleGeo() {
-  const rings = [
-    { z: 0.50, r: 0.0 }, { z: 0.16, r: 1.0 }, { z: -0.22, r: 0.72 }, { z: -0.50, r: 0.0 },
-  ];
-  const seg = 6, pos = [], nor = [], along = [];
-  const pt = (ri, si) => {
-    const { z, r } = rings[ri];
-    const a = (si / seg) * TAU + ri * 0.22, lobe = si % 2 === 0 ? 1.12 : 0.88;
-    return [Math.cos(a) * r * lobe, Math.sin(a) * r * lobe, z];
-  };
-  const tri = (a, b, c) => {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-    if (Math.hypot(n[0], n[1], n[2]) < 1e-9) return;
-    for (const p of [a, b, c]) { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); along.push(p[2] + 0.5); }
-  };
-  for (let r = 0; r < rings.length - 1; r++) {
-    for (let s = 0; s < seg; s++) {
-      const s1 = (s + 1) % seg;
-      tri(pt(r, s), pt(r + 1, s), pt(r, s1));
-      tri(pt(r, s1), pt(r + 1, s), pt(r + 1, s1));
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));      // (not unit: one long is widest: the shader squares it up)
-  g.setAttribute('aAlong', new THREE.Float32BufferAttribute(along, 1));    // 0 its tail .. 1 its point
-  return g;
-}
-
-function buildSplinterGeo() {
-  const g = new THREE.OctahedronGeometry(1, 0).toNonIndexed();
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 0.34, p.getY(i) * 1.0, p.getZ(i) * 0.26);
-  g.computeVertexNormals();
-  return g;
-}
-
-// ---- the crystal: the ice kit's own colours (vfx-ice-bolt.js' arrow), cut in flat faces
-const NEEDLE_VS = /* glsl */`
-attribute float aAlong;
-attribute vec4 iPos;    // xyz: its middle, w: how long (m)
-attribute vec4 iDir;    // xyz: the way it points, w: half its width (m)
-attribute vec2 iMeta;   // x: how far grown (0..1), y: its turn about itself (rad)
-varying vec3 vN, vV;
-varying float vAlong, vDist;
-void main() {
-  if (iMeta.x <= 0.003) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
-  vec3 fwd = normalize(iDir.xyz + vec3(0.0, 0.0, 1e-5));
-  vec3 ref = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 side = normalize(cross(ref, fwd)), up = cross(fwd, side);
-  float c = cos(iMeta.y), s = sin(iMeta.y);
-  vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
-  vec2 n = vec2(normal.x * c - normal.y * s, normal.x * s + normal.y * c);
-  float wide = iDir.w * iMeta.x, len = iPos.w * iMeta.x;
-  vec3 wp = iPos.xyz + (side * p.x + up * p.y) * wide + fwd * (position.z * len);
-  // (a face's normal, the crystal being long and thin: across it counts for more than along it)
-  vN = normalize(side * (n.x / max(wide, 1e-4)) + up * (n.y / max(wide, 1e-4)) + fwd * (normal.z / max(len, 1e-4)));
-  vV = normalize(cameraPosition - wp);
-  vAlong = aAlong;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-const NEEDLE_FS = /* glsl */`
-uniform vec3 uSun, uFog;
-uniform float uFogD;
-varying vec3 vN, vV;
-varying float vAlong, vDist;
-void main() {
-  vec3 N = normalize(vN), V = normalize(vV), L = normalize(uSun);
-  float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.2);
-  float diff = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
-  float spec = pow(clamp(dot(reflect(-L, N), V), 0.0, 1.0), 26.0);
-  float point = smoothstep(0.35, 1.0, vAlong);
-  vec3 deepIce = vec3(0.08, 0.26, 0.56), mid = vec3(0.26, 0.72, 1.04), bright = vec3(0.76, 0.98, 1.32), rim = vec3(1.38, 1.48, 1.56);
-  vec3 col = mix(deepIce, mid, clamp(0.30 + diff * 0.62 + point * 0.25, 0.0, 1.0));
-  col = mix(col, bright, clamp(point * 0.55 + diff * 0.20, 0.0, 1.0));
-  col = mix(col, rim, clamp(fres * 0.80 + spec * 0.95, 0.0, 1.0));
-  col += vec3(0.95, 1.75, 2.45) * pow(clamp(fres * 0.70 + spec, 0.0, 1.0), 2.2) * 0.7;      // (a glint the bloom takes)
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.35), 1.0);
-}`;
-
-// ---- its splinters
-const SPLINTER_VS = /* glsl */`
-attribute vec4 iPos;    // xyz, w: size (m)
-attribute vec4 iRot;    // xyz: its turns, w: how much of it is left (1..0: it shrinks away)
-varying vec3 vN, vV;
-varying float vDist;
-mat3 rotEuler(vec3 r) {
-  float cx = cos(r.x), sx = sin(r.x), cy = cos(r.y), sy = sin(r.y), cz = cos(r.z), sz = sin(r.z);
-  return mat3(cy * cz, -cy * sz, sy, cx * sz + sx * sy * cz, cx * cz - sx * sy * sz, -sx * cy, sx * sz - cx * sy * cz, sx * cz + cx * sy * sz, cx * cy);
-}
-void main() {
-  if (iRot.w <= 0.004) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
-  mat3 R = rotEuler(iRot.xyz);
-  vec3 wp = iPos.xyz + (R * position) * iPos.w * iRot.w;
-  vN = normalize(R * normal);
-  vV = normalize(cameraPosition - wp);
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-const SPLINTER_FS = /* glsl */`
-uniform vec3 uSun, uFog;
-uniform float uFogD;
-varying vec3 vN, vV;
-varying float vDist;
-void main() {
-  vec3 N = normalize(vN), V = normalize(vV), L = normalize(uSun);
-  float diff = dot(N, L) * 0.5 + 0.5;
-  float fres = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.0);
-  float spec = pow(clamp(dot(reflect(-L, N), V), 0.0, 1.0), 22.0);
-  vec3 col = mix(vec3(0.20, 0.58, 1.02), vec3(0.86, 0.98, 1.32), clamp(diff * 0.65 + fres * 0.55, 0.0, 1.0));
-  col += vec3(0.65, 0.88, 1.0) * spec;
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.35), 1.0);
-}`;
-
-// ---- a breath of frost: a soft round puff facing the camera, down to nothing well inside its square
-const FROST_VS = /* glsl */`
-attribute vec4 iPos;    // xyz, w: how wide (m)
-attribute vec3 iMeta;   // x: how much of it shows (0..1), y: its own number, z: its age (0..1)
-varying vec2 vUv;
-varying vec3 vMeta;
-varying float vDist;
-void main() {
-  if (iMeta.x <= 0.003) { gl_Position = vec4(0.0, 0.0, -2.0, 1.0); return; }
-  vec4 mv = viewMatrix * vec4(iPos.xyz, 1.0);
-  mv.xy += position.xy * iPos.w;
-  vUv = position.xy * 2.0;
-  vMeta = iMeta;
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-const FROST_FS = /* glsl */`
-uniform vec3 uFog;
-uniform float uFogD;
-varying vec2 vUv;
-varying vec3 vMeta;
-varying float vDist;
-float h21(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
-float n2(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-void main() {
-  float r = length(vUv);
-  float wisp = n2(vUv * 2.6 + vMeta.y * 17.0) * 0.6 + n2(vUv * 5.3 - vMeta.y * 9.0) * 0.4;
-  // (thinning from its rim in as it ages; nothing of it at the square's edge: r under 0.9 always)
-  float edge = mix(0.86, 0.52, vMeta.z) - wisp * 0.26;
-  float body = 1.0 - smoothstep(edge - 0.34, edge, r);
-  float a = body * vMeta.x;
-  if (a < 0.004) discard;
-  vec3 col = mix(vec3(0.60, 0.86, 1.06), vec3(0.96, 1.02, 1.06), clamp(body * 0.8 + wisp * 0.25, 0.0, 1.0));
-  float fg = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, uFog, fg * 0.35), a * 0.62);
-}`;
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -214,217 +68,178 @@ function makeRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 export function createVfxIceCombo({
-  fog = null,
-  sunDir = new THREE.Vector3(0.4, 0.8, 0.45),
-  seed = 20261206,
+  ice,
   ribbons = null,
+  seed = 20261206,
   onCast = null,
   onFly = null,
   onImpact = null,
 } = {}) {
+  if (!ice || !ice.crystal || !ice.puff) throw new Error('vfx-ice-combo: needs the ice eruption kit (ice: createVfxIceEruption(...))');
   const rng = makeRng(seed);
   const rand = (a, b) => a + (b - a) * rng();
-  const object = new THREE.Group();
-  object.name = 'vfx-ice-combo';
-  const U = {
-    uSun: { value: sunDir.clone().normalize() },
-    uFog: { value: fog && fog.colour ? fog.colour.clone() : new THREE.Color(0.8, 0.86, 0.92) },
-    uFogD: { value: fog ? fog.density : 0.012 },
-  };
+  const C = ICE_COMBO;
+  const flying = [];
 
-  function instanced(base, attrs, max, vs, fs, opts = {}) {
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.index = base.index;
-    for (const k in base.attributes) geo.setAttribute(k, base.attributes[k]);
-    const arr = {};
-    for (const [name, size] of attrs) {
-      arr[name] = new Float32Array(max * size);
-      const a = new THREE.InstancedBufferAttribute(arr[name], size);
-      a.setUsage(THREE.DynamicDrawUsage);
-      geo.setAttribute(name, a);
-    }
-    geo.instanceCount = 0;
-    const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: fs, ...opts });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    object.add(mesh);
-    return { geo, mesh, arr };
+  function endRibbons(n) {
+    if (ribbons) for (const id of n.ribbons) ribbons.end(id);
+    n.ribbons.length = 0;
   }
-  const needleL = instanced(buildNeedleGeo(), [['iPos', 4], ['iDir', 4], ['iMeta', 2]], MAX_NEEDLES, NEEDLE_VS, NEEDLE_FS);
-  const splinterL = instanced(buildSplinterGeo(), [['iPos', 4], ['iRot', 4]], MAX_SPLINTERS, SPLINTER_VS, SPLINTER_FS);
-  const frostL = instanced(new THREE.PlaneGeometry(1, 1), [['iPos', 4], ['iMeta', 3]], MAX_FROST, FROST_VS, FROST_FS,
-    { transparent: true, depthWrite: false });
-  needleL.mesh.renderOrder = 3;
-  splinterL.mesh.renderOrder = 3;
-  frostL.mesh.renderOrder = 6;
 
-  const needles = [], splinters = [], frosts = [];
-
-  function frost(x, y, z, r0, r1, life, alpha) {
-    if (frosts.length >= MAX_FROST) frosts.shift();
-    frosts.push({ x, y, z, r0, r1, life, alpha, t: 0, seed: rng(), vy: rand(0.05, 0.25) });
+  // the small crystals that come out of what it hit: the kit's thorns, small, leaning out round the face it landed on
+  function bloom(p, normal, most, star) {
+    const B = C.bloom;
+    // two ways across that face
+    const ref = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const u = unit(cross(ref, normal)), v = cross(normal, u);
+    const count = most ? B.most : B.few, a0 = rng() * TAU;
+    for (let i = 0; i < count; i++) {
+      const heart = most && !star && i === 0;      // (out of the ground, the last's first stands nearly straight, the tallest)
+      const a = a0 + (i / count) * TAU + rand(-0.28, 0.28);
+      const lean = heart ? 0.22 : star ? rand(B.star[0], B.star[1]) : rand(B.stand[0], B.stand[1]);
+      const ca = Math.cos(a) * lean, sa = Math.sin(a) * lean;
+      const tall = heart ? B.heart : most ? rand(B.big[0], B.big[1]) : rand(B.small[0], B.small[1]);
+      ice.crystal(p, {
+        dir: [normal[0] + u[0] * ca + v[0] * sa, normal[1] + u[1] * ca + v[1] * sa, normal[2] + u[2] * ca + v[2] * sa],
+        height: tall,
+        rad: tall * rand(0.62, 0.78),
+        roll: rng() * TAU,
+        shape: heart ? 0 : [1, 2, 0, 1, 2][i % 5],      // (blade; pillar, needles, blade ...: the thorns' own shapes)
+        grow: 0.09,
+        delay: heart ? 0 : rand(0.0, 0.04),
+        hold: rand(B.hold[0], B.hold[1]) + (heart ? 0.06 : 0),
+        shatter: B.shatter,
+        quiet: true, shed: false, shards: heart ? 2 : 1, flecks: 2, bits: 0.5,
+      });
+    }
   }
 
   function land(n) {
-    const [x, y, z] = n.to;
-    const d = n.way || n.dir;
-    if (n.ribbon !== null && ribbons) ribbons.end(n.ribbon);
-    // a few splinters thrown back off it and aside, and a breath of frost
-    const k = 5 + Math.floor(rng() * 3);
-    for (let i = 0; i < k; i++) {
-      if (splinters.length >= MAX_SPLINTERS) splinters.shift();
-      const back = rand(1.2, 3.6), out = rand(0.8, 2.8), a = rng() * TAU;
-      const sx = Math.cos(a), sy = Math.sin(a);
-      splinters.push({
-        x, y, z,
-        vx: -d[0] * back + (n.side[0] * sx + n.up[0] * sy) * out,
-        vy: -d[1] * back + (n.side[1] * sx + n.up[1] * sy) * out + rand(0.6, 1.8),
-        vz: -d[2] * back + (n.side[2] * sx + n.up[2] * sy) * out,
-        rx: rng() * TAU, ry: rng() * TAU, rz: rng() * TAU, wx: rand(-14, 14), wy: rand(-14, 14), wz: rand(-14, 14),
-        size: rand(0.055, 0.105), life: rand(0.36, 0.60), t: 0,
-      });
-    }
-    frost(x, y, z, 0.22, 0.78, 0.34, 0.9);
-    if (onImpact) onImpact([x, y, z], { beat: n.beat, index: n.index, count: n.count, last: n.index === n.count - 1, dir: d });
+    const d = n.way;
+    endRibbons(n);
+    // it stands with its point in what it hit, breaking
+    const tip = [n.to[0] + d[0] * C.sink, n.to[1] + d[1] * C.sink, n.to[2] + d[2] * C.sink];
+    n.h.move([tip[0] - d[0] * C.length, tip[1] - d[1] * C.length, tip[2] - d[2] * C.length], d);
+    n.h.shatter(C.stick);
+    const last = n.index === n.count - 1;
+    bloom(n.to, n.normal, last, n.star);
+    // its chips thrown back off that face and aside, frost dust, a breath of cold
+    ice.puff(n.to, {
+      shards: last ? 5 : 3, flecks: last ? 11 : 6, vapor: last ? 2 : 1,
+      dir: n.normal, speed: [1.2, 3.4], spread: 2.0, lift: 0.9, radius: 0.08, size: 0.62, life: 0.8,
+    });
+    if (onImpact) onImpact(n.to, { beat: n.beat, index: n.index, count: n.count, last, dir: d, normal: n.normal });
   }
 
-  function cast(count, from, target, { beat = 0 } = {}) {
+  function crystals(count, from, target, { beat = 0, normal = null } = {}) {
     count = Math.max(1, Math.min(3, count | 0));
     const dx = target[0] - from[0], dy = target[1] - from[1], dz = target[2] - from[2];
     const far = Math.hypot(dx, dy, dz) || 1;
     const dir = [dx / far, dy / far, dz / far];
-    // across her aim (level) and up it
+    // across her aim (level), and the face they land on: across it, and the other way over it (up it, if it faces
+    // her; along her aim, if it is the ground)
     let sx = dir[2], sz = -dir[0];
     const sl = Math.hypot(sx, sz) || 1;
     sx /= sl; sz /= sl;
     const side = [sx, 0, sz];
-    // where each of a beat's needles leaves from, swings out to and lands, across her aim and up: one; two side by
-    // side; three, the middle one over the top
+    const face = normal ? unit(normal) : [-dir[0], -dir[1], -dir[2]];
+    const over = unit(cross(side, face));
+    // where each of a beat's crystals leaves from, swings out to and lands, across and up: one; two side by side;
+    // three, the middle one over the top
     const lay = count === 1 ? [[0, 0]] : count === 2 ? [[-1, 0.2], [1, -0.2]] : [[0, 0.8], [-1, -0.25], [1, -0.25]];
-    const bow = ICE_COMBO.bow * Math.min(1, far / ICE_COMBO.bowFull);
+    const bow = C.bow * Math.min(1, far / C.bowFull);
     for (let i = 0; i < count; i++) {
-      if (needles.length >= MAX_NEEDLES) { const old = needles.shift(); if (old.ribbon !== null && ribbons) ribbons.end(old.ribbon); }
+      if (flying.length >= MAX_FLYING) { const old = flying.shift(); endRibbons(old); if (old.h) old.h.shatter(0.1); }
       const [a, b] = lay[i];
-      const f = [from[0] + side[0] * a * 0.07, from[1] + b * 0.05, from[2] + side[2] * a * 0.07];
-      const to = [target[0] + side[0] * a * ICE_COMBO.spread, target[1] + b * ICE_COMBO.spread, target[2] + side[2] * a * ICE_COMBO.spread];
+      const f = [from[0] + side[0] * a * C.leave, from[1] + b * C.leave * 0.7, from[2] + side[2] * a * C.leave];
+      const to = [
+        target[0] + (side[0] * a + over[0] * b) * C.spread,
+        target[1] + (side[1] * a + over[1] * b) * C.spread,
+        target[2] + (side[2] * a + over[2] * b) * C.spread,
+      ];
       const ex = to[0] - f[0], ey = to[1] - f[1], ez = to[2] - f[2], el = Math.hypot(ex, ey, ez) || 1;
-      needles.push({
-        beat, index: i, count, from: f, to, dir: [ex / el, ey / el, ez / el], side, up: [0, 1, 0], far: el,
-        bow: [side[0] * a * bow, b * bow * 0.6, side[2] * a * bow],
-        wait: i * ICE_COMBO.gap, t: 0, spin: rng() * TAU, turn: rand(9, 16) * (rng() < 0.5 ? -1 : 1), ribbon: null, flown: false,
+      flying.push({
+        beat, index: i, count, from: f, to, dir: [ex / el, ey / el, ez / el], way: [ex / el, ey / el, ez / el], far: el,
+        normal: face, star: !normal, bow: [side[0] * a * bow, b * bow * 0.6, side[2] * a * bow],
+        wait: i * C.gap, t: 0, spin: rng() * TAU, turn: rand(C.turn[0], C.turn[1]) * (rng() < 0.5 ? -1 : 1),
+        h: null, ribbons: [], flown: false, tail: [f[0], f[1], f[2]], dust: rand(0, C.dust), wisp: rand(0.3, C.wisp),
       });
     }
   }
 
   function update(dt) {
     if (!dt || dt <= 0) return;
-    // ---- the needles
-    let nn = 0;
-    const P = needleL.arr.iPos, D = needleL.arr.iDir, Mt = needleL.arr.iMeta;
-    for (let i = 0; i < needles.length; i++) {
-      const n = needles[i];
+    for (let i = 0; i < flying.length; i++) {
+      const n = flying[i];
       if (n.wait > 0) { n.wait -= dt; if (n.wait > 0) continue; n.t = -n.wait; }
       else n.t += dt;
       const launching = !n.flown;
       if (launching) {
         n.flown = true;
-        frost(n.from[0], n.from[1], n.from[2], 0.07, 0.22, 0.18, 0.7);
-        if (ribbons) n.ribbon = ribbons.begin({ palette: 'ice', width: 0.075, life: 0.17 });
+        n.h = ice.crystal(n.from, {
+          dir: n.dir, height: C.length, rad: C.rad, roll: n.spin, shape: 4, grow: C.grow,
+          quiet: true, shed: false, shards: 0, flecks: 0,
+        });
+        // a breath of cold and a few glints where it forms
+        ice.puff(n.from, { flecks: 4, vapor: 1, dir: n.dir, speed: [0.6, 2.6], spread: 0.9, radius: 0.05, size: 0.7, life: 0.55 });
+        if (ribbons) {
+          n.ribbons.push(ribbons.begin({ palette: 'iceMist', width: 0.27, life: 0.30 }), ribbons.begin({ palette: 'ice', width: 0.11, life: 0.07 }));
+        }
         if (n.index === 0 && onCast) onCast(n.from, n.dir, { beat: n.beat, count: n.count });
       }
-      // how far its tail has got; it grows out of her fingers ahead of that, and lands as its point gets there
-      const gone = n.t * ICE_COMBO.speed;
-      const grow = Math.min(1, n.t / ICE_COMBO.grow), g = grow * grow * (3 - 2 * grow);
-      const head = gone + ICE_COMBO.length * g;
-      if (head >= n.far) { land(n); needles.splice(i--, 1); continue; }
+      // (the kit was cleared under it, or had to drop it: it is gone, with nothing where it would have landed)
+      if (!n.h.alive) { endRibbons(n); flying.splice(i--, 1); continue; }
+      // how far its tail has got; its point is its length ahead of that, and it lands as its point gets there
+      const gone = n.t * C.speed, head = gone + C.length;
+      if (head >= n.far + C.sink) { land(n); flying.splice(i--, 1); continue; }
       // its tail and its point on its way (the straight line, swung out by its bow at the middle), and it lies along them
-      const ka = Math.sin(Math.PI * gone / n.far), kb = Math.sin(Math.PI * head / n.far);
+      const ka = Math.sin(Math.PI * Math.min(1, gone / n.far)), kb = Math.sin(Math.PI * Math.min(1, head / n.far));
       const ax = n.from[0] + n.dir[0] * gone + n.bow[0] * ka, ay = n.from[1] + n.dir[1] * gone + n.bow[1] * ka, az = n.from[2] + n.dir[2] * gone + n.bow[2] * ka;
       const bx = n.from[0] + n.dir[0] * head + n.bow[0] * kb, by = n.from[1] + n.dir[1] * head + n.bow[1] * kb, bz = n.from[2] + n.dir[2] * head + n.bow[2] * kb;
       const lx = bx - ax, ly = by - ay, lz = bz - az, ll = Math.hypot(lx, ly, lz) || 1;
-      const x = (ax + bx) / 2, y = (ay + by) / 2, z = (az + bz) / 2;
       n.way = [lx / ll, ly / ll, lz / ll];
-      P[nn * 4] = x; P[nn * 4 + 1] = y; P[nn * 4 + 2] = z; P[nn * 4 + 3] = ICE_COMBO.length;
-      D[nn * 4] = n.way[0]; D[nn * 4 + 1] = n.way[1]; D[nn * 4 + 2] = n.way[2]; D[nn * 4 + 3] = ICE_COMBO.thick;
-      Mt[nn * 2] = g; Mt[nn * 2 + 1] = n.spin + n.turn * n.t;
-      nn++;
-      if (n.ribbon !== null && ribbons) ribbons.push(n.ribbon, [ax, ay, az]);
-      if (n.index === 0 && onFly) onFly([x, y, z], n.way, { beat: n.beat, index: 0, count: n.count, launching, left: Math.max(0, n.far - ICE_COMBO.length - gone) / ICE_COMBO.speed });
+      n.h.move([ax, ay, az], n.way, n.spin + n.turn * n.t);
+      for (const id of n.ribbons) ribbons.push(id, [ax, ay, az]);
+      // what it sheds over the way its tail came this frame: frost dust (a diamond now and then), and wisps of cold
+      const px = n.tail[0], py = n.tail[1], pz = n.tail[2];
+      const step = Math.hypot(ax - px, ay - py, az - pz);
+      n.dust -= step;
+      while (n.dust <= 0) {
+        n.dust += C.dust;
+        const k = rng();
+        ice.puff([px + (ax - px) * k, py + (ay - py) * k, pz + (az - pz) * k], {
+          flecks: 1, kind: rng() < 0.3 ? 0 : 2, speed: [0.05, 0.45], radius: 0.07, size: 0.8, life: 0.42,
+        });
+      }
+      n.wisp -= step;
+      if (n.wisp <= 0) {
+        n.wisp += C.wisp;
+        ice.puff([ax, ay, az], { vapor: 1, speed: [0.0, 0.3], radius: 0.04, size: 0.62, life: 0.62 });
+      }
+      n.tail[0] = ax; n.tail[1] = ay; n.tail[2] = az;
+      if (n.index === 0 && onFly) {
+        onFly([(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2], n.way, {
+          beat: n.beat, index: 0, count: n.count, launching, left: Math.max(0, n.far + C.sink - head) / C.speed,
+        });
+      }
     }
-    needleL.geo.instanceCount = nn;
-    needleL.mesh.visible = nn > 0;
-    if (nn) for (const k of ['iPos', 'iDir', 'iMeta']) needleL.geo.attributes[k].needsUpdate = true;
-
-    // ---- their splinters: thrown, pulled down, shrinking away
-    let ns = 0;
-    const SP = splinterL.arr.iPos, SR = splinterL.arr.iRot;
-    for (let i = 0; i < splinters.length; i++) {
-      const s = splinters[i];
-      s.t += dt;
-      if (s.t >= s.life) { splinters.splice(i--, 1); continue; }
-      s.vy -= 12.0 * dt;
-      const drag = Math.exp(-1.6 * dt);
-      s.vx *= drag; s.vz *= drag;
-      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      s.rx += s.wx * dt; s.ry += s.wy * dt; s.rz += s.wz * dt;
-      const u = s.t / s.life, left = 1 - u * u * u;
-      SP[ns * 4] = s.x; SP[ns * 4 + 1] = s.y; SP[ns * 4 + 2] = s.z; SP[ns * 4 + 3] = s.size;
-      SR[ns * 4] = s.rx; SR[ns * 4 + 1] = s.ry; SR[ns * 4 + 2] = s.rz; SR[ns * 4 + 3] = left;
-      ns++;
-    }
-    splinterL.geo.instanceCount = ns;
-    splinterL.mesh.visible = ns > 0;
-    if (ns) { splinterL.geo.attributes.iPos.needsUpdate = true; splinterL.geo.attributes.iRot.needsUpdate = true; }
-
-    // ---- the frost
-    let nf = 0;
-    const FP = frostL.arr.iPos, FM = frostL.arr.iMeta;
-    for (let i = 0; i < frosts.length; i++) {
-      const f = frosts[i];
-      f.t += dt;
-      if (f.t >= f.life) { frosts.splice(i--, 1); continue; }
-      const u = f.t / f.life, e = 1 - (1 - u) * (1 - u);
-      f.y += f.vy * dt;
-      FP[nf * 4] = f.x; FP[nf * 4 + 1] = f.y; FP[nf * 4 + 2] = f.z; FP[nf * 4 + 3] = f.r0 + (f.r1 - f.r0) * e;
-      FM[nf * 3] = f.alpha * Math.min(1, u / 0.12) * (1 - u) * (1 - u * 0.4); FM[nf * 3 + 1] = f.seed; FM[nf * 3 + 2] = u;
-      nf++;
-    }
-    frostL.geo.instanceCount = nf;
-    frostL.mesh.visible = nf > 0;
-    if (nf) { frostL.geo.attributes.iPos.needsUpdate = true; frostL.geo.attributes.iMeta.needsUpdate = true; }
   }
 
+  // (what has landed is the eruption kit's to clear: the page clears it too)
   function clear() {
-    for (const n of needles) if (n.ribbon !== null && ribbons) ribbons.end(n.ribbon);
-    needles.length = 0; splinters.length = 0; frosts.length = 0;
-    for (const L of [needleL, splinterL, frostL]) { L.geo.instanceCount = 0; L.mesh.visible = false; }
-  }
-
-  function setFog({ colour, density } = {}) {
-    if (colour) U.uFog.value.copy(colour);
-    if (density !== undefined) U.uFogD.value = density;
-  }
-
-  // its shaders made before the first cast (a phone freezes a moment for each made in play)
-  function warm(renderer) {
-    const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    const was = [needleL, splinterL, frostL].map((L) => [L.mesh.visible, L.geo.instanceCount]);
-    for (const L of [needleL, splinterL, frostL]) { L.mesh.visible = true; L.geo.instanceCount = 1; }
-    renderer.compile(object, cam);
-    [needleL, splinterL, frostL].forEach((L, i) => { L.mesh.visible = was[i][0]; L.geo.instanceCount = was[i][1]; });
+    for (const n of flying) { endRibbons(n); if (n.h) n.h.shatter(0.05); }
+    flying.length = 0;
   }
 
   return {
-    object,
-    needles: cast,
+    crystals,
     update,
     clear,
-    setFog,
-    warm,
-    isActive: () => needles.length > 0 || splinters.length > 0 || frosts.length > 0,
-    get stats() { return { needles: needles.length, splinters: splinters.length, frost: frosts.length }; },
+    isActive: () => flying.length > 0,
+    get stats() { return { crystals: flying.length }; },
   };
 }
