@@ -48,7 +48,7 @@ const COMBO_SHOTS = [
 
 const LANCE_SHOT = { speed: 36, radius: 0.65, range: 22, passPast: 3.2, burst: 1.65 };
 
-const SKY_CAM = { back: 2.4, under: 2.6, upHold: 0.66, rainHold: 0.46, inRate: 5.0, outRate: 2.6 };
+const SKY_CAM = { back: 2.5, backSide: 3.2, under: 2.6, underSide: 2.35, upHold: 0.68, rainHold: 0.52, rainHoldSide: 0.58, inRate: 5.0, outRate: 2.6 };
 
 const texLoaded = (tex) => !!(tex && tex.image && (tex.image.width || tex.image.naturalWidth || tex.image.videoWidth) > 0);
 const arrOf = (v) => [v.x, v.y, v.z];
@@ -754,9 +754,10 @@ export function createVfxWaterMain({
     const tall = camera.aspect < 1;
     if (rainFx.busy) {
       const p = rainFx.portal;
+      const under = (tall ? SKY_CAM.under * 1.05 : SKY_CAM.underSide) * k;
       skyFocus.set(
         p.x * 0.78 + heroPos.x * 0.22,
-        p.y - (tall ? SKY_CAM.under * 1.05 : SKY_CAM.under * 0.88) * k,
+        p.y - under,
         p.z * 0.78 + heroPos.z * 0.22,
       );
     } else {
@@ -768,17 +769,18 @@ export function createVfxWaterMain({
     }
 
     skyBackVec.set(0, 0, 1).applyQuaternion(camera.quaternion);
-    const back = (tall ? SKY_CAM.back * 1.18 : SKY_CAM.back) * k * skyK;
+    const back = (tall ? SKY_CAM.back * 1.18 : SKY_CAM.backSide) * k * skyK;
     camera.position.addScaledVector(skyBackVec, back);
     camera.position.y = Math.max(camera.position.y - 0.18 * k * skyK, heroPos.y + 0.65 * k);
 
     skyFrom.copy(camera.quaternion);
     camera.lookAt(skyFocus);
     skyTo.copy(camera.quaternion);
-    const lookBlend = rt >= 0 && rt < (rainWhen ? rainWhen.fall : SPEAR_RAIN.fall) ? SKY_CAM.upHold : SKY_CAM.rainHold;
+    const rising = rt >= 0 && rt < (rainWhen ? rainWhen.fall : SPEAR_RAIN.fall);
+    const lookBlend = rising ? SKY_CAM.upHold : (tall ? SKY_CAM.rainHold : SKY_CAM.rainHoldSide);
     camera.quaternion.slerpQuaternions(skyFrom, skyTo, skyK * lookBlend);
     camera.updateMatrixWorld();
-    return (tall ? 7.5 : 5.5) * skyK;
+    return (tall ? 7.5 : 8.5) * skyK;
   }
 
   function warm(renderer) {

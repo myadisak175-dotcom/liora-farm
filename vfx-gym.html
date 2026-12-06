@@ -288,7 +288,7 @@
     "./vfx-fireball.js": "./vfx-fireball.js?v=22",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
-    "./vfx-water-main.js": "./vfx-water-main.js?v=1",
+    "./vfx-water-main.js": "./vfx-water-main.js?v=2",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=3",
     "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
@@ -1105,8 +1105,8 @@ const waterMain = createVfxWaterMain({
       lightTarget = 7.2;
       anticipation.launchSnap(pos, { element: 'water', scale: 1.35, heavy: true });
       airShear.cone(pos, {
-        dir, radius: 2.6, length: 9.5, speed: 32.0,
-        refract: 0.034, dispersion: 0.82, rimGain: 0.54, life: 0.55,
+        dir, radius: 1.7, length: 12.0, speed: 34.0,
+        refract: 0.016, dispersion: 0.52, rimGain: 0.12, life: 0.50,
         core: '#f2ffff', edge: '#16dce4',
       });
       airShear.threads(pos, {
@@ -1128,8 +1128,9 @@ const waterMain = createVfxWaterMain({
       core: '#ffffff', edge: '#2ce8ec',
     });
     if (info.beat === 1 || wave) {
+      const sp = wave ? 20.0 : 24.0;
       airShear.blade(pos, {
-        dir, radius: wave ? 2.4 : 1.7, speed: wave ? 20.0 : 24.0, life: 0.36,
+        vel: [dir[0] * sp, dir[1] * sp, dir[2] * sp], radius: wave ? 2.4 : 1.7, life: 0.36,
         refract: 0.024, dispersion: 0.58, rimGain: 0.38, core: '#f2ffff', edge: '#18dce4',
       });
     } else if (fin) {
@@ -1208,7 +1209,7 @@ const waterMain = createVfxWaterMain({
     anticipation.launchSnap(tipPos, { element: 'water', scale: 1.4, heavy: true });
     airShear.cone(tipPos, {
       dir: [0, 1, 0], radius: 2.2, length: 12.0, speed: 30.0,
-      refract: 0.024, dispersion: 0.68, rimGain: 0.16, life: 0.52,
+      refract: 0.016, dispersion: 0.55, rimGain: 0.05, life: 0.52,
       core: '#f2ffff', edge: '#16dce4',
     });
     juice.impulse(tipPos, {
@@ -1226,8 +1227,8 @@ const waterMain = createVfxWaterMain({
     } else if (what === 'great') {
       juice.beginCharge(0.36, { fovPull: -2.2, tremor: 0.16 });
       airShear.cone([d.portal.x, d.portal.y, d.portal.z], {
-        dir: [0, -1, 0], radius: 3.4, length: 14.0, speed: 46.0,
-        refract: 0.032, dispersion: 0.80, rimGain: 0.20, life: 0.42,
+        dir: [0, -1, 0], radius: 2.5, length: 14.0, speed: 46.0,
+        refract: 0.018, dispersion: 0.55, rimGain: 0.03, life: 0.42,
         core: '#f2ffff', edge: '#16dce4',
       });
     }
