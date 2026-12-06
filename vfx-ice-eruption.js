@@ -27,7 +27,11 @@
      iceFx.ring(origin, opts);
      iceFx.line(origin, opts);
      iceFx.fan(origin, opts);
-     iceFx.crescent(origin, opts);
+     iceFx.crescent(origin, opts);      // opts: scale, yaw, radius, duration; and (6 Dec 2026, for a small crescent swept
+                                        // by a hand: each as it always was when not given) arc: [from, to] rad round yaw it
+                                        // is swept from and to (+: to the left of yaw; default [-0.62 PI, 0.68 PI]), count:
+                                        // how many crystals (30), sweep: s from the first to the last (0.38), hold: s each
+                                        // stands before it shatters (duration - 1.6, at least 1.8), tall: times their height
      iceFx.impactCluster(origin, opts);
      iceFx.update(dt, camera);
    ========================================================================== */
@@ -301,6 +305,7 @@ void main() {
 const FLUID_FS = /* glsl */`
 uniform vec3 uSun, uFog;
 uniform float uT, uFogD, uKind, uRadius, uLength, uSpread, uFade, uSeed;
+uniform vec2 uArc;     // the crescent: rad from yaw it is swept from and to
 varying vec2 vLocal;
 varying vec3 vN, vW;
 varying float vDist;
@@ -369,11 +374,14 @@ void main() {
     vec2 warped = vLocal + q2 * (uRadius * 0.32);
     float r = length(warped);
     float ang = atan(warped.x, warped.y); // 0 along +Z (yaw)
-    float startA = -1.95;
-    float endA = mix(startA + 0.3, 2.15, uSpread);
-    float angNorm = clamp((ang - startA) / max(0.2, 2.15 - startA), 0.0, 1.0);
+    // (along the arc from uArc.x to uArc.y, either way round: -1.95 to 2.15 as it always was)
+    float way = uArc.y < uArc.x ? -1.0 : 1.0;
+    float along = (ang - uArc.x) * way;
+    float whole = max(0.2, abs(uArc.y - uArc.x));
+    float endA = mix(0.3, whole, uSpread);
+    float angNorm = clamp(along / whole, 0.0, 1.0);
     float arcEnv = sin(angNorm * 3.14159265);
-    float inArc = smoothstep(startA - 0.25, startA + 0.20, ang) * (1.0 - smoothstep(endA - 0.35, endA + 0.20, ang));
+    float inArc = smoothstep(-0.25, 0.20, along) * (1.0 - smoothstep(endA - 0.35, endA + 0.20, along));
     float bandHalf = max(0.35, uRadius * 0.44 * (0.35 + 0.75 * arcEnv));
     float radialD = abs(r - uRadius) / bandHalf;
     shapeDist = max(radialD, 1.0 - inArc);
@@ -810,6 +818,7 @@ export function createVfxIceEruption({
     const uniforms = {
       uSun, uFog, uFogD, uT,
       uKind: { value: 0 },
+      uArc: { value: new THREE.Vector2(-1.95, 2.15) },
       uRadius: { value: 3.5 },
       uLength: { value: 10.0 },
       uSpread: { value: 0 },
@@ -846,6 +855,7 @@ export function createVfxIceEruption({
     length = 10.0,
     spreadDur = 0.34,
     life = 5.0,
+    arc = null,   // a crescent's: [from, to] rad round yaw (as it always was: -1.95 to 2.15)
   }) {
     const slot = fluidSlots[nextFluidSlot % FLUID_POOL_SIZE];
     nextFluidSlot++;
@@ -894,6 +904,7 @@ export function createVfxIceEruption({
     slot.attrLoc.needsUpdate = true;
 
     slot.uniforms.uKind.value = kind;
+    slot.uniforms.uArc.value.set(arc ? arc[0] : -1.95, arc ? arc[1] : 2.15);
     slot.uniforms.uRadius.value = radius;
     slot.uniforms.uLength.value = length;
     slot.uniforms.uSeed.value = rng();
@@ -1331,15 +1342,19 @@ export function createVfxIceEruption({
     const yaw = opts.yaw ?? 0.2;
     const radius = (opts.radius ?? 3.7) * sc;
     const duration = opts.duration ?? 5.4;
-    const holdBase = Math.max(1.8, duration - 1.6);
+    const holdBase = opts.hold ?? Math.max(1.8, duration - 1.6);
+    const sweep = opts.sweep ?? 0.38;
+    const tall = opts.tall ?? 1.0;
+    const arc = opts.arc || null;                      // [from, to] rad round yaw: swept from the first to the second
+    const way = arc && arc[1] < arc[0] ? -1 : 1;       // (the other way round: the crystals lean the way it is swept)
 
     // ONE continuous sweeping crescent frozen-fluid wake around Vivi!
-    spawnFluidSheet(ox, oz, { kind: 3, yaw, radius, spreadDur: 0.38, life: duration });
+    spawnFluidSheet(ox, oz, { kind: 3, yaw, radius, spreadDur: sweep, life: duration, arc });
 
-    const startA = yaw - Math.PI * 0.62;
-    const endA   = yaw + Math.PI * 0.68;
+    const startA = yaw + (arc ? arc[0] : -Math.PI * 0.62);
+    const endA   = yaw + (arc ? arc[1] : Math.PI * 0.68);
 
-    const count = 30;
+    const count = opts.count ?? 30;
     for (let i = 0; i < count; i++) {
       const u = i / (count - 1);
       const a = mix(startA, endA, u) + rand(-0.04, 0.04);
@@ -1350,7 +1365,7 @@ export function createVfxIceEruption({
       const z = oz + Math.cos(a) * r;
 
       const outX = Math.sin(a), outZ = Math.cos(a);
-      const tanX = Math.cos(a), tanZ = -Math.sin(a);
+      const tanX = Math.cos(a) * way, tanZ = -Math.sin(a) * way;
       const leanOut = mix(0.55, 0.95, env);
       const leanTan = 0.52;
 
@@ -1358,10 +1373,10 @@ export function createVfxIceEruption({
       const shape = env < 0.35 ? 2 : (isCrest ? (i % 6 === 0 ? 3 : 0) : [0, 1, 2][i % 3]);
       spawnSpike(x, z, {
         dir: [outX * leanOut + tanX * leanTan, 1.0, outZ * leanOut + tanZ * leanTan],
-        height: mix(0.95, 3.65, env) * (isCrest ? 1.15 : rand(0.72, 1.02)) * sc,
+        height: mix(0.95, 3.65, env) * (isCrest ? 1.15 : rand(0.72, 1.02)) * sc * tall,
         rad: mix(0.60, 1.36, env) * sc,
         shape,
-        delay: u * 0.38 + rand(0.0, 0.03),
+        delay: u * sweep + rand(0.0, 0.03),
         holdDur: holdBase - u * 0.20,
         hero: isCrest,
       });
