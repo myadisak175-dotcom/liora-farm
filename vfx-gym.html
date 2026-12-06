@@ -335,7 +335,7 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=23",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=24",
     "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=6",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
@@ -350,7 +350,7 @@
     "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
-    "./vfx-sunfall.js": "./vfx-sunfall.js?v=6",
+    "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=13",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
@@ -361,7 +361,7 @@
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=1",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=1",
     "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
-    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=2",
+    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
     "./hex-parry.js": "./hex-parry.js?v=3",
     "./parry-drill.js": "./parry-drill.js?v=3",
@@ -696,6 +696,7 @@ const fireball = createVfxFireball({
   sunDir: SUN_DIR,
   seed: 20261221,
   ribbons,
+  circles: magicCircles,
   onCast(pos, dir, info) {
     heard.shot('fire', info, shotLeaves('fire', info));
     spellLight.color.setHex(0xff8428);
@@ -1588,6 +1589,7 @@ const sunfall = createVfxSunfall({
   heightAt: stage.heightAt,
   seed: 20261305,
   ribbons,
+  circles: magicCircles,
   onBeat(name, d) {
     heard.ult(name, d);
     if (name === 'cast') {
@@ -2416,7 +2418,7 @@ function skillDef(kind) {
 // so it is not a cast, and may be pressed whatever she is doing. Struck, she flinches (parry-anim.js' `hurt`, through
 // the cast). Every element's: a shield is none's.
 const skParry = document.getElementById('skParry');
-const hexFx = createVfxHexParry();
+const hexFx = createVfxHexParry({ circles: magicCircles });
 vfxRoot.add(hexFx.object);
 const impactBurst = createVfxImpactBurst({ heightAt: stage.heightAt, fog: initFog, seed: 20261206 });
 vfxRoot.add(impactBurst.object);

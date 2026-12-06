@@ -333,85 +333,7 @@ void main() {
   gl_FragColor = vec4(mix(col, uFog, fg * 0.42), clamp(mask * vAlpha * 0.90, 0.0, 0.92));
 }`;
 
-// ---- 3C. Arcane Solar Fire-Rune Charge Sigil (fwidth Anti-Aliased, Instanced)
-const SIGIL_VS = /* glsl */`
-attribute vec4 iPos;   // xyz: world center, w: radius
-attribute vec4 iAxis;  // xyz: normal dir, w: spin
-attribute vec4 iState; // x: alpha, y: ageU, z: tier (0 quick, 1 giant dual), w: seed
-varying vec2 vLocal;
-varying float vAlpha, vAge, vTier, vSpin, vDist;
-
-void main() {
-  if (iState.x <= 0.004 || iPos.w <= 0.01) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iAxis.xyz + vec3(0.0, 0.0, 1e-4));
-  vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upR, fwd));
-  vec3 up = cross(fwd, right);
-
-  vec3 wp = iPos.xyz + (right * position.x + up * position.y) * iPos.w;
-  vLocal = position.xy;
-  vAlpha = iState.x;
-  vAge = iState.y;
-  vTier = iState.z;
-  vSpin = iAxis.w;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const SIGIL_FS = /* glsl */`
-uniform float uT, uFogD;
-varying vec2 vLocal;
-varying float vAlpha, vAge, vTier, vSpin, vDist;
-
-float aaRing(float r, float rad, float halfW) {
-  float d = abs(r - rad);
-  float aa = max(0.006, fwidth(r) * 1.45);
-  return 1.0 - smoothstep(halfW, halfW + aa, d);
-}
-float hexStar(vec2 p, float rad) {
-  vec2 p1 = p;
-  vec2 p2 = vec2(p.x * 0.5 - p.y * 0.866025, p.x * 0.866025 + p.y * 0.5);
-  float d1 = max(abs(p1.y) - rad * 0.5, abs(p1.x) * 0.866025 + p1.y * 0.5 - rad * 0.5);
-  float d2 = max(abs(p2.y) - rad * 0.5, abs(p2.x) * 0.866025 + p2.y * 0.5 - rad * 0.5);
-  return min(abs(d1), abs(d2));
-}
-
-void main() {
-  float r = length(vLocal);
-  if (r > 1.0) discard;
-  float ang = atan(vLocal.y, vLocal.x);
-  float a1 = ang + vSpin;
-  float a2 = ang - vSpin * 1.35;
-
-  float rings = aaRing(r, 0.93, 0.011) + aaRing(r, 0.87, 0.006) * 0.75 + aaRing(r, 0.72, 0.009) * 0.85 + aaRing(r, 0.44, 0.007) * 0.65;
-  // Crisp delicate counter-rotating rune glyphs between 0.74 and 0.85
-  float runeBand = smoothstep(0.75, 0.77, r) * (1.0 - smoothstep(0.84, 0.86, r));
-  float runes = smoothstep(0.42, 0.62, fract(a1 * 24.0 / 6.2831853)) * smoothstep(0.22, 0.55, sin(a1 * 18.0) * 0.5 + 0.5) * runeBand * 0.72;
-
-  // Inner counter-rotating delicate 6-point solar hexagram
-  float cs = cos(a2 - ang), sn = sin(a2 - ang);
-  vec2 rp = vec2(vLocal.x * cs - vLocal.y * sn, vLocal.x * sn + vLocal.y * cs);
-  float starD = hexStar(rp, 0.68);
-  float starAA = max(0.005, fwidth(starD) * 1.45);
-  float star = (1.0 - smoothstep(0.007, 0.007 + starAA, starD)) * smoothstep(0.20, 0.30, r) * (0.55 + 0.45 * vTier);
-
-  // Subtle amber glow halo (never obscuring Vivi or the fireball!)
-  float wash = exp(-r * r * 5.2) * 0.16 + exp(-pow((r - 0.84) / 0.10, 2.0)) * 0.14;
-  float lineVal = clamp(rings + runes + star, 0.0, 1.25);
-  float alpha = clamp((lineVal * 0.88 + wash) * vAlpha, 0.0, 0.95);
-  if (alpha <= 0.01) discard;
-
-  vec3 col = mix(vec3(1.06, 0.38, 0.06), vec3(1.46, 1.14, 0.46), clamp(lineVal * 0.85, 0.0, 1.0));
-  col = mix(col, vec3(1.55, 1.44, 1.10), clamp(rings * 0.65, 0.0, 1.0));
-  float atten = exp(-vDist * uFogD * 0.35);
-  gl_FragColor = vec4(col * alpha * atten, alpha);
-}`;
-
-// ---- 3D. Rolling Fire-to-Soot Comet Plume & Pyroclastic Explosion Billows (NormalBlending + Unreal DepthFade, Instanced)
+// ---- 3C. Rolling Fire-to-Soot Comet Plume & Pyroclastic Explosion Billows (NormalBlending + Unreal DepthFade, Instanced)
 const SOFT_DEPTH_GLSL = /* glsl */`
 uniform sampler2D uDepthTex;
 uniform float uHasDepth, uCamNear, uCamFar;
@@ -891,6 +813,7 @@ export function createVfxFireball({
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
   seed = 20261221,
   ribbons = null,
+  circles = null,
   onCast = null,
   onFly = null,
   onImpact = null,
@@ -912,7 +835,6 @@ export function createVfxFireball({
 
   // ---- Instanced Pool Builders
   const MAX_ORBS = 10;
-  const MAX_SIGILS = 10;
   const MAX_BILLOWS = 240;
   const MAX_COLLARS = 18;
   const MAX_EMBERS = 220;
@@ -975,24 +897,7 @@ export function createVfxFireball({
     6,
   );
 
-  // 3) Arcane Solar-Rune Charge Sigils
-  const quadGeo = new THREE.PlaneGeometry(2, 2);
-  const sigilLayer = makeInstanced(
-    quadGeo,
-    [['iPos', MAX_SIGILS, 4], ['iAxis', MAX_SIGILS, 4], ['iState', MAX_SIGILS, 4]],
-    new THREE.ShaderMaterial({
-      uniforms: { uT: uTime, uFogD },
-      vertexShader: SIGIL_VS,
-      fragmentShader: SIGIL_FS,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    }),
-    7,
-  );
-
-  // 4) Rolling Fire-to-Soot Comet Plumes & Houdini 6-Way Pyro Explosion Billows (+ Unreal DepthFade!)
+  // 3) Rolling Fire-to-Soot Comet Plumes & Houdini 6-Way Pyro Explosion Billows (+ Unreal DepthFade!)
   const pyro = loadPyroFlipbook();
   const pyro3d = loadPyro3d();
   const billowQuad = new THREE.PlaneGeometry(1, 1);
@@ -1011,7 +916,7 @@ export function createVfxFireball({
     4,
   );
 
-  // 5) Curved 3D Fluid-Painted Anime Post-Explosion Shockwave Rings (+ Unreal DepthFade!)
+  // 4) Curved 3D Fluid-Painted Anime Post-Explosion Shockwave Rings (+ Unreal DepthFade!)
   const collarBase = buildBlastCollarGeo(72);
   const collarLayer = makeInstanced(
     collarBase,
@@ -1028,7 +933,7 @@ export function createVfxFireball({
     5,
   );
 
-  // 6) Glowing Coal Embers & Sparks
+  // 5) Glowing Coal Embers & Sparks
   const emberLayer = makeInstanced(
     billowQuad,
     [['iPos', MAX_EMBERS, 4], ['iVel', MAX_EMBERS, 4], ['iMeta', MAX_EMBERS, 4]],
@@ -1044,7 +949,7 @@ export function createVfxFireball({
     8,
   );
 
-  // 7) Houdini RBD Asymmetric Volcanic Basalt Chunks (Heavy Meteor Slam ONLY!)
+  // 6) Houdini RBD Asymmetric Volcanic Basalt Chunks (Heavy Meteor Slam ONLY!)
   const chunkBase = new THREE.DodecahedronGeometry(1, 0);
   const chunkLayer = makeInstanced(
     chunkBase,
@@ -1062,7 +967,6 @@ export function createVfxFireball({
 
   // ---- Active Pools
   const orbs = [];
-  const sigils = [];
   const billows = [];
   const collars = [];
   const embers = [];
@@ -1092,13 +996,18 @@ export function createVfxFireball({
   }
 
   function spawnSigil(pos, dir, rTarget, life, tier = 0) {
-    if (sigils.length >= MAX_SIGILS) sigils.shift();
-    sigils.push({
-      x: pos[0], y: pos[1], z: pos[2],
-      dx: dir[0], dy: dir[1], dz: dir[2],
-      rTarget, age: 0, life, tier,
+    if (!circles) return;
+    circles.spawn({
+      pos,
+      normal: dir,
+      r0: rTarget * 0.58,
+      r1: rTarget,
+      style: 'solar',
+      duration: life,
+      openDur: Math.min(0.16, life * 0.24),
+      closeDur: Math.min(0.30, life * 0.36),
+      flare: tier > 0 ? 0.62 : 0.28,
       spin: rng() * TAU,
-      seed: rng(),
     });
   }
 
@@ -1769,15 +1678,7 @@ export function createVfxFireball({
       }
     }
 
-    // 3) Step sigils
-    for (let i = sigils.length - 1; i >= 0; i--) {
-      const s = sigils[i];
-      s.age += dt;
-      s.spin += dt * (s.tier >= 1 ? 1.8 : 2.8);
-      if (s.age >= s.life) sigils.splice(i, 1);
-    }
-
-    // 4) Step rolling billows (tight unified expansion -> gentle late curl-wind dispersion!)
+    // 3) Step rolling billows (tight unified expansion -> gentle late curl-wind dispersion!)
     for (let i = billows.length - 1; i >= 0; i--) {
       const b = billows[i];
       b.age += dt;
@@ -1834,24 +1735,6 @@ export function createVfxFireball({
       }
       coreLayer.buffers.iPos.needsUpdate = coreLayer.buffers.iDir.needsUpdate = coreLayer.buffers.iMeta.needsUpdate = true;
       mantleLayer.buffers.iPos.needsUpdate = mantleLayer.buffers.iDir.needsUpdate = mantleLayer.buffers.iMeta.needsUpdate = true;
-    }
-
-    // Sigils
-    const nSig = sigils.length;
-    sigilLayer.geo.instanceCount = nSig;
-    sigilLayer.mesh.visible = nSig > 0;
-    if (nSig > 0) {
-      for (let i = 0; i < nSig; i++) {
-        const s = sigils[i], j = i * 4;
-        const u = clamp(s.age / s.life, 0, 1);
-        const pop = Math.min(1, u / 0.14);
-        const rad = s.rTarget * (0.28 + 0.72 * (1 - Math.pow(1 - pop, 3)));
-        const alpha = pop * (1 - Math.pow(clamp((u - 0.65) / 0.35, 0, 1), 1.6));
-        sigilLayer.arrays.iPos[j] = s.x; sigilLayer.arrays.iPos[j + 1] = s.y; sigilLayer.arrays.iPos[j + 2] = s.z; sigilLayer.arrays.iPos[j + 3] = rad;
-        sigilLayer.arrays.iAxis[j] = s.dx; sigilLayer.arrays.iAxis[j + 1] = s.dy; sigilLayer.arrays.iAxis[j + 2] = s.dz; sigilLayer.arrays.iAxis[j + 3] = s.spin;
-        sigilLayer.arrays.iState[j] = alpha; sigilLayer.arrays.iState[j + 1] = u; sigilLayer.arrays.iState[j + 2] = s.tier; sigilLayer.arrays.iState[j + 3] = s.seed;
-      }
-      sigilLayer.buffers.iPos.needsUpdate = sigilLayer.buffers.iAxis.needsUpdate = sigilLayer.buffers.iState.needsUpdate = true;
     }
 
     // Billows (back-to-front depth sort relative to camera for clean NormalBlending pyroclastic layering!)
@@ -1972,14 +1855,13 @@ export function createVfxFireball({
   function clear() {
     for (const o of orbs) if (o.ribbonId && ribbons) ribbons.end(o.ribbonId);
     orbs.length = 0;
-    sigils.length = 0;
     billows.length = 0;
     collars.length = 0;
     embers.length = 0;
     for (const c of chunks) endRockTails(c);
     chunks.length = 0;
     sched.length = 0;
-    for (const l of [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer]) {
+    for (const l of [coreLayer, mantleLayer, billowLayer, collarLayer, emberLayer, chunkLayer]) {
       l.geo.instanceCount = 0;
       l.mesh.visible = false;
     }
@@ -1990,7 +1872,7 @@ export function createVfxFireball({
     const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
     cam.position.set(0, 4, 14);
     cam.lookAt(0, 1.5, 0);
-    const layers = [coreLayer, mantleLayer, sigilLayer, billowLayer, collarLayer, emberLayer, chunkLayer];
+    const layers = [coreLayer, mantleLayer, billowLayer, collarLayer, emberLayer, chunkLayer];
     const prev = layers.map((l) => l.mesh.visible);
     layers.forEach((l) => { l.mesh.visible = true; });
     renderer.compile(object, cam);
@@ -2009,11 +1891,10 @@ export function createVfxFireball({
     setFog,
     clear,
     warm,
-    isActive: () => orbs.length > 0 || sigils.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || sched.length > 0,
+    isActive: () => orbs.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || sched.length > 0,
     get stats() {
       return {
         orbs: orbs.length,
-        sigils: sigils.length,
         billows: billows.length,
         collars: collars.length,
         embers: embers.length,
