@@ -7,8 +7,8 @@
       plus optional free Orbit camera & Fullscreen (`⛶`) toggle for phones.
     - Focused on 3 Starter Element Skill Sets built on the 6-Technique AAA Unreal × Houdini Standard:
         1) 🔥 ธาตุไฟ      (`vfx-fireball.js` + `vfx-fire-spear.js`): คอมโบไฟ 4 จังหวะ (หมัดไฟ 1–3 → กระโดดทุ่มอุกกาบาต) · หอกเพลิงสุริยะ (กดค้างแล้วปล่อย = ปาหอกไฟ 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ภูเขาไฟปะทุจากใต้พื้น 1–7 ปล่อง) · ยิงรัว 5 ลูก
-        2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-combo.js` + `vfx-ice-eruption.js` + `vfx-ice-sigil.js`, `vfx-ice-bolt.js`): คอมโบน้ำแข็ง 4 จังหวะ (ปาผลึกน้ำแข็ง 1 → 2 → 3 ดอก
-           แล้วปัดวงเสี้ยว หนามผุดเป็นแนวโค้งหน้าตัว) · หอกรูน (กดค้างแล้วปล่อย = วงเวทรูนยิงหอกน้ำแข็งตรงตามทิศที่เล็ง 0–3 ขั้น / กดค้างแล้วปัดขึ้น = วงเวทรูนบนฟ้าถล่มห่าหอกน้ำแข็งลงมา 0–3 ขั้น) · ยิงรัว 5 ศร
+        2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-combo.js` + `vfx-ice-eruption.js` + `vfx-ice-sigil.js`, `vfx-ice-bolt.js`): คอมโบน้ำแข็ง 4 จังหวะ บนท่าคอมโบน้ำ (ปาผลึกน้ำแข็ง 1 → 2 → 3 ดอก
+           แล้วผลักสองมือ หนามผุดเป็นแนวโค้งหน้าตัว จากกลางออกสองข้าง) · หอกรูน (กดค้างแล้วปล่อย = วงเวทรูนยิงหอกน้ำแข็งตรงตามทิศที่เล็ง 0–3 ขั้น / กดค้างแล้วปัดขึ้น = วงเวทรูนบนฟ้าถล่มห่าหอกน้ำแข็งลงมา 0–3 ขั้น) · ยิงรัว 5 ศร
         3) 💧 ธาตุน้ำ      (`vfx-water-main.js` + `vfx-water-stream.js`): คอมโบน้ำอนิเมะ 4 จังหวะ · หอกวงเวท (กดค้างแล้วปล่อย = ปาหอก 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ฝนหอก 0–3 ชั้น) · ลำน้ำ (กดค้าง = ฉีด, จอยซ้ายหัน)
     - ☀️ ตะวันถล่ม (`vfx-sunfall.js`, ไฟ: ปุ่มที่ 4) & 🌧️ ฝนหอก (`vfx-water-main.js`, น้ำ: กดค้างปาหอกแล้วปัดขึ้น) & 💠 ฝนรูน (`vfx-ice-sigil.js`, น้ำแข็ง: กดค้างหอกรูนแล้วปัดขึ้น),
       the element ultimates, each with its own camera in Player mode (🎬 กล้องซีน in ⚙️ turns it off).
@@ -373,9 +373,8 @@
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
-    "./ice-casts-anim.js": "./ice-casts-anim.js?v=2",
     "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=2",
-    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=6",
+    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=7",
     "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=1",
     "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
@@ -497,7 +496,6 @@ import { createSprings } from './character-springs.js';
 import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
 import { withSkyThrow, SKY_THROW } from './spear-rain-anim.js';
 import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
-import { CHARACTER_ANIM as ICE_ANIM, ICE_CASTS } from './ice-casts-anim.js';
 import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
@@ -1064,17 +1062,19 @@ vfxRoot.add(iceBolt.object);
 // crystals (vfx-ice-eruption.js: an ingredient under the hood, as the water's main kit wraps the game's own): what
 // she throws is its crystal held in the air and carried (vfx-ice-combo.js: the throw; the first, a thin pale needle
 // of its own, she turned down the same day: "น้ำแข็งที่ ปา ออกไปไม่สวย เลย ทำไม่ ไม่ เอา น้ำแข็ง ของเรา มา ใช้ แล้วทำให้สวย"),
-// and its thorns are a small crescent of the kit's, raised under her sweeping hand (iceBeat, below). In the ice's
-// tiers of force this is the smallest: a thrown crystal breaks nothing (small crystals out of what it hit, soon
-// shattered: no crown, no cracked ground, no white frame); the thorns are the combo's last word, and stay well under
-// the charged spear.
-const ICE_SWEEP = {
+// and its thorns are a small crescent of the kit's, raised as both her palms are pushed out (iceBeat, below; on the
+// water's body since 7 Dec 2026, section 6c-2). In the ice's tiers of force this is the smallest: a thrown crystal
+// breaks nothing (small crystals out of what it hit, soon shattered: no crown, no cracked ground, no white frame); the
+// thorns are the combo's last word, and stay well under the charged spear.
+const ICE_THORNS = {
   radius: 2.15,        // m out from her the thorns come up (the phone upright sees about 3.5 m across where she stands)
   scale: 0.47,         // of the eruption kit's own crescent (its crystals stand 3.6 m, an ultimate's: hers here about as tall as she is)
   count: 15,           // crystals along the arc
+  arc: 100,            // ° to each side of straight ahead the arc reaches (as the ballet's sweep had it)
+  spread: 0.14,        // s from the middle of the arc, straight ahead, out to its ends (her push goes out both ways)
   hold: 0.86,          // s each stands before it shatters (the ice's crown is heard shattering 0.95 s after the blow)
   life: 2.3,           // s the frozen ground under them stays
-  lag: 0.03,           // s after her hand is over a place that its thorn comes up
+  lag: 0.03,           // s after the water's push lands (its `hit`: her palms out at 0.48 s) that the first comes up
 };
 const iceErupt = createVfxIceEruption({
   heightAt: stage.heightAt,
@@ -2063,32 +2063,40 @@ const CHAIN_GAP_W = 1.45;       // s between water casts that advances the 4-bea
 const WATER_BEATS = ['mc_1', 'mc_2', 'mc_3', 'mc_4'];
 const waterChain = { beat: -1, at: -1e9 };
 const nextWaterBeat = () => (clockTime - waterChain.at <= CHAIN_GAP_W && waterChain.beat >= 0 ? (waterChain.beat + 1) % WATER_BEATS.length : 0);
+// The water's combo is the base of every element's but the fire's (7 Dec 2026, section 6c-2): how long each of its
+// four casts holds her, and how soon the next may be pressed (the first two let go of her a little sooner: a quick
+// one-two before the turn and the push)
+function waterHold(beat) {
+  const c = MAGIC_COMBO.clips[WATER_BEATS[beat]];
+  const release = beat < 3 ? (c.cancel || c.hit) : 0.68;
+  return { release, cooldown: beat < 2 ? Math.min(release, 0.34) : release };
+}
 
-// ---- 6c-2. The ice's basic combo (ice-casts-anim.js, 6 Dec 2026: "คอมโบพื้นฐาน ของ ท่า น้ำแข็ง เหมือน กับ ของท่า น้ำ"): the ice's
-// own body is a dancer's, ballet (the same evening, the swordswoman's it was first found no match for the water's:
-// "อยากได้ ชุด เคลื่อนไหว สวยๆ แบบท่าน้ำ แต่ แตกต่าง"; a real dancer's, the CMU captures, assets/animations/cmu).
-// คอมโบ is a chain of four beats: a step up into an arabesque, her right hand out at what she casts at (one crystal of
-// ice), a whole turn as her right leg sweeps up round her (two), a double pirouette that opens, her hand thrown up
-// (three), and a tour jeté toward it, down onto her right foot, low into a lunge as her right hand sweeps round before
-// her over the ground (thorns of ice come up under it in an arc: iceBeat, below). Her root goes the dancer's way
-// (followIce: the leap takes her about a metre on). Pressed again within ICE_GAP s of the last it goes on to the next
-// beat, else it begins again (any other skill begins it again too)
-const ICE_BEATS = ['ic_1', 'ic_2', 'ic_3', 'ic_4'];
+// ---- 6c-2. The ice's basic combo, on the water's body (7 Dec 2026: "ใช้ ท่า คอมโบ แบบ น้ำ เป็น ฐานให้ หมด เรา ชอบ อันนั้น";
+// the ballet before it, mashed, she did not like: "ท่า น้ำแข็ง กด รัวๆ ยังไม่ ชอบ"; the fire keeps its own: "ท่าไฟ ตอนกด
+// รัว ๆ ก็ สนุกนะ"). The ice moves as the water does: its four casts (MAGIC_COMBO's mc_1..mc_4), each held as long and
+// the chain as long (waterHold, CHAIN_GAP_W). What leaves her hands is the ice's own: one crystal of ice as her right
+// hand swings across before her (mc_1), two as it swings back (mc_2), three as it sweeps out of her turn (mc_3), and as
+// both her palms are pushed out (mc_4) thorns of ice come up in an arc before her, straight ahead first and out to both sides
+// (iceBeat, below). Pressed again within CHAIN_GAP_W s of the last it goes on to the next beat, else it begins again
+// (any other skill begins it again too). The ballet (ice-casts-anim.js) is kept in the repo for later, not loaded here.
+const ICE_BEATS = WATER_BEATS;
 const ICE_DUMMY_FRONT = 0.20;       // m from a dummy's middle to its front (its chest is 0.2 m round)
-const ICE_GAP = 1.2;            // s from one press to the next that still goes on with the chain
+// s from the press that each of the first three casts' crystals leave: as her right hand goes through the line to what
+// she casts at (read off her fingertips: about 0.210, 0.196 and 0.441 s; the water's own `hit`s: 0.18, 0.20, 0.44),
+// and half a frame on, as her bones are read as the last frame left them. The fourth's thorns: as her palms have come
+// out. (Her casts made again: read these again.)
+const ICE_LEAVES = [0.22, 0.205, 0.45];
+const iceAt = (beat) => (beat < 3 ? ICE_LEAVES[beat] : MAGIC_COMBO.clips[ICE_BEATS[3]].hit + ICE_THORNS.lag);
 const iceChain = { beat: -1, at: -1e9 };
-const nextIceBeat = () => (clockTime - iceChain.at <= ICE_GAP && iceChain.beat >= 0 ? (iceChain.beat + 1) % ICE_BEATS.length : 0);
+const nextIceBeat = () => (clockTime - iceChain.at <= CHAIN_GAP_W && iceChain.beat >= 0 ? (iceChain.beat + 1) % ICE_BEATS.length : 0);
 
 function iceDef(kind) {
   if (kind === 'quick') {
-    const beat = nextIceBeat(), clip = ICE_BEATS[beat], m = ICE_CASTS.clips[clip];
-    const last = beat === ICE_BEATS.length - 1;
-    // held till the ice has left her hand and the next beat may begin; the sweep, till it is swept
-    const release = last ? m.again : m.cancel;
-    const cues = [{ at: 0, clip, fade: 0.06 }];
-    if (last) cues.push({ at: m.beats.sweep, beat: 'sweep' }, { at: m.beats.thorns + ICE_SWEEP.lag, beat: 'thorns' });
-    else cues.push({ at: m.hit, beat: 'crystals' });
-    return { cooldown: release, release, end: m.dur, cues };
+    const beat = nextIceBeat(), clip = ICE_BEATS[beat], c = MAGIC_COMBO.clips[clip];
+    const h = waterHold(beat), last = beat === ICE_BEATS.length - 1;
+    const cues = [{ at: 0, clip, fade: 0.06 }, { at: iceAt(beat), beat: last ? 'thorns' : 'crystals' }];
+    return { cooldown: h.cooldown, release: h.release, end: c.dur, cues };
   }
   if (kind === 'charged') {
     return {
@@ -2100,40 +2108,18 @@ function iceDef(kind) {
   return null;
 }
 
-let iceCast = null;             // { beat, target, hasDummy, aimYaw, x, y, z }: the beat being cast, what it is aimed at, where she stood
-
-// Her root through a beat: each clip is danced in place over her root, which goes the dancer's way (ICE_CASTS' `path`:
-// her left, ahead, hips heights, per frame) from where she stood as the beat began, the way she faced
-function followIce() {
-  if (!iceCast || state.element !== 'ice') return;
-  const st = cast.state();
-  if (!cast.busy() || st.kind !== 'quick') return;
-  const path = ICE_CASTS.clips[ICE_BEATS[iceCast.beat]].path;
-  if (!path) return;
-  const n = path.length / 2;
-  const f = Math.max(0, st.t * ICE_CASTS.fps), i = Math.min(Math.floor(f), n - 2), u = Math.min(1, f - i);
-  const x = path[2 * i] + (path[2 * i + 2] - path[2 * i]) * u, z = path[2 * i + 1] + (path[2 * i + 3] - path[2 * i + 1]) * u;
-  const k = hero ? hero.hipsHeight * hero.size : 0.92;
-  const yaw = iceCast.aimYaw, fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
-  const zMin = state.mode === 'hill' ? -22 : -14.2;
-  const px = Math.max(-22, Math.min(22, iceCast.x + (lx * x + fx * z) * k));
-  const pz = Math.max(zMin, Math.min(22, iceCast.z + (lz * x + fz * z) * k));
-  player.pos.set(px, stage.heightAt(px, pz), pz);
-}
+let iceCast = null;             // { beat, target, hasDummy, aimYaw }: the beat being cast, what it is aimed at, the way she faced
 
 // The beats of her ice combo (skill-cast.js tells them as her move comes to them): what goes with her move then.
-//   crystals her hand (the beat's: ICE_CASTS' `hand`) goes through the line to what she casts at: the beat's crystals
+//   crystals her hand (the beat's: MAGIC_COMBO's `hand`) goes through the line to what she casts at: the beat's crystals
 //            form at her fingertips and leave (for the front of the dummy she casts at; with none before her, for the
 //            ground out there)
-//   sweep    her sweeping hand begins to go round: a hair of light and a veil of frost trail it (iceBody, every frame)
-//   thorns   her hand is over the near end of the arc: the thorns of ice come up under it, one after another, as
-//            fast as it goes round (ICE_CASTS: thorns), round where she has come down, with the bent air of a blade,
-//            the ice's blow heard and its crystals heard shattering as they do, a small push of the camera
-const _iceC = new THREE.Vector3();
-let iceTrail = null;            // { ids, until, hand }: the ribbons at her sweeping hand, and when they end
+//   thorns   her palms are out: the thorns of ice come up before her, straight ahead first and out to both sides as
+//            her push goes (ICE_THORNS), with the bent air of a blade, the ice's blow heard and its crystals heard
+//            shattering as they do, a small push of the camera
 function iceBeat(kind, name) {
   if (kind !== 'quick' || state.element !== 'ice' || !iceCast) return;
-  const c = iceCast, m = ICE_CASTS.clips[ICE_BEATS[c.beat]];
+  const c = iceCast, m = MAGIC_COMBO.clips[ICE_BEATS[c.beat]];
   if (name === 'crystals') {
     const h = getIceHandPos(m.hand || 'R', _iceA);
     const fx = Math.sin(c.aimYaw), fz = Math.cos(c.aimYaw);
@@ -2142,23 +2128,15 @@ function iceBeat(kind, name) {
     } else {
       iceCombo.crystals(c.beat + 1, [h.x, h.y, h.z], [c.target[0], stage.heightAt(c.target[0], c.target[2]), c.target[2]], { beat: c.beat, normal: [0, 1, 0] });
     }
-  } else if (name === 'sweep') {
-    endIceTrail();
-    iceTrail = {
-      ids: [ribbons.begin({ palette: 'iceMist', width: 0.36, life: 0.24 }), ribbons.begin({ palette: 'ice', width: 0.075, life: 0.15 })],
-      until: clockTime + (m.sweep[1] - m.sweep[0]),
-      hand: m.hand || 'L',
-    };
   } else if (name === 'thorns') {
-    // (round where she is now: the leap has taken her on from where she stood)
-    const S = ICE_SWEEP, rad = Math.PI / 180, cx = player.pos.x, cy = player.pos.y, cz = player.pos.z;
+    const S = ICE_THORNS, rad = Math.PI / 180, cx = player.pos.x, cy = player.pos.y, cz = player.pos.z;
     iceErupt.crescent([cx, cy, cz], {
       yaw: c.aimYaw, scale: S.scale, radius: S.radius / S.scale, count: S.count, hold: S.hold, duration: S.life,
-      arc: [m.thornsArc[0] * rad, m.thornsArc[1] * rad], sweep: m.thorns[1] - m.thorns[0],
+      arc: [S.arc * rad, -S.arc * rad], sweep: S.spread, mid: true,
     });
     const fx = Math.sin(c.aimYaw), fz = Math.cos(c.aimYaw);
     const mx = cx + fx * S.radius, mz = cz + fz * S.radius, my = stage.heightAt(mx, mz);
-    heard.hit('ice', { kind: 'quick' });      // (the ice's blow, and its crystals shattering 0.95 s on: ICE_SWEEP.hold)
+    heard.hit('ice', { kind: 'quick' });      // (the ice's blow, and its crystals shattering 0.95 s on: ICE_THORNS.hold)
     spellLight.color.setHex(0x64d6ff);
     spellLight.position.set(mx, my + 1.4, mz);
     lightTarget = 6.2;
@@ -2170,18 +2148,6 @@ function iceBeat(kind, name) {
       core: '#f4fcff', edge: '#52c6ff',
     });
   }
-}
-function endIceTrail() {
-  if (!iceTrail) return;
-  for (const id of iceTrail.ids) ribbons.end(id);
-  iceTrail = null;
-}
-// every frame, after her bones have moved: the frost at her sweeping hand
-function iceBody() {
-  if (!iceTrail) return;
-  if (clockTime >= iceTrail.until || !cast.busy()) { endIceTrail(); return; }
-  const h = getIceHandPos(iceTrail.hand, _iceC);
-  for (const id of iceTrail.ids) ribbons.push(id, [h.x, h.y, h.z]);
 }
 
 function fireDef(kind) {
@@ -2383,10 +2349,8 @@ function skillDef(kind) {
   if (state.element === 'water') {
     if (kind === 'quick') {
       const wBeat = nextWaterBeat();
-      const clip = WATER_BEATS[wBeat], c = MAGIC_COMBO.clips[clip];
-      const rel = wBeat < 3 ? (c.cancel || c.hit) : 0.68;
-      const cd = wBeat < 2 ? Math.min(rel, 0.34) : rel;
-      return { cooldown: cd, release: rel, end: c.dur, cues: [{ at: 0, clip, fade: 0.06 }] };
+      const clip = WATER_BEATS[wBeat], c = MAGIC_COMBO.clips[clip], h = waterHold(wBeat);
+      return { cooldown: h.cooldown, release: h.release, end: c.dur, cues: [{ at: 0, clip, fade: 0.06 }] };
     }
     if (kind === 'charged') {
       return {
@@ -2885,12 +2849,12 @@ function launchSkill(kind) {
     smokeAfter.setPalette('aqua');
     if (kind === 'quick') {
       // the beat skillDef gave her move for (the same: nothing has moved on since); its ice is made on her move's
-      // beat (iceBeat: the crystals as her hand goes through the line, the thorns as her sweep begins)
+      // beat (iceBeat: the crystals as her hand goes through the line, the thorns as her palms are out)
       const beat = nextIceBeat();
       iceChain.beat = beat;
       iceChain.at = clockTime;
-      iceCast = { beat, target, hasDummy, aimYaw, x: player.pos.x, y: player.pos.y, z: player.pos.z };
-      heard.shot('ice', { kind: 'quick' }, ICE_CASTS.clips[ICE_BEATS[beat]].hit);
+      iceCast = { beat, target, hasDummy, aimYaw };
+      heard.shot('ice', { kind: 'quick' }, iceAt(beat));
     } else {
       iceChain.beat = -1;
       if (kind === 'charged') spearBegin(origin, target, aimYaw, hasDummy);
@@ -2928,7 +2892,7 @@ function clearAllVfx() {
   fireball.clear();
   fireSpear.clear();
   iceBolt.clear();
-  endIceTrail(); iceCombo.clear(); iceSigil.clear(); iceErupt.clear(); iceCast = null;
+  iceCombo.clear(); iceSigil.clear(); iceErupt.clear(); iceCast = null;
   waterMain.clear();
   waterStream.clear(); stream.on = false; stream.open = false;
   spear.on = false; spear.down = false; spear.flicked = false; spear.finger = null; spear.near = 0; spear.until = 0; spear.el = '';
@@ -3315,7 +3279,6 @@ function stepSim(rawDt) {
   spearStep(simDt, mag);
   parryStep(simDt);
   followLeap();
-  followIce();
   if (fxWait && clockTime >= fxWait.at) { const w = fxWait; fxWait = null; w.run(); }
   syncCooldowns();
 
@@ -3334,7 +3297,6 @@ function stepSim(rawDt) {
     hero.update(simDt);
     hero.updateSprings(simDt);      // her hair and skirt (they were never moved here: `hero.springs` is not a thing)
     ultBody(simDt);                 // (the ultimate's fire about her and her trail: where her bones now are)
-    iceBody();                      // (the frost at her sweeping hand, the ice combo's fourth beat)
   }
 
   // Update Third-Person Player Camera (or Orbit Inspect) at full smooth dt
@@ -3520,7 +3482,7 @@ async function boot() {
         import('./vivi-data.js'),
         fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...ICE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips } }));
+      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips } }));
       if (spData) {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
