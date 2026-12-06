@@ -1782,13 +1782,13 @@ export function createVfxFireSpear({
       const dArr = arrOf(dir);
       // Clean launch glow-out of the charge halo
       pushHaloFade({ pos: from, fwd: dir, r0: h.gateR, r1: h.gateR * 1.38, dur: 0.22, spin: uTime.value * 0.72 });
-      // 1. 4-Frame 2x2 Hand-Painted Sonic-Ring & Flame-Crown Flipbook right at launch!
-      const launchCollarPos = [from.x + dir.x * 0.65 * k, from.y + dir.y * 0.65 * k, from.z + dir.z * 0.65 * k];
-      pushCollar(launchCollarPos, dArr, tier.collarR * 0.76 * k, tier.collarR * 1.12 * k, 0.44);
+      // 1. Sleek 4-Frame 2x2 Hand-Painted Sonic-Ring Flipbook right at launch (compact so it never crowds portrait camera!)
+      const launchCollarPos = [from.x + dir.x * 0.95 * k, from.y + dir.y * 0.95 * k, from.z + dir.z * 0.95 * k];
+      pushCollar(launchCollarPos, dArr, tier.collarR * 0.48 * k, tier.collarR * 0.76 * k, 0.34);
       // 2. Hand-Painted 2D Sakuga Spear-Beam on 3 crossed planes shooting cleanly downrange!
       const launchLen = (7.2 + lvl * 1.25) * k;
       const launchTip = [launchCollarPos[0] + dir.x * launchLen, launchCollarPos[1] + dir.y * launchLen, launchCollarPos[2] + dir.z * launchLen];
-      pushBeam(launchCollarPos, launchTip, tier.beamR * 1.00 * k, 0.46);
+      pushBeam(launchCollarPos, launchTip, tier.beamR * 0.94 * k, 0.44);
 
       heldLance = null;
 
