@@ -552,6 +552,7 @@ export function createMagicCircles({ seed = 1, lift = 0.14 } = {}) {
       vertexShader: DISC_V, fragmentShader: BURST_F, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, ...BLEND,
     });
     splashMat.userData.noGrade = burstMat.userData.noGrade = true;
+    if (i === 1) { wave.material = splashMat; flare.material = burstMat; }
     object.add(flare);
     const g = new THREE.Group();
     g.renderOrder = object.renderOrder;            // (a Group within sets its own: the same)

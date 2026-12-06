@@ -345,11 +345,13 @@ export function createWaterSim({ rect = [0, 0, 50], size = 512, mask = null, fie
       renderer.setRenderTarget(b);
       renderer.render(scene, cam);
       quad.material = shiftMat;
-      renderer.setRenderTarget(b);
+      uniforms.uState.value = b.texture;
+      renderer.setRenderTarget(a);
       renderer.render(scene, cam);
       quad.material = stepMat;
       renderer.setRenderTarget(a); renderer.clear(true, false, false);
       renderer.setRenderTarget(b); renderer.clear(true, false, false);
+      uniforms.uState.value = a.texture;
       renderer.setClearColor(prevCol, prevAlpha);
       renderer.autoClear = prevAuto;
       renderer.setRenderTarget(target);
