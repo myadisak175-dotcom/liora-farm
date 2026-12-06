@@ -44,7 +44,7 @@
      'phoenix'    { pos, yaw }                       the phoenix rises, inside the cloud (yaw: facing the caster)
      'end'        {}
 
-   What it draws (24 draws at most, about 18 k triangles; nothing when idle):
+   What it draws (23 draws at most, about 16 k triangles; nothing when idle):
      - the eclipse: one draw over the whole picture that multiplies it down and adds the sun's glow on the sky, drawn in
        the opaque pass after the world and before the baked meshes (renderOrder 2; vfx-vat.js's are 3) and before
        everything see-through: the land, the sky and she go dark, no effect does. No extra pass.
@@ -58,7 +58,7 @@
        prominence arcs, the fire wound round it, the cone of light under it, 48 condense suction filaments)
      - anti-gravity levitating basalt debris around the caster (36 shards) that rise, tremble and slam down with her
      - the meteors (12 streaks, with the kit's ribbons behind them), the burst's petals of flame (32), secondary ground
-       fire-sweep, 42 arcing molten lava ejecta, 2 soft Wilson condensation rings around the mushroom stem/cap,
+       fire-sweep, 42 arcing molten lava ejecta,
        16 volcanic pyro-lightning bolts + sub-branches, 4 S-curving phoenix wingtip & tail flame streamers + 72
        swirling glowing fire feathers, and 240 embers left glowing over the ground
    Phone-safe shaders: no arrays, no loops; no power of a negative number; smoothstep's edges always in order.
@@ -1099,77 +1099,11 @@ void main() {
   gl_FragColor = vec4(col * (across * along * vAlpha * 0.85), 1.0);
 }`;
 
-// ---- 5A. Soft Wilson condensation rings around the mushroom stem and cap neck
-function makeWilsonGeo(segU = 44, segV = 10) {
-  const aRing = [], idx = [], pos = [];
-  for (let rId = 0; rId < 2; rId++) {
-    const base = rId * (segU + 1) * (segV + 1);
-    for (let j = 0; j <= segV; j++) for (let i = 0; i <= segU; i++) {
-      aRing.push((i / segU) * TAU, (j / segV) * TAU, rId);
-      pos.push(0, 0, 0);
-    }
-    for (let j = 0; j < segV; j++) for (let i = 0; i < segU; i++) {
-      const a = base + j * (segU + 1) + i, b = a + 1, c = a + segU + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('aRing', new THREE.Float32BufferAttribute(aRing, 3));
-  g.setIndex(idx);
-  return g;
-}
-const WILSON_VS = /* glsl */`
-attribute vec3 aRing; // theta, phi, ringId (0 lower, 1 upper)
-uniform vec3 uCenter;
-uniform float uPost;
-varying vec3 vN, vW, vRing;
-varying float vFade;
-void main() {
-  float id = aRing.z;
-  float t0 = mix(0.22, 0.48, id);
-  float dur = mix(2.50, 2.75, id);
-  float lt = clamp((uPost - t0) / dur, 0.0, 1.0);
-  if (lt <= 0.001 || lt >= 0.999) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    vN = vec3(0.0, 1.0, 0.0); vW = vec3(0.0); vRing = aRing; vFade = 0.0;
-    return;
-  }
-  float e = 1.0 - (1.0 - lt) * (1.0 - lt);
-  float R = mix(mix(4.6, 10.6, e), mix(5.8, 12.8, e), id);
-  float H = mix(mix(3.9, 7.6, e), mix(7.2, 11.4, e), id);
-  float rTube = mix(mix(0.95, 1.65, e), mix(1.15, 1.95, e), id);
-  float th = aRing.x + id * 0.6, ph = aRing.y;
-  vec3 rad = vec3(cos(th), 0.0, sin(th));
-  vec3 off = rad * (rTube * cos(ph)) + vec3(0.0, rTube * 0.68 * sin(ph), 0.0);
-  vec3 wp = uCenter + rad * R + vec3(0.0, H, 0.0) + off;
-  vW = wp;
-  vN = normalize(rad * cos(ph) + vec3(0.0, sin(ph), 0.0));
-  vRing = vec3(th, ph, id);
-  vFade = smoothstep(0.0, 0.16, lt) * (1.0 - smoothstep(0.55, 1.0, lt));
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
-const WILSON_FS = /* glsl */`
-uniform float uT;
-varying vec3 vN, vW, vRing;
-varying float vFade;
-${NOISE}
-void main() {
-  if (vFade <= 0.002) discard;
-  vec3 N = normalize(vN);
-  vec3 V = normalize(cameraPosition - vW);
-  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float soft = pow(max(1e-4, ndv), 1.55);
-  vec2 q = vec2(cos(vRing.x) * 2.2 + vRing.z * 5.0, sin(vRing.x) * 2.2 + sin(vRing.y) * 0.8 + cos(vRing.y) * 0.6);
-  float n = fbm(q * 2.2 + vec2(uT * 0.25, -uT * 0.35));
-  float mist = smoothstep(0.24, 0.78, n) * soft * vFade;
-  float alpha = clamp(mist * 0.46, 0.0, 0.56);
-  if (alpha <= 0.005) discard;
-  float under = clamp(-N.y * 0.75 + 0.25, 0.0, 1.0);
-  vec3 col = mix(vec3(0.76, 0.78, 0.82), vec3(0.95, 0.94, 0.92), clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  col += vec3(1.15, 0.42, 0.08) * (under * 0.65);
-  gl_FragColor = vec4(col * alpha, alpha);
-}`;
+// ---- 5A. (Two soft "Wilson" rings of cloud round the mushroom were here, 5 Dec 2026: two tori of pale mist that ran
+// out to 10.6 and 12.8 m, twice the cap's width, over 2.7 s. Taken out on 6 Dec 2026, of a picture from her phone:
+// "เอฟเฟค หลัง ระเบิด มัน ดู เป็น แผ่นแยกไฟ". From below, and from the skill's own camera, the two read as one flat pale plate
+// hung in the sky behind the cap, unlit by the fire and apart from it. The mushroom has its condensation rings: the
+// two baked with it, round its stem (vfx-vat.js). Not to be brought back as a second set.)
 
 // ---- 5B. Secondary ground fire-sweep skimming outward across the crater terrain
 const SWEEP_FS = /* glsl */`
@@ -1425,8 +1359,6 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
   const sweepU = { uT, uSweep: { value: 0 }, uGroundY: { value: 0 }, uExt: { value: 1 } };
   const sweep = add(new THREE.Mesh(sweepGeo, mat(DISC_VS, SWEEP_FS, sweepU, { ...ADD, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 5);
 
-  const wilsonU = { uT, uCenter: { value: new THREE.Vector3() }, uPost: { value: 0 } };
-  const wilson = add(new THREE.Mesh(makeWilsonGeo(44, 10), mat(WILSON_VS, WILSON_FS, wilsonU, OVER)), 6.5);
 
   const meteorI = instanced(makeStrip(1), { iFrom: 3, iTo: 3, iInfo: 4 }, METEORS);
   const meteors = add(new THREE.Mesh(meteorI.geo, mat(METEOR_VS, METEOR_FS, { uT }, ADD)), 8);
@@ -1489,7 +1421,6 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     sigilU.uR.value = radius;
     sigilU.uGroundY.value = gy;
     sweepU.uGroundY.value = gy;
-    wilsonU.uCenter.value.copy(T);
     rimU.uCenter.value.copy(T);
     const rp = rimGeo.attributes.position;
     for (let i = 0; i <= RIM_SEG; i++) {
@@ -1918,8 +1849,6 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
       emberU.uAge.value = post;
       sweepU.uSweep.value = seg(post, 0.08, 1.25);
       sweep.visible = post >= 0.06 && post < 1.30;
-      wilsonU.uPost.value = post;
-      wilson.visible = post >= 0.18 && post < 3.25;
       ejectaU.uPost.value = post;
       ejecta.visible = post >= 0.05 && post < 2.25;
       if (post < 0.42) {
@@ -1933,7 +1862,7 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
         beamU.uGain.value = 0.8 * (1 - seg(post, 0.06, 0.42));
       }
     } else {
-      petals.visible = embers.visible = sweep.visible = wilson.visible = ejecta.visible = false;
+      petals.visible = embers.visible = sweep.visible = ejecta.visible = false;
     }
 
     bolts.visible = boltI.geo.instanceCount > 0 && t >= TL.impact + 0.14 && t < TL.lift + 0.45;
