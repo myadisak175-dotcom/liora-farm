@@ -326,6 +326,9 @@
     "./character-springs.js": "./character-springs.js?v=2",
     "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
+    "./ice-casts-anim.js": "./ice-casts-anim.js?v=1",
+    "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=1",
+    "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=5",
     "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
@@ -419,6 +422,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
+import { createVfxIceCombo } from './vfx-ice-combo.js';
+import { createVfxIceEruption } from './vfx-ice-eruption.js';
 import { createVfxWaterBall } from './vfx-water-ball.js';
 import { createVfxWaterMain } from './vfx-water-main.js';
 import { createVfxWaterStream, WATER_STREAM } from './vfx-water-stream.js';
@@ -442,6 +447,7 @@ import { createSprings } from './character-springs.js';
 import { CHARACTER_ANIM as COMBO_ANIM, MAGIC_COMBO } from './magic-combo-game-anim.js';
 import { withSkyThrow, SKY_THROW } from './spear-rain-anim.js';
 import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
+import { CHARACTER_ANIM as ICE_ANIM, ICE_CASTS } from './ice-casts-anim.js';
 import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
@@ -858,6 +864,64 @@ const iceBolt = createVfxIceBolt({
 iceBolt.setVatSpires(true);
 vfxRoot.add(iceBolt.object);
 
+// 3B-2) The ice's basic combo (6 Dec 2026: "คอมโบพื้นฐาน ของ ท่า น้ำแข็ง เหมือน กับ ของท่า น้ำ … ครั้งที่สี่ ปัด น้ำแข็งเป็น วงครึ่งเสี้ยว";
+// she chose needles, one, two, three, then thorns raised in an arc before her). Its needles: vfx-ice-combo.js. Its
+// thorns: a small crescent of the ice eruption kit's (vfx-ice-eruption.js: an ingredient under the hood, as the
+// water's main kit wraps the game's own), raised under her sweeping hand (iceBeat, below). In the ice's tiers of
+// force this is the smallest: a needle breaks nothing (no crown of crystals, no cracked ground, no white frame); the
+// thorns are the combo's last word, and stay well under the charged spear.
+const ICE_SWEEP = {
+  radius: 2.15,        // m out from her the thorns come up (the phone upright sees about 3.5 m across where she stands)
+  scale: 0.47,         // of the eruption kit's own crescent (its crystals stand 3.6 m, an ultimate's: hers here about as tall as she is)
+  count: 15,           // crystals along the arc
+  hold: 0.86,          // s each stands before it shatters (the ice's crown is heard shattering 0.95 s after the blow)
+  life: 2.3,           // s the frozen ground under them stays
+  lag: 0.03,           // s after her hand is over a place that its thorn comes up
+};
+const iceCombo = createVfxIceCombo({
+  fog: initFog,
+  sunDir: SUN_DIR,
+  seed: 20261206,
+  ribbons,
+  onCast(pos, dir, info) {
+    heard.fly('ice', { kind: 'quick', launching: true });
+    spellLight.color.setHex(0x64d2ff);
+    spellLight.position.set(pos[0], pos[1] + 0.3, pos[2]);
+    lightTarget = 2.4 + 0.5 * info.count;
+    anticipation.launchSnap(pos, { element: 'ice', scale: 0.30 + 0.05 * info.count, heavy: false });
+  },
+  onFly(pos) {
+    spellLight.position.set(pos[0], pos[1] + 0.3, pos[2]);
+  },
+  onImpact(pos, info) {
+    heard.hit('ice', { small: true, kind: info.count > 1 ? 'volley' : 'quick' });
+    curlParticles.emitIceDissolve(pos, { radius: 0.2, height: 0.28, yBase: -0.1, count: 3, scale: 0.5, strength: 0.55 });
+    stage.pulseImpact(pos, 1.3, 0.36 + 0.06 * info.count);
+    if (!info.last) return;
+    spellLight.color.setHex(0x64d6ff);
+    spellLight.position.set(pos[0], pos[1] + 0.6, pos[2]);
+    lightTarget = 3.0 + 0.6 * info.count;
+    anticipation.launchSnap(pos, { element: 'ice', scale: 0.34 + 0.07 * info.count, heavy: false });      // (a glint where the last lands)
+    juice.impulse(pos, { strength: 0.07 + 0.03 * info.count, fovPunch: 0.25 + 0.1 * info.count, color: [0.24, 0.80, 1.0], radius: 3.2, duration: 0.3, flashGain: 0.2 });
+    airShear.dome([pos[0], Math.max(0.1, pos[1] - 0.5), pos[2]], {
+      radius: 1.3 + 0.25 * info.count, height: 1.1, life: 0.28, refract: 0.014, dispersion: 0.5, rimGain: 0.28,
+      core: '#f4fcff', edge: '#58ccff',
+    });
+  },
+});
+vfxRoot.add(iceCombo.object);
+
+const iceErupt = createVfxIceEruption({
+  heightAt: stage.heightAt,
+  fog: initFog,
+  sunDir: SUN_DIR,
+  // a thorn shatters: its glints swirl off it (the kit's curl particles)
+  onShatter(pos, info) {
+    curlParticles.emitIceDissolve(pos, { radius: 0.3, height: info.height * 0.5, yBase: -0.2, count: 5, scale: 0.7, strength: 0.75 });
+  },
+});
+vfxRoot.add(iceErupt.object);
+
 // 3C) Water / Hydro Element Kit (`vfx-water-ball.js` ?v=3: 3-beat Crescent Slash, Sweeping Hydro Beam, Hokusai Tsunami)
 const waterBall = createVfxWaterBall({
   heightAt: stage.heightAt,
@@ -1062,6 +1126,21 @@ function getWaterHandPos(which = 'R', out = new THREE.Vector3()) {
   }
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
   return out.set(player.pos.x + fx * 0.55, player.pos.y + 1.32, player.pos.z + fz * 0.55);
+}
+
+// Where the tips of her fingers are (her ice leaves from them): 'R' her right hand, 'L' her left
+const _iceA = new THREE.Vector3(), _iceB = new THREE.Vector3();
+function getIceHandPos(which = 'R', out = new THREE.Vector3()) {
+  const hand = heroBones && (which === 'L' ? heroBones.lHand : heroBones.rHand);
+  const mid = heroBones && (which === 'L' ? heroBones.lPalm : heroBones.rPalm);
+  if (hero && hand && mid) {
+    heroRoot.updateMatrixWorld(true);
+    hand.getWorldPosition(_iceB);
+    mid.getWorldPosition(out);
+    return out.sub(_iceB).multiplyScalar(2.1).add(_iceB);      // (past her knuckles, as far again: her fingertips)
+  }
+  const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+  return out.set(player.pos.x + fx * 0.55, player.pos.y + 1.0, player.pos.z + fz * 0.55);
 }
 
 const waterMain = createVfxWaterMain({
@@ -1791,6 +1870,85 @@ const WATER_BEATS = ['mc_1', 'mc_2', 'mc_3', 'mc_4'];
 const waterChain = { beat: -1, at: -1e9 };
 const nextWaterBeat = () => (clockTime - waterChain.at <= CHAIN_GAP_W && waterChain.beat >= 0 ? (waterChain.beat + 1) % WATER_BEATS.length : 0);
 
+// ---- 6c-2. The ice's basic combo (ice-casts-anim.js, 6 Dec 2026: "คอมโบพื้นฐาน ของ ท่า น้ำแข็ง เหมือน กับ ของท่า น้ำ"): the ice's
+// own body is a swordswoman's with no sword, her hand the blade. คอมโบ is a chain of four beats: a cut up across her (one
+// needle of ice), the cut back (two), her hand over the top and down (three), and a sweep right round before her with
+// her left hand, her feet switching under her (thorns of ice come up under it in an arc: iceBeat, below). Pressed
+// again within ICE_GAP s of the last it goes on to the next beat, else it begins again (any other skill begins it
+// again too)
+const ICE_BEATS = ['ic_1', 'ic_2', 'ic_3', 'ic_4'];
+const ICE_GAP = 1.2;            // s from one press to the next that still goes on with the chain
+const iceChain = { beat: -1, at: -1e9 };
+const nextIceBeat = () => (clockTime - iceChain.at <= ICE_GAP && iceChain.beat >= 0 ? (iceChain.beat + 1) % ICE_BEATS.length : 0);
+
+function iceDef(kind) {
+  if (kind !== 'quick') return null;
+  const beat = nextIceBeat(), clip = ICE_BEATS[beat], m = ICE_CASTS.clips[clip];
+  const last = beat === ICE_BEATS.length - 1;
+  // held till the ice has left her hand and the next beat may begin; the sweep, till it is swept
+  const release = last ? m.again : m.cancel;
+  const cues = [{ at: 0, clip, fade: 0.06 }];
+  if (last) cues.push({ at: m.beats.sweep, beat: 'sweep' }, { at: m.beats.thorns + ICE_SWEEP.lag, beat: 'thorns' });
+  else cues.push({ at: m.hit, beat: 'needles' });
+  return { cooldown: release, release, end: m.dur, cues };
+}
+
+let iceCast = null;             // { beat, target, aimYaw, x, y, z }: the beat being cast, what it is aimed at, where she stood
+
+// The beats of her ice combo (skill-cast.js tells them as her move comes to them): what goes with her move then.
+//   needles  her hand goes through the line to what she casts at: the beat's needles leave her fingertips
+//   sweep    her left hand begins to go round: a hair of light and a veil of frost trail it (iceBody, every frame)
+//   thorns   her hand is over the near end of the arc: the thorns of ice come up under it, one after another, as
+//            fast as it goes round (ICE_CASTS: thorns), with the bent air of a blade, the ice's blow heard and its
+//            crystals heard shattering as they do, a small push of the camera
+const _iceC = new THREE.Vector3();
+let iceTrail = null;            // { ids, until }: the ribbons at her sweeping hand, and when they end
+function iceBeat(kind, name) {
+  if (kind !== 'quick' || state.element !== 'ice' || !iceCast) return;
+  const c = iceCast, m = ICE_CASTS.clips[ICE_BEATS[c.beat]];
+  if (name === 'needles') {
+    const h = getIceHandPos('R', _iceA);
+    iceCombo.needles(c.beat + 1, [h.x, h.y, h.z], c.target, { beat: c.beat });
+  } else if (name === 'sweep') {
+    endIceTrail();
+    iceTrail = {
+      ids: [ribbons.begin({ palette: 'iceMist', width: 0.36, life: 0.24 }), ribbons.begin({ palette: 'ice', width: 0.075, life: 0.15 })],
+      until: clockTime + (m.sweep[1] - m.sweep[0]),
+    };
+  } else if (name === 'thorns') {
+    const S = ICE_SWEEP, rad = Math.PI / 180;
+    iceErupt.crescent([c.x, c.y, c.z], {
+      yaw: c.aimYaw, scale: S.scale, radius: S.radius / S.scale, count: S.count, hold: S.hold, duration: S.life,
+      arc: [m.thornsArc[0] * rad, m.thornsArc[1] * rad], sweep: m.thorns[1] - m.thorns[0],
+    });
+    const fx = Math.sin(c.aimYaw), fz = Math.cos(c.aimYaw);
+    const mx = c.x + fx * S.radius, mz = c.z + fz * S.radius, my = stage.heightAt(mx, mz);
+    heard.hit('ice', { kind: 'quick' });      // (the ice's blow, and its crystals shattering 0.95 s on: ICE_SWEEP.hold)
+    spellLight.color.setHex(0x64d6ff);
+    spellLight.position.set(mx, my + 1.4, mz);
+    lightTarget = 6.2;
+    stage.pulseImpact([mx, my, mz], S.radius + 1.4, 0.9);
+    juice.impactFrame([mx, my, mz], { element: 'ice', heavy: false });
+    juice.impulse([mx, my, mz], { strength: 0.30, fovPunch: 1.4, color: [0.24, 0.80, 1.0], radius: 6.4, duration: 0.42, flashGain: 0.22 });
+    airShear.blade([c.x + fx * 0.8, c.y + 0.75, c.z + fz * 0.8], {
+      radius: S.radius * 1.15, vel: [fx * 6.5, 0.6, fz * 6.5], life: 0.42, refract: 0.026, dispersion: 0.7, rimGain: 0.44,
+      core: '#f4fcff', edge: '#52c6ff',
+    });
+  }
+}
+function endIceTrail() {
+  if (!iceTrail) return;
+  for (const id of iceTrail.ids) ribbons.end(id);
+  iceTrail = null;
+}
+// every frame, after her bones have moved: the frost at her sweeping hand
+function iceBody() {
+  if (!iceTrail) return;
+  if (clockTime >= iceTrail.until || !cast.busy()) { endIceTrail(); return; }
+  const h = getIceHandPos('L', _iceC);
+  for (const id of iceTrail.ids) ribbons.push(id, [h.x, h.y, h.z]);
+}
+
 function fireDef(kind) {
   const L = LEAVES.fire;
   if (kind === 'quick') {
@@ -1978,6 +2136,7 @@ function herPoint(at, yaw) {
 
 function skillDef(kind) {
   if (state.element === 'fire' && kind !== 'ult') return fireDef(kind);
+  if (state.element === 'ice' && kind === 'quick') return iceDef(kind);
   const L = LEAVES[state.element], sky = SKY_THROW, push = MAGIC_COMBO.clips.mc_4;
   if (state.element === 'water') {
     if (kind === 'quick') {
@@ -2282,7 +2441,7 @@ const cast = createSkillCast({
   onCast: (kind) => { if (kind !== 'struck') launchSkill(kind); },
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
-  onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); },
+  onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); iceBeat(kind, name); },
   onLet(kind) { if (kind === 'volley') streamLet(); },
   onEnd() { if (hero) { hero.setRate(1); hero.holdSprings(1, 1); } },
 });
@@ -2406,9 +2565,19 @@ function launchSkill(kind) {
   } else {
     groundFx.setPalette('aqua');
     smokeAfter.setPalette('aqua');
-    if (kind === 'quick') iceBolt.quick(origin, target, { scale: 1.0 });
-    else if (kind === 'charged') iceBolt.grand(origin, target, { scale: 1.0 });
-    else iceBolt.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+    if (kind === 'quick') {
+      // the beat skillDef gave her move for (the same: nothing has moved on since); its ice is made on her move's
+      // beat (iceBeat: the needles as her hand goes through the line, the thorns as her sweep begins)
+      const beat = nextIceBeat();
+      iceChain.beat = beat;
+      iceChain.at = clockTime;
+      iceCast = { beat, target, aimYaw, x: player.pos.x, y: player.pos.y, z: player.pos.z };
+      heard.shot('ice', { kind: 'quick' }, ICE_CASTS.clips[ICE_BEATS[beat]].hit);
+    } else {
+      iceChain.beat = -1;
+      if (kind === 'charged') iceBolt.grand(origin, target, { scale: 1.0 });
+      else iceBolt.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0 });
+    }
   }
 }
 
@@ -2439,6 +2608,7 @@ function clearAllVfx() {
   sunfall.clear();
   fireball.clear();
   iceBolt.clear();
+  endIceTrail(); iceCombo.clear(); iceErupt.clear(); iceCast = null;
   waterBall.clear();
   waterMain.clear();
   waterStream.clear(); stream.on = false; stream.open = false;
@@ -2460,6 +2630,7 @@ function clearAllVfx() {
   fxWait = null;
   chain.beat = -1;
   waterChain.beat = -1;
+  iceChain.beat = -1;
   leap = null;
   heard.stop();
   rainSounds.stop();
@@ -2490,7 +2661,8 @@ function syncUI() {
   skCharged.querySelector('.ico').textContent = isFire ? '☄️' : (isWater ? '🔱' : '🧊');
   skVolley.querySelector('.ico').textContent = isFire ? '🌋' : (isWater ? '💦' : '🌨️');
   skUlt.querySelector('.ico').textContent = isWater ? '🌧️' : '☀️';
-  skQuick.querySelector('.lbl').textContent = isWater ? 'คอมโบ' : 'เร็ว';
+  skQuick.querySelector('.lbl').textContent = isWater || isIce ? 'คอมโบ' : 'เร็ว';      // (the water's and the ice's: a chain of four beats)
+  skQuick.setAttribute('aria-label', isIce ? 'คอมโบน้ำแข็ง 4 จังหวะ' : isWater ? 'คอมโบน้ำ 4 จังหวะ' : 'ยิงเร็ว');
   skCharged.querySelector('.lbl').textContent = isWater ? 'ปาหอก' : 'ชาร์จ';
   skVolley.querySelector('.lbl').textContent = isWater ? 'ลำน้ำ' : 'รัว 5';
   skVolley.setAttribute('aria-label', isWater ? 'ลำน้ำ กดค้างเพื่อฉีด' : 'ยิงรัว 5');
@@ -2527,6 +2699,7 @@ function setElement(el) {
   smokeAfter.setPalette(pal);
   chain.beat = -1;
   waterChain.beat = -1;
+  iceChain.beat = -1;
   syncUI();
 }
 
@@ -2546,6 +2719,8 @@ function applyStageMode(modeId) {
   const fogCfg = { colour: new THREE.Color(...M.fog), density: M.fogD };
   fireball.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
+  iceCombo.setFog(fogCfg);
+  iceErupt.setFog(fogCfg);
   waterBall.setFog(fogCfg);
   waterMain.setNight(M.id === 'dark');
   vatFx.setFog(fogCfg);
@@ -2755,6 +2930,7 @@ function stepSim(rawDt) {
     hero.update(simDt);
     hero.updateSprings(simDt);      // her hair and skirt (they were never moved here: `hero.springs` is not a thing)
     ultBody(simDt);                 // (the ultimate's fire about her and her trail: where her bones now are)
+    iceBody();                      // (the frost at her sweeping hand, the ice combo's fourth beat)
   }
 
   // Update Third-Person Player Camera (or Orbit Inspect) at full smooth dt
@@ -2800,6 +2976,8 @@ function stepSim(rawDt) {
   // Step Fire + Ice + Water kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
   fireball.update(simDt, camera);
   iceBolt.update(simDt, camera);
+  iceCombo.update(simDt);
+  iceErupt.update(simDt);
   waterBall.update(simDt, camera);
   waterMain.update(simDt, camera);
   waterStream.update(simDt, camera);
@@ -2913,7 +3091,7 @@ async function boot() {
         import('./vivi-data.js'),
         fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips } }));
+      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...ICE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips } }));
       if (spData) {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
@@ -2926,7 +3104,7 @@ async function boot() {
       heroReady = true;
       const bone = (n) => hero.model.getObjectByName(n);
       heroBones = { hips: bone('J_Bip_C_Hips'), lHand: bone('J_Bip_L_Hand'), rHand: bone('J_Bip_R_Hand'),
-        rPalm: bone('J_Bip_R_Middle1') || bone('J_Bip_R_Hand') };
+        rPalm: bone('J_Bip_R_Middle1') || bone('J_Bip_R_Hand'), lPalm: bone('J_Bip_L_Middle1') || bone('J_Bip_L_Hand') };
     } catch (err) {
       console.warn('Vivi load fallback:', err);
     }
@@ -2953,6 +3131,8 @@ async function boot() {
   waves.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
+  iceCombo.warm(renderer);
+  iceErupt.warm(renderer);
   waterBall.warm(renderer);
   waterMain.warm(renderer);
   waterStream.warm(renderer);
