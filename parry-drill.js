@@ -36,7 +36,7 @@
                                                     within `within` s, soonest first: [{ id, point, from, eta }]
      drill.fire(names)                              a volley now (a test's): 'one' | 'two' | 'three' | 'ring'
      drill.onGather(pos), onFire(pos, dir), onTake(point, dir, perfect, normal), onStruck(point, dir),
-     onReturn(pos)                                  the page's: what goes with each from the gym's kit
+     onReturn(pos, dir)                             the page's: what goes with each from the gym's kit
      drill.stats ({ thrown, taken, perfect, struck, missed }), drill.busy, drill.clear()
    ========================================================================== */
 import * as THREE from 'three';
@@ -264,7 +264,7 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
           b.ring.end();
           if (b.post) { const k = posts.indexOf(b.post); if (k >= 0) posts.splice(k, 1); }      // (a barrage's circle: broken by its own bolt)
           fx.pop(b.from, { size: 2.4, hers: 1, life: 0.42, star: 1 });
-          if (api.onReturn) api.onReturn(b.from);
+          if (api.onReturn) api.onReturn(b.from, b.dir);
           end(b); bolts.splice(i, 1);
           continue;
         }
