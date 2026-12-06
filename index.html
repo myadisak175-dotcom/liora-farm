@@ -150,11 +150,11 @@
   "./water-droplets.js": "./water-droplets.js?v=crown6",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
-  "./anime-tree.js": "./anime-tree.js?v=dry5inv1fall1",
+  "./anime-tree.js": "./anime-tree.js?v=dry5inv1fall1u261206",
   "./frond-pine.js": "./frond-pine.js?v=brush1dry1",
   "./meadow-flowers.js": "./meadow-flowers.js?v=dry1",
   "./ground-cover.js": "./ground-cover.js?v=brush1dry1",
-  "./rocks.js": "./rocks.js?v=paint2u261203",
+  "./rocks.js": "./rocks.js?v=paint2u261203u261206",
   "./ground-paths.js": "./ground-paths.js?v=soft6wet1land1fast2pave3",
   "./rocks-level.js": "./rocks-level.js?v=16",
   "./rock-world.js": "./rock-world.js?v=2",
@@ -163,7 +163,7 @@
   "./blockout-level.js": "./blockout-level.js?v=5",
   "./pit-level.js": "./pit-level.js?v=6",
   "./village-level.js": "./village-level.js?v=4",
-  "./hill-village-level.js": "./hill-village-level.js?v=81",
+  "./hill-village-level.js": "./hill-village-level.js?v=82",
   "./east-ruins.js": "./east-ruins.js?v=4",
   "./forest-floor.js": "./forest-floor.js?v=2",
   "./farm-soil.js": "./farm-soil.js?v=3",
@@ -222,7 +222,7 @@
   "./characters.js": "./characters.js?v=1",
   "./character-picker.js": "./character-picker.js?v=1",
   "./meadow-level.js": "./meadow-level.js?v=rocks1t4",
-  "./stylized-water.js": "./stylized-water.js?v=wake5shore2wade1murk1u261206",
+  "./stylized-water.js": "./stylized-water.js?v=wake5shore2wade1murk1u261206u261206",
   "./water-tuner.js": "./water-tuner.js?v=cone2puff1w2anime1",
   "./sky-tuner.js": "./sky-tuner.js?v=foamphysics1",
   "./cloud-shadows.js": "./cloud-shadows.js?v=tod3",
@@ -1229,6 +1229,8 @@ addEventListener('pageshow', syncVisibility);
 stepEl.textContent = 'เตรียมภาพ…';
 await new Promise(r => requestAnimationFrame(r));                     // (the step shown first)
 try {
+  if (charShadow && charShadow.update) charShadow.update(renderer, player.position, NOON, 1);
+  if (level.warmWater) level.warmWater(renderer, scene, camera);
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera);
   const pictures = new Set(), take = v => { if (v && v.isTexture) pictures.add(v); else if (Array.isArray(v)) v.forEach(take); };
   scene.traverse(o => {
@@ -1238,6 +1240,29 @@ try {
     }
   });
   for (const t of pictures) if (!t.isRenderTargetTexture) renderer.initTexture(t);
+  const warmRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
+  const prevTarget = renderer.getRenderTarget();
+  const saved = [];
+  scene.traverse(o => {
+    if (o !== scene) {
+      saved.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      if ('frustumCulled' in o) o.frustumCulled = false;
+    }
+  });
+  try {
+    renderer.setRenderTarget(warmRT);
+    renderer.render(scene, camera);
+  } finally {
+    renderer.setRenderTarget(prevTarget);
+    for (let i = 0; i < saved.length; i++) {
+      const [o, vis, cull] = saved[i];
+      o.visible = vis;
+      o.frustumCulled = cull;
+    }
+    warmRT.dispose();
+  }
+  level.update(renderer, 0, scene, camera);
 } catch (err) { console.warn('[warm-up]', err); }
 syncVisibility();
 barEl.style.width = '100%';

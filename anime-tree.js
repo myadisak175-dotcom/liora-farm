@@ -1251,21 +1251,22 @@ export function createAnimeForest(list, { cell = 0 } = {}) {      // cell: metre
   const add = (geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.name = name; group.add(m); owned.push(geo); };
   const woods = [];                                                    // each cell's wood: its mesh, its plainer meshes, its bare branches, its trees (T: the ball each one's wood lies in, its size)
   const made = (list, m, name) => { add(mergeGeometries(list), m, name); list.forEach(g => g.dispose()); return group.children[group.children.length - 1]; };
+  const branchesOf = (w, plain) => {
+    const list = w.later.map(({ part, M: at, x, y, z, s }) => standAt(plain ? part.bareAt('mid') : part.bare, at, x, y, z, s));
+    return made(list, w.mat, (plain ? 'anime_bare_mid_' : 'anime_bare_') + w.type);
+  };
   for (const { type, mat, geos, mid, far, bare, later, T } of Object.values(barkB)) {
     const near = made(geos, mat, 'anime_bark_' + type);
     if (bare.length) made(bare, mat, 'anime_bare_' + type);
     if (!mid.length) continue;                                         // (not kept in cells: all of it is drawn, always; the bare branches show by the land's dryness alone)
     const plainer = (list, name) => { const mesh = made(list, mat, name); mesh.visible = false; return mesh; };
-    woods.push({ type, near, mid: plainer(mid, 'anime_bark_mid_' + type), far: far.length ? plainer(far, 'anime_bark_far_' + type) : null, mat, later, bare: null, bareMid: null, T, dry: 0 });
+    const w = { type, near, mid: plainer(mid, 'anime_bark_mid_' + type), far: far.length ? plainer(far, 'anime_bark_far_' + type) : null, mat, later, bare: null, bareMid: null, T, dry: 0 };
+    if (later.length) {
+      w.bare = branchesOf(w, false); w.bare.visible = false;
+      w.bareMid = branchesOf(w, true); w.bareMid.visible = false;
+    }
+    woods.push(w);
   }
-  // a cell's bare branches (all of them, or the plainer ones): made the first time the cell shows them, and kept. Most of a
-  // map is never dry, or never come near: its trees' branches are never made. They are drawn with the cell's own bark:
-  // whatever the game has done to that material since (the hour's light, the clouds' shadows, the curse's grade, all laid
-  // on once the scene was built) is on them too, though they are made long after
-  const branchesOf = (w, plain) => {
-    const list = w.later.map(({ part, M: at, x, y, z, s }) => standAt(plain ? part.bareAt('mid') : part.bare, at, x, y, z, s));
-    return made(list, w.mat, (plain ? 'anime_bare_mid_' : 'anime_bare_') + w.type);
-  };
   let cards = 0;
   const leaves = [];                                                   // each mesh of cards: the mesh, its cards' own numbers in order, its plants (T: the ball each one's cards lie in, its size)
   for (const b of Object.values(leafB)) {
