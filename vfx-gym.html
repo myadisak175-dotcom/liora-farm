@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=23",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=3",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=5",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -831,12 +831,11 @@ const fireSpear = createVfxFireSpear({
     syncWaterAudioVolume();
     if (info.kind === 'charge') {
       chargeHum.lance('open', 0);
-      spellLight.color.setHex(0xff8428);
+      spellLight.color.setHex(0xff7c38);
       spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
-      lightTarget = 5.6;
+      lightTarget = 5.4;
       lampLit = true;
-      anticipation.chargeGather(pos, { element: 'fire', radius: 1.65, duration: info.fullCharge || 1.25, rate: 26 });
-      juice.beginCharge(info.fullCharge || 1.25, { fovPull: -2.2, tremor: 0.09 });
+      juice.beginCharge(info.fullCharge || 1.25, { fovPull: -2.0, tremor: 0.06 });
     } else if (info.kind === 'lanceThrow') {
       chargeHum.lance('throw', info.leaves);
       heard.shot('fire', { heavy: info.level >= 2, kind: info.level >= 2 ? undefined : 'quick' }, info.leaves);
@@ -844,41 +843,32 @@ const fireSpear = createVfxFireSpear({
     }
   },
   onChargeStep(pos, level) {
-    spellLight.color.setHex(0xff8428);
+    spellLight.color.setHex(0xff7c38);
     spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
-    lightTarget = 5.2 + 0.9 * level;
+    lightTarget = 5.0 + 0.85 * level;
     lampLit = true;
     juice.impulse(pos, {
-      strength: 0.09 + 0.03 * level, fovPunch: 0.45 + 0.22 * level,
-      color: [1.0, 0.50, 0.14], radius: 3.6, duration: 0.26, flashGain: 0.24,
-    });
-    curlParticles.emitFireDissolve(pos, {
-      radius: 0.75, height: 0.95, yBase: pos[1] - 0.25,
-      count: 6 + level * 2, scale: 0.65, strength: 0.9, ash: 0,
+      strength: 0.06 + 0.025 * level, fovPunch: 0.35 + 0.18 * level,
+      color: [1.0, 0.48, 0.18], radius: 3.2, duration: 0.22, flashGain: 0.16,
     });
   },
   onFly(pos, dir, info) {
     heard.fly('fire', { kind: info.heavy ? 'meteor' : 'quick', launching: !!info.launching });
     const lvK = 0.64 + 0.12 * (info.level ?? 3);
-    spellLight.color.setHex(0xff8428);
+    spellLight.color.setHex(0xff5236);
     spellLight.position.set(pos[0], pos[1] + 0.55, pos[2]);
-    lightHeld.level = 4.6 + 1.8 * lvK;
+    lightHeld.level = 5.2 + 2.0 * lvK;
     lightHeld.until = clockTime + 0.24;
     lampLit = true;
     if (info.launching) {
-      anticipation.launchSnap(pos, { element: 'fire', scale: 1.3 * lvK, heavy: !!info.heavy });
-      airShear.threads(pos, {
-        dir, count: Math.round(20 * lvK), span: 2.0 * lvK, spread: 0.36,
-        speed: 28.0, length: 3.2 * lvK, life: 0.38, core: '#fff6da', edge: '#ff8220',
-      });
-      juice.impulse(pos, { strength: 0.34 * lvK, fovPunch: 2.6 * lvK });
+      juice.impulse(pos, { strength: 0.30 * lvK, fovPunch: 2.2 * lvK });
     }
-    const haze = Math.min(info.launching ? 0.48 : 0.26, (info.left ?? 1) - 0.04);
+    const haze = Math.min(info.launching ? 0.38 : 0.20, (info.left ?? 1) - 0.04);
     if (haze > 0.08) {
       airShear.cone(pos, {
-        dir, radius: 1.65 * lvK, length: 10.5 * lvK, speed: 34.0,
-        refract: 0.018 * lvK, dispersion: 0.56 * lvK, rimGain: 0.18, life: haze,
-        core: '#fff6da', edge: '#ff7e20',
+        dir, radius: 1.55 * lvK, length: 10.5 * lvK, speed: 38.0,
+        refract: 0.018 * lvK, dispersion: 0.72 * lvK, rimGain: 0.0, life: haze,
+        core: '#fff5f2', edge: '#ff3848',
       });
     }
   },
@@ -888,30 +878,29 @@ const fireSpear = createVfxFireSpear({
     const groundPos = [ix, gy, iz];
     const heavy = !!info.heavy;
     const scale = info.scale || 1.0;
-    spellLight.color.setHex(0xffa438);
+    spellLight.color.setHex(0xff5438);
     spellLight.position.set(ix, Math.max(iy, gy) + 1.2, iz);
-    lightTarget = info.pierceHit ? 4.8 * scale : (heavy ? 7.6 : 5.4);
+    lightTarget = info.pierceHit ? 5.0 * scale : (heavy ? 7.8 : 5.6);
     lampLit = true;
-    stage.pulseImpact(groundPos, (heavy ? 3.2 : 2.2) * scale, heavy ? 0.95 : 0.65);
+    stage.pulseImpact(groundPos, (heavy ? 3.2 : 2.1) * scale, heavy ? 0.95 : 0.62);
     heard.hit('fire', { heavy: false, kind: 'quick', small: true });
-    // Sleek, clean piercing air-refraction ripple (ZERO explosion dome, ZERO broken rocks, ZERO dark smoke!)
     airShear.dome(pos, {
-      radius: (info.pierceHit ? 3.0 : (heavy ? 5.8 : 4.0)) * scale,
-      height: (info.pierceHit ? 1.8 : (heavy ? 3.2 : 2.2)) * scale,
-      echo: !info.pierceHit && heavy,
-      life: info.pierceHit ? 0.34 : (heavy ? 0.56 : 0.42),
-      refract: heavy ? 0.026 : 0.018,
-      dispersion: heavy ? 0.68 : 0.48,
-      rimGain: heavy ? 0.42 : 0.28,
-      core: '#fff8e2', edge: '#ff8c28',
+      radius: (info.pierceHit ? 2.8 : (heavy ? 5.6 : 3.8)) * scale,
+      height: (info.pierceHit ? 1.6 : (heavy ? 3.2 : 2.1)) * scale,
+      echo: false,
+      life: info.pierceHit ? 0.32 : (heavy ? 0.48 : 0.38),
+      refract: heavy ? 0.024 : 0.018,
+      dispersion: heavy ? 0.80 : 0.58,
+      rimGain: 0.14,
+      core: '#fff5f2', edge: '#ff3648',
     });
     juice.impulse(pos, {
-      strength: info.pierceHit ? 0.14 : (heavy ? 0.32 : 0.20),
-      fovPunch: info.pierceHit ? 0.6 : (heavy ? 1.8 : 1.0),
-      color: [1.0, 0.64, 0.22],
-      radius: (heavy ? 6.4 : 4.2) * scale,
+      strength: info.pierceHit ? 0.14 : (heavy ? 0.30 : 0.18),
+      fovPunch: info.pierceHit ? 0.55 : (heavy ? 1.8 : 1.0),
+      color: [1.0, 0.36, 0.28],
+      radius: (heavy ? 6.0 : 4.0) * scale,
       duration: 0.32,
-      flashGain: info.pierceHit ? 0.22 : (heavy ? 0.42 : 0.28),
+      flashGain: info.pierceHit ? 0.20 : (heavy ? 0.38 : 0.24),
     });
   },
   onEruptBegin(pos, level) {
