@@ -328,6 +328,34 @@ export function createWaterSim({ rect = [0, 0, 50], size = 512, mask = null, fie
       }
       renderer.setRenderTarget(target);
     },
+    warm(renderer) {
+      if (!sim.enabled) return;
+      if (!checked) {
+        checked = true;
+        const gl = renderer.getContext();
+        if (!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) { sim.enabled = false; sim.rect.w = 0; return; }
+      }
+      const target = renderer.getRenderTarget();
+      const prevAuto = renderer.autoClear, prevAlpha = renderer.getClearAlpha();
+      const prevCol = new THREE.Color(); renderer.getClearColor(prevCol);
+      renderer.autoClear = true;
+      renderer.setClearColor(0x000000, 0);
+      quad.material = stepMat;
+      uniforms.uState.value = a.texture;
+      renderer.setRenderTarget(b);
+      renderer.render(scene, cam);
+      quad.material = shiftMat;
+      uniforms.uState.value = b.texture;
+      renderer.setRenderTarget(a);
+      renderer.render(scene, cam);
+      quad.material = stepMat;
+      renderer.setRenderTarget(a); renderer.clear(true, false, false);
+      renderer.setRenderTarget(b); renderer.clear(true, false, false);
+      uniforms.uState.value = a.texture;
+      renderer.setClearColor(prevCol, prevAlpha);
+      renderer.autoClear = prevAuto;
+      renderer.setRenderTarget(target);
+    },
     dispose() { a.dispose(); b.dispose(); maskTex.dispose(); if (!foamTexture) foamMap.dispose(); stepMat.dispose(); shiftMat.dispose(); quad.geometry.dispose(); },
   };
   return sim;
