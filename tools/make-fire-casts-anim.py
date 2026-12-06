@@ -54,7 +54,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from vrma_pose import LIB, REPO, rx, ry, rz, slerp_m, unit  # noqa: E402
+from vrma_pose import LIB, REPO, quat_of, rx, ry, rz, slerp_m, two_bone, unit  # noqa: E402
 
 
 def _tool(name, file):
@@ -104,16 +104,28 @@ Q1 = dict(src="Punch_Jab", warp=[(0, 0.10), (0.11, 0.135), (0.20, 0.20), (0.30, 
           enter=0.12, leave=(0.42, 0.80), hit=0.20, cancel=0.30, hand="L")
 Q2 = dict(src="Punch_Cross", warp=[(0, 0.12), (0.10, 0.19), (0.20, 0.27), (0.32, 0.40), (0.55, 0.70), (0.82, 0.95)],
           enter=0.10, leave=(0.44, 0.82), hit=0.20, cancel=0.30, hand="R")
-# the heavy beat: Melee_Hook coils (to 0.10), lunges (its front foot down at 0.20, its hand out at 0.27), holds; then
-# Melee_Hook_Rec steps back up (0.55 s), here as the clip's 0.47 on. The kit's orb is begun Q3_FX s after the press so
-# that it leaves as her palm does (Q3_FX + KIT.quick)
-Q3_FX = 0.12             # (her palm out at 0.36 s: the kit's 0.24 after it)
-Q3 = dict(src="Melee_Hook", rec="Melee_Hook_Rec",
-          warp=[(0, 0.0), (0.14, 0.10), (0.24, 0.20), (0.36, 0.27), (0.50, 0.42), (0.64, 0.62), (1.00, 1.02)],
-          enter=0.14, leave=(0.72, 1.06), hit=0.36, cancel=0.52, hand="R")
-Q3_DEPTH = 0.62          # of the hook's drop: its hips go down 0.37 of a metre from its guard; hers, this much of it
-Q3_GUARD_HIPS = 0.83     # the library's boxer's hips in its guard (m)
-Q3_UP = 24.0             # degrees she is stood up out of the hook's dive forward as she lunges (her head up, on it)
+# the heavy beat (7 Dec 2026, after two clips she sent: an anime girl's fire push, "ทำ ท่า animation ท่านี้ ให้ หน่อย จะใส่
+# คอมโบ", then a woman doing the move whole, "รู้สึกจะ ผิดนะ ต้องแนวๆ นี้"; she chose it for the third beat, the move alone for
+# now, the kit's orb leaving her palms as she pushes). No capture: key poses after the second clip. Out of the second
+# beat's palm she steps in on her left foot and spins on it to her left, three quarters of a turn, her right knee drawn
+# up high and her arms in close; comes down side on to what she casts at (it on her left), her hands gathered before
+# her chest as if a ball were between them, her right over it and her left under it; then strides out at it on her left
+# foot into a long low lunge, turning on into it, and drives both palms out at it together, her back leg long; held a
+# moment; her back foot steps up and she stands, two strides on from where she began (her root goes with her:
+# FIRE_CASTS' `path`).
+# Times (s from the press): her left foot stepped in, the spin a quarter, half and three quarters round, down side on,
+# gathered, her left foot striding out, her palms out (the orb leaves), pushed through, her back foot lifting, down,
+# standing
+T3 = dict(step=0.12, spin1=0.21, spin2=0.275, spin3=0.345, land=0.41, gather=0.49, ready=0.59, hit=0.68, through=0.78,
+          lift=0.86, down=1.00, stand=1.28)
+T3_FX = round(T3["hit"] - KIT["quick"], 3)    # the kit's orb begun so that it leaves as her palms do
+T3_CANCEL = 0.98         # the next beat may begin (her back foot about down where she stands)
+T3_PIVOT = (0.10, 0.38)  # the ball of her left foot as she spins on it (m: her left, ahead)
+T3_LAND = (0.10, 0.07)   # and of her right as she comes down side on
+T3_LUNGE = (0.20, 0.78)  # and of her left as she lunges
+T3_SPIN = dict(step=30.0, spin1=100.0, spin2=182.0, spin3=246.0, land=270.0)   # degrees her hips are turned (+: to her left)
+T3_PUSH = 0.43           # m ahead of her upper chest her palms are driven out
+T3_ORB = 0.13            # m round the fire her hands hold (none is drawn there yet: the kit's orb leaves her palms)
 GUARD_HAND = 0.35        # how open her hand is while it waits in her guard (0 as it hangs, 1 flat)
 Q_TWIST = 22.0           # degrees more her shoulders turn into a strike than the boxer's do
 PALM = 72.0              # degrees her striking hand is bent back at the wrist (the heel of her palm out)
@@ -347,6 +359,172 @@ class Keys:
         return Pose(L, base.hips, base.feet)
 
 
+class Flow:
+    """Key poses carried through as one move (the heavy beat): unlike Keys she stops only at the `stops` (key numbers:
+    the top of her wind-up, her palms out, standing), and goes through the other keys without slowing (her way through
+    a phrase is a curve through the keys' times that never turns back, eased in and out at its stops); each bone a little
+    behind the one it hangs from (LAG), and what arrives at a stop runs a little past and settles. Her hips go along a
+    smooth curve through their places; her feet are the caller's (`feet(t)`: each put where it is then)."""
+
+    def __init__(self, keys, stops, feet, a=0.08):
+        self.keys, self.feet, self.a = keys, feet, a
+        n = len(keys) - 1
+        cut = sorted(set([0, n] + list(stops)))
+        ts = [k[0] for k in keys]
+        self.phrases = []
+        for s0, s1 in zip(cut[:-1], cut[1:]):
+            t0, t1 = ts[s0], ts[s1]
+            pts = [(ease((ts[i] - t0) / (t1 - t0)), float(i - s0)) for i in range(s0, s1 + 1)]
+            self.phrases.append((t0, t1, s0, s1, mono(pts)))
+
+    def index(self, t):
+        """Where among the keys she is at t: the key before, how far on to the next (0..1), and whether that one is a stop."""
+        if t <= self.keys[0][0]:
+            return 0, 0.0, False
+        for t0, t1, s0, s1, f in self.phrases:
+            if t < t1:
+                x = s0 + f(ease((t - t0) / (t1 - t0)))
+                i = min(int(math.floor(x)), s1 - 1)
+                return i, min(1.0, max(0.0, x - i)), i + 1 == s1
+        return len(self.keys) - 2, 1.0, True
+
+    def hips_at(self, t):
+        """Where her hips are at t: a Catmull-Rom curve through their places at the keys."""
+        ks = self.keys
+        i, u, _ = self.index(t)
+        P = [k[1].hips for k in ks]
+        p0, p1, p2, p3 = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
+        return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u
+                      + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u)
+
+    def at(self, t):
+        ks = self.keys
+        hips = self.hips_at(t)
+        L = {}
+        for b in sk.node:
+            j, v, stop = self.index(t - LAG[b])
+            if stop:
+                v = v + self.a * 4.0 * v * v * (1.0 - v)
+            L[b] = slerp_m(ks[j][1].L[b], ks[j + 1][1].L[b], v)
+        return Pose(L, hips, self.feet(t))
+
+
+# ---- posing the heavy beat (key poses after her clip: no capture)
+
+def _yaw(Rm):
+    f = Rm @ np.array([0.0, 0.0, 1.0])
+    return math.degrees(math.atan2(f[0], f[2]))
+
+
+IDLE_HIPS_YAW = _yaw(mj.fk(IDLE.L, IDLE.hips)[0]["hips"])     # (her standing pose's hips face a little to her right)
+UPPER_ARM = float(np.linalg.norm(sk.offset["leftLowerArm"]))
+ARM_FOLD = 0.2           # m her wrist stays from her shoulder at the nearest (her elbow bent about 150 degrees)
+FOREARM = float(np.linalg.norm(sk.offset["leftHand"]))
+
+
+def facing(yaw):
+    """The way she faces at yaw degrees (0 ahead, +: to her left), and her left then (her root's frame)."""
+    a = math.radians(yaw)
+    return np.array([math.sin(a), 0.0, math.cos(a)]), np.array([math.cos(a), 0.0, -math.sin(a)])
+
+
+def turned(hips, hips_yaw, chest_yaw, lean_deg=0.0, hands=0.0):
+    """Her standing pose turned: her hips at `hips` (m, her root's frame) facing hips_yaw degrees (0: at what she casts
+    at), her back taking her shoulders on round to chest_yaw (her spine, chest and upper chest in turn), all of her
+    leaned forward lean_deg, her hands opened `hands` (0 as they hang, 1 flat and spread)."""
+    L = dict(IDLE.L)
+    L["hips"] = ry(math.radians(hips_yaw - IDLE_HIPS_YAW)) @ IDLE.L["hips"]
+    for b_, part in (("spine", 0.3), ("chest", 0.3), ("upperChest", 0.4)):
+        L[b_] = L[b_] @ ry(math.radians((chest_yaw - hips_yaw) * part))
+    p = Pose(L, np.array(hips, float), {})
+    p = lean(p, lean_deg) if lean_deg else p
+    return open_hands(p, hands, hands)
+
+
+def arm_at(p, side, wrist, elbow, wrist_deg):
+    """Her arm laid so that her wrist is at `wrist` (m, her root's frame), her elbow bent out toward `elbow` (a way),
+    her hand bent back wrist_deg degrees. As arm_to, but the way her elbow bends is the `elbow` asked for, not read off
+    her forearm: near straight (a push) her upper arm's turn about itself stays put."""
+    _, P = world(p)
+    sh, wrist = P[f"{side}UpperArm"], np.asarray(wrist, float)
+    v = wrist - sh
+    if np.linalg.norm(v) < ARM_FOLD:                 # (never folded right up: there her elbow would swing about)
+        wrist = sh + unit(v) * ARM_FOLD
+    pole = unit(np.asarray(elbow, float))
+    at_elbow, _ = two_bone(sh, wrist, UPPER_ARM, FOREARM, pole)
+    d, f = unit(at_elbow - sh), unit(wrist - at_elbow)
+    # the way her forearm bends from her upper arm: its own, while her elbow is bent well (folded up, where her elbow
+    # points is along her upper arm and says nothing); away from where her elbow points, as her arm comes straight
+    bent = f - d * float(f @ d)
+    away = d * float(pole @ d) - pole
+    w = min(1.0, float(np.linalg.norm(bent)) / 0.35)
+    e = (unit(bent) * w if w > 1e-4 else 0.0) + (unit(away) * (1.0 - w) if np.linalg.norm(away) > 1e-4 else 0.0)
+    e = unit(e)
+    sgn = 1.0 if side == "left" else -1.0
+    Ru = np.column_stack([d, np.cross(e, d), e]) if sgn > 0 else np.column_stack([-d, np.cross(d, e), e])
+    L = dict(p.L)
+    L[f"{side}Shoulder"] = np.eye(3)
+    R, _ = mj.fk(L, p.hips)
+    L[f"{side}UpperArm"] = R[f"{side}Shoulder"].T @ Ru
+    L[f"{side}LowerArm"] = ry(-math.acos(max(-1.0, min(1.0, float(f @ d)))) * sgn)
+    L[f"{side}Hand"] = rz(math.radians(wrist_deg) * sgn)
+    return Pose(L, p.hips, p.feet)
+
+
+PALM_IN = 0.6 * float(np.linalg.norm(sk.offset["leftMiddleProximal"]))     # (palm_at: wrist to the middle of her palm)
+FOREARM_TWIST = 0.7      # of the turn of her hand about her forearm that her forearm takes (the rest, her wrist)
+
+
+def hand_at(p, side, at, facing_, fingers, elbow):
+    """Her arm laid so that the middle of her palm is at `at` (m, her root's frame), her palm facing `facing_` and her
+    fingers pointing along `fingers` (ways; the fingers' only as far as they lie across the palm), her elbow bent out
+    toward `elbow`. Her forearm takes most of the turn of her hand about it (as a forearm turns), her wrist the rest."""
+    n = unit(np.asarray(facing_, float))
+    g = np.asarray(fingers, float)
+    g = unit(g - (g @ n) * n)
+    wrist = np.asarray(at, float) - g * PALM_IN
+    p = arm_at(p, side, wrist, elbow, 0.0)
+    L = dict(p.L)
+    R, _ = mj.fk(L, p.hips)
+    x = g if side == "left" else -g                                   # (her hand's own length: its fingers' way, for
+    Rh = np.column_stack([x, -n, np.cross(x, -n)])                    # the left; the right's runs back to her wrist)
+    q = quat_of(R[f"{side}LowerArm"].T @ Rh)
+    phi = 2.0 * math.atan2(q[0], q[3]) if q[3] >= 0 else 2.0 * math.atan2(-q[0], -q[3])   # (its turn about her forearm)
+    Rf = R[f"{side}LowerArm"] @ rx(phi * FOREARM_TWIST)
+    L[f"{side}LowerArm"] = R[f"{side}UpperArm"].T @ Rf
+    L[f"{side}Hand"] = Rf.T @ Rh
+    return Pose(L, p.hips, p.feet)
+
+
+def arm_parts(p, side):
+    """Her arm as it is in p, in the parts it is laid by again (arm_from): where her wrist is, the way her elbow points,
+    how far her hand is turned about her forearm laid without a twist (phi, degrees on from palm down as in her rest
+    pose) and the rest of its turn there (swing). Two of these blended part by part turn her forearm the way a forearm
+    turns, through palm in or palm down, and never the long way round (a hand's turn blended whole in the world went
+    round the back of her wrist, and her forearm spun)."""
+    R, P = world(p)
+    sh, el, wr = P[f"{side}UpperArm"], P[f"{side}LowerArm"], P[f"{side}Hand"]
+    d = unit(wr - sh)
+    e = unit(el - sh - d * float((el - sh) @ d))
+    R0, _ = world(arm_at(p, side, wr, e, 0.0))
+    rel = R0[f"{side}LowerArm"].T @ R[f"{side}Hand"]
+    q = quat_of(rel)
+    q = q if q[3] >= 0 else -q
+    phi = 2.0 * math.atan2(q[0], q[3])
+    return wr, e, phi, rx(phi).T @ rel
+
+
+def arm_from(p, side, wrist, elbow, phi, swing):
+    """Her arm laid from its parts (arm_parts): her forearm takes most of the twist, her wrist the rest."""
+    p = arm_at(p, side, wrist, elbow, 0.0)
+    L = dict(p.L)
+    R, _ = mj.fk(L, p.hips)
+    Rf = R[f"{side}LowerArm"] @ rx(phi * FOREARM_TWIST)
+    L[f"{side}LowerArm"] = R[f"{side}UpperArm"].T @ Rf
+    L[f"{side}Hand"] = rx(phi * (1.0 - FOREARM_TWIST)) @ swing
+    return Pose(L, p.hips, p.feet)
+
+
 def lift_of(t, off, top, hold, g=G_LIB, float_=C_FLOAT, up=C_UP, kick=C_KICK, heavy=C_HEAVY, floor=0.0):
     """How high (m) her hips are over where they were as her toes left the ground (`off`): up under the game's pull to
     `up` at `top`, hung there under a little of it until `hold` (the meteor over her), then thrown down by `kick` m/s
@@ -445,25 +623,243 @@ def build():
     done("fc_q2", Q2, p2, extra={"at": at_of(p2, Q2["hit"], "right")})
     cut2 = p2(Q2["cancel"])
 
-    # ---- เร็ว 3: the heavy beat. Coiled away, the long step in, low; her palm driven out level; back up into her stance
-    crouch3 = lambda y: mj.IDLE_HIPS[1] - (Q3_GUARD_HIPS - y) * Q3_DEPTH
-    s3 = Joined(Q3["src"], Q3["rec"], height=crouch3)
-    strike3 = lambda t: bump(t, 0.20, 0.33, 0.54, 0.80)
+    # ---- เร็ว 3: the heavy beat, after her second clip. Key poses in the world as it stood at the press (her root's frame
+    # then), carried through as one move (Flow); her feet put where they are at each moment (feet3), her raised foot
+    # carried round with her hips as she spins; her hands laid on their own way every frame (hands3); her root goes on
+    # after her (`path`), so that she stands two strides on from where she began
+    T = T3
+    U = np.array([0.0, 1.0, 0.0])
+    f2 = feet_of(cut2)
+    rt = np.array([f2["right"][0][0], GROUND, f2["right"][0][2]])     # (the balls of her feet as the second beat left them)
+    lt = np.array([f2["left"][0][0], GROUND, f2["left"][0][2]])
+    yaw2 = {s: mc.foot_yaw(s, f2[s][1]) for s in SIDES}
+    tip2 = {s: max(0.0, mj.pitch_of(f2[s][1], s)) for s in SIDES}
+    pivot = np.array([T3_PIVOT[0], GROUND, T3_PIVOT[1]])
+    land = np.array([T3_LAND[0], GROUND, T3_LAND[1]])
+    lunge = np.array([T3_LUNGE[0], GROUND, T3_LUNGE[1]])
+    on = lunge - IDLE_TOE["left"]
+    on[1] = 0.0                                                       # (how far on she stands at the end)
+    rt_end = IDLE_TOE["right"] + on
 
-    def pose3(s, t):
-        k = strike3(t)
-        p = lean(s3.at(s), -Q3_UP * bump(t, 0.16, 0.30, 0.55, 0.85))   # (the hook dives after a body; she stays up)
-        # coiled side on: her left palm out at what she casts at, her right drawn back to her hip; then the right
-        # driven out as the left is drawn back to her hip
-        p = laid(p, "left", GUIDE, bump(t, -0.02, 0.14, 0.18, 0.34))
-        p = laid(p, "left", HIKITE, bump(t, 0.20, 0.36, 0.55, 0.85))
-        p = laid(p, "right", HIKITE, bump(t, -0.02, 0.14, 0.20, 0.32))
-        p = palm(p, "left", bump(t, 0.0, 0.08, 0.2, 0.3), angle=0.0)   # (its own wrist is bent back already: its fingers)
-        p = palm(aim_arm(p, "right", k, drop=0.0), "right", k)
-        return look_ahead(p, most=60.0)          # (coiled away, her eyes stay on it)
-    q3 = dict(Q3, fx=Q3_FX)
-    p3 = move(Q3, pose3, cut2)
-    done("fc_q3", q3, p3, extra={"at": at_of(p3, Q3["hit"], "right")})
+    def chest_of(p):
+        R, P = world(p)
+        return R["upperChest"], P["upperChest"]
+
+    def grip(p, side, at, facing_, fingers, elbow):
+        """A hand laid as her chest carries it: at, facing, fingers and elbow given as (ahead, her left, up) of her
+        upper chest as it faces."""
+        C, c = chest_of(p)
+        F = unit(np.array([C[0, 2], 0.0, C[2, 2]]))
+        Lf = np.array([F[2], 0.0, -F[0]])
+        w = lambda v: F * v[0] + Lf * v[1] + U * v[2]
+        return hand_at(p, side, c + w(at), w(facing_), w(fingers), w(elbow))
+
+    def tucked(p, out=0.0):
+        """Her arms in close as she spins: her hands before her lower ribs, palms in, her elbows out and back (out:
+        how far they are still out before her as she steps in, 0..1)."""
+        a, d, f = 0.19 + 0.10 * out, -0.17 + 0.10 * out, 0.2 + 0.6 * out
+        p = grip(p, "right", (a, -0.12, d), (f, 0.7, -0.3), (0.7, 0.3, 0.4 * out), (-0.5, -0.7, -0.5))
+        return grip(p, "left", (a, 0.12, d), (f, -0.7, -0.3), (0.7, -0.3, 0.4 * out), (-0.5, 0.7, -0.5))
+
+    def gathered(p):
+        """Her hands before her chest as if a ball were between them: her right over it, palm down, her elbow out; her
+        left under it, palm up."""
+        p = grip(p, "right", (0.25, -0.02, 0.07), (0.1, 0.0, -0.9), (0.2, 0.8, 0.0), (-0.2, -0.85, 0.3))
+        return grip(p, "left", (0.25, 0.03, -0.17), (0.1, -0.4, 0.8), (0.9, 0.2, 0.0), (-0.6, 0.3, -0.7))
+
+    def drawn(p):
+        """Her hands drawn in before her chest as she strides, palms out and a little in, fingers up: about to push."""
+        p = grip(p, "right", (0.21, -0.07, -0.04), (0.8, 0.6, 0.0), (0.0, -0.2, 1.0), (-0.3, -0.3, -0.9))
+        return grip(p, "left", (0.21, 0.07, -0.04), (0.8, -0.6, 0.0), (0.0, 0.2, 1.0), (-0.3, 0.3, -0.9))
+
+    def pushing(p, ahead, apart, up=0.06, spread=0.35, bend=1.0):
+        """Both palms driven out together at what she casts at, at the height of her shoulders: palms to it, fingers up
+        and a little out (bend: how far her hands are bent back, 1 upright)."""
+        _, c = chest_of(p)
+        c = np.array([c[0] * 0.3, c[1] + up, c[2] + ahead])
+        for side, s_ in (("left", 1.0), ("right", -1.0)):
+            p = hand_at(p, side, c + np.array([apart * s_, 0.0, 0.0]), np.array([0.06 * s_, -0.12, 1.0]),
+                        np.array([spread * s_, bend, 1.0 - bend]), np.array([0.55 * s_, -1.0, -0.15]))
+        return p
+
+    def over(ball, yaw, y):
+        """Her hips over the ball of her left foot as she stands on it, facing yaw."""
+        F, Lf = facing(yaw)
+        return ball - F * 0.06 - Lf * 0.03 + U * (y - GROUND)
+
+    def mix(a, b, w):
+        return {k: slerp_m(a.L[k], b.L[k], w) for k in a.L}
+
+    S = T3_SPIN
+    # (the second beat's cross has turned her shoulders to her left already: they go on round that way, into the spin)
+    k_step = tucked(turned((0.07, 0.83, 0.19), S["step"], S["step"] + 25.0, 8.0, 0.5), out=0.8)
+    k_spin1 = tucked(turned(over(pivot, S["spin1"], 0.87), S["spin1"], S["spin1"] + 6.0, 2.0, 0.5))
+    k_spin2 = tucked(turned(over(pivot, S["spin2"], 0.885), S["spin2"], S["spin2"] + 3.0, 0.0, 0.5))
+    k_spin3 = tucked(turned(over(pivot, S["spin3"], 0.875), S["spin3"], S["spin3"], 1.0, 0.55))
+    mid = (pivot + land) / 2
+    Fl, _ = facing(S["land"])
+    k_land = gathered(turned(mid - Fl * 0.07 + U * (0.80 - GROUND), S["land"], S["land"] - 2.0, 4.0, 0.7))
+    k_gather = gathered(turned(mid - Fl * 0.07 + U * (0.77 - GROUND), S["land"], S["land"] - 6.0, 6.0, 0.75))
+    k_ready = drawn(turned((0.15, 0.78, 0.36), 315.0, 300.0, 6.0, 0.85))
+    k_hit = pushing(turned((0.13, 0.75, 0.43), 354.0, 370.0, 13.0, 1.0), T3_PUSH, 0.05)
+    k_through = pushing(turned((0.13, 0.74, 0.45), 356.0, 374.0, 15.0, 1.0), T3_PUSH + 0.03, 0.06)
+    k_lift = pushing(turned((0.12, 0.75, 0.44), 355.0, 370.0, 11.0, 0.85), T3_PUSH - 0.03, 0.07, 0.04, 0.4, 0.75)
+    stand = Pose(IDLE.L, IDLE.hips + on, {})
+    k_down = Pose(mix(k_lift, stand, 0.55), IDLE.hips + on + np.array([0.0, -0.035, -0.02]), {})
+    keys = [(0.0, cut2), (T["step"], k_step), (T["spin1"], k_spin1), (T["spin2"], k_spin2), (T["spin3"], k_spin3),
+            (T["land"], k_land), (T["gather"], k_gather), (T["ready"], k_ready), (T["hit"], k_hit),
+            (T["through"], k_through), (T["lift"], k_lift), (T["down"], k_down), (T["stand"], stand)]
+    # her hips' turn at each key, as one number on from the one before (she goes round: more than a whole turn)
+    key_yaw = [IDLE_HIPS_YAW + 25.0, S["step"], S["spin1"], S["spin2"], S["spin3"], S["land"], S["land"], 315.0, 354.0,
+               356.0, 355.0, 360.0 + IDLE_HIPS_YAW * 0.45, 360.0 + IDLE_HIPS_YAW]
+
+    def yaw_at(t):
+        i, u, _ = flow3.index(t)
+        return key_yaw[i] + (key_yaw[i + 1] - key_yaw[i]) * u
+
+    def knee_up(t):
+        """The ball of her right foot under her knee, drawn up high before her as she spins: carried round with her."""
+        th = yaw_at(t)
+        F, Lf = facing(th)
+        h = flow3.hips_at(t)
+        return np.array([h[0], 0.0, h[2]]) + F * 0.30 - Lf * 0.06 + U * 0.32, th
+
+    def feet3(t):
+        """Her feet where they are at t (her root's frame at the press)."""
+        def put(side, toe, yaw, tip):
+            return (np.asarray(toe, float), foot_turned(side, yaw, max(0.0, tip)), None)
+
+        def stepped(a, b, u, lift=0.05):
+            """A step from a to b, u of the way: up off the ground before it goes and down onto it after (no foot
+            slides along the ground as it leaves it or comes down)."""
+            w = (u - 0.12) / 0.76
+            w = w * w * (3.0 - 2.0 * w) if 0.0 < w < 1.0 else float(w >= 1.0)
+            toe = a + (b - a) * w
+            toe[1] = a[1] + (b[1] - a[1]) * u + max(lift, 0.025) * math.sin(math.pi * u)
+            return toe
+        # her left: a step in onto the ball of it, round on it (its heel a little up), flat as she comes down, the
+        # stride out, and turned as she stands
+        if t < T["step"]:
+            u = ease(t / T["step"])
+            left = put("left", stepped(lt, pivot, u), yaw2["left"] + (S["step"] - yaw2["left"]) * u, 0.0)
+        elif t < T["land"]:
+            left = put("left", pivot, yaw_at(t) - 2.0, 0.38 * bump(t, T["step"], T["step"] + 0.05, T["spin3"], T["land"]))
+        elif t < T["gather"] + 0.02:
+            left = put("left", pivot, S["land"] - 2.0, 0.0)
+        elif t < T["hit"] - 0.04:
+            u = ease((t - T["gather"] - 0.02) / (T["hit"] - 0.04 - T["gather"] - 0.02))
+            left = put("left", stepped(pivot, lunge, u, 0.07), S["land"] - 2.0 + (355.0 - S["land"] + 2.0) * u, 0.0)
+        else:
+            u = ease((t - T["down"]) / (T["stand"] - T["down"]))
+            left = put("left", lunge, 355.0 + (mc.IDLE_YAW["left"] + 360.0 - 355.0) * u, 0.0)
+        # her right: up onto its toes as she steps in, drawn up under her knee and round with her, down side on, turned
+        # out as she lunges, and the step up
+        off = T["step"] - 0.05                   # (her right foot leaves the ground as her left comes down ahead)
+        if t < off:
+            u = ease(t / off)
+            right = put("right", rt, yaw2["right"] + (-8.0 - yaw2["right"]) * u, tip2["right"] + (0.65 - tip2["right"]) * u)
+        elif t < T["spin3"]:
+            # (her knee driven up through, as a runner's: on from the ground at no pace, up and round to under her knee)
+            k, th = knee_up(t)
+            u = ease((t - off) / (T["spin1"] + 0.01 - off))
+            toe = rt + (k - rt) * u
+            toe[1] += 0.03 * math.sin(math.pi * u)
+            right = put("right", toe, -8.0 + (th + 8.0) * u, 0.65 + 0.5 * u)
+        elif t < T["land"]:
+            k, th = knee_up(t)
+            u = ease((t - T["spin3"]) / (T["land"] - T["spin3"]))
+            right = put("right", stepped(k, land, u, 0.0), th + (S["land"] - th) * u, 1.15 * (1.0 - u))
+        elif t < T["lift"]:
+            u = ease((t - T["ready"]) / (T["hit"] - T["ready"]))
+            right = put("right", land, S["land"] + 48.0 * u, 0.0)
+        else:
+            u = ease((t - T["lift"]) / (T["down"] - T["lift"]))
+            right = put("right", stepped(land, rt_end, u, 0.06), S["land"] + 48.0 + (mc.IDLE_YAW["right"] + 360.0 - S["land"] - 48.0) * u,
+                        0.8 * (1.0 - u) * min(1.0, u * 6.0))       # (its heel up first, as it leaves the ground)
+        out = {"left": left, "right": right}
+        w = ease(t / 0.10)                       # (out of her feet as the second beat left them, every turn of them)
+        if w < 1.0:
+            for s in SIDES:
+                out[s] = (f2[s][0] + (out[s][0] - f2[s][0]) * w, slerp_m(f2[s][1], out[s][1], w), None)
+        return out
+
+    flow3 = Flow(keys, stops=(6, 8, len(keys) - 1), feet=feet3, a=0.08)   # (stops: gathered, the push, standing)
+    go = lambda t: on * ease((t - 0.06) / 0.96)                       # (her root's way on from where she stood)
+
+    # her arms at each key, in their parts (arm_parts: her wrist, as her upper chest carries it and as it stands in the
+    # world; her elbow's way; her hand's turn about her forearm, and the rest of it). Between the keys her wrists go
+    # along a smooth curve, a little behind her body, and her arms are laid on them every frame (laid key by key and
+    # turned bone by bone, a hand turned far between two keys swung its forearm round and back): carried round with
+    # her as she turns, and from her stride out on, driven straight at what she casts at (carried by her chest still,
+    # her palms went past it as her shoulders came through)
+    def grip_of(p, side):
+        R, P = world(p)
+        C, c = R["upperChest"], P["upperChest"]
+        wr, e, phi, swing = arm_parts(p, side)
+        return (C.T @ (wr - c), C.T @ e), (wr, e), phi, swing
+
+    grips = {s: [grip_of(k[1], s) for k in keys] for s in SIDES}
+    ARMS = {b_ for b_ in sk.node if b_.startswith(("left", "right")) and not b_.endswith(("UpperLeg", "LowerLeg", "Foot", "Toes"))}
+    HAND_LAG = 0.035
+
+    def along(G, i, u):
+        p0, p1, p2, p3 = (G[max(0, min(len(G) - 1, k))][0] for k in (i - 1, i, i + 1, i + 2))
+        at = 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u
+                    + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u)
+        return at, unit(G[i][1] * (1.0 - u) + G[i + 1][1] * u)
+
+    # (her hands turn from gathered straight on to the push: her wrists go by her chest on their way, drawn in, but
+    # her hands do not stop turning there, so that her left, under the fire, has all of that time to come round)
+    ready_k = [k[0] for k in keys].index(T["ready"])
+
+    def turning(i, u):
+        x = i + u
+        if ready_k - 1 <= x <= ready_k + 1:
+            return ready_k - 1, (x - ready_k + 1) / 2.0, ready_k + 1
+        return i, u, i + 1
+
+    def hands3(p, t):
+        i, u, stop = flow3.index(t - HAND_LAG)
+        if stop:
+            u = u + 0.08 * 4.0 * u * u * (1.0 - u)                    # (her hands run a little past where they stop)
+        C, c = chest_of(p)
+        k = ease((t - HAND_LAG - T["ready"]) / (T["hit"] - T["ready"]))  # (from her chest's to the world's)
+        j0, v, j1 = turning(i, u)
+        for side in SIDES:
+            G = grips[side]
+            a1, e1 = along([g[0] for g in G], i, u)
+            a2, e2 = along([g[1] for g in G], i, u)
+            wrist = (c + C @ a1) * (1.0 - k) + a2 * k
+            e = unit((C @ e1) * (1.0 - k) + e2 * k)
+            phi = G[j0][2] + (G[j1][2] - G[j0][2]) * v
+            p = arm_from(p, side, wrist, e, phi, slerp_m(G[j0][3], G[j1][3], v))
+        return p
+
+    def pose3_world(t):
+        p = flow3.at(t)
+        q = hands3(p, t)
+        # (out of the second beat's arms as they were, and at the end into her standing pose's own)
+        w = ease(t / 0.10) * (1.0 - ease((t - T["down"]) / (T["stand"] - T["down"])))
+        L = dict(p.L)
+        for b_ in ARMS:
+            L[b_] = slerp_m(p.L[b_], q.L[b_], w)
+        # (her eyes on what she casts at as she comes round to it; round the back of her spin her head goes with her)
+        look = 50.0 + 130.0 * bump(t, T["step"], T["spin1"], T["spin3"], T["gather"])
+        return look_ahead(Pose(*settle(Pose(L, p.hips, p.feet)), p.feet), most=look)
+
+    def pose3(t):
+        p, g = pose3_world(t), go(t)
+        return Pose(p.L, p.hips - g, {s: (v[0] - g, v[1], v[2]) for s, v in p.feet.items()})
+
+    dur3 = T["stand"] + 0.06
+    ph = pose3_world(T["hit"])
+    at3 = (palm_at(ph, "left") + palm_at(ph, "right")) / 2 + np.array([0.0, 0.0, 0.12])
+    path3 = []
+    for i in range(int(round(dur3 * FPS)) + 1):
+        g = go(i / FPS)
+        path3 += [round(float(g[0]) / HH, 4), round(float(g[2]) / HH, 4)]
+    q3 = dict(hand="B", hit=T["hit"], cancel=T3_CANCEL, fx=T3_FX)
+    done("fc_q3", q3, pose3, dur=dur3, extra={"at": [round(float(v) / HH, 4) for v in at3], "path": path3})
 
     # ---- รัว 5: the boxer's guard and its two strikes, laid on a wide stance she hops into; a palm on each shot
     jab, cross = ClipFeet("Punch_Jab"), ClipFeet("Punch_Cross")
@@ -535,8 +931,12 @@ def build():
     land_lib = ClipFeet("NinjaJump_Land", ref=0.6)
     jd_path = os.path.join(mj.MOCAP, f"{LAND_SRC}.vrma")
     if not os.path.exists(jd_path):
-        raise SystemExit(f"no {LAND_SRC}.vrma in {mj.MOCAP}: make it first: node tools/mixamo-to-vrma.mjs "
-                         f"assets/animations/mixamo {LAND_SRC}.fbx (Mixamo's, kept out of the repo)")
+        # (Mixamo's, kept out of the repo: without it the meteor is kept as fire-casts-anim.js has it, the rest made
+        # again)
+        print(f"no {LAND_SRC}.vrma in {mj.MOCAP}: fc_c kept as fire-casts-anim.js has it (to make it again too: node "
+              f"tools/mixamo-to-vrma.mjs assets/animations/mixamo {LAND_SRC}.fbx, Mixamo's, kept out of the repo)")
+        KEPT.append("fc_c")
+        return clips, marks, notes
     jd = mj.Clip(jd_path)
     sgn = {"left": 1.0, "right": -1.0}
 
@@ -773,6 +1173,18 @@ def build():
 
 # ---------------------------------------------------------------- writing it
 
+KEPT = []                # clips that could not be made again here (their capture is not in the repo): kept as written
+
+
+def as_written(path):
+    """What fire-casts-anim.js has now: its baked clips, FIRE_CASTS' marks, and its header's line for each clip."""
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    part = lambda name: json.loads(text.split(f"export const {name} = ", 1)[1].split(";\n", 1)[0])
+    lines = {ln.split()[1]: ln for ln in text.splitlines() if ln.startswith("//   fc_")}
+    return part("CHARACTER_ANIM")["clips"], part("FIRE_CASTS")["clips"], lines
+
+
 def main():
     clips, marks, notes = build()
     anim = {"fps": FPS, "forwardYaw": 3.1416, "hipsBone": "J_Bip_C_Hips", "hipsUnit": "hipsHeight",
@@ -780,6 +1192,11 @@ def main():
     for c in anim["clips"].values():            # (to three places: a quaternion's part to 0.0005, under a tenth of a degree)
         c["tracks"] = {b: [round(x, 3) + 0.0 for x in v] for b, v in c["tracks"].items()}
         c["hips"] = [round(x, 3) + 0.0 for x in c["hips"]]
+    if KEPT:
+        old_clips, old_marks, old_lines = as_written(os.path.join(REPO, "fire-casts-anim.js"))
+        for name in KEPT:
+            anim["clips"][name], marks[name] = old_clips[name], old_marks[name]
+            notes.append(old_lines[name])
     casts = {"fps": FPS, "kit": KIT, "clips": marks}
     head = ("// fire-casts-anim.js: written by tools/make-fire-casts-anim.py; do not edit by hand.\n"
             "// Her fire casts in the VFX gym (vfx-gym.html), for VRoid bones: the library's moves (Quaternius, CC0) and,\n"

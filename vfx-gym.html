@@ -2266,7 +2266,8 @@ function fireDef(kind) {
 // fire's small blow and its ground cracking heard (the kit's embers were tried there: their ash flakes hung about her
 // like scraps of black paper) (5 Dec 2026: "ค้าง อยู่ใน อากาศ นิดนิด แล้ว ลง แบบมีแรงที่โมเมนตัมเลย
 // อาจจะ เพิ่ม เอฟเฟค อะไร เพิ่ม ก็ แล้วแต่ ที่เกี่ยวกับ พวกการเคลื่อนที่")
-let leap = null;                // { x, y, z, yaw }: where she stood and the way she faced as the leap began
+let leap = null;                // { x, y, z, yaw, clip }: where she stood and the way she faced as the leap (or the heavy
+//                                 beat's stride: fc_q3) began, and its clip, whose `path` her root goes along
 function leapPoint(at) {
   const u = hero ? hero.hipsHeight * hero.size : 0.92;
   const fx = Math.sin(leap.yaw), fz = Math.cos(leap.yaw), lx = Math.cos(leap.yaw), lz = -Math.sin(leap.yaw);
@@ -2277,7 +2278,7 @@ function followLeap() {
   if (!leap) return;
   const st = cast.state();
   if (!cast.busy() || st.kind !== 'quick' || state.element !== 'fire') { leap = null; return; }
-  const path = FIRE_CASTS.clips.fc_c.path, n = path.length / 2;
+  const path = FIRE_CASTS.clips[leap.clip || 'fc_c'].path, n = path.length / 2;
   const f = Math.max(0, st.t * FIRE_CASTS.fps), i = Math.min(Math.floor(f), n - 2), u = Math.min(1, f - i);
   const x = path[2 * i] + (path[2 * i + 2] - path[2 * i]) * u, z = path[2 * i + 1] + (path[2 * i + 3] - path[2 * i + 1]) * u;
   const p = leapPoint([x, 0, z]);
@@ -2886,8 +2887,9 @@ function launchSkill(kind) {
       chain.beat = beat;
       chain.at = clockTime;
       const at = herPoint(m.at, aimYaw);
+      // (a beat that takes her on, the heavy one's stride and the meteor's leap: her root goes along its `path`)
+      if (m.path) leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw, clip: FIRE_BEATS[beat] };
       if (beat === 3) {
-        leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
         fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'dome' }) };
       } else {
         const scale = beat === 2 ? HEAVY_SCALE : 1.0;
