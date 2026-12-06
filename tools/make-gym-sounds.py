@@ -614,6 +614,22 @@ PIECES = {
         L('swell/air', -12, at=0.02, secs=1.5, hp=2500, fout=1.0),
         L('rain/water', -13, at=0.50, frm=4.80, secs=1.80, hp=1500, fin=0.25, fout=1.0),
     ]),
+    # 💦 ลำน้ำ, held (vfx-water-stream.js, 6 Dec 2026): the water gathers at her hands for half a second, bubbling, the
+    # air drawn in, and is let out (top: it opens)
+    'water-stream-open': dict(top=0.50, loud=-17, stereo=False, layers=[
+        L('bubble/rise', -8, at=0.00, frm=0.10, secs=0.50, rate=1.1, fin=0.04, fout=0.06),
+        L('rise/air', -12, at=0.00, frm=1.60, secs=0.50, hp=500, lp=6000, fin=0.30, fout=0.02),
+        L('whoosh/soft', -6, peak=0.50, hp=200, pre=0.30),
+        L('splash/small', -8, at=0.49, rate=1.1, hp=300, fout=0.25),
+    ]),
+    # it sprays for as long as she holds it: a hose's spray made bigger (slower), a river under it, a shower's hiss
+    # over it. 4.2 s of it (3.2 at most, and what is in the air landing after); begun as it opens, and faded by
+    # vfx-gym-sounds.js where she lets go
+    'water-stream': dict(top=0.03, loud=-19, stereo=False, layers=[
+        L('hose/spray', -4, at=0.00, frm=0.60, secs=4.2, rate=0.85, hp=180, fin=0.05, fout=0.5, even=1.0),
+        L('stream/river', -10, at=0.00, frm=2.00, secs=4.2, lp=2500, fin=0.08, fout=0.5),
+        L('shower/run', -13, at=0.05, frm=3.00, secs=4.1, hp=2500, fin=0.10, fout=0.5),
+    ]),
     # ---------------------------------------------------------------- ☀️ ตะวันถล่ม (vfx-sunfall.js: its beats)
     # from her cast to the lances going up (top: the launch, 1.50 s) and the pillar after them (2.12 s)
     'ult-open': dict(top=1.50, loud=-13, stereo=True, layers=[

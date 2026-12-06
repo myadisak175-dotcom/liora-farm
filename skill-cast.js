@@ -15,6 +15,13 @@
    A skill pressed too early (in a wind-up, or a moment before its cooldown is over) is remembered for BUFFER seconds
    and cast the moment it may be: a press a few frames early is not lost. The cooldown runs from the press.
 
+   A HELD skill (6 Dec 2026: the water's stream, "ชาร์จ แล้วฉีด แบบ บังคับทิศได้", the button held is the spraying):
+   its skill() has `hold: { from, least, most, after, cues }` and no `release` or `end`. It is in its wind-up (she
+   is held) from the press until it is let go: when its button is lifted (cast.lift(kind)), but never before
+   `from + least` s (a tap: the charge and a short burst), and by itself `most` s after `from`. Then onLet(kind),
+   and its recovery: `after` s, with hold.cues' clips and paces (their `at`: s from the letting go). Its cooldown
+   runs from the letting go.
+
    It draws nothing and knows no skill: the page gives each skill's numbers and does the casting.
 
      const cast = createSkillCast({
@@ -27,10 +34,12 @@
        play(clip, fade, from),   // her clip
        setRate(rate),
        onBeat(kind, name),       // (optional) a beat of her move has come; a cast cut before it never tells it
+       onLet(kind),              // (optional) a held skill is let go
        onEnd(),                  // the cast's move is over, or cut: her clip is the page's again
      })
      cast.press(kind, { force })   a button. true: cast, or remembered. force: now, whatever she is doing (a demo loop,
                                    a test): no cooldown asked or begun
+     cast.lift(kind)               a held skill's button is lifted
      cast.update(dt)
      cast.held()                   in a wind-up: she may not walk
      cast.busy()                   a cast's move is playing: her clip is the cast's
@@ -42,19 +51,19 @@
 
 export const BUFFER = 0.35;      // s a press too early is remembered
 
-export function createSkillCast({ skill, onCast, play, setRate, onBeat, onEnd }) {
+export function createSkillCast({ skill, onCast, play, setRate, onBeat, onLet, onEnd }) {
   const cooling = new Map();     // kind -> { left, total }
   let cur = null;                // { kind, def, t, cue }: the cast being made
   let wish = null;               // { kind, age }: a press remembered
 
   const left = (kind) => cooling.get(kind)?.left ?? 0;
   const total = (kind) => cooling.get(kind)?.total ?? 0;
-  const held = () => !!cur && cur.t < cur.def.release;
+  const held = () => !!cur && cur.t < cur.release;
   const busy = () => !!cur;
   const may = (kind) => !held() && left(kind) <= 0 && !!skill(kind);
 
   function runCues() {
-    const cues = cur.def.cues;
+    const cues = cur.cues;
     while (cur.cue < cues.length && cues[cur.cue].at <= cur.t + 1e-6) {
       const c = cues[cur.cue++];
       if (c.clip) play(c.clip, c.fade ?? 0.1, c.from ?? 0);
@@ -66,9 +75,11 @@ export function createSkillCast({ skill, onCast, play, setRate, onBeat, onEnd })
   function begin(kind, force) {
     const def = skill(kind);
     if (!def) return false;
-    cur = { kind, def, t: 0, cue: 0 };      // (a recovery it cuts just stops: this cast's first clip takes her over)
+    const hold = def.hold || null;
+    cur = { kind, def, t: 0, cue: 0, cues: def.cues, release: hold ? Infinity : def.release, end: hold ? Infinity : def.end,
+      hold, lifted: false, force };      // (a recovery it cuts just stops: this cast's first clip takes her over)
     wish = null;
-    if (!force) cooling.set(kind, { left: def.cooldown, total: def.cooldown });
+    if (!force && !hold) cooling.set(kind, { left: def.cooldown, total: def.cooldown });
     onCast(kind);
     runCues();
     return true;
@@ -82,12 +93,25 @@ export function createSkillCast({ skill, onCast, play, setRate, onBeat, onEnd })
     return true;
   }
 
+  // a held skill's button is lifted: it is let go as soon as it may be (update)
+  function lift(kind) {
+    if (cur && cur.kind === kind && cur.hold && cur.release === Infinity) cur.lifted = true;
+  }
+
   function update(dt) {
     for (const c of cooling.values()) c.left = Math.max(0, c.left - dt);
     if (cur) {
       cur.t += dt;
+      const h = cur.hold;
+      if (h && cur.release === Infinity && (cur.t >= h.from + h.most || (cur.lifted && cur.t >= h.from + (h.least || 0)))) {
+        runCues();
+        cur.release = cur.t; cur.end = cur.t + h.after;
+        cur.cues = (h.cues || []).map((c) => ({ ...c, at: c.at + cur.t })); cur.cue = 0;
+        if (!cur.force) cooling.set(cur.kind, { left: cur.def.cooldown, total: cur.def.cooldown });
+        if (onLet) onLet(cur.kind);
+      }
       runCues();
-      if (cur.t >= cur.def.end) { cur = null; onEnd(); }
+      if (cur.t >= cur.end) { cur = null; onEnd(); }
     }
     if (wish) {
       if (may(wish.kind)) begin(wish.kind, false);
@@ -110,8 +134,8 @@ export function createSkillCast({ skill, onCast, play, setRate, onBeat, onEnd })
   }
 
   return {
-    press, update, held, busy, cut, left, total, reset,
+    press, lift, update, held, busy, cut, left, total, reset,
     state: () => ({ kind: cur ? cur.kind : '', phase: !cur ? '' : held() ? 'windup' : 'recovery', t: cur ? cur.t : 0,
-      release: cur ? cur.def.release : 0, wish: wish ? wish.kind : '' }),
+      release: cur ? cur.release : 0, wish: wish ? wish.kind : '', hold: !!(cur && cur.hold) }),
   };
 }
