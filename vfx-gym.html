@@ -338,7 +338,6 @@
     "./vfx-fireball.js": "./vfx-fireball.js?v=23",
     "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=1",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
-    "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203",
@@ -476,7 +475,6 @@ import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { createVfxIceCombo } from './vfx-ice-combo.js';
 import { createVfxIceEruption } from './vfx-ice-eruption.js';
 import { createVfxIceSigil } from './vfx-ice-sigil.js';
-import { createVfxWaterBall } from './vfx-water-ball.js';
 import { createVfxWaterMain } from './vfx-water-main.js';
 import { createVfxWaterStream, WATER_STREAM } from './vfx-water-stream.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
@@ -513,9 +511,15 @@ import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
 
 // ---- 1. Renderer, Scene & Studio Lighting
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+const gymQ = new URLSearchParams(location.search);
+const maxDpr = Number(gymQ.get('dpr')) || 1.5;
+const renderer = new THREE.WebGLRenderer({
+  antialias: gymQ.get('aa') !== '0',
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: gymQ.has('shot'),
+});
 renderer.info.autoReset = false;
-const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 renderer.setPixelRatio(dpr);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1334,188 +1338,6 @@ const iceSigil = createVfxIceSigil({
 });
 vfxRoot.add(iceSigil.object);
 
-// 3C) Water / Hydro Element Kit (`vfx-water-ball.js` ?v=3: 3-beat Crescent Slash, Sweeping Hydro Beam, Hokusai Tsunami)
-const waterBall = createVfxWaterBall({
-  heightAt: stage.heightAt,
-  fog: initFog,
-  sunDir: SUN_DIR,
-  seed: 20261242,
-  ribbons,
-  onCast(pos, dir, info) {
-    if (!info.silent) {
-      const sndInfo = info.kind === 'beam' ? { ...info, kind: 'volley' } : info;
-      heard.shot('water', sndInfo, shotLeaves('water', sndInfo));
-    }
-    spellLight.color.setHex(0x16dce2);
-    spellLight.position.set(pos[0], pos[1] + 0.55, pos[2]);
-    lightTarget = info.heavy ? 7.4 : (info.kind === 'beam' ? 5.8 : 4.2);
-    if (info.heavy) {
-      anticipation.chargeGather([pos[0] + dir[0] * 0.35, pos[1] + dir[1] * 0.35, pos[2] + dir[2] * 0.35], {
-        element: 'water', radius: 3.10, duration: 0.85, rate: 40,
-      });
-      juice.beginCharge(0.85, { fovPull: -3.8, tremor: 0.14 });
-      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.8), pos[2]], {
-        radius: 4.5, height: 3.2, life: 0.56, refract: 0.022, dispersion: 0.54, rimGain: 0.38,
-        core: '#effffe', edge: '#14d4dc',
-      });
-    } else if (info.kind === 'slash') {
-      const fin = (info.beat || 0) === 2;
-      anticipation.launchSnap(pos, { element: 'water', scale: fin ? 1.04 : 0.78, heavy: fin });
-      juice.impulse(pos, { strength: fin ? 0.22 : 0.11, fovPunch: fin ? 1.4 : 0.65 });
-      airShear.blade(pos, {
-        radius: fin ? 4.4 : 3.1,
-        vel: [dir[0] * 22, dir[1] * 4, dir[2] * 22],
-        life: fin ? 0.40 : 0.28,
-        refract: fin ? 0.030 : 0.022,
-        dispersion: fin ? 0.74 : 0.54,
-        rimGain: fin ? 0.48 : 0.34,
-        core: '#f2ffff', edge: '#18dce4',
-      });
-    } else if (info.kind === 'beam') {
-      anticipation.launchSnap(pos, { element: 'water', scale: 1.0, heavy: false });
-      juice.impulse(pos, { strength: 0.24, fovPunch: 1.6 });
-      airShear.cone(pos, {
-        dir, radius: 1.9, length: 6.4, speed: 24.0,
-        refract: 0.028, dispersion: 0.68, rimGain: 0.46, life: 0.52,
-        core: '#f4ffff', edge: '#16dce4',
-      });
-    }
-  },
-  onFly(pos, dir, info) {
-    if (info.charging) {
-      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
-        radius: 3.6, height: 2.8, life: 0.36, refract: 0.018, dispersion: 0.44, rimGain: 0.28,
-        core: '#effffe', edge: '#18d8e0',
-      });
-    } else if (info.kind === 'beam' || info.kind === 'beamSweep') {
-      spellLight.position.set(pos[0], pos[1] + 0.65, pos[2]);
-      lightTarget = 5.4;
-      airShear.cone(pos, {
-        dir, radius: 1.45, length: 4.8, speed: 22.0,
-        refract: 0.022, dispersion: 0.56, rimGain: 0.36, life: info.launching ? 0.42 : 0.24,
-        core: '#f4ffff', edge: '#16dce4',
-      });
-      if (info.launching) {
-        airShear.threads(pos, {
-          dir, count: 14, span: 1.4, spread: 0.34,
-          speed: 22.0, length: 2.6, life: 0.34, core: '#ffffff', edge: '#2ce8ec',
-        });
-      }
-    } else if (info.kind === 'slash') {
-      if (info.launching) {
-        airShear.threads(pos, {
-          dir, count: (info.beat || 0) === 2 ? 16 : 10, span: 1.3, spread: 0.38,
-          speed: 20.0, length: 2.3, life: 0.32, core: '#ffffff', edge: '#2ce8ec',
-        });
-      }
-    } else {
-      const heavy = info.kind === 'tsunami' || info.kind === 'geyser';
-      spellLight.position.set(pos[0], pos[1] + (heavy ? 1.8 : 0.8), pos[2]);
-      lightTarget = heavy ? 6.8 : 4.2;
-      if (info.launching) {
-        anticipation.launchSnap(pos, { element: 'water', scale: heavy ? 1.24 : 0.84, heavy });
-        juice.impulse(pos, { strength: heavy ? 0.38 : 0.14, fovPunch: heavy ? 3.2 : 0.9 });
-        airShear.threads(pos, {
-          dir, count: heavy ? 24 : 12, span: heavy ? 2.6 : 1.3, spread: 0.42,
-          speed: 19.5, length: heavy ? 3.6 : 2.2, life: 0.40, core: '#ffffff', edge: '#2ce8ec',
-        });
-      }
-      airShear.cone(pos, {
-        dir,
-        radius: heavy ? 3.0 : 1.45,
-        length: heavy ? 8.4 : 4.6,
-        speed: heavy ? 17.5 : 19.5,
-        refract: heavy ? 0.032 : 0.024,
-        dispersion: heavy ? 0.82 : 0.60,
-        rimGain: heavy ? 0.54 : 0.36,
-        life: info.launching ? 0.58 : 0.28,
-        core: '#f2ffff',
-        edge: '#16d6de',
-      });
-    }
-  },
-  onImpact(pos, info) {
-    const [ix, iy, iz] = pos;
-    const heavy = !!info.heavy;
-    const scale = info.scale || 1.0;
-    const radius = info.radius || (heavy ? 5.2 : 2.6);
-    if (!info.silent) {
-      const sndInfo = info.kind === 'beam' ? { ...info, kind: 'volley' } : info;
-      heard.hit('water', sndInfo);
-    }
-    spellLight.color.setHex(0x18e0e4);
-    spellLight.position.set(ix, iy + (heavy ? 2.6 : 1.6), iz);
-    if (info.kind === 'beamSweep') {
-      lightTarget = 5.0;
-      flashTimer = 0.024;
-      stage.pulseImpact(pos, radius + 1.1, 0.62 * scale);
-      curlParticles.emitWaterDissolve([ix, iy, iz], {
-        radius: 1.85 * scale, height: 2.3 * scale, yBase: iy + 0.14,
-        count: 14, scale: 0.92 * scale, strength: 1.05,
-      });
-      airShear.dome([ix, iy + 0.14, iz], {
-        radius: 3.8 * scale, height: 2.2 * scale, life: 0.34,
-        refract: 0.020, dispersion: 0.54, rimGain: 0.36,
-        core: '#f2ffff', edge: '#1adce2',
-      });
-      if (info.firstHit) {
-        juice.impulse(pos, {
-          strength: 0.26, fovPunch: 1.2,
-          color: [0.10, 0.88, 0.92], radius: 5.8 * scale, duration: 0.38, flashGain: 0.36,
-        });
-        parallaxDecals.waterPool([ix, iy, iz], { radius: 2.8 * scale, duration: 4.0, heavy: false });
-      }
-      return;
-    }
-    const isFinisher = info.kind === 'slash' && (info.beat || 0) === 2;
-    lightTarget = heavy ? 10.4 : (isFinisher ? 7.2 : 5.8);
-    flashTimer = heavy ? 0.095 : (isFinisher ? 0.062 : 0.044);
-    stage.pulseImpact(pos, radius + (heavy ? 2.2 : 1.4), heavy ? 1.60 : (isFinisher ? 1.10 : 0.86));
-    anticipation.implode([ix, iy, iz], { element: 'water', scale, heavy: heavy || isFinisher });
-    if (heavy || isFinisher) {
-      juice.impactFrame([ix, iy, iz], { element: 'water', heavy });
-    }
-    juice.impulse(pos, {
-      strength: heavy ? 0.86 : (isFinisher ? 0.44 : 0.28),
-      fovPunch: heavy ? 4.5 : (isFinisher ? 2.1 : 1.2),
-      color: [0.10, 0.88, 0.92],
-      radius: heavy ? 12.0 : 6.8 * scale,
-      duration: heavy ? 0.76 : 0.46,
-      flashGain: heavy ? 0.80 : (isFinisher ? 0.56 : 0.42),
-    });
-    if (heavy || isFinisher || info.kind === 'beam') {
-      vatFx.waterGeyser([ix, iy, iz], { scale: heavy ? scale * 1.15 : scale * 0.86, heavy });
-    }
-    curlParticles.emitWaterDissolve([ix, iy, iz], {
-      radius: (heavy ? 3.4 : 2.1) * scale,
-      height: (heavy ? 4.2 : 2.4) * scale,
-      yBase: iy + (heavy ? 0.25 : 0.16),
-      count: heavy ? 28 : (isFinisher ? 18 : 12),
-      scale: (heavy ? 1.25 : 0.92) * scale,
-      strength: heavy ? 1.25 : 1.0,
-    });
-    parallaxDecals.waterPool([ix, iy, iz], {
-      radius: heavy ? 5.0 * scale : (isFinisher ? 3.4 : 2.5) * scale,
-      duration: heavy ? 6.6 : 4.4,
-      heavy,
-    });
-    if (heavy) {
-      airShear.dome([ix, iy + 0.16, iz], {
-        radius: 11.8 * scale, height: 6.4 * scale, echo: true, life: 0.92,
-        refract: 0.040, dispersion: 0.90, rimGain: 0.68,
-        core: '#f2ffff', edge: '#14d4dc',
-      });
-    } else {
-      airShear.dome([ix, iy + 0.14, iz], {
-        radius: (isFinisher ? 6.8 : 4.8) * scale, height: (isFinisher ? 3.8 : 2.8) * scale, life: 0.56,
-        refract: 0.026, dispersion: 0.68, rimGain: 0.46,
-        core: '#f2ffff', edge: '#1adce2',
-      });
-    }
-  },
-});
-vfxRoot.add(waterBall.object);
-
 // 3C-2) Main-Game Water Kit (`vfx-water-main.js`): 4-beat anime combo, 3-layer gate Charged Lance & Lv.3 Spear Rain Ult
 //       upgraded with gym Unreal x Houdini layers (3D FLIP Liquid Crown VAT, Wet Mirror Lagoon decals,
 //       Curl-Noise bubbles/droplets, RGBA8 Air Shear, Ocean-Teal Sakuga Impact Frame, Camera Juice & Audio).
@@ -1936,6 +1758,7 @@ composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.44, 0.52, 1.18);
+bloomPass.setSize(innerWidth, innerHeight);
 composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
@@ -3152,7 +2975,6 @@ function clearAllVfx() {
   fireSpear.clear();
   iceBolt.clear();
   endIceTrail(); iceCombo.clear(); iceSigil.clear(); iceErupt.clear(); iceCast = null;
-  waterBall.clear();
   waterMain.clear();
   waterStream.clear(); stream.on = false; stream.open = false;
   spear.on = false; spear.down = false; spear.flicked = false; spear.finger = null; spear.near = 0; spear.until = 0; spear.el = '';
@@ -3281,7 +3103,6 @@ function applyStageMode(modeId) {
   iceBolt.setFog(fogCfg);
   iceSigil.setFog(fogCfg);
   iceErupt.setFog(fogCfg);
-  waterBall.setFog(fogCfg);
   waterMain.setNight(M.id === 'dark');
   vatFx.setFog(fogCfg);
   curlParticles.setFog(fogCfg);
@@ -3610,7 +3431,6 @@ function stepSim(rawDt) {
   iceCombo.update(simDt);
   iceSigil.update(simDt, camera);
   iceErupt.update(simDt);
-  waterBall.update(simDt, camera);
   waterMain.update(simDt, camera);
   waterStream.update(simDt, camera);
   vatFx.update(simDt);
@@ -3631,13 +3451,36 @@ function stepSim(rawDt) {
   flashTimer = Math.max(0, flashTimer - dt);
 }
 
+function hasVisibleDraw(obj) {
+  if (!obj.visible) return false;
+  if (obj.isMesh || obj.isPoints || obj.isLine) {
+    const g = obj.geometry;
+    if (!g) return false;
+    if (obj.isInstancedMesh) { if (obj.count > 0) return true; }
+    else if (g.isInstancedBufferGeometry) { if (g.instanceCount > 0) return true; }
+    else {
+      const n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+      if (Math.min(g.drawRange.count, n - g.drawRange.start) > 0) return true;
+    }
+  }
+  const ch = obj.children;
+  for (let i = 0; i < ch.length; i++) if (hasVisibleDraw(ch[i])) return true;
+  return false;
+}
+function isVfxIdle() {
+  if (spellLight.intensity > 0.02 || flashTimer > 0 || blast.exposure < 0.998) return false;
+  if (cast.busy() || cast.held() || stream.on || spear.on || drillOn || autoParry || barrage) return false;
+  if (fireball.isActive() || fireSpear.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
+  return !hasVisibleDraw(vfxRoot);
+}
+
 function renderOnce() {
   renderer.info.reset();
   juice.applyCamera(camera);
 
   // 1) Ultra-light 0.5x opaque Pre-Pass: Depth for Soft Particles + live SceneColor for Water Liquid Refraction!
-  const needWaterRefract = waterBall.isActive() || vatFx.isWaterActive();
-  const needDepth = state.softParticles && (fireball.isActive() || fireSpear.isActive() || iceBolt.isActive() || iceSigil.isActive() || waterBall.isActive() || ribbons.isActive());
+  const needWaterRefract = vatFx.isWaterActive();
+  const needDepth = state.softParticles && (fireball.isActive() || fireSpear.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive());
   if (needDepth || needWaterRefract) {
     const prevTarget = renderer.getRenderTarget();
     const prevOverride = scene.overrideMaterial;
@@ -3655,21 +3498,17 @@ function renderOnce() {
       fireSpear.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
       iceBolt.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
       iceSigil.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
-      waterBall.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
       ribbons.setDepth(depthRT.depthTexture, camera.near, camera.far, rw, rh);
     } else {
       fireball.setDepth(null);
       fireSpear.setDepth(null);
       iceBolt.setDepth(null);
       iceSigil.setDepth(null);
-      waterBall.setDepth(null);
       ribbons.setDepth(null);
     }
     if (needWaterRefract) {
-      waterBall.setSceneCopy(depthRT.texture, rw, rh);
       vatFx.setSceneCopy(depthRT.texture, rw, rh);
     } else {
-      waterBall.setSceneCopy(null);
       vatFx.setSceneCopy(null);
     }
   } else {
@@ -3677,9 +3516,7 @@ function renderOnce() {
     fireSpear.setDepth(null);
     iceBolt.setDepth(null);
     iceSigil.setDepth(null);
-    waterBall.setDepth(null);
     ribbons.setDepth(null);
-    waterBall.setSceneCopy(null);
     vatFx.setSceneCopy(null);
   }
 
@@ -3696,7 +3533,7 @@ function renderOnce() {
   finalPass.uniforms.uImpactUv.value.set(imp.uvX, imp.uvY);
   finalPass.uniforms.uImpactElem.value = imp.elem;
   finalPass.uniforms.uAspect.value = innerWidth / Math.max(1, innerHeight);
-  bloomPass.enabled = state.bloom;
+  bloomPass.enabled = state.bloom && !isVfxIdle();
 
   composer.render();
   juice.restoreCamera(camera);
@@ -3706,7 +3543,7 @@ function renderOnce() {
 
 window.addEventListener('resize', () => {
   const w = innerWidth, h = innerHeight;
-  const ndpr = Math.min(window.devicePixelRatio || 1, 2);
+  const ndpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   renderer.setPixelRatio(ndpr);
   renderer.setSize(w, h);
   composer.setPixelRatio(ndpr);
@@ -3772,7 +3609,6 @@ async function boot() {
   iceBolt.warm(renderer);
   iceSigil.warm(renderer);
   iceErupt.warm(renderer);
-  waterBall.warm(renderer);
   waterMain.warm(renderer);
   waterStream.warm(renderer);
   ribbons.warm(renderer);
@@ -3806,12 +3642,23 @@ async function boot() {
   if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
   if (new URLSearchParams(location.search).get('autoparry') === '1') setAutoParry(true);
   if (new URLSearchParams(location.search).get('barrage') === '1') setBarrage(true);
+  // Warm UnrealBloomPass's 8 full-screen shaders once during boot so #343's idle bloom-off never hitches the first cast
+  if (state.bloom) {
+    bloomPass.enabled = true;
+    composer.render();
+  }
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
-  let prev = null;
+  const frameGap = Number(gymQ.get('fps')) === 120 ? 0 : 1000 / 62;
+  let prev = null, shown = 0;
+  function syncClock() { prev = null; shown = 0; }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+  addEventListener('pageshow', syncClock);
   function loop(now) {
     requestAnimationFrame(loop);
+    if (document.hidden || (frameGap && shown && now - shown < frameGap)) return;
+    shown = now;
     if (prev === null) { prev = now; return; }
     const dt = Math.max(0, Math.min((now - prev) / 1000, 0.05));
     prev = now;
@@ -3846,7 +3693,6 @@ window.__vfxGym = {
   sunfall,
   juice,
   fireSpear,
-  waterBall,
   waterMain,
   waterStream,
   iceErupt,
