@@ -28,6 +28,11 @@
                                dome's skin, and goes out through it while the dome burns away: the fire goes to smoke;
                                and the six biggest of its thrown rocks trail fire that dies to smoke (ROCK_TAILS);
                                all its smoke is of the flipbook simulated in three dimensions (PUFF_3D)
+         opts.burst: 'cloud'   (blast) a great blast under a mushroom cloud, for a caller that raises one over it
+                               (☀️ ตะวันถล่ม: vfx-vat.js nukeRise at scale 1): all its smoke of that flipbook, and
+                               the smoke a mushroom cloud throws (mushroomSmoke): the surge rolling out over the
+                               ground from its foot, smoke climbing its stem, a roll of smoke under its cap's rim;
+                               opts.clear [x, z]: where its caster stands (the surge leaves a gap toward there)
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -1171,8 +1176,9 @@ export function createVfxFireball({
 
   // the explosion's mass of smoke and its shock arcs: the Charged Fire meteor's signature Houdini Pyro blast (and blast()'s);
   // dome: a dome of fire stands over it (opts.burst 'dome')
-  function explosionMass(ix, iy, iz, gy, sc, dome = false) {
+  function explosionMass(ix, iy, iz, gy, sc, dome = false, cloud = false) {
     const heavy = sc >= 1.25;
+    const s3 = dome || cloud;       // its smoke of the flipbook simulated in three dimensions
     // 1) Cohesive Unified Houdini Pyro Explosion Mass:
     //    (A) Tight inner molten heart -> (A2) Punchy blazing flame tongues on heavy meteor -> (B) Heavy dark-black soot dome -> (C) Rising crown!
     const coreCount = Math.round(7 * Math.min(1.6, sc));
@@ -1189,7 +1195,7 @@ export function createVfxFireball({
         0.95 * sc,
         2.65 * sc,
         (0.62 + rng() * 0.26) * Math.min(1.35, 0.82 + sc * 0.28),
-        (dome ? PUFF_3D : 0) + 0.92 + rng() * 0.08,
+        (s3 ? PUFF_3D : 0) + 0.92 + rng() * 0.08,
         3.1,
       );
     }
@@ -1256,9 +1262,9 @@ export function createVfxFireball({
           iz + Math.sin(th) * Math.sin(ph) * 0.38 * sc,
           vx, vy, vz,
           (1.08 + rng() * 0.28) * sc,
-          (3.40 + rng() * 0.80) * sc,
+          (3.40 + rng() * 0.80) * sc * (cloud ? 0.85 : 1),      // (a puff of the 3D flipbook fills more of its card)
           (1.55 + rng() * 0.65) * Math.min(1.35, 0.80 + sc * 0.30),
-          (heavy ? 0.14 : 0.10) + rng() * 0.22, // deep volcanic charcoal-black outer shell w/ crisp molten under-glow!
+          (cloud ? PUFF_3D : 0) + (heavy ? 0.14 : 0.10) + rng() * 0.22, // deep volcanic charcoal-black outer shell w/ crisp molten under-glow!
           2.9,
         );
       }
@@ -1272,9 +1278,9 @@ export function createVfxFireball({
         Math.cos(a) * (0.45 + rng() * 0.45) * sc,
         (1.45 + i * 0.28) * sc,
         Math.sin(a) * (0.45 + rng() * 0.45) * sc,
-        0.92 * sc, (3.25 + rng() * 0.65) * sc * (dome ? 0.85 : 1),      // (a puff of the 3D flipbook fills more of its card)
+        0.92 * sc, (3.25 + rng() * 0.65) * sc * (s3 ? 0.85 : 1),      // (a puff of the 3D flipbook fills more of its card)
         1.85 + rng() * 0.65,
-        (dome ? PUFF_3D + 0.2 : 0) + 0.08 + rng() * 0.12,
+        (s3 ? PUFF_3D + 0.2 : 0) + 0.08 + rng() * 0.12,
         1.85,
       );
     }
@@ -1285,6 +1291,74 @@ export function createVfxFireball({
     if (heavy) {
       // Giant meteor adds a crisp wide outer anime wind-flame shock echo!
       spawnCollar(ix, gy + 0.06, iz, 1.05 * sc, 5.45 * sc, 0.28 * sc, 0.66 * sc, 0.78, 0);
+    }
+  }
+
+  // The smoke a mushroom cloud throws (a blast with burst 'cloud'; 6 Dec 2026, of ☀️ ตะวันถล่ม: two flat rings of pale
+  // mist round its mushroom had read as a plate hung in the sky and were taken out; "พวก งานควัน เรา ใช้ 3 D ที่ทำ กันดีไหม
+  // ที่ เทอ แก้ไปมันคือควันกระจาย ออก หลังระเบิด อะ"). Puffs of the flipbook simulated in three dimensions, each born on or
+  // just inside the cloud's own skin (so it comes out through it softly: born outside, a puff is a ball floating by
+  // it) and lit by its fire:
+  //   the surge   two rings of smoke rolling out low over the ground from its foot, the first with fire in its folds
+  //   the stem    smoke climbing round its stem
+  //   the roll    smoke turning out and under from the rolled rim of its cap as it climbs
+  // The cloud is vfx-vat.js' nukeRise at scale 1, `life` s long; CLOUD_AT is its cap by its age, as it was baked
+  // (tools/make-vat-assets.mjs, nukeCapAt: bake the cloud again, copy this again).
+  const CLOUD = { life: 4.4, surge: [14, 15], stem: 7, roll: 10, clear: 0.62 };      // (clear: radians each side of the way to `clear` the surge leaves open)
+  function CLOUD_AT(u) {
+    const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const ball = 1 - Math.pow(1 - clamp(u / 0.055, 0, 1), 3);
+    const rise = 1 - Math.pow(1 - clamp((u - 0.07) / 0.60, 0, 1), 2.4);
+    const late = sm(0.45, 1.0, u);
+    const Rc = 1.2 + 4.3 * ball + 2.9 * rise + 1.1 * late;
+    return { Rc, H: 0.5 + 0.9 * ball + 9.6 * rise + 1.3 * late, rim: Rc * (0.12 + 0.30 * rise), stem: Rc * 0.22 };
+  }
+  function mushroomSmoke(ix, gy, iz, clear = null) {
+    const later = (delay, fn) => sched.push({ delay, fn });
+    // (the surge does not roll over whoever cast it: a gap in it toward `clear`, [x, z], where she stands with her
+    // camera behind her)
+    const open = clear ? Math.atan2(clear[1] - iz, clear[0] - ix) : null;
+    const shut = (th) => open !== null && Math.abs(Math.atan2(Math.sin(th - open), Math.cos(th - open))) < CLOUD.clear;
+    // the surge
+    for (let ring = 0; ring < 2; ring++) {
+      const n = CLOUD.surge[ring];
+      for (let i = 0; i < n; i++) {
+        const th = (i / n) * TAU + ring * 0.21 + (rng() - 0.5) * 0.30;
+        if (shut(th)) continue;
+        const delay = 0.20 + ring * 0.34 + rng() * 0.14;
+        const r0 = 2.3 + ring * 0.5, spd = (ring ? 7.8 : 10.4) + rng() * 1.6;
+        const size = 1.0 + rng() * 0.25, life = 2.3 + rng() * 0.8;
+        const heat = PUFF_3D + (ring ? 0.16 + rng() * 0.14 : 0.44 + rng() * 0.22);
+        // (big against their spacing, so the ring is one rolling bank, not a row of bushes; low, their feet in the
+        // ground's soft fade)
+        const y = gy + 0.55 + rng() * 0.45, vy = 0.05 + rng() * 0.3;
+        later(delay, () => spawnBillow(ix + Math.cos(th) * r0, y, iz + Math.sin(th) * r0, Math.cos(th) * spd, vy, Math.sin(th) * spd, 2.0 * size, (ring ? 5.6 : 5.0) * size, life, heat, 1.15));
+      }
+    }
+    // the stem
+    for (let i = 0; i < CLOUD.stem; i++) {
+      const k = (i + 0.5) / CLOUD.stem;
+      const th = i * 2.39996 + (rng() - 0.5) * 0.4;
+      const delay = 0.45 + k * 0.95;
+      const size = 0.9 + rng() * 0.3, life = 1.8 + rng() * 0.7, heat = PUFF_3D + 0.34 + rng() * 0.2, up = 2.4 + rng() * 1.2, hk = 0.22 + 0.5 * rng();
+      later(delay, () => {
+        const c = CLOUD_AT(delay / CLOUD.life), R = c.stem * 1.12;
+        spawnBillow(ix + Math.cos(th) * R, gy + c.H * hk, iz + Math.sin(th) * R, Math.cos(th) * 1.1, up, Math.sin(th) * 1.1, 1.15 * size, 2.5 * size, life, heat, 1.4);
+      });
+    }
+    // the roll under the cap's rim
+    for (let i = 0; i < CLOUD.roll; i++) {
+      const k = (i + 0.5) / CLOUD.roll;
+      const th = i * 2.39996 + (rng() - 0.5) * 0.35;
+      const delay = 0.85 + k * 1.25;
+      const size = 0.9 + rng() * 0.3, life = 1.6 + rng() * 0.6, heat = PUFF_3D + 0.46 + rng() * 0.26;
+      const under = 0.55 + rng() * 0.6;                   // radians under the rim's widest
+      later(delay, () => {
+        const c = CLOUD_AT(delay / CLOUD.life);
+        // (born well inside the rolled rim, already a fair size: it comes out through the skin as a billow, not a ball)
+        const R = (c.Rc - c.rim) + c.rim * Math.cos(under) * 0.72, y = gy + c.H - c.rim * Math.sin(under) * 0.72;
+        spawnBillow(ix + Math.cos(th) * R, y, iz + Math.sin(th) * R, Math.cos(th) * 2.3, -0.7, Math.sin(th) * 2.3, 1.9 * size, 4.0 * size, life, heat, 1.3);
+      });
     }
   }
 
@@ -1353,7 +1427,8 @@ export function createVfxFireball({
       return;
     }
     if (orb.burst === 'pillar') pillarFoot(ix, gy, iz, sc);
-    else explosionMass(ix, iy, iz, gy, sc, orb.burst === 'dome');
+    else explosionMass(ix, iy, iz, gy, sc, orb.burst === 'dome', orb.burst === 'cloud');
+    if (orb.burst === 'cloud') mushroomSmoke(ix, gy, iz, orb.clear || null);
 
     // 3) Radial glowing coal sparks & embers fountain!
     const spCount = Math.round(32 * Math.min(1.9, sc));
@@ -1431,8 +1506,8 @@ export function createVfxFireball({
   /** Detonate at a spot with no orb flown there (a skill that lands something of its own, as vfx-sunfall.js does):
    *  the same explosion mass, shock arcs, embers and chunks. silent: onImpact is not called (the caller composes the rest).
    *  burst: as a flown orb's ('small': the puff of flame alone, as her hands or feet strike the ground). */
-  function blast(pos, { scale = 1.0, kind = 'blast', silent = false, burst = null } = {}) {
-    detonate({ x: pos[0], y: pos[1], z: pos[2], blastScale: scale, kind, burst, ribbonId: 0, smokeRibbonId: 0 }, silent);
+  function blast(pos, { scale = 1.0, kind = 'blast', silent = false, burst = null, clear = null } = {}) {
+    detonate({ x: pos[0], y: pos[1], z: pos[2], blastScale: scale, kind, burst, clear, ribbonId: 0, smokeRibbonId: 0 }, silent);
   }
 
   /** Low-level launch primitive: charge at origin -> fly toward target -> detonate! */
