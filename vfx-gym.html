@@ -336,8 +336,8 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=23",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=5",
-    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=6",
+    "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203",
@@ -358,6 +358,8 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
+    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=1",
+    "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=1",
     "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=2",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
@@ -376,7 +378,7 @@
     "./ice-casts-anim.js": "./ice-casts-anim.js?v=2",
     "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=2",
     "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=6",
-    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=1",
+    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=2",
     "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
@@ -485,6 +487,7 @@ import { createVfxParallaxDecal } from './vfx-parallax-decal.js';
 import { createVfxAnticipation } from './vfx-anticipation.js';
 import { createVfxSunfall, SUNFALL_TIME } from './vfx-sunfall.js';
 import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
+import { createVfxMagicCircle } from './vfx-magic-circle.js';
 import { createVfxCameraJuice } from './vfx-camera-juice.js';
 import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
 import { createVfxGroundFracture } from './vfx-ground-fracture.js';
@@ -562,6 +565,9 @@ airShear.setSize(innerWidth, innerHeight, dpr);
 
 const ribbons = createVfxRibbonTrail({ fog: initFog });
 vfxRoot.add(ribbons.object);
+
+const magicCircles = createVfxMagicCircle({ fog: initFog, night: false });
+vfxRoot.add(magicCircles.object);
 
 const curlParticles = createVfxCurlParticles({ heightAt: stage.heightAt, fog: initFog, seed: 20261285 });
 vfxRoot.add(curlParticles.object);
@@ -828,6 +834,7 @@ const fireSpear = createVfxFireSpear({
   fog: initFog,
   sunDir: SUN_DIR,
   ribbons,
+  circles: magicCircles,
   seed: 20261207,
   onCast(pos, dir, info) {
     syncWaterAudioVolume();
@@ -956,6 +963,7 @@ const iceBolt = createVfxIceBolt({
   sunDir: SUN_DIR,
   seed: 20261224,
   ribbons,
+  circles: magicCircles,
   onCast(pos, dir, info) {
     heard.shot('ice', info, shotLeaves('ice', info));
     spellLight.color.setHex(0x64d2ff);
@@ -1113,6 +1121,7 @@ let lastIceWingHit = -9;
 const iceSigil = createVfxIceSigil({
   ice: iceErupt,
   ribbons,
+  circles: magicCircles,
   heightAt: stage.heightAt,
   getDummies: () => (state.dummies ? stage.dummies : []),
   fog: initFog,
@@ -2927,6 +2936,7 @@ function clearAllVfx() {
   parallaxDecals.clear();
   anticipation.clear();
   ribbons.clear();
+  magicCircles.clear();
   juice.clear();
   airShear.clear();
   groundFx.clear();
@@ -3052,6 +3062,8 @@ function applyStageMode(modeId) {
   parallaxDecals.setFog(fogCfg);
   anticipation.setFog(fogCfg);
   ribbons.setFog(fogCfg);
+  magicCircles.setFog(fogCfg);
+  magicCircles.setNight(M.id === 'dark');
   airShear.setFog({ density: M.fogD });
   impactBurst.setFog(fogCfg);
   groundFx.setFog(fogCfg);
@@ -3381,6 +3393,7 @@ function stepSim(rawDt) {
   parallaxDecals.update(simDt);
   anticipation.update(dt);
   ribbons.update(simDt);
+  magicCircles.update(simDt, camera);
   juice.update(dt, camera, baseFov + cineFov);
   airShear.update(simDt, camera);
   groundFx.update(simDt, camera);
@@ -3413,7 +3426,7 @@ function hasVisibleDraw(obj) {
 function isVfxIdle() {
   if (spellLight.intensity > 0.02 || flashTimer > 0 || blast.exposure < 0.998) return false;
   if (cast.busy() || cast.held() || stream.on || spear.on || drillOn || autoParry || barrage) return false;
-  if (fireball.isActive() || fireSpear.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
+  if (fireball.isActive() || fireSpear.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
   return !hasVisibleDraw(vfxRoot);
 }
 
@@ -3555,6 +3568,7 @@ async function boot() {
   waterMain.warm(renderer);
   waterStream.warm(renderer);
   ribbons.warm(renderer);
+  magicCircles.warm(renderer);
   juice.warm(renderer);
   airShear.warm(renderer);
   groundFx.warm(renderer);
@@ -3655,8 +3669,10 @@ window.__vfxGym = {
   vatReady: () => vatFx.isReady(),
   fireSpearReady: () => fireSpear.isReady(),
   iceSigilReady: () => iceSigil.isReady(),
+  magicCirclesReady: () => magicCircles.isReady(),
   waterMainReady: () => waterMain.isReady(),
   airShear,
+  magicCircles,
   vatFx,
   curlParticles,
   parallaxDecals,

@@ -23,6 +23,8 @@
    and 0 triangles when idle and 0 shader recompilations in play.
    ========================================================================== */
 import * as THREE from 'three';
+import { VFX_NOISE_GLSL, VFX_PREMUL_BLEND } from './vfx-shader-chunks.js';
+import { createVfxMagicCircle } from './vfx-magic-circle.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -110,23 +112,8 @@ function loadSakugaTextures() {
 }
 
 const NOISE_GLSL = /* glsl */`
-float fsh21(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 34.5);
-  return fract(p.x * p.y);
-}
-float fsn2(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(fsh21(i), fsh21(i + vec2(1.0, 0.0)), f.x),
-    mix(fsh21(i + vec2(0.0, 1.0)), fsh21(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-float fsFbm(vec2 p) {
-  return fsn2(p) * 0.56 + fsn2(p * 2.09 + vec2(3.7, -2.1)) * 0.29 + fsn2(p * 4.23 - vec2(1.9, 4.3)) * 0.15;
-}
+${VFX_NOISE_GLSL}
+float fsFbm(vec2 p) { return vfxFbm3(p); }
 // Pure Solar Anime Ramp (for Solar Pillars & Sigils)
 vec3 fsSolarRamp(float t) {
   vec3 ink    = vec3(0.14, 0.022, 0.024);
@@ -153,254 +140,6 @@ vec3 fsSakugaRamp(float t) {
   return mix(c, core, smoothstep(0.75, 0.96, t));
 }
 `;
-
-// ============================================================================
-// 1. Cached 1024x1024 Manhwa Solar Rune Sigil Textures (Drawn Once, 0 Runtime Cost)
-// ============================================================================
-let sharedSolarMainTex = null;
-let sharedSolarRingTex = null;
-
-function strokeStar(ctx, cx, cy, rOut, rIn, points, rot = -Math.PI * 0.5) {
-  ctx.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const r = i % 2 === 0 ? rOut : rIn;
-    const a = rot + (i * Math.PI) / points;
-    const x = cx + Math.cos(a) * r;
-    const y = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
-function drawSolarRune(ctx, x, y, size, idx) {
-  ctx.save();
-  ctx.translate(x, y);
-  const g = idx % 8;
-  const s = size;
-  ctx.beginPath();
-  if (g === 0) {
-    ctx.moveTo(0, -s); ctx.lineTo(0, s);
-    ctx.moveTo(-s * 0.65, -s * 0.3); ctx.lineTo(0, -s); ctx.lineTo(s * 0.65, -s * 0.3);
-    ctx.moveTo(-s * 0.5, s * 0.45); ctx.lineTo(s * 0.5, s * 0.45);
-  } else if (g === 1) {
-    ctx.moveTo(0, -s * 0.92); ctx.lineTo(s * 0.62, 0); ctx.lineTo(0, s * 0.92); ctx.lineTo(-s * 0.62, 0); ctx.closePath();
-    ctx.moveTo(0, -s * 0.92); ctx.lineTo(0, s * 0.92);
-  } else if (g === 2) {
-    ctx.moveTo(-s * 0.6, -s * 0.85); ctx.lineTo(s * 0.6, -s * 0.85);
-    ctx.moveTo(0, -s * 0.85); ctx.lineTo(0, s * 0.85);
-    ctx.moveTo(-s * 0.5, s * 0.15); ctx.lineTo(s * 0.5, -s * 0.25);
-  } else if (g === 3) {
-    ctx.arc(0, 0, s * 0.52, 0, TAU);
-    ctx.moveTo(0, -s); ctx.lineTo(0, s);
-  } else if (g === 4) {
-    ctx.moveTo(-s * 0.62, s * 0.78); ctx.lineTo(0, -s * 0.92); ctx.lineTo(s * 0.62, s * 0.78);
-    ctx.moveTo(-s * 0.48, s * 0.22); ctx.lineTo(s * 0.48, s * 0.22);
-  } else if (g === 5) {
-    ctx.moveTo(-s * 0.52, -s * 0.82); ctx.lineTo(s * 0.52, s * 0.82);
-    ctx.moveTo(s * 0.52, -s * 0.82); ctx.lineTo(-s * 0.52, s * 0.82);
-    ctx.moveTo(-s * 0.68, 0); ctx.lineTo(s * 0.68, 0);
-  } else if (g === 6) {
-    ctx.moveTo(-s * 0.55, -s * 0.85); ctx.lineTo(-s * 0.55, s * 0.85);
-    ctx.moveTo(-s * 0.55, -s * 0.15); ctx.lineTo(s * 0.58, -s * 0.82);
-    ctx.moveTo(-s * 0.25, 0); ctx.lineTo(s * 0.58, s * 0.85);
-  } else {
-    ctx.moveTo(-s * 0.6, -s * 0.75); ctx.lineTo(0, s * 0.88); ctx.lineTo(s * 0.6, -s * 0.75);
-    ctx.moveTo(0, -s * 0.95); ctx.lineTo(0, s * 0.88);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
-function getSolarSigilMainTex() {
-  if (sharedSolarMainTex) return sharedSolarMainTex;
-  const S = 1024;
-  const C = S * 0.5;
-  const R = S * 0.455;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = S;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, S, S);
-
-  const bg = ctx.createRadialGradient(C, C, R * 0.04, C, C, R * 0.98);
-  bg.addColorStop(0.0,  'rgba(255, 232, 185, 0.30)');
-  bg.addColorStop(0.32, 'rgba(255, 86, 48, 0.18)');
-  bg.addColorStop(0.75, 'rgba(195, 22, 30, 0.15)');
-  bg.addColorStop(0.95, 'rgba(115, 12, 18, 0.08)');
-  bg.addColorStop(1.0,  'rgba(115, 12, 18, 0.0)');
-  ctx.fillStyle = bg;
-  ctx.beginPath(); ctx.arc(C, C, R * 0.98, 0, TAU); ctx.fill();
-
-  const glowStroke = (lw, col = '#fff8ec', blur = 10, blurCol = '#ff442c') => {
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.shadowColor = blurCol;
-    ctx.shadowBlur = blur;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = lw;
-  };
-
-  glowStroke(3.8, '#fff7e6', 12, '#ff4828');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.96, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.925, 0, TAU); ctx.stroke();
-  glowStroke(2.4, '#ffc88c', 8, '#ff3222');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.79, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.76, 0, TAU); ctx.stroke();
-
-  glowStroke(2.2, '#ffdab8', 6, '#ff4024');
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * TAU;
-    const major = i % 6 === 0;
-    const r0 = R * 0.925;
-    const r1 = R * (major ? 1.032 : 0.986);
-    ctx.beginPath();
-    ctx.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0);
-    ctx.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1);
-    ctx.stroke();
-  }
-
-  glowStroke(2.6, '#fff0d8', 7, '#ff4828');
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * TAU;
-    const gx = C + Math.cos(a) * (R * 0.858);
-    const gy = C + Math.sin(a) * (R * 0.858);
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.rotate(a + Math.PI * 0.5);
-    drawSolarRune(ctx, 0, 0, R * 0.035, i * 5 + 1);
-    ctx.restore();
-  }
-
-  glowStroke(3.0, '#ffcb8c', 10, '#ff3420');
-  for (let k = 0; k < 2; k++) {
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + (k * Math.PI) / 4;
-      const x = C + Math.cos(a) * (R * 0.76);
-      const y = C + Math.sin(a) * (R * 0.76);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-  }
-
-  glowStroke(2.2, '#ffb878', 8, '#ff2e1c');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.53, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.47, 0, TAU); ctx.stroke();
-
-  const medDist = R * 0.62;
-  const medR = R * 0.122;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU - Math.PI * 0.5;
-    const mx = C + Math.cos(a) * medDist;
-    const my = C + Math.sin(a) * medDist;
-    ctx.save();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(58, 10, 14, 0.82)';
-    ctx.beginPath(); ctx.arc(mx, my, medR, 0, TAU); ctx.fill();
-    ctx.restore();
-
-    glowStroke(3.2, '#fff5e2', 10, '#ff4828');
-    ctx.beginPath(); ctx.arc(mx, my, medR, 0, TAU); ctx.stroke();
-    glowStroke(2.0, '#ffc284', 6, '#ff3420');
-    ctx.beginPath(); ctx.arc(mx, my, medR * 0.82, 0, TAU); ctx.stroke();
-    glowStroke(2.8, '#ffffff', 9, '#ff6a38');
-    strokeStar(ctx, mx, my, medR * 0.74, medR * 0.24, 4, a);
-    ctx.fillStyle = 'rgba(255, 110, 62, 0.28)';
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  glowStroke(3.0, '#ffd296', 12, '#ff3e24');
-  strokeStar(ctx, C, C, R * 0.72, R * 0.15, 8, Math.PI / 8);
-  ctx.fillStyle = 'rgba(255, 68, 38, 0.16)';
-  ctx.fill();
-  ctx.stroke();
-
-  glowStroke(4.6, '#ffffff', 16, '#ff6c36');
-  strokeStar(ctx, C, C, R * 0.56, R * 0.15, 4, -Math.PI * 0.5);
-  ctx.fillStyle = 'rgba(255, 152, 86, 0.26)';
-  ctx.fill();
-  ctx.stroke();
-
-  glowStroke(3.0, '#fff7ec', 10, '#ff582c');
-  strokeStar(ctx, C, C, R * 0.38, R * 0.12, 8, 0);
-  ctx.stroke();
-
-  const core = ctx.createRadialGradient(C, C, 0, C, C, R * 0.24);
-  core.addColorStop(0.0, 'rgba(255, 255, 250, 0.96)');
-  core.addColorStop(0.38, 'rgba(255, 174, 102, 0.56)');
-  core.addColorStop(0.76, 'rgba(255, 58, 34, 0.18)');
-  core.addColorStop(1.0, 'rgba(180, 18, 22, 0.0)');
-  ctx.save();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = core;
-  ctx.beginPath(); ctx.arc(C, C, R * 0.24, 0, TAU); ctx.fill();
-  ctx.restore();
-
-  glowStroke(3.4, '#ffffff', 12, '#ff8644');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.14, 0, TAU); ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  sharedSolarMainTex = tex;
-  return tex;
-}
-
-function getSolarOuterRingTex() {
-  if (sharedSolarRingTex) return sharedSolarRingTex;
-  const S = 512;
-  const C = S * 0.5;
-  const R = S * 0.45;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = S;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, S, S);
-
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.shadowColor = '#ff4a28';
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = '#fff2de';
-
-  ctx.lineWidth = 2.6;
-  const segs = 8;
-  for (let i = 0; i < segs; i++) {
-    const a0 = (i / segs) * TAU + 0.08;
-    const a1 = ((i + 1) / segs) * TAU - 0.08;
-    ctx.beginPath(); ctx.arc(C, C, R * 0.96, a0, a1); ctx.stroke();
-    const am = (i / segs) * TAU;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(C + Math.cos(am) * (R * 0.96), C + Math.sin(am) * (R * 0.96), 4.0, 0, TAU); ctx.fill();
-  }
-
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = '#ffb474';
-  ctx.beginPath(); ctx.arc(C, C, R * 0.87, 0, TAU); ctx.stroke();
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * TAU;
-    ctx.beginPath();
-    ctx.moveTo(C + Math.cos(a) * (R * 0.87), C + Math.sin(a) * (R * 0.87));
-    ctx.lineTo(C + Math.cos(a) * (R * (i % 4 === 0 ? 0.945 : 0.910)), C + Math.sin(a) * (R * (i % 4 === 0 ? 0.945 : 0.910)));
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  sharedSolarRingTex = tex;
-  return tex;
-}
 
 // ============================================================================
 // 2. Sculpted Sakuga Geometries (Matched 1-to-1 to her Reference Photo!)
@@ -743,89 +482,6 @@ void main() {
   float fogF = 1.0 - exp(-(fd * fd));
   preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
   gl_FragColor = vec4(preCol, a);
-}`;
-
-// ---- Manhwa Solar Rune Sigils (Instanced)
-const SIGIL_VS = /* glsl */`
-attribute vec4 iCenter;
-attribute vec4 iFwd;
-attribute vec4 iState;
-varying vec2 vUv;
-varying float vAlpha, vFlare, vKind, vDist;
-void main() {
-  if (iState.x <= 0.004 || iCenter.w <= 0.01 || iState.y <= 0.004) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iFwd.xyz);
-  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upRef, fwd));
-  vec3 up = cross(fwd, right);
-
-  float cs = cos(iFwd.w), sn = sin(iFwd.w);
-  vec2 q = position.xy;
-  vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * (iCenter.w * 2.0 * iState.y);
-
-  vec3 wp = iCenter.xyz + right * rq.x + up * rq.y;
-  vUv = position.xy + 0.5;
-  vAlpha = iState.x;
-  vFlare = iState.z;
-  vKind = iState.w;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const SIGIL_FS = /* glsl */`
-uniform sampler2D uMainTex, uRingTex;
-uniform float uTime, uPass, uFogD;
-uniform vec3 uFog;
-varying vec2 vUv;
-varying float vAlpha, vFlare, vKind, vDist;
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float r = length(p);
-  if (r >= 0.985) discard;
-
-  if (uPass < 0.5) {
-    if (vKind > 0.5) discard;
-    vec4 t = texture2D(uMainTex, vUv);
-    float discMask = 1.0 - smoothstep(0.84, 0.94, r);
-    float a = clamp((discMask * 0.38 + t.a * 0.42) * vAlpha, 0.0, 0.70);
-    if (a <= 0.008) discard;
-    float radialCore = 1.0 - smoothstep(0.18, 0.92, r);
-    vec3 backing = mix(vec3(0.06, 0.014, 0.018), vec3(0.28, 0.035, 0.025), radialCore);
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.65), 0.0, 0.80);
-    gl_FragColor = vec4(mix(backing, uFog, fg), a);
-    return;
-  }
-
-  float atten = exp(-vDist * uFogD * 0.32);
-  float pulse = 0.92 + 0.08 * sin(uTime * 8.0 + r * 7.5);
-  float edgeFeather = 1.0 - smoothstep(0.92, 0.985, r);
-
-  if (vKind > 1.5) {
-    float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
-    float rays4 = pow(max(1e-4, abs(cos(ang * 2.0))), 18.0);
-    float rays8 = pow(max(1e-4, abs(cos(ang * 4.0 + 0.39))), 22.0) * 0.46;
-    float core = exp(-r * r * 18.0);
-    float ringD = (r - 0.56) * 15.0;
-    float ring = exp(-ringD * ringD) * 0.38;
-    float rayMask = 1.0 - smoothstep(0.08, 0.92, r);
-    float val = (core * 0.65 + (rays4 + rays8) * rayMask * 0.54 + ring) * edgeFeather * vAlpha * (0.34 + 0.56 * vFlare) * atten;
-    if (val <= 0.006) discard;
-    vec3 col = mix(vec3(1.18, 0.28, 0.14), vec3(1.72, 1.44, 0.92), clamp(core + rays4 * 0.65, 0.0, 1.0));
-    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
-    return;
-  }
-
-  vec4 tex = vKind > 0.5 ? texture2D(uRingTex, vUv) : texture2D(uMainTex, vUv);
-  if (tex.a <= 0.015) discard;
-  float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-  vec3 tint = mix(vec3(1.18, 0.26, 0.12), vec3(1.64, 1.32, 0.78), smoothstep(0.32, 0.92, lum));
-  float boost = (0.78 + 0.42 * vFlare) * pulse * edgeFeather * vAlpha * atten;
-  vec3 col = tint * tex.a * boost;
-  gl_FragColor = vec4(col, clamp(tex.a * vAlpha, 0.0, 1.0));
 }`;
 
 // ---- Pure Monumental Vertical Solar Light Pillars (Instanced, kept pristine!)
@@ -1257,6 +913,7 @@ export function createVfxFireSpear({
   fog = { colour: new THREE.Color(0xc7d2de), density: 0.0045 },
   sunDir = new THREE.Vector3(0.45, 0.85, 0.35).normalize(),
   ribbons = null,
+  circles = null,
   onCast = null,
   onChargeStep = null,
   onFly = null,
@@ -1276,8 +933,10 @@ export function createVfxFireSpear({
   const object = new THREE.Group();
   object.name = 'vfx-fire-spear';
 
-  const mainSigilTex = getSolarSigilMainTex();
-  const outerRingTex = getSolarOuterRingTex();
+  const ownCircles = !circles;
+  const circleKit = circles || createVfxMagicCircle({ fog, seed: seed + 11 });
+  if (ownCircles) object.add(circleKit.object);
+
   const sakugaPack = loadSakugaTextures();
   const uBeamTex = { value: sakugaPack.beamTex };
   const uImpactTex = { value: sakugaPack.impactTex };
@@ -1297,14 +956,7 @@ export function createVfxFireSpear({
   const uFar = { value: 260.0 };
   const uRes = { value: new THREE.Vector2(800, 600) };
 
-  const PREMUL = {
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendEquation: THREE.AddEquation,
-  };
+  const PREMUL = VFX_PREMUL_BLEND;
 
   const uTime = { value: 0 };
   const uCharge = { value: 0 };
@@ -1338,50 +990,6 @@ export function createVfxFireSpear({
 
   lanceGroup.add(coreMesh, mantleMesh);
   object.add(lanceGroup);
-
-  // ---- 2. Instanced Manhwa Solar Rune Sigils (for ☀️ เสาแสง ground seals only; 0 draws idle)
-  const sigilCap = MAX_SIGILS * 3;
-  const sigCenter = new Float32Array(sigilCap * 4);
-  const sigFwd = new Float32Array(sigilCap * 4);
-  const sigState = new Float32Array(sigilCap * 4);
-  const sigCenterAttr = new THREE.InstancedBufferAttribute(sigCenter, 4);
-  const sigFwdAttr = new THREE.InstancedBufferAttribute(sigFwd, 4);
-  const sigStateAttr = new THREE.InstancedBufferAttribute(sigState, 4);
-
-  const sigilGeo = new THREE.InstancedBufferGeometry().copy(buildUnitQuadGeo());
-  sigilGeo.setAttribute('iCenter', sigCenterAttr);
-  sigilGeo.setAttribute('iFwd', sigFwdAttr);
-  sigilGeo.setAttribute('iState', sigStateAttr);
-  sigilGeo.instanceCount = 0;
-
-  const sigilBackMat = new THREE.ShaderMaterial({
-    uniforms: { uMainTex: { value: mainSigilTex }, uRingTex: { value: outerRingTex }, uTime, uPass: { value: 0.0 }, uFog, uFogD },
-    vertexShader: SIGIL_VS,
-    fragmentShader: SIGIL_FS,
-    side: THREE.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.NormalBlending,
-  });
-  const sigilBackMesh = new THREE.Mesh(sigilGeo, sigilBackMat);
-  sigilBackMesh.visible = false;
-  sigilBackMesh.frustumCulled = false;
-  sigilBackMesh.renderOrder = 3;
-
-  const sigilAddMat = new THREE.ShaderMaterial({
-    uniforms: { uMainTex: { value: mainSigilTex }, uRingTex: { value: outerRingTex }, uTime, uPass: { value: 1.0 }, uFog, uFogD },
-    vertexShader: SIGIL_VS,
-    fragmentShader: SIGIL_FS,
-    side: THREE.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const sigilAddMesh = new THREE.Mesh(sigilGeo, sigilAddMat);
-  sigilAddMesh.visible = false;
-  sigilAddMesh.frustumCulled = false;
-  sigilAddMesh.renderOrder = 4;
-  object.add(sigilBackMesh, sigilAddMesh);
 
   // ---- 2b. Minimalist 2D Painted Charge Halo (`sakuga-charge-halo.webp`, 2 tris, ZERO clutter!)
   const haloGeo = new THREE.InstancedBufferGeometry().copy(buildUnitQuadGeo());
@@ -1540,7 +1148,6 @@ export function createVfxFireSpear({
   // ---- Active Simulation State ----
   let heldLance = null;
   let flyingLance = null;
-  const sigilFades = [];
   const haloFades = [];
   const pillars = [];
   const beams = [];
@@ -1611,11 +1218,6 @@ export function createVfxFireSpear({
     if (!heldLance) return;
     heldLance = null;
     if (!flyingLance) lanceGroup.visible = false;
-  }
-
-  function pushSigilFade({ pos, fwd, r0, r1, dur, flare = 1.0, spin = 0 }) {
-    if (sigilFades.length >= 14) sigilFades.shift();
-    sigilFades.push({ pos: pos.clone(), fwd: fwd.clone().normalize(), r0, r1, t: 0, dur, flare, spin });
   }
 
   function pushRing({ pos, normal, r0, r1, thick = 0.06, kind = 0, dur = 0.42, riseY = 0, spin = 0 }) {
@@ -2039,13 +1641,16 @@ export function createVfxFireSpear({
 
       if (!p.sigilStamped) {
         p.sigilStamped = true;
-        pushSigilFade({
-          pos: new THREE.Vector3(p.x, p.y + 0.06, p.z),
-          fwd: new THREE.Vector3(0, 1, 0),
+        circleKit.spawn({
+          pos: [p.x, p.y + 0.06, p.z],
+          normal: [0, 1, 0],
           r0: p.radius * (p.isCenter ? 1.85 : 1.38),
           r1: p.radius * (p.isCenter ? 2.25 : 1.68),
-          dur: p.telegraph + p.beamDur * 0.72,
-          flare: p.isCenter ? 1.55 : 1.15,
+          style: 'solar',
+          duration: p.telegraph + p.beamDur * 0.72,
+          openDur: 0.14,
+          closeDur: 0.34,
+          flare: p.isCenter ? 1.25 : 0.85,
           spin: p.seed * TAU,
         });
       }
@@ -2194,45 +1799,6 @@ export function createVfxFireSpear({
     if (idx > 0) hlCenterAttr.needsUpdate = hlFwdAttr.needsUpdate = hlStateAttr.needsUpdate = true;
   }
 
-  function stepSigils(dt) {
-    let idx = 0;
-    const writeSigil = (pos, fwd, radius, alpha, pop, flare, spinMain, spinOuter) => {
-      if (idx + 3 > sigilCap || alpha <= 0.004 || radius <= 0.01) return;
-      const fx = fwd.x, fy = fwd.y, fz = fwd.z;
-      let j = idx * 4;
-      sigCenter[j] = pos.x; sigCenter[j + 1] = pos.y; sigCenter[j + 2] = pos.z; sigCenter[j + 3] = radius;
-      sigFwd[j] = fx; sigFwd[j + 1] = fy; sigFwd[j + 2] = fz; sigFwd[j + 3] = spinMain;
-      sigState[j] = alpha; sigState[j + 1] = pop; sigState[j + 2] = flare; sigState[j + 3] = 0.0;
-      idx++;
-      j = idx * 4;
-      sigCenter[j] = pos.x + fx * 0.04; sigCenter[j + 1] = pos.y + fy * 0.04; sigCenter[j + 2] = pos.z + fz * 0.04; sigCenter[j + 3] = radius * 1.12;
-      sigFwd[j] = fx; sigFwd[j + 1] = fy; sigFwd[j + 2] = fz; sigFwd[j + 3] = spinOuter;
-      sigState[j] = alpha * 0.92; sigState[j + 1] = pop; sigState[j + 2] = flare; sigState[j + 3] = 1.0;
-      idx++;
-      j = idx * 4;
-      sigCenter[j] = pos.x + fx * 0.07; sigCenter[j + 1] = pos.y + fy * 0.07; sigCenter[j + 2] = pos.z + fz * 0.07; sigCenter[j + 3] = radius * 0.72;
-      sigFwd[j] = fx; sigFwd[j + 1] = fy; sigFwd[j + 2] = fz; sigFwd[j + 3] = -spinMain * 0.7;
-      sigState[j] = alpha; sigState[j + 1] = pop; sigState[j + 2] = flare; sigState[j + 3] = 2.0;
-      idx++;
-    };
-
-    for (let i = sigilFades.length - 1; i >= 0; i--) {
-      const f = sigilFades[i];
-      f.t += dt;
-      if (f.t >= f.dur) { sigilFades.splice(i, 1); continue; }
-      const u = f.t / f.dur;
-      const r = lerp(f.r0, f.r1, smoothstep(0.0, 0.55, u));
-      const a = smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.55, 1.0, u));
-      writeSigil(f.pos, f.fwd, r, a, 1.0, f.flare * (1.0 - u * 0.5), f.spin + u * 1.4, -f.spin - u * 2.1);
-    }
-
-    sigilGeo.instanceCount = idx;
-    const vis = idx > 0;
-    sigilBackMesh.visible = vis;
-    sigilAddMesh.visible = vis;
-    if (vis) sigCenterAttr.needsUpdate = sigFwdAttr.needsUpdate = sigStateAttr.needsUpdate = true;
-  }
-
   function update(dt, camera) {
     if (camera) warmCam.position.copy(camera.position);
     uTime.value += dt;
@@ -2242,7 +1808,7 @@ export function createVfxFireSpear({
     stepPillars(dt);
     stepSakugaElements(dt);
     stepHalos(dt);
-    stepSigils(dt);
+    if (ownCircles) circleKit.update(dt, camera);
 
     object.visible = isActive();
   }
@@ -2252,12 +1818,12 @@ export function createVfxFireSpear({
       heldLance ||
       flyingLance ||
       haloFades.length ||
-      sigilFades.length ||
       pillars.length ||
       beams.length ||
       collars.length ||
       rings.length ||
-      sparks.length
+      sparks.length ||
+      (ownCircles && circleKit.isActive())
     );
   }
 
@@ -2266,7 +1832,6 @@ export function createVfxFireSpear({
     heldLance = null;
     flyingLance = null;
     haloFades.length = 0;
-    sigilFades.length = 0;
     pillars.length = 0;
     beams.length = 0;
     collars.length = 0;
@@ -2274,20 +1839,18 @@ export function createVfxFireSpear({
     sparks.length = 0;
     lanceGroup.visible = false;
     haloMesh.visible = false;
-    sigilBackMesh.visible = false;
-    sigilAddMesh.visible = false;
     pillarMesh.visible = false;
     beamMesh.visible = false;
     collarMesh.visible = false;
     ringMesh.visible = false;
     sparkMesh.visible = false;
     haloGeo.instanceCount = 0;
-    sigilGeo.instanceCount = 0;
     pillarGeo.instanceCount = 0;
     beamGeo.instanceCount = 0;
     collarGeo.instanceCount = 0;
     ringGeo.instanceCount = 0;
     sparkGeo.instanceCount = 0;
+    if (ownCircles) circleKit.clear();
     object.visible = false;
   }
 
@@ -2310,34 +1873,29 @@ export function createVfxFireSpear({
     prep(coreMesh);
     prep(mantleMesh);
     prep(haloMesh, hlCenter, hlState);
-    prep(sigilBackMesh, sigCenter, sigState);
-    prep(sigilAddMesh, sigCenter, sigState);
     prep(pillarMesh, pilPos, pilState);
     prep(beamMesh, bmStart, bmEnd);
     prep(collarMesh, clCenter, clState);
     prep(ringMesh, rgCenter, rgState);
     prep(sparkMesh, spPos, spVel);
     hlFwd[2] = 1;
-    sigFwd[2] = 1;
     bmEnd[2] = 1;
     bmMeta[3] = 1;
     clFwd[2] = 1;
     rgNormal[1] = 1;
     spCol[0] = 1; spCol[1] = 1; spCol[2] = 1; spCol[3] = 1;
     hlCenterAttr.needsUpdate = hlFwdAttr.needsUpdate = hlStateAttr.needsUpdate = true;
-    sigCenterAttr.needsUpdate = sigFwdAttr.needsUpdate = sigStateAttr.needsUpdate = true;
     pilPosAttr.needsUpdate = pilStateAttr.needsUpdate = true;
     bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = bmMetaAttr.needsUpdate = true;
     clCenterAttr.needsUpdate = clFwdAttr.needsUpdate = clStateAttr.needsUpdate = true;
     rgCenterAttr.needsUpdate = rgNormalAttr.needsUpdate = rgStateAttr.needsUpdate = true;
     spPosAttr.needsUpdate = spVelAttr.needsUpdate = spColAttr.needsUpdate = true;
 
-    renderer.initTexture(mainSigilTex);
-    renderer.initTexture(outerRingTex);
     renderer.initTexture(uBeamTex.value);
     renderer.initTexture(uImpactTex.value);
     renderer.initTexture(uHaloTex.value);
     renderer.compile(object, warmCam);
+    if (ownCircles) circleKit.warm(renderer);
 
     for (const entry of saved) {
       entry.m.visible = entry.visible;
@@ -2367,6 +1925,7 @@ export function createVfxFireSpear({
     setFog({ colour, density } = {}) {
       if (colour !== undefined) uFog.value.copy(colour.isColor ? colour : new THREE.Color(colour));
       if (density !== undefined) uFogD.value = density;
+      if (ownCircles) circleKit.setFog({ colour, density });
     },
     setDepth(tex, near = 0.15, far = 260, w = 800, h = 600) {
       uDepth.value = tex || null;

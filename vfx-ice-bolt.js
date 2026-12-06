@@ -907,6 +907,7 @@ export function createVfxIceBolt({
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
   seed = 20261224,
   ribbons = null,
+  circles = null,
   onCast = null,
   onFly = null,
   onImpact = null,
@@ -1077,6 +1078,21 @@ export function createVfxIceBolt({
   const sched = [];
 
   function spawnSigil(pos, dir, rTarget, life, tier = 0) {
+    if (circles) {
+      circles.spawn({
+        pos,
+        normal: dir,
+        r0: rTarget * 0.62,
+        r1: rTarget,
+        style: 'frost',
+        duration: life,
+        openDur: 0.14,
+        closeDur: 0.28,
+        flare: tier > 0 ? 0.72 : 0.36,
+        spin: rng() * TAU,
+      });
+      return;
+    }
     if (sigils.length >= MAX_SIGILS) sigils.shift();
     sigils.push({
       x: pos[0], y: pos[1], z: pos[2],
