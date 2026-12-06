@@ -743,7 +743,7 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
       const pi = Math.min(pa - 1, Math.floor((c.i + c.k / 2) * pa / (cols - 1))), pj = Math.min(pd - 1, Math.floor((c.j + c.k / 2) * pd / (nr - 1)));
       lists[pj * pa + pi].push(c.tris);
     }
-    const terrainPieces = [];
+    const terrainPieces = terrain.userData._pieces = [];
     const brookBoxes = P.brooks.map(rows => {
       const bx = new THREE.Box3(), pv = new THREE.Vector3();
       for (const q of rows) {
@@ -1265,8 +1265,9 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
               wb.min.addScalar(-6);
               wb.max.addScalar(6);
               ws.hide.length = 0;
-              for (let i = 0; i < terrainPieces.length; i++) {
-                const p = terrainPieces[i];
+              const pieces = terrain.userData._pieces || [];
+              for (let i = 0; i < pieces.length; i++) {
+                const p = pieces[i];
                 if (p.nearWater && p.mesh.visible && !p.box.intersectsBox(wb)) ws.hide.push(p.mesh);
               }
               let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity, behind = false;
