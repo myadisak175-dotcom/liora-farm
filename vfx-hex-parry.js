@@ -20,7 +20,7 @@
      const fx = createVfxHexParry()
      vfxRoot.add(fx.object)                         three draws while anything of it shows, none otherwise
      const s = fx.shield(point, normal, { size })   a shield opens there, facing `normal` (unit: toward what comes)
-     fx.hit(s, point, { perfect, strength })        the blow lands on it there
+     fx.hit(s, point, { perfect, strength, hold })  the blow lands on it there (hold: s it stands after, a beam's length)
      fx.release(s)                                  nothing came: it lets go
      const b = fx.bolt()                            a bolt of magic: b.set(head, dir, { len, radius, hers, alpha, hot })
                                                     every frame it flies (hers 0: thrown at her, dark with a violet
@@ -29,13 +29,14 @@
      fx.pop(pos, { size, hers, life, star })        a flash where something ends (star: a four-pointed glint)
      const c = fx.circle(pos, facing, { radius })   a circle of magic there, facing `facing` (unit): c.charge(0..1)
                                                     as it gathers, c.fire() as it lets go (it flares and closes),
+                                                    c.pulse() (it lets go and stays open: a barrage's),
                                                     c.end() (broken: it closes at once)
      fx.update(dt, camera), fx.clear(), fx.isActive(), fx.warm(renderer)
    ========================================================================== */
 import * as THREE from 'three';
 
 export const HEX_PARRY_FX = {
-  shields: 8,          // at once (a volley from all round is six)
+  shields: 12,         // at once (a volley from all round is six; a barrage keeps eight or so up)
   rings: 3,            // rings of cells round the middle one: 37 cells
   cell: 0.128,         // m, a cell's middle to its corner (a shield: about 0.72 m to its rim)
   curve: 1.5,          // m, the radius of the cap the cells lie on
@@ -258,7 +259,7 @@ const CIRCLE_VS = /* glsl */`
 attribute float aIdx;
 uniform vec4 uP[M];        // xyz: its middle, w: its radius
 uniform vec4 uF[M];        // the way it faces
-uniform vec4 uS[M];        // x: gathered (0..1), y: s since it let go (< 0: not yet), z: s since it appeared (< 0: none), w: broken (1)
+uniform vec4 uS[M];        // x: gathered (0..1), y: s since it let go (< 0: not yet), z: s since it appeared (< 0: none), w: s since it last let go and stayed (< 0: never)
 uniform float uTime;
 varying vec2 vUv;
 varying vec4 vS;
@@ -271,6 +272,7 @@ void main() {
   float pop = clamp(S.z / 0.16, 0.0, 1.0) - 1.0;
   float sc = 1.0 + 2.70158 * pop * pop * pop + 1.70158 * pop * pop;
   if (S.y >= 0.0) sc *= 1.0 + 0.16 * exp(-S.y * 22.0) - smoothstep(0.05, 0.26, S.y);
+  if (S.w >= 0.0) sc *= 1.0 + 0.10 * exp(-S.w * 18.0);
   if (sc <= 0.003) return;
   vec3 wp = uP[i].xyz + turn(uF[i], vec3(position.xy * uP[i].w * sc, 0.0));
   vUv = position.xy;
@@ -305,7 +307,7 @@ void main() {
   float disc = edge * (0.16 + 0.26 * charge);                                   // a dark ground under the lines
   float heart = exp(-r * r * (26.0 - 17.0 * charge)) * charge * charge;        // it gathers in the middle
   float ready = smoothstep(0.78, 1.0, charge);                                  // about to let go: white
-  float gone = vS.y >= 0.0 ? exp(-vS.y * 13.0) : 0.0;
+  float gone = (vS.y >= 0.0 ? exp(-vS.y * 13.0) : 0.0) + (vS.w >= 0.0 ? 0.7 * exp(-vS.w * 12.0) : 0.0);
   vec3 rimC = vec3(1.00, 0.34, 0.95), hotC = vec3(1.00, 0.92, 1.00), dark = vec3(0.05, 0.02, 0.13);
   vec3 col = dark * disc + mix(rimC, hotC, 0.25 + 0.55 * ready) * lines * (0.9 + 0.5 * ready)
     + mix(rimC, hotC, ready) * heart * 1.25 * edge + hotC * gone * (lines + exp(-r * r * 5.0) * edge) * 1.2;
@@ -360,7 +362,7 @@ export function createVfxHexParry() {
   shieldMesh.frustumCulled = false; shieldMesh.visible = false; shieldMesh.renderOrder = 6;
   object.add(shieldMesh);
   // a shield's slot: born < 0: free
-  const slots = Array.from({ length: F.shields }, (_, i) => ({ i, born: -1, hit: -1, gone: -1, kind: 2, quat: new THREE.Quaternion(), at: new THREE.Vector3() }));
+  const slots = Array.from({ length: F.shields }, (_, i) => ({ i, born: -1, hit: -1, gone: -1, kind: 2, hold: F.hold, quat: new THREE.Quaternion(), at: new THREE.Vector3() }));
   for (const s of slots) sU.uT.value[s.i].set(-1, -1, -1, 2);
 
   function shield(point, normal, { size = 1 } = {}) {
@@ -374,9 +376,9 @@ export function createVfxHexParry() {
     sU.uH.value[s.i].set(0, 0, 1, 0);
     return s;
   }
-  function hit(s, point, { perfect = false, strength = 1 } = {}) {
+  function hit(s, point, { perfect = false, strength = 1, hold = F.hold } = {}) {
     if (!s || s.born < 0 || s.hit >= 0) return;
-    s.hit = 0; s.kind = perfect ? 1 : 0;
+    s.hit = 0; s.kind = perfect ? 1 : 0; s.hold = hold;
     // where on it the blow landed, in its own frame (kept on the shield)
     const size = sU.uC.value[s.i].w;
     v3.copy(point).sub(s.at).applyQuaternion(inv.copy(s.quat).invert()).divideScalar(size);
@@ -433,13 +435,13 @@ export function createVfxHexParry() {
   const circleMesh = new THREE.Mesh(cGeo, new THREE.ShaderMaterial({ vertexShader: CIRCLE_VS, fragmentShader: CIRCLE_FS, uniforms: cU, ...blend }));
   circleMesh.frustumCulled = false; circleMesh.visible = false; circleMesh.renderOrder = 5;
   object.add(circleMesh);
-  const rings = Array.from({ length: F.circles }, (_, i) => ({ i, age: -1, fired: -1, charge: 0 }));
-  for (const c of rings) cU.uS.value[c.i].set(0, -1, -1, 0);
+  const rings = Array.from({ length: F.circles }, (_, i) => ({ i, age: -1, fired: -1, charge: 0, pulse: -1 }));
+  for (const c of rings) cU.uS.value[c.i].set(0, -1, -1, -1);
 
   function circle(pos, facing, { radius = 0.8 } = {}) {
     let c = rings.find((x) => x.age < 0);
     if (!c) c = rings.reduce((a, b) => (a.age > b.age ? a : b));
-    c.age = 0; c.fired = -1; c.charge = 0;
+    c.age = 0; c.fired = -1; c.charge = 0; c.pulse = -1;
     q.setFromUnitVectors(Z, v3.copy(facing).normalize());
     cU.uP.value[c.i].set(pos.x, pos.y, pos.z, radius);
     cU.uF.value[c.i].set(q.x, q.y, q.z, q.w);
@@ -447,6 +449,7 @@ export function createVfxHexParry() {
     return {
       charge(v) { if (mine() && c.fired < 0) c.charge = Math.max(0, Math.min(1, v)); },
       fire() { if (mine() && c.fired < 0) c.fired = 0; },
+      pulse() { if (mine() && c.fired < 0) c.pulse = 0; },
       end() { if (mine() && c.fired < 0) c.fired = 0.06; },
     };
   }
@@ -458,7 +461,7 @@ export function createVfxHexParry() {
     for (const s of slots) {
       if (s.born < 0) continue;
       s.born += dt;
-      if (s.hit >= 0) { s.hit += dt; if (s.gone < 0 && s.hit >= F.hold) s.gone = 0; }
+      if (s.hit >= 0) { s.hit += dt; if (s.gone < 0 && s.hit >= s.hold) s.gone = 0; }
       if (s.gone >= 0) { s.gone += dt; if (s.gone > 0.72) { s.born = -1; sU.uT.value[s.i].set(-1, -1, -1, 2); continue; } }
       sU.uT.value[s.i].set(s.born, s.hit, s.gone, s.kind);
       any = true;
@@ -480,8 +483,9 @@ export function createVfxHexParry() {
     for (const c of rings) {
       if (c.age < 0) continue;
       c.age += dt;
-      if (c.fired >= 0) { c.fired += dt; if (c.fired > 0.3) { c.age = -1; cU.uS.value[c.i].set(0, -1, -1, 0); continue; } }
-      cU.uS.value[c.i].set(c.charge, c.fired, c.age, 0);
+      if (c.pulse >= 0) c.pulse += dt;
+      if (c.fired >= 0) { c.fired += dt; if (c.fired > 0.3) { c.age = -1; cU.uS.value[c.i].set(0, -1, -1, -1); continue; } }
+      cU.uS.value[c.i].set(c.charge, c.fired, c.age, c.pulse);
       anyC = true;
     }
     circleMesh.visible = anyC;
@@ -493,7 +497,7 @@ export function createVfxHexParry() {
     for (const p of pops) p.t = -1;
     for (let i = 0; i < NB; i++) put(i, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, i >= F.bolts * 2 ? 1 : i % 2);
     iHead.needsUpdate = iDir.needsUpdate = iLook.needsUpdate = true;
-    for (const c of rings) { c.age = -1; cU.uS.value[c.i].set(0, -1, -1, 0); }
+    for (const c of rings) { c.age = -1; cU.uS.value[c.i].set(0, -1, -1, -1); }
     shieldMesh.visible = boltMesh.visible = circleMesh.visible = false;
   }
   clear();

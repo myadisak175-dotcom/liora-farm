@@ -18,7 +18,9 @@
     - Stage switcher (`vfx-gym-stage.js`): 🏗️ Unreal สว่าง ↔ 🌑 Unreal มืด ↔ ⛰️ พื้นเกมจริง (Hill Village).
     - Her live parry (`hex-parry.js`, `parry-drill.js`, `vfx-hex-parry.js`; 6 Dec 2026): the ปัด button (P), and 🛡️ ซ้อมปัด in ⚙️
       (or `?drill=1`): circles of magic open round her and throw bolts; pressed in time, a shield of hexagons opens
-      wherever each will land. 🤖 ปัดอัตโนมัติ (or `?autoparry=1`): pressed for her, to watch it.
+      wherever each will land. 🤖 ปัดอัตโนมัติ (or `?autoparry=1`): pressed for her, to watch it. 🌠 ยิงรัว (or
+      `?barrage=1`): a barrage from circles all round her, bolts and beams, her guard held up (the anime waves kit,
+      `vfx-anime-waves.js`, where they land).
 -->
 <html lang="th">
 <head>
@@ -295,10 +297,11 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
-    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=1",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
+    "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=2",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
-    "./hex-parry.js": "./hex-parry.js?v=2",
-    "./parry-drill.js": "./parry-drill.js?v=2",
+    "./hex-parry.js": "./hex-parry.js?v=3",
+    "./parry-drill.js": "./parry-drill.js?v=3",
     "./parry.js": "./parry.js?v=2",
     "./parry-anim.js": "./parry-anim.js?v=1",
     "./player-input.js": "./player-input.js?v=5",
@@ -373,6 +376,7 @@
       <button id="tAuto"    class="chip">🔁 ยิงวน</button>
       <button id="tDrill"   class="chip">🛡️ ซ้อมปัด</button>
       <button id="tAutoParry" class="chip">🤖 ปัดอัตโนมัติ</button>
+      <button id="tBarrage" class="chip">🌠 ยิงรัว</button>
     </div>
   </div>
 </div>
@@ -427,6 +431,7 @@ import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
 import { createVfxHexParry } from './vfx-hex-parry.js';
 import { createVfxImpactBurst } from './vfx-impact-burst.js';
+import { createVfxAnimeWaves } from './vfx-anime-waves.js';
 import { createHexParry, HEX_PARRY } from './hex-parry.js';
 import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
@@ -529,6 +534,49 @@ const FIRE_LAMP = {
 };
 let lampLit = false, lampK = 0;
 const lampAt = new THREE.Vector3();
+
+// ---- The camera at the fire's charged blast (6 Dec 2026: the third of "ทำทั้ง 3 อย่างที่เหลือ"): two things a film
+// camera does that the page's last pass now does (finalPass: uBlastBlur, uBlurKeep, uExposure).
+//   blur      what flies out of the blast is blurred along its way for 0.4 s: the picture blurred out from
+//             where the blast is on the screen, as it is through a camera pushed in (the kit pushes the view in then:
+//             juice.impulse's fovPunch), more the further out, none at the blast itself, none on her
+//   exposure  the picture comes down while the blast is at its brightest, as a camera's exposure does, and comes back:
+//             what was brighter than white (the fire's heart) stays white, so the fire stands out of a darker picture
+// Only the charged fire's blast (its onImpact, heavy): not ☀️ ตะวันถล่ม, not the ice's or the water's yet.
+const BLAST_CAM = {
+  blur: 0.18,          // how far in toward the blast the furthest pixel reads, as a part of its way there, at the blast's first moment
+  blurFor: 0.40,       // s: the blur is gone by then (eased out: half of it in the first 0.12 s)
+  dim: 0.26,           // how much of the picture's light is taken at the most
+  dimIn: 16,           // per s: how fast the exposure comes down
+  dimHold: 0.30,       // s at the most before it starts back
+  dimBack: 2.4,        // per s: how fast it comes back (half back in 0.3 s, all but a twentieth in 1.25 s)
+};
+const blast = { at: -100, pos: new THREE.Vector3(), exposure: 1 };
+const blastV = new THREE.Vector3();
+function updateBlastCam(dt, time) {
+  const since = time - blast.at, on = since >= 0 && !sunfall.isActive();
+  const want = on && since < 6 ? 1 - BLAST_CAM.dim * (since < BLAST_CAM.dimHold ? 1 : Math.exp(-(since - BLAST_CAM.dimHold) * BLAST_CAM.dimBack)) : 1;
+  blast.exposure += (want - blast.exposure) * Math.min(1, dt * BLAST_CAM.dimIn);
+  if (Math.abs(1 - blast.exposure) < 0.002 && want === 1) blast.exposure = 1;
+  const u = finalPass.uniforms;
+  u.uExposure.value = blast.exposure;
+  // where the blast is on the screen now, and where she is (her feet to her head: an oval round her is left sharp)
+  let blur = 0;
+  if (on && since < BLAST_CAM.blurFor) {
+    blastV.copy(blast.pos).project(camera);
+    if (blastV.z < 1) {
+      const k = 1 - since / BLAST_CAM.blurFor;
+      blur = BLAST_CAM.blur * k * k;
+      u.uBlastBlur.value.set(blastV.x * 0.5 + 0.5, blastV.y * 0.5 + 0.5, blur);
+      blastV.set(player.pos.x, player.pos.y, player.pos.z).project(camera);
+      const fx = blastV.x * 0.5 + 0.5, fy = blastV.y * 0.5 + 0.5;
+      blastV.set(player.pos.x, player.pos.y + player.height, player.pos.z).project(camera);
+      const hy = blastV.y * 0.5 + 0.5, half = Math.max(0.01, Math.abs(hy - fy) * 0.5);
+      u.uBlurKeep.value.set((fx + blastV.x * 0.5 + 0.5) * 0.5, (fy + hy) * 0.5, half * 0.62 * innerHeight / Math.max(1, innerWidth), half * 1.1);
+    }
+  }
+  if (blur === 0) u.uBlastBlur.value.z = 0;
+}
 function updateLamp(dt, time) {
   if (sunfall.isActive() || state.element !== 'fire') lampLit = false;
   lampK += ((lampLit ? 1 : 0) - lampK) * Math.min(1, dt * 12);
@@ -657,6 +705,7 @@ const fireball = createVfxFireball({
     spellLight.position.set(ix, iy + 2.2, iz);
     lightTarget = heavy ? 10.5 : 6.8;
     lampLit = true;
+    if (heavy) { blast.at = clockTime; blast.pos.set(ix, iy + 1.2, iz); }      // (the camera at the blast: BLAST_CAM)
     flashTimer = heavy ? 0.095 : 0.065;
     stage.pulseImpact(pos, info.radius + 1.6, heavy ? 1.55 : 1.0);
     anticipation.implode([ix, iy, iz], { element: 'fire', scale: info.scale, heavy });
@@ -1113,12 +1162,18 @@ const finalPass = new ShaderPass({
     uImpactUv:    { value: new THREE.Vector2(0.5, 0.5) },
     uImpactElem:  { value: 0 },
     uAspect:      { value: innerWidth / Math.max(1, innerHeight) },
+    uExposure:    { value: 1 },                                  // (the camera at a blast: BLAST_CAM, below)
+    uBlastBlur:   { value: new THREE.Vector3(0.5, 0.5, 0) },
+    uBlurKeep:    { value: new THREE.Vector4(0.5, 0.5, 0, 0) },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse, tDistort;
     uniform float uHasDist, uFlash, uImpactInk, uImpactShock, uImpactElem, uAspect;
     uniform vec2 uImpactUv;
+    uniform float uExposure;      // the camera's exposure: 1 as it is; under 1 the picture is darker, what was brighter than white still white
+    uniform vec3 uBlastBlur;      // a blast: where it is on the screen (uv), and how much the picture is blurred out from it (0: none)
+    uniform vec4 uBlurKeep;       // her on the screen: her middle (uv), her half width and half height: that blur leaves her alone
     varying vec2 vUv;
     ${AIR_SHEAR_SAMPLE_GLSL}
     // Filmic ACES-style HDR Highlight Shoulder: leaves SDR (<0.85) 100% untouched (Studio Ghibli colors intact!)
@@ -1159,6 +1214,49 @@ const finalPass = new ShaderPass({
         float rim = smoothstep(0.32, 0.95, dist);
         raw += elemTint * (rim * uImpactShock * 0.14);
       }
+
+      // ---- The camera at a blast (BLAST_CAM): what flies out of it is blurred along its way, as a camera that is
+      // pushed in is (each pixel takes in what lies between it and the blast, further for what is further out; none at
+      // the blast itself, none on her), and the exposure comes down: with both at rest this is as it was to the pixel.
+      // Not while the impact frame's ink is on the picture (it chooses what is ink by how bright the picture is: under
+      // a lower exposure its wall went to ink, and the blur softened its lines): both come in as the ink goes
+      float camK = 1.0 - smoothstep(0.0, 0.25, uImpactInk);
+      if (uBlastBlur.z * camK > 0.002) {
+        vec2 d = vUv - uBlastBlur.xy;
+        // (none on her and in the stillness the bending air keeps round her, then little by little: a short edge to
+        // it showed as a box round her)
+        float keep = smoothstep(1.4, 4.0, length((vUv - uBlurKeep.xy) / max(uBlurKeep.zw, vec2(1e-4))));
+        if (uAirKeep.z > uAirKeep.x) {      // (and none in the box the bending air stills round her, uAirKeep: raw is stilled there, the taps below are not)
+          vec2 out2 = max(uAirKeep.xy - vUv, vUv - uAirKeep.zw);
+          keep *= smoothstep(0.0, 0.10, length(max(out2, vec2(0.0))));
+        }
+        float sBlur = uBlastBlur.z * camK * smoothstep(0.04, 0.50, length(vec2(d.x * uAspect, d.y))) * keep;
+        if (sBlur > 0.0005) {
+          // what lies between this pixel and the blast is read where the bending air shows it, as raw was (the
+          // blast's own dome of bent air moves the picture a long way: read unbent, the blur was a second picture
+          // beside the first, everywhere but in the stillness round her, which showed as a column)
+          vec2 at = vUv;
+          if (uHasDist > 0.5) {
+            vec4 f = texture2D(tDistort, vUv);
+            if (min(min(f.r, f.g), min(f.b, f.a)) <= 0.5) {
+              vec2 bend = vec2(f.r - f.g, f.b - f.a) * 0.085;
+              float bent = length(bend);
+              at += bent > 0.068 ? bend * (0.068 / bent) : bend;
+            }
+          }
+          vec3 acc = raw * 0.26;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.17), 0.001, 0.999)).rgb * 0.20;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.34), 0.001, 0.999)).rgb * 0.16;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.51), 0.001, 0.999)).rgb * 0.13;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.68), 0.001, 0.999)).rgb * 0.11;
+          acc += texture2D(tDiffuse, clamp(at - d * (sBlur * 0.85), 0.001, 0.999)).rgb * 0.08;
+          acc += texture2D(tDiffuse, clamp(at - d * sBlur, 0.001, 0.999)).rgb * 0.06;
+          // (little by little from the picture as it was: read plainly, the taps are not raw even at no length at all,
+          // and where the blur began, at the still box round her and at its last moment, that showed as an edge)
+          raw = mix(raw, acc, smoothstep(0.0, 0.03, sBlur));
+        }
+      }
+      raw *= mix(1.0, uExposure, camK);
 
       vec3 col = shoulder(max(raw, vec3(0.0)));
       col = clamp(col + vec3(0.88, 0.94, 1.0) * (uFlash * 0.10), 0.0, 1.0);
@@ -1650,6 +1748,13 @@ vfxRoot.add(hexFx.object);
 const impactBurst = createVfxImpactBurst({ heightAt: stage.heightAt, fog: initFog, seed: 20261206 });
 vfxRoot.add(impactBurst.object);
 const guard = createHexParry({ fx: hexFx });
+// the anime waves kit (vfx-anime-waves.js, the one her picture of the beam on a shield of hexagons came from: "เอา เอฟเฟค
+// ที่ เรา ทำไว้ มาใส่ พวก ตอน กระทบโล่ คลื่น บีม แสง บีม"): a barrage's beam is its beam. What it throws up where a blow
+// lands on a shield was tried with it and taken out the same night (too much). Drawn in the scene only: its own bending of the air is left off
+// (the gym bends air with vfx-air-shear.js, which leaves her alone; this kit's pass would bend her)
+const waves = createVfxAnimeWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261207 });
+waves.setDistortionEnabled(false);
+vfxRoot.add(waves.object);
 const drill = createParryDrill({ fx: hexFx, guard, heightAt: stage.heightAt, seed: 20261206 });
 const HURT = 0.4667;                 // her flinch's length (parry-anim.js' `hurt`)
 const chestV = new THREE.Vector3(), viewV = new THREE.Vector3(), tmpReturnAxis = new THREE.Vector3();
@@ -1661,6 +1766,12 @@ let drillOn = false, parryCd = -1, lastParryShear = -9;
 // drill's nine volleys come round against that two: each kind is seen both ways)
 const AUTO_PARRY = { early: 0.24, last: 0.06, every: 2 };      // s before the volley's first bolt lands (early: or as late as its last bolt needs to be inside the window)
 let autoParry = false, autoWhen = AUTO_PARRY.early, autoSeen = false, autoLast = false, autoCount = 0;
+// 🌠 ยิงรัว ("เอา แบบ ยิง มา รัว แบบ ใน อนิเมะ เลย ค่ะ อยาก เห็น ความอลังการ เหมืุ เรา นั่งดู การ์ตูน ขอ เปิดเปิด ได้"): the
+// drill's barrage, to watch. It turns 🤖 on: with both, her guard is held up and a shield opens for every bolt as it
+// comes (0.2 s before it lands; one in five only 0.07 s before: a perfect one, gold, thrown back). 🤖 turned off
+// with it on: the barrage comes on and the parry is hers to press.
+const BARRAGE = { ahead: 0.2, last: 0.07, every: 5 };
+let barrage = false;
 
 // a blow not taken: she flinches back from it (the one thing of the parry her body does)
 const struckDef = () => (hero && hero.actions.hurt ? { cooldown: 0, release: 0.22, end: HURT, cues: [{ at: 0, clip: 'hurt', fade: 0.06 }] } : null);
@@ -1676,24 +1787,30 @@ drill.onGather = () => heard.parry('cast', { leaves: PARRY_DRILL.charge });
 drill.onTake = (point, dir, perfect, normal) => {
   const at = [point.x, point.y, point.z];
   heard.parry('take', { perfect });
+  // (the anime waves kit's ring, flare and sparks were here on every blow taken: "สวยละ แต่ ไม่เอา เอฟเฟค กระทบ โล่ ดี
+  // กว่าเยอะไป": taken out. The shield's own flash, a glint and a few ice glints are what is left)
   hexFx.pop(point, { size: perfect ? 1.3 : 0.75, hers: 1, life: perfect ? 0.3 : 0.2, star: 1 });
-  impactBurst.burst(point, normal, { heavy: perfect, scale: perfect ? 0.90 : 0.62, life: perfect ? 0.50 : 0.30, pierce: false });
-  if (clockTime - lastParryShear >= 0.06) {
-    lastParryShear = clockTime;
-    const nx = normal ? normal.x : 0, ny = normal ? normal.y : 0, nz = normal ? normal.z : 0;
-    airShear.dome([at[0] + nx * 0.45, Math.max(0.15, at[1] + ny * 0.45), at[2] + nz * 0.45], {
-      radius: perfect ? 2.1 : 1.3,
-      height: perfect ? 1.3 : 0.85,
-      life: perfect ? 0.36 : 0.24,
-      refract: perfect ? 0.012 : 0.008,
-      dispersion: 0.35,
-      rimGain: 0,
-      echo: false,
-    });
+  if (perfect && !barrage) {
+    impactBurst.burst(point, normal, { heavy: true, scale: 0.90, life: 0.50, pierce: false });
+    if (clockTime - lastParryShear >= 0.06) {
+      lastParryShear = clockTime;
+      const nx = normal ? normal.x : 0, ny = normal ? normal.y : 0, nz = normal ? normal.z : 0;
+      airShear.dome([at[0] + nx * 0.45, Math.max(0.15, at[1] + ny * 0.45), at[2] + nz * 0.45], {
+        radius: 2.1,
+        height: 1.3,
+        life: 0.36,
+        refract: 0.012,
+        dispersion: 0.35,
+        rimGain: 0,
+        echo: false,
+      });
+    }
   }
   curlParticles.emitIceDissolve(at, { radius: 0.3, height: 0.3, yBase: -0.15, count: perfect ? 14 : 7, scale: 0.6, strength: perfect ? 1.5 : 1.0 });
   juice.impulse(at, { strength: perfect ? 0.34 : 0.14, fovPunch: perfect ? 2.4 : 0.8, color: perfect ? GOLD : CYAN, radius: perfect ? 5.2 : 3.6, duration: 0.4, flashGain: perfect ? 0.6 : 0.4 });
-  juice.impactFrame([at[0], at[1] - (perfect ? 0.8 : 0.4), at[2]], { element: 'ice', heavy: perfect });
+  // (a held guard's perfect ones come about once a second: the heavy frame, black with focus lines, would strobe)
+  const heavy = perfect && !guard.held;
+  juice.impactFrame([at[0], at[1] - (heavy ? 0.8 : 0.4), at[2]], { element: 'ice', heavy });
 };
 drill.onStruck = (point) => {
   heard.parry('struck');
@@ -1711,12 +1828,31 @@ drill.onReturn = (pos, dir) => {
   juice.impulse(at, { strength: 0.12, fovPunch: 0.6, color: CYAN, radius: 4.0, duration: 0.4, flashGain: 0.4 });
 };
 
+// A barrage's beam: from its circle to where it lands, for `secs` (the waves kit's beam, and a ring at its circle)
+drill.onBeam = (from, point, dir, secs, taken, normal) => {
+  const o = [from.x, from.y, from.z], at = [point.x, point.y, point.z], d = [dir.x, dir.y, dir.z], out = [normal.x, normal.y, normal.z];
+  const len = from.distanceTo(point);
+  waves.ring([o[0] + d[0] * 0.3, o[1] + d[1] * 0.3, o[2] + d[2] * 0.3], d, { r0: 0.2, r1: 1.3, depth0: 0.05, depth1: 0.08, mode: 1, chroma: 0.65, intensity: 1.15, easeKind: 'back', life: secs + 0.2 });
+  waves.beam([o[0] + d[0] * 0.2, o[1] + d[1] * 0.2, o[2] + d[2] * 0.2], d, { len: len - 0.2, radius: 0.19, chroma: 0.86, styleMode: 0, alpha: 1.25, life: secs + 0.25 });
+  heard.parry(taken ? 'take' : 'struck', {});
+  juice.impulse(at, { strength: 0.3, fovPunch: 1.8, color: taken ? CYAN : VIOLET, radius: 5.5, duration: secs, flashGain: 0.6 });
+  // (what the kit throws up where a beam lands, rings, a flare, a curtain, arcs, sparks: taken out with the rest)
+  if (taken) curlParticles.emitIceDissolve(at, { radius: 0.4, height: 0.4, yBase: -0.2, count: 10, scale: 0.6, strength: 1.3 });
+};
+
 function setDrill(v) {
   drillOn = !!v;
   drill.on = drillOn;
   if (!drillOn) guard.clear();
   document.getElementById('tDrill').classList.toggle('on', drillOn);
   if (!drillOn && autoParry) setAutoParry(false);
+  if (!drillOn && barrage) setBarrage(false);
+}
+function setBarrage(v) {
+  barrage = !!v;
+  document.getElementById('tBarrage').classList.toggle('on', barrage);
+  if (barrage && !autoParry) setAutoParry(true);      // (to watch: it turns the drill on too)
+  drill.barrage = barrage;
 }
 function setAutoParry(v) {
   autoParry = !!v;
@@ -1730,8 +1866,14 @@ function parryStep(dt) {
   const hill = state.mode === 'hill';
   drill.bounds = hill ? { minX: -21, maxX: 21, minZ: -21, maxZ: 21 } : { minX: -19, maxX: 19, minZ: -9.8, maxZ: 19 };
   camera.getWorldDirection(viewV);
+  // 🌠 with 🤖: her guard held up, a shield for every bolt as it comes (one in five late: a perfect one)
+  guard.held = barrage && autoParry && drillOn;
+  if (guard.held) {
+    const all = drill.coming(herChest(), BARRAGE.ahead, HEX_PARRY.radius * herSize());
+    guard.foresee(all.filter((c) => c.eta <= (c.id % BARRAGE.every ? BARRAGE.ahead : BARRAGE.last)));
+  }
   // 🤖 the parry pressed for her: when the volley's first bolt is so near (a new volley: the next of the two timings)
-  if (autoParry) {
+  if (autoParry && !guard.held) {
     const on = drill.coming(herChest(), 10, HEX_PARRY.radius * herSize()), first = on[0];
     if (!first) autoSeen = false;
     else {
@@ -1751,6 +1893,7 @@ function parryStep(dt) {
   guard.update(dt, herChest());
   hexFx.update(dt);
   impactBurst.update(dt, camera);
+  waves.update(dt);
   // its button's sweep (the page is touched only when it moves)
   const f = guard.left / guard.again, q = Math.ceil(f * 60);
   if (q !== parryCd) { parryCd = q; skParry.style.setProperty('--cd', f.toFixed(3)); skParry.classList.toggle('cooling', q > 0); }
@@ -1867,7 +2010,7 @@ function syncCooldowns() {
 }
 
 function clearAllVfx() {
-  drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear();
+  drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear(); waves.clear();
   lastParryShear = -9;
   sunfall.clear();
   fireball.clear();
@@ -1884,6 +2027,8 @@ function clearAllVfx() {
   smokeAfter.clear();
   lightTarget = 0;
   lightHeld.until = 0;
+  blast.at = -100;
+  blast.exposure = 1;
   flashTimer = 0;
   cast.reset({ cooldowns: true });
   fxWait = null;
@@ -2097,6 +2242,7 @@ document.getElementById('tSound').onclick = () => { heard.on = !heard.on; syncUI
 document.getElementById('tDummies').onclick = () => { state.dummies = !state.dummies; stage.setDummiesVisible(state.dummies); syncUI(); };
 document.getElementById('tDrill').onclick = () => setDrill(!drillOn);
 document.getElementById('tAutoParry').onclick = () => setAutoParry(!autoParry);
+document.getElementById('tBarrage').onclick = () => setBarrage(!barrage);
 document.getElementById('tAuto').onclick = () => {
   state.autoLoop = !state.autoLoop;
   state.autoTimer = 0;
@@ -2225,6 +2371,7 @@ function stepSim(rawDt) {
   spellLight.intensity += (lightTarget - spellLight.intensity) * Math.min(1, dt * 10);
   lightTarget = Math.max(clockTime < lightHeld.until ? lightHeld.level : 0, lightTarget - simDt * 5.2);
   updateLamp(dt, clockTime);
+  updateBlastCam(dt, clockTime);
   flashTimer = Math.max(0, flashTimer - dt);
 }
 
@@ -2357,6 +2504,7 @@ async function boot() {
   sunfall.warm(renderer);
   hexFx.warm(renderer);
   impactBurst.warm(renderer);
+  waves.warm(renderer);
   fireball.warm(renderer);
   iceBolt.warm(renderer);
   waterBall.warm(renderer);
@@ -2380,6 +2528,7 @@ async function boot() {
   state.ready = true;
   if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
   if (new URLSearchParams(location.search).get('autoparry') === '1') setAutoParry(true);
+  if (new URLSearchParams(location.search).get('barrage') === '1') setBarrage(true);
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
@@ -2455,6 +2604,8 @@ window.__vfxGym = {
   parry: { guard, drill, fx: hexFx, burst: impactBurst, press: parryPress },
   setDrill: (v) => { setDrill(v); },
   setAutoParry: (v) => { setAutoParry(v); },
+  setBarrage: (v) => { setBarrage(v); },
+  waves,
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
   toggleFullscreen,
   step: (sec, sub = 0.025) => {

@@ -18,7 +18,16 @@
      taken perfect   it is thrown back, hers now, into the circle it came from, which breaks
      not taken       it strikes her
 
+   A BARRAGE (drill.barrage; "เอา แบบ ยิง มา รัว แบบ ใน อนิเมะ เลย ค่ะ อยาก เห็น ความอลังการ เหมืุ เรา นั่งดู การ์ตูน", 6 Dec
+   2026): in the volleys' place, six circles stand open all round her, two of them high, each for a few seconds
+   (another opens as one goes), and bolt after bolt is let go from one or another of them, four to nine a second,
+   longer and faster than a volley's. Every few seconds one circle gathers white and lets go a beam instead: it
+   lands at once and lasts 0.9 s (told to the page: onBeam; the page draws it). A bolt thrown back breaks the
+   circle it came from.
+
      const drill = createParryDrill({ fx, guard, heightAt, seed })
+     drill.barrage = true / false                   (with drill.on) the barrage in the volleys' place
+     drill.onBeam(from, point, dir, secs, taken, normal)   a beam from `from` lands at `point` now, for `secs`
      drill.on = true / false                       (off: everything of it gone at once)
      drill.bounds = { minX, maxX, minZ, maxZ }      where a circle may stand (the gym's walls), or null
      drill.update(dt, { chest, view })             every frame. chest: hers now (world); view: the way her camera
@@ -45,8 +54,19 @@ export const PARRY_DRILL = {
   off: 0.6,              // s a bolt glanced off flies before it is gone
   circle: 0.78,          // m, a circle's radius
   volleys: ['one', 'one', 'two', 'three', 'one', 'ring', 'two', 'three', 'ring'],
+  barrage: {
+    posts: 6,              // circles open at once
+    open: 0.22,            // s between one opening and the next
+    life: [3.2, 5.0],      // s a circle stands
+    ready: 0.55,           // s it gathers before its first bolt
+    gap: [0.11, 0.25],     // s between bolts (from any of them)
+    speed: 24, len: 4.2,   // a barrage's bolt: faster, and long as a beam
+    beamEvery: [4.2, 5.6], // s between beams
+    beamWarn: 0.5,         // s a circle gathers white before its beam
+    beam: 0.9,             // s a beam lasts
+  },
 };
-const D = PARRY_DRILL;
+const D = PARRY_DRILL, B = PARRY_DRILL.barrage;
 const RAD = Math.PI / 180;
 // each: [the way round from where her camera looks (deg), how high (deg), s after the volley's first]
 const SHAPES = {
@@ -60,6 +80,8 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
   let on = false, wait = D.first, turn = 0, ids = 0, s = seed >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const span = (a, b) => a + (b - a) * rnd();
+  const posts = [];               // a barrage's circles: { pos, facing, ring, t, life, beam }
+  let openWait = 0, shotWait = 0, beamWait = 3, opened = 0;
   const casters = [], bolts = [], asked = [];      // (asked: volleys a test asked for, opened at the next step: where she is then)
   const stats = { thrown: 0, taken: 0, perfect: 0, struck: 0, missed: 0 };
   const p1 = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -81,6 +103,71 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
 
   function end(b) { b.handle.end(); b.state = 'gone'; }
 
+  // ---- a barrage
+  function place(az, el, dist) {
+    const a = viewNow + az * RAD, e = el * RAD;
+    const pos = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(dist).add(chestNow);
+    const b = api.bounds;
+    if (b) { pos.x = Math.max(b.minX, Math.min(b.maxX, pos.x)); pos.z = Math.max(b.minZ, Math.min(b.maxZ, pos.z)); }
+    pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + D.circle + 0.25);
+    return pos;
+  }
+  function shoot(p) {
+    const dir = v.copy(chestNow).sub(p.pos).normalize().clone();
+    bolts.push({ id: ++ids, pos: p.pos.clone().addScaledVector(dir, 0.3), dir, speed: B.speed, len: B.len, state: 'in', age: 0, from: p.pos, ring: p.ring, post: p, handle: fx.bolt(), hot: 0 });
+    p.ring.pulse();
+    stats.thrown++;
+    if (api.onFire) api.onFire(p.pos, dir);
+  }
+  function endPosts() { for (const p of posts) p.ring.end(); posts.length = 0; }
+  function stepBarrage(dt) {
+    openWait -= dt; shotWait -= dt; beamWait -= dt;
+    if (posts.length < B.posts && openWait <= 0) {
+      const k = opened++;
+      const pos = place(k * (360 / B.posts) * 2.4 + span(-18, 18), k % 3 === 2 ? span(34, 54) : span(3, 16), span(D.dist[0], D.dist[1]));
+      const facing = v.copy(chestNow).sub(pos).normalize().clone();
+      posts.push({ pos, facing, ring: fx.circle(pos, facing, { radius: D.circle }), t: 0, life: span(B.life[0], B.life[1]), beam: null });
+      if (api.onGather) api.onGather(pos);
+      openWait = B.open;
+    }
+    for (let i = posts.length - 1; i >= 0; i--) {
+      const p = posts[i];
+      p.t += dt;
+      if (p.beam) {
+        const m0 = p.beam;
+        m0.t += dt;
+        p.ring.charge(1);
+        if (!m0.lit && m0.t >= B.beamWarn) {
+          m0.lit = true;
+          const dir = v.copy(chestNow).sub(p.pos).normalize().clone();
+          const m = guard.meet(p.pos, chestNow);
+          const res = m ? guard.take('beam' + (++ids), m, dir, { hold: B.beam }) : null;
+          const point = (m && res ? m : chestNow).clone();
+          n.copy(point).sub(guard.chest).normalize();
+          stats.thrown++;
+          if (res) stats.taken++; else { stats.struck++; if (api.onStruck) api.onStruck(point, dir); }
+          p.ring.pulse();
+          if (api.onBeam) api.onBeam(p.pos, point, dir, B.beam, !!res, n);
+        }
+        if (m0.t >= B.beamWarn + B.beam) p.beam = null;
+      } else {
+        p.ring.charge(Math.min(1, p.t / B.ready) * 0.8);
+        if (p.t > p.life) { p.ring.end(); posts.splice(i, 1); }
+      }
+    }
+    const ready = posts.filter((p) => p.t >= B.ready && !p.beam && p.t < p.life - 0.2);
+    if (shotWait <= 0) {
+      if (ready.length) shoot(ready[Math.floor(rnd() * ready.length)]);
+      shotWait = span(B.gap[0], B.gap[1]);
+    }
+    if (beamWait <= 0 && ready.length) {
+      const p = ready[Math.floor(rnd() * ready.length)];
+      p.beam = { t: 0, lit: false };
+      p.life = Math.max(p.life, p.t + B.beamWarn + B.beam + 0.4);
+      beamWait = span(B.beamEvery[0], B.beamEvery[1]);
+    }
+  }
+
   // where along its way (m) a bolt comes onto the sphere r round c, or -1
   function reach(b, c, r) {
     w.subVectors(b.pos, c);
@@ -96,7 +183,9 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
     chestNow.copy(chest);
     viewNow = view;
     while (asked.length) open(asked.shift());
-    if (on && !casters.length && !bolts.some((b) => b.state === 'in')) {
+    if (on && api.barrage) stepBarrage(dt);
+    else if (posts.length) endPosts();
+    if (on && !api.barrage && !casters.length && !bolts.some((b) => b.state === 'in')) {
       wait -= dt;
       if (wait <= 0) {
         open(D.volleys[turn++ % D.volleys.length]);
@@ -173,6 +262,7 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
         hers = 1;
         if (v.subVectors(b.from, b.pos).dot(b.dir) <= b.speed * dt) {
           b.ring.end();
+          if (b.post) { const k = posts.indexOf(b.post); if (k >= 0) posts.splice(k, 1); }      // (a barrage's circle: broken by its own bolt)
           fx.pop(b.from, { size: 2.4, hers: 1, life: 0.42, star: 1 });
           if (api.onReturn) api.onReturn(b.from, b.dir);
           end(b); bolts.splice(i, 1);
@@ -186,7 +276,7 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
         end(b); bolts.splice(i, 1);
         continue;
       }
-      b.handle.set(b.pos, b.dir, { len: D.len * (b.state === 'back' ? 1.35 : 1), radius: D.radius, hers, alpha, hot: b.hot });
+      b.handle.set(b.pos, b.dir, { len: (b.len || D.len) * (b.state === 'back' ? 1.35 : 1), radius: D.radius, hers, alpha, hot: b.hot });
     }
   }
 
@@ -202,6 +292,8 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
   }
 
   function clear() {
+    endPosts();
+    openWait = 0; shotWait = 0.6; beamWait = 3;
     for (const c of casters) if (c.ring) c.ring.end();
     for (const b of bolts) b.handle.end();
     casters.length = 0; bolts.length = 0; asked.length = 0;
@@ -211,11 +303,12 @@ export function createParryDrill({ fx, guard, heightAt = () => 0, seed = 2026120
   const api = {
     update, coming, clear, stats,
     bounds: null,
+    barrage: false,
     fire(names = 'one') { if (SHAPES[names]) asked.push(names); },
     get on() { return on; },
     set on(v2) { on = !!v2; if (!on) clear(); else wait = D.first; },
-    get busy() { return casters.length > 0 || bolts.length > 0 || asked.length > 0; },
-    onGather: null, onFire: null, onTake: null, onStruck: null, onReturn: null,
+    get busy() { return casters.length > 0 || bolts.length > 0 || asked.length > 0 || posts.length > 0; },
+    onGather: null, onFire: null, onTake: null, onStruck: null, onReturn: null, onBeam: null,
   };
   return api;
 }
