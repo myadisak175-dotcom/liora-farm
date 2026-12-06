@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=23",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=2",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=3",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -890,124 +890,70 @@ const fireSpear = createVfxFireSpear({
     const groundPos = [ix, gy, iz];
     const heavy = !!info.heavy;
     const scale = info.scale || 1.0;
-    spellLight.color.setHex(0xff7818);
-    spellLight.position.set(ix, Math.max(iy, gy) + (heavy ? 2.0 : 1.3), iz);
-    lightTarget = info.pierceHit ? 6.0 * scale : (heavy ? 9.8 : 6.4);
+    spellLight.color.setHex(0xffa438);
+    spellLight.position.set(ix, Math.max(iy, gy) + 1.2, iz);
+    lightTarget = info.pierceHit ? 4.8 * scale : (heavy ? 7.6 : 5.4);
     lampLit = true;
-    stage.pulseImpact(groundPos, (heavy ? 4.4 : 2.6) * scale, heavy ? 1.45 : 0.85);
-    if (info.pierceHit) {
-      heard.hit('fire', { heavy: false, kind: 'quick', small: true });
-      curlParticles.emitFireDissolve(pos, {
-        radius: 0.95 * scale, height: 1.25 * scale, yBase: iy - 0.15,
-        count: 10, scale: 0.78 * scale, strength: 1.0, ash: 0.15,
-      });
-      airShear.dome(pos, {
-        radius: 3.4 * scale, height: 2.0 * scale, life: 0.36,
-        refract: 0.020, dispersion: 0.54, rimGain: 0.36, core: '#fff6da', edge: '#ff8424',
-      });
-      juice.impulse(pos, {
-        strength: 0.24, fovPunch: 1.0, color: [1.0, 0.50, 0.12],
-        radius: 5.2 * scale, duration: 0.34, flashGain: 0.34,
-      });
-      return;
-    }
-    heard.hit('fire', { heavy, kind: heavy ? 'meteor' : 'quick' });
-    if (info.level === 3) { blast.at = clockTime; blast.pos.set(ix, gy + 1.2, iz); }
-    flashTimer = heavy ? 0.085 : 0.052;
-    anticipation.implode(groundPos, { element: 'fire', scale, heavy });
-    if (heavy) juice.impactFrame(groundPos, { element: 'fire', heavy });
-    juice.impulse(groundPos, {
-      strength: heavy ? 0.72 : 0.36, fovPunch: heavy ? 3.8 : 1.7,
-      color: [1.0, 0.50, 0.12], radius: heavy ? 10.5 : 6.2 * scale,
-      duration: heavy ? 0.68 : 0.44, flashGain: heavy ? 0.74 : 0.48,
+    stage.pulseImpact(groundPos, (heavy ? 3.2 : 2.2) * scale, heavy ? 0.95 : 0.65);
+    heard.hit('fire', { heavy: false, kind: 'quick', small: true });
+    // Sleek, clean piercing air-refraction ripple (ZERO explosion dome, ZERO broken rocks, ZERO dark smoke!)
+    airShear.dome(pos, {
+      radius: (info.pierceHit ? 3.0 : (heavy ? 5.8 : 4.0)) * scale,
+      height: (info.pierceHit ? 1.8 : (heavy ? 3.2 : 2.2)) * scale,
+      echo: !info.pierceHit && heavy,
+      life: info.pierceHit ? 0.34 : (heavy ? 0.56 : 0.42),
+      refract: heavy ? 0.026 : 0.018,
+      dispersion: heavy ? 0.68 : 0.48,
+      rimGain: heavy ? 0.42 : 0.28,
+      core: '#fff8e2', edge: '#ff8c28',
     });
-    vatFx.fireBurst(groundPos, { scale: heavy ? scale * 1.02 : scale * 0.82, heavy, soft: true });
-    curlParticles.emitFireDissolve(groundPos, {
-      radius: (heavy ? 2.8 : 1.7) * scale, height: (heavy ? 3.4 : 2.0) * scale, yBase: gy + 0.16,
-      count: heavy ? 22 : 12, scale: (heavy ? 1.1 : 0.85) * scale, strength: heavy ? 1.2 : 0.95, ash: 0.2,
-    });
-    parallaxDecals.lavaCrater(groundPos, { radius: (heavy ? 3.8 : 2.4) * scale, duration: heavy ? 5.2 : 3.8, heavy });
-    groundFx.setPalette('ember');
-    smokeAfter.setPalette('soot');
-    if (heavy) {
-      groundFx.crater(groundPos, { scale: 0.96 * scale, duration: 4.8, radius: 4.1 * scale });
-      smokeAfter.craterSmoke(groundPos, { scale: 0.56 * scale, duration: 4.2, radius: 3.9 * scale, seams: groundFx.getCrackSeams() });
-    } else {
-      groundFx.fissure(groundPos, { scale: 0.76 * scale, duration: 3.6, radius: 2.8 * scale });
-      smokeAfter.fissureSmoke(groundPos, { scale: 0.52 * scale, duration: 3.2, radius: 2.6 * scale, seams: groundFx.getCrackSeams() });
-    }
-    airShear.dome([ix, gy + 0.15, iz], {
-      radius: (heavy ? 9.6 : 5.8) * scale, height: (heavy ? 5.0 : 3.2) * scale, echo: heavy,
-      life: heavy ? 0.76 : 0.52, refract: heavy ? 0.032 : 0.024,
-      dispersion: heavy ? 0.82 : 0.64, rimGain: heavy ? 0.58 : 0.44,
-      core: '#fff6da', edge: '#ff7a1e',
+    juice.impulse(pos, {
+      strength: info.pierceHit ? 0.14 : (heavy ? 0.32 : 0.20),
+      fovPunch: info.pierceHit ? 0.6 : (heavy ? 1.8 : 1.0),
+      color: [1.0, 0.64, 0.22],
+      radius: (heavy ? 6.4 : 4.2) * scale,
+      duration: 0.32,
+      flashGain: info.pierceHit ? 0.22 : (heavy ? 0.42 : 0.28),
     });
   },
   onEruptBegin(pos, level) {
     syncWaterAudioVolume();
     chargeHum.lance('drop', 0);
-    heard.shot('fire', { heavy: level >= 2, kind: level >= 2 ? undefined : 'quick' }, 0.18);
-    spellLight.color.setHex(0xff7416);
-    spellLight.position.set(pos[0], pos[1] + 1.2, pos[2]);
-    lightTarget = 5.4 + level * 1.0;
+    heard.shot('fire', { heavy: level >= 2, kind: 'quick' }, 0.16);
+    spellLight.color.setHex(0xff9c34);
+    spellLight.position.set(pos[0], pos[1] + 1.4, pos[2]);
+    lightTarget = 4.6 + level * 0.8;
     lampLit = true;
-    anticipation.chargeGather([pos[0], pos[1] + 0.25, pos[2]], {
-      element: 'fire', radius: 2.2 + level * 0.55, duration: 0.24, rate: 30,
-    });
-    juice.beginCharge(0.24, { fovPull: -2.0 - 0.5 * level, tremor: 0.14 });
+    juice.beginCharge(0.22, { fovPull: -1.4 - 0.3 * level, tremor: 0.05 });
   },
   onEruptVent(pos, info) {
     const [vx, vy, vz] = pos;
     const center = !!info.isCenter;
     const lv = info.level ?? 3;
     const heavy = center && lv >= 2;
-    if (center || info.index % 2 === 1) heard.hit('fire', { heavy, kind: heavy ? 'meteor' : 'quick' });
-    spellLight.color.setHex(0xff7214);
-    spellLight.position.set(vx, vy + (center ? 2.4 : 1.5), vz);
-    lightTarget = center ? (7.4 + lv * 1.1) : 6.2;
+    if (center || info.index % 2 === 1) heard.hit('fire', { heavy: false, kind: 'quick', small: true });
+    spellLight.color.setHex(0xff9e34);
+    spellLight.position.set(vx, vy + (center ? 3.2 : 2.0), vz);
+    lightTarget = center ? (6.8 + lv * 0.9) : 5.2;
     lampLit = true;
-    stage.pulseImpact(pos, info.radius * 2.2, center ? (1.15 + lv * 0.18) : 0.78);
-    if (center && lv === 3) { blast.at = clockTime; blast.pos.set(vx, vy + 1.5, vz); }
+    stage.pulseImpact(pos, info.radius * 2.2, center ? (0.85 + lv * 0.14) : 0.55);
     if (center) {
-      flashTimer = heavy ? 0.092 : 0.058;
-      anticipation.implode(pos, { element: 'fire', scale: 0.92 + lv * 0.12, heavy });
-      if (heavy) juice.impactFrame(pos, { element: 'fire', heavy });
+      // Clean, serene yet commanding Solar Light Pillar release (ZERO explosion dome, ZERO rock slabs, ZERO dark smoke!)
       juice.impulse(pos, {
-        strength: heavy ? 0.84 : 0.44, fovPunch: heavy ? 4.4 : 2.0,
-        color: [1.0, 0.48, 0.10], radius: heavy ? 11.8 : 7.2,
-        duration: heavy ? 0.76 : 0.48, flashGain: heavy ? 0.80 : 0.54,
+        strength: heavy ? 0.38 : 0.22, fovPunch: heavy ? 2.2 : 1.2,
+        color: [1.0, 0.66, 0.24], radius: heavy ? 8.2 : 5.4,
+        duration: 0.42, flashGain: heavy ? 0.46 : 0.30,
       });
-      vatFx.fireBurst(pos, { scale: 0.92 + lv * 0.14, heavy, soft: true });
-      parallaxDecals.lavaCrater(pos, { radius: 2.8 + lv * 0.55, duration: heavy ? 5.8 : 4.4, heavy });
-      groundFx.setPalette('ember');
-      smokeAfter.setPalette('soot');
-      if (heavy) {
-        groundFx.crater(pos, { scale: 1.05, duration: 5.0, radius: 4.5 });
-        smokeAfter.craterSmoke(pos, { scale: 0.60, duration: 4.4, radius: 4.3, seams: groundFx.getCrackSeams() });
-      } else {
-        groundFx.fissure(pos, { scale: 0.88, duration: 4.0, radius: 3.4 });
-        smokeAfter.fissureSmoke(pos, { scale: 0.56, duration: 3.6, radius: 3.2, seams: groundFx.getCrackSeams() });
-      }
-      airShear.dome([vx, vy + 0.18, vz], {
-        radius: heavy ? 11.0 : 6.8, height: heavy ? 5.8 : 3.8, echo: heavy,
-        life: heavy ? 0.86 : 0.56, refract: heavy ? 0.036 : 0.026,
-        dispersion: heavy ? 0.88 : 0.68, rimGain: heavy ? 0.64 : 0.46,
-        core: '#fff6da', edge: '#ff761a',
+      airShear.dome([vx, vy + 0.16, vz], {
+        radius: heavy ? 7.4 : 4.8, height: heavy ? 4.4 : 2.8, echo: heavy,
+        life: heavy ? 0.64 : 0.46, refract: heavy ? 0.026 : 0.018,
+        dispersion: heavy ? 0.66 : 0.48, rimGain: heavy ? 0.40 : 0.28,
+        core: '#fff8e2', edge: '#ff8a24',
       });
     } else {
-      curlParticles.emitFireDissolve(pos, {
-        radius: info.radius * 1.15, height: info.height * 0.65, yBase: vy + 0.18,
-        count: 14, scale: 0.96, strength: 1.12, ash: 0.30,
-      });
-      if (info.index % 2 === 1) parallaxDecals.lavaCrater(pos, { radius: info.radius * 1.65, duration: 3.8, heavy: false });
       juice.impulse(pos, {
-        strength: 0.18, fovPunch: 0.6, color: [1.0, 0.46, 0.10],
-        radius: 4.5, duration: 0.30, flashGain: 0.22,
-      });
-      airShear.dome([vx, vy + 0.12, vz], {
-        radius: info.radius * 2.8, height: info.height * 0.65,
-        life: 0.42, refract: 0.018, dispersion: 0.48, rimGain: 0.26,
-        core: '#fff5d8', edge: '#ff7e20',
+        strength: 0.10, fovPunch: 0.35, color: [1.0, 0.62, 0.22],
+        radius: 3.4, duration: 0.24, flashGain: 0.16,
       });
     }
   },
@@ -2091,8 +2037,8 @@ function computeVolleyTargets(aimYaw) {
   return out;
 }
 
-// ---- 6b. Her casts: cooldowns, the wind-up that holds her, the recovery that can be cut (skill-cast.js)
-const COOLDOWN = { quick: 0.5, volley: 5, charged: 8, ult: 30 };      // s from the press (she chose "แบบเกมจริง", 5 Dec 2026)
+// ---- 6b. Her casts: wind-up that holds her, recovery that can be cut (skill-cast.js); cooldowns 0 in gym for rapid testing (6 Dec 2026)
+const COOLDOWN = { quick: 0, volley: 0, charged: 0, ult: 0 };
 // When each element's skills leave her hand, s from the press: their kits' own charge times (a volley: its first shot
 // and its last). Her moves are timed to these, so her hand comes through as the skill goes.
 const LEAVES = {
@@ -2245,7 +2191,7 @@ function fireDef(kind) {
     if (beat === 3) {
       const b = m.beats;
       return {
-        cooldown: 1.45, release: m.again, end: m.dur,
+        cooldown: 0, release: m.again, end: m.dur,
         cues: [{ at: 0, clip: 'fc_c', fade: 0.06 }, { at: b.takeoff, beat: 'takeoff' }, { at: b.hang, beat: 'hang' },
           { at: b.hurl, beat: 'hurl' }, { at: b.land, beat: 'land' }],
       };
@@ -2725,7 +2671,7 @@ function streamStep(dt, mag) {
 // Holding #skCharged charges the spear (Water: ปาหอก 0–3 / Fire: หอกไฟ 0–3 / Ice: หอกรูน 0–3) over SPEAR.full s while the left stick steers her aim.
 // Lifting the finger launches the piercing lance/salvo; swiping up >= SPEAR.flick px (or tapping badge) while holding triggers
 // 🌧️ ฝนหอก (Water), 🌋 ปะทุ (Fire), or 💠 ฝนรูน (Ice: overhead Arcane Sigils raining ice lances).
-const SPEAR = { least: 0.18, full: 1.25, most: 4.5, turn: 2.4, flick: 48, demoHold: 1.30, rainCd: [10, 12, 15, 18], ahead: [4.6, 4.6, 4.6, 6.2] };
+const SPEAR = { least: 0.18, full: 1.25, most: 4.5, turn: 2.4, flick: 48, demoHold: 1.30, rainCd: [0, 0, 0, 0], ahead: [4.6, 4.6, 4.6, 6.2] };
 const isHeldSpearEl = (el = state.element) => el === 'water' || el === 'fire' || el === 'ice';
 const spear = { on: false, down: false, until: 0, flicked: false, finger: null, fromY: 0, near: 0, target: null, hasDummy: false, el: '' };
 const spearKit = (el = spear.el || state.element) => (el === 'fire' ? fireSpear : (el === 'ice' ? iceSigil : waterMain));
@@ -3040,10 +2986,10 @@ function syncUI() {
   skQuick.querySelector('.lbl').textContent = 'คอมโบ';
   skQuick.setAttribute('aria-label', isFire ? 'คอมโบไฟ 4 จังหวะ' : isIce ? 'คอมโบน้ำแข็ง 4 จังหวะ' : 'คอมโบน้ำ 4 จังหวะ');
   skCharged.querySelector('.lbl').textContent = isFire ? 'หอกไฟ' : (isWater ? 'ปาหอก' : 'หอกรูน');
-  skCharged.setAttribute('aria-label', isFire ? 'หอกไฟสุริยะ กดค้างแล้วปล่อย หรือปัดขึ้นเป็นภูเขาไฟปะทุ' : (isWater ? 'ปาหอก กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนหอก' : 'หอกรูนน้ำแข็ง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนรูนน้ำแข็ง'));
+  skCharged.setAttribute('aria-label', isFire ? 'หอกไฟสุริยะ กดค้างแล้วปล่อย หรือปัดขึ้นเป็นเสาแสงเพลิงสุริยะ' : (isWater ? 'ปาหอก กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนหอก' : 'หอกรูนน้ำแข็ง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนรูนน้ำแข็ง'));
   const blbl = skRainBadge.querySelector('.blbl');
-  if (blbl) blbl.textContent = isFire ? 'ปะทุ' : (isIce ? 'ฝนรูน' : 'ฝนหอก');
-  skRainBadge.setAttribute('aria-label', isFire ? 'ปัดขึ้นเพื่อใช้ภูเขาไฟปะทุ' : (isIce ? 'ปัดขึ้นเพื่อใช้ฝนรูนน้ำแข็ง' : 'ปัดขึ้นเพื่อใช้ฝนหอก'));
+  if (blbl) blbl.textContent = isFire ? 'เสาแสง' : (isIce ? 'ฝนรูน' : 'ฝนหอก');
+  skRainBadge.setAttribute('aria-label', isFire ? 'ปัดขึ้นเพื่อใช้เสาแสงเพลิงสุริยะ' : (isIce ? 'ปัดขึ้นเพื่อใช้ฝนรูนน้ำแข็ง' : 'ปัดขึ้นเพื่อใช้ฝนหอก'));
   skVolley.querySelector('.lbl').textContent = isWater ? 'ลำน้ำ' : 'รัว 5';
   skVolley.setAttribute('aria-label', isWater ? 'ลำน้ำ กดค้างเพื่อฉีด' : 'ยิงรัว 5');
   skUlt.querySelector('.lbl').textContent = 'อัลติ';
