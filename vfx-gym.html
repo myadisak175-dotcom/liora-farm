@@ -280,7 +280,7 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=22",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=23",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
@@ -1092,7 +1092,7 @@ const sunfall = createVfxSunfall({
       anticipation.implode([ix, iy, iz], { element: 'fire', scale: 2.6, heavy: true });
       juice.impactFrame([ix, iy, iz], { element: 'fire', heavy: true });
       juice.impulse(d.pos, { strength: 1.0, fovPunch: 6.0, color: [1.0, 0.50, 0.12], radius: 24, duration: 1.3, flashGain: 0.95 });
-      fireball.blast([ix, iy + 0.3, iz], { scale: 1.7, kind: 'sunfall', silent: true });
+      fireball.blast([ix, iy + 0.3, iz], { scale: 1.7, kind: 'sunfall', silent: true, burst: 'cloud', clear: [player.pos.x, player.pos.z] });      // (its smoke of the flipbook simulated in three dimensions, and the smoke the mushroom throws)
       vatFx.nukeRise([ix, iy, iz], { scale: 1.0, duration: SUNFALL_TIME.cloud });      // (the mushroom cloud: the phoenix breaks out of it as it burns away)
       parallaxDecals.lavaCrater([ix, iy, iz], { radius: d.radius * 1.12, duration: 7.5, heavy: true });
       groundFx.setPalette('ember');
