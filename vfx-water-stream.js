@@ -1,69 +1,79 @@
 /* ==========================================================================
-   vfx-water-stream.js  —  a stream of water she holds and turns, as from a hose (vfx-gym.html, 💦 ลำน้ำ)
+   vfx-water-stream.js  —  a beam of water she holds and turns (vfx-gym.html, 💦 ลำน้ำ)
    (6 Dec 2026: "ท่า ลำน้ำ ที่ Gemini ทำ ให้ น่าเกลียดมาก ทิศทาง เพี้ยนหมด ควร ให้มัน ชาร์จ แล้วฉีด แบบ บังคับทิศได้"; she
-   chose: the button held is the spraying, the left stick turns it.)
+   chose: the button held is the spraying, the left stick turns it. Its first hour it was a hose: water let out bit
+   by bit that bent behind her aim. "ไม่สวยเอา แบบ เกนชินได้ไหม ฉีด ตรง ๆ แต่เลื่อน ทิศได้": so it is a straight beam, as
+   that game's water mages': thick, bright at its heart, water wound round it, and where she points it is at once.)
 
    One job: the water itself. Gathered at her hands while she charges, then let out for as long as the page says,
-   from where the page says, the way the page says; where it lands it splashes. It decides nothing: who holds the
+   from where the page says, the way the page says; where it ends it splashes. It decides nothing: who holds the
    button, how fast she turns and what it does to what it hits are the page's.
 
-   It is water that has left her, not a beam fixed to her hands: every moment a little more is let out the way she
-   points then, and from there it goes its own way (WATER_STREAM.speed, falling a little as it goes). So when she
-   turns, what is already in the air keeps going where it was sent and the stream bends behind her aim as a hose's
-   does, and its end comes round a moment after her hands. Let go, what is in the air flies on and lands. It stops
-   on the ground, on the page's solids (its dummies) and at its bounds (a wall); what is past a thing it has just
-   begun to hit flies on, cut off from it.
+   It is straight, from her hands to the first thing on its way (the ground, one of the page's solids, a wall of
+   its bounds), WATER_STREAM.reach m at most. Turned, the whole of it turns with her. Only its two ends take time:
+   opened, its front runs out to where it lands (WATER_STREAM.speed); let go, its back end leaves her hands and runs
+   out after it, so nothing of it is cut off in the air.
 
-   Its look is the main game's painted water (the clip's, assets/water-casts: "ใร เกมส์ หลักเรามีสกิลธาตุน้ำ อยู่ แล้ว นะ
-   เอา อันนั้น สา แทน"): the band of water is drawn in the blade's own colours with the blade's picture laid along it,
-   carried with the water; where it lands, the clip's splash. No refraction, no second pass.
+   What it is made of (all of it in the main game's water colours, the clip's: assets/water-casts' ramp; a
+   reference is made to fit the game's own colours):
+     - the heart: a round column, white-hot down its middle (bright enough for the page's bloom to catch), deepening
+       to teal at its rim, streaks of light racing along it
+     - the coil: two broad bands of water wound round the heart, turning as they race outward, hard-edged, their
+       leading edge white
+     - the foam: three thin threads wound the other way, further out, broken along their length
+     - at her hands: a ball of water, and rings let go round the beam's foot one after another
+     - where it lands: a flower of foam spread over what it hit, the clip's splash again and again, drops thrown off
+   All three tubes are one shape (a tube along z, a metre long, a metre across) put, turned and drawn out by their
+   shaders.
 
      const stream = createVfxWaterStream({
        heightAt(x, z),            // the ground
        solids(),                  // (optional) -> [{ pos: {x, y, z}, radius, height }, ...] standing things it stops on
-       onLand(point, normal, info)  // (optional) where its end lands, WATER_STREAM.land.tell s apart while it does:
+       onLand(point, normal, info)  // (optional) where it lands, WATER_STREAM.land.tell s apart while it does:
                                   //   point, normal: [x, y, z]; info: { solid: the thing of solids() it is on (or
                                   //   null: the ground or a wall), from: [x, y, z] the way the water came (unit),
                                   //   first: the first of this spraying }
      })
      scene.add(stream.object)
-     await stream.ready               (its two pictures have come; until then nothing of them is drawn)
+     await stream.ready               (the splash's picture has come; until then it is not drawn)
      stream.gather(at, k)             every frame she charges: water gathered at `at` (a THREE.Vector3), k 0..1
-     stream.spray(at, dir)            every frame it is let out: the nozzle's place and the way it points now (unit)
+     stream.spray(at, dir)            every frame it is let out: her hands' place and the way they point now (unit)
      stream.stop()                    she lets go (not calling spray for a frame is the same)
      stream.bounds = { minX, maxX, minZ, maxZ } | null     walls it stops at
      stream.update(dt, camera)
-     stream.landing                   { on, point: Vector3, normal: Vector3 }: where its end is landing now
+     stream.landing                   { on, point: Vector3, normal: Vector3 }: where it is landing now
      stream.isActive(), stream.clear(), stream.warm(renderer)
 
-   What is drawn: 7 draws at most, about 800 triangles, nothing while it is idle. The band: one strip through up to
-   WATER_STREAM.places places, turned to the camera, laid out anew each frame (a few dozen places: nothing). The
-   water at her hands: one square. Its drops: one instanced square, moved by its shader. The splashes: 4 squares of
-   the clip's picture. Light laid over the picture with one blend (what it covers it hides, its glow only adds), as
-   magic-combo-fx.js. Phone-safe shaders: no loops, no arrays, every smoothstep ascending.
+   What is drawn: 11 draws at most, about 2,100 triangles, nothing while it is idle. Light laid over the picture
+   with one blend (what it covers it hides, its glow only adds), as magic-combo-fx.js. Phone-safe shaders: no loops,
+   no arrays, every smoothstep ascending.
    ========================================================================== */
 import * as THREE from 'three';
 import { WATER_SHEETS } from './assets/water-casts/water-casts.js?v=6';
 
-// speed: m/s it leaves her at; fall: m/s² it falls (far less than a stone: it is thrown under pressure, and it should
-//   reach); life: s a piece of it flies at most (over a cliff: it thins out and is gone); every: s between the places
-//   the band goes through; places: of them at most
-// wide: half the band's width at the nozzle, and from `swell` m on (m); cap: m over which its free front end rounds
-//   off; tail: m over which its back end thins once she has let go; pulse: how much its width breathes, and how fast
-// blade: m of the stream to one picture of the blade along it; body: how much of the band's half width is water
-//   (the rest: its glow, and the blade's splashes past its edge)
+// reach: m it goes at most (nothing met: it thins out and ends in spray); speed: m/s its ends run out at; step: m
+//   between the places its way is tried at
+// heart, coil, foam: each tube's radius (m), and how far along it flows a second (m: its drawing races outward)
+// foot: m over which it swells from her hands to its full width, and how thin it is there (of its width)
+// cap: m over which its running front rounds off; tail: m over which its back end thins once she has let go;
+//   flare: where it lands it widens so much (of its width) over so many m; fade: with nothing met, the last m it
+//   thins out over
+// glow: how bright the heart's middle is (over 1: the page's bloom catches it)
 // orb: the water at her hands. charge: its radius, from and to, as she charges (m); held: while it sprays; gone: s
 //   it takes to go
-// drops: of them at most; land: a second where it lands; shed: a second along the stream; fall: m/s² they fall
+// rings: the rings round its foot. radius: m they open to; ahead: m before her hands; every: s between them
+// drops: of them at most; land: a second where it lands; shed: a second along the beam; fall: m/s² they fall
 // land: tell: s between the page being told where it lands; splash: s between the clip's splashes there; reach: m
-//   one reaches; life: s it lasts; near: m it is drawn before where it is (so what was hit does not cut it in two)
+//   one reaches; life: s it lasts; near: m it is drawn before where it is; bloom: the flower of foam's radius (m)
 export const WATER_STREAM = {
-  speed: 28, fall: 6.4, life: 0.9, every: 0.015, places: 62,
-  wide: [0.085, 0.27], swell: 3.2, cap: 0.5, tail: 1.6, pulse: [0.06, 21],
-  blade: 3.1, body: 0.56,
-  orb: { charge: [0.08, 0.26], held: 0.19, gone: 0.16 },
-  drops: { most: 180, land: 120, shed: 16, fall: 12 },
-  land: { tell: 0.12, splash: 0.15, reach: 1.05, life: 0.36, near: 0.35 },
+  reach: 17, speed: 62, step: 0.5,
+  heart: [0.17, 9.0], coil: [0.25, 13.0], foam: [0.36, 17.0],
+  foot: [1.1, 0.42], cap: 0.6, tail: 2.2, flare: [0.55, 0.9], fade: 3.0,
+  glow: 1.55,
+  orb: { charge: [0.08, 0.27], held: 0.21, gone: 0.16 },
+  rings: { radius: 0.52, ahead: 0.28, every: 0.34 },
+  drops: { most: 200, land: 150, shed: 22, fall: 12 },
+  land: { tell: 0.12, splash: 0.14, reach: 1.15, life: 0.34, near: 0.35, bloom: 1.15 },
 };
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -92,6 +102,9 @@ const TILED = /* glsl */`
     vec2 s = texture2D(uAtlas, (slot * 16.0 + 1.0 + f * 14.0) * uTexel).rg;
     return clamp(vec4(ramp(0.3 + 0.7 * s.r) * s.g, s.g), 0.0, 1.0);
   }`;
+const NOISE = /* glsl */`
+  float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+  float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(i), hash(i + 1.0), f); }`;
 
 export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], onLand = null } = {}) {
   const S = WATER_STREAM;
@@ -110,102 +123,152 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     return m;
   };
 
-  // ---- its two pictures (the blade, the splash): as magic-combo-fx.js takes them, nothing made over
-  const atlasOf = (name) => {
-    const atlas = new THREE.Texture();
-    atlas.format = THREE.RGFormat; atlas.colorSpace = THREE.NoColorSpace;
-    atlas.minFilter = atlas.magFilter = THREE.LinearFilter;
-    atlas.generateMipmaps = false; atlas.flipY = false; atlas.premultiplyAlpha = false;
-    const url = new URL(`./assets/water-casts/water-${name}.webp?v=6`, import.meta.url).href;
-    const came = new Promise((done) => {
-      const got = (image) => { atlas.image = image; atlas.needsUpdate = true; done(true); };
-      const plain = () => new THREE.ImageLoader().load(url, got, undefined, (err) => { console.warn('[water stream] a picture did not come:', name, err); done(false); });
-      if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { plain(); return; }
-      fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-        .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }))
-        .then(got, plain);
-    });
-    return { atlas, came };
-  };
-  const tiled = (sheet, atlas) => {
-    const u = {
-      uAtlas: { value: atlas }, uTexel: { value: new THREE.Vector2(1 / sheet.size[0], 1 / sheet.size[1]) },
-      uGrid: { value: new THREE.Vector2(sheet.grid[0] - 1, sheet.grid[1] - 1) },
-    };
-    sheet.ramp.forEach((c, i) => { u['uR' + i] = { value: new THREE.Vector3(c[0], c[1], c[2]) }; });
-    return u;
-  };
+  // ---- the water's colours (the clip's ramp, the blade's), and the splash's picture
   const BLADE = WATER_SHEETS.blade, HIT = WATER_SHEETS.hit;
-  const bladeTex = atlasOf('blade'), hitTex = atlasOf('hit');
-  const ready = Promise.all([bladeTex.came, hitTex.came]);
+  const R = {};
+  BLADE.ramp.forEach((c, i) => { R['uR' + i] = { value: new THREE.Vector3(c[0], c[1], c[2]) }; });
+  const hitAtlas = new THREE.Texture();
+  hitAtlas.format = THREE.RGFormat; hitAtlas.colorSpace = THREE.NoColorSpace;
+  hitAtlas.minFilter = hitAtlas.magFilter = THREE.LinearFilter;
+  hitAtlas.generateMipmaps = false; hitAtlas.flipY = false; hitAtlas.premultiplyAlpha = false;
+  const ready = new Promise((done) => {
+    const url = new URL('./assets/water-casts/water-hit.webp?v=6', import.meta.url).href;
+    const got = (image) => { hitAtlas.image = image; hitAtlas.needsUpdate = true; done(true); };
+    const plain = () => new THREE.ImageLoader().load(url, got, undefined, (err) => { console.warn('[water stream] the splash did not come:', err); done(false); });
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { plain(); return; }
+    fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }))
+      .then(got, plain);
+  });
   const uT = { value: 0 };
 
-  // ---- the band: a strip through the places the water is at, turned to the camera
-  const NODES = S.places + 1;                                    // (and the nozzle)
-  const bandPos = new Float32Array(NODES * 2 * 3), bandUv = new Float32Array(NODES * 2 * 3), bandIdx = new Uint16Array((NODES - 1) * 6);
-  const bandGeo = new THREE.BufferGeometry();
-  bandGeo.setAttribute('position', new THREE.BufferAttribute(bandPos, 3).setUsage(THREE.DynamicDrawUsage));
-  bandGeo.setAttribute('aUv', new THREE.BufferAttribute(bandUv, 3).setUsage(THREE.DynamicDrawUsage));      // along (m of water), across (-1..1, 1: up), how much of it is there
-  bandGeo.setIndex(new THREE.BufferAttribute(bandIdx, 1).setUsage(THREE.DynamicDrawUsage));
-  const bandU = {
-    ...tiled(BLADE, bladeTex.atlas), uT,
-    uMapA: { value: new THREE.Vector2(BLADE.frames[1][0], BLADE.frames[1][1]) },
-    uMapB: { value: new THREE.Vector2(BLADE.frames[2][0], BLADE.frames[2][1]) },
-    uEvery: { value: S.blade }, uBody: { value: S.body },
+  // ---- the beam: three tubes of one shape (along z from 0 to 1, a metre across), drawn out by their shaders
+  const tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 40, true);
+  tubeGeo.rotateX(Math.PI / 2); tubeGeo.translate(0, 0, 0.5);
+  // what all three share: uSpan: its back end and its front, m from her hands; uEnds: 1 if its front has landed,
+  // 1 if its back end is still at her hands
+  const beamU = {
+    uSpan: { value: new THREE.Vector2() }, uEnds: { value: new THREE.Vector2() }, uK: { value: 1 },
+    uFoot: { value: new THREE.Vector2(S.foot[0], S.foot[1]) }, uCap: { value: S.cap }, uTail: { value: S.tail },
+    uFlare: { value: new THREE.Vector2(S.flare[0], S.flare[1]) }, uFade: { value: new THREE.Vector2(S.reach, S.fade) },
   };
-  const band = put(bandGeo, material({
-    uniforms: bandU,
-    vertexShader: /* glsl */`
-      attribute vec3 aUv;
-      varying vec3 vUv;
-      void main() { vUv = aUv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: TILED + /* glsl */`
-      uniform vec2 uMapA, uMapB;
-      uniform float uT, uEvery, uBody;
-      varying vec3 vUv;
-      float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-      float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(i), hash(i + 1.0), f); }
+  const TUBE_VS = /* glsl */`
+    uniform vec2 uSpan, uEnds, uFoot, uFlare, uFade;
+    uniform float uT, uRadius, uCap, uTail, uWobble;
+    varying vec3 vP;            // round it (0..1), m from her hands, how much of it is there
+    varying vec3 vN, vV;
+    void main() {
+      float d = mix(uSpan.x, uSpan.y, position.z), a = atan(position.y, position.x);
+      float wide = mix(uFoot.y, 1.0, smoothstep(0.0, uFoot.x, d));
+      // its ends: a running front rounds off, a landed one flares; its back end thins once it has left her hands
+      float front = uSpan.y - d, back = d - uSpan.x;
+      wide *= mix(sqrt(clamp(front / uCap, 0.0, 1.0)), 1.0 + uFlare.x * (1.0 - smoothstep(0.0, uFlare.y, front)), uEnds.x);
+      wide *= mix(smoothstep(0.0, uTail, back), 1.0, uEnds.y);
+      float there = 1.0 - smoothstep(uFade.x - uFade.y, uFade.x, d);        // (nothing met: it thins out to its reach)
+      wide *= 0.35 + 0.65 * there;
+      wide *= 1.0 + uWobble * sin(d * 1.9 - uT * 17.0 + a * 2.0);
+      vec3 p = vec3(position.xy * uRadius * wide, d);
+      vP = vec3(a / 6.2831853 + 0.5, d, there);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vN = normalize(normalMatrix * vec3(position.xy, 0.0));
+      vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }`;
+  // (the heart writes its depth: the coil's and the foam's far sides are hidden behind it, as they should be)
+  const tube = (order, u, fragment, side) => put(tubeGeo, material({
+    uniforms: { ...beamU, ...R, uT, ...u }, vertexShader: TUBE_VS, side, depthWrite: side === THREE.FrontSide,
+    fragmentShader: NOISE + /* glsl */`
+      uniform vec3 uR0, uR1, uR2, uR3, uR4, uR5, uR6, uR7;
+      uniform float uT, uFlow, uK, uGlow;
+      varying vec3 vP, vN, vV;
       void main() {
-        float u = vUv.x, v = vUv.y, k = vUv.z;
-        // the water's own edge: uneven along it, as a brush leaves it (it travels with the water)
-        float edge = uBody * (0.92 + 0.10 * sin(u * 3.7 + 1.4 * sin(u * 1.3)) + 0.07 * (noise(u * 6.0 + v * 1.5) - 0.5));
-        float aa = fwidth(v) * 1.2 + 0.012;
-        float body = 1.0 - smoothstep(edge - aa, edge + aa, abs(v));
-        float t = v / edge;                                               // -1 (its underside) .. 1 (its top)
-        // flat patches of the blade's colours: its underside deep, its body, its lit top
-        vec3 col = mix(uR2, uR4, smoothstep(-0.75, 0.15, t));
-        col = mix(uR1, col, smoothstep(-1.0, -0.52, t));
-        // the lines the water is drawn with: thin, wavy, broken, running along it
-        float wav = t * 2.6 + 0.55 * sin(u * 1.9) + 0.28 * sin(u * 4.7 + 1.7);
-        float line = smoothstep(0.40, 0.47, abs(fract(wav) - 0.5));
-        line *= smoothstep(0.38, 0.62, noise(u * 1.6 + floor(wav) * 7.3));
-        col = mix(col, uR1, line * 0.55);
-        // light on its top: a broken white band, and a thin one under it
-        float lit = smoothstep(0.30, 0.42, t) * (1.0 - smoothstep(0.70, 0.84, t)) * smoothstep(0.30, 0.55, noise(u * 1.1 + 3.0));
-        lit += smoothstep(-0.10, -0.04, t) * (1.0 - smoothstep(0.02, 0.08, t)) * smoothstep(0.55, 0.75, noise(u * 2.3 + 9.0)) * 0.7;
-        col = mix(col, uR7, clamp(lit, 0.0, 1.0) * 0.92);
-        // its rim: a bright line just inside the edge
-        col = mix(col, uR6, smoothstep(edge - 0.11, edge - 0.03, abs(v)) * 0.75);
-        vec4 c = vec4(col * body, body);
-        // the blade's picture laid along it, a picture every uEvery m, one frame and the other in turn: its splashes
-        // stand past the water's edge, its white crests lie on it
-        float n = u / uEvery, odd = step(1.0, mod(floor(n), 2.0));
-        vec2 at = vec2(fract(n), clamp(0.5 - 0.5 * v, 0.0, 0.9999)) * (uGrid + 1.0);
-        vec4 b = mix(frame(uMapA, at), frame(uMapB, at), odd);
-        b *= 0.55 + 0.45 * (1.0 - body);                                 // (on the water itself: thinner, so its own drawing shows)
-        c = b + c * (1.0 - b.a);
-        // its glow past the edge: only added
-        float past = clamp((abs(v) - edge) / max(1.0 - edge, 0.001), 0.0, 1.0);
-        c.rgb += uR4 * (1.0 - body) * (1.0 - past) * (1.0 - past) * 0.30;
-        gl_FragColor = clamp(c, 0.0, 1.0) * k;
+        float a = vP.x, d = vP.y, flow = d - uT * uFlow;
+        float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));          // 0: its middle as seen, 1: its edge
+        ${fragment}
+        gl_FragColor = c * uK * vP.z;
       }`,
-  }), 6);
+  }), order);
+  // the heart: white-hot down its middle, teal at its rim, streaks racing along it
+  const heart = tube(6, { uRadius: { value: S.heart[0] }, uFlow: { value: S.heart[1] }, uWobble: { value: 0.03 }, uGlow: { value: S.glow } }, /* glsl */`
+        vec3 col = mix(uR7 * uGlow, uR7, smoothstep(0.05, 0.34, rim));
+        col = mix(col, uR5, smoothstep(0.32, 0.56, rim));
+        col = mix(col, uR3, smoothstep(0.55, 0.76, rim));
+        col = mix(col, uR1, smoothstep(0.76, 0.92, rim));
+        col = mix(col, uR0 * 0.7, smoothstep(0.92, 1.0, rim));
+        float s = noise(flow * 1.7 + floor(a * 9.0) * 5.3) * (0.6 + 0.4 * sin(a * 56.5));
+        col = mix(col, uR7, smoothstep(0.62, 0.80, s) * smoothstep(0.35, 0.7, rim) * 0.6);
+        vec4 c = vec4(col, 1.0);`, THREE.FrontSide);
+  // the coil: two broad bands wound round the heart, hard-edged, their leading edge white
+  const coil = tube(7, { uRadius: { value: S.coil[0] }, uFlow: { value: S.coil[1] }, uWobble: { value: 0.06 }, uGlow: { value: 1 } }, /* glsl */`
+        float w = fract(a * 2.0 + flow * 0.52 + 0.10 * sin(flow * 0.9));
+        float edge = 0.27 + 0.09 * noise(flow * 0.8 + floor(a * 2.0 + flow * 0.52) * 3.1);
+        float aa = fwidth(w) * 1.5 + 0.004;
+        float band = smoothstep(0.0, aa, w) * (1.0 - smoothstep(edge - aa, edge, w));
+        vec3 col = mix(uR5, uR2, smoothstep(0.15, 0.85, w / edge));
+        col = mix(uR7, col, smoothstep(0.0, 0.22, w / edge));              // its leading edge
+        col = mix(col, uR0, smoothstep(0.78, 1.0, w / edge) * 0.85);       // and its trailing one, deep
+        col = mix(col, uR0, smoothstep(0.70, 1.0, rim) * 0.6);
+        float al = band * (0.92 - 0.42 * (1.0 - rim));                       // (thinner where it lies across the heart)
+        vec4 c = vec4(col * al, al);`, THREE.DoubleSide);
+  // the foam: three thin threads wound the other way, broken along their length
+  const foam = tube(8, { uRadius: { value: S.foam[0] }, uFlow: { value: S.foam[1] }, uWobble: { value: 0.10 }, uGlow: { value: 1 } }, /* glsl */`
+        float w = fract(a * 3.0 - flow * 0.34);
+        float aa = fwidth(w) * 1.5 + 0.004;
+        float line = smoothstep(0.0, aa, w) * (1.0 - smoothstep(0.07, 0.07 + aa, w));
+        line *= smoothstep(0.42, 0.58, noise(flow * 0.55 + floor(a * 3.0 - flow * 0.34) * 7.7));
+        vec3 col = mix(uR7, uR5, smoothstep(0.5, 1.0, rim));
+        float al = line * 0.9;
+        vec4 c = vec4(col * al, al);`, THREE.DoubleSide);
+  const tubes = [heart, coil, foam];
+
+  // ---- a disc for what lies flat: the rings round its foot (across the beam), the flower of foam where it lands
+  const disc = new THREE.PlaneGeometry(2, 2);
+  const ringsU = { ...R, uT, uK: { value: 0 }, uEvery: { value: S.rings.every } };
+  const rings = put(disc, material({
+    uniforms: ringsU,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform vec3 uR4, uR6, uR7;
+      uniform float uT, uK, uEvery;
+      varying vec2 vP;
+      float ring(float r, float u) {                                       // one ring, u 0..1 of its life: it opens and thins
+        float at = 0.22 + 0.74 * (1.0 - (1.0 - u) * (1.0 - u)), wide = 0.055 * (1.0 - u) + 0.008;
+        return (1.0 - smoothstep(wide * 0.5, wide, abs(r - at))) * (1.0 - smoothstep(0.55, 1.0, u)) * smoothstep(0.0, 0.08, u);
+      }
+      void main() {
+        float r = length(vP), t = uT / uEvery;
+        float k = max(ring(r, fract(t)), ring(r, fract(t + 0.5)));
+        vec3 col = mix(uR7, uR6, smoothstep(0.3, 0.9, r));
+        gl_FragColor = vec4(col * k, k) * uK;
+      }`,
+  }), 9);
+  const bloomU = { ...R, uT, uK: { value: 0 } };
+  const bloom = put(disc, material({
+    uniforms: bloomU,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: NOISE + /* glsl */`
+      uniform vec3 uR2, uR4, uR6, uR7;
+      uniform float uT, uK;
+      varying vec2 vP;
+      void main() {
+        float r = length(vP), a = atan(vP.y, vP.x);
+        // petals of foam thrown outward: their length uneven round it, racing out
+        float n = noise(a * 2.2 + 11.0) * 0.5 + noise(a * 5.3 - uT * 2.0) * 0.5;
+        float reach = 0.52 + 0.46 * n;
+        float petal = 1.0 - smoothstep(reach - 0.10, reach, r);
+        float spoke = smoothstep(0.30, 0.55, noise(a * 9.0 + floor(r * 3.0 - uT * 7.0) * 3.7));
+        float wave = smoothstep(0.35, 0.65, fract(r * 3.0 - uT * 7.0));
+        vec3 col = mix(uR7, uR6, smoothstep(0.15, 0.5, r));
+        col = mix(col, uR4, smoothstep(0.45, 0.9, r) * (0.4 + 0.6 * wave));
+        col = mix(col, uR2, (1.0 - spoke) * smoothstep(0.35, 0.8, r) * 0.6);
+        float al = petal * (1.0 - smoothstep(0.75, 1.0, r)) * (0.55 + 0.45 * max(spoke, 1.0 - smoothstep(0.0, 0.3, r)));
+        gl_FragColor = vec4(col * al, al) * uK;
+      }`,
+  }), 5);
 
   // ---- the water at her hands: one square turned to the camera
-  const square = new THREE.PlaneGeometry(2, 2);
-  const orbU = { ...tiled(BLADE, null), uT, uSize: { value: 0 }, uK: { value: 0 }, uSpin: { value: 0 } };
-  delete orbU.uAtlas; delete orbU.uTexel; delete orbU.uGrid;
-  const orb = put(square, material({
+  const orbU = { ...R, uT, uSize: { value: 0 }, uK: { value: 0 }, uSpin: { value: 0 }, uGlow: { value: S.glow } };
+  const orb = put(disc, material({
     uniforms: orbU,
     vertexShader: /* glsl */`
       uniform float uSize;
@@ -218,7 +281,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uR1, uR2, uR4, uR6, uR7;
-      uniform float uT, uK, uSpin;
+      uniform float uT, uK, uSpin, uGlow;
       varying vec2 vP;
       void main() {
         vec2 p = vP * 1.9;
@@ -227,26 +290,24 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         float aa = fwidth(r) * 1.2 + 0.01;
         float body = 1.0 - smoothstep(rim - aa, rim + aa, r);
         float rr = r / rim;
-        vec3 col = mix(uR4, uR2, smoothstep(0.35, 0.95, rr));
-        // water wound round inside it
-        float arm = sin(a * 3.0 + rr * 5.5 - uSpin * 6.0);
-        col = mix(col, uR1, smoothstep(0.55, 0.85, arm) * smoothstep(0.25, 0.6, rr) * 0.5);
-        col = mix(col, uR7, smoothstep(0.80, 0.97, sin(a * 3.0 + rr * 5.5 - uSpin * 6.0 + 2.2)) * 0.8 * (1.0 - smoothstep(0.75, 1.0, rr)));
-        // its light: up and to one side, and its rim
-        col = mix(col, uR7, 1.0 - smoothstep(0.0, 0.34, length(p - vec2(-0.30, 0.34))));
-        col = mix(col, uR6, smoothstep(0.80, 0.95, rr) * 0.8);
+        vec3 col = mix(uR7 * uGlow, uR4, smoothstep(0.15, 0.62, rr));
+        col = mix(col, uR2, smoothstep(0.60, 0.95, rr));
+        float arm = sin(a * 3.0 + rr * 5.5 - uSpin * 7.0);
+        col = mix(col, uR1, smoothstep(0.55, 0.85, arm) * smoothstep(0.35, 0.7, rr) * 0.5);
+        col = mix(col, uR7, smoothstep(0.80, 0.97, sin(a * 3.0 + rr * 5.5 - uSpin * 7.0 + 2.2)) * 0.8 * (1.0 - smoothstep(0.75, 1.0, rr)));
+        col = mix(col, uR6, smoothstep(0.82, 0.95, rr) * 0.8);
         vec4 c = vec4(col * body, body);
         float past = clamp((r - rim) / 0.9, 0.0, 1.0);
-        c.rgb += uR4 * (1.0 - body) * (1.0 - past) * (1.0 - past) * 0.45;
-        gl_FragColor = clamp(c, 0.0, 1.0) * uK;
+        c.rgb += uR4 * (1.0 - body) * (1.0 - past) * (1.0 - past) * 0.5;
+        gl_FragColor = c * uK;
       }`,
-  }), 8);
+  }), 10);
 
   // ---- its drops: one instanced square, each thrown and falling by the shader, drawn out along its way
   const DM = S.drops.most;
   const dropGeo = new THREE.InstancedBufferGeometry();
-  dropGeo.setAttribute('position', square.getAttribute('position'));
-  dropGeo.setIndex(square.getIndex());
+  dropGeo.setAttribute('position', disc.getAttribute('position'));
+  dropGeo.setIndex(disc.getIndex());
   const dA = new Float32Array(DM * 4), dB = new Float32Array(DM * 4);      // from (xyz), born (s); thrown (xyz), life (s)
   const dC = new Float32Array(DM);                                         // its size (m)
   for (let i = 0; i < DM; i++) dA[i * 4 + 3] = -99;
@@ -255,9 +316,8 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   const dAttrC = new THREE.InstancedBufferAttribute(dC, 1).setUsage(THREE.DynamicDrawUsage);
   dropGeo.setAttribute('iA', dAttrA); dropGeo.setAttribute('iB', dAttrB); dropGeo.setAttribute('iC', dAttrC);
   dropGeo.instanceCount = DM;
-  const dropU = { uT, uFall: { value: S.drops.fall }, uR4: bandU.uR4, uR6: bandU.uR6, uR7: bandU.uR7 };
   const drops = put(dropGeo, material({
-    uniforms: dropU,
+    uniforms: { uT, uFall: { value: S.drops.fall }, uR4: R.uR4, uR6: R.uR6, uR7: R.uR7 },
     vertexShader: /* glsl */`
       attribute vec4 iA, iB;
       attribute float iC;
@@ -293,7 +353,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         c.rgb += uR4 * (1.0 - body) * (1.0 - past) * 0.35;
         gl_FragColor = clamp(c, 0.0, 1.0) * vK;
       }`,
-  }), 7);
+  }), 11);
   let dropAt = 0, dropsUntil = -1;
   function drop(x, y, z, vx, vy, vz, size, life) {
     const i = dropAt; dropAt = (dropAt + 1) % DM;
@@ -308,11 +368,14 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   const splashes = [];
   for (let i = 0; i < 4; i++) {
     const u = {
-      ...tiled(HIT, hitTex.atlas), uMap: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() },
+      uAtlas: { value: hitAtlas }, uTexel: { value: new THREE.Vector2(1 / HIT.size[0], 1 / HIT.size[1]) },
+      uGrid: { value: new THREE.Vector2(HIT.grid[0] - 1, HIT.grid[1] - 1) },
+      uMap: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() },
       uOrigin: { value: new THREE.Vector2(HIT.origin[0], HIT.origin[1]) }, uCell: { value: HIT.cell },
       uScale: { value: 1 }, uMirror: { value: 1 }, uNear: { value: 0 }, uK: { value: 1 },
     };
-    const mesh = put(square, material({
+    HIT.ramp.forEach((c, k) => { u['uR' + k] = { value: new THREE.Vector3(c[0], c[1], c[2]) }; });
+    const mesh = put(disc, material({
       uniforms: u,
       vertexShader: /* glsl */`
         uniform vec4 uBox;
@@ -333,7 +396,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         uniform float uK;
         varying vec2 vCell;
         void main() { gl_FragColor = frame(uMap, vCell) * uK; }`,
-    }), 9);
+    }), 12);
     splashes.push({ mesh, u, age: 9, life: 0 });
   }
   let splashAt = 0;
@@ -344,14 +407,14 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     s.u.uScale.value = reach; s.u.uMirror.value = Math.random() < 0.5 ? -1 : 1; s.u.uNear.value = S.land.near;
   }
 
-  // ---- the water: the places it is at, the first let out first
-  const pts = [];                 // { x, y, z, vx, vy, vz, age, s, landed, cut }: cut: nothing joins it to the next (younger) one
+  // ---- the beam: where it is
   const noz = new THREE.Vector3(), aim = new THREE.Vector3(0, 0, 1);
   const landing = { on: false, point: new THREE.Vector3(), normal: new THREE.Vector3(0, 1, 0) };
-  let spraying = false, asked = false, let_ = 0, sent = 0;       // (let_: s since a place was last let out; sent: m let out in all)
-  let orbK = 0, orbSize = 0, orbAsked = false, tell = 0, splashIn = 0, shed = 0, landDrops = 0, first = true;
+  let spraying = false, asked = false, live = false;       // (live: some of it is in the air, held or let go)
+  let front = 0, back = 0, far = 0, hit = null;            // m from her hands: its front, its back end, where its way ends; what is there
+  let orbK = 0, orbSize = 0, orbAsked = false, tell = 0, splashIn = 0, shed = 0, landDrops = 0, first = true, ringK = 0, bloomK = 0;
   const orbAt = new THREE.Vector3();
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _h = new THREE.Vector3(), _s = new THREE.Vector3();
+  const _a = new THREE.Vector3(), _n = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), _q = new THREE.Quaternion();
 
   function gather(at, k) {
     orbAt.copy(at); orbAsked = true;
@@ -359,7 +422,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   }
   function spray(at, dir) {
     noz.copy(at); aim.copy(dir).normalize();
-    if (!spraying) { spraying = true; let_ = S.every; first = true; tell = 0; splashIn = 0; }
+    if (!spraying) { spraying = true; live = true; front = 0; back = 0; first = true; tell = 0; splashIn = 0; }
     asked = true;
     orbAt.copy(at); orbAsked = true; orbSize = S.orb.held;
   }
@@ -389,9 +452,9 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       const px = ax - d.pos.x, pz = az - d.pos.z, dx = bx - ax, dz = bz - az;
       const A = dx * dx + dz * dz, Bq = 2 * (px * dx + pz * dz), C = px * px + pz * pz - d.radius * d.radius;
       if (A < 1e-9) continue;
-      const disc = Bq * Bq - 4 * A * C;
-      if (disc < 0) continue;
-      const t = C <= 0 ? 0 : (-Bq - Math.sqrt(disc)) / (2 * A);
+      const disc_ = Bq * Bq - 4 * A * C;
+      if (disc_ < 0) continue;
+      const t = C <= 0 ? 0 : (-Bq - Math.sqrt(disc_)) / (2 * A);
       if (t < 0 || t > 1) continue;
       const y = ay + (by - ay) * t;
       if (y < d.pos.y || y > d.pos.y + d.height) continue;
@@ -404,136 +467,40 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     }
     return best;
   }
+  // its way tried from her hands on, a step at a time: how far it goes, and what is there
+  function reach() {
+    let d = 0;
+    while (d < S.reach) {
+      const e = Math.min(S.reach, d + S.step);
+      const m = meets(noz.x + aim.x * d, noz.y + aim.y * d, noz.z + aim.z * d, noz.x + aim.x * e, noz.y + aim.y * e, noz.z + aim.z * e);
+      if (m) { far = d + (e - d) * m.t; hit = m; landing.normal.copy(_n); return; }
+      d = e;
+    }
+    far = S.reach; hit = null;
+  }
 
-  function landed(p, hit) {
-    landing.on = true; landing.point.set(p.x, p.y, p.z); landing.normal.copy(_n);
-    const sp = Math.hypot(p.vx, p.vy, p.vz) || 1, fx = p.vx / sp, fy = p.vy / sp, fz = p.vz / sp;
+  function lands(dt) {
+    const p = landing.point, n = landing.normal;
     // its drops: thrown off what it hit, most of them on the way it was going
-    landDrops += S.drops.land * S.every;
+    landDrops += S.drops.land * dt;
     while (landDrops >= 1) {
       landDrops -= 1;
-      const a = Math.random() * Math.PI * 2, out = 1.2 + Math.random() * 3.4, up = 1.8 + Math.random() * 4.6;
+      const a = Math.random() * Math.PI * 2, out = 1.4 + Math.random() * 3.8, up = 2.0 + Math.random() * 5.0;
       let vx = Math.cos(a) * out, vy = up, vz = Math.sin(a) * out;
-      if (_n.y > 0.5) { vx += fx * (2.0 + Math.random() * 4.0); vz += fz * (2.0 + Math.random() * 4.0); }
-      else { vx += _n.x * (1.5 + Math.random() * 3.5); vz += _n.z * (1.5 + Math.random() * 3.5); vy *= 0.75; }
-      drop(p.x + _n.x * 0.05, p.y + _n.y * 0.05 + 0.03, p.z + _n.z * 0.05, vx, vy, vz, 0.035 + Math.random() * 0.05, 0.34 + Math.random() * 0.38);
+      if (n.y > 0.5) { vx += aim.x * (2.0 + Math.random() * 5.0); vz += aim.z * (2.0 + Math.random() * 5.0); }
+      else { vx += n.x * (1.5 + Math.random() * 3.5); vz += n.z * (1.5 + Math.random() * 3.5); vy *= 0.75; }
+      drop(p.x + n.x * 0.05, p.y + n.y * 0.05 + 0.03, p.z + n.z * 0.05, vx, vy, vz, 0.035 + Math.random() * 0.055, 0.34 + Math.random() * 0.40);
     }
     if (splashIn <= 0) {
       splashIn = S.land.splash;
-      _a.set(p.x + _n.x * 0.12, p.y + _n.y * 0.12 + (_n.y > 0.5 ? 0.16 : 0), p.z + _n.z * 0.12);
+      _a.set(p.x + n.x * 0.12, p.y + n.y * 0.12 + (n.y > 0.5 ? 0.16 : 0), p.z + n.z * 0.12);
       splash(_a, S.land.reach * (0.85 + Math.random() * 0.3));
     }
     if (tell <= 0 && onLand) {
       tell = S.land.tell;
-      onLand([p.x, p.y, p.z], [_n.x, _n.y, _n.z], { solid: hit.solid, from: [fx, fy, fz], first });
+      onLand([p.x, p.y, p.z], [n.x, n.y, n.z], { solid: hit ? hit.solid : null, from: [aim.x, aim.y, aim.z], first });
       first = false;
     }
-  }
-
-  function step(dt) {
-    // what is in the air goes its way; a place that meets something stops there
-    for (const p of pts) {
-      if (p.landed) continue;
-      p.age += dt;
-      const ax = p.x, ay = p.y, az = p.z;
-      p.vy -= S.fall * dt;
-      const bx = ax + p.vx * dt, by = ay + p.vy * dt, bz = az + p.vz * dt;
-      const hit = meets(ax, ay, az, bx, by, bz);
-      if (hit) {
-        p.x = ax + (bx - ax) * hit.t; p.y = ay + (by - ay) * hit.t; p.z = az + (bz - az) * hit.t;
-        p.landed = true;
-        landed(p, hit);
-      } else { p.x = bx; p.y = by; p.z = bz; }
-    }
-    // more is let out, the way she points now (each piece put where it has got to since it left)
-    if (spraying) {
-      let_ += dt;
-      while (let_ >= S.every && dt > 0) {
-        let_ -= S.every;
-        const tau = let_;
-        sent += S.every * S.speed;
-        const p = {
-          x: noz.x, y: noz.y, z: noz.z, vx: aim.x * S.speed, vy: aim.y * S.speed, vz: aim.z * S.speed,
-          age: tau, s: sent, landed: false, cut: false,
-        };
-        p.vy -= S.fall * tau;
-        p.x += aim.x * S.speed * tau; p.y += aim.y * S.speed * tau - 0.5 * S.fall * tau * tau; p.z += aim.z * S.speed * tau;
-        pts.push(p);
-      }
-    }
-    // what is kept: what flies, and a landed place only as the end of water still coming to it (the water behind it
-    // has not yet flown as long as it had when it landed: once it has, it has gone past, she has turned away)
-    let w = 0, keptLanding = false;
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i], next = pts[i + 1];
-      const keep = p.landed ? (!!next && !next.landed && !p.cut && next.age < p.age + S.every) : p.age < S.life;
-      if (!keep) { if (w > 0 && !pts[w - 1].landed) pts[w - 1].cut = true; continue; }
-      if (!p.landed && next && next.landed) p.cut = true;      // (it is past something the water behind it has begun to hit: it flies on by itself)
-      if (p.landed) keptLanding = true;
-      pts[w++] = p;
-    }
-    pts.length = w;
-    while (pts.length > S.places) pts.shift();
-    if (!keptLanding) landing.on = false;
-  }
-
-  // ---- the band laid out through the places, for this camera
-  function lay(camera) {
-    const cam = camera.position, n = pts.length + (spraying ? 1 : 0);
-    let vi = 0, ii = 0;
-    if (n < 2) { band.visible = false; return; }
-    const at = (k, out) => {            // the k-th node, the nozzle last
-      if (k < pts.length) { const p = pts[k]; return out.set(p.x, p.y, p.z); }
-      return out.copy(noz);
-    };
-    const pulse = 1 + S.pulse[0] * Math.sin(uT.value * S.pulse[1]);
-    let i0 = 0;
-    while (i0 < n) {
-      // a run of places joined to each other: from i0 (its front, the first let out) to i1 (its back)
-      let i1 = i0;
-      while (i1 < n - 1 && !(i1 < pts.length && pts[i1].cut)) i1++;
-      if (i1 > i0) {
-        const frontFree = !pts[i0].landed, backFree = !(spraying && i1 === n - 1);
-        // lengths along it, from its front
-        let total = 0; const len = [0];
-        for (let k = i0; k < i1; k++) { total += at(k, _a).distanceTo(at(k + 1, _b)); len.push(total); }
-        // which way is up for the whole run (its picture's top), from its middle
-        const mid = (i0 + i1) >> 1;
-        at(Math.max(i0, mid - 1), _a); at(Math.min(i1, mid + 1), _b);
-        _c.copy(_a).sub(_b).cross(_s.copy(_a).sub(cam));
-        const flip = _c.y < 0 ? -1 : 1;
-        const base = vi / 3;
-        for (let k = i0; k <= i1; k++) {
-          const here = at(k, _h), p = k < pts.length ? pts[k] : null;
-          at(Math.max(i0, k - 1), _b); at(Math.min(i1, k + 1), _c);
-          const side = _b.sub(_c).cross(_s.copy(here).sub(cam));           // (back to front) × (the camera's way to it)
-          const sl = side.length();
-          if (sl > 1e-6) side.multiplyScalar(1 / sl); else side.set(0, 1, 0);
-          const age = p ? p.age : 0, far = age * S.speed;
-          let wide = (S.wide[0] + (S.wide[1] - S.wide[0]) * smooth(0, S.swell, far)) * pulse;
-          const dF = len[k - i0], dB = total - dF;
-          if (frontFree) wide *= Math.sqrt(clamp(dF / S.cap, 0, 1));
-          if (backFree) wide *= smooth(0, S.tail, dB) * 0.92 + 0.08 * clamp(dB / 0.2, 0, 1);
-          const k_ = 1 - smooth(S.life * 0.78, S.life, age);
-          const s = p ? p.s : sent + let_ * S.speed;
-          for (const sgn of [1, -1]) {
-            bandPos[vi] = here.x + side.x * wide * sgn; bandPos[vi + 1] = here.y + side.y * wide * sgn; bandPos[vi + 2] = here.z + side.z * wide * sgn;
-            bandUv[vi] = s; bandUv[vi + 1] = sgn * flip; bandUv[vi + 2] = k_;
-            vi += 3;
-          }
-        }
-        for (let k = 0; k < i1 - i0; k++) {
-          const a = base + k * 2;
-          bandIdx[ii++] = a; bandIdx[ii++] = a + 1; bandIdx[ii++] = a + 2;
-          bandIdx[ii++] = a + 1; bandIdx[ii++] = a + 3; bandIdx[ii++] = a + 2;
-        }
-      }
-      i0 = i1 + 1;
-    }
-    band.visible = ii > 0;
-    if (!ii) return;
-    bandGeo.attributes.position.needsUpdate = true; bandGeo.attributes.aUv.needsUpdate = true; bandGeo.index.needsUpdate = true;
-    bandGeo.setDrawRange(0, ii);
   }
 
   function update(dt, camera) {
@@ -541,19 +508,55 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     if (!asked) spraying = false;
     asked = false;
     tell -= dt; splashIn -= dt;
-    if (pts.length || spraying) step(dt);
-    // drops shed along it now and then
-    if (pts.length > 4) {
-      shed += S.drops.shed * dt;
+
+    let landed = false;
+    if (live) {
+      // its way from her hands (let go: the way it had), and its two ends
+      if (spraying) reach();
+      front = Math.min(far, front + S.speed * dt);
+      if (!spraying) { back += S.speed * dt; if (back >= front) live = false; }
+      landed = live && !!hit && front >= far - 1e-3;
+    }
+    for (const m of tubes) m.visible = live;
+    if (live) {
+      _q.setFromUnitVectors(_z, aim);
+      for (const m of tubes) { m.position.copy(noz); m.quaternion.copy(_q); }
+      beamU.uSpan.value.set(back, Math.max(front, back + 0.01));
+      beamU.uEnds.value.set(landed ? 1 : 0, spraying ? 1 : 0);
+      // drops shed along it
+      shed += S.drops.shed * dt * Math.min(1, (front - back) / 6);
       while (shed >= 1) {
         shed -= 1;
-        const p = pts[(Math.random() * pts.length) | 0];
-        if (p.landed || p.age < 0.08) continue;
-        const a = Math.random() * Math.PI * 2;
-        drop(p.x, p.y, p.z, p.vx * 0.72 + Math.cos(a) * 0.9, p.vy * 0.72 + 0.6 + Math.random() * 1.4, p.vz * 0.72 + Math.sin(a) * 0.9, 0.025 + Math.random() * 0.03, 0.28 + Math.random() * 0.2);
+        const d = back + Math.random() * (front - back), a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 8;
+        drop(noz.x + aim.x * d, noz.y + aim.y * d, noz.z + aim.z * d, aim.x * sp + Math.cos(a) * 1.3, aim.y * sp + 0.8 + Math.random() * 1.6, aim.z * sp + Math.sin(a) * 1.3, 0.025 + Math.random() * 0.035, 0.26 + Math.random() * 0.2);
       }
     }
-    lay(camera);
+    landing.on = landed;
+    if (landed) {
+      landing.point.set(noz.x + aim.x * far, noz.y + aim.y * far, noz.z + aim.z * far);
+      lands(dt);
+    }
+    // the flower of foam where it lands, laid on what it hit
+    bloomK = landed ? Math.min(1, bloomK + dt / 0.07) : Math.max(0, bloomK - dt / 0.16);
+    bloom.visible = bloomK > 0;
+    if (bloom.visible) {
+      if (landed) {
+        const n = landing.normal;
+        bloom.position.set(landing.point.x + n.x * 0.04, landing.point.y + n.y * 0.04, landing.point.z + n.z * 0.04);
+        bloom.quaternion.setFromUnitVectors(_z, n);
+      }
+      bloom.scale.setScalar(S.land.bloom * (0.6 + 0.4 * bloomK));
+      bloomU.uK.value = bloomK;
+    }
+    // the rings round its foot: let go one after another while she holds it
+    ringK = spraying ? Math.min(1, ringK + dt / 0.12) : Math.max(0, ringK - dt / 0.2);
+    rings.visible = ringK > 0;
+    if (rings.visible) {
+      rings.position.set(noz.x + aim.x * S.rings.ahead, noz.y + aim.y * S.rings.ahead, noz.z + aim.z * S.rings.ahead);
+      rings.quaternion.setFromUnitVectors(_z, aim);
+      rings.scale.setScalar(S.rings.radius);
+      ringsU.uK.value = ringK;
+    }
     // the water at her hands: there while it is asked for, gone quickly after
     orbK = orbAsked ? Math.min(1, orbK + dt / 0.08) : Math.max(0, orbK - dt / S.orb.gone);
     orbAsked = false;
@@ -575,32 +578,31 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   }
 
   function clear() {
-    pts.length = 0; spraying = false; asked = false; orbK = 0; orbAsked = false; landing.on = false;
-    band.visible = orb.visible = drops.visible = false; dropsUntil = -1;
+    spraying = false; asked = false; live = false; orbK = 0; orbAsked = false; ringK = 0; bloomK = 0; landing.on = false;
+    for (const m of object.children) m.visible = false;
+    dropsUntil = -1;
     for (let i = 0; i < DM; i++) dA[i * 4 + 3] = -99;
     dAttrA.needsUpdate = true;
-    for (const s of splashes) s.mesh.visible = false;
   }
 
-  // its shaders made and its pictures sent before she first casts it (a phone freezes a moment for each otherwise)
+  // its shaders made and its picture sent before she first casts it (a phone freezes a moment for each otherwise)
   function warm(renderer) {
     const shown = object.children.map((m) => m.visible);
     for (const m of object.children) m.visible = true;
-    bandGeo.setDrawRange(0, 0);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera();
     const parent = object.parent;
     scene.add(object);
     renderer.compile(scene, cam);
     if (parent) parent.add(object); else scene.remove(object);
     object.children.forEach((m, i) => { m.visible = shown[i]; });
-    for (const t of [bladeTex.atlas, hitTex.atlas]) if (t.image) renderer.initTexture(t);
+    if (hitAtlas.image) renderer.initTexture(hitAtlas);
   }
 
   const api = {
     object, ready, gather, spray, stop, update, clear, warm, landing, bounds: null,
-    isActive: () => pts.length > 0 || spraying || orbK > 0 || uT.value < dropsUntil || splashes.some((s) => s.mesh.visible),
+    isActive: () => live || spraying || orbK > 0 || bloomK > 0 || ringK > 0 || uT.value < dropsUntil || splashes.some((s) => s.mesh.visible),
     get spraying() { return spraying; },
-    get places() { return pts.length; },
+    get places() { return live ? Math.round(front - back) : 0; },      // (a test's: m of it in the air)
   };
   return api;
 }

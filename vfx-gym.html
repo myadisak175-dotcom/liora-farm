@@ -292,7 +292,7 @@
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=8",
     "./vfx-water-ball.js": "./vfx-water-ball.js?v=3",
     "./vfx-water-main.js": "./vfx-water-main.js?v=2",
-    "./vfx-water-stream.js": "./vfx-water-stream.js?v=1",
+    "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=3",
     "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
@@ -2226,7 +2226,7 @@ function parryStep(dt) {
 // she holds it she stands where she is and the left stick turns her, STREAM.turn rad/s at most: the water already
 // in the air goes on where it was sent, so the stream bends behind her aim (vfx-water-stream.js). A held skill is
 // skill-cast.js'; the water and where it lands, vfx-water-stream.js'; here, only who holds what.
-const STREAM = { charge: 0.5, least: 0.45, most: 3.2, turn: 1.7, drop: -0.035, ahead: 0.16, demo: 2.4 };
+const STREAM = { charge: 0.5, least: 0.45, most: 3.2, turn: 1.7, drop: -0.085, ahead: 0.16, demo: 2.4 };
 const stream = { on: false, open: false, down: false, until: 0 };      // (down: its button or key is held; until: a demo's or a test's hold, the clock's time it lifts)
 const _stA = new THREE.Vector3(), _stD = new THREE.Vector3();
 function streamHands(out) {
