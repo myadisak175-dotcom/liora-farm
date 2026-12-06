@@ -63,6 +63,10 @@
                 (info.ground false: the 🧊 VAT chip off)
    Water has the cast's and the impact's beats only, until its takes are made: a layer an element has no piece for is
    simply not heard.
+   Its stream (💦 ลำน้ำ, held: vfx-water-stream.js, 6 Dec 2026), earshot's: heard.stream('charge', leaves): the water
+   gathers at her hands and is let out (water-stream-open, its crest as it opens); 'open': it sprays (water-stream:
+   a hose's spray made bigger, 4.9 s of it); 'let': she lets go, and the spray dies away over the moment the last of
+   the water takes to land.
 
      const heard = createGymSounds({ sunfall: SUNFALL_TIME })
      heard.shot(element, info, leaves)     the kits' onCast: element 'fire' | 'ice' | 'water'; info.heavy: the charged
@@ -156,6 +160,8 @@ export const PIECES = {
   'water-hit':    { top: 0.030, gain: 0.80 },
   'water-geyser': { top: 0.880, gain: 0.85 },
   'water-burst':  { top: 0.040, gain: 0.76 },
+  'water-stream-open': { top: 0.500, gain: 0.85 },
+  'water-stream':      { top: 0.030, gain: 0.80 },
   'ult-open':     { top: 0.000, gain: 0.72 },      // (from her cast: the launch is 1.5 s into it, as it is into the skill)
   'ult-sky':      { top: 0.080, gain: 0.75 },
   'ult-sun':      { top: 0.000, gain: 0.85 },
@@ -264,6 +270,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, true);
   const lag = () => Math.min(0.15, (ctx && (ctx.outputLatency || ctx.baseLatency)) || 0);
 
+  let spray = null;      // (the water's stream, while it is heard: heard.stream)
   // a piece, its moment `due` s from now (told `gone` s ago)
   function begin(name, due, gain, rate, gone, glide) {
     const p = PIECES[name], buf = bufs[name];
@@ -452,6 +459,12 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         play(pick(name), { due: k ? 0.035 : 0, gain: k ? 0.6 : 1, rate: sway(k ? 0.08 : 0.03) });
       } else if (what === 'back') { const k = crowd('back', 60); if (k < 2) play('parry-back', { due: 0.026 + 0.03 * k, gain: k ? 0.6 : 1, rate: sway(0.06) }); }
     },
-    stop() { for (const f of flights) f.h.over = true; flights.length = 0; fade(null, STOP); },
+    // 💦 ลำน้ำ, held: 'charge' (leaves: s from now it opens), 'open' (it sprays), 'let' (she lets go)
+    stream(what, leaves = 0.5) {
+      if (what === 'charge') play('water-stream-open', { due: leaves, rate: sway(0.03) });
+      else if (what === 'open') { if (spray) end(spray, 0.1); spray = play('water-stream', { due: 0.03 }); }
+      else if (what === 'let' && spray) { end(spray, 0.45); spray = null; }
+    },
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; fade(null, STOP); },
   };
 }
