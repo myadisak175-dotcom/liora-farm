@@ -1367,6 +1367,7 @@ export function createVfxAirShear({
 
   function warm(renderer) {
     if (!renderer) return;
+    const prevTarget = renderer.getRenderTarget();
     const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
     cam.position.set(0, 5, 18);
     cam.lookAt(0, 2, 0);
@@ -1377,21 +1378,28 @@ export function createVfxAirShear({
     layers.forEach((l) => { l.sceneMesh.visible = true; l.distortMesh.visible = true; });
     threadMesh.visible = true;
     renderer.compile(object, cam);
+    renderer.setRenderTarget(distortRT);
     renderer.compile(distortScene, cam);
+    quad.material = downMat;
+    renderer.setRenderTarget(nearRT[0]);
+    renderer.compile(quad, quadCam);
+    quad.material = spreadMat;
+    renderer.setRenderTarget(nearRT[1]);
+    renderer.compile(quad, quadCam);
+    quad.material = downMat;
     layers.forEach((l, i) => { l.sceneMesh.visible = visS[i]; l.distortMesh.visible = visD[i]; });
     threadMesh.visible = visT;
     // The mark's shader is the kept meshes' own kind (skinned, morphed), and compile() does not make an override
     // material: draw it once for real into its buffer (cleared again before any wave is read from it).
     if (kept.length) {
-      const prevTarget = renderer.getRenderTarget();
       const prevAutoClear = renderer.autoClear;
       renderer.setRenderTarget(distortRT);
       renderer.autoClear = false;
       drawKept(renderer, cam);
       renderer.autoClear = prevAutoClear;
-      renderer.setRenderTarget(prevTarget);
       keepRect.set(0, 0, 0, 0);
     }
+    renderer.setRenderTarget(prevTarget);
   }
 
   return {

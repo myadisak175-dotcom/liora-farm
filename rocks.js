@@ -1071,7 +1071,7 @@ function sortSet(set, lods) {
     inst.mesh = m; inst.index = m.count;
     m.userData.instances[m.count++] = inst;
   }
-  for (const m of new Set(set.meshes)) { m.instanceMatrix.needsUpdate = true; m.visible = m.count > 0; if (m.count) m.computeBoundingSphere(); }
+  for (const m of new Set(set.meshes)) { m.instanceMatrix.needsUpdate = true; m.visible = m.count > 0; if (m.count && !m.boundingSphere) m.computeBoundingSphere(); m.frustumCulled = false; }
 }
 
 // world: paint the foot's dark and the moss by height above the ground (y = 0) instead of by each piece's own foot, so pieces

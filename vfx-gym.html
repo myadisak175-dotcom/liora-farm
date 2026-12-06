@@ -355,7 +355,7 @@
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=13",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=4",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
-    "./vfx-air-shear.js": "./vfx-air-shear.js?v=3",
+    "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
@@ -1757,8 +1757,10 @@ composer.setPixelRatio(dpr);
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.44, 0.52, 1.18);
-bloomPass.setSize(innerWidth, innerHeight);
+const bloomW = Math.max(2, Math.round(innerWidth * 0.5));
+const bloomH = Math.max(2, Math.round(innerHeight * 0.5));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(bloomW, bloomH), 0.44, 0.52, 1.18);
+bloomPass.setSize(bloomW, bloomH);
 composer.addPass(bloomPass);
 
 const finalPass = new ShaderPass({
@@ -3548,7 +3550,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(w, h);
   composer.setPixelRatio(ndpr);
   composer.setSize(w, h);
-  bloomPass.setSize(w, h);
+  bloomPass.setSize(Math.max(2, Math.round(w * 0.5)), Math.max(2, Math.round(h * 0.5)));
   airShear.setSize(w, h, ndpr);
   depthRT.setSize(Math.max(2, Math.floor(w * ndpr * 0.5)), Math.max(2, Math.floor(h * ndpr * 0.5)));
   camera.aspect = w / h;
@@ -3617,6 +3619,14 @@ async function boot() {
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
   renderer.compile(scene, camera);
+  const pictures = new Set(), take = (v) => { if (v && v.isTexture) pictures.add(v); else if (Array.isArray(v)) v.forEach(take); };
+  scene.traverse((o) => {
+    for (const m of [].concat(o.material || [])) {
+      for (const k in m) if (k !== 'uniforms') take(m[k]);
+      if (m.uniforms) for (const k in m.uniforms) take(m.uniforms[k] && m.uniforms[k].value);
+    }
+  });
+  for (const t of pictures) if (!t.isRenderTargetTexture) renderer.initTexture(t);
   renderer.setRenderTarget(null);
 
   // Snap player camera cleanly behind Vivi looking toward training dummies!
@@ -3628,29 +3638,49 @@ async function boot() {
     steady: true,
   });
 
-  // Warm 0.5x depth pre-pass (rigid + skinned MeshBasicMaterial variants into depthRT; renderer.compile ignores overrideMaterial)
-  vfxRoot.visible = false;
-  scene.overrideMaterial = depthOnlyMat;
-  renderer.setRenderTarget(depthRT);
-  renderer.clear(false, true, false);
-  renderer.render(scene, camera);
-  scene.overrideMaterial = null;
-  renderer.setRenderTarget(null);
-  vfxRoot.visible = true;
+  // Upload geometry VBOs/VAOs + warm 0.5x depth/refract pre-pass (overrideMaterial=null for water refraction, depthOnlyMat for soft particles)
+  const savedState = [];
+  scene.traverse((o) => {
+    if (o !== scene) {
+      savedState.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      if ('frustumCulled' in o) o.frustumCulled = false;
+    }
+  });
+  try {
+    renderer.setRenderTarget(rt);
+    renderer.clear(true, true, true);
+    renderer.render(scene, camera);
+    vfxRoot.visible = false;
+    renderer.setRenderTarget(depthRT);
+    scene.overrideMaterial = null;
+    renderer.clear(true, true, false);
+    renderer.render(scene, camera);
+    scene.overrideMaterial = depthOnlyMat;
+    renderer.clear(false, true, false);
+    renderer.render(scene, camera);
+    renderer.clear(true, true, true);
+  } finally {
+    scene.overrideMaterial = null;
+    renderer.setRenderTarget(null);
+    for (let i = 0; i < savedState.length; i++) {
+      const [o, vis, cull] = savedState[i];
+      o.visible = vis;
+      o.frustumCulled = cull;
+    }
+  }
 
   state.ready = true;
   if (new URLSearchParams(location.search).get('drill') === '1') setDrill(true);
   if (new URLSearchParams(location.search).get('autoparry') === '1') setAutoParry(true);
   if (new URLSearchParams(location.search).get('barrage') === '1') setBarrage(true);
   // Warm UnrealBloomPass's 8 full-screen shaders once during boot so #343's idle bloom-off never hitches the first cast
-  if (state.bloom) {
-    bloomPass.enabled = true;
-    composer.render();
-  }
+  bloomPass.enabled = true;
+  composer.render();
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
-  const frameGap = Number(gymQ.get('fps')) === 120 ? 0 : 1000 / 62;
+  const frameGap = Number(gymQ.get('fps')) === 120 ? 0 : 1000 / 60 - 2.5;
   let prev = null, shown = 0;
   function syncClock() { prev = null; shown = 0; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
