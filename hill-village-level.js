@@ -1159,7 +1159,12 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
     name: 'หมู่บ้านบนเขา หุบเขา และชายขอบตะวันตก (heightmap)', stats: { trees: plants.length, groves: groves.length, look, green, water: water.report, drought: drought && drought.report, pools: pools.length, mist: darkMist ? darkMist.sources : 0 },
     map: url(east ? (cursed ? M.mapEastCursed : green ? M.mapEastGreen : M.mapEast) : cursed ? M.mapCursed : green ? M.mapGreen : M.map), mapOverlay,
     horizon: { center: [CX, CZ], scale: horizonR / 170, layers: M.alps },      // the far hills (stylized-sky.js: the nearest ring is 170 m out): moved out to where the rim's wooded hills end
-    optics, sim, ripple, waterLevelAt: (x, z) => { const b = x === undefined ? null : brookAt(x, z); return b ? b.level : WL; },
+    optics, sim, ripple,
+    warmWater: (renderer, scene, camera) => {
+      sim.warm(renderer);
+      optics.render(renderer, scene, camera, water.small, true, optics.quality > 0, null);
+    },
+    waterLevelAt: (x, z) => { const b = x === undefined ? null : brookAt(x, z); return b ? b.level : WL; },
     // what of the land is heard (ambience-places.js; the trees' crowns it has above): the water's ways (each a line of
     // [x, z, level, width]) and which of them are the river (its name says: the rest are brooks and streams), every fall, and
     // the pit's shaft, out of which the wind comes (its middle, and how wide it is under its last shelf). Under the curse no
@@ -1248,8 +1253,10 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
         // for the height of the stretch she is nearest (found above), and without the far groves
         frameNo++;
         const q = optics.quality;
-        let doThrough = near < 45 && ws.nearStretches.length > 0;
+        const wantThrough = near < 45 && ws.nearStretches.length > 0;
+        if (!wantThrough) ws.throughReady = false;
         const doMirror = q > 0 && near < 75 && frameNo % (q === 2 ? 2 : 4) === 0;
+        let doThrough = wantThrough && (!doMirror || !ws.throughReady);
         if (doThrough || doMirror) {
           if (optics.setLevel) optics.setLevel(level);
           let throughOpts = null;
@@ -1296,6 +1303,7 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
             if (!FAR_FULL) for (const g of inView) if (g.small && g.obj.visible && g.box.distanceToPoint(camWorld) > 20) out.push(g.obj);      // (nor ferns, tufts or flowers further off than 20 m: FAR, LIGHTER)
             for (const o of water.small) out.push(o);                           // (nor the spray and billows at the falls' feet: too small to tell in a mirror)
             optics.render(renderer, scene, camera, out, doThrough, doMirror, throughOpts);
+            if (doThrough) ws.throughReady = true;
           }
         }
       }
