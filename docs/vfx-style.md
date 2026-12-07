@@ -76,7 +76,7 @@ An effect is layers, as studios build it (her screenshots of 7 Dec: core, main s
 | Outer edge | the erosion seam, a white crest along an edge | rides the erosion front |
 | Ribbon | `vfx-ribbon-trail.js` | only while it flies or sweeps |
 | Spark | curl particles, ice glints | thrown at contact, curling and falling out |
-| Shockwave | an air-shear dome, or the anime waves' thick misty front | never a flat glowing ring (rings of light are turned down) |
+| Shockwave | an air-shear dome, or the anime waves' thick misty front; as a shot is let go, a sheet of its own matter thrown out across its way (💦 บีมน้ำ's วงช็อกเวฟ, 8 Dec: `vfx-water-stream.js` `SHEET`, `docs/agent-notes.md`) | never a flat glowing ring (rings of light are turned down) |
 | Afterimage | her own body copied (the blink's) | for moves of her body only |
 | Ground mark | a decal, cracks, an aftermath | last: outlives the rest by 2–3 s, then cools |
 
