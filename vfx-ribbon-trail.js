@@ -168,44 +168,69 @@ void main() {
 
   // ---- NEW SHARED ANIME CEL-CUT RIBBON (vPal 6..11: Dual-Layer UV Scrolling + Directional Erosion + Bloom-OFF SDR ink!)
   if (vPal >= 5.5) {
-    float headIn = smoothstep(0.0, 0.045, u);
-    float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
-    float edgeShape = 1.0 - smoothstep(0.46, 0.99, across);
+    float headIn = smoothstep(0.0, 0.035, u);
+    float tailOut = 1.0 - smoothstep(0.86, 1.0, u);
+
+    // Layer 1: fast longitudinal anime brushwork streaking head -> tail in world-space meters
+    vec2 l1Uv = vec2(vArc * 0.95 + uT * 5.8, vUv.y * 2.8 + vSeed * 17.0);
+    // Layer 2: slower oblique counter-shearing Voronoi cellular erosion pockets
+    vec2 l2Uv = vec2(vArc * 1.18 + uT * 1.65, vUv.y * 4.2 - uT * 1.35 + vSeed * 11.0);
+    vec2 w1 = vec2(vfxFbm3(l1Uv) - 0.5, vfxFbm3(l1Uv + vec2(3.7, -2.3)) - 0.5);
+    float brush1 = vfxFbm3(l1Uv * 1.25 + w1 * 1.05);
+    float brush2 = vfxFbm3(l2Uv * 1.20 - w1 * 0.62);
+    // Fine longitudinal calligraphic brush-comb streaks (hand-painted energy/water/flame flow!)
+    float comb = vfxFbm3(vec2(vArc * 0.62 + uT * 6.4, vUv.y * 7.2 + w1.y * 0.95 + vSeed * 5.0));
+    float cellHole = 1.0 - smoothstep(0.14, 0.68, vfxVoronoi(l2Uv + w1 * 0.72));
+
+    // Carve organic wavy flame/wave silhouettes along BOTH outer flanks (sleek katana tip -> wavy carved body, zero quad-edge clipping!)
+    float waveRamp = smoothstep(0.08, 0.32, u);
+    float flankWave = ((brush1 - 0.5) * 0.44 + (brush2 - 0.5) * 0.26 + (comb - 0.5) * 0.14) * waveRamp;
+    float carvedAcross = across + flankWave;
+    // Undulating calligraphic core meander so the ribbon dances instead of reading like a rigid tube
+    float coreShift = (brush1 - 0.5) * 0.24 * waveRamp;
+    float coreDist = abs(vUv.y - 0.5 + coreShift) * 2.0;
+
+    // Generous inner margin (0.76) so wavy cel-cut edges stay 100% inside the quad (zero flat border clipping!)
+    float edgeShape = 1.0 - smoothstep(0.24, 0.76, carvedAcross);
     float mask = clamp(headIn * tailOut * edgeShape, 0.0, 1.0);
     if (mask <= 0.008) discard;
 
-    // Layer 1: fast longitudinal anime brushwork streaking head -> tail in world-space meters
-    vec2 l1Uv = vec2(vArc * 0.82 + uT * 5.2, vUv.y * 2.4 + vSeed * 17.0);
-    // Layer 2: slower oblique counter-shearing Voronoi cellular erosion pockets
-    vec2 l2Uv = vec2(vArc * 0.58 + uT * 1.45, vUv.y * 3.4 - uT * 1.15 + vSeed * 11.0);
-    vec2 w1 = vec2(vfxFbm3(l1Uv) - 0.5, vfxFbm3(l1Uv + vec2(3.7, -2.3)) - 0.5);
-    float brush1 = vfxFbm3(l1Uv * 1.25 + w1 * 0.95);
-    float brush2 = vfxFbm3(l2Uv * 1.20 - w1 * 0.55);
-    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(l2Uv + w1 * 0.65));
-    float eNoise = clamp(brush1 * 0.34 + brush2 * 0.28 + (1.0 - cellHole) * 0.42, 0.0, 1.0);
+    // Dual-layer erosion noise: cellular Voronoi cutouts + sweeping brushstroke fractures
+    float eNoise = clamp(brush1 * 0.28 + brush2 * 0.26 + comb * 0.14 + (1.0 - cellHole) * 0.44, 0.0, 1.0);
 
-    // Directional erosion: tail (u=1) & outer edges (across=1) bite FIRST -> sharp head & center spine survive LAST!
-    float dirCoord = clamp((1.0 - u) * 0.66 + (1.0 - across) * 0.34, 0.0, 1.0);
-    float dProg = clamp(u * 0.82 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.52, 0.0, 1.0);
-    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.56, 0.84);
+    // Directional erosion: tail (u=1) & wavy outer flanks bite FIRST -> razor tip & dancing inner filament survive LAST!
+    float dirCoord = clamp((1.0 - u) * 0.60 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.40, 0.0, 1.0);
+    float dProg = clamp(smoothstep(0.06, 0.92, u) * 0.88 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.46, 0.0, 1.0);
+    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.52, 0.86);
     if (dirErode <= 0.008) discard;
-    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.56, 0.84);
+    // Restrict blazing frontier seam strictly to eroding holes & tail (never a jagged white outline on the fresh head!)
+    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.52, 0.86)
+      * smoothstep(0.16, 0.44, dProg)
+      * smoothstep(0.08, 0.28, mask);
 
     vec3 cCore, cPri, cSec, cDeep;
     animeRibbonPal(vPal, cCore, cPri, cSec, cDeep);
 
-    float spine = exp(-pow(across * 2.6, 2.0)) * (0.78 + 0.22 * brush1) * (1.0 - smoothstep(0.06, 0.92, u));
-    float bodyPaint = smoothstep(0.14, 0.68, mask * (0.58 + 0.58 * brush1) + spine * 0.45);
-    float alpha = clamp(mix(bodyPaint, max(bodyPaint, 0.92), dirSeam * 0.80) * dirErode * sqrt(max(0.0, vAlpha)) * soft * 0.95, 0.0, 0.96);
-    if (alpha <= 0.012) discard;
+    // Tapered undulating calligraphic filament core + crisp cel-cut brushstroke body
+    float spine = exp(-pow(coreDist * 3.6, 2.0)) * (0.52 + 0.48 * comb) * (1.0 - smoothstep(0.10, 0.78, u));
+    float paintVal = mask * (0.52 + 0.60 * brush1 + 0.26 * comb) + spine * 0.36;
+    float bodyPaint = smoothstep(0.24, 0.54, paintVal);
+    float alpha = clamp(mix(bodyPaint, max(bodyPaint, 0.94), dirSeam * 0.85) * dirErode * sqrt(max(0.0, vAlpha)) * soft * 0.96, 0.0, 0.96);
+    if (alpha <= 0.014) discard;
 
-    float heat = clamp(spine * 0.76 + (1.0 - across) * 0.34 + brush1 * 0.24 + dirSeam * 0.92, 0.0, 1.0);
-    vec3 col = mix(cSec, cPri, smoothstep(0.18, 0.64, heat));
-    // Painted SDR dark-ink contour near outer edge (pops sharply in daytime with Bloom OFF!)
-    float inkEdge = (1.0 - smoothstep(0.18, 0.56, heat)) * smoothstep(0.06, 0.38, alpha) * 0.64;
-    col = mix(col, cDeep, clamp(inkEdge, 0.0, 0.64));
-    // Blazing razor central core & sizzling erosion frontier seam
-    float hotT = clamp(smoothstep(0.62, 0.94, spine * 1.10 + dirSeam * 1.18), 0.0, 1.0);
+    // 3-step anime cel colour banding + crisp SDR dark-ink edge & brushstroke grooves (pops with Bloom OFF!)
+    float heat = clamp(spine * 0.82 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.28 + comb * 0.28 + dirSeam * 0.95, 0.0, 1.0);
+    float band1 = smoothstep(0.22, 0.48, heat);
+    float band2 = smoothstep(0.50, 0.76, heat);
+    vec3 col = mix(cSec, cPri, band1);
+    col = mix(col, mix(cPri, cCore, 0.42), band2 * 0.55);
+
+    float outerRim = (1.0 - smoothstep(0.22, 0.56, heat)) * smoothstep(0.05, 0.34, alpha);
+    float grooveInk = (1.0 - smoothstep(0.30, 0.56, comb)) * (1.0 - spine) * 0.34;
+    col = mix(col, cDeep, clamp(outerRim * 0.78 + grooveInk, 0.0, 0.80));
+
+    // Blazing razor core filament & sizzling directional erosion frontier seam
+    float hotT = clamp(smoothstep(0.56, 0.88, spine * 1.16 + dirSeam * 1.24), 0.0, 1.0);
     col = mix(col, cCore, hotT);
 
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
@@ -542,6 +567,11 @@ export function createVfxRibbonTrail({
             const veilSpread = 0.55 + Math.pow(u, 0.55) * tr.expand;
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
+          } else if (tr.pal >= 5.5) {
+            // Shared Anime Cel-Cut Ribbon: razor comet/blade spearpoint head -> lush brushwork belly -> graceful tapering tail!
+            const headPinch = 0.05 + 0.95 * smoothstep(0.0, 0.16, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.42);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.52 + 0.48 * lifeA);
           } else {
             // Luminous comet core hugs head smoothly and tapers gracefully into a silky needle!
             const headPinch = 0.86 + 0.14 * smoothstep(0.0, 0.10, u);

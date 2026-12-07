@@ -1046,14 +1046,14 @@ const PRESETS = {
     loopLen: 2.55,
     heroXZ: [0.0, 2.2],
     heroYaw: 0.0,
-    cam: { target: [0.0, 1.50, -0.20], pos: [0.0, 3.05, 14.0], tall: 1.46 },
+    cam: { target: [0.0, 1.75, 0.40], pos: [0.0, 2.75, 10.6], tall: 1.42 },
     _st: null,
     start() {
       const pal = state.pal;
       const hy = activeHeightAt(0.0, 2.2);
-      const idA = ribbons.begin({ palette: pal, style: 'anime', width: 0.52, life: 0.96, minStep: 0.14 });
-      const idB = ribbons.begin({ palette: pal, style: 'anime', width: 0.46, life: 0.92, minStep: 0.14 });
-      const idS = ribbons.begin({ palette: pal, style: 'anime', width: 0.68, life: 0.98, minStep: 0.14 });
+      const idA = ribbons.begin({ palette: pal, style: 'anime', width: 0.78, life: 1.05, minStep: 0.14 });
+      const idB = ribbons.begin({ palette: pal, style: 'anime', width: 0.66, life: 1.00, minStep: 0.14 });
+      const idS = ribbons.begin({ palette: pal, style: 'anime', width: 0.96, life: 1.05, minStep: 0.14 });
       this._st = { pal, hy, idA, idB, idS, orbEnded: false, slashEnded: false, hitFired: false };
       setHeroPose('mc_sky', 0.10);
     },
@@ -1064,11 +1064,11 @@ const PRESETS = {
       // 1) Twin orbiting helical energy ribbons swirling upward around Vivi (0..1.48s)
       if (t <= 1.48) {
         const u = clamp(t / 1.48, 0, 1);
-        const rad = mix(1.05, 2.15, u);
+        const rad = mix(1.05, 2.20, u);
         const angA = u * Math.PI * 3.4 - 0.5;
         const angB = angA + Math.PI;
-        const yA = hy + 0.65 + u * 2.85 + Math.sin(u * Math.PI * 2.0) * 0.22;
-        const yB = hy + 0.85 + u * 2.55 - Math.sin(u * Math.PI * 2.0) * 0.22;
+        const yA = hy + 0.75 + u * 2.55 + Math.sin(u * Math.PI * 2.0) * 0.24;
+        const yB = hy + 0.95 + u * 2.25 - Math.sin(u * Math.PI * 2.0) * 0.24;
         ribbons.push(st.idA, [Math.cos(angA) * rad, yA, 1.4 + Math.sin(angA) * rad * 0.65]);
         ribbons.push(st.idB, [Math.cos(angB) * rad * 0.92, yB, 1.4 + Math.sin(angB) * rad * 0.60]);
       } else if (!st.orbEnded) {
@@ -1080,13 +1080,13 @@ const PRESETS = {
       if (t >= 0.18 && t <= 1.18) {
         const s = clamp((t - 0.18) / 1.00, 0, 1);
         const e = 1 - Math.pow(1 - s, 2.1);
-        const sx = mix(-3.0, 2.8, e);
-        const sy = hy + 2.25 + Math.sin(e * Math.PI * 1.35) * 1.15 + e * 1.25;
-        const sz = 0.25 + Math.sin(e * Math.PI) * 1.15;
-        ribbons.push(st.idS, [sx, sy, sz], mix(0.32, 0.72, Math.sin(e * Math.PI)));
+        const sx = mix(-2.55, 2.05, e);
+        const sy = hy + 1.85 + Math.sin(e * Math.PI * 1.35) * 1.05 + e * 1.15;
+        const sz = 0.35 + Math.sin(e * Math.PI) * 1.10;
+        ribbons.push(st.idS, [sx, sy, sz], mix(0.45, 0.96, Math.sin(e * Math.PI)));
         if (s >= 0.92 && !st.hitFired) {
           st.hitFired = true;
-          flipbook.play('impact', [sx, sy, sz + 0.1], { palette: st.pal, size: 2.35, life: 0.65, orient: 'billboard' });
+          flipbook.play('impact', [sx, sy, sz + 0.1], { palette: st.pal, size: 2.25, life: 0.65, orient: 'billboard' });
         }
       } else if (t > 1.18 && !st.slashEnded) {
         st.slashEnded = true;
