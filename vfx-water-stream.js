@@ -27,8 +27,11 @@
      - the foam: three thin threads wound the other way, further out, broken along their length
      - its running front: rounded off; the beam's, a round head on it, wider than the rest, that sinks into the flare
        when it lands (WATER_STREAM.head)
-     - at her hands: a ball of water, and rings let go round the beam's foot one after another (a stream's size
-       however big the beam: round her hands, never round her)
+     - at her hands: a ball of water (drawn in on itself just before it is let out), and rings let go round the beam's
+       foot one after another (a stream's size however big the beam: round her hands, never round her)
+     - as a big one opens: a sheet of water thrown out round its foot across its way (her วงช็อกเวฟ, SHEET), opening
+       fast, thinning to its white rim and torn away in about a third of a second, a second paler and wider after it,
+       drops flung off its rim; left in the air where it was let go
      - where it lands: a flower of foam spread over what it hit, the clip's splash again and again
      - its spray (drops, each thrown and falling): off what it struck, spread over that surface from where it struck
        (all the way round head-on, a fan forward when it struck aslant), a little straight back, and much of it on
@@ -66,8 +69,8 @@
      stream.live                      some of it is in the air
      stream.isActive(), stream.clear(), stream.warm(renderer)
 
-   What is drawn: 11 draws at most, about 9,200 triangles (its three tubes 7,680, its drops 1,440), nothing while it
-   is idle. Light laid over the picture
+   What is drawn: 13 draws at most, about 10,100 triangles (its three tubes 7,680, its drops 1,440, its two sheets
+   864 for their third of a second), nothing while it is idle. Light laid over the picture
    with one blend (what it covers it hides, its glow only adds), as magic-combo-fx.js. Phone-safe shaders: no loops,
    no arrays, every smoothstep ascending.
    ========================================================================== */
@@ -83,7 +86,8 @@ import { WATER_SHEETS } from './assets/water-casts/water-casts.js?v=6';
 //   thins out over
 // glow: how bright the heart's middle is (over 1: the page's bloom catches it)
 // orb: the water at her hands. charge: its radius, from and to, as she charges (m); held: while it sprays; gone: s
-//   it takes to go
+//   it takes to go; pinch: from so far through the gathering it draws in on itself, by so much of its size at the
+//   end (then it is let out and swells at once: the wind-up before the blow, inside the gathering's own time)
 // rings: the rings round its foot. radius: m they open to; ahead: m before her hands; every: s between them
 // drops: of them at most; land: a second where it lands; shed: a second torn off its side; foot: a second flung off
 //   its foot at her hands; burst: thrown at once as it first strikes a thing (a new thing: two thirds of it); open: at
@@ -95,7 +99,7 @@ export const WATER_STREAM = {
   heart: [0.17, 9.0], coil: [0.25, 13.0], foam: [0.36, 17.0],
   foot: [1.1, 0.42], cap: 0.6, tail: 2.2, flare: [0.55, 0.9], fade: 3.0,
   glow: 1.55,
-  orb: { charge: [0.08, 0.27], held: 0.21, gone: 0.16 },
+  orb: { charge: [0.08, 0.27], held: 0.21, gone: 0.16, pinch: [0.8, 0.3] },
   rings: { radius: 0.52, ahead: 0.28, every: 0.34 },
   drops: { most: 720, land: 150, shed: 22, foot: 18, burst: 46, open: 26, fall: 12 },
   land: { tell: 0.12, splash: 0.14, reach: 1.15, life: 0.34, near: 0.35, bloom: 1.15 },
@@ -105,6 +109,13 @@ export const WATER_STREAM = {
   // a thick one stops on what its side touches, not only its middle: a solid's radius grown by so much of its own
   // (its foam's), the ground met so much of it under its middle
   touch: { solid: 0.8, ground: 0.45 },
+  // the sheet thrown out round its foot as a big one opens (her วงช็อกเวฟ, 8 Dec 2026; SHEET below): ahead: m before
+  // her hands (of its size); from: m its radius at once; to: at its widest (so many m of its size); life: s; on: m it
+  // is carried on its way; sag: m it falls; inner: its trailing edge never comes inside so many times the radius of
+  // the water at her hands; drops: thrown off its rim as it tears. echo: a second sheet, paler and wider, after so
+  // many s
+  sheet: { ahead: 0.15, from: 0.25, to: 0.68, life: 0.36, on: 0.5, sag: 0.16, inner: 1.15, drops: 30,
+    echo: { after: 0.05, from: 0.35, to: 0.92, life: 0.42, on: 1.1, sag: 0.2 } },
 };
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -351,6 +362,117 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       }`,
   }), 10);
 
+  // ---- SHEET: the water thrown out round its foot as a big one opens (8 Dec 2026, from her reference of a shock ring
+  // round a thing let fly, "จังหวะเราปล่อยคลื่นน้ำ ควรมีเอฟเฟคแนวๆ นี้ไหม … สวยมาก", then "ทำค่ะ" to: a ring that opens
+  // fast and is gone in about 0.3 s, thin enough to keep the target in view, a second wider and paler after it, drops
+  // flung out sideways for the reference's speed lines; once as it opens, left in the air where it was let go, not
+  // carried round as she turns it). What it is: the water let go all at once is pushed aside by the jet behind it and
+  // thrown out round it as a sheet across the way it goes. Spreading, the sheet thins: its trailing edge goes out after
+  // its rim, until there is only the rim, torn into pieces that end round; its rim is thicker (as a spreading sheet's
+  // is) and catches the light: the white leading edge, the deep trailing one of the beam's coil. It leans a little on
+  // its way, sinks a little, and is carried on with the beam. Drops are thrown off its rim as it tears.
+  // One ring of a flat disc (a stream's colours, its ramp), bent on its way by its vertex shader; two draws while two
+  // live. Never a ring of light: no glow round it, under the bloom; it goes by tearing, never by fading as a whole.
+  const sheetGeo = new THREE.RingGeometry(0.3, 1, 72, 3);
+  const SHEET_VS = /* glsl */`
+    uniform float uLean;
+    varying vec2 vP;            // how far out (of its radius), the way round it (rad)
+    varying float vY, vUp;      // the world's height there; how much the way out from its middle points up
+    void main() {
+      float r = length(position.xy);
+      vec4 w = modelMatrix * vec4(position.xy, uLean * r * r, 1.0);
+      vP = vec2(r, atan(position.y, position.x));
+      vY = w.y;
+      vUp = normalize(mat3(modelMatrix) * vec3(position.xy, 0.0)).y;
+      gl_Position = projectionMatrix * viewMatrix * w;
+    }`;
+  const SHEET_FS = /* glsl */`
+    uniform vec3 uR0, uR1, uR2, uR3, uR4, uR5, uR6, uR7;
+    uniform float uK, uAge, uSeed, uGround, uInner, uPale;
+    varying vec2 vP;
+    varying float vY, vUp;
+    void main() {
+      float r = vP.x, a = vP.y, age = uAge;
+      // round it: its rim and trailing edge wander a little (whole waves round it, so there is no seam)
+      float wob = 0.030 * sin(a * 2.0 + uSeed * 6.3) + 0.018 * sin(a * 5.0 - uSeed * 3.1);
+      float rim = 0.975 + wob * 0.5;
+      // its trailing edge goes out after its rim as it spreads, never inside the water at her hands
+      float back = max(uInner, mix(0.72 + 0.12 * uPale, rim, smoothstep(0.08, 1.0, age))) + wob;
+      float aa = fwidth(r) * 1.4 + 0.003;
+      float s = clamp((r - back) / max(rim - back, 0.004), 0.0, 1.0);        // 0: its trailing edge .. 1: its rim
+      float on = smoothstep(back - aa, back + aa, r) * (1.0 - smoothstep(rim - aa, rim + aa, r));
+      // torn round it as it thins: gaps open wider the older it is; each piece thins to its ends (round, not cut)
+      float n = 0.5 + 0.22 * sin(a * 3.0 + uSeed * 9.7) + 0.16 * sin(a * 7.0 - uSeed * 4.3) + 0.12 * sin(a * 13.0 + uSeed * 2.9);
+      float mid = s * 2.0 - 1.0;
+      float tear = mix(-0.25, 1.05, smoothstep(0.30 - 0.15 * uPale, 1.0, age));
+      float keep = n - 0.22 * mid * mid - tear;
+      float ka = fwidth(keep) * 1.2 + 0.002;
+      on *= smoothstep(-ka, ka, keep);
+      // near the ground it thins away (thrown down, it would be on the ground: it does not stand in it)
+      on *= smoothstep(uGround + 0.04, uGround + 0.40, vY);
+      // in the beam's hard bands: deep at its trailing edge, teal, its rim white (lighter where it faces up to the sky);
+      // the sheet behind its rim is thin, so the world shows through it a little
+      float sa = fwidth(s) * 1.2 + 0.01;
+      float lit = 0.5 + 0.5 * vUp;
+      vec3 col = mix(uR1, uR3, smoothstep(0.22 - sa, 0.22 + sa, s));
+      col = mix(col, uR5, smoothstep(0.48 - sa, 0.48 + sa, s));
+      col = mix(col, mix(uR6, uR7, lit), smoothstep(0.70 - sa, 0.70 + sa, s) * (1.0 - 0.5 * uPale));
+      col = mix(col, uR0, (1.0 - lit) * 0.3 * (1.0 - s));
+      float al = on * mix(0.55, 1.0, smoothstep(0.30, 0.72, s)) * mix(1.0, 0.6, uPale) * (1.0 - smoothstep(0.93, 1.0, age));
+      gl_FragColor = vec4(col * al, al) * uK;
+    }`;
+  const sheets = [0, 1].map((pale) => {
+    const u = { ...R, uK: { value: 1 }, uAge: { value: 0 }, uSeed: { value: 0 }, uGround: { value: -99 }, uInner: { value: 0.3 },
+      uPale: { value: pale }, uLean: { value: 0.16 } };
+    const mesh = put(sheetGeo, material({ uniforms: u, vertexShader: SHEET_VS, fragmentShader: SHEET_FS }), 9);
+    return { mesh, u, age: 9, life: 0, after: 0, from: 0, to: 0, on: 0, sag: 0, x: 0, y: 0, z: 0, dir: new THREE.Vector3() };
+  });
+  let sheetDrops = 0;
+  // let one go: `pale` 0 the sheet, 1 the second; `at` its middle, `way` the way the beam goes (unit)
+  function sheetOut(pale, at, way) {
+    const E = pale ? S.sheet.echo : S.sheet, sh = sheets[pale];
+    sh.age = -(E.after || 0); sh.life = E.life;
+    sh.from = E.from * Math.sqrt(size); sh.to = E.to * size; sh.on = E.on * Math.sqrt(size); sh.sag = E.sag;
+    sh.x = at.x; sh.y = at.y; sh.z = at.z; sh.dir.copy(way);
+    sh.u.uSeed.value = Math.random() * 10;
+    sh.u.uGround.value = heightAt(at.x, at.z);
+    sh.mesh.quaternion.setFromUnitVectors(_z, way);
+    sh.mesh.visible = false;
+  }
+  // where it is now: its radius (m), and its rim's speed out (m/s)
+  const sheetRadius = (sh, u) => sh.from + (sh.to - sh.from) * (1 - Math.pow(2, -10 * clamp(u, 0, 1)));
+  function sheetsStep(dt) {
+    for (const sh of sheets) {
+      if (sh.age >= sh.life) continue;
+      sh.age += dt;
+      if (sh.age < 0) continue;
+      if (sh.age >= sh.life) { sh.mesh.visible = false; continue; }
+      const u = sh.age / sh.life, rad = sheetRadius(sh, u), go = sh.on * (1 - Math.pow(1 - u, 3));
+      sh.mesh.visible = true;
+      sh.mesh.position.set(sh.x + sh.dir.x * go, sh.y + sh.dir.y * go - sh.sag * u * u, sh.z + sh.dir.z * go);
+      sh.mesh.scale.setScalar(rad);
+      sh.u.uAge.value = u;
+      sh.u.uInner.value = Math.min(0.9, S.sheet.inner * orbHeld / rad);
+      sh.u.uK.value = 1;
+      // drops thrown off its rim as it tears, out at its rim's speed and on with the beam a little (the first sheet's)
+      if (sh === sheets[0] && u > 0.08 && u < 0.6) {
+        sheetDrops += S.sheet.drops * Math.sqrt(fury) * dt / (0.52 * sh.life);
+        const big = Math.sqrt(size), speedOut = (sheetRadius(sh, Math.min(1, u + 0.02)) - rad) / (0.02 * sh.life);
+        _q.setFromUnitVectors(_z, sh.dir);
+        while (sheetDrops >= 1) {
+          sheetDrops -= 1;
+          const ang = Math.random() * Math.PI * 2;
+          _a.set(Math.cos(ang), Math.sin(ang), 0).applyQuaternion(_q);
+          const rr = rad * (0.9 + 0.08 * Math.random()), out = speedOut * (0.75 + 0.5 * Math.random()) + 2.5 + 3 * Math.random();
+          const onward = 0.5 + 2.5 * Math.random();
+          drop(sh.mesh.position.x + _a.x * rr, sh.mesh.position.y + _a.y * rr, sh.mesh.position.z + _a.z * rr,
+            _a.x * out + sh.dir.x * onward, _a.y * out + sh.dir.y * onward + 0.6, _a.z * out + sh.dir.z * onward,
+            (0.03 + 0.045 * Math.random()) * big, 0.22 + 0.22 * Math.random());
+        }
+      }
+    }
+  }
+
   // ---- its drops: one instanced square, each thrown and falling by the shader, drawn out along its way
   const DM = S.drops.most;
   const dropGeo = new THREE.InstancedBufferGeometry();
@@ -471,7 +593,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
 
   function gather(at, k, big = 1) {
     orbAt.copy(at); orbAsked = true;
-    orbSize = (S.orb.charge[0] + (S.orb.charge[1] - S.orb.charge[0]) * smooth(0, 1, k)) * big;
+    orbSize = (S.orb.charge[0] + (S.orb.charge[1] - S.orb.charge[0]) * smooth(0, 1, k)) * big * (1 - S.orb.pinch[1] * smooth(S.orb.pinch[0], 1, k));
   }
   function spray(at, dir, o = null) {
     noz.copy(at); aim.copy(dir).normalize();
@@ -485,6 +607,9 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         across();
         const n = Math.round(S.drops.open * Math.sqrt(size) * fury);
         for (let i = 0; i < n; i++) tear(0.15 * size, 3.5 + 5.5 * Math.random(), 3 + 7 * Math.random(), 0.035 + 0.05 * Math.random(), 0.26 + 0.24 * Math.random());
+        // and the sheet thrown out round its foot, a second after it (SHEET), left in the air where it was let go
+        _a.copy(noz).addScaledVector(aim, S.sheet.ahead * size);
+        sheetOut(0, _a, aim); sheetOut(1, _a, aim);
       }
     }
     asked = true;
@@ -705,6 +830,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       orbU.uSize.value = orbSize * (0.55 + 0.45 * orbK) * (1 + 0.05 * Math.sin(uT.value * 17));
       orbU.uK.value = orbK; orbU.uSpin.value = uT.value;
     }
+    sheetsStep(dt);
     drops.visible = uT.value < dropsUntil;
     for (const s of splashes) {
       if (!s.mesh.visible) continue;
@@ -718,7 +844,8 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
 
   function clear() {
     spraying = false; asked = false; live = false; orbK = 0; orbAsked = false; ringK = 0; bloomK = 0; landing.on = false;
-    front = back = 0; headNow = 0; shed = foot = landDrops = 0; struck = undefined;
+    front = back = 0; headNow = 0; shed = foot = landDrops = sheetDrops = 0; struck = undefined;
+    for (const s of sheets) { s.age = 9; s.life = 0; }
     for (const m of object.children) m.visible = false;
     dropsUntil = -1;
     for (let i = 0; i < DM; i++) dA[i * 4 + 3] = -99;
@@ -740,7 +867,8 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
 
   const api = {
     object, ready, gather, spray, stop, update, clear, warm, landing, bounds: null,
-    isActive: () => live || spraying || orbK > 0 || bloomK > 0 || ringK > 0 || uT.value < dropsUntil || splashes.some((s) => s.mesh.visible),
+    isActive: () => live || spraying || orbK > 0 || bloomK > 0 || ringK > 0 || uT.value < dropsUntil || splashes.some((s) => s.mesh.visible)
+      || sheets.some((s) => s.age < s.life),
     get spraying() { return spraying; },
     get live() { return live; },                                        // (some of it is in the air)
     get places() { return live ? Math.round(front - back) : 0; },      // (a test's: m of it in the air)
