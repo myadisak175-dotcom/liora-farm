@@ -37,26 +37,25 @@
    ========================================================================== */
 
 export const ICE_COMBO = {
-  speed: 24,          // m/s a crystal flies (the ice's arrows: 19; the first needles: 32, too fast to be seen)
+  speed: 24,          // m/s a crystal flies (beats 1–3)
+  finisherSpeed: 19.5,// m/s the beat 4 giant glacial crystal core flies (weighty & readable like Water beat 4!)
   gap: 0.045,         // s from one crystal of a beat leaving to the next
-  length: 0.92,       // m long, its tail's point to its point
-  rad: 1.0,           // of the kit's thrown crystal's own breadth: 0.32 m across (the first needles: 0.09)
+  length: 1.04,       // m long, its tail's point to its point
+  rad: 1.12,          // of the kit's thrown crystal's own breadth
   grow: 0.08,         // s it takes to come to its size as it leaves her fingers
-  turn: [4.5, 7.5],   // rad/s it turns about itself (its broad faces flash)
-  spread: 0.20,       // m a beat's crystals land apart
-  leave: 0.13,        // m apart they leave her fingers
-  bow: 0.55,          // m a beat's outer crystals swing out from the straight line at the middle of their way
+  turn: [4.8, 7.8],   // rad/s it turns about itself (its broad faces flash)
+  spread: 0.22,       // m a beat's crystals land apart
+  leave: 0.14,        // m apart they leave her fingers
+  bow: 0.58,          // m a beat's outer crystals swing out from the straight line at the middle of their way
   bowFull: 7,         // m of flight from which they swing out that far (nearer: less, by as much)
   sink: 0.18,         // m its point goes into what it hits
-  stick: 0.17,        // s it stands there, breaking
-  dust: 0.26,         // m of flight for each fleck of frost dust it sheds
-  wisp: 1.15,         // m of flight for each wisp of cold
-  // the small crystals out of what it hit: how many, how tall (m), for one that is not the beat's last, and the last;
-  // how far they lean from straight out of the face (its tangent) where that face looks back at her (seen face on,
-  // from behind her: they open round it like a star) and where it is given (the ground: they stand out of it)
-  bloom: { few: 3, most: 5, small: [0.26, 0.38], big: [0.36, 0.54], heart: 0.62, hold: [0.20, 0.32], shatter: 0.34, star: [1.7, 3.4], stand: [0.5, 1.15] },
+  stick: 0.18,        // s it stands there, breaking
+  dust: 0.22,         // m of flight for each fleck of frost dust it sheds
+  wisp: 0.95,         // m of flight for each wisp of cold
+  // the small crystals out of what it hit: how many, how tall (m), for one that is not the beat's last, and the last
+  bloom: { few: 4, most: 6, small: [0.30, 0.44], big: [0.42, 0.64], heart: 0.72, hold: [0.22, 0.36], shatter: 0.36, star: [1.7, 3.4], stand: [0.5, 1.15] },
 };
-const MAX_FLYING = 12;
+const MAX_FLYING = 14;
 const TAU = Math.PI * 2;
 
 function makeRng(seed) {
@@ -86,20 +85,24 @@ export function createVfxIceCombo({
   const flying = [];
 
   function endRibbons(n) {
-    if (ribbons) for (const id of n.ribbons) ribbons.end(id);
+    if (ribbons) for (const id of n.ribbons) if (id >= 0) ribbons.end(id);
     n.ribbons.length = 0;
+  }
+
+  function shatterAll(n, dur = 0.12) {
+    if (n.h) n.h.shatter(dur);
+    if (n.orbiters) for (const o of n.orbiters) if (o.h) o.h.shatter(dur);
   }
 
   // the small crystals that come out of what it hit: the kit's thorns, small, leaning out round the face it landed on
   function bloom(p, normal, most, star) {
     const B = C.bloom;
-    // two ways across that face
     const ref = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     const u = unit(cross(ref, normal)), v = cross(normal, u);
     const count = most ? B.most : B.few, a0 = rng() * TAU;
     for (let i = 0; i < count; i++) {
-      const heart = most && !star && i === 0;      // (out of the ground, the last's first stands nearly straight, the tallest)
-      const a = a0 + (i / count) * TAU + rand(-0.28, 0.28);
+      const heart = most && !star && i === 0;
+      const a = a0 + (i / count) * TAU + rand(-0.26, 0.26);
       const lean = heart ? 0.22 : star ? rand(B.star[0], B.star[1]) : rand(B.stand[0], B.stand[1]);
       const ca = Math.cos(a) * lean, sa = Math.sin(a) * lean;
       const tall = heart ? B.heart : most ? rand(B.big[0], B.big[1]) : rand(B.small[0], B.small[1]);
@@ -108,12 +111,12 @@ export function createVfxIceCombo({
         height: tall,
         rad: tall * rand(0.62, 0.78),
         roll: rng() * TAU,
-        shape: heart ? 0 : [1, 2, 0, 1, 2][i % 5],      // (blade; pillar, needles, blade ...: the thorns' own shapes)
-        grow: 0.09,
-        delay: heart ? 0 : rand(0.0, 0.04),
+        shape: heart ? 0 : [1, 2, 0, 1, 2][i % 5],
+        grow: 0.085,
+        delay: heart ? 0 : rand(0.0, 0.035),
         hold: rand(B.hold[0], B.hold[1]) + (heart ? 0.06 : 0),
         shatter: B.shatter,
-        quiet: true, shed: false, shards: heart ? 2 : 1, flecks: 2, bits: 0.5,
+        quiet: true, shed: false, shards: heart ? 2 : 1, flecks: 3, bits: 0.56,
       });
     }
   }
@@ -121,54 +124,98 @@ export function createVfxIceCombo({
   function land(n) {
     const d = n.way;
     endRibbons(n);
-    // it stands with its point in what it hit, breaking
+    const len = n.length;
     const tip = [n.to[0] + d[0] * C.sink, n.to[1] + d[1] * C.sink, n.to[2] + d[2] * C.sink];
-    n.h.move([tip[0] - d[0] * C.length, tip[1] - d[1] * C.length, tip[2] - d[2] * C.length], d);
-    n.h.shatter(C.stick);
+    n.h.move([tip[0] - d[0] * len, tip[1] - d[1] * len, tip[2] - d[2] * len], d);
+    shatterAll(n, n.finisher ? 0.22 : C.stick);
     const last = n.index === n.count - 1;
-    bloom(n.to, n.normal, last, n.star);
-    // its chips thrown back off that face and aside, frost dust, a breath of cold
-    ice.puff(n.to, {
-      shards: last ? 5 : 3, flecks: last ? 11 : 6, vapor: last ? 2 : 1,
-      dir: n.normal, speed: [1.2, 3.4], spread: 2.0, lift: 0.9, radius: 0.08, size: 0.62, life: 0.8,
-    });
-    if (onImpact) onImpact(n.to, { beat: n.beat, index: n.index, count: n.count, last, dir: d, normal: n.normal });
+    if (n.finisher) {
+      // Beat 4 Giant Glacial Core detonation debris (the page layers the crystalline dome, 360° spires & surge!)
+      ice.puff(n.to, {
+        shards: 14, flecks: 26, vapor: 4,
+        dir: [0, 1, 0], speed: [2.8, 7.2], spread: 4.5, lift: 2.2, radius: 0.25, size: 0.92, life: 0.95,
+      });
+    } else {
+      bloom(n.to, n.normal, last, n.star);
+      ice.puff(n.to, {
+        shards: last ? 8 : 4, flecks: last ? 15 : 8, vapor: last ? 3 : 1,
+        dir: n.normal, speed: [1.6, 4.4], spread: 2.4, lift: 1.0, radius: 0.10, size: 0.70, life: 0.82,
+      });
+    }
+    if (onImpact) {
+      onImpact(n.to, {
+        beat: n.beat, index: n.index, count: n.count, last,
+        wave: !!n.wave, finisher: !!n.finisher, heavy: !!n.finisher,
+        dir: d, normal: n.normal,
+      });
+    }
   }
 
-  function crystals(count, from, target, { beat = 0, normal = null } = {}) {
+  function crystals(count, from, target, { beat = 0, normal = null, wide = false } = {}) {
     count = Math.max(1, Math.min(3, count | 0));
     const dx = target[0] - from[0], dy = target[1] - from[1], dz = target[2] - from[2];
     const far = Math.hypot(dx, dy, dz) || 1;
     const dir = [dx / far, dy / far, dz / far];
-    // across her aim (level), and the face they land on: across it, and the other way over it (up it, if it faces
-    // her; along her aim, if it is the ground)
     let sx = dir[2], sz = -dir[0];
     const sl = Math.hypot(sx, sz) || 1;
     sx /= sl; sz /= sl;
     const side = [sx, 0, sz];
     const face = normal ? unit(normal) : [-dir[0], -dir[1], -dir[2]];
     const over = unit(cross(side, face));
-    // where each of a beat's crystals leaves from, swings out to and lands, across and up: one; two side by side;
-    // three, the middle one over the top
-    const lay = count === 1 ? [[0, 0]] : count === 2 ? [[-1, 0.2], [1, -0.2]] : [[0, 0.8], [-1, -0.25], [1, -0.25]];
-    const bow = C.bow * Math.min(1, far / C.bowFull);
+    const lay = count === 1
+      ? [[0, 0]]
+      : count === 2
+        ? [[-1, 0.22], [1, -0.22]]
+        : (wide ? [[0, 0.55], [-1.35, -0.15], [1.35, -0.15]] : [[0, 0.8], [-1, -0.25], [1, -0.25]]);
+    const bowAmt = (wide ? 1.05 : C.bow) * Math.min(1, far / C.bowFull);
+    const spreadAmt = wide ? 0.42 : C.spread;
     for (let i = 0; i < count; i++) {
-      if (flying.length >= MAX_FLYING) { const old = flying.shift(); endRibbons(old); if (old.h) old.h.shatter(0.1); }
+      if (flying.length >= MAX_FLYING) { const old = flying.shift(); endRibbons(old); shatterAll(old, 0.08); }
       const [a, b] = lay[i];
       const f = [from[0] + side[0] * a * C.leave, from[1] + b * C.leave * 0.7, from[2] + side[2] * a * C.leave];
       const to = [
-        target[0] + (side[0] * a + over[0] * b) * C.spread,
-        target[1] + (side[1] * a + over[1] * b) * C.spread,
-        target[2] + (side[2] * a + over[2] * b) * C.spread,
+        target[0] + (side[0] * a + over[0] * b) * spreadAmt,
+        target[1] + (side[1] * a + over[1] * b) * spreadAmt,
+        target[2] + (side[2] * a + over[2] * b) * spreadAmt,
       ];
       const ex = to[0] - f[0], ey = to[1] - f[1], ez = to[2] - f[2], el = Math.hypot(ex, ey, ez) || 1;
       flying.push({
         beat, index: i, count, from: f, to, dir: [ex / el, ey / el, ez / el], way: [ex / el, ey / el, ez / el], far: el,
-        normal: face, star: !normal, bow: [side[0] * a * bow, b * bow * 0.6, side[2] * a * bow],
-        wait: i * C.gap, t: 0, spin: rng() * TAU, turn: rand(C.turn[0], C.turn[1]) * (rng() < 0.5 ? -1 : 1),
-        h: null, ribbons: [], flown: false, tail: [f[0], f[1], f[2]], dust: rand(0, C.dust), wisp: rand(0.3, C.wisp),
+        normal: face, star: !normal, bow: [side[0] * a * bowAmt, b * bowAmt * 0.55, side[2] * a * bowAmt],
+        side, over,
+        speed: C.speed, length: C.length * (wide ? 1.10 : 1.0), rad: C.rad * (wide ? 1.06 : 1.0),
+        wave: wide, finisher: false, orbiters: null,
+        wait: i * (wide ? 0.032 : C.gap), t: 0, spin: rng() * TAU, turn: rand(C.turn[0], C.turn[1]) * (rng() < 0.5 ? -1 : 1),
+        h: null, ribbons: [], flown: false, tail: [f[0], f[1], f[2]], dust: rand(0, C.dust), wisp: rand(0.25, C.wisp),
       });
     }
+  }
+
+  /** Beat 4 Finisher: Giant Spinning Faceted Glacial Crystal Core + 2 Orbiting Shard Wings + Twin Frost Erosion Ribbons! */
+  function finisher(from, target, { beat = 3, normal = null } = {}) {
+    if (flying.length >= MAX_FLYING) { const old = flying.shift(); endRibbons(old); shatterAll(old, 0.08); }
+    const dx = target[0] - from[0], dy = target[1] - from[1], dz = target[2] - from[2];
+    const far = Math.hypot(dx, dy, dz) || 1;
+    const dir = [dx / far, dy / far, dz / far];
+    let sx = dir[2], sz = -dir[0];
+    const sl = Math.hypot(sx, sz) || 1;
+    sx /= sl; sz /= sl;
+    const side = [sx, 0, sz];
+    const upV = unit(cross(dir, side));
+    const face = normal ? unit(normal) : [-dir[0], -dir[1], -dir[2]];
+    flying.push({
+      beat, index: 0, count: 1, from: [...from], to: [...target], dir, way: [...dir], far,
+      normal: face, star: !normal, bow: [0, 0.22, 0],
+      side, over: upV,
+      speed: C.finisherSpeed, length: 1.85, rad: 1.82,
+      wave: false, finisher: true,
+      orbiters: [
+        { phase: 0, rad: 0.44, h: null },
+        { phase: Math.PI, rad: 0.44, h: null },
+      ],
+      wait: 0, t: 0, spin: rng() * TAU, turn: 8.5,
+      h: null, ribbons: [], flown: false, tail: [...from], dust: 0, wisp: 0.2,
+    });
   }
 
   function update(dt) {
@@ -181,62 +228,100 @@ export function createVfxIceCombo({
       if (launching) {
         n.flown = true;
         n.h = ice.crystal(n.from, {
-          dir: n.dir, height: C.length, rad: C.rad, roll: n.spin, shape: 4, grow: C.grow,
-          quiet: true, shed: false, shards: 0, flecks: 0,
+          dir: n.dir, height: n.length, rad: n.rad, roll: n.spin, shape: 4, grow: n.finisher ? 0.10 : C.grow,
+          quiet: true, shed: false, shards: 0, flecks: 0, hero: n.finisher,
         });
-        // a breath of cold and a few glints where it forms
-        ice.puff(n.from, { flecks: 4, vapor: 1, dir: n.dir, speed: [0.6, 2.6], spread: 0.9, radius: 0.05, size: 0.7, life: 0.55 });
-        if (ribbons) {
-          n.ribbons.push(ribbons.begin({ palette: 'iceMist', width: 0.27, life: 0.30 }), ribbons.begin({ palette: 'ice', width: 0.11, life: 0.07 }));
+        if (n.orbiters) {
+          for (const o of n.orbiters) {
+            o.h = ice.crystal(n.from, {
+              dir: n.dir, height: 0.92, rad: 0.86, roll: n.spin + o.phase, shape: 4, grow: 0.10,
+              quiet: true, shed: false, shards: 0, flecks: 0,
+            });
+          }
         }
-        if (n.index === 0 && onCast) onCast(n.from, n.dir, { beat: n.beat, count: n.count });
+        ice.puff(n.from, {
+          shards: n.finisher ? 5 : 2, flecks: n.finisher ? 14 : 7, vapor: n.finisher ? 3 : 1,
+          dir: n.dir, speed: [0.9, n.finisher ? 4.2 : 2.8], spread: n.finisher ? 1.5 : 0.95, radius: 0.06, size: n.finisher ? 0.85 : 0.72, life: 0.58,
+        });
+        if (ribbons) {
+          if (n.finisher) {
+            // Twin helical Frost Anime Erosion ribbons trailing the giant glacial core!
+            n.ribbons.push(
+              ribbons.begin({ palette: 'frost', style: 'anime', width: 0.44, life: 0.38, minStep: 0.08 }),
+              ribbons.begin({ palette: 'frost', style: 'anime', width: 0.30, life: 0.34, minStep: 0.08 }),
+            );
+          } else {
+            // Crisp Frost Anime Erosion ribbon trailing each thrown crystal!
+            n.ribbons.push(
+              ribbons.begin({ palette: 'frost', style: 'anime', width: n.wave ? 0.30 : 0.24, life: 0.26, minStep: 0.08 }),
+            );
+          }
+        }
+        if (n.index === 0 && onCast) {
+          onCast(n.from, n.dir, { beat: n.beat, count: n.count, wave: !!n.wave, finisher: !!n.finisher });
+        }
       }
-      // (the kit was cleared under it, or had to drop it: it is gone, with nothing where it would have landed)
-      if (!n.h.alive) { endRibbons(n); flying.splice(i--, 1); continue; }
-      // how far its tail has got; its point is its length ahead of that, and it lands as its point gets there
-      const gone = n.t * C.speed, head = gone + C.length;
+      if (!n.h.alive) { endRibbons(n); shatterAll(n, 0.06); flying.splice(i--, 1); continue; }
+
+      const gone = n.t * n.speed, head = gone + n.length;
       if (head >= n.far + C.sink) { land(n); flying.splice(i--, 1); continue; }
-      // its tail and its point on its way (the straight line, swung out by its bow at the middle), and it lies along them
+
       const ka = Math.sin(Math.PI * Math.min(1, gone / n.far)), kb = Math.sin(Math.PI * Math.min(1, head / n.far));
       const ax = n.from[0] + n.dir[0] * gone + n.bow[0] * ka, ay = n.from[1] + n.dir[1] * gone + n.bow[1] * ka, az = n.from[2] + n.dir[2] * gone + n.bow[2] * ka;
       const bx = n.from[0] + n.dir[0] * head + n.bow[0] * kb, by = n.from[1] + n.dir[1] * head + n.bow[1] * kb, bz = n.from[2] + n.dir[2] * head + n.bow[2] * kb;
       const lx = bx - ax, ly = by - ay, lz = bz - az, ll = Math.hypot(lx, ly, lz) || 1;
       n.way = [lx / ll, ly / ll, lz / ll];
       n.h.move([ax, ay, az], n.way, n.spin + n.turn * n.t);
-      for (const id of n.ribbons) ribbons.push(id, [ax, ay, az]);
-      // what it sheds over the way its tail came this frame: frost dust (a diamond now and then), and wisps of cold
+
+      if (n.finisher && n.orbiters) {
+        const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5, mz = (az + bz) * 0.5;
+        for (let oi = 0; oi < n.orbiters.length; oi++) {
+          const o = n.orbiters[oi];
+          const ang = o.phase + n.t * 15.0;
+          const ca = Math.cos(ang) * o.rad, sa = Math.sin(ang) * o.rad;
+          const ox = n.side[0] * ca + n.over[0] * sa;
+          const oy = n.side[1] * ca + n.over[1] * sa;
+          const oz = n.side[2] * ca + n.over[2] * sa;
+          if (o.h && o.h.alive) o.h.move([ax + ox, ay + oy, az + oz], n.way, -n.spin - n.turn * n.t * 1.4);
+          if (n.ribbons[oi] >= 0) ribbons.push(n.ribbons[oi], [mx + ox * 0.85, my + oy * 0.85, mz + oz * 0.85]);
+        }
+      } else {
+        for (const id of n.ribbons) if (id >= 0) ribbons.push(id, [ax, ay, az]);
+      }
+
       const px = n.tail[0], py = n.tail[1], pz = n.tail[2];
       const step = Math.hypot(ax - px, ay - py, az - pz);
-      n.dust -= step;
+      n.dust -= step * (n.finisher ? 1.8 : 1.0);
       while (n.dust <= 0) {
         n.dust += C.dust;
         const k = rng();
         ice.puff([px + (ax - px) * k, py + (ay - py) * k, pz + (az - pz) * k], {
-          flecks: 1, kind: rng() < 0.3 ? 0 : 2, speed: [0.05, 0.45], radius: 0.07, size: 0.8, life: 0.42,
+          flecks: 1, kind: rng() < 0.35 ? 0 : 2, speed: [0.08, 0.55], radius: n.finisher ? 0.24 : 0.08, size: n.finisher ? 1.0 : 0.82, life: 0.44,
         });
       }
-      n.wisp -= step;
+      n.wisp -= step * (n.finisher ? 1.7 : 1.0);
       if (n.wisp <= 0) {
         n.wisp += C.wisp;
-        ice.puff([ax, ay, az], { vapor: 1, speed: [0.0, 0.3], radius: 0.04, size: 0.62, life: 0.62 });
+        ice.puff([ax, ay, az], { vapor: 1, speed: [0.0, 0.35], radius: n.finisher ? 0.16 : 0.05, size: n.finisher ? 0.88 : 0.65, life: 0.62 });
       }
       n.tail[0] = ax; n.tail[1] = ay; n.tail[2] = az;
       if (n.index === 0 && onFly) {
         onFly([(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2], n.way, {
-          beat: n.beat, index: 0, count: n.count, launching, left: Math.max(0, n.far + C.sink - head) / C.speed,
+          beat: n.beat, index: 0, count: n.count, launching, finisher: !!n.finisher,
+          left: Math.max(0, n.far + C.sink - head) / n.speed,
         });
       }
     }
   }
 
-  // (what has landed is the eruption kit's to clear: the page clears it too)
   function clear() {
-    for (const n of flying) { endRibbons(n); if (n.h) n.h.shatter(0.05); }
+    for (const n of flying) { endRibbons(n); shatterAll(n, 0.05); }
     flying.length = 0;
   }
 
   return {
     crystals,
+    finisher,
     update,
     clear,
     isActive: () => flying.length > 0,
