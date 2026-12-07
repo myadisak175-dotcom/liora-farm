@@ -135,8 +135,11 @@ attribute vec4 iAxis;  // xyz: plane normal (for plane mode), w: rot (rad)
 attribute vec4 iState; // x: alpha, y: ageU (0..1), z: palId (0..5), w: orientMode (0..3)
 attribute vec4 iMeta;  // x: flipX (-1 or +1), y: glowGain, z: rimInk, w: anchorY
 
-varying vec2 vUv;
-varying float vAlpha, vAge, vPal, vGlow, vRimInk, vDist, vViewZ;
+uniform vec2 uGrid;    // cols, rows
+uniform float uFrames; // total frame count
+
+varying vec2 vCellUv;
+varying float vAlpha, vPal, vGlow, vRimInk, vDist, vViewZ;
 ${VFX_BASIS_GLSL}
 
 void main() {
@@ -182,9 +185,18 @@ void main() {
   vec2 lp = vec2(position.x, position.y - iMeta.w) * iPos.w;
   vec3 wp = iPos.xyz + right * lp.x + up * lp.y;
 
-  vUv = vec2(iMeta.x < 0.0 ? (1.0 - uv.x) : uv.x, uv.y);
+  // Strict stepped frame index computed once per quad in vertex shader (0 scanline boundary tearing!)
+  float idx = clamp(floor(iState.y * uFrames + 1e-4), 0.0, uFrames - 1.0);
+  float col = mod(idx, uGrid.x);
+  float row = floor(idx / uGrid.x);
+  vec2 qUv = vec2(iMeta.x < 0.0 ? (1.0 - uv.x) : uv.x, uv.y);
+  // WebGL flipY = true: row 0 is at the TOP of the texture (v near 1.0)
+  vCellUv = vec2(
+    (col + mix(0.002, 0.998, qUv.x)) / uGrid.x,
+    1.0 - (row + 1.0 - mix(0.002, 0.998, qUv.y)) / uGrid.y
+  );
+
   vAlpha = iState.x;
-  vAge = iState.y;
   vPal = iState.z;
   vGlow = iMeta.y;
   vRimInk = iMeta.z;
@@ -197,33 +209,21 @@ void main() {
 
 const FLIPBOOK_FS = /* glsl */`
 uniform sampler2D uMap;
-uniform vec2 uGrid;     // cols, rows
-uniform float uFrames;  // total frame count
 uniform vec3 uFog;
 uniform float uFogD;
 uniform sampler2D uDepthTex;
 uniform float uHasDepth, uNear, uFar;
 uniform vec2 uRes;
 
-varying vec2 vUv;
-varying float vAlpha, vAge, vPal, vGlow, vRimInk, vDist, vViewZ;
+varying vec2 vCellUv;
+varying float vAlpha, vPal, vGlow, vRimInk, vDist, vViewZ;
 ${FB_PAL_GLSL}
 ${VFX_EDGE_GLSL}
 
 void main() {
   if (vAlpha <= 0.004) discard;
 
-  // Strict stepped frame-by-frame anime playback (ONE crisp frame at a time — ZERO blurry crossfades!)
-  float idx = clamp(floor(vAge * uFrames), 0.0, uFrames - 1.0);
-  float col = mod(idx, uGrid.x);
-  float row = floor(idx / uGrid.x);
-  // WebGL flipY = true: row 0 is at the TOP of the texture (v near 1.0)
-  vec2 cellUv = vec2(
-    (col + clamp(vUv.x, 0.002, 0.998)) / uGrid.x,
-    1.0 - (row + 1.0 - clamp(vUv.y, 0.002, 0.998)) / uGrid.y
-  );
-
-  vec4 tex = texture2D(uMap, cellUv);
+  vec4 tex = texture2D(uMap, vCellUv);
   float mask = tex.a;
   if (mask <= 0.015) discard;
 
@@ -499,11 +499,10 @@ export function createVfxFlipbook({
   }
 
   /** Pre-compile flipbook shader + upload decoded WebP atlases to GPU (0 stutter on first cast). */
-  function warm(renderer) {
+  function warm(renderer, targetScene = null, targetCam = null) {
     if (!renderer) return;
-    const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    cam.position.set(0, 0, 5);
-    cam.lookAt(0, 0, 0);
+    const cam = targetCam || new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    if (!targetCam) { cam.position.set(0, 0, 5); cam.lookAt(0, 0, 0); }
     const prevVis = [];
     for (const layer of layers.values()) {
       if (layer.tex) renderer.initTexture(layer.tex);
@@ -511,7 +510,7 @@ export function createVfxFlipbook({
       layer.geo.instanceCount = 1;
       layer.mesh.visible = true;
     }
-    renderer.compile(object, cam);
+    renderer.compile(targetScene || object, cam);
     for (const [layer, vis, cnt] of prevVis) {
       layer.geo.instanceCount = cnt;
       layer.mesh.visible = vis;
