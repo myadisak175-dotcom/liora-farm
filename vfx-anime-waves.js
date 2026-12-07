@@ -36,10 +36,17 @@
      const hasDist = waves.renderDistortion(renderer, camera);
    ========================================================================== */
 import * as THREE from 'three';
+import { VFX_PREMUL_BLEND } from './vfx-shader-chunks.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mix = (a, b, t) => a + (b - a) * t;
+function packChroma(chroma, palette) {
+  const ch = clamp(chroma ?? 0.85, 0, 1);
+  if (palette === 'solar' || palette === 1) return ch + 2.0;
+  if (palette === 'frost' || palette === 2) return ch + 4.0;
+  return ch;
+}
 const smooth = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -329,6 +336,29 @@ float fbm4(vec2 p) {
 }
 `;
 
+// Per-instance palette unpacker: 0 = kit default (unchanged), 1 = 'solar' fire, 2 = 'frost' ice
+const WAVES_PAL_GLSL = /* glsl */`
+float unpackWavePal(float rawCh, vec3 defCore, vec3 defPri, vec3 defSec, vec3 defDeep,
+                    out vec3 pCore, out vec3 pPri, out vec3 pSec, out vec3 pDeep, out float ch) {
+  float pid = floor((rawCh + 0.001) * 0.5);
+  ch = clamp(rawCh - pid * 2.0, 0.0, 1.0);
+  if (pid > 1.5) {
+    pCore = vec3(1.18, 1.32, 1.44);
+    pPri  = vec3(0.24, 0.78, 1.28);
+    pSec  = vec3(0.42, 0.56, 1.24);
+    pDeep = vec3(0.05, 0.14, 0.38);
+  } else if (pid > 0.5) {
+    pCore = vec3(1.24, 1.16, 0.94);
+    pPri  = vec3(1.16, 0.58, 0.14);
+    pSec  = vec3(1.04, 0.22, 0.11);
+    pDeep = vec3(0.26, 0.045, 0.035);
+  } else {
+    pCore = defCore; pPri = defPri; pSec = defSec; pDeep = defDeep;
+  }
+  return pid;
+}
+`;
+
 // ---- 2A. Sculpted 3D Curved Misty Mach Cloud-Rings & Anti-Aliased Holographic Gate Discs
 const RING_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: radius (m)
@@ -398,10 +428,17 @@ uniform float uT, uPass, uFogD;
 varying vec2 vUv;
 varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vTopLight, vSwirl;
 ${NOISE_GLSL}
+${WAVES_PAL_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
   float v = vUv.y; // 0 = curved inner compression lip, 1 = soft misty trailing edge
+
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+  vec3 litBase = pid > 1.5 ? vec3(0.55, 0.82, 0.98) : (pid > 0.5 ? vec3(0.96, 0.68, 0.36) : vec3(0.45, 0.74, 0.96));
+  vec3 crestBase = pid > 0.5 && pid < 1.5 ? vec3(1.0, 0.88, 0.66) : vec3(0.72, 0.86, 0.98);
 
   // Seamless periodic circular coordinates + smooth swirling fluid rotation!
   float rotA = ang + uT * vSwirl;
@@ -421,7 +458,7 @@ void main() {
       float r2 = exp(-pow((v - 0.58) * 16.0, 2.0)) * 0.65;
       float a = clamp((r1 + r2) * vAlpha * 0.30, 0.0, 0.40);
       if (a <= 0.008) discard;
-      gl_FragColor = vec4(uDeep, a);
+      gl_FragColor = vec4(pDeep, a);
       return;
     }
     float atten = exp(-vDist * uFogD * 0.30);
@@ -437,8 +474,8 @@ void main() {
     float body = (haloSoft + lineMain * 0.58 + lineOuter * 0.46) * arcVar * fadeBreak;
     float val = (body * 0.62 + core * 0.74) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp((v - 0.40) * 2.1 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 0.88, 0.0, 1.0));
+    vec3 col = mix(pPri, pSec, clamp((v - 0.40) * 2.1 * ch, 0.0, 1.0));
+    col = mix(col, pCore, clamp(core * 0.88, 0.0, 1.0));
     gl_FragColor = vec4(min(col * val, vec3(1.26)), clamp(val, 0.0, 1.0));
     return;
   }
@@ -451,19 +488,19 @@ void main() {
     if (uPass < 0.5) {
       float a = clamp(env * tendrils * vAlpha * 0.52, 0.0, 0.60);
       if (a <= 0.008) discard;
-      vec3 shadowC = mix(uDeep * 0.85, uCyan * 0.52, vTopLight * 0.65);
-      vec3 mistC = mix(shadowC, uMagenta * 0.55, smoothstep(0.32, 0.82, v) * vChroma * 0.75);
-      mistC = mix(mistC, vec3(0.72, 0.86, 0.98), crestCurve * 0.45);
+      vec3 shadowC = mix(pDeep * 0.85, pPri * 0.52, vTopLight * 0.65);
+      vec3 mistC = mix(shadowC, pSec * 0.55, smoothstep(0.32, 0.82, v) * ch * 0.75);
+      mistC = mix(mistC, crestBase, crestCurve * 0.45);
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.70), 0.0, 0.85);
       gl_FragColor = vec4(mix(mistC, uFog, fg), a);
       return;
     }
     float atten = exp(-vDist * uFogD * 0.32);
-    float fres = pow(max(0.0, 1.0 - vNdotV), 1.6);
+    float fres = pow(max(1e-4, 1.0 - vNdotV), 1.6);
     float val = (env * tendrils * (0.42 + 0.36 * fres) + crestCurve * 0.58) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp(smoothstep(0.25, 0.82, v) * vChroma + (fluidB - 0.4) * 0.45, 0.0, 1.0));
-    col = mix(col, uCore, clamp(crestCurve * 0.75, 0.0, 1.0));
+    vec3 col = mix(pPri, pSec, clamp(smoothstep(0.25, 0.82, v) * ch + (fluidB - 0.4) * 0.45, 0.0, 1.0));
+    col = mix(col, pCore, clamp(crestCurve * 0.75, 0.0, 1.0));
     gl_FragColor = vec4(min(col * val, vec3(1.18)), clamp(val, 0.0, 1.0));
     return;
   }
@@ -474,7 +511,7 @@ void main() {
 
   // Curved 3D lip normal lighting + grazing rim thickness so curvature reads like soft volumetric smoke!
   float crestShade = 0.35 + 0.65 * vTopLight;
-  float fres = pow(max(0.0, 1.0 - vNdotV), 1.7);
+  float fres = pow(max(1e-4, 1.0 - vNdotV), 1.7);
 
   // Silky curved brush-stroke vapor filaments swirling around the 3D lip
   float vWarped1 = v + (fluidA - 0.5) * 0.18;
@@ -483,9 +520,9 @@ void main() {
   float fil2 = exp(-pow((vWarped2 - 0.46) * 9.5, 2.0)) * smoothstep(0.24, 0.76, fluidB) * 0.72;
   float fil3 = exp(-pow((vWarped1 - 0.68) * 8.0, 2.0)) * smoothstep(0.32, 0.80, fluidA) * 0.48;
 
-  // Iridescent magenta-pink watercolor mist patches
+  // Secondary watercolor mist patches
   float magPatch = smoothstep(0.34, 0.74, fbm3(circSlow * 2.4 + vec2(v * 1.8, vSeed * 19.3) + warp * 1.2));
-  float magRibbon = (fil2 * 0.85 + fil3 * 0.75 + mistMass * smoothstep(0.28, 0.82, v) * 0.52) * magPatch * vChroma;
+  float magRibbon = (fil2 * 0.85 + fil3 * 0.75 + mistMass * smoothstep(0.28, 0.82, v) * 0.52) * magPatch * ch;
 
   // Smooth circular pinpoint stardust sparkles woven inside the swirling mist
   vec2 spGrid = vec2(vUv.x * 78.0, v * 20.0);
@@ -500,8 +537,8 @@ void main() {
     // Translucent curved volumetric smoke-mist body (carries 3D curvature & soft fading edges!)
     float a = clamp(bandEnv * mistMass * vAlpha * (0.52 + 0.24 * fres), 0.0, 0.68);
     if (a <= 0.008) discard;
-    vec3 mistDark = mix(uDeep * 0.78, uMagenta * 0.36, magPatch * vChroma * 0.75);
-    vec3 mistLit  = mix(vec3(0.45, 0.74, 0.96), mix(uCyan * 0.78, uMagenta * 0.72, magPatch * vChroma), 0.52);
+    vec3 mistDark = mix(pDeep * 0.78, pSec * 0.42, magPatch * ch * 0.75);
+    vec3 mistLit  = mix(litBase, mix(pPri * 0.78, pSec * 0.72, magPatch * ch), 0.52);
     vec3 mistCol  = mix(mistDark, mistLit, clamp(crestShade * (0.45 + 0.55 * fluidA) + continuousRim * 0.35, 0.0, 1.0));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
     gl_FragColor = vec4(mix(mistCol, uFog, fg), a);
@@ -515,8 +552,8 @@ void main() {
   float val = (bodyGlow + hotFil + magRibbon * 0.42) * vAlpha * vInt * atten;
   if (val <= 0.005) discard;
 
-  vec3 col = mix(uCyan, uMagenta, clamp(magRibbon * 1.15 + magPatch * smoothstep(0.28, 0.76, v) * vChroma * 0.72, 0.0, 1.0));
-  col = mix(col, uCore, clamp(continuousRim * 0.78 + sparkles * 1.15 + fil2 * 0.32 * (1.0 - magPatch * 0.5), 0.0, 1.0));
+  vec3 col = mix(pPri, pSec, clamp(magRibbon * 1.15 + magPatch * smoothstep(0.28, 0.76, v) * ch * 0.72, 0.0, 1.0));
+  col = mix(col, pCore, clamp(continuousRim * 0.78 + sparkles * 1.15 + fil2 * 0.32 * (1.0 - magPatch * 0.5), 0.0, 1.0));
   gl_FragColor = vec4(min(col * val, vec3(1.22)), clamp(val, 0.0, 1.0));
 }`;
 
@@ -573,11 +610,16 @@ uniform float uT, uFogD;
 varying vec2 vUv;
 varying float vAlpha, vAge, vMode, vChroma, vSeed, vFlow, vDist, vNdotV;
 ${NOISE_GLSL}
+${WAVES_PAL_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
   float v = vUv.y;
   float atten = exp(-vDist * uFogD * 0.34);
+
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   // Seamless 2-stage domain-warped flowing plasma silk!
   vec2 circ = vec2(cos(ang), sin(ang));
@@ -588,16 +630,22 @@ void main() {
 
   float lenEnv = smoothstep(0.0, 0.14, v) * (1.0 - smoothstep(0.46, 1.0, v));
   float dissolve = smoothstep(0.20 + vAge * 0.42 + v * 0.16, 0.76 + vAge * 0.14, silk * 0.68 + fine * 0.38);
-  float foldBoost = mix(1.38, 0.65, pow(vNdotV, 0.8));
+  float foldBoost = mix(1.38, 0.65, pow(max(vNdotV, 1e-4), 0.8));
 
   float coreStreaks = smoothstep(0.52, 0.86, fine) * smoothstep(0.04, 0.42, 1.0 - v) * dissolve;
   float val = (dissolve * 0.56 + coreStreaks * 0.72) * lenEnv * foldBoost * vAlpha * atten;
   if (val <= 0.005) discard;
 
-  float magT = clamp(smoothstep(0.20, 0.82, v) * 0.88 + (silk - 0.42) * 0.75, 0.0, 1.0) * vChroma;
-  vec3 col = mix(uCyan, uMagenta, magT);
-  col = mix(col, uCore, clamp(coreStreaks * 0.92 + (1.0 - v) * 0.36 * dissolve, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.16)), clamp(val, 0.0, 1.0));
+  float magT = clamp(smoothstep(0.20, 0.82, v) * 0.88 + (silk - 0.42) * 0.75, 0.0, 1.0) * ch;
+  vec3 col = mix(pPri, pSec, magT);
+  col = mix(col, pCore, clamp(coreStreaks * 0.92 + (1.0 - v) * 0.36 * dissolve, 0.0, 1.0));
+  if (pid > 0.5) {
+    float a = clamp(val * 0.78, 0.0, 0.88);
+    vec3 body = mix(pDeep * 0.85, col, smoothstep(0.06, 0.48, val));
+    gl_FragColor = vec4(min(body * a + pCore * coreStreaks * lenEnv * vAlpha * 0.36, vec3(1.26)), a);
+    return;
+  }
+  gl_FragColor = vec4(min(col * val, vec3(1.16)), 0.0);
 }`;
 
 // ---- 2C. Organic Multi-Frequency Sinuous Electric Plasma Tendrils (Panel 1 & 2!)
@@ -1102,6 +1150,7 @@ uniform float uT, uFogD;
 varying vec2 vUv;
 varying float vNdotV, vAlpha, vAge, vChroma, vStyleMode, vDist;
 ${NOISE_GLSL}
+${WAVES_PAL_GLSL}
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.28);
@@ -1111,28 +1160,48 @@ void main() {
   float endCap = 1.0 - smoothstep(0.96, 1.0, vUv.y);
   float flicker = 0.93 + 0.07 * sin(uT * 28.0 + vUv.y * 12.0);
 
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+
   if (vStyleMode > 0.5) {
-    // Mode 1: Panel 3 Sleek Liquid-Chrome / Chromatic Light-Lance!
+    // Mode 1: Sleek 3D Light-Lance!
+    if (pid > 0.5) {
+      // Painterly 3D premultiplied lance (reads richly on Light Studio & Grass even with Bloom OFF!)
+      float lenFade = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+      float nd = clamp(vNdotV, 0.0, 1.0);
+      float core = pow(max(nd, 1e-4), 2.6);
+      float body = pow(max(nd, 1e-4), 0.72) * (0.76 + 0.34 * flow);
+      float rimContrast = (1.0 - smoothstep(0.10, 0.44, nd)) * smoothstep(0.02, 0.14, nd);
+      float a = clamp((body * 0.84 + core * 0.96) * lenFade * vAlpha * atten, 0.0, 0.95);
+      if (a <= 0.008) discard;
+      vec3 col = mix(pSec, pPri, smoothstep(0.18, 0.62, nd));
+      col = mix(col, pDeep * 1.15, rimContrast * 0.55);
+      col = mix(col, pCore, clamp(core * 1.12, 0.0, 1.0));
+      gl_FragColor = vec4(min(col * a * flicker, vec3(1.38)), a);
+      return;
+    }
     float core = pow(clamp(vNdotV, 0.0, 1.0), 3.4);
     float cyanBand = exp(-pow((vNdotV - 0.45) * 4.5, 2.0)) * (0.75 + 0.45 * flow);
-    float magBand  = exp(-pow((vNdotV - 0.22) * 5.2, 2.0)) * vChroma * (0.7 + 0.5 * flow);
+    float magBand  = exp(-pow((vNdotV - 0.22) * 5.2, 2.0)) * ch * (0.7 + 0.5 * flow);
     float val = (core * 1.55 + cyanBand * 0.95 + magBand * 0.85) * endCap * vAlpha * flicker * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uMagenta, uCyan, smoothstep(0.18, 0.55, vNdotV));
-    col = mix(col, uCore, clamp(core * 1.25, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.56)), clamp(val, 0.0, 1.0));
+    vec3 col = mix(pSec, pPri, smoothstep(0.18, 0.55, vNdotV));
+    col = mix(col, pCore, clamp(core * 1.25, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.56)), 0.0);
     return;
   }
 
-  // Mode 0: Panel 2 Blazing Rounded-Head Plasma Beam!
+  // Mode 0: Blazing Rounded-Head Plasma Beam!
   float headBoost = exp(-vUv.y * 9.0) * 0.48;
   float core = pow(clamp(vNdotV, 0.0, 1.0), 1.9);
   float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.78) * (0.72 + 0.36 * flow);
-  vec3 col = mix(uMagenta, uCyan, smoothstep(0.08, 0.55, vNdotV));
-  col = mix(col, uCore, clamp((core + headBoost) * 1.18, 0.0, 1.0));
+  vec3 col = mix(pSec, pPri, smoothstep(0.08, 0.55, vNdotV));
+  col = mix(col, pCore, clamp((core + headBoost) * 1.18, 0.0, 1.0));
   float val = (sheath * 0.74 + core * 1.18 + headBoost * 0.55) * endCap * vAlpha * flicker * atten;
   if (val <= 0.005) discard;
-  gl_FragColor = vec4(min(col * val, vec3(1.58)), clamp(val, 0.0, 1.0));
+  float aOut = pid > 0.5 ? clamp(val * 0.82, 0.0, 0.94) : 0.0;
+  gl_FragColor = vec4(min(col * val, vec3(1.58)), aOut);
 }`;
 
 // ---- 2F. 3D Compression Shock Dome & Frieren Honeycomb Hex Deflection Barrier
@@ -1276,14 +1345,18 @@ void main() {
 }`;
 
 const STREAK_FS = /* glsl */`
-uniform vec3 uCore, uCyan, uMagenta;
+uniform vec3 uCore, uCyan, uMagenta, uDeep;
 uniform float uT, uFogD;
 varying vec2 vUv;
 varying float vAlpha, vMode, vChroma, vDist;
+${WAVES_PAL_GLSL}
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.30);
   vec2 p = vUv;
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   if (vMode < 0.5) {
     float horizBar = exp(-abs(p.y) * 34.0) * (1.0 - smoothstep(0.05, 1.0, abs(p.x)));
@@ -1291,9 +1364,10 @@ void main() {
     float core = exp(-dot(vec2(p.x * 3.2, p.y * 1.8), vec2(p.x * 3.2, p.y * 1.8)) * 16.0);
     float val = (core * 1.25 + horizBar * 1.05 + vertRay) * vAlpha * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp(abs(p.x) * 0.82 * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(core * 1.15 + horizBar * 0.78, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.52)), clamp(val, 0.0, 1.0));
+    vec3 col = mix(pPri, pSec, clamp(abs(p.x) * 0.82 * ch, 0.0, 1.0));
+    col = mix(col, pCore, clamp(core * 1.15 + horizBar * 0.78, 0.0, 1.0));
+    float aOut = pid > 0.5 ? clamp(val * 0.72, 0.0, 0.90) : 0.0;
+    gl_FragColor = vec4(min(col * val, vec3(1.52)), aOut);
     return;
   }
 
@@ -1304,9 +1378,10 @@ void main() {
     float body = (1.0 - smoothstep(0.10, 1.0, xW)) * smoothstep(-1.0, 0.42, p.y);
     float val = (head * 1.28 + body * 0.72) * vAlpha * atten;
     if (val <= 0.005) discard;
-    vec3 col = mix(uCyan, uMagenta, clamp((0.45 - p.y * 0.5) * vChroma, 0.0, 1.0));
-    col = mix(col, uCore, clamp(head * 1.12, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.42)), clamp(val, 0.0, 1.0));
+    vec3 col = mix(pPri, pSec, clamp((0.45 - p.y * 0.5) * ch, 0.0, 1.0));
+    col = mix(col, pCore, clamp(head * 1.12, 0.0, 1.0));
+    float aOut = pid > 0.5 ? clamp(val * 0.78, 0.0, 0.92) : 0.0;
+    gl_FragColor = vec4(min(col * val, vec3(1.42)), aOut);
     return;
   }
 
@@ -1315,9 +1390,10 @@ void main() {
   float shape = clamp((1.0 - smoothstep(0.20, 0.78, d)) + crossG * 0.55, 0.0, 1.0);
   float val = shape * vAlpha * atten;
   if (val <= 0.006) discard;
-  vec3 col = mix(uCyan, uMagenta, 0.48 * vChroma);
-  col = mix(col, uCore, clamp(shape, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.38)), clamp(val, 0.0, 1.0));
+  vec3 col = mix(pPri, pSec, 0.48 * ch);
+  col = mix(col, pCore, clamp(shape, 0.0, 1.0));
+  float aOut = pid > 0.5 ? clamp(val * 0.82, 0.0, 0.92) : 0.0;
+  gl_FragColor = vec4(min(col * val, vec3(1.38)), aOut);
 }`;
 
 // ============================================================================
@@ -1470,8 +1546,8 @@ export function createVfxAnimeWaves({
       uniforms: { uCore, uCyan, uMagenta, uDeep, uFogD, uT },
       vertexShader: CURTAIN_VS,
       fragmentShader: CURTAIN_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      ...VFX_PREMUL_BLEND,
     }),
   );
   curtainMesh.frustumCulled = false;
@@ -1579,8 +1655,8 @@ export function createVfxAnimeWaves({
       uniforms: { uCore, uCyan, uMagenta, uDeep, uFogD, uT },
       vertexShader: BEAM_VS,
       fragmentShader: BEAM_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      ...VFX_PREMUL_BLEND,
     }),
   );
   beamMesh.frustumCulled = false;
@@ -1651,11 +1727,11 @@ export function createVfxAnimeWaves({
   const streakMesh = new THREE.Mesh(
     stGeo,
     new THREE.ShaderMaterial({
-      uniforms: { uCore, uCyan, uMagenta, uFogD, uT },
+      uniforms: { uCore, uCyan, uMagenta, uDeep, uFogD, uT },
       vertexShader: STREAK_VS,
       fragmentShader: STREAK_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      ...VFX_PREMUL_BLEND,
     }),
   );
   streakMesh.frustumCulled = false;
@@ -1720,7 +1796,7 @@ export function createVfxAnimeWaves({
       depth1: opts.depth1 ?? 1.15,
       slide: opts.slide ?? 0.0,
       mode: opts.mode ?? 0,
-      chroma: opts.chroma ?? 0.88,
+      chroma: packChroma(opts.chroma ?? 0.88, opts.palette),
       swirlSpeed: opts.swirlSpeed ?? (rng() < 0.5 ? 1 : -1) * rand(0.9, 1.8),
       intensity: opts.intensity ?? 1.15,
       spin: opts.spin ?? rand(0, TAU),
@@ -1746,7 +1822,7 @@ export function createVfxAnimeWaves({
       rad1: opts.rad1 ?? 2.6,
       twist: opts.twist ?? rand(-1.6, 1.6),
       flowSpeed: opts.flowSpeed ?? rand(5.5, 9.5),
-      chroma: opts.chroma ?? 0.88,
+      chroma: packChroma(opts.chroma ?? 0.88, opts.palette),
       alpha: opts.alpha ?? 1.0,
       spin: rand(0, TAU),
       spinRate: rand(-1.2, 1.2),
@@ -1822,7 +1898,7 @@ export function createVfxAnimeWaves({
       x, y, z, ax, ay, az,
       len: opts.len ?? 14.0,
       rPeak: opts.radius ?? 0.45,
-      chroma: opts.chroma ?? 0.82,
+      chroma: packChroma(opts.chroma ?? 0.82, opts.palette),
       styleMode: opts.styleMode ?? 0,
       alpha: opts.alpha ?? 1.25,
       delay: opts.delay ?? 0,
@@ -1858,7 +1934,7 @@ export function createVfxAnimeWaves({
       x, y, z, vx: 0, vy: 0, vz: 0, drag: 0,
       size0: opts.size0 ?? 0.5, size1: opts.size1 ?? 1.9, stretch: opts.stretch ?? 4.6,
       spin: opts.spin ?? 0, spinRate: 0, mode: 0,
-      chroma: opts.chroma ?? 0.72, alpha: opts.alpha ?? 1.32,
+      chroma: packChroma(opts.chroma ?? 0.72, opts.palette), alpha: opts.alpha ?? 1.32,
       delay: opts.delay ?? 0, life: opts.life ?? 0.65, t: 0,
     });
   }
@@ -1873,6 +1949,7 @@ export function createVfxAnimeWaves({
     const spdMin = opts.spdMin ?? 4.0;
     const spdMax = opts.spdMax ?? 14.0;
     const chroma = opts.chroma ?? 0.85;
+    const pal = opts.palette;
     const delay = opts.delay ?? 0;
 
     for (let i = 0; i < count; i++) {
@@ -1900,7 +1977,7 @@ export function createVfxAnimeWaves({
         stretch: isMote ? 1.0 : rand(1.1, 2.0),
         spin: rand(0, TAU), spinRate: rand(-2.5, 2.5),
         mode: isMote ? 2 : 1,
-        chroma: rng() < 0.55 ? chroma : chroma * 0.25,
+        chroma: packChroma(rng() < 0.55 ? chroma : chroma * 0.25, pal),
         alpha: rand(0.75, 1.08),
         delay: delay + rand(0.0, opts.stagger ?? 0.12),
         life: rand(0.55, 1.35) * (isMote ? 1.55 : 1.0),
