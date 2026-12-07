@@ -2405,8 +2405,8 @@ Asked for ("ธาตุไฟก็ต้องทำใหม่นะ..."), m
 | 💧 คอมโบน้ำ, beats 1–3 | in | the game's painted water, where the look came from |
 | ❄️ คอมโบน้ำแข็ง | in | cut crystals in hard facets |
 | 💠 หอกรูน, ฝนรูน | near | a white starburst glare as the lance goes, soft mist puffs after, a glowing patterned floor |
-| 💧 คอมโบน้ำ, beat 4 | off | a dark glossy crown (water slammed down may raise a crown, not in that colour and gloss), bubbles floating up |
-| 🔱 ปาหอก | off | a white-out impact frame for a lance, the dark glossy crown, bubbles |
+| 💧 คอมโบน้ำ, beat 4 | redone 8 Dec (#381) | was: a dark glossy crown, bubbles floating up. Now a bursting dome of water and thrown beads: *The water's burst*, below |
+| 🔱 ปาหอก | redone 8 Dec (#381) | was: a white-out impact frame for a lance, the dark glossy crown, bubbles. Now the same burst (a few bubbles are still let go as it charges) |
 | ฝนหอก | off | its circle in the sky thin line art, its spears streaks of light |
 | 🌨️ รัว 5 (ice) | off | a wall of soft white cloud across the screen, big glowing circles |
 | 🔥 คอมโบไฟ | off | glowing white-yellow orbs that swallow her (its fourth beat a white sphere over her) |
@@ -2416,6 +2416,20 @@ Asked for ("ธาตุไฟก็ต้องทำใหม่นะ..."), m
 | ☀️ ตะวันถล่ม | off, but finished by her word ("อับติเมท สวยมากไม่ต้อง ปรับ แล้ว") | realistic billowing smoke, a white-out |
 
 **Not yet**: which are redone, in what order, and by whom: hers to say.
+
+### The water's burst: a dome of water in place of the crown (8 Dec 2026: `vfx-anime-waves.js` `?v=9`, `vfx-curl-particles.js` `?v=5`, `vfx-kit.js` `?v=2`, `vfx-gym.html`; nothing of the game is changed)
+
+**What she asked**, the first step of bringing the skills to the standard: "มา ทำงาน น้ำ ก่อน … มา แก้ มงกุฎน้ำ แล้ว ทำเป็นแบบ อื่นดีกว่า อาจจะเอา ตัวโดมอัด อากาศ ที่เคย ทำไว้มา ทำให้เป็น โดมน้ำ แบบระเบิด" (she chose 🔱 ปาหอก and the combo's fourth beat), then, with the catalog open on the anime waves kit's dome: "มาทำทีละนิดก่อน ตัวมงกุฎน้ำใช้อันนี้ทำ เป็นแนวโดมน้ำระเบิด ดีไหม". Yes, with one thing said plainly: that dome is drawn as air (a misty shell: on the beam's first day it was a pale cloud), so its shape is used and its skin drawn anew as water in the beam's look.
+
+- **The dome's liquid burst look** (`waves.dome(pos, dir, { palette, mode: 2 })`, `DOME_FS`): hard cel bands by how it faces the eye (light where it is seen face on, the body, deeper to its outline; the palette's body lifted toward white, which for `water` is the game's water ramp: never the palette's dark deep), sheets of white streaming down it from its top, a thin uneven line of foam where it stands (a hard foot, no soft fade). It swells fast and slows (full size in a fifth of its life), and is gone by being shredded: holes cut hard through it all over, growing until only strands are left, then nothing; never faded. Drawn from where a point lies on the dome, not from the mesh's wrapped `u`: no seam round it.
+- **Thrown beads for any skill** (`curlParticles.emitBeads`, `vfx-curl-particles.js`, THROWN BEADS): the beam's drops (hard-edged, a white heart and the water's rim, round at the head and drawn out along their way, thrown and falling, gone where they come down) in the kit's particle module: thrown out all round about a normal, between two elevations and two speeds, from one place or off a shell (a dome's radius), at once or after a delay; 480 at most, one draw, premultiplied. A look per element (`BEAD_LOOKS`: the water's so far), written into the shader as constants.
+- **On the two skills** (`vfx-gym.html`, the water's `onImpact`): the dome (2.8 m for the charged lance, 2.0 m for the combo's fourth beat, 0.56 and 0.46 s), 60 / 40 beads at once from where it struck and 90 / 56 off the dome as it tears, the pool left as before. Gone: the crown (`vatFx.waterGeyser`), the kit's bubbles floating up (on the small hits too: beads there now), the ring of white light closing over the burst (`anticipation.implode`: a burst goes outward), the heavy impact frame's white-out (the light one now), the air dome's lit rim (a white arc over it).
+- **In the catalog** (`vfx-catalog.html`, `vfx-kit.js`): โดมน้ำระเบิด, beside โดมอัดอากาศ/โล่.
+- The rain's great spear still raises the crown (↑ ฝนหอก was not among the ones she chose).
+
+**Frames** (the hill, the lance and the combo at their heaviest): upright 151 draws / 135,895 triangles → 111 / 85,755; on its side 179 / 138,247 → 125 / 86,931. Two more shaders, both made at load (283 idle = 283 after the lance and the combo).
+
+**Checked** headless: filmed every 0.08 s through the burst, upright and on its side, from behind her and from the side, the lance and the combo's four beats; the catalog page (its new entry, and every other still playing); 0 errors. **Not yet**: her eyes on her phone.
 
 ### 💦 บีมน้ำ: a water beam as Dragon Ball's (8 Dec 2026: `vfx-water-stream.js` `?v=4`, `vfx-gym-sounds.js` `?v=20`, `MADE = 12`, `tools/make-gym-sounds.py`, `vfx-gym.html`; nothing of the game is changed)
 
