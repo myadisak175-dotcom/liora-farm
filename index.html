@@ -886,7 +886,12 @@ const tickSeen = [];
 //                 frame's parts timed as it goes (lap, in frame below; the level's own parts by its devTiming), the three
 //                 heaviest shown as each one's mean a frame over the last second; ฉาก (the level) with its own heaviest part
 const gpuT = [], sendT = [], gpuQ = [], gl2 = renderer.getContext(), devWatch = Q.has('dev') && !measuring, gpuWatch = devWatch && !!gl2.fenceSync;
-const partT = {};
+//   GPU n · รอ m · ส่งภาพ k ms   รอ: how long the frame's GPU fence (below) kept the page waiting. On Safari WebGL runs in
+//                 its GPU process, and taking a fence it must first work through everything the frame asked: so รอ is that
+//                 process's backlog (7 Dec 2026: her iPhone, the game's own parts ~1 ms each, งาน still 28–48 ms; headless 0)
+//   CPU n ms (ดีสุด m) ×r   the same piece of JavaScript timed every quarter minute (its size found once, like the chip's):
+//                 whether the phone's CPU, which also runs Safari's GPU process, has slowed while the GPU has not
+const partT = {}, waitT = [];
 let partN = 0, lapAt = 0;
 const lap = name => { if (!devWatch) return; const n = performance.now(); partT[name] = (partT[name] || 0) + n - lapAt; lapAt = n; };
 if (devWatch && level.devTiming) level.devTiming.on = true;
@@ -972,6 +977,31 @@ const brakeTest = clean => {
     brakeBusy = false;
   }, 4);
 };
+// ?dev=1: CPU n ms (ดีสุด m) ×r (above). Its size is found once on a phone, doubled until it takes 8 ms (Safari's clock
+// counts whole milliseconds), and kept with the best time seen, like the chip's
+const cpu = devWatch ? (() => {
+  const KEY = 'liora.cpu';
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { /* (none kept) */ }
+  let n = saved.n > 0 ? saved.n : 1 << 16, best = saved.n > 0 && saved.best > 0 ? saved.best : Infinity, settled = saved.n > 0;
+  let last = 0, nextAt = performance.now() + 6000;
+  return {
+    get text() { return last ? `CPU ${Math.round(last)} ms (ดีสุด ${Math.round(best)}) ×${(last / best).toFixed(1)}` : 'CPU …'; },
+    tick() {
+      if (performance.now() < nextAt) return;
+      const t0 = performance.now();
+      let s = 0; for (let i = 0; i < n; i++) s += Math.sin(i * 1e-3) * (i & 7);
+      const ms = performance.now() - t0;
+      window.__cpuSink = s;                                                    // (kept, so the loop cannot be left out)
+      nextAt = performance.now() + 15000;
+      if (!settled) {
+        if (ms < 8 && n < 1 << 26) { n *= 2; nextAt = performance.now() + 300; return; }
+        settled = true; best = Infinity;
+      }
+      last = ms; best = Math.min(best, ms);
+      try { localStorage.setItem(KEY, JSON.stringify({ n, best })); } catch (err) { /* (not kept) */ }
+    },
+  };
+})() : null;
 let fellAt = 0, lowRun = 0;
 const loadedAt = performance.now();
 function tune(dt, raw = dt) {
@@ -986,8 +1016,8 @@ function tune(dt, raw = dt) {
   hitches = hitches.filter(h => played - h[0] < 60);
   const mid = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return Math.round(b[b.length >> 1]); };
   const most = a => (a.length ? Math.round(Math.max(...a)) : 0);
-  const parts = `งาน ${mid(workT)} ms (สูงสุด ${most(workT)}) · วาด ${mid(drawT)} ms` + (devWatch ? `\nGPU ${gpuT.length ? mid(gpuT) : '?'} ms · ส่งภาพ ${sendT.length ? mid(sendT) : '?'} ms` : ''), gapMid = mid(gapT);
-  gapT.length = 0; workT.length = 0; drawT.length = 0; gpuT.length = 0; sendT.length = 0;
+  const parts = `งาน ${mid(workT)} ms (สูงสุด ${most(workT)}) · วาด ${mid(drawT)} ms` + (devWatch ? `\nGPU ${gpuT.length ? mid(gpuT) : '?'} ms · รอ ${waitT.length ? mid(waitT) : '?'} ms · ส่งภาพ ${sendT.length ? mid(sendT) : '?'} ms` : ''), gapMid = mid(gapT);
+  gapT.length = 0; workT.length = 0; drawT.length = 0; gpuT.length = 0; sendT.length = 0; waitT.length = 0;
   let heavyLine = '';                                  // (?dev=1: หนัก, above)
   if (devWatch && partN) {
     const ms = v => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -1002,6 +1032,7 @@ function tune(dt, raw = dt) {
     lowRun = mean < 0.6 * pace ? lowRun + 1 : 0;
     if (!fellAt && lowRun >= 5) fellAt = (nowT - loadedAt) / 60000;
     if (!brakeBusy && nowT - brakeAt > 15000 && nowT - loadedAt > 3000) { brakeAt = nowT; brakeTest(false); }
+    if (cpu && !brakeBusy && !(chip && chip.busy)) cpu.tick();              // (not while another test is timing)
   }
   const g = level.grass.userData;
   fpsEl.textContent = Math.round(mean) + ' fps' + (fastMode ? ' / เป้าหมาย 120' : pace === 30 ? ' (ตั้ง 30)' : '') + ' · จอ ' + (Number.isFinite(tick) ? Math.round(1000 / tick) : '?') + 'Hz · ห่าง ' + gapMid + ' ms'
@@ -1010,7 +1041,7 @@ function tune(dt, raw = dt) {
     + '\nภาพ ' + Math.round(renderDPR / prettyDPR * 100) + '% · หญ้า ' + Math.round(g.density * 100) + '% · เงาน้ำ ' + ['ปิด', 'ประหยัด', 'เต็ม'][level.optics.quality]
     + '\nกระตุก ' + hitches.length + '/นาที' + (hitches.length ? ' (นานสุด ' + Math.round(Math.max(...hitches.map(h => h[1])) * 1000) + ' ms)' : '')
     + '\nเล่น ' + ((nowT - loadedAt) / 60000).toFixed(1) + ' นาที · ' + mem.geometries + ' geo · ' + mem.textures + ' tex' + (fellAt ? ' · ตกที่ ' + fellAt.toFixed(1) + ' นาที' : '')
-    + (devWatch ? '\n' + brake + (chip ? '\n' + chip.text : '') : '');
+    + (devWatch ? '\n' + brake + (chip ? '\n' + chip.text : '') + (cpu ? '\n' + cpu.text : '') : '');
 }
 
 // ---- the scene editor: fix the ways and the plants by hand (only where the level can be edited)
@@ -1113,7 +1144,9 @@ function drawFrame(what, dt, raw) {
   const d0 = performance.now();
   renderer.render(what, camera);
   drawT.push(performance.now() - d0);
+  const f0 = gpuWatch ? performance.now() : 0;
   gpuFence(fenceKind); fenceKind = 'f';                                          // (?dev=1: when the GPU has done this frame, for the readout)
+  if (gpuWatch) waitT.push(performance.now() - f0);                             // (?dev=1: รอ, how long taking the fence kept the page waiting)
   drawn = [renderer.info.render.calls, renderer.info.render.triangles]; if (!measuring) renderer.info.reset();      // (every pass of the frame: autoReset is off, below; ?measure counts its own)
   if (editing()) { fpsN = 0; fpsT = 0; rawT = 0; gapT.length = 0; workT.length = 0; drawT.length = 0; } else tune(dt, raw);      // (an editor draws fewer frames on purpose: not counted)
 }
