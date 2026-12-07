@@ -2439,9 +2439,13 @@ Asked for ("ธาตุไฟก็ต้องทำใหม่นะ..."), m
 - **In the catalog** (`vfx-catalog.html`, `vfx-kit.js`): โดมน้ำระเบิด, beside โดมอัดอากาศ/โล่.
 - The rain's great spear still raises the crown (↑ ฝนหอก was not among the ones she chose).
 
-**Frames** (the hill, the lance and the combo at their heaviest): upright 151 draws / 135,895 triangles → 111 / 85,755; on its side 179 / 138,247 → 125 / 86,931. Two more shaders, both made at load (283 idle = 283 after the lance and the combo).
+- **Explosive anime rupture upgrade (8 Dec 2026: `vfx-anime-waves.js` `?v=10`, `vfx-kit.js` `?v=3`, `vfx-gym.html`, #382)**: after playing #381, she said the beam is her exact style while the dome still felt too mild ("แต่ โดม น้ำ กับ มงกุฎ น้ำ ยังไม่ค่อย ชอบ ดู ไม่ ตูมตามไม่รุน แรง"), and chose a swirling pressurized dome that snaps open into 360° splash spikes + a ground surge wave on 🔱 ปาหอก and 💧 คอมโบ beat 4 first (leaving ↑ ฝนหอก's great spear for later).
+  - **Shared kit (`vfx-anime-waves.js` `?v=10`)**: `dome(…, { mode: 2 })` gains helical vertex pressure bulge + outward rupture flare, swirling white-rimmed helical coils and a radial jagged crown blowout (zero square scraps); `curtain(…, { mode: 2 })` adds 360° razor-pointed cel liquid splash fins (`finPeak` clamped ≤0.94 so no tip clips flat); `groundRing(…, { mode: 3 })` adds a 360° hard-cel foaming water surge wave sweeping outward along the ground (`packChroma` palette-aware, ascending `smoothstep` for mobile GPUs).
+  - **Two skills & catalog (`vfx-gym.html`, `vfx-kit.js` `?v=3`)**: `waterMain.onImpact` layers the swirling dome (`2.95 / 2.15 m`), dual staggered 360° cel splash fins, the hard-cel ground water surge (`5.8 / 4.2 m`), and faster two-wave `emitBeads` (`85+115` / `54+70`, up to `16.5 m/s`). Synced to `wave_burst` (`โดมน้ำระเบิด`) in `vfx-kit.js` / `vfx-catalog.html`.
 
-**Checked** headless: filmed every 0.08 s through the burst, upright and on its side, from behind her and from the side, the lance and the combo's four beats; the catalog page (its new entry, and every other still playing); 0 errors. **Not yet**: her eyes on her phone.
+**Frames** (the hill, at heaviest): #381 upright 151 / 135,895 → 111 / 85,755, on its side 179 / 138,247 → 125 / 86,931; #382 explosive rupture upright **98 draws / 96,020 tris** (combo 4: **79 / 90,430**; night+Bloom **113 / 76,365**), on its side **112 / 97,192**; idle 41 / 48,663; 283 programs idle = 283 in play (`Δprog = 0`).
+
+**Checked** headless: filmed through swirl → rupture → blast in light gym, hill day, dark night+Bloom, combo 4, upright and landscape (0 errors); `check-versions.py` 0 errors. **Not yet**: her eyes on her phone; ↑ ฝนหอก's great spear crown next.
 
 ### 💦 บีมน้ำ: a water beam as Dragon Ball's (8 Dec 2026: `vfx-water-stream.js` `?v=4`, `vfx-gym-sounds.js` `?v=20`, `MADE = 12`, `tools/make-gym-sounds.py`, `vfx-gym.html`; nothing of the game is changed)
 

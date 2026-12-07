@@ -704,11 +704,24 @@ void main() {
   float v = uv.y; // 0 = origin, 1 = wide flared fluid tip
   float ang = uv.x * 6.2831853 + iState.z + v * iStyle.y;
   float rBase = length(position.xy);
-  // Smooth organic undulating plasma curtain radius!
-  float wave = 1.0 + 0.14 * sin(ang * 3.0 - uT * 4.5 + iStyle.z * 17.0) * v
-                   + 0.08 * cos(ang * 5.0 + v * 6.0 - uT * 6.0) * v;
-  float rNow = rBase * iAxis.w * wave;
-  float zNow = position.z * iPos.w;
+  float rNow, zNow;
+  if (iState.w > 1.5) {
+    // Mode 2: Explosive 360° jagged anime liquid splash-fin burst (snaps outward & curves cleanly like 💦 บีมน้ำ!)
+    float arch = pow(clamp(v, 0.0, 1.0), 0.70);
+    float finLobe = 1.0
+      + 0.34 * sin(ang * 5.0 + iStyle.z * 19.3) * v
+      + 0.24 * cos(ang * 9.0 - iStyle.z * 13.7 + v * 1.6) * v;
+    float burstFlare = mix(0.42, 1.65, arch) * finLobe;
+    rNow = max(0.08, rBase) * iAxis.w * burstFlare;
+    // Slight outward umbrella whip at the tips as water flies out under momentum!
+    zNow = position.z * iPos.w * (1.0 - 0.16 * v * v + 0.12 * sin(ang * 7.0 + iStyle.z * 11.1) * v);
+  } else {
+    // Smooth organic undulating plasma curtain radius!
+    float wave = 1.0 + 0.14 * sin(ang * 3.0 - uT * 4.5 + iStyle.z * 17.0) * v
+                     + 0.08 * cos(ang * 5.0 + v * 6.0 - uT * 6.0) * v;
+    rNow = rBase * iAxis.w * wave;
+    zNow = position.z * iPos.w;
+  }
 
   vec3 radial = right * cos(ang) + up * sin(ang);
   vec3 wp = iPos.xyz + radial * rNow + fwd * zNow;
@@ -745,6 +758,54 @@ void main() {
   vec3 pCore, pPri, pSec, pDeep;
   float ch;
   float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+
+  if (pid > 0.5 && vMode > 1.5) {
+    // Mode 2: Explosive Hard-Cel Anime Liquid Splash Fins (matches 💦 บีมน้ำ standard: docs/vfx-style.md §0)
+    // Razor-sharp pointed jagged splash fins tearing cleanly upward from the base into pointed flying tips!
+    vec2 circ = vec2(cos(ang), sin(ang));
+    float jagNoise = vfxNoise2(circ * 4.2 + vec2(v * 2.8 - vAge * 3.8, vSeed * 13.7));
+    float finA = pow(0.5 + 0.5 * sin(ang * 9.0 + vSeed * 23.1 + v * 1.15), 2.35);
+    float finB = pow(0.5 + 0.5 * cos(ang * 15.0 - vSeed * 17.3 - v * 0.85), 2.75);
+    float finPeak = clamp(0.30 + 0.40 * finA + 0.24 * finB + (jagNoise - 0.5) * 0.12, 0.18, 0.94);
+
+    // Hard-cut pointed outer splash fin silhouette
+    float tipDist = finPeak - v;
+    if (tipDist < 0.0) discard;
+
+    // Base-to-tip violent rupture dissolve (detaches into sharp pointed splash blades, zero soft fade!)
+    float baseProg = smoothstep(0.18, 0.94, vAge);
+    float tearNoise = vfxNoise2(circ * 5.2 + vec2(v * 4.4 - vAge * 5.6, vSeed * 7.9));
+    float baseCut = v - baseProg * 1.08 + (tearNoise - 0.42) * 0.32;
+    if (baseCut < 0.0) discard;
+
+    // Crisp radial internal splash slits between adjacent fins so the silhouette reads jagged & violent
+    float slitNoise = vfxNoise2(circ * 7.5 + vec2(v * 3.2 - vAge * 4.4, vSeed * 19.1));
+    float holeCut = slitNoise + (1.0 - v) * 0.26 - smoothstep(0.32, 0.95, vAge) * 0.88;
+    if (holeCut < 0.08 && tipDist > 0.07) discard;
+
+    // 3-step hard cel liquid ramp matching 💦 บีมน้ำ (bright aqua face -> vivid body -> crisp teal edge + white foam rim)
+    vec3 lqLight = mix(pPri, vec3(1.0), 0.56);
+    vec3 lqBody  = mix(pPri, vec3(1.0), 0.24);
+    vec3 lqDeep  = mix(pPri, pSec, 0.45) * 0.86;
+    float facing = 1.0 - vNdotV;
+    float b1 = smoothstep(0.28, 0.32, facing + (1.0 - v) * 0.18);
+    float b2 = smoothstep(0.64, 0.68, facing + (1.0 - v) * 0.22);
+    vec3 col = mix(mix(lqLight, lqBody, b1), lqDeep, b2);
+
+    // Pure white crisp foam crest riding every jagged fin edge, tip, and rushing speed-streaks!
+    float tipRim = 1.0 - smoothstep(0.015, 0.095, tipDist);
+    float tearRim = 1.0 - smoothstep(0.012, 0.065, baseCut);
+    float streakLane = fract((ang / 6.2831853) * 16.0 + vSeed * 5.3 + 0.14 * jagNoise);
+    float speedStreak = smoothstep(0.04, 0.08, streakLane) * (1.0 - smoothstep(0.22, 0.26, streakLane))
+                      * smoothstep(0.42, 0.52, tearNoise) * smoothstep(0.08, 0.35, v);
+    float whiteMask = clamp(max(tipRim, max(tearRim * 0.72, speedStreak * 0.82)), 0.0, 1.0);
+    col = mix(col, vec3(1.02, 1.05, 1.06), whiteMask);
+
+    float al = mix(0.84, 0.98, max(b2, whiteMask)) * clamp(vAlpha * atten, 0.0, 1.0);
+    if (al <= 0.008) discard;
+    gl_FragColor = vec4(min(col * al, vec3(1.18)), al);
+    return;
+  }
 
   // Seamless 2-stage domain-warped flowing plasma silk!
   vec2 circ = vec2(cos(ang), sin(ang));
@@ -900,7 +961,20 @@ void main() {
   float dhdr = 0.0;
   float cNorm = 0.0;
 
-  if (uMode >= 0.5) {
+  if (uMode > 2.5) {
+    // Mode 3: Hard-Cel Anime Liquid Ground Surge Wave (fast crashing foam lip + jagged 3D water crest!)
+    float ang = atan(vLocal.y, vLocal.x);
+    float fL = mix(0.16, 0.94, pow(clamp(uAge, 0.0, 1.0), 0.38));
+    float jag = 1.0 + 0.24 * sin(ang * 8.0 + uRadius * 1.7) + 0.14 * cos(ang * 13.0 - uAge * 9.0);
+    float dL = r - fL;
+    float sL = dL >= 0.0 ? dL / (0.045 + 0.025 * uAge) : dL / (0.18 + 0.08 * uAge);
+    float crestL = exp(-sL * sL);
+    float outerDamp = 1.0 - smoothstep(0.86, 1.0, r);
+    h = crestL * uCrestH * (0.68 + 0.32 * mom) * jag * outerDamp;
+    dhdr = crestL * (-2.0 * sL / max(0.03, dL >= 0.0 ? 0.05 : 0.18)) * (uCrestH / max(1.0, uRadius));
+    cNorm = crestL;
+    f1 = fL;
+  } else if (uMode >= 0.5) {
     // Asymmetric 3D curved wave crest: steep compressed leading lip + thick rounded peak + soft sloping mist tail!
     float d1 = r - f1;
     float wLead1 = 0.055 + 0.048 * uAge;
@@ -946,6 +1020,7 @@ varying vec2 vLocal;
 varying vec3 vNormal, vViewDir;
 varying float vCrest, vDist, vFront1, vFront2, vMom;
 ${NOISE_GLSL}
+${WAVES_PAL_GLSL}
 
 void main() {
   float r = length(vLocal);
@@ -961,6 +1036,47 @@ void main() {
   float mistB = fbm3(circSlow * 4.8 + warp * 1.3 + vec2(r * 5.2 - uAge * 4.2, uSeed * 9.3));
   float edgeFade = 1.0 - smoothstep(0.82, 0.99, r);
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
+
+  if (uMode > 2.5) {
+    // Mode 3: Hard-Cel Anime Liquid Ground Surge (matches 💦 บีมน้ำ standard: jagged white foam lip + cel aqua body!)
+    vec3 pCore, pPri, pSec, pDeep;
+    float ch;
+    unpackWavePal(uChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+    vec2 cAng = vec2(cos(ang), sin(ang));
+    float jagN = fbm3(cAng * 4.2 + vec2(r * 3.2 - uAge * 4.2, uSeed * 13.7));
+    float rayJag = 0.042 * sin(ang * 9.0 + uSeed * 21.0) + 0.026 * cos(ang * 15.0 - uSeed * 11.0);
+    float rJ = r + rayJag + (jagN - 0.5) * 0.068;
+
+    // Hard-cut surging outer foam crest + ripped trailing wake tongues
+    float d = rJ - vFront1;
+    float outerCut = 0.024 - d;
+    if (outerCut < 0.0) discard;
+    float wakeSpan = mix(0.24, 0.14, smoothstep(0.25, 0.95, uAge));
+    float wakeCut = (d + wakeSpan) + (mistB - 0.45) * 0.16 - smoothstep(0.45, 0.98, uAge) * 0.24;
+    if (wakeCut < 0.0) discard;
+    if (r < 0.12) discard;
+
+    // 3-step hard cel liquid ramp: pure white foaming leading crest -> light aqua -> vivid aqua -> deep teal edge
+    vec3 lqLight = mix(pPri, vec3(1.0), 0.56);
+    vec3 lqBody  = mix(pPri, vec3(1.0), 0.22);
+    vec3 lqDeep  = mix(pPri, pSec, 0.45) * 0.85;
+    float foamLip = 1.0 - smoothstep(0.012, 0.062, outerCut);
+    float innerEdge = 1.0 - smoothstep(0.008, 0.036, wakeCut);
+    float bodyStep = smoothstep(0.055, 0.075, outerCut);
+    float deepStep = smoothstep(0.125, 0.145, outerCut);
+    vec3 col = mix(mix(lqLight, lqBody, bodyStep), lqDeep, deepStep);
+
+    // Crisp radial foam streaks whipping back across the surging crest
+    float lane = fract((ang / 6.2831853) * 18.0 + uSeed * 7.1 + 0.12 * jagN);
+    float streak = smoothstep(0.04, 0.09, lane) * (1.0 - smoothstep(0.22, 0.27, lane)) * smoothstep(0.38, 0.50, mistA);
+    float whiteMask = clamp(max(foamLip, max(innerEdge * 0.65, streak * 0.72)), 0.0, 1.0);
+    col = mix(col, vec3(1.02, 1.05, 1.06), whiteMask);
+
+    float al = clamp(mix(0.84, 0.96, whiteMask) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.96);
+    if (al <= 0.008) discard;
+    gl_FragColor = vec4(mix(min(col, vec3(1.16)), uFog, fg * 0.45), al);
+    return;
+  }
 
   if (uMode < 0.5) {
     // Mode 0: Panel 1 Sleek Glowing Arcane Floor Circle under Caster (clean & restrained, zero white blowout!)
@@ -1425,6 +1541,19 @@ void main() {
   vec3 up = cross(fwd, right);
 
   vec3 lp = vec3(position.x, position.y, position.z * iAxis.w);
+  if (iState.z > 1.5) {
+    // Mode 2 Liquid Burst Dome: helical swirling pressure ridges + outward rupture flare (never a smooth jelly bowl!)
+    float ang = atan(position.y, position.x);
+    float z0 = max(0.0, position.z);
+    float sw1 = sin(ang * 3.0 - iState.y * 17.0 - z0 * 5.2);
+    float sw2 = cos(ang * 6.0 + iState.y * 13.0 - z0 * 3.6);
+    float flank = smoothstep(0.06, 0.48, 1.0 - z0 * 0.68);
+    float bulge = 1.0 + (0.095 * sw1 + 0.048 * sw2) * flank;
+    // As internal pressure blows open (age 0.24..0.80), flare jagged radial lobes outward!
+    float rupFlare = smoothstep(0.24, 0.78, iState.y) * (0.12 + 0.13 * max(0.0, sin(ang * 7.0 + z0 * 2.4)));
+    lp.xy *= (bulge + rupFlare);
+    lp.z *= (1.0 + 0.08 * sw1 * (1.0 - z0 * 0.3) + smoothstep(0.0, 0.26, iState.y) * 0.08);
+  }
   vec3 wp = iPos.xyz + (right * lp.x + up * lp.y + fwd * lp.z) * iPos.w;
   vec3 wn = normalize(right * normal.x + up * normal.y + fwd * (normal.z / max(0.35, iAxis.w)));
   vec3 V = normalize(cameraPosition - wp);
@@ -1473,42 +1602,56 @@ void main() {
   float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   if (pid > 0.5 && vMode > 1.5) {
-    // Mode 2 Liquid Burst Dome (8 Dec 2026: "ตัวมงกุฎน้ำใช้อันนี้ทำ เป็นแนวโดมน้ำระเบิด ดีไหม", of the water's crown, which
-    // was off the standard). A shell of liquid thrown out all round by a burst, in the standard's look (docs/vfx-style.md
-    // section 0: hard cel bands, hard cuts, nothing misty): lighter where it faces the eye, deeper to its outline;
-    // sheets of white streaming down it from its top; a thin line of foam where it stands (a hard foot, never a soft
-    // fade); and it is gone by being shredded: holes cut hard through it all over at once (a little sooner at its
-    // top), growing until only strands are left, and then nothing. No white rim round a hole (holes rimmed in white
-    // were rings: "O O" all over it). Its colours are the palette's body lifted toward white (the game's water ramp,
-    // for 'water': never the palette's dark deep). No seam round it: all of it is drawn from where a point lies on
-    // the dome (sp: 0 its top, 1 where it stands), not from the mesh's wrapped u
+    // Mode 2 Pressurized Swirling Liquid Burst Dome (8 Dec 2026: "แก้โดมน้ำให้ดุและระเบิดจริง: โดมน้ำมีเกลียวน้ำพันรอบพองตัวเร็ว
+    // แล้วระเบิดแตกโป๊ะเป็นแฉกน้ำพุ่งรอบทิศ + คลื่นน้ำกวาดพื้น"). Hard cel bands matching 💦 บีมน้ำ (docs/vfx-style.md §0):
+    // swirling helical water coils with crisp white leading foam edges -> violent crown blowout & radial jagged tears
+    // carving pointed anime shards (zero floating square scraps, zero soft jelly bowl!).
     vec2 sp = vLocalN.xy / max(0.2, 1.0 + vLocalN.z);
     float rr = length(sp);
-    if (rr > 1.0) discard;                                                   // (nothing under what it stands on)
+    if (rr > 1.0) discard;
     vec2 round2 = sp / max(rr, 0.02);
-    float prog = smoothstep(0.30, 0.96, vAge);
-    vec2 cUv = sp * 5.2 + vec2(vfxNoise2(sp * 2.6 + 7.1), vfxNoise2(sp * 2.6 - 3.7)) * 0.7;
-    float keep = vfxVoronoi(cUv) * (0.8 + 0.4 * vfxNoise2(sp * 1.7 + 4.4)) + rr * 0.22 - prog * 1.42;      // (a cell's middle goes first)
+    float ang = atan(sp.y, sp.x);
+    float nSwirl = vfxNoise2(sp * 3.6 - round2 * vAge * 2.6 + vec2(4.1, -2.7));
+    float nFine  = vfxNoise2(sp * 7.2 + vec2(vAge * 3.4, -vAge * 2.8));
+
+    // Violent jagged rupture: crown blows open first + 7 sharp radial tear channels split dome into pointed fangs!
+    float prog = smoothstep(0.24, 0.94, vAge);
+    float radFangs = 0.28 * sin(ang * 7.0 + rr * 3.4 - vAge * 4.5) + 0.14 * cos(ang * 11.0 - rr * 2.2);
+    float keep = rr * 0.88 + radFangs * 0.42 + (nSwirl - 0.38) * 0.52 - prog * 1.38;
     if (keep < 0.0) discard;
 
-    float facing = 1.0 - vNdotV;                                             // 0: seen face on, 1: its outline
-    vec3 lqLight = mix(pPri, vec3(1.0), 0.56), lqBody = mix(pPri, vec3(1.0), 0.28);
-    vec3 lqDeep = mix(pPri, vec3(dot(pPri, vec3(0.3333))), 0.25) * 0.8;
-    float b1 = smoothstep(0.30, 0.33, facing), b2 = smoothstep(0.62, 0.65, facing), b3 = smoothstep(0.86, 0.885, facing);
-    vec3 col = mix(mix(mix(lqLight, lqBody, b1), lqDeep, b2), lqDeep * 0.8, b3);
-    float al = mix(mix(mix(0.60, 0.80, b1), 0.92, b2), 0.97, b3);
+    // 3-step hard cel liquid ramp matching 💦 บีมน้ำ (bright aqua face -> vivid aqua body -> crisp deep teal rim)
+    float facing = 1.0 - vNdotV;
+    vec3 lqLight = mix(pPri, vec3(1.0), 0.58);
+    vec3 lqBody  = mix(pPri, vec3(1.0), 0.24);
+    vec3 lqDeep  = mix(pPri, pSec, 0.46) * 0.84;
+    float b1 = smoothstep(0.28, 0.31, facing);
+    float b2 = smoothstep(0.60, 0.63, facing);
+    float b3 = smoothstep(0.84, 0.87, facing);
+    vec3 col = mix(mix(mix(lqLight, lqBody, b1), lqDeep, b2), lqDeep * 0.78, b3);
+    float al = mix(mix(mix(0.66, 0.84, b1), 0.94, b2), 0.98, b3);
 
-    // sheets of white streaming down it from its top, broken along their way
-    float lane = atan(sp.y, sp.x) / 6.2831853 * 7.0 + 0.30 * vfxNoise2(sp * 3.1 + 11.0);
-    float w = fract(lane), sAA = 0.014 / max(rr, 0.18);
-    float flow = rr * 2.2 - vAge * 3.0;
-    float streak = smoothstep(0.0, sAA, w) * (1.0 - smoothstep(0.20, 0.20 + sAA, w));
-    streak *= smoothstep(0.40, 0.48, vfxNoise2(vec2(mod(floor(lane), 7.0) * 3.7, flow * 1.3)));
-    streak *= smoothstep(0.16, 0.34, rr);
-    // the foam where it stands: a thin line, its edge uneven round it
-    float foot = smoothstep(0.945, 0.955, rr + 0.035 * vfxNoise2(round2 * 3.2 + vec2(vAge * 1.5, 0.0)));
-    float white = max(streak * 0.9, foot);
-    col = mix(col, vec3(1.0), white);
+    // Swirling helical pressurized water bands wrapped round the dome (like 💦 บีมน้ำ's iconic coil!)
+    float sAA = 0.018 / max(rr, 0.22);
+    float coilA = fract((ang / 6.2831853) * 3.0 - rr * 1.45 - vAge * 3.8 + 0.14 * nSwirl);
+    float bandA = smoothstep(0.0, sAA, coilA) * (1.0 - smoothstep(0.42, 0.42 + sAA, coilA));
+    float leadWhiteA = smoothstep(0.0, sAA, coilA) * (1.0 - smoothstep(0.13, 0.13 + sAA, coilA)) * smoothstep(0.10, 0.24, rr);
+    float trailDeepA = smoothstep(0.32, 0.35, coilA) * (1.0 - smoothstep(0.45, 0.48, coilA)) * smoothstep(0.14, 0.28, rr);
+    col = mix(col, lqLight, bandA * 0.45);
+    col = mix(col, lqDeep * 0.82, trailDeepA * 0.78);
+
+    // Secondary fast counter-whipping foam ribbon
+    float coilB = fract((ang / 6.2831853) * 5.0 + rr * 0.85 - vAge * 5.4 + 0.10 * nFine);
+    float leadWhiteB = smoothstep(0.0, sAA, coilB) * (1.0 - smoothstep(0.08, 0.08 + sAA, coilB))
+                     * smoothstep(0.36, 0.46, nFine) * smoothstep(0.16, 0.34, rr);
+
+    // Crisp white rupture seam riding the exploding jagged tear edges + splashing ground-foot foam collar
+    float tearFoam = (1.0 - smoothstep(0.012, 0.075, keep)) * smoothstep(0.22, 0.36, vAge);
+    float foot = smoothstep(0.905, 0.922, rr + 0.055 * (nSwirl - 0.35) + 0.025 * sin(ang * 12.0));
+    // Brief initial white-aqua pressure flash on frame 1..4 of detonation
+    float coreFlash = (1.0 - smoothstep(0.02, 0.18, vAge)) * (1.0 - smoothstep(0.20, 0.78, rr)) * 0.78;
+    float white = clamp(max(max(leadWhiteA * 0.96, leadWhiteB * 0.86), max(max(tearFoam * 0.92, foot), coreFlash)), 0.0, 1.0);
+    col = mix(col, vec3(1.03, 1.06, 1.07), white);
     al = max(al, white);
 
     float a = clamp(al * vAlpha * atten, 0.0, 1.0);
@@ -2448,7 +2591,7 @@ export function createVfxAnimeWaves({
     }
     posAttr.needsUpdate = true;
     slot.mat.uniforms.uMode.value = mode;
-    slot.mat.uniforms.uChroma.value = opts.chroma ?? 0.85;
+    slot.mat.uniforms.uChroma.value = mode > 2.5 ? packChroma(opts.chroma ?? 0.85, opts.palette || 'water') : (opts.chroma ?? 0.85);
     slot.mat.uniforms.uSeed.value = rng();
     slot.mat.uniforms.uCrestH.value = opts.crestH ?? (mode >= 0.5 ? 0.92 : 0.0);
     slot.mat.uniforms.uRadius.value = radius;
@@ -3127,9 +3270,12 @@ export function createVfxAnimeWaves({
       if (age >= c.life) { curtains.splice(i, 1); continue; }
       const u = age / c.life;
       const ease = easeOutExpo(u);
+      const isFin = c.mode > 1.5;
       const len = mix(c.len0, c.len1, ease);
-      const rad = mix(c.rad0, c.rad1, easeOutQuart(u));
-      const a = c.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(c.chroma >= 1.9 ? 0.78 : 0.50, 1.0, u));
+      const rad = mix(c.rad0, c.rad1, isFin ? ease : easeOutQuart(u));
+      const a = isFin
+        ? Math.min(1, c.alpha) * smooth(0.0, 0.04, u)
+        : c.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(c.chroma >= 1.9 ? 0.78 : 0.50, 1.0, u));
       c.spin += c.spinRate * dt;
 
       const j = cCount * 4;

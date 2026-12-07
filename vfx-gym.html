@@ -359,7 +359,7 @@
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=3",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=9",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=10",
     "./vfx-flipbook.js": "./vfx-flipbook.js?v=1",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
@@ -1826,20 +1826,39 @@ const waterMain = createVfxWaterMain({
       return;
     }
 
-    lightTarget = heavy ? 8.6 : 7.0;
-    flashTimer = heavy ? 0.07 : 0.05;
-    // The burst: a dome of water thrown out all round, torn open into spray (8 Dec 2026: "ตัวมงกุฎน้ำใช้อันนี้ทำ เป็นแนว
-    // โดมน้ำระเบิด ดีไหม", of the anime waves kit's dome). Until then a crown of water rose here (vfx-vat.js'
-    // waterGeyser), dark and glossy, with bubbles floating up after it: off the standard (docs/vfx-style.md, section 0).
-    // The kit's dome in its liquid burst look (cel bands, hard cuts), and thrown beads: a burst of them at once from
-    // where it struck, then off the dome as it tears open.
-    const bR = (heavy ? 2.8 : 2.0) * Math.min(1.25, Math.max(0.8, scale)), bLife = heavy ? 0.56 : 0.46;
-    waves.dome([ix, gy + 0.02, iz], [0, 1, 0], { palette: 'water', mode: 2, r0: bR * 0.22, r1: bR, squash: 0.96, alpha: 1, life: bLife });
-    curlParticles.emitBeads(groundPos, { count: heavy ? 60 : 40, elev: [0.12, 1.35], speed: [5, 13], scale: heavy ? 1.2 : 1.0, chunks: 0.14 });
-    curlParticles.emitBeads(groundPos, {
-      count: heavy ? 90 : 56, elev: [0.1, 1.45], speed: [3, 8.5], shell: bR * 0.92, delay: bLife * 0.42, life: [0.36, 0.8], scale: heavy ? 1.15 : 1.0, chunks: 0.2,
+    lightTarget = heavy ? 9.2 : 7.4;
+    flashTimer = heavy ? 0.075 : 0.052;
+    // Pressurized Swirling Water Dome -> Explosive 360° Rupture (8 Dec 2026: "แก้โดมน้ำให้ดุและระเบิดจริง: โดมน้ำมีเกลียวน้ำ
+    // พันรอบพองตัวเร็ว แล้วระเบิดแตกโป๊ะเป็นแฉกน้ำพุ่งรอบทิศ + คลื่นน้ำกวาดพื้น", matching 💦 บีมน้ำ Anime/Toon standard):
+    //   1) Swirling pressurized water dome (waves.dome mode 2): bulges with white-aqua coils, then rips open violently
+    //   2) Dual staggered 360° jagged splash fins (waves.curtain mode 2): high-velocity cel splash spikes blasting out
+    //   3) Hard-cel 360° ground water surge (waves.groundRing mode 3): jagged foaming wave crashing over the floor
+    //   4) Two-wave high-velocity stretched water beads (curlParticles.emitBeads): detonation + dome-rupture spray
+    const bR = (heavy ? 2.95 : 2.15) * Math.min(1.25, Math.max(0.8, scale)), bLife = heavy ? 0.52 : 0.42;
+    const domeAt = [ix, gy + 0.02, iz];
+    waves.dome(domeAt, [0, 1, 0], { palette: 'water', mode: 2, r0: bR * 0.24, r1: bR, squash: 0.94, alpha: 1, life: bLife });
+    // Explosive 360° jagged cel splash fins tearing outward as the pressurized dome pops!
+    waves.curtain(domeAt, [0, 1, 0], {
+      palette: 'water', mode: 2, rad0: bR * 0.14, rad1: bR * 0.86, len0: bR * 0.22, len1: bR * 1.16,
+      twist: 0.35, alpha: 1.0, delay: 0.03, life: heavy ? 0.44 : 0.36,
     });
-    parallaxDecals.waterPool(groundPos, { radius: heavy ? 4.8 : 3.5, duration: heavy ? 6.4 : 4.8, heavy });
+    waves.curtain(domeAt, [0, 1, 0], {
+      palette: 'water', mode: 2, rad0: bR * 0.22, rad1: bR * 1.32, len0: bR * 0.16, len1: bR * 0.86,
+      twist: -0.45, alpha: 0.98, delay: 0.085, life: heavy ? 0.50 : 0.40,
+    });
+    // Hard-cel foaming ground water surge racing outward 360°
+    waves.groundRing(domeAt, {
+      palette: 'water', mode: 3, radius: heavy ? 5.8 : 4.2, crestH: heavy ? 0.85 : 0.60,
+      alpha: 1.0, delay: 0.04, life: heavy ? 0.58 : 0.46,
+    });
+    curlParticles.emitBeads(groundPos, {
+      count: heavy ? 85 : 54, elev: [0.12, 1.38], speed: [6.5, 16.5], scale: heavy ? 1.28 : 1.06, chunks: 0.18,
+    });
+    curlParticles.emitBeads(groundPos, {
+      count: heavy ? 115 : 70, elev: [0.08, 1.48], speed: [4.2, 11.8], shell: bR * 0.88, delay: bLife * 0.32,
+      life: [0.36, 0.82], scale: heavy ? 1.22 : 1.02, chunks: 0.24,
+    });
+    parallaxDecals.waterPool(groundPos, { radius: heavy ? 5.2 : 3.7, duration: heavy ? 6.4 : 4.8, heavy });
     airShear.dome([ix, gy + 0.16, iz], {
       radius: heavy ? 11.2 : 7.0, height: heavy ? 6.0 : 3.8, echo: heavy,
       life: heavy ? 0.88 : 0.58, refract: heavy ? 0.038 : 0.026,
