@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=24",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=8",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=9",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -346,7 +346,7 @@
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=3",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=4",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
@@ -355,11 +355,12 @@
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
-    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=5",
-    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
+    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=6",
+    "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=2",
     "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=8",
+    "./vfx-flipbook.js": "./vfx-flipbook.js?v=1",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
     "./hex-parry.js": "./hex-parry.js?v=3",
@@ -505,6 +506,7 @@ import { createChargeHum } from './charge-hum.js';
 import { createVfxHexParry } from './vfx-hex-parry.js';
 import { createVfxImpactBurst } from './vfx-impact-burst.js';
 import { createVfxAnimeWaves } from './vfx-anime-waves.js';
+import { createVfxFlipbook } from './vfx-flipbook.js';
 import { createHexParry, HEX_PARRY } from './hex-parry.js';
 import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
@@ -570,6 +572,9 @@ vfxRoot.add(magicCircles.object);
 const waves = createVfxAnimeWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261207 });
 waves.setDistortionEnabled(false);
 vfxRoot.add(waves.object);
+
+const flipbook = createVfxFlipbook({ fog: initFog });
+vfxRoot.add(flipbook.object);
 
 const curlParticles = createVfxCurlParticles({ heightAt: stage.heightAt, fog: initFog, seed: 20261285 });
 vfxRoot.add(curlParticles.object);
@@ -835,6 +840,7 @@ const forgeChargeFx = { hazeT: 0, tipT: 0, lv3Smoke: false };
 const fireSpear = createVfxFireSpear({
   heightAt: stage.heightAt,
   getDummies: () => (state.dummies ? stage.dummies : []),
+  getCrackTips: () => groundFx.getCrackTips(1),
   fog: initFog,
   sunDir: SUN_DIR,
   ribbons,
@@ -849,20 +855,20 @@ const fireSpear = createVfxFireSpear({
       forgeChargeFx.hazeT = 0;
       forgeChargeFx.tipT = 0;
       forgeChargeFx.lv3Smoke = false;
-      // Open held real-crack web at her feet on slot 1 (clean radial branching web, zero white puddle under her legs!)
+      // Compact ~2 m real-crack web at her feet on slot 1 (fewer branches so the lance & hit own the frame!)
       groundFx.setPalette('ember');
       groundFx.fissure(fPos, {
         slot: 1,
         held: true,
         staggerBranches: true,
-        branches: 6,
-        radius: 3.55 * sc,
+        branches: 4,
+        radius: 2.05 * sc,
         coreWeb: false,
-        flameH: 0.90 * sc,
-        spread: 0.16,
-        heat: 0.40,
+        flameH: 0.56 * sc,
+        spread: 0.18,
+        heat: 0.42,
         flameScale: 0.0,
-        scorchAmt: 0.56,
+        scorchAmt: 0.46,
       });
       heard.crack('fire', { gain: 0.48 });
       spellLight.color.setHex(0xff6c28);
@@ -882,53 +888,42 @@ const fireSpear = createVfxFireSpear({
       flameScale: info.flameScale,
     });
     spellLight.color.setHex(info.level >= 2 ? 0xff7e30 : 0xff5422);
-    spellLight.position.set(hand[0], hand[1], hand[2]);
-    lightTarget = 4.0 + info.level * 1.15;
+    spellLight.position.set(hand[0], hand[1] + 0.35, hand[2]);
+    lightTarget = 4.2 + info.level * 1.25;
     lampLit = true;
 
     if (info.level >= 3) {
       const sc = info.size || 1;
-      // Subtle clear heat haze shimmering over the cracks (keepClear guarantees Vivi is never bent!)
+      // Subtle clear heat haze shimmering over the compact cracks (keepClear guarantees Vivi is never bent!)
       forgeChargeFx.hazeT += info.dt;
       if (forgeChargeFx.hazeT >= 0.48) {
         forgeChargeFx.hazeT = 0;
         airShear.dome([feet[0], feet[1] + 0.14, feet[2]], {
-          radius: 3.3 * sc,
-          height: 1.7 * sc,
+          radius: 2.15 * sc,
+          height: 1.35 * sc,
           echo: false,
-          life: 0.54,
-          refract: 0.009,
-          dispersion: 0.16,
+          life: 0.50,
+          refract: 0.008,
+          dispersion: 0.14,
           rimGain: 0.0,
         });
       }
-      // Delicate soot drifting up from the outer crack web + heat embers rising off the white-hot lance edge
+      // Short glowing embers fluttering right around the elevated lance (stretch <= ~2.5, never flying off-screen!)
       forgeChargeFx.tipT += info.dt;
-      if (forgeChargeFx.tipT >= 0.16) {
+      if (forgeChargeFx.tipT >= 0.18) {
         forgeChargeFx.tipT = 0;
-        curlParticles.emitFireDissolve(hand, {
-          radius: 0.24 * sc,
-          height: 0.50 * sc,
-          yBase: 0.04,
-          count: 2,
-          scale: 0.62 * sc,
-          strength: 0.50,
+        curlParticles.emitFireDissolve([hand[0], hand[1] + 0.32 * sc, hand[2]], {
+          radius: 0.34 * sc,
+          height: 0.55 * sc,
+          yBase: 0.0,
+          count: 3,
+          scale: 0.68 * sc,
+          strength: 0.38,
+          stretchGain: 0.14,
+          buoyancy: 0.32,
+          life: 0.44,
           ash: 0,
         });
-        // Fine drifting soot & embers rising gently from the outer crack web (never big heavy smoke clouds on Vivi!)
-        const seams = groundFx.getCrackSeams(1);
-        if (seams.length) {
-          const seg = seams[Math.floor(Math.random() * seams.length)];
-          curlParticles.emitFireDissolve([seg.mx, seg.my, seg.mz], {
-            radius: 0.45 * sc,
-            height: 0.28 * sc,
-            yBase: 0.06,
-            count: 3,
-            scale: 0.68 * sc,
-            strength: 0.46,
-            ash: 0.70,
-          });
-        }
       }
     }
   },
@@ -936,27 +931,57 @@ const fireSpear = createVfxFireSpear({
     groundFx.pulseInward(1, { duration: info.duration, strength: info.strength });
     heard.crack('fire', { gain: info.targetLevel >= 3 ? 0.66 : 0.52 });
   },
+  onStreamLaunch(tipPos, info) {
+    const sc = info?.size || 1;
+    // Brisk hand-drawn 'flame' flipbook lick rising where each fire stream leaves its ground crack end!
+    flipbook.play('flame', [tipPos[0], tipPos[1] + 0.04, tipPos[2]], {
+      orient: 'upright',
+      palette: 'solar',
+      size: (0.80 + (info?.level || 1) * 0.10) * sc,
+      life: 0.28,
+    });
+  },
+  onStreamArrive(lancePos, info) {
+    const sc = info?.size || 1;
+    // Compact cluster of short glowing forge embers right where the flame tongue fuses into the lance's seams
+    curlParticles.emitFireDissolve(lancePos, {
+      radius: 0.28 * sc,
+      height: 0.36 * sc,
+      yBase: -0.06,
+      count: info?.wound ? 6 : 4,
+      scale: 0.72 * sc,
+      strength: 0.42,
+      stretchGain: 0.15,
+      buoyancy: 0.34,
+      life: 0.42,
+      ash: 0,
+    });
+  },
   onChargeStep(hand, level, info) {
     const sc = info?.size || 1;
+    const lancePt = [hand[0], hand[1] + 0.34 * sc, hand[2]];
     spellLight.color.setHex(level >= 3 ? 0xffa850 : 0xff762e);
-    spellLight.position.set(hand[0], hand[1], hand[2]);
-    lightTarget = 4.6 + 1.05 * level;
+    spellLight.position.set(lancePt[0], lancePt[1], lancePt[2]);
+    lightTarget = 4.8 + 1.15 * level;
     lampLit = true;
     if (level === 1) {
       heard.crack('fire', { gain: 0.50 });
     } else if (level >= 2) {
-      // Inward crack pulse has arrived -> lance hardens (Lv2) / edge burns white-hot (Lv3) + forging sparks alone!
-      curlParticles.emitFireDissolve(hand, {
-        radius: (level === 3 ? 0.34 : 0.26) * sc,
-        height: (level === 3 ? 0.52 : 0.40) * sc,
-        yBase: -0.06,
-        count: level === 3 ? 22 : 16,
-        scale: (level === 3 ? 0.92 : 0.80) * sc,
-        strength: level === 3 ? 1.28 : 1.10,
+      // Short forge embers near the lance (stretch <= ~2.5, ~16-20 at a time, NONE flying to the top of the screen!)
+      curlParticles.emitFireDissolve(lancePt, {
+        radius: (level === 3 ? 0.42 : 0.34) * sc,
+        height: (level === 3 ? 0.58 : 0.46) * sc,
+        yBase: -0.10,
+        count: level === 3 ? 18 : 14,
+        scale: (level === 3 ? 0.80 : 0.74) * sc,
+        strength: level === 3 ? 0.46 : 0.40,
+        stretchGain: 0.15,
+        buoyancy: 0.38,
+        life: 0.46,
         ash: 0,
       });
       heard.crack('fire', { gain: level === 3 ? 0.80 : 0.68, embers: true });
-      juice.impulse(hand, {
+      juice.impulse(lancePt, {
         strength: level === 3 ? 0.11 : 0.08,
         fovPunch: level === 3 ? 0.55 : 0.35,
         color: [1.0, 0.54, 0.18],
@@ -967,16 +992,16 @@ const fireSpear = createVfxFireSpear({
     }
   },
   onChargeEnd(feet) {
-    // Cool the feet cracks smoothly to dark in ~0.42 s (flames sink in; nothing vanishes at once!)
-    groundFx.cool(1, { duration: 0.42 });
+    // Dim her feet cracks at once (half in 0.10 s) and clear cleanly by 0.56 s so no dark net blocks the climax!
+    groundFx.cool(1, { duration: 0.56, dimHalf: 0.10 });
   },
   onFly(pos, dir, info) {
     heard.fly('fire', { kind: info.heavy ? 'meteor' : 'quick', launching: !!info.launching });
-    const lvK = 0.66 + 0.11 * (info.level ?? 2);
-    spellLight.color.setHex(0xff6428);
+    const lvK = 0.68 + 0.12 * (info.level ?? 2);
+    spellLight.color.setHex(0xff7830);
     spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
-    lightHeld.level = 4.8 + 1.6 * lvK;
-    lightHeld.until = clockTime + 0.20;
+    lightHeld.level = 6.4 + 1.8 * lvK; // From the throw on, the lance is the brightest thing on screen!
+    lightHeld.until = clockTime + 0.22;
     lampLit = true;
     if (info.launching) {
       juice.impulse(pos, { strength: 0.20 * lvK, fovPunch: 1.4 * lvK });
@@ -992,10 +1017,11 @@ const fireSpear = createVfxFireSpear({
   },
   onDummyHit(pos, info) {
     const sc = info.size || 1;
-    // Brief contact sparks as lance pierces the target on its way into the ground at its feet
+    // Brief short contact embers as lance pierces the target on its way into the ground at its feet
     curlParticles.emitFireDissolve(pos, {
-      radius: 0.30 * sc, height: 0.40 * sc, yBase: -0.10,
-      count: 10 + (info.level || 0) * 3, scale: 0.78 * sc, strength: 1.15, ash: 0,
+      radius: 0.30 * sc, height: 0.38 * sc, yBase: -0.08,
+      count: 8 + (info.level || 0) * 3, scale: 0.72 * sc,
+      strength: 0.52, stretchGain: 0.16, buoyancy: 0.48, life: 0.46, ash: 0,
     });
   },
   onLanceImpact(groundPos, info) {
@@ -1003,31 +1029,32 @@ const fireSpear = createVfxFireSpear({
     const lv = info.level ?? 0;
     const sc = info.scale || 1.0;
 
-    // Beat 0: Sound + compact contact flash + tiered shake / Impact Frame (NEVER white flash over everything!)
+    // Beat 0: Sound + compact contact flash + light Sakuga hit (NO heavy ink frame!)
     heard.hit('fire', { heavy: lv >= 2, small: false, ground: true });
-    spellLight.color.setHex(0xff6a24);
-    spellLight.position.set(gx, gy + 0.9, gz);
-    lightTarget = 4.8 + lv * 1.15;
+    spellLight.color.setHex(0xff7626);
+    spellLight.position.set(gx, gy + 1.25, gz);
+    lightTarget = 6.2 + lv * 1.45;
     lampLit = true;
-    stage.pulseImpact(groundPos, info.crackR * 0.92, 0.55 + lv * 0.16);
+    stage.pulseImpact(groundPos, info.crackR * 0.96, 0.65 + lv * 0.18);
 
-    waves.flare([gx, gy + 0.26 * sc, gz], {
-      size0: 0.18 * sc,
-      size1: (0.52 + lv * 0.14) * sc,
-      stretch: 1.65,
+    waves.flare([gx, gy + 0.30 * sc, gz], {
+      size0: 0.22 * sc,
+      size1: (0.64 + lv * 0.18) * sc,
+      stretch: 1.75,
       palette: 'solar',
-      chroma: 0.85,
-      alpha: 0.86,
-      life: 0.14,
+      chroma: 0.88,
+      alpha: 0.90,
+      life: 0.16,
     });
 
     if (lv >= 2) {
-      juice.impactFrame(groundPos, { element: 'fire', heavy: lv >= 3 });
-      airShear.dome([gx, gy + 0.14, gz], {
-        radius: (lv >= 3 ? 4.2 : 2.8) * sc,
-        height: (lv >= 3 ? 2.3 : 1.55) * sc,
+      // Non-heavy impact frame at Lv2 & Lv3 (clean punch without dark ink takeover!)
+      juice.impactFrame(groundPos, { element: 'fire', heavy: false });
+      airShear.dome([gx, gy + 0.16, gz], {
+        radius: (lv >= 3 ? 4.6 : 3.2) * sc,
+        height: (lv >= 3 ? 3.2 : 2.1) * sc,
         echo: false,
-        life: lv >= 3 ? 0.40 : 0.30,
+        life: lv >= 3 ? 0.42 : 0.32,
         refract: lv >= 3 ? 0.014 : 0.010,
         dispersion: lv >= 3 ? 0.36 : 0.24,
         rimGain: 0.0,
@@ -1035,15 +1062,15 @@ const fireSpear = createVfxFireSpear({
       });
     }
     juice.impulse(groundPos, {
-      strength: lv >= 3 ? 0.30 : (lv === 2 ? 0.22 : (lv === 1 ? 0.16 : 0.12)),
-      fovPunch: lv >= 3 ? 1.8 : (lv === 2 ? 1.1 : 0.55),
-      color: [1.0, 0.46, 0.16],
-      radius: info.crackR * 1.35,
-      duration: 0.28,
-      flashGain: lv >= 2 ? 0.28 : 0.16,
+      strength: lv >= 3 ? 0.34 : (lv === 2 ? 0.24 : (lv === 1 ? 0.16 : 0.12)),
+      fovPunch: lv >= 3 ? 2.0 : (lv === 2 ? 1.2 : 0.55),
+      color: [1.0, 0.50, 0.18],
+      radius: info.crackR * 1.45,
+      duration: 0.32,
+      flashGain: lv >= 2 ? 0.30 : 0.18,
     });
 
-    // Beat 1: Cracks race out (~0.25 s) + real-crack flame curtains on slot 0 (slot 1 feet cracks finish cooling untouched!)
+    // Beat 1: Staggered fire-wave erupting out along cracks (~0.30 s), towering ~2.5x Vivi's height near the lance!
     groundFx.setPalette('ember');
     groundFx.fissure(groundPos, {
       slot: 0,
@@ -1052,31 +1079,76 @@ const fireSpear = createVfxFireSpear({
       coreWeb: info.coreWeb,
       flameH: info.flameH,
       flameScale: info.flameScale,
-      spreadTime: 0.25,
+      tallCenter: true,
+      spreadTime: 0.30,
       duration: lv >= 3 ? 5.2 : (lv === 2 ? 4.4 : 3.4),
       heavePlates: false, // NO heaved rock slabs (earth slams only!)
     });
 
-    // Beat 2: Curling golden forge sparks spraying out of the strike (sparks alone: ash 0!)
+    // Beat 1b: Roaring sculpted flame column rising from the planted lance (waves.curtain 'solar' + flame flipbook — NOT a light pillar, NOT a dome!)
+    const colH = (lv >= 3 ? 4.8 : (lv === 2 ? 3.4 : (lv === 1 ? 2.1 : 1.5))) * sc;
+    const colR = (lv >= 3 ? 0.85 : (lv === 2 ? 0.64 : 0.42)) * sc;
+    waves.curtain([gx, gy + 0.08 * sc, gz], [0, 1, 0], {
+      palette: 'solar',
+      mode: 0,
+      rad0: colR * 0.62,
+      rad1: colR * 1.45,
+      len0: colH * 0.26,
+      len1: colH,
+      twist: 2.3,
+      flowSpeed: 8.8,
+      chroma: 0.90,
+      alpha: 0.94,
+      life: lv >= 3 ? 0.82 : (lv === 2 ? 0.68 : 0.52),
+    });
+    if (lv >= 2) {
+      waves.curtain([gx, gy + 0.14 * sc, gz], [0, 1, 0], {
+        palette: 'solar',
+        mode: 0,
+        rad0: colR * 0.38,
+        rad1: colR * 0.92,
+        len0: colH * 0.32,
+        len1: colH * 1.12,
+        twist: -2.8,
+        flowSpeed: 10.4,
+        chroma: 0.95,
+        alpha: 0.86,
+        delay: 0.04,
+        life: lv >= 3 ? 0.72 : 0.58,
+      });
+    }
+    flipbook.play('flame', [gx, gy + 0.08 * sc, gz], {
+      orient: 'upright',
+      palette: 'solar',
+      size: (lv >= 3 ? 4.2 : (lv === 2 ? 3.0 : 1.9)) * sc,
+      life: lv >= 3 ? 0.64 : 0.52,
+    });
+
+    // Beat 2: Short glowing forge embers spraying from the strike (stretch <= ~2.5, never needles!)
     curlParticles.emitFireDissolve(groundPos, {
-      radius: (0.45 + lv * 0.20) * sc,
-      height: (0.60 + lv * 0.25) * sc,
-      yBase: 0.06,
-      count: 14 + lv * 6,
-      scale: (0.82 + lv * 0.10) * sc,
-      strength: 1.05 + lv * 0.18,
+      radius: (0.48 + lv * 0.22) * sc,
+      height: (0.75 + lv * 0.35) * sc,
+      yBase: 0.08,
+      count: 12 + lv * 4,
+      scale: (0.78 + lv * 0.08) * sc,
+      strength: 0.58 + lv * 0.08,
+      stretchGain: 0.16,
+      buoyancy: 0.65,
+      life: 0.60,
       ash: 0,
     });
   },
   onImpactAftermath(groundPos, info) {
-    // Beat 3 (staggered ~0.22 s after strike): Ghibli smoke rising straight out of the freshly opened cracks!
+    // Beat 3 (later ~0.42 s after strike): lighter Ghibli grey-brown smoke rising out of the cracks (never a black lump!)
     const lv = info.level ?? 0;
     const sc = info.scale || 1.0;
     if (lv >= 1) {
-      smokeAfter.setPalette('soot');
+      smokeAfter.setPalette('warmAsh');
       smokeAfter.fissureSmoke(groundPos, {
-        scale: (lv >= 3 ? 0.70 : (lv === 2 ? 0.54 : 0.34)) * sc,
-        duration: lv >= 3 ? 4.4 : (lv === 2 ? 3.6 : 2.6),
+        scale: (lv >= 3 ? 0.60 : (lv === 2 ? 0.46 : 0.32)) * sc,
+        alphaScale: 0.48,
+        countScale: 0.56,
+        duration: lv >= 3 ? 4.2 : (lv === 2 ? 3.4 : 2.5),
         radius: info.crackR,
         seams: groundFx.getCrackSeams(0),
       });
@@ -3049,7 +3121,7 @@ function syncCooldowns() {
 }
 
 function clearAllVfx() {
-  drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear(); waves.clear();
+  drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear(); waves.clear(); flipbook.clear();
   lastParryShear = -9;
   sunfall.clear();
   fireball.clear();
@@ -3191,6 +3263,7 @@ function applyStageMode(modeId) {
   anticipation.setFog(fogCfg);
   ribbons.setFog(fogCfg);
   magicCircles.setFog(fogCfg);
+  flipbook.setFog(fogCfg);
   magicCircles.setNight(M.id === 'dark');
   waves.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
@@ -3522,6 +3595,7 @@ function stepSim(rawDt) {
   ribbons.update(simDt);
   magicCircles.update(simDt, camera);
   waves.update(simDt);
+  flipbook.update(simDt);
   juice.update(dt, camera, baseFov + cineFov);
   airShear.update(simDt, camera);
   groundFx.update(simDt, camera);
@@ -3671,7 +3745,7 @@ async function boot() {
 
   const pyro = loadPyroFlipbook();
   const pyro3d = loadPyro3d();      // (the smoke simulated in three dimensions: the fire's charged blast)
-  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, pyro3d.ready, vatFx.ready, fireSpear.ready, iceSigil.ready, waterMain.ready, waterStream.ready, heroPromise]);
+  await Promise.all([stage.loadHillTerrain(), groundFx.ready, pyro.ready, pyro3d.ready, vatFx.ready, flipbook.ready, fireSpear.ready, iceSigil.ready, waterMain.ready, waterStream.ready, heroPromise]);
   applyStageMode(state.mode);
 
   // Warm shaders, 6-Way Pyro atlases & VAT 3.0 textures before first cast so phones never hitch
@@ -3688,6 +3762,7 @@ async function boot() {
   hexFx.warm(renderer);
   impactBurst.warm(renderer);
   waves.warm(renderer);
+  flipbook.warm(renderer, scene, camera);
   fireball.warm(renderer);
   fireSpear.warm(renderer);
   iceBolt.warm(renderer);

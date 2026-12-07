@@ -1143,7 +1143,7 @@ export function createVfxGroundFracture({
   }
 
   // Fallback slim radial cracks only if dry-plates.json has not finished loading yet
-  function makeFallbackRadial(ox, oz, { branches = 6, radius = 4.6, flameH = 1.0, staggerBranches = false, scale = 1.0 }) {
+  function makeFallbackRadial(ox, oz, { branches = 6, radius = 4.6, flameH = 1.0, staggerBranches = false, tallCenter = false, scale = 1.0 }) {
     const polylines = [];
     const yawOff = rand(0, TAU);
     const half = Math.max(1, Math.floor(branches / 2));
@@ -1157,7 +1157,8 @@ export function createVfxGroundFracture({
         const u = i / steps;
         const w = mix(0.085, 0.025, u);
         const s = i === steps ? 0.0 : (1.0 - Math.pow(u, 1.6)) * 1.18;
-        pts.push({ x: cx, z: cz, w, s, fh: flameH * (1.0 - Math.pow(u, 1.35)) });
+        const fh = i === steps ? 0.0 : flameH * (tallCenter ? Math.pow(1.0 - u, 1.85) : (1.0 - Math.pow(u, 1.35)));
+        pts.push({ x: cx, z: cz, w, s, fh });
         curA += rand(-0.34, 0.34);
         const dl = (len / steps) * rand(0.84, 1.16);
         cx += Math.cos(curA) * dl;
@@ -1166,8 +1167,8 @@ export function createVfxGroundFracture({
       let uStart = 0;
       if (staggerBranches) {
         if (b === 0 || b === half) uStart = 0;
-        else if (b === 1 || b === 1 + half) uStart = 0.72 * scale;
-        else uStart = 1.42 * scale;
+        else if (b === 1 || b === 1 + half) uStart = 0.55 * scale;
+        else uStart = 1.05 * scale;
       }
       polylines.push({ pts, uStart });
     }
@@ -1182,13 +1183,14 @@ export function createVfxGroundFracture({
     flameH = 1.05,
     coreWeb = false,
     staggerBranches = false,
+    tallCenter = false,
   }) {
     const graph = buildRealCrackGraph(ox, oz, radius + 1.4);
-    if (!graph) return makeFallbackRadial(ox, oz, { branches, radius, flameH, staggerBranches, scale });
+    if (!graph) return makeFallbackRadial(ox, oz, { branches, radius, flameH, staggerBranches, tallCenter, scale });
 
     const { nodes, nearestNode } = graph;
     const startId = nearestNode(ox, oz);
-    if (startId < 0) return makeFallbackRadial(ox, oz, { branches, radius, flameH, staggerBranches, scale });
+    if (startId < 0) return makeFallbackRadial(ox, oz, { branches, radius, flameH, staggerBranches, tallCenter, scale });
 
     const usedGlobal = new Set();
     const polylines = [];
@@ -1264,7 +1266,7 @@ export function createVfxGroundFracture({
         const u = clamp(accum / totalL, 0, 1);
         const w = mix(width0, 0.022 * scale, Math.pow(u, 0.85));
         const s = i === ids.length - 1 ? 0.0 : heat0 * (1.0 - Math.pow(u, 1.55));
-        const fh = i === ids.length - 1 ? 0.0 : fh0 * (1.0 - Math.pow(u, 1.28));
+        const fh = i === ids.length - 1 ? 0.0 : fh0 * (tallCenter ? Math.pow(1.0 - u, 1.85) : (1.0 - Math.pow(u, 1.28)));
         pts.push({ x: nd.x, z: nd.z, w, s, fh });
 
         if (allowForks && i >= 2 && i < ids.length - 2 && u > 0.26 && u < 0.72 && nd.adj.length >= 3) {
@@ -1298,8 +1300,8 @@ export function createVfxGroundFracture({
       let uStart = 0;
       if (staggerBranches) {
         if (b === 0 || b === half) uStart = 0;
-        else if (b === 1 || b === 1 + half) uStart = 0.72 * scale;
-        else uStart = 1.42 * scale;
+        else if (b === 1 || b === 1 + half) uStart = 0.55 * scale;
+        else uStart = 1.05 * scale;
       }
       walkBranch(startId, a0, targetLen, uStart, 0.092 * scale, 1.20, flameH * rand(0.86, 1.14), true);
     }
@@ -2011,6 +2013,7 @@ export function createVfxGroundFracture({
       flameH,
       coreWeb,
       staggerBranches: !!opts.staggerBranches,
+      tallCenter: !!opts.tallCenter,
     });
     startFracture(opts.slot ?? 0, ox, oy, oz, {
       radius: radius * 0.90,
@@ -2156,13 +2159,14 @@ export function createVfxGroundFracture({
     };
   }
 
-  function cool(slotIdx = 0, { duration = 0.42 } = {}) {
+  function cool(slotIdx = 0, { duration = 0.42, dimHalf = 0 } = {}) {
     const slot = getSlot(slotIdx);
     const a = slot.active;
     if (!a || a.mode === 'cooling') return;
     a.mode = 'cooling';
     a.coolT = 0;
     a.coolDur = Math.max(0.15, duration);
+    a.coolDimHalf = Math.max(0, dimHalf);
     a.coolStartHeat = a.curHeat;
     a.coolStartFlame = a.curFlame;
     a.coolStartFade = Math.max(0.15, a.curFade);
@@ -2279,10 +2283,20 @@ export function createVfxGroundFracture({
       }
       spread = a.curSpread;
       spreadDist = a.curSpreadDist;
-      heatCool = a.coolStartHeat * (1.0 - smooth(0.0, 0.78, cu));
-      flameScale = a.coolStartFlame * (1.0 - smooth(0.0, 0.72, cu));
-      flameFade = a.coolStartFade * (1.0 - smooth(0.0, 0.74, cu));
-      fade = a.coolStartFade * (1.0 - smooth(0.45, 1.0, cu));
+      if (a.coolDimHalf > 0) {
+        // Dim by half in dimHalf (~0.10 s) and clear cleanly to zero before a.coolDur (~0.56 s)
+        const fast = Math.pow(0.5, a.coolT / a.coolDimHalf);
+        const tailCut = 1.0 - smooth(0.52, 1.0, cu);
+        heatCool = a.coolStartHeat * fast * (1.0 - smooth(0.32, 0.72, cu));
+        flameScale = a.coolStartFlame * fast * (1.0 - smooth(0.28, 0.65, cu));
+        flameFade = a.coolStartFade * fast * (1.0 - smooth(0.28, 0.68, cu));
+        fade = a.coolStartFade * Math.pow(0.5, a.coolT / (a.coolDimHalf * 1.45)) * tailCut;
+      } else {
+        heatCool = a.coolStartHeat * (1.0 - smooth(0.0, 0.78, cu));
+        flameScale = a.coolStartFlame * (1.0 - smooth(0.0, 0.72, cu));
+        flameFade = a.coolStartFade * (1.0 - smooth(0.0, 0.74, cu));
+        fade = a.coolStartFade * (1.0 - smooth(0.45, 1.0, cu));
+      }
     } else {
       if (a.t >= a.life) {
         clearSlot(slotIdx);
@@ -2393,6 +2407,28 @@ export function createVfxGroundFracture({
     return s.activeSeams;
   }
 
+  /** Return outer currently-visible crack ends (up to 6 distinct radial sectors) for rising flame streams. */
+  function getCrackTips(slotIdx = 0) {
+    const s = getSlot(slotIdx);
+    const a = s.active;
+    if (!a || !s.activeSeams.length) return [];
+    const seams = getCrackSeams(slotIdx);
+    const sectors = new Array(6).fill(null);
+    for (const seg of seams) {
+      const dx = seg.bx - a.x;
+      const dz = seg.bz - a.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.35) continue;
+      let ang = Math.atan2(dz, dx);
+      if (ang < 0) ang += TAU;
+      const sec = Math.min(5, Math.floor((ang / TAU) * 6));
+      if (!sectors[sec] || dist > sectors[sec].dist) {
+        sectors[sec] = { x: seg.bx, y: seg.by, z: seg.bz, dist, angle: ang };
+      }
+    }
+    return sectors.filter(Boolean).sort((p, q) => q.dist - p.dist);
+  }
+
   function warm(renderer) {
     renderer.initTexture(blackbodyTex);
     const s0 = slots[0];
@@ -2453,6 +2489,7 @@ export function createVfxGroundFracture({
     setFlamesVisible,
     getImpactZones,
     getCrackSeams,
+    getCrackTips,
     update,
     clear,
     warm,

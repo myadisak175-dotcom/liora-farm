@@ -59,6 +59,23 @@ export const SMOKE_AFTERMATH_PALETTES = {
     sparkCore:  [1.860, 1.340, 0.620],
     sootCol:    [0.040, 0.034, 0.036],
   },
+  warmAsh: {
+    id: 'warmAsh',
+    label: '🌫️ ควันอุ่นจิบลิ',
+    shadow:     [0.240, 0.215, 0.205],
+    mid:        [0.445, 0.405, 0.382],
+    lit:        [0.685, 0.638, 0.602],
+    rim:        [0.865, 0.822, 0.780],
+    ink:        [0.125, 0.105, 0.098],
+    scorchBase: [0.075, 0.056, 0.048],
+    underGlow:  [0.960, 0.480, 0.140],
+    crackEdge:  [0.960, 0.280, 0.045],
+    crackMid:   [1.260, 0.660, 0.140],
+    crackCore:  [1.480, 0.960, 0.400],
+    moteCol:    [1.380, 0.720, 0.220],
+    sparkCore:  [1.720, 1.280, 0.640],
+    sootCol:    [0.180, 0.155, 0.142],
+  },
   soot: {
     id: 'soot',
     label: '🖤 เขม่าดำภูเขาไฟ',
@@ -1824,6 +1841,8 @@ export function createVfxSmokeAftermath({
     const sc = opts.scale ?? 1.0;
     const duration = opts.duration ?? 5.4;
     const radius = (opts.radius ?? 4.6) * sc;
+    const alphaScale = opts.alphaScale ?? 1.0;
+    const countScale = opts.countScale ?? 1.0;
     const pickSeam = makeSeamPicker(opts.seams);
 
     let segs = null;
@@ -1831,10 +1850,11 @@ export function createVfxSmokeAftermath({
       pushBasin(ox, oz, { radius: radius * 0.85, duration, spreadTime: 0.28, heat: 1.08 });
       segs = buildBranchingNet(ox, oz, { branches: 6, radius, veilScale: 0.92 * sc });
       if (fissureNets.length >= 6) fissureNets.shift();
-      fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.26, heat: 1.18, smokeOp: 0.86, seed: rng() });
+      fissureNets.push({ segs, life: duration, t: 0, spreadTime: 0.26, heat: 1.18, smokeOp: 0.86 * alphaScale, seed: rng() });
     }
 
-    for (let i = 0; i < 14; i++) {
+    const blanketN = Math.max(4, Math.round(14 * countScale));
+    for (let i = 0; i < blanketN; i++) {
       let bx, bz, vx, vz;
       if (pickSeam) {
         const sp = pickSeam(0.18 * sc);
@@ -1843,27 +1863,28 @@ export function createVfxSmokeAftermath({
         vx = sp.nx * side * rand(0.28, 0.58) + (bx - ox) * 0.08;
         vz = sp.nz * side * rand(0.28, 0.58) + (bz - oz) * 0.08;
       } else {
-        const a = (i / 14) * TAU + rand(-0.2, 0.2);
+        const a = (i / blanketN) * TAU + rand(-0.2, 0.2);
         const r = rand(0.6, radius * 0.65);
         bx = ox + Math.cos(a) * r; bz = oz + Math.sin(a) * r;
         vx = Math.cos(a) * rand(0.30, 0.65); vz = Math.sin(a) * rand(0.30, 0.65);
       }
       spawnBlanket(bx, bz, {
         vx, vz,
-        r0: 1.38 * sc, r1: rand(2.3, 3.4) * sc, alpha: 0.68, heat: 1.05,
+        r0: 1.38 * sc, r1: rand(2.3, 3.4) * sc, alpha: 0.68 * alphaScale, heat: 1.05,
         cx: ox, cz: oz, life: rand(2.5, 3.5),
       });
     }
 
     // Cohesive central + real-crack interlocking cumulus body
-    for (let i = 0; i < 24; i++) {
+    const billowN = Math.max(6, Math.round(24 * countScale));
+    for (let i = 0; i < billowN; i++) {
       let px, pz, py;
-      if (pickSeam && i >= 8) {
+      if (pickSeam && i >= Math.floor(billowN * 0.33)) {
         const sp = pickSeam(0.16 * sc);
         px = sp.x; pz = sp.z;
         py = sp.y + rand(0.45, 1.85) * sc;
       } else {
-        const u = i / 23;
+        const u = i / Math.max(1, billowN - 1);
         const a = i * 2.39996;
         const rad = Math.sqrt(u) * radius * 0.48;
         px = ox + Math.cos(a) * rad;
@@ -1875,43 +1896,51 @@ export function createVfxSmokeAftermath({
         vy: rand(0.70, 1.35) * sc,
         vz: (pz - oz) * 0.14 + rand(-0.15, 0.15),
         r0: rand(1.12, 1.62) * sc, r1: rand(2.25, 3.15) * sc,
-        alpha: rand(0.70, 0.82), fire: 1.12,
+        alpha: rand(0.70, 0.82) * alphaScale, fire: 1.12,
         cx: ox, cy: oy + 0.85 * sc, cz: oz, glowR: radius * 0.95,
         life: rand(2.4, 3.3),
       });
     }
-    const lowCount = pickSeam ? 8 : Math.min(7, segs.length);
+    const lowCount = Math.max(3, Math.round((pickSeam ? 8 : Math.min(7, segs.length)) * countScale));
     for (let i = 0; i < lowCount; i++) {
       let px, pz;
       if (pickSeam) {
         const sp = pickSeam(0.10 * sc);
         px = sp.x; pz = sp.z;
       } else {
-        const sg = segs[Math.floor((i / 7) * segs.length)];
+        const sg = segs[Math.floor((i / lowCount) * segs.length)];
         px = mix(sg.ax, sg.bx, 0.5) + rand(-0.22, 0.22) * sc;
         pz = mix(sg.az, sg.bz, 0.5) + rand(-0.22, 0.22) * sc;
       }
       spawnBillow(px, heightAt(px, pz) + rand(0.24, 0.52) * sc, pz, {
         vx: (px - ox) * 0.14, vy: rand(0.55, 1.02) * sc, vz: (pz - oz) * 0.14,
         r0: rand(0.90, 1.22) * sc, r1: rand(2.05, 2.85) * sc,
-        alpha: rand(0.64, 0.76), fire: 1.25,
+        alpha: rand(0.64, 0.76) * alphaScale, fire: 1.25,
         cx: ox, cy: oy + 0.78 * sc, cz: oz, glowR: radius * 0.95, life: rand(2.4, 3.3),
       });
     }
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * TAU + rand(-0.2, 0.2);
+    const topN = Math.max(2, Math.round(5 * countScale));
+    for (let i = 0; i < topN; i++) {
+      const a = (i / topN) * TAU + rand(-0.2, 0.2);
       const r = rand(0.45, radius * 0.34);
       const px = ox + Math.cos(a) * r;
       const pz = oz + Math.sin(a) * r;
       spawnBillow(px, heightAt(px, pz) + rand(1.4, 2.6) * sc, pz, {
         vx: Math.cos(a + 0.6) * 0.36, vy: rand(1.4, 2.0) * sc, vz: Math.sin(a + 0.6) * 0.36,
         r0: rand(0.62, 0.85) * sc, r1: rand(1.55, 2.25) * sc,
-        alpha: rand(0.54, 0.66), fire: 0.92, curlStr: 1.15,
+        alpha: rand(0.54, 0.66) * alphaScale, fire: 0.92, curlStr: 1.15,
         cx: ox, cy: oy + 0.85 * sc, cz: oz, glowR: radius * 0.95, life: rand(2.3, 3.1),
       });
     }
 
-    burstFineDetails(ox, oy, oz, { pickSeam, radius, sc, sootCount: 44, sparkCount: 22, dustCount: 30, wispCount: 12, hotCinders: 0.58 });
+    burstFineDetails(ox, oy, oz, {
+      pickSeam, radius, sc,
+      sootCount: Math.round(44 * countScale),
+      sparkCount: Math.round(22 * countScale),
+      dustCount: Math.round(30 * countScale),
+      wispCount: Math.round(12 * countScale),
+      hotCinders: 0.58,
+    });
 
     emitters.push({
       life: duration * 0.78, t: 0, rate: 0.082, acc: 0,
