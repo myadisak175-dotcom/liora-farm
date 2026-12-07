@@ -1124,13 +1124,25 @@ void main() {
   vec3 right = normalize(cross(upRef, fwd));
   vec3 up = cross(fwd, right);
 
-  // Rounded hemispherical nose scales proportionally to radius so it NEVER stretches into a spiky cone!
-  float zPos = position.z < 0.08
-    ? (position.z / 0.08) * min(iAxis.w * 1.45, iPos.w * 0.25)
-    : mix(min(iAxis.w * 1.45, iPos.w * 0.25), iPos.w, (position.z - 0.08) / 0.92);
-
-  vec3 wp = iPos.xyz + fwd * zPos + (right * position.x + up * position.y) * iAxis.w;
-  vec3 wn = normalize(right * normal.x + up * normal.y + fwd * normal.z);
+  // Rounded hemispherical nose for default/Mode 0 beams; razor double-tapered 3D lance spindle for Mode 1 palette lances!
+  bool isLance = (iState.w > 0.5 && iState.z >= 1.9);
+  float zPos;
+  vec3 wp;
+  vec3 wn;
+  if (isLance) {
+    float ang = uv.x * 6.2831853;
+    float taper = pow(max(0.0, sin(clamp(uv.y, 0.0, 1.0) * 3.14159265)), 0.72);
+    zPos = uv.y * iPos.w;
+    vec3 radDir = right * cos(ang) + up * sin(ang);
+    wp = iPos.xyz + fwd * zPos + radDir * (iAxis.w * taper);
+    wn = normalize(radDir);
+  } else {
+    zPos = position.z < 0.08
+      ? (position.z / 0.08) * min(iAxis.w * 1.45, iPos.w * 0.25)
+      : mix(min(iAxis.w * 1.45, iPos.w * 0.25), iPos.w, (position.z - 0.08) / 0.92);
+    wp = iPos.xyz + fwd * zPos + (right * position.x + up * position.y) * iAxis.w;
+    wn = normalize(right * normal.x + up * normal.y + fwd * normal.z);
+  }
   vec3 V = normalize(cameraPosition - wp);
 
   vUv = uv;
@@ -1167,18 +1179,17 @@ void main() {
   if (vStyleMode > 0.5) {
     // Mode 1: Sleek 3D Light-Lance!
     if (pid > 0.5) {
-      // Painterly 3D premultiplied lance (reads richly on Light Studio & Grass even with Bloom OFF!)
-      float lenFade = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+      // Painterly 3D premultiplied double-tapered lance (reads vividly on Light Studio & Grass even with Bloom OFF!)
+      float lenFade = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
       float nd = clamp(vNdotV, 0.0, 1.0);
-      float core = pow(max(nd, 1e-4), 2.6);
-      float body = pow(max(nd, 1e-4), 0.72) * (0.76 + 0.34 * flow);
-      float rimContrast = (1.0 - smoothstep(0.10, 0.44, nd)) * smoothstep(0.02, 0.14, nd);
-      float a = clamp((body * 0.84 + core * 0.96) * lenFade * vAlpha * atten, 0.0, 0.95);
+      float core = pow(max(nd, 1e-4), 2.2);
+      float body = pow(max(nd, 1e-4), 0.78) * (0.78 + 0.30 * flow);
+      float edgeSoft = smoothstep(0.04, 0.28, nd);
+      float a = clamp((body * 0.84 + core * 1.02) * edgeSoft * lenFade * vAlpha * atten, 0.0, 0.96);
       if (a <= 0.008) discard;
-      vec3 col = mix(pSec, pPri, smoothstep(0.18, 0.62, nd));
-      col = mix(col, pDeep * 1.15, rimContrast * 0.55);
-      col = mix(col, pCore, clamp(core * 1.12, 0.0, 1.0));
-      gl_FragColor = vec4(min(col * a * flicker, vec3(1.38)), a);
+      vec3 col = mix(pSec, pPri, smoothstep(0.16, 0.58, nd));
+      col = mix(col, pCore * 1.12, clamp(core * 1.20, 0.0, 1.0));
+      gl_FragColor = vec4(min(col * a * flicker, vec3(1.52)), a);
       return;
     }
     float core = pow(clamp(vNdotV, 0.0, 1.0), 3.4);

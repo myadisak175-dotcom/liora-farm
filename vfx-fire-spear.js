@@ -45,10 +45,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.20, radius: 0.050, speed: 42, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.60, beamR: 0.16, collarR: 1.20, heavy: false },
-    { length: 2.50, radius: 0.056, speed: 46, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.70, beamR: 0.19, collarR: 1.44, heavy: false },
-    { length: 2.80, radius: 0.062, speed: 50, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.80, beamR: 0.22, collarR: 1.68, heavy: true  },
-    { length: 3.10, radius: 0.068, speed: 54, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.90, beamR: 0.26, collarR: 1.92, heavy: true  },
+    { length: 2.20, radius: 0.050, speed: 42, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.54, beamR: 0.18, collarR: 1.06, heavy: false },
+    { length: 2.50, radius: 0.056, speed: 46, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.62, beamR: 0.22, collarR: 1.24, heavy: false },
+    { length: 2.80, radius: 0.062, speed: 50, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.70, beamR: 0.26, collarR: 1.44, heavy: true  },
+    { length: 3.10, radius: 0.068, speed: 54, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.78, beamR: 0.30, collarR: 1.62, heavy: true  },
   ],
   erupt: [
     { vents: 1, zoneR: 0.0, ventR: 0.56, height: 10.5, centerScale: 1.00, stagger: 0.000 },
@@ -914,17 +914,17 @@ export function createVfxFireSpear({
         const lvTier = FIRE_SPEAR_TIERS.lance[lv] || FIRE_SPEAR_TIERS.lance[3];
         // Compact 3D solar tier-up pulse ring around the held magic circle
         waves?.ring(arrOf(vGate), arrOf(vGateDir), {
-          r0: 0.24 * k,
-          r1: lvTier.gateR * 1.48 * k,
-          depth0: 0.08 * k,
-          depth1: 0.28 * k,
-          slide: 0.22 * k,
+          r0: 0.22 * k,
+          r1: lvTier.gateR * 1.28 * k,
+          depth0: 0.06 * k,
+          depth1: 0.22 * k,
+          slide: 0.16 * k,
           mode: 0,
           palette: 'solar',
           chroma: 0.85,
           swirlSpeed: 1.5,
-          intensity: 0.88 + 0.08 * lv,
-          life: 0.38,
+          intensity: 0.84 + 0.06 * lv,
+          life: 0.32,
         });
         onChargeStep?.(arrOf(handPos), lv);
       }
@@ -970,61 +970,62 @@ export function createVfxFireSpear({
       // === TRUE 3D LAUNCH SNAP (Shared Magic Circle + 3D Mach Ring + 3D Wind Funnel + 3D Light-Lance + Ribbon) ===
       const fArr = arrOf(from);
       const dArr = arrOf(dir);
+      const launchGy = heightAt(from.x + dir.x * 0.85 * k, from.z + dir.z * 0.85 * k);
       const launchPos = [
-        from.x + dir.x * 0.75 * k,
-        from.y + dir.y * 0.75 * k,
-        from.z + dir.z * 0.75 * k,
+        from.x + dir.x * 0.85 * k,
+        Math.max(from.y + dir.y * 0.85 * k, launchGy + 1.38 * k),
+        from.z + dir.z * 0.85 * k,
       ];
-      // 1. Charge magic circle blossoms outward and dissolves cleanly
+      // 1. Charge magic circle blossoms outward briskly so it clears before the dummy pierce blooms
       circleKit.spawn({
         pos: fArr,
         normal: dArr,
         r0: h.gateR,
-        r1: h.gateR * 1.44,
+        r1: h.gateR * 1.22,
         style: 'solar',
-        duration: 0.36,
-        openDur: 0.03,
-        closeDur: 0.28,
-        flare: 1.0,
+        duration: 0.20,
+        openDur: 0.01,
+        closeDur: 0.16,
+        flare: 0.95,
         spin: uTime.value * 0.52,
       });
-      // 2. Sculpted 3D launch Mach collar (curved 3D volume — looks lush from behind Vivi!)
+      // 2. Compact sculpted 3D launch Mach collar (clear of the floor, lush from behind Vivi!)
       waves?.ring(launchPos, dArr, {
-        r0: 0.32 * k,
-        r1: tier.collarR * 0.76 * k,
-        depth0: 0.16 * k,
-        depth1: 0.54 * k,
-        slide: 0.42 * k,
+        r0: 0.26 * k,
+        r1: tier.collarR * 0.58 * k,
+        depth0: 0.12 * k,
+        depth1: 0.38 * k,
+        slide: 0.45 * k,
         mode: 0,
         palette: 'solar',
         chroma: 0.88,
-        swirlSpeed: 1.45,
-        intensity: 1.06,
-        life: 0.44,
+        swirlSpeed: 1.5,
+        intensity: 1.02,
+        life: 0.34,
       });
       // 3. Forward swirling 3D solar plasma-wind funnel off the launch muzzle
       waves?.curtain(launchPos, dArr, {
-        len0: 0.75 * k,
-        len1: (3.4 + lvl * 0.55) * k,
-        rad0: 0.24 * k,
-        rad1: (0.76 + lvl * 0.11) * k,
+        len0: 0.70 * k,
+        len1: (3.2 + lvl * 0.50) * k,
+        rad0: 0.20 * k,
+        rad1: (0.64 + lvl * 0.09) * k,
         twist: 1.55,
         flowSpeed: 11.0,
         palette: 'solar',
         chroma: 0.86,
-        alpha: 0.76,
-        life: 0.40,
+        alpha: 0.74,
+        life: 0.34,
       });
       // 4. Sleek tapered 3D solar light-lance wake shooting cleanly downrange
-      const launchLen = Math.min(stopAt + 1.2 * k, (6.4 + lvl * 1.15) * k);
+      const launchLen = Math.min(stopAt + 1.4 * k, (6.8 + lvl * 1.25) * k);
       waves?.beam(launchPos, dArr, {
         len: launchLen,
-        radius: tier.beamR * 0.92 * k,
+        radius: tier.beamR * 0.96 * k,
         palette: 'solar',
         chroma: 0.88,
         styleMode: 1,
-        alpha: 1.08,
-        life: 0.42,
+        alpha: 1.12,
+        life: 0.40,
       });
 
       // 5. Silky Catmull-Rom fire ribbon trailing the flying 3D halberd-lance
@@ -1063,94 +1064,94 @@ export function createVfxFireSpear({
     const gy = heightAt(ix, iz);
     const sc = (0.86 + 0.14 * s.level) * s.size;
     const dirArr = arrOf(s.dir);
-    const pierceY = Math.max(iy, gy + 1.08);
+    const pierceY = Math.max(iy, gy + 1.24);
     const pPos = [ix, pierceY, iz];
-    // Start piercing light-lance slightly behind the impact plane so it slices cleanly through
+    // Start piercing light-lance ahead of the impact plane so its glowing shaft visibly enters & exits the Mach collar!
     const pBack = [
-      pPos[0] - s.dir.x * 1.15 * s.size,
-      pPos[1] - s.dir.y * 1.15 * s.size,
-      pPos[2] - s.dir.z * 1.15 * s.size,
+      pPos[0] - s.dir.x * 2.15 * s.size,
+      pPos[1] - s.dir.y * 2.15 * s.size,
+      pPos[2] - s.dir.z * 2.15 * s.size,
     ];
     const pAhead = [
-      pPos[0] + s.dir.x * 0.65 * s.size,
-      pPos[1] + s.dir.y * 0.65 * s.size,
-      pPos[2] + s.dir.z * 0.65 * s.size,
+      pPos[0] + s.dir.x * 0.70 * s.size,
+      pPos[1] + s.dir.y * 0.70 * s.size,
+      pPos[2] + s.dir.z * 0.70 * s.size,
     ];
 
     // === TRUE 3D SOLAR PIERCE-THROUGH (Zero Explosions, Zero Dark Smoke, Zero Rubble!) ===
     // 1. Sleek tapered 3D piercing solar light-lance slicing straight through the target
-    const beamLen = (isPrimary ? (7.6 + s.level * 1.30) : 4.8) * s.size;
+    const beamLen = (isPrimary ? (8.6 + s.level * 1.35) : 5.2) * s.size;
     waves?.beam(pBack, dirArr, {
       len: beamLen,
-      radius: s.tier.beamR * (isPrimary ? 1.16 : 0.82) * s.size,
+      radius: s.tier.beamR * (isPrimary ? 1.30 : 0.88) * s.size,
       palette: 'solar',
       chroma: 0.92,
       styleMode: 1,
-      alpha: isPrimary ? 1.16 : 0.88,
-      life: isPrimary ? (0.50 + 0.05 * s.level) : 0.34,
+      alpha: isPrimary ? 1.22 : 0.92,
+      life: isPrimary ? (0.56 + 0.05 * s.level) : 0.36,
     });
 
-    // 2. Twin sculpted 3D curved solar Mach collars around the pierce axis
+    // 2. Twin sculpted 3D curved solar Mach collars around the pierce axis (clean & floor-clear!)
     waves?.ring(pPos, dirArr, {
-      r0: 0.42 * sc,
-      r1: s.tier.collarR * (isPrimary ? 1.18 : 0.82) * s.size,
-      depth0: 0.22 * sc,
-      depth1: 0.78 * sc,
-      slide: 0.62 * sc,
+      r0: 0.44 * sc,
+      r1: s.tier.collarR * (isPrimary ? 1.06 : 0.76) * s.size,
+      depth0: 0.20 * sc,
+      depth1: 0.66 * sc,
+      slide: 0.56 * sc,
       mode: 0,
       palette: 'solar',
       chroma: 0.92,
       swirlSpeed: 1.35,
-      intensity: isPrimary ? 1.12 : 0.86,
-      life: isPrimary ? 0.56 : 0.38,
+      intensity: isPrimary ? 1.08 : 0.84,
+      life: isPrimary ? 0.54 : 0.38,
     });
     if (isPrimary) {
       waves?.ring(pAhead, dirArr, {
         r0: 0.36 * sc,
-        r1: s.tier.collarR * 1.34 * s.size,
-        depth0: 0.16 * sc,
-        depth1: 0.52 * sc,
-        slide: 0.35 * sc,
+        r1: s.tier.collarR * 1.18 * s.size,
+        depth0: 0.14 * sc,
+        depth1: 0.46 * sc,
+        slide: 0.34 * sc,
         mode: 2,
         palette: 'solar',
         chroma: 0.96,
         swirlSpeed: -1.15,
-        intensity: 0.96,
+        intensity: 0.92,
         delay: 0.03,
-        life: 0.46,
+        life: 0.44,
       });
     }
 
     // 3. 3D swirling solar exit plasma-wind funnel
     waves?.curtain(pPos, dirArr, {
-      len0: 0.85 * sc,
-      len1: (isPrimary ? 4.6 : 2.6) * sc,
-      rad0: 0.24 * sc,
-      rad1: (isPrimary ? 1.12 : 0.74) * sc,
+      len0: 0.80 * sc,
+      len1: (isPrimary ? 4.4 : 2.4) * sc,
+      rad0: 0.22 * sc,
+      rad1: (isPrimary ? 0.96 : 0.66) * sc,
       twist: -1.45,
       flowSpeed: 12.0,
       palette: 'solar',
       chroma: 0.90,
-      alpha: isPrimary ? 0.80 : 0.56,
-      life: isPrimary ? 0.48 : 0.34,
+      alpha: isPrimary ? 0.78 : 0.54,
+      life: isPrimary ? 0.46 : 0.34,
     });
 
-    // 4. Crisp golden impact glint + restrained forward light motes
+    // 4. Compact golden diamond impact glint + restrained forward light motes (NO full-screen horizontal bar!)
     waves?.flare(pPos, {
-      size0: 0.34 * sc,
-      size1: (isPrimary ? 1.42 : 0.92) * sc,
-      stretch: 3.6,
+      size0: 0.22 * sc,
+      size1: (isPrimary ? 0.72 : 0.48) * sc,
+      stretch: 1.85,
       palette: 'solar',
       chroma: 0.84,
-      alpha: isPrimary ? 1.04 : 0.78,
-      life: 0.32,
+      alpha: isPrimary ? 0.92 : 0.70,
+      life: 0.22,
     });
     waves?.sparks(pPos, dirArr, {
       count: isPrimary ? (12 + s.level * 2) : 6,
-      spread: 0.62,
+      spread: 0.58,
       spdMin: 5.5,
-      spdMax: 12.5,
-      spawnRad: 0.30 * sc,
+      spdMax: 12.0,
+      spawnRad: 0.28 * sc,
       palette: 'solar',
       chroma: 0.86,
       stagger: 0.05,

@@ -900,13 +900,13 @@ const fireSpear = createVfxFireSpear({
     stage.pulseImpact(groundPos, (heavy ? 3.2 : 2.1) * scale, heavy ? 0.95 : 0.62);
     heard.hit('fire', { heavy: false, kind: 'quick', small: true });
     airShear.dome(pos, {
-      radius: (info.pierceHit ? 2.8 : (heavy ? 5.6 : 3.8)) * scale,
-      height: (info.pierceHit ? 1.6 : (heavy ? 3.2 : 2.1)) * scale,
+      radius: (info.pierceHit ? 2.1 : (heavy ? 3.4 : 2.6)) * scale,
+      height: (info.pierceHit ? 1.2 : (heavy ? 1.9 : 1.5)) * scale,
       echo: false,
-      life: info.pierceHit ? 0.32 : (heavy ? 0.48 : 0.38),
-      refract: heavy ? 0.024 : 0.018,
-      dispersion: heavy ? 0.80 : 0.58,
-      rimGain: 0.14,
+      life: info.pierceHit ? 0.26 : (heavy ? 0.36 : 0.30),
+      refract: heavy ? 0.014 : 0.011,
+      dispersion: heavy ? 0.45 : 0.35,
+      rimGain: 0.0,
       core: '#fff5f2', edge: '#ff3648',
     });
     juice.impulse(pos, {
