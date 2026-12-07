@@ -532,18 +532,18 @@ void main() {
     0.14, 0.99
   );
 
-  float coreBoost = 1.14 + 0.72 * max(mouthHot, spineHot * 0.88) + vPulse * 0.22;
+  float coreBoost = 0.86 + 0.56 * max(mouthHot, spineHot * 0.82) + vPulse * 0.20;
   vec3 bbCol = texture2D(uBlackbody, vec2(temp, 0.5)).rgb * coreBoost;
 
   vec3 deepOuter = uCrackEdge * uCrackEdge * 0.62 + uCrackEdge * 0.30;
-  vec3 palCol = mix(deepOuter, uCrackEdge * 1.22, smoothstep(0.14, 0.44, temp));
-  palCol = mix(palCol, uCrackMid * 1.34, smoothstep(0.42, 0.72, temp));
-  palCol = mix(palCol, uCrackCore * 1.58, smoothstep(0.74, 0.96, temp));
-  vec3 col = mix(bbCol, palCol, uTint);
+  vec3 palCol = mix(deepOuter, uCrackEdge * 1.10, smoothstep(0.14, 0.44, temp));
+  palCol = mix(palCol, uCrackMid * 1.22, smoothstep(0.42, 0.72, temp));
+  palCol = mix(palCol, uCrackCore * 1.38, smoothstep(0.74, 0.96, temp));
+  vec3 col = min(mix(bbCol, palCol, uTint), vec3(1.42));
 
   float atten = exp(-vDist * uFogD * 0.45);
-  float val = mask * vFade * clamp(vHeat * 0.86, 0.0, 1.02);
-  gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 1.0));
+  float val = mask * vFade * clamp(vHeat * 0.76, 0.0, 0.92);
+  gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 0.96));
 }`;
 
 // ============================================================================

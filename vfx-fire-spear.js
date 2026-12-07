@@ -335,34 +335,34 @@ void main() {
   obsidian = mix(obsidian, obsLit, smoothstep(0.68, 0.98, celLit) + fres * 0.26);
 
   // Razor-thin molten-gold forge seams along fuller channels, guard joint & volcanic hairline cracks
-  float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 6.0);
-  float bladeZone = smoothstep(0.42, 0.62, vUv.y);
-  float tipZone   = smoothstep(0.72, 0.98, vUv.y);
-  float guardJoint = exp(-pow((vUv.y - 0.50) * 14.0, 2.0));
-  float crackLine = (1.0 - smoothstep(0.03, 0.12, voro)) * (0.45 + 0.55 * flow2);
+  float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 10.0);
+  float bladeZone = smoothstep(0.46, 0.66, vUv.y);
+  float tipZone   = smoothstep(0.84, 0.99, vUv.y);
+  float guardJoint = exp(-pow((vUv.y - 0.50) * 22.0, 2.0));
+  float crackLine = (1.0 - smoothstep(0.02, 0.085, voro)) * (0.45 + 0.55 * flow2);
 
   float seamMask;
   float edgeMask;
   if (vPart > 0.5) {
-    float wingEdge = 1.0 - pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 2.2);
-    float wingTip  = smoothstep(0.55, 0.98, vUv.y);
-    seamMask = clamp(crackLine * 0.65 + (1.0 - smoothstep(0.0, 0.24, vUv.y)) * 0.72 + wingEdge * 0.38, 0.0, 1.0);
-    edgeMask = clamp(wingEdge * 0.82 + wingTip * 0.78 + fres * 0.35, 0.0, 1.0);
+    float wingEdge = 1.0 - pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 4.0);
+    float wingTip  = smoothstep(0.78, 0.99, vUv.y);
+    seamMask = clamp(crackLine * 0.55 + (1.0 - smoothstep(0.0, 0.14, vUv.y)) * 0.65 + wingEdge * 0.30, 0.0, 1.0);
+    edgeMask = clamp(wingEdge * 0.85 + wingTip * 0.85, 0.0, 1.0);
   } else {
-    seamMask = clamp(ridge * (0.42 + 0.58 * bladeZone) + guardJoint * 0.85 + crackLine * 0.62, 0.0, 1.0);
-    edgeMask = clamp(ridge * bladeZone * 0.95 + tipZone * 0.95 + fres * bladeZone * 0.55, 0.0, 1.0);
+    seamMask = clamp(ridge * (0.45 + 0.55 * bladeZone) + guardJoint * 0.72 + crackLine * 0.58, 0.0, 1.0);
+    edgeMask = clamp(ridge * bladeZone * 0.92 + tipZone * 0.95, 0.0, 1.0);
   }
 
-  float seamBoost = 1.0 + uSeamFlare * 1.15;
-  float thinSeam = smoothstep(0.46, 0.82, seamMask * (0.85 + 0.35 * uSeamFlare));
-  vec3 seamCol = mix(cPri * 1.12, cCore * 1.38, smoothstep(0.58, 0.94, seamMask) + clamp(uSeamFlare * 0.45, 0.0, 0.65));
+  float seamBoost = 1.0 + uSeamFlare * 0.85;
+  float thinSeam = smoothstep(0.62, 0.88, seamMask * (0.86 + 0.26 * uSeamFlare));
+  vec3 seamCol = mix(cPri * 1.06, cCore * 1.32, smoothstep(0.70, 0.95, seamMask) + clamp(uSeamFlare * 0.35, 0.0, 0.50));
 
   vec3 forgedCol = mix(obsidian, seamCol * seamBoost, thinSeam);
 
-  // Lv3 white-hot cutting edge & spear point (blooms ONLY on thin edges & seams; obsidian body stays dark!)
-  float hotEdge = smoothstep(0.54, 0.92, edgeMask) * edgeHot;
-  vec3 whiteHot = mix(cPri * 1.25, cCore * 1.54, smoothstep(0.32, 0.88, hotEdge));
-  forgedCol = mix(forgedCol, whiteHot, clamp(hotEdge * 0.92, 0.0, 0.96));
+  // Lv3 white-hot cutting edge & spear point (strictly thin razor edges & tip; wide obsidian faces stay dark!)
+  float hotEdge = smoothstep(0.70, 0.94, edgeMask) * edgeHot;
+  vec3 whiteHot = mix(cPri * 1.18, cCore * 1.50, smoothstep(0.35, 0.88, hotEdge));
+  forgedCol = mix(forgedCol, whiteHot, clamp(hotEdge * 0.94, 0.0, 0.96));
 
   // Blend liquid fire -> hardened obsidian-gold lance cleanly
   vec3 col = mix(moltenCol, forgedCol, harden);
@@ -967,13 +967,13 @@ export function createVfxFireSpear({
       } else if (h.level === 2) {
         const u2 = clamp((h.t - g2) / Math.max(0.05, g3 - g2), 0, 1);
         spread = lerp(0.64, 0.78, u2);      // web round her to ~2.5 m
-        heat = lerp(0.96, 1.12, u2);
-        flameScale = lerp(0.52, 0.72, u2);  // real-crack flames rising along them
+        heat = lerp(0.92, 1.06, u2);
+        flameScale = lerp(0.34, 0.50, u2);  // clean painted flames rising along radial cracks
       } else {
         const u3 = clamp((h.t - g3) / 0.35, 0, 1);
         spread = lerp(0.88, 1.00, u3);      // full web ~3.5 m
-        heat = lerp(1.16, 1.28, u3);
-        flameScale = lerp(0.92, 1.16, u3);  // taller flames!
+        heat = lerp(1.08, 1.18, u3);
+        flameScale = lerp(0.66, 0.86, u3);  // taller flames without hiding Vivi!
       }
       onChargeTick?.(feetArr, arrOf(handPos), { t: h.t, dt, level: h.level, forge: h.forge, spread, heat, flameScale, size: k });
     }
@@ -983,9 +983,12 @@ export function createVfxFireSpear({
     vAim.copy(h.aimDir);
     vAim.y += CHARGE_TILT * (1 - throwU);
     vAim.normalize();
-    // Anchor shaft grip cleanly in Vivi's right hand, driving forward on throw!
-    const gripShift = lerp(HAND_GRIP_OFFSET, HAND_GRIP_OFFSET + 0.42, throwU) * tier.length * k;
+    // Anchor shaft grip cleanly in Vivi's right hand (slight right offset keeps head/hair 100% clear!)
+    const gripShift = lerp(HAND_GRIP_OFFSET + 0.06, HAND_GRIP_OFFSET + 0.46, throwU) * tier.length * k;
+    const rx = -Math.cos(h.yaw), rz = Math.sin(h.yaw);
     vTip.copy(handPos).addScaledVector(vAim, gripShift);
+    vTip.x += rx * 0.10 * k * (1 - throwU);
+    vTip.z += rz * 0.10 * k * (1 - throwU);
     const scaleGrowth = lerp(0.76, 1.0, smoothstep(0.0, g2, h.t));
     orientLance(vTip, vAim, h.level, k * scaleGrowth, h.forge, h.seamFlare, 0.0, smoothstep(0.0, 0.08, h.t));
 

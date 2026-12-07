@@ -851,7 +851,7 @@ const fireSpear = createVfxFireSpear({
       forgeChargeFx.hazeT = 0;
       forgeChargeFx.tipT = 0;
       forgeChargeFx.lv3Smoke = false;
-      // Open held real-crack web at her feet on slot 1 (starts with 2 short dull-red cracks; no air circle!)
+      // Open held real-crack web at her feet on slot 1 (clean radial branching web, zero white puddle under her legs!)
       groundFx.setPalette('ember');
       groundFx.fissure(fPos, {
         slot: 1,
@@ -859,12 +859,12 @@ const fireSpear = createVfxFireSpear({
         staggerBranches: true,
         branches: 6,
         radius: 3.55 * sc,
-        coreWeb: true,
-        flameH: 1.05 * sc,
+        coreWeb: false,
+        flameH: 0.90 * sc,
         spread: 0.16,
         heat: 0.40,
         flameScale: 0.0,
-        scorchAmt: 0.66,
+        scorchAmt: 0.56,
       });
       heard.crack('fire', { gain: 0.48 });
       spellLight.color.setHex(0xff6c28);
@@ -890,17 +890,6 @@ const fireSpear = createVfxFireSpear({
 
     if (info.level >= 3) {
       const sc = info.size || 1;
-      // Soot drifting gently up out of the full 3.5 m web
-      if (!forgeChargeFx.lv3Smoke) {
-        forgeChargeFx.lv3Smoke = true;
-        smokeAfter.setPalette('soot');
-        smokeAfter.fissureSmoke(feet, {
-          scale: 0.40 * sc,
-          duration: 2.3,
-          radius: 3.3 * sc,
-          seams: groundFx.getCrackSeams(1),
-        });
-      }
       // Subtle clear heat haze shimmering over the cracks (keepClear guarantees Vivi is never bent!)
       forgeChargeFx.hazeT += info.dt;
       if (forgeChargeFx.hazeT >= 0.48) {
@@ -915,19 +904,33 @@ const fireSpear = createVfxFireSpear({
           rimGain: 0.0,
         });
       }
-      // Delicate heat embers rising off the white-hot lance edge (sparks alone: ash 0!)
+      // Delicate soot drifting up from the outer crack web + heat embers rising off the white-hot lance edge
       forgeChargeFx.tipT += info.dt;
-      if (forgeChargeFx.tipT >= 0.14) {
+      if (forgeChargeFx.tipT >= 0.16) {
         forgeChargeFx.tipT = 0;
         curlParticles.emitFireDissolve(hand, {
           radius: 0.24 * sc,
           height: 0.50 * sc,
           yBase: 0.04,
           count: 2,
-          scale: 0.65 * sc,
-          strength: 0.52,
+          scale: 0.62 * sc,
+          strength: 0.50,
           ash: 0,
         });
+        // Fine drifting soot & embers rising gently from the outer crack web (never big heavy smoke clouds on Vivi!)
+        const seams = groundFx.getCrackSeams(1);
+        if (seams.length) {
+          const seg = seams[Math.floor(Math.random() * seams.length)];
+          curlParticles.emitFireDissolve([seg.mx, seg.my, seg.mz], {
+            radius: 0.45 * sc,
+            height: 0.28 * sc,
+            yBase: 0.06,
+            count: 3,
+            scale: 0.68 * sc,
+            strength: 0.46,
+            ash: 0.70,
+          });
+        }
       }
     }
   },
