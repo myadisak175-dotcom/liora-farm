@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=24",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=9",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=10",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -1070,7 +1070,7 @@ const fireSpear = createVfxFireSpear({
       flashGain: lv >= 2 ? 0.30 : 0.18,
     });
 
-    // Beat 1: Staggered fire-wave erupting out along cracks (~0.30 s), towering ~2.5x Vivi's height near the lance!
+    // Beat 1: Clean glowing radial ground cracks racing out (~0.28 s) beneath the 3D anime flame spiral!
     groundFx.setPalette('ember');
     groundFx.fissure(groundPos, {
       slot: 0,
@@ -1079,76 +1079,73 @@ const fireSpear = createVfxFireSpear({
       coreWeb: info.coreWeb,
       flameH: info.flameH,
       flameScale: info.flameScale,
-      tallCenter: true,
-      spreadTime: 0.30,
+      tallCenter: false,
+      spreadTime: 0.28,
       duration: lv >= 3 ? 5.2 : (lv === 2 ? 4.4 : 3.4),
       heavePlates: false, // NO heaved rock slabs (earth slams only!)
     });
 
-    // Beat 1b: Roaring sculpted flame column rising from the planted lance (waves.curtain 'solar' + flame flipbook — NOT a light pillar, NOT a dome!)
-    const colH = (lv >= 3 ? 4.8 : (lv === 2 ? 3.4 : (lv === 1 ? 2.1 : 1.5))) * sc;
-    const colR = (lv >= 3 ? 0.85 : (lv === 2 ? 0.64 : 0.42)) * sc;
-    waves.curtain([gx, gy + 0.08 * sc, gz], [0, 1, 0], {
+    // Beat 1b: Bold 3D painted anime flame spiral (`vfx-anime-waves.js` spiral, 'solar' palette + Voronoi erosion!)
+    // Leaves the center open so the impaled obsidian-gold lance shines heroically inside the coiling fire!
+    const spH = (lv >= 3 ? 4.20 : (lv === 2 ? 3.10 : (lv === 1 ? 2.15 : 1.65))) * sc;
+    const spR = (lv >= 3 ? 1.85 : (lv === 2 ? 1.42 : (lv === 1 ? 1.05 : 0.85))) * sc;
+    waves.spiral([gx, gy + 0.06 * sc, gz], [0, 1, 0], {
       palette: 'solar',
-      mode: 0,
-      rad0: colR * 0.62,
-      rad1: colR * 1.45,
-      len0: colH * 0.26,
-      len1: colH,
-      twist: 2.3,
-      flowSpeed: 8.8,
-      chroma: 0.90,
-      alpha: 0.94,
-      life: lv >= 3 ? 0.82 : (lv === 2 ? 0.68 : 0.52),
+      r0: (lv >= 3 ? 0.88 : 0.68) * sc,
+      r1: spR,
+      h0: 0.45 * sc,
+      h1: spH,
+      width: (lv >= 3 ? 0.56 : (lv === 2 ? 0.46 : 0.34)) * sc,
+      turns: 1.55,
+      spinRate: 6.8,
+      distort: 0.32,
+      chroma: 0.92,
+      alpha: 0.98,
+      life: lv >= 3 ? 0.96 : (lv === 2 ? 0.80 : 0.62),
     });
     if (lv >= 2) {
-      waves.curtain([gx, gy + 0.14 * sc, gz], [0, 1, 0], {
+      waves.spiral([gx, gy + 0.12 * sc, gz], [0, 1, 0], {
         palette: 'solar',
-        mode: 0,
-        rad0: colR * 0.38,
-        rad1: colR * 0.92,
-        len0: colH * 0.32,
-        len1: colH * 1.12,
-        twist: -2.8,
-        flowSpeed: 10.4,
-        chroma: 0.95,
-        alpha: 0.86,
+        r0: 0.52 * sc,
+        r1: spR * 0.68,
+        h0: 0.55 * sc,
+        h1: spH * 1.08,
+        width: (lv >= 3 ? 0.36 : 0.30) * sc,
+        turns: 1.85,
+        spinRate: 8.6,
+        distort: 0.28,
+        chroma: 0.96,
+        alpha: 0.92,
         delay: 0.04,
-        life: lv >= 3 ? 0.72 : 0.58,
+        life: lv >= 3 ? 0.84 : 0.70,
       });
     }
-    flipbook.play('flame', [gx, gy + 0.08 * sc, gz], {
-      orient: 'upright',
-      palette: 'solar',
-      size: (lv >= 3 ? 4.2 : (lv === 2 ? 3.0 : 1.9)) * sc,
-      life: lv >= 3 ? 0.64 : 0.52,
-    });
 
-    // Beat 2: Short glowing forge embers spraying from the strike (stretch <= ~2.5, never needles!)
+    // Beat 2: Short glowing forge embers curling up with the 3D flame spirals (stretch <= ~2.5, never needles!)
     curlParticles.emitFireDissolve(groundPos, {
-      radius: (0.48 + lv * 0.22) * sc,
-      height: (0.75 + lv * 0.35) * sc,
-      yBase: 0.08,
+      radius: (0.55 + lv * 0.24) * sc,
+      height: (0.95 + lv * 0.45) * sc,
+      yBase: 0.12,
       count: 12 + lv * 4,
-      scale: (0.78 + lv * 0.08) * sc,
-      strength: 0.58 + lv * 0.08,
+      scale: (0.76 + lv * 0.08) * sc,
+      strength: 0.56 + lv * 0.08,
       stretchGain: 0.16,
-      buoyancy: 0.65,
-      life: 0.60,
+      buoyancy: 0.62,
+      life: 0.62,
       ash: 0,
     });
   },
   onImpactAftermath(groundPos, info) {
-    // Beat 3 (later ~0.42 s after strike): lighter Ghibli grey-brown smoke rising out of the cracks (never a black lump!)
+    // Beat 3 (later ~0.42 s after strike): light airy Ghibli grey-brown wisps rising out of the cracks
     const lv = info.level ?? 0;
     const sc = info.scale || 1.0;
     if (lv >= 1) {
       smokeAfter.setPalette('warmAsh');
       smokeAfter.fissureSmoke(groundPos, {
-        scale: (lv >= 3 ? 0.60 : (lv === 2 ? 0.46 : 0.32)) * sc,
-        alphaScale: 0.48,
-        countScale: 0.56,
-        duration: lv >= 3 ? 4.2 : (lv === 2 ? 3.4 : 2.5),
+        scale: (lv >= 3 ? 0.54 : (lv === 2 ? 0.42 : 0.30)) * sc,
+        alphaScale: 0.40,
+        countScale: 0.46,
+        duration: lv >= 3 ? 4.0 : (lv === 2 ? 3.2 : 2.4),
         radius: info.crackR,
         seams: groundFx.getCrackSeams(0),
       });

@@ -49,10 +49,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.58, radius: 0.064, speed: 38, range: 12.0, hitRadius: 0.68, hitPower: 0.85, crackR: 2.0, branches: 3, coreWeb: false, flameH: 1.10, flameScale: 0.90, heavy: false },
-    { length: 2.88, radius: 0.070, speed: 42, range: 12.0, hitRadius: 0.80, hitPower: 1.10, crackR: 2.3, branches: 3, coreWeb: false, flameH: 1.45, flameScale: 0.98, heavy: false },
-    { length: 3.22, radius: 0.076, speed: 46, range: 12.0, hitRadius: 0.94, hitPower: 1.45, crackR: 3.6, branches: 5, coreWeb: true,  flameH: 2.15, flameScale: 1.08, heavy: true  },
-    { length: 3.54, radius: 0.084, speed: 50, range: 12.0, hitRadius: 1.08, hitPower: 1.85, crackR: 5.0, branches: 6, coreWeb: true,  flameH: 2.85, flameScale: 1.12, heavy: true  },
+    { length: 2.58, radius: 0.064, speed: 38, range: 12.0, hitRadius: 0.68, hitPower: 0.85, crackR: 2.0, branches: 3, coreWeb: false, flameH: 0.52, flameScale: 0.76, heavy: false },
+    { length: 2.88, radius: 0.070, speed: 42, range: 12.0, hitRadius: 0.80, hitPower: 1.10, crackR: 2.3, branches: 3, coreWeb: false, flameH: 0.68, flameScale: 0.84, heavy: false },
+    { length: 3.22, radius: 0.076, speed: 46, range: 12.0, hitRadius: 0.94, hitPower: 1.45, crackR: 3.6, branches: 5, coreWeb: true,  flameH: 0.92, flameScale: 0.92, heavy: true  },
+    { length: 3.54, radius: 0.084, speed: 50, range: 12.0, hitRadius: 1.08, hitPower: 1.85, crackR: 5.0, branches: 6, coreWeb: true,  flameH: 1.15, flameScale: 0.98, heavy: true  },
   ],
   erupt: [
     { vents: 1, zoneR: 0.0, ventR: 0.56, height: 10.5, centerScale: 1.00, stagger: 0.000 },
@@ -792,6 +792,7 @@ export function createVfxFireSpear({
   }
 
   const chargeStreams = [];
+  const impactStreams = [];
   const vUAxis = new THREE.Vector3();
   const vVAxis = new THREE.Vector3();
   const vStreamPt = new THREE.Vector3();
@@ -807,6 +808,117 @@ export function createVfxFireSpear({
       if (ribbons && st.rid) ribbons.end(st.rid);
     }
     chargeStreams.length = 0;
+  }
+
+  function endImpactStreams() {
+    for (let i = impactStreams.length - 1; i >= 0; i--) {
+      const st = impactStreams[i];
+      if (ribbons && st.rid) ribbons.end(st.rid);
+    }
+    impactStreams.length = 0;
+  }
+
+  function evalImpactStream(st, u, out) {
+    // Fast-in, slow-out swirl + organic hourglass flame silhouette coiling up around the planted lance!
+    const uSwirl = 1.0 - Math.pow(1.0 - u, 1.48);
+    const y = st.gy + 0.05 + st.maxH * Math.pow(u, 0.78);
+    let r;
+    if (u < 0.28) {
+      const t0 = smoothstep(0.0, 0.28, u);
+      r = lerp(st.rStart, st.rWaist, t0);
+    } else if (u < 0.72) {
+      const t1 = (u - 0.28) / 0.44;
+      r = lerp(st.rWaist, st.rWaist * 1.12, t1);
+    } else {
+      const t2 = smoothstep(0.72, 1.0, u);
+      r = lerp(st.rWaist * 1.12, st.rTop, t2);
+    }
+    r += Math.sin(u * 8.5 + st.phase) * 0.09 * st.k * Math.sin(u * Math.PI);
+    const ang = st.baseAng + st.spinSign * st.turns * TAU * uSwirl;
+    return out.set(st.gx + Math.cos(ang) * r, y, st.gz + Math.sin(ang) * r);
+  }
+
+  function spawnImpactSpiral(groundPos, level, k) {
+    if (!ribbons) return;
+    endImpactStreams();
+    const [gx, gy, gz] = groundPos;
+    const lv = clamp(level | 0, 0, 3);
+    const count = lv >= 3 ? 4 : (lv === 2 ? 3 : 2);
+    const baseYaw = rand(0, TAU);
+
+    for (let i = 0; i < count; i++) {
+      const baseAng = baseYaw + (i / count) * TAU + (rand() - 0.5) * 0.25;
+      const maxH = (
+        lv >= 3 ? (3.30 + rand() * 0.45) :
+        lv === 2 ? (2.55 + rand() * 0.35) :
+        lv === 1 ? (1.90 + rand() * 0.25) : (1.50 + rand() * 0.20)
+      ) * k;
+      const rStart = (
+        lv >= 3 ? (1.95 + rand() * 0.75) :
+        lv === 2 ? (1.45 + rand() * 0.55) :
+        (0.95 + rand() * 0.35)
+      ) * k;
+      const rWaist = (0.72 + rand() * 0.22) * k;
+      const rTop = (
+        lv >= 3 ? (1.35 + rand() * 0.35) :
+        lv === 2 ? (1.05 + rand() * 0.25) : (0.72 + rand() * 0.20)
+      ) * k;
+      const width = (lv >= 3 ? 0.56 : (lv === 2 ? 0.48 : 0.38)) * k;
+      const turns = lv >= 3 ? 1.15 : (lv === 2 ? 1.05 : 0.90);
+      const dur = (lv >= 3 ? 0.38 : (lv === 2 ? 0.34 : 0.30)) + rand() * 0.05;
+      const life = lv >= 3 ? 0.46 : (lv === 2 ? 0.40 : 0.34);
+
+      impactStreams.push({
+        rid: 0,
+        gx, gy, gz, k,
+        baseAng,
+        spinSign: 1,
+        turns,
+        maxH,
+        rStart,
+        rWaist,
+        rTop,
+        width,
+        life,
+        delay: i * 0.032,
+        t: 0,
+        dur,
+        phase: rand() * TAU,
+      });
+    }
+  }
+
+  function stepImpactStreams(dt) {
+    if (!ribbons || !impactStreams.length) return;
+    for (let i = impactStreams.length - 1; i >= 0; i--) {
+      const st = impactStreams[i];
+      let stepDt = dt;
+      if (st.delay > 0) {
+        st.delay -= stepDt;
+        if (st.delay > 0) continue;
+        stepDt = Math.max(1e-4, -st.delay);
+        st.delay = 0;
+      }
+      if (!st.rid) {
+        st.rid = ribbons.begin({ palette: 'solar', style: 'anime', width: st.width, life: st.life, minStep: 0.05 });
+        if (!st.rid) { impactStreams.splice(i, 1); continue; }
+        evalImpactStream(st, 0, vStreamPt);
+        ribbons.push(st.rid, arrOf(vStreamPt));
+      }
+      const prevT = st.t;
+      const nextT = Math.min(st.dur, prevT + stepDt);
+      const subSteps = Math.max(1, Math.ceil((nextT - prevT) / 0.018));
+      for (let s = 1; s <= subSteps; s++) {
+        const u = clamp(lerp(prevT, nextT, s / subSteps) / st.dur, 0, 1);
+        evalImpactStream(st, u, vStreamPt);
+        ribbons.push(st.rid, arrOf(vStreamPt));
+      }
+      st.t = nextT;
+      if (st.t >= st.dur) {
+        ribbons.end(st.rid);
+        impactStreams.splice(i, 1);
+      }
+    }
   }
 
   function endFlyRibbons() {
@@ -1323,6 +1435,7 @@ export function createVfxFireSpear({
     };
 
     orientLance(plantPos, plantDir, s.level, k, plantedLance.forge, 1.65, 0.0, 1.0);
+    spawnImpactSpiral(groundPos, s.level, k);
 
     onLanceImpact?.(groundPos, {
       level: s.level,
@@ -1655,6 +1768,7 @@ export function createVfxFireSpear({
     stepHeldLance(dt);
     stepFlyingLance(dt);
     stepPlantedLance(dt);
+    stepImpactStreams(dt);
     stepPillars(dt);
     stepPillarFX(dt);
     if (ownCircles) circleKit.update(dt, camera);
@@ -1667,6 +1781,7 @@ export function createVfxFireSpear({
       heldLance ||
       flyingLance ||
       plantedLance ||
+      impactStreams.length ||
       pillars.length ||
       rings.length ||
       sparks.length ||
@@ -1676,6 +1791,7 @@ export function createVfxFireSpear({
 
   function clear() {
     endChargeStreams();
+    endImpactStreams();
     endFlyRibbons();
     heldLance = null;
     flyingLance = null;
