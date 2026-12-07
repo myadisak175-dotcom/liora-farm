@@ -111,7 +111,7 @@ void expPalette(
     cPri   = vec3(1.38, 0.56, 0.09);
     cSec   = vec3(1.06, 0.16, 0.05);
     cDeep  = vec3(0.22, 0.035, 0.025);
-    cSmoke = vec3(0.068, 0.054, 0.052);
+    cSmoke = vec3(0.105, 0.088, 0.085);
     cRim   = vec3(1.05, 0.42, 0.18);
   } else if (id < 1.5) {
     // 1: frost
@@ -277,7 +277,7 @@ attribute vec4 iState; // x: ageU (0..1), y: kind (0=core fireball, 1=VelocityPa
 attribute vec4 iMeta;  // x: seed, y: alphaScale, z: glowGain, w: unused
 
 varying vec2 vUv;
-varying float vAge, vKind, vPal, vSeed, vAlpha, vGlow, vDist, vScreenLen;
+varying float vAge, vKind, vPal, vSeed, vAlpha, vGlow, vDist, vScreenLen, vWorldY, vGroundY;
 
 void main() {
   if (iPos.w <= 0.005 || iState.x >= 0.999) {
@@ -291,6 +291,7 @@ void main() {
   vSeed = iMeta.x;
   vAlpha = iMeta.y;
   vGlow = iMeta.z;
+  vGroundY = iMeta.w;
 
   vec3 wp = iPos.xyz;
   float sz = iPos.w;
@@ -324,7 +325,7 @@ void main() {
       ax = normalize(cross(ay, camF));
       float foreshorten = clamp(pl, 0.25, 1.0);
       float st = max(1.0, iState.w);
-      sx = sz * (vKind > 1.5 ? 0.85 : 0.62);
+      sx = sz * (vKind > 1.5 ? 0.86 : 0.84);
       sy = sz * mix(1.0, st, foreshorten);
       vScreenLen = foreshorten;
     } else {
@@ -336,6 +337,7 @@ void main() {
   }
 
   vec3 corner = wp + ax * (position.x * sx) + ay * (position.y * sy);
+  vWorldY = corner.y;
   vec4 mv = viewMatrix * vec4(corner, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
@@ -345,7 +347,7 @@ const FIRE_FS = /* glsl */`
 uniform vec3 uFog;
 uniform float uFogD, uT;
 varying vec2 vUv;
-varying float vAge, vKind, vPal, vSeed, vAlpha, vGlow, vDist, vScreenLen;
+varying float vAge, vKind, vPal, vSeed, vAlpha, vGlow, vDist, vScreenLen, vWorldY, vGroundY;
 
 ${EXP_PAL_GLSL}
 ${VFX_NOISE_GLSL}
@@ -355,7 +357,8 @@ ${VFX_EDGE_GLSL}
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
-  float edgeSafety = 1.0 - smoothstep(0.68, 0.95, r);
+  float gf = vfxGroundFeather(vWorldY, vGroundY, 0.24);
+  float edgeSafety = (1.0 - smoothstep(0.68, 0.95, r)) * gf;
   if (edgeSafety <= 0.004) discard;
 
   vec3 cCore, cPri, cSec, cDeep, cSmoke, cRim;
@@ -393,8 +396,9 @@ void main() {
     float darkPocket = 1.0 - smoothstep(0.18, 0.52, ridge);
     vec3 fireCol = mix(cDeep, cSec, smoothstep(0.20, 0.48, ridge));
     fireCol = mix(fireCol, cPri, smoothstep(0.46, 0.74, ridge));
-    // Keep thin HDR white-gold core ONLY on hottest early ridges + active erosion seam
-    float hotPeak = smoothstep(0.76, 0.94, ridge + (1.0 - vAge) * 0.16 + seam * 0.42);
+    // Keep thin HDR white-gold core ONLY on hottest early ridges + gentle cooling erosion seam
+    float coolSeam = seam * (1.0 - smoothstep(0.45, 0.92, vAge)) * 0.26;
+    float hotPeak = smoothstep(0.76, 0.95, ridge + (1.0 - vAge) * 0.16 + coolSeam) * (1.0 - smoothstep(0.62, 0.96, vAge) * 0.55);
     fireCol = mix(fireCol, cCore * (0.98 + 0.28 * vGlow), hotPeak);
     fireCol = mix(fireCol, cDeep * 0.75, darkPocket * 0.58);
 
@@ -405,29 +409,36 @@ void main() {
   }
 
   if (vKind < 1.5) {
-    // Kind 1: 3D VelocityParallel Radial Fire Streaks (pointed head along +Y, jagged flame tail along -Y)
-    float along = vUv.y; // 0 = trailing tail, 1 = leading spear head
-    float halfW = mix(0.14, 0.52, smoothstep(0.12, 0.72, along)) * (1.0 - smoothstep(0.70, 1.0, along) * 0.88);
-    float dx = abs(p.x) / max(0.08, halfW);
+    // Kind 1: Organic FBM+Voronoi-torn anime burst flame shreds (ragged notched flanks, charred rim creases)
+    float along = vUv.y; // 0 = trailing root, 1 = frayed leading flame
+    vec2 stUv = vec2(p.x * 2.1 + vSeed * 11.3, along * 3.1 - vAge * 3.4 + vSeed * 5.9);
+    vec2 warp = vec2(vfxFbm3(stUv) - 0.5, vfxFbm3(stUv * 1.28 + vec2(3.9, 6.1)) - 0.5);
+    float n = vfxFbm3(stUv * 1.35 + warp * 1.45);
+    float cell = vfxVoronoi(stUv * 1.55 + warp * 1.15);
 
-    vec2 stUv = vec2(p.x * 2.2 + vSeed * 11.3, along * 3.4 - vAge * 3.8 + vSeed * 5.9);
-    float n = vfxFbm3(stUv);
-    float cell = vfxVoronoi(stUv * 1.4);
+    // Irregular curved organic width envelope (rounded/frayed leading tongue, ragged notches on flanks)
+    float archW = sin(pow(max(1e-4, clamp(along, 0.0, 1.0)), 0.82) * 3.14159265);
+    float flankW = mix(0.18, 0.76, archW) * (0.68 + 0.56 * n);
+    float dx = abs(p.x + warp.x * 0.22) / max(0.08, flankW);
 
-    float bodyMask = (1.0 - smoothstep(0.42, 0.98, dx + (n - 0.5) * 0.42))
-                   * smoothstep(0.04, 0.24, along)
-                   * (1.0 - smoothstep(0.86, 1.0, along))
-                   * edgeSafety;
-    float dissolve = smoothstep(0.18, 0.96, vAge);
-    float erode = vfxDirErode(bodyMask, along, n * 0.55 + (1.0 - cell) * 0.45, dissolve, 0.62, 0.82);
-    float seam = vfxDirErodeSeam(bodyMask, along, n * 0.55 + (1.0 - cell) * 0.45, dissolve, 0.62, 0.82);
-    float a = clamp(bodyMask * erode * fadeIn * vAlpha, 0.0, 0.95);
+    float tongueShape = (1.0 - smoothstep(0.24, 0.96, dx + (1.0 - n) * 0.34))
+                      * smoothstep(0.06, 0.28, along + warp.y * 0.14)
+                      * (1.0 - smoothstep(0.70, 0.96, along - (n - 0.5) * 0.16))
+                      * edgeSafety;
+    float dissolve = smoothstep(0.16, 0.94, vAge);
+    float nErode = clamp(n * 0.52 + (1.0 - cell) * 0.48, 0.0, 1.0);
+    float erode = vfxDirErode(tongueShape, along, nErode, dissolve, 0.52, 0.80);
+    float seam = vfxDirErodeSeam(tongueShape, along, nErode, dissolve, 0.52, 0.80);
+    float a = clamp(tongueShape * erode * fadeIn * vAlpha, 0.0, 0.94);
     if (a <= 0.008) discard;
 
-    float heat = clamp((1.0 - dx * 0.78) * 0.65 + along * 0.28 + n * 0.25 + seam * 0.45 - vAge * 0.25, 0.0, 1.0);
-    vec3 col = mix(cDeep, cSec, smoothstep(0.14, 0.44, heat));
+    // Charred cDeep rim creases right next to blazing cSec -> cPri -> cCore flame tongues
+    float heat = clamp((1.0 - dx * 0.72) * 0.58 + n * 0.28 + (1.0 - cell) * 0.22 + seam * 0.32 - vAge * 0.24, 0.0, 1.0);
+    float rimCrease = 1.0 - smoothstep(0.16, 0.46, heat);
+    vec3 col = mix(cDeep, cSec, smoothstep(0.16, 0.44, heat));
     col = mix(col, cPri, smoothstep(0.42, 0.72, heat));
-    col = mix(col, cCore * (0.98 + 0.30 * vGlow), smoothstep(0.74, 0.94, heat));
+    col = mix(col, cCore * (0.98 + 0.28 * vGlow), smoothstep(0.75, 0.94, heat) * (1.0 - smoothstep(0.58, 0.95, vAge) * 0.5));
+    col = mix(col, cDeep * 0.78, rimCrease * 0.55);
 
     vec3 preCol = min(col * a, vec3(1.66));
     preCol = vfxFogPremul(preCol, a, uFog, uFogD, vDist);
@@ -435,27 +446,29 @@ void main() {
     return;
   }
 
-  // Kind 2: Outward Radial Vertical Streak Plumes (translucent smoky fire wisps)
+  // Kind 2: Outward Radial Vertical Streak Plumes (sleek tapered flame/smoke wisps)
   float along = vUv.y;
-  float halfW = mix(0.28, 0.78, sin(clamp(along, 0.0, 1.0) * 3.14159265));
-  float dx = abs(p.x) / max(0.12, halfW);
-  vec2 plUv = vec2(p.x * 1.9 + vSeed * 8.3, along * 2.8 - vAge * 2.6 + vSeed * 14.1);
+  float taper = sin(clamp(along, 0.0, 1.0) * 3.14159265);
+  float halfW = mix(0.08, 0.44, taper * taper);
+  float dx = abs(p.x) / max(0.06, halfW);
+  vec2 plUv = vec2(p.x * 2.2 + vSeed * 8.3, along * 3.1 - vAge * 2.8 + vSeed * 14.1);
   float n = vfxFbm3(plUv);
   float n2 = vfxFbm3(plUv * 2.1 + vec2(3.7, -1.5));
 
-  float plumeMask = (1.0 - smoothstep(0.32, 0.96, dx + (n - 0.48) * 0.48))
-                  * smoothstep(0.06, 0.28, along)
-                  * (1.0 - smoothstep(0.76, 1.0, along))
-                  * edgeSafety;
-  float dissolve = smoothstep(0.22, 0.96, vAge);
-  float erode = vfxDirErode(plumeMask, along, n * 0.65 + n2 * 0.35, dissolve, 0.45, 0.58);
-  float a = clamp(plumeMask * erode * fadeIn * vAlpha * 0.64, 0.0, 0.76);
+  float plumeSafety = (1.0 - smoothstep(0.60, 0.90, r)) * gf;
+  float plumeMask = (1.0 - smoothstep(0.24, 0.88, dx + (n - 0.5) * 0.38))
+                  * smoothstep(0.08, 0.28, along)
+                  * (1.0 - smoothstep(0.72, 0.96, along))
+                  * plumeSafety;
+  float dissolve = smoothstep(0.18, 0.94, vAge);
+  float erode = vfxDirErode(plumeMask, along, n * 0.65 + n2 * 0.35, dissolve, 0.52, 0.68);
+  float a = clamp(plumeMask * erode * fadeIn * vAlpha * 0.58, 0.0, 0.68);
   if (a <= 0.006) discard;
 
-  float heat = clamp((1.0 - dx * 0.65) * 0.55 + n * 0.35 - vAge * 0.45, 0.0, 1.0);
-  vec3 col = mix(cSmoke * 1.4, cSec, smoothstep(0.20, 0.55, heat));
-  col = mix(col, cPri, smoothstep(0.55, 0.85, heat));
-  col = mix(col, cCore, smoothstep(0.84, 0.98, heat) * 0.55);
+  float heat = clamp((1.0 - dx * 0.72) * 0.58 + n * 0.32 - vAge * 0.42, 0.0, 1.0);
+  vec3 col = mix(cSmoke * 1.45, cSec, smoothstep(0.22, 0.56, heat));
+  col = mix(col, cPri, smoothstep(0.56, 0.86, heat));
+  col = mix(col, cCore, smoothstep(0.84, 0.98, heat) * 0.48);
 
   vec3 preCol = min(col * a, vec3(1.45));
   preCol = vfxFogPremul(preCol, a, uFog, uFogD, vDist);
@@ -473,13 +486,13 @@ function buildWindArcGeo() {
   const idx = [];
   for (let iv = 0; iv <= segV; iv++) {
     const v = iv / segV;
-    const h = (v - 0.5) * 0.34;
+    const h = (v - 0.5) * 0.24;
     for (let iu = 0; iu <= segU; iu++) {
       const u = iu / segU;
       const a = (u - 0.5) * arcSpan;
       // Taper width to crisp points at both ends
       const taper = Math.sin(u * Math.PI);
-      const y = h * (0.12 + 0.88 * Math.pow(Math.max(1e-4, taper), 0.72));
+      const y = h * (0.08 + 0.92 * Math.pow(Math.max(1e-4, taper), 0.78));
       pos.push(Math.cos(a), y, Math.sin(a));
       uvs.push(u, v);
     }
@@ -505,10 +518,10 @@ const WIND_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: center pos, w: radius
 attribute vec4 iQuat;  // orientation quaternion
 attribute vec4 iState; // x: ageU (0..1), y: kind (0=bright wind, 1=smoke wind), z: palId, w: roll
-attribute vec4 iMeta;  // x: seed, y: alphaScale, z: widthScale, w: unused
+attribute vec4 iMeta;  // x: seed, y: alphaScale, z: widthScale, w: groundY
 
 varying vec2 vUv;
-varying float vAge, vKind, vPal, vSeed, vAlpha, vDist;
+varying float vAge, vKind, vPal, vSeed, vAlpha, vDist, vWorldY, vGroundY;
 
 vec3 turnQ(vec4 q, vec3 v) {
   return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
@@ -525,6 +538,7 @@ void main() {
   vPal = iState.z;
   vSeed = iMeta.x;
   vAlpha = iMeta.y;
+  vGroundY = iMeta.w;
 
   float r = iPos.w;
   float wScale = max(0.3, iMeta.z);
@@ -533,6 +547,7 @@ void main() {
   float cs = cos(iState.w), sn = sin(iState.w);
   vec3 spun = vec3(lp.x * cs - lp.z * sn, lp.y, lp.x * sn + lp.z * cs);
   vec3 wp = iPos.xyz + turnQ(iQuat, spun);
+  vWorldY = wp.y;
 
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
@@ -543,7 +558,7 @@ const WIND_FS = /* glsl */`
 uniform vec3 uFog;
 uniform float uFogD;
 varying vec2 vUv;
-varying float vAge, vKind, vPal, vSeed, vAlpha, vDist;
+varying float vAge, vKind, vPal, vSeed, vAlpha, vDist, vWorldY, vGroundY;
 
 ${EXP_PAL_GLSL}
 ${VFX_NOISE_GLSL}
@@ -551,9 +566,11 @@ ${VFX_DISSOLVE_GLSL}
 ${VFX_EDGE_GLSL}
 
 void main() {
-  float eu = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
-  float ev = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));
-  float mask = eu * ev;
+  float gf = vfxGroundFeather(vWorldY, vGroundY, 0.42);
+  if (gf <= 0.005) discard;
+  float eu = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
+  float ev = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.70, 1.0, vUv.y));
+  float mask = eu * ev * gf;
   if (mask <= 0.005) discard;
 
   vec3 cCore, cPri, cSec, cDeep, cSmoke, cRim;
@@ -561,7 +578,7 @@ void main() {
 
   vec2 nUv = vec2(vUv.x * 3.6 - vAge * 2.8 + vSeed * 11.1, vUv.y * 2.4 + vSeed * 5.3);
   float n = vfxFbm3(nUv);
-  float streak = smoothstep(0.24, 0.78, n + (1.0 - abs(vUv.y * 2.0 - 1.0)) * 0.45);
+  float streak = smoothstep(0.26, 0.80, n + (1.0 - abs(vUv.y * 2.0 - 1.0)) * 0.42);
 
   float fadeIn = smoothstep(0.0, 0.08, vAge);
   float dissolve = smoothstep(0.22, 0.98, vAge);
@@ -574,11 +591,11 @@ void main() {
     // Kind 0: 3D wind gusts (wispy pale/element rim with crisp leading highlight)
     float lead = smoothstep(0.55, 0.94, vUv.x) * (1.0 - abs(vUv.y * 2.0 - 1.0));
     col = mix(cRim * 0.85, mix(vec3(1.05, 1.04, 1.02), cCore, 0.55), clamp(lead * 0.75 + streak * 0.25, 0.0, 1.0));
-    a *= 0.62;
+    a *= 0.58;
   } else {
-    // Kind 1: Larger outer smoke-tinted wind wave
-    col = mix(cSmoke * 1.65, cRim * 0.78, smoothstep(0.35, 0.85, streak));
-    a *= 0.46;
+    // Kind 1: Sleeker outer wind-smoke arc
+    col = mix(cSmoke * 1.45, cRim * 0.92, smoothstep(0.32, 0.84, streak));
+    a *= 0.34;
   }
 
   vec3 preCol = min(col * a, vec3(1.40));
@@ -632,24 +649,24 @@ void main() {
   vec3 cCore, cPri, cSec, cDeep, cSmoke, cRim;
   expPalette(vPal, cCore, cPri, cSec, cDeep, cSmoke, cRim);
 
-  // Crystal-clear center so fiery dark-and-gold core shines cleanly inside; crisp grazing Fresnel rim!
-  float fres = vfxFresnel(vNorm, vView, 2.35);
-  float rimSharp = smoothstep(0.16, 0.94, fres);
+  // Whisper-thin razor Fresnel rim so interior stays crystal clear and grass never greys out
+  float fres = vfxFresnel(vNorm, vView, 3.6);
+  float rimSharp = smoothstep(0.22, 0.96, fres);
 
-  vec2 sp = vLocal.xz * 2.4 + vec2(vLocal.y * 2.1 - vAge * 2.2, vSeed * 7.1);
+  vec2 sp = vLocal.xz * 2.6 + vec2(vLocal.y * 2.2 - vAge * 2.4, vSeed * 7.1);
   float ripple = vfxFbm3(sp);
-  float ringRipple = 0.65 + 0.35 * sin(vLocal.y * 14.0 - vAge * 12.0 + ripple * 4.5);
+  float ringRipple = 0.55 + 0.45 * sin(vLocal.y * 16.0 - vAge * 12.0 + ripple * 4.5);
 
-  float lifeFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.42, 1.0, vAge));
-  float a = clamp((rimSharp * 0.42 + fres * ringRipple * 0.14) * lifeFade * vAlpha, 0.0, 0.44);
+  float lifeFade = smoothstep(0.0, 0.05, vAge) * (1.0 - smoothstep(0.38, 1.0, vAge));
+  float groundFeather = smoothstep(-0.62, -0.08, vLocal.y);
+  float a = clamp((rimSharp * 0.34 + fres * ringRipple * 0.09) * lifeFade * groundFeather * vAlpha, 0.0, 0.36);
   if (a <= 0.005) discard;
 
-  // Subtle iridescent rainbow diffraction shimmer along the grazing shockwave bubble rim
-  float phase = fres * 5.2 + ripple * 2.6 - vAge * 3.0;
+  // Subtle iridescent rainbow diffraction shimmer along grazing shockwave rim
+  float phase = fres * 5.8 + ripple * 2.8 - vAge * 3.4;
   vec3 irid = 0.5 + 0.5 * cos(phase + vec3(0.0, 2.094, 4.188));
-  vec3 baseRim = mix(cRim * 0.72, cPri * 0.68, 0.35);
-  vec3 col = mix(baseRim, irid * 0.85, 0.46 * smoothstep(0.28, 0.88, fres));
-  // Keep bubble color strictly below Bloom blowout threshold (< 0.90)
+  vec3 baseRim = mix(cRim * 0.78, cPri * 0.72, 0.32);
+  vec3 col = mix(baseRim, irid * 0.88, 0.52 * smoothstep(0.24, 0.88, fres));
   col = min(col, vec3(0.88));
 
   vec3 preCol = col * a;
@@ -700,6 +717,7 @@ varying vec2 vUv;
 varying float vAge, vKind, vPal, vSeed, vAlpha, vGlow, vDist;
 
 ${EXP_PAL_GLSL}
+${VFX_BASIS_GLSL}
 ${VFX_NOISE_GLSL}
 ${VFX_EDGE_GLSL}
 
@@ -809,8 +827,8 @@ void main() {
     if (pl > 0.06) {
       ay = proj / pl;
       ax = normalize(cross(ay, camF));
-      sx = sz * 0.52;
-      sy = sz * clamp(1.0 + spd * iState.w, 1.0, 4.0);
+      sx = sz * 0.68;
+      sy = sz * clamp(1.0 + spd * 0.14, 1.0, 2.2);
     }
   } else {
     float cs = cos(iVel.w), sn = sin(iVel.w);
@@ -1058,12 +1076,12 @@ export function createVfxStylizedExplosion({
         kind: isSoft,
         palId,
         seed: rng(),
-        alpha: alpha * (isSoft ? rand(0.64, 0.85) : rand(0.82, 0.96)),
+        alpha: alpha * (isSoft ? rand(0.46, 0.64) : rand(0.58, 0.74)),
         heat: isSoft ? rand(0.4, 0.75) : rand(0.75, 1.0),
       });
     }
 
-    // 2. Fire Layers: Core Fireball (12) + 3D VelocityParallel Streaks (16) + Outward Radial Plumes (8)
+    // 2. Fire Layers: Core Fireball (12) + 3D VelocityParallel Burst Shreds (16) + Outward Radial Plumes (8)
     for (let i = 0; i < 12; i++) {
       if (fireLayer.list.length >= MAX_FIRE) fireLayer.list.shift();
       const d = randSphereDir(rng);
@@ -1095,7 +1113,7 @@ export function createVfxStylizedExplosion({
     for (let i = 0; i < 16; i++) {
       if (fireLayer.list.length >= MAX_FIRE) fireLayer.list.shift();
       const d = randSphereDir(rng);
-      const spd = rand(9.0, 22.0) * sc;
+      const spd = rand(6.5, 14.5) * sc;
       fireLayer.list.push({
         x: cx + d[0] * 0.22 * sc,
         y: cy + d[1] * 0.22 * sc,
@@ -1103,13 +1121,13 @@ export function createVfxStylizedExplosion({
         vx: d[0] * spd,
         vy: (d[1] * 0.85 + 0.18) * spd,
         vz: d[2] * spd,
-        drag: rand(5.5, 8.5),
+        drag: rand(5.2, 7.6),
         buoy: 0.25,
-        size0: rand(0.32, 0.56) * sc,
-        size1: rand(0.56, 0.98) * sc,
+        size0: rand(0.42, 0.72) * sc,
+        size1: rand(0.76, 1.28) * sc,
         rot: rand(0, TAU),
         rotV: 0,
-        stretch: rand(1.85, 3.15),
+        stretch: rand(1.15, 1.78),
         age: -rand(0.0, 0.025),
         life: rand(0.40, 0.68),
         kind: 1,
@@ -1164,10 +1182,10 @@ export function createVfxStylizedExplosion({
         z: cz,
         qx: tmpQuat.x, qy: tmpQuat.y, qz: tmpQuat.z, qw: tmpQuat.w,
         r0: (isOuter ? rand(1.35, 1.65) : rand(0.55, 0.95)) * sc,
-        r1: (isOuter ? rand(3.15, 3.75) : rand(1.45, 2.85) * rand(0.55, 1.40)) * sc,
+        r1: (isOuter ? rand(2.95, 3.55) : rand(1.45, 2.75) * rand(0.55, 1.30)) * sc,
         roll: rand(0, TAU),
         rollV: (rng() < 0.5 ? 1 : -1) * rand(1.2, 2.8),
-        wScale: isOuter ? rand(1.25, 1.65) : rand(0.75, 1.35),
+        wScale: isOuter ? rand(0.60, 0.92) : rand(0.65, 1.15),
         age: isOuter ? -0.04 : -rand(0.01, 0.06),
         life: isOuter ? rand(0.58, 0.72) : rand(0.40, 0.62),
         kind: isOuter,
@@ -1303,13 +1321,13 @@ export function createVfxStylizedExplosion({
         buoy: rand(1.6, 2.8),
         curl: rand(1.8, 2.8),
         cx, cz,
-        size0: rand(0.14, 0.23) * sc,
-        size1: rand(0.03, 0.07) * sc,
+        size0: rand(0.18, 0.29) * sc,
+        size1: rand(0.05, 0.11) * sc,
         rot: rand(0, TAU),
         rotV: rand(-2.2, 2.2),
         stretch: 0.0,
         age: -rand(0.04, 0.14),
-        life: rand(0.95, 1.30),
+        life: rand(0.95, 1.32),
         kind: 1,
         palId,
         seed: rng(),
@@ -1333,8 +1351,8 @@ export function createVfxStylizedExplosion({
         buoy: rand(0.6, 1.4),
         curl: rand(0.9, 1.7),
         cx, cz,
-        size0: rand(0.08, 0.18) * sc,
-        size1: rand(0.04, 0.11) * sc,
+        size0: rand(0.12, 0.24) * sc,
+        size1: rand(0.05, 0.13) * sc,
         rot: rand(0, TAU),
         rotV: rand(-3.5, 3.5),
         stretch: 0.0,
@@ -1425,7 +1443,8 @@ export function createVfxStylizedExplosion({
         const u = clamp(p.age / p.life, 0, 1);
         const grow = 1 - Math.pow(1 - u, 3.2);
         const sz = mix(p.size0, p.size1, grow);
-        const minY = heightAt(p.x, p.z) + sz * 0.16;
+        const groundY = heightAt(p.x, p.z);
+        const minY = groundY + sz * 0.16;
         if (p.y < minY) p.y = minY;
 
         const o = n * 4;
@@ -1444,7 +1463,7 @@ export function createVfxStylizedExplosion({
         fireLayer.metaBuf[o] = p.seed;
         fireLayer.metaBuf[o + 1] = p.alpha;
         fireLayer.metaBuf[o + 2] = p.glow;
-        fireLayer.metaBuf[o + 3] = 0;
+        fireLayer.metaBuf[o + 3] = groundY;
         n++;
       }
       fireLayer.geo.instanceCount = n;
@@ -1486,7 +1505,7 @@ export function createVfxStylizedExplosion({
         windMetaBuf[o] = w.seed;
         windMetaBuf[o + 1] = w.alpha;
         windMetaBuf[o + 2] = w.wScale;
-        windMetaBuf[o + 3] = 0;
+        windMetaBuf[o + 3] = heightAt(w.x, w.z);
         n++;
       }
       windGeo.instanceCount = n;

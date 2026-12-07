@@ -19,7 +19,8 @@
        Energy Crown), `vfx-aftermath.js` (Flames / Curl Fluid / Plasma),
        `vfx-vortex.js` (3D S-Curved Tornado), `vfx-anime-smoke.js` (3D Sakuga
        Cel-Inked Smoke), `serpent-lightning-fx.js` (4 UE5 Lightning modes),
-       `serpent-riot-fx.js` (4 Riot × UE5 Dark-Contrast Ultimates).
+       `serpent-riot-fx.js` (4 Riot × UE5 Dark-Contrast Ultimates),
+       `vfx-stylized-explosion.js` (6-Element Stylized Anime Explosion).
 
    Usage:
      import { createVfxKit, VFX_CATALOG, VFX_KIT_ELEMENTS, VFX_PRESET_RECIPES, formatRecipe } from './vfx-kit.js';
