@@ -581,12 +581,32 @@ export function createVfxKit({
         pulseLight(origin, el.lightHex, 5.0);
         break;
       case 'wave_burst': {
-        // (the dome's liquid burst look, 8 Dec 2026: the standard's cel bands; its thrown beads have a water look only)
+        // (Unreal translucent liquid dome + 360° splash fins + ground surge + swirling erosion ribbons + thrown beads)
         const at = [targetGround[0], targetGround[1] + 0.02, targetGround[2]], r1 = 2.6 * scale;
         waves.dome(at, [0, 1, 0], { palette: el.wave, mode: 2, r0: r1 * 0.24, r1, squash: 0.94, alpha: 1, life: 0.50 });
         waves.curtain(at, [0, 1, 0], { palette: el.wave, mode: 2, rad0: r1 * 0.14, rad1: r1 * 0.86, len0: r1 * 0.22, len1: r1 * 1.16, twist: 0.35, alpha: 1, delay: 0.03, life: 0.42 });
         waves.curtain(at, [0, 1, 0], { palette: el.wave, mode: 2, rad0: r1 * 0.22, rad1: r1 * 1.32, len0: r1 * 0.16, len1: r1 * 0.86, twist: -0.45, alpha: 0.98, delay: 0.085, life: 0.48 });
         waves.groundRing(at, { palette: el.wave, mode: 3, radius: 5.2 * scale, crestH: 0.78 * scale, alpha: 1, delay: 0.04, life: 0.54 });
+        const bRids = [0, 1, 2].map((i) => ({
+          id: ribbons.begin({ palette: el.ribbon, style: 'anime', width: (0.42 - i * 0.04) * scale, life: 0.34, minStep: 0.07 }),
+          a0: (i / 3) * Math.PI * 2 + 0.4,
+          sweep: 4.3 * (i % 2 === 0 ? 1 : -1),
+          maxH: r1 * (0.72 + (i % 2) * 0.22),
+        }));
+        activeRunners.push({
+          t: 0, dur: 0.32,
+          step(dt, u) {
+            const ease = 1 - Math.pow(1 - u, 2.4);
+            for (const b of bRids) {
+              if (b.id < 0) continue;
+              const ang = b.a0 + b.sweep * u;
+              const rr = r1 * (0.30 + 1.05 * ease);
+              const yy = targetGround[1] + 0.12 + b.maxH * Math.sin(u * Math.PI * 0.88);
+              ribbons.push(b.id, [targetGround[0] + Math.cos(ang) * rr, yy, targetGround[2] + Math.sin(ang) * rr]);
+            }
+          },
+          done() { for (const b of bRids) if (b.id >= 0) ribbons.end(b.id); },
+        });
         if (el.wave === 'water') {
           curlParticles.emitBeads(at, { count: 72, elev: [0.12, 1.38], speed: [6.0, 15.5], chunks: 0.18, scale });
           curlParticles.emitBeads(at, { count: 96, elev: [0.08, 1.48], speed: [4.0, 11.2], shell: r1 * 0.88 / scale, delay: 0.16, life: [0.36, 0.82], chunks: 0.24, scale });
