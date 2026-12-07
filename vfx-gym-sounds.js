@@ -80,9 +80,12 @@
    great spear rushing down (water-fly-big); 'strike', { great }: a spear lands. One lands every 45 ms: a blow for each
    would be a machine gun ("เหมือนเสียงปืนกล"), so a hit is heard now and then, 80 to 240 ms apart, never evenly,
    softer or louder, higher or lower; the rest are in the hiss. The great spear: the burst, its drops, its puddle.
-   Its stream (💦 ลำน้ำ, held: vfx-water-stream.js, 6 Dec 2026): heard.stream('charge', leaves): the water gathers at her
-   hands and bursts out (water-stream-open, its crest as it opens); 'open': it sprays (water-stream: the steady jet,
-   4.4 s of it); 'let': she lets go, and the spray dies away over the moment the last of the water takes to land.
+   Its beam (💦 บีมน้ำ, held to charge and let go to fire: vfx-water-stream.js made big, 8 Dec 2026, in place of the
+   stream; her ElevenLabs takes, "เสียงใหม่"): heard.beam('charge'): the water gathers between her hands (water-beam-
+   charge: a deep hum rising to full as the charge does, the swirl going on under it while she holds); 'fire', { k,
+   due }: let go, it pours `due` s from now (water-beam-fire: its blast, then the torrent roaring on; lower and fuller
+   charged more), the gathering dying under it; 'end': poured, the roar dies as the last of it runs out; 'hit', { k }:
+   it first lands (the burst and its big drops); 'last': the last of it lands (big drops, a puddle); 'drop': given up.
 
      const heard = createGymSounds({ sunfall: SUNFALL_TIME })
      heard.shot(element, info, leaves)     the kits' onCast: element 'fire' | 'ice' | 'water'; info.heavy: the charged
@@ -100,6 +103,8 @@
                                            swirling up, ice creaking): 'open' | 'throw' (leaves: s from now) | 'drop'
                                            (whatever is held)
      heard.rain(what, data)                the water's rain: 'begin' ({ lead }) | 'launch' (when) | 'strike' ({ great })
+     heard.beam(what, data)                the water's beam: 'charge' | 'fire' ({ k, due }) | 'end' | 'hit' ({ k }) |
+                                           'last' ({ k }) | 'drop'
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
      heard.pace = 0.5                      the page runs slow: what is timed ahead comes that much later
@@ -210,8 +215,12 @@ export const PIECES = {
   'water-drops-big': { top: 0.000, gain: 0.61, layer: 'particle' },
   'water-drip':      { top: 0.000, gain: 0.90, layer: 'ambient' },
   'water-puddle':    { top: 0.000, gain: 0.85, layer: 'ambient' },
-  'water-stream-open': { top: 0.500, gain: 0.85, layer: 'cast' },
-  'water-stream':      { top: 0.030, gain: 0.80, layer: 'object' },
+  'water-beam-charge-1': { top: 0.000, gain: 0.66 },                  // (held: from her press, faded where she lets go)
+  'water-beam-charge-2': { top: 0.000, gain: 0.66 },
+  'water-beam-fire-1':   { top: 0.060, gain: 0.92, layer: 'cast' },    // (its moment: the blast as the water leaves her)
+  'water-beam-fire-2':   { top: 0.060, gain: 0.92, layer: 'cast' },
+  'water-beam-fire-3':   { top: 0.060, gain: 0.92, layer: 'cast' },
+  'water-beam-fire-4':   { top: 0.060, gain: 0.92, layer: 'cast' },
   'water-rain-open': { top: 0.400, gain: 0.85, layer: 'cast' },      // (its moment: the seal opens in the sky)
   'water-rain-fall': { top: 0.000, gain: 0.70, layer: 'object' },    // (from just before the first spear lands)
   'ult-open':     { top: 0.000, gain: 0.72 },      // (from her cast: the launch is 1.5 s into it, as it is into the skill)
@@ -274,6 +283,7 @@ const KIT = {
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
   'ice-shot': 4, 'ice-circle': 3, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
   'water-shot': 4, 'water-lance': 2, 'water-hit': 4, 'water-burst': 4, 'water-fly': 2, 'water-drops': 2, 'ice-arch': 4, 'ice-hold': 2,
+  'water-beam-charge': 2, 'water-beam-fire': 4,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
@@ -324,7 +334,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, true);
   const lag = () => Math.min(0.15, (ctx && (ctx.outputLatency || ctx.baseLatency)) || 0);
 
-  let spray = null;      // (the water's stream, while it is heard: heard.stream)
+  const beaming = { charge: null, fire: null };      // (the water's beam, while it is heard: heard.beam)
   let holding = null;    // (the water's held charge, while it is heard: heard.held)
   const rained = { next: -1e9, dive: null };      // (the rain's: when a landing may next be heard; the great spear's dive)
   // a piece, its moment `due` s from now (told `gone` s ago)
@@ -527,11 +537,28 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       const up = of > 1 ? index / (of - 1) : 0;
       play(pick(name), { due, gain: 0.78 + 0.17 * up, rate: (0.94 + 0.14 * up) * sway(0.02) });
     },
-    // 💦 ลำน้ำ, held: 'charge' (leaves: s from now it opens), 'open' (it sprays), 'let' (she lets go)
-    stream(what, leaves = 0.5) {
-      if (what === 'charge') play('water-stream-open', { due: leaves, rate: sway(0.03) });
-      else if (what === 'open') { if (spray) end(spray, 0.1); spray = play('water-stream', { due: 0.03 }); }
-      else if (what === 'let' && spray) { end(spray, 0.45); spray = null; }
+    // 💦 บีมน้ำ (held to charge, let go to fire): what each is, in the header
+    beam(what, d = {}) {
+      const k = d.k ?? 0;
+      if (what === 'charge') {
+        if (beaming.charge) end(beaming.charge, 0.08);
+        beaming.charge = play(pick('water-beam-charge'), { rate: sway(0.02) });
+      } else if (what === 'fire') {
+        const due = Math.max(0, d.due ?? 0), c = beaming.charge;
+        if (c) { beaming.charge = null; duck(c, 0, Math.max(0, due - 0.05), 0.14); setTimeout(() => end(c, 0.02), (due + 0.25) * 1000 / Math.max(0.05, pace)); }
+        if (beaming.fire) end(beaming.fire, 0.1);
+        beaming.fire = play(pick('water-beam-fire'), { due, gain: 0.9 + 0.1 * k, rate: (1.04 - 0.08 * k) * sway(0.02) });
+      } else if (what === 'end') {
+        if (beaming.fire) { end(beaming.fire, 0.45); beaming.fire = null; }
+      } else if (what === 'hit') {
+        play(pick('water-burst'), { gain: 0.85 + 0.15 * k, rate: (0.95 - 0.08 * k) * sway(0.03) });
+        play('water-drops-big', { due: 0.12, gain: 0.8, rate: sway(0.05) });
+      } else if (what === 'last') {
+        play('water-drops-big', { gain: 0.7, rate: sway(0.05) });
+        play('water-puddle', { due: 0.25, gain: 0.8 });
+      } else if (what === 'drop') {
+        for (const key of ['charge', 'fire']) if (beaming[key]) { end(beaming[key], 0.12); beaming[key] = null; }
+      }
     },
     // Ground cracking open as earth-forge cracks spread (existing fire-rocks & embers; zero ringing/glass/anvil)
     crack(element = 'fire', { gain = 0.65, embers = false } = {}) {
@@ -591,6 +618,6 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         play(pick('water-hit'), { due: 0.012 * rnd(), gain: 0.42 + 0.25 * rnd(), rate: sway(0.12) });
       }
     },
-    stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; holding = null; rained.dive = null; fade(null, STOP); },
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; beaming.charge = beaming.fire = null; holding = null; rained.dive = null; fade(null, STOP); },
   };
 }
