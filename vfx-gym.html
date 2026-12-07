@@ -9,7 +9,7 @@
         1) 🔥 ธาตุไฟ      (`vfx-fireball.js` + `vfx-fire-spear.js`): คอมโบไฟ 4 จังหวะ (หมัดไฟ 1–3 → กระโดดทุ่มอุกกาบาต) · หอกเพลิงสุริยะ (กดค้างแล้วปล่อย = ปาหอกไฟ 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ภูเขาไฟปะทุจากใต้พื้น 1–7 ปล่อง) · ยิงรัว 5 ลูก
         2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-combo.js` + `vfx-ice-eruption.js` + `vfx-ice-sigil.js`, `vfx-ice-bolt.js`): คอมโบน้ำแข็ง 4 จังหวะ บนท่าคอมโบน้ำ (ปาผลึกน้ำแข็ง 1 → 2 → 3 ดอก
            แล้วผลักสองมือ หนามผุดเป็นแนวโค้งหน้าตัว จากกลางออกสองข้าง) · หอกรูน (กดค้างแล้วปล่อย = วงเวทรูนยิงหอกน้ำแข็งตรงตามทิศที่เล็ง 0–3 ขั้น / กดค้างแล้วปัดขึ้น = วงเวทรูนบนฟ้าถล่มห่าหอกน้ำแข็งลงมา 0–3 ขั้น) · ยิงรัว 5 ศร
-        3) 💧 ธาตุน้ำ      (`vfx-water-main.js` + `vfx-water-stream.js`): คอมโบน้ำอนิเมะ 4 จังหวะ · หอกวงเวท (กดค้างแล้วปล่อย = ปาหอก 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ฝนหอก 0–3 ชั้น) · บีมน้ำ (กดค้าง = ชาร์จ, ปล่อย = ยิง, จอยซ้ายหันตอนชาร์จ)
+        3) 💧 ธาตุน้ำ      (`vfx-water-main.js` + `vfx-water-stream.js`): คอมโบน้ำอนิเมะ 4 จังหวะ · หอกวงเวท (กดค้างแล้วปล่อย = ปาหอก 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ฝนหอก 0–3 ชั้น) · บีมน้ำ (กดค้าง = ยิง, จอยซ้ายเลื่อนซ้ายขวา)
     - ☀️ ตะวันถล่ม (`vfx-sunfall.js`, ไฟ: ปุ่มที่ 4) & 🌧️ ฝนหอก (`vfx-water-main.js`, น้ำ: กดค้างปาหอกแล้วปัดขึ้น) & 💠 ฝนรูน (`vfx-ice-sigil.js`, น้ำแข็ง: กดค้างหอกรูนแล้วปัดขึ้น),
       the element ultimates, each with its own camera in Player mode (🎬 กล้องซีน in ⚙️ turns it off).
     - Under-the-hood Unreal × Houdini ingredients (`vfx-vat.js`, `vfx-curl-particles.js`,
@@ -339,7 +339,7 @@
     "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=10",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
-    "./vfx-water-stream.js": "./vfx-water-stream.js?v=3",
+    "./vfx-water-stream.js": "./vfx-water-stream.js?v=4",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
@@ -350,7 +350,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=18",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=19",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -1788,12 +1788,13 @@ vfxRoot.add(waterMain.object);
 
 // 3C-3) 💦 บีมน้ำ: the water's beam (`vfx-water-stream.js` made big; 8 Dec 2026, in place of the stream she held:
 //       "ตัวบีมให้เปลี่ยนน้ำ ทำให้ดูใหญ่ๆ อลังการ เหมือนดราก้อนบอล"; who holds what: section 6h). The module draws the
-//       water and says where it lands; what the landing does is here. Where it first hits, a big burst of water (her
-//       pick, "ระเบิดน้ำใหญ่ตอนชน"): the kit's crown of water (vfx-vat.js), a dome of water thrown up round it
-//       (vfx-anime-waves.js, the water's palette), the air bent over it (vfx-air-shear.js), droplets, the ground left
-//       wet. While it pours: a dummy pushed, droplets now and then, the wet spreading where its end moves on. The last
-//       of it landing: the water falling back, a pool left. The camera only shaken, lightly ("กล้องเดิม").
-const beamLand = { n: 0, pool: new THREE.Vector3(1e9, 0, 0) };
+//       water and its spray, and says where it lands; what the landing does besides is here: a dummy pushed, the
+//       ground left wet under where it pours, the light, a blow heard, a light shake ("กล้องเดิม").
+//       NO crown of water where it hits, no dome thrown up (its first day it had both; having played it: "กรวยน้ำไม่ควร
+//       ใส่เข้ามา เพราะมันคือการยิง กรวยน้ำมันคือการตก ช่วยคำนึงหลักฟิสิกส์ด้วยนะคะ ควรใส่พวก particles มาดีกว่า ช่วยเสริมฤทธิ์
+//       ให้เอฟเฟกต์ดูมีความรุนแรง"): water that is shot spreads over what it strikes and is thrown on the way it was
+//       going; a crown is what falling water raises. That spray is the module's (spatter, tear).
+const beamLand = { pool: new THREE.Vector3(1e9, 0, 0) };
 // (a pool is laid on the ground from above: on a hillside it struck it would be drawn as a box of streaks)
 const beamFlat = (x, z) => {
   const h = stage.heightAt, e = 0.9;
@@ -1803,42 +1804,33 @@ const waterStream = createVfxWaterStream({
   heightAt: stage.heightAt,
   solids: () => (state.dummies ? stage.dummies : []),
   onLand(point, normal, info) {
-    const [px, py, pz] = point, gy = stage.heightAt(px, pz), n = beamLand.n++;
-    const k = beam.k, gK = 0.75 + 0.25 * k, ground = [px, gy, pz];
+    const [px, py, pz] = point, gy = stage.heightAt(px, pz), ground = [px, gy, pz];
     spellLight.color.setHex(0x28e8ec);
-    spellLight.position.set(px, Math.max(py, gy) + 1.2, pz);
-    lightTarget = Math.max(lightTarget, 3.6 + 1.8 * k);
-    if (info.solid && info.solid.hit) info.solid.hit([px - info.from[0], 0, pz - info.from[2]], 0.16 + 0.10 * k);
-    if (info.first) {
-      heard.beam('hit', { k });
-      vatFx.waterGeyser(ground, { scale: 0.75 + 0.3 * k, heavy: k >= 0.6 });
-      waves.dome(ground, [0, 1, 0], { palette: 'water', r0: 0.4, r1: 1.8 + 0.8 * k, squash: 0.8, mode: 0, chroma: 0.85, alpha: 0.85, life: 0.6 });
-      airShear.dome([px, gy + 0.15, pz], {
-        radius: 5.5 + 3.5 * k, height: 3.2 + 1.8 * k, life: 0.6, refract: 0.024, dispersion: 0.6, rimGain: 0.36, core: '#f2ffff', edge: '#14d4dc',
-      });
-      curlParticles.emitWaterDissolve(ground, { radius: 2.2 * gK, height: 3.0 * gK, yBase: gy + 0.2, count: Math.round(16 + 10 * k), scale: 1.05 * gK, strength: 1.1 });
-      if (beamFlat(px, pz)) parallaxDecals.waterPool(ground, { radius: 3.0 + 1.6 * k, duration: 5.5, heavy: k >= 0.6 });
+    spellLight.position.set(px - info.from[0] * 0.8, Math.max(py, gy + 0.6), pz - info.from[2] * 0.8);
+    lightTarget = Math.max(lightTarget, 4.8);
+    if (info.solid && info.solid.hit) info.solid.hit([px - info.from[0], 0, pz - info.from[2]], 0.24);
+    // the ground under where it strikes is left wet: a pool each time its end has moved on
+    const wet = (radius, duration) => {
+      if (!beamFlat(px, pz) || Math.hypot(px - beamLand.pool.x, pz - beamLand.pool.z) < 1.8) return;
       beamLand.pool.set(px, gy, pz);
-      stage.pulseImpact(ground, 3.0 + 2.0 * k, 0.9 + 0.6 * k);
-      juice.impulse([px, py, pz], { strength: 0.16 + 0.12 * k, fovPunch: 0.6 + 0.6 * k, color: [0.10, 0.88, 0.92], radius: 6.0, duration: 0.42, flashGain: 0.32 });
-      return;
-    }
+      parallaxDecals.waterPool(ground, { radius, duration, heavy: false });
+    };
     if (info.last) {
-      heard.beam('last', { k });
-      curlParticles.emitWaterDissolve(ground, { radius: 2.6 * gK, height: 2.4 * gK, yBase: gy + 0.15, count: Math.round(12 + 8 * k), scale: gK, strength: 0.95 });
-      if (beamFlat(px, pz)) parallaxDecals.waterPool(ground, { radius: 3.6 + 1.8 * k, duration: 6.0, heavy: k >= 0.6 });
-      stage.pulseImpact(ground, 2.5 + 1.5 * k, 0.6);
-      juice.impulse([px, py, pz], { strength: 0.08 + 0.06 * k, fovPunch: 0 });
+      heard.beam('last');
+      beamLand.pool.set(1e9, 0, 0);
+      wet(3.4, 5.5);
+      stage.pulseImpact(ground, 3.0, 0.6);
+      juice.impulse(point, { strength: 0.12, fovPunch: 0 });
       return;
     }
-    if (n % 3 === 0) {
-      curlParticles.emitWaterDissolve(ground, { radius: 1.2 * gK, height: 1.8 * gK, yBase: gy + 0.1, count: 5, scale: 0.7 * gK, strength: 0.9 });
-      stage.pulseImpact(ground, 2.0, 0.35);
+    if (info.fresh) {
+      // it strikes a thing: the first of this pour, or one it has been swung onto
+      heard.beam('hit', { first: info.first });
+      lightTarget = Math.max(lightTarget, 7.5);
+      stage.pulseImpact(ground, info.first ? 4.5 : 3.2, info.first ? 1.2 : 0.8);
+      juice.impulse(point, { strength: info.first ? 0.26 : 0.16, fovPunch: info.first ? 0.9 : 0.4, color: [0.10, 0.88, 0.92], radius: 6.0, duration: 0.4, flashGain: 0.3 });
     }
-    if (Math.hypot(px - beamLand.pool.x, pz - beamLand.pool.z) > 1.8) {
-      beamLand.pool.set(px, gy, pz);
-      if (beamFlat(px, pz)) parallaxDecals.waterPool(ground, { radius: 2.2 * gK, duration: 4.0, heavy: false });
-    }
+    wet(2.6, 4.2);
   },
 });
 vfxRoot.add(waterStream.object);
@@ -2621,13 +2613,13 @@ function skillDef(kind) {
       };
     }
     if (kind === 'volley') {
-      // 💦 บีมน้ำ, held (skill-cast.js: a held skill): her push's wind-up, her arms coming round as if about a ball, held
-      // there while the water gathers between her hands; let go, how she ends is beamLet's (her hands thrust together,
-      // held out while it pours)
+      // 💦 บีมน้ำ, held (skill-cast.js: a held skill): both hands drawn back while the water gathers and thrown out
+      // as it opens (the push's own wind-up is the gathering), held out as long as it pours, then let go on
+      const from = BEAM.charge;
       return {
         cooldown: COOLDOWN.volley,
-        cues: [{ at: 0, clip: 'mc_4', fade: 0.08 }, { at: BEAM.hold, rate: BEAM.creep }],
-        hold: { from: BEAM.hold, least: BEAM.least, most: BEAM.most - BEAM.hold, after: push.dur - push.hit, cues: [{ at: 0, rate: 1 }] },
+        cues: [{ at: 0, clip: 'mc_4', fade: 0.08, from: Math.max(0, push.hit - from) }, { at: Math.min(from, push.hit), rate: 0.02 }],
+        hold: { from, least: BEAM.least, most: BEAM.most, after: push.dur - push.hit, cues: [{ at: 0, rate: 1 }] },
       };
     }
   }
@@ -2827,120 +2819,89 @@ function parryStep(dt) {
   if (q !== parryCd) { parryCd = q; skParry.style.setProperty('--cd', f.toFixed(3)); skParry.classList.toggle('cooling', q > 0); }
 }
 
-// ---- 6h. 💦 บีมน้ำ: held to charge, let go to fire (8 Dec 2026, in place of ลำน้ำ: "สกิล ลำน้ำ ของเรา เอา สกิลยิงบีม
-// มาใส่ แทนได้ไหม ตัวบีม ให้ เปลี่ยน น้ำ ทำ ให้ ดู ใหญ่ๆ อลังการ เหมือน ดราก่อนบอล"; she chose "กดค้างชาร์จ ปล่อยยิง", a
-// ball of water at her hands, a big beam with water wound round it, a big burst of water where it hits, new sounds, the
-// camera as it is). The button held: her arms come round as if about a ball (her push's own wind-up, held there) and
-// the water gathers between her hands, bigger the longer she holds (full at BEAM.full s, a step at half and at full;
-// at BEAM.most s it goes by itself); the left stick turns her (her aim). Lifted: her hands thrust together and the
-// beam pours from them, straight the way she faces, for BEAM.pour s (charged more: longer, thicker, its head rounder),
-// then its back end leaves her hands and runs out after it. The water, vfx-water-stream.js'; where it lands,
-// waterStream's onLand (3C-3); here, only who holds what.
+// ---- 6h. 💦 บีมน้ำ: held, it fires; the left stick turns it (8 Dec 2026). It came in place of ลำน้ำ ("สกิล ลำน้ำ ของเรา
+// เอา สกิลยิงบีม มาใส่ แทนได้ไหม ตัวบีม ให้ เปลี่ยน น้ำ ทำ ให้ ดู ใหญ่ๆ อลังการ เหมือน ดราก่อนบอล"), first held to charge and
+// let go to fire (#376). Having played that: "ทำออกมาได้ดี แต่เปลี่ยนเป็นแบบยิงเลย บังคับเลื่อนซ้ายขวาดีกว่า เหมือนของเก่า".
+// So it is held as ลำน้ำ was: the button down, the water gathers between her hands for BEAM.charge s (her push's own
+// wind-up), then the beam pours from them for as long as the button is held, BEAM.most s at most (a tap: the
+// gathering and BEAM.least s of it). While she holds it she stands where she is and the left stick turns her,
+// BEAM.turn rad/s at most, and the whole beam with her. Let go: its back end leaves her hands and runs out after it.
+// A held skill is skill-cast.js'; the water, its spray and where it lands, vfx-water-stream.js'; what the landing
+// does besides, waterStream's onLand (3C-3); here, only who holds what.
 const BEAM = {
-  least: 0.12, full: 1.4, most: 4.5, turn: 1.7,
-  hold: 0.44,            // s into her push: her arms round the ball, held there while she charges
-  creep: 0.004,          // (her push's pace while she holds: alive, never on into the thrust)
-  thrust: 0.10,          // s from the letting go to her hands together and the water out (her push's 0.44 to 0.50)
-  pour: [1.3, 2.2],      // s it pours, charged least and most
-  size: [1.5, 2.6],      // so many times as thick as the stream it was
-  head: [0.45, 0.75],    // its round head on its running front: so much wider than it
-  ball: 1.55,            // the water at her hands: so many times the module's (0.12 to 0.42 m its radius: big enough to be
-                         // seen round her from behind)
+  charge: 0.35,          // s the water gathers between her hands before it is let out
+  least: 0.7, most: 3.5, // s it pours: a tap's; held
+  turn: 1.7,             // rad/s the left stick turns her (ลำน้ำ's)
+  size: 2.3,             // so many times as thick as the stream it was (its outside 1.7 m across: about her height)
+  head: 0.7,             // its round head on its running front: so much wider than it
+  ball: 1.55,            // the water at her hands: so many times the module's (to 0.42 m its radius)
+  spray: 2.0,            // so many times the module's spray: off what it strikes, torn off its side, off its foot
   speed: 30, reach: 28, ahead: 0.22, drop: -0.015,
-  demo: 1.6,             // s a demo's or a test's button is held
+  rumble: [0.12, 0.2],   // while it pours, every so many s, the camera shaken so much: light, and it never builds
+  demo: 2.4,             // s a demo's or a test's button is held
 };
-const beam = { on: false, out: false, down: false, until: 0, k: 0, lvl: 0, fireAt: 0, pourUntil: 0, dir: new THREE.Vector3() };
-const _bmA = new THREE.Vector3(), _bmB = new THREE.Vector3();
-const beamK = (t) => Math.min(1, Math.max(0, t / BEAM.full));
-const beamOf = (r, k) => r[0] + (r[1] - r[0]) * k;
+const beam = { on: false, out: false, down: false, until: 0, shake: 0 };      // (down: its button or key is held; until: a demo's or a test's hold, the clock's time it lifts)
+const _bmA = new THREE.Vector3(), _bmB = new THREE.Vector3(), _bmD = new THREE.Vector3();
 // her hands' middle, a little before them
 function beamHands(out) {
   getWaterHandPos('B', out);
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
   return out.set(out.x + fx * BEAM.ahead, out.y, out.z + fz * BEAM.ahead);
 }
-// where the water is while she charges: before her chest, then between her hands once her arms have come round it
+// where the water is while it gathers: before her chest (her hands are drawn back and apart), then between her hands
+// as they come together
 function beamBall(t, out) {
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading), u = herSize();
   _bmB.set(player.pos.x + fx * 0.55 * u, player.pos.y + 1.12 * u, player.pos.z + fz * 0.55 * u);
   beamHands(out);
-  return out.lerpVectors(_bmB, out, THREE.MathUtils.smoothstep(t, BEAM.hold - 0.16, BEAM.hold));
+  return out.lerpVectors(_bmB, out, THREE.MathUtils.smoothstep(t, BEAM.charge - 0.14, BEAM.charge));
 }
 function beamBegin() {
-  beam.on = true; beam.out = false; beam.k = 0; beam.lvl = 0; beam.fireAt = beam.pourUntil = Infinity;
-  beamLand.n = 0; beamLand.pool.set(1e9, 0, 0);
+  beam.on = true; beam.out = false; beam.shake = 0;
+  beamLand.pool.set(1e9, 0, 0);
   heard.beam('charge');
+  heard.beam('fire', { due: BEAM.charge });
   spellLight.color.setHex(0x28e8ec);
-  lightTarget = 2.4;
+  lightTarget = 3.0;
 }
-// let go (skill-cast.js' onLet): her hands thrust together, then it pours; she is held as long as it does
+// she lets go (or it is given up: another element, the gym cleared)
 function beamLet() {
-  const st = cast.state(), k = beamK(st.t), pour = beamOf(BEAM.pour, k), push = MAGIC_COMBO.clips.mc_4;
-  beam.k = k;
-  beam.fireAt = clockTime + BEAM.thrust; beam.pourUntil = beam.fireAt + pour;
-  beam.dir.set(Math.sin(player.heading), BEAM.drop, Math.cos(player.heading)).normalize();
-  heard.beam('fire', { k, due: BEAM.thrust });
-  const at = BEAM.hold + BEAM.creep * Math.max(0, st.t - BEAM.hold), out = push.hit + 0.03 * pour;
-  return {
-    wind: BEAM.thrust + pour,
-    after: BEAM.thrust + pour + (push.dur - out),
-    cues: [{ at: 0, rate: Math.max(0.2, (push.hit - at) / BEAM.thrust) }, { at: BEAM.thrust, rate: 0.03 }, { at: BEAM.thrust + pour, rate: 1 }],
-  };
-}
-// given up (another element, the gym cleared, another cast): at once
-function beamDrop() {
-  if (!beam.on) return;
+  if (beam.out) heard.beam('end'); else if (beam.on) heard.beam('drop');
   beam.on = false; beam.out = false;
   waterStream.stop();
-  heard.beam('drop');
 }
 function beamStep(dt, mag) {
-  if (!beam.on) return;
   const st = cast.state();
-  if (st.kind !== 'volley') { beamDrop(); return; }
-  if (st.hold) {
-    if (!beam.down && clockTime >= beam.until) cast.lift('volley');
-    // the left stick turns her (her aim): toward where it points, as she would walk
-    if (mag > 0.12) {
-      const camYaw = state.camMode === 'player' ? followCam.yaw : Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
-      const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
-      const want = Math.atan2(stickVec.x * cy + stickVec.y * sy, -stickVec.x * sy + stickVec.y * cy);
-      const turn = BEAM.turn * Math.min(1, mag / 0.6) * dt;
-      player.heading = wrapAngle(player.heading + Math.max(-turn, Math.min(turn, wrapAngle(want - player.heading))));
-    }
-    const k = beamK(st.t), at = beamBall(st.t, _bmA);
-    beam.k = k;
-    waterStream.gather(at, k, BEAM.ball);
-    spellLight.color.setHex(0x28e8ec);
+  if (!beam.on || st.kind !== 'volley' || !st.hold) { if (beam.on) beamLet(); return; }
+  if (!beam.down && clockTime >= beam.until) cast.lift('volley');
+  // the left stick turns her (and so the beam): toward where it points, as she would walk
+  if (mag > 0.12) {
+    const camYaw = state.camMode === 'player' ? followCam.yaw : Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
+    const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+    const want = Math.atan2(stickVec.x * cy + stickVec.y * sy, -stickVec.x * sy + stickVec.y * cy);
+    const turn = BEAM.turn * Math.min(1, mag / 0.6) * dt;
+    player.heading = wrapAngle(player.heading + Math.max(-turn, Math.min(turn, wrapAngle(want - player.heading))));
+  }
+  spellLight.color.setHex(0x28e8ec);
+  if (st.t < BEAM.charge) {
+    const at = beamBall(st.t, _bmA);
+    waterStream.gather(at, st.t / BEAM.charge, BEAM.ball);
     spellLight.position.set(at.x, at.y + 0.3, at.z);
-    lightTarget = Math.max(lightTarget, 2.4 + 2.4 * k);
-    // a step at half and at full: the light up a moment (the ball itself grows on: vfx-water-stream.js)
-    const lvl = k >= 1 ? 2 : (k >= 0.5 ? 1 : 0);
-    if (lvl > beam.lvl) { beam.lvl = lvl; lightTarget = Math.max(lightTarget, 5.5); }
+    lightTarget = Math.max(lightTarget, 3.0 + 2.0 * st.t / BEAM.charge);
     return;
   }
-  // let go: her hands come together, the water with them; then it pours
-  if (clockTime < beam.fireAt) { waterStream.gather(beamHands(_bmA), beam.k, BEAM.ball); return; }
-  if (clockTime < beam.pourUntil) {
-    const at = beamHands(_bmA), k = beam.k, d = beam.dir;
-    waterStream.bounds = state.mode === 'hill' ? null : { minX: -40, maxX: 40, minZ: -11.2, maxZ: 40 };      // (the gym's back wall)
-    waterStream.spray(at, d, { size: beamOf(BEAM.size, k), speed: BEAM.speed, head: beamOf(BEAM.head, k), reach: BEAM.reach, orb: 0.27 * BEAM.ball * (0.8 + 0.2 * k) });
-    spellLight.color.setHex(0x28e8ec);
-    spellLight.position.set(at.x, at.y + 0.3, at.z);
-    lightTarget = Math.max(lightTarget, 4.0 + 2.0 * k);
-    if (!beam.out) {
-      beam.out = true;
-      airShear.cone([at.x, at.y, at.z], {
-        dir: [d.x, d.y, d.z], radius: 0.9 + 0.5 * k, length: 9 + 5 * k, speed: BEAM.speed, refract: 0.012, dispersion: 0.4, rimGain: 0.04, life: 0.5, core: '#f2ffff', edge: '#16dce4',
-      });
-      anticipation.launchSnap([at.x + d.x * 0.4, at.y, at.z + d.z * 0.4], { element: 'water', scale: 0.35 + 0.25 * k, heavy: false });
-      juice.impulse([at.x, at.y, at.z], { strength: 0.10 + 0.08 * k, fovPunch: 0.5 + 0.5 * k, color: [0.10, 0.88, 0.92], radius: 4.0, duration: 0.32, flashGain: 0.22 });
-    }
-    return;
+  const at = beamHands(_bmA), d = _bmD.set(Math.sin(player.heading), BEAM.drop, Math.cos(player.heading)).normalize();
+  waterStream.bounds = state.mode === 'hill' ? null : { minX: -40, maxX: 40, minZ: -11.2, maxZ: 40 };      // (the gym's back wall)
+  waterStream.spray(at, d, { size: BEAM.size, speed: BEAM.speed, head: BEAM.head, reach: BEAM.reach, orb: 0.27 * BEAM.ball, spray: BEAM.spray });
+  if (!waterStream.landing.on) { spellLight.position.set(at.x, at.y + 0.3, at.z); lightTarget = Math.max(lightTarget, 5.0); }
+  if (!beam.out) {
+    beam.out = true;
+    anticipation.launchSnap([at.x + d.x * 0.4, at.y, at.z + d.z * 0.4], { element: 'water', scale: 0.5, heavy: false });
+    juice.impulse([at.x, at.y, at.z], { strength: 0.2, fovPunch: 0.9, color: [0.10, 0.88, 0.92], radius: 4.0, duration: 0.32, flashGain: 0.22 });
   }
-  // poured: its back end leaves her hands and runs out after it (vfx-water-stream.js)
-  if (beam.out) heard.beam('end');
-  beam.on = false; beam.out = false;
+  // (while it pours: the camera shaken a little, again and again; each has died before the next: it never builds)
+  beam.shake -= dt;
+  if (beam.shake <= 0) { beam.shake = BEAM.rumble[0]; juice.impulse(null, { strength: BEAM.rumble[1], fovPunch: 0 }); }
 }
 
 // ---- 6i. 🔱 Held Charge Spear + ↑ Swipe-Up Ultimate Burst (Water, Fire & Ice, 6 Dec 2026) ----
@@ -3058,7 +3019,7 @@ const cast = createSkillCast({
   setRate(r) { if (hero) hero.setRate(r); },
   onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); iceBeat(kind, name); },
   onLet(kind, tag) {
-    if (kind === 'volley') return beamLet();
+    if (kind === 'volley') beamLet();
     else if (kind === 'charged' && spear.el) return spearLet(tag);
   },
   onEnd() { if (hero) { hero.setRate(1); hero.holdSprings(1, 1); } },
@@ -3069,7 +3030,7 @@ const cast = createSkillCast({
 function castSkill(kind = 'quick', force = false, hold = 0) {
   dismissToast();
   // (a demo loop's or a test's held skills have no finger on their button: they hold themselves a while)
-  if (kind === 'volley' && state.element === 'water') beam.until = force || hold ? clockTime + (hold || BEAM.demo) : 0;
+  if (kind === 'volley' && state.element === 'water') beam.until = force || hold ? clockTime + BEAM.charge + (hold || BEAM.demo) : 0;
   if (kind === 'charged' && isHeldSpearEl()) {
     spear.until = force || hold ? clockTime + (hold || SPEAR.demoHold) : 0;
     if (force || hold) { spear.flicked = false; spear.near = 0; }
@@ -3266,7 +3227,7 @@ function syncUI() {
   if (blbl) blbl.textContent = isFire ? 'เสาแสง' : (isIce ? 'ฝนรูน' : 'ฝนหอก');
   skRainBadge.setAttribute('aria-label', isFire ? 'ปัดขึ้นเพื่อใช้เสาแสงเพลิงสุริยะ' : (isIce ? 'ปัดขึ้นเพื่อใช้ฝนรูนน้ำแข็ง' : 'ปัดขึ้นเพื่อใช้ฝนหอก'));
   skVolley.querySelector('.lbl').textContent = isWater ? 'บีมน้ำ' : 'รัว 5';
-  skVolley.setAttribute('aria-label', isWater ? 'บีมน้ำ กดค้างชาร์จ ปล่อยยิง' : 'ยิงรัว 5');
+  skVolley.setAttribute('aria-label', isWater ? 'บีมน้ำ กดค้างเพื่อยิง' : 'ยิงรัว 5');
   skUlt.querySelector('.lbl').textContent = 'อัลติ';
   skUlt.setAttribute('aria-label', 'อัลติ ตะวันถล่ม');
 
@@ -3295,7 +3256,7 @@ function setElement(el) {
   const next = el === 'ice' ? 'ice' : (el === 'water' ? 'water' : 'fire');
   if (next !== state.element) {
     if (spear.on || spear.down) { spear.down = false; spear.finger = null; spearAbort(); }
-    if (beam.on || beam.down) { beam.down = false; beamDrop(); }
+    if (beam.on || beam.down) { beam.down = false; beamLet(); }
     if (cast.state().hold) cast.reset();
     leap = null;
     fxWait = null;
@@ -3418,7 +3379,7 @@ skRainBadge.addEventListener('pointerdown', (e) => {
 });
 bindSkillBtn(skCharged, 'charged');
 bindSkillBtn(skVolley, 'volley');
-// 💦 บีมน้ำ is held: its button down is the charging, lifted (or the touch lost) it is let go: it fires
+// 💦 บีมน้ำ is held: its button down is the firing, lifted (or the touch lost) it is let go
 skVolley.addEventListener('pointerdown', (e) => { beam.down = true; try { skVolley.setPointerCapture(e.pointerId); } catch (_) {} });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) skVolley.addEventListener(ev, () => { beam.down = false; });
 bindSkillBtn(skUlt, 'ult');

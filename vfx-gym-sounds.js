@@ -80,12 +80,13 @@
    great spear rushing down (water-fly-big); 'strike', { great }: a spear lands. One lands every 45 ms: a blow for each
    would be a machine gun ("เหมือนเสียงปืนกล"), so a hit is heard now and then, 80 to 240 ms apart, never evenly,
    softer or louder, higher or lower; the rest are in the hiss. The great spear: the burst, its drops, its puddle.
-   Its beam (💦 บีมน้ำ, held to charge and let go to fire: vfx-water-stream.js made big, 8 Dec 2026, in place of the
-   stream; her ElevenLabs takes, "เสียงใหม่"): heard.beam('charge'): the water gathers between her hands (water-beam-
-   charge: a deep hum rising to full as the charge does, the swirl going on under it while she holds); 'fire', { k,
-   due }: let go, it pours `due` s from now (water-beam-fire: its blast, then the torrent roaring on; lower and fuller
-   charged more), the gathering dying under it; 'end': poured, the roar dies as the last of it runs out; 'hit', { k }:
-   it first lands (the burst and its big drops); 'last': the last of it lands (big drops, a puddle); 'drop': given up.
+   Its beam (💦 บีมน้ำ: vfx-water-stream.js made big, 8 Dec 2026, in place of the stream; held, it fires, as the stream
+   was; her ElevenLabs takes, "เสียงใหม่"): heard.beam('charge'): the water gathers between her hands (water-beam-charge:
+   a swirl and a deep hum rising; a third of a second of it is heard before the blast); 'fire', { due }: it pours `due` s
+   from now (water-beam-fire: its blast, then the torrent roaring on for as long as she holds, 4.4 s of it), the
+   gathering dying under it; 'end': she lets go, the roar dies as the last of it runs out; 'hit', { first }: it strikes a
+   thing: the first of this pour (the burst and its big drops) or one it is swung onto (a hit, its drops); 'last': the
+   last of it lands (big drops, a puddle); 'drop': given up before it poured.
 
      const heard = createGymSounds({ sunfall: SUNFALL_TIME })
      heard.shot(element, info, leaves)     the kits' onCast: element 'fire' | 'ice' | 'water'; info.heavy: the charged
@@ -103,8 +104,8 @@
                                            swirling up, ice creaking): 'open' | 'throw' (leaves: s from now) | 'drop'
                                            (whatever is held)
      heard.rain(what, data)                the water's rain: 'begin' ({ lead }) | 'launch' (when) | 'strike' ({ great })
-     heard.beam(what, data)                the water's beam: 'charge' | 'fire' ({ k, due }) | 'end' | 'hit' ({ k }) |
-                                           'last' ({ k }) | 'drop'
+     heard.beam(what, data)                the water's beam: 'charge' | 'fire' ({ due }) | 'end' | 'hit' ({ first }) |
+                                           'last' | 'drop'
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
      heard.pace = 0.5                      the page runs slow: what is timed ahead comes that much later
@@ -120,7 +121,7 @@
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 11;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 12;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -537,9 +538,8 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       const up = of > 1 ? index / (of - 1) : 0;
       play(pick(name), { due, gain: 0.78 + 0.17 * up, rate: (0.94 + 0.14 * up) * sway(0.02) });
     },
-    // 💦 บีมน้ำ (held to charge, let go to fire): what each is, in the header
+    // 💦 บีมน้ำ (held, it fires): what each is, in the header
     beam(what, d = {}) {
-      const k = d.k ?? 0;
       if (what === 'charge') {
         if (beaming.charge) end(beaming.charge, 0.08);
         beaming.charge = play(pick('water-beam-charge'), { rate: sway(0.02) });
@@ -547,12 +547,17 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         const due = Math.max(0, d.due ?? 0), c = beaming.charge;
         if (c) { beaming.charge = null; duck(c, 0, Math.max(0, due - 0.05), 0.14); setTimeout(() => end(c, 0.02), (due + 0.25) * 1000 / Math.max(0.05, pace)); }
         if (beaming.fire) end(beaming.fire, 0.1);
-        beaming.fire = play(pick('water-beam-fire'), { due, gain: 0.9 + 0.1 * k, rate: (1.04 - 0.08 * k) * sway(0.02) });
+        beaming.fire = play(pick('water-beam-fire'), { due, rate: sway(0.02) });
       } else if (what === 'end') {
         if (beaming.fire) { end(beaming.fire, 0.45); beaming.fire = null; }
       } else if (what === 'hit') {
-        play(pick('water-burst'), { gain: 0.85 + 0.15 * k, rate: (0.95 - 0.08 * k) * sway(0.03) });
-        play('water-drops-big', { due: 0.12, gain: 0.8, rate: sway(0.05) });
+        if (d.first) {
+          play(pick('water-burst'), { gain: 0.95, rate: 0.9 * sway(0.03) });
+          play('water-drops-big', { due: 0.12, gain: 0.8, rate: sway(0.05) });
+        } else {
+          play(pick('water-hit'), { gain: 0.95, rate: 0.92 * sway(0.04) });
+          play(pick('water-drops'), { due: 0.1, gain: 0.8, rate: sway(0.05) });
+        }
       } else if (what === 'last') {
         play('water-drops-big', { gain: 0.7, rate: sway(0.05) });
         play('water-puddle', { due: 0.25, gain: 0.8 });
