@@ -578,12 +578,17 @@ void main() {
     return;
   }
 
-  // Directional Anime Erosion (outer trailing skirt v=1 erodes first -> curved leading lip v=0 survives last!)
+  // Dual-Layer UV Scrolling + Directional Anime Erosion:
+  // Layer 1 (fluidA/B) swirls rapidly with vSwirl; Layer 2 (cellular pockets) counter-rotates slowly & drifts outward!
   float dirErode = 1.0;
   float dirSeam = 0.0;
   if (pid > 0.5) {
-    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 3.1 + vec2(v * 3.6 - vAge * 1.4, vSeed * 11.3) + warp * 1.35));
-    float eNoise = clamp(fluidA * 0.48 + fluidB * 0.24 + (1.0 - cellHole) * 0.34, 0.0, 1.0);
+    float rotCounter = ang - uT * (abs(vSwirl) * 0.55 + 0.45);
+    vec2 circ2 = vec2(cos(rotCounter), sin(rotCounter));
+    vec2 l2Uv = circ2 * 2.9 + vec2(v * 3.8 + uT * 0.72, vSeed * 11.3);
+    float layer2Fbm = vfxFbm3(l2Uv * 1.15 - warp * 0.85);
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(l2Uv + warp * 1.10));
+    float eNoise = clamp(fluidA * 0.34 + layer2Fbm * 0.30 + (1.0 - cellHole) * 0.40, 0.0, 1.0);
     float dProg = smoothstep(0.12, 0.96, vAge);
     float rMask = clamp(smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.55, 1.0, v)) * 0.82 + 0.18, 0.0, 1.0);
     dirErode = vfxDirErode(rMask, 1.0 - v, eNoise, dProg, 0.52, 0.78);
@@ -751,9 +756,14 @@ void main() {
   float foldBoost = mix(1.38, 0.65, pow(max(vNdotV, 1e-4), 0.8));
 
   if (pid > 0.5) {
-    // Directional Anime Erosion: flared tail (v=1) erodes first -> origin (v=0) survives last with cellular pockets & glowing seam!
-    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.8 + vec2(v * 3.8 - uT * vFlow * 0.65, vSeed * 11.7) + warp * 1.25));
-    float eNoise = clamp(silk * 0.48 + fine * 0.24 + (1.0 - cellHole) * 0.34, 0.0, 1.0);
+    // Dual-Layer UV Scrolling + Directional Anime Erosion:
+    // Layer 1 (silk/fine) surges fast along the cone; Layer 2 counter-twists slowly for cellular tears!
+    float ang2 = ang - uT * 1.35;
+    vec2 circ2 = vec2(cos(ang2), sin(ang2));
+    vec2 l2Uv = circ2 * 2.7 + vec2(v * 4.1 - uT * vFlow * 0.28, vSeed * 11.7);
+    float layer2Fbm = vfxFbm3(l2Uv * 1.2 - warp * 0.85);
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(l2Uv + warp * 1.05));
+    float eNoise = clamp(silk * 0.34 + layer2Fbm * 0.30 + (1.0 - cellHole) * 0.40, 0.0, 1.0);
     float dProg = smoothstep(0.12, 0.96, vAge);
     float cMask = clamp(lenEnv * 0.84 + 0.16, 0.0, 1.0);
     float dirErode = vfxDirErode(cMask, 1.0 - v, eNoise, dProg, 0.52, 0.80);
@@ -1319,11 +1329,15 @@ void main() {
   if (vStyleMode > 0.5) {
     // Mode 1: Sleek 3D Light-Lance!
     if (pid > 0.5) {
-      // Painterly 3D premultiplied double-tapered lance + Directional Anime Erosion (rear tail -> razor tip!)
+      // Painterly 3D lance + Dual-Layer UV Scrolling (fast axial rush vs slower helical counter-twisting erosion!)
       float lenFade = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
       float nd = clamp(vNdotV, 0.0, 1.0);
-      float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.6 + vec2(vUv.y * 5.2 - uT * 9.0, 3.7)));
-      float eNoise = clamp(flow * 0.56 + (1.0 - cellHole) * 0.46, 0.0, 1.0);
+      float ang2 = ang + uT * 2.6;
+      vec2 circ2 = vec2(cos(ang2), sin(ang2));
+      vec2 l2Uv = circ2 * 2.4 + vec2(vUv.y * 5.6 - uT * 4.2, 3.7);
+      float flow2 = vfxFbm3(l2Uv * 1.15);
+      float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(l2Uv));
+      float eNoise = clamp(flow * 0.34 + flow2 * 0.28 + (1.0 - cellHole) * 0.42, 0.0, 1.0);
       float dProg = smoothstep(0.14, 0.96, vAge);
       float dirCoord = clamp(vUv.y * 0.56 + nd * 0.44, 0.0, 1.0);
       float bMask = clamp(lenFade * 0.72 + nd * 0.28, 0.0, 1.0);
@@ -1332,7 +1346,7 @@ void main() {
       float dirSeam = vfxDirErodeSeam(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
 
       float core = pow(max(nd, 1e-4), 2.2);
-      float body = pow(max(nd, 1e-4), 0.78) * (0.78 + 0.30 * flow);
+      float body = pow(max(nd, 1e-4), 0.78) * (0.72 + 0.24 * flow + 0.16 * flow2);
       float edgeSoft = smoothstep(0.04, 0.28, nd);
       float baseA = (body * 0.84 + core * 1.02) * edgeSoft * lenFade * vAlpha * atten;
       float a = clamp(mix(baseA, max(baseA, 0.90), dirSeam * 0.75) * dirErode, 0.0, 0.96);
@@ -1360,9 +1374,13 @@ void main() {
   float core = pow(max(nd, 1e-4), 1.9);
   float sheath = pow(max(nd, 1e-4), 0.78) * (0.72 + 0.36 * flow);
   if (pid > 0.5) {
-    // Palette beam with Directional Anime Erosion (far end vUv.y=1 -> blazing muzzle head vUv.y=0!)
-    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.4 + vec2(vUv.y * 5.4 - uT * 9.5, 1.9)));
-    float eNoise = clamp(flow * 0.56 + (1.0 - cellHole) * 0.46, 0.0, 1.0);
+    // Palette beam + Dual-Layer UV Scrolling (fast plasma rush vs slower counter-twisting erosion!)
+    float ang2 = ang - uT * 2.4;
+    vec2 circ2 = vec2(cos(ang2), sin(ang2));
+    vec2 l2Uv = circ2 * 2.3 + vec2(vUv.y * 5.4 - uT * 4.5, 1.9);
+    float flow2 = vfxFbm3(l2Uv * 1.15);
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(l2Uv));
+    float eNoise = clamp(flow * 0.34 + flow2 * 0.28 + (1.0 - cellHole) * 0.42, 0.0, 1.0);
     float dProg = smoothstep(0.14, 0.96, vAge);
     float dirCoord = clamp((1.0 - vUv.y) * 0.54 + nd * 0.46, 0.0, 1.0);
     float bMask = clamp(endCap * 0.70 + nd * 0.30, 0.0, 1.0);
@@ -1454,12 +1472,17 @@ void main() {
   float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   if (pid > 0.5) {
-    // Painted Elemental 3D Dome / Hex Barrier + Directional Anime Erosion (base rim vUv.y=1 -> apex vUv.y=0!)
-    vec2 dUv = vec2(vUv.x * 6.0, vUv.y * 4.2) + vec2(uT * 0.45, -uT * 0.85);
-    vec2 warp = vec2(vfxFbm3(dUv) - 0.5, vfxFbm3(dUv + vec2(3.7, -2.3)) - 0.5);
-    float paint = vfxFbm3(dUv * 1.3 + warp * 1.45);
-    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(dUv * 1.2 + warp * 1.1));
-    float eNoise = clamp(paint * 0.54 + (1.0 - cellHole) * 0.48, 0.0, 1.0);
+    // Painted Elemental 3D Dome + Dual-Layer UV Scrolling & Directional Anime Erosion (base rim -> apex!)
+    // Layer 1: fast sweeping shell streaks; Layer 2: slower counter-rotating cellular erosion pockets!
+    vec2 dUv1 = vec2(vUv.x * 6.0, vUv.y * 4.2) + vec2(uT * 1.55, -uT * 2.25);
+    vec2 dUv2 = vec2(vUv.x * 5.0, vUv.y * 3.8) + vec2(-uT * 0.62, -uT * 0.52);
+    vec2 warp1 = vec2(vfxFbm3(dUv1) - 0.5, vfxFbm3(dUv1 + vec2(3.7, -2.3)) - 0.5);
+    vec2 warp2 = vec2(vfxFbm3(dUv2 + vec2(2.1, 4.3)) - 0.5, vfxFbm3(dUv2 + vec2(-3.1, 1.4)) - 0.5);
+    float paint1 = vfxFbm3(dUv1 * 1.25 + (warp1 * 0.72 + warp2 * 0.28) * 1.55);
+    float paint2 = vfxFbm3(dUv2 * 1.35 + (warp2 * 0.65 - warp1 * 0.35) * 1.25);
+    float paint = clamp(paint1 * 0.62 + paint2 * 0.38, 0.0, 1.0);
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(dUv2 * 1.05 + (warp2 * 0.65 + warp1 * 0.35) * 1.10));
+    float eNoise = clamp(paint1 * 0.30 + paint2 * 0.32 + (1.0 - cellHole) * 0.44, 0.0, 1.0);
     float dProg = smoothstep(0.12, 0.96, vAge);
     float dMask = clamp(rimFade * 0.86 + 0.14, 0.0, 1.0);
     float dirErode = vfxDirErode(dMask, 1.0 - vUv.y, eNoise, dProg, 0.52, 0.82);
@@ -1722,9 +1745,10 @@ void main() {
   float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
 
-  vec4 surf = vfxMasterSurfaceErode(
+  vec4 surf = vfxMasterSurfaceDual(
     vec2(u, v), shapeMask, coreHeat, dirCoord, 0.54, 0.82, uT,
-    vec2(-5.4, -0.8), vec2(2.8, 7.2),
+    vec2(-6.4, -0.9), vec2(2.8, 7.2),
+    vec2(-1.7, 1.35), vec2(3.6, 5.4),
     vDistort, dissolveU, vAlpha, vGlow, 0.50, fres,
     pCore, pPri, pSec, pDeep
   );
@@ -1813,9 +1837,10 @@ void main() {
   float coreHeat = clamp(filament * 0.88 + softBand * 0.28 + (1.0 - vUv.y) * 0.16, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 1.8) * 0.36;
 
-  vec4 surf = vfxMasterSurfaceErode(
+  vec4 surf = vfxMasterSurfaceDual(
     vUv, shapeMask, coreHeat, dirCoord, 0.52, 0.78, uT,
-    vec2(0.4, -5.8), vec2(5.2, 2.8),
+    vec2(0.45, -6.6), vec2(5.2, 2.8),
+    vec2(-1.35, -2.1), vec2(6.4, 3.8),
     vDistort, dissolveU, vAlpha * 0.78, 1.0, 0.44, fres,
     pCore, pPri, pSec, pDeep
   );
