@@ -804,11 +804,10 @@ PIECES = {
         L('el:waterdrip-3', -4, at=2.40, frm=0.30, secs=1.60, hp=200, lp=5500, fout=0.90),
         L('el:waterburst-2', -14, at=0.00, frm=1.20, secs=2.00, lp=1200, fin=0.30, fout=1.20),
     ]),
-    # ---- 💦 บีมน้ำ, held to charge and let go to fire (vfx-water-stream.js made big, 8 Dec 2026: THE WATER BEAM'S
-    # TAKES, above; until then ลำน้ำ's two pieces were here, the jet's charge and its spray). The water gathering
-    # between her hands while she holds (heard.beam 'charge'): a swirl from her press, the hum rising under it to its
-    # loudest as the charge is full (1.4 s) and held on there, the swirl going on over it (its takes' steady parts laid
-    # one into the next) to 4.9 s: the longest hold is 4.5. Faded where she lets go
+    # ---- 💦 บีมน้ำ (vfx-water-stream.js made big, 8 Dec 2026: THE WATER BEAM'S TAKES, above; until then ลำน้ำ's two
+    # pieces were here, the jet's charge and its spray). The water gathering between her hands (heard.beam 'charge'):
+    # a swirl from her press, the hum rising under it. Made 4.9 s long when the beam was held to charge (its first
+    # day); since it fires as it is held, only its first third of a second is heard, faded under the blast
     'water-beam-charge-1': dict(top=0.00, loud=-19, stereo=True, layers=[
         L('el:beamcharge-4', 0, at=0.00, frm=0.30, secs=1.60, hp=120, tilt=(1500, 2), fin=0.25, fout=0.35, pout=0.5, even=0.5),
         L('el:beamcharge-2', -1, at=1.30, frm=0.20, secs=2.00, hp=120, tilt=(1500, 2), fin=0.30, pin=0.5, fout=0.35, pout=0.5, even=0.6),
@@ -829,35 +828,56 @@ PIECES = {
         L('el:beamcharge-4', -4, at=0.85, frm=0.40, secs=1.40, hp=150, pan=0.3, fin=0.40, fout=0.60),
         L('el:beamcharge-3', -5, at=1.05, frm=0.12, secs=1.50, hp=200, pan=-0.3, fin=0.35, fout=0.80),
     ]),
-    # let go, the beam (heard.beam 'fire'; top: the water leaves her hands): a fire take's blast, its roar laid on
-    # into itself, the jets' rushing water over it (a phone hears the roar by it), a charge take's swirl to one side. 3 s:
-    # it pours 2.2 s at most and the page lets it die as its last runs out
+    # it pours (heard.beam 'fire'; top: the water leaves her hands): a fire take's blast, then its roar laid on into
+    # itself again and again (0.7 s of it each time, crossed over 0.15 s), the steady jet's rushing water over it (a
+    # phone hears the roar by it; it goes over into its own beginning, as the stream's did), a second jet to one side, a
+    # charge take's swirl to the other. 4.4 s: held, it pours 3.5 s at most, and the page lets it die as she lets go
     'water-beam-fire-1': dict(top=0.06, loud=-14, stereo=True, layers=[
-        L('el:beamfire-1', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
-        L('el:beamfire-1', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
-        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
-        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=-0.35),
+        L('el:beamfire-1', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.15, pout=0.5),
+        L('el:beamfire-1', -1, at=1.40, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-1', -1, at=2.10, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-1', -1, at=2.80, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-1', -1, at=3.50, frm=0.70, secs=0.90, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.70),
+        L('el:waterjet-1', -3, at=0.03, frm=0.00, secs=3.00, hp=250, lp=9000, fin=0.10, fout=0.06, pout=1.0, even=1.0),
+        L('el:waterjet-1', -3, at=2.97, frm=0.00, secs=1.45, hp=250, lp=9000, fin=0.06, pin=1.0, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.40, pout=0.5, even=0.8, pan=-0.35),
+        L('el:waterjet-2', -7, at=1.90, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.40, pin=0.5, fout=0.60, even=0.8, pan=-0.35),
         L('el:beamcharge-4', -7, at=0.10, frm=0.35, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=0.35),
     ]),
     'water-beam-fire-2': dict(top=0.06, loud=-14, stereo=True, layers=[
-        L('el:beamfire-2', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
-        L('el:beamfire-2', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
-        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
-        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=0.35),
+        L('el:beamfire-2', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.15, pout=0.5),
+        L('el:beamfire-2', -1, at=1.40, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-2', -1, at=2.10, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-2', -1, at=2.80, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-2', -1, at=3.50, frm=0.70, secs=0.90, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.70),
+        L('el:waterjet-1', -3, at=0.03, frm=0.00, secs=3.00, hp=250, lp=9000, fin=0.10, fout=0.06, pout=1.0, even=1.0),
+        L('el:waterjet-1', -3, at=2.97, frm=0.00, secs=1.45, hp=250, lp=9000, fin=0.06, pin=1.0, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.40, pout=0.5, even=0.8, pan=0.35),
+        L('el:waterjet-2', -7, at=1.90, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.40, pin=0.5, fout=0.60, even=0.8, pan=0.35),
         L('el:beamcharge-3', -7, at=0.10, frm=0.15, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=-0.35),
     ]),
     'water-beam-fire-3': dict(top=0.06, loud=-14, stereo=True, layers=[
-        L('el:beamfire-3', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
-        L('el:beamfire-3', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
-        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
-        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=0.35),
+        L('el:beamfire-3', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.15, pout=0.5),
+        L('el:beamfire-3', -1, at=1.40, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-3', -1, at=2.10, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-3', -1, at=2.80, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-3', -1, at=3.50, frm=0.70, secs=0.90, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.70),
+        L('el:waterjet-1', -3, at=0.03, frm=0.00, secs=3.00, hp=250, lp=9000, fin=0.10, fout=0.06, pout=1.0, even=1.0),
+        L('el:waterjet-1', -3, at=2.97, frm=0.00, secs=1.45, hp=250, lp=9000, fin=0.06, pin=1.0, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.40, pout=0.5, even=0.8, pan=0.35),
+        L('el:waterjet-2', -7, at=1.90, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.40, pin=0.5, fout=0.60, even=0.8, pan=0.35),
         L('el:beamcharge-4', -7, at=0.10, frm=0.35, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=-0.35),
     ]),
     'water-beam-fire-4': dict(top=0.06, loud=-14, stereo=True, layers=[
-        L('el:beamfire-4', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
-        L('el:beamfire-4', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
-        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
-        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=-0.35),
+        L('el:beamfire-4', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.15, pout=0.5),
+        L('el:beamfire-4', -1, at=1.40, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-4', -1, at=2.10, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-4', -1, at=2.80, frm=0.70, secs=0.85, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.15, pout=0.5),
+        L('el:beamfire-4', -1, at=3.50, frm=0.70, secs=0.90, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.70),
+        L('el:waterjet-1', -3, at=0.03, frm=0.00, secs=3.00, hp=250, lp=9000, fin=0.10, fout=0.06, pout=1.0, even=1.0),
+        L('el:waterjet-1', -3, at=2.97, frm=0.00, secs=1.45, hp=250, lp=9000, fin=0.06, pin=1.0, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.40, pout=0.5, even=0.8, pan=-0.35),
+        L('el:waterjet-2', -7, at=1.90, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.40, pin=0.5, fout=0.60, even=0.8, pan=-0.35),
         L('el:beamcharge-3', -7, at=0.10, frm=0.15, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=0.35),
     ]),
     # ---- ↑ ฝนหอก (vfx-water-main.js' rain, heard.rain): the seal opening in the sky (top), the lance gone into it: a
