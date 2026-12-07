@@ -101,8 +101,10 @@ void main() {
     if (pl > 0.05) {
       axisY = projV / pl;
       axisX = normalize(cross(axisY, camF));
-      float stretch = clamp(1.0 + spd * iMeta.w, 1.0, 4.2);
-      sx = sz * 0.56;
+      float shortEmber = step(iMeta.w, 0.25);
+      float sMax = mix(4.2, 1.85, shortEmber);
+      float stretch = clamp(1.0 + spd * iMeta.w, 1.0, sMax);
+      sx = sz * mix(0.56, 0.74, shortEmber);
       sy = sz * stretch;
     }
   } else {
@@ -365,6 +367,9 @@ export function createVfxCurlParticles({
     strength = 1.0,
     ash = 0.44,          // how many of them are charred ash flakes (0: sparks alone: an aura about her, where ash flakes
                          // hung about her like scraps of black paper)
+    stretchGain = null,  // optional override (<= 0.25 produces short forge embers with stretch <= ~2.5, never needles)
+    buoyancy = null,     // optional upward buoyancy override so sparks stay near their source
+    life = null,         // optional lifetime override (seconds)
   } = {}) {
     const cx = pos[0], cy = pos[1], cz = pos[2];
     for (let i = 0; i < count; i++) {
@@ -382,22 +387,29 @@ export function createVfxCurlParticles({
       const swirl = (rng() < 0.5 ? 1 : -1) * (0.4 + rng() * 0.9);
       const tx = -Math.sin(a), tz = Math.cos(a);
 
+      const sGain = isAsh ? 0.0 : (stretchGain !== null ? stretchGain : 0.46);
+      const buoy = buoyancy !== null ? buoyancy : (isAsh ? 1.55 : 2.45) * strength;
+      const pLife = life !== null ? life * (0.75 + rng() * 0.50) : (isAsh ? (1.25 + rng() * 0.95) : (0.85 + rng() * 0.80));
+      const vyBase = buoyancy !== null
+        ? (0.45 + rng() * 0.85) * strength
+        : (isAsh ? 1.15 + rng() * 1.65 : 1.75 + rng() * 2.55) * strength;
+
       fireList.push({
         x: px, y: py, z: pz,
         vx: Math.cos(a) * radOut + tx * swirl,
-        vy: (isAsh ? 1.15 + rng() * 1.65 : 1.75 + rng() * 2.55) * strength,
+        vy: vyBase,
         vz: Math.sin(a) * radOut + tz * swirl,
         size: (isAsh ? (0.095 + rng() * 0.115) : (0.055 + rng() * 0.068)) * Math.min(1.4, 0.8 + scale * 0.3),
         rot: rng() * TAU,
         rotV: (rng() - 0.5) * (isAsh ? 5.5 : 2.0),
         age: 0,
-        life: isAsh ? (1.25 + rng() * 0.95) : (0.85 + rng() * 0.80),
+        life: pLife,
         kind: isAsh,
         seed: rng(),
-        stretchGain: isAsh ? 0.0 : 0.46,
-        curlGain: (isAsh ? 2.65 : 3.45) * strength,
-        buoyancy: (isAsh ? 1.55 : 2.45) * strength,
-        drag: isAsh ? 1.35 : 1.05,
+        stretchGain: sGain,
+        curlGain: (isAsh ? 2.65 : (buoyancy !== null ? 1.85 : 3.45)) * strength,
+        buoyancy: buoy,
+        drag: isAsh ? 1.35 : (buoyancy !== null ? 1.75 : 1.05),
         cx, cz,
       });
     }
