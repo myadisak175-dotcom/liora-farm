@@ -1,10 +1,31 @@
-# VFX style sheet: how her magic looks (7 Dec 2026)
+# VFX style sheet: how her magic looks (7 Dec 2026; the standard on top since 8 Dec)
 
-Read this before you draw or build any effect, after `AGENTS.md`. One page on purpose: what an effect looks like, which piece of the shared kit draws it, how it moves, how big it may be. Every rule here is hers (her words in quotes; the whole story in `docs/world-rules.md`, *Thorns, magic, effects*, and `README.md`). The technique list is the eight she sent on 7 Dec 2026 ("อยากให้คำนึงถึง เรื่องพวกนี้ ด้วย"). The tech standard (the six techniques, budgets, shader traps) stays in `AGENTS.md` and `docs/agent-notes.md`: this page is the look. Where it and an older note disagree, ask her.
+Read this before you draw or build any effect, after `AGENTS.md`. One page on purpose: what an effect looks like, which piece of the shared kit draws it, how it moves, how big it may be. Every rule here is hers (her words in quotes; the whole story in `docs/world-rules.md`, *Thorns, magic, effects*, and `README.md`). The technique list is the eight she sent on 7 Dec 2026 ("อยากให้คำนึงถึง เรื่องพวกนี้ ด้วย"). **Section 0 is the standard for every effect in the game**: where anything below it, or an older note anywhere, disagrees with it, section 0 holds (her word, 8 Dec). Budgets and shader traps: `AGENTS.md` and `docs/agent-notes.md`.
+
+## 0. THE STANDARD: every effect looks like 💦 บีมน้ำ (8 Dec 2026)
+
+Of the water's held beam, with its spray: "อันนี้สวยมาก แบบนี้เรียกสไตล์อะไรอะ", and then **"ให้เป็นมาตรฐาน VFX ทั้งเกมส์เลยได้ไหม ตอนนี้ VFX เราไปคนละทิศทางเลย"**. Its name, to say it in one word: **Anime VFX / Toon VFX** (stylized, cel-shaded; the nearest game is Genshin Impact, whose Neuvillette pours a held water beam swept left and right). See it: `vfx-gym.html` → 💧 น้ำ → 💦 บีมน้ำ held, and the pictures, `docs/previews/vfx-standard-water-beam.jpg`. It is drawn by `vfx-water-stream.js`: read its shaders (the heart, the coil, the foam, the drops) and its spray (`spatter`, `tear`) before you draw yours.
+
+![The standard: 💦 บีมน้ำ from the side, from behind her, and swung over the dummies](previews/vfx-standard-water-beam.jpg)
+
+What makes it, each with the beam's own example:
+
+1. **Colour in hard cel bands, never a soft gradient.** Three or four steps of the element's palette: a thin near-white heart, the body, a deeper band, the deep rim; each edge crisp (antialiased over a pixel or two, never airbrushed). The beam: white-hot down its middle, teal, deep teal at its rim.
+2. **Solid shapes that have a way they go.** Tubes, sheets, discs, beads: never a cloud or a blob of light. What moves shows it by its pattern racing along it (the beam's coil: broad bands with a white leading edge and a deep trailing one, scrolled along the way it flows), never by blinking or pulsing. A shape ends in a point or a round head (the beam's running head).
+3. **Force is carried by particles.** Hard-edged beads with a white heart and the element's rim, round at the head and drawn out along their way when fast, thrown and falling under gravity, most of them small with a few big ones; they shrink away, never a slow fade. How many and how fast they are is how strong the blow is. More force is never a bigger shape added.
+4. **The physics of what it is, first.** Before drawing, ask what the thing does (shot, thrown, falling, bursting, burning) and which way its force goes. A shot spreads over what it strikes and goes on the way it was going (a fan forward when it strikes aslant; much of it past a thin thing); a fall raises a crown; a burst throws out all round; fire and smoke rise and roll; water falls. Nothing its physics would not make: the beam's first day had a crown of water where it hit, and "กรวยน้ำมันคือการตก" took it out.
+5. **Plain.** Few pieces, each doing one thing: the beam is three tubes, its drops, one splash flipbook, a flower of foam where it lands, one light.
+6. **Bloom only on the heart.** Everything else stays under the bloom's threshold, so its shape reads: never a white blob, never her washed out white.
+7. **The camera as it is.** A light shake; the impact frame only for the heaviest blows; a camera of its own only when she asks for one.
+8. **Nothing realistic.** Nothing photographic or volumetric: no lit gas, no billowing real smoke, no glossy dark realistic water, no floating bubbles after a hit. Fire, smoke and ice are drawn the same way, in their palettes' bands: fire a cream-white heart, orange, crimson, an ember-brown rim; smoke flat cel puffs in two or three greys that roll and thin away; ice a white heart, ice blue, a deep blue rim (the eruption kit's crystal).
+
+**The older standards** (the 3 Dec UE5 references, the 4 Dec 6-technique kit, the water's five techniques, the anime waves' rule: `docs/world-rules.md`) are the tools and the techniques: VAT, erosion, curl particles, flipbooks, trails, decals, air-shear, the impact frame. How a thing looks is this section. A tool that draws another look (a lit pyro smoke, a dark glossy crown, a misty ring, a soft cloud wall, thin line art, a pillar or orb of light) is drawn in this look or not used. **An effect she has called finished keeps its look until she says** (☀️ ตะวันถล่ม: "อับติเมท สวยมากไม่ต้อง ปรับ แล้ว"): ask her before changing it.
+
+**Before an effect lands**, put its pictures beside the beam's, from her camera, upright and on its side. If it looks drawn by another hand, it is not done. The skills already in the game, measured against this on 8 Dec: `README.md`, *The VFX standard: 💦 บีมน้ำ's look*.
 
 ## 1. The heart
 
-- **Painted, not light.** Her spells look like the basic combo's water (23 Nov, `README.md`: *The look of her magic*): flat anime shapes, hard edges, a white crest along an edge, lighter streaks inside, drops as round beads. No soft orb of light, no glow at her hand, no ribbon of light behind a hand, no thin ring of light.
+- **Painted, not light.** Her spells look like the basic combo's water (23 Nov, `README.md`: *The look of her magic*; the beam of section 0 is that water made big): flat anime shapes, hard edges, a white crest along an edge, lighter streaks inside, drops as beads, round at the head and drawn out when fast. No soft orb of light, no glow at her hand, no ribbon of light behind a hand, no thin ring of light.
 - **Ghibli painted, built like UE5.** A dark backing (the palette's `deep`, `NormalBlending` or premultiplied) behind a small white-hot core. Bloom held back: everything under 0.85 untouched, only thin cores and seams over 2, wide things under about 1.3.
 - **Light, brief, plain** ("เราชอบเรียบๆ ไม่ชอบลายเยอะ"): few pieces, placed well; nothing that clutters her.
 - **It flows** (6 Dec): no thin blades or lines sticking out of a blast; a thing grows, rolls and thins away, never swells and then stands; fire goes to smoke a little at a time, never a white flash all over and then gone.
@@ -32,9 +53,9 @@ Never a new kit: add to the one that has its kind (`AGENTS.md`: *One shared VFX 
 | Mesh VFX | `vfx-anime-waves.js` (`ring`, `curtain`, `beam`, `dome`, `crescent`, `spiral`) on `createVfxMasterMaterial`; baked sims `vfx-vat.js`; ice `vfx-ice-eruption.js` | a new shape is a function in the kit of its kind |
 | UV scrolling | `vfxMasterSurfaceDual` (`flowSpeed`, `flowSpeed2`, `noiseScale2`) | |
 | Dissolve, erosion | `VFX_DISSOLVE_GLSL` (`erosionMode`: edge, tail, head, radial); VAT directional erosion | never a whole-mesh alpha fade |
-| Flipbook | `vfx-flipbook.js` (hand-drawn cel); `vfx-pyro-flipbook.js`, `vfx-pyro3d-flipbook.js` (fire, smoke); the game's water casts (`magic-combo-fx.js`) | one whole frame at a time, never cross-faded |
+| Flipbook | `vfx-flipbook.js` (hand-drawn cel); the game's water casts (`magic-combo-fx.js`, `assets/water-casts/`); `vfx-pyro-flipbook.js`, `vfx-pyro3d-flipbook.js` (fire, smoke) only drawn as cel (their lit, volumetric look is not the standard: section 0) | one whole frame at a time, never cross-faded |
 | Trail, ribbon | `vfx-ribbon-trail.js` (`begin({ palette, style: 'anime' })` takes the six palettes) | on what flies or sweeps; never trailing her hand, never wound round her legs on a jump |
-| Particles | `vfx-curl-particles.js` (`emitFireDissolve`, `emitIceDissolve`); ice shards `iceErupt.puff` | instanced quads, not `THREE.Points`; tails on a few big pieces only |
+| Particles | thrown beads with gravity: the beam's drops (`vfx-water-stream.js`, `spatter`, `tear`) are the reference; `vfx-curl-particles.js` (`emitFireDissolve`, `emitIceDissolve`) where air carries them (embers, ash); ice shards `iceErupt.puff` | instanced quads, not `THREE.Points`; thrown the way the force goes (section 0); no bubbles floating up after a hit |
 | Distortion | `vfx-air-shear.js` (`blade`, `cone`, `dome`) | never bends her (`keepClear`); none over 1 px lightning |
 | Impact frame | `juice.impactFrame(pos, { element, heavy })` (`vfx-camera-juice.js`); the wind-up `vfx-anticipation.js` | heavy hits only; its focus lines are the only speed lines |
 

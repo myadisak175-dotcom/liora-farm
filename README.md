@@ -2391,6 +2391,32 @@ Asked for ("ธาตุไฟก็ต้องทำใหม่นะ..."), m
 
 **Checked** headless: filmed held 2.2 s with the stick turned left and then right, on its side and upright; the rules on the real page (a tap, a press while cooling, held past its most, the fire's and the ice's skills as they were), 0 errors. **Not yet**: her phone (the turning speed is hers to say: `STREAM.turn`); `vfx-water-ball.js` taken out of the page (still loaded and warmed, never cast); the camera does not turn with her while she sprays.
 
+### The VFX standard: 💦 บีมน้ำ's look (8 Dec 2026: `docs/vfx-style.md` section 0, `docs/world-rules.md`, `AGENTS.md`, `docs/previews/vfx-standard-water-beam.jpg`; nothing drawn changes)
+
+**What she asked**: of the held water beam with its spray, "อันนี้สวยมาก แบบนี้เรียกสไตล์อะไรอะ" (Anime / Toon VFX: stylized, cel-shaded; the nearest game is Genshin Impact), and then **"ให้เป็นมาตรฐาน VFX ทั้งเกมส์เลยได้ไหม ตอนนี้ VFX เราไปคนละทิศทางเลย"**.
+
+**Why they went different ways**: five standards had been written over five days by different hands (the 3 Dec UE5 references, the 4 Dec 6-technique pipeline, the water's five techniques, the anime waves, the 7 Dec style sheet), some for a look (painted, plain), some for a technique (VAT, lit pyro smoke, HDR bloom), and each skill followed whichever its maker read. Now one look stands over them: `docs/vfx-style.md`, section 0, eight points with pictures (cel bands; solid shapes whose pattern races the way they go; force carried by thrown particles; the physics of what it is first; plain; bloom only on the heart; the camera as it is; nothing realistic). The rest are its tools. What she has called finished keeps its look until she says.
+
+**Every skill measured against it** (the gym, her camera, upright, 8 Dec, before anything was redone):
+
+| skill | | what is off |
+|---|---|---|
+| 💦 บีมน้ำ | the standard | |
+| 💧 คอมโบน้ำ, beats 1–3 | in | the game's painted water, where the look came from |
+| ❄️ คอมโบน้ำแข็ง | in | cut crystals in hard facets |
+| 💠 หอกรูน, ฝนรูน | near | a white starburst glare as the lance goes, soft mist puffs after, a glowing patterned floor |
+| 💧 คอมโบน้ำ, beat 4 | off | a dark glossy crown (water slammed down may raise a crown, not in that colour and gloss), bubbles floating up |
+| 🔱 ปาหอก | off | a white-out impact frame for a lance, the dark glossy crown, bubbles |
+| ฝนหอก | off | its circle in the sky thin line art, its spears streaks of light |
+| 🌨️ รัว 5 (ice) | off | a wall of soft white cloud across the screen, big glowing circles |
+| 🔥 คอมโบไฟ | off | glowing white-yellow orbs that swallow her (its fourth beat a white sphere over her) |
+| 🌋 รัว 5 (fire) | off | glowing orbs, realistic smoke |
+| 🌙 คลื่นไฟ (#378) | off | thin red lines and loose sparks, not solid shapes |
+| ☀️ เสาแสง | off | pillars of white light |
+| ☀️ ตะวันถล่ม | off, but finished by her word ("อับติเมท สวยมากไม่ต้อง ปรับ แล้ว") | realistic billowing smoke, a white-out |
+
+**Not yet**: which are redone, in what order, and by whom: hers to say.
+
 ### 💦 บีมน้ำ: a water beam as Dragon Ball's (8 Dec 2026: `vfx-water-stream.js` `?v=4`, `vfx-gym-sounds.js` `?v=20`, `MADE = 12`, `tools/make-gym-sounds.py`, `vfx-gym.html`; nothing of the game is changed)
 
 **What she asked**: "สกิล ลำน้ำ ของเรา เอา สกิลยิงบีม มาใส่ แทนได้ไหม ตัวบีม ให้ เปลี่ยน น้ำ ทำ ให้ ดู ใหญ่ๆ อลังการ เหมือน ดราก่อนบอล". Asked, she chose a ball of water at her hands, a big beam with water wound round it, a big burst of water where it hits, new ElevenLabs sounds, **"กล้องเดิม"** (no camera of its own: only a light shake), and Claude to build it. Its first hours (#376) it was held to charge and let go to fire, with a crown of water and a dome where it hit. **Having played that** (#379): "ทำออกมาได้ดี แต่เปลี่ยนเป็นแบบยิงเลย บังคับเลื่อนซ้ายขวาดีกว่า เหมือนของเก่า แล้วกรวยน้ำไม่ควรใส่เข้ามา เพราะมันคือการยิง กรวยน้ำมันคือการตก ช่วยคำนึงหลักฟิสิกส์ด้วยนะคะ ควรใส่พวก particles มาดีกว่า ช่วยเสริมฤทธิ์ให้เอฟเฟกต์ดูมีความรุนแรง". Both are rules now (`docs/world-rules.md`): a beam is fired as it is held, and steered; what is shot raises no crown, and force is shown with particles.
