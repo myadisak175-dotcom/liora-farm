@@ -6,7 +6,7 @@
       WASD/arrows + 1/2/3 cast on desktop) & real 3rd-person follow camera (`player-camera.js`),
       plus optional free Orbit camera & Fullscreen (`⛶`) toggle for phones.
     - Focused on 3 Starter Element Skill Sets built on the 6-Technique AAA Unreal × Houdini Standard:
-        1) 🔥 ธาตุไฟ      (`vfx-fireball.js` + `vfx-fire-spear.js`): คอมโบไฟ 4 จังหวะ (หมัดไฟ 1–3 → กระโดดทุ่มอุกกาบาต) · หอกเพลิงสุริยะ (กดค้างแล้วปล่อย = ปาหอกไฟ 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ภูเขาไฟปะทุจากใต้พื้น 1–7 ปล่อง) · ยิงรัว 5 ลูก
+        1) 🔥 ธาตุไฟ      (`vfx-fireball.js` + `vfx-fire-spear.js`): คอมโบไฟ 4 จังหวะ (หมัดไฟ 1–3 → กระโดดทุ่มอุกกาบาต) · ฝนไฟ (`vfx-fire-rain.js`: กดค้างแล้วปล่อย = ยิงไฟขึ้นฟ้าแล้วตกลงใส่เป้า 0–3 ชั้น / กดค้างแล้วปัดขึ้น = เสาแสง 1–7 ต้น) · ยิงรัว 5 ลูก
         2) ❄️ ธาตุน้ำแข็ง  (`vfx-ice-combo.js` + `vfx-ice-eruption.js` + `vfx-ice-sigil.js`, `vfx-ice-bolt.js`): คอมโบน้ำแข็ง 4 จังหวะ บนท่าคอมโบน้ำ (ปาผลึกน้ำแข็ง 1 → 2 → 3 ดอก
            แล้วผลักสองมือ หนามผุดเป็นแนวโค้งหน้าตัว จากกลางออกสองข้าง) · หอกรูน (กดค้างแล้วปล่อย = วงเวทรูนยิงหอกน้ำแข็งตรงตามทิศที่เล็ง 0–3 ขั้น / กดค้างแล้วปัดขึ้น = วงเวทรูนบนฟ้าถล่มห่าหอกน้ำแข็งลงมา 0–3 ขั้น) · ยิงรัว 5 ศร
         3) 💧 ธาตุน้ำ      (`vfx-water-main.js` + `vfx-water-stream.js`): คอมโบน้ำอนิเมะ 4 จังหวะ · หอกวงเวท (กดค้างแล้วปล่อย = ปาหอก 0–3 ชั้น / กดค้างแล้วปัดขึ้น = ฝนหอก 0–3 ชั้น) · ลำน้ำ (กดค้าง = ฉีด, จอยซ้ายหัน)
@@ -337,6 +337,7 @@
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=24",
     "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=10",
+    "./vfx-fire-rain.js": "./vfx-fire-rain.js?v=1",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -350,7 +351,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=17",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=18",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -471,6 +472,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxFireSpear } from './vfx-fire-spear.js';
+import { createVfxFireRain } from './vfx-fire-rain.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { createVfxIceCombo } from './vfx-ice-combo.js';
 import { createVfxIceEruption } from './vfx-ice-eruption.js';
@@ -1189,6 +1191,96 @@ const fireSpear = createVfxFireSpear({
   },
 });
 vfxRoot.add(fireSpear.object);
+
+// 3A-3) 🔥 ฝนไฟ: the fire's charged skill, held and let go (8 Dec 2026, after her clip: "ท่าชาร์จของไฟ ช่วยทำแนวๆ นี้
+// ได้ไหม"; she chose it in the place of 🔱 หอกไฟ; ☀️ เสาแสง, swiped up, is still fireSpear's) (`vfx-fire-rain.js`).
+// Its darts gather behind her as she holds, are shot into the sky as she lets go and come down on what she aims at,
+// sticking and burning; the kit's pieces on its beats: the light, the camera, sparks, the hand-drawn flames as each lands
+// and while it burns, a star and a ring of fire where each volley leaves, the bending air, smoke over the burnt ground
+const FIRE_RAIN_AHEAD = [5.0, 5.4, 6.0, 6.8];      // m ahead of her it rains when nothing is aimed at (her level's)
+const fireRainHit = { next: 0, shook: 0 };
+const fireRain = createVfxFireRain({
+  heightAt: stage.heightAt,
+  getDummies: () => (state.dummies ? stage.dummies : []),
+  getHand: (out) => getWaterHandPos('R', out),
+  fog: initFog,
+  waves,
+  ribbons,
+  seed: 20261208,
+  onCast(pos, dir, info) {
+    spellLight.color.setHex(0xff7a2a);
+    spellLight.position.set(pos[0], pos[1], pos[2]);
+    lampLit = true;
+    if (info.kind === 'charge') {
+      lightTarget = 3.4;
+      juice.beginCharge(SPEAR.full, { fovPull: -1.6, tremor: 0.04 });
+      heard.fireRain('charge');
+    } else {
+      heard.fireRain('throw', { leaves: info.leaves, level: info.level });
+    }
+  },
+  onChargeStep(pos, level) {
+    spellLight.position.set(pos[0], pos[1], pos[2]);
+    lightTarget = 3.6 + 0.9 * level;
+    juice.impulse(pos, { strength: 0.05 + 0.03 * level, fovPunch: 0.3 + 0.15 * level, color: [1.0, 0.52, 0.16], radius: 3.0, duration: 0.22, flashGain: 0.12 });
+  },
+  onDart(pos, info) {
+    // a dart bursting into being: a breath of sparks off it, and a soft flare of flame heard
+    curlParticles.emitFireDissolve(pos, { radius: 0.10, height: 0.16, yBase: -0.04, count: 3, scale: 0.58, strength: 0.30, stretchGain: 0.12, buoyancy: 0.30, life: 0.34, ash: 0 });
+    heard.fireRain('dart', { index: info.index });
+  },
+  onLaunch(pos, dir, info) {
+    const lv = info.level, last = info.group === info.of - 1;
+    spellLight.color.setHex(0xff8a34);
+    spellLight.position.set(pos[0], pos[1] + 0.3, pos[2]);
+    lightHeld.level = 5.4 + 0.6 * lv;
+    lightHeld.until = clockTime + 0.16;
+    lampLit = true;
+    // the star where it leaves her hand (a ring of fire round the shot, and the air torn after it up the screen, were
+    // tried: a flat ring of light and a pale cone over her, so neither)
+    anticipation.launchSnap(pos, { element: 'fire', scale: 0.48 + 0.05 * lv, heavy: false });
+    juice.impulse(pos, { strength: 0.10 + 0.03 * lv, fovPunch: 0.8 + 0.25 * lv });
+    heard.fireRain('launch', { group: info.group, level: lv });
+  },
+  onLand(pos, info) {
+    const lv = info.level;
+    // its flame as it sticks (the hand-drawn flame, upright), its sparks, the light where it landed
+    flipbook.play('flame', [pos[0], pos[1] + 0.02, pos[2]], { orient: 'upright', palette: 'solar', size: 1.15 + 0.08 * lv, life: 0.52, flipX: Math.random() < 0.5 });
+    curlParticles.emitFireDissolve(pos, { radius: 0.18, height: 0.28, yBase: 0.04, count: 4, scale: 0.66, strength: 0.46, stretchGain: 0.15, buoyancy: 0.44, life: 0.44, ash: 0 });
+    spellLight.color.setHex(0xff7424);
+    spellLight.position.set(pos[0], pos[1] + 1.1, pos[2]);
+    lightTarget = Math.max(lightTarget, 4.4 + 0.5 * lv);
+    lampLit = true;
+    stage.pulseImpact(pos, 1.1, 0.30);
+    if (clockTime >= fireRainHit.shook) {      // (the camera stirred now and then, not at every one)
+      fireRainHit.shook = clockTime + 0.16;
+      juice.impulse(pos, { strength: 0.04 + 0.01 * lv, fovPunch: 0.15, color: [1.0, 0.50, 0.14], radius: 2.0, duration: 0.2, flashGain: 0.08 });
+    }
+    heard.fireRain('land', { last: info.last, level: lv });
+    if (info.last && lv >= 2) {
+      // the last of a strong one: the blow felt (a light impact frame and its hit-stop), the air pushed out over the fire
+      juice.impactFrame(pos, { element: 'fire', heavy: false });
+      airShear.dome([pos[0], pos[1] + 0.15, pos[2]], { radius: 3.6 + 0.6 * lv, height: 2.2, echo: false, life: 0.40, refract: 0.012, dispersion: 0.3, rimGain: 0.0, core: '#fff4da', edge: '#ff4818' });
+    }
+  },
+  onBurn(pos) {
+    flipbook.play('flame', [pos[0] + (Math.random() - 0.5) * 0.16, pos[1] + 0.02, pos[2] + (Math.random() - 0.5) * 0.16], {
+      orient: 'upright', palette: 'solar', size: 0.80 + 0.38 * Math.random(), life: 0.60, flipX: Math.random() < 0.5,
+    });
+  },
+  onCrumble(pos) {
+    curlParticles.emitFireDissolve(pos, { radius: 0.16, height: 0.5, yBase: 0.1, count: 4, scale: 0.6, strength: 0.34, stretchGain: 0.12, buoyancy: 0.5, life: 0.6, ash: 0 });
+  },
+  onRainEnd(centre, info) {
+    // smoke over the burnt ground, out of where the fire is (light: the kit's warm ash, few of it)
+    smokeAfter.setPalette('warmAsh');
+    smokeAfter.fissureSmoke(centre, {
+      scale: 0.36 + 0.06 * info.level, alphaScale: 0.32, countScale: 0.20 + 0.03 * info.level,
+      duration: 3.2 + 0.4 * info.level, radius: info.radius, seams: info.seams,
+    });
+  },
+});
+vfxRoot.add(fireRain.object);
 
 // 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=8)
 const iceBolt = createVfxIceBolt({
@@ -2286,7 +2378,7 @@ let quickHand = 0;      // the quick shot's two moves (the combo's first and sec
 // ---- 6c. The fire's own body (fire-casts-anim.js): each element its own way of moving; the fire's a fighter's. คอมโบ is
 // a chain of four beats: left palm, right palm, a lunge with her right (fireball.quick), then a leap up under the meteor
 // and a blow down (fc_c -> fireball.meteor dome). Pressed again within CHAIN_GAP s of the last it goes on to the next beat,
-// else it begins again. รัว 5: a palm on each shot from a wide stance. หอกไฟ (charged): held spear charge & swipe-up erupt.
+// else it begins again. รัว 5: a palm on each shot from a wide stance. ฝนไฟ (charged): held charge, let go into the sky & swipe-up erupt.
 const FIRE_BEATS = ['fc_q1', 'fc_q2', 'fc_q3', 'fc_c'];
 const CHAIN_GAP = 1.35;         // s from one quick press to the next that still goes on with the chain
 const HEAVY_SCALE = 1.3;        // the heavy beat's orb
@@ -2859,20 +2951,20 @@ function streamStep(dt, mag) {
 }
 
 // ---- 6i. 🔱 Held Charge Spear + ↑ Swipe-Up Ultimate Burst (Water, Fire & Ice, 6 Dec 2026) ----
-// Holding #skCharged charges the spear (Water: ปาหอก 0–3 / Fire: หอกไฟ 0–3 / Ice: หอกรูน 0–3) over SPEAR.full s while the left stick steers her aim.
+// Holding #skCharged charges the spear (Water: ปาหอก 0–3 / Fire: ฝนไฟ 0–3, vfx-fire-rain.js / Ice: หอกรูน 0–3) over SPEAR.full s while the left stick steers her aim.
 // Lifting the finger launches the piercing lance/salvo; swiping up >= SPEAR.flick px (or tapping badge) while holding triggers
 // 🌧️ ฝนหอก (Water), 🌋 ปะทุ (Fire), or 💠 ฝนรูน (Ice: overhead Arcane Sigils raining ice lances).
 const SPEAR = { least: 0.18, full: 1.25, most: 4.5, turn: 2.4, flick: 48, demoHold: 1.30, rainCd: [0, 0, 0, 0], ahead: [4.6, 4.6, 4.6, 6.2] };
 const isHeldSpearEl = (el = state.element) => el === 'water' || el === 'fire' || el === 'ice';
 const spear = { on: false, down: false, until: 0, flicked: false, finger: null, fromY: 0, near: 0, target: null, hasDummy: false, el: '' };
-const spearKit = (el = spear.el || state.element) => (el === 'fire' ? fireSpear : (el === 'ice' ? iceSigil : waterMain));
+const spearKit = (el = spear.el || state.element) => (el === 'fire' ? fireRain : (el === 'ice' ? iceSigil : waterMain));
 const spearBusy = (el = spear.el || state.element) => (el === 'fire' ? fireSpear.eruptBusy : (el === 'ice' ? iceSigil.skyBusy : waterMain.rainBusy));
-function rainCentreCalc(lv = 3) {
+function rainCentreCalc(lv = 3, aheadBy = SPEAR.ahead) {
   const hill = state.mode === 'hill';
   const minX = hill ? -16.5 : -14.5, maxX = hill ? 16.5 : 14.5;
   const minZ = hill ? -16.5 : -5.4, maxZ = hill ? 16.5 : 14.5;
   const useTarget = spear.hasDummy && spear.target && Math.hypot(spear.target[0] - player.pos.x, spear.target[2] - player.pos.z) <= 12.0;
-  const ahead = SPEAR.ahead[lv] ?? 4.6;
+  const ahead = aheadBy[lv] ?? 4.6;
   const rawX = useTarget ? spear.target[0] : player.pos.x + Math.sin(player.heading) * ahead;
   const rawZ = useTarget ? spear.target[2] : player.pos.z + Math.cos(player.heading) * ahead;
   const cx = Math.max(minX, Math.min(maxX, rawX));
@@ -2910,6 +3002,7 @@ function spearAbort() {
   updateRainBadge(false);
   waterMain.dropLance();
   fireSpear.dropLance();
+  fireRain.dropLance();
   iceSigil.dropLance();
   heard.held(null, 'drop');      // (whatever charge is heard: the water's, the ice's)
 }
@@ -2918,14 +3011,16 @@ function spearLet(tag) {
   spear.on = false; spear.flicked = false; spear.near = 0; spear.until = 0; spear.el = '';
   updateRainBadge(false);
   if (el === 'fire') {
+    const lv = Math.max(0, fireRain.lanceLevel);
     if (tag === 'rain' && !fireSpear.eruptBusy) {
-      const lv = Math.max(0, fireSpear.lanceLevel);
-      const centre = rainCentreCalc(lv);
-      const usedLv = fireSpear.eruptFromHeld({ centre, yaw: player.heading });
+      // ☀️ เสาแสง (swiped up): as it was, at the level her fire had gathered to; the gathered darts burn away
+      fireRain.dropLance('erupt');
+      const usedLv = fireSpear.erupt({ centre: rainCentreCalc(lv), yaw: player.heading, level: lv, size: herSize(), telegraph: 0.22 });
       return { wind: SKY_THROW.again, after: SKY_THROW.dur, cues: [{ at: 0, clip: SKY_THROW.clip, fade: 0.06 }], cooldown: SPEAR.rainCd[usedLv] ?? 18 };
     }
-    fireSpear.releaseLance({ throwHit: MAGIC_COMBO.clips.mc_throw.hit, yaw: player.heading, target: spear.target });
-    return { wind: MAGIC_COMBO.clips.mc_throw.hit, after: MAGIC_COMBO.clips.mc_throw.dur, cues: [{ at: 0, clip: 'mc_throw', fade: 0.05 }], cooldown: COOLDOWN.charged };
+    // 🔥 ฝนไฟ: thrown up into the sky (her hurl, SKY_THROW: the darts leave as her hand does), down on what she aims at
+    fireRain.release({ centre: rainCentreCalc(lv, FIRE_RAIN_AHEAD), yaw: player.heading, at: SKY_THROW.let });
+    return { wind: SKY_THROW.again, after: SKY_THROW.dur, cues: [{ at: 0, clip: SKY_THROW.clip, fade: 0.06 }], cooldown: COOLDOWN.charged };
   }
   if (el === 'ice') {
     if (tag === 'rain' && !iceSigil.skyBusy) {
@@ -3118,6 +3213,7 @@ function clearAllVfx() {
   sunfall.clear();
   fireball.clear();
   fireSpear.clear();
+  fireRain.clear();
   iceBolt.clear();
   iceCombo.clear(); iceSigil.clear(); iceErupt.clear(); iceCast = null;
   waterMain.clear();
@@ -3170,13 +3266,13 @@ function syncUI() {
   document.getElementById('btnWater').classList.toggle('on', isWater);
 
   skQuick.querySelector('.ico').textContent = isFire ? '🔥' : (isWater ? '💧' : '❄️');
-  skCharged.querySelector('.ico').textContent = isIce ? '💠' : '🔱';
+  skCharged.querySelector('.ico').textContent = isFire ? '☄️' : (isIce ? '💠' : '🔱');
   skVolley.querySelector('.ico').textContent = isFire ? '🌋' : (isWater ? '💦' : '🌨️');
   skUlt.querySelector('.ico').textContent = '☀️';
   skQuick.querySelector('.lbl').textContent = 'คอมโบ';
   skQuick.setAttribute('aria-label', isFire ? 'คอมโบไฟ 4 จังหวะ' : isIce ? 'คอมโบน้ำแข็ง 4 จังหวะ' : 'คอมโบน้ำ 4 จังหวะ');
-  skCharged.querySelector('.lbl').textContent = isFire ? 'หอกไฟ' : (isWater ? 'ปาหอก' : 'หอกรูน');
-  skCharged.setAttribute('aria-label', isFire ? 'หอกไฟสุริยะ กดค้างแล้วปล่อย หรือปัดขึ้นเป็นเสาแสงเพลิงสุริยะ' : (isWater ? 'ปาหอก กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนหอก' : 'หอกรูนน้ำแข็ง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนรูนน้ำแข็ง'));
+  skCharged.querySelector('.lbl').textContent = isFire ? 'ฝนไฟ' : (isWater ? 'ปาหอก' : 'หอกรูน');
+  skCharged.setAttribute('aria-label', isFire ? 'ฝนไฟ กดค้างแล้วปล่อย หรือปัดขึ้นเป็นเสาแสงเพลิงสุริยะ' : (isWater ? 'ปาหอก กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนหอก' : 'หอกรูนน้ำแข็ง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนรูนน้ำแข็ง'));
   const blbl = skRainBadge.querySelector('.blbl');
   if (blbl) blbl.textContent = isFire ? 'เสาแสง' : (isIce ? 'ฝนรูน' : 'ฝนหอก');
   skRainBadge.setAttribute('aria-label', isFire ? 'ปัดขึ้นเพื่อใช้เสาแสงเพลิงสุริยะ' : (isIce ? 'ปัดขึ้นเพื่อใช้ฝนรูนน้ำแข็ง' : 'ปัดขึ้นเพื่อใช้ฝนหอก'));
@@ -3242,6 +3338,7 @@ function applyStageMode(modeId) {
   const fogCfg = { colour: new THREE.Color(...M.fog), density: M.fogD };
   fireball.setFog(fogCfg);
   fireSpear.setFog(fogCfg);
+  fireRain.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
   iceSigil.setFog(fogCfg);
   iceErupt.setFog(fogCfg);
@@ -3574,6 +3671,7 @@ function stepSim(rawDt) {
   // Step Fire + Ice + Water kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
   fireball.update(simDt, camera);
   fireSpear.update(simDt, camera);
+  fireRain.update(simDt, camera);
   iceBolt.update(simDt, camera);
   iceCombo.update(simDt);
   iceSigil.update(simDt, camera);
@@ -3620,7 +3718,7 @@ function hasVisibleDraw(obj) {
 function isVfxIdle() {
   if (spellLight.intensity > 0.02 || flashTimer > 0 || blast.exposure < 0.998) return false;
   if (cast.busy() || cast.held() || stream.on || spear.on || drillOn || autoParry || barrage) return false;
-  if (fireball.isActive() || fireSpear.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
+  if (fireball.isActive() || fireSpear.isActive() || fireRain.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
   return !hasVisibleDraw(vfxRoot);
 }
 
@@ -3757,6 +3855,7 @@ async function boot() {
   flipbook.warm(renderer, scene, camera);
   fireball.warm(renderer);
   fireSpear.warm(renderer);
+  fireRain.warm(renderer, camera, scene);
   iceBolt.warm(renderer);
   iceSigil.warm(renderer);
   iceErupt.warm(renderer);
@@ -3864,6 +3963,7 @@ window.__vfxGym = {
   sunfall,
   juice,
   fireSpear,
+  fireRain,
   waterMain,
   waterStream,
   iceErupt,

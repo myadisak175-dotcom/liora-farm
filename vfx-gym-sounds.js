@@ -100,6 +100,11 @@
                                            swirling up, ice creaking): 'open' | 'throw' (leaves: s from now) | 'drop'
                                            (whatever is held)
      heard.rain(what, data)                the water's rain: 'begin' ({ lead }) | 'launch' (when) | 'strike' ({ great })
+     heard.fireRain(what, data)            🔥 ฝนไฟ (vfx-fire-rain.js, 8 Dec 2026), from the fire's own pieces: 'charge' she
+                                           takes hold; 'dart' ({ index }) a dart of flame bursts into being; 'throw' ({ leaves })
+                                           she lets go; 'launch' ({ group }) a volley leaves for the sky; 'land' ({ last,
+                                           level }) one comes down: now and then a blow, never evenly (a rain, not a machine
+                                           gun), the ground left burning from the first (fire-burn), the last a fuller blow
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
      heard.pace = 0.5                      the page runs slow: what is timed ahead comes that much later
@@ -327,6 +332,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   let spray = null;      // (the water's stream, while it is heard: heard.stream)
   let holding = null;    // (the water's held charge, while it is heard: heard.held)
   const rained = { next: -1e9, dive: null };      // (the rain's: when a landing may next be heard; the great spear's dive)
+  const fired = { next: -1e9, dart: -1e9, burning: false };      // (🔥 ฝนไฟ's: when a landing, a dart may next be heard)
   // a piece, its moment `due` s from now (told `gone` s ago)
   function begin(name, due, gain, rate, gone, glide) {
     const p = PIECES[name], buf = bufs[name];
@@ -591,6 +597,41 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         play(pick('water-hit'), { due: 0.012 * rnd(), gain: 0.42 + 0.25 * rnd(), rate: sway(0.12) });
       }
     },
-    stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; holding = null; rained.dive = null; fade(null, STOP); },
+    // 🔥 ฝนไฟ (vfx-fire-rain.js; "ท่าชาร์จของไฟ ช่วยทำแนวๆ นี้ได้ไหม", 8 Dec 2026): no piece of its own yet, the fire's own
+    // takes laid on its beats
+    fireRain(what, d = {}) {
+      const t = performance.now();
+      if (what === 'charge') { fired.burning = false; play(pick('fire-fly'), { gain: 0.42, rate: 0.82 * sway(0.03) }); }
+      else if (what === 'dart') {
+        // a dart of flame bursting into being: its spat sparks, soft (no two in 70 ms: a level brings several)
+        if (t - fired.dart < 70) return;
+        fired.dart = t;
+        play(pick('fire-sparks'), { gain: 0.36 + 0.06 * Math.min(4, d.index || 0) / 4, rate: sway(0.12) });
+      } else if (what === 'throw') play(pick('fire-shot'), { due: d.leaves ?? 0.3, rate: sway(0.04) });
+      else if (what === 'launch') {
+        // the first volley's rush away up into the sky (its pitch falling as it goes); each after it a softer shot
+        if (!d.group) {
+          flights.push({ element: 'fire', heavy: true, h: play('fire-fly-big', { gain: 0.9, rate: sway(0.05), glide: true }) });
+          if (flights.length > 12) end(flights.shift().h, STOP);
+        } else play(pick('fire-shot'), { gain: 0.6, rate: (1.04 + 0.04 * d.group) * sway(0.03) });
+        play(pick('fire-sparks'), { gain: 0.5, rate: sway(0.1) });
+      } else if (what === 'land') {
+        // the ground left burning, from the first that lands (five seconds of it)
+        if (!fired.burning) { fired.burning = true; play('fire-burn', { due: 0.05, gain: 0.55 + 0.1 * (d.level || 0) }); }
+        if (d.last) {
+          play(pick('fire-hit'), { gain: 0.9, rate: 0.9 * sway(0.03) });
+          if ((d.level || 0) >= 2) play('fire-embers-big', { due: 0.08, gain: 0.7 });
+          fired.burning = false;
+          return;
+        }
+        // a bolt lands every 50 ms or so: a blow for each would be a machine gun. Now and then one (80 to 240 ms after
+        // the last heard), softer or louder, higher or lower; now and then its embers
+        if (t < fired.next) return;
+        fired.next = t + 80 + 160 * rnd();
+        play(pick('fire-hit'), { due: 0.012 * rnd(), gain: 0.38 + 0.25 * rnd(), rate: sway(0.12) });
+        if (rnd() < 0.35) play(pick('fire-embers'), { due: 0.05 + 0.05 * rnd(), gain: 0.45, rate: sway(0.1) });
+      }
+    },
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; holding = null; rained.dive = null; fired.burning = false; fade(null, STOP); },
   };
 }
