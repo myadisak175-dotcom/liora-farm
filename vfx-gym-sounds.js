@@ -93,6 +93,8 @@
      heard.hit(element, info)              the kits' onImpact (info.heavy; info.small: it broke nothing; info.ground
                                            false: what would break there is not drawn)
      heard.ult(name, data)                 vfx-sunfall.js' onBeat
+     heard.circle(element, { index, of, due })   a circle of magic opening alone (the ice's arch): its crest due s
+                                           from now, each of `of` a little fuller and higher
      heard.held('water', what, leaves)     the water's held charge: 'open' | 'throw' (leaves: s from now) | 'drop'
      heard.rain(what, data)                the water's rain: 'begin' ({ lead }) | 'launch' (when) | 'strike' ({ great })
      heard.stop()                          what is heard dies away at once (the page is cleared)
@@ -506,6 +508,14 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         const name = what === 'struck' ? 'parry-struck' : d.perfect ? 'parry-perfect' : 'parry-take';
         play(pick(name), { due: k ? 0.035 : 0, gain: k ? 0.6 : 1, rate: sway(k ? 0.08 : 0.03) });
       } else if (what === 'back') { const k = crowd('back', 60); if (k < 2) play('parry-back', { due: 0.026 + 0.03 * k, gain: k ? 0.6 : 1, rate: sway(0.06) }); }
+    },
+    // A circle of magic opening on its own (the ice's held lance, its arch: one at a time, 8 Dec 2026): the element's
+    // circle, its crest `due` s from now (as it locks); each of `of` a little fuller and higher than the one before
+    circle(element, { index = 0, of = 1, due = 0 } = {}) {
+      const K = KIT[element];
+      if (!K || !K.circle || !has(K.circle)) return;
+      const up = of > 1 ? index / (of - 1) : 0;
+      play(pick(K.circle), { due, gain: 0.78 + 0.17 * up, rate: (0.94 + 0.14 * up) * sway(0.02) });
     },
     // 💦 ลำน้ำ, held: 'charge' (leaves: s from now it opens), 'open' (it sprays), 'let' (she lets go)
     stream(what, leaves = 0.5) {

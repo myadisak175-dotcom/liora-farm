@@ -11,6 +11,20 @@
        (`0.5x` Soft Particles via `vfx-shader-chunks.js`) while delegating
        all rune circles to the shared `circles` instance (`style: 'frost'`).
      - Zero idle draw calls (0 draws / 0 tris when no shafts active).
+
+   Her arch (8 Dec 2026: "อยากให้วงเวทปรากฏทีละวงแบบเท่ๆ กว่านี้", their places "ยังดูไม่ค่อยดี", and a camera
+   angle; she chose each circle swinging open and flashing, an arch behind her, a low camera over her shoulder): the
+   held lance's seven circles stand on an upright half-ellipse round her back, the great one at its top. They open one
+   at a time, the top first and then down its two sides in turn (OPEN_AT: the seventh at 1.22 s, the full charge as
+   before); each swings round from edge on to face where she aims in FLIP s, a little past and back, and locks with a
+   flash, a breath of frost and its sound (onSigilOpen(pos, index, { level, count, of, locks }) tells the page as it
+   begins to open and in how long it locks; onSigilLock(pos, index, { lifts, of }) as it locks). The third, fifth and seventh bring the next level (3, 5, 7 lances): its accent (onChargeStep) and the great
+   crystal grown to it come as that circle locks. Let go, they fire from the bottom of the arch up, the great one last.
+     applyChargeCam(dt, camera, heroPos, heading, size)   the camera while she holds it (the page's 🎬, after the sky
+                                                         cameras): low, behind her and a little to her right, the whole
+                                                         arch, her and where she aims in view, upright and on its side;
+                                                         pushed in a little while she holds; held a moment after she
+                                                         lets go; eased back to hers
    ========================================================================== */
 import * as THREE from 'three';
 import { VFX_EDGE_GLSL } from './vfx-shader-chunks.js';
@@ -35,7 +49,6 @@ function mulberry32(seed) {
 }
 
 export const ICE_SIGIL_TIERS = {
-  chargeGrows: [0.30, 0.75, 1.25],
   salvo: [
     { count: 1, heroLen: 1.85, heroRad: 0.96, wingLen: 0,    wingRad: 0,    sigilR: 0.66, wingR: 0,    speed: 38, range: 18, hitPower: 0.85, stagger: 0.000, heavy: false },
     { count: 3, heroLen: 2.08, heroRad: 1.04, wingLen: 1.56, wingRad: 0.78, sigilR: 0.74, wingR: 0.50, speed: 41, range: 21, hitPower: 1.05, stagger: 0.050, heavy: false },
@@ -50,16 +63,35 @@ export const ICE_SIGIL_TIERS = {
   ],
 };
 
-// Hero-local [right, up, ahead] offsets scaled by heroSize (unobstructed fan halo framing Vivi)
-const HOLD_SLOTS = [
-  [ 0.90, 1.28,  0.64], // 0: hero hand sigil (Lv.0+, right & forward of hand)
-  [-1.14, 1.48,  0.26], // 1: Lv.1 left wing
-  [-0.06, 2.66,  0.08], // 2: Lv.1 crown apex
-  [-2.24, 1.32,  0.34], // 3: Lv.2 far-left wing
-  [ 2.12, 1.88,  0.24], // 4: Lv.2 far-right wing
-  [-1.24, 2.74,  0.06], // 5: Lv.3 high-left crown
-  [ 1.24, 2.86,  0.06], // 6: Lv.3 high-right crown
-];
+// Her arch: an upright half-ellipse round her back (cy its middle's height, rx ry its half width and height; back how
+// far behind her its top stands, wrap how much further forward its feet come, round her), each circle at an angle on
+// it, in the order they open: the great one at the top (slot 0), then down its two sides in turn. Hero-local [right,
+// up, ahead] × her size: the lowest pair at her hips, the top 3.2 m up; the whole of it on a phone's screen upright
+// and on its side, with the camera below (worked out with a pinhole model before it was drawn)
+const ARCH = { cy: 1.55, rx: 1.05, ry: 1.62, back: -0.46, wrap: 0.30 };
+const ARCH_DEG = [90, 128, 52, 166, 14, 204, -24];
+const HOLD_SLOTS = ARCH_DEG.map((d) => {
+  const a = d * Math.PI / 180, s = Math.sin(a);
+  return [ARCH.rx * Math.cos(a), ARCH.cy + ARCH.ry * s, ARCH.back + ARCH.wrap * (1 - s)];
+});
+// s after she begins to hold that each opens; the level each brings her to (1, 3, 5, 7 lances: ICE_SIGIL_TIERS.salvo)
+const OPEN_AT = [0.0, 0.20, 0.38, 0.60, 0.78, 1.04, 1.22];
+const levelOf = (n) => (n >= 7 ? 3 : n >= 5 ? 2 : n >= 3 ? 1 : 0);
+// so much of the tiers' sizes in the arch (its circles are closer together than the fan's were): the circles, the ice
+const ARCH_RING = 0.72, ARCH_ICE = 0.8;
+// s a circle takes to swing round from edge on to face where she aims (past it a little, and back)
+const FLIP = 0.2;
+const swing = (u) => { const c = 1.9, v = u - 1; return 1 + (c + 1) * v * v * v + c * v * v; };
+
+// The camera while she holds it, hero-local [right, up, ahead] × her size: where it stands and what it looks at, on a
+// tall screen and a wide one (the pinhole model, and the page's own camera read back: the arch within 85 % of the
+// screen's half, her feet and the target in view); `back` × (1 + push) when she begins, × 1 by `pushed` s; eased in and out at these rates; held `after` s
+// after she lets go (the lances leaving are seen from it); never less than `floor` m over the ground under it
+const CHARGE_CAM = {
+  tall: { cam: [0.85, 1.05, -6.8], look: [-0.28, 1.85, 2.5] },
+  wide: { cam: [1.25, 0.9, -5.8], look: [-0.35, 2.1, 2.5] },
+  push: 0.045, pushed: 2.2, inRate: 3.2, outRate: 2.6, after: 0.35, floor: 0.55,
+};
 
 const MAX_SIGILS = 32;
 const MAX_SHAFTS = 32;
@@ -147,6 +179,8 @@ export function createVfxIceSigil({
   seed = 20261209,
   onCast = null,
   onChargeStep = null,
+  onSigilOpen = null,
+  onSigilLock = null,
   onLaunch = null,
   onFly = null,
   onImpact = null,
@@ -217,17 +251,14 @@ export function createVfxIceSigil({
   let skyOp = null;      // Active sky sigil barrage op
 
   let skyK = 0;
+  let camK = 0, camLeft = 0, camT = 0;      // the charge camera: how far in, s it stays after she lets go, its push's clock
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  const camAim = new THREE.Camera();
   let lastPortal = new THREE.Vector3(0, 5.5, 0);
   const skyFocus = new THREE.Vector3();
   const skyBackVec = new THREE.Vector3();
 
   // ---- Math helpers
-  function tierForTime(t) {
-    let lv = 0;
-    for (const g of ICE_SIGIL_TIERS.chargeGrows) if (t >= g) lv++;
-    return lv;
-  }
-
   function unitDir(x, y, z) {
     const l = Math.hypot(x, y, z) || 1;
     return [x / l, y / l, z / l];
@@ -310,27 +341,43 @@ export function createVfxIceSigil({
 
   function openHoldSlot(h, slotIdx, tier) {
     const isHero = slotIdx === 0;
-    const len = isHero ? tier.heroLen : tier.wingLen;
-    const rad = isHero ? tier.heroRad : tier.wingRad;
-    const sigR = isHero ? tier.sigilR : tier.wingR;
+    const len = (isHero ? tier.heroLen : tier.wingLen) * ARCH_ICE;
+    const rad = (isHero ? tier.heroRad : tier.wingRad) * ARCH_ICE;
+    const sigR = (isHero ? tier.sigilR : tier.wingR) * ARCH_RING;
     const { pos, dir } = holdAnchorAndDir(slotIdx, h);
-    const tail = [
-      pos[0] - dir[0] * (len * 0.28),
-      pos[1] - dir[1] * (len * 0.28),
-      pos[2] - dir[2] * (len * 0.28),
-    ];
-    const spin = rand(0, TAU);
-    const c = ice.crystal(tail, {
-      dir, height: len, rad, roll: spin, shape: 4,
-      grow: 0.18, quiet: true, shed: false, shards: 0, flecks: 0,
-    });
     h.slots.push({
       idx: slotIdx,
       pos, dir, len, rad, sigR,
-      spin,
+      spin: rand(0, TAU),
       spinRate: (slotIdx % 2 === 0 ? 1 : -1) * 1.4,
       t: 0,
-      c,
+      lifts: -1,
+      c: null,      // (its crystal: made as it locks, thrust out of it: slotCrystal)
+    });
+  }
+
+  // a slot's crystal, grown out of its circle in `grow` s
+  function slotCrystal(s, grow = 0.18) {
+    const { pos, dir } = s;
+    const tail = [pos[0] - dir[0] * (s.len * 0.28), pos[1] - dir[1] * (s.len * 0.28), pos[2] - dir[2] * (s.len * 0.28)];
+    s.c = ice.crystal(tail, {
+      dir, height: s.len, rad: s.rad, roll: s.spin, shape: 4,
+      grow, quiet: true, shed: false, shards: 0, flecks: 0,
+    });
+  }
+
+  // the great crystal grown to a new level (as the circle that brought it locks)
+  function growHero(h, lv) {
+    const s0 = h.slots[0];
+    if (!s0) return;
+    const tier = ICE_SIGIL_TIERS.salvo[lv];
+    if (s0.c && s0.c.alive) s0.c.shatter(0.05);
+    const { pos: p0, dir: d0 } = holdAnchorAndDir(0, h);
+    const len = tier.heroLen * ARCH_ICE;
+    const tail0 = [p0[0] - d0[0] * (len * 0.14), p0[1] - d0[1] * (len * 0.14), p0[2] - d0[2] * (len * 0.14)];
+    s0.c = ice.crystal(tail0, {
+      dir: d0, height: len, rad: tier.heroRad * ARCH_ICE, roll: s0.spin, shape: 4,
+      grow: 0.14, quiet: true, shed: false, shards: 0, flecks: 0,
     });
   }
 
@@ -357,6 +404,7 @@ export function createVfxIceSigil({
       size,
       fullCharge,
       t: 0,
+      camT: 0,
       level: lv,
       slots: [],
     };
@@ -364,6 +412,9 @@ export function createVfxIceSigil({
     for (let i = 0; i < needSlots; i++) openHoldSlot(held, i, tier);
     const a0 = holdAnchorAndDir(0, held);
     if (onCast) onCast(a0.pos, a0.dir, { kind: 'charge', level: lv, fullCharge });
+    for (let i = 0; i < needSlots; i++) {
+      if (onSigilOpen) onSigilOpen(holdAnchorAndDir(i, held).pos, i, { level: lv, count: i + 1, of: HOLD_SLOTS.length, locks: FLIP });
+    }
     return lv;
   }
 
@@ -379,12 +430,14 @@ export function createVfxIceSigil({
       if (s.c && s.c.alive) s.c.shatter(0.06);
     }
     held = null;
+    camLeft = 0;      // (given up: the camera goes back at once)
   }
 
   function releaseLance({ throwHit = 0.12, yaw = undefined, target = undefined } = {}) {
     if (!held) return 0;
     const h = held;
     held = null;
+    camLeft = CHARGE_CAM.after;
     if (yaw !== undefined) h.yaw = yaw;
     if (target !== undefined) h.target = target ? [...target] : null;
 
@@ -401,11 +454,13 @@ export function createVfxIceSigil({
     for (let k = 0; k < order.length; k++) {
       const s = order[k];
       const isHero = s.idx === 0;
-      const len = isHero ? tier.heroLen : tier.wingLen;
-      const rad = isHero ? tier.heroRad : tier.wingRad;
-      const sigR = isHero ? tier.sigilR : tier.wingR;
+      const wing = ICE_SIGIL_TIERS.salvo[Math.max(1, lv)];
+      const len = (isHero ? tier.heroLen : wing.wingLen) * ARCH_ICE;
+      const rad = (isHero ? tier.heroRad : wing.wingRad) * ARCH_ICE;
+      const sigR = (isHero ? tier.sigilR : wing.wingR) * ARCH_RING;
       const { pos, dir } = holdAnchorAndDir(s.idx, h);
       const wait = launchAtBase + k * tier.stagger;
+      if (!s.c) { s.pos = pos; s.dir = dir; s.len = len; s.rad = rad; slotCrystal(s, 0.06); }
 
       // Keep this rune sigil alive through the lance launch + fade out with an emergence burst
       spawnSigil(pos, dir, sigR, wait + 0.14, wait + 0.44, 0.35);
@@ -460,6 +515,7 @@ export function createVfxIceSigil({
         ice.puff(pos, { flecks: 5, vapor: 1, dir: [0, 1, 0], speed: [0.8, 2.6], radius: 0.14, size: 0.75, life: 0.55 });
       }
       held = null;
+      camLeft = 0;      // (the sky camera takes it from here)
     }
 
     const cfg = ICE_SIGIL_TIERS.sky[usedLv] || ICE_SIGIL_TIERS.sky[3];
@@ -612,6 +668,28 @@ export function createVfxIceSigil({
     lances.push(l);
   }
 
+  // ---- The camera while she holds it (CHARGE_CAM): blended over the walker's camera, after the sky cameras
+  function applyChargeCam(dt, camera, heroPos, heading, size = 1) {
+    if (held) { camLeft = CHARGE_CAM.after; camT = held.camT; }
+    else camLeft = Math.max(0, camLeft - dt);
+    const want = held || camLeft > 0 ? 1 : 0;
+    camK += (want - camK) * Math.min(1, dt * (want > camK ? CHARGE_CAM.inRate : CHARGE_CAM.outRate));
+    if (camK < 0.002) { camK = 0; return 0; }
+    const P = camera.aspect < 1 ? CHARGE_CAM.tall : CHARGE_CAM.wide;
+    const k = size, fx = Math.sin(heading), fz = Math.cos(heading), rx = -fz, rz = fx;
+    const back = P.cam[2] * (1 + CHARGE_CAM.push * (1 - smooth(0, CHARGE_CAM.pushed, camT)));
+    camPos.set(heroPos.x + (rx * P.cam[0] + fx * back) * k, heroPos.y + P.cam[1] * k, heroPos.z + (rz * P.cam[0] + fz * back) * k);
+    camPos.y = Math.max(camPos.y, heightAt(camPos.x, camPos.z) + CHARGE_CAM.floor * k);
+    camLook.set(heroPos.x + (rx * P.look[0] + fx * P.look[2]) * k, heroPos.y + P.look[1] * k, heroPos.z + (rz * P.look[0] + fz * P.look[2]) * k);
+    camAim.position.copy(camPos);
+    camAim.lookAt(camLook);
+    const w = smooth(0, 1, camK);
+    camera.position.lerp(camPos, w);
+    camera.quaternion.slerp(camAim.quaternion, w);
+    camera.updateMatrixWorld();
+    return 0;
+  }
+
   function applySkyCam(dt, camera, heroPos, heading, size = 1) {
     const active = !!skyOp;
     let want = 0;
@@ -746,54 +824,61 @@ export function createVfxIceSigil({
     if (!dt || dt <= 0) return;
     uT.value += dt;
 
-    // 1) Update held shoulder sigils & emerging crystals
+    // 1) Her arch while she holds: the next circle opens on its beat; each swings round to face where she aims and
+    //    locks with a flash and frost; a circle that brings a level gives its accent, and grows the great crystal, as
+    //    it locks
     if (held) {
       held.t += dt;
-      const nextLv = tierForTime(held.t);
-      if (nextLv > held.level) {
-        held.level = nextLv;
-        const tier = ICE_SIGIL_TIERS.salvo[nextLv];
-        const s0 = held.slots[0];
-        if (s0) {
-          if (s0.c && s0.c.alive) s0.c.shatter(0.05);
-          const { pos: p0, dir: d0 } = holdAnchorAndDir(0, held);
-          const tail0 = [
-            p0[0] - d0[0] * (tier.heroLen * 0.14),
-            p0[1] - d0[1] * (tier.heroLen * 0.14),
-            p0[2] - d0[2] * (tier.heroLen * 0.14),
-          ];
-          s0.len = tier.heroLen;
-          s0.rad = tier.heroRad;
-          s0.sigR = tier.sigilR;
-          s0.c = ice.crystal(tail0, {
-            dir: d0, height: tier.heroLen, rad: tier.heroRad, roll: s0.spin, shape: 4,
-            grow: 0.14, quiet: true, shed: false, shards: 0, flecks: 0,
-          });
-        }
-        while (held.slots.length < tier.count) openHoldSlot(held, held.slots.length, tier);
-        const a0 = holdAnchorAndDir(0, held);
-        if (onChargeStep) onChargeStep(a0.pos, nextLv);
+      held.camT += dt;
+      while (held.slots.length < HOLD_SLOTS.length && held.t >= OPEN_AT[held.slots.length]) {
+        const n = held.slots.length;
+        const lv = levelOf(n + 1);
+        openHoldSlot(held, n, ICE_SIGIL_TIERS.salvo[n ? Math.max(1, lv) : lv]);
+        if (lv > held.level) { held.slots[n].lifts = lv; held.level = lv; }
+        if (onSigilOpen) onSigilOpen(holdAnchorAndDir(n, held).pos, n, { level: held.level, count: n + 1, of: HOLD_SLOTS.length, locks: FLIP });
       }
       const tier = ICE_SIGIL_TIERS.salvo[held.level];
+      const wing = ICE_SIGIL_TIERS.salvo[Math.max(1, held.level)];
       for (const s of held.slots) {
+        const was = s.t;
         s.t += dt;
         s.spin += s.spinRate * dt;
         const isHero = s.idx === 0;
-        const len = isHero ? tier.heroLen : tier.wingLen;
-        const rad = isHero ? tier.heroRad : tier.wingRad;
-        const sigR = isHero ? tier.sigilR : tier.wingR;
+        const len = (isHero ? tier.heroLen : wing.wingLen) * ARCH_ICE;
+        const rad = (isHero ? tier.heroRad : wing.wingRad) * ARCH_ICE;
+        const sigR = (isHero ? tier.sigilR : wing.wingR) * ARCH_RING;
         const { pos, dir } = holdAnchorAndDir(s.idx, held);
         s.pos = pos; s.dir = dir; s.len = len; s.rad = rad; s.sigR = sigR;
+        // its face: from edge on (its face up, as the world's up stands to where she aims) round to where she aims
+        const fu = clamp(s.t / FLIP, 0, 1), ang = (1 - swing(fu)) * Math.PI * 0.5;
+        let ux = -dir[0] * dir[1], uy = 1 - dir[1] * dir[1], uz = -dir[2] * dir[1];
+        const ul = Math.hypot(ux, uy, uz) || 1;
+        ux /= ul; uy /= ul; uz /= ul;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const face = unitDir(dir[0] * ca + ux * sa, dir[1] * ca + uy * sa, dir[2] * ca + uz * sa);
+        if (was < FLIP && s.t >= FLIP) {
+          if (!s.c) slotCrystal(s);
+          ice.puff(pos, { flecks: 7, vapor: 1, dir, speed: [0.6, 2.2], radius: 0.2, size: 0.75, life: 0.45 });
+          if (onSigilLock) onSigilLock(pos, s.idx, { lifts: Math.max(0, s.lifts), of: HOLD_SLOTS.length });
+          if (s.lifts > 0) {
+            growHero(held, s.lifts);
+            if (onChargeStep) onChargeStep(pos, s.lifts);
+          }
+        }
+        // its flash: rising as it swings, at its height as it locks, gone in a third of a second
+        const flash = s.t < FLIP ? 0.45 * fu : 1.35 * Math.exp(-(s.t - FLIP) * 7);
         const popU = clamp(s.t / 0.16, 0, 1);
-        const pop = smooth(0, 1, popU) * (1.0 + 0.08 * Math.sin(popU * Math.PI));
-        const emerge = smooth(0.02, 0.28, s.t);
+        const thump = s.t >= FLIP ? 0.12 * Math.exp(-(s.t - FLIP) * 16) : 0;      // (it swells a little as it locks)
+        const pop = smooth(0, 1, popU) * (1.0 + 0.08 * Math.sin(popU * Math.PI) + thump);
+        const emerge = smooth(FLIP + 0.02, FLIP + 0.28, s.t);
         const tail = [
           pos[0] - dir[0] * (len * mix(0.28, 0.11, emerge)),
           pos[1] - dir[1] * (len * mix(0.28, 0.11, emerge)),
           pos[2] - dir[2] * (len * mix(0.28, 0.11, emerge)),
         ];
         if (s.c && s.c.alive) s.c.move(tail, dir, s.spin);
-        pushSigilInstance(pos[0], pos[1], pos[2], dir[0], dir[1], dir[2], sigR, uT.value * 0.58 + s.idx * 0.7, clamp(popU * 1.4, 0, 1), pop, 0.10 + 0.16 * (held.level / 3), 0);
+        pushSigilInstance(pos[0], pos[1], pos[2], face[0], face[1], face[2], sigR, uT.value * 0.58 + s.idx * 0.7 + (1 - fu) * 2.4,
+          clamp(popU * 1.4, 0, 1), pop, 0.10 + 0.16 * (held.level / 3) + flash, 0);
       }
     }
 
@@ -980,6 +1065,7 @@ export function createVfxIceSigil({
     dropLance();
     skyOp = null;
     skyK = 0;
+    camK = 0; camLeft = 0;
     sigils.length = 0;
     for (const l of lances) {
       endLanceRibbons(l);
@@ -1041,6 +1127,7 @@ export function createVfxIceSigil({
     dropLance,
     skyBarrageFromHeld,
     applySkyCam,
+    applyChargeCam,
     setDepth,
     setFog,
     setSunDir,
