@@ -49,10 +49,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.15, radius: 0.052, speed: 38, range: 12.0, hitRadius: 0.62, hitPower: 0.85, crackR: 2.0, branches: 3, coreWeb: false, flameH: 0.62, flameScale: 0.72, heavy: false },
-    { length: 2.40, radius: 0.057, speed: 42, range: 12.0, hitRadius: 0.74, hitPower: 1.10, crackR: 2.2, branches: 3, coreWeb: false, flameH: 0.78, flameScale: 0.82, heavy: false },
-    { length: 2.68, radius: 0.062, speed: 46, range: 12.0, hitRadius: 0.88, hitPower: 1.45, crackR: 3.5, branches: 5, coreWeb: true,  flameH: 1.08, flameScale: 0.98, heavy: true  },
-    { length: 2.95, radius: 0.068, speed: 50, range: 12.0, hitRadius: 1.02, hitPower: 1.85, crackR: 5.0, branches: 6, coreWeb: true,  flameH: 1.44, flameScale: 1.18, heavy: true  },
+    { length: 2.58, radius: 0.064, speed: 38, range: 12.0, hitRadius: 0.68, hitPower: 0.85, crackR: 2.0, branches: 3, coreWeb: false, flameH: 1.10, flameScale: 0.90, heavy: false },
+    { length: 2.88, radius: 0.070, speed: 42, range: 12.0, hitRadius: 0.80, hitPower: 1.10, crackR: 2.3, branches: 3, coreWeb: false, flameH: 1.45, flameScale: 0.98, heavy: false },
+    { length: 3.22, radius: 0.076, speed: 46, range: 12.0, hitRadius: 0.94, hitPower: 1.45, crackR: 3.6, branches: 5, coreWeb: true,  flameH: 2.15, flameScale: 1.08, heavy: true  },
+    { length: 3.54, radius: 0.084, speed: 50, range: 12.0, hitRadius: 1.08, hitPower: 1.85, crackR: 5.0, branches: 6, coreWeb: true,  flameH: 2.85, flameScale: 1.12, heavy: true  },
   ],
   erupt: [
     { vents: 1, zoneR: 0.0, ventR: 0.56, height: 10.5, centerScale: 1.00, stagger: 0.000 },
@@ -62,10 +62,11 @@ export const FIRE_SPEAR_TIERS = {
   ],
 };
 
-// Held cleanly in Vivi's right hand (no floating shoulder gate, no rings)
-const CHARGE_TILT = 0.14;
-const HAND_GRIP_OFFSET = 0.16;
+// Held high in Vivi's right hand so the sculpted spearhead silhouettes boldly against the sky
+const CHARGE_TILT = 0.42;
+const HAND_GRIP_OFFSET = 0.24;
 const PULSE_LEAD = 0.26; // inward crack heat pulse begins this many seconds before Lv2 & Lv3 arrive!
+const MAX_CHARGE_STREAMS = 4; // NEVER more than 4 rising flame streams at once
 const MAX_PILLARS = 14;
 const MAX_RINGS = 32;
 const MAX_SPARKS = 100;
@@ -250,21 +251,23 @@ void main() {
   vPart = aPart;
   vec3 lp = position;
 
-  // Lv0 (uForge ~0): liquid fire soft undulation & tucked unformed wings;
-  // Lv1 (uForge ~1): liquid fire draws cleanly into crisp winged lance;
-  // Lv2-3 (uForge 2..3): hardened volcanic obsidian silhouette!
-  float liquid = 1.0 - smoothstep(0.05, 1.35, uForge);
-  float wingGrow = smoothstep(0.28, 1.15, uForge);
+  // Lv0 (uForge ~0): liquid fire undulating & dripping downward;
+  // Lv1 (uForge ~1): flowing/dripping molten lance taking sharp winged form;
+  // Lv2-3 (uForge 2..3): hardened near-black volcanic obsidian!
+  float liquid = 1.0 - smoothstep(0.05, 1.55, uForge);
+  float wingGrow = smoothstep(0.26, 1.12, uForge);
   if (aPart > 0.5) {
-    lp.x *= mix(0.18, 1.0, wingGrow);
+    lp.x *= mix(0.20, 1.0, wingGrow);
     lp.z += (1.0 - wingGrow) * 0.08;
   }
-  float n1 = vfxFbm3(vec2(uv.x * 3.8 - uTime * 2.8, uv.y * 5.2 - uTime * 5.4)) - 0.5;
-  float n2 = vfxFbm3(vec2(uv.x * 6.5 + uTime * 1.9, uv.y * 8.0 - uTime * 7.2)) - 0.5;
+  // Flowing upward flame swells + gravity-dripping magma beads sliding down the shaft (-v)
+  float n1 = vfxFbm3(vec2(uv.x * 4.2 - uTime * 2.4, uv.y * 5.6 - uTime * 5.8)) - 0.5;
+  float dripWave = vfxFbm3(vec2(uv.x * 6.8 + 1.7, uv.y * 7.8 + uTime * 4.2)) - 0.42;
   float bodyEnv = sin(uv.y * 3.14159265);
-  lp.xy *= 1.0 + (n1 * 0.24 + n2 * 0.10) * liquid * bodyEnv;
-  lp.x += sin(uv.y * 7.5 - uTime * 8.5) * 0.022 * liquid * bodyEnv;
-  lp.y += cos(uv.y * 6.5 - uTime * 7.5) * 0.022 * liquid * bodyEnv;
+  float dripBulge = max(0.0, dripWave) * 0.42 * (1.0 - smoothstep(0.75, 0.98, uv.y));
+  lp.xy *= 1.0 + (n1 * 0.28 + dripBulge) * liquid * bodyEnv;
+  lp.x += sin(uv.y * 8.0 - uTime * 8.2) * 0.024 * liquid * bodyEnv;
+  lp.y += cos(uv.y * 7.0 - uTime * 7.4) * 0.024 * liquid * bodyEnv;
 
   vec4 wp = modelMatrix * vec4(lp, 1.0);
   vNorm = normalize(mat3(modelMatrix) * normal);
@@ -292,92 +295,100 @@ void main() {
   float fres = vfxFresnel(vNorm, vView, 2.2);
   vec3 keyDir = normalize(vec3(0.35, 0.85, 0.42));
   float ndl = dot(normalize(vNorm), keyDir);
-  float celLit = ndl > 0.48 ? 1.0 : (ndl > 0.02 ? 0.58 : 0.24);
+  float celLit = ndl > 0.48 ? 1.0 : (ndl > 0.02 ? 0.55 : 0.20);
 
-  // Dual-layer UV scrolling: fast longitudinal fire flow vs slower oblique cellular pockets
-  vec2 uv1 = vec2(vUv.x * 3.6 + uTime * 0.55, vUv.y * 5.4 - uTime * 5.2);
-  vec2 uv2 = vec2(vUv.x * 5.8 - uTime * 0.42, vUv.y * 7.2 + uTime * 1.45);
-  float flow1 = vfxFbm3(uv1);
-  float flow2 = vfxFbm3(uv2 + vec2(flow1 * 0.65, -flow1 * 0.45));
-  float voro  = vfxVoronoi(vec2(vUv.x * 5.2, vUv.y * 8.4) + vec2(flow1 * 0.32));
+  // Dual-layer UV scrolling: fast rising fire tongues + slower gravity-dripping magma rivulets
+  vec2 uvUp   = vec2(vUv.x * 3.8 + uTime * 0.55, vUv.y * 5.6 - uTime * 5.6);
+  vec2 uvDrip = vec2(vUv.x * 6.4 - uTime * 0.25, vUv.y * 8.4 + uTime * 3.4);
+  float flowUp   = vfxFbm3(uvUp);
+  float flowDrip = vfxFbm3(uvDrip + vec2(flowUp * 0.55, -flowUp * 0.35));
+  float voro     = vfxVoronoi(vec2(vUv.x * 5.4, vUv.y * 8.8) + vec2(flowUp * 0.28));
 
-  // Directional erosion when planted in the ground (erodes from top/tail down into earth!)
+  // Directional erosion when planted in the ground (erodes downward into earth!)
   float erodeMask = 1.0;
   float erodeSeam = 0.0;
   if (uErode > 0.004) {
     float dirCoord = clamp(vUv.y * 0.78 + (1.0 - vPart) * 0.22, 0.0, 1.0);
-    float eNoise = clamp(flow1 * 0.38 + flow2 * 0.28 + (1.0 - smoothstep(0.12, 0.66, voro)) * 0.44, 0.0, 1.0);
+    float eNoise = clamp(flowUp * 0.38 + flowDrip * 0.28 + (1.0 - smoothstep(0.12, 0.66, voro)) * 0.44, 0.0, 1.0);
     erodeMask = vfxDirErode(1.0, dirCoord, eNoise, uErode, 0.62, 0.88);
     if (erodeMask <= 0.008) discard;
     erodeSeam = vfxDirErodeSeam(1.0, dirCoord, eNoise, uErode, 0.62, 0.88);
   }
 
-  float liquid  = 1.0 - smoothstep(0.05, 1.10, uForge);
-  float harden  = smoothstep(1.42, 2.04, uForge);
-  float edgeHot = smoothstep(2.36, 2.98, uForge);
+  float liquid  = 1.0 - smoothstep(0.05, 1.35, uForge);
+  float harden  = smoothstep(1.42, 2.02, uForge);
+  float edgeHot = smoothstep(2.34, 2.98, uForge);
 
-  // ---- Stage 0-1: Liquid Fire (soft painted solar flame coalescing into lance shape) ----
-  float moltenField = clamp(flow1 * 0.56 + flow2 * 0.34 + (1.0 - fres) * 0.28, 0.0, 1.0);
-  // Subtle cel-lick cutout near tail/flanks while liquid (Lv0 feels truly soft & unformed!)
-  float liqCut = mix(1.0, smoothstep(0.18, 0.54, moltenField + smoothstep(0.15, 0.82, vUv.y) * 0.26), liquid * 0.72);
+  // ---- Stage 0-1: Flowing, Dripping Liquid Fire (NEVER a flat orange sheet!) ----
+  // Dark cooling crust pockets contrasting with fast flowing/dripping white-gold rivulets
+  float rivulet = smoothstep(0.46, 0.82, flowDrip * 0.62 + flowUp * 0.52);
+  float dripDrop = smoothstep(0.58, 0.86, flowDrip) * (1.0 - smoothstep(0.72, 0.98, vUv.y));
+  float moltenField = clamp(flowUp * 0.44 + flowDrip * 0.42 + rivulet * 0.28 - fres * 0.24, 0.0, 1.0);
+  // Carved cel-tongue openings near tail & flanks so liquid fire looks fluid and dripping
+  float liqCut = mix(1.0, smoothstep(0.24, 0.56, moltenField + smoothstep(0.18, 0.80, vUv.y) * 0.22), liquid * 0.82);
   if (liqCut <= 0.02) discard;
-  vec3 moltenCol = mix(cDeep, cSec, smoothstep(0.10, 0.36, moltenField));
-  moltenCol = mix(moltenCol, cPri, smoothstep(0.36, 0.66, moltenField));
-  moltenCol = mix(moltenCol, cCore, smoothstep(0.68, 0.94, moltenField + smoothstep(0.62, 0.96, vUv.y) * 0.28));
-  // Dark painted ember contour on liquid outer rim so Lv0-1 pops crisply by day with Bloom OFF
-  moltenCol = mix(moltenCol, cDeep * 0.85, fres * 0.52);
+  vec3 moltenCol = mix(cDeep * 0.42, cSec * 0.92, smoothstep(0.12, 0.36, moltenField));
+  moltenCol = mix(moltenCol, cPri * 1.12, smoothstep(0.38, 0.68, moltenField));
+  moltenCol = mix(moltenCol, cCore * 1.38, clamp(smoothstep(0.70, 0.94, moltenField) + dripDrop * 0.65, 0.0, 1.0));
+  // Crisp dark volcanic-ember ink contour on liquid flanks so it reads vividly against bright sky!
+  moltenCol = mix(moltenCol, cDeep * 0.52, fres * 0.68);
+  moltenCol = min(moltenCol, vec3(1.36));
 
-  // ---- Stage 2-3: Hardened Volcanic Obsidian + Glowing Gold Seams + White-Hot Cutting Edge ----
-  vec3 obsShadow = cDeep * 0.24;
-  vec3 obsMid    = cDeep * 0.58;
-  vec3 obsLit    = mix(cDeep * 0.96, vec3(0.36, 0.16, 0.12), 0.42);
-  vec3 obsidian  = mix(obsShadow, obsMid, smoothstep(0.20, 0.62, celLit));
-  obsidian = mix(obsidian, obsLit, smoothstep(0.68, 0.98, celLit) + fres * 0.26);
+  // ---- Stage 2-3: Near-Black Volcanic Obsidian + Glowing Gold Seams + Lv3 White-Hot Edge ----
+  // Wide obsidian faces stay near-black (< 0.28) so selective HDR bloom NEVER blurs the body!
+  vec3 obsShadow = vec3(0.022, 0.016, 0.020);
+  vec3 obsMid    = vec3(0.055, 0.036, 0.038);
+  vec3 obsLit    = vec3(0.155, 0.088, 0.078);
+  vec3 obsidian  = mix(obsShadow, obsMid, smoothstep(0.18, 0.60, celLit));
+  obsidian = mix(obsidian, obsLit, smoothstep(0.68, 0.98, celLit) * 0.75 + fres * 0.22);
 
-  // Razor-thin molten-gold forge seams along fuller channels, guard joint & volcanic hairline cracks
-  float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 10.0);
-  float bladeZone = smoothstep(0.46, 0.66, vUv.y);
-  float tipZone   = smoothstep(0.84, 0.99, vUv.y);
-  float guardJoint = exp(-pow((vUv.y - 0.50) * 22.0, 2.0));
-  float crackLine = (1.0 - smoothstep(0.02, 0.085, voro)) * (0.45 + 0.55 * flow2);
+  // Crisp glowing molten-gold seams along fuller channels, guard joint & volcanic veins
+  float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 11.0);
+  float bladeZone  = smoothstep(0.45, 0.65, vUv.y);
+  float tipZone    = smoothstep(0.84, 0.99, vUv.y);
+  float guardJoint = exp(-pow((vUv.y - 0.50) * 20.0, 2.0));
+  float crackLine  = (1.0 - smoothstep(0.015, 0.075, voro)) * (0.50 + 0.50 * flowDrip);
 
   float seamMask;
   float edgeMask;
   if (vPart > 0.5) {
-    float wingEdge = 1.0 - pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 4.0);
+    float wingEdge = 1.0 - pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 4.5);
     float wingTip  = smoothstep(0.78, 0.99, vUv.y);
-    seamMask = clamp(crackLine * 0.55 + (1.0 - smoothstep(0.0, 0.14, vUv.y)) * 0.65 + wingEdge * 0.30, 0.0, 1.0);
-    edgeMask = clamp(wingEdge * 0.85 + wingTip * 0.85, 0.0, 1.0);
+    seamMask = clamp(crackLine * 0.62 + (1.0 - smoothstep(0.0, 0.14, vUv.y)) * 0.72 + wingEdge * 0.34, 0.0, 1.0);
+    edgeMask = clamp(wingEdge * 0.88 + wingTip * 0.90, 0.0, 1.0);
   } else {
-    seamMask = clamp(ridge * (0.45 + 0.55 * bladeZone) + guardJoint * 0.72 + crackLine * 0.58, 0.0, 1.0);
-    edgeMask = clamp(ridge * bladeZone * 0.92 + tipZone * 0.95, 0.0, 1.0);
+    seamMask = clamp(ridge * (0.55 + 0.55 * bladeZone) + guardJoint * 0.85 + crackLine * 0.66, 0.0, 1.0);
+    edgeMask = clamp(ridge * bladeZone * 0.94 + tipZone * 0.98, 0.0, 1.0);
   }
 
-  float seamBoost = 1.0 + uSeamFlare * 0.85;
-  float thinSeam = smoothstep(0.62, 0.88, seamMask * (0.86 + 0.26 * uSeamFlare));
-  vec3 seamCol = mix(cPri * 1.06, cCore * 1.32, smoothstep(0.70, 0.95, seamMask) + clamp(uSeamFlare * 0.35, 0.0, 0.50));
+  // Only thin seams and the Lv3 edge go over ~2.0 HDR: rich molten GOLD seams at Lv2, WHITE-HOT cutting edge at Lv3!
+  float seamBoost = 1.08 + uSeamFlare * 0.65;
+  float thinSeam = smoothstep(0.56, 0.84, seamMask * (0.90 + 0.22 * uSeamFlare));
+  vec3 goldLow  = vec3(1.65, 0.72, 0.08);
+  vec3 goldHigh = vec3(2.25, 1.48, 0.26);
+  vec3 seamCol = mix(goldLow, goldHigh, clamp(smoothstep(0.62, 0.92, seamMask) + uSeamFlare * 0.32, 0.0, 1.0));
 
   vec3 forgedCol = mix(obsidian, seamCol * seamBoost, thinSeam);
 
-  // Lv3 white-hot cutting edge & spear point (strictly thin razor edges & tip; wide obsidian faces stay dark!)
-  float hotEdge = smoothstep(0.70, 0.94, edgeMask) * edgeHot;
-  vec3 whiteHot = mix(cPri * 1.18, cCore * 1.50, smoothstep(0.35, 0.88, hotEdge));
-  forgedCol = mix(forgedCol, whiteHot, clamp(hotEdge * 0.94, 0.0, 0.96));
+  // Lv3 white-hot cutting edge & spear point (strictly thin razor edges & tip; wide obsidian faces stay near-black!)
+  float hotEdge = smoothstep(0.68, 0.93, edgeMask) * edgeHot;
+  vec3 whiteHot = mix(vec3(2.25, 1.62, 0.55), cCore * 2.50, smoothstep(0.28, 0.82, hotEdge));
+  forgedCol = mix(forgedCol, whiteHot, clamp(hotEdge * 0.96, 0.0, 0.98));
 
-  // Blend liquid fire -> hardened obsidian-gold lance cleanly
+  // Blend liquid fire -> hardened near-black obsidian-gold lance cleanly
   vec3 col = mix(moltenCol, forgedCol, harden);
 
   // Sizzling directional erosion frontier seam as lance drains down into the earth
   if (erodeSeam > 0.01) {
-    col = mix(col, cCore * 1.58, clamp(erodeSeam * 1.18, 0.0, 1.0));
+    col = mix(col, cCore * 2.20, clamp(erodeSeam * 1.20, 0.0, 1.0));
   }
 
   float endTaper = smoothstep(0.0, 0.03, vUv.y) * (1.0 - smoothstep(0.97, 1.0, vUv.y));
-  float a = clamp(uAlpha * liqCut * erodeMask * (0.94 + 0.06 * endTaper), 0.0, 1.0);
+  float a = clamp(uAlpha * liqCut * erodeMask * (0.95 + 0.05 * endTaper), 0.0, 1.0);
   if (a <= 0.01) discard;
   float fd = uFogD * vDist;
   float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.88);
-  col = mix(min(col, vec3(1.85)), uFog, fogF);
+  col = mix(min(col, vec3(2.55)), uFog, fogF);
   gl_FragColor = vec4(col, a);
 }`;
 
@@ -574,6 +585,7 @@ void main() {
 export function createVfxFireSpear({
   heightAt = () => 0,
   getDummies = () => [],
+  getCrackTips = null,
   fog = { colour: new THREE.Color(0xc7d2de), density: 0.0045 },
   sunDir = new THREE.Vector3(0.45, 0.85, 0.35).normalize(),
   ribbons = null,
@@ -584,6 +596,8 @@ export function createVfxFireSpear({
   onChargePulse = null,
   onChargeStep = null,
   onChargeEnd = null,
+  onStreamLaunch = null,
+  onStreamArrive = null,
   onFly = null,
   onDummyHit = null,
   onLanceImpact = null,
@@ -777,6 +791,24 @@ export function createVfxFireSpear({
     uCoreAlpha.value = alpha;
   }
 
+  const chargeStreams = [];
+  const vUAxis = new THREE.Vector3();
+  const vVAxis = new THREE.Vector3();
+  const vStreamPt = new THREE.Vector3();
+  const vP0 = new THREE.Vector3();
+  const vP1 = new THREE.Vector3();
+  const vP2 = new THREE.Vector3();
+  const vP3 = new THREE.Vector3();
+  let streamSectorIdx = 0;
+
+  function endChargeStreams() {
+    for (let i = chargeStreams.length - 1; i >= 0; i--) {
+      const st = chargeStreams[i];
+      if (ribbons && st.rid) ribbons.end(st.rid);
+    }
+    chargeStreams.length = 0;
+  }
+
   function endFlyRibbons() {
     if (!ribbons || !flyingLance) return;
     if (flyingLance.rFire) { ribbons.end(flyingLance.rFire); flyingLance.rFire = 0; }
@@ -786,6 +818,7 @@ export function createVfxFireSpear({
     if (!heldLance) return;
     const h = heldLance;
     const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
+    endChargeStreams();
     heldLance = null;
     onChargeEnd?.(arrOf(feetVec), { reason, level: h.level });
     if (!flyingLance && !plantedLance) lanceGroup.visible = false;
@@ -803,6 +836,201 @@ export function createVfxFireSpear({
   function pushSpark(x, y, z, vx, vy, vz, scale, life, { floatUp = false, stretch = 1.0, rgb = [1.72, 1.32, 0.72] } = {}) {
     if (sparks.length >= MAX_SPARKS) sparks.shift();
     sparks.push({ x, y, z, vx, vy, vz, scale, age: 0, life, floatUp, stretch, r: rgb[0], g: rgb[1], b: rgb[2] });
+  }
+
+  /** Build orthonormal basis (vUAxis, vVAxis) perpendicular to lanceDir for Lv3 single-turn helix wind. */
+  function lanceOrthoBasis(dir) {
+    if (Math.abs(dir.y) < 0.92) vUAxis.set(0, 1, 0).cross(dir).normalize();
+    else vUAxis.set(1, 0, 0).cross(dir).normalize();
+    vVAxis.crossVectors(dir, vUAxis).normalize();
+  }
+
+  /** Evaluate a rising painted flame stream curving OUTSIDE Vivi (never across her body or legs) into the lance. */
+  function evalChargeStream(st, u, feetVec, lanceCenter, lanceDir, yaw, L, k, out) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const rx = -Math.cos(yaw), rz = Math.sin(yaw);
+
+    vP0.set(st.sx, st.sy, st.sz);
+    let ox = st.sx - feetVec.x;
+    let oz = st.sz - feetVec.z;
+    const dist0 = Math.hypot(ox, oz) || 1;
+    ox /= dist0;
+    oz /= dist0;
+
+    // Right-hand side dot: positive = right side of Vivi (same side as lance), negative = left side
+    const rightDot = ox * rx + oz * rz;
+    const clearR = Math.max(1.18 * k, dist0 * 1.12);
+
+    // P1: rises cleanly upward & outward from the crack end (never near her legs)
+    vP1.set(
+      feetVec.x + ox * clearR,
+      feetVec.y + (rightDot >= -0.15 ? 1.15 : 1.38) * k,
+      feetVec.z + oz * clearR,
+    );
+
+    if (st.wind) {
+      // Lv3: approach outer flank (u 0..0.54), then wind ONCE smoothly around the elevated lance (u 0.54..1.0)!
+      lanceOrthoBasis(lanceDir);
+      const windU0 = 0.54;
+      const entryRad = 0.30 * k;
+      const entryS = -0.14 * L;
+      const ca0 = Math.cos(st.phase), sa0 = Math.sin(st.phase);
+      vP3.copy(lanceCenter)
+        .addScaledVector(lanceDir, entryS)
+        .addScaledVector(vUAxis, ca0 * entryRad)
+        .addScaledVector(vVAxis, sa0 * entryRad);
+
+      if (u <= windU0) {
+        const bu = clamp(u / windU0, 0, 1);
+        if (rightDot >= -0.15) {
+          vP2.set(
+            lanceCenter.x + rx * 0.68 * k - fx * 0.16 * k,
+            Math.max(feetVec.y + 1.92 * k, lanceCenter.y - 0.15 * k),
+            lanceCenter.z + rz * 0.68 * k - fz * 0.16 * k,
+          );
+        } else {
+          // Left-side cracks sweep wide & high behind her shoulder, never crossing her torso!
+          vP2.set(
+            feetVec.x + ox * 0.85 * k - fx * 0.52 * k,
+            feetVec.y + 2.38 * k,
+            feetVec.z + oz * 0.85 * k - fz * 0.52 * k,
+          );
+        }
+        const omt = 1 - bu;
+        out.set(0, 0, 0)
+          .addScaledVector(vP0, omt * omt * omt)
+          .addScaledVector(vP1, 3 * omt * omt * bu)
+          .addScaledVector(vP2, 3 * omt * bu * bu)
+          .addScaledVector(vP3, bu * bu * bu);
+      } else {
+        const wu = clamp((u - windU0) / (1 - windU0), 0, 1);
+        const ang = st.phase + st.windSign * wu * TAU; // exactly 1 full smooth turn around the lance!
+        const rad = lerp(entryRad, 0.025 * k, Math.pow(wu, 1.35));
+        const along = lerp(entryS, 0.46 * L, wu);
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        out.copy(lanceCenter)
+          .addScaledVector(lanceDir, along)
+          .addScaledVector(vUAxis, ca * rad)
+          .addScaledVector(vVAxis, sa * rad);
+        return out;
+      }
+    } else {
+      // Lv1-2: smooth sweeping flame tongue arching wide around Vivi straight into the lance's gold seams!
+      vP3.copy(lanceCenter).addScaledVector(lanceDir, st.seamTarget * L);
+      if (rightDot >= -0.15) {
+        vP2.set(
+          lanceCenter.x + rx * 0.72 * k - fx * 0.14 * k,
+          Math.max(feetVec.y + 1.85 * k, lanceCenter.y - 0.12 * k),
+          lanceCenter.z + rz * 0.72 * k - fz * 0.14 * k,
+        );
+      } else {
+        vP2.set(
+          feetVec.x + ox * 0.90 * k - fx * 0.54 * k,
+          feetVec.y + 2.34 * k,
+          feetVec.z + oz * 0.90 * k - fz * 0.54 * k,
+        );
+      }
+      const omt = 1 - u;
+      out.set(0, 0, 0)
+        .addScaledVector(vP0, omt * omt * omt)
+        .addScaledVector(vP1, 3 * omt * omt * u)
+        .addScaledVector(vP2, 3 * omt * u * u)
+        .addScaledVector(vP3, u * u * u);
+    }
+
+    // Hard cylindrical body-clearance push: GUARANTEES streams go round Vivi, NEVER across her body or legs!
+    if (out.y < feetVec.y + 1.88 * k) {
+      const dx = out.x - feetVec.x;
+      const dz = out.z - feetVec.z;
+      const d = Math.hypot(dx, dz);
+      const minR = 0.92 * k;
+      if (d < minR) {
+        const px = d > 0.04 ? dx / d : ox;
+        const pz = d > 0.04 ? dz / d : oz;
+        out.x = feetVec.x + px * minR;
+        out.z = feetVec.z + pz * minR;
+      }
+    }
+    return out;
+  }
+
+  function spawnChargeStream(h, feetVec, lanceCenter, lanceDir, L, wind) {
+    if (!ribbons || chargeStreams.length >= MAX_CHARGE_STREAMS) return;
+    const k = h.size;
+    const tips = typeof getCrackTips === 'function' ? getCrackTips() : [];
+    let sx, sy, sz;
+    if (tips && tips.length > 0) {
+      const pick = tips[streamSectorIdx % tips.length];
+      streamSectorIdx++;
+      sx = pick.x;
+      sy = pick.y + 0.04;
+      sz = pick.z;
+    } else {
+      // Fallback outer crack end strictly clear of her legs
+      const ang = h.yaw + ((streamSectorIdx % 4) * 1.55 - 0.65) + (rand() - 0.5) * 0.35;
+      streamSectorIdx++;
+      const rad = (1.15 + rand() * 0.65) * k;
+      sx = feetVec.x + Math.cos(ang) * rad;
+      sz = feetVec.z + Math.sin(ang) * rad;
+      sy = heightAt(sx, sz) + 0.04;
+    }
+
+    const width = (0.31 + h.level * 0.025) * k;
+    const rid = ribbons.begin({ palette: 'solar', style: 'anime', width, life: wind ? 0.42 : 0.36, minStep: 0.05 });
+    if (!rid) return;
+
+    const st = {
+      rid,
+      sx, sy, sz,
+      t: 0,
+      dur: wind ? (0.56 + rand() * 0.12) : (0.42 + rand() * 0.10),
+      wind: !!wind,
+      windSign: (streamSectorIdx % 2 === 0) ? 1 : -1,
+      phase: rand() * TAU,
+      seamTarget: lerp(0.02, 0.38, rand()),
+      level: h.level,
+    };
+    ribbons.push(rid, [sx, sy, sz]);
+    chargeStreams.push(st);
+    onStreamLaunch?.([sx, sy, sz], { level: h.level, size: k, wound: !!wind });
+  }
+
+  function stepChargeStreams(dt, h, feetVec, lanceCenter, lanceDir, L) {
+    if (!ribbons) return;
+    const k = h.size;
+
+    // Target stream count by tier (NEVER more than 4 at once: Lv1=2, Lv2=3..4, Lv3=3..4 winding round lance!)
+    if (!h.releasing && h.level >= 1) {
+      const targetN = h.level === 1 ? 2 : (h.level === 2 ? 3 : 4);
+      h.streamCd -= dt;
+      if (chargeStreams.length < targetN && h.streamCd <= 0) {
+        spawnChargeStream(h, feetVec, lanceCenter, lanceDir, L, h.level >= 3);
+        h.streamCd = h.level === 1 ? 0.14 : (h.level === 2 ? 0.10 : 0.09);
+      }
+    }
+
+    // Advance active streams with fine sub-steps so curved arcs stay ultra-smooth at any dt
+    for (let i = chargeStreams.length - 1; i >= 0; i--) {
+      const st = chargeStreams[i];
+      const prevT = st.t;
+      const nextT = Math.min(st.dur, prevT + dt);
+      const subSteps = Math.max(1, Math.ceil((nextT - prevT) / 0.022));
+      for (let s = 1; s <= subSteps; s++) {
+        const stT = lerp(prevT, nextT, s / subSteps);
+        const u = clamp(stT / st.dur, 0, 1);
+        evalChargeStream(st, u, feetVec, lanceCenter, lanceDir, h.yaw, L, k, vStreamPt);
+        ribbons.push(st.rid, arrOf(vStreamPt));
+      }
+      st.t = nextT;
+      if (st.t >= st.dur) {
+        ribbons.end(st.rid);
+        chargeStreams.splice(i, 1);
+        // Each arriving stream brightens the lance's gold seams; at Lv3, drives edge white-hot!
+        h.seamFlare = Math.min(2.15, h.seamFlare + (st.level >= 3 ? 0.95 : 0.72));
+        if (st.wind) h.lv3EdgeLit = Math.min(1.0, h.lv3EdgeLit + 0.55);
+        onStreamArrive?.(arrOf(vStreamPt), { level: st.level, size: k, wound: st.wind });
+      }
+    }
   }
 
   // ---- 1. "The Earth Forges the Lance" (`lance`, `aimLance`, `releaseLance`) ----
@@ -837,6 +1065,8 @@ export function createVfxFireSpear({
       level: 0,
       forge: 0,
       seamFlare: 0,
+      lv3EdgeLit: 0,
+      streamCd: 0,
       pulse2Sent: false,
       pulse3Sent: false,
       yaw,
@@ -875,8 +1105,11 @@ export function createVfxFireSpear({
     h.releasing = true;
     h.throwT = 0;
     h.throwHit = throwHit;
+    endChargeStreams();
     const handPos = resolveHand(h.getHand, 'R', h.posFallback, vHand);
     const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
+    // Dim her feet cracks immediately as the throw begins (half in 0.1 s, gone by 0.6 s)!
+    onChargeEnd?.(arrOf(feetVec), { reason: 'throw', level: h.level });
     onCast?.(arrOf(handPos), arrOf(h.aimDir), { kind: 'lanceThrow', feet: arrOf(feetVec), level: h.level, leaves: throwHit });
     return h.level;
   }
@@ -911,6 +1144,7 @@ export function createVfxFireSpear({
 
     const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
     const feetY = heightAt(feetVec.x, feetVec.z);
+    feetVec.y = feetY;
     const feetArr = [feetVec.x, feetY, feetVec.z];
     const handPos = resolveHand(h.getHand, 'R', h.posFallback, vHand);
     const aimTarget = h.hasTarget ? h.targetVec : null;
@@ -932,48 +1166,52 @@ export function createVfxFireSpear({
       for (const g of FIRE_SPEAR_TIERS.chargeGrows) if (h.t >= g) lv++;
       if (lv > h.level) {
         h.level = lv;
-        if (lv >= 2) h.seamFlare = lv === 3 ? 1.55 : 1.35;
+        h.streamCd = 0; // spawn rising flame stream immediately on tier-up!
+        if (lv >= 2) h.seamFlare = lv === 3 ? 1.65 : 1.45;
         onChargeStep?.(arrOf(handPos), lv, { feet: feetArr, size: k });
       }
     }
 
     // Smooth forge progression:
-    //   Lv0 (0..0.30s): 0.0 -> 0.40 (liquid fire, soft & unformed)
-    //   Lv1 (0.30..0.75s): 0.55 -> 1.28 (liquid fire draws crisply into winged lance shape)
-    //   Lv2 (0.75..1.25s): snaps to 2.15 (hardened dark obsidian w/ glowing gold seams!)
-    //   Lv3 (>=1.25s): snaps to 3.00 (white-hot cutting edge & spear point!)
+    //   Lv0 (0..0.30s): 0.0 -> 0.42 (flowing liquid fire, unformed)
+    //   Lv1 (0.30..0.75s): 0.56 -> 1.28 (dripping liquid fire forming into winged lance)
+    //   Lv2 (0.75..1.25s): snaps to 2.15 (near-black obsidian + glowing gold seams!)
+    //   Lv3 (>=1.25s): rises to 3.00 as winding streams enter (edge burns white-hot!)
     let targetForge;
-    if (h.level === 0) targetForge = lerp(0.0, 0.40, clamp(h.t / Math.max(0.05, g1), 0, 1));
-    else if (h.level === 1) targetForge = lerp(0.55, 1.28, clamp((h.t - g1) / Math.max(0.05, g2 - g1), 0, 1));
+    if (h.level === 0) targetForge = lerp(0.0, 0.42, clamp(h.t / Math.max(0.05, g1), 0, 1));
+    else if (h.level === 1) targetForge = lerp(0.56, 1.28, clamp((h.t - g1) / Math.max(0.05, g2 - g1), 0, 1));
     else if (h.level === 2) targetForge = 2.15;
-    else targetForge = 3.0;
+    else {
+      const lv3Time = clamp((h.t - g3) / 0.42, 0, 1);
+      targetForge = lerp(2.38, 3.0, Math.max(h.lv3EdgeLit, lv3Time * 0.85));
+    }
 
     h.forge += (targetForge - h.forge) * Math.min(1, dt * (h.level >= 2 ? 14.0 : 8.0));
-    h.seamFlare = Math.max(0, h.seamFlare - dt * 2.4);
+    h.seamFlare = Math.max(0, h.seamFlare - dt * 2.2);
 
-    // Report charge progress to drive the ground cracks at her feet (no rings or circles in the air!)
+    // Report charge progress to drive compact ~2 m cracks at her feet (restrained so the lance & hit stay the star!)
     if (!h.releasing) {
       let spread, heat, flameScale;
       if (h.level === 0) {
         const u0 = clamp(h.t / Math.max(0.05, g1), 0, 1);
-        spread = lerp(0.14, 0.24, u0);      // 2 short cracks ~0.8 m
-        heat = lerp(0.38, 0.50, u0);        // dull red glow
+        spread = lerp(0.16, 0.28, u0);      // 2 short cracks ~0.6 m
+        heat = lerp(0.40, 0.54, u0);        // dull red glow
         flameScale = 0.0;
       } else if (h.level === 1) {
         const u1 = clamp((h.t - g1) / Math.max(0.05, g2 - g1), 0, 1);
-        spread = lerp(0.32, 0.48, u1);      // branches out to ~1.5 m
-        heat = lerp(0.58, 0.82, u1);
+        spread = lerp(0.36, 0.56, u1);      // branching ~1.1 m
+        heat = lerp(0.62, 0.86, u1);
         flameScale = lerp(0.0, 0.14, u1);
       } else if (h.level === 2) {
         const u2 = clamp((h.t - g2) / Math.max(0.05, g3 - g2), 0, 1);
-        spread = lerp(0.64, 0.78, u2);      // web round her to ~2.5 m
-        heat = lerp(0.92, 1.06, u2);
-        flameScale = lerp(0.34, 0.50, u2);  // clean painted flames rising along radial cracks
+        spread = lerp(0.68, 0.82, u2);      // compact web ~1.6 m
+        heat = lerp(0.92, 1.04, u2);
+        flameScale = lerp(0.24, 0.36, u2);  // clean low flames along cracks
       } else {
-        const u3 = clamp((h.t - g3) / 0.35, 0, 1);
-        spread = lerp(0.88, 1.00, u3);      // full web ~3.5 m
-        heat = lerp(1.08, 1.18, u3);
-        flameScale = lerp(0.66, 0.86, u3);  // taller flames without hiding Vivi!
+        const u3 = clamp((h.t - g3) / 0.32, 0, 1);
+        spread = lerp(0.88, 1.00, u3);      // compact Lv3 web ~2.0 m
+        heat = lerp(1.04, 1.12, u3);
+        flameScale = lerp(0.42, 0.58, u3);  // keeps her legs clean while rising streams steal the eye!
       }
       onChargeTick?.(feetArr, arrOf(handPos), { t: h.t, dt, level: h.level, forge: h.forge, spread, heat, flameScale, size: k });
     }
@@ -983,14 +1221,21 @@ export function createVfxFireSpear({
     vAim.copy(h.aimDir);
     vAim.y += CHARGE_TILT * (1 - throwU);
     vAim.normalize();
-    // Anchor shaft grip cleanly in Vivi's right hand (slight right offset keeps head/hair 100% clear!)
-    const gripShift = lerp(HAND_GRIP_OFFSET + 0.06, HAND_GRIP_OFFSET + 0.46, throwU) * tier.length * k;
+    // Hold the 1.2x larger lance high and clear to her right so the spearhead frames boldly against the sky!
+    const gripShift = lerp(HAND_GRIP_OFFSET + 0.06, HAND_GRIP_OFFSET + 0.44, throwU) * tier.length * k;
     const rx = -Math.cos(h.yaw), rz = Math.sin(h.yaw);
     vTip.copy(handPos).addScaledVector(vAim, gripShift);
-    vTip.x += rx * 0.10 * k * (1 - throwU);
-    vTip.z += rz * 0.10 * k * (1 - throwU);
-    const scaleGrowth = lerp(0.76, 1.0, smoothstep(0.0, g2, h.t));
+    vTip.x += rx * 0.20 * k * (1 - throwU);
+    vTip.z += rz * 0.20 * k * (1 - throwU);
+    vTip.y += 0.34 * k * (1 - throwU);
+    const scaleGrowth = lerp(0.82, 1.0, smoothstep(0.0, g2, h.t));
+    const liveLen = tier.length * k * scaleGrowth;
     orientLance(vTip, vAim, h.level, k * scaleGrowth, h.forge, h.seamFlare, 0.0, smoothstep(0.0, 0.08, h.t));
+
+    // Step rising painted flame streams from ground crack tips -> around Vivi -> fusing into the lance!
+    if (dt > 0 && !h.releasing) {
+      stepChargeStreams(dt, h, feetVec, vTip, vAim, liveLen);
+    }
 
     if (h.releasing && h.throwT >= h.throwHit) {
       const from = vTip.clone();
@@ -1004,12 +1249,11 @@ export function createVfxFireSpear({
         ? launchTarget.clone().sub(from).normalize()
         : groundDest.clone().sub(from).normalize();
 
-      // Feet cracks begin cooling to dark (~0.4 s) as the lance leaves her hand!
-      onChargeEnd?.(feetArr, { reason: 'throw', level: lvl });
+      endChargeStreams();
 
       // Short anime solar ribbon ONLY (palette 'solar', style 'anime' — no beam, no collar, no funnel!)
       const rFire = ribbons
-        ? ribbons.begin({ palette: 'solar', style: 'anime', width: (0.28 + lvl * 0.05) * k, life: 0.24, minStep: 0.14 })
+        ? ribbons.begin({ palette: 'solar', style: 'anime', width: (0.34 + lvl * 0.06) * k, life: 0.24, minStep: 0.14 })
         : 0;
       if (rFire) ribbons.push(rFire, arrOf(from));
 
@@ -1036,7 +1280,9 @@ export function createVfxFireSpear({
         flyTimer: 0,
         done: new Set(),
       };
-      orientLance(flyingLance.pos, flyingLance.dir, lvl, k, forgeFinal, lvl >= 2 ? 0.45 : 0.15, 0.0, 1.0);
+      // From the throw on, the lance is the brightest thing on the screen!
+      const flyFlare = lvl >= 3 ? 1.45 : (lvl === 2 ? 1.15 : 0.55);
+      orientLance(flyingLance.pos, flyingLance.dir, lvl, k, forgeFinal, flyFlare, 0.0, 1.0);
     }
   }
 
@@ -1055,9 +1301,9 @@ export function createVfxFireSpear({
     }
     const tier = s.tier;
     const L = tier.length * k;
-    // Tip is at +0.58 / 1.24 * L forward from lance center -> bury tip ~0.34 m into the ground!
-    const centerBack = (0.46 * L) - 0.34 * k;
-    const plantPos = new THREE.Vector3(gx, gy, gz).addScaledVector(plantDir, -Math.max(0.28 * k, centerBack));
+    // Tip is at +0.58 / 1.24 * L forward from lance center -> bury tip ~0.38 m into the ground!
+    const centerBack = (0.46 * L) - 0.38 * k;
+    const plantPos = new THREE.Vector3(gx, gy, gz).addScaledVector(plantDir, -Math.max(0.32 * k, centerBack));
 
     endFlyRibbons();
     flyingLance = null;
@@ -1071,12 +1317,12 @@ export function createVfxFireSpear({
       forge: Math.max(s.forge, s.level >= 2 ? (s.level >= 3 ? 3.0 : 2.15) : 1.15),
       size: k,
       t: 0,
-      flareDur: 0.38,
-      erodeDur: 0.88,
+      flareDur: 0.44,
+      erodeDur: 0.92,
       smokeFired: false,
     };
 
-    orientLance(plantPos, plantDir, s.level, k, plantedLance.forge, 1.45, 0.0, 1.0);
+    orientLance(plantPos, plantDir, s.level, k, plantedLance.forge, 1.65, 0.0, 1.0);
 
     onLanceImpact?.(groundPos, {
       level: s.level,
@@ -1155,7 +1401,8 @@ export function createVfxFireSpear({
         const remTime = Math.max(0, s.pos.distanceTo(s.groundDest) / Math.max(1, s.tier.speed * k));
         onFly?.(arrOf(s.pos), arrOf(s.dir), { kind: 'lance', level: s.level, heavy: s.tier.heavy, launching: false, left: remTime });
       }
-      orientLance(s.pos, s.dir, s.level, k, s.forge, s.level >= 2 ? 0.45 : 0.15, 0.0, 1.0);
+      const flyFlare = s.level >= 3 ? 1.45 : (s.level === 2 ? 1.15 : 0.55);
+      orientLance(s.pos, s.dir, s.level, k, s.forge, flyFlare, 0.0, 1.0);
     }
   }
 
@@ -1164,8 +1411,8 @@ export function createVfxFireSpear({
     const p = plantedLance;
     p.t += dt;
 
-    // Staggered Ghibli smoke out of the freshly opened cracks (flash -> cracks & flames -> sparks -> smoke last!)
-    if (!p.smokeFired && p.t >= 0.22) {
+    // Later, lighter Ghibli grey-brown smoke rising out of the cracks AFTER the flame-wave climax (~0.42 s)!
+    if (!p.smokeFired && p.t >= 0.42) {
       p.smokeFired = true;
       onImpactAftermath?.(p.groundPos, {
         level: p.level,
@@ -1186,11 +1433,11 @@ export function createVfxFireSpear({
     if (p.t < p.flareDur) {
       const fu = p.t / p.flareDur;
       // Flares brightly along its gold seams as fire drains back into the ground!
-      seamFlare = lerp(1.55, 0.95, fu) + Math.sin(fu * Math.PI) * 0.55;
+      seamFlare = lerp(1.75, 1.05, fu) + Math.sin(fu * Math.PI) * 0.55;
       erode = 0.0;
     } else {
       const eu = clamp((p.t - p.flareDur) / p.erodeDur, 0, 1);
-      seamFlare = lerp(1.15, 0.40, eu);
+      seamFlare = lerp(1.25, 0.45, eu);
       // Smooth non-linear directional erosion downward into the earth
       erode = Math.pow(eu, 0.88);
     }
@@ -1428,6 +1675,7 @@ export function createVfxFireSpear({
   }
 
   function clear() {
+    endChargeStreams();
     endFlyRibbons();
     heldLance = null;
     flyingLance = null;
