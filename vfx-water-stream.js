@@ -75,7 +75,7 @@
    no arrays, every smoothstep ascending.
    ========================================================================== */
 import * as THREE from 'three';
-import { WATER_SHEETS } from './assets/water-casts/water-casts.js?v=6';
+import { VFX_NOISE_GLSL, VFX_DISSOLVE_GLSL } from './vfx-shader-chunks.js';
 
 // reach: m it goes at most (nothing met: it thins out and ends in spray); speed: m/s its ends run out at; step: m
 //   between the places its way is tried at
@@ -121,29 +121,6 @@ export const WATER_STREAM = {
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-// a frame's water at a place in it (counted in squares): its map says which tile; premultiplied (magic-combo-fx.js')
-const TILED = /* glsl */`
-  uniform sampler2D uAtlas;
-  uniform vec2 uTexel, uGrid;
-  uniform vec3 uR0, uR1, uR2, uR3, uR4, uR5, uR6, uR7;
-  vec3 ramp(float l) {
-    float t = (l - 0.44) / 0.08;
-    vec3 c = uR0 * clamp(0.25 + 0.75 * l / 0.44, 0.0, 1.0);
-    c += (uR1 - uR0) * clamp(t, 0.0, 1.0);
-    c += (uR2 - uR1) * clamp(t - 1.0, 0.0, 1.0);
-    c += (uR3 - uR2) * clamp(t - 2.0, 0.0, 1.0);
-    c += (uR4 - uR3) * clamp(t - 3.0, 0.0, 1.0);
-    c += (uR5 - uR4) * clamp(t - 4.0, 0.0, 1.0);
-    c += (uR6 - uR5) * clamp(t - 5.0, 0.0, 1.0);
-    c += (uR7 - uR6) * clamp(t - 6.0, 0.0, 1.0);
-    return c;
-  }
-  vec4 frame(vec2 map, vec2 at) {
-    vec2 cell = clamp(floor(at), vec2(0.0), uGrid), f = clamp(at - cell, 0.0, 1.0);
-    vec2 slot = floor(texelFetch(uAtlas, ivec2(map + cell), 0).rg * 255.0 + 0.5);
-    vec2 s = texture2D(uAtlas, (slot * 16.0 + 1.0 + f * 14.0) * uTexel).rg;
-    return clamp(vec4(ramp(0.3 + 0.7 * s.r) * s.g, s.g), 0.0, 1.0);
-  }`;
 const NOISE = /* glsl */`
   float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(i), hash(i + 1.0), f); }`;
@@ -165,23 +142,18 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     return m;
   };
 
-  // ---- the water's colours (the clip's ramp, the blade's), and the splash's picture
-  const BLADE = WATER_SHEETS.blade, HIT = WATER_SHEETS.hit;
-  const R = {};
-  BLADE.ramp.forEach((c, i) => { R['uR' + i] = { value: new THREE.Vector3(c[0], c[1], c[2]) }; });
-  const hitAtlas = new THREE.Texture();
-  hitAtlas.format = THREE.RGFormat; hitAtlas.colorSpace = THREE.NoColorSpace;
-  hitAtlas.minFilter = hitAtlas.magFilter = THREE.LinearFilter;
-  hitAtlas.generateMipmaps = false; hitAtlas.flipY = false; hitAtlas.premultiplyAlpha = false;
-  const ready = new Promise((done) => {
-    const url = new URL('./assets/water-casts/water-hit.webp?v=6', import.meta.url).href;
-    const got = (image) => { hitAtlas.image = image; hitAtlas.needsUpdate = true; done(true); };
-    const plain = () => new THREE.ImageLoader().load(url, got, undefined, (err) => { console.warn('[water stream] the splash did not come:', err); done(false); });
-    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { plain(); return; }
-    fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-      .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }))
-      .then(got, plain);
-  });
+  // ---- the water's colours: Deep-Ocean Unreal x Houdini Stylized Water ramp (matches VFX_PALETTES.water)
+  const R = {
+    uR0: { value: new THREE.Vector3(0.010, 0.048, 0.22) }, // abyssal indigo contour & depth shadow
+    uR1: { value: new THREE.Vector3(0.018, 0.11, 0.42) },  // deep ocean navy
+    uR2: { value: new THREE.Vector3(0.025, 0.22, 0.66) },  // deep cobalt
+    uR3: { value: new THREE.Vector3(0.045, 0.38, 0.84) },  // mid ocean sapphire
+    uR4: { value: new THREE.Vector3(0.06, 0.56, 0.96) },   // vibrant sunlit azure
+    uR5: { value: new THREE.Vector3(0.18, 0.76, 1.02) },   // backlit turquoise-azure subsurface
+    uR6: { value: new THREE.Vector3(0.78, 0.94, 1.06) },   // bright mist foam
+    uR7: { value: new THREE.Vector3(1.14, 1.24, 1.32) },   // crisp pure whitewater & wet specular glint
+  };
+  const ready = Promise.resolve(true);
   const uT = { value: 0 };
 
   // ---- the beam: three tubes of one shape (along z from 0 to 1, a metre across), drawn out by their shaders
@@ -200,7 +172,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     uniform vec3 uHead;
     uniform float uT, uRadius, uCap, uTail, uWobble;
     varying vec3 vP;            // round it (0..1), m from her hands, how much of it is there
-    varying vec3 vN, vV;
+    varying vec3 vN, vV, vWorldN, vWorldV;
     // how wide it is d m from her hands (times its radius)
     float wideAt(float d) {
       float wide = mix(uFoot.y, 1.0, smoothstep(0.0, uFoot.x, d));
@@ -228,18 +200,22 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       wide *= 1.0 + uWobble * sin(d * 1.9 - uT * 17.0 + a * 2.0);
       vec3 p = vec3(position.xy * uRadius * wide, d);
       vP = vec3(a / 6.2831853 + 0.5, d, 1.0 - smoothstep(uFade.x - uFade.y, uFade.x, d));
+      vec3 nLocal = normalize(vec3(position.xy, -slope));
+      vec4 wp = modelMatrix * vec4(p, 1.0);
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      vN = normalize(normalMatrix * normalize(vec3(position.xy, -slope)));
+      vN = normalize(normalMatrix * nLocal);
       vV = normalize(-mv.xyz);
+      vWorldN = normalize(mat3(modelMatrix) * nLocal);
+      vWorldV = normalize(cameraPosition - wp.xyz);
       gl_Position = projectionMatrix * mv;
     }`;
   // (the heart writes its depth: the coil's and the foam's far sides are hidden behind it, as they should be)
   const tube = (order, u, fragment, side) => put(tubeGeo, material({
     uniforms: { ...beamU, ...R, uT, ...u }, vertexShader: TUBE_VS, side, depthWrite: side === THREE.FrontSide,
-    fragmentShader: NOISE + /* glsl */`
+    fragmentShader: NOISE + VFX_NOISE_GLSL + /* glsl */`
       uniform vec3 uR0, uR1, uR2, uR3, uR4, uR5, uR6, uR7;
       uniform float uT, uFlow, uK, uGlow;
-      varying vec3 vP, vN, vV;
+      varying vec3 vP, vN, vV, vWorldN, vWorldV;
       void main() {
         float a = vP.x, d = vP.y, flow = d - uT * uFlow;
         float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));          // 0: its middle as seen, 1: its edge
@@ -247,36 +223,70 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         gl_FragColor = c * uK * vP.z;
       }`,
   }), order);
-  // the heart: white-hot down its middle, teal at its rim, streaks racing along it
+  // the heart: Unreal deep-ocean liquid core with wet specular highlights, Voronoi caustics, and crisp whitewater streaks
   const heart = tube(6, { uRadius: { value: S.heart[0] }, uFlow: { value: S.heart[1] }, uWobble: { value: 0.03 }, uGlow: { value: S.glow } }, /* glsl */`
-        vec3 col = mix(uR7 * uGlow, uR7, smoothstep(0.05, 0.34, rim));
-        col = mix(col, uR5, smoothstep(0.32, 0.56, rim));
-        col = mix(col, uR3, smoothstep(0.55, 0.76, rim));
-        col = mix(col, uR1, smoothstep(0.76, 0.92, rim));
-        col = mix(col, uR0 * 0.7, smoothstep(0.92, 1.0, rim));
-        float s = noise(flow * 1.7 + floor(a * 9.0) * 5.3) * (0.6 + 0.4 * sin(a * 56.5));
-        col = mix(col, uR7, smoothstep(0.62, 0.80, s) * smoothstep(0.35, 0.7, rim) * 0.6);
+        vec2 cA = vec2(cos(a * 6.2831853), sin(a * 6.2831853));
+        vec2 fUv = cA * 1.15 + vec2(flow * 0.72, 0.0);
+        vec2 q = vec2(vfxFbm3(fUv) - 0.5, vfxFbm3(fUv + vec2(3.7, -2.3)) - 0.5);
+        float vor = vfxVoronoi(cA * 1.85 + vec2(flow * 0.95, 0.0) + q * 1.25);
+        float fl = vfxFbm3(fUv * 1.45 + q * 1.40);
+        vec3 N = normalize(vWorldN + vec3(0.0, 1e-4, 0.0));
+        vec3 V = normalize(vWorldV + vec3(0.0, 0.0, 1e-4));
+        if (dot(N, V) < 0.0) N = -N;
+        vec3 upR = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 T = normalize(cross(upR, N));
+        vec3 Nf = normalize(N + (T * q.x + cross(N, T) * q.y) * 0.46);
+        vec3 L = normalize(vec3(0.42, 0.84, 0.36));
+        vec3 H = normalize(L + V);
+        float ndl = dot(Nf, L) * 0.5 + 0.5;
+        float spec = pow(max(1e-4, dot(Nf, H)), 42.0);
+        float fres = pow(max(1e-4, rim), 1.85);
+        vec3 col = mix(uR7 * min(uGlow, 1.26), uR5, smoothstep(0.05, 0.40, rim));
+        col = mix(col, uR3, smoothstep(0.36, 0.64, rim));
+        col = mix(col, mix(uR1, uR2, 0.35 + 0.45 * ndl), smoothstep(0.58, 0.86, rim));
+        col = mix(col, uR0 * 0.78, smoothstep(0.84, 1.0, rim));
+        float caustic = pow(clamp(vor, 1e-4, 1.0), 2.3) * smoothstep(0.24, 0.74, fl);
+        col += mix(uR4, uR6, 0.52) * caustic * 0.55;
+        float s = noise(flow * 1.80 + floor(a * 9.0) * 5.3) * (0.58 + 0.42 * sin(a * 56.5));
+        col = mix(col, uR7, smoothstep(0.56, 0.78, s + fl * 0.22) * smoothstep(0.30, 0.72, rim) * 0.75);
+        col += uR7 * (spec * 0.92 + fres * 0.14);
         vec4 c = vec4(col, 1.0);`, THREE.FrontSide);
-  // the coil: two broad bands wound round the heart, hard-edged, their leading edge white
+  // the coil: two broad sculpted deep-ocean bands wound round the heart with Voronoi lace breakup and whitewater crest
   const coil = tube(7, { uRadius: { value: S.coil[0] }, uFlow: { value: S.coil[1] }, uWobble: { value: 0.06 }, uGlow: { value: 1 } }, /* glsl */`
         float w = fract(a * 2.0 + flow * 0.52 + 0.10 * sin(flow * 0.9));
-        float edge = 0.27 + 0.09 * noise(flow * 0.8 + floor(a * 2.0 + flow * 0.52) * 3.1);
+        vec2 cA = vec2(cos(a * 6.2831853), sin(a * 6.2831853));
+        float qv = vfxVoronoi(cA * 2.2 + vec2(flow * 1.1, 0.0));
+        float fl = vfxFbm3(cA * 1.6 + vec2(flow * 0.85, 1.9));
+        float edge = 0.29 + 0.09 * noise(flow * 0.8 + floor(a * 2.0 + flow * 0.52) * 3.1);
         float aa = fwidth(w) * 1.5 + 0.004;
         float band = smoothstep(0.0, aa, w) * (1.0 - smoothstep(edge - aa, edge, w));
-        vec3 col = mix(uR5, uR2, smoothstep(0.15, 0.85, w / edge));
-        col = mix(uR7, col, smoothstep(0.0, 0.22, w / edge));              // its leading edge
-        col = mix(col, uR0, smoothstep(0.78, 1.0, w / edge) * 0.85);       // and its trailing one, deep
-        col = mix(col, uR0, smoothstep(0.70, 1.0, rim) * 0.6);
-        float al = band * (0.92 - 0.42 * (1.0 - rim));                       // (thinner where it lies across the heart)
+        float u = w / max(edge, 0.01);
+        band *= smoothstep(0.16, 0.40, (1.0 - qv) * 0.55 + fl * 0.45 + (1.0 - u) * 0.55);
+        vec3 N = normalize(vWorldN + vec3(0.0, 1e-4, 0.0));
+        vec3 V = normalize(vWorldV + vec3(0.0, 0.0, 1e-4));
+        if (dot(N, V) < 0.0) N = -N;
+        vec3 H = normalize(normalize(vec3(0.42, 0.84, 0.36)) + V);
+        float spec = pow(max(1e-4, dot(N, H)), 48.0);
+        vec3 col = mix(uR4, uR2, smoothstep(0.16, 0.78, u));
+        col = mix(col, uR5, clamp(fl * 0.52, 0.0, 0.48));
+        col = mix(uR7, col, smoothstep(0.0, 0.24, u));                     // razor whitewater leading edge
+        col = mix(col, uR0, smoothstep(0.72, 1.0, u) * 0.88);              // abyssal indigo trailing edge
+        col = mix(col, uR0, smoothstep(0.72, 1.0, rim) * 0.65);
+        col += uR7 * spec * 0.70;
+        float al = band * (0.94 - 0.38 * (1.0 - rim));
         vec4 c = vec4(col * al, al);`, THREE.DoubleSide);
-  // the foam: three thin threads wound the other way, broken along their length
+  // the foam: three crisp whitewater threads wound the other way with deep-indigo backing stroke
   const foam = tube(8, { uRadius: { value: S.foam[0] }, uFlow: { value: S.foam[1] }, uWobble: { value: 0.10 }, uGlow: { value: 1 } }, /* glsl */`
         float w = fract(a * 3.0 - flow * 0.34);
         float aa = fwidth(w) * 1.5 + 0.004;
-        float line = smoothstep(0.0, aa, w) * (1.0 - smoothstep(0.07, 0.07 + aa, w));
-        line *= smoothstep(0.42, 0.58, noise(flow * 0.55 + floor(a * 3.0 - flow * 0.34) * 7.7));
-        vec3 col = mix(uR7, uR5, smoothstep(0.5, 1.0, rim));
-        float al = line * 0.9;
+        float outer = smoothstep(0.0, aa, w) * (1.0 - smoothstep(0.088, 0.088 + aa, w));
+        float inner = smoothstep(0.012, 0.012 + aa, w) * (1.0 - smoothstep(0.068, 0.068 + aa, w));
+        float seg = smoothstep(0.38, 0.56, noise(flow * 0.55 + floor(a * 3.0 - flow * 0.34) * 7.7));
+        float fl = vfxFbm3(vec2(cos(a * 6.2831853), sin(a * 6.2831853)) * 2.4 + vec2(flow * 0.9, 0.0));
+        seg *= smoothstep(0.24, 0.48, fl + 0.18);
+        outer *= seg; inner *= seg;
+        vec3 col = mix(uR0, mix(uR7, uR5, smoothstep(0.55, 1.0, rim)), inner / max(outer, 0.01));
+        float al = outer * 0.94;
         vec4 c = vec4(col * al, al);`, THREE.DoubleSide);
   const tubes = [heart, coil, foam];
 
@@ -287,7 +297,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     uniforms: ringsU,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform vec3 uR4, uR6, uR7;
+      uniform vec3 uR0, uR4, uR6, uR7;
       uniform float uT, uK, uEvery;
       varying vec2 vP;
       float ring(float r, float u) {                                       // one ring, u 0..1 of its life: it opens and thins
@@ -297,7 +307,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       void main() {
         float r = length(vP), t = uT / uEvery;
         float k = max(ring(r, fract(t)), ring(r, fract(t + 0.5)));
-        vec3 col = mix(uR7, uR6, smoothstep(0.3, 0.9, r));
+        vec3 col = mix(uR0, mix(uR4, uR7, smoothstep(0.18, 0.72, k)), smoothstep(0.15, 0.55, k));
         gl_FragColor = vec4(col * k, k) * uK;
       }`,
   }), 9);
@@ -305,22 +315,26 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   const bloom = put(disc, material({
     uniforms: bloomU,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: NOISE + /* glsl */`
-      uniform vec3 uR2, uR4, uR6, uR7;
+    fragmentShader: NOISE + VFX_NOISE_GLSL + /* glsl */`
+      uniform vec3 uR0, uR2, uR4, uR6, uR7;
       uniform float uT, uK;
       varying vec2 vP;
       void main() {
         float r = length(vP), a = atan(vP.y, vP.x);
-        // petals of foam thrown outward: their length uneven round it, racing out
-        float n = noise(a * 2.2 + 11.0) * 0.5 + noise(a * 5.3 - uT * 2.0) * 0.5;
-        float reach = 0.52 + 0.46 * n;
+        vec2 dir = vec2(cos(a), sin(a));
+        vec2 fUv = dir * 2.6 - vec2(r * 2.4 - uT * 2.8, 0.0);
+        float fl = vfxFbm3(fUv);
+        float vor = vfxVoronoi(dir * 3.6 - vec2(r * 3.2 - uT * 3.2, 1.7));
+        float n = noise(a * 2.2 + 11.0) * 0.45 + noise(a * 5.3 - uT * 2.0) * 0.35 + fl * 0.35;
+        float reach = 0.50 + 0.46 * n;
         float petal = 1.0 - smoothstep(reach - 0.10, reach, r);
-        float spoke = smoothstep(0.30, 0.55, noise(a * 9.0 + floor(r * 3.0 - uT * 7.0) * 3.7));
-        float wave = smoothstep(0.35, 0.65, fract(r * 3.0 - uT * 7.0));
-        vec3 col = mix(uR7, uR6, smoothstep(0.15, 0.5, r));
-        col = mix(col, uR4, smoothstep(0.45, 0.9, r) * (0.4 + 0.6 * wave));
-        col = mix(col, uR2, (1.0 - spoke) * smoothstep(0.35, 0.8, r) * 0.6);
-        float al = petal * (1.0 - smoothstep(0.75, 1.0, r)) * (0.55 + 0.45 * max(spoke, 1.0 - smoothstep(0.0, 0.3, r)));
+        petal *= smoothstep(0.18, 0.42, (1.0 - vor) * 0.58 + fl * 0.42 + (1.0 - smoothstep(0.25, 0.72, r)) * 0.45);
+        float spoke = smoothstep(0.32, 0.58, noise(a * 9.0 + floor(r * 3.0 - uT * 7.0) * 3.7));
+        vec3 col = mix(uR7, uR6, smoothstep(0.15, 0.48, r));
+        col = mix(col, uR4, smoothstep(0.38, 0.85, r));
+        col = mix(col, uR0, smoothstep(reach - 0.14, reach - 0.03, r) * 0.82);
+        col = mix(col, uR7, spoke * smoothstep(0.22, 0.68, r) * 0.55);
+        float al = petal * (1.0 - smoothstep(0.75, 1.0, r)) * (0.60 + 0.40 * max(spoke, 1.0 - smoothstep(0.0, 0.3, r)));
         gl_FragColor = vec4(col * al, al) * uK;
       }`,
   }), 5);
@@ -338,8 +352,8 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         mv.xy += position.xy * uSize * 1.9;                                // (the ball's radius is uSize: the rest is its glow)
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: /* glsl */`
-      uniform vec3 uR1, uR2, uR4, uR6, uR7;
+    fragmentShader: VFX_NOISE_GLSL + /* glsl */`
+      uniform vec3 uR0, uR1, uR2, uR4, uR5, uR6, uR7;
       uniform float uT, uK, uSpin, uGlow;
       varying vec2 vP;
       void main() {
@@ -349,15 +363,22 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         float aa = fwidth(r) * 1.2 + 0.01;
         float body = 1.0 - smoothstep(rim - aa, rim + aa, r);
         float rr = r / rim;
-        vec3 col = mix(uR7 * uGlow, uR4, smoothstep(0.15, 0.62, rr));
-        col = mix(col, uR2, smoothstep(0.60, 0.95, rr));
+        vec2 cUv = vec2(cos(a), sin(a)) * (1.3 + rr * 1.6) - vec2(uSpin * 1.2, uSpin * 0.8);
+        float fl = vfxFbm3(cUv);
+        float vor = vfxVoronoi(cUv * 1.45);
+        float spec = pow(max(1e-4, 1.0 - length(p - vec2(0.32, 0.38)) * 1.15), 4.0);
+        vec3 col = mix(uR7 * min(uGlow, 1.28), uR4, smoothstep(0.14, 0.58, rr));
+        col = mix(col, uR2, smoothstep(0.55, 0.88, rr));
+        col = mix(col, uR0, smoothstep(0.84, 0.99, rr) * 0.72);
+        col += uR5 * pow(clamp(vor, 1e-4, 1.0), 2.2) * 0.45 * (1.0 - smoothstep(0.72, 1.0, rr));
         float arm = sin(a * 3.0 + rr * 5.5 - uSpin * 7.0);
-        col = mix(col, uR1, smoothstep(0.55, 0.85, arm) * smoothstep(0.35, 0.7, rr) * 0.5);
-        col = mix(col, uR7, smoothstep(0.80, 0.97, sin(a * 3.0 + rr * 5.5 - uSpin * 7.0 + 2.2)) * 0.8 * (1.0 - smoothstep(0.75, 1.0, rr)));
-        col = mix(col, uR6, smoothstep(0.82, 0.95, rr) * 0.8);
+        col = mix(col, uR1, smoothstep(0.50, 0.84, arm) * smoothstep(0.32, 0.72, rr) * 0.55);
+        col = mix(col, uR7, smoothstep(0.76, 0.96, sin(a * 3.0 + rr * 5.5 - uSpin * 7.0 + 2.2)) * 0.88 * (1.0 - smoothstep(0.76, 1.0, rr)));
+        col = mix(col, uR6, smoothstep(0.82, 0.95, rr) * 0.65);
+        col += uR7 * spec * 0.75 + uR5 * fl * 0.14;
         vec4 c = vec4(col * body, body);
         float past = clamp((r - rim) / 0.9, 0.0, 1.0);
-        c.rgb += uR4 * (1.0 - body) * (1.0 - past) * (1.0 - past) * 0.5;
+        c.rgb += uR4 * (1.0 - body) * (1.0 - past) * (1.0 - past) * 0.45;
         gl_FragColor = c * uK;
       }`,
   }), 10);
@@ -378,19 +399,23 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     uniform float uLean;
     varying vec2 vP;            // how far out (of its radius), the way round it (rad)
     varying float vY, vUp;      // the world's height there; how much the way out from its middle points up
+    varying vec3 vWorldN, vWorldV;
     void main() {
       float r = length(position.xy);
       vec4 w = modelMatrix * vec4(position.xy, uLean * r * r, 1.0);
       vP = vec2(r, atan(position.y, position.x));
       vY = w.y;
       vUp = normalize(mat3(modelMatrix) * vec3(position.xy, 0.0)).y;
+      vWorldN = normalize(mat3(modelMatrix) * vec3(-position.xy * (uLean * 1.35), 1.0));
+      vWorldV = normalize(cameraPosition - w.xyz);
       gl_Position = projectionMatrix * viewMatrix * w;
     }`;
-  const SHEET_FS = /* glsl */`
+  const SHEET_FS = VFX_NOISE_GLSL + /* glsl */`
     uniform vec3 uR0, uR1, uR2, uR3, uR4, uR5, uR6, uR7;
     uniform float uK, uAge, uSeed, uGround, uInner, uPale;
     varying vec2 vP;
     varying float vY, vUp;
+    varying vec3 vWorldN, vWorldV;
     void main() {
       float r = vP.x, a = vP.y, age = uAge;
       // round it: its rim and trailing edge wander a little (whole waves round it, so there is no seam)
@@ -408,17 +433,30 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       float keep = n - 0.22 * mid * mid - tear;
       float ka = fwidth(keep) * 1.2 + 0.002;
       on *= smoothstep(-ka, ka, keep);
+      // Houdini Masked liquid curl + Voronoi foam perforation on the trailing skirt
+      vec2 dir = vec2(cos(a), sin(a));
+      vec2 fUv = dir * 2.4 + vec2(r * 3.2 - age * 2.4, uSeed * 7.1);
+      float fl = vfxFbm3(fUv);
+      float vor = vfxVoronoi(dir * 3.5 + vec2(r * 3.8 - age * 2.8, uSeed * 4.3));
+      float perf = smoothstep(0.14, 0.34, (1.0 - vor) * 0.54 + fl * 0.46 + smoothstep(0.35, 0.85, s) * 0.52);
+      on *= perf;
       // near the ground it thins away (thrown down, it would be on the ground: it does not stand in it)
       on *= smoothstep(uGround + 0.04, uGround + 0.40, vY);
-      // in the beam's hard bands: deep at its trailing edge, teal, its rim white (lighter where it faces up to the sky);
-      // the sheet behind its rim is thin, so the world shows through it a little
+      // Deep-ocean cobalt body, dark-indigo trailing contour, cerulean curl, crisp whitewater rim + wet glint (under bloom)
       float sa = fwidth(s) * 1.2 + 0.01;
       float lit = 0.5 + 0.5 * vUp;
-      vec3 col = mix(uR1, uR3, smoothstep(0.22 - sa, 0.22 + sa, s));
-      col = mix(col, uR5, smoothstep(0.48 - sa, 0.48 + sa, s));
-      col = mix(col, mix(uR6, uR7, lit), smoothstep(0.70 - sa, 0.70 + sa, s) * (1.0 - 0.5 * uPale));
-      col = mix(col, uR0, (1.0 - lit) * 0.3 * (1.0 - s));
-      float al = on * mix(0.55, 1.0, smoothstep(0.30, 0.72, s)) * mix(1.0, 0.6, uPale) * (1.0 - smoothstep(0.93, 1.0, age));
+      vec3 N = normalize(vWorldN + vec3(0.0, 1e-4, 0.0));
+      vec3 V = normalize(vWorldV + vec3(0.0, 0.0, 1e-4));
+      if (dot(N, V) < 0.0) N = -N;
+      vec3 H = normalize(normalize(vec3(0.42, 0.84, 0.36)) + V);
+      float spec = pow(max(1e-4, dot(N, H)), 48.0);
+      vec3 col = mix(uR0, uR2, smoothstep(0.12 - sa, 0.28 + sa, s));
+      col = mix(col, uR4, smoothstep(0.36 - sa, 0.58 + sa, s));
+      col = mix(col, uR5, smoothstep(0.38, 0.72, fl) * 0.35 * (1.0 - uPale));
+      col = mix(col, mix(uR6, min(uR7, vec3(1.0)), lit), smoothstep(0.68 - sa, 0.78 + sa, s) * (1.0 - 0.45 * uPale));
+      col += mix(uR5, vec3(0.96), 0.5) * spec * (1.0 - 0.5 * uPale) * 0.48;
+      col = min(col, vec3(1.0));
+      float al = on * mix(0.62, 1.0, smoothstep(0.28, 0.72, s)) * mix(1.0, 0.6, uPale) * (1.0 - smoothstep(0.93, 1.0, age));
       gl_FragColor = vec4(col * al, al) * uK;
     }`;
   const sheets = [0, 1].map((pale) => {
@@ -487,7 +525,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   dropGeo.setAttribute('iA', dAttrA); dropGeo.setAttribute('iB', dAttrB); dropGeo.setAttribute('iC', dAttrC);
   dropGeo.instanceCount = DM;
   const drops = put(dropGeo, material({
-    uniforms: { uT, uFall: { value: S.drops.fall }, uR4: R.uR4, uR6: R.uR6, uR7: R.uR7 },
+    uniforms: { uT, uFall: { value: S.drops.fall }, uR0: R.uR0, uR2: R.uR2, uR4: R.uR4, uR6: R.uR6, uR7: R.uR7 },
     vertexShader: /* glsl */`
       attribute vec4 iA, iB;
       attribute float iC;
@@ -511,17 +549,18 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uR4, uR6, uR7;
+      uniform vec3 uR0, uR2, uR4, uR6, uR7;
       varying vec2 vP;
       varying float vK;
       void main() {
         float r = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (a drop: round at its head, thin behind)
-        float body = 1.0 - smoothstep(0.62, 0.78, r);
-        vec3 col = mix(uR7, uR6, smoothstep(0.2, 0.7, r));
-        float past = clamp((r - 0.7) / 0.3, 0.0, 1.0);
-        vec4 c = vec4(col * body, body);
-        c.rgb += uR4 * (1.0 - body) * (1.0 - past) * 0.35;
-        gl_FragColor = clamp(c, 0.0, 1.0) * vK;
+        float alpha = 1.0 - smoothstep(0.66, 0.88, r);
+        if (alpha <= 0.006) discard;
+        vec3 col = mix(uR7, uR6, smoothstep(0.14, 0.42, r));
+        col = mix(col, uR4, smoothstep(0.36, 0.62, r));
+        col = mix(col, uR0, smoothstep(0.56, 0.80, r));
+        vec4 c = vec4(col * alpha, alpha) * vK;
+        gl_FragColor = c;
       }`,
   }), 11);
   let dropAt = 0, dropsUntil = -1;
@@ -534,38 +573,70 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     dropsUntil = Math.max(dropsUntil, uT.value + life);
   }
 
-  // ---- the splashes where it lands: the clip's picture on a square turned to the camera
+  // ---- the splashes where it lands: procedural Masked Deep-Ocean Liquid Impact Splashes (billboard quads)
   const splashes = [];
   for (let i = 0; i < 4; i++) {
     const u = {
-      uAtlas: { value: hitAtlas }, uTexel: { value: new THREE.Vector2(1 / HIT.size[0], 1 / HIT.size[1]) },
-      uGrid: { value: new THREE.Vector2(HIT.grid[0] - 1, HIT.grid[1] - 1) },
-      uMap: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() },
-      uOrigin: { value: new THREE.Vector2(HIT.origin[0], HIT.origin[1]) }, uCell: { value: HIT.cell },
-      uScale: { value: 1 }, uMirror: { value: 1 }, uNear: { value: 0 }, uK: { value: 1 },
+      ...R,
+      uAge: { value: 0 }, uSeed: { value: 0 }, uScale: { value: 1 }, uMirror: { value: 1 }, uNear: { value: 0 }, uK: { value: 1 },
     };
-    HIT.ramp.forEach((c, k) => { u['uR' + k] = { value: new THREE.Vector3(c[0], c[1], c[2]) }; });
     const mesh = put(disc, material({
       uniforms: u,
       vertexShader: /* glsl */`
-        uniform vec4 uBox;
-        uniform vec2 uOrigin;
-        uniform float uCell, uScale, uMirror, uNear;
-        varying vec2 vCell;
+        uniform float uAge, uScale, uMirror, uNear;
+        varying vec2 vP;
         void main() {
-          vec2 t = position.xy * 0.5 + 0.5;
-          vCell = vec2(mix(uBox.x, uBox.z, t.x), mix(uBox.w, uBox.y, t.y));       // (squares are counted down the frame)
-          vec2 m = uOrigin + vec2(vCell.x, -vCell.y) * uCell;
+          vP = position.xy;
+          float grow = 0.52 + 0.56 * sqrt(clamp(uAge * 1.35, 0.0, 1.0));
           vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          mv.xy += vec2(m.x * uMirror, m.y) * uScale;
+          mv.xy += vec2(position.x * uMirror, position.y) * (uScale * grow);
           mv.z += uNear;
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: TILED + /* glsl */`
-        uniform vec2 uMap;
-        uniform float uK;
-        varying vec2 vCell;
-        void main() { gl_FragColor = frame(uMap, vCell) * uK; }`,
+      fragmentShader: VFX_NOISE_GLSL + VFX_DISSOLVE_GLSL + /* glsl */`
+        uniform vec3 uR0, uR1, uR2, uR3, uR4, uR5, uR6, uR7;
+        uniform float uAge, uSeed, uK;
+        varying vec2 vP;
+        void main() {
+          float r = length(vP);
+          if (r >= 0.96) discard;
+          float a = atan(vP.y, vP.x);
+          vec2 dir = vec2(cos(a), sin(a));
+          vec2 fUv = dir * 2.1 + vec2(r * 3.0 - uAge * 3.8, uSeed * 11.7);
+          vec2 q = vec2(vfxFbm3(fUv) - 0.5, vfxFbm3(fUv + vec2(3.7, -2.3)) - 0.5);
+          float fl = vfxFbm3(fUv * 1.35 + q * 1.3);
+          float vor = vfxVoronoi(dir * 3.1 + vec2(r * 3.6 - uAge * 3.2, uSeed * 7.3) + q * 1.2);
+
+          // Scalloped splash crown tongues outward from tight splash throat (zero quad-edge clipping)
+          float finA = pow(max(1e-4, 0.5 + 0.5 * sin(a * 7.0 + uSeed * 19.3 + fl * 2.0)), 1.85);
+          float finB = pow(max(1e-4, 0.5 + 0.5 * cos(a * 13.0 - uSeed * 13.7 + fl * 1.5)), 2.20);
+          float reach = clamp(0.28 + 0.28 * finA + 0.18 * finB + (fl - 0.5) * 0.12, 0.16, 0.76);
+          float tipDist = reach - r;
+          if (tipDist <= 0.0) discard;
+
+          float shapeMask = smoothstep(0.02, 0.14, r) * smoothstep(0.0, 0.11, tipDist) * (1.0 - smoothstep(0.72, 0.86, r));
+          float dissolveU = smoothstep(0.18, 0.96, uAge);
+          float eNoise = clamp(fl * 0.48 + (1.0 - vor) * 0.52, 0.0, 1.0);
+          float eroded = vfxDirErode(shapeMask, clamp(r / reach, 0.0, 1.0), eNoise, dissolveU, 0.52, 0.88);
+          float perf = (1.0 - vor) * 0.58 + fl * 0.42 - dissolveU * 0.72 + smoothstep(0.45, 0.88, shapeMask) * 0.48;
+          if (eroded <= 0.008 || perf < 0.08) discard;
+
+          float tearRim = vfxDirErodeSeam(shapeMask, clamp(r / reach, 0.0, 1.0), eNoise, dissolveU, 0.52, 0.88);
+          float tipFoam = (1.0 - smoothstep(0.01, 0.10, tipDist)) * smoothstep(0.22, 0.62, fl + 0.26);
+          float foamMask = clamp(max(tipFoam, max(tearRim, (1.0 - smoothstep(0.08, 0.16, perf)) * 0.85)), 0.0, 1.0);
+          float foamHalo = smoothstep(0.20, 0.36, foamMask);
+          float foamCel = smoothstep(0.36, 0.56, foamMask);
+
+          vec3 col = mix(uR2, uR4, clamp(0.25 + fl * 0.55 + (1.0 - r) * 0.25, 0.0, 1.0));
+          col += uR5 * pow(clamp(vor, 1e-4, 1.0), 2.3) * 0.55;
+          col = mix(col, uR0, clamp(foamHalo * (1.0 - foamCel) * 0.85, 0.0, 0.85));
+          col = mix(col, uR7, foamCel * 0.96);
+          float spec = pow(max(1e-4, dot(normalize(vec2(q.x, q.y) * 0.6 + dir * 0.4), normalize(vec2(0.45, 0.85)))), 14.0);
+          col += uR7 * spec * 0.55;
+
+          float al = clamp(max(0.54, foamCel * 0.96) * shapeMask * eroded, 0.0, 0.96) * uK;
+          gl_FragColor = vec4(min(col * al, vec3(1.38)), al);
+        }`,
     }), 12);
     splashes.push({ mesh, u, age: 9, life: 0 });
   }
@@ -574,6 +645,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     const s = splashes[splashAt]; splashAt = (splashAt + 1) % splashes.length;
     s.mesh.position.copy(p); s.mesh.visible = true;
     s.age = 0; s.life = S.land.life;
+    s.u.uAge.value = 0; s.u.uSeed.value = Math.random(); s.u.uK.value = 1;
     s.u.uScale.value = reach; s.u.uMirror.value = Math.random() < 0.5 ? -1 : 1; s.u.uNear.value = S.land.near;
   }
 
@@ -836,9 +908,9 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       if (!s.mesh.visible) continue;
       s.age += dt;
       if (s.age >= s.life) { s.mesh.visible = false; continue; }
-      const f = HIT.frames[Math.min(HIT.frames.length - 1, Math.floor(s.age / s.life * HIT.frames.length))];
-      s.u.uMap.value.set(f[0], f[1]); s.u.uBox.value.set(f[2], f[3], f[4], f[5]);
-      s.u.uK.value = 1 - smooth(0.7, 1.0, s.age / s.life);
+      const uAge = s.age / s.life;
+      s.u.uAge.value = uAge;
+      s.u.uK.value = 1 - smooth(0.68, 1.0, uAge);
     }
   }
 
@@ -852,7 +924,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     dAttrA.needsUpdate = true;
   }
 
-  // its shaders made and its picture sent before she first casts it (a phone freezes a moment for each otherwise)
+  // its shaders made before she first casts it (a phone freezes a moment for each otherwise)
   function warm(renderer) {
     const shown = object.children.map((m) => m.visible);
     for (const m of object.children) m.visible = true;
@@ -862,7 +934,6 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     renderer.compile(scene, cam);
     if (parent) parent.add(object); else scene.remove(object);
     object.children.forEach((m, i) => { m.visible = shown[i]; });
-    if (hitAtlas.image) renderer.initTexture(hitAtlas);
   }
 
   const api = {

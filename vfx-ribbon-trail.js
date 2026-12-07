@@ -138,8 +138,8 @@ void animeRibbonPal(float id, out vec3 cCore, out vec3 cPri, out vec3 cSec, out 
     // 7: frost
     cCore = vec3(1.32, 1.44, 1.54); cPri = vec3(0.28, 0.84, 1.34); cSec = vec3(0.38, 0.48, 1.24); cDeep = vec3(0.05, 0.13, 0.36);
   } else if (id < 8.5) {
-    // 8: waterAnime
-    cCore = vec3(1.30, 1.46, 1.48); cPri = vec3(0.08, 0.82, 0.92); cSec = vec3(0.04, 0.46, 0.72); cDeep = vec3(0.016, 0.17, 0.32);
+    // 8: waterAnime (Demon Slayer Deep Ocean + Whitewater Foam)
+    cCore = vec3(1.24, 1.34, 1.44); cPri = vec3(0.06, 0.56, 0.96); cSec = vec3(0.025, 0.22, 0.64); cDeep = vec3(0.012, 0.055, 0.24);
   } else if (id < 9.5) {
     // 9: arcane
     cCore = vec3(1.38, 1.26, 1.50); cPri = vec3(0.78, 0.34, 1.34); cSec = vec3(1.00, 0.24, 0.82); cDeep = vec3(0.17, 0.04, 0.30);
@@ -217,6 +217,26 @@ void main() {
     float bodyPaint = smoothstep(0.24, 0.54, paintVal);
     float alpha = clamp(mix(bodyPaint, max(bodyPaint, 0.94), dirSeam * 0.85) * dirErode * sqrt(max(0.0, vAlpha)) * soft * 0.96, 0.0, 0.96);
     if (alpha <= 0.014) discard;
+
+    if (vPal >= 7.5 && vPal < 8.5) {
+      // Unreal × Houdini Deep-Ocean Water Ribbon: cobalt-indigo body + Voronoi caustics + cel whitewater foam crests & wet specular!
+      float bodyFlow = clamp(brush1 * 0.56 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.44, 0.0, 1.0);
+      vec3 col = mix(cDeep * 1.15, mix(cSec, cPri, 0.48), bodyFlow);
+      float outerRim = (1.0 - smoothstep(0.22, 0.54, bodyFlow)) * smoothstep(0.05, 0.34, alpha);
+      float grooveInk = (1.0 - smoothstep(0.28, 0.54, comb)) * (1.0 - spine) * 0.44;
+      col = mix(col, cDeep, clamp(outerRim * 0.86 + grooveInk, 0.0, 0.88));
+      float caustic = pow(clamp(1.0 - cellHole, 1e-4, 1.0), 2.1) * smoothstep(0.24, 0.78, brush1);
+      col += mix(cPri, cCore, 0.52) * caustic * 0.62;
+      float foamLace = smoothstep(0.56, 0.80, (1.0 - cellHole) * 0.56 + comb * 0.48) * smoothstep(0.18, 0.72, bodyPaint);
+      float foamMask = clamp(max(spine * 1.12, max(dirSeam * 1.25, foamLace * 0.82)), 0.0, 1.0);
+      float foamCel = smoothstep(0.36, 0.58, foamMask);
+      col = mix(col, mix(cCore, vec3(1.12, 1.18, 1.22), 0.65), foamCel * 0.94);
+      float wetSpec = pow(clamp(spine * 0.82 + comb * 0.36, 1e-4, 1.0), 5.0);
+      col += mix(cCore, vec3(1.24, 1.38, 1.46), 0.65) * wetSpec * 0.82;
+      float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+      gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), alpha);
+      return;
+    }
 
     // 3-step anime cel colour banding + crisp SDR dark-ink edge & brushstroke grooves (pops with Bloom OFF!)
     float heat = clamp(spine * 0.82 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.28 + comb * 0.28 + dirSeam * 0.95, 0.0, 1.0);

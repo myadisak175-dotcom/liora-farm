@@ -17,6 +17,7 @@
        VFX_EDGE_GLSL,
        VFX_BASIS_GLSL,
        VFX_MASTER_SURFACE_GLSL,
+       VFX_WATER_SURFACE_GLSL,
        VFX_PREMUL_BLEND,
        VFX_PALETTES,
        createVfxMasterMaterial,
@@ -59,10 +60,10 @@ export const VFX_PALETTES = Object.freeze({
     deep: [0.05, 0.12, 0.34],
   }),
   water: Object.freeze({
-    core: [1.24, 1.40, 1.42],
-    primary: [0.08, 0.78, 0.88],
-    secondary: [0.04, 0.44, 0.68],
-    deep: [0.015, 0.16, 0.30],
+    core: [1.24, 1.34, 1.44],      // Crisp pure whitewater foam & HDR wet specular peak
+    primary: [0.06, 0.56, 0.96],   // Vivid cerulean-azure ocean current
+    secondary: [0.025, 0.22, 0.64],// Saturated Demon Slayer ocean cobalt-sapphire
+    deep: [0.012, 0.055, 0.24],    // Deep abyssal indigo shadow (crisp daytime readability)
   }),
   arcane: Object.freeze({
     core: [1.32, 1.22, 1.44],
@@ -362,6 +363,92 @@ vec4 vfxMasterSurface(
     flowSpeed, noiseScale, distortAmt, dissolveU, opacity, glowGain,
     rimInkAmt, fresnelAmt, cCore, cPri, cSec, cDeep
   );
+}
+`;
+
+/**
+ * Shared Unreal × Houdini Stylized Water Surface Evaluator (requires VFX_NOISE_GLSL + VFX_DISSOLVE_GLSL).
+ * Combines 3D perturbed wet liquid normals, deep-ocean Fresnel depth, backlit azure SSS,
+ * Voronoi underwater caustics, and glossy sunlight specular with crisp cel-trimmed Masked
+ * whitewater foam lace & droplet perforations (Demon Slayer Water Breathing look).
+ */
+export const VFX_WATER_SURFACE_GLSL = /* glsl */`
+vec4 vfxUnrealWaterSurface(
+  vec2 flowUv,
+  vec2 foamUv,
+  vec3 worldN,
+  vec3 viewDir,
+  float shapeMask,
+  float dirCoord,
+  float dissolveU,
+  float foamBias,
+  float opacity,
+  float glowGain,
+  vec3 cCore,
+  vec3 cPri,
+  vec3 cSec,
+  vec3 cDeep
+) {
+  // 2-stage curl-warped fluid ripples + Voronoi cellular foam/perforation lace
+  vec2 q1 = vec2(vfxFbm3(flowUv) - 0.5, vfxFbm3(flowUv + vec2(3.7, -2.3)) - 0.5);
+  vec2 q2 = vec2(vfxFbm3(flowUv * 1.65 + q1 * 1.50) - 0.5, vfxFbm3(flowUv * 1.65 + q1 * 1.50 + vec2(-2.9, 4.1)) - 0.5);
+  float fluid = vfxFbm3(flowUv * 1.35 + q2 * 1.55);
+  float vor = vfxVoronoi(foamUv + q1 * 1.30);
+
+  // Hard Masked directional liquid breakup + smooth Voronoi liquid air-hole perforations
+  float eNoise = clamp(fluid * 0.48 + (1.0 - vor) * 0.52, 0.0, 1.0);
+  float eroded = vfxDirErode(shapeMask, dirCoord, eNoise, dissolveU, 0.54, 0.88);
+  if (eroded <= 0.006) return vec4(0.0);
+  float tearRim = vfxDirErodeSeam(shapeMask, dirCoord, eNoise, dissolveU, 0.54, 0.88);
+  float perf = (1.0 - vor) * 0.56 + fluid * 0.44 - dissolveU * 0.70 + smoothstep(0.52, 0.92, shapeMask) * 0.52;
+  if (perf < 0.08) return vec4(0.0);
+
+  // 3D Perturbed Wet Liquid Normal + Physical Water Specular & Subsurface Scattering
+  vec3 N = normalize(worldN + vec3(0.0, 1e-4, 0.0));
+  vec3 V = normalize(viewDir + vec3(0.0, 0.0, 1e-4));
+  if (dot(N, V) < 0.0) N = -N;
+  vec3 upRef = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 T = normalize(cross(upRef, N));
+  vec3 B = cross(N, T);
+  vec3 Nf = normalize(N + (T * q2.x + B * q2.y) * 0.58);
+
+  vec3 L = normalize(vec3(0.42, 0.84, 0.36));
+  vec3 H = normalize(L + V);
+  float ndv = clamp(dot(Nf, V), 0.0, 1.0);
+  float ndl = dot(Nf, L) * 0.5 + 0.5;
+  float fresW = pow(max(1e-4, 1.0 - ndv), 2.35);
+  float specBroad = pow(max(1e-4, dot(Nf, H)), 16.0);
+  float specSharp = pow(max(1e-4, dot(Nf, H)), 64.0);
+  float sss = pow(clamp(dot(V, -L) * 0.5 + 0.5, 1e-4, 1.0), 2.0) * (0.35 + 0.65 * fresW);
+
+  // Deep-ocean Demon Slayer color ramp + Voronoi underwater caustics + backlit azure SSS
+  vec3 deepWater = cDeep * 1.15;
+  vec3 midWater  = mix(cSec, cPri, 0.46);
+  vec3 sssAzure  = mix(cPri, cCore, 0.28) * 1.12;
+  vec3 col = mix(deepWater, midWater, clamp(0.24 + ndl * 0.54 + fluid * 0.32, 0.0, 1.0));
+  col = mix(col, deepWater * 0.86, smoothstep(0.42, 0.82, fresW) * 0.42);
+  col = mix(col, sssAzure, clamp(sss * 0.56 + fresW * 0.48, 0.0, 1.0));
+  float caustic = pow(clamp(vor, 1e-4, 1.0), 2.5) * smoothstep(0.22, 0.74, fluid);
+  col += mix(cPri, cCore, 0.55) * caustic * 0.64;
+
+  // Razor cel-trimmed Masked pure whitewater foam lace + dark-indigo contour backing for bright floors/grass
+  float holeRim = (1.0 - smoothstep(0.08, 0.16, perf)) * (1.0 - smoothstep(0.68, 0.95, shapeMask)) * 0.86;
+  float laceWeb = smoothstep(0.62, 0.86, vor * 0.62 + fluid * 0.50) * smoothstep(0.18, 0.78, shapeMask) * 0.38;
+  float foamMask = clamp(max(max(foamBias, max(tearRim, holeRim)), laceWeb), 0.0, 1.0);
+  float foamHalo = smoothstep(0.24, 0.42, foamMask);
+  float foamCel  = smoothstep(0.42, 0.64, foamMask);
+  col = mix(col, deepWater * 0.72, clamp(foamHalo * (1.0 - foamCel) * 0.78, 0.0, 0.78));
+  vec3 foamCol = mix(cCore * 0.96, vec3(1.12, 1.18, 1.22), 0.65);
+  col = mix(col, foamCol, foamCel * 0.94);
+
+  // Glossy wet sunlight specular highlights (HDR peaks catch selective Bloom cleanly)
+  col += mix(cCore, vec3(1.24, 1.38, 1.48), 0.62) * (specBroad * 0.34 + specSharp * (1.35 * glowGain) + fresW * 0.24);
+
+  float bodyAl = mix(0.44, 0.86, clamp(fresW * 0.68 + fluid * 0.26 + shapeMask * 0.20, 0.0, 1.0));
+  float al = clamp(max(bodyAl, max(foamCel * 0.96, tearRim * 0.88)) * shapeMask * eroded * opacity + specSharp * 0.42 * shapeMask, 0.0, 0.97);
+  if (al <= 0.008) return vec4(0.0);
+  vec3 preCol = min(col * al, vec3(1.52));
+  return vec4(preCol, al);
 }
 `;
 
