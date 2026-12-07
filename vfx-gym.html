@@ -342,7 +342,6 @@
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
-    "./charge-hum.js": "./charge-hum.js?v=1",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
@@ -351,7 +350,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=16",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=17",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -502,7 +501,6 @@ import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
 import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
-import { createChargeHum } from './charge-hum.js';
 import { createVfxHexParry } from './vfx-hex-parry.js';
 import { createVfxImpactBurst } from './vfx-impact-burst.js';
 import { createVfxAnimeWaves } from './vfx-anime-waves.js';
@@ -848,7 +846,6 @@ const fireSpear = createVfxFireSpear({
   waves,
   seed: 20261207,
   onCast(pos, dir, info) {
-    syncWaterAudioVolume();
     if (info.kind === 'charge') {
       const fPos = info.feet || [player.pos.x, stage.heightAt(player.pos.x, player.pos.z), player.pos.z];
       const sc = info.size || 1;
@@ -1152,8 +1149,6 @@ const fireSpear = createVfxFireSpear({
     }
   },
   onEruptBegin(pos, level) {
-    syncWaterAudioVolume();
-    chargeHum.lance('drop', 0);
     heard.shot('fire', { heavy: level >= 2, kind: 'quick' }, 0.16);
     spellLight.color.setHex(0xff9c34);
     spellLight.position.set(pos[0], pos[1] + 1.4, pos[2]);
@@ -1369,9 +1364,8 @@ const iceSigil = createVfxIceSigil({
   sunDir: SUN_DIR,
   seed: 20261209,
   onCast(pos, dir, info) {
-    syncWaterAudioVolume();
     if (info.kind === 'charge') {
-      chargeHum.lance('open', 0);
+      heard.held('ice', 'open');      // (a cold wind swirling up, ice creaking: until it is let go)
       spellLight.color.setHex(0x64d6ff);
       spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
       lightTarget = 4.8;
@@ -1379,7 +1373,7 @@ const iceSigil = createVfxIceSigil({
       // charge sticks: docs/world-rules.md)
       juice.beginCharge(info.fullCharge || 1.25, { fovPull: -2.2, tremor: 0.09 });
     } else if (info.kind === 'lanceThrow') {
-      chargeHum.lance('throw', info.leaves);
+      heard.held('ice', 'throw', info.leaves);
       heard.shot('ice', { heavy: info.level >= 2, kind: info.level >= 2 ? undefined : 'quick' }, info.leaves);
     }
   },
@@ -1399,7 +1393,7 @@ const iceSigil = createVfxIceSigil({
   // her arch (8 Dec 2026): a circle begins to open, its sound's crest timed to the moment it locks; as it locks, the
   // light lifts a little and the camera is touched (a circle that brings a level has onChargeStep's bigger accent)
   onSigilOpen(pos, index, info) {
-    heard.circle('ice', { index, of: info.of, due: Math.max(0, info.locks - 0.075) });
+    heard.circle('ice', { index, of: info.of, due: info.locks });      // (each piece's crest is its own top)
   },
   onSigilLock(pos, index, info) {
     lightTarget = Math.max(lightTarget, 4.2 + 0.2 * index);
@@ -1485,8 +1479,7 @@ const iceSigil = createVfxIceSigil({
     });
   },
   onSkyBegin(centre, level, portalPos) {
-    syncWaterAudioVolume();
-    chargeHum.lance('drop', 0);
+    heard.held('ice', 'throw', 0.24);      // (the charge dies as it is hurled into the sky)
     heard.shot('ice', { kind: 'volley' }, 0.24);
     spellLight.color.setHex(0x64d6ff);
     spellLight.position.set(portalPos[0], portalPos[1], portalPos[2]);
@@ -1542,10 +1535,6 @@ vfxRoot.add(iceSigil.object);
 // 3C-2) Main-Game Water Kit (`vfx-water-main.js`): 4-beat anime combo, 3-layer gate Charged Lance & Lv.3 Spear Rain Ult
 //       upgraded with gym Unreal x Houdini layers (3D FLIP Liquid Crown VAT, Wet Mirror Lagoon decals,
 //       Curl-Noise bubbles/droplets, RGBA8 Air Shear, Ocean-Teal Sakuga Impact Frame, Camera Juice & Audio).
-const chargeHum = createChargeHum({ context: () => heard.context });      // (the fire's and the ice's held casts; the water's own: heard.held)
-function syncWaterAudioVolume() {
-  chargeHum.volume = heard.on ? heard.volume : 0;
-}
 function getWaterHandPos(which = 'R', out = new THREE.Vector3()) {
   if (hero && heroBones && heroBones.rHand) {
     heroRoot.updateMatrixWorld(true);
@@ -1579,7 +1568,6 @@ const waterMain = createVfxWaterMain({
   heightAt: stage.heightAt,
   getDummies: () => (state.dummies ? stage.dummies : []),
   onCast(pos, dir, info) {
-    syncWaterAudioVolume();
     if (info.kind === 'combo') {
       heard.shot('water', { kind: 'quick', finisher: info.beat === 3 }, info.leaves);
       spellLight.color.setHex(0x28e8ec);
@@ -1717,13 +1705,11 @@ const waterMain = createVfxWaterMain({
     });
   },
   onRainBegin(lead) {
-    syncWaterAudioVolume();
     heard.held('water', 'throw', lead);
     heard.rain('begin', { lead });
   },
   onRainLaunch(info, tipPos, level = 3) {
     const rK = 0.65 + 0.12 * level;
-    syncWaterAudioVolume();
     heard.rain('launch', info.when);
     anticipation.launchSnap(tipPos, { element: 'water', scale: 1.4 * rK, heavy: level >= 2 });
     airShear.cone(tipPos, {
@@ -2925,8 +2911,7 @@ function spearAbort() {
   waterMain.dropLance();
   fireSpear.dropLance();
   iceSigil.dropLance();
-  chargeHum.lance('drop', 0);
-  heard.held('water', 'drop');
+  heard.held(null, 'drop');      // (whatever charge is heard: the water's, the ice's)
 }
 function spearLet(tag) {
   const el = spear.el || state.element;
@@ -3161,7 +3146,6 @@ function clearAllVfx() {
   iceChain.beat = -1;
   leap = null;
   heard.stop();
-  chargeHum.lance('drop', 0);
 }
 
 // ---- 7. UI Wiring, Element Switcher, Settings Drawer & Fullscreen Toggle
@@ -3218,8 +3202,6 @@ function syncUI() {
   document.getElementById('tCine').classList.toggle('on', state.cine);
   document.getElementById('tSound').classList.toggle('on', heard.on);
   heard.pace = state.speed;
-  chargeHum.pace = state.speed;
-  syncWaterAudioVolume();
   document.getElementById('tDummies').classList.toggle('on', state.dummies);
   document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
 }
