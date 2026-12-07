@@ -3,22 +3,18 @@
    (ธาตุน้ำแข็ง: กดค้าง 💠 หอกรูน = เปิดวงเวทรูนยิงหอกน้ำแข็งตรงตามทิศที่เล็ง
     · ปัดขึ้น ^ ฝนรูน = เปิดวงเวทรูนบนฟ้าถล่มห่าหอกน้ำแข็งลงมา)
 
-   One job: render and choreograph Ice's held-charge & swipe-up skills built
-   on the primary 6-technique standard while obeying *Her ice is one ice*
-   (`docs/world-rules.md`, `docs/agent-notes.md`):
-     - Zero custom/separate ice crystal meshes! ALL held, flying, and impact
-       crystals are spawned & carried through `vfx-ice-eruption.js` (`ice`):
-       `ice.crystal(..., { shape: 4 })`, `ice.crystal(..., { shape: 0..2 })`,
-       and `ice.puff(...)`.
-     - This module renders ONLY:
-         1) Royal-sapphire backing discs (NormalBlending, SDR contrast)
-         2) Crisp 1024x1024 Manhwa arcane star-medallion sigil filigree,
-            counter-rotating segmented outer halo rings, and forward starlight
-            emergence flares (AdditiveBlending, 3 instances per active sigil)
-         3) Feathered supersonic starlight emergence shafts with 0.5x DepthFade
-     - Zero idle draw calls (0 draws / 0 tris when no sigils or shafts active).
+   One job: choreograph Ice's held-charge & swipe-up skills while obeying
+   both *Her ice is one ice* (`vfx-ice-eruption.js`: `ice.crystal`, `ice.puff`)
+   and the shared magic circle kit (`vfx-magic-circle.js`: `circles.draw`):
+     - Zero custom ice meshes, zero duplicate magic-circle canvases/shaders!
+     - Renders ONLY its feathered supersonic starlight emergence shafts
+       (`0.5x` Soft Particles via `vfx-shader-chunks.js`) while delegating
+       all rune circles to the shared `circles` instance (`style: 'frost'`).
+     - Zero idle draw calls (0 draws / 0 tris when no shafts active).
    ========================================================================== */
 import * as THREE from 'three';
+import { VFX_EDGE_GLSL } from './vfx-shader-chunks.js';
+import { createVfxMagicCircle } from './vfx-magic-circle.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -79,354 +75,8 @@ const SKY_CAM = {
 };
 
 // ============================================================================
-// 1. Crisp Cached Procedural Manhwa Arcane Sigil Textures (Drawn Once)
+// 1. Shader — Feathered Supersonic Starlight Emergence Shafts (0.5x DepthFade)
 // ============================================================================
-let sharedMainSigilTex = null;
-let sharedOuterRingTex = null;
-
-function strokeStar(ctx, cx, cy, rOut, rIn, points, rot = -Math.PI * 0.5) {
-  ctx.beginPath();
-  for (let i = 0; i < points * 2; i++) {
-    const r = i % 2 === 0 ? rOut : rIn;
-    const a = rot + (i * Math.PI) / points;
-    const x = cx + Math.cos(a) * r;
-    const y = cy + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-}
-
-function drawArcaneGlyph(ctx, x, y, size, idx) {
-  ctx.save();
-  ctx.translate(x, y);
-  const g = idx % 8;
-  const s = size;
-  ctx.beginPath();
-  if (g === 0) {
-    ctx.moveTo(0, -s); ctx.lineTo(0, s);
-    ctx.moveTo(-s * 0.65, -s * 0.35); ctx.lineTo(s * 0.65, -s * 0.35);
-    ctx.moveTo(-s * 0.5, s * 0.45); ctx.lineTo(0, -s * 0.2); ctx.lineTo(s * 0.5, s * 0.45);
-  } else if (g === 1) {
-    ctx.moveTo(-s * 0.55, -s * 0.8); ctx.lineTo(s * 0.55, -s * 0.8);
-    ctx.lineTo(-s * 0.55, s * 0.8); ctx.lineTo(s * 0.55, s * 0.8);
-    ctx.moveTo(0, -s); ctx.lineTo(0, s);
-  } else if (g === 2) {
-    ctx.moveTo(0, -s * 0.9); ctx.lineTo(s * 0.65, 0); ctx.lineTo(0, s * 0.9); ctx.lineTo(-s * 0.65, 0); ctx.closePath();
-    ctx.moveTo(-s * 0.75, 0); ctx.lineTo(s * 0.75, 0);
-  } else if (g === 3) {
-    ctx.moveTo(-s * 0.6, -s * 0.85); ctx.lineTo(-s * 0.6, s * 0.85);
-    ctx.moveTo(-s * 0.6, 0); ctx.lineTo(s * 0.6, -s * 0.75);
-    ctx.moveTo(-s * 0.1, -s * 0.25); ctx.lineTo(s * 0.65, s * 0.85);
-  } else if (g === 4) {
-    ctx.arc(0, 0, s * 0.55, -Math.PI * 0.75, Math.PI * 0.75);
-    ctx.moveTo(0, -s); ctx.lineTo(0, s);
-  } else if (g === 5) {
-    ctx.moveTo(-s * 0.65, -s * 0.75); ctx.lineTo(0, s * 0.85); ctx.lineTo(s * 0.65, -s * 0.75);
-    ctx.moveTo(-s * 0.55, 0); ctx.lineTo(s * 0.55, 0);
-  } else if (g === 6) {
-    ctx.moveTo(-s * 0.5, -s * 0.85); ctx.lineTo(s * 0.5, s * 0.85);
-    ctx.moveTo(s * 0.5, -s * 0.85); ctx.lineTo(-s * 0.5, s * 0.85);
-    ctx.moveTo(-s * 0.65, -s * 0.85); ctx.lineTo(s * 0.65, -s * 0.85);
-  } else {
-    ctx.moveTo(0, -s * 0.95); ctx.lineTo(s * 0.6, s * 0.75); ctx.lineTo(-s * 0.6, s * 0.75); ctx.closePath();
-    ctx.moveTo(0, -s * 0.95); ctx.lineTo(0, s * 0.75);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
-function getSigilMainTexture() {
-  if (sharedMainSigilTex) return sharedMainSigilTex;
-  const S = 1024;
-  const C = S * 0.5;
-  const R = S * 0.455;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = S;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, S, S);
-
-  const bgGrad = ctx.createRadialGradient(C, C, R * 0.04, C, C, R * 0.98);
-  bgGrad.addColorStop(0.0,  'rgba(180, 240, 255, 0.34)');
-  bgGrad.addColorStop(0.32, 'rgba(38, 158, 255, 0.22)');
-  bgGrad.addColorStop(0.76, 'rgba(18, 86, 220, 0.20)');
-  bgGrad.addColorStop(0.95, 'rgba(14, 62, 185, 0.14)');
-  bgGrad.addColorStop(1.0,  'rgba(14, 62, 185, 0.0)');
-  ctx.fillStyle = bgGrad;
-  ctx.beginPath();
-  ctx.arc(C, C, R * 0.98, 0, TAU);
-  ctx.fill();
-
-  const glowStroke = (lw, col = '#ffffff', blur = 10, blurCol = '#2ec8ff') => {
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.shadowColor = blurCol;
-    ctx.shadowBlur = blur;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = lw;
-  };
-
-  glowStroke(4.2, '#effbff', 12, '#24b8ff');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.96, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.925, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.80, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.77, 0, TAU); ctx.stroke();
-
-  glowStroke(2.8, '#d4f6ff', 8, '#1fa6ff');
-  const outerTicks = 72;
-  for (let i = 0; i < outerTicks; i++) {
-    const a = (i / outerTicks) * TAU;
-    const isMajor = i % 6 === 0;
-    const r0 = R * 0.925;
-    const r1 = R * (isMajor ? 1.03 : 0.992);
-    ctx.beginPath();
-    ctx.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0);
-    ctx.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1);
-    ctx.stroke();
-  }
-
-  glowStroke(3.0, '#f4fdff', 7, '#2cc6ff');
-  const glyphCount = 54;
-  for (let i = 0; i < glyphCount; i++) {
-    const a = (i / glyphCount) * TAU;
-    const gx = C + Math.cos(a) * (R * 0.862);
-    const gy = C + Math.sin(a) * (R * 0.862);
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.rotate(a + Math.PI * 0.5);
-    drawArcaneGlyph(ctx, 0, 0, R * 0.036, i * 3 + 1);
-    ctx.restore();
-  }
-
-  glowStroke(3.4, '#b8efff', 10, '#1da4ff');
-  for (let k = 0; k < 2; k++) {
-    ctx.beginPath();
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * TAU + (k * Math.PI) / 3 - Math.PI * 0.5;
-      const x = C + Math.cos(a) * (R * 0.77);
-      const y = C + Math.sin(a) * (R * 0.77);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-  }
-  glowStroke(2.6, '#9ce8ff', 8, '#1a96ff');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.54, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.arc(C, C, R * 0.48, 0, TAU); ctx.stroke();
-
-  const medCount = 6;
-  const medDist = R * 0.635;
-  const medR = R * 0.132;
-  for (let i = 0; i < medCount; i++) {
-    const a = (i / medCount) * TAU - Math.PI * 0.5;
-    const mx = C + Math.cos(a) * medDist;
-    const my = C + Math.sin(a) * medDist;
-
-    ctx.save();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(10, 48, 152, 0.78)';
-    ctx.beginPath(); ctx.arc(mx, my, medR, 0, TAU); ctx.fill();
-    ctx.restore();
-
-    glowStroke(3.8, '#f4fdff', 10, '#2ec8ff');
-    ctx.beginPath(); ctx.arc(mx, my, medR, 0, TAU); ctx.stroke();
-    glowStroke(2.2, '#b8f0ff', 6, '#1fa6ff');
-    ctx.beginPath(); ctx.arc(mx, my, medR * 0.84, 0, TAU); ctx.stroke();
-
-    glowStroke(3.4, '#ffffff', 10, '#44d6ff');
-    strokeStar(ctx, mx, my, medR * 0.76, medR * 0.30, 5, a);
-    ctx.fillStyle = 'rgba(72, 200, 255, 0.25)';
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  glowStroke(3.2, '#c8f5ff', 12, '#22b8ff');
-  strokeStar(ctx, C, C, R * 0.74, R * 0.16, 6, -Math.PI * 0.5 + Math.PI / 6);
-  ctx.fillStyle = 'rgba(32, 165, 255, 0.20)';
-  ctx.fill();
-  ctx.stroke();
-
-  glowStroke(5.2, '#ffffff', 16, '#48dcff');
-  strokeStar(ctx, C, C, R * 0.56, R * 0.18, 6, -Math.PI * 0.5);
-  ctx.fillStyle = 'rgba(135, 232, 255, 0.28)';
-  ctx.fill();
-  ctx.stroke();
-
-  glowStroke(3.6, '#ffffff', 12, '#5ce2ff');
-  strokeStar(ctx, C, C, R * 0.40, R * 0.13, 6, -Math.PI * 0.5 + Math.PI / 6);
-  ctx.stroke();
-
-  const coreGrad = ctx.createRadialGradient(C, C, 0, C, C, R * 0.26);
-  coreGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
-  coreGrad.addColorStop(0.35, 'rgba(145, 236, 255, 0.62)');
-  coreGrad.addColorStop(0.75, 'rgba(38, 168, 255, 0.22)');
-  coreGrad.addColorStop(1.0, 'rgba(18, 92, 230, 0.0)');
-  ctx.save();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = coreGrad;
-  ctx.beginPath(); ctx.arc(C, C, R * 0.26, 0, TAU); ctx.fill();
-  ctx.restore();
-
-  glowStroke(4.0, '#ffffff', 12, '#6ae6ff');
-  ctx.beginPath(); ctx.arc(C, C, R * 0.15, 0, TAU); ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  sharedMainSigilTex = tex;
-  return tex;
-}
-
-function getSigilOuterRingTexture() {
-  if (sharedOuterRingTex) return sharedOuterRingTex;
-  const S = 512;
-  const C = S * 0.5;
-  const R = S * 0.45;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = S;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, S, S);
-
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.shadowColor = '#28c2ff';
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = '#e6faff';
-
-  ctx.lineWidth = 3.0;
-  const segs = 12;
-  for (let i = 0; i < segs; i++) {
-    const a0 = (i / segs) * TAU + 0.05;
-    const a1 = ((i + 1) / segs) * TAU - 0.05;
-    ctx.beginPath();
-    ctx.arc(C, C, R * 0.97, a0, a1);
-    ctx.stroke();
-
-    const am = (i / segs) * TAU;
-    const nx = C + Math.cos(am) * (R * 0.97);
-    const ny = C + Math.sin(am) * (R * 0.97);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(nx, ny, 4.5, 0, TAU);
-    ctx.fill();
-  }
-
-  ctx.lineWidth = 2.0;
-  ctx.strokeStyle = '#9be8ff';
-  ctx.beginPath(); ctx.arc(C, C, R * 0.87, 0, TAU); ctx.stroke();
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * TAU;
-    ctx.beginPath();
-    ctx.moveTo(C + Math.cos(a) * (R * 0.87), C + Math.sin(a) * (R * 0.87));
-    ctx.lineTo(C + Math.cos(a) * (R * (i % 3 === 0 ? 0.945 : 0.915)), C + Math.sin(a) * (R * (i % 3 === 0 ? 0.945 : 0.915)));
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  sharedOuterRingTex = tex;
-  return tex;
-}
-
-// ============================================================================
-// 2. Shaders — Backing + Additive Sigil Filigree + Feathered Starlight Shafts
-// ============================================================================
-const SIGIL_VS = /* glsl */`
-attribute vec4 iCenter; // xyz: world center, w: radius (m)
-attribute vec4 iFwd;    // xyz: unit forward (aim dir), w: spinAngle (rad)
-attribute vec4 iState;  // x: alpha (0..1), y: bloomPop (0..1.15), z: flareBoost (0..2), w: layerKind (0 main, 1 outer ring, 2 inner flare)
-varying vec2 vUv;
-varying float vAlpha, vFlare, vKind, vDist;
-
-void main() {
-  if (iState.x <= 0.004 || iCenter.w <= 0.01 || iState.y <= 0.004) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iFwd.xyz);
-  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upRef, fwd));
-  vec3 up = cross(fwd, right);
-
-  float cs = cos(iFwd.w), sn = sin(iFwd.w);
-  vec2 q = position.xy;
-  vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * (iCenter.w * 2.0 * iState.y);
-
-  vec3 wp = iCenter.xyz + right * rq.x + up * rq.y;
-  vUv = position.xy + 0.5;
-  vAlpha = iState.x;
-  vFlare = iState.z;
-  vKind = iState.w;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const SIGIL_FS = /* glsl */`
-uniform sampler2D uMainTex, uRingTex;
-uniform float uT, uPass, uFogD;
-uniform vec3 uFog;
-varying vec2 vUv;
-varying float vAlpha, vFlare, vKind, vDist;
-
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float r = length(p);
-  if (r >= 0.985) discard;
-
-  if (uPass < 0.5) {
-    if (vKind > 0.5) discard;
-    vec4 t = texture2D(uMainTex, vUv);
-    float discMask = 1.0 - smoothstep(0.84, 0.93, r);
-    float a = clamp((discMask * 0.44 + t.a * 0.40) * vAlpha, 0.0, 0.76);
-    if (a <= 0.008) discard;
-    float radialCore = 1.0 - smoothstep(0.20, 0.92, r);
-    vec3 royal = mix(vec3(0.018, 0.075, 0.285), vec3(0.045, 0.195, 0.560), radialCore);
-    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.65), 0.0, 0.80);
-    gl_FragColor = vec4(mix(royal, uFog, fg), a);
-    return;
-  }
-
-  float atten = exp(-vDist * uFogD * 0.35);
-  float pulse = 0.92 + 0.08 * sin(uT * 7.5 + r * 8.0);
-  float edgeFeather = 1.0 - smoothstep(0.92, 0.985, r);
-
-  if (vKind > 1.5) {
-    float ang = r > 1e-4 ? atan(p.y, p.x) : 0.0;
-    float rays4 = pow(max(1e-4, abs(cos(ang * 2.0))), 16.0);
-    float rays8 = pow(max(1e-4, abs(cos(ang * 4.0 + 0.39))), 20.0) * 0.50;
-    float core = exp(-r * r * 16.0);
-    float ringD = (r - 0.56) * 14.0;
-    float ring = exp(-ringD * ringD) * 0.48;
-    float rayMask = 1.0 - smoothstep(0.08, 0.94, r);
-    float val = (core * 0.68 + (rays4 + rays8) * rayMask * 0.58 + ring) * edgeFeather * vAlpha * (0.42 + 0.56 * vFlare) * atten;
-    if (val <= 0.006) discard;
-    vec3 col = mix(vec3(0.14, 0.68, 1.38), vec3(1.10, 1.46, 1.88), clamp(core + rays4 * 0.65, 0.0, 1.0));
-    gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
-    return;
-  }
-
-  vec4 tex = vKind > 0.5 ? texture2D(uRingTex, vUv) : texture2D(uMainTex, vUv);
-  if (tex.a <= 0.015) discard;
-
-  float lineBright = smoothstep(0.36, 0.88, tex.r);
-  vec3 iceCyan = vec3(0.16, 0.68, 1.44);
-  vec3 pureFrost = vec3(1.12, 1.46, 1.86);
-  vec3 col = mix(iceCyan, pureFrost, lineBright) * (0.96 + 0.36 * vFlare) * pulse;
-  float val = tex.a * edgeFeather * vAlpha * (vKind > 0.5 ? 0.84 : 0.96) * atten;
-  gl_FragColor = vec4(col * val, clamp(val, 0.0, 1.0));
-}`;
-
 const SHAFT_VS = /* glsl */`
 attribute vec4 iHead; // xyz: head pos, w: length (m)
 attribute vec4 iDir;  // xyz: unit forward dir, w: halfWidth (m)
@@ -465,11 +115,7 @@ uniform sampler2D uDepth;
 uniform vec2 uRes;
 varying vec2 vUv;
 varying float vAlpha, vBoost, vDist;
-
-float linearizeD(float d) {
-  float z = d * 2.0 - 1.0;
-  return (2.0 * uNear * uFar) / max(1e-4, uFar + uNear - z * (uFar - uNear));
-}
+${VFX_EDGE_GLSL}
 
 void main() {
   float across = clamp(abs(vUv.x), 0.0, 1.0);
@@ -479,14 +125,7 @@ void main() {
   float coreFade = pow(max(1e-4, 1.0 - across), 6.0);
   float atten = exp(-vDist * uFogD * 0.45);
 
-  float soft = 1.0;
-  if (uUseDepth > 0.5) {
-    float rawD = texture2D(uDepth, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
-    if (rawD < 0.9999) {
-      float sceneZ = linearizeD(rawD);
-      soft = smoothstep(0.02, 0.72, sceneZ - vDist);
-    }
-  }
+  float soft = uUseDepth > 0.5 ? vfxSoftDepth(uDepth, gl_FragCoord.xy, uRes, vDist, uNear, uFar, 1.4) : 1.0;
 
   float a = (sideFade * 0.42 + coreFade * 0.85) * lenFade * vAlpha * atten * soft;
   if (a <= 0.005) discard;
@@ -495,11 +134,12 @@ void main() {
 }`;
 
 // ============================================================================
-// 3. Factory: createVfxIceSigil
+// 2. Factory: createVfxIceSigil
 // ============================================================================
 export function createVfxIceSigil({
   ice,
   ribbons = null,
+  circles = null,
   heightAt = () => 0,
   getDummies = null,
   fog = { colour: 0x0b1630, density: 0.009 },
@@ -523,55 +163,22 @@ export function createVfxIceSigil({
   const object = new THREE.Group();
   object.name = 'vfx-ice-sigil';
 
+  const ownCircles = !circles;
+  const circleKit = circles || createVfxMagicCircle({ fog, seed: seed + 3 });
+  if (ownCircles) object.add(circleKit.object);
+
   const fogCol = new THREE.Color(fog?.colour ?? 0x0b1630);
   const uT = { value: 0 };
   const uFog = { value: new THREE.Vector3(fogCol.r, fogCol.g, fogCol.b) };
   const uFogD = { value: fog?.density ?? 0.009 };
-  const uMainTex = { value: getSigilMainTexture() };
-  const uRingTex = { value: getSigilOuterRingTexture() };
   const uDepth = { value: null };
   const uUseDepth = { value: 0 };
   const uNear = { value: 0.15 };
   const uFar = { value: 260 };
   const uRes = { value: new THREE.Vector2(824, 1784) };
 
-  // ---- 3 Instanced Meshes (0 draws when idle)
+  // ---- 1 Instanced Mesh: Feathered Supersonic Emergence Shafts (0 draws when idle)
   const planeGeo = new THREE.PlaneGeometry(1, 1);
-
-  function buildSigilMesh(capacity, passVal, blending, renderOrder) {
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.index = planeGeo.index;
-    geo.setAttribute('position', planeGeo.attributes.position);
-    const centers = new Float32Array(capacity * 4);
-    const fwds    = new Float32Array(capacity * 4);
-    const states  = new Float32Array(capacity * 4);
-    const aC = new THREE.InstancedBufferAttribute(centers, 4).setUsage(THREE.DynamicDrawUsage);
-    const aF = new THREE.InstancedBufferAttribute(fwds, 4).setUsage(THREE.DynamicDrawUsage);
-    const aS = new THREE.InstancedBufferAttribute(states, 4).setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('iCenter', aC);
-    geo.setAttribute('iFwd', aF);
-    geo.setAttribute('iState', aS);
-    geo.instanceCount = 0;
-
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uMainTex, uRingTex, uT, uPass: { value: passVal }, uFogD, uFog },
-      vertexShader: SIGIL_VS,
-      fragmentShader: SIGIL_FS,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = renderOrder;
-    mesh.visible = false;
-    object.add(mesh);
-    return { geo, mesh, centers, fwds, states, aC, aF, aS, count: 0 };
-  }
-
-  const sigilBack = buildSigilMesh(MAX_SIGILS, 0.0, THREE.NormalBlending, 3);
-  const sigilAdd  = buildSigilMesh(MAX_SIGILS * 3, 1.0, THREE.AdditiveBlending, 5);
 
   const shaftGeo = new THREE.InstancedBufferGeometry();
   shaftGeo.index = planeGeo.index;
@@ -1121,34 +728,23 @@ export function createVfxIceSigil({
     }
   }
 
-  function pushSigilInstance(x, y, z, dx, dy, dz, radius, spin, alpha, pop, flare) {
-    if (sigilBack.count < MAX_SIGILS) {
-      const j = sigilBack.count * 4;
-      sigilBack.centers[j] = x; sigilBack.centers[j + 1] = y; sigilBack.centers[j + 2] = z; sigilBack.centers[j + 3] = radius;
-      sigilBack.fwds[j] = dx; sigilBack.fwds[j + 1] = dy; sigilBack.fwds[j + 2] = dz; sigilBack.fwds[j + 3] = spin;
-      sigilBack.states[j] = alpha; sigilBack.states[j + 1] = pop; sigilBack.states[j + 2] = flare; sigilBack.states[j + 3] = 0;
-      sigilBack.count++;
-    }
-    const maxAdd = MAX_SIGILS * 3;
-    const pushLayer = (cx, cy, cz, rL, sp, fl, kind) => {
-      if (sigilAdd.count >= maxAdd) return;
-      const j = sigilAdd.count * 4;
-      sigilAdd.centers[j] = cx; sigilAdd.centers[j + 1] = cy; sigilAdd.centers[j + 2] = cz; sigilAdd.centers[j + 3] = rL;
-      sigilAdd.fwds[j] = dx; sigilAdd.fwds[j + 1] = dy; sigilAdd.fwds[j + 2] = dz; sigilAdd.fwds[j + 3] = sp;
-      sigilAdd.states[j] = alpha; sigilAdd.states[j + 1] = pop; sigilAdd.states[j + 2] = fl; sigilAdd.states[j + 3] = kind;
-      sigilAdd.count++;
-    };
-    pushLayer(x, y, z, radius, spin, flare, 0);
-    pushLayer(x - dx * 0.04, y - dy * 0.04, z - dz * 0.04, radius * 1.14, -spin * 1.65, flare * 0.85, 1);
-    pushLayer(x + dx * 0.04, y + dy * 0.04, z + dz * 0.04, radius * 0.62, spin * 0.4, flare, 2);
+  function pushSigilInstance(x, y, z, dx, dy, dz, radius, spin, alpha, pop, flare, dissolve = 0) {
+    circleKit.draw({
+      pos: [x, y, z],
+      normal: [dx, dy, dz],
+      radius,
+      style: 'frost',
+      spin,
+      alpha,
+      pop,
+      flare,
+      dissolve,
+    });
   }
 
   function update(dt) {
     if (!dt || dt <= 0) return;
     uT.value += dt;
-
-    sigilBack.count = 0;
-    sigilAdd.count = 0;
 
     // 1) Update held shoulder sigils & emerging crystals
     if (held) {
@@ -1197,7 +793,7 @@ export function createVfxIceSigil({
           pos[2] - dir[2] * (len * mix(0.28, 0.11, emerge)),
         ];
         if (s.c && s.c.alive) s.c.move(tail, dir, s.spin);
-        pushSigilInstance(pos[0], pos[1], pos[2], dir[0], dir[1], dir[2], sigR, uT.value * 0.58 + s.idx * 0.7, clamp(popU * 1.4, 0, 1), pop, 0.10 + 0.16 * (held.level / 3));
+        pushSigilInstance(pos[0], pos[1], pos[2], dir[0], dir[1], dir[2], sigR, uT.value * 0.58 + s.idx * 0.7, clamp(popU * 1.4, 0, 1), pop, 0.10 + 0.16 * (held.level / 3), 0);
       }
     }
 
@@ -1229,7 +825,7 @@ export function createVfxIceSigil({
       }
     }
 
-    // 3) Step persistent / sky / fading sigils
+    // 3) Step persistent / sky / fading sigils (w/ shared FBM noise-eroded closing!)
     for (let i = sigils.length - 1; i >= 0; i--) {
       const s = sigils[i];
       s.t += dt;
@@ -1237,9 +833,10 @@ export function createVfxIceSigil({
       s.spin += s.spinRate * dt;
       s.flare = Math.max(0, s.flare - dt * s.flareDecay);
       const inA = smooth(0, s.popDur, s.t);
-      const outA = 1.0 - smooth(s.fadeAt, s.dur, s.t);
-      const pop = smooth(0, s.popDur, s.t) * (1.0 - smooth(s.fadeAt, s.dur, s.t) * 0.22);
-      pushSigilInstance(s.x, s.y, s.z, s.dx, s.dy, s.dz, s.radius, s.spin, inA * outA, pop, s.flare);
+      const dissolve = smooth(s.fadeAt, s.dur, s.t);
+      const outA = 1.0 - smooth(0.65, 1.0, dissolve);
+      const pop = smooth(0, s.popDur, s.t) * (1.0 - dissolve * 0.14);
+      pushSigilInstance(s.x, s.y, s.z, s.dx, s.dy, s.dz, s.radius, s.spin, inA * outA, pop, s.flare, dissolve);
     }
 
     // 4) Step flying crystal lances
@@ -1371,23 +968,12 @@ export function createVfxIceSigil({
     }
 
     // 6) Upload instanced buffers
-    sigilBack.geo.instanceCount = sigilBack.count;
-    sigilBack.mesh.visible = sigilBack.count > 0;
-    if (sigilBack.count > 0) {
-      sigilBack.aC.needsUpdate = true; sigilBack.aF.needsUpdate = true; sigilBack.aS.needsUpdate = true;
-    }
-
-    sigilAdd.geo.instanceCount = sigilAdd.count;
-    sigilAdd.mesh.visible = sigilAdd.count > 0;
-    if (sigilAdd.count > 0) {
-      sigilAdd.aC.needsUpdate = true; sigilAdd.aF.needsUpdate = true; sigilAdd.aS.needsUpdate = true;
-    }
-
     shaftGeo.instanceCount = shCount;
     shaftMesh.visible = shCount > 0;
     if (shCount > 0) {
       aShH.needsUpdate = true; aShD.needsUpdate = true; aShM.needsUpdate = true;
     }
+    if (ownCircles) circleKit.update(dt);
   }
 
   function clear() {
@@ -1401,9 +987,9 @@ export function createVfxIceSigil({
     }
     lances.length = 0;
     shafts.length = 0;
-    sigilBack.geo.instanceCount = 0; sigilBack.mesh.visible = false;
-    sigilAdd.geo.instanceCount = 0;  sigilAdd.mesh.visible = false;
-    shaftGeo.instanceCount = 0;      shaftMesh.visible = false;
+    shaftGeo.instanceCount = 0;
+    shaftMesh.visible = false;
+    if (ownCircles) circleKit.clear();
   }
 
   function setDepth(tex, near, far, rw, rh) {
@@ -1425,6 +1011,7 @@ export function createVfxIceSigil({
       uFog.value.set(fogCol.r, fogCol.g, fogCol.b);
     }
     if (density != null) uFogD.value = density;
+    if (ownCircles) circleKit.setFog({ colour, density });
   }
 
   function setSunDir() {
@@ -1433,14 +1020,11 @@ export function createVfxIceSigil({
 
   function warm(renderer) {
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    const saved = [sigilBack.mesh.visible, sigilAdd.mesh.visible, shaftMesh.visible];
-    sigilBack.mesh.visible = true; sigilBack.geo.instanceCount = 1; sigilBack.states[0] = 0; sigilBack.aS.needsUpdate = true;
-    sigilAdd.mesh.visible = true;  sigilAdd.geo.instanceCount = 1;  sigilAdd.states[0] = 0;  sigilAdd.aS.needsUpdate = true;
-    shaftMesh.visible = true;      shaftGeo.instanceCount = 1;      shMetas[0] = 0;          aShM.needsUpdate = true;
+    const saved = shaftMesh.visible;
+    shaftMesh.visible = true; shaftGeo.instanceCount = 1; shMetas[0] = 0; aShM.needsUpdate = true;
     renderer.compile(object, dummyCam);
-    sigilBack.geo.instanceCount = 0; sigilBack.mesh.visible = saved[0];
-    sigilAdd.geo.instanceCount = 0;  sigilAdd.mesh.visible = saved[1];
-    shaftGeo.instanceCount = 0;      shaftMesh.visible = saved[2];
+    shaftGeo.instanceCount = 0; shaftMesh.visible = saved;
+    if (ownCircles) circleKit.warm(renderer);
   }
 
   return {

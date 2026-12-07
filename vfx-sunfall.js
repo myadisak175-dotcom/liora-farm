@@ -66,6 +66,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from './stylized-nature.js';
 import { loadPyroFlipbook, PYRO_FLIPBOOK_GLSL } from './vfx-pyro-flipbook.js';
+import { createVfxMagicCircle } from './vfx-magic-circle.js';
 
 export const SUNFALL_TIME = {
   rim: 0.30, lances: 1.10, launch: 1.50, pillar: 2.12, star: 2.62, ring: 2.76, sun: 3.20, sunFull: 4.10,
@@ -160,90 +161,6 @@ void main() {
   float f = 1.0 - smoothstep(0.0, 1.0, r);
   float fl = 0.86 + 0.14 * vn(vec2(uT * 5.0, 0.3)) + 0.10 * (vn(vW.xz * 0.35 + uT * 0.6) - 0.5);
   gl_FragColor = vec4(uCol * (f * f * uGain * fl), 1.0);
-}`;
-
-// ---- the circle: three layers of lines, the deeper two read through the ground
-const SIGIL_FS = /* glsl */`
-uniform float uT, uReveal, uEnergy, uBurn, uR, uGroundY;
-varying vec2 vP; varying vec3 vW;
-${NOISE}
-float lineAA(float d, float w, float aa) { return 1.0 - smoothstep(w, w + aa, abs(d)); }
-float sdTri(vec2 p, float r) {          // an equilateral triangle, its half side r
-  const float k = 1.7320508;
-  p.x = abs(p.x) - r; p.y = p.y + r / k;
-  if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) * 0.5;
-  p.x -= clamp(p.x, -2.0 * r, 0.0);
-  return -length(p) * sign(p.y);
-}
-float layerRim(vec2 p, float aa) {
-  float r = length(p), th = atan(p.y, p.x);
-  float n = fbm(vec2(th * 5.0 + uT * 0.9, r * 9.0 - uT * 0.7));
-  float body = (1.0 - smoothstep(0.014, 0.042, abs(r - 1.0))) * (0.30 + 1.05 * n * n);
-  float l = lineAA(r - 0.945, 0.0035, aa) + lineAA(r - 1.058, 0.0035, aa);
-  float a = fract(th * 24.0 / 6.2831853);
-  float tri = 1.0 - abs(a - 0.5) * 2.0;
-  float tooth = (r - 1.066) / 0.085;
-  float teeth = smoothstep(-0.03, 0.03, tooth) * (1.0 - smoothstep(tri - 0.10, tri + 0.001, tooth)) * (0.55 + 0.6 * n);
-  return body + l + teeth;
-}
-float layerRunes(vec2 p, float aa) {
-  float r = length(p), th = atan(p.y, p.x) / 6.2831853 + 0.5;
-  float l = lineAA(r - 0.775, 0.003, aa) + lineAA(r - 0.905, 0.003, aa);
-  float band = step(0.795, r) * step(r, 0.888);
-  float cu = th * 30.0, id = floor(cu), u = fract(cu), v = (r - 0.795) / 0.093;
-  float h1 = h11(id + 3.7), h2 = h11(id * 1.31 + 9.2), h3 = h11(id * 2.17 + 1.3), h4 = h11(id * 0.73 + 5.9);
-  float inV = smoothstep(0.10, 0.17, v) * (1.0 - smoothstep(0.83, 0.90, v));
-  float inU = smoothstep(0.14, 0.21, u) * (1.0 - smoothstep(0.79, 0.86, u));
-  float sA = (1.0 - smoothstep(0.045, 0.085, abs(u - (0.30 + 0.40 * step(0.5, h1))))) * inV;
-  float sB = (1.0 - smoothstep(0.055, 0.105, abs(v - (0.28 + 0.44 * step(0.5, h2))))) * inU * step(0.28, h2 + h4 * 0.4);
-  float sC = (1.0 - smoothstep(0.05, 0.10, abs(mix(u - v, u + v - 1.0, step(0.5, h3))))) * inU * inV * step(0.35, h4);
-  float sD = (1.0 - smoothstep(0.10, 0.15, length(vec2(u, v) - 0.5))) * step(0.78, h1 + h3 * 0.5);
-  return l + max(max(sA, sB), max(sC, sD)) * band * 0.95;
-}
-float layerStar(vec2 p, float aa) {
-  float r = length(p), th = atan(p.y, p.x);
-  float cu = th * 12.0 / 6.2831853, a = fract(cu), odd = mod(floor(cu), 2.0);
-  float tri = 1.0 - abs(a - 0.5) * 2.0;
-  float rs = mix(0.515, mix(0.655, 0.745, odd), tri * tri * (3.0 - 2.0 * tri));
-  float star = lineAA(r - rs, 0.0055, aa * 1.6);
-  float l = lineAA(r - 0.50, 0.003, aa) + lineAA(r - 0.285, 0.003, aa) + lineAA(r - 0.165, 0.0025, aa);
-  float hex = lineAA(sdTri(p, 0.424), 0.0035, aa) + lineAA(sdTri(vec2(p.x, -p.y), 0.424), 0.0035, aa);
-  float thf = mod(th + 0.5235988, 1.0471976) - 0.5235988;
-  float beads = lineAA(length(vec2(cos(thf), sin(thf)) * r - vec2(0.392, 0.0)) - 0.043, 0.003, aa);
-  float swirl = fbm(vec2(th * 3.0 + r * 16.0 - uT * 2.2, r * 7.0));
-  float core = (1.0 - smoothstep(0.02, 0.13, r)) * (0.7 + swirl);
-  return star + l + hex * step(r, 0.50) + beads + core;
-}
-void main() {
-  vec2 p = vP;
-  float r = length(p);
-  float aa = clamp(fwidth(p.x) + fwidth(p.y), 0.0015, 0.04);
-  vec3 V = normalize(cameraPosition - vW);
-  vec2 par = V.xz / max(V.y, 0.45) / uR;                   // the shift of a layer one metre down, in radii
-  float e0 = layerRim(p, aa);
-  float e1 = layerRunes(rot2(p - par * 0.32, uT * 0.20), aa);
-  float e2 = layerStar(rot2(p - par * 0.78, -uT * 0.13), aa);
-  float lines = min(e0 + e1 * 0.85 + e2 * 0.72, 1.35);
-  float fillN = fbm(p * 3.2 + vec2(uT * 0.12, -uT * 0.08));
-  float veins = 1.0 - abs(fillN * 2.0 - 1.0);
-  float fill = (1.0 - smoothstep(0.15, 1.0, r)) * 0.55 + veins * veins * veins * 0.40 * (1.0 - smoothstep(0.86, 1.0, r));
-  vec3 hot = mix(vec3(1.30, 0.34, 0.05), vec3(2.2, 1.45, 0.55), clamp(lines - 0.75, 0.0, 1.0));
-  vec3 col = hot * lines * (0.62 + 0.38 * uEnergy) + vec3(0.80, 0.12, 0.025) * fill * (0.5 + 0.45 * uEnergy);
-  // it opens outward from its middle, a bright front running ahead
-  float rv = 1.0 - smoothstep(uReveal - 0.07, uReveal, r);
-  float fd = (r - uReveal + 0.02) / 0.04;
-  float front = exp(-fd * fd) * (1.0 - smoothstep(1.02, 1.18, uReveal));
-  col = col * rv + vec3(2.4, 1.3, 0.45) * front;
-  // and burns out from its middle once the sun has landed, an ember seam along the edge of what is left
-  float burnAt = uBurn * 1.3 - 0.05;
-  float field = fbm(p * 4.0 + 7.3) * 0.32 + r * 0.78;
-  float alive = smoothstep(burnAt - 0.10, burnAt, field);
-  float seam = (1.0 - smoothstep(0.0, 0.09, field - burnAt)) * alive * step(0.001, uBurn);
-  col = col * alive + vec3(2.2, 0.85, 0.14) * seam * rv;
-  // (where the ground climbs away from the circle's own level, a cliff's face, it is not drawn)
-  float edge = (1.0 - smoothstep(1.13, 1.21, r)) * (1.0 - smoothstep(1.3, 2.6, abs(vW.y - uGroundY)));
-  float alpha = clamp(fill * 0.60 + lines * 0.5, 0.0, 0.84) * rv * alive;
-  gl_FragColor = vec4(col * edge, alpha * edge);
 }`;
 
 const RIM_VS = /* glsl */`
@@ -1223,11 +1140,12 @@ function phoenixLocalPoint(u, kind, side, out) {
   }
 }
 
-export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons = null, onBeat = null } = {}) {
+export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons = null, circles = null, onBeat = null } = {}) {
   const object = new THREE.Group();
   object.name = 'vfx-sunfall';
   const rng = mulberry32(seed);
   const pyro = loadPyroFlipbook();
+  const circleKit = circles || createVfxMagicCircle({});
   const made = [];
   const add = (mesh, order) => { mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = order; object.add(mesh); made.push(mesh); return mesh; };
   const mat = (vs, fs, uniforms, o) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms, side: THREE.DoubleSide, ...o });
@@ -1243,13 +1161,12 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   })), 2);
 
-  // on the ground
+  // on the ground (painted grand solar seal from shared `vfx-magic-circle.js`)
   const poolU = { uT, uGain: { value: 0 }, uCol: { value: new THREE.Vector3(1.0, 0.40, 0.11) }, uExt: { value: 1 } };
   const poolGeo = makeDisc(32);
   const pool = add(new THREE.Mesh(poolGeo, mat(DISC_VS, POOL_FS, poolU, { ...ADD, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), -6);
-  const sigilU = { uT, uReveal: { value: 0 }, uEnergy: { value: 1 }, uBurn: { value: 0 }, uR: { value: 6 }, uGroundY: { value: 0 }, uExt: { value: SIGIL_EXT } };
-  const sigilGeo = makeDisc(56);
-  const sigil = add(new THREE.Mesh(sigilGeo, mat(DISC_VS, SIGIL_FS, sigilU, { ...OVER, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), -5);
+  const sigilDisc = circleKit.createDraped({ heightAt, segments: 56, style: 'sunfall', ext: SIGIL_EXT, renderOrder: -5 });
+  add(sigilDisc.mesh, -5);
 
   const RIM_SEG = 128;
   const rimGeo = new THREE.BufferGeometry();
@@ -1415,11 +1332,10 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     S.copy(T).addScaledVector(F, SUN_FWD).addScaledVector(Y, SUN_UP);
     run = { t: 0, radius, fired: new Set(), bursts: 0, meteors: [], phoenixYaw: Math.atan2(-(C.x - T.x), C.z - T.z) };
 
-    layDisc(sigilGeo, T.x, T.z, radius * SIGIL_EXT, 0.05);
+    sigilDisc.lay(T.x, T.z, radius * SIGIL_EXT, 0.05);
     layDisc(poolGeo, T.x, T.z, POOL_R, 0.07);
     layDisc(sweepGeo, T.x, T.z, SWEEP_R, 0.08);
-    sigilU.uR.value = radius;
-    sigilU.uGroundY.value = gy;
+    sigilDisc.set({ radius, groundY: gy });
     sweepU.uGroundY.value = gy;
     rimU.uCenter.value.copy(T);
     const rp = rimGeo.attributes.position;
@@ -1700,12 +1616,16 @@ export function createVfxSunfall({ heightAt = () => 0, seed = 20261305, ribbons 
     veilU.uGlow.value = post > 0 ? 1.15 * Math.exp(-post * 0.85) : Math.max(sunGlow * 0.9, 0.7 * Math.sin(seg(t, TL.star, TL.sun + 0.5) * Math.PI));
     pool.visible = poolU.uGain.value > 0.004;
 
-    // the circle and its flames
-    sigilU.uReveal.value = 1.2 * easeOut(seg(t, 0, 0.95));
-    sigilU.uEnergy.value = post > 0 ? 0.45 + 2.6 * Math.exp(-post * 2.2)
-      : 1.0 + 0.9 * ease(seg(t, TL.lances, TL.launch)) * (1 - ease(seg(t, TL.pillar + 0.4, TL.ring + 0.4))) * 1.0 - 0.38 * ease(seg(t, TL.ring, TL.sun)) + 0.75 * cond;
-    sigilU.uBurn.value = seg(post, 0.05, 1.9);
-    sigil.visible = sigilU.uBurn.value < 0.999;
+    // the circle and its flames (ground seal from shared `vfx-magic-circle.js` `'sunfall'` style)
+    const burn = seg(post, 0.05, 1.9);
+    sigilDisc.set({
+      time: t,
+      reveal: 1.2 * easeOut(seg(t, 0, 0.95)),
+      energy: post > 0 ? 0.45 + 2.6 * Math.exp(-post * 2.2)
+        : 1.0 + 0.9 * ease(seg(t, TL.lances, TL.launch)) * (1 - ease(seg(t, TL.pillar + 0.4, TL.ring + 0.4))) * 1.0 - 0.38 * ease(seg(t, TL.ring, TL.sun)) + 0.75 * cond,
+      burn,
+      visible: burn < 0.999,
+    });
     rimU.uIgnite.value = seg(t, TL.rim, 1.05);
     rimU.uFlare.value = 0.40 + 0.42 * ease(seg(t, TL.lances, TL.launch)) * (1 - 0.7 * ease(seg(t, TL.pillar + 0.3, TL.ring + 0.5))) + 0.5 * cond;
     rimU.uGain.value = post > 0 ? 1 - seg(post, 0, 0.28) : 1;

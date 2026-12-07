@@ -403,78 +403,7 @@ void main() {
   gl_FragColor = vec4(mix(col, uFog, fg * 0.38), alpha);
 }`;
 
-// ---- 3C. fwidth-AA 6-Point Crystalline Snowflake-Rune Charge Sigil (AdditiveBlending, Instanced)
-const SIGIL_VS = /* glsl */`
-attribute vec4 iPos;   // xyz: world center, w: radius
-attribute vec4 iAxis;  // xyz: unit forward normal, w: spin (rad)
-attribute vec4 iState; // x: alpha, y: ageU, z: tier (0 quick, 1 grand), w: seed
-varying vec2 vUv;
-varying float vAlpha, vAge, vTier, vSeed, vDist;
-
-void main() {
-  if (iState.x <= 0.004 || iPos.w <= 0.01) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iAxis.xyz + vec3(0.0, 0.0, 1e-4));
-  vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upR, fwd));
-  vec3 up = cross(fwd, right);
-
-  float cs = cos(iAxis.w), sn = sin(iAxis.w);
-  vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
-  vec3 wp = iPos.xyz + (right * rp.x + up * rp.y) * iPos.w;
-
-  vUv = position.xy;
-  vAlpha = iState.x;
-  vAge = iState.y;
-  vTier = iState.z;
-  vSeed = iState.w;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const SIGIL_FS = /* glsl */`
-uniform float uT, uFogD;
-varying vec2 vUv;
-varying float vAlpha, vAge, vTier, vSeed, vDist;
-
-void main() {
-  float r = length(vUv);
-  if (r >= 1.0) discard;
-  float ang = atan(vUv.y, vUv.x);
-  float fw = max(0.014, fwidth(r) * 1.45);
-
-  // Crisp concentric frost rings + 6-point hexagonal crystal snowflake lattice!
-  float rOuter = exp(-pow((r - 0.88) / fw, 2.0));
-  float rMid   = exp(-pow((r - 0.68) / (fw * 0.92), 2.0)) * 0.82;
-  float rInner = exp(-pow((r - 0.42) / (fw * 0.85), 2.0)) * 0.68;
-
-  // 6-sided crystal hexagram + snowflake barbs
-  float sA = abs(cos(ang * 3.0)) * 0.30 + 0.52;
-  float sB = abs(sin(ang * 3.0)) * 0.30 + 0.52;
-  float hexStar = (exp(-pow((r - sA) / (fw * 1.15), 2.0)) + exp(-pow((r - sB) / (fw * 1.15), 2.0)) * (0.45 + 0.55 * vTier)) * smoothstep(0.18, 0.36, r);
-
-  // Radial crystal spoke rays (6 primary + 6 secondary)
-  float spoke = pow(max(0.0, cos(ang * 6.0)), 14.0) * smoothstep(0.14, 0.32, r) * (1.0 - smoothstep(0.84, 0.94, r)) * 0.72;
-
-  // Rotating rune ticks between rings
-  float ticks = smoothstep(0.42, 0.85, sin(ang * (vTier > 0.5 ? 24.0 : 12.0) - uT * 3.0))
-              * smoothstep(0.70, 0.74, r) * (1.0 - smoothstep(0.83, 0.86, r)) * 0.65;
-
-  float wash = exp(-r * r * 5.2) * 0.30 + exp(-pow((r - 0.78) * 6.5, 2.0)) * 0.22;
-  float lineVal = clamp(rOuter + rMid + rInner + hexStar + spoke + ticks, 0.0, 1.25);
-  float alpha = clamp((lineVal * 0.88 + wash) * vAlpha, 0.0, 0.94);
-  if (alpha <= 0.01) discard;
-
-  vec3 col = mix(vec3(0.16, 0.58, 1.18), vec3(0.68, 0.96, 1.38), clamp(lineVal * 0.82, 0.0, 1.0));
-  col = mix(col, vec3(1.36, 1.48, 1.56), clamp(rOuter * 0.65 + spoke * 0.45, 0.0, 1.0));
-  float atten = exp(-vDist * uFogD * 0.35);
-  gl_FragColor = vec4(col * alpha * atten, alpha);
-}`;
-
-// ---- 3D. Houdini-Style Cut-Crystal Impact Spires (Instanced)
+// ---- 3C. Houdini-Style Cut-Crystal Impact Spires (Instanced)
 const SPIRE_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: ground anchor, w: height (m)
 attribute vec4 iAxis;  // xyz: unit growth dir, w: widthScale
@@ -907,6 +836,7 @@ export function createVfxIceBolt({
   sunDir = new THREE.Vector3(0.42, 0.80, 0.44).normalize(),
   seed = 20261224,
   ribbons = null,
+  circles = null,
   onCast = null,
   onFly = null,
   onImpact = null,
@@ -928,7 +858,6 @@ export function createVfxIceBolt({
   const uRes = { value: new THREE.Vector2(1, 1) };
 
   const MAX_BOLTS = 12;
-  const MAX_SIGILS = 12;
   const MAX_SPIRES = 72;
   const MAX_MIST = 240;
   const MAX_WAVES = 18;
@@ -988,23 +917,7 @@ export function createVfxIceBolt({
     6,
   );
 
-  // 3) 6-Point Crystalline Snowflake-Rune Charge Sigils
-  const sigilLayer = makeInstanced(
-    new THREE.PlaneGeometry(2, 2),
-    [['iPos', MAX_SIGILS, 4], ['iAxis', MAX_SIGILS, 4], ['iState', MAX_SIGILS, 4]],
-    new THREE.ShaderMaterial({
-      uniforms: { uT: uTime, uFogD },
-      vertexShader: SIGIL_VS,
-      fragmentShader: SIGIL_FS,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    }),
-    7,
-  );
-
-  // 4) Houdini-Style Cut-Crystal Impact Spires
+  // 3) Houdini-Style Cut-Crystal Impact Spires
   const spireLayer = makeInstanced(
     buildCrystalSpireGeo(),
     [['iPos', MAX_SPIRES, 4], ['iAxis', MAX_SPIRES, 4], ['iState', MAX_SPIRES, 4]],
@@ -1019,7 +932,7 @@ export function createVfxIceBolt({
     4,
   );
 
-  // 5) Billowing Houdini 6-Way Pyro Cryogenic Dry-Ice Vapor Plumes (+ Unreal DepthFade!)
+  // 4) Billowing Houdini 6-Way Pyro Cryogenic Dry-Ice Vapor Plumes (+ Unreal DepthFade!)
   const pyro = loadPyroFlipbook();
   const mistLayer = makeInstanced(
     new THREE.PlaneGeometry(1, 1),
@@ -1036,7 +949,7 @@ export function createVfxIceBolt({
     5,
   );
 
-  // 6) Dual-Layer Fluid-Painted Anime Post-Impact Frost Shockwaves (+ Unreal DepthFade!)
+  // 5) Dual-Layer Fluid-Painted Anime Post-Impact Frost Shockwaves (+ Unreal DepthFade!)
   const waveLayer = makeInstanced(
     buildWaveCollarGeo(72),
     [['iPos', MAX_WAVES, 4], ['iState', MAX_WAVES, 4]],
@@ -1052,7 +965,7 @@ export function createVfxIceBolt({
     6,
   );
 
-  // 7) Houdini RBD 4-Archetype Asymmetric Voronoi Crystal Shards
+  // 6) Houdini RBD 4-Archetype Asymmetric Voronoi Crystal Shards
   const shardLayer = makeInstanced(
     buildShardGeo(),
     [['iPos', MAX_SHARDS, 4], ['iRot', MAX_SHARDS, 4], ['iShape', MAX_SHARDS, 4]],
@@ -1069,7 +982,6 @@ export function createVfxIceBolt({
 
   // ---- Active Pools
   const bolts = [];
-  const sigils = [];
   const spires = [];
   const mists = [];
   const waves = [];
@@ -1077,12 +989,18 @@ export function createVfxIceBolt({
   const sched = [];
 
   function spawnSigil(pos, dir, rTarget, life, tier = 0) {
-    if (sigils.length >= MAX_SIGILS) sigils.shift();
-    sigils.push({
-      x: pos[0], y: pos[1], z: pos[2],
-      dx: dir[0], dy: dir[1], dz: dir[2],
-      rTarget, age: 0, life, tier,
-      spin: rng() * TAU, seed: rng(),
+    if (!circles) return;
+    circles.spawn({
+      pos,
+      normal: dir,
+      r0: rTarget * 0.62,
+      r1: rTarget,
+      style: 'frost',
+      duration: life,
+      openDur: 0.14,
+      closeDur: 0.28,
+      flare: tier > 0 ? 0.72 : 0.36,
+      spin: rng() * TAU,
     });
   }
 
@@ -1460,15 +1378,7 @@ export function createVfxIceBolt({
       }
     }
 
-    // 2) Step sigils
-    for (let i = sigils.length - 1; i >= 0; i--) {
-      const s = sigils[i];
-      s.age += dt;
-      s.spin += dt * (s.tier >= 1 ? 1.8 : 2.8);
-      if (s.age >= s.life) sigils.splice(i, 1);
-    }
-
-    // 3) Step Houdini impact crystal spires
+    // 2) Step Houdini impact crystal spires
     for (let i = spires.length - 1; i >= 0; i--) {
       const sp = spires[i];
       sp.age += dt;
@@ -1542,23 +1452,6 @@ export function createVfxIceBolt({
       }
       spearLayer.buffers.iPos.needsUpdate = spearLayer.buffers.iDir.needsUpdate = spearLayer.buffers.iMeta.needsUpdate = true;
       slipLayer.buffers.iPos.needsUpdate = slipLayer.buffers.iDir.needsUpdate = slipLayer.buffers.iMeta.needsUpdate = true;
-    }
-
-    const nSig = sigils.length;
-    sigilLayer.geo.instanceCount = nSig;
-    sigilLayer.mesh.visible = nSig > 0;
-    if (nSig > 0) {
-      for (let i = 0; i < nSig; i++) {
-        const s = sigils[i], j = i * 4;
-        const u = clamp(s.age / s.life, 0, 1);
-        const pop = Math.min(1, u / 0.14);
-        const rad = s.rTarget * (0.28 + 0.72 * (1 - Math.pow(1 - pop, 3)));
-        const alpha = pop * (1 - Math.pow(clamp((u - 0.65) / 0.35, 0, 1), 1.6));
-        sigilLayer.arrays.iPos[j] = s.x; sigilLayer.arrays.iPos[j + 1] = s.y; sigilLayer.arrays.iPos[j + 2] = s.z; sigilLayer.arrays.iPos[j + 3] = rad;
-        sigilLayer.arrays.iAxis[j] = s.dx; sigilLayer.arrays.iAxis[j + 1] = s.dy; sigilLayer.arrays.iAxis[j + 2] = s.dz; sigilLayer.arrays.iAxis[j + 3] = s.spin;
-        sigilLayer.arrays.iState[j] = alpha; sigilLayer.arrays.iState[j + 1] = u; sigilLayer.arrays.iState[j + 2] = s.tier; sigilLayer.arrays.iState[j + 3] = s.seed;
-      }
-      sigilLayer.buffers.iPos.needsUpdate = sigilLayer.buffers.iAxis.needsUpdate = sigilLayer.buffers.iState.needsUpdate = true;
     }
 
     const nSp = spires.length;
@@ -1647,7 +1540,6 @@ export function createVfxIceBolt({
   function clear() {
     for (const b of bolts) if (b.ribbonId && ribbons) ribbons.end(b.ribbonId);
     bolts.length = 0;
-    sigils.length = 0;
     spires.length = 0;
     mists.length = 0;
     waves.length = 0;
@@ -1655,7 +1547,6 @@ export function createVfxIceBolt({
     sched.length = 0;
     spearLayer.geo.instanceCount = 0; spearLayer.mesh.visible = false;
     slipLayer.geo.instanceCount = 0; slipLayer.mesh.visible = false;
-    sigilLayer.geo.instanceCount = 0; sigilLayer.mesh.visible = false;
     spireLayer.geo.instanceCount = 0; spireLayer.mesh.visible = false;
     mistLayer.geo.instanceCount = 0; mistLayer.mesh.visible = false;
     waveLayer.geo.instanceCount = 0; waveLayer.mesh.visible = false;
@@ -1667,7 +1558,7 @@ export function createVfxIceBolt({
     const tmpScene = new THREE.Scene();
     const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
     tmpCam.position.set(0, 1, 4);
-    const meshes = [spearLayer.mesh, slipLayer.mesh, sigilLayer.mesh, spireLayer.mesh, mistLayer.mesh, waveLayer.mesh, shardLayer.mesh];
+    const meshes = [spearLayer.mesh, slipLayer.mesh, spireLayer.mesh, mistLayer.mesh, waveLayer.mesh, shardLayer.mesh];
     const vis = meshes.map((m) => m.visible);
     for (const m of meshes) { m.visible = true; tmpScene.add(m); }
     renderer.compile(tmpScene, tmpCam);
@@ -1689,6 +1580,6 @@ export function createVfxIceBolt({
     setVatSpires: (v) => { vatSpires = !!v; },
     clear,
     warm,
-    isActive: () => bolts.length > 0 || sigils.length > 0 || spires.length > 0 || mists.length > 0 || waves.length > 0 || shards.length > 0 || sched.length > 0,
+    isActive: () => bolts.length > 0 || spires.length > 0 || mists.length > 0 || waves.length > 0 || shards.length > 0 || sched.length > 0,
   };
 }

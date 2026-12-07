@@ -253,69 +253,6 @@ void main() {
   gl_FragColor = vec4(col, clamp(al, 0.0, 1.0)) * fade * vLook.y;
 }`;
 
-// ---- the circles the bolts are thrown from
-const CIRCLE_VS = /* glsl */`
-#define M ${F.circles}
-attribute float aIdx;
-uniform vec4 uP[M];        // xyz: its middle, w: its radius
-uniform vec4 uF[M];        // the way it faces
-uniform vec4 uS[M];        // x: gathered (0..1), y: s since it let go (< 0: not yet), z: s since it appeared (< 0: none), w: s since it last let go and stayed (< 0: never)
-uniform float uTime;
-varying vec2 vUv;
-varying vec4 vS;
-${QUAT_GLSL}
-void main() {
-  int i = int(aIdx + 0.5);
-  vec4 S = uS[i];
-  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  if (S.z < 0.0) return;
-  float pop = clamp(S.z / 0.16, 0.0, 1.0) - 1.0;
-  float sc = 1.0 + 2.70158 * pop * pop * pop + 1.70158 * pop * pop;
-  if (S.y >= 0.0) sc *= 1.0 + 0.16 * exp(-S.y * 22.0) - smoothstep(0.05, 0.26, S.y);
-  if (S.w >= 0.0) sc *= 1.0 + 0.10 * exp(-S.w * 18.0);
-  if (sc <= 0.003) return;
-  vec3 wp = uP[i].xyz + turn(uF[i], vec3(position.xy * uP[i].w * sc, 0.0));
-  vUv = position.xy;
-  vS = S;
-  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-}`;
-
-const CIRCLE_FS = /* glsl */`
-uniform float uTime;
-varying vec2 vUv;
-varying vec4 vS;
-float hexLine(vec2 p, float rad, float w, float aa) {
-  vec2 a = abs(p);
-  float e = max(a.y, 0.8660254 * a.x + 0.5 * a.y) / (0.8660254 * rad);
-  return smoothstep(1.0 - w - aa, 1.0 - w, e) * (1.0 - smoothstep(1.0 - aa, 1.0, e));
-}
-vec2 rot(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-void main() {
-  float r = length(vUv);
-  if (r >= 1.0) discard;
-  float aa = fwidth(r) * 1.3 + 0.003;
-  float charge = vS.x;
-  float ang = atan(vUv.y, vUv.x);
-  // its rim is drawn round as it gathers; two hexagons turn against each other inside it
-  float drawn = 1.0 - smoothstep(charge * 7.2 - 0.5, charge * 7.2, ang + 3.14159);
-  float ring = smoothstep(0.90 - aa, 0.90, r) * (1.0 - smoothstep(0.95, 0.95 + aa, r)) * drawn;
-  float ring2 = smoothstep(0.80 - aa, 0.80, r) * (1.0 - smoothstep(0.815, 0.815 + aa, r)) * smoothstep(0.25, 0.55, charge);
-  float h1 = hexLine(rot(vUv, uTime * 0.9), 0.80, 0.06, aa * 1.6) * smoothstep(0.05, 0.4, charge);
-  float h2 = hexLine(rot(vUv, -uTime * 1.3 + 0.52), 0.46, 0.09, aa * 2.4) * smoothstep(0.3, 0.7, charge);
-  float lines = clamp(ring + ring2 + h1 + h2, 0.0, 1.0);
-  float edge = 1.0 - smoothstep(0.86, 0.99, r);
-  float disc = edge * (0.16 + 0.26 * charge);                                   // a dark ground under the lines
-  float heart = exp(-r * r * (26.0 - 17.0 * charge)) * charge * charge;        // it gathers in the middle
-  float ready = smoothstep(0.78, 1.0, charge);                                  // about to let go: white
-  float gone = (vS.y >= 0.0 ? exp(-vS.y * 13.0) : 0.0) + (vS.w >= 0.0 ? 0.7 * exp(-vS.w * 12.0) : 0.0);
-  vec3 rimC = vec3(1.00, 0.34, 0.95), hotC = vec3(1.00, 0.92, 1.00), dark = vec3(0.05, 0.02, 0.13);
-  vec3 col = dark * disc + mix(rimC, hotC, 0.25 + 0.55 * ready) * lines * (0.9 + 0.5 * ready)
-    + mix(rimC, hotC, ready) * heart * 1.25 * edge + hotC * gone * (lines + exp(-r * r * 5.0) * edge) * 1.2;
-  float al = clamp(disc + lines * 0.85 + heart * 0.5, 0.0, 1.0);
-  float out1 = vS.y >= 0.0 ? 1.0 - smoothstep(0.08, 0.26, vS.y) : 1.0;
-  gl_FragColor = vec4(col, al) * out1 * clamp(vS.z / 0.08, 0.0, 1.0);
-}`;
-
 const blend = {
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -324,7 +261,7 @@ const blend = {
 const quad = () => new THREE.PlaneGeometry(2, 2);
 const Z = new THREE.Vector3(0, 0, 1);
 
-export function createVfxHexParry() {
+export function createVfxHexParry({ circles = null } = {}) {
   const object = new THREE.Group();
   object.name = 'vfx-hex-parry';
   let clock = 0;
@@ -427,24 +364,21 @@ export function createVfxHexParry() {
     p.t = 0; p.life = life; p.size = size; p.hers = hers; p.star = star; p.at.copy(pos);
   }
 
-  // ---- the circles
-  const cGeo = new THREE.InstancedBufferGeometry().copy(quad());
-  cGeo.setAttribute('aIdx', new THREE.InstancedBufferAttribute(Float32Array.from({ length: F.circles }, (_, i) => i), 1));
-  cGeo.instanceCount = F.circles;
-  const cU = { uP: { value: vec4s(F.circles, 1) }, uF: { value: vec4s(F.circles, 1) }, uS: { value: vec4s(F.circles) }, uTime: sU.uTime };
-  const circleMesh = new THREE.Mesh(cGeo, new THREE.ShaderMaterial({ vertexShader: CIRCLE_VS, fragmentShader: CIRCLE_FS, uniforms: cU, ...blend }));
-  circleMesh.frustumCulled = false; circleMesh.visible = false; circleMesh.renderOrder = 5;
-  object.add(circleMesh);
-  const rings = Array.from({ length: F.circles }, (_, i) => ({ i, age: -1, fired: -1, charge: 0, pulse: -1 }));
-  for (const c of rings) cU.uS.value[c.i].set(0, -1, -1, -1);
+  // ---- the circles (drawn via shared `vfx-magic-circle.js` plain `'parry'` style — zero runes)
+  const rings = Array.from({ length: F.circles }, (_, i) => ({
+    i, age: -1, fired: -1, charge: 0, pulse: -1,
+    x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, radius: 0.8,
+  }));
+  let ringsActive = false;
 
   function circle(pos, facing, { radius = 0.8 } = {}) {
     let c = rings.find((x) => x.age < 0);
     if (!c) c = rings.reduce((a, b) => (a.age > b.age ? a : b));
     c.age = 0; c.fired = -1; c.charge = 0; c.pulse = -1;
-    q.setFromUnitVectors(Z, v3.copy(facing).normalize());
-    cU.uP.value[c.i].set(pos.x, pos.y, pos.z, radius);
-    cU.uF.value[c.i].set(q.x, q.y, q.z, q.w);
+    v3.copy(facing).normalize();
+    c.x = pos.x; c.y = pos.y; c.z = pos.z;
+    c.fx = v3.x; c.fy = v3.y; c.fz = v3.z;
+    c.radius = radius;
     const mine = () => c.age >= 0;
     return {
       charge(v) { if (mine() && c.fired < 0) c.charge = Math.max(0, Math.min(1, v)); },
@@ -484,11 +418,38 @@ export function createVfxHexParry() {
       if (c.age < 0) continue;
       c.age += dt;
       if (c.pulse >= 0) c.pulse += dt;
-      if (c.fired >= 0) { c.fired += dt; if (c.fired > 0.3) { c.age = -1; cU.uS.value[c.i].set(0, -1, -1, -1); continue; } }
-      cU.uS.value[c.i].set(c.charge, c.fired, c.age, c.pulse);
+      if (c.fired >= 0) { c.fired += dt; if (c.fired > 0.30) { c.age = -1; continue; } }
       anyC = true;
+      if (!circles) continue;
+      const popT = Math.max(0, Math.min(1, c.age / 0.16)) - 1;
+      let sc = 1 + 2.70158 * popT * popT * popT + 1.70158 * popT * popT;
+      if (c.fired >= 0) {
+        const outT = Math.max(0, Math.min(1, (c.fired - 0.05) / 0.21));
+        sc *= 1 + 0.16 * Math.exp(-c.fired * 22) - outT * outT * (3 - 2 * outT);
+      }
+      if (c.pulse >= 0) sc *= 1 + 0.10 * Math.exp(-c.pulse * 18);
+      if (sc <= 0.005) continue;
+      const fadeIn = Math.min(1, c.age / 0.08);
+      const dissolve = c.fired >= 0 ? Math.max(0, Math.min(1, (c.fired - 0.05) / 0.24)) : 0;
+      const fadeOut = 1 - dissolve * dissolve;
+      const fireFlash = c.fired >= 0 ? Math.exp(-c.fired * 13) * 1.15 : 0;
+      const pulseFlash = c.pulse >= 0 ? Math.exp(-c.pulse * 12) * 0.80 : 0;
+      const flare = c.charge * c.charge * 0.95 + fireFlash + pulseFlash;
+      circles.draw({
+        pos: [c.x, c.y, c.z],
+        normal: [c.fx, c.fy, c.fz],
+        radius: c.radius * sc,
+        style: 'parry',
+        spin: clock * 0.9,
+        alpha: fadeIn * fadeOut,
+        open: Math.min(1, 0.28 + 0.72 * c.charge),
+        pop: 1.0,
+        flare,
+        dissolve,
+        seed: (c.i + 0.5) / F.circles,
+      });
     }
-    circleMesh.visible = anyC;
+    ringsActive = anyC;
   }
 
   function clear() {
@@ -497,21 +458,22 @@ export function createVfxHexParry() {
     for (const p of pops) p.t = -1;
     for (let i = 0; i < NB; i++) put(i, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, i >= F.bolts * 2 ? 1 : i % 2);
     iHead.needsUpdate = iDir.needsUpdate = iLook.needsUpdate = true;
-    for (const c of rings) { c.age = -1; cU.uS.value[c.i].set(0, -1, -1, -1); }
-    shieldMesh.visible = boltMesh.visible = circleMesh.visible = false;
+    for (const c of rings) c.age = -1;
+    ringsActive = false;
+    shieldMesh.visible = boltMesh.visible = false;
   }
   clear();
 
   return {
     object, shield, hit, release, bolt, pop, circle, update, clear,
-    isActive: () => shieldMesh.visible || boltMesh.visible || circleMesh.visible,
-    // its three shaders made before the first parry (a phone freezes a moment for each made in play)
+    isActive: () => shieldMesh.visible || boltMesh.visible || ringsActive,
+    // its two shaders made before the first parry (a phone freezes a moment for each made in play)
     warm(renderer) {
-      const was = [shieldMesh.visible, boltMesh.visible, circleMesh.visible];
-      shieldMesh.visible = boltMesh.visible = circleMesh.visible = true;
+      const was = [shieldMesh.visible, boltMesh.visible];
+      shieldMesh.visible = boltMesh.visible = true;
       const cam = new THREE.PerspectiveCamera();
       renderer.compile(object, cam);
-      [shieldMesh.visible, boltMesh.visible, circleMesh.visible] = was;
+      [shieldMesh.visible, boltMesh.visible] = was;
     },
   };
 }
