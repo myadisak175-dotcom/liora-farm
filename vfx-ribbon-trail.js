@@ -57,12 +57,14 @@ function catmullTan(p0, p1, p2, p3, t) {
 const PAL_ID = {
   fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
   solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
+  frostSmoke: 12.0,
 };
 const ANIME_PAL_MAP = {
   fire: 6.0, solar: 6.0,
   ice: 7.0, frost: 7.0,
   water: 8.0, waterAnime: 8.0,
   arcane: 9.0, wind: 10.0, parry: 11.0,
+  frostSmoke: 12.0,
 };
 
 const RIBBON_VS = /* glsl */`
@@ -164,6 +166,76 @@ void main() {
       float sceneZ = linearizeDepth(rawD);
       soft = smoothstep(0.0, 0.65, sceneZ - vViewZ);
     }
+  }
+
+  // ---- CEL-CARVED CRYOGENIC FROST SMOKE RIBBON (vPal == 12: Frost-Smoke Cel Cutouts + Deep Royal Cobalt Rim + Cold Cyan Head)
+  if (vPal >= 11.5) {
+    float headIn = smoothstep(0.0, 0.045, u);
+    float tailOut = 1.0 - smoothstep(0.82, 1.0, u);
+
+    // Dual-layer scrolling billowing icy smoke + Voronoi cel cutouts along world-space arc
+    vec2 s1Uv = vec2(vArc * 0.72 + uT * 2.85, vUv.y * 2.35 + vSeed * 19.0);
+    vec2 s2Uv = vec2(vArc * 1.12 + uT * 1.35, vUv.y * 3.85 - uT * 1.15 + vSeed * 11.0);
+    vec2 sw = vec2(vfxFbm3(s1Uv) - 0.5, vfxFbm3(s1Uv + vec2(4.1, -2.9)) - 0.5);
+    float billow1 = vfxFbm3(s1Uv * 1.18 + sw * 1.15);
+    float billow2 = vfxFbm3(s2Uv * 1.28 - sw * 0.72);
+    float whip = vfxFbm3(vec2(vArc * 0.58 + uT * 4.4, vUv.y * 6.0 + sw.y * 1.10 + vSeed * 7.0));
+    float vorCut = vfxVoronoi(s2Uv * 1.08 + sw * 0.82);
+    float cellBreak = smoothstep(0.16, 0.70, vorCut);
+
+    // Carve curling anime smoke silhouettes with generous 0.18..0.78 inner margin (zero quad-edge clipping)
+    float ramp = smoothstep(0.06, 0.34, u);
+    float flankCurl = ((billow1 - 0.5) * 0.46 + (billow2 - 0.5) * 0.28 + (whip - 0.5) * 0.14) * ramp;
+    float carvedAcross = across + flankCurl;
+    float meander = (billow1 - 0.5) * 0.26 * ramp;
+    float coreDist = abs(vUv.y - 0.5 + meander) * 2.0;
+
+    float edgeShape = 1.0 - smoothstep(0.18, 0.78, carvedAcross);
+    float mask = clamp(headIn * tailOut * edgeShape, 0.0, 1.0);
+    if (mask <= 0.008) discard;
+
+    // Directional Voronoi tail & flank erosion
+    float eNoise = clamp(billow1 * 0.30 + billow2 * 0.28 + whip * 0.12 + cellBreak * 0.38, 0.0, 1.0);
+    float dirCoord = clamp((1.0 - u) * 0.58 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.42, 0.0, 1.0);
+    float dProg = clamp(smoothstep(0.08, 0.90, u) * 0.86 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.46, 0.0, 1.0);
+    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.48, 0.84);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.48, 0.84)
+      * smoothstep(0.16, 0.44, dProg)
+      * smoothstep(0.08, 0.28, mask);
+
+    // Negative-space cel smoke cutouts ("กัดขอบ") + undulating cyan core filament
+    float spine = exp(-pow(coreDist * 3.1, 2.0)) * (0.55 + 0.45 * whip) * (1.0 - smoothstep(0.08, 0.74, u));
+    float bodyPaint = smoothstep(0.24, 0.50, mask * (0.48 + 0.54 * billow1 + 0.22 * whip) * (0.58 + 0.42 * (1.0 - cellBreak)) + spine * 0.34);
+    float alpha = clamp(mix(bodyPaint, max(bodyPaint, 0.90), dirSeam * 0.82) * dirErode * sqrt(max(0.0, vAlpha)) * soft * 0.88, 0.0, 0.88);
+    if (alpha <= 0.014) discard;
+
+    // 4-tone cel shading matching ref: deep royal cobalt rim -> cool silver mist -> frost-white -> cold cyan head/rim
+    vec3 cCobalt = vec3(0.07, 0.20, 0.50);
+    vec3 cMist   = vec3(0.56, 0.74, 0.90);
+    vec3 cWhite  = vec3(0.92, 0.97, 1.02);
+    vec3 cCyan   = vec3(0.20, 0.86, 1.24);
+
+    float puffTone = clamp(billow1 * 0.48 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.36 + whip * 0.20, 0.0, 1.0);
+    float mistStep = smoothstep(0.26, 0.54, puffTone);
+    float whiteStep = smoothstep(0.56, 0.80, puffTone + spine * 0.22);
+
+    vec3 col = mix(cCobalt, cMist, mistStep);
+    col = mix(col, cWhite, whiteStep);
+
+    // Crisp outer cobalt stroke & negative-space curl groove ink (pops with Bloom OFF!)
+    float outerCobalt = (1.0 - smoothstep(0.18, 0.50, puffTone)) * smoothstep(0.04, 0.32, alpha);
+    float curlGroove = smoothstep(0.42, 0.74, cellBreak) * (1.0 - spine) * 0.55;
+    col = mix(col, cCobalt, clamp(outerCobalt * 0.84 + curlGroove, 0.0, 0.86));
+
+    // Electric cyan head streak, thin upper whip & frontier Voronoi seam
+    float headCyan = (1.0 - smoothstep(0.04, 0.46, u)) * smoothstep(0.20, 0.72, 1.0 - coreDist);
+    float cyanRim = clamp(max(headCyan, dirSeam * 1.15) + spine * 0.55, 0.0, 1.0);
+    col = mix(col, mix(cCyan, cWhite, smoothstep(0.55, 0.95, spine + headCyan * 0.35)), smoothstep(0.32, 0.78, cyanRim));
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.42)), uFog, fg * 0.24), alpha);
+    return;
   }
 
   // ---- NEW SHARED ANIME CEL-CUT RIBBON (vPal 6..11: Dual-Layer UV Scrolling + Directional Erosion + Bloom-OFF SDR ink!)
@@ -433,13 +505,13 @@ export function createVfxRibbonTrail({
     const pal = style === 'anime'
       ? (ANIME_PAL_MAP[palette] ?? PAL_ID[palette] ?? 6.0)
       : (PAL_ID[palette] ?? 0.0);
-    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5);
+    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5) || pal >= 11.5;
     trails.push({
       id,
       pal,
       isVeil,
       width,
-      expand: expand || (isVeil ? 1.55 : 0.0), // smoke/mist veils widen softly toward tail!
+      expand: expand || (pal >= 11.5 ? 1.15 : (isVeil ? 1.55 : 0.0)), // smoke/mist veils widen softly toward tail!
       life,
       minStep,
       seed: ((id * 0.6180339887) % 1),

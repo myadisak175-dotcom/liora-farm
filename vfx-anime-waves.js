@@ -1955,7 +1955,11 @@ void main() {
   float ca = cos(ang), sa = sin(ang);
   float rad = max(0.05, iPos.w + position.y * iGeom.x);
   vec3 radDir = fwd * ca + slashRight * sa;
-  vec3 wp = iPos.xyz + radDir * rad + slashUp * (position.z * iGeom.x * 1.45);
+  float tipArc = sin(clamp(uv.x, 0.0, 1.0) * 3.14159265);
+  float wallLift = iGeom.w <= -1.5
+    ? (position.z * iGeom.x * 2.35 + (uv.y - 0.32) * iGeom.x * 0.36 * tipArc)
+    : (position.z * iGeom.x * 1.45);
+  vec3 wp = iPos.xyz + radDir * rad + slashUp * wallLift;
   // Curved 3D blade normal tilts outward near the cutting edge so Fresnel catches every viewing angle
   vec3 wn = normalize(slashUp * 0.72 + radDir * (0.28 + 0.45 * uv.y));
   vec3 V = normalize(cameraPosition - wp);
@@ -1992,6 +1996,80 @@ void main() {
 
   float u = vUv.x; // 0..1 along arc
   float v = vUv.y; // 0 = inner trailing wake, 1 = razor cutting lip
+  if (vGlow <= -1.5) {
+    float tipEnv = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.82, 1.0, u));
+    float drawIn = smoothstep(0.0, 0.15, vAge);
+    float sweepReveal = 1.0 - smoothstep(drawIn * 1.18 - 0.18, drawIn * 1.18 + 0.04, u);
+    float dissolveU = smoothstep(0.16, 0.96, vAge);
+
+    vec2 swUv = vec2(u * 3.0 - uT * 5.6, v * 3.4);
+    vec2 swWarp = vec2(vfxFbm3(swUv) - 0.5, vfxFbm3(swUv + vec2(4.1, -2.7)) - 0.5);
+    float brushFlow  = vfxFbm3(vec2(u * 4.2 - uT * 7.2, v * 5.6) + swWarp * 0.88);
+    float fineStreak = vfxFbm3(vec2(u * 7.4 - uT * 10.4, v * 10.8 + swWarp.y * 1.35));
+    float vor        = vfxVoronoi(vec2(u * 5.0 - uT * 3.4, v * 3.8) + swWarp * 0.72);
+
+    if (vGlow > -2.5) {
+      // 'mist': outer pale icy-smoke veil + thin dark ink whip accent
+      float vDistSmoke = abs(v - 0.50) * 2.0 + (brushFlow - 0.5) * 0.54 + (fineStreak - 0.5) * 0.22;
+      float smokeBody = (1.0 - smoothstep(0.28, 0.88, vDistSmoke)) * tipEnv * sweepReveal;
+      float smokeNoise = clamp(brushFlow * 0.44 + smoothstep(0.14, 0.68, vor) * 0.56, 0.0, 1.0);
+      float erode = vfxDirErode(smokeBody, clamp(u * 0.54 + (1.0 - v) * 0.46, 0.0, 1.0), smokeNoise, dissolveU, 0.48, 0.80);
+      float celMask = smoothstep(0.18, 0.42, smokeBody * (0.64 + 0.56 * brushFlow)) * erode;
+      float inkWhip = exp(-pow((v - 0.80 + (brushFlow - 0.5) * 0.12) * 15.0, 2.0)) * smoothstep(0.34, 0.68, fineStreak) * tipEnv * sweepReveal * erode;
+      vec3 col = mix(vec3(0.42, 0.54, 0.69), vec3(0.84, 0.91, 0.97), smoothstep(0.28, 0.68, brushFlow * 0.6 + (1.0 - v) * 0.45));
+      col = mix(col, vec3(0.05, 0.11, 0.24), clamp(inkWhip * 0.95, 0.0, 0.92));
+      float al = clamp(max(celMask * 0.58, inkWhip * 0.82) * vAlpha, 0.0, 0.84);
+      if (al <= 0.006) discard;
+      gl_FragColor = vec4(vfxFogPremul(col * al, al, uFog, uFogD, vDist), al);
+      return;
+    }
+
+    if (vGlow > -3.5) {
+      // 'glow': broad electric-cyan & blazing ice-white cel-carved core swirl
+      float edgeJitter = (brushFlow - 0.5) * 0.56 + (fineStreak - 0.5) * 0.24;
+      float bandProfile = (1.0 - smoothstep(0.26, 0.90, abs(v - 0.50) * 2.0 + edgeJitter)) * tipEnv * sweepReveal;
+      float holeCut = smoothstep(0.14 + dissolveU * 0.34, 0.32 + dissolveU * 0.34, vor * 0.74 + brushFlow * 0.46);
+      float erode = vfxDirErode(bandProfile, clamp(u * 0.56 + (1.0 - v) * 0.44, 0.0, 1.0), clamp(brushFlow * 0.45 + vor * 0.55, 0.0, 1.0), dissolveU, 0.52, 0.88);
+      float body = smoothstep(0.20, 0.40, bandProfile * (0.68 + 0.58 * brushFlow)) * holeCut * erode;
+      if (body <= 0.006) discard;
+      float heat = clamp((1.0 - v) * 0.68 + brushFlow * 0.34 + fineStreak * 0.20, 0.0, 1.0);
+      vec3 col = mix(vec3(0.04, 0.36, 1.12), vec3(0.08, 0.88, 1.32), smoothstep(0.24, 0.42, heat));
+      col = mix(col, vec3(1.18, 1.38, 1.46), smoothstep(0.58, 0.76, heat));
+      col = mix(col, vec3(0.03, 0.24, 0.84), smoothstep(0.76, 0.92, v) * 0.75);
+      float al = clamp(body * vAlpha * 0.94, 0.0, 0.96);
+      gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.48)) * al, al, uFog, uFogD, vDist), al);
+      return;
+    }
+
+    if (vGlow > -4.5) {
+      // 'cobalt': bold foreground deep royal-cobalt brushstroke ribbon with negative-space cutouts
+      float edgeJitter = (brushFlow - 0.5) * 0.68 + (fineStreak - 0.5) * 0.34;
+      float cobaltProfile = (1.0 - smoothstep(0.18, 0.86, abs(v - 0.56) * 2.1 + edgeJitter)) * tipEnv * sweepReveal;
+      float holeCut = smoothstep(0.24 + dissolveU * 0.34, 0.38 + dissolveU * 0.34, vor * 0.78 + brushFlow * 0.42);
+      float dCoord = clamp(u * 0.56 + (1.0 - v) * 0.44, 0.0, 1.0);
+      float cNoise = clamp(brushFlow * 0.44 + vor * 0.56, 0.0, 1.0);
+      float erode = vfxDirErode(cobaltProfile, dCoord, cNoise, dissolveU, 0.52, 0.90);
+      float seam = vfxDirErodeSeam(cobaltProfile, dCoord, cNoise, dissolveU, 0.52, 0.90);
+      float body = smoothstep(0.22, 0.38, cobaltProfile * (0.64 + 0.64 * brushFlow)) * holeCut * erode;
+      if (body <= 0.006) discard;
+      vec3 col = mix(vec3(0.022, 0.075, 0.36), vec3(0.055, 0.22, 0.76), smoothstep(0.42, 0.70, fineStreak * 0.58 + brushFlow * 0.52));
+      col = mix(col, vec3(0.14, 0.68, 1.20), clamp(seam * 0.55, 0.0, 0.68));
+      float al = clamp(body * vAlpha * 0.95, 0.0, 0.96);
+      gl_FragColor = vec4(vfxFogPremul(col * al, al, uFog, uFogD, vDist), al);
+      return;
+    }
+
+    // 'whip': crisp inner ice-white & electric-cyan accent tongues
+    float whipBand = (1.0 - smoothstep(0.18, 0.78, abs(v - 0.34) * 2.8 + (brushFlow - 0.5) * 0.52)) * tipEnv * sweepReveal;
+    float erode = vfxDirErode(whipBand, clamp(u * 0.58 + v * 0.42, 0.0, 1.0), clamp(fineStreak * 0.5 + vor * 0.5, 0.0, 1.0), dissolveU, 0.52, 0.90);
+    float body = smoothstep(0.24, 0.44, whipBand * (0.68 + 0.58 * fineStreak)) * erode;
+    if (body <= 0.006) discard;
+    vec3 col = mix(vec3(0.12, 0.86, 1.32), vec3(1.18, 1.40, 1.48), smoothstep(0.32, 0.68, whipBand));
+    float al = clamp(body * vAlpha * 0.92, 0.0, 0.94);
+    gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.48)) * al, al, uFog, uFogD, vDist), al);
+    return;
+  }
+
   float tipMask = smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.76, 1.0, u));
   // Rapid slash draw-in sweep over first 14% of life so the crescent cuts cleanly across the air
   float drawIn = smoothstep(0.0, 0.14, vAge);
@@ -2143,7 +2221,7 @@ export function createVfxAnimeWaves({
   maxBeams = 8,
   maxDomes = 10,
   maxStreaks = 240,
-  maxCrescents = 32,
+  maxCrescents = 40,
   maxSpirals = 12,
 } = {}) {
   const rng = mulberry32(seed);
@@ -2797,6 +2875,11 @@ export function createVfxAnimeWaves({
     if (crescents.length >= maxCrescents) crescents.shift();
     const [x, y, z] = toVec3(pos);
     const [ax, ay, az] = normVec3(dir);
+    const layerGlow = opts.layer === 'mist' ? -2.0
+      : opts.layer === 'glow' ? -3.0
+        : opts.layer === 'cobalt' ? -4.0
+          : opts.layer === 'whip' ? -5.0
+            : null;
     crescents.push({
       x, y, z, ax, ay, az,
       r0: opts.r0 ?? opts.radius ?? 1.65,
@@ -2809,7 +2892,7 @@ export function createVfxAnimeWaves({
       spinRate: opts.spinRate ?? 1.85,
       travel: opts.travel ?? 0.0,
       distort: opts.distort ?? 0.28,
-      glow: opts.backing ? -1.0 : (opts.glow ?? 1.0),
+      glow: layerGlow !== null ? layerGlow : (opts.backing ? -1.0 : (opts.glow ?? 1.0)),
       chroma: packChroma(opts.chroma ?? 0.88, opts.palette ?? 'solar'),
       alpha: opts.alpha ?? 0.96,
       delay: opts.delay ?? 0,
@@ -2819,11 +2902,12 @@ export function createVfxAnimeWaves({
   }
 
   /**
-   * Twist-VFX style multi-layer dark-backed tapering slash stack (all layers rendered
-   * back-to-front in 1 single instanced crescentMesh draw call, zero extra shaders).
+   * Multi-layer dark-backed tapering slash stack (classic Twist-VFX OR painted ref style:
+   * 'mist' -> 'glow' -> foreground 'cobalt' -> inner 'whip', rendered back-to-front in 1 draw).
    */
   function slashStack(pos, dir = [0, 0, 1], opts = {}) {
     const palette = opts.palette ?? 'frost';
+    const style = opts.style ?? 'classic';
     const chroma = opts.chroma ?? 0.88;
     const r0 = opts.r0 ?? 1.05;
     const r1 = opts.r1 ?? 1.85;
@@ -2841,6 +2925,40 @@ export function createVfxAnimeWaves({
     const delay = opts.delay ?? 0;
     const distort = opts.distort ?? 0.28;
     const sgn = Math.sign(sweep || 1);
+
+    if (style === 'painted') {
+      // 1. Outer pale icy-smoke veil + thin dark ink whip accent
+      crescent(pos, dir, {
+        palette, chroma, layer: 'mist',
+        r0: r0 * 1.08, r1: r1 * 1.18, width: width * 1.38, widthEnd: Math.max(0.24, wEnd * 1.45),
+        arc: arc * 1.08, roll, spin, spinRate: spinRate * 0.94, travel,
+        life: life * 1.12, alpha: alpha * 0.92, delay, distort,
+      });
+      // 2. Broad blazing ice-white -> electric-cyan cel-carved swirl body
+      crescent(pos, dir, {
+        palette, chroma, layer: 'glow',
+        r0, r1, width: width * 1.05, widthEnd: wEnd,
+        arc, roll, spin, spinRate, travel,
+        life, alpha, delay, distort,
+      });
+      // 3. Foreground deep royal-cobalt jagged brushstroke ribbon (drawn IN FRONT OF glow)
+      crescent(pos, dir, {
+        palette, chroma, layer: 'cobalt',
+        r0: r0 * 0.97, r1: r1 * 1.05, width: width * 0.92, widthEnd: Math.max(0.18, wEnd * 0.85),
+        arc: arc * 0.98, roll: roll + sgn * 0.08, spin: spin + sgn * 0.12, spinRate: spinRate * 1.03, travel,
+        life: life * 0.98, alpha, delay: delay + 0.01, distort,
+      });
+      // 4. Inner ice-white & electric-cyan accent tongues
+      if (layers >= 4) {
+        crescent(pos, dir, {
+          palette, chroma, layer: 'whip',
+          r0: r0 * 0.80, r1: r1 * 0.88, width: width * 0.50, widthEnd: Math.max(0.10, wEnd * 0.50),
+          arc: arc * 0.92, roll: roll - sgn * 0.06, spin: spin - sgn * 0.08, spinRate: spinRate * 0.97, travel: travel * 0.94,
+          life: life * 0.86, alpha: alpha * 0.94, delay: delay + 0.012, distort,
+        });
+      }
+      return;
+    }
 
     // 1. Dark Backing Arc (drawn first -> crisp contrast against bright sky/grass)
     crescent(pos, dir, {
