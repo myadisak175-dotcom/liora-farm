@@ -965,6 +965,11 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
   // ------------------------------------------------------------------ where she may walk; the sun; what the game asks of a level
   let castSun = L.clone(), castK = 1, wantSun = castSun.clone(), wantK = 1, lastCast = -99, castBusy = false;
   const cast = { dir: castSun.clone(), k: 1 };
+  // ?dev=1 only (index.html turns it on): what each part of update takes, summed in devT.t by name until index.html reads it
+  // (7 Dec 2026: on her iPhone the page's own work for a frame was 46 ms, the drawing 3 of it; headless nothing near that)
+  const devT = { on: false, t: {} };
+  let lapAt = 0;
+  const lap = name => { if (!devT.on) return; const n = performance.now(); devT.t[name] = (devT.t[name] || 0) + n - lapAt; lapAt = n; };
   const inMap = (x, z) => inPlay(x, z, 1);
   const walkable = (x, z, y) => {                                         // off the cliffs, out of deep water; under a bridge, only where its arch is high enough over her
     if (!inMap(x, z)) return false;
@@ -1216,14 +1221,18 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
         if (walkable(x, z)) { p.x = x; p.z = z; return; }
       }
     },
+    devTiming: devT,                                                       // (?dev=1: index.html reads the parts of update from it, the line หนัก)
     update(renderer, dt, scene = null, camera = null) {
+      if (devT.on) lapAt = performance.now();
       const ws = terrain.userData._w || (terrain.userData._w = {
         box: new THREE.Box3(), pt: new THREE.Vector3(), viewPt: new THREE.Vector3(), hide: [], nearStretches: [],
       });
       droplets.update(renderer);
+      lap('หยดน้ำ');
       if (mill) mill.update(dt);
       if (camera) { rocks.userData.update(camera); wet.userData.update(camera); }      // (each rock as finely as its distance calls for)
       wheel.rotation.x += dt * (cursed ? WHEEL_TURN_CURSED : WHEEL_TURN);     // (in the drought it barely turns)
+      lap('หิน');
       if (scene && camera) {
         frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
         camWorld.setFromMatrixPosition(camera.matrixWorld);
@@ -1240,6 +1249,7 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
         }
         // the water's ripples: simulated only when water is within the 48 m sim square around her AND either water is on screen or she is wading
         if (FAR_FULL || (stretches.some(s => s.near(herAt) < 34) && (near < 55 || waterDepthAt(herAt.x, herAt.z) > 0))) sim.step(renderer, dt);
+        lap('คลื่นน้ำ');
         const mirrorY = optics.quality > 0 && near < 75 ? level : null;      // (where the water mirrors the trees: a tree out of view may stand in it)
         for (const g of inView) {
           const d = g.far ? g.box.distanceToPoint(camWorld) : 0;
@@ -1248,7 +1258,9 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
           if (g.lod && g.obj.visible) { if (leafLodOff) g.lod(null); else g.lod(camWorld, frustum, mirrorY); }      // a grove's leaves: only the cells in view, only the cards that still show from here
         }
         for (const lod of leafLods) { if (leafLodOff) lod(null); else lod(camWorld, frustum, mirrorY); }
+        lap('ใบไม้');
         water.update(renderer, frustum, camWorld);                           // (a fall out of view or far away is not drawn either)
+        lap('น้ำ');
         // the water's two pictures (what lies under it, what is mirrored on it): only when water is on screen and near, made
         // for the height of the stretch she is nearest (found above), and without the far groves
         frameNo++;
@@ -1303,19 +1315,24 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
             optics.render(renderer, scene, camera, out, doThrough, doMirror, throughOpts);
           }
         }
+        lap('เงาสะท้อน');
       }
       else {
         if (FAR_FULL || stretches.some(s => s.near(herAt) < 34)) sim.step(renderer, dt);
         water.update(renderer);
+        lap('น้ำ');
       }
       if (farm) { farm.soil.update(dt); farm.debris.update(dt); }
+      lap('ฟาร์ม');
       const nowT = N._internal.shared.uTime.value;
       map.send(renderer);                                                  // (the sun's new shadows, a strip a frame: stylized-grassfield.js, SENT A STRIP AT A TIME)
       if (castBusy) { if (map.stepCast(2.5)) { castBusy = false; lastCast = nowT; cast.dir.copy(castSun); if (liveOps.length) { liveOps.forEach(stampOp); if (!map.sending) map.texture.needsUpdate = true; } if (farm) farm.soil.restamp(); } }      // (the map's grass laid back as it was when the shadows began: the strokes and her farm's beds laid again, before the strips that carry them go)
       // (the sun moved: its shadows cast anew. Not while it is down: there are none to see then (k 0), and they were cast
       // over and over all night long, from below the ground, each a long one; at dawn the light coming back casts them)
       else if (nowT - lastCast > 4 && ((castSun.angleTo(wantSun) > 0.075 && Math.max(castK, wantK) > 0.02) || Math.abs(castK - wantK) > 0.12)) { castSun.copy(wantSun); castK = wantK; castBusy = true; map.beginCast(sunShadows(castSun), castK); }
+      lap('เงาแดด');
       if (!castBusy && rim.userData.step) rim.userData.step(renderer, 1.5);
+      lap('ป่ารอบแมพ');
     },
     setSun(dir, k = 1) {
       wantSun.copy(dir); wantK = k; cast.k = Math.min(1, k * 1.2); setAnimeSun(dir); setFrondPineSun(dir); setFlowerSun(dir); setGroundCoverSun(dir); rim.userData.setSun(dir, cast.k);      // (the trees' crowns are lit by it live)
