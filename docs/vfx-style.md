@@ -50,12 +50,12 @@ Never a new kit: add to the one that has its kind (`AGENTS.md`: *One shared VFX 
 
 | Technique | Draw it with | Her limits |
 |---|---|---|
-| Mesh VFX | `vfx-anime-waves.js` (`ring`, `curtain`, `beam`, `dome`, `crescent`, `spiral`) on `createVfxMasterMaterial`; baked sims `vfx-vat.js`; ice `vfx-ice-eruption.js` | a new shape is a function in the kit of its kind |
+| Mesh VFX | `vfx-anime-waves.js` (`ring`, `curtain`, `beam`, `dome`, `crescent`, `spiral`) on `createVfxMasterMaterial`; baked sims `vfx-vat.js`; ice `vfx-ice-eruption.js`. **A burst of liquid: `waves.dome(pos, dir, { palette, mode: 2 })`**, the dome in the standard's cel bands, shredded into spray (8 Dec; it took the water crown's place) | a new shape is a function in the kit of its kind |
 | UV scrolling | `vfxMasterSurfaceDual` (`flowSpeed`, `flowSpeed2`, `noiseScale2`) | |
 | Dissolve, erosion | `VFX_DISSOLVE_GLSL` (`erosionMode`: edge, tail, head, radial); VAT directional erosion | never a whole-mesh alpha fade |
 | Flipbook | `vfx-flipbook.js` (hand-drawn cel); the game's water casts (`magic-combo-fx.js`, `assets/water-casts/`); `vfx-pyro-flipbook.js`, `vfx-pyro3d-flipbook.js` (fire, smoke) only drawn as cel (their lit, volumetric look is not the standard: section 0) | one whole frame at a time, never cross-faded |
 | Trail, ribbon | `vfx-ribbon-trail.js` (`begin({ palette, style: 'anime' })` takes the six palettes) | on what flies or sweeps; never trailing her hand, never wound round her legs on a jump |
-| Particles | thrown beads with gravity: the beam's drops (`vfx-water-stream.js`, `spatter`, `tear`) are the reference; `vfx-curl-particles.js` (`emitFireDissolve`, `emitIceDissolve`) where air carries them (embers, ash); ice shards `iceErupt.puff` | instanced quads, not `THREE.Points`; thrown the way the force goes (section 0); no bubbles floating up after a hit |
+| Particles | **thrown beads: `curlParticles.emitBeads(pos, { look, count, normal, elev, speed, shell, delay … })`** (`vfx-curl-particles.js`: the beam's drops for any skill; a look per element in `BEAD_LOOKS`, the water's so far); the beam's own (`vfx-water-stream.js`, `spatter`, `tear`); `emitFireDissolve`, `emitIceDissolve` where air carries them (embers, ash); ice shards `iceErupt.puff` | instanced quads, not `THREE.Points`; thrown the way the force goes (section 0); no bubbles floating up after a hit |
 | Distortion | `vfx-air-shear.js` (`blade`, `cone`, `dome`) | never bends her (`keepClear`); none over 1 px lightning |
 | Impact frame | `juice.impactFrame(pos, { element, heavy })` (`vfx-camera-juice.js`); the wind-up `vfx-anticipation.js` | heavy hits only; its focus lines are the only speed lines |
 

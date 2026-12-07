@@ -14,6 +14,7 @@
      vfxRoot.add(curlFx.object);
      curlFx.emitFireDissolve(pos, { radius, height, count, scale, strength, ash });   (ash: 0..1, of them ash flakes)
      curlFx.emitIceDissolve(pos, { radius, height, count, scale, strength });
+     curlFx.emitBeads(pos, opts);     thrown beads: the VFX standard's particles (THROWN BEADS, below)
      curlFx.update(dt, camera);
      curlFx.setFog({ colour, density });
      curlFx.clear();
@@ -26,6 +27,7 @@ const TAU = Math.PI * 2;
 const MAX_FIRE = 420;
 const MAX_ICE = 420;
 const MAX_WATER = 420;
+const MAX_BEADS = 480;
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -292,7 +294,68 @@ void main() {
 }
 `;
 
-function makeLayer(maxCount, fragShader, sharedUniforms, renderOrder) {
+// ---- THROWN BEADS (8 Dec 2026: the VFX standard, docs/vfx-style.md section 0, point 3: "force is carried by
+// particles"). The water beam's drops (vfx-water-stream.js), for any skill to throw: hard-edged beads with a white
+// heart and their element's rim, round at the head and drawn out along their way when fast, thrown and falling,
+// shrinking away. No curl noise carries them: they are thrown, and fall. One draw, premultiplied (what a bead covers
+// it hides, its rim's glow only adds), as the beam's.
+// A look is three colours (heart, rim, the glow round it): the water's are the game's water ramp (assets/water-casts,
+// its three lightest steps but one). A new element's beads are a new entry here, its colours asked of her first.
+// They are written into the shader as constants: her phone gives a shader's arrays of colours only their red
+// (vfx-magic-circle.js found it).
+export const BEAD_LOOKS = Object.freeze({
+  water: Object.freeze({ id: 0, heart: [0.976, 1.0, 1.0], rim: [0.718, 0.996, 0.996], glow: [0.431, 0.898, 0.922] }),
+});
+const beadVec3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
+const BEAD_LOOK_GLSL = Object.values(BEAD_LOOKS).map((L, i, all) => {
+  const body = `{ heart = ${beadVec3(L.heart)}; rim = ${beadVec3(L.rim)}; glow = ${beadVec3(L.glow)}; }`;
+  return i === all.length - 1 ? (i === 0 ? body : `else ${body}`) : `${i === 0 ? '' : 'else '}if (vLook < ${L.id}.5) ${body}`;
+}).join('\n  ');
+
+const BEAD_VS = /* glsl */`
+attribute vec4 iPos;  // xyz = world pos, w = size (m; 0: not thrown yet)
+attribute vec4 iVel;  // xyz = velocity
+attribute vec4 iMeta; // x = ageU (0..1), y = look (BEAD_LOOKS id)
+
+varying vec2 vP;
+varying float vK;
+varying float vLook;
+
+void main() {
+  float u = clamp(iMeta.x, 0.0, 1.0);
+  vec4 mv = viewMatrix * vec4(iPos.xyz, 1.0);
+  vec3 way = (viewMatrix * vec4(iVel.xyz, 0.0)).xyz;
+  float sp = length(way.xy);
+  vec2 d = sp > 0.001 ? way.xy / sp : vec2(0.0, 1.0);
+  float size = iPos.w * (1.0 - 0.55 * u);
+  float longer = 1.0 + min(sp * 0.16, 3.2);                    // (drawn out along its way: a streak while it is fast)
+  vec2 q = position.xy * 2.0;
+  mv.xy += (d * q.y * longer + vec2(-d.y, d.x) * q.x) * size;
+  vP = q;
+  vK = step(0.0001, iPos.w) * (1.0 - smoothstep(0.6, 1.0, u));
+  vLook = iMeta.y;
+  gl_Position = projectionMatrix * mv;
+}
+`;
+const BEAD_FS = /* glsl */`
+varying vec2 vP;
+varying float vK;
+varying float vLook;
+
+void main() {
+  vec3 heart, rim, glow;
+  ${BEAD_LOOK_GLSL}
+  float r = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
+  float body = 1.0 - smoothstep(0.62, 0.78, r);
+  vec3 col = mix(heart, rim, smoothstep(0.2, 0.7, r));
+  float past = clamp((r - 0.7) / 0.3, 0.0, 1.0);
+  vec4 c = vec4(col * body, body);
+  c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.35;
+  gl_FragColor = clamp(c, 0.0, 1.0) * vK;
+}
+`;
+
+function makeLayer(maxCount, fragShader, sharedUniforms, renderOrder, { vertexShader = CURL_VS, premultiplied = false } = {}) {
   const base = new THREE.PlaneGeometry(1, 1);
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = base.index;
@@ -315,13 +378,15 @@ function makeLayer(maxCount, fragShader, sharedUniforms, renderOrder) {
 
   const mat = new THREE.ShaderMaterial({
     uniforms: sharedUniforms,
-    vertexShader: CURL_VS,
+    vertexShader,
     fragmentShader: fragShader,
     transparent: true,
     depthWrite: false,
     depthTest: true,
-    blending: THREE.NormalBlending,
     side: THREE.DoubleSide,
+    ...(premultiplied
+      ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }
+      : { blending: THREE.NormalBlending }),
   });
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -350,11 +415,14 @@ export function createVfxCurlParticles({
   const fireLayer  = makeLayer(MAX_FIRE,  FIRE_CURL_FS,  sharedUniforms, 7);
   const iceLayer   = makeLayer(MAX_ICE,   ICE_CURL_FS,   sharedUniforms, 7);
   const waterLayer = makeLayer(MAX_WATER, WATER_CURL_FS, sharedUniforms, 7);
-  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh);
+  const beadLayer  = makeLayer(MAX_BEADS, BEAD_FS, {}, 8, { vertexShader: BEAD_VS, premultiplied: true });
+  beadLayer.mesh.userData.noGrade = true;
+  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh);
 
   const fireList = [];
   const iceList = [];
   const waterList = [];
+  const beadList = [];
   const curlTmp = [0, 0, 0];
 
   // Emit swirling volcanic embers (kind 0) + glowing-rim charred ash flakes (kind 1) rising from eroding Fire VAT!
@@ -503,6 +571,65 @@ export function createVfxCurlParticles({
     }
   }
 
+  // Thrown beads (THROWN BEADS, above), `count` of them, thrown out all round from `pos` about `normal` (the way the
+  // surface they burst from faces: up, for the ground):
+  //   look     a BEAD_LOOKS name ('water')
+  //   elev     [from, to] rad above that surface each is thrown (0: along it; 1.57: straight off it)
+  //   speed    [from, to] m/s
+  //   shell    m from `pos` they start, each on its own way out (0: all from the one place; a dome's radius: off it)
+  //   size     [from, to] m (a bead's half width); chunks: so much of them (0..1) big slow ones
+  //   life     [from, to] s; one that comes down to the ground is gone there
+  //   gravity  m/s² they fall
+  //   delay    s from now they are thrown
+  //   scale    all of it (speed, size, shell) so many times as big
+  function emitBeads(pos, {
+    look = 'water', count = 24, normal = [0, 1, 0], elev = [0.15, 1.3], speed = [5, 12], shell = 0,
+    size = [0.035, 0.09], life = [0.32, 0.7], chunks = 0.12, gravity = 12, delay = 0, scale = 1,
+  } = {}) {
+    const L = BEAD_LOOKS[look] || BEAD_LOOKS.water;
+    let nx = normal[0], ny = normal[1], nz = normal[2];
+    const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+    // two ways along the surface
+    let ux = Math.abs(ny) < 0.94 ? -nz : 1, uy = 0, uz = Math.abs(ny) < 0.94 ? nx : 0;
+    const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+    const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
+    for (let i = 0; i < count; i++) {
+      if (beadList.length >= MAX_BEADS) beadList.shift();
+      const az = rng() * TAU, el = lerp(elev), ce = Math.cos(el), se = Math.sin(el), ca = Math.cos(az), sa = Math.sin(az);
+      const dx = (ux * ca + vx * sa) * ce + nx * se, dy = (uy * ca + vy * sa) * ce + ny * se, dz = (uz * ca + vz * sa) * ce + nz * se;
+      const chunk = rng() < chunks, sp = lerp(speed) * (chunk ? 0.55 : 1) * scale, from = shell * scale;
+      beadList.push({
+        x: pos[0] + dx * from + nx * 0.05, y: pos[1] + dy * from + ny * 0.05, z: pos[2] + dz * from + nz * 0.05,
+        vx: dx * sp, vy: dy * sp, vz: dz * sp,
+        size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
+        age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity,
+      });
+    }
+  }
+  function stepBeads(dt) {
+    for (let i = beadList.length - 1; i >= 0; i--) {
+      const p = beadList[i];
+      p.age += dt;
+      if (p.age < 0) continue;                                   // (not thrown yet)
+      if (p.age >= p.life) { beadList.splice(i, 1); continue; }
+      p.vy -= p.gravity * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.vy < 0 && p.y < heightAt(p.x, p.z) + 0.02) p.life = Math.min(p.life, p.age + 0.05);      // (come down: gone there)
+    }
+    const n = beadList.length, L = beadLayer;
+    L.mesh.visible = n > 0;
+    L.geo.instanceCount = n;
+    if (n === 0) return;
+    for (let i = 0; i < n; i++) {
+      const p = beadList[i], o = i * 4;
+      L.posBuf[o] = p.x; L.posBuf[o + 1] = p.y; L.posBuf[o + 2] = p.z; L.posBuf[o + 3] = p.age < 0 ? 0 : p.size;
+      L.velBuf[o] = p.vx; L.velBuf[o + 1] = p.vy; L.velBuf[o + 2] = p.vz; L.velBuf[o + 3] = 0;
+      L.metaBuf[o] = Math.max(0, p.age) / p.life; L.metaBuf[o + 1] = p.look; L.metaBuf[o + 2] = 0; L.metaBuf[o + 3] = 0;
+    }
+    L.posAttr.needsUpdate = true; L.velAttr.needsUpdate = true; L.metaAttr.needsUpdate = true;
+  }
+
   // mode: 0 = fire, 1 = ice, 2 = water
   function stepList(list, layer, dt, t, mode) {
     for (let i = list.length - 1; i >= 0; i--) {
@@ -582,6 +709,7 @@ export function createVfxCurlParticles({
     stepList(fireList,  fireLayer,  dt, t, 0);
     stepList(iceList,   iceLayer,   dt, t, 1);
     stepList(waterList, waterLayer, dt, t, 2);
+    stepBeads(dt);
   }
 
   function setFog({ colour, density } = {}) {
@@ -596,6 +724,8 @@ export function createVfxCurlParticles({
     fireList.length = 0;
     iceList.length = 0;
     waterList.length = 0;
+    beadList.length = 0;
+    beadLayer.mesh.visible = false;  beadLayer.geo.instanceCount = 0;
     fireLayer.mesh.visible = false;  fireLayer.geo.instanceCount = 0;
     iceLayer.mesh.visible = false;   iceLayer.geo.instanceCount = 0;
     waterLayer.mesh.visible = false; waterLayer.geo.instanceCount = 0;
@@ -606,7 +736,7 @@ export function createVfxCurlParticles({
     const tmpScene = new THREE.Scene();
     const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
     tmpCam.position.set(0, 1, 4);
-    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh];
+    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh];
     const vis = meshes.map((m) => m.visible);
     for (const m of meshes) { m.visible = true; tmpScene.add(m); }
     renderer.compile(tmpScene, tmpCam);
@@ -621,10 +751,11 @@ export function createVfxCurlParticles({
     emitFireDissolve,
     emitIceDissolve,
     emitWaterDissolve,
+    emitBeads,
     update,
     setFog,
     clear,
     warm,
-    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0,
+    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0 || beadList.length > 0,
   };
 }

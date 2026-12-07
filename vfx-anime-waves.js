@@ -16,6 +16,7 @@
      - groundRing(pos, opts)        — sculpted 3D curved terrain-conforming misty ground wave crest + wake
      - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam / double-tapered lance
      - dome(pos, dir, opts)         — sheer 3D air-compression dome OR Frieren honeycomb hex deflection shield
+                                      OR (mode 2, with a palette) a bursting dome of liquid in hard cel bands
      - crescent(pos, dir, opts)     — sculpted 3D painted slash arc / crescent wave (Master VFX Shader)
      - spiral(pos, dir, opts)       — sculpted 3D painted swirling vortex / helical drill spiral (Master VFX Shader)
      - flare(pos, opts)             — razor horizontal anamorphic lens flare burst
@@ -1471,6 +1472,51 @@ void main() {
   float ch;
   float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
+  if (pid > 0.5 && vMode > 1.5) {
+    // Mode 2 Liquid Burst Dome (8 Dec 2026: "ตัวมงกุฎน้ำใช้อันนี้ทำ เป็นแนวโดมน้ำระเบิด ดีไหม", of the water's crown, which
+    // was off the standard). A shell of liquid thrown out all round by a burst, in the standard's look (docs/vfx-style.md
+    // section 0: hard cel bands, hard cuts, nothing misty): lighter where it faces the eye, deeper to its outline;
+    // sheets of white streaming down it from its top; a thin line of foam where it stands (a hard foot, never a soft
+    // fade); and it is gone by being shredded: holes cut hard through it all over at once (a little sooner at its
+    // top), growing until only strands are left, and then nothing. No white rim round a hole (holes rimmed in white
+    // were rings: "O O" all over it). Its colours are the palette's body lifted toward white (the game's water ramp,
+    // for 'water': never the palette's dark deep). No seam round it: all of it is drawn from where a point lies on
+    // the dome (sp: 0 its top, 1 where it stands), not from the mesh's wrapped u
+    vec2 sp = vLocalN.xy / max(0.2, 1.0 + vLocalN.z);
+    float rr = length(sp);
+    if (rr > 1.0) discard;                                                   // (nothing under what it stands on)
+    vec2 round2 = sp / max(rr, 0.02);
+    float prog = smoothstep(0.30, 0.96, vAge);
+    vec2 cUv = sp * 5.2 + vec2(vfxNoise2(sp * 2.6 + 7.1), vfxNoise2(sp * 2.6 - 3.7)) * 0.7;
+    float keep = vfxVoronoi(cUv) * (0.8 + 0.4 * vfxNoise2(sp * 1.7 + 4.4)) + rr * 0.22 - prog * 1.42;      // (a cell's middle goes first)
+    if (keep < 0.0) discard;
+
+    float facing = 1.0 - vNdotV;                                             // 0: seen face on, 1: its outline
+    vec3 lqLight = mix(pPri, vec3(1.0), 0.56), lqBody = mix(pPri, vec3(1.0), 0.28);
+    vec3 lqDeep = mix(pPri, vec3(dot(pPri, vec3(0.3333))), 0.25) * 0.8;
+    float b1 = smoothstep(0.30, 0.33, facing), b2 = smoothstep(0.62, 0.65, facing), b3 = smoothstep(0.86, 0.885, facing);
+    vec3 col = mix(mix(mix(lqLight, lqBody, b1), lqDeep, b2), lqDeep * 0.8, b3);
+    float al = mix(mix(mix(0.60, 0.80, b1), 0.92, b2), 0.97, b3);
+
+    // sheets of white streaming down it from its top, broken along their way
+    float lane = atan(sp.y, sp.x) / 6.2831853 * 7.0 + 0.30 * vfxNoise2(sp * 3.1 + 11.0);
+    float w = fract(lane), sAA = 0.014 / max(rr, 0.18);
+    float flow = rr * 2.2 - vAge * 3.0;
+    float streak = smoothstep(0.0, sAA, w) * (1.0 - smoothstep(0.20, 0.20 + sAA, w));
+    streak *= smoothstep(0.40, 0.48, vfxNoise2(vec2(mod(floor(lane), 7.0) * 3.7, flow * 1.3)));
+    streak *= smoothstep(0.16, 0.34, rr);
+    // the foam where it stands: a thin line, its edge uneven round it
+    float foot = smoothstep(0.945, 0.955, rr + 0.035 * vfxNoise2(round2 * 3.2 + vec2(vAge * 1.5, 0.0)));
+    float white = max(streak * 0.9, foot);
+    col = mix(col, vec3(1.0), white);
+    al = max(al, white);
+
+    float a = clamp(al * vAlpha * atten, 0.0, 1.0);
+    if (a <= 0.008) discard;
+    gl_FragColor = vec4(vfxFogPremul(col * a, a, uFog, uFogD, vDist), a);
+    return;
+  }
+
   if (pid > 0.5) {
     // Painted Elemental 3D Dome + Dual-Layer UV Scrolling & Directional Anime Erosion (base rim -> apex!)
     // Layer 1: fast sweeping shell streaks; Layer 2: slower counter-rotating cellular erosion pockets!
@@ -2432,7 +2478,8 @@ export function createVfxAnimeWaves({
     });
   }
 
-  /** 3D compression shock dome (mode 0) OR Frieren honeycomb hex deflection shield (mode 1). */
+  /** 3D compression shock dome (mode 0) OR Frieren honeycomb hex deflection shield (mode 1) OR, with a palette, a
+   *  bursting dome of liquid in hard cel bands, torn open from its top down (mode 2: DOME_FS says how it is drawn). */
   function dome(pos, dir = [0, 1, 0], opts = {}) {
     if (domes.length >= maxDomes) domes.shift();
     const [x, y, z] = toVec3(pos);
@@ -3182,9 +3229,12 @@ export function createVfxAnimeWaves({
       if (age < 0) continue;
       if (age >= d.life) { domes.splice(i, 1); continue; }
       const u = age / d.life;
-      const ease = d.mode > 0.5 ? easeOutBack(clamp(u * 4.0, 0, 1)) : easeOutExpo(u);
+      // (a liquid burst swells fast and slows, and is gone by being torn open, not by fading)
+      const burst = d.mode > 1.5;
+      const ease = burst ? easeOutExpo(u) : (d.mode > 0.5 ? easeOutBack(clamp(u * 4.0, 0, 1)) : easeOutExpo(u));
       const rad = mix(d.r0, d.r1, clamp(ease, 0, 1.08));
-      const a = d.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(d.chroma >= 1.9 ? 0.78 : (d.mode > 0.5 ? 0.72 : 0.48), 1.0, u));
+      const a = burst ? Math.min(1, d.alpha) * smooth(0.0, 0.04, u)
+        : d.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(d.chroma >= 1.9 ? 0.78 : (d.mode > 0.5 ? 0.72 : 0.48), 1.0, u));
 
       const j = dmCount * 4;
       dmPosArr[j] = d.x; dmPosArr[j + 1] = d.y; dmPosArr[j + 2] = d.z; dmPosArr[j + 3] = rad;

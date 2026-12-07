@@ -215,7 +215,7 @@ export const VFX_CATEGORIES = Object.freeze([
 ]);
 
 // ============================================================================
-// 2. Unified Catalog Metadata (38 reusable effects across ALL kits!)
+// 2. Unified Catalog Metadata (46 reusable effects across ALL kits)
 // ============================================================================
 export const VFX_CATALOG = Object.freeze([
   // --- A. 6 Core 3D Anime Shapes (`vfx-anime-waves.js`, Master Shader + Dual UV + Erosion)
@@ -225,6 +225,7 @@ export const VFX_CATALOG = Object.freeze([
   { id: 'wave_curtain',    name: 'ม่านพลังพุ่งขึ้น',     category: 'anime3d', phaseHint: 'impact', source: 'vfx-anime-waves.js', desc: 'ม่านพลัง 3 มิติพวยพุ่งและสลายจากล่างขึ้นบน' },
   { id: 'wave_beam',       name: 'ลำแสง/หอกพลัง',       category: 'anime3d', phaseHint: 'travel', source: 'vfx-anime-waves.js', desc: 'ลำแสงปลายแหลมสองด้านวิ่งจากมือไปหาเป้า' },
   { id: 'wave_dome',       name: 'โดมอัดอากาศ/โล่',     category: 'anime3d', phaseHint: 'cast',   source: 'vfx-anime-waves.js', desc: 'โดมพลัง 3 มิติขยายตัวรอบจุดร่ายหรือจุดกระแทก' },
+  { id: 'wave_burst',      name: 'โดมน้ำระเบิด',         category: 'anime3d', phaseHint: 'impact', source: 'vfx-anime-waves.js', desc: 'โดมของเหลวสีเป็นขั้นคม (มาตรฐานบีมน้ำ) พองออกแล้วฉีกเป็นละอองสาดรอบทิศ' },
   { id: 'wave_ground',     name: 'คลื่นเรียดพื้นอนิเมะ', category: 'anime3d', phaseHint: 'impact', source: 'vfx-anime-waves.js', desc: 'คลื่นกระแทกโค้งแนบพื้นกระจายรอบทิศ' },
   { id: 'wave_flare',      name: 'แฟลร์จุดกระทบ',       category: 'anime3d', phaseHint: 'impact', source: 'vfx-anime-waves.js', desc: 'ประกายแสงตัดขวางสั้นๆ จังหวะแรกของการกระแทก' },
 
@@ -579,6 +580,17 @@ export function createVfxKit({
         });
         pulseLight(origin, el.lightHex, 5.0);
         break;
+      case 'wave_burst': {
+        // (the dome's liquid burst look, 8 Dec 2026: the standard's cel bands; its thrown beads have a water look only)
+        const at = [targetGround[0], targetGround[1] + 0.02, targetGround[2]], r1 = 2.4 * scale;
+        waves.dome(at, [0, 1, 0], { palette: el.wave, mode: 2, r0: r1 * 0.22, r1, squash: 0.96, alpha: 1, life: 0.52 });
+        if (el.wave === 'water') {
+          curlParticles.emitBeads(at, { count: 44, elev: [0.12, 1.35], speed: [5, 13], scale });
+          curlParticles.emitBeads(at, { count: 60, elev: [0.1, 1.45], speed: [3, 8.5], shell: r1 * 0.92 / scale, delay: 0.22, life: [0.36, 0.8], chunks: 0.2, scale });
+        }
+        pulseLight(targetGround, el.lightHex, 5.4);
+        break;
+      }
       case 'wave_ground':
         waves.groundRing([targetGround[0], targetGround[1] + 0.06, targetGround[2]], {
           palette: el.wave, r0: 0.5 * scale, r1: 4.8 * scale, life: 0.75, chroma: 0.9,
