@@ -342,7 +342,6 @@
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
-    "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
     "./charge-hum.js": "./charge-hum.js?v=1",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
@@ -352,7 +351,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=14",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=15",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -503,7 +502,6 @@ import { CHARACTER_ANIM as FIRE_ANIM, FIRE_CASTS } from './fire-casts-anim.js';
 import { CHARACTER_ANIM as SUNFALL_ANIM, SUNFALL_BODY } from './sunfall-anim.js';
 import { createSkillCast } from './skill-cast.js';
 import { createGymSounds } from './vfx-gym-sounds.js';
-import { createSpearRainSounds } from './spear-rain-sounds.js';
 import { createChargeHum } from './charge-hum.js';
 import { createVfxHexParry } from './vfx-hex-parry.js';
 import { createVfxImpactBurst } from './vfx-impact-burst.js';
@@ -1537,12 +1535,9 @@ vfxRoot.add(iceSigil.object);
 // 3C-2) Main-Game Water Kit (`vfx-water-main.js`): 4-beat anime combo, 3-layer gate Charged Lance & Lv.3 Spear Rain Ult
 //       upgraded with gym Unreal x Houdini layers (3D FLIP Liquid Crown VAT, Wet Mirror Lagoon decals,
 //       Curl-Noise bubbles/droplets, RGBA8 Air Shear, Ocean-Teal Sakuga Impact Frame, Camera Juice & Audio).
-const rainSounds = createSpearRainSounds({ context: () => heard.context });
-const chargeHum = createChargeHum({ context: () => heard.context });
+const chargeHum = createChargeHum({ context: () => heard.context });      // (the fire's and the ice's held casts; the water's own: heard.held)
 function syncWaterAudioVolume() {
-  const v = heard.on ? heard.volume : 0;
-  rainSounds.volume = v;
-  chargeHum.volume = v;
+  chargeHum.volume = heard.on ? heard.volume : 0;
 }
 function getWaterHandPos(which = 'R', out = new THREE.Vector3()) {
   if (hero && heroBones && heroBones.rHand) {
@@ -1579,22 +1574,22 @@ const waterMain = createVfxWaterMain({
   onCast(pos, dir, info) {
     syncWaterAudioVolume();
     if (info.kind === 'combo') {
-      heard.shot('water', { kind: 'quick' }, info.leaves);
+      heard.shot('water', { kind: 'quick', finisher: info.beat === 3 }, info.leaves);
       spellLight.color.setHex(0x28e8ec);
       spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
       lightTarget = info.beat === 3 ? 4.4 : 2.8;
     } else if (info.kind === 'lance') {
-      chargeHum.lance('open', 0);
+      heard.held('water', 'open');
       spellLight.color.setHex(0x4beeff);
       spellLight.position.set(pos[0], pos[1] + 0.3, pos[2]);
       lightTarget = 5.4;
       anticipation.chargeGather(pos, { element: 'water', radius: 1.5, duration: 1.25, rate: 26 });
       juice.beginCharge(1.25, { fovPull: -2.0, tremor: 0.08 });
     } else if (info.kind === 'lanceThrow') {
-      chargeHum.lance('throw', info.leaves);
+      heard.held('water', 'throw', info.leaves);
       heard.shot('water', { heavy: !!info.heavy, kind: info.heavy ? undefined : 'quick' }, info.leaves);
     } else if (info.kind === 'rainCharge') {
-      chargeHum.lance('open', 0);
+      heard.held('water', 'open');
       spellLight.color.setHex(0x4beeff);
       spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
       lightTarget = 5.8;
@@ -1613,6 +1608,7 @@ const waterMain = createVfxWaterMain({
     });
   },
   onFly(pos, dir, info) {
+    heard.fly('water', { launching: true, kind: info.kind === 'lance' && info.heavy ? 'lance' : 'quick' });
     if (info.kind === 'lance') {
       const lvK = 0.62 + 0.13 * (info.level ?? 3);
       spellLight.color.setHex(0x4beeff);
@@ -1664,7 +1660,7 @@ const waterMain = createVfxWaterMain({
     const isFinisher = !!info.finisher;
     const scale = info.scale || 1.0;
     const radius = info.radius || (heavy ? 4.8 : (isFinisher ? 3.6 : 2.1));
-    heard.hit('water', { heavy });
+    heard.hit('water', { heavy, finisher: isFinisher });
 
     spellLight.color.setHex(0x18e0e4);
     spellLight.position.set(ix, Math.max(iy, gy) + (heavy ? 2.4 : 1.4), iz);
@@ -1715,13 +1711,13 @@ const waterMain = createVfxWaterMain({
   },
   onRainBegin(lead) {
     syncWaterAudioVolume();
-    chargeHum.lance('drop', 0);
-    rainSounds.begin(lead);
+    heard.held('water', 'throw', lead);
+    heard.rain('begin', { lead });
   },
   onRainLaunch(info, tipPos, level = 3) {
     const rK = 0.65 + 0.12 * level;
     syncWaterAudioVolume();
-    rainSounds.rain(info.when, state.speed);
+    heard.rain('launch', info.when);
     anticipation.launchSnap(tipPos, { element: 'water', scale: 1.4 * rK, heavy: level >= 2 });
     airShear.cone(tipPos, {
       dir: [0, 1, 0], radius: 2.2 * rK, length: 12.0 * rK, speed: 30.0,
@@ -1752,6 +1748,7 @@ const waterMain = createVfxWaterMain({
   onRainStrike(s) {
     const at = [s.at.x, stage.heightAt(s.at.x, s.at.z), s.at.z];
     const lv = s.level ?? 3;
+    heard.rain('strike', { great: !!s.great });
     if (!s.great) {
       const stepDroplet = lv < 3 ? 2 : 4;
       const hitPool = lv < 3 ? (s.index % 6 === 2) : (s.index % 16 === 6);
@@ -2922,6 +2919,7 @@ function spearAbort() {
   fireSpear.dropLance();
   iceSigil.dropLance();
   chargeHum.lance('drop', 0);
+  heard.held('water', 'drop');
 }
 function spearLet(tag) {
   const el = spear.el || state.element;
@@ -3156,7 +3154,6 @@ function clearAllVfx() {
   iceChain.beat = -1;
   leap = null;
   heard.stop();
-  rainSounds.stop();
   chargeHum.lance('drop', 0);
 }
 

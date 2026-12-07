@@ -118,6 +118,29 @@
 #                    nine tenths and more under 200 Hz: a phone gives almost nothing of them as they are
 #   Every take is used. The pieces (parry-*, below) say how. The far burst of a bolt thrown back (parry-back) is still
 #   earshot's.
+# THE WATER'S TAKES (ElevenLabs sound effects v3, 7 Dec 2026: "เรามาทำเสียงเอฟเฟคน้ำรอกันดีกว่า", then "ใช้ eleven lab
+#   นะ"; on her flow "Loria – เสียงสกิลธาตุน้ำ (vfx-gym)", 156 credits). Asked, she chose "น้ำอนิเมะ RPG" (sharp splashes,
+#   a clear hit, a quick whoosh: the RPG attack sounds she had sent as the style she wants), for every water skill of the
+#   gym ("ทั้งหมดเลย ที่จำเป็น"): the combo, 💦 ลำน้ำ, 🔱 ปาหอก, ↑ ฝนหอก; nothing shrill, no glass. Six sounds, four
+#   takes of each (prompt influence 0.4). What each was asked for, and what was found in it:
+#     watercast-1..4    1.0 s  "Anime RPG water magic attack, fast sharp water splash whoosh, punchy and crisp"
+#                              1, 2, 4: the splash at once (its loudest at 0.02 / 0.01 / 0.10 s), gone by 0.4 s; 3: a
+#                              whoosh rising from 0.03 s to its crest at 0.2 s, held to 0.35 s (seven tenths under 200 Hz)
+#     waterhit-1..4     1.2 s  "Anime RPG water spell hit, punchy wet slap and splash burst, droplets spraying"
+#                              2, 3, 4: the slap at once, splashes on to 0.5 s, droplets after; 1: silent for 0.05 s.
+#                              More than half of each under 200 Hz (a phone gives little of it: the pieces lift the top)
+#     watercharge-1..4  2.0 s  "Water magic charging up, swirling water gathering into a pressurized vortex, rising
+#                              rushing water"   1 and 4: a swell to 0.8 / 0.9 s and gone by 1.15 s; 2: a swell to 0.8 s
+#                              held to 1.8 s; 3: a slow rise, loudest at 1.7 s
+#     waterburst-1..4   2.5 s  "Massive water spell explosion, huge splash bursting upward, heavy wave crash, spray
+#                              raining down"   the blow at once, loud for 0.35 s, then a second of spray coming down
+#     waterjet-1..4     3.0 s  "High-pressure magic water jet blasting, powerful steady rushing spray" (looping on)
+#                              1: steady all through, and goes over into its own beginning; 2: quiet for a second, then
+#                              steady; 3: a dip at 0.7 to 1.1 s; 4: rising to its loudest at 2.4 s, then falling
+#     waterdrip-1..4    2.0 s  "Water dripping and trickling after a splash, small drops falling on wet ground, close-mic"
+#                              a few drops, the loudest at 0.4 to 0.5 s, bright (four tenths over 3 kHz: held under 6 kHz)
+#   None rings as glass: glassiness (NO GLASS, above) 0.16 to 0.29. In the fire's layers, beside each piece below; the
+#   water's stream, its held charge and its rain as pieces of their own.
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -233,6 +256,20 @@ TAKES = {
     'pstruck-3': 'Dark magic bolt_2026-12-05T21-09-15', 'pstruck-4': 'Dark magic bolt_2026-12-05T21-09-16',
     'iceburst-1': 'Massive ice eru_2026-12-05T16-08-33', 'iceburst-2': 'Massive ice eru_2026-12-05T16-08-50',
     'iceburst-3': 'Massive ice eru_2026-12-05T16-08-50 (2)', 'iceburst-4': 'Massive ice eru_2026-12-05T16-08-51',
+    # the water's (7 Dec 2026, her flow "Loria – เสียงสกิลธาตุน้ำ (vfx-gym)"): fetched by Claude straight from the
+    # flow, each file named NAME_<its generation id>.mp3 (the generation id is how the flow knows it)
+    'watercast-1': 'kcbDx0PnguVgqxRFrjeH', 'watercast-2': 'Q3lVi8tSgkTHGx1nnaGY',
+    'watercast-3': 'thOKsPkGjylNWqy1vTJY', 'watercast-4': 'WFKLYPa8xVLjWVhm2QZe',
+    'waterhit-1': 'Gdt2yKjl6Cc7mglsR7YX', 'waterhit-2': 'S8HUdCMdclRce6369kEk',
+    'waterhit-3': 'S5W2av3VV2qjpCVMLVsA', 'waterhit-4': 'WcQrd8zAMYhQ8kwXOxJ4',
+    'watercharge-1': 'wm8uBZp63zYvoTAw9NA5', 'watercharge-2': 'LvILI47WiHMs4Y6BMv8y',
+    'watercharge-3': 'VvM2ORKLNPEkO90cZSHh', 'watercharge-4': '9ZE1HYkbJfRcrPRq4SDc',
+    'waterburst-1': '73wlzOMk9iPRjF1Y4OWk', 'waterburst-2': 'LnRoQ4VNTn3pPru5kNZ9',
+    'waterburst-3': 'JYLYLv1dDw80q1qTdme6', 'waterburst-4': 'pTQKdoj0zRev4d40CgQt',
+    'waterjet-1': 'PWM0HedBYLjytEYQjgBU', 'waterjet-2': 'lsOpo6FU553aE94qcuh7',
+    'waterjet-3': 'GFlC5FE4IRsAbFNqQ6EL', 'waterjet-4': 'iLbT9sfnGPte3gX7nCaW',
+    'waterdrip-1': 'e2ptgk9cD2dEpazc7k2J', 'waterdrip-2': 'GK9fPzhl3fz8f1rpB5fB',
+    'waterdrip-3': '7Dv3AkvSwz2KprGePQvZ', 'waterdrip-4': 'zGAYIptkkw4kLNV0gwLZ',
 }
 
 # name: top (s), loud (dB), stereo, its layers (hp: nothing kept under so many Hz, 45 if not said; cut: silent from there)
@@ -580,55 +617,148 @@ PIECES = {
         L('el:iceburst-4', -5, peak=1.33, pre=0.008, frm=0.705, secs=0.09, hp=200, pan=-0.4, fout=0.06),
         L('el:iceburst-1', -8, at=1.36, frm=0.95, secs=0.90, hp=2500, fout=0.50),
     ]),
-    # ---------------------------------------------------------------- water
-    # a quick ball: it gathers with a bubble, and leaves soft and wet
-    'water-shot': dict(top=0.20, loud=-18, stereo=False, layers=[
-        L('bubble/rise', -9, at=0.00, frm=0.10, secs=0.30, rate=1.2, fout=0.08),
-        L('whoosh/soft', -6, peak=0.20, hp=200, pre=0.20),
-        L('whoosh_fast/crisp', -10, peak=0.21, hp=300, lp=3200),
-        L('drip/bloop', -8, peak=0.18, rate=0.7),
-        L('splash/small', -7, at=0.19, rate=1.15, hp=300, fout=0.2),
+    # ---------------------------------------------------------------- water: her ElevenLabs takes, in five layers
+    # (7 Dec 2026, "น้ำอนิเมะ RPG": THE WATER'S TAKES, above. Until then the water had the cast's and the blow's beats
+    # only, made with earshot.) A take's low end is mostly under 200 Hz: what is over 1.5 kHz is lifted (tilt), as the
+    # fire's are, so that a phone gives the splash and not a thud.
+    # ---- the cast's beat. The combo's casts and a quick throw: the splash at the moment it leaves her hand. Three of
+    # the takes burst at once: before them a part of themselves backwards, the water drawn in, then out
+    'water-shot-1': dict(top=0.20, loud=-17, stereo=False, layers=[
+        L('el:watercast-1', -9, at=0.03, frm=0.02, secs=0.16, rev=True, hp=300, tilt=(1500, 3), fin=0.10, fout=0.015),
+        L('el:watercast-1', 0, peak=0.20, pre=0.02, secs=0.70, hp=70, tilt=(1500, 3), fin=0.004, fout=0.28),
     ]),
-    # it lands: a splash
-    'water-hit': dict(top=0.03, loud=-15, stereo=False, layers=[
-        L('splash/plunge', -4, peak=0.03, pre=0.03),
-        L('splash/small', -6, peak=0.03, rate=0.8, pre=0.03),
-        L('water/plop', -9, peak=0.04, lp=500, pre=0.04),
+    'water-shot-2': dict(top=0.20, loud=-17, stereo=False, layers=[
+        L('el:watercast-2', -9, at=0.03, frm=0.03, secs=0.16, rev=True, hp=300, tilt=(1500, 3), fin=0.10, fout=0.015),
+        L('el:watercast-2', 0, peak=0.20, pre=0.02, secs=0.70, hp=70, tilt=(1500, 3), fin=0.004, fout=0.28),
     ]),
-    # the charged one: the ground's water boils up for 0.88 s, then goes
-    'water-geyser': dict(top=0.88, loud=-15.5, stereo=True, layers=[
-        L('pot/boil', -8, at=0.00, frm=0.60, secs=0.90, hp=150, fin=0.40, fout=0.06),
-        L('underwater/deep', -10, at=0.00, frm=4.00, secs=0.90, lp=800, fin=0.40, fout=0.08),
-        L('straw/bubbles', -10, at=0.08, frm=0.10, secs=0.90, rate=1.15, fin=0.2, fout=0.06),
-        L('rise/air', -11, at=0.00, frm=1.60, secs=0.88, hp=500, lp=6000, fin=0.40, fout=0.02),
-        L('whoosh_big/swell', -5, peak=0.88, lp=5000),
-        L('whoosh/deep', -8, peak=0.88, lp=1500),
-        L('splash/big', -5, peak=0.89, rate=0.9),
+    # (the third rises to its own crest: as it is)
+    'water-shot-3': dict(top=0.20, loud=-17, stereo=False, layers=[
+        L('el:watercast-3', 0, peak=0.20, pre=0.20, secs=0.75, hp=90, tilt=(1500, 4), fin=0.03, fout=0.28),
     ]),
-    # it lands: the water bursts up and rains back down
-    'water-burst': dict(top=0.04, loud=-13.5, stereo=True, layers=[
-        L('splash/big', -3, peak=0.04, rate=0.75, pre=0.04),
-        L('splash/plunge', -6, peak=0.04, rate=0.7, pre=0.04),
-        L('waves/rocks', -6, at=0.05, frm=0.50, secs=1.80, hp=150, fin=0.05, fout=1.0),
-        L('impact/punch', -8, peak=0.04, lp=200, secs=1.2, fout=0.8, pre=0.04),
-        L('swell/air', -12, at=0.02, secs=1.5, hp=2500, fout=1.0),
-        L('rain/water', -13, at=0.50, frm=4.80, secs=1.80, hp=1500, fin=0.25, fout=1.0),
+    'water-shot-4': dict(top=0.20, loud=-17, stereo=False, layers=[
+        L('el:watercast-4', -9, at=0.04, frm=0.02, secs=0.14, rev=True, hp=300, tilt=(1500, 3), fin=0.08, fout=0.015),
+        L('el:watercast-4', 0, peak=0.20, pre=0.06, secs=0.70, hp=70, tilt=(1500, 3), fin=0.004, fout=0.28),
     ]),
-    # 💦 ลำน้ำ, held (vfx-water-stream.js, 6 Dec 2026): the water gathers at her hands for half a second, bubbling, the
-    # air drawn in, and is let out (top: it opens)
+    # the charged throw (🔱 ปาหอก let go, and the lance hurled up for ↑ ฝนหอก): a jet's rush rising into it, a cast
+    # take slowed to a great one on the moment it leaves her hand, a second's splash and a hit's slap thrown wide
+    'water-lance-1': dict(top=0.30, loud=-15, stereo=True, layers=[
+        L('el:waterjet-4', -9, at=0.00, frm=1.95, secs=0.32, hp=250, fin=0.18, fout=0.02),
+        L('el:watercast-3', 0, peak=0.30, pre=0.20, secs=0.90, rate=0.82, hp=70, tilt=(1500, 4), fin=0.02, fout=0.35),
+        L('el:watercast-1', -4, peak=0.30, pre=0.01, secs=0.50, hp=150, tilt=(1500, 3), pan=-0.25, fout=0.25),
+        L('el:waterhit-3', -8, peak=0.32, pre=0.01, secs=0.40, hp=200, pan=0.3, fout=0.25),
+    ]),
+    'water-lance-2': dict(top=0.30, loud=-15, stereo=True, layers=[
+        L('el:waterjet-4', -9, at=0.00, frm=2.05, secs=0.30, hp=250, fin=0.16, fout=0.02),
+        L('el:watercast-4', 0, peak=0.30, pre=0.08, secs=0.90, rate=0.80, hp=70, tilt=(1500, 4), fin=0.004, fout=0.35),
+        L('el:watercast-2', -4, peak=0.30, pre=0.01, secs=0.50, hp=150, tilt=(1500, 3), pan=0.25, fout=0.25),
+        L('el:waterhit-4', -8, peak=0.32, pre=0.01, secs=0.40, hp=200, pan=-0.3, fout=0.25),
+    ]),
+    # the water gathering while a lance (or the rain's) is held (heard.held): a charge take's swell, slowed, full in
+    # about a second, then the vortex turning on under it for as long as she holds (4.9 s of it: the longest hold is
+    # 4.5 s); faded where she lets go or gives it up
+    'water-charge': dict(top=0.00, loud=-19, stereo=True, layers=[
+        L('el:watercharge-2', 0, at=0.00, frm=0.10, secs=1.95, rate=0.85, hp=90, tilt=(1500, 3), fin=0.08, fout=0.30),
+        L('el:waterjet-1', -7, at=0.70, secs=3.0, rate=0.72, hp=120, lp=3000, fin=0.50, fout=0.80, even=1.0),
+        L('el:watercharge-3', -5, at=1.60, frm=0.90, secs=1.00, hp=150, pan=-0.3, fin=0.40, fout=0.50),
+        L('el:watercharge-4', -6, at=2.70, frm=0.30, secs=0.90, hp=150, pan=0.3, fin=0.30, fout=0.50),
+    ]),
+    # ---- the impact's beat. A cast lands: the slap and its splashes (the first take's 0.05 s of silence cut away)
+    'water-hit-1': dict(top=0.02, loud=-15, stereo=False, layers=[
+        L('el:waterhit-1', 0, at=0.00, frm=0.04, secs=0.95, hp=70, tilt=(1500, 4), fin=0.003, fout=0.40),
+    ]),
+    'water-hit-2': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:waterhit-2', 0, at=0.00, secs=0.95, hp=70, tilt=(1500, 4), fin=0.002, fout=0.40),
+    ]),
+    'water-hit-3': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:waterhit-3', 0, at=0.00, secs=0.95, hp=70, tilt=(1500, 4), fin=0.002, fout=0.40),
+    ]),
+    'water-hit-4': dict(top=0.01, loud=-15, stereo=False, layers=[
+        L('el:waterhit-4', 0, at=0.00, secs=0.95, hp=70, tilt=(1500, 4), fin=0.002, fout=0.40),
+    ]),
+    # the charged one lands (and the rain's great spear): a burst take, a hit's slap over its blow, thrown to one side
+    'water-burst-1': dict(top=0.02, loud=-13.5, stereo=True, layers=[
+        L('el:waterburst-1', 0, at=0.00, secs=2.45, tilt=(1500, 3), fin=0.002, fout=1.0),
+        L('el:waterhit-2', -6, at=0.00, secs=0.40, hp=150, tilt=(1500, 3), pan=-0.35, fout=0.20),
+    ]),
+    'water-burst-2': dict(top=0.02, loud=-13.5, stereo=True, layers=[
+        L('el:waterburst-2', 0, at=0.00, secs=2.45, tilt=(1500, 3), fin=0.002, fout=1.0),
+        L('el:waterhit-3', -6, at=0.00, secs=0.40, hp=150, tilt=(1500, 3), pan=0.35, fout=0.20),
+    ]),
+    'water-burst-3': dict(top=0.02, loud=-13.5, stereo=True, layers=[
+        L('el:waterburst-3', 0, at=0.00, secs=2.45, tilt=(1500, 3), fin=0.002, fout=1.0),
+        L('el:waterhit-4', -6, at=0.00, secs=0.40, hp=150, tilt=(1500, 3), pan=-0.35, fout=0.20),
+    ]),
+    'water-burst-4': dict(top=0.02, loud=-13.5, stereo=True, layers=[
+        L('el:waterburst-4', 0, at=0.00, secs=2.45, tilt=(1500, 3), fin=0.002, fout=1.0),
+        L('el:waterhit-1', -6, at=0.00, frm=0.04, secs=0.40, hp=150, tilt=(1500, 3), pan=0.35, fout=0.20),
+    ]),
+    # ---- the thing itself: a cast's water in the air (a jet's rush, short; falling in pitch as it goes: the page's
+    # glide), the lance's (slower, with a cast's whoosh)
+    'water-fly-1': dict(top=0.00, loud=-21, stereo=False, layers=[
+        L('el:waterjet-1', 0, at=0.00, frm=0.20, secs=0.90, hp=300, lp=7000, fin=0.04, fout=0.35),
+    ]),
+    'water-fly-2': dict(top=0.00, loud=-21, stereo=False, layers=[
+        L('el:waterjet-3', 0, at=0.00, frm=1.90, secs=0.90, hp=300, lp=7000, fin=0.04, fout=0.35),
+    ]),
+    'water-fly-big': dict(top=0.00, loud=-19, stereo=False, layers=[
+        L('el:waterjet-2', 0, at=0.00, frm=1.15, secs=1.30, rate=0.85, hp=150, lp=6000, fin=0.05, fout=0.45),
+        L('el:watercast-3', -8, at=0.00, frm=0.25, secs=0.50, hp=200, fout=0.30),
+    ]),
+    # ---- its particles: the droplets thrown up where it lands, a moment after the slap (what the hits have over
+    # 2.2 kHz after their blow, with a few drops; held 2 dB down: so bright a sound is heard louder than it measures)
+    'water-drops-1': dict(top=0.00, loud=-23, stereo=False, layers=[
+        L('el:waterhit-3', 0, at=0.00, frm=0.30, secs=0.85, hp=2200, lp=8000, fin=0.02, fout=0.40),
+        L('el:waterdrip-2', -6, at=0.15, frm=0.40, secs=0.70, hp=300, lp=6500, fout=0.30),
+    ]),
+    'water-drops-2': dict(top=0.00, loud=-23, stereo=False, layers=[
+        L('el:waterhit-4', 0, at=0.00, frm=0.30, secs=0.85, hp=2200, lp=8000, fin=0.02, fout=0.40),
+        L('el:waterdrip-3', -6, at=0.10, frm=0.35, secs=0.70, hp=300, lp=6500, fout=0.30),
+    ]),
+    'water-drops-big': dict(top=0.00, loud=-21, stereo=True, layers=[
+        L('el:waterburst-1', 0, at=0.00, frm=0.60, secs=1.60, hp=1800, lp=8000, fin=0.05, fout=0.80),
+        L('el:waterburst-4', -3, at=0.10, frm=0.70, secs=1.50, hp=1800, lp=8000, pan=0.4, fout=0.80),
+        L('el:waterdrip-1', -6, at=0.30, frm=0.40, secs=1.20, hp=300, lp=6500, pan=-0.4, fout=0.50),
+    ]),
+    # ---- what is left: drops falling on the wet ground (after a small one, no more than one in half a second);
+    # after the charged one, a puddle's drops and trickle for four seconds. Held under 6 kHz: no drop is a "วิ้ง"
+    'water-drip': dict(top=0.00, loud=-27, stereo=False, layers=[
+        L('el:waterdrip-4', 0, at=0.00, frm=0.15, secs=1.60, hp=250, lp=6000, fin=0.05, fout=0.60),
+    ]),
+    'water-puddle': dict(top=0.00, loud=-23, stereo=True, layers=[
+        L('el:waterdrip-1', 0, at=0.00, frm=0.20, secs=1.80, hp=200, lp=6000, pan=-0.3, fout=0.40),
+        L('el:waterdrip-2', -2, at=1.20, frm=0.30, secs=1.70, hp=200, lp=6000, pan=0.3, fout=0.60),
+        L('el:waterdrip-3', -4, at=2.40, frm=0.30, secs=1.60, hp=200, lp=5500, fout=0.90),
+        L('el:waterburst-2', -14, at=0.00, frm=1.20, secs=2.00, lp=1200, fin=0.30, fout=1.20),
+    ]),
+    # ---- 💦 ลำน้ำ, held (vfx-water-stream.js, 6 Dec 2026): the water gathers at her hands for half a second (a charge
+    # take's rise) and bursts out (top: it opens)
     'water-stream-open': dict(top=0.50, loud=-17, stereo=False, layers=[
-        L('bubble/rise', -8, at=0.00, frm=0.10, secs=0.50, rate=1.1, fin=0.04, fout=0.06),
-        L('rise/air', -12, at=0.00, frm=1.60, secs=0.50, hp=500, lp=6000, fin=0.30, fout=0.02),
-        L('whoosh/soft', -6, peak=0.50, hp=200, pre=0.30),
-        L('splash/small', -8, at=0.49, rate=1.1, hp=300, fout=0.25),
+        L('el:watercharge-1', -2, at=0.03, frm=0.25, secs=0.48, hp=150, tilt=(1500, 3), fin=0.20, fout=0.03),
+        L('el:watercast-1', 0, peak=0.50, pre=0.01, secs=0.45, hp=100, tilt=(1500, 3), fout=0.25),
+        L('el:waterhit-2', -8, peak=0.51, pre=0.005, secs=0.25, hp=300, fout=0.15),
     ]),
-    # it sprays for as long as she holds it: a hose's spray made bigger (slower), a river under it, a shower's hiss
-    # over it. 4.2 s of it (3.2 at most, and what is in the air landing after); begun as it opens, and faded by
-    # vfx-gym-sounds.js where she lets go
+    # it sprays for as long as she holds it: the steady jet (it goes over into its own beginning: twice, the seam
+    # crossed in 0.06 s, a straight fade each way: it is the same water going on), a second jet's body under it. 4.4 s (3.2 at most, and what is in the air landing after);
+    # faded by vfx-gym-sounds.js where she lets go
     'water-stream': dict(top=0.03, loud=-19, stereo=False, layers=[
-        L('hose/spray', -4, at=0.00, frm=0.60, secs=4.2, rate=0.85, hp=180, fin=0.05, fout=0.5, even=1.0),
-        L('stream/river', -10, at=0.00, frm=2.00, secs=4.2, lp=2500, fin=0.08, fout=0.5),
-        L('shower/run', -13, at=0.05, frm=3.00, secs=4.1, hp=2500, fin=0.10, fout=0.5),
+        L('el:waterjet-1', 0, at=0.00, secs=3.0, hp=150, lp=8000, fin=0.05, fout=0.06, pout=1.0, even=1.0),
+        L('el:waterjet-1', 0, at=2.94, secs=1.5, hp=150, lp=8000, fin=0.06, pin=1.0, fout=0.50, even=1.0),
+        L('el:waterjet-3', -9, at=0.10, frm=1.80, secs=1.20, hp=400, fin=0.20, fout=0.40),
+    ]),
+    # ---- ↑ ฝนหอก (vfx-water-main.js' rain, heard.rain): the seal opening in the sky (top), the lance gone into it: a
+    # jet's rise to it, a burst's blow, a cast's whoosh slowed and going up
+    'water-rain-open': dict(top=0.40, loud=-14.5, stereo=True, layers=[
+        L('el:waterjet-4', -3, peak=0.40, pre=0.45, frm=1.80, secs=0.90, hp=200, fin=0.25, fout=0.30),
+        L('el:waterburst-2', -2, peak=0.42, pre=0.01, secs=1.20, hp=80, tilt=(1500, 3), fout=0.60),
+        L('el:watercast-3', -5, peak=0.38, pre=0.20, secs=0.60, rate=0.75, hp=100, fout=0.30),
+    ]),
+    # the spears coming down: falling water's hiss, from just before the first lands to just after the last (a full
+    # rain lands for 2.4 s: 3.2 s of it, and vfx-gym-sounds.js lets it die after the last). The landings: a hit now
+    # and then over it (vfx-gym-sounds.js: heard.rain)
+    'water-rain-fall': dict(top=0.00, loud=-20, stereo=True, layers=[
+        L('el:waterjet-2', 0, at=0.00, frm=1.10, secs=1.85, hp=1200, lp=9000, fin=0.20, fout=0.05, even=0.8, pan=-0.2),
+        L('el:waterjet-3', -1, at=1.75, frm=1.60, secs=1.40, hp=1200, lp=9000, fin=0.10, fout=0.60, even=0.8, pan=0.2),
+        L('el:waterjet-1', -6, at=0.30, frm=0.50, secs=2.40, hp=2000, lp=9000, fin=0.40, fout=0.80),
     ]),
     # ---------------------------------------------------------------- ☀️ ตะวันถล่ม (vfx-sunfall.js: its beats)
     # from her cast to the lances going up (top: the launch, 1.50 s) and the pillar after them (2.12 s)

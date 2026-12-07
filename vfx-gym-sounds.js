@@ -61,20 +61,40 @@
                 iceShatter): ice-crown (three; the spear's: ice-crown-big), its strain and its cracks where the bake
                 says, 0.95 s after the blow (the spear's: 1.23 s); not heard when the page says no crown is drawn
                 (info.ground false: the 🧊 VAT chip off)
-   Water has the cast's and the impact's beats only, until its takes are made: a layer an element has no piece for is
-   simply not heard.
-   Its stream (💦 ลำน้ำ, held: vfx-water-stream.js, 6 Dec 2026), earshot's: heard.stream('charge', leaves): the water
-   gathers at her hands and is let out (water-stream-open, its crest as it opens); 'open': it sprays (water-stream:
-   a hose's spray made bigger, 4.9 s of it); 'let': she lets go, and the spray dies away over the moment the last of
-   the water takes to land.
+   THE WATER'S, the same layers, her ElevenLabs takes since 7 Dec 2026 ("น้ำอนิเมะ RPG"; earshot's before; a layer an
+   element has no piece for is simply not heard):
+     cast       water-shot (four): the combo's casts and a quick throw, the splash as it leaves her hand (the combo's
+                fourth a little lower, its drops the big ones); the charged throw (🔱 ปาหอก let go, the lance hurled up
+                for ↑ ฝนหอก): water-lance (two)
+     impact     water-hit (four), a slap and its splashes; the charged one's and the rain's great spear: water-burst (four)
+     object     water-fly (two; the lance: water-fly-big), a jet's rush, until it lands
+     particle   water-drops (two; the charged one's: water-drops-big), droplets thrown up a moment after the slap
+     ambient    water-drip after a small one (no more than one in half a second); water-puddle, drops and a trickle for
+                four seconds where the charged one came down
+   Its held charge (🔱 ปาหอก, the rain's): heard.held('water', 'open'): the water gathers (water-charge: a swell full in
+   about a second, the vortex turning on under it while she holds); 'throw', leaves: it dies away as the lance leaves
+   her hand; 'drop': given up, at once. (The fire's and the ice's held casts keep the game's charge hum: charge-hum.js.)
+   Its rain (↑ ฝนหอก): heard.rain('begin', { lead }): the lance hurled up (water-lance); 'launch', when (vfx-water-main.js'
+   onRainLaunch: s from now that the seal opens, the first spear lands, the last, the great one): the seal opening
+   (water-rain-open), the falling water's hiss from the first landing to just after the last (water-rain-fall), the
+   great spear rushing down (water-fly-big); 'strike', { great }: a spear lands. One lands every 45 ms: a blow for each
+   would be a machine gun ("เหมือนเสียงปืนกล"), so a hit is heard now and then, 80 to 240 ms apart, never evenly,
+   softer or louder, higher or lower; the rest are in the hiss. The great spear: the burst, its drops, its puddle.
+   Its stream (💦 ลำน้ำ, held: vfx-water-stream.js, 6 Dec 2026): heard.stream('charge', leaves): the water gathers at her
+   hands and bursts out (water-stream-open, its crest as it opens); 'open': it sprays (water-stream: the steady jet,
+   4.4 s of it); 'let': she lets go, and the spray dies away over the moment the last of the water takes to land.
 
      const heard = createGymSounds({ sunfall: SUNFALL_TIME })
      heard.shot(element, info, leaves)     the kits' onCast: element 'fire' | 'ice' | 'water'; info.heavy: the charged
-                                           one; info.kind 'volley': one of five; leaves: s from now it leaves her hand
+                                           one; info.kind 'volley': one of five; info.finisher: a combo's last beat
+                                           (lower, and its blow's drops the big ones); leaves: s from now it leaves
+                                           her hand
      heard.fly(element, info)              the kits' onFly: heard only as it leaves (info.launching)
      heard.hit(element, info)              the kits' onImpact (info.heavy; info.small: it broke nothing; info.ground
                                            false: what would break there is not drawn)
      heard.ult(name, data)                 vfx-sunfall.js' onBeat
+     heard.held('water', what, leaves)     the water's held charge: 'open' | 'throw' (leaves: s from now) | 'drop'
+     heard.rain(what, data)                the water's rain: 'begin' ({ lead }) | 'launch' (when) | 'strike' ({ great })
      heard.stop()                          what is heard dies away at once (the page is cleared)
      heard.on = false                      silent (the page's 🔊 chip)
      heard.pace = 0.5                      the page runs slow: what is timed ahead comes that much later
@@ -90,7 +110,7 @@
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
 
-export const MADE = 9;        // raise when the files are made again (they are fetched with ?v=MADE)
+export const MADE = 10;        // raise when the files are made again (they are fetched with ?v=MADE)
 
 // name: top: s into it that its moment lies (tools/make-gym-sounds.py prints them); gain: of its level; layer: which
 // of the five it is (the fire's)
@@ -156,12 +176,33 @@ export const PIECES = {
   'ice-crown-3':     { top: 0.010, gain: 0.80, layer: 'rock' },
   'ice-crown-big-1': { top: 0.010, gain: 0.80, layer: 'rock' },      // (the spear's: 1.23 s on)
   'ice-crown-big-2': { top: 0.010, gain: 0.80, layer: 'rock' },
-  'water-shot':   { top: 0.200, gain: 0.90 },
-  'water-hit':    { top: 0.030, gain: 0.80 },
-  'water-geyser': { top: 0.880, gain: 0.85 },
-  'water-burst':  { top: 0.040, gain: 0.76 },
-  'water-stream-open': { top: 0.500, gain: 0.85 },
-  'water-stream':      { top: 0.030, gain: 0.80 },
+  'water-shot-1':    { top: 0.200, gain: 0.78, layer: 'cast' },
+  'water-shot-2':    { top: 0.200, gain: 0.78, layer: 'cast' },
+  'water-shot-3':    { top: 0.200, gain: 0.78, layer: 'cast' },
+  'water-shot-4':    { top: 0.200, gain: 0.78, layer: 'cast' },
+  'water-lance-1':   { top: 0.300, gain: 1.00, layer: 'cast' },
+  'water-lance-2':   { top: 0.300, gain: 1.00, layer: 'cast' },
+  'water-charge':    { top: 0.000, gain: 0.85, layer: 'cast' },      // (held: heard.held; faded where she lets go)
+  'water-hit-1':     { top: 0.020, gain: 0.80, layer: 'impact' },
+  'water-hit-2':     { top: 0.010, gain: 0.80, layer: 'impact' },
+  'water-hit-3':     { top: 0.010, gain: 0.80, layer: 'impact' },
+  'water-hit-4':     { top: 0.010, gain: 0.80, layer: 'impact' },
+  'water-burst-1':   { top: 0.020, gain: 0.76, layer: 'impact' },
+  'water-burst-2':   { top: 0.020, gain: 0.76, layer: 'impact' },
+  'water-burst-3':   { top: 0.020, gain: 0.76, layer: 'impact' },
+  'water-burst-4':   { top: 0.020, gain: 0.76, layer: 'impact' },
+  'water-fly-1':     { top: 0.000, gain: 0.75, layer: 'object' },
+  'water-fly-2':     { top: 0.000, gain: 0.75, layer: 'object' },
+  'water-fly-big':   { top: 0.000, gain: 0.80, layer: 'object' },
+  'water-drops-1':   { top: 0.000, gain: 0.72, layer: 'particle' },
+  'water-drops-2':   { top: 0.000, gain: 0.72, layer: 'particle' },
+  'water-drops-big': { top: 0.000, gain: 0.61, layer: 'particle' },
+  'water-drip':      { top: 0.000, gain: 0.90, layer: 'ambient' },
+  'water-puddle':    { top: 0.000, gain: 0.85, layer: 'ambient' },
+  'water-stream-open': { top: 0.500, gain: 0.85, layer: 'cast' },
+  'water-stream':      { top: 0.030, gain: 0.80, layer: 'object' },
+  'water-rain-open': { top: 0.400, gain: 0.85, layer: 'cast' },      // (its moment: the seal opens in the sky)
+  'water-rain-fall': { top: 0.000, gain: 0.70, layer: 'object' },    // (from just before the first spear lands)
   'ult-open':     { top: 0.000, gain: 0.72 },      // (from her cast: the launch is 1.5 s into it, as it is into the skill)
   'ult-sky':      { top: 0.080, gain: 0.75 },
   'ult-sun':      { top: 0.000, gain: 0.85 },
@@ -215,11 +256,13 @@ const KIT = {
           left: ['fire-smoulder', 'fire-burn'], ground: ['fire-rocks', 'fire-rocks-big'], stray: [0.08, 0.04] },
   ice: { big: ['ice-grand', 'ice-burst'], sparks: 'ice-frost', circle: 'ice-circle', after: ['ice-crackle', 'ice-crackle-big'],
          left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015] },
-  water: { big: ['water-geyser', 'water-burst'] },
+  water: { big: ['water-lance', 'water-burst'], after: ['water-drops', 'water-drops-big'],
+           left: ['water-drip', 'water-puddle'], stray: [0.06, 0.04] },
 };
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
   'ice-shot': 4, 'ice-circle': 3, 'ice-grand': 2, 'ice-hit': 4, 'ice-burst': 4, 'ice-fly': 2, 'ice-frost': 2, 'ice-crackle': 3, 'ice-crown': 3, 'ice-crown-big': 2,
+  'water-shot': 4, 'water-lance': 2, 'water-hit': 4, 'water-burst': 4, 'water-fly': 2, 'water-drops': 2,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
@@ -271,6 +314,8 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   const lag = () => Math.min(0.15, (ctx && (ctx.outputLatency || ctx.baseLatency)) || 0);
 
   let spray = null;      // (the water's stream, while it is heard: heard.stream)
+  let holding = null;    // (the water's held charge, while it is heard: heard.held)
+  const rained = { next: -1e9, dive: null };      // (the rain's: when a landing may next be heard; the great spear's dive)
   // a piece, its moment `due` s from now (told `gone` s ago)
   function begin(name, due, gain, rate, gone, glide) {
     const p = PIECES[name], buf = bufs[name];
@@ -369,7 +414,9 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       const volley = info.kind === 'volley';
       // a volley's rune circle, heard as it appears and opens ("เสียงวงเวท ตอนปล่อยน้ำแข็ง5 อัน"): its arrow goes through it
       if (volley && K.circle && has(K.circle)) play(pick(K.circle), { rate: sway(0.05) });
-      play(pick(`${element}-shot`), { due: leaves, gain: volley ? 0.82 : 1, rate: sway(volley ? 0.07 : 0.035) });
+      // (a combo's last beat, info.finisher: the same splash a little lower, fuller)
+      const rate = info.finisher ? 0.9 + 0.03 * rnd() : sway(volley ? 0.07 : 0.035);
+      play(pick(`${element}-shot`), { due: leaves, gain: volley ? 0.82 : 1, rate });
       // sparks (the ice's frost) spat as it leaves her hand
       if (K.sparks && has(K.sparks)) play(pick(K.sparks), { due: leaves, gain: volley ? 0.7 : 1, rate: sway(0.12) });
     },
@@ -383,12 +430,12 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     hit(element, info = {}) {
       const K = KIT[element];
       if (!K) return;
-      const heavy = !!info.heavy, volley = info.kind === 'volley', k = heavy ? 1 : 0;
+      const heavy = !!info.heavy, volley = info.kind === 'volley', k = heavy ? 1 : 0, fin = !heavy && !!info.finisher;
       // the thing that flew is no more: its own sound dies where it lands (the one longest in the air, of its kind)
       const i = flights.findIndex((f) => f.element === element && f.heavy === heavy);
       if (i >= 0) end(flights.splice(i, 1)[0].h, LANDS);
       if (heavy) play(pick(K.big[1]));
-      else play(pick(`${element}-hit`), { gain: volley ? 0.85 : 1, rate: sway(0.07) });
+      else play(pick(`${element}-hit`), { gain: volley ? 0.85 : 1, rate: fin ? 0.86 + 0.03 * rnd() : sway(0.07) });
       // what breaks where it lands: the fire's ground cracks, and under the charged one breaks and its rocks come
       // down; the ice's crown of crystals trembles and shatters. Not heard where it is not seen: info.small (the
       // fire's quick shot and volley, a puff of flame that breaks nothing, since they were given their tier of
@@ -398,8 +445,9 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       if (ground && has(ground) && !info.small && info.ground !== false) {
         play(pick(ground), { due: volley ? 0.03 * rnd() : 0, gain: volley ? 0.75 : 1, rate: sway(K.stray[k]) });
       }
-      // a moment after: the fire's embers, the ice's frost crackling over the ground
-      const after = K.after && K.after[k];
+      // a moment after: the fire's embers, the ice's frost crackling over the ground, the water's drops (a combo's
+      // last beat: the charged one's)
+      const after = K.after && K.after[fin ? 1 : k];
       if (after && has(after)) play(pick(after), { due: heavy ? 0.10 : 0.04 + 0.05 * rnd(), gain: volley ? 0.75 : 1, rate: sway(0.10) });
       // what is left: the fire burning, the cold (after small ones: no more than one in half a second, a volley lands five)
       const left = K.left && K.left[k], now = performance.now();
@@ -475,6 +523,51 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         play(pick(K.after[0]), { due: 0.04, gain: gain * 0.85, rate: sway(0.10) });
       }
     },
-    stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; fade(null, STOP); },
+    // The water's held charge (🔱 ปาหอก, the rain's; vfx-water-main.js' onCast 'lance' / 'rainCharge' / 'lanceThrow'):
+    // 'open' she takes it, the water gathers; 'throw' it leaves her hand `leaves` s from now: the gathering dies as it
+    // goes; 'drop' given up (a roll, the gym cleared): at once
+    held(element, what, leaves = 0) {
+      if (element !== 'water') return;
+      if (what === 'open') {
+        if (holding) end(holding, 0.08);
+        holding = play('water-charge', { rate: sway(0.02) });
+      } else if (holding && what === 'throw') {
+        const h = holding;
+        holding = null;
+        duck(h, 0, Math.max(0, leaves - 0.06), 0.18);
+        setTimeout(() => end(h, 0.02), (Math.max(0, leaves) + 0.3) * 1000 / Math.max(0.05, pace));
+      } else if (holding && what === 'drop') { end(holding, 0.12); holding = null; }
+    },
+    // The water's rain (↑ ฝนหอก, vfx-water-main.js): 'begin' { lead } the lance hurled up, leaving her hand lead s
+    // from now; 'launch' { open, first, last, great } (s from now) the seal opens, the spears land from first to
+    // last, the great one after them; 'strike' { great } one lands
+    rain(what, d = {}) {
+      if (what === 'begin') play(pick('water-lance'), { due: d.lead ?? 0.3, rate: sway(0.03) });
+      else if (what === 'launch') {
+        if (d.open != null) play('water-rain-open', { due: d.open, rate: sway(0.03) });
+        if (d.first != null) {
+          const bed = play('water-rain-fall', { due: Math.max(0, d.first - 0.25) });
+          duck(bed, 0, (d.last ?? d.first + 1) + 0.25, 0.45);      // (dies after the last has landed)
+        }
+        // the great spear rushing down: from as it takes shape to where it lands (its landing ends it)
+        if (d.great != null) rained.dive = play('water-fly-big', { due: Math.max(0, d.great - 0.5), gain: 0.9, rate: 0.92 });
+      } else if (what === 'strike') {
+        if (d.great) {
+          if (rained.dive) { end(rained.dive, LANDS); rained.dive = null; }
+          play(pick('water-burst'), { rate: sway(0.03) });
+          play('water-drops-big', { due: 0.10 });
+          play('water-puddle', { due: 0.30 });
+          return;
+        }
+        // a spear lands every 45 ms: a blow for each would be a machine gun ("เหมือนเสียงปืนกล"). Now and then one,
+        // never evenly (80 to 240 ms after the last heard), each softer or louder, higher or lower: the rest are in
+        // the rain's hiss
+        const t = performance.now();
+        if (t < rained.next) return;
+        rained.next = t + 80 + 160 * rnd();
+        play(pick('water-hit'), { due: 0.012 * rnd(), gain: 0.42 + 0.25 * rnd(), rate: sway(0.12) });
+      }
+    },
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; holding = null; rained.dive = null; fade(null, STOP); },
   };
 }
