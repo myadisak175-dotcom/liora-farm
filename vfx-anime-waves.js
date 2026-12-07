@@ -9,13 +9,15 @@
    built-in Half-Float Air-Distortion pass warping the background behind every
    passing wave front (Schlieren leading compression step + turbulent wake).
 
-   Low-level reusable primitives:
+   Low-level reusable primitives (6 core 3D shapes + Master VFX Shader):
      - ring(pos, dir, opts)         — sculpted 3D curved misty Mach cloud-ring / AA gate disc / burst halo
      - curtain(pos, dir, opts)      — wide silky 3D volumetric plasma-wind flare funnel / sweeping fluid sheet
      - arc(pos, dir, opts)          — smooth organic multi-frequency sinuous electric plasma tendril
      - groundRing(pos, opts)        — sculpted 3D curved terrain-conforming misty ground wave crest + wake
-     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam
+     - beam(origin, dir, opts)      — sleek rounded-head crystalline plasma beam / double-tapered lance
      - dome(pos, dir, opts)         — sheer 3D air-compression dome OR Frieren honeycomb hex deflection shield
+     - crescent(pos, dir, opts)     — sculpted 3D painted slash arc / crescent wave (Master VFX Shader)
+     - spiral(pos, dir, opts)       — sculpted 3D painted swirling vortex / helical drill spiral (Master VFX Shader)
      - flare(pos, opts)             — razor horizontal anamorphic lens flare burst
      - sparks(pos, dir, opts)       — drifting stardust glints & speed-streaks
 
@@ -36,16 +38,30 @@
      const hasDist = waves.renderDistortion(renderer, camera);
    ========================================================================== */
 import * as THREE from 'three';
-import { VFX_PREMUL_BLEND } from './vfx-shader-chunks.js';
+import {
+  VFX_NOISE_GLSL,
+  VFX_DISSOLVE_GLSL,
+  VFX_EDGE_GLSL,
+  VFX_MASTER_SURFACE_GLSL,
+  VFX_PREMUL_BLEND,
+} from './vfx-shader-chunks.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mix = (a, b, t) => a + (b - a) * t;
+const WAVE_PAL_ID = {
+  solar: 1,
+  frost: 2,
+  water: 3,
+  arcane: 4,
+  wind: 5,
+  parry: 6,
+};
 function packChroma(chroma, palette) {
   const ch = clamp(chroma ?? 0.85, 0, 1);
-  if (palette === 'solar' || palette === 1) return ch + 2.0;
-  if (palette === 'frost' || palette === 2) return ch + 4.0;
-  return ch;
+  if (typeof palette === 'number' && palette >= 1 && palette <= 6) return ch + palette * 2.0;
+  const pid = typeof palette === 'string' ? (WAVE_PAL_ID[palette] || 0) : 0;
+  return ch + pid * 2.0;
 }
 const smooth = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -309,6 +325,84 @@ function buildDomeGeo(segU = 36, segV = 20) {
   return g;
 }
 
+/**
+ * Sculpted 3D swept crescent slash-arc mesh (local space: u = 0..1 along arc,
+ * v = 0..1 from inner trailing wake to razor outer cutting lip, with subtle
+ * 3D camber so slashes read richly from every camera angle!).
+ */
+function buildCrescentGeo(segArc = 40, segChord = 10) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const cols = segArc + 1;
+  for (let r = 0; r <= segChord; r++) {
+    const v = r / segChord; // 0 = inner trailing edge, 1 = razor leading cutting edge
+    for (let c = 0; c <= segArc; c++) {
+      const u = c / segArc; // 0..1 swept along slash arc (-0.5..+0.5 in VS)
+      const tipTaper = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.58);
+      // Local x = normalized arc position (-0.5..+0.5), y = chord radial offset (0..1), z = 3D blade camber
+      const camber = Math.sin(v * Math.PI) * tipTaper * 0.16;
+      pos.push(u - 0.5, (v - 1.0) * tipTaper, camber);
+      uv.push(u, v);
+    }
+  }
+  for (let r = 0; r < segChord; r++) {
+    for (let c = 0; c < segArc; c++) {
+      const a = r * cols + c;
+      const b = a + 1;
+      const d = (r + 1) * cols + c;
+      const e = d + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+/**
+ * Sculpted 3D multi-ribbon helical vortex / spiral mesh along +Z (z = 0..1).
+ * 3 staggered curved bands taper smoothly to 0 at both root and crown so nothing
+ * ever looks cut off flat! Encodes ribbon phase in position.x and width offset in position.y.
+ */
+function buildSpiralGeo(ribbons = 3, segV = 44, segU = 6) {
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const cols = segU + 1;
+  for (let b = 0; b < ribbons; b++) {
+    const base = pos.length / 3;
+    const phase = (b / ribbons) * TAU;
+    for (let r = 0; r <= segV; r++) {
+      const v = r / segV; // 0 = root, 1 = crown
+      const endTaper = Math.pow(Math.max(0, Math.sin(v * Math.PI)), 0.62);
+      for (let c = 0; c <= segU; c++) {
+        const u = c / segU; // 0..1 across ribbon width
+        const across = (u - 0.5) * 2.0; // -1..+1
+        // Store (phase, across * endTaper, v) — vertex shader computes true 3D helical coordinates & normals!
+        pos.push(phase, across * endTaper, v);
+        uv.push(u, v);
+      }
+    }
+    for (let r = 0; r < segV; r++) {
+      for (let c = 0; c < segU; c++) {
+        const a = base + r * cols + c;
+        const b1 = a + 1;
+        const d = base + (r + 1) * cols + c;
+        const e = d + 1;
+        idx.push(a, b1, d, b1, e, d);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
 // ============================================================================
 // 2. GLSL Shaders — Organic Fluid-Painted Sakuga Anime Waves
 // ============================================================================
@@ -336,22 +430,24 @@ float fbm4(vec2 p) {
 }
 `;
 
-// Per-instance palette unpacker: 0 = kit default (unchanged), 1 = 'solar' fire, 2 = 'frost' ice
+// Per-instance palette unpacker: 0=default, 1='solar', 2='frost', 3='water', 4='arcane', 5='wind', 6='parry'
 const WAVES_PAL_GLSL = /* glsl */`
 float unpackWavePal(float rawCh, vec3 defCore, vec3 defPri, vec3 defSec, vec3 defDeep,
                     out vec3 pCore, out vec3 pPri, out vec3 pSec, out vec3 pDeep, out float ch) {
   float pid = floor((rawCh + 0.001) * 0.5);
   ch = clamp(rawCh - pid * 2.0, 0.0, 1.0);
-  if (pid > 1.5) {
-    pCore = vec3(1.18, 1.32, 1.44);
-    pPri  = vec3(0.24, 0.78, 1.28);
-    pSec  = vec3(0.42, 0.56, 1.24);
-    pDeep = vec3(0.05, 0.14, 0.38);
+  if (pid > 5.5) {
+    pCore = vec3(1.30, 1.38, 1.46); pPri = vec3(0.34, 0.86, 1.18); pSec = vec3(0.68, 0.48, 1.22); pDeep = vec3(0.06, 0.16, 0.34);
+  } else if (pid > 4.5) {
+    pCore = vec3(1.24, 1.42, 1.30); pPri = vec3(0.22, 0.92, 0.66); pSec = vec3(0.10, 0.60, 0.52); pDeep = vec3(0.03, 0.20, 0.18);
+  } else if (pid > 3.5) {
+    pCore = vec3(1.32, 1.22, 1.44); pPri = vec3(0.76, 0.34, 1.30); pSec = vec3(0.98, 0.24, 0.78); pDeep = vec3(0.16, 0.04, 0.28);
+  } else if (pid > 2.5) {
+    pCore = vec3(1.24, 1.40, 1.42); pPri = vec3(0.08, 0.78, 0.88); pSec = vec3(0.04, 0.44, 0.68); pDeep = vec3(0.015, 0.16, 0.30);
+  } else if (pid > 1.5) {
+    pCore = vec3(1.26, 1.38, 1.48); pPri = vec3(0.26, 0.80, 1.30); pSec = vec3(0.38, 0.48, 1.22); pDeep = vec3(0.05, 0.12, 0.34);
   } else if (pid > 0.5) {
-    pCore = vec3(1.24, 1.16, 0.94);
-    pPri  = vec3(1.16, 0.58, 0.14);
-    pSec  = vec3(1.04, 0.22, 0.11);
-    pDeep = vec3(0.26, 0.045, 0.035);
+    pCore = vec3(1.24, 1.16, 0.94); pPri = vec3(1.16, 0.58, 0.14); pSec = vec3(1.04, 0.22, 0.11); pDeep = vec3(0.26, 0.045, 0.035);
   } else {
     pCore = defCore; pPri = defPri; pSec = defSec; pDeep = defDeep;
   }
@@ -1407,6 +1503,192 @@ void main() {
   gl_FragColor = vec4(min(col * val, vec3(1.38)), aOut);
 }`;
 
+// ---- 2H. Sculpted 3D Painted Crescent Slash-Arc (Master VFX Shader)
+const CRESCENT_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: world center, w: outer radius (m)
+attribute vec4 iAxis;  // xyz: slash forward aim dir, w: roll angle (rad: 0=horizontal, PI/2=vertical)
+attribute vec4 iGeom;  // x: chord width (m), y: arc sweep (rad), z: distortAmt, w: glowGain
+attribute vec4 iState; // x: alpha, y: ageU (0..1), z: spinOffset (rad), w: packed chroma/palette
+
+varying vec2 vUv;
+varying vec3 vNorm, vView;
+varying float vAlpha, vAge, vChroma, vDistort, vGlow, vDist;
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.02 || iGeom.x <= 0.01) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 r0 = normalize(cross(upRef, fwd));
+  vec3 u0 = cross(fwd, r0);
+  float cr = cos(iAxis.w), sr = sin(iAxis.w);
+  // Slash plane spanned by (fwd, slashRight); slashUp is normal to the crescent plane
+  vec3 slashRight = r0 * cr + u0 * sr;
+  vec3 slashUp    = -r0 * sr + u0 * cr;
+
+  float ang = position.x * iGeom.y + iState.z;
+  float ca = cos(ang), sa = sin(ang);
+  float rad = max(0.05, iPos.w + position.y * iGeom.x);
+  vec3 radDir = fwd * ca + slashRight * sa;
+  vec3 wp = iPos.xyz + radDir * rad + slashUp * (position.z * iGeom.x * 1.45);
+  // Curved 3D blade normal tilts outward near the cutting edge so Fresnel catches every viewing angle
+  vec3 wn = normalize(slashUp * 0.72 + radDir * (0.28 + 0.45 * uv.y));
+  vec3 V = normalize(cameraPosition - wp);
+
+  vUv = uv;
+  vNorm = wn;
+  vView = V;
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vChroma = iState.w;
+  vDistort = iGeom.z;
+  vGlow = iGeom.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const CRESCENT_FS = /* glsl */`
+uniform vec3 uCore, uCyan, uMagenta, uDeep, uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying vec3 vNorm, vView;
+varying float vAlpha, vAge, vChroma, vDistort, vGlow, vDist;
+${WAVES_PAL_GLSL}
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
+${VFX_EDGE_GLSL}
+${VFX_MASTER_SURFACE_GLSL}
+
+void main() {
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+
+  float u = vUv.x; // 0..1 along arc
+  float v = vUv.y; // 0 = inner trailing wake, 1 = razor cutting lip
+  float tipMask = smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.76, 1.0, u));
+  // Rapid slash draw-in sweep over first 14% of life so the crescent cuts cleanly across the air
+  float drawIn = smoothstep(0.0, 0.14, vAge);
+  float sweepReveal = 1.0 - smoothstep(drawIn * 1.18 - 0.18, drawIn * 1.18 + 0.04, u);
+
+  // Sweeping anisotropic anime brush-stroke wisps tearing off the inner trailing wake!
+  float trailStreaks = vfxFbm3(vec2(u * 2.6 - uT * 5.2, v * 9.5 + u * 2.2));
+  float fineCombs    = vfxFbm3(vec2(u * 5.4 - uT * 8.0, v * 16.0));
+  // Outer razor cutting lip stays continuous & sharp; inner 75% breaks into feathered curved brush tails!
+  float wakeFade = smoothstep(0.04 + (1.0 - trailStreaks) * 0.56, 0.88, v);
+  float razorEdge = exp(-pow((v - 0.88) * 12.5, 2.0)) * (0.82 + 0.18 * fineCombs);
+  float outerClip = 1.0 - smoothstep(0.92, 1.0, v);
+  float shapeMask = clamp((wakeFade * (0.42 + 0.58 * fineCombs) * outerClip + razorEdge * 0.92) * tipMask * sweepReveal, 0.0, 1.0);
+  if (shapeMask <= 0.008) discard;
+
+  float dissolveU = smoothstep(0.28, 1.0, vAge);
+  float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
+  float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
+
+  vec4 surf = vfxMasterSurface(
+    vec2(u, v), shapeMask, coreHeat, uT,
+    vec2(-5.4, -0.8), vec2(2.8, 7.2),
+    vDistort, dissolveU, 0.18, vAlpha, vGlow, 0.48, fres,
+    pCore, pPri, pSec, pDeep
+  );
+  if (surf.a <= 0.006) discard;
+  surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
+  gl_FragColor = surf;
+}`;
+
+// ---- 2I. Sculpted 3D Painted Helical Vortex / Spiral (Master VFX Shader)
+const SPIRAL_VS = /* glsl */`
+attribute vec4 iPos;   // xyz: root world pos, w: height/length (m)
+attribute vec4 iAxis;  // xyz: unit axis dir, w: band half-width (m)
+attribute vec4 iGeom;  // x: base radius (m), y: crown radius (m), z: helical turns, w: distortAmt
+attribute vec4 iState; // x: alpha, y: ageU (0..1), z: spin (rad), w: packed chroma/palette
+
+varying vec2 vUv;
+varying vec3 vNorm, vView;
+varying float vAlpha, vAge, vChroma, vDistort, vDist;
+
+void main() {
+  if (iState.x <= 0.004 || iPos.w <= 0.04) {
+    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+    return;
+  }
+  vec3 fwd = normalize(iAxis.xyz);
+  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 right = normalize(cross(upRef, fwd));
+  vec3 up = cross(fwd, right);
+
+  float phase = position.x;
+  float across = position.y; // -1..+1 pre-tapered to 0 at both ends
+  float v = position.z;      // 0..1 along vortex height
+
+  float rad = mix(iGeom.x, iGeom.y, pow(clamp(v, 0.0, 1.0), 0.85));
+  float ang = phase + v * iGeom.z * 6.2831853 + iState.z;
+  float ca = cos(ang), sa = sin(ang);
+  vec3 radDir = right * ca + up * sa;
+  vec3 tanDir = -right * sa + up * ca;
+  // Ribbon lies smoothly tangent to the flared vortex cone with gentle axial pitch
+  vec3 spanDir = normalize(fwd * 0.78 + radDir * 0.42 + tanDir * 0.22);
+  vec3 wp = iPos.xyz + fwd * (v * iPos.w) + radDir * rad + spanDir * (across * iAxis.w);
+  vec3 wn = normalize(radDir * 0.86 - fwd * 0.34);
+  vec3 V = normalize(cameraPosition - wp);
+
+  vUv = uv;
+  vNorm = wn;
+  vView = V;
+  vAlpha = iState.x;
+  vAge = iState.y;
+  vChroma = iState.w;
+  vDistort = iGeom.w;
+  vec4 mv = viewMatrix * vec4(wp, 1.0);
+  vDist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const SPIRAL_FS = /* glsl */`
+uniform vec3 uCore, uCyan, uMagenta, uDeep, uFog;
+uniform float uT, uFogD;
+varying vec2 vUv;
+varying vec3 vNorm, vView;
+varying float vAlpha, vAge, vChroma, vDistort, vDist;
+${WAVES_PAL_GLSL}
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
+${VFX_EDGE_GLSL}
+${VFX_MASTER_SURFACE_GLSL}
+
+void main() {
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+
+  float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+  float ends = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
+  // Silky anisotropic wind/energy wisps streaking smoothly along the helical ribbon (ZERO solid plastic tape!)
+  float flowStreak = vfxFbm3(vec2(vUv.x * 5.5, vUv.y * 2.6 - uT * 4.4));
+  float fineSilk   = vfxFbm3(vec2(vUv.x * 9.0 + 2.3, vUv.y * 4.2 - uT * 6.8));
+  float softBand = pow(max(1e-4, across), 1.45) * smoothstep(0.16, 0.78, across * 0.78 + flowStreak * 0.56);
+  float filament = exp(-pow((vUv.x - 0.5 + (flowStreak - 0.5) * 0.22) * 7.2, 2.0)) * (0.45 + 0.55 * fineSilk);
+  float shapeMask = clamp((softBand * 0.62 + filament * 0.55) * ends, 0.0, 1.0);
+  if (shapeMask <= 0.008) discard;
+
+  float dissolveU = smoothstep(0.42, 1.0, vAge);
+  float coreHeat = clamp(filament * 0.88 + softBand * 0.28 + (1.0 - vUv.y) * 0.16, 0.0, 1.0);
+  float fres = vfxFresnel(vNorm, vView, 1.8) * 0.36;
+
+  vec4 surf = vfxMasterSurface(
+    vUv, shapeMask, coreHeat, uT,
+    vec2(0.4, -5.8), vec2(5.2, 2.8),
+    vDistort, dissolveU, 0.18, vAlpha * 0.74, 1.0, 0.42, fres,
+    pCore, pPri, pSec, pDeep
+  );
+  if (surf.a <= 0.006) discard;
+  surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
+  gl_FragColor = surf;
+}`;
+
 // ============================================================================
 // 3. Main Factory: createVfxAnimeWaves
 // ============================================================================
@@ -1424,6 +1706,8 @@ export function createVfxAnimeWaves({
   maxBeams = 8,
   maxDomes = 10,
   maxStreaks = 240,
+  maxCrescents = 16,
+  maxSpirals = 12,
 } = {}) {
   const rng = mulberry32(seed);
   const rand = (a, b) => a + (b - a) * rng();
@@ -1749,7 +2033,75 @@ export function createVfxAnimeWaves({
   streakMesh.renderOrder = 8;
   streakMesh.visible = false;
 
-  object.add(ringBackMesh, domeMesh, curtainMesh, beamMesh, ringGlowMesh, arcMesh, streakMesh);
+  // ---- Layer 8: Sculpted 3D Painted Crescent Slash-Arcs (Master VFX Shader)
+  const cresBase = buildCrescentGeo(40, 10);
+  const crGeo = new THREE.InstancedBufferGeometry();
+  crGeo.index = cresBase.index;
+  crGeo.setAttribute('position', cresBase.attributes.position);
+  crGeo.setAttribute('uv', cresBase.attributes.uv);
+  const crPosArr = new Float32Array(maxCrescents * 4);
+  const crAxisArr = new Float32Array(maxCrescents * 4);
+  const crGeomArr = new Float32Array(maxCrescents * 4);
+  const crStArr = new Float32Array(maxCrescents * 4);
+  const attrCrPos = new THREE.InstancedBufferAttribute(crPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrCrAxis = new THREE.InstancedBufferAttribute(crAxisArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrCrGeom = new THREE.InstancedBufferAttribute(crGeomArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrCrSt = new THREE.InstancedBufferAttribute(crStArr, 4).setUsage(THREE.DynamicDrawUsage);
+  crGeo.setAttribute('iPos', attrCrPos);
+  crGeo.setAttribute('iAxis', attrCrAxis);
+  crGeo.setAttribute('iGeom', attrCrGeom);
+  crGeo.setAttribute('iState', attrCrSt);
+  crGeo.instanceCount = 0;
+
+  const crescentMesh = new THREE.Mesh(
+    crGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uCore, uCyan, uMagenta, uDeep, uFog, uFogD, uT },
+      vertexShader: CRESCENT_VS,
+      fragmentShader: CRESCENT_FS,
+      side: THREE.DoubleSide,
+      ...VFX_PREMUL_BLEND,
+    }),
+  );
+  crescentMesh.frustumCulled = false;
+  crescentMesh.renderOrder = 6;
+  crescentMesh.visible = false;
+
+  // ---- Layer 9: Sculpted 3D Painted Helical Vortex / Spirals (Master VFX Shader)
+  const spirBase = buildSpiralGeo(3, 44, 6);
+  const spGeo = new THREE.InstancedBufferGeometry();
+  spGeo.index = spirBase.index;
+  spGeo.setAttribute('position', spirBase.attributes.position);
+  spGeo.setAttribute('uv', spirBase.attributes.uv);
+  const spPosArr = new Float32Array(maxSpirals * 4);
+  const spAxisArr = new Float32Array(maxSpirals * 4);
+  const spGeomArr = new Float32Array(maxSpirals * 4);
+  const spStArr = new Float32Array(maxSpirals * 4);
+  const attrSpPos = new THREE.InstancedBufferAttribute(spPosArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrSpAxis = new THREE.InstancedBufferAttribute(spAxisArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrSpGeom = new THREE.InstancedBufferAttribute(spGeomArr, 4).setUsage(THREE.DynamicDrawUsage);
+  const attrSpSt = new THREE.InstancedBufferAttribute(spStArr, 4).setUsage(THREE.DynamicDrawUsage);
+  spGeo.setAttribute('iPos', attrSpPos);
+  spGeo.setAttribute('iAxis', attrSpAxis);
+  spGeo.setAttribute('iGeom', attrSpGeom);
+  spGeo.setAttribute('iState', attrSpSt);
+  spGeo.instanceCount = 0;
+
+  const spiralMesh = new THREE.Mesh(
+    spGeo,
+    new THREE.ShaderMaterial({
+      uniforms: { uCore, uCyan, uMagenta, uDeep, uFog, uFogD, uT },
+      vertexShader: SPIRAL_VS,
+      fragmentShader: SPIRAL_FS,
+      side: THREE.DoubleSide,
+      ...VFX_PREMUL_BLEND,
+    }),
+  );
+  spiralMesh.frustumCulled = false;
+  spiralMesh.renderOrder = 6;
+  spiralMesh.visible = false;
+
+  object.add(ringBackMesh, domeMesh, curtainMesh, beamMesh, crescentMesh, spiralMesh, ringGlowMesh, arcMesh, streakMesh);
 
   // ---- Simulation Pools
   const rings = [];
@@ -1758,6 +2110,8 @@ export function createVfxAnimeWaves({
   const beams = [];
   const domes = [];
   const streaks = [];
+  const crescents = [];
+  const spirals = [];
   const sched = [];
 
   function toVec3(v, fallback = [0, 0, 0]) {
@@ -1995,6 +2349,61 @@ export function createVfxAnimeWaves({
         t: 0,
       });
     }
+  }
+
+  /**
+   * Sculpted 3D Painted Crescent Slash-Arc (Master VFX Shader — crisp with Bloom OFF & ON).
+   * `dir` is the forward slash aim vector; `roll` tilts the slash plane (0 = horizontal, PI/2 = vertical).
+   */
+  function crescent(pos, dir = [0, 0, 1], opts = {}) {
+    if (crescents.length >= maxCrescents) crescents.shift();
+    const [x, y, z] = toVec3(pos);
+    const [ax, ay, az] = normVec3(dir);
+    crescents.push({
+      x, y, z, ax, ay, az,
+      r0: opts.r0 ?? opts.radius ?? 1.65,
+      r1: opts.r1 ?? (opts.radius ? opts.radius * 1.18 : 2.15),
+      width: opts.width ?? 0.88,
+      arc: opts.arc ?? 2.25,
+      roll: opts.roll ?? 0.0,
+      spin0: opts.spin ?? -0.35,
+      spinRate: opts.spinRate ?? 1.85,
+      travel: opts.travel ?? 0.0,
+      distort: opts.distort ?? 0.28,
+      glow: opts.glow ?? 1.0,
+      chroma: packChroma(opts.chroma ?? 0.88, opts.palette ?? 'solar'),
+      alpha: opts.alpha ?? 0.96,
+      delay: opts.delay ?? 0,
+      life: opts.life ?? 0.56,
+      t: 0,
+    });
+  }
+
+  /**
+   * Sculpted 3D Painted Helical Vortex / Spiral (Master VFX Shader — crisp with Bloom OFF & ON).
+   * `dir` is the vortex axis (`[0, 1, 0]` for tornado/charge vortex around caster, or `aimDir` for drill spiral).
+   */
+  function spiral(pos, dir = [0, 1, 0], opts = {}) {
+    if (spirals.length >= maxSpirals) spirals.shift();
+    const [x, y, z] = toVec3(pos);
+    const [ax, ay, az] = normVec3(dir, [0, 1, 0]);
+    spirals.push({
+      x, y, z, ax, ay, az,
+      r0: opts.r0 ?? 0.55,
+      r1: opts.r1 ?? 1.75,
+      h0: opts.h0 ?? 0.45,
+      h1: opts.h1 ?? 3.60,
+      width: opts.width ?? 0.34,
+      turns: opts.turns ?? 1.65,
+      spin: opts.spin ?? rand(0, TAU),
+      spinRate: opts.spinRate ?? 6.2,
+      distort: opts.distort ?? 0.30,
+      chroma: packChroma(opts.chroma ?? 0.88, opts.palette ?? 'wind'),
+      alpha: opts.alpha ?? 0.92,
+      delay: opts.delay ?? 0,
+      life: opts.life ?? 1.25,
+      t: 0,
+    });
   }
 
   // ==========================================================================
@@ -2419,6 +2828,8 @@ export function createVfxAnimeWaves({
     beams.length = 0;
     domes.length = 0;
     streaks.length = 0;
+    crescents.length = 0;
+    spirals.length = 0;
     sched.length = 0;
     rGeo.instanceCount = 0;
     cGeo.instanceCount = 0;
@@ -2426,6 +2837,8 @@ export function createVfxAnimeWaves({
     bmGeo.instanceCount = 0;
     dmGeo.instanceCount = 0;
     stGeo.instanceCount = 0;
+    crGeo.instanceCount = 0;
+    spGeo.instanceCount = 0;
     ringBackMesh.visible = false;
     ringGlowMesh.visible = false;
     ringDistortMesh.visible = false;
@@ -2435,6 +2848,8 @@ export function createVfxAnimeWaves({
     domeMesh.visible = false;
     domeDistortMesh.visible = false;
     streakMesh.visible = false;
+    crescentMesh.visible = false;
+    spiralMesh.visible = false;
     for (const s of groundSlots) {
       s.active = null;
       s.mesh.visible = false;
@@ -2655,6 +3070,66 @@ export function createVfxAnimeWaves({
     if (stCount > 0) {
       attrStPos.needsUpdate = true; attrStVel.needsUpdate = true; attrStSt.needsUpdate = true;
     }
+
+    // 8) Sculpted 3D Painted Crescent Slash-Arcs
+    let crCount = 0;
+    for (let i = crescents.length - 1; i >= 0; i--) {
+      const cr = crescents[i];
+      cr.t += dt;
+      const age = cr.t - cr.delay;
+      if (age < 0) continue;
+      if (age >= cr.life) { crescents.splice(i, 1); continue; }
+      const u = age / cr.life;
+      const ease = easeOutQuart(u);
+      const rad = mix(cr.r0, cr.r1, ease);
+      const slide = cr.travel * ease;
+      const spin = cr.spin0 + cr.spinRate * age;
+      const a = cr.alpha * smooth(0.0, 0.06, u) * (1.0 - smooth(0.68, 1.0, u));
+
+      const j = crCount * 4;
+      crPosArr[j] = cr.x + cr.ax * slide;
+      crPosArr[j + 1] = cr.y + cr.ay * slide;
+      crPosArr[j + 2] = cr.z + cr.az * slide;
+      crPosArr[j + 3] = rad;
+      crAxisArr[j] = cr.ax; crAxisArr[j + 1] = cr.ay; crAxisArr[j + 2] = cr.az; crAxisArr[j + 3] = cr.roll;
+      crGeomArr[j] = cr.width; crGeomArr[j + 1] = cr.arc; crGeomArr[j + 2] = cr.distort; crGeomArr[j + 3] = cr.glow;
+      crStArr[j] = a; crStArr[j + 1] = u; crStArr[j + 2] = spin; crStArr[j + 3] = cr.chroma;
+      crCount++;
+    }
+    crGeo.instanceCount = crCount;
+    crescentMesh.visible = crCount > 0;
+    if (crCount > 0) {
+      attrCrPos.needsUpdate = true; attrCrAxis.needsUpdate = true;
+      attrCrGeom.needsUpdate = true; attrCrSt.needsUpdate = true;
+    }
+
+    // 9) Sculpted 3D Painted Helical Vortex / Spirals
+    let spCount = 0;
+    for (let i = spirals.length - 1; i >= 0; i--) {
+      const sp = spirals[i];
+      sp.t += dt;
+      const age = sp.t - sp.delay;
+      if (age < 0) continue;
+      if (age >= sp.life) { spirals.splice(i, 1); continue; }
+      const u = age / sp.life;
+      const ease = easeOutExpo(u);
+      const h = mix(sp.h0, sp.h1, ease);
+      const a = sp.alpha * smooth(0.0, 0.10, u) * (1.0 - smooth(0.64, 1.0, u));
+      sp.spin += sp.spinRate * dt;
+
+      const j = spCount * 4;
+      spPosArr[j] = sp.x; spPosArr[j + 1] = sp.y; spPosArr[j + 2] = sp.z; spPosArr[j + 3] = h;
+      spAxisArr[j] = sp.ax; spAxisArr[j + 1] = sp.ay; spAxisArr[j + 2] = sp.az; spAxisArr[j + 3] = sp.width;
+      spGeomArr[j] = sp.r0; spGeomArr[j + 1] = sp.r1; spGeomArr[j + 2] = sp.turns; spGeomArr[j + 3] = sp.distort;
+      spStArr[j] = a; spStArr[j + 1] = u; spStArr[j + 2] = sp.spin; spStArr[j + 3] = sp.chroma;
+      spCount++;
+    }
+    spGeo.instanceCount = spCount;
+    spiralMesh.visible = spCount > 0;
+    if (spCount > 0) {
+      attrSpPos.needsUpdate = true; attrSpAxis.needsUpdate = true;
+      attrSpGeom.needsUpdate = true; attrSpSt.needsUpdate = true;
+    }
   }
 
   const savedClearCol = new THREE.Color();
@@ -2687,28 +3162,34 @@ export function createVfxAnimeWaves({
       ringBackMesh.visible, ringGlowMesh.visible, ringDistortMesh.visible,
       curtainMesh.visible, arcMesh.visible, beamMesh.visible,
       domeMesh.visible, domeDistortMesh.visible, streakMesh.visible,
+      crescentMesh.visible, spiralMesh.visible,
       ...groundSlots.map((s) => s.mesh.visible),
       ...groundSlots.map((s) => s.distortMesh.visible),
     ];
     ringBackMesh.visible = true; ringGlowMesh.visible = true; ringDistortMesh.visible = true;
     curtainMesh.visible = true; arcMesh.visible = true; beamMesh.visible = true;
     domeMesh.visible = true; domeDistortMesh.visible = true; streakMesh.visible = true;
+    crescentMesh.visible = true; spiralMesh.visible = true;
     for (const s of groundSlots) { s.mesh.visible = true; s.distortMesh.visible = true; }
     rGeo.instanceCount = 1; cGeo.instanceCount = 1; aGeo.instanceCount = 1;
     bmGeo.instanceCount = 1; dmGeo.instanceCount = 1; stGeo.instanceCount = 1;
+    crGeo.instanceCount = 1; spGeo.instanceCount = 1;
     rStArr[0] = 0; cStArr[0] = 0; aStArr[0] = 0; bmStArr[0] = 0; dmStArr[0] = 0; stStArr[0] = 0;
+    crStArr[0] = 0; spStArr[0] = 0;
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.compile(object, dummyCam);
     renderer.compile(distortScene, dummyCam);
     rGeo.instanceCount = 0; cGeo.instanceCount = 0; aGeo.instanceCount = 0;
     bmGeo.instanceCount = 0; dmGeo.instanceCount = 0; stGeo.instanceCount = 0;
+    crGeo.instanceCount = 0; spGeo.instanceCount = 0;
     [ringBackMesh.visible, ringGlowMesh.visible, ringDistortMesh.visible,
       curtainMesh.visible, arcMesh.visible, beamMesh.visible,
-      domeMesh.visible, domeDistortMesh.visible, streakMesh.visible] = saved;
+      domeMesh.visible, domeDistortMesh.visible, streakMesh.visible,
+      crescentMesh.visible, spiralMesh.visible] = saved;
     const nG = groundSlots.length;
     groundSlots.forEach((s, idx) => {
-      s.mesh.visible = saved[9 + idx];
-      s.distortMesh.visible = saved[9 + nG + idx];
+      s.mesh.visible = saved[11 + idx];
+      s.distortMesh.visible = saved[11 + nG + idx];
     });
   }
 
@@ -2722,6 +3203,8 @@ export function createVfxAnimeWaves({
     groundRing,
     beam,
     dome,
+    crescent,
+    spiral,
     flare,
     sparks,
     // 5 curated high-level presets
@@ -2749,6 +3232,8 @@ export function createVfxAnimeWaves({
         groundWaves: lastGroundCount,
         beams: bmGeo.instanceCount,
         domes: dmGeo.instanceCount,
+        crescents: crGeo.instanceCount,
+        spirals: spGeo.instanceCount,
         streaks: stGeo.instanceCount,
       };
     },
