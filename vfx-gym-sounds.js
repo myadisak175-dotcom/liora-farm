@@ -272,7 +272,7 @@ export const PIECES = {
 //   ground  what breaks where it lands (small, charged), and how far its pitch may stray: the ice's crown shatters
 //           inside its piece where the bake says (a pitch that strays moves that moment with it: hardly at all)
 const KIT = {
-  fire: { big: ['fire-meteor', 'fire-blast'], sparks: 'fire-sparks', after: ['fire-embers', 'fire-embers-big'],
+  fire: { big: ['fire-meteor', 'fire-blast'], sparks: 'fire-sparks', charge: 'fire-burn', after: ['fire-embers', 'fire-embers-big'],
           left: ['fire-smoulder', 'fire-burn'], ground: ['fire-rocks', 'fire-rocks-big'], stray: [0.08, 0.04] },
   ice: { big: ['ice-grand', 'ice-burst'], sparks: 'ice-frost', circle: 'ice-circle', arch: 'ice-arch', charge: 'ice-hold', after: ['ice-crackle', 'ice-crackle-big'],
          left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015] },
@@ -580,7 +580,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       if (!K || !K.charge || !has(K.charge)) return;
       if (what === 'open') {
         if (holding) end(holding, 0.08);
-        holding = play(pick(K.charge), { rate: sway(0.02) });
+        holding = play(pick(K.charge), { gain: element === 'fire' ? 0.68 : 1, rate: sway(0.02) });
       } else if (holding && what === 'throw') {
         const h = holding;
         holding = null;
