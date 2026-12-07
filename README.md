@@ -2409,26 +2409,25 @@ Asked for ("ธาตุไฟก็ต้องทำใหม่นะ..."), m
 | 🔱 ปาหอก | redone 8 Dec (#381) | was: a white-out impact frame for a lance, the dark glossy crown, bubbles. Now the same burst (a few bubbles are still let go as it charges) |
 | ฝนหอก | off | its circle in the sky thin line art, its spears streaks of light |
 | 🌨️ รัว 5 (ice) | off | a wall of soft white cloud across the screen, big glowing circles |
-| 🔥 คอมโบไฟ | beats 1–3 redone 8 Dec (#383); beat 4 off | was: glowing white-yellow orbs that swallow her. Now the cel fireball: *The fire's fireball*, below. Its fourth beat still a white sphere over her |
-| 🌋 รัว 5 (fire) | redone 8 Dec (#383) | was: glowing orbs, realistic smoke. Now five cel fireballs |
+| 🔥 คอมโบไฟ | as it was, by her word ("แบบเดิมสวยกว่า") | "off" withdrawn. Its beats 1–3 were redrawn flat (#383) and put back (#384): *The cel fireball, tried and put back*, below |
+| 🌋 รัว 5 (fire) | as it was, by her word | "off" withdrawn: the same fireball, redrawn (#383) and put back (#384) |
 | 🌙 คลื่นไฟ (#378) | off | thin red lines and loose sparks, not solid shapes |
 | ☀️ เสาแสง | off | pillars of white light |
 | ☀️ ตะวันถล่ม | off, but finished by her word ("อับติเมท สวยมากไม่ต้อง ปรับ แล้ว") | realistic billowing smoke, a white-out |
 
-**Not yet**: which are redone, in what order, and by whom: hers to say.
+**Corrected the same day** ("แบบเดิมสวยกว่า เราชอบความเป็น unreal คือ สมจริง แต่ texture เป็น anime", of #383's fireball): the standard is real in how it is and anime in its texture, not flat cartoon (`docs/vfx-style.md`, the correction at the top of section 0). So every "off" and "near" in this table that rests on glow, light, volume or real smoke is only these notes' reading, not her judgment: the fire's rows, ☀️ เสาแสง, ☀️ ตะวันถล่ม, the ice volley's cloud. None is redone unless she names it.
 
-### The fire's fireball: a round head and a tail of flame, in cel bands (8 Dec 2026: `vfx-fireball.js` `?v=25`, `vfx-curl-particles.js` `?v=6`, `vfx-gym.html`; nothing of the game is changed)
+**Not yet**: which skills look off to her: hers to say.
 
-**What she asked**: "แล้วงานไฟ จะแก้ยังไงดี". The answer given: the fire's trouble is one thing, its fireball drawn as a ball of light with real smoke, and the combo and the volley share it; so, as with the water, one piece made right first. Asked, she chose **the fireball first**, **"หัวกลมหางเปลว"** (a round head, a tail of flame) and **"ควันการ์ตูนน้อยๆ"** where it bursts. Said plainly beforehand: flat-coloured fire may look plainer than fire that glows, so this is one piece to look at before the rest is touched.
+### The cel fireball, tried and put back (8 Dec 2026: #383 → #384; `vfx-fireball.js` `?v=26`, `vfx-curl-particles.js` `?v=7`, `vfx-gym.html`; nothing of the game is changed)
 
-- **The cel fireball** (`fireball.quick` / `volley`, `look: 'cel'`; `vfx-fireball.js`, `celFire`): its head in hard bands by how far from its middle a point is seen (cream-white heart, yellow, orange, crimson, an ember line at its outline; their edges wavering as flame does, licks racing back over it), hardly boiling, round. Its tail: the kit's flame mantle made a sleeve round the head, open behind (so the head is seen from behind her, down the sleeve), cut into six blades of flame, each ending in a point, each as long as its own flicker, swaying. Only the heart is bright enough for the bloom. 0.32 m its radius (0.46 hid her as it left her hand). Nothing else of the kit's with it: no rune circle at her palm, no embers drawn in, no smoke trail, no ribbon of light, no puff of pyro flame where it lands.
-- **Opt-in**: without `look: 'cel'` every path is as it was. The combo's fourth beat (the meteor), the blasts and ☀️ ตะวันถล่ม are untouched: the ultimate filmed before and after is the same picture to the pixel.
-- **What the page adds** (`vfx-gym.html`, `FIRE_CEL`): sparks as thrown beads in the fire's look (`BEAD_LOOKS.fire`), off it as it leaves her palm and shed behind it as it flies; where it bursts (a fireball bursts: out all round): the kit's hand-drawn flash and hand-drawn flame in `solar` (`vfx-flipbook.js`), 30 to 40 sparks, and three **cel puffs of smoke** going up once the flame has thinned. Gone from the page for it: threads of light and the haze of bent air as it leaves.
-- **Cel puffs for any skill** (`curlParticles.emitPuffs`, `vfx-curl-particles.js`, CEL PUFFS): a lumpy round cloud on one square (a middle and four lobes where its seed says), hard-edged, in three flat greys lit from the upper left; it pops out, rises, and is eaten away by hard-cut holes while it shrinks. 48 at most, one draw.
+**What was tried** (#383): to her "แล้วงานไฟ จะแก้ยังไงดี", the fire combo's first three beats and the volley were given a fireball drawn by the standard as it was then read: a small head in flat bands of colour, blades of flame swept back, sparks as beads, a hand-drawn flash and flame where it burst, cel puffs of grey smoke; without the old one's glow, boiling, smoke trail and rune circle.
 
-**Frames** (the hill; the combo's first three beats and the volley at their heaviest): upright 123 draws / 141,965 triangles → 100 / 105,520; on its side 149 / 144,221 → 126 / 107,776. Two more shaders, made at load (285 idle = 285 after the combo and the volley).
+**What she said**: **"แบบเดิมสวยกว่า เราชอบความเป็น unreal คือ สมจริง แต่ texture เป็น anime"**.
 
-**Checked** headless: filmed from her camera, close and from the side, at a phone's sharpness; the combo's four beats and the volley; the ultimate before and after (mean difference 0.0); 0 errors. **Not yet**: her eyes on her phone; the combo's fourth beat, 🌙 คลื่นไฟ, ☀️ เสาแสง.
+**What was done** (#384): the three files are as they were before #383, byte for byte but for their `?v` (raised above #383's, so no phone keeps the cel one). `look: 'cel'`, `BEAD_LOOKS.fire` and `curlParticles.emitPuffs` are gone with it; they are in #383's history if she ever asks for a piece of them. Frames are as before #383: 123 draws / 141,965 triangles upright, 149 / 144,221 on its side.
+
+**What it teaches**: the standard had been read as flat cartoon ("hard cel bands", "bloom only on the heart", "nothing realistic"), which were the notes' words about the beam, not hers. Hers: real in how it is (volume, light, glow, the way it moves), anime in its texture (the pattern painted on it): the look of an anime game made in Unreal Engine, and of her 3 Dec references. Written into `AGENTS.md`, `docs/vfx-style.md` (section 0, the correction at its top) and `docs/world-rules.md`. The audit's verdicts above that rest on glow or real smoke are withdrawn.
 
 ### The water's burst: a dome of water in place of the crown (8 Dec 2026: `vfx-anime-waves.js` `?v=9`, `vfx-curl-particles.js` `?v=5`, `vfx-kit.js` `?v=2`, `vfx-gym.html`; nothing of the game is changed)
 
