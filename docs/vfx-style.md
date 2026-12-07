@@ -33,7 +33,7 @@ Never a new kit: add to the one that has its kind (`AGENTS.md`: *One shared VFX 
 | UV scrolling | `vfxMasterSurfaceDual` (`flowSpeed`, `flowSpeed2`, `noiseScale2`) | |
 | Dissolve, erosion | `VFX_DISSOLVE_GLSL` (`erosionMode`: edge, tail, head, radial); VAT directional erosion | never a whole-mesh alpha fade |
 | Flipbook | `vfx-flipbook.js` (hand-drawn cel); `vfx-pyro-flipbook.js`, `vfx-pyro3d-flipbook.js` (fire, smoke); the game's water casts (`magic-combo-fx.js`) | one whole frame at a time, never cross-faded |
-| Trail, ribbon | `vfx-ribbon-trail.js` (being upgraded: #364) | on what flies or sweeps; never trailing her hand, never wound round her legs on a jump |
+| Trail, ribbon | `vfx-ribbon-trail.js` (`begin({ palette, style: 'anime' })` takes the six palettes) | on what flies or sweeps; never trailing her hand, never wound round her legs on a jump |
 | Particles | `vfx-curl-particles.js` (`emitFireDissolve`, `emitIceDissolve`); ice shards `iceErupt.puff` | instanced quads, not `THREE.Points`; tails on a few big pieces only |
 | Distortion | `vfx-air-shear.js` (`blade`, `cone`, `dome`) | never bends her (`keepClear`); none over 1 px lightning |
 | Impact frame | `juice.impactFrame(pos, { element, heavy })` (`vfx-camera-juice.js`); the wind-up `vfx-anticipation.js` | heavy hits only; its focus lines are the only speed lines |

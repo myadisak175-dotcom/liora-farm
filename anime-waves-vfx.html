@@ -86,7 +86,8 @@
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
     "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=8",
-    "./vfx-flipbook.js": "./vfx-flipbook.js?v=1"
+    "./vfx-flipbook.js": "./vfx-flipbook.js?v=1",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5"
   }
 }
 </script>
@@ -141,6 +142,7 @@ import { createVfxGroundFracture } from './vfx-ground-fracture.js';
 import { createVfxSmokeAftermath } from './vfx-smoke-aftermath.js';
 import { createVfxAnimeWaves } from './vfx-anime-waves.js';
 import { createVfxFlipbook } from './vfx-flipbook.js';
+import { createVfxRibbonTrail } from './vfx-ribbon-trail.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -686,6 +688,9 @@ animeWaves.setDistortionSize(innerWidth, innerHeight, dpr);
 const flipbook = createVfxFlipbook({ fog: { colour: 0x09132c, density: 0.008 } });
 scene.add(flipbook.object);
 
+const ribbons = createVfxRibbonTrail({ fog: { colour: 0x09132c, density: 0.008 } });
+scene.add(ribbons.object);
+
 // ---- 5. Half-Float MSAA Composer + Restrained Selective HDR Bloom + Combined Air-Distortion Post Pass
 const rt = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr)),
@@ -1035,6 +1040,64 @@ const PRESETS = {
       return 'รอบ 2 — ลองซ้อนแฟลชปะทะวาดมือ + วงคลื่น 3D จริง (ซ้าย) และตัดไขว้คลื่นฟัน (ขวา)!';
     },
   },
+  ribbonShowcase: {
+    label: '🎀 ริบบิ้นอนิเมะ 3D',
+    desc: 'อัปเกรด vfx-ribbon-trail.js ครบทุกธาตุ + ขอบกัดคมอนิเมะ (Directional Erosion + UV Scrolling 2 ชั้น): เกลียวหางแสงคู่รอบวีวี่ + เส้นฟันโค้ง S พุ่งปะทะแฟลช!',
+    loopLen: 2.55,
+    heroXZ: [0.0, 2.2],
+    heroYaw: 0.0,
+    cam: { target: [0.0, 1.75, 0.40], pos: [0.0, 2.75, 10.6], tall: 1.42 },
+    _st: null,
+    start() {
+      const pal = state.pal;
+      const hy = activeHeightAt(0.0, 2.2);
+      const idA = ribbons.begin({ palette: pal, style: 'anime', width: 0.78, life: 1.05, minStep: 0.14 });
+      const idB = ribbons.begin({ palette: pal, style: 'anime', width: 0.66, life: 1.00, minStep: 0.14 });
+      const idS = ribbons.begin({ palette: pal, style: 'anime', width: 0.96, life: 1.05, minStep: 0.14 });
+      this._st = { pal, hy, idA, idB, idS, orbEnded: false, slashEnded: false, hitFired: false };
+      setHeroPose('mc_sky', 0.10);
+    },
+    tick(t) {
+      const st = this._st;
+      if (!st) return '';
+      const hy = st.hy;
+      // 1) Twin orbiting helical energy ribbons swirling upward around Vivi (0..1.48s)
+      if (t <= 1.48) {
+        const u = clamp(t / 1.48, 0, 1);
+        const rad = mix(1.05, 2.20, u);
+        const angA = u * Math.PI * 3.4 - 0.5;
+        const angB = angA + Math.PI;
+        const yA = hy + 0.75 + u * 2.55 + Math.sin(u * Math.PI * 2.0) * 0.24;
+        const yB = hy + 0.95 + u * 2.25 - Math.sin(u * Math.PI * 2.0) * 0.24;
+        ribbons.push(st.idA, [Math.cos(angA) * rad, yA, 1.4 + Math.sin(angA) * rad * 0.65]);
+        ribbons.push(st.idB, [Math.cos(angB) * rad * 0.92, yB, 1.4 + Math.sin(angB) * rad * 0.60]);
+      } else if (!st.orbEnded) {
+        st.orbEnded = true;
+        ribbons.end(st.idA);
+        ribbons.end(st.idB);
+      }
+      // 2) Sweeping front S-curve slash ribbon soaring left -> right-top (0.18..1.18s) + Flipbook impact at tip!
+      if (t >= 0.18 && t <= 1.18) {
+        const s = clamp((t - 0.18) / 1.00, 0, 1);
+        const e = 1 - Math.pow(1 - s, 2.1);
+        const sx = mix(-2.55, 2.05, e);
+        const sy = hy + 1.85 + Math.sin(e * Math.PI * 1.35) * 1.05 + e * 1.15;
+        const sz = 0.35 + Math.sin(e * Math.PI) * 1.10;
+        ribbons.push(st.idS, [sx, sy, sz], mix(0.45, 0.96, Math.sin(e * Math.PI)));
+        if (s >= 0.92 && !st.hitFired) {
+          st.hitFired = true;
+          flipbook.play('impact', [sx, sy, sz + 0.1], { palette: st.pal, size: 2.25, life: 0.65, orient: 'billboard' });
+        }
+      } else if (t > 1.18 && !st.slashEnded) {
+        st.slashEnded = true;
+        ribbons.end(st.idS);
+      }
+      if (t >= 0.95 && t < 1.65) setHeroPose('mc_4', 0.10);
+      if (t >= 1.65) setHeroPose('idle', 0.24);
+      if (t < 1.12) return '1/2 หางริบบิ้นอนิเมะ 3 มิติโค้ง Catmull-Rom ไหล 2 ชั้น + หางกัดหลุมคมมีขอบเรืองแสง!';
+      return '2/2 ปะทะแฟลชวาดมือ + ดูหางริบบิ้นค่อยๆ กัดสลายไล่จากปลายหางสู่หัว (กด 🐢 ×0.2 ดูช้าๆ ได้)';
+    },
+  },
 };
 
 const PAL_CYCLE = [
@@ -1109,6 +1172,7 @@ function applyBackdrop(key) {
   smokeAfter.setFog({ colour: fogCol, density: B.fogD });
   animeWaves.setFog({ colour: fogCol, density: B.fogD });
   flipbook.setFog({ colour: fogCol, density: B.fogD });
+  ribbons.setFog({ colour: fogCol, density: B.fogD });
   const btnBg = document.getElementById('btnBg');
   if (btnBg) btnBg.textContent = B.label;
 }
@@ -1141,6 +1205,7 @@ function playPreset(key, recenter = false) {
   impactGlow = { x: 0, z: 0, r: 0.01, str: 0 };
   animeWaves.clear();
   flipbook.clear();
+  ribbons.clear();
   airShear.clear();
   groundFx.clear();
   smokeAfter.clear();
@@ -1207,7 +1272,7 @@ document.getElementById('btnPal').onclick = (e) => {
   const idx = (PAL_CYCLE.findIndex((x) => x.id === state.pal) + 1) % PAL_CYCLE.length;
   state.pal = PAL_CYCLE[idx].id;
   e.currentTarget.textContent = PAL_CYCLE[idx].label;
-  if (state.preset === 'crescentSlash' || state.preset === 'spiralVortex' || state.preset === 'erosionShowcase' || state.preset === 'flipbookShowcase') playPreset(state.preset, false);
+  if (state.preset === 'crescentSlash' || state.preset === 'spiralVortex' || state.preset === 'erosionShowcase' || state.preset === 'flipbookShowcase' || state.preset === 'ribbonShowcase') playPreset(state.preset, false);
 };
 document.getElementById('btnBg').onclick = () => applyBackdrop(state.bg === 'night' ? 'day' : 'night');
 
@@ -1226,6 +1291,7 @@ function stepSim(dt) {
   }
   animeWaves.update(dt, camera);
   flipbook.update(dt);
+  ribbons.update(dt);
   airShear.update(dt, camera);
   groundFx.update(dt, camera);
   smokeAfter.update(dt, camera);
@@ -1311,6 +1377,7 @@ async function boot() {
 
   animeWaves.warm(renderer);
   flipbook.warm(renderer, scene, camera);
+  ribbons.warm(renderer, scene, camera);
   airShear.warm(renderer);
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
@@ -1325,6 +1392,7 @@ boot();
 // ---- 10. Test Harness (window.__animeWavesLab)
 window.__animeWavesLab = {
   flipbook,
+  ribbons,
   isReady: () => state.ready && heroReady,
   heroReady: () => heroReady,
   hillReady: () => hillReady,
