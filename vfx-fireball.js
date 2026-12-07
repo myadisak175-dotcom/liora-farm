@@ -34,6 +34,15 @@
                                ground from its foot, smoke climbing its stem, a roll of smoke under its cap's rim;
                                opts.clear [x, z]: where its caster stands (the surge leaves a gap toward there)
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
+       opts for a flight that is not straight, and for a caller that draws its own circle (8 Dec 2026: the fire's
+       🎯 ไฟตามเป้า and 🌀 วังวนเพลิง, vfx-fire-seeker.js and vfx-fire-maelstrom.js; none of them given: as it was):
+         arcSide     m it bows out to the right of its way (negative: to the left), as arcLift bows it up
+         arcBias     where along its way the bow is widest: 1 half way (as it was), under 1 sooner (0.62: 38 % of the
+                     way; it leaves fast and comes round slower, never at a bound)
+         sigil       false: no rune circle opened before the caster's palm
+         trailLife   s its ribbon of fire lasts behind it
+         trailRate   how many times as thick its smoke is laid behind it (a bowed way is longer in the same time)
+         burst: 'none'   it lands and nothing bursts: onImpact is told (info.burst 'none') and the caller goes on
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
      fireball.blast(pos, { scale, kind, silent, burst }) // Explosion alone, where another skill lands (vfx-sunfall.js); burst 'small': a puff of flame
@@ -1298,6 +1307,10 @@ export function createVfxFireball({
     const iy = Math.max(gy + 0.15, orb.y);
     const sc = orb.blastScale;
 
+    // (it lands and nothing bursts: what it becomes there is its caller's: 🌀 วังวนเพลิง's ball of fire, thrown up, comes
+    // down into the middle of its whirl)
+    if (orb.burst === 'none') { landed(orb, ix, gy, iz, sc, silent, true); return; }
+
     if (orb.burst === 'small') {
       // A small fireball: it bursts into a puff of flame (heat 2: flame alone), a few tongues going up, one small
       // ring of flame-wind over the ground, a handful of sparks, and one wisp of smoke after: half a second of it
@@ -1408,6 +1421,7 @@ export function createVfxFireball({
         scale: sc,
         heavy: !small && sc >= 1.25,
         small,
+        burst: orb.burst || null,
       });
     }
   }
@@ -1430,6 +1444,11 @@ export function createVfxFireball({
     sigilScale = 1.0,
     tier = 0,
     burst = null,
+    arcSide = 0,
+    arcBias = 1,
+    sigil = true,
+    trailLife = null,
+    trailRate = 1,
   } = {}) {
     if (orbs.length >= MAX_ORBS) orbs.shift();
     const ox = origin[0], oy = origin[1], oz = origin[2];
@@ -1440,8 +1459,8 @@ export function createVfxFireball({
 
     // Open solar fire-rune sigil right in front of caster's palm!
     const sigPos = [ox + fx * 0.22, oy + fy * 0.22, oz + fz * 0.22];
-    spawnSigil(sigPos, [fx, fy, fz], Math.min(1.22, Math.max(0.78, radius * 1.65 * sigilScale)), chargeTime + 0.40, tier);
-    if (tier >= 1) {
+    if (sigil) spawnSigil(sigPos, [fx, fy, fz], Math.min(1.22, Math.max(0.78, radius * 1.65 * sigilScale)), chargeTime + 0.40, tier);
+    if (sigil && tier >= 1) {
       // Counter-depth secondary outer mandala for Charged Giant Meteor!
       spawnSigil([ox + fx * 0.55, oy + fy * 0.55 + 0.10, oz + fz * 0.55], [fx, fy, fz], Math.min(1.48, radius * 1.45 * sigilScale), chargeTime + 0.46, 1);
     }
@@ -1455,6 +1474,8 @@ export function createVfxFireball({
       chargeTime,
       flightDur,
       arcLift,
+      arcSide, arcBias, sideX: 0, sideZ: 0,
+      trailLife, trailRate,
       radius,
       blastScale,
       burst,
@@ -1471,7 +1492,7 @@ export function createVfxFireball({
     });
 
     if (onCast) {
-      onCast(origin, [fx, fy, fz], { kind, radius, tier, heavy: tier >= 1 });
+      onCast(origin, [fx, fy, fz], { kind, radius, tier, heavy: tier >= 1, chargeTime });
     }
   }
 
@@ -1592,11 +1613,16 @@ export function createVfxFireball({
           o.launched = true;
           o.ox = o.x; o.oy = o.y; o.oz = o.z;
           o.heatAcc = 0;
+          if (o.arcSide) {
+            // the right of its way over the ground, from where it leaves to where it lands (arcSide bows it out there)
+            const wx = o.tx - o.ox, wz = o.tz - o.oz, wl = Math.hypot(wx, wz);
+            if (wl > 1e-4) { o.sideX = -wz / wl; o.sideZ = wx / wl; }
+          }
           if (ribbons) {
             o.ribbonId = ribbons.begin({
               palette: 'fire',
               width: o.radius * (o.tier >= 1 ? 1.85 : 1.48),
-              life: o.tier >= 1 ? 0.58 : 0.42,
+              life: o.trailLife ?? (o.tier >= 1 ? 0.58 : 0.42),
               minStep: 0.14,
             });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
@@ -1607,9 +1633,10 @@ export function createVfxFireball({
         const prevX = o.x, prevY = o.y, prevZ = o.z;
         // Slight anime arc + accelerating punch
         const ease = fu < 0.25 ? fu * 0.9 + 0.1 * fu * fu : fu;
-        o.x = lerp(o.ox, o.tx, ease);
-        o.z = lerp(o.oz, o.tz, ease);
-        o.y = lerp(o.oy, o.ty, ease) + Math.sin(fu * Math.PI) * o.arcLift;
+        const bow = Math.sin((o.arcBias === 1 ? fu : fu / (fu + o.arcBias * (1 - fu))) * Math.PI);
+        o.x = lerp(o.ox, o.tx, ease) + o.sideX * o.arcSide * bow;
+        o.z = lerp(o.oz, o.tz, ease) + o.sideZ * o.arcSide * bow;
+        o.y = lerp(o.oy, o.ty, ease) + bow * o.arcLift;
 
         const vx = (o.x - prevX) / Math.max(1e-4, dt);
         const vy = (o.y - prevY) / Math.max(1e-4, dt);
@@ -1623,7 +1650,7 @@ export function createVfxFireball({
         if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
 
         // Dense sub-stepped silky volumetric dark volcanic smoke trail (negative heat = velvety trail mode!) + embers
-        o.trailAcc += dt * (o.tier >= 1 ? 92 : 70);
+        o.trailAcc += dt * (o.tier >= 1 ? 92 : 70) * o.trailRate;
         const steps = Math.floor(o.trailAcc);
         if (steps > 0) {
           o.trailAcc -= steps;
