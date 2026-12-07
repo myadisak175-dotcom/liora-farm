@@ -24,7 +24,8 @@
                                                          cameras): low, behind her and a little to her right, the whole
                                                          arch, her and where she aims in view, upright and on its side;
                                                          pushed in a little while she holds; held a moment after she
-                                                         lets go; eased back to hers
+                                                         lets go (not if she moves on); eased back to hers. It never
+                                                         swings round her: chargeCamOn, chargeCamYaw (CHARGE_CAM)
    ========================================================================== */
 import * as THREE from 'three';
 import { VFX_EDGE_GLSL } from './vfx-shader-chunks.js';
@@ -87,11 +88,19 @@ const swing = (u) => { const c = 1.9, v = u - 1; return 1 + (c + 1) * v * v * v 
 // tall screen and a wide one (the pinhole model, and the page's own camera read back: the arch within 85 % of the
 // screen's half, her feet and the target in view); `back` × (1 + push) when she begins, × 1 by `pushed` s; eased in and out at these rates; held `after` s
 // after she lets go (the lances leaving are seen from it); never less than `floor` m over the ground under it
+// It looks the way it looked when she began (8 Dec 2026: it had stood behind her, turned with her, and as she walked
+// on after the charge and turned it swung round her: "มุมกล้องบัก เวียนหัวมาก เวลาชาร์จเสร็จแล้วเดินต่อ"): while she
+// holds, that way is brought round behind where she aims as a spring (`turn`: its rate, 1/s; never faster than
+// `turnMax` rad/s); let go, it no longer turns at all, and the walker's camera is kept turned with it (chargeCamYaw), so
+// that going back is only a crane up, nothing swinging round. Moving on after she lets go takes it back at once
+// (`moved` m from where she stood)
 const CHARGE_CAM = {
   tall: { cam: [0.85, 1.05, -6.8], look: [-0.28, 1.85, 2.5] },
   wide: { cam: [1.25, 0.9, -5.8], look: [-0.35, 2.1, 2.5] },
-  push: 0.045, pushed: 2.2, inRate: 3.2, outRate: 2.6, after: 0.35, floor: 0.55,
+  push: 0.045, pushed: 2.2, inRate: 3.2, outRate: 2.2, after: 0.35, floor: 0.55,
+  turn: 5.0, turnMax: 1.6, moved: 0.06,
 };
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const MAX_SIGILS = 32;
 const MAX_SHAFTS = 32;
@@ -252,7 +261,8 @@ export function createVfxIceSigil({
 
   let skyK = 0;
   let camK = 0, camLeft = 0, camT = 0;      // the charge camera: how far in, s it stays after she lets go, its push's clock
-  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  let camWay = 0, camSpin = 0, camWasHeld = false;      // the way it looks (as a heading) and how fast that turns
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camStood = new THREE.Vector3();
   const camAim = new THREE.Camera();
   let lastPortal = new THREE.Vector3(0, 5.5, 0);
   const skyFocus = new THREE.Vector3();
@@ -670,13 +680,28 @@ export function createVfxIceSigil({
 
   // ---- The camera while she holds it (CHARGE_CAM): blended over the walker's camera, after the sky cameras
   function applyChargeCam(dt, camera, heroPos, heading, size = 1) {
-    if (held) { camLeft = CHARGE_CAM.after; camT = held.camT; }
-    else camLeft = Math.max(0, camLeft - dt);
+    if (held) {
+      if (!camWasHeld && camK < 0.002) {      // it begins: looking the way the walker's camera looks at her
+        camWay = Math.atan2(heroPos.x - camera.position.x, heroPos.z - camera.position.z);
+        camSpin = 0;
+      }
+      camWasHeld = true;
+      camLeft = CHARGE_CAM.after; camT = held.camT; camStood.copy(heroPos);
+      // round behind where she aims, as a spring, no faster than turnMax
+      const w0 = CHARGE_CAM.turn, step = Math.min(dt, 0.05);
+      camSpin += (wrapAngle(heading - camWay) * w0 * w0 - 2 * w0 * camSpin) * step;
+      camSpin = clamp(camSpin, -CHARGE_CAM.turnMax, CHARGE_CAM.turnMax);
+      camWay = wrapAngle(camWay + camSpin * dt);
+    } else {
+      camWasHeld = false;
+      camLeft = Math.max(0, camLeft - dt);
+      if (heroPos.distanceToSquared(camStood) > CHARGE_CAM.moved * CHARGE_CAM.moved) camLeft = 0;
+    }
     const want = held || camLeft > 0 ? 1 : 0;
     camK += (want - camK) * Math.min(1, dt * (want > camK ? CHARGE_CAM.inRate : CHARGE_CAM.outRate));
     if (camK < 0.002) { camK = 0; return 0; }
     const P = camera.aspect < 1 ? CHARGE_CAM.tall : CHARGE_CAM.wide;
-    const k = size, fx = Math.sin(heading), fz = Math.cos(heading), rx = -fz, rz = fx;
+    const k = size, fx = Math.sin(camWay), fz = Math.cos(camWay), rx = -fz, rz = fx;
     const back = P.cam[2] * (1 + CHARGE_CAM.push * (1 - smooth(0, CHARGE_CAM.pushed, camT)));
     camPos.set(heroPos.x + (rx * P.cam[0] + fx * back) * k, heroPos.y + P.cam[1] * k, heroPos.z + (rz * P.cam[0] + fz * back) * k);
     camPos.y = Math.max(camPos.y, heightAt(camPos.x, camPos.z) + CHARGE_CAM.floor * k);
@@ -1065,7 +1090,7 @@ export function createVfxIceSigil({
     dropLance();
     skyOp = null;
     skyK = 0;
-    camK = 0; camLeft = 0;
+    camK = 0; camLeft = 0; camWasHeld = false;
     sigils.length = 0;
     for (const l of lances) {
       endLanceRibbons(l);
@@ -1121,6 +1146,9 @@ export function createVfxIceSigil({
     get lanceHolding() { return !!held; },
     get lanceLevel() { return held ? held.level : -1; },
     get skyBusy() { return !!skyOp; },
+    // the charge camera on, and the walker's camera's yaw for the way it looks (keep that turned with it: CHARGE_CAM)
+    get chargeCamOn() { return camK > 0; },
+    get chargeCamYaw() { return camWay + Math.PI; },
     lance,
     aimLance,
     releaseLance,
