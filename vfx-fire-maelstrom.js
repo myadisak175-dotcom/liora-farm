@@ -19,7 +19,8 @@
    burst are the fire's own; the whirl has ridges, light on them and flames that go the way the fire goes, drawn in
    the fireball's own colours and cut as its flames are.
 
-   Idle: 0 draws. Its shader is made at load (warm).
+   Idle: 0 draws. One shader, made at load: with the page's own renderer.compile when its object is in the scene by
+   then (vfx-gym.html), or by warm(renderer) for a page that adds it later.
 
      const mael = createVfxFireMaelstrom({ heightAt, fog, fireball, ribbons, onBegin, onPull, onPullTick, onCollapse })
      vfxRoot.add(mael.object)
@@ -92,7 +93,8 @@ ${ARM_GLSL}
 float maelRidge(vec2 q) {
   float r = length(q);
   float u = fract(maelArms(q, r, uTwist, uArms, uTurn));
-  return sin(3.14159265 * pow(clamp(r, 1e-4, 1.0), 0.72)) * sin(3.14159265 * pow(u, 3.4));
+  // (none near the middle: wound that tight, the arms are finer than the mesh, and stood up they were a row of teeth)
+  return sin(3.14159265 * pow(clamp(r, 1e-4, 1.0), 0.72)) * smoothstep(0.14, 0.44, r) * sin(3.14159265 * pow(u, 3.4));
 }
 // how high over its own plane, in radii
 float maelHeight(vec2 q) {
@@ -170,7 +172,7 @@ void main() {
   float sootEdge = smoothstep(0.24, 0.56, thin) * (1.0 - smoothstep(0.26, 0.56, heat));
   vec3 col = mix(maelRamp(heat), vec3(0.06, 0.045, 0.05), sootEdge * 0.72);
 
-  float mask = cut * (1.0 - smoothstep(0.90, 1.0, r)) * smoothstep(0.05, 0.16, r) * uAlpha;
+  float mask = cut * (1.0 - smoothstep(0.90, 1.0, r)) * smoothstep(0.09, 0.24, r) * uAlpha;      // (its middle open: the ball's place)
   if (mask <= 0.014) discard;
   float a = clamp(mask * 1.18, 0.0, 0.96);
   float d = length(vW - cameraPosition);

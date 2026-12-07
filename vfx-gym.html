@@ -1502,7 +1502,7 @@ const fireMaelstrom = createVfxFireMaelstrom({
     }
   },
 });
-vfxRoot.add(fireMaelstrom.object);
+if (FIRE_TRIAL) vfxRoot.add(fireMaelstrom.object);      // (in the scene, its shader is made at load with every other: boot's renderer.compile)
 
 // 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=8)
 const iceBolt = createVfxIceBolt({
@@ -4332,7 +4332,6 @@ async function boot() {
   fireball.warm(renderer);
   fireSpear.warm(renderer);
   fireCrescent.warm(renderer, scene, camera);
-  if (FIRE_TRIAL) fireMaelstrom.warm(renderer);
   iceBolt.warm(renderer);
   iceSigil.warm(renderer);
   iceErupt.warm(renderer);
