@@ -351,7 +351,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=15",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=16",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -377,7 +377,7 @@
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
     "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=2",
     "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=7",
-    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=2",
+    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=3",
     "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
@@ -1375,7 +1375,8 @@ const iceSigil = createVfxIceSigil({
       spellLight.color.setHex(0x64d6ff);
       spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
       lightTarget = 4.8;
-      anticipation.chargeGather(pos, { element: 'ice', radius: 1.65, duration: info.fullCharge || 1.25, rate: 26 });
+      // (no gathering streaks nor contracting ring: each circle of the arch flashes as it locks, and her rule is no
+      // charge sticks: docs/world-rules.md)
       juice.beginCharge(info.fullCharge || 1.25, { fovPull: -2.2, tremor: 0.09 });
     } else if (info.kind === 'lanceThrow') {
       chargeHum.lance('throw', info.leaves);
@@ -1394,6 +1395,15 @@ const iceSigil = createVfxIceSigil({
       radius: 0.8, height: 1.0, yBase: pos[1] - 0.2,
       count: 6 + level * 2, scale: 0.68, strength: 0.9,
     });
+  },
+  // her arch (8 Dec 2026): a circle begins to open, its sound's crest timed to the moment it locks; as it locks, the
+  // light lifts a little and the camera is touched (a circle that brings a level has onChargeStep's bigger accent)
+  onSigilOpen(pos, index, info) {
+    heard.circle('ice', { index, of: info.of, due: Math.max(0, info.locks - 0.075) });
+  },
+  onSigilLock(pos, index, info) {
+    lightTarget = Math.max(lightTarget, 4.2 + 0.2 * index);
+    if (!info.lifts) juice.impulse(null, { strength: 0.035, fovPunch: 0.18 });
   },
   onLaunch(pos, dir, info) {
     if (info.index === 0) heard.fly('ice', { kind: info.heavy ? 'grand' : 'quick', launching: true });
@@ -3570,6 +3580,9 @@ function stepSim(rawDt) {
   } else if (state.camMode === 'player' && state.cine && !sunfall.isActive()) {
     cineFov = waterMain.applySkyCam(dt, camera, player.pos, player.heading, herSize())
       + iceSigil.applySkyCam(dt, camera, player.pos, player.heading, herSize());
+    // the ice lance held: low over her shoulder, the arch, her and where she aims in view (after the sky cameras, so
+    // that as she flicks it up into the sky the sky's camera takes over from it smoothly)
+    cineFov += iceSigil.applyChargeCam(dt, camera, player.pos, player.heading, herSize());
   }
   if (hero && (sunfall.warmth > 0.002 || heroTinted)) {
     heroTinted = sunfall.warmth > 0.002;
