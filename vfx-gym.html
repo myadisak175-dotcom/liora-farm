@@ -335,7 +335,7 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=24",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=25",
     "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=10",
     "./vfx-fire-crescent.js": "./vfx-fire-crescent.js?v=1",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
@@ -346,7 +346,7 @@
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=5",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=6",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
@@ -692,6 +692,14 @@ const heard = createGymSounds({ sunfall: SUNFALL_TIME });
 // the fire's tiers of force (its kit's onImpact, below): the charged one's AAA Inferno Vortex Pillar
 // (vat.pillarRise: ~7.4 m sculpted fire tornado at scale 1) and how long it stands; the quick shot's scorch (m)
 const FIRE_PILLAR = 0.90, FIRE_PILLAR_TIME = 2.05, FIRE_SCORCH = 0.85;
+// The fireball in the standard's look (8 Dec 2026: "แล้วงานไฟ จะแก้ยังไงดี"; she chose the fireball first, "หัวกลมหางเปลว",
+// "ควันการ์ตูนน้อยๆ"): the fire combo's first three beats and each of the volley's five are cast look 'cel'
+// (vfx-fireball.js draws its head and its blades of flame; nothing else of the kit's). What the page adds:
+//   size          of the kit's fireball (0.46 m its radius: it hid her from behind as it left her hand)
+//   leave, shed   sparks thrown off it as it leaves her palm, and shed behind it each time its flight is told (beads)
+//   flash, flame  where it bursts: the hand-drawn flash and the hand-drawn flame, m across (vfx-flipbook.js, 'solar')
+//   sparks, puffs thrown out all round there (beads), and puffs of cel smoke after
+const FIRE_CEL = { size: 0.7, leave: 10, shed: 2, flash: 2.6, flame: 3.0, sparks: 44, puffs: 3 };
 // s from an orb's making to its leaving her hand: its kit's charge time (LEAVES, below)
 function shotLeaves(element, info) {
   const L = LEAVES[element];
@@ -734,7 +742,21 @@ const fireball = createVfxFireball({
       lightHeld.until = clockTime + (info.charging ? 0.40 : 0.22);      // (the kit says where it is every 0.32 s in her hand, every 0.16 s in flight)
       lampLit = true;
     }
-    if (info.charging) {
+    if (info.cel) {
+      // The cel fireball (FIRE_CEL): as it leaves her palm, a small star and sparks thrown off it; as it flies,
+      // sparks shed behind it. Sparks are the standard's thrown beads, in the fire's look. No threads of light, no
+      // haze of bent air round so small a thing.
+      const back = [-dir[0], -dir[1], -dir[2]];
+      if (info.launching) {
+        anticipation.launchSnap(pos, { element: 'fire', scale: 0.6, heavy: false });
+        juice.impulse(pos, { strength: 0.14, fovPunch: 0.8 });
+        curlParticles.emitBeads(pos, { look: 'fire', count: FIRE_CEL.leave, normal: dir, elev: [-0.2, 0.9], speed: [2.5, 6.5], gravity: 6, life: [0.22, 0.42], size: [0.03, 0.06] });
+      } else {
+        curlParticles.emitBeads([pos[0] + back[0] * info.radius, pos[1] + back[1] * info.radius, pos[2] + back[2] * info.radius], {
+          look: 'fire', count: FIRE_CEL.shed, normal: back, elev: [0.3, 1.3], speed: [1.2, 3.6], gravity: 5, life: [0.24, 0.5], size: [0.026, 0.05], chunks: 0,
+        });
+      }
+    } else if (info.charging) {
       airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
         radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.38, rimGain: 0.25,
         core: '#fff6da', edge: '#ff8c2c',
@@ -793,6 +815,17 @@ const fireball = createVfxFireball({
       stage.pulseImpact(pos, 1.4 * k, 0.4);
       juice.impulse(pos, { strength: 0.12 * k, fovPunch: 0.4 * k, color: [1.0, 0.50, 0.12], radius: 3.0 * k, duration: 0.26, flashGain: 0.2 });
       parallaxDecals.lavaCrater([ix, iy, iz], { radius: FIRE_SCORCH * k, duration: 2.2, heavy: false });
+      if (info.cel) {
+        // The cel fireball's burst (FIRE_CEL), where it struck (info.at): a fireball bursts, so it goes out all round.
+        // The kit's hand-drawn flash, a hand-drawn flame rising from it (fire rises), sparks thrown out all round as
+        // beads, and a little cel smoke going up once the flame has thinned (she chose "ควันการ์ตูนน้อยๆ").
+        const at = info.at, C = FIRE_CEL;
+        flipbook.play('impact', at, { palette: 'solar', size: C.flash * k, life: 0.22 });
+        flipbook.play('flame', [at[0], at[1] - 0.25 * k, at[2]], { palette: 'solar', size: C.flame * k, life: 0.46 });
+        curlParticles.emitBeads(at, { look: 'fire', count: Math.round(C.sparks * k), elev: [-0.7, 1.4], speed: [3, 9.5], gravity: 7, life: [0.3, 0.62], scale: k, chunks: 0.1 });
+        const pk = Math.sqrt(k);
+        curlParticles.emitPuffs([at[0], at[1] + 0.35, at[2]], { count: C.puffs, size: [0.32 * pk, 0.50 * pk], spread: 0.4 * pk, delay: [0.16, 0.34], life: [0.55, 0.9] });
+      }
       return;      // (no dome of bent air: at this size it was a ball of dark glass round the target)
     }
     spellLight.color.setHex(0xff7818);
@@ -3253,8 +3286,10 @@ function launchSkill(kind) {
         fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'dome' }) };
       } else {
         const scale = beat === 2 ? HEAVY_SCALE : 1.0;
-        if (m.fx) fxWait = { at: clockTime + m.fx, run: () => fireball.quick(at, target, { scale, burst: 'small' }) };
-        else fireball.quick(at, target, { scale, burst: 'small' });
+        // (look 'cel': the fireball in the standard's look, 8 Dec 2026: FIRE_CEL, at the fireball's hooks)
+        const celScale = scale * FIRE_CEL.size;
+        if (m.fx) fxWait = { at: clockTime + m.fx, run: () => fireball.quick(at, target, { scale: celScale, burst: 'small', look: 'cel' }) };
+        else fireball.quick(at, target, { scale: celScale, burst: 'small', look: 'cel' });
       }
     } else {
       chain.beat = -1;
@@ -3262,7 +3297,7 @@ function launchSkill(kind) {
         spearBegin(origin, target, aimYaw, hasDummy);
       } else {
         const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));
-        fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0, origins, burst: 'small' });
+        fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: FIRE_CEL.size, origins, burst: 'small', look: 'cel' });
       }
     }
   } else if (state.element === 'water') {
