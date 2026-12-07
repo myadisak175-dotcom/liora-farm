@@ -1253,10 +1253,8 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
         // for the height of the stretch she is nearest (found above), and without the far groves
         frameNo++;
         const q = optics.quality;
-        const wantThrough = near < 45 && ws.nearStretches.length > 0;
-        if (!wantThrough) ws.throughReady = false;
+        let doThrough = near < 45 && ws.nearStretches.length > 0;
         const doMirror = q > 0 && near < 75 && frameNo % (q === 2 ? 2 : 4) === 0;
-        let doThrough = wantThrough && (!doMirror || !ws.throughReady);
         if (doThrough || doMirror) {
           if (optics.setLevel) optics.setLevel(level);
           let throughOpts = null;
@@ -1303,7 +1301,6 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
             if (!FAR_FULL) for (const g of inView) if (g.small && g.obj.visible && g.box.distanceToPoint(camWorld) > 20) out.push(g.obj);      // (nor ferns, tufts or flowers further off than 20 m: FAR, LIGHTER)
             for (const o of water.small) out.push(o);                           // (nor the spray and billows at the falls' feet: too small to tell in a mirror)
             optics.render(renderer, scene, camera, out, doThrough, doMirror, throughOpts);
-            if (doThrough) ws.throughReady = true;
           }
         }
       }

@@ -282,10 +282,13 @@ export function createSpearRainFx({ seed = 11 } = {}) {
   }
   // one of the combo's water pictures, as its own fx reads it
   const loader = new THREE.TextureLoader();
+  const readyPromises = [];
   function tiled(name) {
     const sheet = WATER_SHEETS[name];
-    const atlas = loader.load(new URL(`${WATER_AT}water-${name}.webp${WATER_V}`, import.meta.url).href, undefined, undefined, err => console.warn('[spear rain] the water picture', name, err));
-    atlas.format = THREE.RGFormat; atlas.colorSpace = THREE.NoColorSpace;
+    let resolveTex;
+    readyPromises.push(new Promise(r => { resolveTex = r; }));
+    const atlas = loader.load(new URL(`${WATER_AT}water-${name}.webp${WATER_V}`, import.meta.url).href, () => resolveTex(), undefined, err => { console.warn('[spear rain] the water picture', name, err); resolveTex(); });
+    atlas.colorSpace = THREE.NoColorSpace;
     atlas.minFilter = atlas.magFilter = THREE.LinearFilter;
     atlas.generateMipmaps = false; atlas.flipY = false; atlas.premultiplyAlpha = false;
     pictures.push(atlas);
@@ -299,7 +302,9 @@ export function createSpearRainFx({ seed = 11 } = {}) {
   // ==== the spears (her lance's picture) and the streaks behind them: a strip from tail to point, turned to the camera
   // about the spear's own line. aShape: its length (m), half its width (m), how much of it is there, how white hot
   const spearIn = { value: 0 };
-  const picture = loader.load(SPEAR, () => { spearIn.value = 1; }, undefined, err => console.warn('[spear rain] the lance picture', err));
+  let resolveSpear;
+  readyPromises.push(new Promise(r => { resolveSpear = r; }));
+  const picture = loader.load(SPEAR, () => { spearIn.value = 1; resolveSpear(); }, undefined, err => { console.warn('[spear rain] the lance picture', err); resolveSpear(); });
   picture.premultiplyAlpha = true; picture.anisotropy = 4;
   pictures.push(picture);
   const strip = new THREE.PlaneGeometry(1, 2).translate(0.5, 0, 0); geos.push(strip);      // x: 0 its tail .. 1 its point; y: -1 .. 1 across
@@ -1144,6 +1149,7 @@ export function createSpearRainFx({ seed = 11 } = {}) {
       roundSet.geo.instanceCount = n; roundMesh.visible = n > 0;
       if (n) for (const a in roundSet.a) roundSet.a[a].needsUpdate = true;
     },
+    ready: Promise.all(readyPromises),
     setNight(on) { look.uShine.value = on ? 1.35 : 0.8; },
     dispose() {
       for (const g of geos) g.dispose();
