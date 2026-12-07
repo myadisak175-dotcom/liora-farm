@@ -949,34 +949,34 @@ const PRESETS = {
     label: '🔥 โชว์ Erosion 6 ทรง',
     desc: 'รวมทรงกลางทั้ง 6 (Crescent · Spiral · Ring · Curtain · Beam · Dome) กัดขอบคมแบบอนิเมะมีแนวไฟขอบกัดชัด กด 🐢 ×0.2 ดูช้าๆ และ 🎨 เปลี่ยนธาตุได้!',
     loopLen: 2.75,
-    heroXZ: [0.0, 2.3],
+    heroXZ: [0.0, 2.2],
     heroYaw: 0.0,
-    cam: { target: [0.0, 2.45, -0.35], pos: [0.0, 3.65, 14.4], tall: 1.56 },
+    cam: { target: [0.0, 1.45, -0.3], pos: [0.0, 3.05, 15.2], tall: 1.46 },
     start() {
       const pal = state.pal;
       const yAt = (x, z) => activeHeightAt(x, z);
-      // Bottom row: Crescent (left), Dome (center), Spiral (right)
-      animeWaves.crescent([-3.8, yAt(-3.8, 0.0) + 1.45, 0.0], [0, 0.12, 0.99], {
-        r0: 1.05, r1: 1.48, width: 0.78, arc: 2.40, roll: 0.68, spin: -0.22, spinRate: 0.55,
+      // Bottom row (raised cleanly above HUD): Crescent (left, broadside 3/4 view!), Dome (center), Spiral (right)
+      animeWaves.crescent([-3.1, yAt(-3.1, 0.0) + 1.35, 0.0], [0.22, 0.97, 0.0], {
+        r0: 0.95, r1: 1.32, width: 0.72, arc: 2.45, roll: 1.28, spin: -0.35, spinRate: 0.35,
         palette: pal, life: 2.35, delay: 0.04,
       });
-      animeWaves.dome([0.0, yAt(0.0, -1.2) + 1.65, -1.2], [0, 0.42, 0.91], {
-        r0: 0.78, r1: 1.42, squash: 0.86, mode: 0, palette: pal, alpha: 1.15, life: 2.35, delay: 0.04,
+      animeWaves.dome([0.0, yAt(0.0, -0.9) + 2.15, -0.9], [0, 0.38, 0.92], {
+        r0: 0.78, r1: 1.36, squash: 0.86, mode: 0, palette: pal, alpha: 1.15, life: 2.35, delay: 0.04,
       });
-      animeWaves.spiral([3.8, yAt(3.8, 0.0) + 0.18, 0.0], [0, 1, 0], {
-        r0: 0.48, r1: 1.18, h0: 0.85, h1: 2.65, width: 0.28, turns: 1.35, spinRate: 4.8,
-        palette: pal, alpha: 0.96, life: 2.35, delay: 0.04,
+      animeWaves.spiral([3.15, yAt(3.15, 0.0) + 1.10, 0.0], [0, 1, 0], {
+        r0: 0.44, r1: 1.08, h0: 0.80, h1: 2.35, width: 0.27, turns: 1.35, spinRate: 4.8,
+        palette: pal, alpha: 0.98, life: 2.35, delay: 0.04,
       });
       // Upper row: Ring (top-left), Beam/Lance (top-center), Curtain/Cone (top-right)
-      animeWaves.ring([-3.5, yAt(-3.5, -0.8) + 3.65, -0.8], [0.22, 0.16, 0.96], {
-        r0: 0.58, r1: 1.28, depth0: 0.24, depth1: 0.62, slide: 0.15,
+      animeWaves.ring([-3.05, yAt(-3.05, -0.6) + 4.35, -0.6], [0.22, 0.16, 0.96], {
+        r0: 0.56, r1: 1.22, depth0: 0.24, depth1: 0.60, slide: 0.15,
         mode: 0, palette: pal, swirlSpeed: 1.25, intensity: 1.18, life: 2.35, delay: 0.04,
       });
-      animeWaves.beam([-1.75, yAt(0.0, -0.8) + 3.85, -0.8], [1, 0.04, 0], {
-        len: 3.5, radius: 0.34, styleMode: 1, palette: pal, alpha: 1.22, life: 2.35, delay: 0.04,
+      animeWaves.beam([-1.55, yAt(0.0, -0.6) + 4.45, -0.6], [1, 0.04, 0], {
+        len: 3.1, radius: 0.32, styleMode: 1, palette: pal, alpha: 1.22, life: 2.35, delay: 0.04,
       });
-      animeWaves.curtain([3.55, yAt(3.55, -0.8) + 3.05, -0.8], [0, 1, 0], {
-        len0: 0.85, len1: 1.95, rad0: 0.46, rad1: 1.22, twist: 1.5, flowSpeed: 5.5,
+      animeWaves.curtain([3.1, yAt(3.1, -0.6) + 3.80, -0.6], [0, 1, 0], {
+        len0: 0.80, len1: 1.85, rad0: 0.42, rad1: 1.14, twist: 1.5, flowSpeed: 5.5,
         palette: pal, alpha: 1.05, life: 2.35, delay: 0.04,
       });
       setHeroPose('mc_sky', 0.10);

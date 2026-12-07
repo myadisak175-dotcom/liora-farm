@@ -584,7 +584,7 @@ void main() {
   if (pid > 0.5) {
     float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 3.1 + vec2(v * 3.6 - vAge * 1.4, vSeed * 11.3) + warp * 1.35));
     float eNoise = clamp(fluidA * 0.48 + fluidB * 0.24 + (1.0 - cellHole) * 0.34, 0.0, 1.0);
-    float dProg = smoothstep(0.20, 1.0, vAge);
+    float dProg = smoothstep(0.12, 0.96, vAge);
     float rMask = clamp(smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.55, 1.0, v)) * 0.82 + 0.18, 0.0, 1.0);
     dirErode = vfxDirErode(rMask, 1.0 - v, eNoise, dProg, 0.52, 0.78);
     if (dirErode <= 0.008) discard;
@@ -754,7 +754,7 @@ void main() {
     // Directional Anime Erosion: flared tail (v=1) erodes first -> origin (v=0) survives last with cellular pockets & glowing seam!
     float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.8 + vec2(v * 3.8 - uT * vFlow * 0.65, vSeed * 11.7) + warp * 1.25));
     float eNoise = clamp(silk * 0.48 + fine * 0.24 + (1.0 - cellHole) * 0.34, 0.0, 1.0);
-    float dProg = smoothstep(0.18, 1.0, vAge);
+    float dProg = smoothstep(0.12, 0.96, vAge);
     float cMask = clamp(lenEnv * 0.84 + 0.16, 0.0, 1.0);
     float dirErode = vfxDirErode(cMask, 1.0 - v, eNoise, dProg, 0.52, 0.80);
     if (dirErode <= 0.008) discard;
@@ -1324,7 +1324,7 @@ void main() {
       float nd = clamp(vNdotV, 0.0, 1.0);
       float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.6 + vec2(vUv.y * 5.2 - uT * 9.0, 3.7)));
       float eNoise = clamp(flow * 0.56 + (1.0 - cellHole) * 0.46, 0.0, 1.0);
-      float dProg = smoothstep(0.24, 1.0, vAge);
+      float dProg = smoothstep(0.14, 0.96, vAge);
       float dirCoord = clamp(vUv.y * 0.56 + nd * 0.44, 0.0, 1.0);
       float bMask = clamp(lenFade * 0.72 + nd * 0.28, 0.0, 1.0);
       float dirErode = vfxDirErode(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
@@ -1363,7 +1363,7 @@ void main() {
     // Palette beam with Directional Anime Erosion (far end vUv.y=1 -> blazing muzzle head vUv.y=0!)
     float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.4 + vec2(vUv.y * 5.4 - uT * 9.5, 1.9)));
     float eNoise = clamp(flow * 0.56 + (1.0 - cellHole) * 0.46, 0.0, 1.0);
-    float dProg = smoothstep(0.24, 1.0, vAge);
+    float dProg = smoothstep(0.14, 0.96, vAge);
     float dirCoord = clamp((1.0 - vUv.y) * 0.54 + nd * 0.46, 0.0, 1.0);
     float bMask = clamp(endCap * 0.70 + nd * 0.30, 0.0, 1.0);
     float dirErode = vfxDirErode(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
@@ -1460,7 +1460,7 @@ void main() {
     float paint = vfxFbm3(dUv * 1.3 + warp * 1.45);
     float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(dUv * 1.2 + warp * 1.1));
     float eNoise = clamp(paint * 0.54 + (1.0 - cellHole) * 0.48, 0.0, 1.0);
-    float dProg = smoothstep(0.18, 1.0, vAge);
+    float dProg = smoothstep(0.12, 0.96, vAge);
     float dMask = clamp(rimFade * 0.86 + 0.14, 0.0, 1.0);
     float dirErode = vfxDirErode(dMask, 1.0 - vUv.y, eNoise, dProg, 0.52, 0.82);
     if (dirErode <= 0.008) discard;
@@ -1717,7 +1717,7 @@ void main() {
   float shapeMask = clamp((wakeFade * (0.42 + 0.58 * fineCombs) * outerClip + razorEdge * 0.92) * tipMask * sweepReveal, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.18, 1.0, vAge);
+  float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(u * 0.62 + v * 0.38, 0.0, 1.0);
   float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
@@ -1808,7 +1808,7 @@ void main() {
   float shapeMask = clamp((softBand * 0.62 + filament * 0.55) * ends, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.22, 1.0, vAge);
+  float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(vUv.y * 0.68 + across * 0.32, 0.0, 1.0);
   float coreHeat = clamp(filament * 0.88 + softBand * 0.28 + (1.0 - vUv.y) * 0.16, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 1.8) * 0.36;
