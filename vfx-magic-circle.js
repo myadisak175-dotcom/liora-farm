@@ -479,7 +479,21 @@ function buildUnitQuadGeo() {
 // ============================================================================
 // 2. Shared Instanced Painted Circle Shader (1 Draw Call, Bloom OFF + ON Safe)
 // ============================================================================
-const NSTYLES = STYLE_LIST.length;
+// Each style's colours, wash and atlas cell, written into the shader as constants (8 Dec 2026). They were uniform
+// arrays (vec3 uCore[7] ...), and her phone's graphics read only the first number of each colour there: every circle
+// of the kit came out red (the ice charge's arch, the volley's: "สีเพี้ยน"), though the same shader drew them right in
+// Chrome on a computer. Constants are read alike everywhere; the colours are THREE.Color's, linear, as they were.
+const glslVec3 = (h) => {
+  const c = new THREE.Color(h);
+  return `vec3(${c.r.toFixed(6)}, ${c.g.toFixed(6)}, ${c.b.toFixed(6)})`;
+};
+const STYLE_PICK_GLSL = STYLE_LIST.map((st, i) => {
+  const body = `coreC = ${glslVec3(st.core)}; mainC = ${glslVec3(st.main)}; deepC = ${glslVec3(st.deep)}; `
+    + `backC = ${glslVec3(st.back)}; washAmt = ${st.wash.toFixed(3)}; pat = ${st.pattern.toFixed(1)};`;
+  if (i === 0) return `if (sty < 0.5) { ${body} }`;
+  if (i === STYLE_LIST.length - 1) return `else { ${body} }`;
+  return `else if (sty < ${i}.5) { ${body} }`;
+}).join('\n  ');
 
 const CIRCLE_VS = /* glsl */`
 attribute vec4 iCenter; // xyz: world pos, w: radius (m)
@@ -512,14 +526,7 @@ void main() {
 }`;
 
 const CIRCLE_FS = /* glsl */`
-#define NSTYLES ${NSTYLES}
 uniform sampler2D uAtlas;
-uniform vec3 uCore[NSTYLES];
-uniform vec3 uMain[NSTYLES];
-uniform vec3 uDeep[NSTYLES];
-uniform vec3 uBack[NSTYLES];
-uniform float uWash[NSTYLES];
-uniform float uPattern[NSTYLES];
 uniform vec3 uFog;
 uniform float uFogD, uTime, uDay;
 varying vec2 vP;
@@ -542,15 +549,11 @@ void main() {
   float r = length(vP);
   if (r >= 0.99) discard;
 
-  int sid = int(clamp(vMeta.x + 0.5, 0.0, float(NSTYLES - 1)));
-  vec3 coreC = uCore[0], mainC = uMain[0], deepC = uDeep[0], backC = uBack[0];
-  float washAmt = uWash[0], pat = uPattern[0];
-  if (sid == 1)      { coreC = uCore[1]; mainC = uMain[1]; deepC = uDeep[1]; backC = uBack[1]; washAmt = uWash[1]; pat = uPattern[1]; }
-  else if (sid == 2) { coreC = uCore[2]; mainC = uMain[2]; deepC = uDeep[2]; backC = uBack[2]; washAmt = uWash[2]; pat = uPattern[2]; }
-  else if (sid == 3) { coreC = uCore[3]; mainC = uMain[3]; deepC = uDeep[3]; backC = uBack[3]; washAmt = uWash[3]; pat = uPattern[3]; }
-  else if (sid == 4) { coreC = uCore[4]; mainC = uMain[4]; deepC = uDeep[4]; backC = uBack[4]; washAmt = uWash[4]; pat = uPattern[4]; }
-  else if (sid == 5) { coreC = uCore[5]; mainC = uMain[5]; deepC = uDeep[5]; backC = uBack[5]; washAmt = uWash[5]; pat = uPattern[5]; }
-  else if (sid == 6) { coreC = uCore[6]; mainC = uMain[6]; deepC = uDeep[6]; backC = uBack[6]; washAmt = uWash[6]; pat = uPattern[6]; }
+  // its style: colours, wash and atlas cell (constants: STYLE_PICK_GLSL)
+  float sty = floor(vMeta.x + 0.5);
+  vec3 coreC, mainC, deepC, backC;
+  float washAmt, pat;
+  ${STYLE_PICK_GLSL}
 
   float alpha = vState.x;
   float flare = vState.z;
@@ -596,7 +599,7 @@ void main() {
   // Optional emergence / charge heart glow (for parry charge-up & spear emergence)
   if (flare > 0.01) {
     float coreDot = exp(-r * r * 12.0);
-    float rays4 = sid == 4 ? 0.0 : pow(max(1e-4, abs(cos(ang * 2.0 - vSpin * 0.5))), 14.0) * 0.36;
+    float rays4 = abs(sty - 4.0) < 0.5 ? 0.0 : pow(max(1e-4, abs(cos(ang * 2.0 - vSpin * 0.5))), 14.0) * 0.36;
     float rayEnv = (1.0 - smoothstep(0.12, 0.88, r)) * flare * mask;
     glow += (coreDot * 0.68 + rays4) * rayEnv;
     stroke = clamp(stroke + coreDot * 0.52 * rayEnv, 0.0, 1.0);
@@ -789,12 +792,6 @@ export function createVfxMagicCircle({
 
   const uniforms = {
     uAtlas:   { value: atlasTex },
-    uCore:    { value: STYLE_LIST.map((s) => hexVec3(s.core)) },
-    uMain:    { value: STYLE_LIST.map((s) => hexVec3(s.main)) },
-    uDeep:    { value: STYLE_LIST.map((s) => hexVec3(s.deep)) },
-    uBack:    { value: STYLE_LIST.map((s) => hexVec3(s.back)) },
-    uWash:    { value: STYLE_LIST.map((s) => s.wash) },
-    uPattern: { value: STYLE_LIST.map((s) => s.pattern) },
     uFog:     { value: toColour(fog.colour) },
     uFogD:    { value: fog.density ?? 0.0045 },
     uTime:    { value: 0 },
