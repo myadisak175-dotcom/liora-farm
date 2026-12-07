@@ -1421,7 +1421,6 @@ export function createMagicComboFx({ seed = 7 } = {}) {
     update(dt, camera) {
       time += dt;
       eye = camera;
-      if (!fetching && waiting.length) fetchNext();                       // (the water's pictures: should their fetching not have begun)
       sMat.uniforms.uTime.value = time; hMat.uniforms.uTime.value = time;
       const beat = 0.5 + 0.5 * Math.sin(time * 34);
       // orbs: one that ran out goes out quickly

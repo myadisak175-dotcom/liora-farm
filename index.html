@@ -1231,11 +1231,11 @@ await new Promise(r => requestAnimationFrame(r));                     // (the st
 try {
   if (charShadow && charShadow.update) charShadow.update(renderer, player.position, NOON, 1);
   if (level.warmWater) level.warmWater(renderer, scene, camera);
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera);
   await Promise.race([
     Promise.all([spellKit && spellKit.comboFx && spellKit.comboFx.ready, spellKit && spellKit.rainFx && spellKit.rainFx.ready]),
-    new Promise(r => setTimeout(r, 4000)),
+    new Promise(r => setTimeout(r, 15000)),
   ]);
-  if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera);
   const pictures = new Set(), take = v => { if (v && v.isTexture) pictures.add(v); else if (Array.isArray(v)) v.forEach(take); };
   scene.traverse(o => {
     for (const m of [].concat(o.material || [])) {
