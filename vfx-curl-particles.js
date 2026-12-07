@@ -305,6 +305,7 @@ void main() {
 // (vfx-magic-circle.js found it).
 export const BEAD_LOOKS = Object.freeze({
   water: Object.freeze({ id: 0, heart: [0.985, 0.996, 1.0], rim: [0.06, 0.54, 0.96], glow: [0.025, 0.22, 0.64] }),
+  frost: Object.freeze({ id: 1, heart: [0.94, 0.99, 1.0], rim: [0.34, 0.84, 1.0], glow: [0.22, 0.46, 0.95] }),
 });
 const beadVec3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
 const BEAD_LOOK_GLSL = Object.values(BEAD_LOOKS).map((L, i, all) => {
@@ -345,7 +346,9 @@ varying float vLook;
 void main() {
   vec3 heart, rim, glow;
   ${BEAD_LOOK_GLSL}
-  float r = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
+  float rWater = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
+  float rFrost = abs(vP.x) * (1.28 + 0.52 * (1.0 - vP.y)) * 0.92 + abs(vP.y) * 0.72;
+  float r = vLook < 0.5 ? rWater : rFrost;
   float body = 1.0 - smoothstep(0.62, 0.78, r);
   vec3 col = mix(heart, rim, smoothstep(0.2, 0.7, r));
   if (vLook < 0.5) {
@@ -588,15 +591,41 @@ export function createVfxCurlParticles({
   function emitBeads(pos, {
     look = 'water', count = 24, normal = [0, 1, 0], elev = [0.15, 1.3], speed = [5, 12], shell = 0,
     size = [0.035, 0.09], life = [0.32, 0.7], chunks = 0.12, gravity = 12, delay = 0, scale = 1,
+    drag = 0, dir = null, cone = 0.65, lift = 0.16, ringRad = 0,
   } = {}) {
     const L = BEAD_LOOKS[look] || BEAD_LOOKS.water;
+    const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
+    if (dir) {
+      let dx0 = dir[0], dy0 = dir[1], dz0 = dir[2];
+      const dl = Math.hypot(dx0, dy0, dz0) || 1; dx0 /= dl; dy0 /= dl; dz0 /= dl;
+      let dux = Math.abs(dy0) < 0.94 ? -dz0 : 1, duy = 0, duz = Math.abs(dy0) < 0.94 ? dx0 : 0;
+      const dul = Math.hypot(dux, duy, duz) || 1; dux /= dul; duy /= dul; duz /= dul;
+      const dvx = dy0 * duz - dz0 * duy, dvy = dz0 * dux - dx0 * duz, dvz = dx0 * duy - dy0 * dux;
+      for (let i = 0; i < count; i++) {
+        if (beadList.length >= MAX_BEADS) beadList.shift();
+        const az = rng() * TAU, ca = Math.cos(az), sa = Math.sin(az);
+        const ang = cone * (0.20 + 0.80 * Math.sqrt(rng())), cang = Math.cos(ang), sang = Math.sin(ang);
+        const rx = dux * ca + dvx * sa, ry = duy * ca + dvy * sa, rz = duz * ca + dvz * sa;
+        let vx0 = dx0 * cang + rx * sang, vy0 = dy0 * cang + ry * sang + lift * rng(), vz0 = dz0 * cang + rz * sang;
+        const vl = Math.hypot(vx0, vy0, vz0) || 1;
+        const dx = vx0 / vl, dy = vy0 / vl, dz = vz0 / vl;
+        const chunk = rng() < chunks, sp = lerp(speed) * (chunk ? 0.55 : 1) * scale;
+        const from = shell * scale, rOff = ringRad * scale * (0.35 + 0.65 * Math.sqrt(rng()));
+        beadList.push({
+          x: pos[0] + rx * rOff + dx * from, y: pos[1] + ry * rOff + dy * from, z: pos[2] + rz * rOff + dz * from,
+          vx: dx * sp, vy: dy * sp, vz: dz * sp,
+          size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
+          age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity, drag,
+        });
+      }
+      return;
+    }
     let nx = normal[0], ny = normal[1], nz = normal[2];
     const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
     // two ways along the surface
     let ux = Math.abs(ny) < 0.94 ? -nz : 1, uy = 0, uz = Math.abs(ny) < 0.94 ? nx : 0;
     const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
     const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
-    const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
     for (let i = 0; i < count; i++) {
       if (beadList.length >= MAX_BEADS) beadList.shift();
       const az = rng() * TAU, el = lerp(elev), ce = Math.cos(el), se = Math.sin(el), ca = Math.cos(az), sa = Math.sin(az);
@@ -606,7 +635,7 @@ export function createVfxCurlParticles({
         x: pos[0] + dx * from + nx * 0.05, y: pos[1] + dy * from + ny * 0.05, z: pos[2] + dz * from + nz * 0.05,
         vx: dx * sp, vy: dy * sp, vz: dz * sp,
         size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
-        age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity,
+        age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity, drag,
       });
     }
   }
@@ -616,6 +645,10 @@ export function createVfxCurlParticles({
       p.age += dt;
       if (p.age < 0) continue;                                   // (not thrown yet)
       if (p.age >= p.life) { beadList.splice(i, 1); continue; }
+      if (p.drag > 0) {
+        const damp = Math.exp(-p.drag * dt);
+        p.vx *= damp; p.vy *= damp; p.vz *= damp;
+      }
       p.vy -= p.gravity * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.vy < 0 && p.y < heightAt(p.x, p.z) + 0.02) p.life = Math.min(p.life, p.age + 0.05);      // (come down: gone there)

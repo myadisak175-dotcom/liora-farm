@@ -349,7 +349,7 @@
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=7",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=8",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
@@ -362,7 +362,7 @@
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=3",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=11",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=12",
     "./vfx-flipbook.js": "./vfx-flipbook.js?v=1",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
@@ -634,6 +634,34 @@ const FIRE_LAMP = {
 let lampLit = false, lampK = 0;
 const lampAt = new THREE.Vector3();
 
+// Brief Twist-VFX character highlight pulse (circular ease-in-out reverse curve for Ice heavy casts)
+const heroHighlight = { t: 0, dur: 0, peakTint: 0, peakRim: 0, col: [0.28, 0.80, 1.0], pos: [0, 1, 0], active: false, pulse: 0 };
+function triggerHeroHighlight(pos, { dur = 0.24, tint = 0.34, rim = 1.05, col = [0.28, 0.80, 1.0] } = {}) {
+  heroHighlight.t = 0;
+  heroHighlight.dur = Math.max(0.05, dur);
+  heroHighlight.peakTint = tint;
+  heroHighlight.peakRim = rim;
+  heroHighlight.col[0] = col[0]; heroHighlight.col[1] = col[1]; heroHighlight.col[2] = col[2];
+  heroHighlight.pos[0] = pos[0]; heroHighlight.pos[1] = pos[1]; heroHighlight.pos[2] = pos[2];
+  heroHighlight.active = true;
+  heroHighlight.pulse = 0.25;
+}
+function sampleHeroHighlight(dt) {
+  if (!heroHighlight.active || sunfall.isActive() || state.element !== 'ice') {
+    heroHighlight.active = false;
+    heroHighlight.pulse = 0;
+    return;
+  }
+  heroHighlight.t += dt;
+  const u = Math.min(1, heroHighlight.t / heroHighlight.dur);
+  if (u >= 1) {
+    heroHighlight.active = false;
+    heroHighlight.pulse = 0;
+    return;
+  }
+  heroHighlight.pulse = Math.sin(Math.PI * Math.sqrt(Math.min(1, u * 1.15)));
+}
+
 // ---- The camera at the fire's charged blast (6 Dec 2026: the third of "ทำทั้ง 3 อย่างที่เหลือ"): two things a film
 // camera does that the page's last pass now does (finalPass: uBlastBlur, uBlurKeep, uExposure).
 //   blur      what flies out of the blast is blurred along its way for 0.4 s: the picture blurred out from
@@ -688,8 +716,14 @@ function updateLamp(dt, time) {
   stage.lamp.at.set(lampAt.x, lampAt.y, lampAt.z, FIRE_LAMP.reach);
   stage.lamp.colour.set(r, g, b, k);
   if (hero) {
-    hero.lamp.at.set(lampAt.x, lampAt.y, lampAt.z, FIRE_LAMP.reach);
-    hero.lamp.colour.set(r, g, b, k);
+    if (state.element === 'ice' && heroHighlight.active && heroHighlight.pulse > 0.002 && !sunfall.isActive()) {
+      const p = heroHighlight.pos, c = heroHighlight.col;
+      hero.lamp.at.set(p[0], p[1], p[2], 7.0);
+      hero.lamp.colour.set(c[0], c[1], c[2], heroHighlight.peakRim * heroHighlight.pulse);
+    } else {
+      hero.lamp.at.set(lampAt.x, lampAt.y, lampAt.z, FIRE_LAMP.reach);
+      hero.lamp.colour.set(r, g, b, k);
+    }
   }
 }
 
@@ -1636,6 +1670,60 @@ const iceErupt = createVfxIceEruption({
 });
 vfxRoot.add(iceErupt.object);
 
+function spawnIceImpactFlash(pos, scale = 1.0, heavy = false) {
+  waves.flare(pos, {
+    palette: 'frost', size0: 0.18 * scale, size1: 1.35 * scale, stretch: 2.3,
+    spin: 0.18, life: 0.065, alpha: 1.48,
+  });
+  waves.flare(pos, {
+    palette: 'frost', size0: 1.05 * scale, size1: 0.12 * scale, stretch: 2.6,
+    spin: 1.12, life: 0.055, alpha: 1.42,
+  });
+  if (heavy) {
+    waves.flare(pos, {
+      palette: 'frost', size0: 0.25 * scale, size1: 1.50 * scale, stretch: 2.8,
+      spin: 2.15, life: 0.062, alpha: 1.38,
+    });
+    flipbook.play('impact', pos, { palette: 'frost', size: 1.85 * scale, life: 0.16 });
+  }
+}
+
+function spawnIceGroundWind(cx, cy, cz, heavy = false) {
+  const gy = stage.heightAt(cx, cz);
+  const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
+  if (heavy) {
+    waves.crescent([cx, gy + 0.14, cz], [fx, 0, fz], {
+      palette: 'frost', backing: true, r0: 1.02, r1: 2.25, width: 0.72, widthEnd: 0.22,
+      arc: 2.95, roll: 0.04, spin: 0.4, spinRate: 9.8, alpha: 0.48, life: 0.34,
+    });
+  }
+  waves.crescent([cx, gy + 0.16, cz], [fx, 0, fz], {
+    palette: 'frost', glow: 1.05, r0: heavy ? 1.00 : 0.88, r1: heavy ? 2.22 : 1.82,
+    width: heavy ? 0.66 : 0.50, widthEnd: heavy ? 0.20 : 0.15,
+    arc: 2.85, roll: 0.04, spin: 0.3, spinRate: 9.8, alpha: 0.88, life: heavy ? 0.34 : 0.28,
+  });
+  waves.crescent([cx, gy + 0.28, cz], [fx, 0, fz], {
+    palette: 'frost', glow: 0.94, r0: heavy ? 1.08 : 0.96, r1: heavy ? 2.38 : 1.94,
+    width: heavy ? 0.58 : 0.44, widthEnd: heavy ? 0.18 : 0.14,
+    arc: 2.75, roll: -0.05, spin: -2.2, spinRate: -8.6, alpha: 0.84, delay: 0.015, life: heavy ? 0.36 : 0.30,
+  });
+  iceErupt.puff([cx, gy + 0.14, cz], {
+    shards: heavy ? 5 : 2, flecks: heavy ? 14 : 8, vapor: heavy ? 4 : 2,
+    dir: [0, 1, 0], speed: [1.4, heavy ? 4.2 : 2.8], spread: 3.2, lift: 0.35,
+    radius: heavy ? 1.05 : 0.75, size: 0.76, life: 0.58,
+  });
+}
+
+function spawnIceSlashDebris(pos, dir, {
+  count = 18, speed = [12, 20], drag = 6.2, gravity = 18, cone = 0.62,
+  ringRad = 0.35, size = [0.036, 0.088], life = [0.42, 0.78], delay = 0, scale = 1,
+} = {}) {
+  curlParticles.emitBeads(pos, {
+    look: 'frost', count, dir, cone, lift: 0.20, ringRad, speed, drag, gravity,
+    size, life, chunks: 0.18, delay, scale,
+  });
+}
+
 const iceCombo = createVfxIceCombo({
   ice: iceErupt,
   seed: 20261206,
@@ -1689,6 +1777,11 @@ const iceCombo = createVfxIceCombo({
         count: wave ? 8 : (info.beat === 1 ? 5 : 4), scale: wave ? 0.78 : 0.58, strength: wave ? 0.88 : 0.65,
       });
       stage.pulseImpact(groundPos, wave ? 2.4 : 1.5, wave ? 0.72 : 0.42 + 0.08 * info.count);
+      spawnIceImpactFlash(pos, info.last ? (wave ? 1.22 : (info.beat === 1 ? 0.92 : 0.76)) : 0.55, info.last && wave);
+      spawnIceSlashDebris(pos, info.dir || [0, 0.3, 1], {
+        count: info.last ? (wave ? 28 : (info.beat === 1 ? 18 : 14)) : (wave ? 14 : 10),
+        speed: wave ? [13, 22] : [10, 17], drag: 6.0, cone: 0.85, ringRad: 0.20,
+      });
       if (!info.last) return;
       spellLight.color.setHex(0x64d6ff);
       spellLight.position.set(ix, Math.max(iy, gy) + (wave ? 1.2 : 0.7), iz);
@@ -1723,6 +1816,7 @@ const iceCombo = createVfxIceCombo({
     const domeAt = [ix, gy + 0.02, iz];
     // Real 3D cut-ice sapphire glacial spires erupting boldly through & above the translucent frost dome!
     iceErupt.impactCluster(groundPos, { heavy: true, scale: 1.02 });
+    spawnIceImpactFlash([ix, Math.max(iy, gy + 0.9), iz], 1.55, true);
     waves.dome(domeAt, [0, 1, 0], { palette: 'frost', mode: 2, r0: bR * 0.24, r1: bR, squash: 0.90, alpha: 0.94, life: bLife });
     waves.curtain(domeAt, [0, 1, 0], {
       palette: 'frost', mode: 2, rad0: bR * 0.16, rad1: bR * 0.92, len0: bR * 0.20, len1: bR * 0.82,
@@ -1732,6 +1826,14 @@ const iceCombo = createVfxIceCombo({
       palette: 'frost', mode: 3, radius: 4.8, crestH: 0.58, alpha: 0.94, delay: 0.04, life: 0.50,
     });
     spawnWaterBurstRibbons(ix, gy, iz, bR * 1.08, true, 'frost');
+    spawnIceSlashDebris([ix, gy + 0.55, iz], [0, 1, 0], {
+      count: 44, speed: [13, 23], drag: 5.5, gravity: 18, cone: 1.35, ringRad: 0.65,
+      size: [0.042, 0.105], life: [0.46, 0.88],
+    });
+    spawnIceSlashDebris([ix, gy + 0.55, iz], [0, 1, 0], {
+      count: 32, speed: [9, 17], drag: 4.8, gravity: 18, cone: 1.42, ringRad: 1.45,
+      size: [0.036, 0.088], life: [0.44, 0.84], delay: 0.12,
+    });
     parallaxDecals.iceLake(groundPos, { radius: 4.0, duration: 5.0, heavy: true });
     curlParticles.emitIceDissolve(groundPos, {
       radius: 2.2, height: 2.6, yBase: gy + 0.14, count: 20, scale: 0.96, strength: 1.08,
@@ -2967,7 +3069,8 @@ function iceDef(kind) {
     const beat = nextIceBeat(), clip = ICE_BEATS[beat], c = MAGIC_COMBO.clips[clip];
     const h = waterHold(beat), last = beat === ICE_BEATS.length - 1;
     const cues = [{ at: 0, clip, fade: 0.06 }];
-    if (beat === 1) cues.push({ at: 0.14, beat: 'castfx' });
+    if (beat === 0) cues.push({ at: 0.16, beat: 'castfx' });
+    else if (beat === 1) cues.push({ at: 0.14, beat: 'castfx' });
     else if (beat === 2 || beat === 3) cues.push({ at: 0.22, beat: 'castfx' });
     cues.push({ at: iceAt(beat), beat: last ? 'finisher' : 'crystals' });
     return { cooldown: h.cooldown, release: h.release, end: c.dur, cues };
@@ -2984,8 +3087,8 @@ function iceDef(kind) {
 
 let iceCast = null;             // { beat, target, hasDummy, aimYaw }: the beat being cast, what it is aimed at, the way she faced
 
-// The beats of her ice combo (mirrors Water basic combo 1-to-1: body cast sweeps -> escalating shots -> Beat 3 razor
-// crescent wave + 3 crystals -> Beat 4 Frost Vortex + Giant Glacial Crystal Core -> Crystalline Ice Dome + 360° Spires!):
+// The beats of her ice combo (hybrid crystal throws + Twist-VFX multi-layer dark-backed slashes, 0.05s star flashes,
+// brief Hero Highlight on heavy beats, counter-rotating ground wind & fast-drag frost shard debris):
 function iceBeat(kind, name) {
   if (kind !== 'quick' || state.element !== 'ice' || !iceCast) return;
   const c = iceCast, m = MAGIC_COMBO.clips[ICE_BEATS[c.beat]];
@@ -2993,23 +3096,59 @@ function iceBeat(kind, name) {
   const cx = player.pos.x, cy = player.pos.y, cz = player.pos.z;
 
   if (name === 'castfx') {
-    if (c.beat === 1) {
-      // Beat 2 body sweep (mirrors water-sweep): crisp 3D frost crescent wrapping Vivi's backhand arc!
-      waves.crescent([cx, cy + 1.15, cz], [fx, 0, fz], {
-        palette: 'frost', r0: 0.98, r1: 1.72, width: 0.78, arc: 3.1, roll: 0.42, spin: -1.1, spinRate: 4.8, life: 0.34,
+    if (c.beat === 0) {
+      // Beat 1: crisp 3-layer dark-backed forehand frost slash + directional high-drag shard burst
+      waves.slashStack([cx + fx * 0.25, cy + 1.15, cz + fz * 0.25], [fx, 0, fz], {
+        palette: 'frost', r0: 0.90, r1: 1.56, width: 0.62, widthEnd: 0.16, arc: 2.45,
+        roll: 0.34, spin: -1.25, sweep: 2.65, life: 0.26, layers: 3,
+      });
+      spawnIceSlashDebris([cx + fx * 0.6, cy + 1.15, cz + fz * 0.6], [fx, 0.08, fz], {
+        count: 14, speed: [11, 18], drag: 6.4, cone: 0.55, ringRad: 0.30,
+      });
+    } else if (c.beat === 1) {
+      // Beat 2: 4-layer dark-backed backhand slash stack + low ground frost arc + shard spray
+      const gy = stage.heightAt(cx, cz);
+      waves.slashStack([cx, cy + 1.15, cz], [fx, 0, fz], {
+        palette: 'frost', r0: 1.08, r1: 1.88, width: 0.78, widthEnd: 0.18, arc: 2.95,
+        roll: -0.38, spin: 1.40, sweep: -2.95, life: 0.28, layers: 4,
+      });
+      waves.crescent([cx, gy + 0.16, cz], [fx, 0, fz], {
+        palette: 'frost', glow: 1.02, r0: 0.92, r1: 1.76, width: 0.46, widthEnd: 0.14,
+        arc: 2.75, roll: 0.03, spin: 0.6, spinRate: -8.8, alpha: 0.84, life: 0.26,
+      });
+      spawnIceSlashDebris([cx + fx * 0.7, cy + 1.12, cz + fz * 0.7], [fx, 0.08, fz], {
+        count: 20, speed: [12, 20], drag: 6.2, cone: 0.65, ringRad: 0.45,
       });
     } else if (c.beat === 2) {
-      // Beat 3 body orbit (mirrors water-orbit): wide orbiting frost crescent spinning round Vivi!
-      waves.crescent([cx, cy + 1.20, cz], [fx, 0, fz], {
-        palette: 'frost', r0: 1.15, r1: 1.88, width: 0.72, arc: 4.2, roll: -0.34, spin: 0.8, spinRate: -5.8, life: 0.38,
+      // Beat 3: wide 4-layer sweeping body slash stack + counter-rotating ground frost wind + brief Hero Highlight
+      waves.slashStack([cx, cy + 1.20, cz], [fx, 0, fz], {
+        palette: 'frost', r0: 1.20, r1: 2.08, width: 0.84, widthEnd: 0.20, arc: 3.15,
+        roll: 0.46, spin: -1.45, sweep: 3.05, life: 0.30, layers: 4,
+      });
+      spawnIceGroundWind(cx, cy, cz, false);
+      triggerHeroHighlight([cx + fx * 0.9, cy + 1.2, cz + fz * 0.9], { dur: 0.22, tint: 0.06, rim: 0.88, col: [0.22, 0.74, 1.0] });
+      spawnIceSlashDebris([cx + fx * 0.8, cy + 1.15, cz + fz * 0.8], [fx, 0.10, fz], {
+        count: 26, speed: [13, 22], drag: 6.0, cone: 0.72, ringRad: 0.55,
       });
     } else if (c.beat === 3) {
-      // Beat 4 Frost Vortex opening in front of Vivi (mirrors water-vortex!)
+      // Beat 4: Crossed X-twin 4-layer slash stacks + compact Frost Vortex + heavy ground wind + Hero Highlight
       const vx = cx + fx * 0.55, vy = cy + 1.15, vz = cz + fz * 0.55;
-      waves.spiral([vx, vy, vz], [fx, 0, fz], {
-        palette: 'frost', r0: 0.32, r1: 1.28, h0: 0.25, h1: 2.0, width: 0.32, turns: 1.5, spinRate: 9.0, life: 0.46,
+      waves.slashStack([cx, cy + 1.22, cz], [fx, 0, fz], {
+        palette: 'frost', r0: 1.30, r1: 2.34, width: 0.84, widthEnd: 0.20, arc: 2.95,
+        roll: 0.52, spin: -1.45, sweep: 3.0, life: 0.30, layers: 4,
       });
-      waves.ring([vx, vy, vz], [fx, 0, fz], { palette: 'frost', r0: 0.28, r1: 1.25, life: 0.36, alpha: 0.88 });
+      waves.slashStack([cx, cy + 1.22, cz], [fx, 0, fz], {
+        palette: 'frost', r0: 1.30, r1: 2.34, width: 0.84, widthEnd: 0.20, arc: 2.95,
+        roll: -0.52, spin: 1.45, sweep: -3.0, delay: 0.025, life: 0.30, layers: 4,
+      });
+      waves.spiral([vx, vy, vz], [fx, 0, fz], {
+        palette: 'frost', r0: 0.30, r1: 1.18, h0: 0.24, h1: 1.85, width: 0.28, turns: 1.4, spinRate: 9.2, life: 0.42,
+      });
+      spawnIceGroundWind(cx, cy, cz, true);
+      triggerHeroHighlight([cx + fx * 0.9, cy + 1.25, cz + fz * 0.9], { dur: 0.28, tint: 0.09, rim: 1.12, col: [0.22, 0.74, 1.0] });
+      spawnIceSlashDebris([cx + fx * 0.9, cy + 1.20, cz + fz * 0.9], [fx, 0.14, fz], {
+        count: 34, speed: [14, 24], drag: 5.8, cone: 0.80, ringRad: 0.65,
+      });
       spellLight.color.setHex(0x64d6ff);
       spellLight.position.set(vx, vy + 0.2, vz);
       lightTarget = 5.4;
@@ -3024,12 +3163,13 @@ function iceBeat(kind, name) {
       : [c.target[0], stage.heightAt(c.target[0], c.target[2]), c.target[2]];
     const wide = c.beat === 2;
     if (wide) {
-      // Beat 3: Sweeping Razor 3D Frost Crescent Wave piercing toward target alongside 3 wide flanking crystals!
+      // Beat 3: Sweeping Razor 3-layer Frost Crescent Wave piercing toward target alongside 3 wide flanking crystals!
       const dx = to[0] - h.x, dy = to[1] - (cy + 1.05), dz = to[2] - h.z;
       const dist = Math.max(2.5, Math.hypot(dx, dy, dz));
       const life = Math.min(0.52, Math.max(0.32, dist / 22));
-      waves.crescent([h.x, cy + 1.05, h.z], [dx / dist, dy / dist, dz / dist], {
-        palette: 'frost', r0: 1.40, r1: 2.35, width: 1.25, arc: 2.55, roll: 0.48, spin: -0.25, spinRate: 0.9, travel: dist, life,
+      waves.slashStack([h.x, cy + 1.05, h.z], [dx / dist, dy / dist, dz / dist], {
+        palette: 'frost', r0: 1.38, r1: 2.35, width: 1.12, widthEnd: 0.24, arc: 2.55,
+        roll: 0.46, spin: -0.32, sweep: 0.85, travel: dist, life, layers: 3,
       });
     }
     iceCombo.crystals(c.beat + 1, [h.x, h.y, h.z], to, { beat: c.beat, wide, normal: c.hasDummy ? null : [0, 1, 0] });
@@ -3889,6 +4029,13 @@ function clearAllVfx() {
   airShear.clear();
   groundFx.clear();
   smokeAfter.clear();
+  heroHighlight.active = false;
+  heroHighlight.pulse = 0;
+  if (hero) {
+    hero.tint.set(0, 0, 0, 0);
+    heroTinted = false;
+    if (state.element !== 'fire') hero.lamp.colour.w = 0;
+  }
   lightTarget = 0;
   lightHeld.until = 0;
   blast.at = -100;
@@ -3969,6 +4116,13 @@ function setElement(el) {
     if (cast.state().hold) cast.reset();
     leap = null;
     fxWait = null;
+    heroHighlight.active = false;
+    heroHighlight.pulse = 0;
+    if (hero && !sunfall.isActive()) {
+      hero.tint.set(0, 0, 0, 0);
+      heroTinted = false;
+      if (next !== 'fire') hero.lamp.colour.w = 0;
+    }
   }
   state.element = next;
   if (state.element !== 'fire' && state.autoKind === 'ult') state.autoKind = 'quick';
@@ -4327,9 +4481,19 @@ function stepSim(rawDt) {
     if (iceSigil.chargeCamOn) followCam.turn(wrapAngle(iceSigil.chargeCamYaw - followCam.yaw), 0);
     if (fireCrescent.chargeCamOn) followCam.turn(wrapAngle(fireCrescent.chargeCamYaw - followCam.yaw), 0);
   }
-  if (hero && (sunfall.warmth > 0.002 || heroTinted)) {
-    heroTinted = sunfall.warmth > 0.002;
-    hero.tint.set(1.0, 0.50, 0.28, Math.min(0.5, 0.34 * sunfall.warmth));
+  sampleHeroHighlight(simDt);
+  if (hero) {
+    if (sunfall.warmth > 0.002) {
+      heroTinted = true;
+      hero.tint.set(1.0, 0.50, 0.28, Math.min(0.5, 0.34 * sunfall.warmth));
+    } else if (heroHighlight.active && heroHighlight.pulse > 0.002) {
+      heroTinted = true;
+      const c = heroHighlight.col;
+      hero.tint.set(c[0], c[1], c[2], heroHighlight.peakTint * heroHighlight.pulse);
+    } else if (heroTinted) {
+      heroTinted = false;
+      hero.tint.set(0, 0, 0, 0);
+    }
   }
 
   // Step Fire + Ice + Water kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
