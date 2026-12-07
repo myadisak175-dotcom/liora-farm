@@ -1569,25 +1569,29 @@ void main() {
 
   float u = vUv.x; // 0..1 along arc
   float v = vUv.y; // 0 = inner trailing wake, 1 = razor cutting lip
-  float tipMask = smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.84, 1.0, u));
+  float tipMask = smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.76, 1.0, u));
   // Rapid slash draw-in sweep over first 14% of life so the crescent cuts cleanly across the air
   float drawIn = smoothstep(0.0, 0.14, vAge);
-  float sweepReveal = 1.0 - smoothstep(drawIn * 1.15 - 0.16, drawIn * 1.15 + 0.04, u);
-  // Asymmetric anime blade profile: razor-sharp outer edge + feathery painterly inner wake
-  float bladeProfile = smoothstep(0.0, 0.44, v) * (1.0 - smoothstep(0.92, 1.0, v));
-  float razorEdge = exp(-pow((v - 0.87) * 9.5, 2.0));
-  float streakFlow = vfxFbm3(vec2(u * 5.2 - uT * 5.5, v * 3.0));
-  float shapeMask = clamp((bladeProfile * (0.68 + 0.38 * streakFlow) + razorEdge * 0.72) * tipMask * sweepReveal, 0.0, 1.0);
+  float sweepReveal = 1.0 - smoothstep(drawIn * 1.18 - 0.18, drawIn * 1.18 + 0.04, u);
+
+  // Sweeping anisotropic anime brush-stroke wisps tearing off the inner trailing wake!
+  float trailStreaks = vfxFbm3(vec2(u * 2.6 - uT * 5.2, v * 9.5 + u * 2.2));
+  float fineCombs    = vfxFbm3(vec2(u * 5.4 - uT * 8.0, v * 16.0));
+  // Outer razor cutting lip stays continuous & sharp; inner 75% breaks into feathered curved brush tails!
+  float wakeFade = smoothstep(0.04 + (1.0 - trailStreaks) * 0.56, 0.88, v);
+  float razorEdge = exp(-pow((v - 0.88) * 12.5, 2.0)) * (0.82 + 0.18 * fineCombs);
+  float outerClip = 1.0 - smoothstep(0.92, 1.0, v);
+  float shapeMask = clamp((wakeFade * (0.42 + 0.58 * fineCombs) * outerClip + razorEdge * 0.92) * tipMask * sweepReveal, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.32, 1.0, vAge);
-  float coreHeat = clamp(razorEdge * 0.92 + smoothstep(0.50, 0.90, v) * 0.42, 0.0, 1.0);
-  float fres = vfxFresnel(vNorm, vView, 2.0) * 0.35;
+  float dissolveU = smoothstep(0.28, 1.0, vAge);
+  float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
+  float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
 
   vec4 surf = vfxMasterSurface(
     vec2(u, v), shapeMask, coreHeat, uT,
-    vec2(-4.8, -1.2), vec2(4.2, 2.8),
-    vDistort, dissolveU, 0.16, vAlpha, vGlow, 0.56, fres,
+    vec2(-5.4, -0.8), vec2(2.8, 7.2),
+    vDistort, dissolveU, 0.18, vAlpha, vGlow, 0.48, fres,
     pCore, pPri, pSec, pDeep
   );
   if (surf.a <= 0.006) discard;
@@ -1661,19 +1665,23 @@ void main() {
   unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
-  float ends = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
-  float spine = exp(-pow((vUv.x - 0.5) * 4.6, 2.0));
-  float shapeMask = clamp((smoothstep(0.0, 0.62, across) * 0.74 + spine * 0.48) * ends, 0.0, 1.0);
+  float ends = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
+  // Silky anisotropic wind/energy wisps streaking smoothly along the helical ribbon (ZERO solid plastic tape!)
+  float flowStreak = vfxFbm3(vec2(vUv.x * 5.5, vUv.y * 2.6 - uT * 4.4));
+  float fineSilk   = vfxFbm3(vec2(vUv.x * 9.0 + 2.3, vUv.y * 4.2 - uT * 6.8));
+  float softBand = pow(max(1e-4, across), 1.45) * smoothstep(0.16, 0.78, across * 0.78 + flowStreak * 0.56);
+  float filament = exp(-pow((vUv.x - 0.5 + (flowStreak - 0.5) * 0.22) * 7.2, 2.0)) * (0.45 + 0.55 * fineSilk);
+  float shapeMask = clamp((softBand * 0.62 + filament * 0.55) * ends, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.46, 1.0, vAge);
-  float coreHeat = clamp(spine * 0.78 + (1.0 - vUv.y) * 0.24, 0.0, 1.0);
-  float fres = vfxFresnel(vNorm, vView, 1.8) * 0.42;
+  float dissolveU = smoothstep(0.42, 1.0, vAge);
+  float coreHeat = clamp(filament * 0.88 + softBand * 0.28 + (1.0 - vUv.y) * 0.16, 0.0, 1.0);
+  float fres = vfxFresnel(vNorm, vView, 1.8) * 0.36;
 
   vec4 surf = vfxMasterSurface(
     vUv, shapeMask, coreHeat, uT,
-    vec2(0.8, -5.6), vec2(2.6, 5.4),
-    vDistort, dissolveU, 0.16, vAlpha, 1.0, 0.52, fres,
+    vec2(0.4, -5.8), vec2(5.2, 2.8),
+    vDistort, dissolveU, 0.18, vAlpha * 0.74, 1.0, 0.42, fres,
     pCore, pPri, pSec, pDeep
   );
   if (surf.a <= 0.006) discard;

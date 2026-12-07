@@ -918,16 +918,16 @@ const PRESETS = {
       const pal = state.pal;
       // Vertical vortex twisting smoothly around Vivi
       animeWaves.spiral([hx, hy + 0.05, hz], [0, 1, 0], {
-        r0: 0.78, r1: 2.15, h0: 0.5, h1: 3.85, width: 0.36, turns: 1.75, spinRate: 6.4,
+        r0: 0.85, r1: 2.25, h0: 0.5, h1: 3.85, width: 0.34, turns: 1.25, spinRate: 5.8,
         palette: pal, life: 1.55, delay: 0.04,
       });
       animeWaves.spiral([hx, hy + 0.12, hz], [0, 1, 0], {
-        r0: 0.52, r1: 1.45, h0: 0.4, h1: 3.15, width: 0.24, turns: -1.45, spinRate: -7.5,
-        palette: pal, alpha: 0.76, life: 1.35, delay: 0.16,
+        r0: 0.58, r1: 1.55, h0: 0.4, h1: 3.15, width: 0.22, turns: -1.10, spinRate: -6.8,
+        palette: pal, alpha: 0.72, life: 1.35, delay: 0.16,
       });
       // Horizontal corkscrew drill spiral launching forward
       animeWaves.spiral([hx + dir[0] * 0.9, hy + 1.35, hz + dir[2] * 0.9], dir, {
-        r0: 0.24, r1: 1.35, h0: 0.8, h1: 8.6, width: 0.34, turns: 2.25, spinRate: 9.5,
+        r0: 0.24, r1: 1.35, h0: 0.8, h1: 8.6, width: 0.32, turns: 1.75, spinRate: 8.8,
         palette: pal, life: 1.35, delay: 0.78,
       });
       animeWaves.ring([hx + dir[0] * 1.1, hy + 1.35, hz + dir[2] * 1.1], dir, {

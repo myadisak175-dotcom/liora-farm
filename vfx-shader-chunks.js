@@ -240,20 +240,22 @@ vec4 vfxMasterSurface(
 
   float eroded = vfxErode(shapeMask, noiseVal, clamp(dissolveU, 0.0, 1.0), max(0.04, dissolveEdge));
   float seam = vfxErodeEdge(shapeMask, noiseVal, clamp(dissolveU, 0.0, 1.0), max(0.05, dissolveEdge * 1.15));
-  float a = clamp(eroded * opacity, 0.0, 0.96);
+  // Soft painterly brush density: lets outer & trailing areas feather into wispy strokes even when dissolve == 0!
+  float brushAlpha = smoothstep(0.06, 0.74, shapeMask * (0.46 + 0.76 * noiseVal) + coreHeat * shapeMask * 0.42);
+  float a = clamp(brushAlpha * eroded * opacity, 0.0, 0.94);
   if (a <= 0.006) return vec4(0.0);
 
   // Painterly colour ramp: deep ink rim -> secondary brush body -> primary -> hot core
-  float heat = clamp(coreHeat * 0.72 + paintA * 0.24 + fresnelAmt * 0.30 + seam * 0.55, 0.0, 1.0);
-  vec3 col = mix(cSec, cPri, smoothstep(0.18, 0.62, heat));
-  // Subtle dark painted ink contour near fading edges so bright daylight scenes stay crisp with Bloom OFF
-  float outerInk = (1.0 - smoothstep(0.10, 0.48, shapeMask * eroded)) * rimInkAmt;
-  col = mix(col, cDeep, clamp(outerInk, 0.0, 0.72));
+  float heat = clamp(coreHeat * 0.68 + paintA * 0.28 + fresnelAmt * 0.28 + seam * 0.52, 0.0, 1.0);
+  vec3 col = mix(cSec, cPri, smoothstep(0.16, 0.64, heat));
+  // Gentle painted SDR contrast near mid-outer brush strokes so bright daylight scenes stay crisp with Bloom OFF
+  float outerInk = (1.0 - smoothstep(0.16, 0.64, heat)) * smoothstep(0.08, 0.42, a) * rimInkAmt * 0.55;
+  col = mix(col, cDeep, clamp(outerInk, 0.0, 0.58));
   // Luminous inner highlight & dissolve frontier seam
-  float hotMask = clamp(smoothstep(0.60, 0.95, coreHeat + seam * 0.65 + fresnelAmt * 0.35), 0.0, 1.0);
-  col = mix(col, cCore * (0.92 + 0.32 * glowGain), hotMask);
+  float hotMask = clamp(smoothstep(0.62, 0.96, coreHeat * 0.92 + seam * 0.65 + fresnelAmt * 0.30), 0.0, 1.0);
+  col = mix(col, cCore * (0.94 + 0.30 * glowGain), hotMask);
 
-  vec3 preCol = min(col * a * (0.95 + 0.22 * glowGain), vec3(1.62));
+  vec3 preCol = min(col * a * (0.96 + 0.22 * glowGain), vec3(1.60));
   return vec4(preCol, a);
 }
 `;
