@@ -3588,7 +3588,7 @@ async function boot() {
   renderOnce();
   document.getElementById('loading')?.classList.add('gone');
 
-  const frameGap = Number(gymQ.get('fps')) === 120 ? 0 : 1000 / 60 - 2.5;
+  const frameGap = Number(gymQ.get('fps')) === 120 ? 0 : 11.5;
   let prev = null, shown = 0;
   function syncClock() { prev = null; shown = 0; }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
@@ -3596,7 +3596,7 @@ async function boot() {
   function loop(now) {
     requestAnimationFrame(loop);
     if (document.hidden || (frameGap && shown && now - shown < frameGap)) return;
-    shown = now;
+    shown = shown && frameGap && now - shown < 25 ? shown + 1000 / 60 : now;
     if (prev === null) { prev = now; return; }
     const dt = Math.max(0, Math.min((now - prev) / 1000, 0.05));
     prev = now;

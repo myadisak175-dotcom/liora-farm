@@ -295,7 +295,7 @@ export function createVolumetricSky({
     t.scissorTest = true;
     return t;
   });
-  let prev = pool[0], cur = pool[0], next = pool[1], row = 0, time = seed * 37.3, stamp = time, ready = false, rate = 1, hurryT = 0;
+  let prev = pool[0], cur = pool[0], next = pool[1], row = 0, fadeRow = 0, time = seed * 37.3, stamp = time, ready = false, rate = 1, hurryT = 0;
 
   const drift = new THREE.Vector2();
   const lightDir = sunDir.clone();                  // what lights the clouds: the sun by day, the moon by night
@@ -347,26 +347,27 @@ export function createVolumetricSky({
         if (i === 0 && !compiled(renderer)) { group.userData.ok = false; return false; }
         if (i % 4 === 3) await pause();
       }
-      ready = true; row = 0; stamp = time;
+      ready = true; row = 0; fadeRow = 0; stamp = time;
       return true;
     },
     bakeAll(renderer) {                              // tests: jump straight to the clouds of "now"
       rows(renderer, pool[0], 0, H, time);
-      prev = cur = pool[0]; next = pool[1]; row = 0; stamp = time; ready = true; u.uFade.value = 1; show();
+      prev = cur = pool[0]; next = pool[1]; row = 0; fadeRow = 0; stamp = time; ready = true; u.uFade.value = 1; show();
     },
     update(renderer, dt) {
       dt = Math.min(dt, 0.05);
       time += dt * SKY_TUNE.speed.value;
       if (!ready) return;
-      let n = Math.min(Math.ceil(H / 14), Math.max(1, Math.round(H * dt * rate / cycle)));
-      if (hurryT > 0) { hurryT -= dt; n = Math.ceil(H / 14); }
-      const y1 = Math.min(H, row + n);
-      rows(renderer, next, row, y1, stamp);
-      row = y1;
-      u.uFade.value = row / H;
+      fadeRow = Math.min(H, fadeRow + H * dt * rate / cycle);
+      if (hurryT > 0) { hurryT -= dt; fadeRow = Math.min(H, Math.max(fadeRow, row + H / 16)); }
+      u.uFade.value = fadeRow / H;
+      if (fadeRow >= H || hurryT > 0 || fadeRow - row >= H / 16) {
+        const y1 = Math.min(H, Math.ceil(fadeRow));
+        if (y1 > row) { rows(renderer, next, row, y1, stamp); row = y1; }
+      }
       if (row >= H) {                                // the new picture is whole: it becomes the one we fade toward
         prev = cur; cur = next; next = pool.find(t => t !== prev && t !== cur);
-        row = 0; stamp = time; u.uFade.value = 0; show();
+        row = 0; fadeRow = 0; stamp = time; u.uFade.value = 0; show();
       }
     },
     hurry(seconds = 2.5) { hurryT = seconds; },      // a slider moved: redraw the cloud picture as fast as allowed for a moment
