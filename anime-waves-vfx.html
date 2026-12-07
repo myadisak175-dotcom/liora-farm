@@ -85,7 +85,8 @@
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=8"
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=8",
+    "./vfx-flipbook.js": "./vfx-flipbook.js?v=1"
   }
 }
 </script>
@@ -139,6 +140,7 @@ import { createVfxAirShear, AIR_SHEAR_SAMPLE_GLSL } from './vfx-air-shear.js';
 import { createVfxGroundFracture } from './vfx-ground-fracture.js';
 import { createVfxSmokeAftermath } from './vfx-smoke-aftermath.js';
 import { createVfxAnimeWaves } from './vfx-anime-waves.js';
+import { createVfxFlipbook } from './vfx-flipbook.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -681,6 +683,9 @@ const animeWaves = createVfxAnimeWaves({
 scene.add(animeWaves.object);
 animeWaves.setDistortionSize(innerWidth, innerHeight, dpr);
 
+const flipbook = createVfxFlipbook({ fog: { colour: 0x09132c, density: 0.008 } });
+scene.add(flipbook.object);
+
 // ---- 5. Half-Float MSAA Composer + Restrained Selective HDR Bloom + Combined Air-Distortion Post Pass
 const rt = new THREE.WebGLRenderTarget(
   Math.max(2, Math.floor(innerWidth * dpr)),
@@ -988,6 +993,48 @@ const PRESETS = {
       return '3/3 ช่วงปลาย — เหลือเฉพาะปลายคม/สันแสงสุดท้ายก่อนสลายหายหมดจด';
     },
   },
+  flipbookShowcase: {
+    label: '💥 ฟลิปบุ๊กอนิเมะ',
+    desc: 'ชุด Flipbook วาดมืออนิเมะกลาง (vfx-flipbook.js): ซ้าย = แฟลชปะทะ (Impact), กลาง = เปลวพลัง (Flame), ขวา = คลื่นฟัน (Slash) — กด 🎨 เปลี่ยนธาตุและ 🐢 ×0.2 ดูทีละเฟรมได้!',
+    loopLen: 2.15,
+    heroXZ: [0.0, 2.2],
+    heroYaw: 0.0,
+    cam: { target: [0.0, 1.45, -0.25], pos: [0.0, 3.0, 14.2], tall: 1.44 },
+    start() {
+      const pal = state.pal;
+      const yAt = (x, z) => activeHeightAt(x, z);
+      // Left: Anime Hit / Impact Burst (2 staggered bursts, 2nd paired with a 3D shock ring behind it!)
+      flipbook.play('impact', [-2.7, yAt(-2.7, 0.0) + 2.85, 0.0], {
+        palette: pal, size: 2.75, grow: 1.15, life: 0.85, delay: 0.04, orient: 'billboard',
+      });
+      flipbook.play('impact', [-2.55, yAt(-2.55, 0.0) + 3.0, 0.25], {
+        palette: pal, size: 2.35, grow: 1.18, rot: 0.42, flipX: true, life: 0.78, delay: 0.88, orient: 'billboard',
+      });
+      animeWaves.ring([-2.55, yAt(-2.55, 0.0) + 3.0, -0.15], [0.1, 0.1, 0.99], {
+        r0: 0.35, r1: 1.48, depth0: 0.16, depth1: 0.46, mode: 0, palette: pal, intensity: 1.05, delay: 0.92, life: 0.75,
+      });
+      // Center: Hand-drawn Cel-Shaded Flame / Energy Lick (upright above Vivi!)
+      flipbook.play('flame', [0.0, yAt(0.0, -0.6) + 2.25, -0.6], {
+        palette: pal, size: 3.0, grow: 1.12, life: 0.96, delay: 0.06, orient: 'upright',
+      });
+      flipbook.play('flame', [0.0, yAt(0.0, -0.6) + 2.25, -0.5], {
+        palette: pal, size: 2.7, grow: 1.14, flipX: true, life: 0.90, delay: 0.86, orient: 'upright',
+      });
+      // Right: Demon-Slayer-style Hand-Drawn Crescent Slash Smear (2 counter-cuts!)
+      flipbook.play('slash', [2.7, yAt(2.7, 0.0) + 2.85, 0.0], {
+        palette: pal, size: 2.85, grow: 1.12, rot: -0.18, life: 0.82, delay: 0.05, orient: 'billboard',
+      });
+      flipbook.play('slash', [2.7, yAt(2.7, 0.0) + 2.85, 0.15], {
+        palette: pal, size: 2.75, grow: 1.14, rot: 0.32, flipX: true, life: 0.82, delay: 0.86, orient: 'billboard',
+      });
+      setHeroPose('mc_4', 0.10);
+    },
+    tick(t) {
+      if (t > 1.55) setHeroPose('idle', 0.24);
+      if (t < 0.85) return 'รอบ 1 — แฟลชปะทะ (ซ้าย) · เปลวพลังวาดมือ (กลาง) · คลื่นฟันวาดมือ (ขวา) เล่นคมทีละเฟรม';
+      return 'รอบ 2 — ลองซ้อนแฟลชปะทะวาดมือ + วงคลื่น 3D จริง (ซ้าย) และตัดไขว้คลื่นฟัน (ขวา)!';
+    },
+  },
 };
 
 const PAL_CYCLE = [
@@ -1061,6 +1108,7 @@ function applyBackdrop(key) {
   groundFx.setFog({ colour: fogCol, density: B.fogD });
   smokeAfter.setFog({ colour: fogCol, density: B.fogD });
   animeWaves.setFog({ colour: fogCol, density: B.fogD });
+  flipbook.setFog({ colour: fogCol, density: B.fogD });
   const btnBg = document.getElementById('btnBg');
   if (btnBg) btnBg.textContent = B.label;
 }
@@ -1092,6 +1140,7 @@ function playPreset(key, recenter = false) {
   flashTimer = 0;
   impactGlow = { x: 0, z: 0, r: 0.01, str: 0 };
   animeWaves.clear();
+  flipbook.clear();
   airShear.clear();
   groundFx.clear();
   smokeAfter.clear();
@@ -1158,7 +1207,7 @@ document.getElementById('btnPal').onclick = (e) => {
   const idx = (PAL_CYCLE.findIndex((x) => x.id === state.pal) + 1) % PAL_CYCLE.length;
   state.pal = PAL_CYCLE[idx].id;
   e.currentTarget.textContent = PAL_CYCLE[idx].label;
-  if (state.preset === 'crescentSlash' || state.preset === 'spiralVortex' || state.preset === 'erosionShowcase') playPreset(state.preset, false);
+  if (state.preset === 'crescentSlash' || state.preset === 'spiralVortex' || state.preset === 'erosionShowcase' || state.preset === 'flipbookShowcase') playPreset(state.preset, false);
 };
 document.getElementById('btnBg').onclick = () => applyBackdrop(state.bg === 'night' ? 'day' : 'night');
 
@@ -1176,6 +1225,7 @@ function stepSim(dt) {
     }
   }
   animeWaves.update(dt, camera);
+  flipbook.update(dt);
   airShear.update(dt, camera);
   groundFx.update(dt, camera);
   smokeAfter.update(dt, camera);
@@ -1255,11 +1305,12 @@ async function boot() {
     }
   })();
 
-  await Promise.all([loadRealHillTerrain(), groundFx.ready, heroPromise]);
+  await Promise.all([loadRealHillTerrain(), groundFx.ready, flipbook.ready, heroPromise]);
   applyBackdrop(state.bg);
   applyTerrainMode(state.terrain);
 
   animeWaves.warm(renderer);
+  flipbook.warm(renderer, scene, camera);
   airShear.warm(renderer);
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
@@ -1273,6 +1324,7 @@ boot();
 
 // ---- 10. Test Harness (window.__animeWavesLab)
 window.__animeWavesLab = {
+  flipbook,
   isReady: () => state.ready && heroReady,
   heroReady: () => heroReady,
   hillReady: () => hillReady,
