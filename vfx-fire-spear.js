@@ -1,33 +1,37 @@
 /* ==========================================================================
-   vfx-fire-spear.js  —  3D Painted Solar Spear-Throw & Solar Light Pillars
-   (7 Dec 2026: Rebuilt 🔱 หอกไฟ on the gym's shared true-3D shape kits +
-    shared GLSL shader chunks — zero flat 2D sticker cards, zero duplicate
-    shape kits, zero messy charge sticks, zero heavy explosions:
-       1) 🔱 หอกไฟ (Sculpted 3D Solar Valkyrie Halberd-Lance):
-          - Held charge: ONE shared Studio Ghibli painted `'solar'` magic
-            circle (`vfx-magic-circle.js`) beside Vivi's right shoulder +
-            sculpted 3D dark-bronze/obsidian & molten-gold winged lance with
-            a sleek, tapered 3D flame-wind veil (`vfx-shader-chunks.js`),
-            pulsing a compact 3D solar shock-ring (`vfx-anime-waves.js`) at
-            each charge tier (Lv.1–3).
-          - Throw & Flight: launch circle burst-dissolves + 3D sculpted
-            solar Mach collar + swirling 3D plasma-wind funnel + tapered 3D
-            solar light-lance (`vfx-anime-waves.js`, `palette: 'solar'`) +
-            silky Catmull-Rom fire ribbon (`vfx-ribbon-trail.js`).
-          - Pierce: tapered 3D piercing solar light-lance slicing straight
-            through the target + twin 3D curved Mach collars + 3D exit
-            plasma-wind funnel + crisp golden glint & restrained light motes
-            + clean painted ground seal (`vfx-magic-circle.js` `'minimal'`).
-       2) ☀️ เสาแสง (Solar Light Pillars, swipe up Lv.0–3: 1 / 3 / 5 / 7):
-          painted ground Solar Sigils -> monumental vertical Solar Light
-          Pillars shooting straight skyward with rising halo rings & motes.)
+   vfx-fire-spear.js  —  "The Earth Forges the Lance" (🔥 หอกไฟ) & ☀️ เสาแสง
+   (7 Dec 2026: Rebuilt Fire's charged lance & release per docs/vfx-style.md:
+      1) 🔱 หอกไฟ (The Earth Forges the Lance):
+         - Held charge (Lv0 0s / Lv1 0.30s / Lv2 0.75s / Lv3 1.25s):
+           No floating shoulder circle, no tier rings, no streams up her body.
+           Cracks open at her feet via shared `vfx-ground-fracture.js` (slot 1)
+           while the lance forms in her hand on `VFX_PALETTES.solar` +
+           `VFX_DISSOLVE_GLSL`:
+             Lv0: molten liquid fire, soft, not yet formed
+             Lv1: liquid fire draws cleanly into the lance's shape
+             Lv2: inward crack pulse arrives -> hardens to dark obsidian with
+                  glowing gold seams + burst of forging sparks
+             Lv3: second inward pulse -> razor blade edge burns white-hot
+         - Release & Flight:
+           Feet cracks cool to dark (~0.4 s); sleek forged lance flies with
+           a short anime solar ribbon (`vfx-ribbon-trail.js`, style 'anime')
+           and clear `airShear.cone` (no beam, no collars, no funnels).
+         - Impact (target -> ground at its feet, or aim-to-ground <= 12 m):
+           Drives into the earth; cracks race out (~0.25 s), flame curtains
+           rise along them, staggered Ghibli smoke drifts out of the cracks;
+           lance flares along its gold seams then erodes down into the earth.
+      2) ☀️ เสาแสง (Solar Light Pillars, swipe up Lv.0–3: 1 / 3 / 5 / 7):
+         Unchanged pillars; only its charge uses the new earth-forge charge
+         and cools the feet cracks smoothly as it is cast.)
 
-   One job: render and simulate Fire's held-charge & swipe-up pair with 0 draws
-   and 0 triangles when idle and 0 shader recompilations in play.
+   One job: simulate & render Fire's charged forge-lance and Solar Pillars
+   with 0 draws / 0 tris when idle and 0 shader compilations in play.
    ========================================================================== */
 import * as THREE from 'three';
 import {
+  VFX_PALETTES,
   VFX_NOISE_GLSL,
+  VFX_DISSOLVE_GLSL,
   VFX_EDGE_GLSL,
   VFX_PREMUL_BLEND,
 } from './vfx-shader-chunks.js';
@@ -45,10 +49,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.20, radius: 0.050, speed: 42, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.54, beamR: 0.18, collarR: 1.06, heavy: false },
-    { length: 2.50, radius: 0.056, speed: 46, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.62, beamR: 0.22, collarR: 1.24, heavy: false },
-    { length: 2.80, radius: 0.062, speed: 50, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.70, beamR: 0.26, collarR: 1.44, heavy: true  },
-    { length: 3.10, radius: 0.068, speed: 54, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.78, beamR: 0.30, collarR: 1.62, heavy: true  },
+    { length: 2.15, radius: 0.052, speed: 38, range: 12.0, hitRadius: 0.62, hitPower: 0.85, crackR: 2.0, branches: 3, coreWeb: false, flameH: 0.62, flameScale: 0.72, heavy: false },
+    { length: 2.40, radius: 0.057, speed: 42, range: 12.0, hitRadius: 0.74, hitPower: 1.10, crackR: 2.2, branches: 3, coreWeb: false, flameH: 0.78, flameScale: 0.82, heavy: false },
+    { length: 2.68, radius: 0.062, speed: 46, range: 12.0, hitRadius: 0.88, hitPower: 1.45, crackR: 3.5, branches: 5, coreWeb: true,  flameH: 1.08, flameScale: 0.98, heavy: true  },
+    { length: 2.95, radius: 0.068, speed: 50, range: 12.0, hitRadius: 1.02, hitPower: 1.85, crackR: 5.0, branches: 6, coreWeb: true,  flameH: 1.44, flameScale: 1.18, heavy: true  },
   ],
   erupt: [
     { vents: 1, zoneR: 0.0, ventR: 0.56, height: 10.5, centerScale: 1.00, stagger: 0.000 },
@@ -58,28 +62,25 @@ export const FIRE_SPEAR_TIERS = {
   ],
 };
 
-// Framed cleanly beside Vivi's right shoulder (never covers her body or face)
+// Held cleanly in Vivi's right hand (no floating shoulder gate, no rings)
 const CHARGE_TILT = 0.14;
-const CHARGE_GRIP = 0.36;
-const GATE_CFG = { ahead: 0.96, up: 1.48, right: 0.86 };
+const HAND_GRIP_OFFSET = 0.16;
+const PULSE_LEAD = 0.26; // inward crack heat pulse begins this many seconds before Lv2 & Lv3 arrive!
 const MAX_PILLARS = 14;
 const MAX_RINGS = 32;
 const MAX_SPARKS = 100;
-const PASS_PAST = 2.6;
 
 const SOLAR_RAMP_GLSL = /* glsl */`
 ${VFX_NOISE_GLSL}
-// Pure Solar Anime Ramp (rich SDR contrast without bloom + clean HDR lift with bloom)
+// Solar ramp derived strictly from VFX_PALETTES.solar (rich SDR contrast Bloom OFF + clean thin-seam HDR Bloom ON)
 vec3 fsSolarRamp(float t) {
-  vec3 ink   = vec3(0.16, 0.026, 0.024);
-  vec3 crim  = vec3(0.86, 0.15, 0.045);
-  vec3 amber = vec3(1.22, 0.56, 0.10);
-  vec3 gold  = vec3(1.48, 1.10, 0.46);
-  vec3 core  = vec3(1.74, 1.62, 1.28);
-  vec3 c = mix(ink, crim, smoothstep(0.04, 0.28, t));
-  c = mix(c, amber, smoothstep(0.24, 0.56, t));
-  c = mix(c, gold, smoothstep(0.52, 0.80, t));
-  return mix(c, core, smoothstep(0.78, 0.98, t));
+  vec3 ink   = vec3(${VFX_PALETTES.solar.deep.map((v) => v.toFixed(3)).join(', ')});
+  vec3 crim  = vec3(${VFX_PALETTES.solar.secondary.map((v) => v.toFixed(3)).join(', ')});
+  vec3 amber = vec3(${VFX_PALETTES.solar.primary.map((v) => v.toFixed(3)).join(', ')});
+  vec3 core  = vec3(${VFX_PALETTES.solar.core.map((v) => v.toFixed(3)).join(', ')});
+  vec3 c = mix(ink, crim, smoothstep(0.05, 0.30, t));
+  c = mix(c, amber, smoothstep(0.28, 0.62, t));
+  return mix(c, core, smoothstep(0.64, 0.96, t));
 }
 `;
 
@@ -170,45 +171,6 @@ function buildSolarLanceGeo(radSeg = 24) {
   return g;
 }
 
-/** Sleek, restrained twin flame-wind silk veils hugging the held & flying lance. */
-function buildFlameHelixRibbonsGeo(lenSeg = 28) {
-  const pos = [], nor = [], uv = [], idx = [];
-  for (let h = 0; h < 2; h++) {
-    const base = pos.length / 3;
-    const phase = h * Math.PI;
-    for (let i = 0; i <= lenSeg; i++) {
-      const v = i / lenSeg;
-      const z = lerp(-0.74, 0.50, v);
-      const turns = lerp(-1.10, 0.72, v) * TAU + phase;
-      const env = Math.sin(v * Math.PI);
-      const rOrbit = (0.125 + 0.065 * Math.sin(v * Math.PI * 0.9)) * (0.58 + 0.42 * (1 - v * 0.45));
-      const width = env * (0.048 + 0.022 * (1 - v));
-      const cx = Math.cos(turns) * rOrbit;
-      const cy = Math.sin(turns) * rOrbit;
-      const tx = -Math.sin(turns), ty = Math.cos(turns);
-      const ox = Math.cos(turns), oy = Math.sin(turns);
-      const sx = ox * 0.68 + tx * 0.38;
-      const sy = oy * 0.68 + ty * 0.38;
-      pos.push(cx - sx * width, cy - sy * width, z);
-      nor.push(-sy, sx, 0.18);
-      uv.push(0.0, v);
-      pos.push(cx + sx * width, cy + sy * width, z);
-      nor.push(-sy, sx, 0.18);
-      uv.push(1.0, v);
-    }
-    for (let i = 0; i < lenSeg; i++) {
-      const a = base + i * 2, b = a + 1, d = a + 2, e = d + 1;
-      idx.push(a, d, b, b, d, e);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  return g;
-}
-
 /** Unit quad (-0.5..+0.5) for instanced Solar Pillar halo rings. */
 function buildUnitQuadGeo() {
   const pos = new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
@@ -278,7 +240,7 @@ function buildLightSparkGeo() {
 
 const LANCE_CORE_VS = /* glsl */`
 attribute float aPart;
-uniform float uTime, uCharge, uLevel;
+uniform float uTime, uForge, uErode;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
 varying float vPart, vDist;
@@ -287,8 +249,23 @@ void main() {
   vUv = uv;
   vPart = aPart;
   vec3 lp = position;
-  float shimmer = (vfxFbm3(vec2(uv.x * 4.5 - uTime * 2.6, uv.y * 5.5 - uTime * 4.6)) - 0.5);
-  lp.xy *= 1.0 + shimmer * 0.036 * (1.0 - aPart) * (0.35 + 0.65 * uCharge) * sin(uv.y * 3.14159);
+
+  // Lv0 (uForge ~0): liquid fire soft undulation & tucked unformed wings;
+  // Lv1 (uForge ~1): liquid fire draws cleanly into crisp winged lance;
+  // Lv2-3 (uForge 2..3): hardened volcanic obsidian silhouette!
+  float liquid = 1.0 - smoothstep(0.05, 1.35, uForge);
+  float wingGrow = smoothstep(0.28, 1.15, uForge);
+  if (aPart > 0.5) {
+    lp.x *= mix(0.18, 1.0, wingGrow);
+    lp.z += (1.0 - wingGrow) * 0.08;
+  }
+  float n1 = vfxFbm3(vec2(uv.x * 3.8 - uTime * 2.8, uv.y * 5.2 - uTime * 5.4)) - 0.5;
+  float n2 = vfxFbm3(vec2(uv.x * 6.5 + uTime * 1.9, uv.y * 8.0 - uTime * 7.2)) - 0.5;
+  float bodyEnv = sin(uv.y * 3.14159265);
+  lp.xy *= 1.0 + (n1 * 0.24 + n2 * 0.10) * liquid * bodyEnv;
+  lp.x += sin(uv.y * 7.5 - uTime * 8.5) * 0.022 * liquid * bodyEnv;
+  lp.y += cos(uv.y * 6.5 - uTime * 7.5) * 0.022 * liquid * bodyEnv;
+
   vec4 wp = modelMatrix * vec4(lp, 1.0);
   vNorm = normalize(mat3(modelMatrix) * normal);
   vView = normalize(cameraPosition - wp.xyz);
@@ -299,91 +276,109 @@ void main() {
 
 const LANCE_CORE_FS = /* glsl */`
 uniform vec3 uFog;
-uniform float uFogD, uTime, uCharge, uLevel, uAlpha;
+uniform float uFogD, uTime, uForge, uSeamFlare, uErode, uAlpha;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
 varying float vPart, vDist;
 ${SOLAR_RAMP_GLSL}
+${VFX_DISSOLVE_GLSL}
 ${VFX_EDGE_GLSL}
 void main() {
-  float fres = vfxFresnel(vNorm, vView, 2.0);
-  vec3 keyDir = normalize(vec3(0.32, 0.84, 0.44));
-  float key = dot(normalize(vNorm), keyDir) * 0.5 + 0.5;
-  float flow = vfxFbm3(vec2(vUv.x * 4.2 + vUv.y * 1.4 - uTime * 2.0, vUv.y * 6.0 - uTime * 4.8));
-  float veins = smoothstep(0.56, 0.86, vfxFbm3(vec2(vUv.x * 7.5 + uTime * 0.8, vUv.y * 8.5 - uTime * 4.4)));
+  vec3 cDeep = vec3(${VFX_PALETTES.solar.deep.map((v) => v.toFixed(3)).join(', ')});
+  vec3 cSec  = vec3(${VFX_PALETTES.solar.secondary.map((v) => v.toFixed(3)).join(', ')});
+  vec3 cPri  = vec3(${VFX_PALETTES.solar.primary.map((v) => v.toFixed(3)).join(', ')});
+  vec3 cCore = vec3(${VFX_PALETTES.solar.core.map((v) => v.toFixed(3)).join(', ')});
 
-  vec3 col;
-  if (vPart > 0.5) {
-    // Sculpted bronze-obsidian wing blades with fiery gold-crimson forged edges (crisp with Bloom OFF!)
-    float edgeMask = pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 1.8);
-    float bladeRim = clamp(fres * 0.88 + smoothstep(0.42, 0.98, vUv.y) * 0.72 + (1.0 - edgeMask) * 0.58, 0.0, 1.0);
-    vec3 forgedWing = mix(vec3(0.11, 0.024, 0.022), vec3(0.36, 0.075, 0.038), key * 0.72 + flow * 0.28);
-    vec3 wingFire = fsSolarRamp(clamp(0.34 + 0.58 * bladeRim + 0.14 * uCharge, 0.0, 1.0));
-    col = mix(forgedWing, wingFire, smoothstep(0.18, 0.74, bladeRim));
-  } else {
-    float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 3.2);
-    float bladeZone = smoothstep(0.42, 0.62, vUv.y);
-    float tipHot = smoothstep(0.66, 0.97, vUv.y);
-    float spine = clamp(ridge * (0.48 + 0.52 * bladeZone) + veins * 0.36 * (0.35 + 0.65 * uCharge) + tipHot * 0.84 + fres * 0.52, 0.0, 1.0);
-    vec3 forged = mix(vec3(0.14, 0.030, 0.024), vec3(0.54, 0.12, 0.048), key * 0.55 + flow * 0.25 + bladeZone * 0.25);
-    vec3 magma = fsSolarRamp(clamp(0.36 + 0.58 * spine + 0.10 * (uLevel / 3.0), 0.0, 1.0));
-    col = mix(forged, magma, smoothstep(0.16, 0.66, spine));
-    col += vec3(0.56, 0.42, 0.22) * tipHot * (0.50 + 0.45 * uCharge);
+  float fres = vfxFresnel(vNorm, vView, 2.2);
+  vec3 keyDir = normalize(vec3(0.35, 0.85, 0.42));
+  float ndl = dot(normalize(vNorm), keyDir);
+  float celLit = ndl > 0.48 ? 1.0 : (ndl > 0.02 ? 0.58 : 0.24);
+
+  // Dual-layer UV scrolling: fast longitudinal fire flow vs slower oblique cellular pockets
+  vec2 uv1 = vec2(vUv.x * 3.6 + uTime * 0.55, vUv.y * 5.4 - uTime * 5.2);
+  vec2 uv2 = vec2(vUv.x * 5.8 - uTime * 0.42, vUv.y * 7.2 + uTime * 1.45);
+  float flow1 = vfxFbm3(uv1);
+  float flow2 = vfxFbm3(uv2 + vec2(flow1 * 0.65, -flow1 * 0.45));
+  float voro  = vfxVoronoi(vec2(vUv.x * 5.2, vUv.y * 8.4) + vec2(flow1 * 0.32));
+
+  // Directional erosion when planted in the ground (erodes from top/tail down into earth!)
+  float erodeMask = 1.0;
+  float erodeSeam = 0.0;
+  if (uErode > 0.004) {
+    float dirCoord = clamp(vUv.y * 0.78 + (1.0 - vPart) * 0.22, 0.0, 1.0);
+    float eNoise = clamp(flow1 * 0.38 + flow2 * 0.28 + (1.0 - smoothstep(0.12, 0.66, voro)) * 0.44, 0.0, 1.0);
+    erodeMask = vfxDirErode(1.0, dirCoord, eNoise, uErode, 0.62, 0.88);
+    if (erodeMask <= 0.008) discard;
+    erodeSeam = vfxDirErodeSeam(1.0, dirCoord, eNoise, uErode, 0.62, 0.88);
   }
 
-  float endFade = smoothstep(0.0, 0.06, vUv.y) * (1.0 - smoothstep(0.95, 1.0, vUv.y));
-  float a = uAlpha * (0.94 + 0.06 * endFade);
+  float liquid  = 1.0 - smoothstep(0.05, 1.10, uForge);
+  float harden  = smoothstep(1.42, 2.04, uForge);
+  float edgeHot = smoothstep(2.36, 2.98, uForge);
+
+  // ---- Stage 0-1: Liquid Fire (soft painted solar flame coalescing into lance shape) ----
+  float moltenField = clamp(flow1 * 0.56 + flow2 * 0.34 + (1.0 - fres) * 0.28, 0.0, 1.0);
+  // Subtle cel-lick cutout near tail/flanks while liquid (Lv0 feels truly soft & unformed!)
+  float liqCut = mix(1.0, smoothstep(0.18, 0.54, moltenField + smoothstep(0.15, 0.82, vUv.y) * 0.26), liquid * 0.72);
+  if (liqCut <= 0.02) discard;
+  vec3 moltenCol = mix(cDeep, cSec, smoothstep(0.10, 0.36, moltenField));
+  moltenCol = mix(moltenCol, cPri, smoothstep(0.36, 0.66, moltenField));
+  moltenCol = mix(moltenCol, cCore, smoothstep(0.68, 0.94, moltenField + smoothstep(0.62, 0.96, vUv.y) * 0.28));
+  // Dark painted ember contour on liquid outer rim so Lv0-1 pops crisply by day with Bloom OFF
+  moltenCol = mix(moltenCol, cDeep * 0.85, fres * 0.52);
+
+  // ---- Stage 2-3: Hardened Volcanic Obsidian + Glowing Gold Seams + White-Hot Cutting Edge ----
+  vec3 obsShadow = cDeep * 0.24;
+  vec3 obsMid    = cDeep * 0.58;
+  vec3 obsLit    = mix(cDeep * 0.96, vec3(0.36, 0.16, 0.12), 0.42);
+  vec3 obsidian  = mix(obsShadow, obsMid, smoothstep(0.20, 0.62, celLit));
+  obsidian = mix(obsidian, obsLit, smoothstep(0.68, 0.98, celLit) + fres * 0.26);
+
+  // Razor-thin molten-gold forge seams along fuller channels, guard joint & volcanic hairline cracks
+  float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 6.0);
+  float bladeZone = smoothstep(0.42, 0.62, vUv.y);
+  float tipZone   = smoothstep(0.72, 0.98, vUv.y);
+  float guardJoint = exp(-pow((vUv.y - 0.50) * 14.0, 2.0));
+  float crackLine = (1.0 - smoothstep(0.03, 0.12, voro)) * (0.45 + 0.55 * flow2);
+
+  float seamMask;
+  float edgeMask;
+  if (vPart > 0.5) {
+    float wingEdge = 1.0 - pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 2.2);
+    float wingTip  = smoothstep(0.55, 0.98, vUv.y);
+    seamMask = clamp(crackLine * 0.65 + (1.0 - smoothstep(0.0, 0.24, vUv.y)) * 0.72 + wingEdge * 0.38, 0.0, 1.0);
+    edgeMask = clamp(wingEdge * 0.82 + wingTip * 0.78 + fres * 0.35, 0.0, 1.0);
+  } else {
+    seamMask = clamp(ridge * (0.42 + 0.58 * bladeZone) + guardJoint * 0.85 + crackLine * 0.62, 0.0, 1.0);
+    edgeMask = clamp(ridge * bladeZone * 0.95 + tipZone * 0.95 + fres * bladeZone * 0.55, 0.0, 1.0);
+  }
+
+  float seamBoost = 1.0 + uSeamFlare * 1.15;
+  float thinSeam = smoothstep(0.46, 0.82, seamMask * (0.85 + 0.35 * uSeamFlare));
+  vec3 seamCol = mix(cPri * 1.12, cCore * 1.38, smoothstep(0.58, 0.94, seamMask) + clamp(uSeamFlare * 0.45, 0.0, 0.65));
+
+  vec3 forgedCol = mix(obsidian, seamCol * seamBoost, thinSeam);
+
+  // Lv3 white-hot cutting edge & spear point (blooms ONLY on thin edges & seams; obsidian body stays dark!)
+  float hotEdge = smoothstep(0.54, 0.92, edgeMask) * edgeHot;
+  vec3 whiteHot = mix(cPri * 1.25, cCore * 1.54, smoothstep(0.32, 0.88, hotEdge));
+  forgedCol = mix(forgedCol, whiteHot, clamp(hotEdge * 0.92, 0.0, 0.96));
+
+  // Blend liquid fire -> hardened obsidian-gold lance cleanly
+  vec3 col = mix(moltenCol, forgedCol, harden);
+
+  // Sizzling directional erosion frontier seam as lance drains down into the earth
+  if (erodeSeam > 0.01) {
+    col = mix(col, cCore * 1.58, clamp(erodeSeam * 1.18, 0.0, 1.0));
+  }
+
+  float endTaper = smoothstep(0.0, 0.03, vUv.y) * (1.0 - smoothstep(0.97, 1.0, vUv.y));
+  float a = clamp(uAlpha * liqCut * erodeMask * (0.94 + 0.06 * endTaper), 0.0, 1.0);
+  if (a <= 0.01) discard;
   float fd = uFogD * vDist;
-  float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 1.0);
-  col = mix(col, uFog, fogF);
+  float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 0.88);
+  col = mix(min(col, vec3(1.85)), uFog, fogF);
   gl_FragColor = vec4(col, a);
-}`;
-
-const MANTLE_VS = /* glsl */`
-uniform float uTime, uCharge;
-varying vec2 vUv;
-varying float vDist, vViewZ;
-void main() {
-  vUv = uv;
-  float spin = uTime * (5.2 + 2.8 * uCharge) - uv.y * 1.8;
-  float cs = cos(spin), sn = sin(spin);
-  vec3 lp = position;
-  float swell = 1.0 + 0.10 * sin(uv.y * 10.0 - uTime * 9.0) * sin(uv.y * 3.14159);
-  lp.xy = vec2(lp.x * cs - lp.y * sn, lp.x * sn + lp.y * cs) * swell;
-  vec4 wp = modelMatrix * vec4(lp, 1.0);
-  vec4 mv = viewMatrix * wp;
-  vDist = length(mv.xyz);
-  vViewZ = -mv.z;
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const MANTLE_FS = /* glsl */`
-uniform vec3 uFog;
-uniform float uFogD, uTime, uLevel, uCharge, uAlpha;
-uniform sampler2D uDepthTex;
-uniform float uHasDepth, uNear, uFar;
-uniform vec2 uRes;
-varying vec2 vUv;
-varying float vDist, vViewZ;
-${SOLAR_RAMP_GLSL}
-${VFX_EDGE_GLSL}
-void main() {
-  float chargeVis = smoothstep(0.10, 0.42, uCharge);
-  if (chargeVis <= 0.005) discard;
-  float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
-  float ends = smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.74, 1.0, vUv.y));
-  float streak = vfxFbm3(vec2(vUv.x * 2.8 + uTime * 1.4, vUv.y * 6.0 - uTime * 8.6));
-  float erode = smoothstep(0.22, 0.72, across * 0.85 + streak * 0.50);
-  float df = uHasDepth > 0.5 ? vfxSoftDepth(uDepthTex, gl_FragCoord.xy, uRes, vViewZ, uNear, uFar, 1.4) : 1.0;
-
-  float a = clamp(erode * ends * df * chargeVis * uAlpha * (0.48 + 0.08 * uLevel), 0.0, 0.82);
-  if (a <= 0.006) discard;
-  float heat = clamp(across * 0.65 + streak * 0.25 + vUv.y * 0.24, 0.0, 1.0);
-  vec3 col = fsSolarRamp(heat);
-  // Subtle painted ember rim for clean readability with Bloom OFF
-  col = mix(vec3(0.46, 0.075, 0.032), col, smoothstep(0.08, 0.45, across));
-  vec3 preCol = vfxFogPremul(col * a, a, uFog, uFogD, vDist);
-  gl_FragColor = vec4(preCol, a);
 }`;
 
 // ---- Pure Monumental Vertical Solar Light Pillars (Instanced, kept pristine!)
@@ -585,9 +580,14 @@ export function createVfxFireSpear({
   circles = null,
   waves = null,
   onCast = null,
+  onChargeTick = null,
+  onChargePulse = null,
   onChargeStep = null,
+  onChargeEnd = null,
   onFly = null,
+  onDummyHit = null,
   onLanceImpact = null,
+  onImpactAftermath = null,
   onEruptBegin = null,
   onEruptVent = null,
   seed = 20261207,
@@ -621,16 +621,17 @@ export function createVfxFireSpear({
   const PREMUL = VFX_PREMUL_BLEND;
 
   const uTime = { value: 0 };
-  const uCharge = { value: 0 };
-  const uLevel = { value: 0 };
+  const uForge = { value: 0 };
+  const uSeamFlare = { value: 0 };
+  const uErode = { value: 0 };
   const uCoreAlpha = { value: 0 };
 
-  // ---- 1. Sculpted 3D Winged Halberd-Lance + Sleek Flame-Wind Veil (0 draws idle)
+  // ---- 1. Sculpted 3D Earth-Forged Lance (0 draws idle; zero spiral ribbons!)
   const lanceGroup = new THREE.Group();
   lanceGroup.visible = false;
 
   const coreMat = new THREE.ShaderMaterial({
-    uniforms: { uFog, uFogD, uTime, uCharge, uLevel, uAlpha: uCoreAlpha },
+    uniforms: { uFog, uFogD, uTime, uForge, uSeamFlare, uErode, uAlpha: uCoreAlpha },
     vertexShader: LANCE_CORE_VS,
     fragmentShader: LANCE_CORE_FS,
     transparent: true,
@@ -639,18 +640,7 @@ export function createVfxFireSpear({
   const coreMesh = new THREE.Mesh(buildSolarLanceGeo(), coreMat);
   coreMesh.frustumCulled = false;
 
-  const mantleMat = new THREE.ShaderMaterial({
-    uniforms: { uFog, uFogD, uTime, uLevel, uCharge, uAlpha: uCoreAlpha, uDepthTex: uDepth, uHasDepth, uNear, uFar, uRes },
-    vertexShader: MANTLE_VS,
-    fragmentShader: MANTLE_FS,
-    side: THREE.DoubleSide,
-    ...PREMUL,
-  });
-  const mantleMesh = new THREE.Mesh(buildFlameHelixRibbonsGeo(), mantleMat);
-  mantleMesh.frustumCulled = false;
-  mantleMesh.renderOrder = 5;
-
-  lanceGroup.add(coreMesh, mantleMesh);
+  lanceGroup.add(coreMesh);
   object.add(lanceGroup);
 
   // ---- 2. Pure Monumental Vertical Solar Light Pillars (1 instanced draw active, 0 idle)
@@ -732,6 +722,7 @@ export function createVfxFireSpear({
   // ---- Active Simulation State ----
   let heldLance = null;
   let flyingLance = null;
+  let plantedLance = null;
   const pillars = [];
   const rings = [];
   const sparks = [];
@@ -739,8 +730,6 @@ export function createVfxFireSpear({
   // Reusable temporaries
   const vHand = new THREE.Vector3();
   const vFeet = new THREE.Vector3();
-  const vGate = new THREE.Vector3();
-  const vGateDir = new THREE.Vector3();
   const vAim = new THREE.Vector3();
   const vTip = new THREE.Vector3();
   const vTmp = new THREE.Vector3();
@@ -770,10 +759,10 @@ export function createVfxFireSpear({
       out.subVectors(targetVec, from);
       if (out.lengthSq() > 1e-6) return out.normalize();
     }
-    return out.set(Math.sin(yaw), -0.045, Math.cos(yaw)).normalize();
+    return out.set(Math.sin(yaw), -0.14, Math.cos(yaw)).normalize();
   }
 
-  function orientLance(posVec, dirVec, level, size, chargeU, alpha) {
+  function orientLance(posVec, dirVec, level, size, forgeVal, seamFlareVal, erodeVal, alpha) {
     const tier = FIRE_SPEAR_TIERS.lance[level] || FIRE_SPEAR_TIERS.lance[3];
     const L = tier.length * size;
     const R = tier.radius * size;
@@ -782,9 +771,9 @@ export function createVfxFireSpear({
     qTmp.setFromUnitVectors(vTmp.set(0, 0, 1), dirVec);
     lanceGroup.quaternion.copy(qTmp);
     lanceGroup.scale.set(R / 0.095, R / 0.095, L / 1.24);
-    mantleMesh.visible = chargeU > 0.10;
-    uCharge.value = chargeU;
-    uLevel.value = level;
+    uForge.value = forgeVal;
+    uSeamFlare.value = seamFlareVal;
+    uErode.value = erodeVal;
     uCoreAlpha.value = alpha;
   }
 
@@ -793,10 +782,13 @@ export function createVfxFireSpear({
     if (flyingLance.rFire) { ribbons.end(flyingLance.rFire); flyingLance.rFire = 0; }
   }
 
-  function dropLance() {
+  function dropLance(reason = 'abort') {
     if (!heldLance) return;
+    const h = heldLance;
+    const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
     heldLance = null;
-    if (!flyingLance) lanceGroup.visible = false;
+    onChargeEnd?.(arrOf(feetVec), { reason, level: h.level });
+    if (!flyingLance && !plantedLance) lanceGroup.visible = false;
   }
 
   function pushRing({ pos, normal, r0, r1, thick = 0.06, kind = 0, dur = 0.42, riseY = 0, spin = 0 }) {
@@ -813,7 +805,7 @@ export function createVfxFireSpear({
     sparks.push({ x, y, z, vx, vy, vz, scale, age: 0, life, floatUp, stretch, r: rgb[0], g: rgb[1], b: rgb[2] });
   }
 
-  // ---- 1. Held 3D Solar Piercing Lance (`lance`, `aimLance`, `releaseLance`) ----
+  // ---- 1. "The Earth Forges the Lance" (`lance`, `aimLance`, `releaseLance`) ----
   function lance({
     pos = [0, 1.32, 0],
     target = null,
@@ -825,10 +817,12 @@ export function createVfxFireSpear({
     fullCharge = 1.25,
     throwHit = 0.11,
   } = {}) {
-    dropLance();
+    dropLance('restart');
     if (flyingLance) { endFlyRibbons(); flyingLance = null; }
+    plantedLance = null;
 
     const fPos = feet ? resolveVec(feet, new THREE.Vector3()) : new THREE.Vector3(pos[0], heightAt(pos[0], pos[2]), pos[2]);
+    fPos.y = heightAt(fPos.x, fPos.z);
     const tVec = target ? new THREE.Vector3(target[0], target[1], target[2]) : null;
     const handPos = resolveHand(getHand, 'R', pos, new THREE.Vector3());
     const dir0 = aimVector(handPos, tVec, yaw, new THREE.Vector3());
@@ -841,6 +835,10 @@ export function createVfxFireSpear({
       fullCharge,
       throwHit,
       level: 0,
+      forge: 0,
+      seamFlare: 0,
+      pulse2Sent: false,
+      pulse3Sent: false,
       yaw,
       size,
       feet,
@@ -849,12 +847,10 @@ export function createVfxFireSpear({
       getHand,
       hasTarget: !!tVec,
       targetVec: tVec ? tVec.clone() : new THREE.Vector3(),
-      gatePos: new THREE.Vector3(),
-      gateDir: dir0.clone(),
-      gateR: FIRE_SPEAR_TIERS.lance[0].gateR * size,
+      aimDir: dir0.clone(),
     };
+    onCast?.(arrOf(handPos), arrOf(dir0), { kind: 'charge', feet: arrOf(fPos), level: 0, fullCharge, size });
     stepHeldLance(0);
-    onCast?.(arrOf(handPos), arrOf(dir0), { kind: 'charge', level: 0, fullCharge });
   }
 
   function aimLance(yaw, target = null) {
@@ -880,8 +876,30 @@ export function createVfxFireSpear({
     h.throwT = 0;
     h.throwHit = throwHit;
     const handPos = resolveHand(h.getHand, 'R', h.posFallback, vHand);
-    onCast?.(arrOf(handPos), arrOf(h.gateDir), { kind: 'lanceThrow', level: h.level, leaves: throwHit });
+    const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
+    onCast?.(arrOf(handPos), arrOf(h.aimDir), { kind: 'lanceThrow', feet: arrOf(feetVec), level: h.level, leaves: throwHit });
     return h.level;
+  }
+
+  function computeGroundTarget(from, yaw, targetVec, maxRange) {
+    // If aimed at a dummy/target within range, drive into the ground right past its feet
+    if (targetVec) {
+      const dx = targetVec.x - from.x;
+      const dz = targetVec.z - from.z;
+      const horiz = Math.hypot(dx, dz);
+      if (horiz > 0.35 && horiz <= maxRange + 2.5) {
+        const ux = dx / horiz, uz = dz / horiz;
+        const gx = targetVec.x + ux * 0.58;
+        const gz = targetVec.z + uz * 0.58;
+        return new THREE.Vector3(gx, heightAt(gx, gz), gz);
+      }
+    }
+    // Otherwise: where her aim meets the ground, no further than maxRange (~12 m) so it is always seen!
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const dist = Math.min(maxRange, 9.6);
+    const gx = from.x + fx * dist;
+    const gz = from.z + fz * dist;
+    return new THREE.Vector3(gx, heightAt(gx, gz), gz);
   }
 
   function stepHeldLance(dt) {
@@ -892,292 +910,181 @@ export function createVfxFireSpear({
     if (h.releasing) h.throwT += dt;
 
     const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
+    const feetY = heightAt(feetVec.x, feetVec.z);
+    const feetArr = [feetVec.x, feetY, feetVec.z];
     const handPos = resolveHand(h.getHand, 'R', h.posFallback, vHand);
-
-    const sn = Math.sin(h.yaw), cs = Math.cos(h.yaw);
-    const rx = -cs, rz = sn;
-    vGate.set(
-      feetVec.x + (sn * GATE_CFG.ahead + rx * GATE_CFG.right) * k,
-      feetVec.y + GATE_CFG.up * k,
-      feetVec.z + (cs * GATE_CFG.ahead + rz * GATE_CFG.right) * k,
-    );
     const aimTarget = h.hasTarget ? h.targetVec : null;
-    aimVector(vGate, aimTarget, h.yaw, vGateDir);
-    h.gatePos.copy(vGate);
-    h.gateDir.copy(vGateDir);
+    aimVector(handPos, aimTarget, h.yaw, h.aimDir);
 
+    const [g1, g2, g3] = FIRE_SPEAR_TIERS.chargeGrows;
     if (!h.releasing) {
+      // Launch inward heat pulses along the cracks so each wave arrives at her feet right on Lv2 & Lv3!
+      if (!h.pulse2Sent && h.t >= g2 - PULSE_LEAD) {
+        h.pulse2Sent = true;
+        onChargePulse?.(feetArr, { targetLevel: 2, duration: PULSE_LEAD, strength: 1.25 });
+      }
+      if (!h.pulse3Sent && h.t >= g3 - PULSE_LEAD) {
+        h.pulse3Sent = true;
+        onChargePulse?.(feetArr, { targetLevel: 3, duration: PULSE_LEAD, strength: 1.45 });
+      }
+
       let lv = 0;
       for (const g of FIRE_SPEAR_TIERS.chargeGrows) if (h.t >= g) lv++;
       if (lv > h.level) {
         h.level = lv;
-        const lvTier = FIRE_SPEAR_TIERS.lance[lv] || FIRE_SPEAR_TIERS.lance[3];
-        // Compact 3D solar tier-up pulse ring around the held magic circle
-        waves?.ring(arrOf(vGate), arrOf(vGateDir), {
-          r0: 0.22 * k,
-          r1: lvTier.gateR * 1.28 * k,
-          depth0: 0.06 * k,
-          depth1: 0.22 * k,
-          slide: 0.16 * k,
-          mode: 0,
-          palette: 'solar',
-          chroma: 0.85,
-          swirlSpeed: 1.5,
-          intensity: 0.84 + 0.06 * lv,
-          life: 0.32,
-        });
-        onChargeStep?.(arrOf(handPos), lv);
+        if (lv >= 2) h.seamFlare = lv === 3 ? 1.55 : 1.35;
+        onChargeStep?.(arrOf(handPos), lv, { feet: feetArr, size: k });
       }
     }
 
-    const tier = FIRE_SPEAR_TIERS.lance[h.level] || FIRE_SPEAR_TIERS.lance[3];
-    const closeU = h.releasing ? 1.0 : clamp(h.t / Math.max(0.05, h.fullCharge), 0, 1);
-    h.gateR = tier.gateR * k;
+    // Smooth forge progression:
+    //   Lv0 (0..0.30s): 0.0 -> 0.40 (liquid fire, soft & unformed)
+    //   Lv1 (0.30..0.75s): 0.55 -> 1.28 (liquid fire draws crisply into winged lance shape)
+    //   Lv2 (0.75..1.25s): snaps to 2.15 (hardened dark obsidian w/ glowing gold seams!)
+    //   Lv3 (>=1.25s): snaps to 3.00 (white-hot cutting edge & spear point!)
+    let targetForge;
+    if (h.level === 0) targetForge = lerp(0.0, 0.40, clamp(h.t / Math.max(0.05, g1), 0, 1));
+    else if (h.level === 1) targetForge = lerp(0.55, 1.28, clamp((h.t - g1) / Math.max(0.05, g2 - g1), 0, 1));
+    else if (h.level === 2) targetForge = 2.15;
+    else targetForge = 3.0;
 
-    const throwU = h.releasing ? clamp(h.throwT / Math.max(0.02, h.throwHit), 0, 1) : 0;
-    vAim.copy(vGateDir);
-    vAim.y += CHARGE_TILT * (1 - throwU);
-    vAim.normalize();
-    vTip.copy(vGate).addScaledVector(vAim, lerp(-0.14, 0.42, throwU) * tier.length * CHARGE_GRIP * k);
-    orientLance(vTip, vAim, h.level, k, closeU, smoothstep(0.0, 0.08, h.t));
+    h.forge += (targetForge - h.forge) * Math.min(1, dt * (h.level >= 2 ? 14.0 : 8.0));
+    h.seamFlare = Math.max(0, h.seamFlare - dt * 2.4);
 
-    // ONE shared Studio Ghibli painted Solar Magic Circle beside Vivi's right shoulder
-    if (!h.releasing || h.throwT < h.throwHit) {
-      const tIn = smoothstep(0.0, 0.16, h.t);
-      const pop = lerp(0.72, 1.0, tIn) * (1.0 + 0.025 * Math.sin(uTime.value * 7.2));
-      const flare = 0.22 + 0.32 * (h.level / 3.0) + (h.releasing ? 0.72 : 0.0);
-      circleKit.draw({
-        pos: arrOf(h.gatePos),
-        normal: arrOf(h.gateDir),
-        radius: h.gateR,
-        style: 'solar',
-        spin: uTime.value * 0.52,
-        alpha: tIn,
-        open: smoothstep(0.0, 0.20, h.t),
-        pop,
-        flare,
-      });
+    // Report charge progress to drive the ground cracks at her feet (no rings or circles in the air!)
+    if (!h.releasing) {
+      let spread, heat, flameScale;
+      if (h.level === 0) {
+        const u0 = clamp(h.t / Math.max(0.05, g1), 0, 1);
+        spread = lerp(0.14, 0.24, u0);      // 2 short cracks ~0.8 m
+        heat = lerp(0.38, 0.50, u0);        // dull red glow
+        flameScale = 0.0;
+      } else if (h.level === 1) {
+        const u1 = clamp((h.t - g1) / Math.max(0.05, g2 - g1), 0, 1);
+        spread = lerp(0.32, 0.48, u1);      // branches out to ~1.5 m
+        heat = lerp(0.58, 0.82, u1);
+        flameScale = lerp(0.0, 0.14, u1);
+      } else if (h.level === 2) {
+        const u2 = clamp((h.t - g2) / Math.max(0.05, g3 - g2), 0, 1);
+        spread = lerp(0.64, 0.78, u2);      // web round her to ~2.5 m
+        heat = lerp(0.96, 1.12, u2);
+        flameScale = lerp(0.52, 0.72, u2);  // real-crack flames rising along them
+      } else {
+        const u3 = clamp((h.t - g3) / 0.35, 0, 1);
+        spread = lerp(0.88, 1.00, u3);      // full web ~3.5 m
+        heat = lerp(1.16, 1.28, u3);
+        flameScale = lerp(0.92, 1.16, u3);  // taller flames!
+      }
+      onChargeTick?.(feetArr, arrOf(handPos), { t: h.t, dt, level: h.level, forge: h.forge, spread, heat, flameScale, size: k });
     }
 
+    const tier = FIRE_SPEAR_TIERS.lance[h.level] || FIRE_SPEAR_TIERS.lance[3];
+    const throwU = h.releasing ? clamp(h.throwT / Math.max(0.02, h.throwHit), 0, 1) : 0;
+    vAim.copy(h.aimDir);
+    vAim.y += CHARGE_TILT * (1 - throwU);
+    vAim.normalize();
+    // Anchor shaft grip cleanly in Vivi's right hand, driving forward on throw!
+    const gripShift = lerp(HAND_GRIP_OFFSET, HAND_GRIP_OFFSET + 0.42, throwU) * tier.length * k;
+    vTip.copy(handPos).addScaledVector(vAim, gripShift);
+    const scaleGrowth = lerp(0.76, 1.0, smoothstep(0.0, g2, h.t));
+    orientLance(vTip, vAim, h.level, k * scaleGrowth, h.forge, h.seamFlare, 0.0, smoothstep(0.0, 0.08, h.t));
+
     if (h.releasing && h.throwT >= h.throwHit) {
-      const from = h.gatePos.clone();
-      const dir = h.gateDir.clone().normalize();
-      const launchTarget = h.hasTarget ? h.targetVec.clone() : null;
-      const targetDist = launchTarget ? from.distanceTo(launchTarget) : 8.5 * k;
+      const from = vTip.clone();
       const lvl = h.level;
-      const stopAt = Math.min(tier.range * k, targetDist + PASS_PAST * k);
+      const maxRange = tier.range * k;
+      const launchTarget = h.hasTarget ? h.targetVec.clone() : null;
+      const groundDest = computeGroundTarget(from, h.yaw, launchTarget, maxRange);
 
-      // === TRUE 3D LAUNCH SNAP (Shared Magic Circle + 3D Mach Ring + 3D Wind Funnel + 3D Light-Lance + Ribbon) ===
-      const fArr = arrOf(from);
-      const dArr = arrOf(dir);
-      const launchGy = heightAt(from.x + dir.x * 0.85 * k, from.z + dir.z * 0.85 * k);
-      const launchPos = [
-        from.x + dir.x * 0.85 * k,
-        Math.max(from.y + dir.y * 0.85 * k, launchGy + 1.38 * k),
-        from.z + dir.z * 0.85 * k,
-      ];
-      // 1. Charge magic circle blossoms outward briskly so it clears before the dummy pierce blooms
-      circleKit.spawn({
-        pos: fArr,
-        normal: dArr,
-        r0: h.gateR,
-        r1: h.gateR * 1.22,
-        style: 'solar',
-        duration: 0.20,
-        openDur: 0.01,
-        closeDur: 0.16,
-        flare: 0.95,
-        spin: uTime.value * 0.52,
-      });
-      // 2. Compact sculpted 3D launch Mach collar (clear of the floor, lush from behind Vivi!)
-      waves?.ring(launchPos, dArr, {
-        r0: 0.26 * k,
-        r1: tier.collarR * 0.58 * k,
-        depth0: 0.12 * k,
-        depth1: 0.38 * k,
-        slide: 0.45 * k,
-        mode: 0,
-        palette: 'solar',
-        chroma: 0.88,
-        swirlSpeed: 1.5,
-        intensity: 1.02,
-        life: 0.34,
-      });
-      // 3. Forward swirling 3D solar plasma-wind funnel off the launch muzzle
-      waves?.curtain(launchPos, dArr, {
-        len0: 0.70 * k,
-        len1: (3.2 + lvl * 0.50) * k,
-        rad0: 0.20 * k,
-        rad1: (0.64 + lvl * 0.09) * k,
-        twist: 1.55,
-        flowSpeed: 11.0,
-        palette: 'solar',
-        chroma: 0.86,
-        alpha: 0.74,
-        life: 0.34,
-      });
-      // 4. Sleek tapered 3D solar light-lance wake shooting cleanly downrange
-      const launchLen = Math.min(stopAt + 1.4 * k, (6.8 + lvl * 1.25) * k);
-      waves?.beam(launchPos, dArr, {
-        len: launchLen,
-        radius: tier.beamR * 0.96 * k,
-        palette: 'solar',
-        chroma: 0.88,
-        styleMode: 1,
-        alpha: 1.12,
-        life: 0.40,
-      });
+      // Aim cleanly through target torso first (if present), otherwise straight into ground <= 12 m!
+      const initialAim = launchTarget && from.distanceTo(launchTarget) <= maxRange + 2.0
+        ? launchTarget.clone().sub(from).normalize()
+        : groundDest.clone().sub(from).normalize();
 
-      // 5. Silky Catmull-Rom fire ribbon trailing the flying 3D halberd-lance
+      // Feet cracks begin cooling to dark (~0.4 s) as the lance leaves her hand!
+      onChargeEnd?.(feetArr, { reason: 'throw', level: lvl });
+
+      // Short anime solar ribbon ONLY (palette 'solar', style 'anime' — no beam, no collar, no funnel!)
       const rFire = ribbons
-        ? ribbons.begin({ palette: 'fire', width: (0.28 + lvl * 0.045) * k, life: 0.38, minStep: 0.14 })
+        ? ribbons.begin({ palette: 'solar', style: 'anime', width: (0.28 + lvl * 0.05) * k, life: 0.24, minStep: 0.14 })
         : 0;
-      if (rFire) ribbons.push(rFire, fArr);
+      if (rFire) ribbons.push(rFire, arrOf(from));
 
+      const forgeFinal = Math.max(h.forge, lvl >= 3 ? 3.0 : (lvl === 2 ? 2.15 : (lvl === 1 ? 1.15 : 0.35)));
       heldLance = null;
 
-      const estLeft = (stopAt - 0.01) / (tier.speed * k);
-      onFly?.(fArr, dArr, { kind: 'lance', level: lvl, heavy: tier.heavy, launching: true, left: estLeft });
+      const totalDist = from.distanceTo(groundDest);
+      const estLeft = totalDist / Math.max(1, tier.speed * k);
+      onFly?.(arrOf(from), arrOf(initialAim), { kind: 'lance', level: lvl, heavy: tier.heavy, launching: true, left: estLeft });
 
       flyingLance = {
         level: lvl,
         tier,
-        startPos: from.clone(),
+        forge: forgeFinal,
         pos: from,
-        dir,
+        dir: initialAim,
         target: launchTarget,
-        targetDist,
-        far: 0.01,
-        stopAt,
+        groundDest,
+        diving: !(launchTarget && from.distanceTo(launchTarget) <= maxRange + 2.0),
+        far: 0,
+        maxFar: totalDist + 3.5 * k,
         size: k,
         rFire,
         flyTimer: 0,
         done: new Set(),
-        piercedPrimary: false,
       };
-      orientLance(flyingLance.pos, flyingLance.dir, lvl, k, 1.0, 1.0);
+      orientLance(flyingLance.pos, flyingLance.dir, lvl, k, forgeFinal, lvl >= 2 ? 0.45 : 0.15, 0.0, 1.0);
     }
   }
 
-  function triggerSakugaPierce(s, posArr, isPrimary) {
-    const [ix, iy, iz] = posArr;
-    const gy = heightAt(ix, iz);
-    const sc = (0.86 + 0.14 * s.level) * s.size;
-    const dirArr = arrOf(s.dir);
-    const pierceY = Math.max(iy, gy + 1.24);
-    const pPos = [ix, pierceY, iz];
-    // Start piercing light-lance ahead of the impact plane so its glowing shaft visibly enters & exits the Mach collar!
-    const pBack = [
-      pPos[0] - s.dir.x * 2.15 * s.size,
-      pPos[1] - s.dir.y * 2.15 * s.size,
-      pPos[2] - s.dir.z * 2.15 * s.size,
-    ];
-    const pAhead = [
-      pPos[0] + s.dir.x * 0.70 * s.size,
-      pPos[1] + s.dir.y * 0.70 * s.size,
-      pPos[2] + s.dir.z * 0.70 * s.size,
-    ];
-
-    // === TRUE 3D SOLAR PIERCE-THROUGH (Zero Explosions, Zero Dark Smoke, Zero Rubble!) ===
-    // 1. Sleek tapered 3D piercing solar light-lance slicing straight through the target
-    const beamLen = (isPrimary ? (8.6 + s.level * 1.35) : 5.2) * s.size;
-    waves?.beam(pBack, dirArr, {
-      len: beamLen,
-      radius: s.tier.beamR * (isPrimary ? 1.30 : 0.88) * s.size,
-      palette: 'solar',
-      chroma: 0.92,
-      styleMode: 1,
-      alpha: isPrimary ? 1.22 : 0.92,
-      life: isPrimary ? (0.56 + 0.05 * s.level) : 0.36,
-    });
-
-    // 2. Twin sculpted 3D curved solar Mach collars around the pierce axis (clean & floor-clear!)
-    waves?.ring(pPos, dirArr, {
-      r0: 0.44 * sc,
-      r1: s.tier.collarR * (isPrimary ? 1.06 : 0.76) * s.size,
-      depth0: 0.20 * sc,
-      depth1: 0.66 * sc,
-      slide: 0.56 * sc,
-      mode: 0,
-      palette: 'solar',
-      chroma: 0.92,
-      swirlSpeed: 1.35,
-      intensity: isPrimary ? 1.08 : 0.84,
-      life: isPrimary ? 0.54 : 0.38,
-    });
-    if (isPrimary) {
-      waves?.ring(pAhead, dirArr, {
-        r0: 0.36 * sc,
-        r1: s.tier.collarR * 1.18 * s.size,
-        depth0: 0.14 * sc,
-        depth1: 0.46 * sc,
-        slide: 0.34 * sc,
-        mode: 2,
-        palette: 'solar',
-        chroma: 0.96,
-        swirlSpeed: -1.15,
-        intensity: 0.92,
-        delay: 0.03,
-        life: 0.44,
-      });
+  function plantIntoGround(s, gx, gz) {
+    const gy = heightAt(gx, gz);
+    const groundPos = [gx, gy, gz];
+    const k = s.size;
+    // Steep heroic impaled angle sticking firmly into the fractured earth!
+    const plantDir = s.dir.clone();
+    if (plantDir.y > -0.52) {
+      const hLen = Math.hypot(plantDir.x, plantDir.z) || 1;
+      plantDir.x = (plantDir.x / hLen) * 0.80;
+      plantDir.z = (plantDir.z / hLen) * 0.80;
+      plantDir.y = -0.60;
+      plantDir.normalize();
     }
+    const tier = s.tier;
+    const L = tier.length * k;
+    // Tip is at +0.58 / 1.24 * L forward from lance center -> bury tip ~0.34 m into the ground!
+    const centerBack = (0.46 * L) - 0.34 * k;
+    const plantPos = new THREE.Vector3(gx, gy, gz).addScaledVector(plantDir, -Math.max(0.28 * k, centerBack));
 
-    // 3. 3D swirling solar exit plasma-wind funnel
-    waves?.curtain(pPos, dirArr, {
-      len0: 0.80 * sc,
-      len1: (isPrimary ? 4.4 : 2.4) * sc,
-      rad0: 0.22 * sc,
-      rad1: (isPrimary ? 0.96 : 0.66) * sc,
-      twist: -1.45,
-      flowSpeed: 12.0,
-      palette: 'solar',
-      chroma: 0.90,
-      alpha: isPrimary ? 0.78 : 0.54,
-      life: isPrimary ? 0.46 : 0.34,
-    });
+    endFlyRibbons();
+    flyingLance = null;
 
-    // 4. Compact golden diamond impact glint + restrained forward light motes (NO full-screen horizontal bar!)
-    waves?.flare(pPos, {
-      size0: 0.22 * sc,
-      size1: (isPrimary ? 0.72 : 0.48) * sc,
-      stretch: 1.85,
-      palette: 'solar',
-      chroma: 0.84,
-      alpha: isPrimary ? 0.92 : 0.70,
-      life: 0.22,
-    });
-    waves?.sparks(pPos, dirArr, {
-      count: isPrimary ? (12 + s.level * 2) : 6,
-      spread: 0.58,
-      spdMin: 5.5,
-      spdMax: 12.0,
-      spawnRad: 0.28 * sc,
-      palette: 'solar',
-      chroma: 0.86,
-      stagger: 0.05,
-    });
-
-    // 5. Clean painted ground seal directly beneath the pierce point (ZERO rubble / ZERO smoke!)
-    if (isPrimary) {
-      circleKit.spawn({
-        pos: [ix, gy + 0.06, iz],
-        normal: [0, 1, 0],
-        r0: 0.62 * sc,
-        r1: 1.46 * sc,
-        style: 'minimal',
-        duration: 0.72,
-        openDur: 0.08,
-        closeDur: 0.36,
-        flare: 0.82,
-        spin: rand() * TAU,
-      });
-    }
-
-    onLanceImpact?.(pPos, {
+    plantedLance = {
+      pos: plantPos,
+      groundPos,
+      dir: plantDir,
       level: s.level,
-      heavy: isPrimary && s.tier.heavy,
-      scale: sc,
-      pierceHit: !isPrimary,
+      tier,
+      forge: Math.max(s.forge, s.level >= 2 ? (s.level >= 3 ? 3.0 : 2.15) : 1.15),
+      size: k,
+      t: 0,
+      flareDur: 0.38,
+      erodeDur: 0.88,
+      smokeFired: false,
+    };
+
+    orientLance(plantPos, plantDir, s.level, k, plantedLance.forge, 1.45, 0.0, 1.0);
+
+    onLanceImpact?.(groundPos, {
+      level: s.level,
+      heavy: s.level >= 2,
+      scale: k,
+      crackR: tier.crackR * k,
+      branches: tier.branches,
+      coreWeb: tier.coreWeb,
+      flameH: tier.flameH * k,
+      flameScale: tier.flameScale,
+      dir: arrOf(plantDir),
     });
   }
 
@@ -1187,15 +1094,16 @@ export function createVfxFireSpear({
     const k = s.size;
     const stepLen = s.tier.speed * k * dt;
     let left = stepLen;
-    let over = false;
+    let landed = false;
     const dummies = getDummies() || [];
 
     while (left > 1e-4) {
-      const ds = Math.min(left, 0.32 * k);
+      const ds = Math.min(left, 0.28 * k);
       left -= ds;
       s.pos.addScaledVector(s.dir, ds);
       s.far += ds;
 
+      // Strike any dummy along the throw path and immediately drive downward into the ground at its feet!
       for (const d of dummies) {
         if (!d || !d.pos || s.done.has(d)) continue;
         const dist = Math.hypot(d.pos.x - s.pos.x, d.pos.z - s.pos.z);
@@ -1203,56 +1111,88 @@ export function createVfxFireSpear({
         if (dist <= r && s.pos.y >= d.pos.y - 0.35 * k && s.pos.y <= d.pos.y + (d.height || 1.85) + 0.65 * k) {
           s.done.add(d);
           if (typeof d.hit === 'function') d.hit(arrOf(s.pos), s.tier.hitPower);
-          const hitPos = [d.pos.x, Math.min(s.pos.y, d.pos.y + (d.height || 1.85) * 0.72), d.pos.z];
-          const first = !s.piercedPrimary;
-          s.piercedPrimary = true;
-          triggerSakugaPierce(s, hitPos, first);
-          if (first) s.stopAt = Math.min(s.stopAt, s.far + 1.95 * k);
+          const hitPos = [d.pos.x, Math.min(s.pos.y, d.pos.y + (d.height || 1.85) * 0.68), d.pos.z];
+          onDummyHit?.(hitPos, { level: s.level, heavy: s.level >= 2, size: k });
+          if (!s.diving) {
+            s.diving = true;
+            const hLen = Math.hypot(s.dir.x, s.dir.z) || 1;
+            const gx = d.pos.x + (s.dir.x / hLen) * 0.62 * k;
+            const gz = d.pos.z + (s.dir.z / hLen) * 0.62 * k;
+            s.groundDest.set(gx, heightAt(gx, gz), gz);
+            s.dir.subVectors(s.groundDest, s.pos).normalize();
+          }
         }
       }
 
-      if (!s.piercedPrimary && s.target && s.far >= s.targetDist - 0.30 * k) {
-        s.piercedPrimary = true;
-        triggerSakugaPierce(s, arrOf(s.pos), true);
+      // If approaching target plane without a dummy object, angle downward into target's feet
+      if (!s.diving && s.target) {
+        const dT = Math.hypot(s.target.x - s.pos.x, s.target.z - s.pos.z);
+        if (dT <= 0.65 * k) {
+          s.diving = true;
+          s.dir.subVectors(s.groundDest, s.pos).normalize();
+        }
       }
 
       const gy = heightAt(s.pos.x, s.pos.z);
-      if (s.pos.y <= gy + 0.14 * k) {
-        s.pos.y = gy + 0.14 * k;
-        if (!s.piercedPrimary) {
-          s.piercedPrimary = true;
-          triggerSakugaPierce(s, arrOf(s.pos), true);
-        }
-        over = true;
-        break;
-      }
-
-      if (s.far >= s.stopAt) {
-        if (!s.piercedPrimary) {
-          s.piercedPrimary = true;
-          triggerSakugaPierce(s, arrOf(s.pos), true);
-        }
-        over = true;
+      const distToDest = s.pos.distanceTo(s.groundDest);
+      if (s.pos.y <= gy + 0.08 * k || (s.diving && distToDest <= 0.36 * k) || s.far >= s.maxFar) {
+        const gx = s.diving ? s.groundDest.x : s.pos.x;
+        const gz = s.diving ? s.groundDest.z : s.pos.z;
+        plantIntoGround(s, gx, gz);
+        landed = true;
         break;
       }
     }
 
-    if (ribbons && s.rFire) ribbons.push(s.rFire, arrOf(s.pos));
+    if (!landed) {
+      if (ribbons && s.rFire) ribbons.push(s.rFire, arrOf(s.pos));
+      s.flyTimer += dt;
+      if (s.flyTimer >= 0.08) {
+        s.flyTimer = 0;
+        const remTime = Math.max(0, s.pos.distanceTo(s.groundDest) / Math.max(1, s.tier.speed * k));
+        onFly?.(arrOf(s.pos), arrOf(s.dir), { kind: 'lance', level: s.level, heavy: s.tier.heavy, launching: false, left: remTime });
+      }
+      orientLance(s.pos, s.dir, s.level, k, s.forge, s.level >= 2 ? 0.45 : 0.15, 0.0, 1.0);
+    }
+  }
 
-    s.flyTimer += dt;
-    if (!over && s.flyTimer >= 0.09) {
-      s.flyTimer = 0;
-      const remTime = Math.max(0, (s.stopAt - s.far) / Math.max(1, s.tier.speed * k));
-      onFly?.(arrOf(s.pos), arrOf(s.dir), { kind: 'lance', level: s.level, heavy: s.tier.heavy, launching: false, left: remTime });
+  function stepPlantedLance(dt) {
+    if (!plantedLance) return;
+    const p = plantedLance;
+    p.t += dt;
+
+    // Staggered Ghibli smoke out of the freshly opened cracks (flash -> cracks & flames -> sparks -> smoke last!)
+    if (!p.smokeFired && p.t >= 0.22) {
+      p.smokeFired = true;
+      onImpactAftermath?.(p.groundPos, {
+        level: p.level,
+        scale: p.size,
+        crackR: p.tier.crackR * p.size,
+      });
     }
 
-    if (over) {
-      endFlyRibbons();
-      flyingLance = null;
-      if (!heldLance) lanceGroup.visible = false;
+    const totalDur = p.flareDur + p.erodeDur;
+    if (p.t >= totalDur) {
+      plantedLance = null;
+      if (!heldLance && !flyingLance) lanceGroup.visible = false;
+      return;
+    }
+
+    let seamFlare = 0;
+    let erode = 0;
+    if (p.t < p.flareDur) {
+      const fu = p.t / p.flareDur;
+      // Flares brightly along its gold seams as fire drains back into the ground!
+      seamFlare = lerp(1.55, 0.95, fu) + Math.sin(fu * Math.PI) * 0.55;
+      erode = 0.0;
     } else {
-      orientLance(s.pos, s.dir, s.level, k, 1.0, 1.0);
+      const eu = clamp((p.t - p.flareDur) / p.erodeDur, 0, 1);
+      seamFlare = lerp(1.15, 0.40, eu);
+      // Smooth non-linear directional erosion downward into the earth
+      erode = Math.pow(eu, 0.88);
     }
+
+    orientLance(p.pos, p.dir, p.level, p.size, p.forge, seamFlare, erode, 1.0);
   }
 
   // ---- 2. ☀️ Solar Light Pillars from Swipe-Up (`eruptFromHeld`, `erupt`) ----
@@ -1317,7 +1257,7 @@ export function createVfxFireSpear({
     const lv = h ? h.level : 3;
     const useYaw = yaw !== undefined ? yaw : (h ? h.yaw : 0);
     const size = h ? h.size : 1;
-    dropLance();
+    dropLance('erupt');
     return erupt({ centre, yaw: useYaw, level: lv, size, telegraph: 0.22 });
   }
 
@@ -1464,6 +1404,7 @@ export function createVfxFireSpear({
 
     stepHeldLance(dt);
     stepFlyingLance(dt);
+    stepPlantedLance(dt);
     stepPillars(dt);
     stepPillarFX(dt);
     if (ownCircles) circleKit.update(dt, camera);
@@ -1475,6 +1416,7 @@ export function createVfxFireSpear({
     return !!(
       heldLance ||
       flyingLance ||
+      plantedLance ||
       pillars.length ||
       rings.length ||
       sparks.length ||
@@ -1486,11 +1428,11 @@ export function createVfxFireSpear({
     endFlyRibbons();
     heldLance = null;
     flyingLance = null;
+    plantedLance = null;
     pillars.length = 0;
     rings.length = 0;
     sparks.length = 0;
     lanceGroup.visible = false;
-    mantleMesh.visible = false;
     pillarMesh.visible = false;
     ringMesh.visible = false;
     sparkMesh.visible = false;
@@ -1518,7 +1460,6 @@ export function createVfxFireSpear({
     object.visible = true;
     lanceGroup.visible = true;
     prep(coreMesh);
-    prep(mantleMesh);
     prep(pillarMesh, pilPos, pilState);
     prep(ringMesh, rgCenter, rgState);
     prep(sparkMesh, spPos, spVel);

@@ -337,7 +337,7 @@ void main() {
 
 const FAULT_FS = /* glsl */`
 ${NOISE_GLSL}
-uniform float uT, uGlowPass, uFogD, uFade, uHeatMul, uSpreadDist, uIceMode;
+uniform float uT, uGlowPass, uFogD, uFade, uHeatMul, uSpreadDist, uIceMode, uPulseDist, uPulseAmt;
 uniform vec3 uFog, uScorchBase, uCrackEdge, uCrackMid, uCrackCore;
 varying vec2 vFissUv;
 varying float vHeat, vDist;
@@ -349,6 +349,7 @@ void main() {
   if (runMask <= 0.004) discard;
 
   float heat = vHeat * uHeatMul * runMask;
+  float pulseWave = uPulseAmt * exp(-pow((uM - uPulseDist) / 0.58, 2.0)) * runMask;
   float jag = (noise2(vec2(uM * 5.2, 2.1)) - 0.5) * 0.14
             + (noise2(vec2(uM * 12.4, 6.7)) - 0.5) * 0.07;
   float d = abs(vFissUv.x + jag);
@@ -357,29 +358,31 @@ void main() {
   float edgeSafe = 1.0 - smoothstep(0.62, 0.98, abs(vFissUv.x));
   float grain = noise2(vec2(uM * 5.4, vFissUv.x * 6.0 + 1.3)) * 0.65
               + noise2(vec2(uM * 12.0, vFissUv.x * 12.5 - 2.4)) * 0.35;
-  float tipFade = smoothstep(0.10, 0.44, heat);
+  float tipFade = smoothstep(0.06, 0.36, max(heat, vHeat * runMask * 0.55));
 
   if (uGlowPass < 0.5) {
     float lipMask = (1.0 - smoothstep(0.22, 0.88, d + (0.5 - grain) * 0.18)) * edgeSafe * tipFade * uFade;
-    float cleft   = (1.0 - smoothstep(0.0, 0.34, d)) * edgeSafe * tipFade * 0.86 * uFade;
-    float a = clamp(lipMask * 0.68 + cleft, 0.0, 0.94);
+    float cleft   = (1.0 - smoothstep(0.0, 0.36, d)) * edgeSafe * tipFade * 0.90 * uFade;
+    float a = clamp(lipMask * 0.72 + cleft, 0.0, 0.96);
     if (a <= 0.006) discard;
     vec3 lipCol = uIceMode > 0.5
       ? mix(vec3(0.42, 0.78, 1.05), vec3(0.02, 0.12, 0.34), clamp(cleft / max(a, 1e-3), 0.0, 1.0))
-      : uScorchBase * 0.32;
+      : uScorchBase * 0.28;
     float fogAmt = clamp(1.0 - exp(-vDist * uFogD), 0.0, 0.88);
     gl_FragColor = vec4(mix(lipCol, uFog, fogAmt), a);
     return;
   }
 
+  float liveHeat = heat + pulseWave * 1.18;
+  float glowTip = smoothstep(0.08, 0.40, liveHeat);
   float pulse = 0.90 + 0.10 * sin(uM * 3.4 - uT * (uIceMode > 0.5 ? 2.8 : 8.2));
-  float seamWidth = 0.24 * clamp(heat, 0.42, 1.12);
+  float seamWidth = 0.24 * clamp(liveHeat, 0.36, 1.18);
   float coreSeam = (1.0 - smoothstep(seamWidth * 0.20, seamWidth, d + (0.48 - grain) * 0.04)) * edgeSafe;
   float tightRim = exp(-max(0.0, d - seamWidth * 0.25) * 7.8) * edgeSafe * 0.42 * (0.68 + 0.32 * grain);
-  float val = (coreSeam * 1.42 + tightRim) * clamp(heat, 0.0, 1.25) * tipFade * pulse * uFade;
+  float val = (coreSeam * 1.42 + tightRim) * clamp(liveHeat, 0.0, 1.48) * glowTip * pulse * uFade;
   if (val <= 0.005) discard;
 
-  float t = clamp(0.22 + (coreSeam * 0.74 + tightRim * 0.22) * clamp(heat, 0.26, 1.08), 0.08, 1.0);
+  float t = clamp(0.18 + (coreSeam * 0.76 + tightRim * 0.22) * clamp(liveHeat, 0.22, 1.18), 0.06, 1.0);
   vec3 col = mix(uCrackEdge, uCrackMid, smoothstep(0.22, 0.62, t));
   col = mix(col, uCrackCore, smoothstep(0.68, 0.96, t));
   float atten = exp(-vDist * uFogD * 0.45);
@@ -395,17 +398,18 @@ void main() {
 const CURTAIN_VS = /* glsl */`
 attribute vec3 aCurtMeta; // x: uMeters, y: vHeight (0..1), z: baseHeat (0..1.25)
 attribute vec3 aCurtDir;  // x: miterX,  y: flameHeight (m), z: miterZ
-uniform float uT, uFade, uHeatMul, uSpreadDist, uFlameScale, uIceMode;
+uniform float uT, uFade, uHeatMul, uSpreadDist, uFlameScale, uIceMode, uPulseDist, uPulseAmt;
 varying vec2 vCurtUv;
-varying float vHeat, vFade, vDist;
+varying float vHeat, vFade, vDist, vPulse;
 
 void main() {
   float uM = aCurtMeta.x;
   float v  = aCurtMeta.y;
   float runMask = 1.0 - smoothstep(uSpreadDist - 0.55, uSpreadDist + 0.05, uM);
-  float heat = aCurtMeta.z * uHeatMul * runMask;
+  float pulseWave = uPulseAmt * exp(-pow((uM - uPulseDist) / 0.68, 2.0)) * runMask;
+  float heat = (aCurtMeta.z * uHeatMul + pulseWave * 0.65) * runMask;
   float hMul = uIceMode > 0.5 ? 0.72 : 1.0;
-  float h = aCurtDir.y * uFlameScale * hMul * clamp(heat * 0.96, 0.0, 1.25);
+  float h = aCurtDir.y * uFlameScale * hMul * clamp(heat * 0.96 + pulseWave * 0.35, 0.0, 1.38);
 
   if (uFade <= 0.004 || heat <= 0.05 || h <= 0.025) {
     gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
@@ -433,6 +437,7 @@ void main() {
   vCurtUv = vec2(uM, v);
   vHeat = heat;
   vFade = uFade;
+  vPulse = pulseWave;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
@@ -444,7 +449,7 @@ uniform sampler2D uBlackbody;
 uniform float uT, uDarkPass, uFogD, uTint, uIceMode;
 uniform vec3 uFog, uCrackEdge, uCrackMid, uCrackCore;
 varying vec2 vCurtUv;
-varying float vHeat, vFade, vDist;
+varying float vHeat, vFade, vDist, vPulse;
 
 void main() {
   float uM = vCurtUv.x;
@@ -521,23 +526,23 @@ void main() {
   float excess = clamp((flameField - thresh) * 2.85, 0.0, 1.0);
   float mouthHot = 1.0 - smoothstep(0.0, 0.10, v);
   float spineHot = pow(max(1e-4, excess), 1.55) * (1.0 - smoothstep(0.06, 0.62, v));
-  float heatScale = clamp(0.68 + 0.36 * vHeat, 0.44, 1.08);
+  float heatScale = clamp(0.68 + 0.36 * vHeat + vPulse * 0.28, 0.44, 1.15);
   float temp = clamp(
     (0.18 + 0.48 * pow(max(1e-4, excess), 0.78) * (1.0 - 0.32 * v) + 0.38 * mouthHot + 0.28 * spineHot) * heatScale,
     0.14, 0.99
   );
 
-  float coreBoost = 1.18 + 0.82 * max(mouthHot, spineHot * 0.90);
+  float coreBoost = 1.14 + 0.72 * max(mouthHot, spineHot * 0.88) + vPulse * 0.22;
   vec3 bbCol = texture2D(uBlackbody, vec2(temp, 0.5)).rgb * coreBoost;
 
   vec3 deepOuter = uCrackEdge * uCrackEdge * 0.62 + uCrackEdge * 0.30;
   vec3 palCol = mix(deepOuter, uCrackEdge * 1.22, smoothstep(0.14, 0.44, temp));
-  palCol = mix(palCol, uCrackMid * 1.38, smoothstep(0.42, 0.72, temp));
-  palCol = mix(palCol, uCrackCore * 1.72, smoothstep(0.74, 0.96, temp));
+  palCol = mix(palCol, uCrackMid * 1.34, smoothstep(0.42, 0.72, temp));
+  palCol = mix(palCol, uCrackCore * 1.58, smoothstep(0.74, 0.96, temp));
   vec3 col = mix(bbCol, palCol, uTint);
 
   float atten = exp(-vDist * uFogD * 0.45);
-  float val = mask * vFade * clamp(vHeat * 0.88, 0.0, 1.02);
+  float val = mask * vFade * clamp(vHeat * 0.86, 0.0, 1.02);
   gl_FragColor = vec4(col * val * atten, clamp(val, 0.0, 1.0));
 }`;
 
@@ -773,14 +778,8 @@ export function createVfxGroundFracture({
   const uTint = { value: pal.flameTint };
   const uIceMode = { value: pal.iceMode ?? 0 };
 
-  // ---- Layer 1: Terrain-Conforming Subtle Fracture Bed (38 x 38 grid)
   const BED_SEG = 38;
   const bedVertCount = (BED_SEG + 1) * (BED_SEG + 1);
-  const bedPosArr = new Float32Array(bedVertCount * 3);
-  const bedNorArr = new Float32Array(bedVertCount * 3);
-  const bedLocArr = new Float32Array(bedVertCount * 2);
-  const bedWxzArr = new Float32Array(bedVertCount * 2);
-  const bedSrfArr = new Float32Array(bedVertCount * 4);
   const bedIdx = [];
   const bedStride = BED_SEG + 1;
   for (let j = 0; j < BED_SEG; j++) {
@@ -792,201 +791,232 @@ export function createVfxGroundFracture({
       bedIdx.push(a, c, b, b, c, d);
     }
   }
-  const bedGeo = new THREE.BufferGeometry();
-  const attrBedPos = new THREE.BufferAttribute(bedPosArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrBedNor = new THREE.BufferAttribute(bedNorArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrBedLoc = new THREE.BufferAttribute(bedLocArr, 2).setUsage(THREE.DynamicDrawUsage);
-  const attrBedWxz = new THREE.BufferAttribute(bedWxzArr, 2).setUsage(THREE.DynamicDrawUsage);
-  const attrBedSrf = new THREE.BufferAttribute(bedSrfArr, 4).setUsage(THREE.DynamicDrawUsage);
-  bedGeo.setAttribute('position', attrBedPos);
-  bedGeo.setAttribute('normal', attrBedNor);
-  bedGeo.setAttribute('aLocal', attrBedLoc);
-  bedGeo.setAttribute('aWorldXZ', attrBedWxz);
-  bedGeo.setAttribute('aSurf', attrBedSrf);
-  bedGeo.setIndex(bedIdx);
-
-  const bedU = {
-    ...earthUniforms(earthLand),
-    uT, uFog, uFogD, uSun, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uIceMode,
-    uRadius: { value: 4.5 },
-    uHalfLen: { value: 0 },
-    uSpread: { value: 0 },
-    uFade: { value: 0 },
-    uHeat: { value: 1 },
-    uSeed: { value: 0.3 },
-    uScorchAmt: { value: 0.80 },
-  };
-  const bedDarkMesh = new THREE.Mesh(
-    bedGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { ...bedU, uGlowPass: { value: 0 } },
-      vertexShader: BED_VS,
-      fragmentShader: BED_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.NormalBlending,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    }),
-  );
-  bedDarkMesh.frustumCulled = false;
-  bedDarkMesh.renderOrder = 0;
-  bedDarkMesh.visible = false;
-
-  const bedGlowMesh = new THREE.Mesh(
-    bedGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { ...bedU, uGlowPass: { value: 1 } },
-      vertexShader: BED_VS,
-      fragmentShader: BED_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    }),
-  );
-  bedGlowMesh.frustumCulled = false;
-  bedGlowMesh.renderOrder = 1;
-  bedGlowMesh.visible = false;
-  object.add(bedDarkMesh, bedGlowMesh);
-
-  // ---- Layer 2: Razor-Fine Real Crack Seams (extracted from dry-plates.json)
   const MAX_FAULT_VERTS = 7200;
   const MAX_FAULT_INDICES = 24000;
-  const fltPosArr = new Float32Array(MAX_FAULT_VERTS * 3);
-  const fltUvHArr = new Float32Array(MAX_FAULT_VERTS * 3);
-  const fltIdxArr = new Uint16Array(MAX_FAULT_INDICES);
-  const faultGeo = new THREE.BufferGeometry();
-  const attrFltPos = new THREE.BufferAttribute(fltPosArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrFltUvH = new THREE.BufferAttribute(fltUvHArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrFltIdx = new THREE.BufferAttribute(fltIdxArr, 1).setUsage(THREE.DynamicDrawUsage);
-  faultGeo.setAttribute('position', attrFltPos);
-  faultGeo.setAttribute('aUvHeat', attrFltUvH);
-  faultGeo.setIndex(attrFltIdx);
-  faultGeo.setDrawRange(0, 0);
-
-  const faultU = {
-    uT, uFog, uFogD, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uIceMode,
-    uFade: { value: 0 },
-    uHeatMul: { value: 1 },
-    uSpreadDist: { value: 0 },
-  };
-  const faultDarkMesh = new THREE.Mesh(
-    faultGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { ...faultU, uGlowPass: { value: 0 } },
-      vertexShader: FAULT_VS,
-      fragmentShader: FAULT_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.NormalBlending,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    }),
-  );
-  faultDarkMesh.frustumCulled = false;
-  faultDarkMesh.renderOrder = 2;
-  faultDarkMesh.visible = false;
-
-  const faultGlowMesh = new THREE.Mesh(
-    faultGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { ...faultU, uGlowPass: { value: 1 } },
-      vertexShader: FAULT_VS,
-      fragmentShader: FAULT_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
-    }),
-  );
-  faultGlowMesh.frustumCulled = false;
-  faultGlowMesh.renderOrder = 3;
-  faultGlowMesh.visible = false;
-  object.add(faultDarkMesh, faultGlowMesh);
-
-  // ---- Layer 3: Real-Crack 3D UE5 Fissure-Flame / Freezing Cold-Vapor Curtains
   const CURT_V_STEPS = 5;
   const MAX_CURT_VERTS = 11000;
   const MAX_CURT_INDICES = 48000;
-  const crtPosArr  = new Float32Array(MAX_CURT_VERTS * 3);
-  const crtMetaArr = new Float32Array(MAX_CURT_VERTS * 3);
-  const crtDirArr  = new Float32Array(MAX_CURT_VERTS * 3);
-  const crtIdxArr  = new Uint16Array(MAX_CURT_INDICES);
-  const curtGeo = new THREE.BufferGeometry();
-  const attrCrtPos  = new THREE.BufferAttribute(crtPosArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrCrtMeta = new THREE.BufferAttribute(crtMetaArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrCrtDir  = new THREE.BufferAttribute(crtDirArr, 3).setUsage(THREE.DynamicDrawUsage);
-  const attrCrtIdx  = new THREE.BufferAttribute(crtIdxArr, 1).setUsage(THREE.DynamicDrawUsage);
-  curtGeo.setAttribute('position', attrCrtPos);
-  curtGeo.setAttribute('aCurtMeta', attrCrtMeta);
-  curtGeo.setAttribute('aCurtDir', attrCrtDir);
-  curtGeo.setIndex(attrCrtIdx);
-  curtGeo.setDrawRange(0, 0);
 
-  const curtU = {
-    uBlackbody: { value: blackbodyTex },
-    uT, uFog, uFogD, uCrackEdge, uCrackMid, uCrackCore, uTint, uIceMode,
-    uFade: { value: 0 },
-    uHeatMul: { value: 1 },
-    uSpreadDist: { value: 0 },
-    uFlameScale: { value: 1 },
-  };
-  const curtainDarkMesh = new THREE.Mesh(
-    curtGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { ...curtU, uDarkPass: { value: 1 } },
-      vertexShader: CURTAIN_VS,
-      fragmentShader: CURTAIN_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.NormalBlending,
-    }),
-  );
-  curtainDarkMesh.frustumCulled = false;
-  curtainDarkMesh.renderOrder = 6;
-  curtainDarkMesh.visible = false;
+  // Each slot holds an independent terrain-conforming fracture + real-crack seams + 3D flame curtains
+  // (Slot 0 = primary impacts & craters; Slot 1 = secondary simultaneous fissure, e.g. held charge cracks cooling at feet!)
+  function createSlot(withPlates) {
+    // ---- Layer 1: Terrain-Conforming Subtle Fracture Bed (38 x 38 grid)
+    const bedPosArr = new Float32Array(bedVertCount * 3);
+    const bedNorArr = new Float32Array(bedVertCount * 3);
+    const bedLocArr = new Float32Array(bedVertCount * 2);
+    const bedWxzArr = new Float32Array(bedVertCount * 2);
+    const bedSrfArr = new Float32Array(bedVertCount * 4);
+    const bedGeo = new THREE.BufferGeometry();
+    const attrBedPos = new THREE.BufferAttribute(bedPosArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrBedNor = new THREE.BufferAttribute(bedNorArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrBedLoc = new THREE.BufferAttribute(bedLocArr, 2).setUsage(THREE.DynamicDrawUsage);
+    const attrBedWxz = new THREE.BufferAttribute(bedWxzArr, 2).setUsage(THREE.DynamicDrawUsage);
+    const attrBedSrf = new THREE.BufferAttribute(bedSrfArr, 4).setUsage(THREE.DynamicDrawUsage);
+    bedGeo.setAttribute('position', attrBedPos);
+    bedGeo.setAttribute('normal', attrBedNor);
+    bedGeo.setAttribute('aLocal', attrBedLoc);
+    bedGeo.setAttribute('aWorldXZ', attrBedWxz);
+    bedGeo.setAttribute('aSurf', attrBedSrf);
+    bedGeo.setIndex(bedIdx);
 
-  const curtainGlowMesh = new THREE.Mesh(
-    curtGeo,
-    new THREE.ShaderMaterial({
-      uniforms: { ...curtU, uDarkPass: { value: 0 } },
-      vertexShader: CURTAIN_VS,
-      fragmentShader: CURTAIN_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  curtainGlowMesh.frustumCulled = false;
-  curtainGlowMesh.renderOrder = 7;
-  curtainGlowMesh.visible = false;
-  object.add(curtainDarkMesh, curtainGlowMesh);
+    const bedU = {
+      ...earthUniforms(earthLand),
+      uT, uFog, uFogD, uSun, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uIceMode,
+      uRadius: { value: 4.5 },
+      uHalfLen: { value: 0 },
+      uSpread: { value: 0 },
+      uFade: { value: 0 },
+      uHeat: { value: 1 },
+      uSeed: { value: 0.3 },
+      uScorchAmt: { value: 0.80 },
+    };
+    const bedDarkMesh = new THREE.Mesh(
+      bedGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { ...bedU, uGlowPass: { value: 0 } },
+        vertexShader: BED_VS,
+        fragmentShader: BED_FS,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+      }),
+    );
+    bedDarkMesh.frustumCulled = false;
+    bedDarkMesh.renderOrder = 0;
+    bedDarkMesh.visible = false;
 
-  // ---- Layer 4: Real 3D Terrain-Conforming Heaved Earth / Frozen Ice Plates
-  const plateU = {
-    ...earthUniforms(earthLand),
-    uT, uSun, uFog, uFogD, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint, uIceMode,
-    uLamp: { value: lamp ? lamp.at : new THREE.Vector4(0, -100, 0, 1) },
-    uLampCol: { value: lamp ? lamp.colour : new THREE.Vector4(1, 1, 1, 0) },
-    uAge: { value: 0 },
-    uSink: { value: 0 },
-    uWob: { value: 0 },
-    uUnderSink: { value: 0.34 },
-    uHeat: { value: 1.0 },
-    uScorch: { value: 0.7 },
-  };
-  const plateMat = new THREE.ShaderMaterial({
-    uniforms: plateU,
-    vertexShader: PLATE_VS,
-    fragmentShader: PLATE_FS,
-    side: THREE.FrontSide,
-  });
-  const plateMesh = new THREE.Mesh(new THREE.BufferGeometry(), plateMat);
-  plateMesh.frustumCulled = false;
-  plateMesh.renderOrder = 4;
-  plateMesh.visible = false;
-  object.add(plateMesh);
+    const bedGlowMesh = new THREE.Mesh(
+      bedGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { ...bedU, uGlowPass: { value: 1 } },
+        vertexShader: BED_VS,
+        fragmentShader: BED_FS,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      }),
+    );
+    bedGlowMesh.frustumCulled = false;
+    bedGlowMesh.renderOrder = 1;
+    bedGlowMesh.visible = false;
+    object.add(bedDarkMesh, bedGlowMesh);
 
-  // ---- Active Fracture State & Exposed Real Crack Seam Data
-  let active = null;
-  let hasPlates = false;
-  let plateCount = 0;
-  let faultTriCount = 0;
-  let flameTriCount = 0;
-  let activeSeams = []; // [{ ax, ay, az, bx, by, bz, mx, my, mz, nx, nz, len, heat, u0, u1 }]
+    // ---- Layer 2: Razor-Fine Real Crack Seams (extracted from dry-plates.json)
+    const fltPosArr = new Float32Array(MAX_FAULT_VERTS * 3);
+    const fltUvHArr = new Float32Array(MAX_FAULT_VERTS * 3);
+    const fltIdxArr = new Uint16Array(MAX_FAULT_INDICES);
+    const faultGeo = new THREE.BufferGeometry();
+    const attrFltPos = new THREE.BufferAttribute(fltPosArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrFltUvH = new THREE.BufferAttribute(fltUvHArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrFltIdx = new THREE.BufferAttribute(fltIdxArr, 1).setUsage(THREE.DynamicDrawUsage);
+    faultGeo.setAttribute('position', attrFltPos);
+    faultGeo.setAttribute('aUvHeat', attrFltUvH);
+    faultGeo.setIndex(attrFltIdx);
+    faultGeo.setDrawRange(0, 0);
+
+    const faultU = {
+      uT, uFog, uFogD, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uIceMode,
+      uFade: { value: 0 },
+      uHeatMul: { value: 1 },
+      uSpreadDist: { value: 0 },
+      uPulseDist: { value: -10.0 },
+      uPulseAmt: { value: 0.0 },
+    };
+    const faultDarkMesh = new THREE.Mesh(
+      faultGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { ...faultU, uGlowPass: { value: 0 } },
+        vertexShader: FAULT_VS,
+        fragmentShader: FAULT_FS,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      }),
+    );
+    faultDarkMesh.frustumCulled = false;
+    faultDarkMesh.renderOrder = 2;
+    faultDarkMesh.visible = false;
+
+    const faultGlowMesh = new THREE.Mesh(
+      faultGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { ...faultU, uGlowPass: { value: 1 } },
+        vertexShader: FAULT_VS,
+        fragmentShader: FAULT_FS,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+      }),
+    );
+    faultGlowMesh.frustumCulled = false;
+    faultGlowMesh.renderOrder = 3;
+    faultGlowMesh.visible = false;
+    object.add(faultDarkMesh, faultGlowMesh);
+
+    // ---- Layer 3: Real-Crack 3D UE5 Fissure-Flame / Freezing Cold-Vapor Curtains
+    const crtPosArr  = new Float32Array(MAX_CURT_VERTS * 3);
+    const crtMetaArr = new Float32Array(MAX_CURT_VERTS * 3);
+    const crtDirArr  = new Float32Array(MAX_CURT_VERTS * 3);
+    const crtIdxArr  = new Uint16Array(MAX_CURT_INDICES);
+    const curtGeo = new THREE.BufferGeometry();
+    const attrCrtPos  = new THREE.BufferAttribute(crtPosArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrCrtMeta = new THREE.BufferAttribute(crtMetaArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrCrtDir  = new THREE.BufferAttribute(crtDirArr, 3).setUsage(THREE.DynamicDrawUsage);
+    const attrCrtIdx  = new THREE.BufferAttribute(crtIdxArr, 1).setUsage(THREE.DynamicDrawUsage);
+    curtGeo.setAttribute('position', attrCrtPos);
+    curtGeo.setAttribute('aCurtMeta', attrCrtMeta);
+    curtGeo.setAttribute('aCurtDir', attrCrtDir);
+    curtGeo.setIndex(attrCrtIdx);
+    curtGeo.setDrawRange(0, 0);
+
+    const curtU = {
+      uBlackbody: { value: blackbodyTex },
+      uT, uFog, uFogD, uCrackEdge, uCrackMid, uCrackCore, uTint, uIceMode,
+      uFade: { value: 0 },
+      uHeatMul: { value: 1 },
+      uSpreadDist: { value: 0 },
+      uFlameScale: { value: 1 },
+      uPulseDist: { value: -10.0 },
+      uPulseAmt: { value: 0.0 },
+    };
+    const curtainDarkMesh = new THREE.Mesh(
+      curtGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { ...curtU, uDarkPass: { value: 1 } },
+        vertexShader: CURTAIN_VS,
+        fragmentShader: CURTAIN_FS,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+      }),
+    );
+    curtainDarkMesh.frustumCulled = false;
+    curtainDarkMesh.renderOrder = 6;
+    curtainDarkMesh.visible = false;
+
+    const curtainGlowMesh = new THREE.Mesh(
+      curtGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { ...curtU, uDarkPass: { value: 0 } },
+        vertexShader: CURTAIN_VS,
+        fragmentShader: CURTAIN_FS,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    curtainGlowMesh.frustumCulled = false;
+    curtainGlowMesh.renderOrder = 7;
+    curtainGlowMesh.visible = false;
+    object.add(curtainDarkMesh, curtainGlowMesh);
+
+    // ---- Layer 4: Real 3D Terrain-Conforming Heaved Earth / Frozen Ice Plates (slot 0 only)
+    let plateU = null;
+    let plateMesh = null;
+    if (withPlates) {
+      plateU = {
+        ...earthUniforms(earthLand),
+        uT, uSun, uFog, uFogD, uSideCol, uScorchBase, uCrackEdge, uCrackMid, uCrackCore, uRimTint, uIceMode,
+        uLamp: { value: lamp ? lamp.at : new THREE.Vector4(0, -100, 0, 1) },
+        uLampCol: { value: lamp ? lamp.colour : new THREE.Vector4(1, 1, 1, 0) },
+        uAge: { value: 0 },
+        uSink: { value: 0 },
+        uWob: { value: 0 },
+        uUnderSink: { value: 0.34 },
+        uHeat: { value: 1.0 },
+        uScorch: { value: 0.7 },
+      };
+      const plateMat = new THREE.ShaderMaterial({
+        uniforms: plateU,
+        vertexShader: PLATE_VS,
+        fragmentShader: PLATE_FS,
+        side: THREE.FrontSide,
+      });
+      plateMesh = new THREE.Mesh(new THREE.BufferGeometry(), plateMat);
+      plateMesh.frustumCulled = false;
+      plateMesh.renderOrder = 4;
+      plateMesh.visible = false;
+      object.add(plateMesh);
+    }
+
+    return {
+      bedPosArr, bedNorArr, bedLocArr, bedWxzArr, bedSrfArr, bedGeo,
+      attrBedPos, attrBedNor, attrBedLoc, attrBedWxz, attrBedSrf,
+      bedU, bedDarkMesh, bedGlowMesh,
+      fltPosArr, fltUvHArr, fltIdxArr, faultGeo, attrFltPos, attrFltUvH, attrFltIdx,
+      faultU, faultDarkMesh, faultGlowMesh,
+      crtPosArr, crtMetaArr, crtDirArr, crtIdxArr, curtGeo, attrCrtPos, attrCrtMeta, attrCrtDir, attrCrtIdx,
+      curtU, curtainDarkMesh, curtainGlowMesh,
+      plateU, plateMesh,
+      active: null,
+      hasPlates: false,
+      plateCount: 0,
+      faultTriCount: 0,
+      flameTriCount: 0,
+      activeSeams: [],
+    };
+  }
+
+  const slots = [createSlot(true), createSlot(false)];
+  const getSlot = (i) => slots[i === 1 ? 1 : 0];
 
   function extractOrigin(origin) {
     if (!origin) return [0, sampleHeight(0, 0), 0];
@@ -1113,9 +1143,10 @@ export function createVfxGroundFracture({
   }
 
   // Fallback slim radial cracks only if dry-plates.json has not finished loading yet
-  function makeFallbackRadial(ox, oz, { branches = 6, radius = 4.6, flameH = 1.0 }) {
+  function makeFallbackRadial(ox, oz, { branches = 6, radius = 4.6, flameH = 1.0, staggerBranches = false, scale = 1.0 }) {
     const polylines = [];
     const yawOff = rand(0, TAU);
+    const half = Math.max(1, Math.floor(branches / 2));
     for (let b = 0; b < branches; b++) {
       const a0 = yawOff + (b / branches) * TAU + rand(-0.22, 0.22);
       const steps = 6;
@@ -1132,7 +1163,13 @@ export function createVfxGroundFracture({
         cx += Math.cos(curA) * dl;
         cz += Math.sin(curA) * dl;
       }
-      polylines.push({ pts, uStart: 0 });
+      let uStart = 0;
+      if (staggerBranches) {
+        if (b === 0 || b === half) uStart = 0;
+        else if (b === 1 || b === 1 + half) uStart = 0.72 * scale;
+        else uStart = 1.42 * scale;
+      }
+      polylines.push({ pts, uStart });
     }
     return polylines;
   }
@@ -1144,13 +1181,14 @@ export function createVfxGroundFracture({
     scale = 1.0,
     flameH = 1.05,
     coreWeb = false,
+    staggerBranches = false,
   }) {
     const graph = buildRealCrackGraph(ox, oz, radius + 1.4);
-    if (!graph) return makeFallbackRadial(ox, oz, { branches, radius, flameH });
+    if (!graph) return makeFallbackRadial(ox, oz, { branches, radius, flameH, staggerBranches, scale });
 
     const { nodes, nearestNode } = graph;
     const startId = nearestNode(ox, oz);
-    if (startId < 0) return makeFallbackRadial(ox, oz, { branches, radius, flameH });
+    if (startId < 0) return makeFallbackRadial(ox, oz, { branches, radius, flameH, staggerBranches, scale });
 
     const usedGlobal = new Set();
     const polylines = [];
@@ -1253,13 +1291,20 @@ export function createVfxGroundFracture({
       }
     }
 
+    const half = Math.max(1, Math.floor(branches / 2));
     for (let b = 0; b < branches; b++) {
       const a0 = yawOff + (b / branches) * TAU + rand(-0.22, 0.22);
       const targetLen = radius * rand(0.72, 0.96);
-      walkBranch(startId, a0, targetLen, 0, 0.092 * scale, 1.20, flameH * rand(0.86, 1.14), true);
+      let uStart = 0;
+      if (staggerBranches) {
+        if (b === 0 || b === half) uStart = 0;
+        else if (b === 1 || b === 1 + half) uStart = 0.72 * scale;
+        else uStart = 1.42 * scale;
+      }
+      walkBranch(startId, a0, targetLen, uStart, 0.092 * scale, 1.20, flameH * rand(0.86, 1.14), true);
     }
 
-    // For heavy craters/slams, also ignite the inner inter-plate seams immediately ringing the crater heart!
+    // For heavy craters/slams & high-tier webs, also ignite inner inter-plate seams immediately ringing the heart!
     if (coreWeb) {
       const coreR = radius * 0.44;
       const coreEdges = [];
@@ -1320,7 +1365,7 @@ export function createVfxGroundFracture({
           });
         }
         const dStart = Math.hypot(nodes[chain[0]].x - ox, nodes[chain[0]].z - oz);
-        polylines.push({ pts, uStart: dStart });
+        polylines.push({ pts, uStart: staggerBranches ? Math.max(dStart, 1.38 * scale) : dStart });
       }
     }
 
@@ -1467,11 +1512,13 @@ export function createVfxGroundFracture({
     return polylines;
   }
 
-  function buildSlopedBed(ox, oz, { radius, halfLen = 0, yaw = 0 }) {
+  function buildSlopedBed(slot, ox, oz, { radius, halfLen = 0, yaw = 0 }) {
     const hw = radius * 1.22;
     const hl = (halfLen > 0.05 ? halfLen + radius * 0.60 : radius) * 1.22;
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
+    const { bedPosArr, bedNorArr, bedLocArr, bedWxzArr, bedSrfArr, bedGeo,
+      attrBedPos, attrBedNor, attrBedLoc, attrBedWxz, attrBedSrf } = slot;
 
     let k = 0;
     for (let j = 0; j <= BED_SEG; j++) {
@@ -1522,13 +1569,15 @@ export function createVfxGroundFracture({
   //   (1) Razor-fine sloped crack ribbons (`faultGeo`)
   //   (2) Continuous 3D UE5 Fissure-Flame Curtains (`curtGeo`) welded 1:1 into every crack
   //   (3) Exportable `activeSeams` array so `vfx-smoke-aftermath.js` reads the exact same cracks!
-  function buildRealSeamsAndFlames(polylines) {
+  function buildRealSeamsAndFlames(slot, polylines) {
+    const { fltPosArr, fltUvHArr, fltIdxArr, faultGeo, attrFltPos, attrFltUvH, attrFltIdx,
+      crtPosArr, crtMetaArr, crtDirArr, crtIdxArr, curtGeo, attrCrtPos, attrCrtMeta, attrCrtDir, attrCrtIdx } = slot;
     let fVert = 0, fIdx = 0;
     let cVert = 0, cIdx = 0;
     const faultLift = lift + 0.012;
     const flameLift = lift + 0.008;
     let maxDist = 0.5;
-    activeSeams = [];
+    slot.activeSeams = [];
 
     for (const poly of polylines) {
       const pts = poly.pts;
@@ -1583,7 +1632,7 @@ export function createVfxGroundFracture({
         const by = sampleHeight(p1.x, p1.z);
         const segHeat = (p0.s + p1.s) * 0.5;
         if (segHeat > 0.08 && segLen > 0.04) {
-          activeSeams.push({
+          slot.activeSeams.push({
             ax: p0.x, ay, az: p0.z,
             bx: p1.x, by, bz: p1.z,
             mx: (p0.x + p1.x) * 0.5,
@@ -1691,7 +1740,7 @@ export function createVfxGroundFracture({
     attrFltIdx.needsUpdate = true;
     faultGeo.setDrawRange(0, fIdx);
     faultGeo.computeBoundingSphere();
-    faultTriCount = Math.floor(fIdx / 3);
+    slot.faultTriCount = Math.floor(fIdx / 3);
 
     attrCrtPos.needsUpdate = true;
     attrCrtMeta.needsUpdate = true;
@@ -1699,17 +1748,22 @@ export function createVfxGroundFracture({
     attrCrtIdx.needsUpdate = true;
     curtGeo.setDrawRange(0, cIdx);
     curtGeo.computeBoundingSphere();
-    flameTriCount = Math.floor(cIdx / 3);
+    slot.flameTriCount = Math.floor(cIdx / 3);
 
     return maxDist;
   }
 
-  function buildSlopedPlates(ox, oz, { rInner, rOuter, scale = 1.0, maxHeave = 0.28, maxTilt = 0.34, depth = 0.42 }, seamHash) {
+  function buildSlopedPlates(slot, ox, oz, { rInner, rOuter, scale = 1.0, maxHeave = 0.28, maxTilt = 0.34, depth = 0.42 }, seamHash) {
+    if (!slot.plateMesh) {
+      slot.hasPlates = false;
+      slot.plateCount = 0;
+      return;
+    }
     const rawCells = earthLand.platesAround(ox + wOffX, oz + wOffZ, rInner, rOuter);
     if (!rawCells.length) {
-      hasPlates = false;
-      plateCount = 0;
-      plateMesh.visible = false;
+      slot.hasPlates = false;
+      slot.plateCount = 0;
+      slot.plateMesh.visible = false;
       return;
     }
 
@@ -1866,14 +1920,14 @@ export function createVfxGroundFracture({
     g.setAttribute('aSlopeN', new THREE.Float32BufferAttribute(slp, 3));
     g.setIndex(idx);
     g.computeBoundingSphere();
-    plateMesh.geometry.dispose();
-    plateMesh.geometry = g;
-    plateU.uUnderSink.value = 0.36 * scale;
-    hasPlates = idx.length > 0;
-    plateCount = built;
+    slot.plateMesh.geometry.dispose();
+    slot.plateMesh.geometry = g;
+    slot.plateU.uUnderSink.value = 0.36 * scale;
+    slot.hasPlates = idx.length > 0;
+    slot.plateCount = built;
   }
 
-  function startFracture(ox, oy, oz, {
+  function startFracture(slotIdx, ox, oy, oz, {
     radius = 4.6,
     halfLen = 0,
     yaw = 0,
@@ -1884,24 +1938,31 @@ export function createVfxGroundFracture({
     flameScale = 1.0,
     polylines = [],
     plates = null,
+    held = false,
+    spread = 0.18,
   }) {
-    buildSlopedBed(ox, oz, { radius, halfLen, yaw });
-    const maxDist = buildRealSeamsAndFlames(polylines);
-    if (plates) {
+    const slot = getSlot(slotIdx);
+    buildSlopedBed(slot, ox, oz, { radius, halfLen, yaw });
+    const maxDist = buildRealSeamsAndFlames(slot, polylines);
+    if (plates && slot.plateMesh) {
       const seamHash = makeSeamPointHash(polylines);
-      buildSlopedPlates(ox, oz, plates, seamHash);
+      buildSlopedPlates(slot, ox, oz, plates, seamHash);
     } else {
-      hasPlates = false;
-      plateCount = 0;
-      plateMesh.visible = false;
+      slot.hasPlates = false;
+      slot.plateCount = 0;
+      if (slot.plateMesh) slot.plateMesh.visible = false;
     }
 
-    bedU.uRadius.value = radius;
-    bedU.uHalfLen.value = halfLen;
-    bedU.uSeed.value = rng();
-    bedU.uScorchAmt.value = scorchAmt;
+    slot.bedU.uRadius.value = radius;
+    slot.bedU.uHalfLen.value = halfLen;
+    slot.bedU.uSeed.value = rng();
+    slot.bedU.uScorchAmt.value = scorchAmt;
+    slot.faultU.uPulseAmt.value = 0.0;
+    slot.faultU.uPulseDist.value = -10.0;
+    slot.curtU.uPulseAmt.value = 0.0;
+    slot.curtU.uPulseDist.value = -10.0;
 
-    active = {
+    slot.active = {
       x: ox, y: oy, z: oz,
       radius: halfLen > 0.05 ? Math.max(radius, halfLen) : radius,
       life: duration,
@@ -1911,6 +1972,22 @@ export function createVfxGroundFracture({
       maxDist,
       scorchAmt,
       flameScale,
+      mode: held ? 'held' : 'timed',
+      // Held-charge smoothed targets & inward heat pulse state
+      curSpread: held ? spread : 0,
+      tgtSpread: held ? spread : 1,
+      curHeat: heat,
+      tgtHeat: heat,
+      curFlame: flameScale,
+      tgtFlame: flameScale,
+      curFade: 0,
+      curSpreadDist: held ? mix(0.25, maxDist + 0.55, spread) : 0.25,
+      pulse: null,
+      coolT: 0,
+      coolDur: 0.42,
+      coolStartHeat: heat,
+      coolStartFlame: flameScale,
+      coolStartFade: 1,
     };
   }
 
@@ -1924,17 +2001,27 @@ export function createVfxGroundFracture({
     const [ox, oy, oz] = extractOrigin(origin);
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 4.7) * sc;
+    const branches = opts.branches ?? 6;
+    const coreWeb = opts.coreWeb ?? true;
+    const flameH = (opts.flameH ?? 1.28) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 6, radius, scale: sc, flameH: 1.28 * sc, coreWeb: true,
+      branches,
+      radius,
+      scale: sc,
+      flameH,
+      coreWeb,
+      staggerBranches: !!opts.staggerBranches,
     });
-    startFracture(ox, oy, oz, {
+    startFracture(opts.slot ?? 0, ox, oy, oz, {
       radius: radius * 0.90,
       duration: opts.duration ?? 5.4,
-      spreadTime: 0.26,
-      heat: 1.20,
-      scorchAmt: 0.76,
-      flameScale: opts.flames === false ? 0 : 1.08,
+      spreadTime: opts.spreadTime ?? 0.26,
+      heat: opts.heat ?? 1.20,
+      scorchAmt: opts.scorchAmt ?? 0.76,
+      flameScale: opts.flames === false ? 0 : (opts.flameScale ?? 1.08),
       polylines,
+      held: !!opts.held,
+      spread: opts.spread ?? 0.18,
       plates: opts.heavePlates
         ? { rInner: radius * 0.22, rOuter: radius * 0.68, scale: sc, maxHeave: 0.14 * sc, maxTilt: 0.16, depth: 0.34 }
         : null,
@@ -1948,12 +2035,12 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 4.8) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 7, radius: radius * 0.98, scale: sc, flameH: 1.38 * sc, coreWeb: true,
+      branches: opts.branches ?? 7, radius: radius * 0.98, scale: sc, flameH: 1.38 * sc, coreWeb: true,
     });
-    startFracture(ox, oy, oz, {
+    startFracture(opts.slot ?? 0, ox, oy, oz, {
       radius,
       duration: opts.duration ?? 5.6,
-      spreadTime: 0.22,
+      spreadTime: opts.spreadTime ?? 0.22,
       heat: 1.26,
       scorchAmt: 0.84,
       flameScale: opts.flames === false ? 0 : 1.12,
@@ -1980,12 +2067,12 @@ export function createVfxGroundFracture({
     const polylines = extractTrenchRealCracks(ox, oz, {
       length: len, yaw, scale: sc, flameH: 1.32 * sc,
     });
-    startFracture(ox, oy, oz, {
+    startFracture(opts.slot ?? 0, ox, oy, oz, {
       radius: 1.75 * sc,
       halfLen,
       yaw,
       duration: opts.duration ?? 5.4,
-      spreadTime: 0.30,
+      spreadTime: opts.spreadTime ?? 0.30,
       heat: 1.20,
       scorchAmt: 0.78,
       flameScale: opts.flames === false ? 0 : 1.08,
@@ -2001,12 +2088,12 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 5.2) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 6, radius: radius * 0.90, scale: sc, flameH: 0.88 * sc, coreWeb: false,
+      branches: opts.branches ?? 6, radius: radius * 0.90, scale: sc, flameH: 0.88 * sc, coreWeb: false,
     });
-    startFracture(ox, oy, oz, {
+    startFracture(opts.slot ?? 0, ox, oy, oz, {
       radius: radius * 0.92,
       duration: opts.duration ?? 5.6,
-      spreadTime: 0.28,
+      spreadTime: opts.spreadTime ?? 0.28,
       heat: 1.18,
       scorchAmt: 0.60,
       flameScale: opts.flames === false ? 0 : 0.85,
@@ -2022,12 +2109,12 @@ export function createVfxGroundFracture({
     const sc = opts.scale ?? 1.0;
     const radius = (opts.radius ?? 5.1) * sc;
     const polylines = extractRadialRealCracks(ox, oz, {
-      branches: 7, radius, scale: sc, flameH: 1.48 * sc, coreWeb: true,
+      branches: opts.branches ?? 7, radius, scale: sc, flameH: 1.48 * sc, coreWeb: true,
     });
-    startFracture(ox, oy, oz, {
+    startFracture(opts.slot ?? 0, ox, oy, oz, {
       radius,
       duration: opts.duration ?? 5.6,
-      spreadTime: 0.20,
+      spreadTime: opts.spreadTime ?? 0.20,
       heat: 1.30,
       scorchAmt: 0.88,
       flameScale: opts.flames === false ? 0 : 1.18,
@@ -2041,6 +2128,45 @@ export function createVfxGroundFracture({
         depth: 0.46,
       },
     });
+  }
+
+  // ---- Held-charge controls (spread held to charge, inward heat pulse, smooth cooling on release) ----
+  function setCharge(slotIdx = 0, { spread, heat, flameScale, scorchAmt } = {}) {
+    const slot = getSlot(slotIdx);
+    const a = slot.active;
+    if (!a || a.mode !== 'held') return;
+    if (spread !== undefined) a.tgtSpread = clamp(spread, 0.04, 1.0);
+    if (heat !== undefined) a.tgtHeat = Math.max(0, heat);
+    if (flameScale !== undefined) a.tgtFlame = Math.max(0, flameScale);
+    if (scorchAmt !== undefined) {
+      a.scorchAmt = scorchAmt;
+      slot.bedU.uScorchAmt.value = scorchAmt;
+    }
+  }
+
+  function pulseInward(slotIdx = 0, { duration = 0.28, strength = 1.20 } = {}) {
+    const slot = getSlot(slotIdx);
+    const a = slot.active;
+    if (!a) return;
+    a.pulse = {
+      t: 0,
+      dur: Math.max(0.08, duration),
+      strength,
+      fromDist: Math.max(1.15, a.curSpreadDist),
+    };
+  }
+
+  function cool(slotIdx = 0, { duration = 0.42 } = {}) {
+    const slot = getSlot(slotIdx);
+    const a = slot.active;
+    if (!a || a.mode === 'cooling') return;
+    a.mode = 'cooling';
+    a.coolT = 0;
+    a.coolDur = Math.max(0.15, duration);
+    a.coolStartHeat = a.curHeat;
+    a.coolStartFlame = a.curFlame;
+    a.coolStartFade = Math.max(0.15, a.curFade);
+    a.pulse = null;
   }
 
   function setPalette(idOrObj) {
@@ -2085,112 +2211,204 @@ export function createVfxGroundFracture({
   function setFlamesVisible(v) {
     showFlamesUser = !!v;
     if (!showFlamesUser) {
-      curtainDarkMesh.visible = false;
-      curtainGlowMesh.visible = false;
+      for (const s of slots) {
+        s.curtainDarkMesh.visible = false;
+        s.curtainGlowMesh.visible = false;
+      }
     }
   }
 
+  function clearSlot(slotIdx = 0) {
+    const s = getSlot(slotIdx);
+    s.active = null;
+    s.hasPlates = false;
+    s.plateCount = 0;
+    s.faultTriCount = 0;
+    s.flameTriCount = 0;
+    s.activeSeams = [];
+    s.bedDarkMesh.visible = false;
+    s.bedGlowMesh.visible = false;
+    s.faultDarkMesh.visible = false;
+    s.faultGlowMesh.visible = false;
+    s.curtainDarkMesh.visible = false;
+    s.curtainGlowMesh.visible = false;
+    if (s.plateMesh) s.plateMesh.visible = false;
+    s.faultGeo.setDrawRange(0, 0);
+    s.curtGeo.setDrawRange(0, 0);
+    s.faultU.uPulseAmt.value = 0.0;
+    s.curtU.uPulseAmt.value = 0.0;
+  }
+
   function clear() {
-    active = null;
-    hasPlates = false;
-    plateCount = 0;
-    faultTriCount = 0;
-    flameTriCount = 0;
-    activeSeams = [];
-    bedDarkMesh.visible = false;
-    bedGlowMesh.visible = false;
-    faultDarkMesh.visible = false;
-    faultGlowMesh.visible = false;
-    curtainDarkMesh.visible = false;
-    curtainGlowMesh.visible = false;
-    plateMesh.visible = false;
-    faultGeo.setDrawRange(0, 0);
-    curtGeo.setDrawRange(0, 0);
+    for (let i = 0; i < slots.length; i++) clearSlot(i);
+  }
+
+  function updateSlot(slotIdx, dt) {
+    const s = slots[slotIdx];
+    const a = s.active;
+    if (!a) return;
+
+    a.t += dt;
+
+    let spread = 1;
+    let fade = 1;
+    let heatCool = a.heat;
+    let flameFade = 1;
+    let flameScale = a.flameScale;
+    let spreadDist = a.maxDist + 0.65;
+
+    if (a.mode === 'held') {
+      const kRate = Math.min(1, dt * 6.5);
+      a.curSpread += (a.tgtSpread - a.curSpread) * kRate;
+      a.curHeat += (a.tgtHeat - a.curHeat) * Math.min(1, dt * 7.5);
+      a.curFlame += (a.tgtFlame - a.curFlame) * Math.min(1, dt * 6.0);
+      spread = a.curSpread;
+      fade = smooth(0.0, 0.14, a.t);
+      a.curFade = fade;
+      heatCool = a.curHeat;
+      spreadDist = mix(0.28, a.maxDist + 0.55, spread);
+      a.curSpreadDist = spreadDist;
+      flameFade = fade * smooth(0.01, 0.12, a.curFlame);
+      flameScale = a.curFlame;
+    } else if (a.mode === 'cooling') {
+      a.coolT += dt;
+      const cu = clamp(a.coolT / a.coolDur, 0, 1);
+      if (cu >= 1) {
+        clearSlot(slotIdx);
+        return;
+      }
+      spread = a.curSpread;
+      spreadDist = a.curSpreadDist;
+      heatCool = a.coolStartHeat * (1.0 - smooth(0.0, 0.78, cu));
+      flameScale = a.coolStartFlame * (1.0 - smooth(0.0, 0.72, cu));
+      flameFade = a.coolStartFade * (1.0 - smooth(0.0, 0.74, cu));
+      fade = a.coolStartFade * (1.0 - smooth(0.45, 1.0, cu));
+    } else {
+      if (a.t >= a.life) {
+        clearSlot(slotIdx);
+        return;
+      }
+      const u = a.t / a.life;
+      spread = smooth(0, 1, clamp(a.t / a.spreadTime, 0, 1));
+      fade = smooth(0.0, 0.08, u) * (1.0 - smooth(0.68, 1.0, u));
+      heatCool = a.heat * (1.0 - smooth(0.28, 0.96, u) * 0.58);
+      spreadDist = mix(0.25, a.maxDist + 0.65, spread);
+      a.curSpread = spread;
+      a.curSpreadDist = spreadDist;
+      a.curHeat = heatCool;
+      a.curFade = fade;
+      flameFade = smooth(0.02, 0.14, u) * (1.0 - smooth(0.62, 0.96, u));
+      flameScale = a.flameScale * (1.0 - smooth(0.45, 0.98, u) * 0.35);
+      a.curFlame = flameScale;
+    }
+
+    // Optional inward heat-pulse wave travelling along cracks toward origin (uM = fromDist -> 0)
+    let pulseAmt = 0.0;
+    let pulseDist = -10.0;
+    if (a.pulse) {
+      a.pulse.t += dt;
+      const pu = a.pulse.t / a.pulse.dur;
+      if (pu >= 1.0) {
+        a.pulse = null;
+      } else {
+        pulseDist = mix(a.pulse.fromDist, 0.0, pu * pu * (3 - 2 * pu));
+        pulseAmt = Math.sin(pu * Math.PI) * a.pulse.strength;
+      }
+    }
+
+    s.bedU.uSpread.value = spread;
+    s.bedU.uFade.value = fade;
+    s.bedU.uHeat.value = heatCool;
+    const showBed = fade > 0.005;
+    s.bedDarkMesh.visible = showBed;
+    s.bedGlowMesh.visible = showBed && heatCool > 0.015;
+
+    s.faultU.uFade.value = fade;
+    s.faultU.uHeatMul.value = heatCool;
+    s.faultU.uSpreadDist.value = spreadDist;
+    s.faultU.uPulseDist.value = pulseDist;
+    s.faultU.uPulseAmt.value = pulseAmt;
+    const showFault = showBed && s.faultTriCount > 0;
+    s.faultDarkMesh.visible = showFault;
+    s.faultGlowMesh.visible = showFault && (heatCool > 0.015 || pulseAmt > 0.01);
+
+    // 3D Fissure-Flame Curtains ignite smoothly right along the racing real cracks!
+    s.curtU.uFade.value = flameFade;
+    s.curtU.uHeatMul.value = heatCool;
+    s.curtU.uSpreadDist.value = spreadDist;
+    s.curtU.uFlameScale.value = flameScale;
+    s.curtU.uPulseDist.value = pulseDist;
+    s.curtU.uPulseAmt.value = pulseAmt;
+    const showFlames = showFlamesUser && flameFade > 0.005 && flameScale > 0.01 && s.flameTriCount > 0;
+    s.curtainDarkMesh.visible = showFlames;
+    s.curtainGlowMesh.visible = showFlames;
+
+    if (s.plateMesh) {
+      if (s.hasPlates && a.mode === 'timed') {
+        const u = a.t / a.life;
+        const sink = smooth(0.74, 0.98, u);
+        const wob = smooth(0.05, 0.16, u) * (1.0 - smooth(0.22, 0.58, u));
+        s.plateU.uAge.value = a.t;
+        s.plateU.uSink.value = sink;
+        s.plateU.uWob.value = wob;
+        s.plateU.uHeat.value = heatCool;
+        s.plateU.uScorch.value = a.scorchAmt * (1.0 - sink * 0.5);
+        s.plateMesh.visible = sink < 0.995;
+      } else {
+        s.plateMesh.visible = false;
+      }
+    }
   }
 
   function update(dt) {
     if (!dt || dt <= 0) return;
     uT.value += dt;
-    if (!active) return;
-
-    active.t += dt;
-    if (active.t >= active.life) {
-      clear();
-      return;
-    }
-
-    const u = active.t / active.life;
-    const spread = smooth(0, 1, clamp(active.t / active.spreadTime, 0, 1));
-    const fade = smooth(0.0, 0.08, u) * (1.0 - smooth(0.68, 1.0, u));
-    const heatCool = active.heat * (1.0 - smooth(0.28, 0.96, u) * 0.58);
-    const spreadDist = mix(0.25, active.maxDist + 0.65, spread);
-
-    bedU.uSpread.value = spread;
-    bedU.uFade.value = fade;
-    bedU.uHeat.value = heatCool;
-    const showBed = fade > 0.005;
-    bedDarkMesh.visible = showBed;
-    bedGlowMesh.visible = showBed;
-
-    faultU.uFade.value = fade;
-    faultU.uHeatMul.value = heatCool;
-    faultU.uSpreadDist.value = spreadDist;
-    const showFault = showBed && faultTriCount > 0;
-    faultDarkMesh.visible = showFault;
-    faultGlowMesh.visible = showFault;
-
-    // 3D Fissure-Flame Curtains ignite smoothly right along the racing real cracks!
-    const flameFade = smooth(0.02, 0.14, u) * (1.0 - smooth(0.62, 0.96, u));
-    const flameScale = active.flameScale * (1.0 - smooth(0.45, 0.98, u) * 0.35);
-    curtU.uFade.value = flameFade;
-    curtU.uHeatMul.value = heatCool;
-    curtU.uSpreadDist.value = spreadDist;
-    curtU.uFlameScale.value = flameScale;
-    const showFlames = showFlamesUser && flameFade > 0.005 && flameScale > 0.01 && flameTriCount > 0;
-    curtainDarkMesh.visible = showFlames;
-    curtainGlowMesh.visible = showFlames;
-
-    if (hasPlates) {
-      const sink = smooth(0.74, 0.98, u);
-      const wob = smooth(0.05, 0.16, u) * (1.0 - smooth(0.22, 0.58, u));
-      plateU.uAge.value = active.t;
-      plateU.uSink.value = sink;
-      plateU.uWob.value = wob;
-      plateU.uHeat.value = heatCool;
-      plateU.uScorch.value = active.scorchAmt * (1.0 - sink * 0.5);
-      plateMesh.visible = sink < 0.995;
-    } else {
-      plateMesh.visible = false;
-    }
+    for (let i = 0; i < slots.length; i++) updateSlot(i, dt);
   }
 
   function getImpactZones() {
-    if (!active) return [];
-    const u = active.t / active.life;
-    const strength = smooth(0.0, 0.10, u) * (1.0 - smooth(0.75, 1.0, u));
-    if (strength <= 0.01) return [];
-    return [{ x: active.x, y: active.y, z: active.z, radius: active.radius, strength }];
+    const out = [];
+    for (const s of slots) {
+      const a = s.active;
+      if (!a) continue;
+      let strength = 0;
+      if (a.mode === 'held') strength = a.curFade * clamp(a.curHeat, 0, 1);
+      else if (a.mode === 'cooling') strength = a.curFade * (1.0 - smooth(0.3, 1.0, a.coolT / a.coolDur));
+      else {
+        const u = a.t / a.life;
+        strength = smooth(0.0, 0.10, u) * (1.0 - smooth(0.75, 1.0, u));
+      }
+      if (strength > 0.01) out.push({ x: a.x, y: a.y, z: a.z, radius: a.radius, strength });
+    }
+    return out;
   }
 
-  function getCrackSeams() {
-    return activeSeams;
+  function getCrackSeams(slotIdx = 0) {
+    const s = getSlot(slotIdx);
+    if (!s.active) return s.activeSeams;
+    if (s.active.mode === 'held' || s.active.mode === 'cooling') {
+      const lim = s.active.curSpreadDist + 0.15;
+      return s.activeSeams.filter((seg) => seg.u0 <= lim);
+    }
+    return s.activeSeams;
   }
 
   function warm(renderer) {
     renderer.initTexture(blackbodyTex);
+    const s0 = slots[0];
     const saved = [
-      bedDarkMesh.visible, bedGlowMesh.visible,
-      faultDarkMesh.visible, faultGlowMesh.visible,
-      curtainDarkMesh.visible, curtainGlowMesh.visible,
-      plateMesh.visible,
+      s0.bedDarkMesh.visible, s0.bedGlowMesh.visible,
+      s0.faultDarkMesh.visible, s0.faultGlowMesh.visible,
+      s0.curtainDarkMesh.visible, s0.curtainGlowMesh.visible,
+      s0.plateMesh.visible,
     ];
-    bedDarkMesh.visible = true;
-    bedGlowMesh.visible = true;
-    faultDarkMesh.visible = true;
-    faultGlowMesh.visible = true;
-    curtainDarkMesh.visible = true;
-    curtainGlowMesh.visible = true;
-    const needDummyPlate = !plateMesh.geometry.attributes.aPivot;
+    s0.bedDarkMesh.visible = true;
+    s0.bedGlowMesh.visible = true;
+    s0.faultDarkMesh.visible = true;
+    s0.faultGlowMesh.visible = true;
+    s0.curtainDarkMesh.visible = true;
+    s0.curtainGlowMesh.visible = true;
+    const needDummyPlate = !s0.plateMesh.geometry.attributes.aPivot;
     if (needDummyPlate) {
       const dg = new THREE.BufferGeometry();
       dg.setAttribute('position', new THREE.Float32BufferAttribute([0, -10, 0, 0, -10, 0, 0, -10, 0], 3));
@@ -2201,17 +2419,17 @@ export function createVfxGroundFracture({
       dg.setAttribute('aSurf', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 4));
       dg.setAttribute('aEarth', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 2));
       dg.setAttribute('aSlopeN', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-      plateMesh.geometry.dispose();
-      plateMesh.geometry = dg;
+      s0.plateMesh.geometry.dispose();
+      s0.plateMesh.geometry = dg;
     }
-    plateMesh.visible = true;
+    s0.plateMesh.visible = true;
     const dummyCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
     renderer.compile(object, dummyCam);
     [
-      bedDarkMesh.visible, bedGlowMesh.visible,
-      faultDarkMesh.visible, faultGlowMesh.visible,
-      curtainDarkMesh.visible, curtainGlowMesh.visible,
-      plateMesh.visible,
+      s0.bedDarkMesh.visible, s0.bedGlowMesh.visible,
+      s0.faultDarkMesh.visible, s0.faultGlowMesh.visible,
+      s0.curtainDarkMesh.visible, s0.curtainGlowMesh.visible,
+      s0.plateMesh.visible,
     ] = saved;
   }
 
@@ -2223,6 +2441,11 @@ export function createVfxGroundFracture({
     trench,
     rift,
     impactToAftermath,
+    setCharge,
+    pulseInward,
+    cool,
+    clearSlot,
+    isActive: (slotIdx) => (slotIdx === undefined ? slots.some((s) => !!s.active) : !!getSlot(slotIdx).active),
     setPalette,
     setSunDir,
     setFog,
@@ -2234,12 +2457,13 @@ export function createVfxGroundFracture({
     clear,
     warm,
     get stats() {
+      const s0 = slots[0], s1 = slots[1];
       return {
-        active: !!active,
-        plates: plateCount,
-        faultTris: faultTriCount,
-        flameTris: flameTriCount,
-        seamSegs: activeSeams.length,
+        active: !!(s0.active || s1.active),
+        plates: s0.plateCount,
+        faultTris: s0.faultTriCount + s1.faultTriCount,
+        flameTris: s0.flameTriCount + s1.flameTriCount,
+        seamSegs: s0.activeSeams.length + s1.activeSeams.length,
         flamesVisible: showFlamesUser,
         palette: pal.id,
       };

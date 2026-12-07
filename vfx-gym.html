@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=24",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=7",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=8",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -352,11 +352,11 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=13",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=14",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=5",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
-    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
+    "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=5",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=2",
@@ -832,7 +832,8 @@ const fireball = createVfxFireball({
 });
 vfxRoot.add(fireball.object);
 
-// 3A-2) Solar Fire Lance (held charge + aim) & Volcanic Eruption (swipe-up) (`vfx-fire-spear.js` ?v=1)
+// 3A-2) "The Earth Forges the Lance" (🔥 หอกไฟ held charge + release) & ☀️ เสาแสง (swipe-up) (`vfx-fire-spear.js`)
+const forgeChargeFx = { hazeT: 0, tipT: 0, lv3Smoke: false };
 const fireSpear = createVfxFireSpear({
   heightAt: stage.heightAt,
   getDummies: () => (state.dummies ? stage.dummies : []),
@@ -845,78 +846,240 @@ const fireSpear = createVfxFireSpear({
   onCast(pos, dir, info) {
     syncWaterAudioVolume();
     if (info.kind === 'charge') {
-      chargeHum.lance('open', 0);
-      spellLight.color.setHex(0xff7c38);
-      spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
-      lightTarget = 5.4;
+      const fPos = info.feet || [player.pos.x, stage.heightAt(player.pos.x, player.pos.z), player.pos.z];
+      const sc = info.size || 1;
+      forgeChargeFx.hazeT = 0;
+      forgeChargeFx.tipT = 0;
+      forgeChargeFx.lv3Smoke = false;
+      // Open held real-crack web at her feet on slot 1 (starts with 2 short dull-red cracks; no air circle!)
+      groundFx.setPalette('ember');
+      groundFx.fissure(fPos, {
+        slot: 1,
+        held: true,
+        staggerBranches: true,
+        branches: 6,
+        radius: 3.55 * sc,
+        coreWeb: true,
+        flameH: 1.05 * sc,
+        spread: 0.16,
+        heat: 0.40,
+        flameScale: 0.0,
+        scorchAmt: 0.66,
+      });
+      heard.crack('fire', { gain: 0.48 });
+      spellLight.color.setHex(0xff6c28);
+      spellLight.position.set(fPos[0], fPos[1] + 0.55, fPos[2]);
+      lightTarget = 4.2;
       lampLit = true;
-      juice.beginCharge(info.fullCharge || 1.25, { fovPull: -2.0, tremor: 0.06 });
+      juice.beginCharge(info.fullCharge || 1.25, { fovPull: -1.8, tremor: 0.045 });
     } else if (info.kind === 'lanceThrow') {
-      chargeHum.lance('throw', info.leaves);
-      heard.shot('fire', { heavy: info.level >= 2, kind: info.level >= 2 ? undefined : 'quick' }, info.leaves);
+      heard.shot('fire', { heavy: false, kind: 'quick' }, info.leaves);
       lampLit = true;
     }
   },
-  onChargeStep(pos, level) {
-    spellLight.color.setHex(0xff7c38);
-    spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
-    lightTarget = 5.0 + 0.85 * level;
-    lampLit = true;
-    juice.impulse(pos, {
-      strength: 0.06 + 0.025 * level, fovPunch: 0.35 + 0.18 * level,
-      color: [1.0, 0.48, 0.18], radius: 3.2, duration: 0.22, flashGain: 0.16,
+  onChargeTick(feet, hand, info) {
+    groundFx.setCharge(1, {
+      spread: info.spread,
+      heat: info.heat,
+      flameScale: info.flameScale,
     });
-  },
-  onFly(pos, dir, info) {
-    heard.fly('fire', { kind: info.heavy ? 'meteor' : 'quick', launching: !!info.launching });
-    const lvK = 0.64 + 0.12 * (info.level ?? 3);
-    spellLight.color.setHex(0xff5236);
-    spellLight.position.set(pos[0], pos[1] + 0.55, pos[2]);
-    lightHeld.level = 5.2 + 2.0 * lvK;
-    lightHeld.until = clockTime + 0.24;
+    spellLight.color.setHex(info.level >= 2 ? 0xff7e30 : 0xff5422);
+    spellLight.position.set(hand[0], hand[1], hand[2]);
+    lightTarget = 4.0 + info.level * 1.15;
     lampLit = true;
-    if (info.launching) {
-      juice.impulse(pos, { strength: 0.30 * lvK, fovPunch: 2.2 * lvK });
+
+    if (info.level >= 3) {
+      const sc = info.size || 1;
+      // Soot drifting gently up out of the full 3.5 m web
+      if (!forgeChargeFx.lv3Smoke) {
+        forgeChargeFx.lv3Smoke = true;
+        smokeAfter.setPalette('soot');
+        smokeAfter.fissureSmoke(feet, {
+          scale: 0.40 * sc,
+          duration: 2.3,
+          radius: 3.3 * sc,
+          seams: groundFx.getCrackSeams(1),
+        });
+      }
+      // Subtle clear heat haze shimmering over the cracks (keepClear guarantees Vivi is never bent!)
+      forgeChargeFx.hazeT += info.dt;
+      if (forgeChargeFx.hazeT >= 0.48) {
+        forgeChargeFx.hazeT = 0;
+        airShear.dome([feet[0], feet[1] + 0.14, feet[2]], {
+          radius: 3.3 * sc,
+          height: 1.7 * sc,
+          echo: false,
+          life: 0.54,
+          refract: 0.009,
+          dispersion: 0.16,
+          rimGain: 0.0,
+        });
+      }
+      // Delicate heat embers rising off the white-hot lance edge (sparks alone: ash 0!)
+      forgeChargeFx.tipT += info.dt;
+      if (forgeChargeFx.tipT >= 0.14) {
+        forgeChargeFx.tipT = 0;
+        curlParticles.emitFireDissolve(hand, {
+          radius: 0.24 * sc,
+          height: 0.50 * sc,
+          yBase: 0.04,
+          count: 2,
+          scale: 0.65 * sc,
+          strength: 0.52,
+          ash: 0,
+        });
+      }
     }
-    const haze = Math.min(info.launching ? 0.38 : 0.20, (info.left ?? 1) - 0.04);
-    if (haze > 0.08) {
-      airShear.cone(pos, {
-        dir, radius: 1.55 * lvK, length: 10.5 * lvK, speed: 38.0,
-        refract: 0.018 * lvK, dispersion: 0.72 * lvK, rimGain: 0.0, life: haze,
-        core: '#fff5f2', edge: '#ff3848',
+  },
+  onChargePulse(feet, info) {
+    groundFx.pulseInward(1, { duration: info.duration, strength: info.strength });
+    heard.crack('fire', { gain: info.targetLevel >= 3 ? 0.66 : 0.52 });
+  },
+  onChargeStep(hand, level, info) {
+    const sc = info?.size || 1;
+    spellLight.color.setHex(level >= 3 ? 0xffa850 : 0xff762e);
+    spellLight.position.set(hand[0], hand[1], hand[2]);
+    lightTarget = 4.6 + 1.05 * level;
+    lampLit = true;
+    if (level === 1) {
+      heard.crack('fire', { gain: 0.50 });
+    } else if (level >= 2) {
+      // Inward crack pulse has arrived -> lance hardens (Lv2) / edge burns white-hot (Lv3) + forging sparks alone!
+      curlParticles.emitFireDissolve(hand, {
+        radius: (level === 3 ? 0.34 : 0.26) * sc,
+        height: (level === 3 ? 0.52 : 0.40) * sc,
+        yBase: -0.06,
+        count: level === 3 ? 22 : 16,
+        scale: (level === 3 ? 0.92 : 0.80) * sc,
+        strength: level === 3 ? 1.28 : 1.10,
+        ash: 0,
+      });
+      heard.crack('fire', { gain: level === 3 ? 0.80 : 0.68, embers: true });
+      juice.impulse(hand, {
+        strength: level === 3 ? 0.11 : 0.08,
+        fovPunch: level === 3 ? 0.55 : 0.35,
+        color: [1.0, 0.54, 0.18],
+        radius: 3.0,
+        duration: 0.20,
+        flashGain: 0.14,
       });
     }
   },
-  onLanceImpact(pos, info) {
-    const [ix, iy, iz] = pos;
-    const gy = stage.heightAt(ix, iz);
-    const groundPos = [ix, gy, iz];
-    const heavy = !!info.heavy;
-    const scale = info.scale || 1.0;
-    spellLight.color.setHex(0xff5438);
-    spellLight.position.set(ix, Math.max(iy, gy) + 1.2, iz);
-    lightTarget = info.pierceHit ? 5.0 * scale : (heavy ? 7.8 : 5.6);
+  onChargeEnd(feet) {
+    // Cool the feet cracks smoothly to dark in ~0.42 s (flames sink in; nothing vanishes at once!)
+    groundFx.cool(1, { duration: 0.42 });
+  },
+  onFly(pos, dir, info) {
+    heard.fly('fire', { kind: info.heavy ? 'meteor' : 'quick', launching: !!info.launching });
+    const lvK = 0.66 + 0.11 * (info.level ?? 2);
+    spellLight.color.setHex(0xff6428);
+    spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
+    lightHeld.level = 4.8 + 1.6 * lvK;
+    lightHeld.until = clockTime + 0.20;
     lampLit = true;
-    stage.pulseImpact(groundPos, (heavy ? 3.2 : 2.1) * scale, heavy ? 0.95 : 0.62);
-    heard.hit('fire', { heavy: false, kind: 'quick', small: true });
-    airShear.dome(pos, {
-      radius: (info.pierceHit ? 2.1 : (heavy ? 3.4 : 2.6)) * scale,
-      height: (info.pierceHit ? 1.2 : (heavy ? 1.9 : 1.5)) * scale,
-      echo: false,
-      life: info.pierceHit ? 0.26 : (heavy ? 0.36 : 0.30),
-      refract: heavy ? 0.014 : 0.011,
-      dispersion: heavy ? 0.45 : 0.35,
-      rimGain: 0.0,
-      core: '#fff5f2', edge: '#ff3648',
+    if (info.launching) {
+      juice.impulse(pos, { strength: 0.20 * lvK, fovPunch: 1.4 * lvK });
+    }
+    const haze = Math.min(info.launching ? 0.30 : 0.18, Math.max(0, (info.left ?? 0.3) - 0.03));
+    if (haze > 0.06) {
+      airShear.cone(pos, {
+        dir, radius: 1.15 * lvK, length: 6.2 * lvK, speed: 34.0,
+        refract: 0.015 * lvK, dispersion: 0.48 * lvK, rimGain: 0.0, life: haze,
+        core: '#fff5dc', edge: '#ff5218',
+      });
+    }
+  },
+  onDummyHit(pos, info) {
+    const sc = info.size || 1;
+    // Brief contact sparks as lance pierces the target on its way into the ground at its feet
+    curlParticles.emitFireDissolve(pos, {
+      radius: 0.30 * sc, height: 0.40 * sc, yBase: -0.10,
+      count: 10 + (info.level || 0) * 3, scale: 0.78 * sc, strength: 1.15, ash: 0,
     });
-    juice.impulse(pos, {
-      strength: info.pierceHit ? 0.14 : (heavy ? 0.30 : 0.18),
-      fovPunch: info.pierceHit ? 0.55 : (heavy ? 1.8 : 1.0),
-      color: [1.0, 0.36, 0.28],
-      radius: (heavy ? 6.0 : 4.0) * scale,
-      duration: 0.32,
-      flashGain: info.pierceHit ? 0.20 : (heavy ? 0.38 : 0.24),
+  },
+  onLanceImpact(groundPos, info) {
+    const [gx, gy, gz] = groundPos;
+    const lv = info.level ?? 0;
+    const sc = info.scale || 1.0;
+
+    // Beat 0: Sound + compact contact flash + tiered shake / Impact Frame (NEVER white flash over everything!)
+    heard.hit('fire', { heavy: lv >= 2, small: false, ground: true });
+    spellLight.color.setHex(0xff6a24);
+    spellLight.position.set(gx, gy + 0.9, gz);
+    lightTarget = 4.8 + lv * 1.15;
+    lampLit = true;
+    stage.pulseImpact(groundPos, info.crackR * 0.92, 0.55 + lv * 0.16);
+
+    waves.flare([gx, gy + 0.26 * sc, gz], {
+      size0: 0.18 * sc,
+      size1: (0.52 + lv * 0.14) * sc,
+      stretch: 1.65,
+      palette: 'solar',
+      chroma: 0.85,
+      alpha: 0.86,
+      life: 0.14,
     });
+
+    if (lv >= 2) {
+      juice.impactFrame(groundPos, { element: 'fire', heavy: lv >= 3 });
+      airShear.dome([gx, gy + 0.14, gz], {
+        radius: (lv >= 3 ? 4.2 : 2.8) * sc,
+        height: (lv >= 3 ? 2.3 : 1.55) * sc,
+        echo: false,
+        life: lv >= 3 ? 0.40 : 0.30,
+        refract: lv >= 3 ? 0.014 : 0.010,
+        dispersion: lv >= 3 ? 0.36 : 0.24,
+        rimGain: 0.0,
+        core: '#fff4da', edge: '#ff4818',
+      });
+    }
+    juice.impulse(groundPos, {
+      strength: lv >= 3 ? 0.30 : (lv === 2 ? 0.22 : (lv === 1 ? 0.16 : 0.12)),
+      fovPunch: lv >= 3 ? 1.8 : (lv === 2 ? 1.1 : 0.55),
+      color: [1.0, 0.46, 0.16],
+      radius: info.crackR * 1.35,
+      duration: 0.28,
+      flashGain: lv >= 2 ? 0.28 : 0.16,
+    });
+
+    // Beat 1: Cracks race out (~0.25 s) + real-crack flame curtains on slot 0 (slot 1 feet cracks finish cooling untouched!)
+    groundFx.setPalette('ember');
+    groundFx.fissure(groundPos, {
+      slot: 0,
+      branches: info.branches,
+      radius: info.crackR,
+      coreWeb: info.coreWeb,
+      flameH: info.flameH,
+      flameScale: info.flameScale,
+      spreadTime: 0.25,
+      duration: lv >= 3 ? 5.2 : (lv === 2 ? 4.4 : 3.4),
+      heavePlates: false, // NO heaved rock slabs (earth slams only!)
+    });
+
+    // Beat 2: Curling golden forge sparks spraying out of the strike (sparks alone: ash 0!)
+    curlParticles.emitFireDissolve(groundPos, {
+      radius: (0.45 + lv * 0.20) * sc,
+      height: (0.60 + lv * 0.25) * sc,
+      yBase: 0.06,
+      count: 14 + lv * 6,
+      scale: (0.82 + lv * 0.10) * sc,
+      strength: 1.05 + lv * 0.18,
+      ash: 0,
+    });
+  },
+  onImpactAftermath(groundPos, info) {
+    // Beat 3 (staggered ~0.22 s after strike): Ghibli smoke rising straight out of the freshly opened cracks!
+    const lv = info.level ?? 0;
+    const sc = info.scale || 1.0;
+    if (lv >= 1) {
+      smokeAfter.setPalette('soot');
+      smokeAfter.fissureSmoke(groundPos, {
+        scale: (lv >= 3 ? 0.70 : (lv === 2 ? 0.54 : 0.34)) * sc,
+        duration: lv >= 3 ? 4.4 : (lv === 2 ? 3.6 : 2.6),
+        radius: info.crackR,
+        seams: groundFx.getCrackSeams(0),
+      });
+    }
   },
   onEruptBegin(pos, level) {
     syncWaterAudioVolume();
