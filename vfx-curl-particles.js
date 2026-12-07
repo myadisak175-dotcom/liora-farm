@@ -15,7 +15,6 @@
      curlFx.emitFireDissolve(pos, { radius, height, count, scale, strength, ash });   (ash: 0..1, of them ash flakes)
      curlFx.emitIceDissolve(pos, { radius, height, count, scale, strength });
      curlFx.emitBeads(pos, opts);     thrown beads: the VFX standard's particles (THROWN BEADS, below)
-     curlFx.emitPuffs(pos, opts);     cel puffs of smoke: flat, in three greys, rising and thinning away (CEL PUFFS)
      curlFx.update(dt, camera);
      curlFx.setFog({ colour, density });
      curlFx.clear();
@@ -29,7 +28,6 @@ const MAX_FIRE = 420;
 const MAX_ICE = 420;
 const MAX_WATER = 420;
 const MAX_BEADS = 480;
-const MAX_PUFFS = 48;
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -307,8 +305,6 @@ void main() {
 // (vfx-magic-circle.js found it).
 export const BEAD_LOOKS = Object.freeze({
   water: Object.freeze({ id: 0, heart: [0.976, 1.0, 1.0], rim: [0.718, 0.996, 0.996], glow: [0.431, 0.898, 0.922] }),
-  // (the fire's: sparks as beads. The cel fire's cream heart, its yellow-orange, its crimson: vfx-fireball.js' celFire)
-  fire: Object.freeze({ id: 1, heart: [1.16, 1.08, 0.84], rim: [1.06, 0.62, 0.16], glow: [0.90, 0.24, 0.07] }),
 });
 const beadVec3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
 const BEAD_LOOK_GLSL = Object.values(BEAD_LOOKS).map((L, i, all) => {
@@ -356,80 +352,6 @@ void main() {
   vec4 c = vec4(col * body, body);
   c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.35;
   gl_FragColor = clamp(c, 0.0, 1.0) * vK;
-}
-`;
-
-// ---- CEL PUFFS (8 Dec 2026, the VFX standard's smoke: "smoke flat cel puffs in two or three greys that roll and thin
-// away"; of the fireball's burst she chose "ควันการ์ตูนน้อยๆ"). A puff is one square turned to the camera: a lumpy
-// round cloud (a middle and four lobes round it, where its seed says), hard-edged, in three flat greys (lit from the
-// upper left), that pops out, rises, and is eaten away by hard-cut holes while it shrinks. Never a lit, billowing,
-// see-through smoke. A look is its three greys (light, middle, shade), as constants in the shader.
-export const PUFF_LOOKS = Object.freeze({
-  smoke: Object.freeze({ id: 0, light: [0.82, 0.78, 0.74], mid: [0.58, 0.54, 0.52], shade: [0.37, 0.33, 0.33] }),
-});
-const PUFF_LOOK_GLSL = Object.values(PUFF_LOOKS).map((L, i, all) => {
-  const body = `{ cLight = ${beadVec3(L.light)}; cMid = ${beadVec3(L.mid)}; cShade = ${beadVec3(L.shade)}; }`;
-  return i === all.length - 1 ? (i === 0 ? body : `else ${body}`) : `${i === 0 ? '' : 'else '}if (vLook < ${L.id}.5) ${body}`;
-}).join('\n  ');
-const PUFF_VS = /* glsl */`
-attribute vec4 iPos;  // xyz = world pos, w = size (m, its half width; 0: not let out yet)
-attribute vec4 iVel;  // (unused)
-attribute vec4 iMeta; // x = ageU (0..1), y = look (PUFF_LOOKS id), z = seed
-
-varying vec2 vP;
-varying float vAge;
-varying float vLook;
-varying float vSeed;
-
-void main() {
-  float u = clamp(iMeta.x, 0.0, 1.0);
-  // it pops out (full size in its first fifth), holds, and is a little smaller at its end
-  float pop = 1.0 - (1.0 - min(1.0, u / 0.2)) * (1.0 - min(1.0, u / 0.2));
-  float size = iPos.w * (0.45 + 0.55 * pop) * (1.0 - 0.22 * smoothstep(0.5, 1.0, u));
-  vec4 mv = viewMatrix * vec4(iPos.xyz, 1.0);
-  vec2 q = position.xy * 2.0;
-  mv.xy += q * size;
-  vP = q;
-  vAge = u;
-  vLook = iMeta.y;
-  vSeed = iMeta.z;
-  gl_Position = projectionMatrix * mv;
-}
-`;
-const PUFF_FS = /* glsl */`
-varying vec2 vP;
-varying float vAge;
-varying float vLook;
-varying float vSeed;
-
-float pHash(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
-float pNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(pHash(i), pHash(i + vec2(1.0, 0.0)), f.x), mix(pHash(i + vec2(0.0, 1.0)), pHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-// how far inside a lobe a point is (over 0: inside): a lobe at angle a round the puff, r its radius
-float lobe(vec2 p, float a, float r) { return r - length(p - vec2(cos(a), sin(a)) * 0.46); }
-
-void main() {
-  vec3 cLight, cMid, cShade;
-  ${PUFF_LOOK_GLSL}
-  float a0 = vSeed * 6.2831853;
-  float inside = 0.56 - length(vP);
-  inside = max(inside, lobe(vP, a0, 0.34 + 0.08 * fract(vSeed * 7.3)));
-  inside = max(inside, lobe(vP, a0 + 1.45, 0.30 + 0.10 * fract(vSeed * 13.7)));
-  inside = max(inside, lobe(vP, a0 + 3.05, 0.36 + 0.06 * fract(vSeed * 5.1)));
-  inside = max(inside, lobe(vP, a0 + 4.60, 0.28 + 0.10 * fract(vSeed * 3.9)));
-  // eaten away from its second half on: holes cut hard through it, growing
-  float eat = smoothstep(0.42, 1.0, vAge);
-  float keep = pNoise(vP * 2.6 + vSeed * 31.0) * 0.8 + inside * 0.9 - eat * 1.25;
-  float aa = fwidth(inside) * 1.2 + 0.006;
-  float body = smoothstep(0.0, aa, inside) * step(0.0, keep) * smoothstep(0.0, 0.04, vAge);
-  if (body <= 0.01) discard;
-  // three flat greys: lit from the upper left, its shade at its lower right and its very edge
-  float lit = dot(vP, vec2(-0.50, 0.72)) + inside * 0.9;
-  vec3 col = mix(cShade, cMid, smoothstep(0.02, 0.05, lit));
-  col = mix(col, cLight, smoothstep(0.50, 0.53, lit));
-  gl_FragColor = vec4(col, body);
 }
 `;
 
@@ -495,15 +417,12 @@ export function createVfxCurlParticles({
   const waterLayer = makeLayer(MAX_WATER, WATER_CURL_FS, sharedUniforms, 7);
   const beadLayer  = makeLayer(MAX_BEADS, BEAD_FS, {}, 8, { vertexShader: BEAD_VS, premultiplied: true });
   beadLayer.mesh.userData.noGrade = true;
-  const puffLayer  = makeLayer(MAX_PUFFS, PUFF_FS, {}, 6, { vertexShader: PUFF_VS });
-  puffLayer.mesh.userData.noGrade = true;
-  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, puffLayer.mesh, beadLayer.mesh);
+  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh);
 
   const fireList = [];
   const iceList = [];
   const waterList = [];
   const beadList = [];
-  const puffList = [];
   const curlTmp = [0, 0, 0];
 
   // Emit swirling volcanic embers (kind 0) + glowing-rim charred ash flakes (kind 1) rising from eroding Fire VAT!
@@ -688,50 +607,6 @@ export function createVfxCurlParticles({
       });
     }
   }
-  // Cel puffs of smoke (CEL PUFFS, above), `count` of them, let out about `pos`:
-  //   look     a PUFF_LOOKS name ('smoke')
-  //   size     [from, to] m (a puff's half width)
-  //   spread   m about `pos` they are let out within
-  //   rise     [from, to] m/s they go up; drift: m/s they go outward at most
-  //   life     [from, to] s
-  //   delay    [from, to] s from now each is let out (smoke comes after the flame: never in its heart)
-  function emitPuffs(pos, {
-    look = 'smoke', count = 3, size = [0.3, 0.5], spread = 0.3, rise = [0.9, 1.7], drift = 0.6, life = [0.55, 0.9], delay = [0, 0.1],
-  } = {}) {
-    const L = PUFF_LOOKS[look] || PUFF_LOOKS.smoke;
-    const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
-    for (let i = 0; i < count; i++) {
-      if (puffList.length >= MAX_PUFFS) puffList.shift();
-      const a = rng() * TAU, r = spread * Math.sqrt(rng()), d = drift * rng();
-      puffList.push({
-        x: pos[0] + Math.cos(a) * r, y: pos[1] + (rng() - 0.3) * spread * 0.6, z: pos[2] + Math.sin(a) * r,
-        vx: Math.cos(a) * d, vy: lerp(rise), vz: Math.sin(a) * d,
-        size: lerp(size), age: -lerp(delay), life: lerp(life), look: L.id, seed: rng(),
-      });
-    }
-  }
-  function stepPuffs(dt) {
-    for (let i = puffList.length - 1; i >= 0; i--) {
-      const p = puffList[i];
-      p.age += dt;
-      if (p.age < 0) continue;
-      if (p.age >= p.life) { puffList.splice(i, 1); continue; }
-      const damp = Math.exp(-1.4 * dt);
-      p.vx *= damp; p.vz *= damp; p.vy *= Math.exp(-0.5 * dt);
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    }
-    const n = puffList.length, L = puffLayer;
-    L.mesh.visible = n > 0;
-    L.geo.instanceCount = n;
-    if (n === 0) return;
-    for (let i = 0; i < n; i++) {
-      const p = puffList[i], o = i * 4;
-      L.posBuf[o] = p.x; L.posBuf[o + 1] = p.y; L.posBuf[o + 2] = p.z; L.posBuf[o + 3] = p.age < 0 ? 0 : p.size;
-      L.velBuf[o] = 0; L.velBuf[o + 1] = 0; L.velBuf[o + 2] = 0; L.velBuf[o + 3] = 0;
-      L.metaBuf[o] = Math.max(0, p.age) / p.life; L.metaBuf[o + 1] = p.look; L.metaBuf[o + 2] = p.seed; L.metaBuf[o + 3] = 0;
-    }
-    L.posAttr.needsUpdate = true; L.velAttr.needsUpdate = true; L.metaAttr.needsUpdate = true;
-  }
   function stepBeads(dt) {
     for (let i = beadList.length - 1; i >= 0; i--) {
       const p = beadList[i];
@@ -835,7 +710,6 @@ export function createVfxCurlParticles({
     stepList(iceList,   iceLayer,   dt, t, 1);
     stepList(waterList, waterLayer, dt, t, 2);
     stepBeads(dt);
-    stepPuffs(dt);
   }
 
   function setFog({ colour, density } = {}) {
@@ -852,8 +726,6 @@ export function createVfxCurlParticles({
     waterList.length = 0;
     beadList.length = 0;
     beadLayer.mesh.visible = false;  beadLayer.geo.instanceCount = 0;
-    puffList.length = 0;
-    puffLayer.mesh.visible = false;  puffLayer.geo.instanceCount = 0;
     fireLayer.mesh.visible = false;  fireLayer.geo.instanceCount = 0;
     iceLayer.mesh.visible = false;   iceLayer.geo.instanceCount = 0;
     waterLayer.mesh.visible = false; waterLayer.geo.instanceCount = 0;
@@ -864,7 +736,7 @@ export function createVfxCurlParticles({
     const tmpScene = new THREE.Scene();
     const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
     tmpCam.position.set(0, 1, 4);
-    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh, puffLayer.mesh];
+    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh];
     const vis = meshes.map((m) => m.visible);
     for (const m of meshes) { m.visible = true; tmpScene.add(m); }
     renderer.compile(tmpScene, tmpCam);
@@ -880,11 +752,10 @@ export function createVfxCurlParticles({
     emitIceDissolve,
     emitWaterDissolve,
     emitBeads,
-    emitPuffs,
     update,
     setFog,
     clear,
     warm,
-    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0 || beadList.length > 0 || puffList.length > 0,
+    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0 || beadList.length > 0,
   };
 }
