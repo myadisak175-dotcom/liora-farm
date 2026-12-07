@@ -44,6 +44,7 @@ import {
   VFX_DISSOLVE_GLSL,
   VFX_EDGE_GLSL,
   VFX_MASTER_SURFACE_GLSL,
+  VFX_WATER_SURFACE_GLSL,
   VFX_PREMUL_BLEND,
 } from './vfx-shader-chunks.js';
 
@@ -444,7 +445,7 @@ float unpackWavePal(float rawCh, vec3 defCore, vec3 defPri, vec3 defSec, vec3 de
   } else if (pid > 3.5) {
     pCore = vec3(1.32, 1.22, 1.44); pPri = vec3(0.76, 0.34, 1.30); pSec = vec3(0.98, 0.24, 0.78); pDeep = vec3(0.16, 0.04, 0.28);
   } else if (pid > 2.5) {
-    pCore = vec3(1.24, 1.40, 1.42); pPri = vec3(0.08, 0.78, 0.88); pSec = vec3(0.04, 0.44, 0.68); pDeep = vec3(0.015, 0.16, 0.30);
+    pCore = vec3(1.24, 1.34, 1.44); pPri = vec3(0.06, 0.56, 0.96); pSec = vec3(0.025, 0.22, 0.64); pDeep = vec3(0.012, 0.055, 0.24);
   } else if (pid > 1.5) {
     pCore = vec3(1.26, 1.38, 1.48); pPri = vec3(0.26, 0.80, 1.30); pSec = vec3(0.38, 0.48, 1.22); pDeep = vec3(0.05, 0.12, 0.34);
   } else if (pid > 0.5) {
@@ -825,19 +826,19 @@ void main() {
     float holeFoam = (1.0 - smoothstep(0.10, 0.18, filmHole)) * smoothstep(0.24, 0.45, vAge) * 0.85;
     float laceWeb = smoothstep(0.56, 0.78, vor * 0.58 + fluid * 0.56) * smoothstep(0.18, 0.65, v) * 0.62;
     float foamMask = clamp(max(max(tipFoam, tearFoam * 0.82), max(holeFoam, laceWeb)), 0.0, 1.0);
-    // Crisp cel-trimmed anime foam highlight over smooth Unreal translucent water!
-    float foamCel = smoothstep(0.32, 0.54, foamMask);
-    vec3 foamCol = mix(pCore * 0.94, vec3(1.06, 1.12, 1.16), 0.65);
-    col = mix(col, foamCol, foamCel * 0.92);
+    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
+    float foamCel = smoothstep(0.32, mix(0.54, 0.48, isWater), foamMask);
+    vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.96, isWater));
 
     // Glossy wet sunlight specular glints + cool sky reflection on curved liquid ridges
     col += mix(pCore, vec3(1.22, 1.38, 1.44), 0.65) * (specBroad * 0.32 + specSharp * 1.25 + fres * 0.28);
 
     // True translucent liquid alpha: crystal-clear middle (0.34..0.52), thick refractive rim & opaque white foam!
-    float bodyAl = mix(0.34, 0.74, clamp(fres * 0.72 + (1.0 - v) * 0.28 + fluid * 0.22, 0.0, 1.0));
-    float al = clamp(max(bodyAl, foamCel * 0.94 + specSharp * 0.55) * vAlpha * atten, 0.0, 0.96);
+    float bodyAl = mix(mix(0.34, 0.48, isWater), mix(0.74, 0.86, isWater), clamp(fres * 0.72 + (1.0 - v) * 0.28 + fluid * 0.22, 0.0, 1.0));
+    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.96, isWater) + specSharp * 0.55) * vAlpha * atten, 0.0, 0.96);
     if (al <= 0.008) discard;
-    gl_FragColor = vec4(min(col * al, vec3(1.38)), al);
+    gl_FragColor = vec4(min(col * al, vec3(1.42)), al);
     return;
   }
 
@@ -1075,7 +1076,7 @@ void main() {
     // Mode 3: Unreal Translucent Liquid Ground Surge + Organic Anime Foam Lip (matches Fire & Ice UE5 volume + anime texture!)
     vec3 pCore, pPri, pSec, pDeep;
     float ch;
-    unpackWavePal(uChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+    float pid = unpackWavePal(uChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
     vec2 cAng = vec2(cos(ang), sin(ang));
     vec2 gUv = cAng * 2.8 + vec2(r * 4.4 - uAge * 4.6, uSeed * 13.7);
     vec2 q1 = vec2(fbm3(gUv) - 0.5, fbm3(gUv + vec2(3.5, -2.1)) - 0.5);
@@ -1120,16 +1121,17 @@ void main() {
     float foamLip = (1.0 - smoothstep(0.010, 0.068, outerCut)) * smoothstep(0.20, 0.58, fluid + 0.34);
     float wakeEdge = (1.0 - smoothstep(0.008, 0.044, wakeCut)) * smoothstep(0.32, 0.66, fluid + 0.16);
     float frothLace = smoothstep(0.54, 0.78, vorFoam * 0.62 + fluid * 0.52) * smoothstep(0.02, 0.16, wakeCut) * 0.68;
-    float foamCel = smoothstep(0.30, 0.54, clamp(max(foamLip, max(wakeEdge * 0.72, frothLace)), 0.0, 1.0));
-    vec3 foamCol = mix(pCore * 0.94, vec3(1.06, 1.12, 1.16), 0.65);
-    col = mix(col, foamCol, foamCel * 0.92);
+    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
+    float foamCel = smoothstep(0.30, mix(0.54, 0.48, isWater), clamp(max(foamLip, max(wakeEdge * 0.72, frothLace)), 0.0, 1.0));
+    vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.96, isWater));
     // Crisp sunlight wet specular sparkles
     col += mix(pCore, vec3(1.22, 1.38, 1.44), 0.65) * (specBroad * 0.34 + specSharp * 1.25 + fres * 0.25);
 
-    float bodyAl = mix(0.38, 0.78, clamp(vCrest * 0.55 + fres * 0.52 + fluid * 0.22, 0.0, 1.0));
-    float al = clamp(max(bodyAl, foamCel * 0.94 + specSharp * 0.50) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.94);
+    float bodyAl = mix(mix(0.38, 0.50, isWater), mix(0.78, 0.88, isWater), clamp(vCrest * 0.55 + fres * 0.52 + fluid * 0.22, 0.0, 1.0));
+    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.96, isWater) + specSharp * 0.50) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.96);
     if (al <= 0.008) discard;
-    gl_FragColor = vec4(mix(min(col, vec3(1.36)), uFog, fg * 0.45), al);
+    gl_FragColor = vec4(mix(min(col, vec3(1.40)), uFog, fg * 0.45), al);
     return;
   }
 
@@ -1721,19 +1723,20 @@ void main() {
     float laceWeb   = smoothstep(0.62, 0.84, vor * 0.62 + fluid * 0.50) * smoothstep(0.22, 0.78, rr) * 0.55;
     float coreFlash = (1.0 - smoothstep(0.02, 0.18, vAge)) * (1.0 - smoothstep(0.18, 0.76, rr)) * 0.85;
     float foamMask  = clamp(max(max(swirlFoam, tearFoam), max(footFoam, laceWeb)), 0.0, 1.0);
-    float foamCel   = smoothstep(0.32, 0.56, foamMask);
-    vec3 foamCol = mix(pCore * 0.94, vec3(1.06, 1.12, 1.16), 0.65);
-    col = mix(col, foamCol, foamCel * 0.92);
+    float isWater  = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
+    float foamCel   = smoothstep(0.32, mix(0.56, 0.49, isWater), foamMask);
+    vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.96, isWater));
 
     // Pressurized inner core flash + glossy wet sunlight specular highlights (HDR glints catch selective Bloom at night!)
     col += mix(pCore, vec3(1.26, 1.44, 1.52), 0.65) * (specBroad * 0.36 + specSharp * 1.45 + coreFlash * 0.95 + fresW * 0.28);
 
     // True translucent liquid water alpha: clear center (0.28..0.46) showing inner depth, rich curved Fresnel rim & solid white foam!
-    float bodyAl = mix(0.28, 0.78, clamp(fresW * 0.78 + fluid * 0.22 + swirlCrest * 0.18, 0.0, 1.0));
-    float al = clamp(max(bodyAl, max(foamCel * 0.94, coreFlash * 0.82) + specSharp * 0.55), 0.0, 0.96);
+    float bodyAl = mix(mix(0.28, 0.44, isWater), mix(0.78, 0.88, isWater), clamp(fresW * 0.78 + fluid * 0.22 + swirlCrest * 0.18, 0.0, 1.0));
+    float al = clamp(max(bodyAl, max(foamCel * mix(0.94, 0.96, isWater), coreFlash * 0.82) + specSharp * 0.55), 0.0, 0.96);
     float a = clamp(al * vAlpha * atten, 0.0, 1.0);
     if (a <= 0.008) discard;
-    gl_FragColor = vec4(vfxFogPremul(min(col * a, vec3(1.48)), a, uFog, uFogD, vDist), a);
+    gl_FragColor = vec4(vfxFogPremul(min(col * a, vec3(1.50)), a, uFog, uFogD, vDist), a);
     return;
   }
 
@@ -1983,11 +1986,12 @@ ${VFX_NOISE_GLSL}
 ${VFX_DISSOLVE_GLSL}
 ${VFX_EDGE_GLSL}
 ${VFX_MASTER_SURFACE_GLSL}
+${VFX_WATER_SURFACE_GLSL}
 
 void main() {
   vec3 pCore, pPri, pSec, pDeep;
   float ch;
-  unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   float u = vUv.x; // 0..1 along arc
   float v = vUv.y; // 0 = inner trailing wake, 1 = razor cutting lip
@@ -2008,6 +2012,23 @@ void main() {
 
   float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(u * 0.62 + v * 0.38, 0.0, 1.0);
+  if (pid > 2.5 && pid < 3.5) {
+    // Demon Slayer × Houdini 3D Water Slash: deep cobalt-indigo ocean body + backlit azure + Masked whitewater foam lip!
+    vec2 flowUv = vec2(u * 4.4 - uT * 5.2, v * 5.6 + u * 1.4);
+    vec2 foamUv = vec2(u * 5.8 - uT * 3.1, v * 7.2 - uT * 0.9);
+    float waveCurl = smoothstep(0.62, 0.90, v) * (0.65 + 0.35 * fineCombs);
+    float foamBias = clamp(razorEdge * 1.10 + waveCurl * 0.42 + (1.0 - smoothstep(0.18, 0.48, v)) * 0.25, 0.0, 1.0);
+    vec4 surf = vfxUnrealWaterSurface(
+      flowUv, foamUv, vNorm, vView,
+      shapeMask, dirCoord, dissolveU, foamBias,
+      vAlpha, vGlow, pCore, pPri, pSec, pDeep
+    );
+    if (surf.a <= 0.006) discard;
+    surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
+    gl_FragColor = surf;
+    return;
+  }
+
   float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
 
@@ -2082,11 +2103,12 @@ ${VFX_NOISE_GLSL}
 ${VFX_DISSOLVE_GLSL}
 ${VFX_EDGE_GLSL}
 ${VFX_MASTER_SURFACE_GLSL}
+${VFX_WATER_SURFACE_GLSL}
 
 void main() {
   vec3 pCore, pPri, pSec, pDeep;
   float ch;
-  unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
 
   float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
   float ends = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
@@ -2100,6 +2122,22 @@ void main() {
 
   float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(vUv.y * 0.68 + across * 0.32, 0.0, 1.0);
+  if (pid > 2.5 && pid < 3.5) {
+    // 3D Helical Deep-Ocean Water Vortex: swirling cobalt liquid ribbons + Masked whitewater crest filaments!
+    vec2 flowUv = vec2(vUv.x * 4.2 + uT * 0.8, vUv.y * 5.2 - uT * 5.6);
+    vec2 foamUv = vec2(vUv.x * 6.0 - uT * 1.2, vUv.y * 6.8 - uT * 3.4);
+    float foamBias = clamp(filament * 0.95 + smoothstep(0.68, 0.94, across) * 0.45 + (1.0 - smoothstep(0.05, 0.30, vUv.y)) * 0.35, 0.0, 1.0);
+    vec4 surf = vfxUnrealWaterSurface(
+      flowUv, foamUv, vNorm, vView,
+      shapeMask, dirCoord, dissolveU, foamBias,
+      vAlpha * 0.92, 1.0, pCore, pPri, pSec, pDeep
+    );
+    if (surf.a <= 0.006) discard;
+    surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
+    gl_FragColor = surf;
+    return;
+  }
+
   float coreHeat = clamp(filament * 0.88 + softBand * 0.28 + (1.0 - vUv.y) * 0.16, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 1.8) * 0.36;
 

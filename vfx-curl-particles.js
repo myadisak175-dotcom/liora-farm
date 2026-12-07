@@ -266,25 +266,25 @@ void main() {
   float alpha;
 
   if (vKind < 0.5) {
-    // Kind 0: Translucent glossy Studio Ghibli water bubble (crisp aqua rim + top-left specular pearl!)
+    // Kind 0: Translucent glossy Demon Slayer ocean bubble (deep cobalt rim + sunlit azure + top-left specular pearl!)
     float rim = smoothstep(0.45, 0.88, r) * (1.0 - smoothstep(0.88, 1.0, r));
-    float body = (1.0 - smoothstep(0.65, 0.98, r)) * 0.24;
+    float body = (1.0 - smoothstep(0.65, 0.98, r)) * 0.28;
     vec2 specP = p - vec2(-0.32, 0.34);
     float specDot = exp(-dot(specP, specP) * 28.0);
     vec2 specP2 = p - vec2(0.28, -0.32);
     float specRefl = exp(-dot(specP2, specP2) * 18.0) * 0.45;
     float irid = 0.5 + 0.5 * sin(vSeed * 19.0 + uT * 5.0 + p.x * 3.0);
-    vec3 rimCol = mix(vec3(0.24, 0.96, 1.02), vec3(0.75, 1.08, 1.15), irid);
-    col = rimCol * (0.65 + 0.55 * rim) + vec3(1.65, 1.95, 2.05) * specDot + vec3(0.32, 0.98, 0.96) * specRefl;
-    alpha = clamp((rim * 0.88 + body + specDot * 0.95) * life, 0.0, 0.96);
+    vec3 rimCol = mix(vec3(0.04, 0.42, 0.92), vec3(0.28, 0.78, 1.12), irid);
+    col = rimCol * (0.72 + 0.58 * rim) + vec3(1.55, 1.85, 2.05) * specDot + vec3(0.14, 0.68, 1.02) * specRefl;
+    alpha = clamp((rim * 0.92 + body + specDot * 0.95) * life, 0.0, 0.96);
   } else {
-    // Kind 1: Sparkling sunlit hydro droplet & seafoam star-glint!
+    // Kind 1: Deep-ocean droplet & whitewater seafoam star-glint!
     float core = exp(-r * r * 6.5);
     float halo = 1.0 - smoothstep(0.14, 0.95, r);
     float twinkle = 0.78 + 0.45 * pow(0.5 + 0.5 * sin(uT * 18.0 + vSeed * 31.0), 3.0);
-    vec3 aqua = mix(vec3(0.14, 0.76, 0.86), vec3(1.35, 1.65, 1.72), core);
+    vec3 aqua = mix(vec3(0.03, 0.34, 0.84), vec3(1.30, 1.48, 1.62), core);
     col = aqua * twinkle;
-    alpha = clamp((halo * 0.65 + core * 0.55) * life, 0.0, 0.96);
+    alpha = clamp((halo * 0.72 + core * 0.58) * life, 0.0, 0.96);
   }
 
   if (alpha < 0.015) discard;
@@ -304,7 +304,7 @@ void main() {
 // They are written into the shader as constants: her phone gives a shader's arrays of colours only their red
 // (vfx-magic-circle.js found it).
 export const BEAD_LOOKS = Object.freeze({
-  water: Object.freeze({ id: 0, heart: [0.976, 1.0, 1.0], rim: [0.718, 0.996, 0.996], glow: [0.431, 0.898, 0.922] }),
+  water: Object.freeze({ id: 0, heart: [0.985, 0.996, 1.0], rim: [0.06, 0.54, 0.96], glow: [0.025, 0.22, 0.64] }),
 });
 const beadVec3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
 const BEAD_LOOK_GLSL = Object.values(BEAD_LOOKS).map((L, i, all) => {
@@ -348,9 +348,12 @@ void main() {
   float r = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
   float body = 1.0 - smoothstep(0.62, 0.78, r);
   vec3 col = mix(heart, rim, smoothstep(0.2, 0.7, r));
+  if (vLook < 0.5) {
+    col = mix(col, vec3(0.015, 0.08, 0.34), smoothstep(0.54, 0.76, r) * 0.85);
+  }
   float past = clamp((r - 0.7) / 0.3, 0.0, 1.0);
   vec4 c = vec4(col * body, body);
-  c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.35;
+  c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.38;
   gl_FragColor = clamp(c, 0.0, 1.0) * vK;
 }
 `;
