@@ -27,6 +27,7 @@
      ribbons.update(dt);
    ========================================================================== */
 import * as THREE from 'three';
+import { VFX_NOISE_GLSL, VFX_DISSOLVE_GLSL } from './vfx-shader-chunks.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smoothstep = (e0, e1, x) => {
@@ -52,12 +53,22 @@ function catmullTan(p0, p1, p2, p3, t) {
   );
 }
 
-const PAL_ID = { fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0 };
+// 0..5: legacy gym palettes (100% pixel-identical); 6..11: Anime Cel-Cut Directional Erosion + Dual-UV palettes!
+const PAL_ID = {
+  fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
+  solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
+};
+const ANIME_PAL_MAP = {
+  fire: 6.0, solar: 6.0,
+  ice: 7.0, frost: 7.0,
+  water: 8.0, waterAnime: 8.0,
+  arcane: 9.0, wind: 10.0, parry: 11.0,
+};
 
 const RIBBON_VS = /* glsl */`
 attribute vec3 aTang;  // analytic unit tangent along cubic Catmull-Rom spline
 attribute vec4 aMeta;  // x: u (0 head .. 1 tail), y: side (-1 or +1), z: halfWidth, w: alpha
-attribute vec3 aStyle; // x: palette (0..3), y: seed, z: world arcLen (meters)
+attribute vec3 aStyle; // x: palette (0..11), y: seed, z: world arcLen (meters)
 
 varying vec2 vUv;
 varying float vAlpha, vPal, vSeed, vArc, vDist, vViewZ;
@@ -94,6 +105,8 @@ uniform float uT, uFogD;
 
 varying vec2 vUv;
 varying float vAlpha, vPal, vSeed, vArc, vDist, vViewZ;
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
 
 float h21(vec2 p) {
   p = fract(p * vec2(127.1, 311.7));
@@ -117,6 +130,28 @@ float linearizeDepth(float d) {
   return (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - z * (uCamFar - uCamNear));
 }
 
+void animeRibbonPal(float id, out vec3 cCore, out vec3 cPri, out vec3 cSec, out vec3 cDeep) {
+  if (id < 6.5) {
+    // 6: solar
+    cCore = vec3(1.40, 1.30, 1.00); cPri = vec3(1.26, 0.58, 0.14); cSec = vec3(1.06, 0.20, 0.10); cDeep = vec3(0.24, 0.045, 0.032);
+  } else if (id < 7.5) {
+    // 7: frost
+    cCore = vec3(1.32, 1.44, 1.54); cPri = vec3(0.28, 0.84, 1.34); cSec = vec3(0.38, 0.48, 1.24); cDeep = vec3(0.05, 0.13, 0.36);
+  } else if (id < 8.5) {
+    // 8: waterAnime
+    cCore = vec3(1.30, 1.46, 1.48); cPri = vec3(0.08, 0.82, 0.92); cSec = vec3(0.04, 0.46, 0.72); cDeep = vec3(0.016, 0.17, 0.32);
+  } else if (id < 9.5) {
+    // 9: arcane
+    cCore = vec3(1.38, 1.26, 1.50); cPri = vec3(0.78, 0.34, 1.34); cSec = vec3(1.00, 0.24, 0.82); cDeep = vec3(0.17, 0.04, 0.30);
+  } else if (id < 10.5) {
+    // 10: wind
+    cCore = vec3(1.30, 1.48, 1.36); cPri = vec3(0.22, 0.96, 0.68); cSec = vec3(0.10, 0.62, 0.54); cDeep = vec3(0.03, 0.21, 0.19);
+  } else {
+    // 11: parry
+    cCore = vec3(1.36, 1.44, 1.52); cPri = vec3(0.34, 0.88, 1.22); cSec = vec3(0.68, 0.48, 1.26); cDeep = vec3(0.06, 0.16, 0.36);
+  }
+}
+
 void main() {
   float u = vUv.x;                       // 0 = projectile head, 1 = needle/wispy tail tip
   float across = abs(vUv.y - 0.5) * 2.0; // 0 = center spine, 1 = outer feathered edge
@@ -129,6 +164,78 @@ void main() {
       float sceneZ = linearizeDepth(rawD);
       soft = smoothstep(0.0, 0.65, sceneZ - vViewZ);
     }
+  }
+
+  // ---- NEW SHARED ANIME CEL-CUT RIBBON (vPal 6..11: Dual-Layer UV Scrolling + Directional Erosion + Bloom-OFF SDR ink!)
+  if (vPal >= 5.5) {
+    float headIn = smoothstep(0.0, 0.035, u);
+    float tailOut = 1.0 - smoothstep(0.86, 1.0, u);
+
+    // Layer 1: fast longitudinal anime brushwork streaking head -> tail in world-space meters
+    vec2 l1Uv = vec2(vArc * 0.95 + uT * 5.8, vUv.y * 2.8 + vSeed * 17.0);
+    // Layer 2: slower oblique counter-shearing Voronoi cellular erosion pockets
+    vec2 l2Uv = vec2(vArc * 1.18 + uT * 1.65, vUv.y * 4.2 - uT * 1.35 + vSeed * 11.0);
+    vec2 w1 = vec2(vfxFbm3(l1Uv) - 0.5, vfxFbm3(l1Uv + vec2(3.7, -2.3)) - 0.5);
+    float brush1 = vfxFbm3(l1Uv * 1.25 + w1 * 1.05);
+    float brush2 = vfxFbm3(l2Uv * 1.20 - w1 * 0.62);
+    // Fine longitudinal calligraphic brush-comb streaks (hand-painted energy/water/flame flow!)
+    float comb = vfxFbm3(vec2(vArc * 0.62 + uT * 6.4, vUv.y * 7.2 + w1.y * 0.95 + vSeed * 5.0));
+    float cellHole = 1.0 - smoothstep(0.14, 0.68, vfxVoronoi(l2Uv + w1 * 0.72));
+
+    // Carve organic wavy flame/wave silhouettes along BOTH outer flanks (sleek katana tip -> wavy carved body, zero quad-edge clipping!)
+    float waveRamp = smoothstep(0.08, 0.32, u);
+    float flankWave = ((brush1 - 0.5) * 0.44 + (brush2 - 0.5) * 0.26 + (comb - 0.5) * 0.14) * waveRamp;
+    float carvedAcross = across + flankWave;
+    // Undulating calligraphic core meander so the ribbon dances instead of reading like a rigid tube
+    float coreShift = (brush1 - 0.5) * 0.24 * waveRamp;
+    float coreDist = abs(vUv.y - 0.5 + coreShift) * 2.0;
+
+    // Generous inner margin (0.76) so wavy cel-cut edges stay 100% inside the quad (zero flat border clipping!)
+    float edgeShape = 1.0 - smoothstep(0.24, 0.76, carvedAcross);
+    float mask = clamp(headIn * tailOut * edgeShape, 0.0, 1.0);
+    if (mask <= 0.008) discard;
+
+    // Dual-layer erosion noise: cellular Voronoi cutouts + sweeping brushstroke fractures
+    float eNoise = clamp(brush1 * 0.28 + brush2 * 0.26 + comb * 0.14 + (1.0 - cellHole) * 0.44, 0.0, 1.0);
+
+    // Directional erosion: tail (u=1) & wavy outer flanks bite FIRST -> razor tip & dancing inner filament survive LAST!
+    float dirCoord = clamp((1.0 - u) * 0.60 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.40, 0.0, 1.0);
+    float dProg = clamp(smoothstep(0.06, 0.92, u) * 0.88 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.46, 0.0, 1.0);
+    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.52, 0.86);
+    if (dirErode <= 0.008) discard;
+    // Restrict blazing frontier seam strictly to eroding holes & tail (never a jagged white outline on the fresh head!)
+    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.52, 0.86)
+      * smoothstep(0.16, 0.44, dProg)
+      * smoothstep(0.08, 0.28, mask);
+
+    vec3 cCore, cPri, cSec, cDeep;
+    animeRibbonPal(vPal, cCore, cPri, cSec, cDeep);
+
+    // Tapered undulating calligraphic filament core + crisp cel-cut brushstroke body
+    float spine = exp(-pow(coreDist * 3.6, 2.0)) * (0.52 + 0.48 * comb) * (1.0 - smoothstep(0.10, 0.78, u));
+    float paintVal = mask * (0.52 + 0.60 * brush1 + 0.26 * comb) + spine * 0.36;
+    float bodyPaint = smoothstep(0.24, 0.54, paintVal);
+    float alpha = clamp(mix(bodyPaint, max(bodyPaint, 0.94), dirSeam * 0.85) * dirErode * sqrt(max(0.0, vAlpha)) * soft * 0.96, 0.0, 0.96);
+    if (alpha <= 0.014) discard;
+
+    // 3-step anime cel colour banding + crisp SDR dark-ink edge & brushstroke grooves (pops with Bloom OFF!)
+    float heat = clamp(spine * 0.82 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.28 + comb * 0.28 + dirSeam * 0.95, 0.0, 1.0);
+    float band1 = smoothstep(0.22, 0.48, heat);
+    float band2 = smoothstep(0.50, 0.76, heat);
+    vec3 col = mix(cSec, cPri, band1);
+    col = mix(col, mix(cPri, cCore, 0.42), band2 * 0.55);
+
+    float outerRim = (1.0 - smoothstep(0.22, 0.56, heat)) * smoothstep(0.05, 0.34, alpha);
+    float grooveInk = (1.0 - smoothstep(0.30, 0.56, comb)) * (1.0 - spine) * 0.34;
+    col = mix(col, cDeep, clamp(outerRim * 0.78 + grooveInk, 0.0, 0.80));
+
+    // Blazing razor core filament & sizzling directional erosion frontier seam
+    float hotT = clamp(smoothstep(0.56, 0.88, spine * 1.16 + dirSeam * 1.24), 0.0, 1.0);
+    col = mix(col, cCore, hotT);
+
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.56)), uFog, fg * 0.24), alpha);
+    return;
   }
 
   // World-space arc-length UV -> curl flow NEVER stretches or jumps as ribbon grows/shrinks!
@@ -252,7 +359,9 @@ export function createVfxRibbonTrail({
   const object = new THREE.Group();
   object.name = 'vfx-ribbon-trail-root';
 
-  const fogCol = fog.colour?.isColor ? fog.colour.clone() : new THREE.Color(...(fog.colour || [0.83, 0.86, 0.90]));
+  const fogCol = fog.colour?.isColor
+    ? fog.colour.clone()
+    : (Array.isArray(fog.colour) ? new THREE.Color(...fog.colour) : new THREE.Color(fog.colour ?? 0xd4dbe6));
   const uTime = { value: 0 };
   const uFog = { value: fogCol };
   const uFogD = { value: fog.density ?? 0.011 };
@@ -318,11 +427,13 @@ export function createVfxRibbonTrail({
   let nextId = 1;
   const MAX_CTRL = 36;
 
-  function begin({ palette = 'fire', width = 0.42, life = 0.46, minStep = 0.16, expand = 0 } = {}) {
+  function begin({ palette = 'fire', style = 'classic', width = 0.42, life = 0.46, minStep = 0.16, expand = 0 } = {}) {
     if (trails.length >= maxTrails) trails.shift();
     const id = nextId++;
-    const pal = PAL_ID[palette] ?? 0.0;
-    const isVeil = (pal >= 1.5 && pal < 3.5) || pal >= 4.5;
+    const pal = style === 'anime'
+      ? (ANIME_PAL_MAP[palette] ?? PAL_ID[palette] ?? 6.0)
+      : (PAL_ID[palette] ?? 0.0);
+    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5);
     trails.push({
       id,
       pal,
@@ -456,6 +567,11 @@ export function createVfxRibbonTrail({
             const veilSpread = 0.55 + Math.pow(u, 0.55) * tr.expand;
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
+          } else if (tr.pal >= 5.5) {
+            // Shared Anime Cel-Cut Ribbon: razor comet/blade spearpoint head -> lush brushwork belly -> graceful tapering tail!
+            const headPinch = 0.05 + 0.95 * smoothstep(0.0, 0.16, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.42);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.52 + 0.48 * lifeA);
           } else {
             // Luminous comet core hugs head smoothly and tapers gracefully into a silky needle!
             const headPinch = 0.86 + 0.14 * smoothstep(0.0, 0.10, u);
@@ -497,7 +613,11 @@ export function createVfxRibbonTrail({
   }
 
   function setFog({ colour, density } = {}) {
-    if (colour) uFog.value.copy(colour.isColor ? colour : new THREE.Color(...colour));
+    if (colour !== undefined && colour !== null) {
+      if (colour.isColor) uFog.value.copy(colour);
+      else if (Array.isArray(colour)) uFog.value.setRGB(colour[0], colour[1], colour[2]);
+      else uFog.value.set(colour);
+    }
     if (density !== undefined) uFogD.value = density;
   }
 
@@ -507,17 +627,21 @@ export function createVfxRibbonTrail({
     mesh.visible = false;
   }
 
-  function warm(renderer) {
+  function warm(renderer, targetScene = null, targetCam = null) {
     if (!renderer) return;
-    const tmpScene = new THREE.Scene();
-    const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
-    tmpCam.position.set(0, 1, 4);
     const prevVis = mesh.visible;
     mesh.visible = true;
-    tmpScene.add(mesh);
-    renderer.compile(tmpScene, tmpCam);
+    if (targetScene && targetCam) {
+      renderer.compile(targetScene, targetCam);
+    } else {
+      const tmpScene = new THREE.Scene();
+      const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
+      tmpCam.position.set(0, 1, 4);
+      tmpScene.add(mesh);
+      renderer.compile(tmpScene, tmpCam);
+      object.add(mesh);
+    }
     mesh.visible = prevVis;
-    object.add(mesh);
   }
 
   return {
