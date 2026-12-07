@@ -465,6 +465,16 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       else if (what === 'open') { if (spray) end(spray, 0.1); spray = play('water-stream', { due: 0.03 }); }
       else if (what === 'let' && spray) { end(spray, 0.45); spray = null; }
     },
+    // Ground cracking open as earth-forge cracks spread (existing fire-rocks & embers; zero ringing/glass/anvil)
+    crack(element = 'fire', { gain = 0.65, embers = false } = {}) {
+      const K = KIT[element];
+      if (!K) return;
+      const gName = K.ground && K.ground[0];
+      if (gName && has(gName)) play(pick(gName), { gain, rate: sway(K.stray ? K.stray[0] : 0.08) });
+      if (embers && K.after && K.after[0] && has(K.after[0])) {
+        play(pick(K.after[0]), { due: 0.04, gain: gain * 0.85, rate: sway(0.10) });
+      }
+    },
     stop() { for (const f of flights) f.h.over = true; flights.length = 0; spray = null; fade(null, STOP); },
   };
 }
