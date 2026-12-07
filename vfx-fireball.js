@@ -33,6 +33,15 @@
                                the smoke a mushroom cloud throws (mushroomSmoke): the surge rolling out over the
                                ground from its foot, smoke climbing its stem, a roll of smoke under its cap's rim;
                                opts.clear [x, z]: where its caster stands (the surge leaves a gap toward there)
+       opts.look: 'cel'        (quick, volley; 8 Dec 2026, the VFX standard: docs/vfx-style.md section 0; she chose
+                               "หัวกลมหางเปลว") the fireball drawn in hard cel bands: a round head (cream heart,
+                               yellow, orange, a red rim) with blades of flame swept back from it, each ending in a
+                               point; and nothing else of the kit's with it: no rune circle at her palm, no embers
+                               drawn in, no smoke behind it, no ribbon of light, and where it lands no puff of pyro
+                               flame, no ring, no sparks. Its flight and its landing are told as before (onFly,
+                               onImpact with info.cel and info.at, where it burst): the page throws the standard's
+                               beads and draws its burst there. Without it everything is as it was (the meteor, the
+                               blasts and ☀️ ตะวันถล่ม keep their look: hers to say when they change).
      fireball.launch(origin, target, opts)       // Low-level single fireball primitive
        onFly(pos, dir, info): info.left is how many seconds of its flight it has left (as it leaves, and as it flies):
        what the caller hangs on its flight should not outlast it
@@ -182,6 +191,19 @@ function buildBlastCollarGeo(seg = 72) {
 // 3. Shaders
 // ============================================================================
 
+// ---- The cel fire's bands (8 Dec 2026, the VFX standard: fire a cream-white heart, yellow, orange, crimson, an
+// ember-brown rim; hard steps, each edge a hundredth wide). t: 1 its heart .. 0 its very edge
+const CEL_FIRE_GLSL = /* glsl */`
+vec3 celFire(float t) {
+  vec3 c = vec3(0.40, 0.085, 0.045);                                         // the ember line at its very edge
+  c = mix(c, vec3(0.90, 0.20, 0.06), smoothstep(0.10, 0.12, t));             // crimson
+  c = mix(c, vec3(1.04, 0.47, 0.10), smoothstep(0.28, 0.30, t));             // orange
+  c = mix(c, vec3(1.08, 0.80, 0.26), smoothstep(0.50, 0.52, t));             // yellow
+  c = mix(c, vec3(1.24, 1.16, 0.90), smoothstep(0.72, 0.74, t));             // its heart, cream-white
+  return c;
+}
+`;
+
 // ---- 3A. Boiling 3D Solar-Magma Fireball Core (Instanced)
 const CORE_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world center, w: radius
@@ -189,7 +211,7 @@ attribute vec4 iDir;   // xyz: flight forward dir, w: charge/intensity (0..1)
 attribute vec4 iMeta;  // x: alpha, y: seed, z: stretch (0 charging, 1 flying), w: heat (0..1)
 uniform float uT;
 varying vec3 vLocal, vN, vV;
-varying float vAlpha, vSeed, vHeat, vDisp, vDist;
+varying float vAlpha, vSeed, vHeat, vDisp, vDist, vCel;
 ${NOISE_GLSL}
 
 void main() {
@@ -201,6 +223,7 @@ void main() {
   vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 right = normalize(cross(upR, fwd));
   vec3 up = cross(fwd, right);
+  vCel = step(5.0, iMeta.w);                                   // (its heat told 10 higher: the standard's cel look)
 
   vec3 n0 = normalize(position);
   // Seamless 3D-projected convection noise (zero UV pole pinch from any viewing angle!)
@@ -209,7 +232,9 @@ void main() {
   float boil = (fbm3(nUvA) * 0.52 + fbm3(nUvB) * 0.48) - 0.5;
   // Slightly elongate rear side into a hot aerodynamic comet head while flying!
   float zStretch = n0.z < 0.0 ? (1.0 + iMeta.z * 0.55) : (1.0 + iMeta.z * 0.12);
-  vec3 lp = vec3(n0.x, n0.y, n0.z * zStretch) * (1.0 + boil * 0.24);
+  // (the cel one keeps a round, clean head: it hardly boils, and is hardly drawn out behind)
+  zStretch = mix(zStretch, 1.0 + (n0.z < 0.0 ? 0.18 : 0.04) * iMeta.z, vCel);
+  vec3 lp = vec3(n0.x, n0.y, n0.z * zStretch) * (1.0 + boil * mix(0.24, 0.05, vCel));
   vec3 wp = iPos.xyz + (right * lp.x + up * lp.y + fwd * lp.z) * iPos.w;
   vec3 wn = normalize(right * n0.x + up * n0.y + fwd * n0.z);
 
@@ -218,7 +243,7 @@ void main() {
   vV = normalize(cameraPosition - wp);
   vAlpha = iMeta.x;
   vSeed = iMeta.y;
-  vHeat = iMeta.w;
+  vHeat = iMeta.w - 10.0 * vCel;
   vDisp = boil;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
@@ -229,12 +254,28 @@ const CORE_FS = /* glsl */`
 uniform vec3 uFog;
 uniform float uT, uFogD;
 varying vec3 vLocal, vN, vV;
-varying float vAlpha, vSeed, vHeat, vDisp, vDist;
+varying float vAlpha, vSeed, vHeat, vDisp, vDist, vCel;
 ${NOISE_GLSL}
+${CEL_FIRE_GLSL}
 
 void main() {
   float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
   vec3 p = normalize(vLocal);
+  if (vCel > 0.5) {
+    // The standard's look (docs/vfx-style.md, section 0): hard cel bands by how it faces the eye (its heart cream-
+    // white, yellow, orange, a red rim, an ember line at its very outline), and licks of flame racing back over it
+    // from its nose, each a band lighter. Only its heart is bright enough for the page's bloom.
+    float lane = atan(p.y, p.x) / 6.2831853 * 5.0 + 0.22 * n2(p.xy * 2.1 + vSeed * 7.0);
+    float lick = smoothstep(0.46, 0.54, n2(vec2(mod(floor(lane), 5.0) * 3.3 + vSeed * 5.0, p.z * 1.5 + uT * 5.5)));
+    lick *= 1.0 - smoothstep(0.30, 0.42, abs(fract(lane) - 0.5));
+    // (banded by how far from its middle a point is seen, so its rings are even: its heart the inner two fifths)
+    float rho = sqrt(max(0.0, 1.0 - ndv * ndv)) - 0.13 * lick;
+    rho += (n2(p.xy * 2.6 + vec2(vSeed * 9.0, -uT * 3.4)) - 0.5) * 0.15 * smoothstep(0.15, 0.45, rho);      // (its rings' edges waver as flame does: never a target's circles)
+    vec3 celCol = celFire(1.12 - 1.05 * rho);
+    float fgC = clamp(1.0 - exp(-vDist * uFogD * 0.55), 0.0, 1.0);
+    gl_FragColor = vec4(mix(celCol, uFog, fgC * 0.4), clamp(vAlpha, 0.0, 1.0));
+    return;
+  }
   vec2 uvA = p.xy * 3.0 + vec2(uT * 2.4 + vSeed * 19.0, -uT * 1.9);
   vec2 uvB = p.yz * 3.1 + vec2(-uT * 2.1, uT * 5.2 + vSeed * 11.0);
   vec2 uvC = p.zx * 3.0 + vec2(uT * 5.2, -uT * 1.7 + vSeed * 7.0);
@@ -265,7 +306,7 @@ attribute vec4 iDir;   // xyz: flight forward dir, w: tailLengthScale
 attribute vec4 iMeta;  // x: alpha, y: seed, z: spin, w: heat
 uniform float uT;
 varying vec2 vUv;
-varying float vNdotV, vAlpha, vSeed, vHeat, vDist;
+varying float vNdotV, vAlpha, vSeed, vHeat, vDist, vCel;
 ${NOISE_GLSL}
 
 void main() {
@@ -277,6 +318,7 @@ void main() {
   vec3 upR = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 right = normalize(cross(upR, fwd));
   vec3 up = cross(fwd, right);
+  vCel = step(5.0, iMeta.w);
 
   float cs = cos(iMeta.z), sn = sin(iMeta.z);
   vec2 rp = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
@@ -286,6 +328,11 @@ void main() {
   float a = uv.x * 6.2831853;
   float turb = n2(vec2(cos(a) * 2.2 + iMeta.y * 9.0, uv.y * 4.5 - uT * 7.5)) - 0.5;
   float flare = 1.0 + turb * (0.18 + 0.52 * uv.y);
+  // (the cel one's tail is no cone closing to a tip: a sleeve round the head, a little narrower behind, open at its
+  // end, that the fragment shader cuts into blades of flame; so the head is seen from behind, down the sleeve)
+  float tl = clamp((uv.y - 0.35) / 0.65, 0.0, 1.0);
+  float geoR = uv.y < 0.35 ? 1.0 : max(0.06, pow(max(0.0, 1.0 - tl), 0.72));
+  flare = mix(flare, (uv.y < 0.35 ? 1.0 : (1.0 - 0.34 * tl * tl) / geoR) * (1.0 + turb * 0.10 * uv.y), vCel);
   float zScaled = position.z * (position.z < 0.0 ? iDir.w : 1.0);
 
   vec3 wp = iPos.xyz + (right * (rp.x * flare) + up * (rp.y * flare) + fwd * zScaled) * iPos.w;
@@ -296,7 +343,7 @@ void main() {
   vNdotV = abs(dot(wn, V));
   vAlpha = iMeta.x;
   vSeed = iMeta.y;
-  vHeat = iMeta.w;
+  vHeat = iMeta.w - 10.0 * vCel;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vDist = length(mv.xyz);
   gl_Position = projectionMatrix * mv;
@@ -306,12 +353,33 @@ const MANTLE_FS = /* glsl */`
 uniform vec3 uFog;
 uniform float uT, uFogD;
 varying vec2 vUv;
-varying float vNdotV, vAlpha, vSeed, vHeat, vDist;
+varying float vNdotV, vAlpha, vSeed, vHeat, vDist, vCel;
 ${NOISE_GLSL}
+${CEL_FIRE_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
   float v = vUv.y; // 0 = front nose, 1 = streaming tail tip
+  if (vCel > 0.5) {
+    // The standard's look: blades of flame swept back from the head, six round it, each ending in a point, each as
+    // long as its own flicker says, swaying as they go; hard-cut, in the cel fire's bands (yellow where a blade
+    // leaves the head and down its middle, orange, crimson to its edge and its point). Nothing over the head itself.
+    if (v < 0.30) discard;
+    float s = (v - 0.30) / 0.70;                                              // 0 where it leaves the head .. 1 the sleeve's end
+    float la = vUv.x * 6.0 + 0.30 * sin(s * 4.6 - uT * 7.0 + vSeed * 9.0);
+    float id = mod(floor(la), 6.0);
+    float w = abs(fract(la) - 0.5) * 2.0;                                     // 0 a blade's middle .. 1 between two
+    float reach = 0.42 + 0.56 * n2(vec2(id * 3.7 + vSeed * 5.0, uT * 3.6 + id));
+    float end = reach * (1.0 - pow(w, 1.7));                                  // (pointed: shorter toward its edge)
+    float aa = fwidth(s) * 1.2 + 0.006;
+    float blade = 1.0 - smoothstep(end - aa, end, s);
+    if (blade * vAlpha <= 0.02) discard;
+    float t = 1.0 - max(s / max(end, 0.04), w * 0.86);                        // 1 its root and middle .. 0 its edge and point
+    vec3 bc = celFire(0.06 + t * 0.62);
+    float fgB = clamp(1.0 - exp(-vDist * uFogD * 0.52), 0.0, 1.0);
+    gl_FragColor = vec4(mix(bc, uFog, fgB * 0.4), clamp(blade * vAlpha, 0.0, 1.0));
+    return;
+  }
   vec2 circ = vec2(cos(ang + v * 1.4 - uT * 2.6), sin(ang + v * 1.4 - uT * 2.6));
   vec2 flow = circ * 2.1 + vec2(vSeed * 17.0, v * 5.2 - uT * 9.2);
   float w1 = fbm3(flow);
@@ -1298,6 +1366,11 @@ export function createVfxFireball({
     const iy = Math.max(gy + 0.15, orb.y);
     const sc = orb.blastScale;
 
+    if (orb.burst === 'small' && orb.cel) {
+      // (the cel one: nothing of the kit's here: its burst, its beads and its smoke are the page's, in the standard's look)
+      landed(orb, ix, gy, iz, sc, silent, true, iy);
+      return;
+    }
     if (orb.burst === 'small') {
       // A small fireball: it bursts into a puff of flame (heat 2: flame alone), a few tongues going up, one small
       // ring of flame-wind over the ground, a handful of sparks, and one wisp of smoke after: half a second of it
@@ -1395,7 +1468,7 @@ export function createVfxFireball({
   }
 
   // it has landed: its trails end, and the caller is told (small: it burst small, a puff of flame: opts.burst)
-  function landed(orb, ix, gy, iz, sc, silent, small) {
+  function landed(orb, ix, gy, iz, sc, silent, small, iy = gy) {
     if (ribbons) {
       if (orb.ribbonId) { ribbons.end(orb.ribbonId); orb.ribbonId = 0; }
       if (orb.smokeRibbonId) { ribbons.end(orb.smokeRibbonId); orb.smokeRibbonId = 0; }
@@ -1408,6 +1481,8 @@ export function createVfxFireball({
         scale: sc,
         heavy: !small && sc >= 1.25,
         small,
+        cel: !!orb.cel,
+        at: [ix, iy, iz],
       });
     }
   }
@@ -1430,7 +1505,9 @@ export function createVfxFireball({
     sigilScale = 1.0,
     tier = 0,
     burst = null,
+    look = null,
   } = {}) {
+    const cel = look === 'cel';
     if (orbs.length >= MAX_ORBS) orbs.shift();
     const ox = origin[0], oy = origin[1], oz = origin[2];
     const tx = target[0], ty = target[1], tz = target[2];
@@ -1440,7 +1517,7 @@ export function createVfxFireball({
 
     // Open solar fire-rune sigil right in front of caster's palm!
     const sigPos = [ox + fx * 0.22, oy + fy * 0.22, oz + fz * 0.22];
-    spawnSigil(sigPos, [fx, fy, fz], Math.min(1.22, Math.max(0.78, radius * 1.65 * sigilScale)), chargeTime + 0.40, tier);
+    if (!cel) spawnSigil(sigPos, [fx, fy, fz], Math.min(1.22, Math.max(0.78, radius * 1.65 * sigilScale)), chargeTime + 0.40, tier);
     if (tier >= 1) {
       // Counter-depth secondary outer mandala for Charged Giant Meteor!
       spawnSigil([ox + fx * 0.55, oy + fy * 0.55 + 0.10, oz + fz * 0.55], [fx, fy, fz], Math.min(1.48, radius * 1.45 * sigilScale), chargeTime + 0.46, 1);
@@ -1458,6 +1535,7 @@ export function createVfxFireball({
       radius,
       blastScale,
       burst,
+      cel,
       tier,
       age: 0,
       launched: false,
@@ -1471,12 +1549,12 @@ export function createVfxFireball({
     });
 
     if (onCast) {
-      onCast(origin, [fx, fy, fz], { kind, radius, tier, heavy: tier >= 1 });
+      onCast(origin, [fx, fy, fz], { kind, radius, tier, heavy: tier >= 1, cel });
     }
   }
 
   // ---- 3 Curated Isekai Fireball Presets
-  function quick(origin, target, { scale = 1.0, burst = null } = {}) {
+  function quick(origin, target, { scale = 1.0, burst = null, look = null } = {}) {
     launch(origin, target, {
       kind: 'quick',
       chargeTime: 0.24,
@@ -1487,6 +1565,7 @@ export function createVfxFireball({
       sigilScale: 1.0,
       tier: 0,
       burst,
+      look,
     });
   }
 
@@ -1506,7 +1585,7 @@ export function createVfxFireball({
 
   // origins (optional): where each shot is made, one for each target (her palm as it strikes: vfx-gym.html's fire
   // casts); without them they stand in a row over origin
-  function volley(origin, targets, { scale = 1.0, origins = null, burst = null } = {}) {
+  function volley(origin, targets, { scale = 1.0, origins = null, burst = null, look = null } = {}) {
     const list = Array.isArray(targets) && targets.length
       ? targets
       : [[0, 1.0, -3.4], [-2.5, 1.0, -2.8], [2.5, 1.0, -2.8], [-4.5, 1.0, -1.8], [4.5, 1.0, -1.8]];
@@ -1531,6 +1610,7 @@ export function createVfxFireball({
             sigilScale: 0.88,
             tier: 0,
             burst,
+            look,
           },
         ),
       });
@@ -1570,7 +1650,7 @@ export function createVfxFireball({
         o.stretch = 0.0;
         o.alpha = Math.min(1, cu * 3.0);
 
-        o.trailAcc += dt * (o.tier >= 1 ? 26 : 12);
+        o.trailAcc += o.cel ? 0 : dt * (o.tier >= 1 ? 26 : 12);
         while (o.trailAcc >= 1) {
           o.trailAcc -= 1;
           const a = rng() * TAU, el = (rng() - 0.4) * 2.0;
@@ -1592,7 +1672,7 @@ export function createVfxFireball({
           o.launched = true;
           o.ox = o.x; o.oy = o.y; o.oz = o.z;
           o.heatAcc = 0;
-          if (ribbons) {
+          if (ribbons && !o.cel) {
             o.ribbonId = ribbons.begin({
               palette: 'fire',
               width: o.radius * (o.tier >= 1 ? 1.85 : 1.48),
@@ -1601,7 +1681,7 @@ export function createVfxFireball({
             });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
           }
-          if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true, left: o.flightDur });
+          if (onFly) onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.radius, launching: true, left: o.flightDur, cel: o.cel });
         }
         const fu = clamp((o.age - o.chargeTime) / o.flightDur, 0, 1);
         const prevX = o.x, prevY = o.y, prevZ = o.z;
@@ -1623,7 +1703,7 @@ export function createVfxFireball({
         if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
 
         // Dense sub-stepped silky volumetric dark volcanic smoke trail (negative heat = velvety trail mode!) + embers
-        o.trailAcc += dt * (o.tier >= 1 ? 92 : 70);
+        o.trailAcc += o.cel ? 0 : dt * (o.tier >= 1 ? 92 : 70);
         const steps = Math.floor(o.trailAcc);
         if (steps > 0) {
           o.trailAcc -= steps;
@@ -1666,9 +1746,9 @@ export function createVfxFireball({
 
         // Periodic heat-haze distortion cones along flight path!
         o.heatAcc += dt;
-        if (o.heatAcc >= 0.16 && onFly) {
+        if (o.heatAcc >= (o.cel ? 0.07 : 0.16) && onFly) {
           o.heatAcc = 0;
-          onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.curR, flying: true, left: (1 - fu) * o.flightDur });
+          onFly([o.x, o.y, o.z], [o.fx, o.fy, o.fz], { kind: o.kind, radius: o.curR, flying: true, left: (1 - fu) * o.flightDur, cel: o.cel });
         }
 
         if (fu >= 1.0) {
@@ -1727,11 +1807,13 @@ export function createVfxFireball({
         const o = orbs[i], j = i * 4;
         coreLayer.arrays.iPos[j] = o.x; coreLayer.arrays.iPos[j + 1] = o.y; coreLayer.arrays.iPos[j + 2] = o.z; coreLayer.arrays.iPos[j + 3] = o.curR;
         coreLayer.arrays.iDir[j] = o.fx; coreLayer.arrays.iDir[j + 1] = o.fy; coreLayer.arrays.iDir[j + 2] = o.fz; coreLayer.arrays.iDir[j + 3] = 1.0;
-        coreLayer.arrays.iMeta[j] = o.alpha; coreLayer.arrays.iMeta[j + 1] = o.seed; coreLayer.arrays.iMeta[j + 2] = o.stretch; coreLayer.arrays.iMeta[j + 3] = 1.0;
+        // (heat told 10 higher: the cel look. Its sleeve of blades hugs its head and is short: a comet's short tail)
+        const heat = o.cel ? 11.0 : 1.0;
+        coreLayer.arrays.iMeta[j] = o.alpha; coreLayer.arrays.iMeta[j + 1] = o.seed; coreLayer.arrays.iMeta[j + 2] = o.stretch; coreLayer.arrays.iMeta[j + 3] = heat;
 
-        mantleLayer.arrays.iPos[j] = o.x; mantleLayer.arrays.iPos[j + 1] = o.y; mantleLayer.arrays.iPos[j + 2] = o.z; mantleLayer.arrays.iPos[j + 3] = o.curR * 1.18;
-        mantleLayer.arrays.iDir[j] = o.fx; mantleLayer.arrays.iDir[j + 1] = o.fy; mantleLayer.arrays.iDir[j + 2] = o.fz; mantleLayer.arrays.iDir[j + 3] = o.launched ? 1.45 : 0.55;
-        mantleLayer.arrays.iMeta[j] = o.alpha; mantleLayer.arrays.iMeta[j + 1] = o.seed; mantleLayer.arrays.iMeta[j + 2] = o.spin; mantleLayer.arrays.iMeta[j + 3] = 1.0;
+        mantleLayer.arrays.iPos[j] = o.x; mantleLayer.arrays.iPos[j + 1] = o.y; mantleLayer.arrays.iPos[j + 2] = o.z; mantleLayer.arrays.iPos[j + 3] = o.curR * (o.cel ? 1.0 : 1.18);
+        mantleLayer.arrays.iDir[j] = o.fx; mantleLayer.arrays.iDir[j + 1] = o.fy; mantleLayer.arrays.iDir[j + 2] = o.fz; mantleLayer.arrays.iDir[j + 3] = o.cel ? (o.launched ? 1.25 : 0.4) : (o.launched ? 1.45 : 0.55);
+        mantleLayer.arrays.iMeta[j] = o.alpha; mantleLayer.arrays.iMeta[j + 1] = o.seed; mantleLayer.arrays.iMeta[j + 2] = o.cel ? o.spin * 0.3 : o.spin; mantleLayer.arrays.iMeta[j + 3] = heat;
       }
       coreLayer.buffers.iPos.needsUpdate = coreLayer.buffers.iDir.needsUpdate = coreLayer.buffers.iMeta.needsUpdate = true;
       mantleLayer.buffers.iPos.needsUpdate = mantleLayer.buffers.iDir.needsUpdate = mantleLayer.buffers.iMeta.needsUpdate = true;
