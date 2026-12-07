@@ -56,6 +56,7 @@ import { createVfxVortex } from './vfx-vortex.js';
 import { createVfxAnimeSmoke, ANIME_SMOKE_PALETTES } from './vfx-anime-smoke.js';
 import { createSerpentLightningFx } from './serpent-lightning-fx.js';
 import { createSerpentRiotFx } from './serpent-riot-fx.js';
+import { createVfxStylizedExplosion } from './vfx-stylized-explosion.js';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -215,9 +216,11 @@ export const VFX_CATEGORIES = Object.freeze([
 ]);
 
 // ============================================================================
-// 2. Unified Catalog Metadata (46 reusable effects across ALL kits)
+// 2. Unified Catalog Metadata (47 reusable effects across ALL kits)
 // ============================================================================
 export const VFX_CATALOG = Object.freeze([
+  { id: 'stylized_explosion', name: '💥 ระเบิดอนิเมะ (Stylized)', category: 'ue5wave', phaseHint: 'impact', source: 'vfx-stylized-explosion.js', desc: 'ระเบิดอนิเมะคอนทราสต์จัด: แฟลช 1-2, ก้อนไฟซ้อนควันดำ, แฉกไฟ 3D, โดมช็อกเวฟใส, ลม 3D และสะเก็ดลอยขึ้น' },
+
   // --- A. 6 Core 3D Anime Shapes (`vfx-anime-waves.js`, Master Shader + Dual UV + Erosion)
   { id: 'wave_crescent',   name: 'คมคลื่นฟัน 3D',       category: 'anime3d', phaseHint: 'travel', source: 'vfx-anime-waves.js', desc: 'คลื่นคมเสี้ยว 3 มิติพร้อม UV ไหล 2 ชั้นและขอบแหว่ง' },
   { id: 'wave_spiral',     name: 'เกลียวพลัง 3D',       category: 'anime3d', phaseHint: 'impact', source: 'vfx-anime-waves.js', desc: 'เกลียวเปลวพลัง 3 มิติหมุนพุ่งขึ้นพร้อมขอบไหม้' },
@@ -317,6 +320,14 @@ export const VFX_PRESET_RECIPES = Object.freeze([
     travel: ['wave_crescent', 'fb_slash'],
     impact: ['vortex_colossus', 'ue5_smoke_donut', 'after_fluid'],
   },
+  {
+    id: 'stylized_burst_combo',
+    label: '💥 ระเบิดอนิเมะ',
+    element: 'solar',
+    cast:   ['circle_aim', 'charge_gather'],
+    travel: ['wave_beam', 'ribbon_arc'],
+    impact: ['stylized_explosion', 'ground_fissure'],
+  },
 ]);
 
 export function formatRecipe(recipe = {}, element = 'solar') {
@@ -376,11 +387,12 @@ export function createVfxKit({
   const animeSmoke = createVfxAnimeSmoke({ heightAt, seed: seed + 8, maxPuffs: 140, maxSpikes: 32 });
   const lightning = createSerpentLightningFx({ heightAt, fog: fogArrObj, sun: sunVec, seed: seed + 9, palette: 'electric' });
   const riot = createSerpentRiotFx({ heightAt, fog: fogArrObj, sun: sunVec, seed: seed + 10 });
+  const stylizedExplosion = createVfxStylizedExplosion({ heightAt, fog: fogColorObj, seed: seed + 11 });
 
   const allSubKits = [
     waves, magicCircles, flipbook, ribbons, airShear, juice, anticipation, curlParticles,
     groundFx, smokeAfter, parallaxDecals, vat, iceErupt,
-    ue5Waves, aftermath, vortex, animeSmoke, lightning, riot,
+    ue5Waves, aftermath, vortex, animeSmoke, lightning, riot, stylizedExplosion,
   ];
   for (const k of allSubKits) {
     if (k && k.object) object.add(k.object);
@@ -719,6 +731,17 @@ export function createVfxKit({
         animeSmoke.groundWave(targetGround, { scale: 0.95 * scale, count: 22, radius: 4.8 * scale });
         pulseLight(targetGround, el.lightHex, 5.2);
         break;
+      case 'stylized_explosion':
+        stylizedExplosion.burst(targetMid, { element: el.id, scale });
+        airShear.dome([targetGround[0], targetGround[1] + 0.25, targetGround[2]], {
+          radius: 4.4 * scale, height: 3.1 * scale, echo: false, life: 0.46,
+          refract: 0.018, dispersion: 0.58, rimGain: 0.14, core: el.airCore, edge: el.airEdge,
+        });
+        juice.impulse(targetGround, {
+          strength: 0.24, fovPunch: 1.4, color: el.lightRgb, radius: 5.5 * scale, duration: 0.34, flashGain: 0.16,
+        });
+        pulseLight(targetMid, el.lightHex, 7.2);
+        break;
 
       // --- D. UE5 Lightning, 3D Vortex & Riot Boss Ultimates
       case 'lt_thunderbolt':
@@ -956,6 +979,7 @@ export function createVfxKit({
     aftermath.update(stepDt, camera);
     vortex.update(stepDt, camera);
     animeSmoke.update(stepDt, camera);
+    stylizedExplosion.update(stepDt, camera);
     if (lightningActive) {
       lightningAge += stepDt;
       lightning.update(stepDt, camera);
@@ -1025,7 +1049,7 @@ export function createVfxKit({
     const fc = { colour: new THREE.Color(arr[0], arr[1], arr[2]), density: d };
     const fa = { colour: [...arr], density: d };
 
-    for (const k of [waves, magicCircles, flipbook, ribbons, airShear, groundFx, smokeAfter, iceErupt]) {
+    for (const k of [waves, magicCircles, flipbook, ribbons, airShear, groundFx, smokeAfter, iceErupt, stylizedExplosion]) {
       if (k && k.setFog) k.setFog(fc);
     }
     for (const k of [anticipation, curlParticles, parallaxDecals, vat, ue5Waves, aftermath, vortex, lightning, riot]) {
@@ -1057,7 +1081,7 @@ export function createVfxKit({
     const prevRT = renderer.getRenderTarget();
     for (const k of allSubKits) {
       if (!k || !k.warm) continue;
-      if (k === flipbook || k === ribbons) k.warm(renderer, targetScene, targetCam);
+      if (k === flipbook || k === ribbons || k === stylizedExplosion) k.warm(renderer, targetScene, targetCam);
       else k.warm(renderer);
     }
     // Restore caller's RT (e.g. composer HalfFloat RT) and compile every mesh in the real scene so Δprog = 0 in play
@@ -1104,7 +1128,7 @@ export function createVfxKit({
     kits: {
       waves, magicCircles, flipbook, ribbons, airShear, juice, anticipation, curlParticles,
       groundFx, smokeAfter, parallaxDecals, vat, iceErupt,
-      ue5Waves, aftermath, vortex, animeSmoke, lightning, riot,
+      ue5Waves, aftermath, vortex, animeSmoke, lightning, riot, stylizedExplosion,
     },
     play,
     playRecipe,
@@ -1118,6 +1142,6 @@ export function createVfxKit({
     update,
     clear,
     warm,
-    isActive: () => !!(pendingBeats.length || activeRunners.length || animeSmoke.hasActiveSmoke || vat.isActive() || curlParticles.isActive() || groundFx.isActive() || magicCircles.isActive()),
+    isActive: () => !!(pendingBeats.length || activeRunners.length || animeSmoke.hasActiveSmoke || vat.isActive() || curlParticles.isActive() || groundFx.isActive() || magicCircles.isActive() || stylizedExplosion.isActive()),
   };
 }
