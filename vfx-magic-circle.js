@@ -69,6 +69,12 @@ const smoothstep = (e0, e1, x) => {
   const t = clamp((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
 };
+// a fog's colour as the gym's skills hand it on: a THREE.Color, a number (0xrrggbb) or [r, g, b]
+const toColour = (c, fallback = 0xc7d2de) => {
+  if (c && c.isColor) return c.clone();
+  if (Array.isArray(c)) return new THREE.Color(c[0], c[1], c[2]);
+  return new THREE.Color(c ?? fallback);
+};
 const hexVec3 = (h) => {
   const c = new THREE.Color(h);
   return new THREE.Vector3(c.r, c.g, c.b);
@@ -789,7 +795,7 @@ export function createVfxMagicCircle({
     uBack:    { value: STYLE_LIST.map((s) => hexVec3(s.back)) },
     uWash:    { value: STYLE_LIST.map((s) => s.wash) },
     uPattern: { value: STYLE_LIST.map((s) => s.pattern) },
-    uFog:     { value: (fog.colour ? fog.colour.clone() : new THREE.Color(0xc7d2de)) },
+    uFog:     { value: toColour(fog.colour) },
     uFogD:    { value: fog.density ?? 0.0045 },
     uTime:    { value: 0 },
     uDay:     { value: night ? 0.0 : 1.0 },
@@ -1118,10 +1124,10 @@ export function createVfxMagicCircle({
 
   function setFog(nextFog) {
     if (!nextFog) return;
-    if (nextFog.colour) uniforms.uFog.value.copy(nextFog.colour);
+    if (nextFog.colour) uniforms.uFog.value.copy(toColour(nextFog.colour));
     if (nextFog.density !== undefined) uniforms.uFogD.value = nextFog.density;
     for (const d of drapedList) {
-      if (nextFog.colour) d.uniforms.uFog.value.copy(nextFog.colour);
+      if (nextFog.colour) d.uniforms.uFog.value.copy(uniforms.uFog.value);
       if (nextFog.density !== undefined) d.uniforms.uFogD.value = nextFog.density;
     }
   }
