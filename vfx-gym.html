@@ -377,7 +377,7 @@
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
     "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=2",
     "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=7",
-    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=3",
+    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=4",
     "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
@@ -1489,7 +1489,7 @@ const iceSigil = createVfxIceSigil({
   },
   onSigilLock(pos, index, info) {
     lightTarget = Math.max(lightTarget, 4.2 + 0.2 * index);
-    if (!info.lifts) juice.impulse(null, { strength: 0.035, fovPunch: 0.18 });
+    if (!info.lifts) juice.impulse(null, { strength: 0.02, fovPunch: 0 });      // (a touch: the camera low, nothing to turn the stomach)
   },
   onLaunch(pos, dir, info) {
     if (info.index === 0) heard.fly('ice', { kind: info.heavy ? 'grand' : 'quick', launching: true });
@@ -3662,6 +3662,8 @@ function stepSim(rawDt) {
     // the ice lance held: low over her shoulder, the arch, her and where she aims in view (after the sky cameras, so
     // that as she flicks it up into the sky the sky's camera takes over from it smoothly)
     cineFov += iceSigil.applyChargeCam(dt, camera, player.pos, player.heading, herSize());
+    // (her camera kept turned the way it looks: when it lets go only a crane back up, nothing swinging round her)
+    if (iceSigil.chargeCamOn) followCam.turn(wrapAngle(iceSigil.chargeCamYaw - followCam.yaw), 0);
   }
   if (hero && (sunfall.warmth > 0.002 || heroTinted)) {
     heroTinted = sunfall.warmth > 0.002;
