@@ -1,18 +1,20 @@
 /* ==========================================================================
-   vfx-water-stream.js  —  a beam of water she holds and turns (vfx-gym.html, 💦 ลำน้ำ)
-   (6 Dec 2026: "ท่า ลำน้ำ ที่ Gemini ทำ ให้ น่าเกลียดมาก ทิศทาง เพี้ยนหมด ควร ให้มัน ชาร์จ แล้วฉีด แบบ บังคับทิศได้"; she
-   chose: the button held is the spraying, the left stick turns it. Its first hour it was a hose: water let out bit
-   by bit that bent behind her aim. "ไม่สวยเอา แบบ เกนชินได้ไหม ฉีด ตรง ๆ แต่เลื่อน ทิศได้": so it is a straight beam, as
-   that game's water mages': thick, bright at its heart, water wound round it, and where she points it is at once.)
+   vfx-water-stream.js  —  the water's beam (vfx-gym.html, 💦 บีมน้ำ)
+   (8 Dec 2026: "สกิล ลำน้ำ ของเรา เอา สกิลยิงบีม มาใส่ แทนได้ไหม ตัวบีม ให้ เปลี่ยน น้ำ ทำ ให้ ดู ใหญ่ๆ อลังการ เหมือน
+   ดราก่อนบอล"; she chose: held to charge, let go to fire, a ball of water at her hands, a big beam with water wound
+   round it, a big burst where it hits. Before it, from 6 Dec, this was 💦 ลำน้ำ: a stream she held and turned,
+   "แบบ เกนชิน ฉีด ตรง ๆ แต่เลื่อน ทิศได้"; the beam is that same water made big, so the stream is still here: spray()
+   with no options.)
 
    One job: the water itself. Gathered at her hands while she charges, then let out for as long as the page says,
    from where the page says, the way the page says; where it ends it splashes. It decides nothing: who holds the
-   button, how fast she turns and what it does to what it hits are the page's.
+   button, how long it pours and what it does to what it hits are the page's.
 
    It is straight, from her hands to the first thing on its way (the ground, one of the page's solids, a wall of
-   its bounds), WATER_STREAM.reach m at most. Turned, the whole of it turns with her. Only its two ends take time:
-   opened, its front runs out to where it lands (WATER_STREAM.speed); let go, its back end leaves her hands and runs
-   out after it, so nothing of it is cut off in the air.
+   its bounds), so far at most (WATER_STREAM.reach, or the page's). Turned, the whole of it turns with her. Only its
+   two ends take time: opened, its front runs out to where it lands (WATER_STREAM.speed, or the page's: the beam's is
+   slower, its front seen running out); let go, its back end leaves her hands and runs out after it, so nothing of it
+   is cut off in the air. A thick one stops on what its side touches, not only its middle (WATER_STREAM.touch).
 
    What it is made of (all of it in the main game's water colours, the clip's: assets/water-casts' ramp; a
    reference is made to fit the game's own colours):
@@ -21,30 +23,41 @@
      - the coil: two broad bands of water wound round the heart, turning as they race outward, hard-edged, their
        leading edge white
      - the foam: three thin threads wound the other way, further out, broken along their length
-     - at her hands: a ball of water, and rings let go round the beam's foot one after another
+     - its running front: rounded off; the beam's, a round head on it, wider than the rest, that sinks into the flare
+       when it lands (WATER_STREAM.head)
+     - at her hands: a ball of water, and rings let go round the beam's foot one after another (a stream's size
+       however big the beam: round her hands, never round her)
      - where it lands: a flower of foam spread over what it hit, the clip's splash again and again, drops thrown off
    All three tubes are one shape (a tube along z, a metre long, a metre across) put, turned and drawn out by their
-   shaders.
+   shaders; their rings are drawn finer at its foot and its front (its middle is only water going on), and each is
+   lit as the shape it has there (where it swells, its side leans and catches the rim).
 
      const stream = createVfxWaterStream({
        heightAt(x, z),            // the ground
        solids(),                  // (optional) -> [{ pos: {x, y, z}, radius, height }, ...] standing things it stops on
-       onLand(point, normal, info)  // (optional) where it lands, WATER_STREAM.land.tell s apart while it does:
-                                  //   point, normal: [x, y, z]; info: { solid: the thing of solids() it is on (or
-                                  //   null: the ground or a wall), from: [x, y, z] the way the water came (unit),
-                                  //   first: the first of this spraying }
+       onLand(point, normal, info)  // (optional) where it lands, WATER_STREAM.land.tell s apart while it does, and
+                                  //   once more as the last of it lands: point, normal: [x, y, z]; info: { solid: the
+                                  //   thing of solids() it is on (or null: the ground or a wall), from: [x, y, z] the
+                                  //   way the water came (unit), first: the first of this spraying, last: the last of
+                                  //   it has come down (after its back end has run out) }
      })
      scene.add(stream.object)
      await stream.ready               (the splash's picture has come; until then it is not drawn)
-     stream.gather(at, k)             every frame she charges: water gathered at `at` (a THREE.Vector3), k 0..1
-     stream.spray(at, dir)            every frame it is let out: her hands' place and the way they point now (unit)
+     stream.gather(at, k, big)        every frame she charges: water gathered at `at` (a THREE.Vector3), k 0..1; big:
+                                      so many times the stream's ball (1 if not said)
+     stream.spray(at, dir, opts)      every frame it is let out: her hands' place and the way they point now (unit);
+                                      opts (optional, read as it opens) { size, speed, head, reach, orb }: so many
+                                      times as thick (and all that goes with it: its foot, its ends, where it lands),
+                                      its ends' speed (m/s), a round head on its running front (so much wider than the
+                                      rest; 0, none), how far it goes (m), the ball at her hands' radius while it pours
      stream.stop()                    she lets go (not calling spray for a frame is the same)
      stream.bounds = { minX, maxX, minZ, maxZ } | null     walls it stops at
      stream.update(dt, camera)
      stream.landing                   { on, point: Vector3, normal: Vector3 }: where it is landing now
+     stream.live                      some of it is in the air
      stream.isActive(), stream.clear(), stream.warm(renderer)
 
-   What is drawn: 11 draws at most, about 2,100 triangles, nothing while it is idle. Light laid over the picture
+   What is drawn: 11 draws at most, about 8,400 triangles (its three tubes 7,680), nothing while it is idle. Light laid over the picture
    with one blend (what it covers it hides, its glow only adds), as magic-combo-fx.js. Phone-safe shaders: no loops,
    no arrays, every smoothstep ascending.
    ========================================================================== */
@@ -72,8 +85,14 @@ export const WATER_STREAM = {
   glow: 1.55,
   orb: { charge: [0.08, 0.27], held: 0.21, gone: 0.16 },
   rings: { radius: 0.52, ahead: 0.28, every: 0.34 },
-  drops: { most: 200, land: 150, shed: 22, fall: 12 },
+  drops: { most: 320, land: 150, shed: 22, fall: 12 },
   land: { tell: 0.12, splash: 0.14, reach: 1.15, life: 0.34, near: 0.35, bloom: 1.15 },
+  // a running front's round head (the beam's): widest so many caps behind its front, so many caps long, and the s it
+  // takes to sink once it has landed
+  head: { at: 1.4, long: 1.05, sink: 0.16 },
+  // a thick one stops on what its side touches, not only its middle: a solid's radius grown by so much of its own
+  // (its foam's), the ground met so much of it under its middle
+  touch: { solid: 0.8, ground: 0.45 },
 };
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -143,7 +162,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   const uT = { value: 0 };
 
   // ---- the beam: three tubes of one shape (along z from 0 to 1, a metre across), drawn out by their shaders
-  const tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 40, true);
+  const tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 64, true);
   tubeGeo.rotateX(Math.PI / 2); tubeGeo.translate(0, 0, 0.5);
   // what all three share: uSpan: its back end and its front, m from her hands; uEnds: 1 if its front has landed,
   // 1 if its back end is still at her hands
@@ -151,26 +170,43 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     uSpan: { value: new THREE.Vector2() }, uEnds: { value: new THREE.Vector2() }, uK: { value: 1 },
     uFoot: { value: new THREE.Vector2(S.foot[0], S.foot[1]) }, uCap: { value: S.cap }, uTail: { value: S.tail },
     uFlare: { value: new THREE.Vector2(S.flare[0], S.flare[1]) }, uFade: { value: new THREE.Vector2(S.reach, S.fade) },
+    uHead: { value: new THREE.Vector3(0, S.head.at, S.head.long) }, uWarp: { value: new THREE.Vector2(2, 3) },
   };
   const TUBE_VS = /* glsl */`
-    uniform vec2 uSpan, uEnds, uFoot, uFlare, uFade;
+    uniform vec2 uSpan, uEnds, uFoot, uFlare, uFade, uWarp;
+    uniform vec3 uHead;
     uniform float uT, uRadius, uCap, uTail, uWobble;
     varying vec3 vP;            // round it (0..1), m from her hands, how much of it is there
     varying vec3 vN, vV;
-    void main() {
-      float d = mix(uSpan.x, uSpan.y, position.z), a = atan(position.y, position.x);
+    // how wide it is d m from her hands (times its radius)
+    float wideAt(float d) {
       float wide = mix(uFoot.y, 1.0, smoothstep(0.0, uFoot.x, d));
       // its ends: a running front rounds off, a landed one flares; its back end thins once it has left her hands
       float front = uSpan.y - d, back = d - uSpan.x;
       wide *= mix(sqrt(clamp(front / uCap, 0.0, 1.0)), 1.0 + uFlare.x * (1.0 - smoothstep(0.0, uFlare.y, front)), uEnds.x);
       wide *= mix(smoothstep(0.0, uTail, back), 1.0, uEnds.y);
+      // the beam's round head on its running front (uHead.x: so much wider; .y, .z: where it is widest and how
+      // long, in caps behind the front)
+      float hd = (front - uCap * uHead.y) / (uCap * uHead.z);
+      wide *= 1.0 + uHead.x * exp(-hd * hd);
       float there = 1.0 - smoothstep(uFade.x - uFade.y, uFade.x, d);        // (nothing met: it thins out to its reach)
-      wide *= 0.35 + 0.65 * there;
+      return wide * (0.35 + 0.65 * there);
+    }
+    void main() {
+      // where along it this ring of the tube is: a fifth of them over its foot (uWarp.x m), two fifths over its
+      // front (uWarp.y m: the head, the flare), the rest between (a long beam's middle is only water going on)
+      float len = uSpan.y - uSpan.x;
+      float F = min(uWarp.x, len * 0.3), H = min(uWarp.y, len * 0.5), M = max(0.0, len - F - H), z = position.z;
+      float d = z < 0.2 ? uSpan.x + F * z / 0.2 : (z < 0.6 ? uSpan.x + F + M * (z - 0.2) / 0.4 : uSpan.y - H * (1.0 - (z - 0.6) / 0.4));
+      float a = atan(position.y, position.x);
+      float wide = wideAt(d);
+      // (lit as the shape it has: where it swells or rounds off, its side leans and catches the rim)
+      float slope = (wideAt(d + 0.03) - wideAt(d - 0.03)) / 0.06 * uRadius;
       wide *= 1.0 + uWobble * sin(d * 1.9 - uT * 17.0 + a * 2.0);
       vec3 p = vec3(position.xy * uRadius * wide, d);
-      vP = vec3(a / 6.2831853 + 0.5, d, there);
+      vP = vec3(a / 6.2831853 + 0.5, d, 1.0 - smoothstep(uFade.x - uFade.y, uFade.x, d));
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      vN = normalize(normalMatrix * vec3(position.xy, 0.0));
+      vN = normalize(normalMatrix * normalize(vec3(position.xy, -slope)));
       vV = normalize(-mv.xyz);
       gl_Position = projectionMatrix * mv;
     }`;
@@ -413,27 +449,36 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   let spraying = false, asked = false, live = false;       // (live: some of it is in the air, held or let go)
   let front = 0, back = 0, far = 0, hit = null;            // m from her hands: its front, its back end, where its way ends; what is there
   let orbK = 0, orbSize = 0, orbAsked = false, tell = 0, splashIn = 0, shed = 0, landDrops = 0, first = true, ringK = 0, bloomK = 0;
+  // this spraying's: so many times as thick, its ends' speed, its head (so much wider) and how much of it is left, how
+  // far it goes, the water at her hands while it does
+  let size = 1, speed = S.speed, headK = 0, headNow = 0, reachM = S.reach, orbHeld = S.orb.held;
   const orbAt = new THREE.Vector3();
   const _a = new THREE.Vector3(), _n = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), _q = new THREE.Quaternion();
+  const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 
-  function gather(at, k) {
+  function gather(at, k, big = 1) {
     orbAt.copy(at); orbAsked = true;
-    orbSize = S.orb.charge[0] + (S.orb.charge[1] - S.orb.charge[0]) * smooth(0, 1, k);
+    orbSize = (S.orb.charge[0] + (S.orb.charge[1] - S.orb.charge[0]) * smooth(0, 1, k)) * big;
   }
-  function spray(at, dir) {
+  function spray(at, dir, o = null) {
     noz.copy(at); aim.copy(dir).normalize();
-    if (!spraying) { spraying = true; live = true; front = 0; back = 0; first = true; tell = 0; splashIn = 0; }
+    if (!spraying) {
+      spraying = true; live = true; front = 0; back = 0; first = true; tell = 0; splashIn = 0;
+      size = o?.size ?? 1; speed = o?.speed ?? S.speed; headK = headNow = o?.head ?? 0; reachM = o?.reach ?? S.reach;
+      orbHeld = o?.orb ?? S.orb.held * size;
+    }
     asked = true;
-    orbAt.copy(at); orbAsked = true; orbSize = S.orb.held;
+    orbAt.copy(at); orbAsked = true; orbSize = orbHeld;
   }
   function stop() { spraying = false; }
 
   // where the way from a to b first meets something: the ground, a solid, a wall. -> null, or { t, solid } with _n its normal
   function meets(ax, ay, az, bx, by, bz) {
     let best = null;
-    const gb = heightAt(bx, bz);
+    const wide = S.foam[0] * size, lift = wide * S.touch.ground, grow = wide * S.touch.solid;
+    const gb = heightAt(bx, bz) + lift;
     if (by <= gb) {
-      const ga = heightAt(ax, az), da = ay - ga, db = by - gb;
+      const ga = heightAt(ax, az) + lift, da = ay - ga, db = by - gb;
       best = { t: da > 0 ? clamp(da / (da - db), 0, 1) : 0, solid: null };
       _n.set(0, 1, 0);
     }
@@ -444,20 +489,21 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         const t = clamp((lim - a) / (b - a), 0, 1);
         if (!best || t < best.t) { best = { t, solid: null }; _n.set(nx, 0, nz); }
       };
-      wall(ax, bx, B.minX, -1, 1, 0); wall(ax, bx, B.maxX, 1, -1, 0);
-      wall(az, bz, B.minZ, -1, 0, 1); wall(az, bz, B.maxZ, 1, 0, -1);
+      wall(ax, bx, B.minX + grow, -1, 1, 0); wall(ax, bx, B.maxX - grow, 1, -1, 0);
+      wall(az, bz, B.minZ + grow, -1, 0, 1); wall(az, bz, B.maxZ - grow, 1, 0, -1);
     }
     for (const d of solids()) {
       // a standing post: where the way crosses its circle, as seen from above, under its top
       const px = ax - d.pos.x, pz = az - d.pos.z, dx = bx - ax, dz = bz - az;
-      const A = dx * dx + dz * dz, Bq = 2 * (px * dx + pz * dz), C = px * px + pz * pz - d.radius * d.radius;
+      const r = d.radius + grow;
+      const A = dx * dx + dz * dz, Bq = 2 * (px * dx + pz * dz), C = px * px + pz * pz - r * r;
       if (A < 1e-9) continue;
       const disc_ = Bq * Bq - 4 * A * C;
       if (disc_ < 0) continue;
       const t = C <= 0 ? 0 : (-Bq - Math.sqrt(disc_)) / (2 * A);
       if (t < 0 || t > 1) continue;
       const y = ay + (by - ay) * t;
-      if (y < d.pos.y || y > d.pos.y + d.height) continue;
+      if (y < d.pos.y - grow || y > d.pos.y + d.height + grow) continue;
       if (!best || t < best.t) {
         best = { t, solid: d };
         _n.set(px + dx * t, 0, pz + dz * t);
@@ -470,31 +516,32 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   // its way tried from her hands on, a step at a time: how far it goes, and what is there
   function reach() {
     let d = 0;
-    while (d < S.reach) {
-      const e = Math.min(S.reach, d + S.step);
+    while (d < reachM) {
+      const e = Math.min(reachM, d + S.step);
       const m = meets(noz.x + aim.x * d, noz.y + aim.y * d, noz.z + aim.z * d, noz.x + aim.x * e, noz.y + aim.y * e, noz.z + aim.z * e);
       if (m) { far = d + (e - d) * m.t; hit = m; landing.normal.copy(_n); return; }
       d = e;
     }
-    far = S.reach; hit = null;
+    far = reachM; hit = null;
   }
 
   function lands(dt) {
     const p = landing.point, n = landing.normal;
     // its drops: thrown off what it hit, most of them on the way it was going
-    landDrops += S.drops.land * dt;
+    const big = Math.sqrt(size);
+    landDrops += S.drops.land * big * dt;
     while (landDrops >= 1) {
       landDrops -= 1;
-      const a = Math.random() * Math.PI * 2, out = 1.4 + Math.random() * 3.8, up = 2.0 + Math.random() * 5.0;
+      const a = Math.random() * Math.PI * 2, out = (1.4 + Math.random() * 3.8) * big, up = (2.0 + Math.random() * 5.0) * big;
       let vx = Math.cos(a) * out, vy = up, vz = Math.sin(a) * out;
       if (n.y > 0.5) { vx += aim.x * (2.0 + Math.random() * 5.0); vz += aim.z * (2.0 + Math.random() * 5.0); }
-      else { vx += n.x * (1.5 + Math.random() * 3.5); vz += n.z * (1.5 + Math.random() * 3.5); vy *= 0.75; }
-      drop(p.x + n.x * 0.05, p.y + n.y * 0.05 + 0.03, p.z + n.z * 0.05, vx, vy, vz, 0.035 + Math.random() * 0.055, 0.34 + Math.random() * 0.40);
+      else { vx += n.x * (1.5 + Math.random() * 3.5) * big; vz += n.z * (1.5 + Math.random() * 3.5) * big; vy *= 0.75; }
+      drop(p.x + n.x * 0.05, p.y + n.y * 0.05 + 0.03, p.z + n.z * 0.05, vx, vy, vz, (0.035 + Math.random() * 0.055) * big, 0.34 + Math.random() * 0.40);
     }
     if (splashIn <= 0) {
       splashIn = S.land.splash;
-      _a.set(p.x + n.x * 0.12, p.y + n.y * 0.12 + (n.y > 0.5 ? 0.16 : 0), p.z + n.z * 0.12);
-      splash(_a, S.land.reach * (0.85 + Math.random() * 0.3));
+      _a.set(p.x + n.x * 0.12 * size, p.y + n.y * 0.12 + (n.y > 0.5 ? 0.16 * size : 0), p.z + n.z * 0.12 * size);
+      splash(_a, S.land.reach * size * (0.85 + Math.random() * 0.3));
     }
     if (tell <= 0 && onLand) {
       tell = S.land.tell;
@@ -509,32 +556,59 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     asked = false;
     tell -= dt; splashIn -= dt;
 
-    let landed = false;
+    let landed = false, ended = false;
     if (live) {
       // its way from her hands (let go: the way it had), and its two ends
       if (spraying) reach();
-      front = Math.min(far, front + S.speed * dt);
-      if (!spraying) { back += S.speed * dt; if (back >= front) live = false; }
+      front = Math.min(far, front + speed * dt);
+      if (!spraying) {
+        back += speed * dt;
+        if (back >= front) { live = false; ended = !!hit && front >= far - 1e-3; }      // (ended: the last of it has landed)
+      }
       landed = live && !!hit && front >= far - 1e-3;
     }
+    // its head: there while its front runs, sunk into the flare once it has landed (or come to its reach)
+    headNow = front >= far - 1e-3 ? Math.max(0, headNow - headK * dt / S.head.sink) : headK;
     for (const m of tubes) m.visible = live;
     if (live) {
       _q.setFromUnitVectors(_z, aim);
       for (const m of tubes) { m.position.copy(noz); m.quaternion.copy(_q); }
       beamU.uSpan.value.set(back, Math.max(front, back + 0.01));
       beamU.uEnds.value.set(landed ? 1 : 0, spraying ? 1 : 0);
-      // drops shed along it
-      shed += S.drops.shed * dt * Math.min(1, (front - back) / 6);
+      // as big as it is: its three tubes, its foot, its ends, its head
+      heart.material.uniforms.uRadius.value = S.heart[0] * size;
+      coil.material.uniforms.uRadius.value = S.coil[0] * size;
+      foam.material.uniforms.uRadius.value = S.foam[0] * size;
+      beamU.uFoot.value.set(S.foot[0] * size, S.foot[1]);
+      beamU.uCap.value = S.cap * size; beamU.uTail.value = S.tail * size;
+      beamU.uFlare.value.set(S.flare[0], S.flare[1] * size);
+      beamU.uFade.value.set(reachM, S.fade * Math.max(1, size * 0.8));
+      beamU.uHead.value.x = headNow;
+      beamU.uWarp.value.set(S.foot[0] * size * 1.6, S.cap * size * (S.head.at + 2.2 * S.head.long) + S.flare[1] * size);
+      // drops shed along it, off its side
+      shed += S.drops.shed * Math.sqrt(size) * dt * Math.min(1, (front - back) / 6);
+      if (shed >= 1) {
+        _r.set(-aim.z, 0, aim.x); if (_r.lengthSq() < 1e-6) _r.set(1, 0, 0); _r.normalize();
+        _u.crossVectors(_r, aim).normalize();
+      }
       while (shed >= 1) {
         shed -= 1;
         const d = back + Math.random() * (front - back), a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 8;
-        drop(noz.x + aim.x * d, noz.y + aim.y * d, noz.z + aim.z * d, aim.x * sp + Math.cos(a) * 1.3, aim.y * sp + 0.8 + Math.random() * 1.6, aim.z * sp + Math.sin(a) * 1.3, 0.025 + Math.random() * 0.035, 0.26 + Math.random() * 0.2);
+        const ox = _r.x * Math.cos(a) + _u.x * Math.sin(a), oy = _r.y * Math.cos(a) + _u.y * Math.sin(a), oz = _r.z * Math.cos(a) + _u.z * Math.sin(a);
+        const side = S.foam[0] * size * 0.85, out = 1.3 * Math.sqrt(size), big = Math.sqrt(size);
+        drop(noz.x + aim.x * d + ox * side, noz.y + aim.y * d + oy * side, noz.z + aim.z * d + oz * side,
+          aim.x * sp + ox * out, aim.y * sp + oy * out + 0.8 + Math.random() * 1.6, aim.z * sp + oz * out, (0.025 + Math.random() * 0.035) * big, 0.26 + Math.random() * 0.2);
       }
     }
     landing.on = landed;
-    if (landed) {
+    if (landed || ended) {
       landing.point.set(noz.x + aim.x * far, noz.y + aim.y * far, noz.z + aim.z * far);
-      lands(dt);
+      if (hit && !hit.solid && landing.normal.y > 0.5) landing.point.y = heightAt(landing.point.x, landing.point.z);      // (a thick one meets the ground by its side: what it lands on is under it)
+    }
+    if (landed) lands(dt);
+    if (ended && onLand) {
+      const p = landing.point, n = landing.normal;
+      onLand([p.x, p.y, p.z], [n.x, n.y, n.z], { solid: hit.solid, from: [aim.x, aim.y, aim.z], first: false, last: true });
     }
     // the flower of foam where it lands, laid on what it hit
     bloomK = landed ? Math.min(1, bloomK + dt / 0.07) : Math.max(0, bloomK - dt / 0.16);
@@ -545,16 +619,17 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         bloom.position.set(landing.point.x + n.x * 0.04, landing.point.y + n.y * 0.04, landing.point.z + n.z * 0.04);
         bloom.quaternion.setFromUnitVectors(_z, n);
       }
-      bloom.scale.setScalar(S.land.bloom * (0.6 + 0.4 * bloomK));
+      bloom.scale.setScalar(S.land.bloom * size * (0.6 + 0.4 * bloomK));
       bloomU.uK.value = bloomK;
     }
     // the rings round its foot: let go one after another while she holds it
     ringK = spraying ? Math.min(1, ringK + dt / 0.12) : Math.max(0, ringK - dt / 0.2);
     rings.visible = ringK > 0;
     if (rings.visible) {
-      rings.position.set(noz.x + aim.x * S.rings.ahead, noz.y + aim.y * S.rings.ahead, noz.z + aim.z * S.rings.ahead);
+      const small = Math.min(size, 1);      // (a big one's are the stream's: round her hands, not round her)
+      rings.position.set(noz.x + aim.x * S.rings.ahead * small, noz.y + aim.y * S.rings.ahead * small, noz.z + aim.z * S.rings.ahead * small);
       rings.quaternion.setFromUnitVectors(_z, aim);
-      rings.scale.setScalar(S.rings.radius);
+      rings.scale.setScalar(S.rings.radius * small);
       ringsU.uK.value = ringK;
     }
     // the water at her hands: there while it is asked for, gone quickly after
@@ -579,6 +654,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
 
   function clear() {
     spraying = false; asked = false; live = false; orbK = 0; orbAsked = false; ringK = 0; bloomK = 0; landing.on = false;
+    front = back = 0; headNow = 0;
     for (const m of object.children) m.visible = false;
     dropsUntil = -1;
     for (let i = 0; i < DM; i++) dA[i * 4 + 3] = -99;
@@ -602,6 +678,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     object, ready, gather, spray, stop, update, clear, warm, landing, bounds: null,
     isActive: () => live || spraying || orbK > 0 || bloomK > 0 || ringK > 0 || uT.value < dropsUntil || splashes.some((s) => s.mesh.visible),
     get spraying() { return spraying; },
+    get live() { return live; },                                        // (some of it is in the air)
     get places() { return live ? Math.round(front - back) : 0; },      // (a test's: m of it in the air)
   };
   return api;

@@ -154,6 +154,21 @@
 #                           and creaking under pressure, growing tension, anime RPG, no ringing, no chimes, no glass"
 #                           each rising from about half a second (two silent at first), loudest at 2.2 to 2.6 s, gone by
 #                           4 to 4.5 s; the creaks ring a little at moments (5 to 6 % in two, as the fire's burn)
+#
+# THE WATER BEAM'S TAKES (ElevenLabs sound effects v3, 8 Dec 2026, on her water flow, 92 credits): 💦 ลำน้ำ made a beam
+#   as Dragon Ball's ("ตัวบีมให้เปลี่ยนน้ำ ทำให้ดูใหญ่ๆ อลังการ เหมือนดราก้อนบอล"); asked, she chose "เสียงใหม่
+#   ElevenLabs" (a big charge hum and a roaring beam), four takes of each (prompt influence 0.4):
+#     beamcharge-1..4  4.0 s  "Anime water energy charging between two hands: swirling water gathering into a glowing
+#                             sphere, a deep rising power hum, building tension like a Kamehameha charge, no ringing, no
+#                             chimes, no glass"   1: a hum rising from 0.8 s to its loudest at 2.2 s, gone by 3.3 (nine
+#                             tenths under 200 Hz); 2: a swirl steady from the first moment to 3.2 s; 3: a bright swirl
+#                             loud from 0.1 s, dying from 1.2 s; 4: a splash at once, then a swirl held 0.4 to 1.8 s
+#     beamfire-1..4    3.0 s  "Anime water energy beam firing: a massive high-pressure torrent of water blasting forward
+#                             with a deep roar, powerful and sustained, rushing water and rumble, no ringing, no chimes,
+#                             no glass"   each a blast from 0.02 s, bright for its first half second, then a roar wholly
+#                             under 200 Hz (a phone gives almost none of it: the jets' rushing water is laid over it) that
+#                             stops at 1.5 to 1.9 s
+#   None rings as glass: glassiness 0.18 to 0.22.
 
 import sys, os, subprocess, shutil
 import numpy as np
@@ -288,6 +303,10 @@ TAKES = {
     'icearch-3': 'SyoOruCTEwBXO8eT0ZSG', 'icearch-4': 'P005S9rTXqF7rjN4M5yA',
     'icehold-1': '5IXILzis7Wj28f8nbYIY', 'icehold-2': '0qnA4jrP0UYhSKQ2P9na',
     'icehold-3': 'J2ZAA6bZs8dqUBmuZY9l', 'icehold-4': 'IF1aXxMjWAX6ZpKG511M',
+    'beamcharge-1': '7rN962ZKWZ6U5igf1u3t', 'beamcharge-2': 'w8KSzBVVV6ndNtrRinX5',
+    'beamcharge-3': 'YAkW7Ld2xJe2fWK2Lbu1', 'beamcharge-4': '1BC7OPgdMKnb1v5L930L',
+    'beamfire-1': 'HwoaVpPW13VZ8wPHC62L', 'beamfire-2': 'nj1wlhJ5sVfDFhsWHfvJ',
+    'beamfire-3': 'pZEIsLTqw9hfwQjFegTN', 'beamfire-4': 'KvDNzoaoXXVK0QuH9Zbi',
 }
 
 # name: top (s), loud (dB), stereo, its layers (hp: nothing kept under so many Hz, 45 if not said; cut: silent from there)
@@ -785,20 +804,61 @@ PIECES = {
         L('el:waterdrip-3', -4, at=2.40, frm=0.30, secs=1.60, hp=200, lp=5500, fout=0.90),
         L('el:waterburst-2', -14, at=0.00, frm=1.20, secs=2.00, lp=1200, fin=0.30, fout=1.20),
     ]),
-    # ---- 💦 ลำน้ำ, held (vfx-water-stream.js, 6 Dec 2026): the water gathers at her hands for half a second (a charge
-    # take's rise) and bursts out (top: it opens)
-    'water-stream-open': dict(top=0.50, loud=-17, stereo=False, layers=[
-        L('el:watercharge-1', -2, at=0.03, frm=0.25, secs=0.48, hp=150, tilt=(1500, 3), fin=0.20, fout=0.03),
-        L('el:watercast-1', 0, peak=0.50, pre=0.01, secs=0.45, hp=100, tilt=(1500, 3), fout=0.25),
-        L('el:waterhit-2', -8, peak=0.51, pre=0.005, secs=0.25, hp=300, fout=0.15),
+    # ---- 💦 บีมน้ำ, held to charge and let go to fire (vfx-water-stream.js made big, 8 Dec 2026: THE WATER BEAM'S
+    # TAKES, above; until then ลำน้ำ's two pieces were here, the jet's charge and its spray). The water gathering
+    # between her hands while she holds (heard.beam 'charge'): a swirl from her press, the hum rising under it to its
+    # loudest as the charge is full (1.4 s) and held on there, the swirl going on over it (its takes' steady parts laid
+    # one into the next) to 4.9 s: the longest hold is 4.5. Faded where she lets go
+    'water-beam-charge-1': dict(top=0.00, loud=-19, stereo=True, layers=[
+        L('el:beamcharge-4', 0, at=0.00, frm=0.30, secs=1.60, hp=120, tilt=(1500, 2), fin=0.25, fout=0.35, pout=0.5, even=0.5),
+        L('el:beamcharge-2', -1, at=1.30, frm=0.20, secs=2.00, hp=120, tilt=(1500, 2), fin=0.30, pin=0.5, fout=0.35, pout=0.5, even=0.6),
+        L('el:beamcharge-4', 0, at=3.00, frm=0.45, secs=1.40, hp=120, tilt=(1500, 2), fin=0.30, pin=0.5, fout=0.30, pout=0.5, even=0.5),
+        L('el:beamcharge-2', -1, at=4.10, frm=2.20, secs=0.80, hp=120, tilt=(1500, 2), fin=0.30, pin=0.5, fout=0.50),
+        L('el:beamcharge-1', -2, at=0.00, frm=0.60, secs=2.70, hp=45, tilt=(1500, 5), fin=0.40, fout=0.60, pout=0.5),
+        L('el:beamcharge-1', -3, at=2.10, frm=1.50, secs=1.30, hp=45, tilt=(1500, 5), fin=0.40, pin=0.5, fout=0.40, pout=0.5),
+        L('el:beamcharge-1', -3, at=3.30, frm=1.50, secs=1.60, hp=45, tilt=(1500, 5), fin=0.40, pin=0.5, fout=0.70),
+        L('el:beamcharge-3', -5, at=0.95, frm=0.12, secs=1.60, hp=200, pan=-0.3, fin=0.35, fout=0.80),
     ]),
-    # it sprays for as long as she holds it: the steady jet (it goes over into its own beginning: twice, the seam
-    # crossed in 0.06 s, a straight fade each way: it is the same water going on), a second jet's body under it. 4.4 s (3.2 at most, and what is in the air landing after);
-    # faded by vfx-gym-sounds.js where she lets go
-    'water-stream': dict(top=0.03, loud=-19, stereo=False, layers=[
-        L('el:waterjet-1', 0, at=0.00, secs=3.0, hp=150, lp=8000, fin=0.05, fout=0.06, pout=1.0, even=1.0),
-        L('el:waterjet-1', 0, at=2.94, secs=1.5, hp=150, lp=8000, fin=0.06, pin=1.0, fout=0.50, even=1.0),
-        L('el:waterjet-3', -9, at=0.10, frm=1.80, secs=1.20, hp=400, fin=0.20, fout=0.40),
+    'water-beam-charge-2': dict(top=0.00, loud=-19, stereo=True, layers=[
+        L('el:beamcharge-2', 0, at=0.00, frm=0.00, secs=3.10, hp=120, tilt=(1500, 2), fin=0.20, fout=0.40, pout=0.5, even=0.6),
+        L('el:beamcharge-4', -1, at=2.75, frm=0.40, secs=1.40, hp=120, tilt=(1500, 2), fin=0.35, pin=0.5, fout=0.35, pout=0.5, even=0.5),
+        L('el:beamcharge-2', -1, at=3.85, frm=0.40, secs=1.05, hp=120, tilt=(1500, 2), fin=0.30, pin=0.5, fout=0.60, even=0.6),
+        L('el:beamcharge-1', -2, at=0.00, frm=0.60, secs=2.70, hp=45, tilt=(1500, 5), fin=0.40, fout=0.60, pout=0.5),
+        L('el:beamcharge-1', -3, at=2.10, frm=1.50, secs=1.30, hp=45, tilt=(1500, 5), fin=0.40, pin=0.5, fout=0.40, pout=0.5),
+        L('el:beamcharge-1', -3, at=3.30, frm=1.50, secs=1.60, hp=45, tilt=(1500, 5), fin=0.40, pin=0.5, fout=0.70),
+        L('el:beamcharge-4', -4, at=0.85, frm=0.40, secs=1.40, hp=150, pan=0.3, fin=0.40, fout=0.60),
+        L('el:beamcharge-3', -5, at=1.05, frm=0.12, secs=1.50, hp=200, pan=-0.3, fin=0.35, fout=0.80),
+    ]),
+    # let go, the beam (heard.beam 'fire'; top: the water leaves her hands): a fire take's blast, its roar laid on
+    # into itself, the jets' rushing water over it (a phone hears the roar by it), a charge take's swirl to one side. 3 s:
+    # it pours 2.2 s at most and the page lets it die as its last runs out
+    'water-beam-fire-1': dict(top=0.06, loud=-14, stereo=True, layers=[
+        L('el:beamfire-1', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
+        L('el:beamfire-1', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
+        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=-0.35),
+        L('el:beamcharge-4', -7, at=0.10, frm=0.35, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=0.35),
+    ]),
+    'water-beam-fire-2': dict(top=0.06, loud=-14, stereo=True, layers=[
+        L('el:beamfire-2', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
+        L('el:beamfire-2', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
+        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=0.35),
+        L('el:beamcharge-3', -7, at=0.10, frm=0.15, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=-0.35),
+    ]),
+    'water-beam-fire-3': dict(top=0.06, loud=-14, stereo=True, layers=[
+        L('el:beamfire-3', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
+        L('el:beamfire-3', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
+        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=0.35),
+        L('el:beamcharge-4', -7, at=0.10, frm=0.35, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=-0.35),
+    ]),
+    'water-beam-fire-4': dict(top=0.06, loud=-14, stereo=True, layers=[
+        L('el:beamfire-4', 0, at=0.00, frm=0.02, secs=1.55, hp=45, tilt=(1500, 4), fin=0.004, fout=0.10, pout=0.5),
+        L('el:beamfire-4', -1, at=1.40, frm=0.70, secs=1.40, hp=45, tilt=(1500, 4), fin=0.15, pin=0.5, fout=0.80),
+        L('el:waterjet-1', -3, at=0.03, frm=0.10, secs=2.70, hp=250, lp=9000, fin=0.10, fout=0.70, even=1.0),
+        L('el:waterjet-2', -7, at=0.40, frm=1.10, secs=1.85, hp=400, lp=9000, fin=0.30, fout=0.60, even=0.8, pan=-0.35),
+        L('el:beamcharge-3', -7, at=0.10, frm=0.15, secs=1.60, hp=250, fin=0.15, fout=0.60, pan=0.35),
     ]),
     # ---- ↑ ฝนหอก (vfx-water-main.js' rain, heard.rain): the seal opening in the sky (top), the lance gone into it: a
     # jet's rise to it, a burst's blow, a cast's whoosh slowed and going up
