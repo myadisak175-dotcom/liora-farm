@@ -2828,7 +2828,7 @@ export function createVfxAnimeWaves({
     const r0 = opts.r0 ?? 1.05;
     const r1 = opts.r1 ?? 1.85;
     const width = opts.width ?? 0.68;
-    const wEnd = opts.widthEnd ?? (width * 0.05);
+    const wEnd = opts.widthEnd ?? (width * 0.22);
     const arc = opts.arc ?? 2.95;
     const roll = opts.roll ?? 0.38;
     const spin = opts.spin ?? -1.35;
