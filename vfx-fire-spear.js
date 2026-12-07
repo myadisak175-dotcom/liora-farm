@@ -1,29 +1,36 @@
 /* ==========================================================================
-   vfx-fire-spear.js  —  2D Painted Sakuga Spear-Throw & Solar Light Pillars
-   (6 Dec 2026: "หยุดปรับโค้ด 3D ไว้ก่อน — มาออกแบบด้วยเทคนิคใหม่ (วาดภาพ/Flipbook 2D
-    แบบอนิเมะจริงมาแปะแทนการสร้างเส้นด้วยโค้ด)" — HoYoverse / Ufotable 2D Painted
-    Anime VFX workflow using 3 zero-halo RGBA WebP assets in `assets/vfx/`:
-       1) 🔱 หอกไฟ (2D Painted Sakuga Crimson Spear-Throw):
-          - Held charge: minimalist painted double-ring flame halo
-            (`sakuga-charge-halo.webp`) framed beside Vivi's right shoulder +
-            sculpted obsidian-crimson winged halberd-lance (ZERO busy runes,
-            ZERO satellite circles, ZERO straight laser-sticks!).
-          - On Throw & Pierce: hand-painted coral-crimson & white-rose
-            spear-beam w/ electric cyan-magenta tail shimmer
-            (`sakuga-spear-beam.webp`) on 3 crossed 3D longitudinal planes
-            (0°/60°/120°, 6 tris total!) + 4-frame 2×2 hand-painted anime
-            Sonic-Ring & Flame-Crown Flipbook (`sakuga-impact-2x2.webp`,
-            2 tris per collar!) at launch & target pierce. ZERO stiff speed-
-            needles, ZERO blocky explosions, ZERO dark smoke!
-       2) ☀️ เสาแสง (Solar Light Pillars, swipe up Lv.0–3: 1 / 3 / 5 / 7 pillars):
-          crisp ground Manhwa Solar Sigils -> pure monumental vertical Solar Light
-          Pillars shooting straight skyward with rising halo rings & golden motes.)
+   vfx-fire-spear.js  —  3D Painted Solar Spear-Throw & Solar Light Pillars
+   (7 Dec 2026: Rebuilt 🔱 หอกไฟ on the gym's shared true-3D shape kits +
+    shared GLSL shader chunks — zero flat 2D sticker cards, zero duplicate
+    shape kits, zero messy charge sticks, zero heavy explosions:
+       1) 🔱 หอกไฟ (Sculpted 3D Solar Valkyrie Halberd-Lance):
+          - Held charge: ONE shared Studio Ghibli painted `'solar'` magic
+            circle (`vfx-magic-circle.js`) beside Vivi's right shoulder +
+            sculpted 3D dark-bronze/obsidian & molten-gold winged lance with
+            a sleek, tapered 3D flame-wind veil (`vfx-shader-chunks.js`),
+            pulsing a compact 3D solar shock-ring (`vfx-anime-waves.js`) at
+            each charge tier (Lv.1–3).
+          - Throw & Flight: launch circle burst-dissolves + 3D sculpted
+            solar Mach collar + swirling 3D plasma-wind funnel + tapered 3D
+            solar light-lance (`vfx-anime-waves.js`, `palette: 'solar'`) +
+            silky Catmull-Rom fire ribbon (`vfx-ribbon-trail.js`).
+          - Pierce: tapered 3D piercing solar light-lance slicing straight
+            through the target + twin 3D curved Mach collars + 3D exit
+            plasma-wind funnel + crisp golden glint & restrained light motes
+            + clean painted ground seal (`vfx-magic-circle.js` `'minimal'`).
+       2) ☀️ เสาแสง (Solar Light Pillars, swipe up Lv.0–3: 1 / 3 / 5 / 7):
+          painted ground Solar Sigils -> monumental vertical Solar Light
+          Pillars shooting straight skyward with rising halo rings & motes.)
 
    One job: render and simulate Fire's held-charge & swipe-up pair with 0 draws
    and 0 triangles when idle and 0 shader recompilations in play.
    ========================================================================== */
 import * as THREE from 'three';
-import { VFX_NOISE_GLSL, VFX_PREMUL_BLEND } from './vfx-shader-chunks.js';
+import {
+  VFX_NOISE_GLSL,
+  VFX_EDGE_GLSL,
+  VFX_PREMUL_BLEND,
+} from './vfx-shader-chunks.js';
 import { createVfxMagicCircle } from './vfx-magic-circle.js';
 
 const TAU = Math.PI * 2;
@@ -38,10 +45,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_SPEAR_TIERS = {
   chargeGrows: [0.30, 0.75, 1.25],
   lance: [
-    { length: 2.15, radius: 0.046, speed: 42, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.58, beamR: 0.92, collarR: 1.25, heavy: false },
-    { length: 2.45, radius: 0.052, speed: 46, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.68, beamR: 1.10, collarR: 1.48, heavy: false },
-    { length: 2.75, radius: 0.058, speed: 50, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.78, beamR: 1.28, collarR: 1.72, heavy: true  },
-    { length: 3.05, radius: 0.064, speed: 54, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.88, beamR: 1.46, collarR: 1.96, heavy: true  },
+    { length: 2.20, radius: 0.050, speed: 42, range: 18, hitRadius: 0.62, hitPower: 0.85, gateR: 0.54, beamR: 0.18, collarR: 1.06, heavy: false },
+    { length: 2.50, radius: 0.056, speed: 46, range: 22, hitRadius: 0.76, hitPower: 1.10, gateR: 0.62, beamR: 0.22, collarR: 1.24, heavy: false },
+    { length: 2.80, radius: 0.062, speed: 50, range: 26, hitRadius: 0.90, hitPower: 1.40, gateR: 0.70, beamR: 0.26, collarR: 1.44, heavy: true  },
+    { length: 3.10, radius: 0.068, speed: 54, range: 30, hitRadius: 1.06, hitPower: 1.75, gateR: 0.78, beamR: 0.30, collarR: 1.62, heavy: true  },
   ],
   erupt: [
     { vents: 1, zoneR: 0.0, ventR: 0.56, height: 10.5, centerScale: 1.00, stagger: 0.000 },
@@ -54,98 +61,33 @@ export const FIRE_SPEAR_TIERS = {
 // Framed cleanly beside Vivi's right shoulder (never covers her body or face)
 const CHARGE_TILT = 0.14;
 const CHARGE_GRIP = 0.36;
-const GATE_CFG = { ahead: 0.96, up: 1.48, right: 0.84 };
-const MAX_SIGILS = 20;
-const MAX_HALOS = 6;
+const GATE_CFG = { ahead: 0.96, up: 1.48, right: 0.86 };
 const MAX_PILLARS = 14;
-const MAX_BEAMS = 8;
-const MAX_COLLARS = 10;
 const MAX_RINGS = 32;
 const MAX_SPARKS = 100;
 const PASS_PAST = 2.6;
 
-let sharedSakugaPack = null;
-
-function loadSakugaTextures() {
-  if (sharedSakugaPack) return sharedSakugaPack;
-  const loader = new THREE.TextureLoader();
-  let loaded = 0;
-  const prep = (tex) => {
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return tex;
-  };
-  const makeFallback = () => {
-    const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
-    t.needsUpdate = true;
-    return t;
-  };
-  const loadOne = (url) => new Promise((resolve) => {
-    loader.load(
-      url,
-      (tex) => { loaded++; resolve(prep(tex)); },
-      undefined,
-      () => { loaded++; resolve(makeFallback()); },
-    );
-  });
-
-  const pack = {
-    beamTex: makeFallback(),
-    impactTex: makeFallback(),
-    haloTex: makeFallback(),
-    isReady: () => loaded >= 3,
-    ready: null,
-  };
-  pack.ready = Promise.all([
-    loadOne('./assets/vfx/sakuga-spear-beam.webp?v=1').then((t) => { pack.beamTex = t; }),
-    loadOne('./assets/vfx/sakuga-impact-2x2.webp?v=1').then((t) => { pack.impactTex = t; }),
-    loadOne('./assets/vfx/sakuga-charge-halo.webp?v=1').then((t) => { pack.haloTex = t; }),
-  ]).then(() => pack);
-  sharedSakugaPack = pack;
-  return pack;
-}
-
-const NOISE_GLSL = /* glsl */`
+const SOLAR_RAMP_GLSL = /* glsl */`
 ${VFX_NOISE_GLSL}
-float fsFbm(vec2 p) { return vfxFbm3(p); }
-// Pure Solar Anime Ramp (for Solar Pillars & Sigils)
+// Pure Solar Anime Ramp (rich SDR contrast without bloom + clean HDR lift with bloom)
 vec3 fsSolarRamp(float t) {
-  vec3 ink    = vec3(0.14, 0.022, 0.024);
-  vec3 crim   = vec3(0.82, 0.14, 0.032);
-  vec3 amber  = vec3(1.24, 0.56, 0.085);
-  vec3 gold   = vec3(1.52, 1.12, 0.44);
-  vec3 core   = vec3(1.78, 1.66, 1.32);
+  vec3 ink   = vec3(0.16, 0.026, 0.024);
+  vec3 crim  = vec3(0.86, 0.15, 0.045);
+  vec3 amber = vec3(1.22, 0.56, 0.10);
+  vec3 gold  = vec3(1.48, 1.10, 0.46);
+  vec3 core  = vec3(1.74, 1.62, 1.28);
   vec3 c = mix(ink, crim, smoothstep(0.04, 0.28, t));
   c = mix(c, amber, smoothstep(0.24, 0.56, t));
   c = mix(c, gold, smoothstep(0.52, 0.80, t));
   return mix(c, core, smoothstep(0.78, 0.98, t));
 }
-// Sakuga Supersonic Crimson-Coral Spear Ramp (matched 1-to-1 to her reference photo!)
-// Deep wine-crimson ink -> blazing ruby-coral -> peach-gold -> blinding white-rose heart
-vec3 fsSakugaRamp(float t) {
-  vec3 ink   = vec3(0.20, 0.015, 0.032);
-  vec3 ruby  = vec3(1.05, 0.085, 0.145);
-  vec3 coral = vec3(1.44, 0.360, 0.210);
-  vec3 peach = vec3(1.68, 0.960, 0.560);
-  vec3 core  = vec3(1.92, 1.820, 1.680);
-  vec3 c = mix(ink, ruby, smoothstep(0.04, 0.26, t));
-  c = mix(c, coral, smoothstep(0.22, 0.52, t));
-  c = mix(c, peach, smoothstep(0.48, 0.78, t));
-  return mix(c, core, smoothstep(0.75, 0.96, t));
-}
 `;
 
 // ============================================================================
-// 2. Sculpted Sakuga Geometries (Matched 1-to-1 to her Reference Photo!)
+// 2. Sculpted 3D Geometries
 // ============================================================================
 
-/** Sculpted Anime-UE5 Obsidian-Crimson Winged Valkyrie Halberd-Lance (+Z tip = +0.58, tail = -0.66). */
+/** Sculpted Anime-UE5 Forged Obsidian-Gold Winged Valkyrie Halberd-Lance (+Z tip = +0.58, tail = -0.66). */
 function buildSolarLanceGeo(radSeg = 24) {
   const pos = [], nor = [], uv = [], part = [], idx = [];
   const pushVert = (x, y, z, nx, ny, nz, u, v, p) => {
@@ -162,12 +104,12 @@ function buildSolarLanceGeo(radSeg = 24) {
     [-0.44, 0.112, 0.08],
     [-0.36, 0.078, 0.04],
     [-0.10, 0.088, 0.05],
-    [ 0.01, 0.135, 0.18],
-    [ 0.06, 0.210, 0.34],
-    [ 0.15, 0.178, 0.42],
-    [ 0.28, 0.120, 0.44],
-    [ 0.42, 0.056, 0.42],
-    [ 0.52, 0.018, 0.36],
+    [ 0.01, 0.138, 0.18],
+    [ 0.06, 0.215, 0.34],
+    [ 0.15, 0.182, 0.42],
+    [ 0.28, 0.124, 0.44],
+    [ 0.42, 0.058, 0.42],
+    [ 0.52, 0.020, 0.36],
     [ 0.58, 0.000, 0.00],
   ];
   const rows = prof.length;
@@ -200,10 +142,10 @@ function buildSolarLanceGeo(radSeg = 24) {
     const base = pos.length / 3;
     for (let i = 0; i <= wSeg; i++) {
       const t = i / wSeg;
-      const span = lerp(0.10, 0.44, Math.pow(t, 0.82)) * side;
-      const zMid = lerp(0.08, -0.19, Math.pow(t, 1.15)) + Math.sin(t * Math.PI) * 0.07;
-      const chord = Math.sin(Math.pow(t, 0.65) * Math.PI) * 0.115 + (1 - t) * 0.025;
-      const thick = Math.sin(t * Math.PI) * 0.028 + 0.004;
+      const span = lerp(0.10, 0.46, Math.pow(t, 0.82)) * side;
+      const zMid = lerp(0.08, -0.20, Math.pow(t, 1.15)) + Math.sin(t * Math.PI) * 0.07;
+      const chord = Math.sin(Math.pow(t, 0.65) * Math.PI) * 0.120 + (1 - t) * 0.025;
+      const thick = Math.sin(t * Math.PI) * 0.030 + 0.005;
       pushVert(span, 0.0,    zMid + chord * 0.55, side * 0.25, 0.0,  0.95, 0.0, t, 1.0);
       pushVert(span, thick,  zMid,                side * 0.15, 0.96, 0.15, 0.25, t, 1.0);
       pushVert(span, 0.0,    zMid - chord * 0.65, side * 0.25, 0.0, -0.95, 0.5, t, 1.0);
@@ -228,25 +170,25 @@ function buildSolarLanceGeo(radSeg = 24) {
   return g;
 }
 
-/** Sleek twin spiral crimson-gold ribbons coiling around the held/flying lance. */
-function buildFlameHelixRibbonsGeo(lenSeg = 32) {
+/** Sleek, restrained twin flame-wind silk veils hugging the held & flying lance. */
+function buildFlameHelixRibbonsGeo(lenSeg = 28) {
   const pos = [], nor = [], uv = [], idx = [];
   for (let h = 0; h < 2; h++) {
     const base = pos.length / 3;
     const phase = h * Math.PI;
     for (let i = 0; i <= lenSeg; i++) {
       const v = i / lenSeg;
-      const z = lerp(-0.82, 0.54, v);
-      const turns = lerp(-1.65, 0.95, v) * TAU + phase;
+      const z = lerp(-0.74, 0.50, v);
+      const turns = lerp(-1.10, 0.72, v) * TAU + phase;
       const env = Math.sin(v * Math.PI);
-      const rOrbit = (0.092 + 0.090 * Math.sin(v * Math.PI * 0.85)) * (0.50 + 0.50 * (1 - v * 0.45));
-      const width = env * (0.042 + 0.026 * (1 - v));
+      const rOrbit = (0.125 + 0.065 * Math.sin(v * Math.PI * 0.9)) * (0.58 + 0.42 * (1 - v * 0.45));
+      const width = env * (0.048 + 0.022 * (1 - v));
       const cx = Math.cos(turns) * rOrbit;
       const cy = Math.sin(turns) * rOrbit;
       const tx = -Math.sin(turns), ty = Math.cos(turns);
       const ox = Math.cos(turns), oy = Math.sin(turns);
-      const sx = ox * 0.72 + tx * 0.35;
-      const sy = oy * 0.72 + ty * 0.35;
+      const sx = ox * 0.68 + tx * 0.38;
+      const sy = oy * 0.68 + ty * 0.38;
       pos.push(cx - sx * width, cy - sy * width, z);
       nor.push(-sy, sx, 0.18);
       uv.push(0.0, v);
@@ -267,7 +209,7 @@ function buildFlameHelixRibbonsGeo(lenSeg = 32) {
   return g;
 }
 
-/** Unit quad (-0.5..+0.5) for instanced Manhwa Solar Sigils, rings & starbursts. */
+/** Unit quad (-0.5..+0.5) for instanced Solar Pillar halo rings. */
 function buildUnitQuadGeo() {
   const pos = new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
   const uv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
@@ -319,43 +261,7 @@ function buildSolarPillarGeo(radSeg = 28, hSeg = 24) {
   return g;
 }
 
-/**
- * 2D PAINTED SAKUGA SPEAR-BEAM ON 3 CROSSED LONGITUDINAL PLANES (6 tris total!)
- * Renders `sakuga-spear-beam.webp` (tail at u=0, razor spearhead tip at u=1,
- * white-rose core aligned to exact v=0.500!) on 3 intersecting quads at 0°/60°/120°
- * around the local +Z thrust axis (Z spans -0.24..+1.00) so the hand-painted 2D
- * artwork reads lush and 3D from every camera angle (portrait, landscape, diagonal).
- */
-function buildSakugaCrossPlanesGeo() {
-  const pos = [], nor = [], uv = [], idx = [];
-  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
-  const zTail = -0.24;
-  const zTip = 1.00;
-  for (let k = 0; k < angles.length; k++) {
-    const a = angles[k];
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const nx = -sa, ny = ca; // plane normal orthogonal to quad span & Z axis
-    const base = pos.length / 3;
-    pos.push(
-      -ca, -sa, zTail,
-       ca,  sa, zTail,
-       ca,  sa, zTip,
-      -ca, -sa, zTip,
-    );
-    nor.push(nx, ny, 0, nx, ny, 0, nx, ny, 0, nx, ny, 0);
-    // u: 0 = chromatic cyan-magenta tail, 1 = razor spearhead tip; v: 0.5 = exact white core!
-    uv.push(0, 0, 0, 1, 1, 1, 1, 0);
-    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  return g;
-}
-
-/** Razor-thin anime needle speed-streak / diamond light-mote octahedron. */
+/** Diamond light-mote octahedron for Solar Light Pillars (`☀️ เสาแสง`). */
 function buildLightSparkGeo() {
   const g = new THREE.OctahedronGeometry(0.048, 0);
   const p = g.attributes.position;
@@ -367,7 +273,7 @@ function buildLightSparkGeo() {
 }
 
 // ============================================================================
-// 3. Shaders (Sakuga Chromatic Spear-Beam + Jagged Mach Crown + Solar Pillars)
+// 3. Shaders (Shared `vfx-shader-chunks.js` — Crisp BOTH Bloom OFF & ON)
 // ============================================================================
 
 const LANCE_CORE_VS = /* glsl */`
@@ -376,13 +282,13 @@ uniform float uTime, uCharge, uLevel;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
 varying float vPart, vDist;
-${NOISE_GLSL}
+${VFX_NOISE_GLSL}
 void main() {
   vUv = uv;
   vPart = aPart;
   vec3 lp = position;
-  float shimmer = (fsFbm(vec2(uv.x * 5.0 - uTime * 3.0, uv.y * 6.0 - uTime * 5.2)) - 0.5);
-  lp.xy *= 1.0 + shimmer * 0.045 * (1.0 - aPart) * (0.4 + 0.6 * uCharge) * sin(uv.y * 3.14159);
+  float shimmer = (vfxFbm3(vec2(uv.x * 4.5 - uTime * 2.6, uv.y * 5.5 - uTime * 4.6)) - 0.5);
+  lp.xy *= 1.0 + shimmer * 0.036 * (1.0 - aPart) * (0.35 + 0.65 * uCharge) * sin(uv.y * 3.14159);
   vec4 wp = modelMatrix * vec4(lp, 1.0);
   vNorm = normalize(mat3(modelMatrix) * normal);
   vView = normalize(cameraPosition - wp.xyz);
@@ -397,36 +303,40 @@ uniform float uFogD, uTime, uCharge, uLevel, uAlpha;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
 varying float vPart, vDist;
-${NOISE_GLSL}
+${SOLAR_RAMP_GLSL}
+${VFX_EDGE_GLSL}
 void main() {
-  float ndv = clamp(abs(dot(normalize(vNorm), normalize(vView))), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 2.0);
-  float flow = fsFbm(vec2(vUv.x * 4.5 + vUv.y * 1.4 - uTime * 2.2, vUv.y * 6.5 - uTime * 5.4));
-  float veins = smoothstep(0.58, 0.88, fsFbm(vec2(vUv.x * 8.0 + uTime * 0.9, vUv.y * 9.0 - uTime * 4.8)));
+  float fres = vfxFresnel(vNorm, vView, 2.0);
+  vec3 keyDir = normalize(vec3(0.32, 0.84, 0.44));
+  float key = dot(normalize(vNorm), keyDir) * 0.5 + 0.5;
+  float flow = vfxFbm3(vec2(vUv.x * 4.2 + vUv.y * 1.4 - uTime * 2.0, vUv.y * 6.0 - uTime * 4.8));
+  float veins = smoothstep(0.56, 0.86, vfxFbm3(vec2(vUv.x * 7.5 + uTime * 0.8, vUv.y * 8.5 - uTime * 4.4)));
 
   vec3 col;
   if (vPart > 0.5) {
-    float edgeMask = pow(1.0 - abs(vUv.x - 0.5) * 2.0, 1.8);
-    float bladeRim = clamp(fres * 0.85 + smoothstep(0.45, 0.98, vUv.y) * 0.72 + (1.0 - edgeMask) * 0.55, 0.0, 1.0);
-    vec3 darkObs = vec3(0.09, 0.018, 0.028);
-    vec3 wingFire = fsSakugaRamp(clamp(0.32 + 0.60 * bladeRim + 0.14 * uCharge, 0.0, 1.0));
-    col = mix(darkObs, wingFire, smoothstep(0.18, 0.76, bladeRim));
+    // Sculpted bronze-obsidian wing blades with fiery gold-crimson forged edges (crisp with Bloom OFF!)
+    float edgeMask = pow(max(1e-4, 1.0 - abs(vUv.x - 0.5) * 2.0), 1.8);
+    float bladeRim = clamp(fres * 0.88 + smoothstep(0.42, 0.98, vUv.y) * 0.72 + (1.0 - edgeMask) * 0.58, 0.0, 1.0);
+    vec3 forgedWing = mix(vec3(0.11, 0.024, 0.022), vec3(0.36, 0.075, 0.038), key * 0.72 + flow * 0.28);
+    vec3 wingFire = fsSolarRamp(clamp(0.34 + 0.58 * bladeRim + 0.14 * uCharge, 0.0, 1.0));
+    col = mix(forgedWing, wingFire, smoothstep(0.18, 0.74, bladeRim));
   } else {
-    float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 3.4);
+    float ridge = pow(max(1e-4, abs(cos(vUv.x * 12.56637))), 3.2);
     float bladeZone = smoothstep(0.42, 0.62, vUv.y);
-    float tipHot = smoothstep(0.68, 0.97, vUv.y);
-    float spine = clamp(ridge * (0.45 + 0.55 * bladeZone) + veins * 0.42 + tipHot * 0.80 + fres * 0.50, 0.0, 1.0);
-    vec3 obsidian = mix(vec3(0.15, 0.022, 0.032), vec3(0.66, 0.075, 0.095), flow * 0.65 + bladeZone * 0.35);
-    vec3 magma = fsSakugaRamp(clamp(0.36 + 0.60 * spine + 0.10 * (uLevel / 3.0), 0.0, 1.0));
-    col = mix(obsidian, magma, smoothstep(0.14, 0.68, spine));
-    col += vec3(0.68, 0.42, 0.34) * tipHot * (0.55 + 0.45 * uCharge);
+    float tipHot = smoothstep(0.66, 0.97, vUv.y);
+    float spine = clamp(ridge * (0.48 + 0.52 * bladeZone) + veins * 0.36 * (0.35 + 0.65 * uCharge) + tipHot * 0.84 + fres * 0.52, 0.0, 1.0);
+    vec3 forged = mix(vec3(0.14, 0.030, 0.024), vec3(0.54, 0.12, 0.048), key * 0.55 + flow * 0.25 + bladeZone * 0.25);
+    vec3 magma = fsSolarRamp(clamp(0.36 + 0.58 * spine + 0.10 * (uLevel / 3.0), 0.0, 1.0));
+    col = mix(forged, magma, smoothstep(0.16, 0.66, spine));
+    col += vec3(0.56, 0.42, 0.22) * tipHot * (0.50 + 0.45 * uCharge);
   }
 
   float endFade = smoothstep(0.0, 0.06, vUv.y) * (1.0 - smoothstep(0.95, 1.0, vUv.y));
+  float a = uAlpha * (0.94 + 0.06 * endFade);
   float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  col = mix(col, uFog, clamp(fogF, 0.0, 1.0));
-  gl_FragColor = vec4(col, uAlpha * (0.92 + 0.08 * endFade));
+  float fogF = clamp(1.0 - exp(-(fd * fd)), 0.0, 1.0);
+  col = mix(col, uFog, fogF);
+  gl_FragColor = vec4(col, a);
 }`;
 
 const MANTLE_VS = /* glsl */`
@@ -435,10 +345,10 @@ varying vec2 vUv;
 varying float vDist, vViewZ;
 void main() {
   vUv = uv;
-  float spin = uTime * (6.6 + 3.4 * uCharge) - uv.y * 2.2;
+  float spin = uTime * (5.2 + 2.8 * uCharge) - uv.y * 1.8;
   float cs = cos(spin), sn = sin(spin);
   vec3 lp = position;
-  float swell = 1.0 + 0.14 * sin(uv.y * 12.0 - uTime * 11.0) * sin(uv.y * 3.14159);
+  float swell = 1.0 + 0.10 * sin(uv.y * 10.0 - uTime * 9.0) * sin(uv.y * 3.14159);
   lp.xy = vec2(lp.x * cs - lp.y * sn, lp.x * sn + lp.y * cs) * swell;
   vec4 wp = modelMatrix * vec4(lp, 1.0);
   vec4 mv = viewMatrix * wp;
@@ -449,38 +359,30 @@ void main() {
 
 const MANTLE_FS = /* glsl */`
 uniform vec3 uFog;
-uniform float uFogD, uTime, uLevel, uAlpha;
+uniform float uFogD, uTime, uLevel, uCharge, uAlpha;
 uniform sampler2D uDepthTex;
 uniform float uHasDepth, uNear, uFar;
 uniform vec2 uRes;
 varying vec2 vUv;
 varying float vDist, vViewZ;
-${NOISE_GLSL}
-float linDepthM(float d) {
-  float z = d * 2.0 - 1.0;
-  return (2.0 * uNear * uFar) / max(1e-4, uFar + uNear - z * (uFar - uNear));
-}
+${SOLAR_RAMP_GLSL}
+${VFX_EDGE_GLSL}
 void main() {
+  float chargeVis = smoothstep(0.10, 0.42, uCharge);
+  if (chargeVis <= 0.005) discard;
   float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
-  float ends = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
-  float streak = fsFbm(vec2(vUv.x * 3.2 + uTime * 1.8, vUv.y * 7.2 - uTime * 10.0));
-  float erode = smoothstep(0.16, 0.70, across * 0.82 + streak * 0.56);
-  float df = 1.0;
-  if (uHasDepth > 0.5) {
-    float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
-    if (rawD < 0.9999) {
-      float sd = linDepthM(rawD);
-      df = clamp((sd - vViewZ) * 1.4, 0.0, 1.0);
-    }
-  }
-  float a = clamp(erode * ends * df * uAlpha * (0.70 + 0.08 * uLevel), 0.0, 0.94);
+  float ends = smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.74, 1.0, vUv.y));
+  float streak = vfxFbm3(vec2(vUv.x * 2.8 + uTime * 1.4, vUv.y * 6.0 - uTime * 8.6));
+  float erode = smoothstep(0.22, 0.72, across * 0.85 + streak * 0.50);
+  float df = uHasDepth > 0.5 ? vfxSoftDepth(uDepthTex, gl_FragCoord.xy, uRes, vViewZ, uNear, uFar, 1.4) : 1.0;
+
+  float a = clamp(erode * ends * df * chargeVis * uAlpha * (0.48 + 0.08 * uLevel), 0.0, 0.82);
   if (a <= 0.006) discard;
-  float heat = clamp(across * 0.68 + streak * 0.28 + vUv.y * 0.28, 0.0, 1.0);
-  vec3 col = fsSakugaRamp(heat);
-  vec3 preCol = col * a;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
+  float heat = clamp(across * 0.65 + streak * 0.25 + vUv.y * 0.24, 0.0, 1.0);
+  vec3 col = fsSolarRamp(heat);
+  // Subtle painted ember rim for clean readability with Bloom OFF
+  col = mix(vec3(0.46, 0.075, 0.032), col, smoothstep(0.08, 0.45, across));
+  vec3 preCol = vfxFogPremul(col * a, a, uFog, uFogD, vDist);
   gl_FragColor = vec4(preCol, a);
 }`;
 
@@ -526,269 +428,40 @@ uniform vec2 uRes;
 varying vec3 vNorm, vView;
 varying vec2 vUv;
 varying float vLayer, vAge, vSeed, vAlpha, vDist, vViewZ;
-${NOISE_GLSL}
-float linDepthP(float d) {
-  float z = d * 2.0 - 1.0;
-  return (2.0 * uNear * uFar) / max(1e-4, uFar + uNear - z * (uFar - uNear));
-}
+${SOLAR_RAMP_GLSL}
+${VFX_EDGE_GLSL}
 void main() {
   float ndv = clamp(abs(dot(normalize(vNorm), normalize(vView))), 0.0, 1.0);
   float footSoft = smoothstep(0.0, 0.035, vUv.y);
   float skySoft  = 1.0 - smoothstep(0.62, 1.0, vUv.y);
 
   float flutes = 0.5 + 0.5 * sin(vUv.x * 18.84955 + vUv.y * 2.5 - uTime * 3.6 + vSeed * 9.0);
-  float silk = fsFbm(vec2(vUv.x * 4.0 + vSeed * 5.0, vUv.y * 4.5 - uTime * 7.8));
-
-  float df = 1.0;
-  if (uHasDepth > 0.5) {
-    float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
-    if (rawD < 0.9999) {
-      float sd = linDepthP(rawD);
-      df = clamp((sd - vViewZ) * 1.2, 0.0, 1.0);
-    }
-  }
+  float silk = vfxFbm3(vec2(vUv.x * 4.0 + vSeed * 5.0, vUv.y * 4.5 - uTime * 7.8));
+  float df = uHasDepth > 0.5 ? vfxSoftDepth(uDepthTex, gl_FragCoord.xy, uRes, vViewZ, uNear, uFar, 1.2) : 1.0;
 
   vec3 col;
   float a;
   if (vLayer > 0.5) {
-    float coreProfile = pow(ndv, 1.55);
+    float coreProfile = pow(max(1e-4, ndv), 1.55);
     a = clamp(coreProfile * footSoft * skySoft * df * vAlpha * 0.94, 0.0, 0.96);
     if (a <= 0.005) discard;
-    col = mix(vec3(1.36, 0.78, 0.18), vec3(1.62, 1.46, 1.02), pow(ndv, 1.0));
+    col = mix(vec3(1.36, 0.78, 0.18), vec3(1.62, 1.46, 1.02), ndv);
   } else {
-    float sheath = pow(ndv, 0.68) * (0.50 + 0.26 * flutes + 0.26 * silk);
+    float sheath = pow(max(1e-4, ndv), 0.68) * (0.50 + 0.26 * flutes + 0.26 * silk);
     float edgeFade = smoothstep(0.05, 0.36, ndv);
     a = clamp(sheath * edgeFade * footSoft * skySoft * df * vAlpha * 0.84, 0.0, 0.90);
     if (a <= 0.005) discard;
-    float heat = clamp(pow(ndv, 1.1) * 0.66 + silk * 0.24 + (1.0 - vUv.y) * 0.18, 0.0, 0.90);
+    float heat = clamp(pow(max(1e-4, ndv), 1.1) * 0.66 + silk * 0.24 + (1.0 - vUv.y) * 0.18, 0.0, 0.90);
     col = fsSolarRamp(heat);
     float rimInk = (1.0 - smoothstep(0.16, 0.56, ndv)) * 0.64;
     col = mix(col, vec3(0.42, 0.055, 0.020), rimInk);
   }
 
-  vec3 preCol = col * a;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
+  vec3 preCol = vfxFogPremul(col * a, a, uFog, uFogD, vDist);
   gl_FragColor = vec4(preCol, a);
 }`;
 
-// ---- 2D PAINTED SAKUGA SPEAR-BEAM ON CROSSED 3D PLANES (`sakuga-spear-beam.webp`)
-const BEAM_VS = /* glsl */`
-attribute vec4 iStart;  // xyz: collar origin pos, w: live ribbon half-width
-attribute vec4 iEnd;    // xyz: spear tip pos, w: alpha
-attribute vec4 iMeta;   // x: ageU (0..1), y: seed, z: rollAngle, w: lengthScale
-varying vec3 vNorm, vView;
-varying vec2 vUv;
-varying float vAlpha, vAge, vDist;
-void main() {
-  vUv = uv;
-  vAlpha = iEnd.w;
-  vAge = iMeta.x;
-  if (vAlpha <= 0.003 || iStart.w <= 0.002) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 diff = iEnd.xyz - iStart.xyz;
-  float len = max(0.2, length(diff));
-  vec3 fwd = diff / len;
-  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 r0 = normalize(cross(upRef, fwd));
-  vec3 u0 = cross(fwd, r0);
-  float cs = cos(iMeta.z), sn = sin(iMeta.z);
-  vec3 right = r0 * cs + u0 * sn;
-  vec3 up    = -r0 * sn + u0 * cs;
-
-  // Instantaneous Sakuga head-shoot-out over first 8% of life
-  float shoot = smoothstep(0.0, 0.08, vAge);
-  float zPos = position.z * len * mix(0.28, 1.0, shoot);
-  vec3 wp = iStart.xyz + fwd * zPos + (right * position.x + up * position.y) * iStart.w;
-  vNorm = normalize(right * normal.x + up * normal.y);
-  vView = normalize(cameraPosition - wp);
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const BEAM_FS = /* glsl */`
-uniform sampler2D uBeamTex;
-uniform vec3 uFog;
-uniform float uFogD;
-varying vec3 vNorm, vView;
-varying vec2 vUv;
-varying float vAlpha, vAge, vDist;
-void main() {
-  vec4 tex = texture2D(uBeamTex, vUv);
-  if (tex.a <= 0.012) discard;
-
-  // Soft glancing-angle fade on edge-on planes, keeping the blazing white core solid from behind Vivi
-  float ndv = abs(dot(normalize(vNorm), normalize(vView)));
-  float coreBand = exp(-pow((vUv.y - 0.5) * 9.0, 2.0));
-  float viewMask = mix(smoothstep(0.06, 0.34, ndv), 1.0, coreBand * 0.72);
-
-  // Directional Sakuga anime erosion from rear tails forward into the razor white core
-  float tailErode = smoothstep(0.22, 0.96, vAge);
-  float keepWeight = tex.a * (0.48 + 0.52 * vUv.x + 0.36 * coreBand);
-  float erodeMask = smoothstep(tailErode * 0.78, tailErode * 0.78 + 0.24, keepWeight);
-
-  float a = clamp(tex.a * viewMask * erodeMask * vAlpha, 0.0, 0.98);
-  if (a <= 0.008) discard;
-
-  // Decode sRGB painted artwork to linear + selective HDR lift ONLY on the blinding white-rose heart
-  vec3 lin = pow(max(tex.rgb, vec3(0.0)), vec3(2.2));
-  float whiteCore = smoothstep(0.74, 0.98, min(tex.r, min(tex.g, tex.b)));
-  vec3 col = lin * (1.16 + whiteCore * 0.95);
-
-  vec3 preCol = col * a;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
-  gl_FragColor = vec4(preCol, a);
-}`;
-
-// ---- 4-FRAME 2x2 HAND-PAINTED ANIME SAKUGA FLIPBOOK (`sakuga-impact-2x2.webp`)
-const COLLAR_VS = /* glsl */`
-attribute vec4 iCenter; // xyz: world pos, w: half-size radius
-attribute vec4 iFwd;    // xyz: spear thrust dir, w: roll angle
-attribute vec4 iState;  // x: ageU (0..1), y: seed, z: floorY, w: alpha
-varying vec2 vUv;
-varying float vAge, vAlpha, vDist, vWorldY, vFloorY;
-void main() {
-  vUv = uv;
-  vAge = iState.x;
-  vFloorY = iState.z;
-  vAlpha = iState.w;
-  if (vAlpha <= 0.003 || iCenter.w <= 0.01) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iFwd.xyz);
-  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upRef, fwd));
-  vec3 up = cross(fwd, right);
-
-  float cs = cos(iFwd.w), sn = sin(iFwd.w);
-  vec2 q = position.xy;
-  vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * (iCenter.w * 2.0);
-  vec3 wp = iCenter.xyz + right * rq.x + up * rq.y;
-  vWorldY = wp.y;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const COLLAR_FS = /* glsl */`
-uniform sampler2D uImpactTex;
-uniform vec3 uFog;
-uniform float uFogD;
-varying vec2 vUv;
-varying float vAge, vAlpha, vDist, vWorldY, vFloorY;
-
-vec4 sampleFlip2x2(float idx, vec2 uv) {
-  float col = mod(idx, 2.0);
-  // WebGL flipY=true: top row (frames 0,1) lives at v in [0.5..1.0], bottom row (2,3) at [0.0..0.5]
-  float row = 1.0 - floor(idx * 0.5);
-  vec2 cellUv = (vec2(col, row) + clamp(uv, vec2(0.01), vec2(0.99))) * 0.5;
-  return texture2D(uImpactTex, cellUv);
-}
-
-void main() {
-  float groundSoft = smoothstep(vFloorY - 0.02, vFloorY + 0.20, vWorldY);
-  if (groundSoft <= 0.005) discard;
-
-  // Sakuga anime keyframe cadence: snappy Frame 0 -> Hero hold on Peak Frame 1 -> Frame 2 -> Frame 3
-  float fPos;
-  if (vAge < 0.14) {
-    fPos = (vAge / 0.14) * 1.0;
-  } else if (vAge < 0.48) {
-    fPos = 1.0 + smoothstep(0.36, 0.48, vAge);
-  } else if (vAge < 0.76) {
-    fPos = 2.0 + smoothstep(0.64, 0.76, vAge);
-  } else {
-    fPos = 3.0;
-  }
-  float f0 = floor(clamp(fPos, 0.0, 3.0));
-  float f1 = min(f0 + 1.0, 3.0);
-  float frac = fract(fPos);
-
-  vec4 t0 = sampleFlip2x2(f0, vUv);
-  vec4 t1 = sampleFlip2x2(f1, vUv);
-  // Premul-safe cross-blend between keyframes so edges stay crisp without dark dips
-  vec3 c0 = pow(max(t0.rgb, vec3(0.0)), vec3(2.2));
-  vec3 c1 = pow(max(t1.rgb, vec3(0.0)), vec3(2.2));
-  float aRaw = mix(t0.a, t1.a, frac);
-  if (aRaw <= 0.012) discard;
-  vec3 lin = (c0 * t0.a * (1.0 - frac) + c1 * t1.a * frac) / max(aRaw, 1e-4);
-
-  float a = clamp(aRaw * groundSoft * vAlpha, 0.0, 0.98);
-  if (a <= 0.008) discard;
-
-  // Selective HDR glow on golden-white highlights only; coral brushwork stays razor-crisp
-  float hot = smoothstep(0.68, 0.98, max(lin.r, max(lin.g, lin.b)));
-  vec3 col = lin * (1.18 + hot * 0.72);
-
-  vec3 preCol = col * a;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
-  gl_FragColor = vec4(preCol, a);
-}`;
-
-// ---- MINIMALIST PAINTED CHARGE HALO (`sakuga-charge-halo.webp`, 2 tris, ZERO clutter!)
-const HALO_VS = /* glsl */`
-attribute vec4 iCenter; // xyz: world pos, w: half-size radius
-attribute vec4 iFwd;    // xyz: aim dir, w: spin angle
-attribute vec4 iState;  // x: alpha, y: popScale, z: flareBoost, w: unused
-varying vec2 vUv;
-varying float vAlpha, vFlare, vDist;
-void main() {
-  if (iState.x <= 0.004 || iCenter.w <= 0.01 || iState.y <= 0.004) {
-    gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
-    return;
-  }
-  vec3 fwd = normalize(iFwd.xyz);
-  vec3 upRef = abs(fwd.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 right = normalize(cross(upRef, fwd));
-  vec3 up = cross(fwd, right);
-
-  float cs = cos(iFwd.w), sn = sin(iFwd.w);
-  vec2 q = position.xy;
-  vec2 rq = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) * (iCenter.w * 2.0 * iState.y);
-  vec3 wp = iCenter.xyz + right * rq.x + up * rq.y;
-  vUv = uv;
-  vAlpha = iState.x;
-  vFlare = iState.z;
-  vec4 mv = viewMatrix * vec4(wp, 1.0);
-  vDist = length(mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const HALO_FS = /* glsl */`
-uniform sampler2D uHaloTex;
-uniform vec3 uFog;
-uniform float uFogD, uTime;
-varying vec2 vUv;
-varying float vAlpha, vFlare, vDist;
-void main() {
-  vec4 tex = texture2D(uHaloTex, vUv);
-  if (tex.a <= 0.012) discard;
-
-  float pulse = 0.94 + 0.06 * sin(uTime * 7.5);
-  float a = clamp(tex.a * vAlpha, 0.0, 0.96);
-  if (a <= 0.008) discard;
-
-  vec3 lin = pow(max(tex.rgb, vec3(0.0)), vec3(2.2));
-  float bright = smoothstep(0.66, 0.98, max(tex.r, max(tex.g, tex.b)));
-  vec3 col = lin * (1.10 + bright * (0.45 + 0.45 * vFlare)) * pulse;
-
-  vec3 preCol = col * a;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
-  gl_FragColor = vec4(preCol, a);
-}`;
-
-// ---- Crisp Concentric Solar Halo Rings (for Solar Light Pillars & subtle ground glow)
+// ---- Crisp Concentric Solar Halo Rings (for Solar Light Pillars)
 const RING_VS = /* glsl */`
 attribute vec4 iCenter;
 attribute vec4 iNormal;
@@ -824,6 +497,7 @@ uniform vec3 uFog;
 uniform float uFogD;
 varying vec2 vUv;
 varying float vAge, vThick, vKind, vAlpha, vDist;
+${VFX_EDGE_GLSL}
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
@@ -859,18 +533,15 @@ void main() {
     a = val;
   }
 
-  vec3 preCol = col * a;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  preCol = mix(preCol, uFog * a, clamp(fogF, 0.0, 1.0));
+  vec3 preCol = vfxFogPremul(col * a, a, uFog, uFogD, vDist);
   gl_FragColor = vec4(preCol, a);
 }`;
 
-// ---- Razor-Stretched Sakuga Anime Needle Speed-Lines & Golden Solar Motes (Instanced)
+// ---- Gentle Rising Golden Solar Motes (for ☀️ เสาแสง only)
 const SPARK_VS = /* glsl */`
 attribute vec4 iPos; // xyz: world pos, w: scale
 attribute vec4 iVel; // xyz: velocity, w: alpha
-attribute vec4 iCol; // rgb: tint, w: stretchBoost (1 = mote, 6..13 = razor anime speed-needle!)
+attribute vec4 iCol; // rgb: tint, w: stretchBoost
 varying vec3 vTint;
 varying float vAlpha, vDist;
 void main() {
@@ -895,11 +566,9 @@ uniform vec3 uFog;
 uniform float uFogD;
 varying vec3 vTint;
 varying float vAlpha, vDist;
+${VFX_EDGE_GLSL}
 void main() {
-  vec3 col = vTint * vAlpha;
-  float fd = uFogD * vDist;
-  float fogF = 1.0 - exp(-(fd * fd));
-  col = mix(col, uFog * vAlpha, clamp(fogF, 0.0, 1.0));
+  vec3 col = vfxFogPremul(vTint * vAlpha, vAlpha, uFog, uFogD, vDist);
   gl_FragColor = vec4(col, vAlpha);
 }`;
 
@@ -914,6 +583,7 @@ export function createVfxFireSpear({
   sunDir = new THREE.Vector3(0.45, 0.85, 0.35).normalize(),
   ribbons = null,
   circles = null,
+  waves = null,
   onCast = null,
   onChargeStep = null,
   onFly = null,
@@ -937,15 +607,7 @@ export function createVfxFireSpear({
   const circleKit = circles || createVfxMagicCircle({ fog, seed: seed + 11 });
   if (ownCircles) object.add(circleKit.object);
 
-  const sakugaPack = loadSakugaTextures();
-  const uBeamTex = { value: sakugaPack.beamTex };
-  const uImpactTex = { value: sakugaPack.impactTex };
-  const uHaloTex = { value: sakugaPack.haloTex };
-  const ready = sakugaPack.ready.then(() => {
-    uBeamTex.value = sakugaPack.beamTex;
-    uImpactTex.value = sakugaPack.impactTex;
-    uHaloTex.value = sakugaPack.haloTex;
-  });
+  const ready = Promise.resolve(true);
 
   const fogCol = fog && fog.colour ? (fog.colour.isColor ? fog.colour.clone() : new THREE.Color(fog.colour)) : new THREE.Color(0xc7d2de);
   const uFog = { value: fogCol };
@@ -963,7 +625,7 @@ export function createVfxFireSpear({
   const uLevel = { value: 0 };
   const uCoreAlpha = { value: 0 };
 
-  // ---- 1. Sculpted Winged Halberd-Lance (1 draw active, 0 idle — clean silhouette, no busy ribbons!)
+  // ---- 1. Sculpted 3D Winged Halberd-Lance + Sleek Flame-Wind Veil (0 draws idle)
   const lanceGroup = new THREE.Group();
   lanceGroup.visible = false;
 
@@ -986,38 +648,12 @@ export function createVfxFireSpear({
   });
   const mantleMesh = new THREE.Mesh(buildFlameHelixRibbonsGeo(), mantleMat);
   mantleMesh.frustumCulled = false;
-  mantleMesh.visible = false;
+  mantleMesh.renderOrder = 5;
 
   lanceGroup.add(coreMesh, mantleMesh);
   object.add(lanceGroup);
 
-  // ---- 2b. Minimalist 2D Painted Charge Halo (`sakuga-charge-halo.webp`, 2 tris, ZERO clutter!)
-  const haloGeo = new THREE.InstancedBufferGeometry().copy(buildUnitQuadGeo());
-  const hlCenter = new Float32Array(MAX_HALOS * 4);
-  const hlFwd = new Float32Array(MAX_HALOS * 4);
-  const hlState = new Float32Array(MAX_HALOS * 4);
-  const hlCenterAttr = new THREE.InstancedBufferAttribute(hlCenter, 4);
-  const hlFwdAttr = new THREE.InstancedBufferAttribute(hlFwd, 4);
-  const hlStateAttr = new THREE.InstancedBufferAttribute(hlState, 4);
-  haloGeo.setAttribute('iCenter', hlCenterAttr);
-  haloGeo.setAttribute('iFwd', hlFwdAttr);
-  haloGeo.setAttribute('iState', hlStateAttr);
-  haloGeo.instanceCount = 0;
-
-  const haloMat = new THREE.ShaderMaterial({
-    uniforms: { uHaloTex, uFog, uFogD, uTime },
-    vertexShader: HALO_VS,
-    fragmentShader: HALO_FS,
-    side: THREE.DoubleSide,
-    ...PREMUL,
-  });
-  const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-  haloMesh.visible = false;
-  haloMesh.frustumCulled = false;
-  haloMesh.renderOrder = 4;
-  object.add(haloMesh);
-
-  // ---- 3. Pure Monumental Vertical Solar Light Pillars (1 instanced draw active, 0 idle)
+  // ---- 2. Pure Monumental Vertical Solar Light Pillars (1 instanced draw active, 0 idle)
   const pillarGeo = new THREE.InstancedBufferGeometry().copy(buildSolarPillarGeo());
   const pilPos = new Float32Array(MAX_PILLARS * 4);
   const pilState = new Float32Array(MAX_PILLARS * 4);
@@ -1040,59 +676,7 @@ export function createVfxFireSpear({
   pillarMesh.renderOrder = 5;
   object.add(pillarMesh);
 
-  // ---- 4. 2D Painted Sakuga Spear-Beam on 3 Crossed Planes (`sakuga-spear-beam.webp`, 6 tris!)
-  const beamGeo = new THREE.InstancedBufferGeometry().copy(buildSakugaCrossPlanesGeo());
-  const bmStart = new Float32Array(MAX_BEAMS * 4);
-  const bmEnd = new Float32Array(MAX_BEAMS * 4);
-  const bmMeta = new Float32Array(MAX_BEAMS * 4);
-  const bmStartAttr = new THREE.InstancedBufferAttribute(bmStart, 4);
-  const bmEndAttr = new THREE.InstancedBufferAttribute(bmEnd, 4);
-  const bmMetaAttr = new THREE.InstancedBufferAttribute(bmMeta, 4);
-  beamGeo.setAttribute('iStart', bmStartAttr);
-  beamGeo.setAttribute('iEnd', bmEndAttr);
-  beamGeo.setAttribute('iMeta', bmMetaAttr);
-  beamGeo.instanceCount = 0;
-
-  const beamMat = new THREE.ShaderMaterial({
-    uniforms: { uBeamTex, uFog, uFogD },
-    vertexShader: BEAM_VS,
-    fragmentShader: BEAM_FS,
-    side: THREE.DoubleSide,
-    ...PREMUL,
-  });
-  const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-  beamMesh.visible = false;
-  beamMesh.frustumCulled = false;
-  beamMesh.renderOrder = 5;
-  object.add(beamMesh);
-
-  // ---- 5. 4-Frame 2x2 Hand-Painted Sakuga Sonic-Ring Flipbook (`sakuga-impact-2x2.webp`, 2 tris!)
-  const collarGeo = new THREE.InstancedBufferGeometry().copy(buildUnitQuadGeo());
-  const clCenter = new Float32Array(MAX_COLLARS * 4);
-  const clFwd = new Float32Array(MAX_COLLARS * 4);
-  const clState = new Float32Array(MAX_COLLARS * 4);
-  const clCenterAttr = new THREE.InstancedBufferAttribute(clCenter, 4);
-  const clFwdAttr = new THREE.InstancedBufferAttribute(clFwd, 4);
-  const clStateAttr = new THREE.InstancedBufferAttribute(clState, 4);
-  collarGeo.setAttribute('iCenter', clCenterAttr);
-  collarGeo.setAttribute('iFwd', clFwdAttr);
-  collarGeo.setAttribute('iState', clStateAttr);
-  collarGeo.instanceCount = 0;
-
-  const collarMat = new THREE.ShaderMaterial({
-    uniforms: { uImpactTex, uFog, uFogD },
-    vertexShader: COLLAR_VS,
-    fragmentShader: COLLAR_FS,
-    side: THREE.DoubleSide,
-    ...PREMUL,
-  });
-  const collarMesh = new THREE.Mesh(collarGeo, collarMat);
-  collarMesh.visible = false;
-  collarMesh.frustumCulled = false;
-  collarMesh.renderOrder = 6;
-  object.add(collarMesh);
-
-  // ---- 6. Crisp Concentric Solar Halo Rings (for Solar Light Pillars & subtle ground glow)
+  // ---- 3. Crisp Concentric Solar Halo Rings (for Solar Light Pillars)
   const ringGeo = new THREE.InstancedBufferGeometry().copy(buildUnitQuadGeo());
   const rgCenter = new Float32Array(MAX_RINGS * 4);
   const rgNormal = new Float32Array(MAX_RINGS * 4);
@@ -1118,7 +702,7 @@ export function createVfxFireSpear({
   ringMesh.renderOrder = 6;
   object.add(ringMesh);
 
-  // ---- 7. Gentle Rising Golden Solar Motes (for ☀️ เสาแสง only — ZERO spiky throw needles!)
+  // ---- 4. Gentle Rising Golden Solar Motes (for ☀️ เสาแสง only)
   const sparkGeo = new THREE.InstancedBufferGeometry().copy(buildLightSparkGeo());
   const spPos = new Float32Array(MAX_SPARKS * 4);
   const spVel = new Float32Array(MAX_SPARKS * 4);
@@ -1148,10 +732,7 @@ export function createVfxFireSpear({
   // ---- Active Simulation State ----
   let heldLance = null;
   let flyingLance = null;
-  const haloFades = [];
   const pillars = [];
-  const beams = [];
-  const collars = [];
   const rings = [];
   const sparks = [];
 
@@ -1160,12 +741,9 @@ export function createVfxFireSpear({
   const vFeet = new THREE.Vector3();
   const vGate = new THREE.Vector3();
   const vGateDir = new THREE.Vector3();
-  const vRight = new THREE.Vector3();
-  const vUp2 = new THREE.Vector3();
   const vAim = new THREE.Vector3();
   const vTip = new THREE.Vector3();
   const vTmp = new THREE.Vector3();
-  const vUp = new THREE.Vector3(0, 1, 0);
   const qTmp = new THREE.Quaternion();
   const warmCam = new THREE.PerspectiveCamera(48, 1, 0.15, 200);
   warmCam.updateMatrixWorld();
@@ -1204,6 +782,7 @@ export function createVfxFireSpear({
     qTmp.setFromUnitVectors(vTmp.set(0, 0, 1), dirVec);
     lanceGroup.quaternion.copy(qTmp);
     lanceGroup.scale.set(R / 0.095, R / 0.095, L / 1.24);
+    mantleMesh.visible = chargeU > 0.10;
     uCharge.value = chargeU;
     uLevel.value = level;
     uCoreAlpha.value = alpha;
@@ -1229,36 +808,12 @@ export function createVfxFireSpear({
     });
   }
 
-  function pushBeam(startArr, endArr, rMax, dur = 0.48) {
-    if (beams.length >= MAX_BEAMS) beams.shift();
-    beams.push({
-      sx: startArr[0], sy: startArr[1], sz: startArr[2],
-      ex: endArr[0], ey: endArr[1], ez: endArr[2],
-      rMax, t: 0, dur, seed: rand(), roll: rand() * TAU,
-    });
-  }
-
-  function pushHaloFade({ pos, fwd, r0, r1, dur = 0.24, spin = 0 }) {
-    if (haloFades.length >= MAX_HALOS) haloFades.shift();
-    haloFades.push({ pos: pos.clone(), fwd: fwd.clone().normalize(), r0, r1, t: 0, dur, spin });
-  }
-
-  function pushCollar(posArr, fwdArr, r0, r1, dur = 0.46) {
-    if (collars.length >= MAX_COLLARS) collars.shift();
-    collars.push({
-      x: posArr[0], y: posArr[1], z: posArr[2],
-      fx: fwdArr[0], fy: fwdArr[1], fz: fwdArr[2],
-      floorY: heightAt(posArr[0], posArr[2]),
-      r0, r1, t: 0, dur, seed: rand(), spin: rand() * TAU,
-    });
-  }
-
   function pushSpark(x, y, z, vx, vy, vz, scale, life, { floatUp = false, stretch = 1.0, rgb = [1.72, 1.32, 0.72] } = {}) {
     if (sparks.length >= MAX_SPARKS) sparks.shift();
     sparks.push({ x, y, z, vx, vy, vz, scale, age: 0, life, floatUp, stretch, r: rgb[0], g: rgb[1], b: rgb[2] });
   }
 
-  // ---- 1. Held Sakuga Solar Piercing Lance (`lance`, `aimLance`, `releaseLance`) ----
+  // ---- 1. Held 3D Solar Piercing Lance (`lance`, `aimLance`, `releaseLance`) ----
   function lance({
     pos = [0, 1.32, 0],
     target = null,
@@ -1339,15 +894,6 @@ export function createVfxFireSpear({
     const feetVec = h.feet ? resolveVec(h.feet, vFeet) : vFeet.copy(h.feetFallback);
     const handPos = resolveHand(h.getHand, 'R', h.posFallback, vHand);
 
-    if (!h.releasing) {
-      let lv = 0;
-      for (const g of FIRE_SPEAR_TIERS.chargeGrows) if (h.t >= g) lv++;
-      if (lv > h.level) {
-        h.level = lv;
-        onChargeStep?.(arrOf(handPos), lv);
-      }
-    }
-
     const sn = Math.sin(h.yaw), cs = Math.cos(h.yaw);
     const rx = -cs, rz = sn;
     vGate.set(
@@ -1360,6 +906,30 @@ export function createVfxFireSpear({
     h.gatePos.copy(vGate);
     h.gateDir.copy(vGateDir);
 
+    if (!h.releasing) {
+      let lv = 0;
+      for (const g of FIRE_SPEAR_TIERS.chargeGrows) if (h.t >= g) lv++;
+      if (lv > h.level) {
+        h.level = lv;
+        const lvTier = FIRE_SPEAR_TIERS.lance[lv] || FIRE_SPEAR_TIERS.lance[3];
+        // Compact 3D solar tier-up pulse ring around the held magic circle
+        waves?.ring(arrOf(vGate), arrOf(vGateDir), {
+          r0: 0.22 * k,
+          r1: lvTier.gateR * 1.28 * k,
+          depth0: 0.06 * k,
+          depth1: 0.22 * k,
+          slide: 0.16 * k,
+          mode: 0,
+          palette: 'solar',
+          chroma: 0.85,
+          swirlSpeed: 1.5,
+          intensity: 0.84 + 0.06 * lv,
+          life: 0.32,
+        });
+        onChargeStep?.(arrOf(handPos), lv);
+      }
+    }
+
     const tier = FIRE_SPEAR_TIERS.lance[h.level] || FIRE_SPEAR_TIERS.lance[3];
     const closeU = h.releasing ? 1.0 : clamp(h.t / Math.max(0.05, h.fullCharge), 0, 1);
     h.gateR = tier.gateR * k;
@@ -1371,6 +941,24 @@ export function createVfxFireSpear({
     vTip.copy(vGate).addScaledVector(vAim, lerp(-0.14, 0.42, throwU) * tier.length * CHARGE_GRIP * k);
     orientLance(vTip, vAim, h.level, k, closeU, smoothstep(0.0, 0.08, h.t));
 
+    // ONE shared Studio Ghibli painted Solar Magic Circle beside Vivi's right shoulder
+    if (!h.releasing || h.throwT < h.throwHit) {
+      const tIn = smoothstep(0.0, 0.16, h.t);
+      const pop = lerp(0.72, 1.0, tIn) * (1.0 + 0.025 * Math.sin(uTime.value * 7.2));
+      const flare = 0.22 + 0.32 * (h.level / 3.0) + (h.releasing ? 0.72 : 0.0);
+      circleKit.draw({
+        pos: arrOf(h.gatePos),
+        normal: arrOf(h.gateDir),
+        radius: h.gateR,
+        style: 'solar',
+        spin: uTime.value * 0.52,
+        alpha: tIn,
+        open: smoothstep(0.0, 0.20, h.t),
+        pop,
+        flare,
+      });
+    }
+
     if (h.releasing && h.throwT >= h.throwHit) {
       const from = h.gatePos.clone();
       const dir = h.gateDir.clone().normalize();
@@ -1379,18 +967,72 @@ export function createVfxFireSpear({
       const lvl = h.level;
       const stopAt = Math.min(tier.range * k, targetDist + PASS_PAST * k);
 
-      // === 2D PAINTED SAKUGA LAUNCH SNAP (Minimalist halo fades -> 2x2 Flipbook + Crossed 2D Spear-Beam!) ===
+      // === TRUE 3D LAUNCH SNAP (Shared Magic Circle + 3D Mach Ring + 3D Wind Funnel + 3D Light-Lance + Ribbon) ===
       const fArr = arrOf(from);
       const dArr = arrOf(dir);
-      // Clean launch glow-out of the charge halo
-      pushHaloFade({ pos: from, fwd: dir, r0: h.gateR, r1: h.gateR * 1.38, dur: 0.22, spin: uTime.value * 0.72 });
-      // 1. Sleek 4-Frame 2x2 Hand-Painted Sonic-Ring Flipbook right at launch (compact so it never crowds portrait camera!)
-      const launchCollarPos = [from.x + dir.x * 0.95 * k, from.y + dir.y * 0.95 * k, from.z + dir.z * 0.95 * k];
-      pushCollar(launchCollarPos, dArr, tier.collarR * 0.48 * k, tier.collarR * 0.76 * k, 0.34);
-      // 2. Hand-Painted 2D Sakuga Spear-Beam on 3 crossed planes shooting cleanly downrange!
-      const launchLen = (7.2 + lvl * 1.25) * k;
-      const launchTip = [launchCollarPos[0] + dir.x * launchLen, launchCollarPos[1] + dir.y * launchLen, launchCollarPos[2] + dir.z * launchLen];
-      pushBeam(launchCollarPos, launchTip, tier.beamR * 0.94 * k, 0.44);
+      const launchGy = heightAt(from.x + dir.x * 0.85 * k, from.z + dir.z * 0.85 * k);
+      const launchPos = [
+        from.x + dir.x * 0.85 * k,
+        Math.max(from.y + dir.y * 0.85 * k, launchGy + 1.38 * k),
+        from.z + dir.z * 0.85 * k,
+      ];
+      // 1. Charge magic circle blossoms outward briskly so it clears before the dummy pierce blooms
+      circleKit.spawn({
+        pos: fArr,
+        normal: dArr,
+        r0: h.gateR,
+        r1: h.gateR * 1.22,
+        style: 'solar',
+        duration: 0.20,
+        openDur: 0.01,
+        closeDur: 0.16,
+        flare: 0.95,
+        spin: uTime.value * 0.52,
+      });
+      // 2. Compact sculpted 3D launch Mach collar (clear of the floor, lush from behind Vivi!)
+      waves?.ring(launchPos, dArr, {
+        r0: 0.26 * k,
+        r1: tier.collarR * 0.58 * k,
+        depth0: 0.12 * k,
+        depth1: 0.38 * k,
+        slide: 0.45 * k,
+        mode: 0,
+        palette: 'solar',
+        chroma: 0.88,
+        swirlSpeed: 1.5,
+        intensity: 1.02,
+        life: 0.34,
+      });
+      // 3. Forward swirling 3D solar plasma-wind funnel off the launch muzzle
+      waves?.curtain(launchPos, dArr, {
+        len0: 0.70 * k,
+        len1: (3.2 + lvl * 0.50) * k,
+        rad0: 0.20 * k,
+        rad1: (0.64 + lvl * 0.09) * k,
+        twist: 1.55,
+        flowSpeed: 11.0,
+        palette: 'solar',
+        chroma: 0.86,
+        alpha: 0.74,
+        life: 0.34,
+      });
+      // 4. Sleek tapered 3D solar light-lance wake shooting cleanly downrange
+      const launchLen = Math.min(stopAt + 1.4 * k, (6.8 + lvl * 1.25) * k);
+      waves?.beam(launchPos, dArr, {
+        len: launchLen,
+        radius: tier.beamR * 0.96 * k,
+        palette: 'solar',
+        chroma: 0.88,
+        styleMode: 1,
+        alpha: 1.12,
+        life: 0.40,
+      });
+
+      // 5. Silky Catmull-Rom fire ribbon trailing the flying 3D halberd-lance
+      const rFire = ribbons
+        ? ribbons.begin({ palette: 'fire', width: (0.28 + lvl * 0.045) * k, life: 0.38, minStep: 0.14 })
+        : 0;
+      if (rFire) ribbons.push(rFire, fArr);
 
       heldLance = null;
 
@@ -1408,7 +1050,7 @@ export function createVfxFireSpear({
         far: 0.01,
         stopAt,
         size: k,
-        rFire: 0,
+        rFire,
         flyTimer: 0,
         done: new Set(),
         piercedPrimary: false,
@@ -1420,27 +1062,115 @@ export function createVfxFireSpear({
   function triggerSakugaPierce(s, posArr, isPrimary) {
     const [ix, iy, iz] = posArr;
     const gy = heightAt(ix, iz);
-    const sc = (0.86 + 0.15 * s.level) * s.size;
+    const sc = (0.86 + 0.14 * s.level) * s.size;
     const dirArr = arrOf(s.dir);
-    const pierceY = Math.max(iy, gy + 1.08);
+    const pierceY = Math.max(iy, gy + 1.24);
     const pPos = [ix, pierceY, iz];
-
-    // === 2D PAINTED SAKUGA PIERCE-THROUGH (Hand-Painted Spear-Beam + 4-Frame 2x2 Flipbook!) ===
-    // 1. Hand-Painted 2D Sakuga Spear-Beam slicing cleanly through the hollow sonic ring!
-    const beamLen = (isPrimary ? (8.2 + s.level * 1.45) : 5.2) * s.size;
-    const beamTip = [
-      pPos[0] + s.dir.x * beamLen,
-      pPos[1] + s.dir.y * beamLen,
-      pPos[2] + s.dir.z * beamLen,
+    // Start piercing light-lance ahead of the impact plane so its glowing shaft visibly enters & exits the Mach collar!
+    const pBack = [
+      pPos[0] - s.dir.x * 2.15 * s.size,
+      pPos[1] - s.dir.y * 2.15 * s.size,
+      pPos[2] - s.dir.z * 2.15 * s.size,
     ];
-    pushBeam(pPos, beamTip, s.tier.beamR * (isPrimary ? 1.12 : 0.78) * s.size, isPrimary ? (0.54 + 0.05 * s.level) : 0.36);
+    const pAhead = [
+      pPos[0] + s.dir.x * 0.70 * s.size,
+      pPos[1] + s.dir.y * 0.70 * s.size,
+      pPos[2] + s.dir.z * 0.70 * s.size,
+    ];
 
-    // 2. Hero 4-Frame 2x2 Hand-Painted Sonic-Ring & Flame-Crown Flipbook at the pierce point!
-    pushCollar(pPos, dirArr, s.tier.collarR * 0.84 * s.size, s.tier.collarR * (isPrimary ? 1.24 : 0.86) * s.size, isPrimary ? 0.50 : 0.34);
+    // === TRUE 3D SOLAR PIERCE-THROUGH (Zero Explosions, Zero Dark Smoke, Zero Rubble!) ===
+    // 1. Sleek tapered 3D piercing solar light-lance slicing straight through the target
+    const beamLen = (isPrimary ? (8.6 + s.level * 1.35) : 5.2) * s.size;
+    waves?.beam(pBack, dirArr, {
+      len: beamLen,
+      radius: s.tier.beamR * (isPrimary ? 1.30 : 0.88) * s.size,
+      palette: 'solar',
+      chroma: 0.92,
+      styleMode: 1,
+      alpha: isPrimary ? 1.22 : 0.92,
+      life: isPrimary ? (0.56 + 0.05 * s.level) : 0.36,
+    });
 
-    // 3. Subtle clean ground warmth directly beneath the pierce point (ZERO broken rocks / ZERO smoke!)
+    // 2. Twin sculpted 3D curved solar Mach collars around the pierce axis (clean & floor-clear!)
+    waves?.ring(pPos, dirArr, {
+      r0: 0.44 * sc,
+      r1: s.tier.collarR * (isPrimary ? 1.06 : 0.76) * s.size,
+      depth0: 0.20 * sc,
+      depth1: 0.66 * sc,
+      slide: 0.56 * sc,
+      mode: 0,
+      palette: 'solar',
+      chroma: 0.92,
+      swirlSpeed: 1.35,
+      intensity: isPrimary ? 1.08 : 0.84,
+      life: isPrimary ? 0.54 : 0.38,
+    });
     if (isPrimary) {
-      pushRing({ pos: [ix, gy + 0.06, iz], normal: [0, 1, 0], r0: 0.36 * sc, r1: 1.45 * sc, thick: 0.042, kind: 2, dur: 0.76 });
+      waves?.ring(pAhead, dirArr, {
+        r0: 0.36 * sc,
+        r1: s.tier.collarR * 1.18 * s.size,
+        depth0: 0.14 * sc,
+        depth1: 0.46 * sc,
+        slide: 0.34 * sc,
+        mode: 2,
+        palette: 'solar',
+        chroma: 0.96,
+        swirlSpeed: -1.15,
+        intensity: 0.92,
+        delay: 0.03,
+        life: 0.44,
+      });
+    }
+
+    // 3. 3D swirling solar exit plasma-wind funnel
+    waves?.curtain(pPos, dirArr, {
+      len0: 0.80 * sc,
+      len1: (isPrimary ? 4.4 : 2.4) * sc,
+      rad0: 0.22 * sc,
+      rad1: (isPrimary ? 0.96 : 0.66) * sc,
+      twist: -1.45,
+      flowSpeed: 12.0,
+      palette: 'solar',
+      chroma: 0.90,
+      alpha: isPrimary ? 0.78 : 0.54,
+      life: isPrimary ? 0.46 : 0.34,
+    });
+
+    // 4. Compact golden diamond impact glint + restrained forward light motes (NO full-screen horizontal bar!)
+    waves?.flare(pPos, {
+      size0: 0.22 * sc,
+      size1: (isPrimary ? 0.72 : 0.48) * sc,
+      stretch: 1.85,
+      palette: 'solar',
+      chroma: 0.84,
+      alpha: isPrimary ? 0.92 : 0.70,
+      life: 0.22,
+    });
+    waves?.sparks(pPos, dirArr, {
+      count: isPrimary ? (12 + s.level * 2) : 6,
+      spread: 0.58,
+      spdMin: 5.5,
+      spdMax: 12.0,
+      spawnRad: 0.28 * sc,
+      palette: 'solar',
+      chroma: 0.86,
+      stagger: 0.05,
+    });
+
+    // 5. Clean painted ground seal directly beneath the pierce point (ZERO rubble / ZERO smoke!)
+    if (isPrimary) {
+      circleKit.spawn({
+        pos: [ix, gy + 0.06, iz],
+        normal: [0, 1, 0],
+        r0: 0.62 * sc,
+        r1: 1.46 * sc,
+        style: 'minimal',
+        duration: 0.72,
+        openDur: 0.08,
+        closeDur: 0.36,
+        flare: 0.82,
+        spin: rand() * TAU,
+      });
     }
 
     onLanceImpact?.(pPos, {
@@ -1687,45 +1417,8 @@ export function createVfxFireSpear({
     if (pCount > 0) pilPosAttr.needsUpdate = pilStateAttr.needsUpdate = true;
   }
 
-  function stepSakugaElements(dt) {
-    // 1. 2D Painted Sakuga Spear-Beams on 3 Crossed Planes (`sakuga-spear-beam.webp`)
-    let bCount = 0;
-    for (let i = beams.length - 1; i >= 0; i--) {
-      const b = beams[i];
-      b.t += dt;
-      if (b.t >= b.dur) { beams.splice(i, 1); continue; }
-      const u = b.t / b.dur;
-      const snap = smoothstep(0.0, 0.06, u);
-      const widthEnv = 1.0 - smoothstep(0.32, 1.0, u) * 0.42;
-      const j = (bCount++) * 4;
-      bmStart[j] = b.sx; bmStart[j + 1] = b.sy; bmStart[j + 2] = b.sz; bmStart[j + 3] = b.rMax * snap * widthEnv;
-      bmEnd[j] = b.ex; bmEnd[j + 1] = b.ey; bmEnd[j + 2] = b.ez; bmEnd[j + 3] = snap * (1.0 - smoothstep(0.58, 1.0, u));
-      bmMeta[j] = u; bmMeta[j + 1] = b.seed; bmMeta[j + 2] = b.roll; bmMeta[j + 3] = 1.0;
-    }
-    beamGeo.instanceCount = bCount;
-    beamMesh.visible = bCount > 0;
-    if (bCount > 0) bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = bmMetaAttr.needsUpdate = true;
-
-    // 2. 4-Frame 2x2 Hand-Painted Sakuga Sonic-Ring Flipbook (`sakuga-impact-2x2.webp`)
-    let cCount = 0;
-    for (let i = collars.length - 1; i >= 0; i--) {
-      const c = collars[i];
-      c.t += dt;
-      if (c.t >= c.dur) { collars.splice(i, 1); continue; }
-      const u = c.t / c.dur;
-      const ease = 1.0 - Math.pow(1.0 - u, 2.8);
-      const rad = lerp(c.r0, c.r1, ease);
-      const alpha = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.68, 1.0, u));
-      const j = (cCount++) * 4;
-      clCenter[j] = c.x; clCenter[j + 1] = c.y; clCenter[j + 2] = c.z; clCenter[j + 3] = rad;
-      clFwd[j] = c.fx; clFwd[j + 1] = c.fy; clFwd[j + 2] = c.fz; clFwd[j + 3] = c.spin + u * 0.22;
-      clState[j] = u; clState[j + 1] = c.seed; clState[j + 2] = c.floorY; clState[j + 3] = alpha;
-    }
-    collarGeo.instanceCount = cCount;
-    collarMesh.visible = cCount > 0;
-    if (cCount > 0) clCenterAttr.needsUpdate = clFwdAttr.needsUpdate = clStateAttr.needsUpdate = true;
-
-    // 3. Crisp Solar Halo Rings (for Solar Light Pillars & subtle ground warmth)
+  function stepPillarFX(dt) {
+    // 1. Crisp Solar Halo Rings (for Solar Light Pillars)
     let rCount = 0;
     for (let i = rings.length - 1; i >= 0; i--) {
       const rg = rings[i];
@@ -1744,7 +1437,7 @@ export function createVfxFireSpear({
     ringMesh.visible = rCount > 0;
     if (rCount > 0) rgCenterAttr.needsUpdate = rgNormalAttr.needsUpdate = rgStateAttr.needsUpdate = true;
 
-    // 4. Gentle Rising Golden Solar Motes (for ☀️ เสาแสง only)
+    // 2. Gentle Rising Golden Solar Motes (for ☀️ เสาแสง only)
     let sCount = 0;
     for (let i = sparks.length - 1; i >= 0; i--) {
       const sp = sparks[i];
@@ -1765,40 +1458,6 @@ export function createVfxFireSpear({
     if (sCount > 0) spPosAttr.needsUpdate = spVelAttr.needsUpdate = spColAttr.needsUpdate = true;
   }
 
-  function stepHalos(dt) {
-    let idx = 0;
-    const writeHalo = (pos, fwd, radius, alpha, pop, flare, spin) => {
-      if (idx >= MAX_HALOS || alpha <= 0.004 || radius <= 0.01) return;
-      const j = (idx++) * 4;
-      hlCenter[j] = pos.x; hlCenter[j + 1] = pos.y; hlCenter[j + 2] = pos.z; hlCenter[j + 3] = radius;
-      hlFwd[j] = fwd.x; hlFwd[j + 1] = fwd.y; hlFwd[j + 2] = fwd.z; hlFwd[j + 3] = spin;
-      hlState[j] = alpha; hlState[j + 1] = pop; hlState[j + 2] = flare; hlState[j + 3] = 0.0;
-    };
-
-    // Single clean minimalist painted charge halo beside Vivi's right shoulder (ZERO clutter, ZERO satellites!)
-    if (heldLance) {
-      const h = heldLance;
-      const tIn = smoothstep(0.0, 0.14, h.t);
-      const pop = lerp(0.62, 1.0, tIn) * (1.0 + 0.03 * Math.sin(uTime.value * 7.5));
-      const flare = 0.25 + 0.35 * (h.level / 3.0) + (h.releasing ? 0.85 : 0.0);
-      writeHalo(h.gatePos, h.gateDir, h.gateR, tIn, pop, flare, uTime.value * 0.72);
-    }
-
-    for (let i = haloFades.length - 1; i >= 0; i--) {
-      const f = haloFades[i];
-      f.t += dt;
-      if (f.t >= f.dur) { haloFades.splice(i, 1); continue; }
-      const u = f.t / f.dur;
-      const r = lerp(f.r0, f.r1, 1.0 - Math.pow(1.0 - u, 2.5));
-      const a = 1.0 - smoothstep(0.15, 1.0, u);
-      writeHalo(f.pos, f.fwd, r, a, 1.0, 0.9 * (1.0 - u), f.spin + u * 0.55);
-    }
-
-    haloGeo.instanceCount = idx;
-    haloMesh.visible = idx > 0;
-    if (idx > 0) hlCenterAttr.needsUpdate = hlFwdAttr.needsUpdate = hlStateAttr.needsUpdate = true;
-  }
-
   function update(dt, camera) {
     if (camera) warmCam.position.copy(camera.position);
     uTime.value += dt;
@@ -1806,8 +1465,7 @@ export function createVfxFireSpear({
     stepHeldLance(dt);
     stepFlyingLance(dt);
     stepPillars(dt);
-    stepSakugaElements(dt);
-    stepHalos(dt);
+    stepPillarFX(dt);
     if (ownCircles) circleKit.update(dt, camera);
 
     object.visible = isActive();
@@ -1817,10 +1475,7 @@ export function createVfxFireSpear({
     return !!(
       heldLance ||
       flyingLance ||
-      haloFades.length ||
       pillars.length ||
-      beams.length ||
-      collars.length ||
       rings.length ||
       sparks.length ||
       (ownCircles && circleKit.isActive())
@@ -1831,23 +1486,15 @@ export function createVfxFireSpear({
     endFlyRibbons();
     heldLance = null;
     flyingLance = null;
-    haloFades.length = 0;
     pillars.length = 0;
-    beams.length = 0;
-    collars.length = 0;
     rings.length = 0;
     sparks.length = 0;
     lanceGroup.visible = false;
-    haloMesh.visible = false;
+    mantleMesh.visible = false;
     pillarMesh.visible = false;
-    beamMesh.visible = false;
-    collarMesh.visible = false;
     ringMesh.visible = false;
     sparkMesh.visible = false;
-    haloGeo.instanceCount = 0;
     pillarGeo.instanceCount = 0;
-    beamGeo.instanceCount = 0;
-    collarGeo.instanceCount = 0;
     ringGeo.instanceCount = 0;
     sparkGeo.instanceCount = 0;
     if (ownCircles) circleKit.clear();
@@ -1872,28 +1519,15 @@ export function createVfxFireSpear({
     lanceGroup.visible = true;
     prep(coreMesh);
     prep(mantleMesh);
-    prep(haloMesh, hlCenter, hlState);
     prep(pillarMesh, pilPos, pilState);
-    prep(beamMesh, bmStart, bmEnd);
-    prep(collarMesh, clCenter, clState);
     prep(ringMesh, rgCenter, rgState);
     prep(sparkMesh, spPos, spVel);
-    hlFwd[2] = 1;
-    bmEnd[2] = 1;
-    bmMeta[3] = 1;
-    clFwd[2] = 1;
     rgNormal[1] = 1;
     spCol[0] = 1; spCol[1] = 1; spCol[2] = 1; spCol[3] = 1;
-    hlCenterAttr.needsUpdate = hlFwdAttr.needsUpdate = hlStateAttr.needsUpdate = true;
     pilPosAttr.needsUpdate = pilStateAttr.needsUpdate = true;
-    bmStartAttr.needsUpdate = bmEndAttr.needsUpdate = bmMetaAttr.needsUpdate = true;
-    clCenterAttr.needsUpdate = clFwdAttr.needsUpdate = clStateAttr.needsUpdate = true;
     rgCenterAttr.needsUpdate = rgNormalAttr.needsUpdate = rgStateAttr.needsUpdate = true;
     spPosAttr.needsUpdate = spVelAttr.needsUpdate = spColAttr.needsUpdate = true;
 
-    renderer.initTexture(uBeamTex.value);
-    renderer.initTexture(uImpactTex.value);
-    renderer.initTexture(uHaloTex.value);
     renderer.compile(object, warmCam);
     if (ownCircles) circleKit.warm(renderer);
 
@@ -1910,7 +1544,7 @@ export function createVfxFireSpear({
   return {
     object,
     ready,
-    isReady: () => sakugaPack.isReady(),
+    isReady: () => true,
     isActive,
     get holdingLance() { return !!(heldLance && heldLance.holding); },
     get lanceLevel() { return heldLance ? heldLance.level : -1; },

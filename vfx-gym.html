@@ -336,7 +336,7 @@
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
     "./vfx-fireball.js": "./vfx-fireball.js?v=24",
-    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=6",
+    "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=7",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
@@ -360,7 +360,7 @@
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=1",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=2",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=4",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=5",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
     "./hex-parry.js": "./hex-parry.js?v=3",
@@ -566,6 +566,12 @@ vfxRoot.add(ribbons.object);
 
 const magicCircles = createVfxMagicCircle({ fog: initFog, night: false });
 vfxRoot.add(magicCircles.object);
+
+// Shared 3D anime waves kit (vfx-anime-waves.js): used by both 🔱 หอกไฟ ('solar' palette) and 🌠 ยิงรัว barrage beams.
+// Drawn in the scene only: its own air distortion is left off (the gym bends air with vfx-air-shear.js, which keeps Vivi clear).
+const waves = createVfxAnimeWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261207 });
+waves.setDistortionEnabled(false);
+vfxRoot.add(waves.object);
 
 const curlParticles = createVfxCurlParticles({ heightAt: stage.heightAt, fog: initFog, seed: 20261285 });
 vfxRoot.add(curlParticles.object);
@@ -834,6 +840,7 @@ const fireSpear = createVfxFireSpear({
   sunDir: SUN_DIR,
   ribbons,
   circles: magicCircles,
+  waves,
   seed: 20261207,
   onCast(pos, dir, info) {
     syncWaterAudioVolume();
@@ -893,13 +900,13 @@ const fireSpear = createVfxFireSpear({
     stage.pulseImpact(groundPos, (heavy ? 3.2 : 2.1) * scale, heavy ? 0.95 : 0.62);
     heard.hit('fire', { heavy: false, kind: 'quick', small: true });
     airShear.dome(pos, {
-      radius: (info.pierceHit ? 2.8 : (heavy ? 5.6 : 3.8)) * scale,
-      height: (info.pierceHit ? 1.6 : (heavy ? 3.2 : 2.1)) * scale,
+      radius: (info.pierceHit ? 2.1 : (heavy ? 3.4 : 2.6)) * scale,
+      height: (info.pierceHit ? 1.2 : (heavy ? 1.9 : 1.5)) * scale,
       echo: false,
-      life: info.pierceHit ? 0.32 : (heavy ? 0.48 : 0.38),
-      refract: heavy ? 0.024 : 0.018,
-      dispersion: heavy ? 0.80 : 0.58,
-      rimGain: 0.14,
+      life: info.pierceHit ? 0.26 : (heavy ? 0.36 : 0.30),
+      refract: heavy ? 0.014 : 0.011,
+      dispersion: heavy ? 0.45 : 0.35,
+      rimGain: 0.0,
       core: '#fff5f2', edge: '#ff3648',
     });
     juice.impulse(pos, {
@@ -2423,13 +2430,6 @@ vfxRoot.add(hexFx.object);
 const impactBurst = createVfxImpactBurst({ heightAt: stage.heightAt, fog: initFog, seed: 20261206 });
 vfxRoot.add(impactBurst.object);
 const guard = createHexParry({ fx: hexFx });
-// the anime waves kit (vfx-anime-waves.js, the one her picture of the beam on a shield of hexagons came from: "เอา เอฟเฟค
-// ที่ เรา ทำไว้ มาใส่ พวก ตอน กระทบโล่ คลื่น บีม แสง บีม"): a barrage's beam is its beam. What it throws up where a blow
-// lands on a shield was tried with it and taken out the same night (too much). Drawn in the scene only: its own bending of the air is left off
-// (the gym bends air with vfx-air-shear.js, which leaves her alone; this kit's pass would bend her)
-const waves = createVfxAnimeWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261207 });
-waves.setDistortionEnabled(false);
-vfxRoot.add(waves.object);
 const drill = createParryDrill({ fx: hexFx, guard, heightAt: stage.heightAt, seed: 20261206 });
 const HURT = 0.4667;                 // her flinch's length (parry-anim.js' `hurt`)
 const chestV = new THREE.Vector3(), viewV = new THREE.Vector3(), tmpReturnAxis = new THREE.Vector3();
@@ -2568,7 +2568,6 @@ function parryStep(dt) {
   guard.update(dt, herChest());
   hexFx.update(dt);
   impactBurst.update(dt, camera);
-  waves.update(dt);
   // its button's sweep (the page is touched only when it moves)
   const f = guard.left / guard.again, q = Math.ceil(f * 60);
   if (q !== parryCd) { parryCd = q; skParry.style.setProperty('--cd', f.toFixed(3)); skParry.classList.toggle('cooling', q > 0); }
@@ -3030,6 +3029,7 @@ function applyStageMode(modeId) {
   ribbons.setFog(fogCfg);
   magicCircles.setFog(fogCfg);
   magicCircles.setNight(M.id === 'dark');
+  waves.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
   impactBurst.setFog(fogCfg);
   groundFx.setFog(fogCfg);
@@ -3358,6 +3358,7 @@ function stepSim(rawDt) {
   anticipation.update(dt);
   ribbons.update(simDt);
   magicCircles.update(simDt, camera);
+  waves.update(simDt);
   juice.update(dt, camera, baseFov + cineFov);
   airShear.update(simDt, camera);
   groundFx.update(simDt, camera);
