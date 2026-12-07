@@ -525,6 +525,8 @@ varying vec2 vUv;
 varying float vAlpha, vAge, vMode, vChroma, vSeed, vInt, vDist, vNdotV, vTopLight, vSwirl;
 ${NOISE_GLSL}
 ${WAVES_PAL_GLSL}
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
@@ -576,34 +578,52 @@ void main() {
     return;
   }
 
+  // Directional Anime Erosion (outer trailing skirt v=1 erodes first -> curved leading lip v=0 survives last!)
+  float dirErode = 1.0;
+  float dirSeam = 0.0;
+  if (pid > 0.5) {
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 3.1 + vec2(v * 3.6 - vAge * 1.4, vSeed * 11.3) + warp * 1.35));
+    float eNoise = clamp(fluidA * 0.48 + fluidB * 0.24 + (1.0 - cellHole) * 0.34, 0.0, 1.0);
+    float dProg = smoothstep(0.12, 0.96, vAge);
+    float rMask = clamp(smoothstep(0.0, 0.22, v) * (1.0 - smoothstep(0.55, 1.0, v)) * 0.82 + 0.18, 0.0, 1.0);
+    dirErode = vfxDirErode(rMask, 1.0 - v, eNoise, dProg, 0.52, 0.78);
+    if (dirErode <= 0.008) discard;
+    dirSeam = vfxDirErodeSeam(rMask, 1.0 - v, eNoise, dProg, 0.52, 0.78);
+  }
+
   // ---- MODE 2: Panel 2 Sculpted Curved Misty Recoil Burst Halo!
   if (vMode > 1.5) {
     float env = smoothstep(0.0, 0.26, v) * (1.0 - smoothstep(0.38, 1.0, v));
-    float tendrils = smoothstep(0.18 + vAge * 0.38, 0.78 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.34 + (1.0 - v) * 0.22);
-    float crestCurve = exp(-pow((v - 0.24) * 5.5, 2.0)) * (0.55 + 0.45 * vTopLight);
+    float tendrils = pid > 0.5
+      ? smoothstep(0.14, 0.74, fluidA * 0.72 + fluidB * 0.34 + (1.0 - v) * 0.22) * dirErode
+      : smoothstep(0.18 + vAge * 0.38, 0.78 + vAge * 0.16, fluidA * 0.72 + fluidB * 0.34 + (1.0 - v) * 0.22);
+    float crestCurve = exp(-pow((v - 0.24) * 5.5, 2.0)) * (0.55 + 0.45 * vTopLight) * dirErode;
     if (uPass < 0.5) {
-      float a = clamp(env * tendrils * vAlpha * 0.52, 0.0, 0.60);
+      float a = clamp((env * tendrils * 0.56 + dirSeam * env * 0.52) * vAlpha, 0.0, 0.78);
       if (a <= 0.008) discard;
-      vec3 shadowC = mix(pDeep * 0.85, pPri * 0.52, vTopLight * 0.65);
-      vec3 mistC = mix(shadowC, pSec * 0.55, smoothstep(0.32, 0.82, v) * ch * 0.75);
+      vec3 shadowC = mix(pDeep * 0.85, pPri * 0.58, vTopLight * 0.65);
+      vec3 mistC = mix(shadowC, pSec * 0.65, smoothstep(0.32, 0.82, v) * ch * 0.75);
       mistC = mix(mistC, crestBase, crestCurve * 0.45);
+      mistC = mix(mistC, pCore * 1.05, clamp(dirSeam * 0.92, 0.0, 1.0));
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.70), 0.0, 0.85);
       gl_FragColor = vec4(mix(mistC, uFog, fg), a);
       return;
     }
     float atten = exp(-vDist * uFogD * 0.32);
     float fres = pow(max(1e-4, 1.0 - vNdotV), 1.6);
-    float val = (env * tendrils * (0.42 + 0.36 * fres) + crestCurve * 0.58) * vAlpha * vInt * atten;
+    float val = (env * tendrils * (0.42 + 0.36 * fres) + crestCurve * 0.58 + dirSeam * env * 0.78) * vAlpha * vInt * atten;
     if (val <= 0.005) discard;
     vec3 col = mix(pPri, pSec, clamp(smoothstep(0.25, 0.82, v) * ch + (fluidB - 0.4) * 0.45, 0.0, 1.0));
-    col = mix(col, pCore, clamp(crestCurve * 0.75, 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.18)), clamp(val, 0.0, 1.0));
+    col = mix(col, pCore, clamp(crestCurve * 0.75 + dirSeam * 1.05, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.28)), clamp(val, 0.0, 1.0));
     return;
   }
 
   // ---- MODE 0: Curved 3D Thick Misty Chromatic Mach Cloud-Ring (soft smoke fade, zero bloom blowout!)
   float bandEnv = smoothstep(0.0, 0.26, v) * (1.0 - smoothstep(0.42, 1.0, v));
-  float mistMass = smoothstep(0.10 + vAge * 0.36, 0.74 + vAge * 0.16, fluidA * 0.74 + fluidB * 0.26 + bandEnv * 0.34);
+  float mistMass = pid > 0.5
+    ? smoothstep(0.10, 0.72, fluidA * 0.74 + fluidB * 0.26 + bandEnv * 0.34) * dirErode
+    : smoothstep(0.10 + vAge * 0.36, 0.74 + vAge * 0.16, fluidA * 0.74 + fluidB * 0.26 + bandEnv * 0.34);
 
   // Curved 3D lip normal lighting + grazing rim thickness so curvature reads like soft volumetric smoke!
   float crestShade = 0.35 + 0.65 * vTopLight;
@@ -612,9 +632,9 @@ void main() {
   // Silky curved brush-stroke vapor filaments swirling around the 3D lip
   float vWarped1 = v + (fluidA - 0.5) * 0.18;
   float vWarped2 = v + (fluidB - 0.5) * 0.22;
-  float continuousRim = exp(-pow((vWarped1 - 0.24) * 11.5, 2.0)) * (0.48 + 0.52 * smoothstep(0.18, 0.74, fluidA));
-  float fil2 = exp(-pow((vWarped2 - 0.46) * 9.5, 2.0)) * smoothstep(0.24, 0.76, fluidB) * 0.72;
-  float fil3 = exp(-pow((vWarped1 - 0.68) * 8.0, 2.0)) * smoothstep(0.32, 0.80, fluidA) * 0.48;
+  float continuousRim = exp(-pow((vWarped1 - 0.24) * 11.5, 2.0)) * (0.48 + 0.52 * smoothstep(0.18, 0.74, fluidA)) * dirErode;
+  float fil2 = exp(-pow((vWarped2 - 0.46) * 9.5, 2.0)) * smoothstep(0.24, 0.76, fluidB) * 0.72 * dirErode;
+  float fil3 = exp(-pow((vWarped1 - 0.68) * 8.0, 2.0)) * smoothstep(0.32, 0.80, fluidA) * 0.48 * dirErode;
 
   // Secondary watercolor mist patches
   float magPatch = smoothstep(0.34, 0.74, fbm3(circSlow * 2.4 + vec2(v * 1.8, vSeed * 19.3) + warp * 1.2));
@@ -631,11 +651,12 @@ void main() {
 
   if (uPass < 0.5) {
     // Translucent curved volumetric smoke-mist body (carries 3D curvature & soft fading edges!)
-    float a = clamp(bandEnv * mistMass * vAlpha * (0.52 + 0.24 * fres), 0.0, 0.68);
+    float a = clamp((bandEnv * mistMass * (0.56 + 0.24 * fres) + dirSeam * bandEnv * 0.58) * vAlpha, 0.0, 0.82);
     if (a <= 0.008) discard;
-    vec3 mistDark = mix(pDeep * 0.78, pSec * 0.42, magPatch * ch * 0.75);
-    vec3 mistLit  = mix(litBase, mix(pPri * 0.78, pSec * 0.72, magPatch * ch), 0.52);
+    vec3 mistDark = mix(pDeep * 0.78, pSec * 0.48, magPatch * ch * 0.75);
+    vec3 mistLit  = mix(litBase, mix(pPri * 0.84, pSec * 0.74, magPatch * ch), 0.58);
     vec3 mistCol  = mix(mistDark, mistLit, clamp(crestShade * (0.45 + 0.55 * fluidA) + continuousRim * 0.35, 0.0, 1.0));
+    mistCol = mix(mistCol, pCore * 1.08, clamp(dirSeam * 0.92, 0.0, 1.0));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
     gl_FragColor = vec4(mix(mistCol, uFog, fg), a);
     return;
@@ -645,12 +666,12 @@ void main() {
   float atten = exp(-vDist * uFogD * 0.32);
   float bodyGlow = bandEnv * mistMass * (0.24 + 0.18 * fres) * crestShade;
   float hotFil = (continuousRim * 0.68 + fil2 * 0.46 + sparkles * 0.95) * (1.0 - smoothstep(0.66, 1.0, vAge) * 0.5);
-  float val = (bodyGlow + hotFil + magRibbon * 0.42) * vAlpha * vInt * atten;
+  float val = (bodyGlow + hotFil + magRibbon * 0.42 + dirSeam * bandEnv * 0.82) * vAlpha * vInt * atten;
   if (val <= 0.005) discard;
 
   vec3 col = mix(pPri, pSec, clamp(magRibbon * 1.15 + magPatch * smoothstep(0.28, 0.76, v) * ch * 0.72, 0.0, 1.0));
-  col = mix(col, pCore, clamp(continuousRim * 0.78 + sparkles * 1.15 + fil2 * 0.32 * (1.0 - magPatch * 0.5), 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.22)), clamp(val, 0.0, 1.0));
+  col = mix(col, pCore, clamp(continuousRim * 0.78 + sparkles * 1.15 + fil2 * 0.32 * (1.0 - magPatch * 0.5) + dirSeam * 1.05, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.30)), clamp(val, 0.0, 1.0));
 }`;
 
 // ---- 2B. Wide Silky 3D Volumetric Fluid Plasma-Wind Curtains (Panel 2 Ignition & Swirling Energy Sheets!)
@@ -707,6 +728,8 @@ varying vec2 vUv;
 varying float vAlpha, vAge, vMode, vChroma, vSeed, vFlow, vDist, vNdotV;
 ${NOISE_GLSL}
 ${WAVES_PAL_GLSL}
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
 
 void main() {
   float ang = vUv.x * 6.2831853;
@@ -725,9 +748,34 @@ void main() {
   float fine = fbm3(circ * 5.5 + vec2(v * 5.2 - uT * vFlow * 1.35, vSeed * 9.1) + warp * 1.1);
 
   float lenEnv = smoothstep(0.0, 0.14, v) * (1.0 - smoothstep(0.46, 1.0, v));
-  float dissolve = smoothstep(0.20 + vAge * 0.42 + v * 0.16, 0.76 + vAge * 0.14, silk * 0.68 + fine * 0.38);
   float foldBoost = mix(1.38, 0.65, pow(max(vNdotV, 1e-4), 0.8));
 
+  if (pid > 0.5) {
+    // Directional Anime Erosion: flared tail (v=1) erodes first -> origin (v=0) survives last with cellular pockets & glowing seam!
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.8 + vec2(v * 3.8 - uT * vFlow * 0.65, vSeed * 11.7) + warp * 1.25));
+    float eNoise = clamp(silk * 0.48 + fine * 0.24 + (1.0 - cellHole) * 0.34, 0.0, 1.0);
+    float dProg = smoothstep(0.12, 0.96, vAge);
+    float cMask = clamp(lenEnv * 0.84 + 0.16, 0.0, 1.0);
+    float dirErode = vfxDirErode(cMask, 1.0 - v, eNoise, dProg, 0.52, 0.80);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(cMask, 1.0 - v, eNoise, dProg, 0.52, 0.80);
+
+    float freshBody = smoothstep(0.14 + v * 0.10, 0.74, silk * 0.68 + fine * 0.38) * dirErode;
+    float coreStreaks = smoothstep(0.50, 0.84, fine) * smoothstep(0.04, 0.48, 1.0 - v) * freshBody;
+    float val = (freshBody * 0.62 + coreStreaks * 0.72 + dirSeam * 0.86) * lenEnv * foldBoost * vAlpha * atten;
+    if (val <= 0.005) discard;
+
+    float magT = clamp(smoothstep(0.18, 0.82, v) * 0.88 + (silk - 0.42) * 0.75, 0.0, 1.0) * ch;
+    vec3 col = mix(pPri, pSec, magT);
+    // Painted SDR rim ink contrast behind the outer edge (reads clearly with Bloom OFF!)
+    col = mix(pDeep * 0.88, col, smoothstep(0.06, 0.46, val));
+    col = mix(col, pCore * 1.12, clamp(coreStreaks * 0.90 + (1.0 - v) * 0.32 * freshBody + dirSeam * 1.12, 0.0, 1.0));
+    float a = clamp(mix(val * 0.80, max(val * 0.80, 0.88), dirSeam * 0.75) * dirErode, 0.0, 0.92);
+    gl_FragColor = vec4(min(col * a + pCore * (coreStreaks * 0.32 + dirSeam * 0.44) * lenEnv * vAlpha, vec3(1.42)), a);
+    return;
+  }
+
+  float dissolve = smoothstep(0.20 + vAge * 0.42 + v * 0.16, 0.76 + vAge * 0.14, silk * 0.68 + fine * 0.38);
   float coreStreaks = smoothstep(0.52, 0.86, fine) * smoothstep(0.04, 0.42, 1.0 - v) * dissolve;
   float val = (dissolve * 0.56 + coreStreaks * 0.72) * lenEnv * foldBoost * vAlpha * atten;
   if (val <= 0.005) discard;
@@ -735,12 +783,6 @@ void main() {
   float magT = clamp(smoothstep(0.20, 0.82, v) * 0.88 + (silk - 0.42) * 0.75, 0.0, 1.0) * ch;
   vec3 col = mix(pPri, pSec, magT);
   col = mix(col, pCore, clamp(coreStreaks * 0.92 + (1.0 - v) * 0.36 * dissolve, 0.0, 1.0));
-  if (pid > 0.5) {
-    float a = clamp(val * 0.78, 0.0, 0.88);
-    vec3 body = mix(pDeep * 0.85, col, smoothstep(0.06, 0.48, val));
-    gl_FragColor = vec4(min(body * a + pCore * coreStreaks * lenEnv * vAlpha * 0.36, vec3(1.26)), a);
-    return;
-  }
   gl_FragColor = vec4(min(col * val, vec3(1.16)), 0.0);
 }`;
 
@@ -1259,6 +1301,8 @@ varying vec2 vUv;
 varying float vNdotV, vAlpha, vAge, vChroma, vStyleMode, vDist;
 ${NOISE_GLSL}
 ${WAVES_PAL_GLSL}
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.28);
@@ -1275,17 +1319,28 @@ void main() {
   if (vStyleMode > 0.5) {
     // Mode 1: Sleek 3D Light-Lance!
     if (pid > 0.5) {
-      // Painterly 3D premultiplied double-tapered lance (reads vividly on Light Studio & Grass even with Bloom OFF!)
+      // Painterly 3D premultiplied double-tapered lance + Directional Anime Erosion (rear tail -> razor tip!)
       float lenFade = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
       float nd = clamp(vNdotV, 0.0, 1.0);
+      float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.6 + vec2(vUv.y * 5.2 - uT * 9.0, 3.7)));
+      float eNoise = clamp(flow * 0.56 + (1.0 - cellHole) * 0.46, 0.0, 1.0);
+      float dProg = smoothstep(0.14, 0.96, vAge);
+      float dirCoord = clamp(vUv.y * 0.56 + nd * 0.44, 0.0, 1.0);
+      float bMask = clamp(lenFade * 0.72 + nd * 0.28, 0.0, 1.0);
+      float dirErode = vfxDirErode(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
+      if (dirErode <= 0.008) discard;
+      float dirSeam = vfxDirErodeSeam(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
+
       float core = pow(max(nd, 1e-4), 2.2);
       float body = pow(max(nd, 1e-4), 0.78) * (0.78 + 0.30 * flow);
       float edgeSoft = smoothstep(0.04, 0.28, nd);
-      float a = clamp((body * 0.84 + core * 1.02) * edgeSoft * lenFade * vAlpha * atten, 0.0, 0.96);
+      float baseA = (body * 0.84 + core * 1.02) * edgeSoft * lenFade * vAlpha * atten;
+      float a = clamp(mix(baseA, max(baseA, 0.90), dirSeam * 0.75) * dirErode, 0.0, 0.96);
       if (a <= 0.008) discard;
       vec3 col = mix(pSec, pPri, smoothstep(0.16, 0.58, nd));
-      col = mix(col, pCore * 1.12, clamp(core * 1.20, 0.0, 1.0));
-      gl_FragColor = vec4(min(col * a * flicker, vec3(1.52)), a);
+      col = mix(pDeep * 0.85, col, smoothstep(0.08, 0.36, nd + dirSeam * 0.45));
+      col = mix(col, pCore * 1.15, clamp(core * 1.20 + dirSeam * 1.12, 0.0, 1.0));
+      gl_FragColor = vec4(min(col * a * flicker, vec3(1.56)), a);
       return;
     }
     float core = pow(clamp(vNdotV, 0.0, 1.0), 3.4);
@@ -1300,15 +1355,35 @@ void main() {
   }
 
   // Mode 0: Blazing Rounded-Head Plasma Beam!
+  float nd = clamp(vNdotV, 0.0, 1.0);
   float headBoost = exp(-vUv.y * 9.0) * 0.48;
-  float core = pow(clamp(vNdotV, 0.0, 1.0), 1.9);
-  float sheath = pow(clamp(vNdotV, 0.0, 1.0), 0.78) * (0.72 + 0.36 * flow);
-  vec3 col = mix(pSec, pPri, smoothstep(0.08, 0.55, vNdotV));
+  float core = pow(max(nd, 1e-4), 1.9);
+  float sheath = pow(max(nd, 1e-4), 0.78) * (0.72 + 0.36 * flow);
+  if (pid > 0.5) {
+    // Palette beam with Directional Anime Erosion (far end vUv.y=1 -> blazing muzzle head vUv.y=0!)
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(circ * 2.4 + vec2(vUv.y * 5.4 - uT * 9.5, 1.9)));
+    float eNoise = clamp(flow * 0.56 + (1.0 - cellHole) * 0.46, 0.0, 1.0);
+    float dProg = smoothstep(0.14, 0.96, vAge);
+    float dirCoord = clamp((1.0 - vUv.y) * 0.54 + nd * 0.46, 0.0, 1.0);
+    float bMask = clamp(endCap * 0.70 + nd * 0.30, 0.0, 1.0);
+    float dirErode = vfxDirErode(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(bMask, dirCoord, eNoise, dProg, 0.48, 0.80);
+
+    float val = (sheath * 0.74 + core * 1.18 + headBoost * 0.55 + dirSeam * 0.72) * endCap * vAlpha * flicker * atten * dirErode;
+    if (val <= 0.005) discard;
+    vec3 col = mix(pSec, pPri, smoothstep(0.08, 0.55, nd));
+    col = mix(pDeep * 0.85, col, smoothstep(0.06, 0.32, nd + dirSeam * 0.4));
+    col = mix(col, pCore * 1.14, clamp((core + headBoost) * 1.18 + dirSeam * 1.10, 0.0, 1.0));
+    float aOut = clamp(mix(val * 0.82, max(val * 0.82, 0.90), dirSeam * 0.72), 0.0, 0.95);
+    gl_FragColor = vec4(min(col * val, vec3(1.58)), aOut);
+    return;
+  }
+  vec3 col = mix(pSec, pPri, smoothstep(0.08, 0.55, nd));
   col = mix(col, pCore, clamp((core + headBoost) * 1.18, 0.0, 1.0));
   float val = (sheath * 0.74 + core * 1.18 + headBoost * 0.55) * endCap * vAlpha * flicker * atten;
   if (val <= 0.005) discard;
-  float aOut = pid > 0.5 ? clamp(val * 0.82, 0.0, 0.94) : 0.0;
-  gl_FragColor = vec4(min(col * val, vec3(1.58)), aOut);
+  gl_FragColor = vec4(min(col * val, vec3(1.58)), 0.0);
 }`;
 
 // ---- 2F. 3D Compression Shock Dome & Frieren Honeycomb Hex Deflection Barrier
@@ -1348,11 +1423,15 @@ void main() {
 }`;
 
 const DOME_FS = /* glsl */`
-uniform vec3 uCore, uCyan, uMagenta;
+uniform vec3 uCore, uCyan, uMagenta, uDeep, uFog;
 uniform float uT, uFogD;
 varying vec3 vLocalN;
 varying vec2 vUv;
 varying float vNdotV, vAlpha, vAge, vMode, vChroma, vDist;
+${WAVES_PAL_GLSL}
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
+${VFX_EDGE_GLSL}
 
 vec4 hexGrid(vec2 p) {
   const vec2 s = vec2(1.0, 1.7320508);
@@ -1367,9 +1446,63 @@ vec4 hexGrid(vec2 p) {
 
 void main() {
   float atten = exp(-vDist * uFogD * 0.34);
-  float fres = pow(max(0.0, 1.0 - vNdotV), 2.4);
+  float fres = pow(max(0.0, 1.0 - vNdotV), 2.1);
   float rimFade = 1.0 - smoothstep(0.76, 1.0, vUv.y);
 
+  vec3 pCore, pPri, pSec, pDeep;
+  float ch;
+  float pid = unpackWavePal(vChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+
+  if (pid > 0.5) {
+    // Painted Elemental 3D Dome / Hex Barrier + Directional Anime Erosion (base rim vUv.y=1 -> apex vUv.y=0!)
+    vec2 dUv = vec2(vUv.x * 6.0, vUv.y * 4.2) + vec2(uT * 0.45, -uT * 0.85);
+    vec2 warp = vec2(vfxFbm3(dUv) - 0.5, vfxFbm3(dUv + vec2(3.7, -2.3)) - 0.5);
+    float paint = vfxFbm3(dUv * 1.3 + warp * 1.45);
+    float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(dUv * 1.2 + warp * 1.1));
+    float eNoise = clamp(paint * 0.54 + (1.0 - cellHole) * 0.48, 0.0, 1.0);
+    float dProg = smoothstep(0.12, 0.96, vAge);
+    float dMask = clamp(rimFade * 0.86 + 0.14, 0.0, 1.0);
+    float dirErode = vfxDirErode(dMask, 1.0 - vUv.y, eNoise, dProg, 0.52, 0.82);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(dMask, 1.0 - vUv.y, eNoise, dProg, 0.52, 0.82);
+
+    if (vMode > 0.5) {
+      vec2 hexUv = vLocalN.xy * 7.2;
+      vec4 hx = hexGrid(hexUv);
+      float edgeLine = 1.0 - smoothstep(0.020, 0.075, hx.z);
+      float cellGlow = smoothstep(0.08, 0.35, hx.z) * (0.28 + 0.72 * hx.w);
+      float polarR = vUv.y;
+      float impactHot = exp(-polarR * polarR * 12.0);
+      float pulseFront = fract(uT * 1.45 - polarR * 1.35);
+      float ripple = exp(-pow((pulseFront - 0.5) * 7.5, 2.0)) * 0.62;
+      float outerRim = smoothstep(0.65, 0.90, polarR) * rimFade;
+      float baseVal = (edgeLine * (0.86 + impactHot * 0.95 + ripple * 0.50 + outerRim * 0.58)
+        + cellGlow * (impactHot * 0.62 + ripple * 0.30 + fres * 0.38) + fres * 0.36 + dirSeam * 1.10) * rimFade * vAlpha * atten * dirErode;
+      if (baseVal <= 0.008) discard;
+      float a = clamp(mix(baseVal * 0.78, max(baseVal * 0.78, 0.92), dirSeam * 0.78), 0.0, 0.94);
+      vec3 col = mix(pPri, pSec, clamp(outerRim * 0.85 + ripple * 0.42, 0.0, 1.0) * ch);
+      col = mix(pDeep * 0.90, col, smoothstep(0.06, 0.44, baseVal));
+      col = mix(col, pCore * 1.15, clamp(impactHot * 0.92 + edgeLine * 0.48 + dirSeam * 1.15, 0.0, 1.0));
+      vec3 preCol = vfxFogPremul(min(col * a * 1.12, vec3(1.52)), a, uFog, uFogD, vDist);
+      gl_FragColor = vec4(preCol, a);
+      return;
+    }
+
+    // Mode 0 Palette Energy Dome: painterly Fresnel shell + swirling streaks + crisp cel-cut erosion holes!
+    float shellBody = (fres * 0.88 + 0.24 * paint + exp(-pow((vUv.y - 0.70) * 8.5, 2.0)) * 0.34);
+    float baseA = shellBody * rimFade * vAlpha * atten;
+    float a = clamp(mix(baseA * 0.82, max(baseA * 0.82, 0.92), dirSeam * 0.78) * dirErode, 0.0, 0.92);
+    if (a <= 0.008) discard;
+    vec3 col = mix(pSec, pPri, clamp(paint * 0.75 + fres * 0.45, 0.0, 1.0));
+    col = mix(pDeep * 0.86, col, smoothstep(0.08, 0.52, shellBody + dirSeam * 0.5));
+    col = mix(col, pCore * 1.15, clamp(pow(fres, 2.0) * 0.88 + dirSeam * 1.18, 0.0, 1.0));
+    vec3 preCol = vfxFogPremul(min(col * a * 1.10, vec3(1.48)), a, uFog, uFogD, vDist);
+    gl_FragColor = vec4(preCol, a);
+    return;
+  }
+
+  // Default pid == 0 (pure AdditiveBlending via alpha = 0.0 in VFX_PREMUL_BLEND!)
+  float fresAdd = pow(max(0.0, 1.0 - vNdotV), 2.4);
   if (vMode > 0.5) {
     vec2 hexUv = vLocalN.xy * 7.2;
     vec4 hx = hexGrid(hexUv);
@@ -1382,23 +1515,23 @@ void main() {
     float ripple = exp(-pow((pulseFront - 0.5) * 7.5, 2.0)) * 0.62;
     float outerRim = smoothstep(0.65, 0.90, polarR) * rimFade;
 
-    float cellFill = cellGlow * (impactHot * 0.68 + ripple * 0.28 + fres * 0.30);
+    float cellFill = cellGlow * (impactHot * 0.68 + ripple * 0.28 + fresAdd * 0.30);
     float val = (edgeLine * (0.82 + impactHot * 1.02 + ripple * 0.52 + outerRim * 0.62) + cellFill + impactHot * 0.48) * rimFade * vAlpha * atten;
     if (val <= 0.006) discard;
 
-    vec3 col = mix(uCyan, uMagenta, clamp(outerRim * 0.88 + ripple * 0.45, 0.0, 1.0) * vChroma);
+    vec3 col = mix(uCyan, uMagenta, clamp(outerRim * 0.88 + ripple * 0.45, 0.0, 1.0) * ch);
     col = mix(col, uCore, clamp(impactHot * 0.95 + edgeLine * (0.40 + 0.50 * impactHot), 0.0, 1.0));
-    gl_FragColor = vec4(min(col * val, vec3(1.32)), clamp(val, 0.0, 1.0));
+    gl_FragColor = vec4(min(col * val, vec3(1.32)), 0.0);
     return;
   }
 
   // Sheer air-compression shell (whisper-thin grazing rim — lets Air Distortion carry the shock punch!)
-  float band = fres * 0.68 + exp(-pow((vUv.y - 0.74) * 9.0, 2.0)) * 0.24;
+  float band = fresAdd * 0.68 + exp(-pow((vUv.y - 0.74) * 9.0, 2.0)) * 0.24;
   float val = band * rimFade * vAlpha * atten;
   if (val <= 0.005) discard;
-  vec3 col = mix(uCyan, uMagenta, clamp(fres * 0.78, 0.0, 1.0) * vChroma);
-  col = mix(col, uCore, clamp(pow(fres, 2.2) * 0.85, 0.0, 1.0));
-  gl_FragColor = vec4(min(col * val, vec3(1.08)), clamp(val, 0.0, 1.0));
+  vec3 col = mix(uCyan, uMagenta, clamp(fresAdd * 0.78, 0.0, 1.0) * ch);
+  col = mix(col, uCore, clamp(pow(fresAdd, 2.2) * 0.85, 0.0, 1.0));
+  gl_FragColor = vec4(min(col * val, vec3(1.08)), 0.0);
 }`;
 
 // ---- 2G. Anamorphic Lens Flares, Speed-Streaks & Stardust Glints
@@ -1584,14 +1717,15 @@ void main() {
   float shapeMask = clamp((wakeFade * (0.42 + 0.58 * fineCombs) * outerClip + razorEdge * 0.92) * tipMask * sweepReveal, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.28, 1.0, vAge);
+  float dissolveU = smoothstep(0.14, 0.96, vAge);
+  float dirCoord = clamp(u * 0.62 + v * 0.38, 0.0, 1.0);
   float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
 
-  vec4 surf = vfxMasterSurface(
-    vec2(u, v), shapeMask, coreHeat, uT,
+  vec4 surf = vfxMasterSurfaceErode(
+    vec2(u, v), shapeMask, coreHeat, dirCoord, 0.54, 0.82, uT,
     vec2(-5.4, -0.8), vec2(2.8, 7.2),
-    vDistort, dissolveU, 0.18, vAlpha, vGlow, 0.48, fres,
+    vDistort, dissolveU, vAlpha, vGlow, 0.50, fres,
     pCore, pPri, pSec, pDeep
   );
   if (surf.a <= 0.006) discard;
@@ -1674,14 +1808,15 @@ void main() {
   float shapeMask = clamp((softBand * 0.62 + filament * 0.55) * ends, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.42, 1.0, vAge);
+  float dissolveU = smoothstep(0.14, 0.96, vAge);
+  float dirCoord = clamp(vUv.y * 0.68 + across * 0.32, 0.0, 1.0);
   float coreHeat = clamp(filament * 0.88 + softBand * 0.28 + (1.0 - vUv.y) * 0.16, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 1.8) * 0.36;
 
-  vec4 surf = vfxMasterSurface(
-    vUv, shapeMask, coreHeat, uT,
+  vec4 surf = vfxMasterSurfaceErode(
+    vUv, shapeMask, coreHeat, dirCoord, 0.52, 0.78, uT,
     vec2(0.4, -5.8), vec2(5.2, 2.8),
-    vDistort, dissolveU, 0.18, vAlpha * 0.74, 1.0, 0.42, fres,
+    vDistort, dissolveU, vAlpha * 0.78, 1.0, 0.44, fres,
     pCore, pPri, pSec, pDeep
   );
   if (surf.a <= 0.006) discard;
@@ -1979,11 +2114,11 @@ export function createVfxAnimeWaves({
   const domeMesh = new THREE.Mesh(
     dmGeo,
     new THREE.ShaderMaterial({
-      uniforms: { uCore, uCyan, uMagenta, uFogD, uT },
+      uniforms: { uCore, uCyan, uMagenta, uDeep, uFog, uFogD, uT },
       vertexShader: DOME_VS,
       fragmentShader: DOME_FS,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      ...VFX_PREMUL_BLEND,
     }),
   );
   domeMesh.frustumCulled = false;
@@ -2283,7 +2418,7 @@ export function createVfxAnimeWaves({
       r1: opts.r1 ?? 4.2,
       squash: opts.squash ?? 0.72,
       mode: opts.mode ?? 0,
-      chroma: opts.chroma ?? 0.82,
+      chroma: packChroma(opts.chroma ?? 0.82, opts.palette),
       alpha: opts.alpha ?? 1.1,
       delay: opts.delay ?? 0,
       life: opts.life ?? 1.2,
@@ -2888,7 +3023,7 @@ export function createVfxAnimeWaves({
       const rad = mix(r.r0, r.r1, ease);
       const dep = mix(r.depth0, r.depth1, easeOutQuart(u));
       const slide = r.slide * easeOutQuart(u);
-      const alpha = smooth(0.0, 0.07, u) * (1.0 - smooth(0.55, 1.0, u));
+      const alpha = smooth(0.0, 0.07, u) * (1.0 - smooth(r.chroma >= 1.9 ? 0.78 : 0.55, 1.0, u));
       r.spin += r.spinRate * dt;
 
       const j = rCount * 4;
@@ -2922,7 +3057,7 @@ export function createVfxAnimeWaves({
       const ease = easeOutExpo(u);
       const len = mix(c.len0, c.len1, ease);
       const rad = mix(c.rad0, c.rad1, easeOutQuart(u));
-      const a = c.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(0.50, 1.0, u));
+      const a = c.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(c.chroma >= 1.9 ? 0.78 : 0.50, 1.0, u));
       c.spin += c.spinRate * dt;
 
       const j = cCount * 4;
@@ -3024,7 +3159,7 @@ export function createVfxAnimeWaves({
       const u = age / d.life;
       const ease = d.mode > 0.5 ? easeOutBack(clamp(u * 4.0, 0, 1)) : easeOutExpo(u);
       const rad = mix(d.r0, d.r1, clamp(ease, 0, 1.08));
-      const a = d.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(d.mode > 0.5 ? 0.72 : 0.48, 1.0, u));
+      const a = d.alpha * smooth(0.0, 0.08, u) * (1.0 - smooth(d.chroma >= 1.9 ? 0.78 : (d.mode > 0.5 ? 0.72 : 0.48), 1.0, u));
 
       const j = dmCount * 4;
       dmPosArr[j] = d.x; dmPosArr[j + 1] = d.y; dmPosArr[j + 2] = d.z; dmPosArr[j + 3] = rad;
@@ -3084,7 +3219,7 @@ export function createVfxAnimeWaves({
       const rad = mix(cr.r0, cr.r1, ease);
       const slide = cr.travel * ease;
       const spin = cr.spin0 + cr.spinRate * age;
-      const a = cr.alpha * smooth(0.0, 0.06, u) * (1.0 - smooth(0.68, 1.0, u));
+      const a = cr.alpha * smooth(0.0, 0.06, u) * (1.0 - smooth(0.80, 1.0, u));
 
       const j = crCount * 4;
       crPosArr[j] = cr.x + cr.ax * slide;
@@ -3114,7 +3249,7 @@ export function createVfxAnimeWaves({
       const u = age / sp.life;
       const ease = easeOutExpo(u);
       const h = mix(sp.h0, sp.h1, ease);
-      const a = sp.alpha * smooth(0.0, 0.10, u) * (1.0 - smooth(0.64, 1.0, u));
+      const a = sp.alpha * smooth(0.0, 0.10, u) * (1.0 - smooth(0.80, 1.0, u));
       sp.spin += sp.spinRate * dt;
 
       const j = spCount * 4;
