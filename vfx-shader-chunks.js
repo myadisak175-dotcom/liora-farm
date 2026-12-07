@@ -1,12 +1,14 @@
 /* ==========================================================================
-   vfx-shader-chunks.js  —  Shared GLSL Surface & Math Building Blocks for VFX
-   (6 Dec 2026: shared shader chunks created alongside the unified magic circle
-    `vfx-magic-circle.js` so every VFX module shares one consistent, mobile-GPU-
-    safe vocabulary for noise, directional dissolve/erosion, soft depth/ground
-    edges, Fresnel rims, premultiplied fog, and no-bloom-safe luminous output.)
+   vfx-shader-chunks.js  —  Shared GLSL Surface Chunks & Master VFX Shader
+   (6–7 Dec 2026: shared GLSL building blocks + Master VFX Material factory so
+    every VFX module & shape uses one consistent, mobile-GPU-safe vocabulary
+    for palettes, UV distortion, directional dissolve, soft depth/ground edges,
+    Fresnel rims, painted SDR ink contrast, premultiplied fog, and no-bloom-
+    safe luminous output.)
 
-   One job: export pure GLSL snippet strings and the shared premultiplied-alpha
-   blend preset (`VFX_PREMUL_BLEND`). Zero WebGL state, zero allocations.
+   One job: export pure GLSL snippet strings, canonical palettes (`VFX_PALETTES`),
+   the premultiplied blend preset (`VFX_PREMUL_BLEND`), and the 1-call Master
+   VFX Material factory (`createVfxMasterMaterial`).
 
    Usage:
      import {
@@ -14,7 +16,10 @@
        VFX_DISSOLVE_GLSL,
        VFX_EDGE_GLSL,
        VFX_BASIS_GLSL,
+       VFX_MASTER_SURFACE_GLSL,
        VFX_PREMUL_BLEND,
+       VFX_PALETTES,
+       createVfxMasterMaterial,
      } from './vfx-shader-chunks.js';
 
    Every GLSL helper is mobile-safe (iPhone Safari + Android WebGL2):
@@ -36,6 +41,47 @@ export const VFX_PREMUL_BLEND = Object.freeze({
   blendSrc: THREE.OneFactor,
   blendDst: THREE.OneMinusSrcAlphaFactor,
   blendEquation: THREE.AddEquation,
+});
+
+/** Canonical element palettes tuned to the game's painted colours (crisp with
+ *  Bloom OFF in SDR, clean selective HDR peak when Bloom is ON). */
+export const VFX_PALETTES = Object.freeze({
+  solar: Object.freeze({
+    core: [1.34, 1.24, 0.98],
+    primary: [1.22, 0.58, 0.14],
+    secondary: [1.04, 0.20, 0.10],
+    deep: [0.24, 0.042, 0.032],
+  }),
+  frost: Object.freeze({
+    core: [1.26, 1.38, 1.48],
+    primary: [0.26, 0.80, 1.30],
+    secondary: [0.38, 0.48, 1.22],
+    deep: [0.05, 0.12, 0.34],
+  }),
+  water: Object.freeze({
+    core: [1.24, 1.40, 1.42],
+    primary: [0.08, 0.78, 0.88],
+    secondary: [0.04, 0.44, 0.68],
+    deep: [0.015, 0.16, 0.30],
+  }),
+  arcane: Object.freeze({
+    core: [1.32, 1.22, 1.44],
+    primary: [0.76, 0.34, 1.30],
+    secondary: [0.98, 0.24, 0.78],
+    deep: [0.16, 0.04, 0.28],
+  }),
+  wind: Object.freeze({
+    core: [1.24, 1.42, 1.30],
+    primary: [0.22, 0.92, 0.66],
+    secondary: [0.10, 0.60, 0.52],
+    deep: [0.03, 0.20, 0.18],
+  }),
+  parry: Object.freeze({
+    core: [1.30, 1.38, 1.46],
+    primary: [0.34, 0.86, 1.18],
+    secondary: [0.68, 0.48, 1.22],
+    deep: [0.06, 0.16, 0.34],
+  }),
 });
 
 /** Shared 2D rotation and orthonormal basis from direction (vertex + fragment safe). */
@@ -156,3 +202,229 @@ vec4 vfxPremulLuminous(vec3 backCol, float backA, vec3 coreCol, vec3 mainCol, fl
   return vec4(col, a);
 }
 `;
+
+/**
+ * Shared Master VFX Surface Evaluator (requires VFX_NOISE_GLSL + VFX_DISSOLVE_GLSL).
+ * Computes domain-warped painted flow, directional noise dissolve + glowing seam,
+ * painted SDR rim ink contrast, Fresnel highlight, and selective HDR glow in ONE
+ * premultiplied RGBA output (looks crisp both with Bloom OFF and Bloom ON).
+ */
+export const VFX_MASTER_SURFACE_GLSL = /* glsl */`
+vec4 vfxMasterSurface(
+  vec2 uv,
+  float shapeMask,
+  float coreHeat,
+  float time,
+  vec2 flowSpeed,
+  vec2 noiseScale,
+  float distortAmt,
+  float dissolveU,
+  float dissolveEdge,
+  float opacity,
+  float glowGain,
+  float rimInkAmt,
+  float fresnelAmt,
+  vec3 cCore,
+  vec3 cPri,
+  vec3 cSec,
+  vec3 cDeep
+) {
+  vec2 fUv = uv * noiseScale + flowSpeed * time;
+  vec2 warp = vec2(
+    vfxFbm3(fUv) - 0.5,
+    vfxFbm3(fUv + vec2(3.7, -2.3)) - 0.5
+  );
+  float paintA = vfxFbm3(fUv * 1.25 + warp * (distortAmt * 3.8));
+  float paintB = vfxFbm3(fUv * 2.15 - warp * (distortAmt * 2.4) + vec2(5.1, 1.7));
+  float noiseVal = paintA * 0.65 + paintB * 0.35;
+
+  float eroded = vfxErode(shapeMask, noiseVal, clamp(dissolveU, 0.0, 1.0), max(0.04, dissolveEdge));
+  float seam = vfxErodeEdge(shapeMask, noiseVal, clamp(dissolveU, 0.0, 1.0), max(0.05, dissolveEdge * 1.15));
+  float a = clamp(eroded * opacity, 0.0, 0.96);
+  if (a <= 0.006) return vec4(0.0);
+
+  // Painterly colour ramp: deep ink rim -> secondary brush body -> primary -> hot core
+  float heat = clamp(coreHeat * 0.72 + paintA * 0.24 + fresnelAmt * 0.30 + seam * 0.55, 0.0, 1.0);
+  vec3 col = mix(cSec, cPri, smoothstep(0.18, 0.62, heat));
+  // Subtle dark painted ink contour near fading edges so bright daylight scenes stay crisp with Bloom OFF
+  float outerInk = (1.0 - smoothstep(0.10, 0.48, shapeMask * eroded)) * rimInkAmt;
+  col = mix(col, cDeep, clamp(outerInk, 0.0, 0.72));
+  // Luminous inner highlight & dissolve frontier seam
+  float hotMask = clamp(smoothstep(0.60, 0.95, coreHeat + seam * 0.65 + fresnelAmt * 0.35), 0.0, 1.0);
+  col = mix(col, cCore * (0.92 + 0.32 * glowGain), hotMask);
+
+  vec3 preCol = min(col * a * (0.95 + 0.22 * glowGain), vec3(1.62));
+  return vec4(preCol, a);
+}
+`;
+
+function resolvePalette(palette) {
+  if (typeof palette === 'string' && VFX_PALETTES[palette]) return VFX_PALETTES[palette];
+  if (palette && palette.core && palette.primary) {
+    return {
+      core: palette.core,
+      primary: palette.primary,
+      secondary: palette.secondary || palette.primary,
+      deep: palette.deep || [0.12, 0.05, 0.08],
+    };
+  }
+  return VFX_PALETTES.solar;
+}
+
+const MASTER_VS = /* glsl */`
+varying vec2 vUv;
+varying vec3 vNorm, vView;
+varying float vDist, vViewZ;
+void main() {
+  vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vNorm = normalize(mat3(modelMatrix) * normal);
+  vView = normalize(cameraPosition - wp.xyz);
+  vec4 mv = viewMatrix * wp;
+  vDist = length(mv.xyz);
+  vViewZ = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const MASTER_FS = /* glsl */`
+uniform vec3 uCore, uPri, uSec, uDeep, uFog;
+uniform vec2 uFlowSpeed, uNoiseScale, uRes;
+uniform vec3 uSoftEdge;   // x: u-edge feather, y: v-head feather, z: v-tail feather
+uniform float uTime, uDistort, uDissolve, uDissolveEdge, uOpacity, uGlow;
+uniform float uFresnelPow, uFresnelGain, uRimInk, uFogD;
+uniform sampler2D uDepthTex;
+uniform float uHasDepth, uNear, uFar;
+varying vec2 vUv;
+varying vec3 vNorm, vView;
+varying float vDist, vViewZ;
+${VFX_NOISE_GLSL}
+${VFX_DISSOLVE_GLSL}
+${VFX_EDGE_GLSL}
+${VFX_MASTER_SURFACE_GLSL}
+void main() {
+  float eu = uSoftEdge.x > 0.001
+    ? smoothstep(0.0, uSoftEdge.x, vUv.x) * (1.0 - smoothstep(1.0 - uSoftEdge.x, 1.0, vUv.x))
+    : 1.0;
+  float evHead = uSoftEdge.y > 0.001 ? smoothstep(0.0, uSoftEdge.y, vUv.y) : 1.0;
+  float evTail = uSoftEdge.z > 0.001 ? (1.0 - smoothstep(1.0 - uSoftEdge.z, 1.0, vUv.y)) : 1.0;
+  float mask = eu * evHead * evTail;
+  if (mask <= 0.004) discard;
+
+  float fres = vfxFresnel(vNorm, vView, uFresnelPow) * uFresnelGain;
+  float coreHeat = clamp(mask * 0.72 + (1.0 - abs(vUv.x * 2.0 - 1.0)) * 0.28, 0.0, 1.0);
+  vec4 surf = vfxMasterSurface(
+    vUv, mask, coreHeat, uTime, uFlowSpeed, uNoiseScale,
+    uDistort, uDissolve, uDissolveEdge, uOpacity, uGlow, uRimInk, fres,
+    uCore, uPri, uSec, uDeep
+  );
+  if (surf.a <= 0.006) discard;
+  if (uHasDepth > 0.5) {
+    float df = vfxSoftDepth(uDepthTex, gl_FragCoord.xy, uRes, vViewZ, uNear, uFar, 1.35);
+    surf *= df;
+    if (surf.a <= 0.006) discard;
+  }
+  surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
+  gl_FragColor = surf;
+}`;
+
+/**
+ * Create a unified Master VFX ShaderMaterial driven by one parameter object:
+ * palette (or custom colours), flowSpeed, noiseScale, distortStrength, dissolve,
+ * dissolveEdge, opacity, glow, fresnelPower, fresnelGain, rimInk, softEdge, fog.
+ */
+export function createVfxMasterMaterial({
+  palette = 'solar',
+  flowSpeed = [0.0, -2.4],
+  noiseScale = [3.5, 4.5],
+  distortStrength = 0.28,
+  dissolve = 0.0,
+  dissolveEdge = 0.14,
+  opacity = 0.90,
+  glow = 1.0,
+  fresnelPower = 1.9,
+  fresnelGain = 0.42,
+  rimInk = 0.52,
+  softEdge = [0.14, 0.16, 0.20],
+  fog = { colour: [0.80, 0.86, 0.92], density: 0.0045 },
+  side = THREE.DoubleSide,
+} = {}) {
+  const pal = resolvePalette(palette);
+  const fc = fog && fog.colour !== undefined
+    ? (fog.colour.isColor ? fog.colour.clone() : (Array.isArray(fog.colour) ? new THREE.Color(...fog.colour) : new THREE.Color(fog.colour)))
+    : new THREE.Color(0.80, 0.86, 0.92);
+
+  const uniforms = {
+    uCore: { value: new THREE.Vector3(...pal.core) },
+    uPri: { value: new THREE.Vector3(...pal.primary) },
+    uSec: { value: new THREE.Vector3(...pal.secondary) },
+    uDeep: { value: new THREE.Vector3(...pal.deep) },
+    uFog: { value: fc },
+    uFogD: { value: fog?.density ?? 0.0045 },
+    uFlowSpeed: { value: new THREE.Vector2(flowSpeed[0] ?? 0, flowSpeed[1] ?? -2.4) },
+    uNoiseScale: { value: new THREE.Vector2(noiseScale[0] ?? 3.5, noiseScale[1] ?? 4.5) },
+    uSoftEdge: { value: new THREE.Vector3(softEdge[0] ?? 0.14, softEdge[1] ?? 0.16, softEdge[2] ?? 0.20) },
+    uTime: { value: 0 },
+    uDistort: { value: distortStrength },
+    uDissolve: { value: dissolve },
+    uDissolveEdge: { value: dissolveEdge },
+    uOpacity: { value: opacity },
+    uGlow: { value: glow },
+    uFresnelPow: { value: fresnelPower },
+    uFresnelGain: { value: fresnelGain },
+    uRimInk: { value: rimInk },
+    uDepthTex: { value: null },
+    uHasDepth: { value: 0.0 },
+    uNear: { value: 0.15 },
+    uFar: { value: 260.0 },
+    uRes: { value: new THREE.Vector2(800, 600) },
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: MASTER_VS,
+    fragmentShader: MASTER_FS,
+    side,
+    ...VFX_PREMUL_BLEND,
+  });
+
+  mat.setParams = (p = {}) => {
+    if (p.palette !== undefined) {
+      const next = resolvePalette(p.palette);
+      uniforms.uCore.value.set(...next.core);
+      uniforms.uPri.value.set(...next.primary);
+      uniforms.uSec.value.set(...next.secondary);
+      uniforms.uDeep.value.set(...next.deep);
+    }
+    if (p.flowSpeed) uniforms.uFlowSpeed.value.set(p.flowSpeed[0], p.flowSpeed[1]);
+    if (p.noiseScale) uniforms.uNoiseScale.value.set(p.noiseScale[0], p.noiseScale[1]);
+    if (p.softEdge) uniforms.uSoftEdge.value.set(p.softEdge[0], p.softEdge[1], p.softEdge[2]);
+    if (p.distortStrength !== undefined) uniforms.uDistort.value = p.distortStrength;
+    if (p.dissolve !== undefined) uniforms.uDissolve.value = p.dissolve;
+    if (p.dissolveEdge !== undefined) uniforms.uDissolveEdge.value = p.dissolveEdge;
+    if (p.opacity !== undefined) uniforms.uOpacity.value = p.opacity;
+    if (p.glow !== undefined) uniforms.uGlow.value = p.glow;
+    if (p.fresnelPower !== undefined) uniforms.uFresnelPow.value = p.fresnelPower;
+    if (p.fresnelGain !== undefined) uniforms.uFresnelGain.value = p.fresnelGain;
+    if (p.rimInk !== undefined) uniforms.uRimInk.value = p.rimInk;
+    return mat;
+  };
+  mat.setTime = (t) => { uniforms.uTime.value = t; return mat; };
+  mat.setFog = ({ colour, density } = {}) => {
+    if (colour !== undefined) {
+      if (colour.isColor) uniforms.uFog.value.copy(colour);
+      else if (Array.isArray(colour)) uniforms.uFog.value.setRGB(colour[0], colour[1], colour[2]);
+      else uniforms.uFog.value.set(colour);
+    }
+    if (density !== undefined) uniforms.uFogD.value = density;
+    return mat;
+  };
+  mat.setDepth = (tex, near = 0.15, far = 260, w = 800, h = 600) => {
+    uniforms.uDepthTex.value = tex || null;
+    uniforms.uHasDepth.value = tex ? 1.0 : 0.0;
+    uniforms.uNear.value = near;
+    uniforms.uFar.value = far;
+    uniforms.uRes.value.set(w, h);
+    return mat;
+  };
+  return mat;
+}

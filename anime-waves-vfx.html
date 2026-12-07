@@ -84,8 +84,8 @@
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=4",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=5",
-    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=1",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=5"
+    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=2",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=6"
   }
 }
 </script>
@@ -115,6 +115,7 @@
     <button id="btnDistort" type="button" class="on">〰️ บิดเบือนอากาศ</button>
     <button id="btnBloom" type="button" class="on">✨ บลูม</button>
     <button id="btnHero" type="button" class="on">🧍 วีวี่</button>
+    <button id="btnPal" type="button">🎨 ไฟ</button>
     <button id="btnBg" type="button">🌙 ป่าราตรีอนิเมะ</button>
   </div>
 </div>
@@ -865,10 +866,97 @@ const PRESETS = {
       return 'ลำแสงดับลงและเกราะรังผึ้งสลายหายไปอย่างนุ่มนวล';
     },
   },
+  crescentSlash: {
+    label: '🌙 คลื่นฟัน 3D',
+    desc: 'ทรง Crescent กลาง + Master VFX Shader — ฟันเฉียง 2 จังหวะแล้วปล่อยคลื่นฟันพุ่งไปข้างหน้า (กด 🎨 สลับสีธาตุได้)',
+    loopLen: 3.0,
+    heroXZ: [-2.4, 0.8],
+    heroYaw: BEAM_YAW,
+    cam: { target: [0.35, 1.55, 0.25], pos: [0.85, 3.4, 11.4], tall: 1.48 },
+    start() {
+      const hx = -2.4, hz = 0.8;
+      const hy = activeHeightAt(hx, hz);
+      const dir = [Math.sin(BEAM_YAW), 0.04, Math.cos(BEAM_YAW)];
+      const pal = state.pal;
+      animeWaves.crescent([hx + dir[0] * 0.4, hy + 1.25, hz + dir[2] * 0.4], dir, {
+        r0: 1.65, r1: 2.35, width: 0.92, arc: 2.45, roll: 0.34, spin: -0.45, spinRate: 2.2,
+        palette: pal, life: 0.62, delay: 0.06,
+      });
+      animeWaves.crescent([hx + dir[0] * 0.5, hy + 1.38, hz + dir[2] * 0.5], dir, {
+        r0: 1.75, r1: 2.55, width: 0.98, arc: 2.50, roll: -0.42, spin: 0.45, spinRate: -2.4,
+        palette: pal, life: 0.66, delay: 0.48,
+      });
+      animeWaves.crescent([hx + dir[0] * 0.8, hy + 1.32, hz + dir[2] * 0.8], dir, {
+        r0: 1.85, r1: 2.65, width: 1.05, arc: 2.15, roll: 0.08, spin: -0.20, spinRate: 0.75,
+        travel: 7.2, palette: pal, life: 0.96, delay: 0.95,
+      });
+      animeWaves.sparks([hx + dir[0] * 1.4, hy + 1.3, hz + dir[2] * 1.4], dir, {
+        count: 22, spread: 0.85, spdMin: 5.0, spdMax: 12.0, spawnRad: 0.7, palette: pal, delay: 0.95,
+      });
+      setHeroPose('mc_1', 0.08);
+    },
+    tick(t) {
+      if (t >= 0.46 && t < 0.94) setHeroPose('mc_2', 0.08);
+      if (t >= 0.94 && t < 1.85) setHeroPose('mc_4', 0.08);
+      if (t >= 1.85) setHeroPose('idle', 0.24);
+      if (t < 0.46) return 'จังหวะที่ 1 — คลื่นฟันเฉียงซ้าย (Crescent + Master Shader ขอบคมลายพู่กัน)';
+      if (t < 0.94) return 'จังหวะที่ 2 — คลื่นฟันเฉียงขวาตัดไขว้ 3 มิติ';
+      return 'จังหวะที่ 3 — ปล่อยคลื่นฟัน 3D พุ่งแหวกอากาศพร้อมค่อยๆ สลายตามขอบ!';
+    },
+  },
+  spiralVortex: {
+    label: '🌪️ เกลียวพลัง 3D',
+    desc: 'ทรง Spiral กลาง + Master VFX Shader — เกลียวพายุหมุนรอบวีวี่ + เกลียวสว่านพุ่งไปข้างหน้า (กด 🎨 สลับสีธาตุได้)',
+    loopLen: 3.4,
+    heroXZ: [-2.2, 0.9],
+    heroYaw: BEAM_YAW,
+    cam: { target: [0.35, 1.95, 0.25], pos: [0.95, 3.8, 12.2], tall: 1.50 },
+    start() {
+      const hx = -2.2, hz = 0.9;
+      const hy = activeHeightAt(hx, hz);
+      const dir = [Math.sin(BEAM_YAW), 0.10, Math.cos(BEAM_YAW)];
+      const pal = state.pal;
+      // Vertical vortex twisting smoothly around Vivi
+      animeWaves.spiral([hx, hy + 0.05, hz], [0, 1, 0], {
+        r0: 0.78, r1: 2.15, h0: 0.5, h1: 3.85, width: 0.36, turns: 1.75, spinRate: 6.4,
+        palette: pal, life: 1.55, delay: 0.04,
+      });
+      animeWaves.spiral([hx, hy + 0.12, hz], [0, 1, 0], {
+        r0: 0.52, r1: 1.45, h0: 0.4, h1: 3.15, width: 0.24, turns: -1.45, spinRate: -7.5,
+        palette: pal, alpha: 0.76, life: 1.35, delay: 0.16,
+      });
+      // Horizontal corkscrew drill spiral launching forward
+      animeWaves.spiral([hx + dir[0] * 0.9, hy + 1.35, hz + dir[2] * 0.9], dir, {
+        r0: 0.24, r1: 1.35, h0: 0.8, h1: 8.6, width: 0.34, turns: 2.25, spinRate: 9.5,
+        palette: pal, life: 1.35, delay: 0.78,
+      });
+      animeWaves.ring([hx + dir[0] * 1.1, hy + 1.35, hz + dir[2] * 1.1], dir, {
+        r0: 0.32, r1: 1.75, depth0: 0.16, depth1: 0.52, slide: 0.45,
+        mode: 0, palette: pal, intensity: 1.05, delay: 0.78, life: 0.72,
+      });
+      setHeroPose('mc_sky', 0.10);
+    },
+    tick(t) {
+      if (t >= 0.76 && t < 1.95) setHeroPose('mc_4', 0.08);
+      if (t >= 1.95) setHeroPose('idle', 0.26);
+      if (t < 0.76) return 'รวมพลัง — เกลียวพายุ 3 มิติหมุนวน 2 ชั้นรอบตัววีวี่ (หัว-ท้ายเรียวไม่ตัดแบน)';
+      if (t < 2.05) return 'ปลดปล่อย — เกลียวสว่าน 3D พุ่งทะลวงไปข้างหน้าพร้อมวงคลื่นกระแทก!';
+      return 'เกลียวพลังสลายตัวเป็นละอองลายพู่กันอย่างนุ่มนวล';
+    },
+  },
 };
+
+const PAL_CYCLE = [
+  { id: 'solar', label: '🎨 ไฟ' },
+  { id: 'frost', label: '🎨 น้ำแข็ง' },
+  { id: 'water', label: '🎨 น้ำ' },
+  { id: 'arcane', label: '🎨 ม่วงเวท' },
+  { id: 'wind', label: '🎨 ลม' },
+];
 
 const state = {
   preset: 'muzzleStack',
+  pal: 'solar',
   bg: 'night',
   terrain: 'hill',
   loop: true,
@@ -1022,6 +1110,12 @@ document.getElementById('btnHero').onclick = (e) => {
   if (hero) hero.object.visible = state.hero;
   e.currentTarget.classList.toggle('on', state.hero);
 };
+document.getElementById('btnPal').onclick = (e) => {
+  const idx = (PAL_CYCLE.findIndex((x) => x.id === state.pal) + 1) % PAL_CYCLE.length;
+  state.pal = PAL_CYCLE[idx].id;
+  e.currentTarget.textContent = PAL_CYCLE[idx].label;
+  if (state.preset === 'crescentSlash' || state.preset === 'spiralVortex') playPreset(state.preset, false);
+};
 document.getElementById('btnBg').onclick = () => applyBackdrop(state.bg === 'night' ? 'day' : 'night');
 
 // ---- 8. Simulation & Render Loop
@@ -1141,6 +1235,19 @@ window.__animeWavesLab = {
   setPaused: (p) => { state.paused = !!p; },
   setBg: (k) => applyBackdrop(k),
   setTerrain: (m) => applyTerrainMode(m),
+  setBloom: (on) => {
+    state.bloom = !!on;
+    bloomPass.enabled = state.bloom;
+    const btn = document.getElementById('btnBloom');
+    if (btn) btn.classList.toggle('on', state.bloom);
+    renderOnce();
+  },
+  setPalette: (id) => {
+    const found = PAL_CYCLE.find((x) => x.id === id) || PAL_CYCLE[0];
+    state.pal = found.id;
+    const btn = document.getElementById('btnPal');
+    if (btn) btn.textContent = found.label;
+  },
   setDistort: (on) => {
     state.distort = !!on;
     animeWaves.setDistortionEnabled(state.distort);
@@ -1161,12 +1268,13 @@ window.__animeWavesLab = {
     controls.update();
     renderOnce();
   },
-  metrics: () => ({ draws: totalDraws, triangles: totalTris }),
+  metrics: () => ({ draws: totalDraws, triangles: totalTris, programs: renderer.info.programs?.length || 0 }),
   stats: () => ({
     waves: animeWaves.stats,
     ground: groundFx.stats,
     smoke: smokeAfter.stats,
     preset: state.preset,
+    pal: state.pal,
     bg: state.bg,
     terrain: state.terrain,
     distort: state.distort,
