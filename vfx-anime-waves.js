@@ -18,6 +18,7 @@
      - dome(pos, dir, opts)         — sheer 3D air-compression dome OR Frieren honeycomb hex deflection shield
                                       OR (mode 2, with a palette) a bursting dome of liquid in hard cel bands
      - crescent(pos, dir, opts)     — sculpted 3D painted slash arc / crescent wave (Master VFX Shader)
+     - slashStack(pos, dir, opts)   — multi-layer dark-backed tapering slash stack (Twist VFX style, 1 draw)
      - spiral(pos, dir, opts)       — sculpted 3D painted swirling vortex / helical drill spiral (Master VFX Shader)
      - flare(pos, opts)             — razor horizontal anamorphic lens flare burst
      - sparks(pos, dir, opts)       — drifting stardust glints & speed-streaks
@@ -2008,6 +2009,16 @@ void main() {
 
   float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(u * 0.62 + v * 0.38, 0.0, 1.0);
+  if (vGlow < 0.0) {
+    float backNoise = clamp(trailStreaks * 0.65 + fineCombs * 0.35, 0.0, 1.0);
+    float backErode = vfxDirErode(shapeMask, dirCoord, backNoise, dissolveU, 0.56, 0.84);
+    float darkA = clamp(shapeMask * backErode * vAlpha * 0.86, 0.0, 0.90);
+    if (darkA <= 0.006) discard;
+    vec3 darkCol = pDeep * (0.28 + 0.38 * trailStreaks);
+    darkCol = vfxFogPremul(darkCol * darkA, darkA, uFog, uFogD, vDist);
+    gl_FragColor = vec4(darkCol, darkA);
+    return;
+  }
   float coreHeat = clamp(razorEdge * 1.05 + smoothstep(0.58, 0.90, v) * trailStreaks * 0.45, 0.0, 1.0);
   float fres = vfxFresnel(vNorm, vView, 2.0) * 0.30;
 
@@ -2132,7 +2143,7 @@ export function createVfxAnimeWaves({
   maxBeams = 8,
   maxDomes = 10,
   maxStreaks = 240,
-  maxCrescents = 16,
+  maxCrescents = 32,
   maxSpirals = 12,
 } = {}) {
   const rng = mulberry32(seed);
@@ -2791,19 +2802,77 @@ export function createVfxAnimeWaves({
       r0: opts.r0 ?? opts.radius ?? 1.65,
       r1: opts.r1 ?? (opts.radius ? opts.radius * 1.18 : 2.15),
       width: opts.width ?? 0.88,
+      widthEnd: opts.widthEnd ?? null,
       arc: opts.arc ?? 2.25,
       roll: opts.roll ?? 0.0,
       spin0: opts.spin ?? -0.35,
       spinRate: opts.spinRate ?? 1.85,
       travel: opts.travel ?? 0.0,
       distort: opts.distort ?? 0.28,
-      glow: opts.glow ?? 1.0,
+      glow: opts.backing ? -1.0 : (opts.glow ?? 1.0),
       chroma: packChroma(opts.chroma ?? 0.88, opts.palette ?? 'solar'),
       alpha: opts.alpha ?? 0.96,
       delay: opts.delay ?? 0,
       life: opts.life ?? 0.56,
       t: 0,
     });
+  }
+
+  /**
+   * Twist-VFX style multi-layer dark-backed tapering slash stack (all layers rendered
+   * back-to-front in 1 single instanced crescentMesh draw call, zero extra shaders).
+   */
+  function slashStack(pos, dir = [0, 0, 1], opts = {}) {
+    const palette = opts.palette ?? 'frost';
+    const chroma = opts.chroma ?? 0.88;
+    const r0 = opts.r0 ?? 1.05;
+    const r1 = opts.r1 ?? 1.85;
+    const width = opts.width ?? 0.68;
+    const wEnd = opts.widthEnd ?? (width * 0.05);
+    const arc = opts.arc ?? 2.95;
+    const roll = opts.roll ?? 0.38;
+    const spin = opts.spin ?? -1.35;
+    const sweep = opts.sweep ?? 2.95;
+    const life = opts.life ?? 0.26;
+    const spinRate = opts.spinRate ?? (sweep / Math.max(0.08, life));
+    const travel = opts.travel ?? 0;
+    const layers = opts.layers ?? 4;
+    const alpha = opts.alpha ?? 0.96;
+    const delay = opts.delay ?? 0;
+    const distort = opts.distort ?? 0.28;
+    const sgn = Math.sign(sweep || 1);
+
+    // 1. Dark Backing Arc (drawn first -> crisp contrast against bright sky/grass)
+    crescent(pos, dir, {
+      palette, chroma, backing: true,
+      r0: r0 * 0.96, r1: r1 * 1.02, width: width * 1.18, widthEnd: wEnd * 1.1,
+      arc: arc * 1.04, roll, spin, spinRate, travel,
+      life: life * 1.04, alpha: alpha * 0.92, delay, distort: distort * 0.7,
+    });
+    // 2. Main Painted Element Arc
+    crescent(pos, dir, {
+      palette, chroma, glow: 1.05,
+      r0, r1, width, widthEnd: wEnd,
+      arc, roll, spin, spinRate, travel,
+      life, alpha, delay, distort,
+    });
+    // 3. Razor Bright Leading-Edge Core
+    crescent(pos, dir, {
+      palette, chroma, glow: 1.42,
+      r0: r0 * 1.03, r1: r1 * 1.04, width: width * 0.42, widthEnd: Math.max(0.015, wEnd * 0.45),
+      arc: arc * 0.96, roll, spin: spin + sgn * 0.05, spinRate: spinRate * 1.04, travel,
+      life: life * 0.84, alpha, delay, distort: distort * 0.5,
+    });
+    // 4. Trailing Inner Jagged Wake Arc
+    if (layers >= 4) {
+      crescent(pos, dir, {
+        palette, chroma, glow: 0.90,
+        r0: r0 * 0.82, r1: r1 * 0.88, width: width * 0.50, widthEnd: Math.max(0.015, wEnd * 0.6),
+        arc: arc * 0.92, roll: roll + (sweep >= 0 ? -0.14 : 0.14),
+        spin: spin - sgn * 0.18, spinRate: spinRate * 0.94, travel: travel * 0.92,
+        life: life * 1.14, alpha: alpha * 0.84, delay: delay + 0.018, distort: distort * 0.6,
+      });
+    }
   }
 
   /**
@@ -3504,17 +3573,21 @@ export function createVfxAnimeWaves({
       attrStPos.needsUpdate = true; attrStVel.needsUpdate = true; attrStSt.needsUpdate = true;
     }
 
-    // 8) Sculpted 3D Painted Crescent Slash-Arcs
-    let crCount = 0;
+    // 8) Sculpted 3D Painted Crescent Slash-Arcs (two-pass so earlier dark-backing layers draw behind bright layers)
     for (let i = crescents.length - 1; i >= 0; i--) {
       const cr = crescents[i];
       cr.t += dt;
+      if (cr.t - cr.delay >= cr.life) crescents.splice(i, 1);
+    }
+    let crCount = 0;
+    for (let i = 0; i < crescents.length; i++) {
+      const cr = crescents[i];
       const age = cr.t - cr.delay;
       if (age < 0) continue;
-      if (age >= cr.life) { crescents.splice(i, 1); continue; }
       const u = age / cr.life;
       const ease = easeOutQuart(u);
       const rad = mix(cr.r0, cr.r1, ease);
+      const widthNow = cr.widthEnd !== null ? mix(cr.width, cr.widthEnd, u) : cr.width;
       const slide = cr.travel * ease;
       const spin = cr.spin0 + cr.spinRate * age;
       const a = cr.alpha * smooth(0.0, 0.06, u) * (1.0 - smooth(0.80, 1.0, u));
@@ -3525,7 +3598,7 @@ export function createVfxAnimeWaves({
       crPosArr[j + 2] = cr.z + cr.az * slide;
       crPosArr[j + 3] = rad;
       crAxisArr[j] = cr.ax; crAxisArr[j + 1] = cr.ay; crAxisArr[j + 2] = cr.az; crAxisArr[j + 3] = cr.roll;
-      crGeomArr[j] = cr.width; crGeomArr[j + 1] = cr.arc; crGeomArr[j + 2] = cr.distort; crGeomArr[j + 3] = cr.glow;
+      crGeomArr[j] = widthNow; crGeomArr[j + 1] = cr.arc; crGeomArr[j + 2] = cr.distort; crGeomArr[j + 3] = cr.glow;
       crStArr[j] = a; crStArr[j + 1] = u; crStArr[j + 2] = spin; crStArr[j + 3] = cr.chroma;
       crCount++;
     }
@@ -3637,6 +3710,7 @@ export function createVfxAnimeWaves({
     beam,
     dome,
     crescent,
+    slashStack,
     spiral,
     flare,
     sparks,
