@@ -607,14 +607,14 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
           float fl = vfxFbm3(fUv * 1.35 + q * 1.3);
           float vor = vfxVoronoi(dir * 3.1 + vec2(r * 3.6 - uAge * 3.2, uSeed * 7.3) + q * 1.2);
 
-          // Scalloped splash crown tongues outward from tight splash throat
+          // Scalloped splash crown tongues outward from tight splash throat (zero quad-edge clipping)
           float finA = pow(max(1e-4, 0.5 + 0.5 * sin(a * 7.0 + uSeed * 19.3 + fl * 2.0)), 1.85);
           float finB = pow(max(1e-4, 0.5 + 0.5 * cos(a * 13.0 - uSeed * 13.7 + fl * 1.5)), 2.20);
-          float reach = clamp(0.32 + 0.34 * finA + 0.22 * finB + (fl - 0.5) * 0.14, 0.18, 0.90);
+          float reach = clamp(0.28 + 0.28 * finA + 0.18 * finB + (fl - 0.5) * 0.12, 0.16, 0.76);
           float tipDist = reach - r;
           if (tipDist <= 0.0) discard;
 
-          float shapeMask = smoothstep(0.02, 0.14, r) * smoothstep(0.0, 0.11, tipDist);
+          float shapeMask = smoothstep(0.02, 0.14, r) * smoothstep(0.0, 0.11, tipDist) * (1.0 - smoothstep(0.72, 0.86, r));
           float dissolveU = smoothstep(0.18, 0.96, uAge);
           float eNoise = clamp(fl * 0.48 + (1.0 - vor) * 0.52, 0.0, 1.0);
           float eroded = vfxDirErode(shapeMask, clamp(r / reach, 0.0, 1.0), eNoise, dissolveU, 0.52, 0.88);

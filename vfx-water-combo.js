@@ -269,16 +269,18 @@ void main() {
 
   // Cohesive rounded wave-nose (v > 0.42), tapering into trailing helical liquid ribbons at tail
   float spiralRib = 0.5 + 0.5 * sin(u * 18.849556 - v * 9.0 + uT * 10.0);
-  float shapeMask = clamp(smoothstep(0.0, 0.28, v) * (0.72 + 0.28 * spiralRib + smoothstep(0.55, 0.92, v) * 0.40), 0.0, 1.0);
+  float shapeMask = clamp(smoothstep(0.0, 0.28, v) * (0.76 + 0.24 * spiralRib + smoothstep(0.55, 0.92, v) * 0.36), 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
-  float dissolveU = smoothstep(0.70, 1.0, vAge);
-  float foamBias = clamp(smoothstep(0.60, 0.94, v) * 0.96 + pow(max(1e-4, spiralRib), 2.2) * 0.46, 0.0, 1.0);
+  float dissolveU = smoothstep(0.74, 1.0, vAge);
+  float crestRidge = pow(max(1e-4, spiralRib), 7.0);
+  float tipCap = smoothstep(0.84, 0.99, v) * 0.54;
+  float foamBias = clamp(tipCap + crestRidge * 0.60, 0.0, 0.85);
 
   vec4 surf = vfxUnrealWaterSurface(
     flowUv, foamUv, vNorm, vView,
     shapeMask, v, dissolveU, foamBias,
-    vAlpha, 1.05, uCore, uPri, uSec, uDeep
+    vAlpha, 0.88, uCore, uPri, uSec, uDeep
   );
   if (surf.a <= 0.008) discard;
   surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);

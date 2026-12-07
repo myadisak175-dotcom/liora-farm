@@ -432,14 +432,14 @@ vec4 vfxUnrealWaterSurface(
   col += mix(cPri, cCore, 0.55) * caustic * 0.64;
 
   // Razor cel-trimmed Masked pure whitewater foam lace + dark-indigo contour backing for bright floors/grass
-  float holeRim = (1.0 - smoothstep(0.08, 0.16, perf)) * (1.0 - smoothstep(0.68, 0.95, shapeMask)) * 0.88;
-  float laceWeb = smoothstep(0.54, 0.78, vor * 0.64 + fluid * 0.52) * smoothstep(0.14, 0.75, shapeMask) * 0.72;
+  float holeRim = (1.0 - smoothstep(0.08, 0.16, perf)) * (1.0 - smoothstep(0.68, 0.95, shapeMask)) * 0.86;
+  float laceWeb = smoothstep(0.62, 0.86, vor * 0.62 + fluid * 0.50) * smoothstep(0.18, 0.78, shapeMask) * 0.38;
   float foamMask = clamp(max(max(foamBias, max(tearRim, holeRim)), laceWeb), 0.0, 1.0);
-  float foamHalo = smoothstep(0.22, 0.36, foamMask);
-  float foamCel  = smoothstep(0.36, 0.56, foamMask);
-  col = mix(col, deepWater * 0.72, clamp(foamHalo * (1.0 - foamCel) * 0.75, 0.0, 0.75));
+  float foamHalo = smoothstep(0.24, 0.42, foamMask);
+  float foamCel  = smoothstep(0.42, 0.64, foamMask);
+  col = mix(col, deepWater * 0.72, clamp(foamHalo * (1.0 - foamCel) * 0.78, 0.0, 0.78));
   vec3 foamCol = mix(cCore * 0.96, vec3(1.12, 1.18, 1.22), 0.65);
-  col = mix(col, foamCol, foamCel * 0.95);
+  col = mix(col, foamCol, foamCel * 0.94);
 
   // Glossy wet sunlight specular highlights (HDR peaks catch selective Bloom cleanly)
   col += mix(cCore, vec3(1.24, 1.38, 1.48), 0.62) * (specBroad * 0.34 + specSharp * (1.35 * glowGain) + fresW * 0.24);

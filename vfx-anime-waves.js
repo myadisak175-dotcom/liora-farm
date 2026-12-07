@@ -1119,18 +1119,21 @@ void main() {
     col += mix(pPri, pCore, 0.60) * pow(vorFoam, 2.2) * 0.52;
 
     // Organic lacy anime white foam crashing along the steep leading crest & bubbling back over the wake
-    float foamLip = (1.0 - smoothstep(0.010, 0.068, outerCut)) * smoothstep(0.20, 0.58, fluid + 0.34);
-    float wakeEdge = (1.0 - smoothstep(0.008, 0.044, wakeCut)) * smoothstep(0.32, 0.66, fluid + 0.16);
-    float frothLace = smoothstep(0.54, 0.78, vorFoam * 0.62 + fluid * 0.52) * smoothstep(0.02, 0.16, wakeCut) * 0.68;
     float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
-    float foamCel = smoothstep(0.30, mix(0.54, 0.48, isWater), clamp(max(foamLip, max(wakeEdge * 0.72, frothLace)), 0.0, 1.0));
+    float foamLip = (1.0 - smoothstep(0.010, mix(0.068, 0.048, isWater), outerCut)) * smoothstep(0.20, 0.58, fluid + 0.34);
+    float wakeEdge = (1.0 - smoothstep(0.008, 0.044, wakeCut)) * smoothstep(0.32, 0.66, fluid + 0.16);
+    float frothLace = smoothstep(mix(0.54, 0.60, isWater), mix(0.78, 0.84, isWater), vorFoam * 0.62 + fluid * 0.52) * smoothstep(0.02, 0.16, wakeCut) * mix(0.68, 0.38, isWater);
+    float foamMask = clamp(max(foamLip, max(wakeEdge * 0.70, frothLace)), 0.0, 1.0);
+    float foamHalo = smoothstep(0.24, 0.44, foamMask);
+    float foamCel = smoothstep(mix(0.30, 0.44, isWater), mix(0.54, 0.68, isWater), foamMask);
+    col = mix(col, deepWater * 0.72, clamp(foamHalo * (1.0 - foamCel) * 0.74 * isWater, 0.0, 0.74));
     vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
-    col = mix(col, foamCol, foamCel * mix(0.92, 0.96, isWater));
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.94, isWater));
     // Crisp sunlight wet specular sparkles
     col += mix(pCore, vec3(1.22, 1.38, 1.44), 0.65) * (specBroad * 0.34 + specSharp * 1.25 + fres * 0.25);
 
-    float bodyAl = mix(mix(0.38, 0.50, isWater), mix(0.78, 0.88, isWater), clamp(vCrest * 0.55 + fres * 0.52 + fluid * 0.22, 0.0, 1.0));
-    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.96, isWater) + specSharp * 0.50) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.96);
+    float bodyAl = mix(mix(0.38, 0.54, isWater), mix(0.78, 0.90, isWater), clamp(vCrest * 0.55 + fres * 0.52 + fluid * 0.22, 0.0, 1.0));
+    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.95, isWater) + specSharp * 0.50) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.96);
     if (al <= 0.008) discard;
     gl_FragColor = vec4(mix(min(col, vec3(1.40)), uFog, fg * 0.45), al);
     return;
@@ -2027,12 +2030,13 @@ void main() {
     // Demon Slayer × Houdini 3D Water Slash: deep cobalt-indigo ocean body + backlit azure + Masked whitewater foam lip!
     vec2 flowUv = vec2(u * 4.4 - uT * 5.2, v * 5.6 + u * 1.4);
     vec2 foamUv = vec2(u * 5.8 - uT * 3.1, v * 7.2 - uT * 0.9);
-    float waveCurl = smoothstep(0.62, 0.90, v) * (0.65 + 0.35 * fineCombs);
-    float foamBias = clamp(razorEdge * 1.10 + waveCurl * 0.42 + (1.0 - smoothstep(0.18, 0.48, v)) * 0.25, 0.0, 1.0);
+    float bodyMask = clamp(max(shapeMask, pow(max(1e-4, shapeMask), 0.56) * (0.72 + 0.28 * v)), 0.0, 1.0);
+    float waveCurl = smoothstep(0.68, 0.94, v) * (0.60 + 0.40 * fineCombs);
+    float foamBias = clamp(razorEdge * 1.08 + waveCurl * 0.36 + (1.0 - smoothstep(0.14, 0.40, v)) * 0.16, 0.0, 0.92);
     vec4 surf = vfxUnrealWaterSurface(
       flowUv, foamUv, vNorm, vView,
-      shapeMask, dirCoord, dissolveU, foamBias,
-      vAlpha, vGlow, pCore, pPri, pSec, pDeep
+      bodyMask, dirCoord, dissolveU, foamBias,
+      clamp(vAlpha * 1.18, 0.0, 1.0), vGlow * 0.92, pCore, pPri, pSec, pDeep
     );
     if (surf.a <= 0.006) discard;
     surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
