@@ -335,9 +335,11 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=26",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=27",
     "./vfx-fire-spear.js": "./vfx-fire-spear.js?v=10",
     "./vfx-fire-crescent.js": "./vfx-fire-crescent.js?v=1",
+    "./vfx-fire-seeker.js": "./vfx-fire-seeker.js?v=1",
+    "./vfx-fire-maelstrom.js": "./vfx-fire-maelstrom.js?v=1",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=5",
@@ -473,6 +475,8 @@ import { createVfxGymStage, GYM_MODES } from './vfx-gym-stage.js';
 import { createVfxFireball } from './vfx-fireball.js';
 import { createVfxFireSpear } from './vfx-fire-spear.js';
 import { createVfxFireCrescent } from './vfx-fire-crescent.js';
+import { createVfxFireSeeker } from './vfx-fire-seeker.js';
+import { createVfxFireMaelstrom } from './vfx-fire-maelstrom.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
 import { createVfxIceCombo } from './vfx-ice-combo.js';
 import { createVfxIceEruption } from './vfx-ice-eruption.js';
@@ -707,6 +711,7 @@ const fireball = createVfxFireball({
   ribbons,
   circles: magicCircles,
   onCast(pos, dir, info) {
+    if (FIRE_PARTS[info.kind]) { firePartCast(pos, dir, info); return; }      // (🎯 ไฟตามเป้า's and 🌀 วังวนเพลิง's own: 3A-4)
     heard.shot('fire', info, shotLeaves('fire', info));
     spellLight.color.setHex(0xff8428);
     spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
@@ -724,6 +729,7 @@ const fireball = createVfxFireball({
     }
   },
   onFly(pos, dir, info) {
+    if (FIRE_PARTS[info.kind]) { firePartFly(pos, dir, info); return; }
     heard.fly('fire', info);
     // its light goes with it, held up while it burns in her hand and while it flies (one orb's: the volley's five
     // would pass it from one to another)
@@ -781,6 +787,7 @@ const fireball = createVfxFireball({
   //                                               burst 'dome', so the kit's smoke comes out through the dome's skin
   //   ☀️ ตะวันถล่ม                                  the whole of it (below): not touched
   onImpact(pos, info) {
+    if (info.burst === 'none') return;      // (🌀 วังวนเพลิง's ball has come down: nothing bursts, the whirl takes it)
     const [ix, iy, iz] = pos;
     const heavy = !!info.heavy;
     heard.hit('fire', info);
@@ -1333,6 +1340,169 @@ const fireCrescent = createVfxFireCrescent({
   },
 });
 vfxRoot.add(fireCrescent.object);
+
+// 3A-4) 🎯 ไฟตามเป้า (the fire's charge, held and let go) & 🌀 วังวนเพลิง (its swipe up), 8 Dec 2026: her reference clip
+// ("ชอบ ท่า นี้ มาก อยากใส่ คอมโบไฟ ชาจ กับ ปัดขึ้น"; she chose the circle and its bolts for the charge, the whirl that
+// draws in and bursts for the swipe up, the fire's own colours, a burst smaller than ☀️ ตะวันถล่ม). They take the place
+// of 🌙 จันทร์เสี้ยวเพลิง and ☀️ เสาแสง on the fire's ชาร์จ button while FIRE_TRIAL is on (below).
+// Both are made of the fire's own fireballs (vfx-fireball.js), so they look like the rest of her fire:
+//   🎯  circles of the shared kit before her, a layer more each level; let go, a fireball from each small circle on
+//       the rim, bowed out wide and round onto a target of its own (vfx-fire-seeker.js)
+//   🌀  a fireball thrown up comes down into the place aimed at and hangs there growing while a whirl of fire turns
+//       round it and draws in; it falls in and bursts as her charged fireball does, the size its level says
+//       (vfx-fire-maelstrom.js)
+// The fireball kit tells this page of their fireballs with these kinds: what goes with each is here, not in the
+// kit's callbacks above (no charge sticks, no speed threads: docs/vfx-style.md)
+// A trial until she says they stay (AGENTS.md: new things behind a ?flag): vfx-gym.html?seeker=1. Without it the fire's
+// ชาร์จ is as it was (🌙 จันทร์เสี้ยวเพลิง, ↑ ☀️ เสาแสง) and nothing of these is drawn or made.
+const FIRE_TRIAL = gymQ.get('seeker') === '1';
+const FIRE_PARTS = { seeker: true, maelLob: true, maelCore: true };
+const MAEL = {
+  hand: [-0.18, 2.25, 0.20],        // where it leaves her hand as she hurls it up: [her left, up, ahead] in hips heights
+  ahead: [5.6, 5.9, 6.3, 7.0],      // m before her the whirl opens, by level, with no dummy aimed at (clear of its burst)
+  lean: [0.14, 0.16],               // how hard a dummy inside it is drawn toward it each tick: at first, and more by the end
+  rumble: [0.035, 0.06],            // the camera while it draws in: light, each gone before the next
+};
+function firePartCast(pos, dir, info) {
+  lampLit = true;
+  spellLight.color.setHex(0xff8428);
+  spellLight.position.set(pos[0], pos[1] + 0.3, pos[2]);
+  if (info.kind === 'maelCore') {
+    // the ball in the whirl: the charged fireball's own roar, its crest as it bursts out of the whirl
+    heard.shot('fire', { heavy: true }, info.chargeTime);
+    lightTarget = 6.5;
+    juice.beginCharge(info.chargeTime, { fovPull: -2.4, tremor: 0.07 });
+    return;
+  }
+  heard.shot('fire', { kind: info.kind === 'seeker' ? 'volley' : 'quick' }, info.chargeTime);
+  lightTarget = Math.max(lightTarget, 4.2);
+}
+function firePartFly(pos, dir, info) {
+  lampLit = true;
+  if (info.kind === 'maelCore') {
+    // (its light held on it while it hangs there, and while it drops)
+    spellLight.color.setHex(0xff8428);
+    spellLight.position.set(pos[0], pos[1] + 0.4, pos[2]);
+    lightHeld.level = 6.8;
+    lightHeld.until = clockTime + 0.42;
+    if (info.charging) {
+      airShear.dome([pos[0], Math.max(0.15, pos[1] - 0.6), pos[2]], {
+        radius: 3.4, height: 2.6, life: 0.36, refract: 0.018, dispersion: 0.38, rimGain: 0.25,
+        core: '#fff6da', edge: '#ff8c2c',
+      });
+    }
+    return;
+  }
+  const seeker = info.kind === 'seeker';
+  heard.fly('fire', { kind: seeker ? 'volley' : 'quick', launching: !!info.launching });
+  if (!seeker) {
+    spellLight.color.setHex(0xff8428);
+    spellLight.position.set(pos[0], pos[1] + 0.5, pos[2]);
+    lightHeld.level = 3.4;
+    lightHeld.until = clockTime + 0.22;
+  }
+  if (info.launching) {
+    anticipation.launchSnap(pos, { element: 'fire', scale: seeker ? 0.6 : 0.82, heavy: false });
+    juice.impulse(pos, { strength: seeker ? 0.07 : 0.16, fovPunch: seeker ? 0.4 : 1.0 });
+  }
+  // the hot air behind it, never outlasting its flight
+  const haze = Math.min(info.launching ? 0.45 : 0.26, (info.left ?? 1) - 0.04);
+  if (haze > 0.08) airShear.cone(pos, {
+    dir, radius: seeker ? 1.1 : 1.45, length: seeker ? 3.6 : 4.6, speed: 18.0,
+    refract: 0.02, dispersion: 0.5, rimGain: 0.3, life: haze, core: '#fff5d8', edge: '#ff7a20',
+  });
+}
+
+const seekerFx = { emberT: 0 };
+const fireSeeker = createVfxFireSeeker({
+  heightAt: stage.heightAt,
+  getDummies: () => (state.dummies ? stage.dummies : []),
+  circles: magicCircles,
+  fireball,
+  onCast(pos, dir, info) {
+    if (info.kind === 'charge') {
+      seekerFx.emberT = 0;
+      heard.held('fire', 'open');
+      spellLight.color.setHex(0xff6c28);
+      spellLight.position.set(pos[0], pos[1] + 0.1, pos[2]);
+      lightTarget = 3.6;
+      lampLit = true;
+      juice.beginCharge(info.fullCharge || 1.25, { fovPull: -1.4, tremor: 0.035 });
+    } else if (info.kind === 'release') {
+      heard.held('fire', 'throw', info.leaves);
+      lampLit = true;
+    }
+  },
+  onChargeTick(pos, info) {
+    const sc = info.size || 1;
+    spellLight.color.setHex(info.level >= 2 ? 0xff8432 : 0xff5a22);
+    spellLight.position.set(pos[0], pos[1] + 0.1, pos[2]);
+    lightTarget = 3.6 + info.level * 1.0;
+    lampLit = true;
+    if (info.level < 1) return;
+    // a few embers off the circles, more the higher its level
+    seekerFx.emberT += info.dt;
+    if (seekerFx.emberT >= 0.2) {
+      seekerFx.emberT = 0;
+      curlParticles.emitFireDissolve([pos[0], pos[1] - info.radius * 0.6, pos[2]], {
+        radius: info.radius * 0.9, height: info.radius * 1.2, yBase: 0, count: 1 + info.level, scale: 0.66 * sc,
+        strength: 0.34, stretchGain: 0.14, buoyancy: 1.15, life: 0.42, ash: 0,
+      });
+    }
+  },
+  onChargeStep(pos, level, info) {
+    const sc = info?.size || 1;
+    heard.crack('fire', { gain: 0.42 + level * 0.10, embers: level >= 2 });
+    curlParticles.emitFireDissolve([pos[0], pos[1] - info.radius * 0.5, pos[2]], {
+      radius: info.radius, height: info.radius, yBase: 0, count: 5 + level * 3, scale: 0.72 * sc,
+      strength: 0.42, stretchGain: 0.14, buoyancy: 1.15, life: 0.44, ash: 0,
+    });
+    if (level >= 3) juice.impulse(pos, { strength: 0.10, fovPunch: 0.50, color: [1.0, 0.56, 0.20], radius: 2.8, duration: 0.20, flashGain: 0.14 });
+  },
+  onChargeEnd(info) {
+    if (info && info.reason !== 'release') heard.held(null, 'drop');
+  },
+  // they are let go: a flash across the circles, the air shoved out ahead, the camera nudged (each fireball's own
+  // sound, light and haze: firePartCast / firePartFly, and the fire's small burst where each lands)
+  onRelease(pos, dir, info) {
+    const sc = info.size || 1, lv = info.level;
+    waves.flare(pos, { palette: 'solar', size0: 0.2 * sc, size1: (0.72 + lv * 0.14) * sc, stretch: 2.0, life: 0.16 });
+    airShear.cone(pos, {
+      dir, radius: (0.95 + lv * 0.2) * sc, length: (3.8 + lv * 0.9) * sc, speed: 24, life: 0.26,
+      refract: 0.008, dispersion: 0.08, rimGain: 0.0, core: '#fff6df', edge: '#ff5218',
+    });
+    juice.impulse(pos, { strength: 0.14 + lv * 0.05, fovPunch: 0.8 + lv * 0.35 });
+    spellLight.color.setHex(0xff8428);
+    spellLight.position.set(pos[0], pos[1] + 0.2, pos[2]);
+    lightTarget = 5.0 + lv;
+    lampLit = true;
+  },
+});
+vfxRoot.add(fireSeeker.object);
+
+const fireMaelstrom = createVfxFireMaelstrom({
+  heightAt: stage.heightAt,
+  fog: initFog,
+  fireball,
+  ribbons,
+  seed: 20261209,
+  onBegin() {
+    lampLit = true;
+    juice.beginCharge(0.22, { fovPull: -1.4, tremor: 0.05 });
+  },
+  // while it draws in: the camera shaken a little (each gone before the next: it never builds), and the dummies
+  // inside it drawn toward it
+  onPullTick(centre, info) {
+    juice.impulse(null, { strength: MAEL.rumble[0] + (MAEL.rumble[1] - MAEL.rumble[0]) * info.p, fovPunch: 0 });
+    if (!state.dummies) return;
+    for (const d of stage.dummies) {
+      const dx = d.pos.x - centre[0], dz = d.pos.z - centre[2], dist = Math.hypot(dx, dz);
+      if (dist < 0.3 || dist > info.radius + 1.4) continue;
+      d.hit([d.pos.x + dx, 0, d.pos.z + dz], MAEL.lean[0] + (MAEL.lean[1] - MAEL.lean[0]) * info.p);      // (struck from its far side: toward the whirl)
+    }
+  },
+});
+vfxRoot.add(fireMaelstrom.object);
 
 // 3B) Brand-New Starter Ice Element Kit (`vfx-ice-bolt.js` ?v=8)
 const iceBolt = createVfxIceBolt({
@@ -3238,14 +3408,14 @@ function beamStep(dt, mag) {
 const SPEAR = { least: 0.18, full: 1.25, most: 4.5, turn: 2.4, flick: 48, demoHold: 1.30, rainCd: [0, 0, 0, 0], ahead: [4.6, 4.6, 4.6, 6.2] };
 const isHeldSpearEl = (el = state.element) => el === 'water' || el === 'fire' || el === 'ice';
 const spear = { on: false, down: false, until: 0, flicked: false, finger: null, fromY: 0, near: 0, target: null, hasDummy: false, el: '' };
-const spearKit = (el = spear.el || state.element) => (el === 'fire' ? fireCrescent : (el === 'ice' ? iceSigil : waterMain));
-const spearBusy = (el = spear.el || state.element) => (el === 'fire' ? fireSpear.eruptBusy : (el === 'ice' ? iceSigil.skyBusy : waterMain.rainBusy));
-function rainCentreCalc(lv = 3) {
+const spearKit = (el = spear.el || state.element) => (el === 'fire' ? (FIRE_TRIAL ? fireSeeker : fireCrescent) : (el === 'ice' ? iceSigil : waterMain));
+const spearBusy = (el = spear.el || state.element) => (el === 'fire' ? (FIRE_TRIAL ? fireMaelstrom.eruptBusy : fireSpear.eruptBusy) : (el === 'ice' ? iceSigil.skyBusy : waterMain.rainBusy));
+function rainCentreCalc(lv = 3, reach = SPEAR.ahead[lv] ?? 4.6) {
   const hill = state.mode === 'hill';
   const minX = hill ? -16.5 : -14.5, maxX = hill ? 16.5 : 14.5;
   const minZ = hill ? -16.5 : -5.4, maxZ = hill ? 16.5 : 14.5;
   const useTarget = spear.hasDummy && spear.target && Math.hypot(spear.target[0] - player.pos.x, spear.target[2] - player.pos.z) <= 12.0;
-  const ahead = SPEAR.ahead[lv] ?? 4.6;
+  const ahead = reach;
   const rawX = useTarget ? spear.target[0] : player.pos.x + Math.sin(player.heading) * ahead;
   const rawZ = useTarget ? spear.target[2] : player.pos.z + Math.cos(player.heading) * ahead;
   const cx = Math.max(minX, Math.min(maxX, rawX));
@@ -3284,6 +3454,7 @@ function spearAbort() {
   waterMain.dropLance();
   fireSpear.dropLance();
   fireCrescent.dropLance();
+  fireSeeker.dropLance();
   iceSigil.dropLance();
   heard.held(null, 'drop');      // (whatever charge is heard: the water's, the ice's, the fire's)
 }
@@ -3292,6 +3463,18 @@ function spearLet(tag) {
   spear.on = false; spear.flicked = false; spear.near = 0; spear.until = 0; spear.el = '';
   updateRainBadge(false);
   if (el === 'fire') {
+    if (FIRE_TRIAL) {
+      if (tag === 'rain' && !fireMaelstrom.eruptBusy) {
+        // 🌀 วังวนเพลิง: the circles are given up and a fireball is hurled up, to come down where she aims as the whirl
+        const lv = Math.max(0, fireSeeker.lanceLevel);
+        const centre = rainCentreCalc(lv, MAEL.ahead[lv]);
+        fireSeeker.dropLance('erupt');
+        const usedLv = fireMaelstrom.erupt({ centre, from: herPoint(MAEL.hand, player.heading), level: lv, size: herSize() });
+        return { wind: SKY_THROW.again, after: SKY_THROW.dur, cues: [{ at: 0, clip: SKY_THROW.clip, fade: 0.06 }], cooldown: SPEAR.rainCd[usedLv] ?? 18 };
+      }
+      fireSeeker.releaseLance({ throwHit: MAGIC_COMBO.clips.mc_throw.hit, yaw: player.heading, target: spear.target });
+      return { wind: MAGIC_COMBO.clips.mc_throw.hit, after: MAGIC_COMBO.clips.mc_throw.dur, cues: [{ at: 0, clip: 'mc_throw', fade: 0.05 }], cooldown: COOLDOWN.charged };
+    }
     if (tag === 'rain' && !fireSpear.eruptBusy) {
       const lv = Math.max(0, fireCrescent.lanceLevel);
       const centre = rainCentreCalc(lv);
@@ -3494,6 +3677,8 @@ function clearAllVfx() {
   fireball.clear();
   fireSpear.clear();
   fireCrescent.clear();
+  fireSeeker.clear();
+  fireMaelstrom.clear();
   iceBolt.clear();
   iceCombo.clear(); iceSigil.clear(); iceErupt.clear(); iceCast = null;
   waterMain.clear();
@@ -3547,16 +3732,16 @@ function syncUI() {
   document.getElementById('btnWater').classList.toggle('on', isWater);
 
   skQuick.querySelector('.ico').textContent = isFire ? '🔥' : (isWater ? '💧' : '❄️');
-  skCharged.querySelector('.ico').textContent = isFire ? '🌙' : (isIce ? '💠' : '🔱');
+  skCharged.querySelector('.ico').textContent = isFire ? (FIRE_TRIAL ? '🎯' : '🌙') : (isIce ? '💠' : '🔱');
   skVolley.querySelector('.ico').textContent = isFire ? '🌋' : (isWater ? '💦' : '🌨️');
   skUlt.querySelector('.ico').textContent = '☀️';
   skQuick.querySelector('.lbl').textContent = 'คอมโบ';
   skQuick.setAttribute('aria-label', isFire ? 'คอมโบไฟ 4 จังหวะ' : isIce ? 'คอมโบน้ำแข็ง 4 จังหวะ' : 'คอมโบน้ำ 4 จังหวะ');
-  skCharged.querySelector('.lbl').textContent = isFire ? 'คลื่นไฟ' : (isWater ? 'ปาหอก' : 'หอกรูน');
-  skCharged.setAttribute('aria-label', isFire ? 'จันทร์เสี้ยวเพลิง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นเสาแสงเพลิงสุริยะ' : (isWater ? 'ปาหอก กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนหอก' : 'หอกรูนน้ำแข็ง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนรูนน้ำแข็ง'));
+  skCharged.querySelector('.lbl').textContent = isFire ? (FIRE_TRIAL ? 'ตามเป้า' : 'คลื่นไฟ') : (isWater ? 'ปาหอก' : 'หอกรูน');
+  skCharged.setAttribute('aria-label', isFire ? (FIRE_TRIAL ? 'ไฟตามเป้า กดค้างแล้วปล่อย หรือปัดขึ้นเป็นวังวนเพลิง' : 'จันทร์เสี้ยวเพลิง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นเสาแสงเพลิงสุริยะ') : (isWater ? 'ปาหอก กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนหอก' : 'หอกรูนน้ำแข็ง กดค้างแล้วปล่อย หรือปัดขึ้นเป็นฝนรูนน้ำแข็ง'));
   const blbl = skRainBadge.querySelector('.blbl');
-  if (blbl) blbl.textContent = isFire ? 'เสาแสง' : (isIce ? 'ฝนรูน' : 'ฝนหอก');
-  skRainBadge.setAttribute('aria-label', isFire ? 'ปัดขึ้นเพื่อใช้เสาแสงเพลิงสุริยะ' : (isIce ? 'ปัดขึ้นเพื่อใช้ฝนรูนน้ำแข็ง' : 'ปัดขึ้นเพื่อใช้ฝนหอก'));
+  if (blbl) blbl.textContent = isFire ? (FIRE_TRIAL ? 'วังวน' : 'เสาแสง') : (isIce ? 'ฝนรูน' : 'ฝนหอก');
+  skRainBadge.setAttribute('aria-label', isFire ? (FIRE_TRIAL ? 'ปัดขึ้นเพื่อใช้วังวนเพลิง' : 'ปัดขึ้นเพื่อใช้เสาแสงเพลิงสุริยะ') : (isIce ? 'ปัดขึ้นเพื่อใช้ฝนรูนน้ำแข็ง' : 'ปัดขึ้นเพื่อใช้ฝนหอก'));
   skVolley.querySelector('.lbl').textContent = isWater ? 'บีมน้ำ' : 'รัว 5';
   skVolley.setAttribute('aria-label', isWater ? 'บีมน้ำ กดค้างเพื่อยิง' : 'ยิงรัว 5');
   skUlt.querySelector('.lbl').textContent = 'อัลติ';
@@ -3620,6 +3805,7 @@ function applyStageMode(modeId) {
   fireball.setFog(fogCfg);
   fireSpear.setFog(fogCfg);
   fireCrescent.setFog(fogCfg);
+  fireMaelstrom.setFog(fogCfg);
   iceBolt.setFog(fogCfg);
   iceSigil.setFog(fogCfg);
   iceErupt.setFog(fogCfg);
@@ -3953,6 +4139,8 @@ function stepSim(rawDt) {
   }
 
   // Step Fire + Ice + Water kits & shared Unreal × Houdini VFX ingredients (0 draws when idle)
+  fireSeeker.update(simDt);               // (before the fireball kit's and the circles': what they let go this frame is stepped in it)
+  fireMaelstrom.update(simDt, camera);
   fireball.update(simDt, camera);
   fireSpear.update(simDt, camera);
   fireCrescent.update(simDt, camera);
@@ -4003,7 +4191,7 @@ function hasVisibleDraw(obj) {
 function isVfxIdle() {
   if (spellLight.intensity > 0.02 || flashTimer > 0 || blast.exposure < 0.998) return false;
   if (cast.busy() || cast.held() || beam.on || spear.on || drillOn || autoParry || barrage) return false;
-  if (fireball.isActive() || fireSpear.isActive() || fireCrescent.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
+  if (fireball.isActive() || fireSpear.isActive() || fireCrescent.isActive() || fireSeeker.isActive() || fireMaelstrom.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
   return !hasVisibleDraw(vfxRoot);
 }
 
@@ -4144,6 +4332,7 @@ async function boot() {
   fireball.warm(renderer);
   fireSpear.warm(renderer);
   fireCrescent.warm(renderer, scene, camera);
+  if (FIRE_TRIAL) fireMaelstrom.warm(renderer);
   iceBolt.warm(renderer);
   iceSigil.warm(renderer);
   iceErupt.warm(renderer);
@@ -4253,6 +4442,8 @@ window.__vfxGym = {
   juice,
   fireSpear,
   fireCrescent,
+  fireSeeker,
+  fireMaelstrom,
   waterMain,
   waterStream,
   iceErupt,
