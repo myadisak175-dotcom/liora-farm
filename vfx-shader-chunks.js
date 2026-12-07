@@ -141,7 +141,7 @@ float vfxVoronoi(vec2 p) {
 }
 `;
 
-/** Shared masked directional erosion + sizzling hot dissolve seam. */
+/** Shared masked & directional anime erosion + sizzling hot dissolve seam. */
 export const VFX_DISSOLVE_GLSL = /* glsl */`
 // Crisp noise-driven erosion: mask in [0..1], noiseVal in [0..1], progress in [0..1].
 float vfxErode(float mask, float noiseVal, float progress, float edgeSoft) {
@@ -157,6 +157,34 @@ float vfxErodeEdge(float mask, float noiseVal, float progress, float bandWidth) 
   return (1.0 - smoothstep(0.0, max(0.01, bandWidth), d))
        * smoothstep(0.02, 0.14, progress)
        * (1.0 - smoothstep(0.88, 1.0, progress));
+}
+// Directional Anime Erosion field: dirCoord (0 = erodes FIRST, 1 = erodes LAST),
+// dirWeight (0 = pure noise/mask, 0.55 = strong directional sweep from tail -> head).
+float vfxDirField(float mask, float dirCoord, float noiseVal, float dirWeight) {
+  float spatial = mix(mask, clamp(dirCoord, 0.0, 1.0), clamp(dirWeight, 0.0, 0.85));
+  return clamp(spatial * 0.56 + noiseVal * 0.58 * (0.35 + 0.65 * mask), 0.0, 1.0);
+}
+// Crisp cel-cut directional erosion: hardness (0 = soft wispy mist, 0.85 = sharp anime flame/water cutout holes!).
+float vfxDirErode(float mask, float dirCoord, float noiseVal, float progress, float dirWeight, float hardness) {
+  float p = clamp(progress, 0.0, 1.0);
+  if (p <= 0.002) return 1.0;
+  float field = vfxDirField(mask, dirCoord, noiseVal, dirWeight);
+  float soft = mix(0.22, 0.026, clamp(hardness, 0.0, 1.0));
+  float cut = p * (1.0 + soft * 1.4);
+  return smoothstep(cut - soft, cut + soft * 0.25, field);
+}
+// Razor luminous burning seam right along the active directional erosion bite!
+float vfxDirErodeSeam(float mask, float dirCoord, float noiseVal, float progress, float dirWeight, float hardness) {
+  float p = clamp(progress, 0.0, 1.0);
+  if (p <= 0.01 || p >= 0.995) return 0.0;
+  float field = vfxDirField(mask, dirCoord, noiseVal, dirWeight);
+  float soft = mix(0.22, 0.026, clamp(hardness, 0.0, 1.0));
+  float cut = p * (1.0 + soft * 1.4);
+  float band = mix(0.14, 0.062, clamp(hardness, 0.0, 1.0));
+  float d = field - cut;
+  // Bright edge sits strictly on the surviving side (d >= -soft*0.4) so cutouts stay razor-clean!
+  float rim = smoothstep(-soft * 0.45, soft * 0.2, d) * (1.0 - smoothstep(0.0, band, max(0.0, d)));
+  return rim * smoothstep(0.02, 0.12, p) * (1.0 - smoothstep(0.90, 1.0, p));
 }
 `;
 
@@ -205,11 +233,66 @@ vec4 vfxPremulLuminous(vec3 backCol, float backA, vec3 coreCol, vec3 mainCol, fl
 
 /**
  * Shared Master VFX Surface Evaluator (requires VFX_NOISE_GLSL + VFX_DISSOLVE_GLSL).
- * Computes domain-warped painted flow, directional noise dissolve + glowing seam,
- * painted SDR rim ink contrast, Fresnel highlight, and selective HDR glow in ONE
- * premultiplied RGBA output (looks crisp both with Bloom OFF and Bloom ON).
+ * Computes domain-warped painted flow, crisp directional cel-cut anime erosion +
+ * glowing burning frontier seam, painted SDR rim ink contrast, Fresnel highlight,
+ * and selective HDR glow in ONE premultiplied RGBA output (Bloom OFF & ON safe).
  */
 export const VFX_MASTER_SURFACE_GLSL = /* glsl */`
+vec4 vfxMasterSurfaceErode(
+  vec2 uv,
+  float shapeMask,
+  float coreHeat,
+  float dirCoord,
+  float dirWeight,
+  float hardness,
+  float time,
+  vec2 flowSpeed,
+  vec2 noiseScale,
+  float distortAmt,
+  float dissolveU,
+  float opacity,
+  float glowGain,
+  float rimInkAmt,
+  float fresnelAmt,
+  vec3 cCore,
+  vec3 cPri,
+  vec3 cSec,
+  vec3 cDeep
+) {
+  vec2 fUv = uv * noiseScale + flowSpeed * time;
+  vec2 warp = vec2(
+    vfxFbm3(fUv) - 0.5,
+    vfxFbm3(fUv + vec2(3.7, -2.3)) - 0.5
+  );
+  float paintA = vfxFbm3(fUv * 1.25 + warp * (distortAmt * 3.8));
+  float paintB = vfxFbm3(fUv * 2.20 - warp * (distortAmt * 2.5) + vec2(5.1, 1.7));
+  // Cellular pocket accent makes anime erosion bite in clean organic flame/water holes (never blurry mush!)
+  float cellHole = 1.0 - smoothstep(0.16, 0.72, vfxVoronoi(fUv * 1.15 + warp * (distortAmt * 2.2)));
+  float noiseVal = clamp(paintA * 0.52 + paintB * 0.24 + (1.0 - cellHole) * 0.32, 0.0, 1.0);
+
+  float eroded = vfxDirErode(shapeMask, dirCoord, noiseVal, dissolveU, dirWeight, hardness);
+  if (eroded <= 0.006) return vec4(0.0);
+  float seam = vfxDirErodeSeam(shapeMask, dirCoord, noiseVal, dissolveU, dirWeight, hardness);
+
+  // Soft painterly brush density when fresh, sharpening cleanly along the active erosion bite!
+  float brushAlpha = smoothstep(0.06, 0.72, shapeMask * (0.48 + 0.74 * paintA) + coreHeat * shapeMask * 0.42);
+  float a = clamp(mix(brushAlpha, max(brushAlpha, 0.88), seam * 0.75) * eroded * opacity, 0.0, 0.96);
+  if (a <= 0.006) return vec4(0.0);
+
+  // Painterly colour ramp: deep ink rim -> secondary brush body -> primary -> hot core + sizzling erosion seam!
+  float heat = clamp(coreHeat * 0.66 + paintA * 0.26 + fresnelAmt * 0.26 + seam * 0.85, 0.0, 1.0);
+  vec3 col = mix(cSec, cPri, smoothstep(0.16, 0.64, heat));
+  // Painted SDR dark-ink contrast near mid-outer brush strokes & just behind the bite (crisp with Bloom OFF!)
+  float outerInk = (1.0 - smoothstep(0.16, 0.64, heat)) * smoothstep(0.08, 0.44, a) * rimInkAmt * 0.56;
+  col = mix(col, cDeep, clamp(outerInk, 0.0, 0.60));
+  // Blazing luminous cutting spine & active erosion frontier seam
+  float hotMask = clamp(smoothstep(0.60, 0.95, coreHeat * 0.90 + seam * 1.15 + fresnelAmt * 0.28), 0.0, 1.0);
+  col = mix(col, cCore * (0.98 + 0.34 * glowGain), hotMask);
+
+  vec3 preCol = min(col * a * (0.96 + 0.24 * glowGain), vec3(1.66));
+  return vec4(preCol, a);
+}
+
 vec4 vfxMasterSurface(
   vec2 uv,
   float shapeMask,
@@ -229,34 +312,12 @@ vec4 vfxMasterSurface(
   vec3 cSec,
   vec3 cDeep
 ) {
-  vec2 fUv = uv * noiseScale + flowSpeed * time;
-  vec2 warp = vec2(
-    vfxFbm3(fUv) - 0.5,
-    vfxFbm3(fUv + vec2(3.7, -2.3)) - 0.5
+  float hard = clamp(1.0 - dissolveEdge * 3.0, 0.25, 0.85);
+  return vfxMasterSurfaceErode(
+    uv, shapeMask, coreHeat, shapeMask, 0.0, hard, time,
+    flowSpeed, noiseScale, distortAmt, dissolveU, opacity, glowGain,
+    rimInkAmt, fresnelAmt, cCore, cPri, cSec, cDeep
   );
-  float paintA = vfxFbm3(fUv * 1.25 + warp * (distortAmt * 3.8));
-  float paintB = vfxFbm3(fUv * 2.15 - warp * (distortAmt * 2.4) + vec2(5.1, 1.7));
-  float noiseVal = paintA * 0.65 + paintB * 0.35;
-
-  float eroded = vfxErode(shapeMask, noiseVal, clamp(dissolveU, 0.0, 1.0), max(0.04, dissolveEdge));
-  float seam = vfxErodeEdge(shapeMask, noiseVal, clamp(dissolveU, 0.0, 1.0), max(0.05, dissolveEdge * 1.15));
-  // Soft painterly brush density: lets outer & trailing areas feather into wispy strokes even when dissolve == 0!
-  float brushAlpha = smoothstep(0.06, 0.74, shapeMask * (0.46 + 0.76 * noiseVal) + coreHeat * shapeMask * 0.42);
-  float a = clamp(brushAlpha * eroded * opacity, 0.0, 0.94);
-  if (a <= 0.006) return vec4(0.0);
-
-  // Painterly colour ramp: deep ink rim -> secondary brush body -> primary -> hot core
-  float heat = clamp(coreHeat * 0.68 + paintA * 0.28 + fresnelAmt * 0.28 + seam * 0.52, 0.0, 1.0);
-  vec3 col = mix(cSec, cPri, smoothstep(0.16, 0.64, heat));
-  // Gentle painted SDR contrast near mid-outer brush strokes so bright daylight scenes stay crisp with Bloom OFF
-  float outerInk = (1.0 - smoothstep(0.16, 0.64, heat)) * smoothstep(0.08, 0.42, a) * rimInkAmt * 0.55;
-  col = mix(col, cDeep, clamp(outerInk, 0.0, 0.58));
-  // Luminous inner highlight & dissolve frontier seam
-  float hotMask = clamp(smoothstep(0.62, 0.96, coreHeat * 0.92 + seam * 0.65 + fresnelAmt * 0.30), 0.0, 1.0);
-  col = mix(col, cCore * (0.94 + 0.30 * glowGain), hotMask);
-
-  vec3 preCol = min(col * a * (0.96 + 0.22 * glowGain), vec3(1.60));
-  return vec4(preCol, a);
 }
 `;
 
@@ -272,6 +333,8 @@ function resolvePalette(palette) {
   }
   return VFX_PALETTES.solar;
 }
+
+const EROSION_MODE_ID = { edge: 0, tail: 1, head: 2, radial: 3 };
 
 const MASTER_VS = /* glsl */`
 varying vec2 vUv;
@@ -292,8 +355,8 @@ const MASTER_FS = /* glsl */`
 uniform vec3 uCore, uPri, uSec, uDeep, uFog;
 uniform vec2 uFlowSpeed, uNoiseScale, uRes;
 uniform vec3 uSoftEdge;   // x: u-edge feather, y: v-head feather, z: v-tail feather
-uniform float uTime, uDistort, uDissolve, uDissolveEdge, uOpacity, uGlow;
-uniform float uFresnelPow, uFresnelGain, uRimInk, uFogD;
+uniform float uTime, uDistort, uDissolve, uErosionHardness, uDirWeight, uErosionMode;
+uniform float uOpacity, uGlow, uFresnelPow, uFresnelGain, uRimInk, uFogD;
 uniform sampler2D uDepthTex;
 uniform float uHasDepth, uNear, uFar;
 varying vec2 vUv;
@@ -312,11 +375,16 @@ void main() {
   float mask = eu * evHead * evTail;
   if (mask <= 0.004) discard;
 
+  float dirCoord = mask;
+  if (uErosionMode > 2.5) dirCoord = 1.0 - clamp(length(vUv * 2.0 - 1.0), 0.0, 1.0);
+  else if (uErosionMode > 1.5) dirCoord = 1.0 - vUv.y;
+  else if (uErosionMode > 0.5) dirCoord = vUv.y;
+
   float fres = vfxFresnel(vNorm, vView, uFresnelPow) * uFresnelGain;
   float coreHeat = clamp(mask * 0.72 + (1.0 - abs(vUv.x * 2.0 - 1.0)) * 0.28, 0.0, 1.0);
-  vec4 surf = vfxMasterSurface(
-    vUv, mask, coreHeat, uTime, uFlowSpeed, uNoiseScale,
-    uDistort, uDissolve, uDissolveEdge, uOpacity, uGlow, uRimInk, fres,
+  vec4 surf = vfxMasterSurfaceErode(
+    vUv, mask, coreHeat, dirCoord, uDirWeight, uErosionHardness, uTime,
+    uFlowSpeed, uNoiseScale, uDistort, uDissolve, uOpacity, uGlow, uRimInk, fres,
     uCore, uPri, uSec, uDeep
   );
   if (surf.a <= 0.006) discard;
@@ -332,7 +400,8 @@ void main() {
 /**
  * Create a unified Master VFX ShaderMaterial driven by one parameter object:
  * palette (or custom colours), flowSpeed, noiseScale, distortStrength, dissolve,
- * dissolveEdge, opacity, glow, fresnelPower, fresnelGain, rimInk, softEdge, fog.
+ * erosionMode ('edge' | 'tail' | 'head' | 'radial'), erosionHardness (0..1),
+ * dirWeight (0..0.85), opacity, glow, fresnelPower, fresnelGain, rimInk, softEdge, fog.
  */
 export function createVfxMasterMaterial({
   palette = 'solar',
@@ -340,7 +409,9 @@ export function createVfxMasterMaterial({
   noiseScale = [3.5, 4.5],
   distortStrength = 0.28,
   dissolve = 0.0,
-  dissolveEdge = 0.14,
+  erosionMode = 'tail',
+  erosionHardness = 0.76,
+  dirWeight = 0.48,
   opacity = 0.90,
   glow = 1.0,
   fresnelPower = 1.9,
@@ -368,7 +439,9 @@ export function createVfxMasterMaterial({
     uTime: { value: 0 },
     uDistort: { value: distortStrength },
     uDissolve: { value: dissolve },
-    uDissolveEdge: { value: dissolveEdge },
+    uErosionHardness: { value: erosionHardness },
+    uDirWeight: { value: dirWeight },
+    uErosionMode: { value: EROSION_MODE_ID[erosionMode] ?? 1 },
     uOpacity: { value: opacity },
     uGlow: { value: glow },
     uFresnelPow: { value: fresnelPower },
@@ -402,7 +475,9 @@ export function createVfxMasterMaterial({
     if (p.softEdge) uniforms.uSoftEdge.value.set(p.softEdge[0], p.softEdge[1], p.softEdge[2]);
     if (p.distortStrength !== undefined) uniforms.uDistort.value = p.distortStrength;
     if (p.dissolve !== undefined) uniforms.uDissolve.value = p.dissolve;
-    if (p.dissolveEdge !== undefined) uniforms.uDissolveEdge.value = p.dissolveEdge;
+    if (p.erosionHardness !== undefined) uniforms.uErosionHardness.value = p.erosionHardness;
+    if (p.dirWeight !== undefined) uniforms.uDirWeight.value = p.dirWeight;
+    if (p.erosionMode !== undefined) uniforms.uErosionMode.value = EROSION_MODE_ID[p.erosionMode] ?? 1;
     if (p.opacity !== undefined) uniforms.uOpacity.value = p.opacity;
     if (p.glow !== undefined) uniforms.uGlow.value = p.glow;
     if (p.fresnelPower !== undefined) uniforms.uFresnelPow.value = p.fresnelPower;
