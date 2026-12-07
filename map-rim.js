@@ -393,32 +393,54 @@ export function createMapRim({ rect, heightAt, terrainMaterial, far = '#cde6f2',
   // ---- the shadows of the trees past the land's edge, for a sun at dir: each an ellipse lying away from the sun (as the
   // land's own are: its ground map's cast), into the picture. The first time at once; after that a few trees at a time, and
   // the new picture goes in whole when it is done
-  let job = 0;
+  const workBuf = new Uint8Array(SH * SH);
   const baked = new THREE.Vector3();
-  const shadows = (dir, atOnce = false) => {
-    const my = ++job, buf = new Uint8Array(SH * SH), span = 2 * R, px0 = HCX - R, pz0 = HCZ - R;
+  let castJob = null, stripRow = -1;
+  const startShadows = dir => {
+    workBuf.fill(0);
     const dxz = Math.hypot(dir.x, dir.z) || 1, ly = Math.max(0.3, dir.y), ux = -dir.x / dxz, uz = -dir.z / dxz, len = dxz / ly;
-    let i = 0;
-    const some = () => {
-      if (my !== job) return;
-      const t0 = performance.now();
-      for (; i < outer.length && (atOnce || performance.now() - t0 < 3); i++) {
-        const [tx, tz, h, rr] = outer[i], a = len * h / 2 + rr, b = rr * 1.1, x = tx + ux * len * h / 2, z = tz + uz * len * h / 2, r = Math.max(a, b);
-        const i0 = Math.max(0, Math.floor((x - r - px0) / span * SH)), i1 = Math.min(SH - 1, Math.ceil((x + r - px0) / span * SH));
-        const j0 = Math.max(0, Math.floor((z - r - pz0) / span * SH)), j1 = Math.min(SH - 1, Math.ceil((z + r - pz0) / span * SH));
-        for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
-          const dx = px0 + (k + 0.5) / SH * span - x, dz = pz0 + (j + 0.5) / SH * span - z, u = (dx * ux + dz * uz) / a, v = (-dx * uz + dz * ux) / b, d = Math.hypot(u, v);
-          if (d >= 1) continue;
-          const c = Math.round((1 - ss(0.55, 1, d)) * 0.7 * 255), o = j * SH + k;
-          if (c > buf[o]) buf[o] = c;
+    castJob = { i: 0, ux, uz, len };
+    baked.copy(dir);
+  };
+  const stepShadows = (ms = 1.5) => {
+    if (!castJob) return;
+    const t0 = performance.now(), span = 2 * R, px0 = HCX - R, pz0 = HCZ - R, cell = span / SH;
+    const { ux, uz, len } = castJob;
+    while (castJob.i < outer.length && performance.now() - t0 < ms) {
+      const [tx, tz, h, rr] = outer[castJob.i++], a = len * h / 2 + rr, b = rr * 1.1;
+      const x = tx + ux * len * h / 2, z = tz + uz * len * h / 2;
+      const ia = 1 / a, ib = 1 / b;
+      const cxx = (ux * ia) ** 2 + (uz * ib) ** 2, czz = (uz * ia) ** 2 + (ux * ib) ** 2;
+      const cxz = ux * uz * (ia * ia - ib * ib);
+      const extZ = Math.hypot(a * uz, b * ux);
+      const j0 = Math.max(0, Math.floor((z - extZ - pz0) / cell)), j1 = Math.min(SH - 1, Math.ceil((z + extZ - pz0) / cell));
+      for (let j = j0; j <= j1; j++) {
+        const dz = pz0 + (j + 0.5) * cell - z;
+        const disc = (cxz * dz) ** 2 - cxx * (czz * dz * dz - 1);
+        if (disc <= 0) continue;
+        const root = Math.sqrt(disc), mid = -cxz * dz;
+        const k0 = Math.max(0, Math.ceil(((x + (mid - root) / cxx - px0) / cell) - 0.5));
+        const k1 = Math.min(SH - 1, Math.floor(((x + (mid + root) / cxx - px0) / cell) - 0.5));
+        const rowOff = j * SH, u0 = dz * uz * ia, v0 = dz * ux * ib, du = ux * ia, dv = -uz * ib;
+        for (let k = k0; k <= k1; k++) {
+          const dx = px0 + (k + 0.5) * cell - x;
+          const u = dx * du + u0, v = dx * dv + v0, d2 = u * u + v * v;
+          if (d2 >= 1) continue;
+          const c = d2 <= 0.3025 ? 179 : Math.round((1 - ss(0.55, 1, Math.sqrt(d2))) * 0.7 * 255);
+          if (c > workBuf[rowOff + k]) workBuf[rowOff + k] = c;
         }
       }
-      if (i < outer.length) setTimeout(some, 0); else { shadeData.set(buf); shadeTex.needsUpdate = true; }
-    };
-    baked.copy(dir);
-    some();
+    }
+    if (castJob.i >= outer.length) {
+      castJob = null;
+      shadeData.set(workBuf);
+      stripRow = 0;
+    }
   };
-  shadows(crownMat.uniforms.uSun.value, true);
+  startShadows(crownMat.uniforms.uSun.value);
+  stepShadows(1e9);
+  stripRow = -1;
+  shadeTex.needsUpdate = true;
   const crowns = new THREE.Mesh(quad, crownMat);
   crowns.name = 'rimCrowns'; crowns.frustumCulled = false;
   group.add(crowns);
@@ -432,10 +454,25 @@ export function createMapRim({ rect, heightAt, terrainMaterial, far = '#cde6f2',
     // the sun: the crowns are lit by it, and the shadows lie away from it (k: how dark shadows are now, 0 at night)
     setSun(dir, k = 1) {
       const u = crownMat.uniforms.uSun.value; u.copy(dir); if (u.y < 0.12) u.y = 0.12; u.normalize();      // (never lit from below the horizon: as the trees)
+      const prevK = shade.k.value;
       shade.k.value = k;
-      if (baked.distanceToSquared(u) > 0.0012) shadows(u);                                                // (the sun has moved a couple of degrees)
+      if (k > 0.02 && (baked.distanceToSquared(u) > 0.0055 || (prevK <= 0.02 && baked.distanceToSquared(u) > 1e-4))) startShadows(u);
     },
-    dispose() { job++; apronG.dispose(); woodsG.dispose(); quad.dispose(); mat.dispose(); crownMat.dispose(); mask.dispose(); shadeTex.dispose(); sheetTex.dispose(); },
+    step(renderer, ms = 1.5) {
+      if (castJob) stepShadows(ms);
+      else if (stripRow >= 0 && renderer) {
+        const p = renderer.properties.get(shadeTex);
+        if (!p || !p.__webglTexture) { shadeTex.needsUpdate = true; stripRow = -1; return; }
+        const gl = renderer.getContext(), y0 = stripRow, y1 = Math.min(SH, y0 + 64);
+        renderer.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, SH, y1 - y0, gl.RED, gl.UNSIGNED_BYTE, shadeData, y0 * SH);
+        stripRow = y1 >= SH ? -1 : y1;
+      }
+    },
+    dispose() { castJob = null; stripRow = -1; apronG.dispose(); woodsG.dispose(); quad.dispose(); mat.dispose(); crownMat.dispose(); mask.dispose(); shadeTex.dispose(); sheetTex.dispose(); },
   };
   return group;
 }

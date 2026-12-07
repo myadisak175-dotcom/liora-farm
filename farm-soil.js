@@ -251,7 +251,7 @@ export function createFarmSoil({ x0 = 0, z0 = 0, cols = 16, rows = 12, tile = 1,
       if (!keep.has(o)) keep.set(o, map.data[o]);
       map.data[o] = Math.round(keep.get(o) * ss(-0.04, 0.22, d) * (0.55 + 0.45 * ss(0.22, 0.5, d)));      // 0 on the bed .. all of it a hand's breadth off it (short and thin first)
     }
-    map.texture.needsUpdate = true;
+    if (!map.sending) map.texture.needsUpdate = true;
   };
   const stampGrass = (i, j) => stampSquares(i, j, i, j);
 

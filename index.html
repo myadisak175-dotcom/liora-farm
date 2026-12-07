@@ -50,7 +50,8 @@
     opacity: 0; pointer-events: none; transform: translateY(18px) scale(.7); transition: opacity .16s, transform .16s; }
   #rainBtn.on { opacity: 1; pointer-events: auto; transform: translateY(calc(-4px * var(--near, 0))) scale(calc(1 + .15 * var(--near, 0))); }
   #rainBtn[hidden] { display: none; }
-  #rainBtn svg { width: 14px; height: 9px; margin-right: 3px; vertical-align: 1px; animation: rainNudge .7s ease-in-out infinite; }
+  #rainBtn.on svg { width: 14px; height: 9px; margin-right: 3px; vertical-align: 1px; animation: rainNudge .7s ease-in-out infinite; }
+  #rainBtn svg { width: 14px; height: 9px; margin-right: 3px; vertical-align: 1px; }
   @keyframes rainNudge { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-2px); } }
   /* her blink (blink.js; ?blink=0: without): วาร์ป, in its own cyan. Without the spells, beside the jump; with them, beside
      the jump in the row along the bottom (above), the furthest in */
@@ -163,10 +164,10 @@
   "./blockout-level.js": "./blockout-level.js?v=5",
   "./pit-level.js": "./pit-level.js?v=6",
   "./village-level.js": "./village-level.js?v=4",
-  "./hill-village-level.js": "./hill-village-level.js?v=83",
+  "./hill-village-level.js": "./hill-village-level.js?v=84",
   "./east-ruins.js": "./east-ruins.js?v=4",
   "./forest-floor.js": "./forest-floor.js?v=2",
-  "./farm-soil.js": "./farm-soil.js?v=3",
+  "./farm-soil.js": "./farm-soil.js?v=4",
   "./farm-debris.js": "./farm-debris.js?v=3",
   "./farm-tools.js": "./farm-tools.js?v=2",
   "./old-farm.js": "./old-farm.js?v=3",
@@ -198,7 +199,7 @@
   "./deer-glb.js": "./deer-glb.js?v=1",
   "./thorn-vine.js": "./thorn-vine.js?v=1",
   "./village-fields.js": "./village-fields.js?v=1",
-  "./map-rim.js": "./map-rim.js?v=4",
+  "./map-rim.js": "./map-rim.js?v=5",
   "./path-brush.js": "./path-brush.js?v=3",
   "./path-edits.js": "./path-edits.js?v=6",
   "./place-editor.js": "./place-editor.js?v=1",
@@ -212,7 +213,7 @@
   "./rocks-layout.js": "./rocks-layout.js?v=2",
   "./stylized-terrain.js": "./stylized-terrain.js?v=rocks1o1p2sand1look1bways1dry3floor2lite1",
   "./stylized-sky.js": "./stylized-sky.js?v=alps1",
-  "./volumetric-sky.js": "./volumetric-sky.js?v=tod3",
+  "./volumetric-sky.js": "./volumetric-sky.js?v=tod3u261207",
   "./stylized-animals.js": "./stylized-animals.js?v=foamphysics1",
   "./stylized-grassfield.js": "./stylized-grassfield.js?v=ring1dry1gust1pave1strip1lite1cast1u261203",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
@@ -232,7 +233,7 @@
   "./valley-level.js": "./valley-level.js?v=skin2j1rocks2o1t4",
   "./depths-level.js": "./depths-level.js?v=2j1rocks1t4",
   "./teleport-menu.js": "./teleport-menu.js?v=19",
-  "./game-map.js": "./game-map.js?v=6",
+  "./game-map.js": "./game-map.js?v=7",
   "./warp-ui.js": "./warp-ui.js?v=2j1",
   "./valley-edits.js": "./valley-edits.js?v=1",
   "./scene-editor.js": "./scene-editor.js?v=2",
@@ -1189,12 +1190,12 @@ const frame = (dt = clock.getDelta()) => {
 // No more frames than the target. A 120 Hz screen calls this 120 times a second, and drawing every one of them is work the
 // phone turns into heat, not into anything the eye needs here: frames that come too soon are skipped (?fps=120 keeps them all).
 // At a pace of 30 (the player's choice, above) every other one of the screen's is drawn, evenly
-const frameGap = () => 1000 / pace - 2;              // ms between frames; the 2 forgives a tick that arrives a hair early
-let lastFrameAt = -1e9;
+const frameGap = () => (pace === 60 ? 11.5 : 1000 / pace - 5);      // skip 120 Hz double-ticks (~8.3 ms) while never dropping a 60 Hz or 30 Hz catch-up VSync tick on iOS ProMotion
+let lastFrameAt = -1e9, lastDrawnAt = -1e9;
 // In an editor the view looks down on far more ground than a walk does, and nothing in it has to move smoothly: 30 frames a
 // second while a finger is on the screen (and a moment after), 15 when it is left alone. Half and a quarter of the work, so of
 // the heat; the picture itself is the same. (Painting by walking, 🚶, is the game: it keeps the game's pace.)
-const EDIT_GAP = 1000 / 30 - 2, EDIT_IDLE_GAP = 1000 / 15 - 2, EDIT_LINGER = 1200;
+const EDIT_GAP = 1000 / 30 - 5, EDIT_IDLE_GAP = 1000 / 15 - 5, EDIT_LINGER = 1200;
 let touchedAt = -1e9;
 for (const type of ['pointerdown', 'pointermove', 'wheel']) addEventListener(type, () => { touchedAt = performance.now(); }, { capture: true, passive: true });
 let lastTick = -1;
@@ -1204,18 +1205,21 @@ const animate = t => {
   if (devWatch) {                                                              // (?dev=1: SAFARI'S OWN BRAKE being looked for, the frames held a moment; the hold is not counted as a hitch)
     if (gpuWatch) gpuLook();
     if (performance.now() < holdUntil) { held = true; return; }
-    if (held) { held = false; clock.getDelta(); lastFrameAt = -1e9; }
+    if (held) { held = false; clock.getDelta(); lastFrameAt = -1e9; lastDrawnAt = -1e9; }
   }
-  const gap = editing() ? (performance.now() - touchedAt < EDIT_LINGER ? EDIT_GAP : EDIT_IDLE_GAP) : frameGap();
+  const editingNow = editing();
+  const gap = editingNow ? (performance.now() - touchedAt < EDIT_LINGER ? EDIT_GAP : EDIT_IDLE_GAP) : frameGap();
   if (t - lastFrameAt < gap) return;
-  if (lastFrameAt > 0) gapT.push(t - lastFrameAt);
-  lastFrameAt = t;
-  if (chip && !editing()) chip.tick();                                         // (?dev=1: THE CHIP'S OWN SPEED, every quarter minute)
+  if (lastDrawnAt > 0) gapT.push(t - lastDrawnAt);
+  lastDrawnAt = t;
+  const step = editingNow ? (performance.now() - touchedAt < EDIT_LINGER ? 1000 / 30 : 1000 / 15) : 1000 / pace;
+  lastFrameAt = t - lastFrameAt < step * 1.5 ? lastFrameAt + step : t;
+  if (chip && !editingNow) chip.tick();                                        // (?dev=1: THE CHIP'S OWN SPEED, every quarter minute)
   const c0 = performance.now(); frame(); workT.push(performance.now() - c0);
   if (sendCh) { sendAt = performance.now(); sendCh.port2.postMessage(0); }     // (?dev=1: heard when the browser is free again: ส่งภาพ)
 };
 const syncVisibility = () => {
-  clock.getDelta(); fpsN = 0; fpsT = 0; rawT = 0; lastTick = -1; lastFrameAt = -1e9; gapT.length = 0;
+  clock.getDelta(); fpsN = 0; fpsT = 0; rawT = 0; lastTick = -1; lastFrameAt = -1e9; lastDrawnAt = -1e9; gapT.length = 0;
   renderer.setAnimationLoop(!document.hidden && !Q.get('still') && !measuring ? animate : null);      // (measuring: frame-measure.js draws the frames)
 };
 document.addEventListener('visibilitychange', syncVisibility);

@@ -27,9 +27,9 @@ const CSS = `
 #gmMini .land img { display:block; }
 #gmMini .dot { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; background:#ff9d2e; border:4px solid #fffdf2; box-sizing:border-box; }
 #gmMini .fan, #gmFull .fan { position:absolute; left:50%; top:50%; width:0; height:0; margin:-34px 0 0 -22px; border-left:22px solid transparent; border-right:22px solid transparent; border-top:34px solid #ffffff66;
-  transform-origin:22px 34px; pointer-events:none; }
+  transform-origin:22px 34px; pointer-events:none; will-change:transform; }
 #gmMini .me, #gmFull .me { position:absolute; left:50%; top:50%; width:0; height:0; margin:-11px 0 0 -8px; border-left:8px solid transparent; border-right:8px solid transparent; border-bottom:19px solid #2f7fe0;
-  filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 1px 2px #0006); transform-origin:8px 11px; pointer-events:none; }
+  filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 1px 2px #0006); transform-origin:8px 11px; pointer-events:none; will-change:transform; }
 #gmMini .north { position:absolute; left:50%; top:2px; margin-left:-7px; width:14px; text-align:center; font:700 9px system-ui; color:#16324a; text-shadow:0 0 2px #fff, 0 0 2px #fff; pointer-events:none; }
 #gmFull { position:fixed; inset:0; z-index:30; display:none; background:#10241acc; overflow:hidden; touch-action:none; font:13px system-ui; color:#16324a; }
 #gmFull.open { display:block; }

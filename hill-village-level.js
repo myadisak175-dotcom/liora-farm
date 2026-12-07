@@ -1315,6 +1315,7 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
       // (the sun moved: its shadows cast anew. Not while it is down: there are none to see then (k 0), and they were cast
       // over and over all night long, from below the ground, each a long one; at dawn the light coming back casts them)
       else if (nowT - lastCast > 4 && ((castSun.angleTo(wantSun) > 0.075 && Math.max(castK, wantK) > 0.02) || Math.abs(castK - wantK) > 0.12)) { castSun.copy(wantSun); castK = wantK; castBusy = true; map.beginCast(sunShadows(castSun), castK); }
+      if (!castBusy && rim.userData.step) rim.userData.step(renderer, 1.5);
     },
     setSun(dir, k = 1) {
       wantSun.copy(dir); wantK = k; cast.k = Math.min(1, k * 1.2); setAnimeSun(dir); setFrondPineSun(dir); setFlowerSun(dir); setGroundCoverSun(dir); rim.userData.setSun(dir, cast.k);      // (the trees' crowns are lit by it live)
