@@ -340,8 +340,8 @@
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-stream.js": "./vfx-water-stream.js?v=2",
-    "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203",
-    "./spear-rain-fx.js": "./spear-rain-fx.js?v=3",
+    "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
+    "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
     "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
     "./charge-hum.js": "./charge-hum.js?v=1",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
@@ -3557,15 +3557,8 @@ async function boot() {
     steady: true,
   });
 
-  // Upload geometry VBOs/VAOs + warm 0.5x depth/refract pre-pass (overrideMaterial=null for water refraction, depthOnlyMat for soft particles)
-  const savedState = [];
-  scene.traverse((o) => {
-    if (o !== scene) {
-      savedState.push([o, o.visible, o.frustumCulled]);
-      o.visible = true;
-      if ('frustumCulled' in o) o.frustumCulled = false;
-    }
-  });
+  // Upload active-stage VBOs + warm 0.5x depth/refract pre-pass without forcing hidden alternate stages visible
+  const prevVfxVis = vfxRoot.visible;
   try {
     renderer.setRenderTarget(rt);
     renderer.clear(true, true, true);
@@ -3582,11 +3575,7 @@ async function boot() {
   } finally {
     scene.overrideMaterial = null;
     renderer.setRenderTarget(null);
-    for (let i = 0; i < savedState.length; i++) {
-      const [o, vis, cull] = savedState[i];
-      o.visible = vis;
-      o.frustumCulled = cull;
-    }
+    vfxRoot.visible = prevVfxVis;
   }
 
   state.ready = true;

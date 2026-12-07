@@ -1261,10 +1261,6 @@ export function createAnimeForest(list, { cell = 0 } = {}) {      // cell: metre
     if (!mid.length) continue;                                         // (not kept in cells: all of it is drawn, always; the bare branches show by the land's dryness alone)
     const plainer = (list, name) => { const mesh = made(list, mat, name); mesh.visible = false; return mesh; };
     const w = { type, near, mid: plainer(mid, 'anime_bark_mid_' + type), far: far.length ? plainer(far, 'anime_bark_far_' + type) : null, mat, later, bare: null, bareMid: null, T, dry: 0 };
-    if (later.length) {
-      w.bare = branchesOf(w, false); w.bare.visible = false;
-      w.bareMid = branchesOf(w, true); w.bareMid.visible = false;
-    }
     woods.push(w);
   }
   let cards = 0;
