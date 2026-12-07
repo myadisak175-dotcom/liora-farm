@@ -45,10 +45,10 @@ const arrOf = (v) => [v.x, v.y, v.z];
 export const FIRE_CRESCENT_TIERS = Object.freeze({
   chargeGrows: [0.30, 0.75, 1.25],
   tiers: [
-    { radius: 1.22, width: 0.64, arc: 1.78, speed: 24, range: 10.5, roll: 0.44, twin: false, hitRadius: 1.25, hitPower: 0.90, scarLen: 6.2,  scarW: 0.72, scarDur: 2.5, licks: 3, heavy: false },
-    { radius: 1.54, width: 0.80, arc: 2.02, speed: 27, range: 12.0, roll: 0.46, twin: false, hitRadius: 1.55, hitPower: 1.18, scarLen: 8.2,  scarW: 0.88, scarDur: 3.1, licks: 5, heavy: false },
-    { radius: 1.90, width: 0.98, arc: 2.24, speed: 30, range: 13.5, roll: 0.44, twin: false, hitRadius: 1.90, hitPower: 1.55, scarLen: 10.4, scarW: 1.04, scarDur: 3.7, licks: 6, heavy: false },
-    { radius: 2.20, width: 1.14, arc: 2.40, speed: 32, range: 15.0, roll: 0.48, twin: true,  hitRadius: 2.25, hitPower: 1.95, scarLen: 12.4, scarW: 1.22, scarDur: 4.3, licks: 8, heavy: true  },
+    { radius: 1.22, width: 0.64, arc: 1.78, speed: 24, range: 10.5, roll: 0.52, twin: false, hitRadius: 1.25, hitPower: 0.90, scarLen: 6.2,  scarW: 0.72, scarDur: 2.5, licks: 3, heavy: false },
+    { radius: 1.54, width: 0.80, arc: 2.02, speed: 27, range: 12.0, roll: 0.52, twin: false, hitRadius: 1.55, hitPower: 1.18, scarLen: 8.2,  scarW: 0.88, scarDur: 3.1, licks: 5, heavy: false },
+    { radius: 1.90, width: 0.98, arc: 2.24, speed: 30, range: 13.5, roll: 0.52, twin: false, hitRadius: 1.90, hitPower: 1.55, scarLen: 10.4, scarW: 1.04, scarDur: 3.7, licks: 6, heavy: false },
+    { radius: 2.20, width: 1.14, arc: 2.40, speed: 32, range: 15.0, roll: 0.62, twin: true,  hitRadius: 2.25, hitPower: 1.95, scarLen: 12.4, scarW: 1.22, scarDur: 4.3, licks: 8, heavy: true  },
   ],
 });
 
@@ -144,10 +144,14 @@ void main() {
   float v = uv.y;
   float ang = position.x * iGeom.y + iGeom.z;
   float ca = cos(ang), sa = sin(ang);
-  // Subtle forward sweep near center so crescent arcs sleekly into flight
-  float rad = max(0.04, iPos.w - position.y * iGeom.x);
+  // Scooped 47-degree 3D crescent arch: trailing wake pulls backward AND inward along slashUp
+  float cosHalf = cos(iGeom.y * 0.5);
+  float apex = clamp((ca - cosHalf) / max(0.18, 1.0 - cosHalf), 0.0, 1.0);
+  float wakePull = position.y * iGeom.x;
+  float rad = max(0.05, iPos.w - wakePull * 0.58);
+  float archH = apex * iPos.w * 0.56 - wakePull * 0.62;
   vec3 radDir = fwd * ca + slashRight * sa;
-  vec3 wp = iPos.xyz + radDir * rad + slashUp * (position.z * iGeom.x * 1.45);
+  vec3 wp = iPos.xyz + radDir * rad + slashUp * (archH + position.z * iGeom.x * 0.55);
   vec3 wn = normalize(slashUp * (0.66 - 0.28 * v) + radDir * (0.34 + 0.56 * v));
 
   vUv = uv;
@@ -193,20 +197,20 @@ void main() {
   float sd = vSeed * 19.3;
   float trailStreaks = vfxFbm3(vec2(u * 2.8 - uT * 5.6 + sd, v * 8.8 + u * 2.1));
   float fineCombs    = vfxFbm3(vec2(u * 5.6 - uT * 8.4 - sd, v * 15.0));
-  float wakeFade     = smoothstep(0.04 + (1.0 - trailStreaks) * 0.54, 0.86, v);
-  float razorEdge    = exp(-pow((v - 0.85) * 11.5, 2.0)) * (0.84 + 0.16 * fineCombs);
-  float shapeMask    = clamp((wakeFade * (0.44 + 0.56 * fineCombs) * outerClip + razorEdge * 0.94) * tipMask, 0.0, 1.0);
+  float wakeFade     = smoothstep(0.06 + (1.0 - trailStreaks) * 0.36, 0.56, v);
+  float razorEdge    = exp(-pow((v - 0.88) * 18.0, 2.0)) * (0.86 + 0.14 * fineCombs);
+  float shapeMask    = clamp((wakeFade * (0.58 + 0.42 * fineCombs) * outerClip + razorEdge * 0.94) * tipMask, 0.0, 1.0);
   if (shapeMask <= 0.008) discard;
 
   float dirCoord = clamp(v * 0.58 + (1.0 - abs(u * 2.0 - 1.0)) * 0.42, 0.0, 1.0);
-  float coreHeat = clamp(razorEdge * (0.95 + 0.35 * vBoost) + smoothstep(0.54, 0.90, v) * trailStreaks * 0.42, 0.0, 1.0);
+  float coreHeat = clamp(razorEdge * (0.95 + 0.28 * vBoost) + smoothstep(0.68, 0.90, v) * trailStreaks * 0.24, 0.0, 1.0);
   float fres     = vfxFresnel(vNorm, vView, 2.0) * 0.32;
 
   vec4 surf = vfxMasterSurfaceDual(
     vec2(u + vSeed * 0.37, v), shapeMask, coreHeat, dirCoord, 0.52, 0.82, uT,
     vec2(-6.8, -1.2), vec2(2.8, 7.0),
     vec2(-1.9, 1.45), vec2(3.6, 5.4),
-    0.30, vDissolve, vAlpha, vGlow + vBoost * 0.35, 0.56, fres,
+    0.30, vDissolve, vAlpha, vGlow + vBoost * 0.35, 0.48, fres,
     FC_CORE * (1.0 + vBoost * 0.24), FC_PRI, FC_SEC, FC_DEEP
   );
   if (surf.a <= 0.006) discard;
@@ -260,22 +264,22 @@ void main() {
   float mode    = vMeta.w;
 
   if (mode >= 0.5) {
-    // Mode 1: Compact soft ground heat scorch beneath Vivi during charge (ZERO rings/borders!)
+    // Mode 1: Compact soft painted ground heat scorch beneath Vivi during charge (no polka-dots/rings)
     vec2 p = vUv * 2.0 - 1.0;
     float r = length(p);
     if (r >= 0.94) discard;
-    float env = pow(max(1e-4, 1.0 - smoothstep(0.08, 0.92, r)), 1.55);
-    float n = vfxFbm3(p * 3.4 + vec2(vSeed * 11.0, uT * 0.45));
-    float vor = vfxVoronoi(p * 4.8 + vec2(vSeed * 5.0, -uT * 0.18));
-    float crack = (1.0 - smoothstep(0.02, 0.24, vor)) * (1.0 - smoothstep(0.25, 0.88, r));
+    float env = pow(max(1e-4, 1.0 - smoothstep(0.06, 0.92, r)), 1.65);
+    float n = vfxFbm3(p * 3.0 + vec2(vSeed * 11.0, uT * 0.42));
+    float veinN = vfxFbm3(p * 3.8 + vec2(n * 0.7 + vSeed * 5.0, -uT * 0.24));
+    float vein = (1.0 - smoothstep(0.0, 0.14, abs(veinN - 0.5))) * (1.0 - smoothstep(0.18, 0.82, r));
 
     float cool = 1.0 - smoothstep(0.10, 0.95, coolU);
-    float alpha = clamp((env * 0.38 * (0.6 + 0.4 * n) + crack * 0.52 * cool) * hot, 0.0, 0.78);
+    float alpha = clamp((env * 0.32 * (0.55 + 0.45 * n) + vein * 0.34 * cool) * hot, 0.0, 0.68);
     if (alpha <= 0.006) discard;
 
-    vec3 col = mix(FC_DEEP * 0.72, FC_SEC * 0.95, crack * cool);
-    col = mix(col, FC_PRI * 1.12, smoothstep(0.45, 0.95, crack * hot) * cool);
-    vec3 pre = min(col * alpha, vec3(1.38));
+    vec3 col = mix(FC_DEEP * 0.62, FC_SEC * 0.92, vein * cool);
+    col = mix(col, FC_PRI * 1.10, smoothstep(0.45, 0.95, vein * hot) * cool);
+    vec3 pre = min(col * alpha, vec3(1.32));
     pre = vfxFogPremul(pre, alpha, uFog, uFogD, vDist);
     gl_FragColor = vec4(pre, alpha);
     return;
@@ -300,8 +304,8 @@ void main() {
 
   vec2 sUv = vec2(u * 8.5 + sd, (v - 0.5) * 3.8);
   float fbm = vfxFbm3(sUv - vec2(uT * 0.45, 0.0));
-  float vor = vfxVoronoi(sUv * 1.45 + vec2(fbm * 0.6));
-  float cracks = 1.0 - smoothstep(0.04, 0.34, vor);
+  float ridgeN = vfxFbm3(sUv * 1.65 + vec2(fbm * 0.55));
+  float cracks = clamp((1.0 - smoothstep(0.0, 0.16, abs(ridgeN - 0.5))) * 0.85 + smoothstep(0.56, 0.92, fbm) * 0.35, 0.0, 1.0);
   float centerGash = exp(-latNorm * latNorm * 13.5);
 
   // Outer-to-inner cooling + Voronoi directional dissolve
@@ -474,7 +478,7 @@ export function createVfxFireCrescent({
   const camStood = new THREE.Vector3();
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
-  const camAim = new THREE.Object3D();
+  const camAim = new THREE.Camera();
 
   const warmCam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
   const vHand = new THREE.Vector3();
@@ -512,16 +516,22 @@ export function createVfxFireCrescent({
     const srx = rx * cr + ux * sr;
     const sry = ry * cr + uy * sr;
     const srz = rz * cr + uz * sr;
+    const sux = -rx * sr + ux * cr;
+    const suy = -ry * sr + uy * cr;
+    const suz = -rz * sr + uz * cr;
+    const cosHalf = Math.cos(arc * 0.5);
 
     const tips = [];
     for (const side of [-1, 1]) {
-      const ang = side * arc * 0.40 + spin;
+      const ang = side * arc * 0.46 + spin;
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      const r = radius * 0.88;
+      const r = radius * 0.96;
+      const apex = clamp((ca - cosHalf) / Math.max(0.18, 1.0 - cosHalf), 0, 1);
+      const archH = apex * radius * 0.56;
       tips.push([
-        cx + (dirX * ca + srx * sa) * r,
-        cy + (dirY * ca + sry * sa) * r,
-        cz + (dirZ * ca + srz * sa) * r,
+        cx + (dirX * ca + srx * sa) * r + sux * archH,
+        cy + (dirY * ca + sry * sa) * r + suy * archH,
+        cz + (dirZ * ca + srz * sa) * r + suz * archH,
       ]);
     }
     return tips;
@@ -566,7 +576,7 @@ export function createVfxFireCrescent({
       maxDist: tier.range * size,
       speed: tier.speed * size,
       radius0: tier.radius * size * 0.78,
-      radius1: tier.radius * size * (isTwin ? 1.06 : 1.15),
+      radius1: tier.radius * size * (isTwin ? 0.96 : 1.15),
       width: tier.width * size * (isTwin ? 0.88 : 1.0),
       arc: tier.arc,
       spin: isTwin ? 0.08 : -0.06,
@@ -607,8 +617,8 @@ export function createVfxFireCrescent({
   function spawnGroundScar({ origin, yaw, level, tier, size }) {
     if (scars.length >= MAX_SCARS) scars.shift();
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    const sx = origin[0] + fx * (0.85 * size);
-    const sz = origin[2] + fz * (0.85 * size);
+    const sx = origin[0] + fx * (1.25 * size);
+    const sz = origin[2] + fz * (1.25 * size);
     const sc = {
       x: sx,
       z: sz,
@@ -897,11 +907,11 @@ export function createVfxFireCrescent({
 
       // Coiled crescent hovers cleanly beside Vivi's right arm, pulling back slightly on throw wind-up
       const coilRad = lerp(0.54, 1.06, clamp(h.t / Math.max(0.1, h.fullCharge), 0, 1)) * k * (1 + throwU * 0.14);
-      const coilWid = lerp(0.28, 0.58, clamp(h.t / Math.max(0.1, h.fullCharge), 0, 1)) * k;
+      const coilWid = lerp(0.34, 0.64, clamp(h.t / Math.max(0.1, h.fullCharge), 0, 1)) * k;
       const coilArc = lerp(1.45, 2.22, clamp(h.t / Math.max(0.1, h.fullCharge), 0, 1));
-      const bx = handPos.x + rx * (0.24 - 0.08 * throwU) * k - fx * (0.06 + 0.18 * throwU) * k;
-      const by = handPos.y + 0.14 * k;
-      const bz = handPos.z + rz * (0.24 - 0.08 * throwU) * k - fz * (0.06 + 0.18 * throwU) * k;
+      const bx = handPos.x + rx * (0.34 - 0.10 * throwU) * k + fx * (0.10 - 0.22 * throwU) * k;
+      const by = handPos.y + 0.16 * k;
+      const bz = handPos.z + rz * (0.34 - 0.10 * throwU) * k + fz * (0.10 - 0.22 * throwU) * k;
 
       const fadeIn = smoothstep(0.0, 0.10, h.t);
       const coilSpin = -0.32 + Math.sin(h.t * 4.5) * 0.08 - throwU * 0.42;
@@ -909,7 +919,7 @@ export function createVfxFireCrescent({
       bCount = pushBladeInstance(
         bCount,
         bx, by, bz,
-        coilRad, fx, 0, fz, tier.roll,
+        coilRad, fx, 0, fz, 0.85,
         coilWid, coilArc, coilSpin,
         1.0 + lvl * 0.10, fadeIn * 0.96, 0.0, boost, h.seed,
       );
@@ -920,10 +930,10 @@ export function createVfxFireCrescent({
         if (echoIn > 0.01) {
           bCount = pushBladeInstance(
             bCount,
-            bx - rx * 0.08 * k, by + 0.04 * k, bz - rz * 0.08 * k,
-            coilRad * 0.74, fx, 0, fz, -tier.roll,
-            coilWid * 0.80, coilArc * 0.92, -coilSpin * 0.8,
-            1.05, echoIn * 0.80, 0.0, boost * 0.9, h.seed + 0.37,
+            bx - rx * 0.04 * k, by + 0.06 * k, bz - rz * 0.04 * k,
+            coilRad * 0.82, fx, 0, fz, -0.38,
+            coilWid * 0.90, coilArc * 0.96, -coilSpin * 0.72,
+            1.08, echoIn * 0.90, 0.0, boost * 0.85, h.seed + 0.37,
           );
         }
       }
@@ -962,7 +972,7 @@ export function createVfxFireCrescent({
             tier,
             roll: -tier.roll,
             size: k,
-            delay: 0.075,
+            delay: 0.070,
             isTwin: true,
             scarRef: null,
             targetVec: tVec,
@@ -983,11 +993,11 @@ export function createVfxFireCrescent({
       if (!b.launched) {
         b.launched = true;
         if (ribbons) {
-          const rw = (0.24 + b.level * 0.05) * b.size;
-          const rlife = 0.20 + b.level * 0.025;
+          const rw = (0.14 + b.level * 0.03) * b.size;
+          const rlife = 0.24 + b.level * 0.03;
           b.ribbons.push(
-            ribbons.begin({ palette: 'solar', style: 'anime', width: rw, life: rlife, minStep: 0.12 }),
-            ribbons.begin({ palette: 'solar', style: 'anime', width: rw, life: rlife, minStep: 0.12 }),
+            ribbons.begin({ palette: 'fire', width: rw, life: rlife, minStep: 0.10 }),
+            ribbons.begin({ palette: 'fire', width: rw, life: rlife, minStep: 0.10 }),
           );
           const tips = computeHornTips(b.x, b.y, b.z, b.dx, b.dy, b.dz, b.roll, b.radius0, b.arc, b.spin);
           if (b.ribbons[0]) ribbons.push(b.ribbons[0], tips[0]);
@@ -1216,7 +1226,7 @@ export function createVfxFireCrescent({
     if (density != null) uFogD.value = density;
   }
 
-  function warm(renderer) {
+  function warm(renderer, targetScene = null, targetCam = null) {
     if (!renderer) return;
     const wasVis = object.visible;
     const bVis = bladeMesh.visible;
@@ -1238,7 +1248,7 @@ export function createVfxFireCrescent({
     attrSPos.needsUpdate = attrSUv.needsUpdate = attrSMeta.needsUpdate = attrSSeed.needsUpdate = true;
     sGeo.setDrawRange(0, trisPerScar * 3);
 
-    renderer.compile(object, warmCam);
+    renderer.compile(targetScene || object, targetCam || warmCam);
 
     bGeo.instanceCount = bIc;
     bladeMesh.visible = bVis;

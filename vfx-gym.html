@@ -1227,17 +1227,19 @@ const fireCrescent = createVfxFireCrescent({
       if (crescentFx.emberT >= 0.18) {
         crescentFx.emberT = 0;
         curlParticles.emitFireDissolve([hand[0], hand[1] + 0.14 * sc, hand[2]], {
-          radius: 0.36 * sc, height: 0.44 * sc, yBase: -0.06,
-          count: 2, scale: 0.66 * sc, strength: 0.36, stretchGain: 0.14, buoyancy: 0.34, life: 0.42, ash: 0,
+          radius: 0.36 * sc, height: 0.44 * sc, yBase: 0.08,
+          count: 2, scale: 0.66 * sc, strength: 0.36, stretchGain: 0.14, buoyancy: 1.15, life: 0.42, ash: 0,
         });
       }
-      crescentFx.hazeT += info.dt;
-      if (crescentFx.hazeT >= 0.44) {
-        crescentFx.hazeT = 0;
-        airShear.dome([feet[0], feet[1] + 0.14, feet[2]], {
-          radius: (1.7 + info.level * 0.25) * sc, height: 1.25 * sc,
-          echo: false, life: 0.44, refract: 0.008, dispersion: 0.14, rimGain: 0.0,
-        });
+      if (info.level >= 2) {
+        crescentFx.hazeT += info.dt;
+        if (crescentFx.hazeT >= 0.44) {
+          crescentFx.hazeT = 0;
+          airShear.dome([feet[0], feet[1] + 0.14, feet[2]], {
+            radius: 1.5 * sc, height: 1.1 * sc,
+            echo: false, life: 0.44, refract: 0.006, dispersion: 0.08, rimGain: 0.0,
+          });
+        }
       }
     }
   },
@@ -1246,11 +1248,10 @@ const fireCrescent = createVfxFireCrescent({
     const pt = [hand[0], hand[1] + 0.16 * sc, hand[2]];
     heard.crack('fire', { gain: 0.45 + level * 0.10, embers: level >= 2 });
     curlParticles.emitFireDissolve(pt, {
-      radius: (0.28 + level * 0.08) * sc, height: 0.42 * sc, yBase: -0.08,
-      count: 6 + level * 4, scale: 0.72 * sc, strength: 0.42, stretchGain: 0.14, buoyancy: 0.36, life: 0.44, ash: 0,
+      radius: (0.28 + level * 0.08) * sc, height: 0.42 * sc, yBase: 0.08,
+      count: 6 + level * 4, scale: 0.72 * sc, strength: 0.42, stretchGain: 0.14, buoyancy: 1.15, life: 0.44, ash: 0,
     });
     if (level >= 3) {
-      waves.flare(pt, { size0: 0.16 * sc, size1: 0.56 * sc, stretch: 1.9, palette: 'solar', chroma: 0.90, alpha: 0.88, life: 0.15 });
       juice.impulse(pt, { strength: 0.10, fovPunch: 0.50, color: [1.0, 0.56, 0.20], radius: 2.8, duration: 0.20, flashGain: 0.14 });
     }
   },
@@ -1263,21 +1264,19 @@ const fireCrescent = createVfxFireCrescent({
     if (!info.isTwin) {
       heard.fly('fire', { kind: lv >= 2 ? 'meteor' : 'quick', launching: true });
       juice.impulse(pos, { strength: 0.14 + lv * 0.05, fovPunch: 0.8 + lv * 0.35 });
+      airShear.cone(pos, {
+        dir,
+        radius: (0.95 + lv * 0.20) * sc,
+        length: (4.8 + lv * 1.2) * sc,
+        speed: 26,
+        life: 0.28,
+        refract: 0.007,
+        dispersion: 0.06,
+        rimGain: 0.0,
+        core: '#fff6df',
+        edge: '#ff5218',
+      });
     }
-    waves.crescent(pos, dir, {
-      palette: 'solar', r0: 0.9 * sc, r1: (1.5 + lv * 0.25) * sc, width: 0.52 * sc,
-      roll: info.roll, travel: 0.75 * sc, life: 0.26, alpha: 0.92,
-    });
-    flipbook.play('slash', pos, {
-      palette: 'solar', orient: 'plane', dir, size: (1.5 + lv * 0.35) * sc, life: 0.22,
-    });
-    airShear.blade(pos, {
-      radius: (2.2 + lv * 0.55) * sc,
-      vel: [dir[0] * 24, dir[1] * 24, dir[2] * 24],
-      roll: info.roll, life: 0.38,
-      refract: 0.020 + lv * 0.004, dispersion: 0.52 + lv * 0.08, rimGain: 0.28,
-      core: '#fff6df', edge: '#ff5218',
-    });
   },
   onDummyHit(pos, info) {
     const sc = info.size || 1;
@@ -1289,18 +1288,18 @@ const fireCrescent = createVfxFireCrescent({
       lightTarget = 5.6 + lv * 1.25;
       lampLit = true;
     }
-    flipbook.play('impact', pos, { palette: 'solar', size: (1.25 + lv * 0.26) * sc, life: 0.24 });
-    waves.flare(pos, { palette: 'solar', size0: 0.22 * sc, size1: (0.75 + lv * 0.18) * sc, stretch: 2.3, life: 0.15 });
+    flipbook.play('impact', pos, { palette: 'solar', size: (0.88 + lv * 0.16) * sc, life: 0.22 });
+    waves.flare(pos, { palette: 'solar', size0: 0.18 * sc, size1: (0.58 + lv * 0.12) * sc, stretch: 2.1, life: 0.14 });
     curlParticles.emitFireDissolve(pos, {
-      radius: 0.42 * sc, height: 0.58 * sc, yBase: -0.10,
-      count: 8 + lv * 3, scale: 0.74 * sc, strength: 0.52, stretchGain: 0.15, buoyancy: 0.48, life: 0.46, ash: 0,
+      radius: 0.42 * sc, height: 0.58 * sc, yBase: 0.06,
+      count: 8 + lv * 3, scale: 0.74 * sc, strength: 0.52, stretchGain: 0.15, buoyancy: 1.15, life: 0.46, ash: 0,
     });
     stage.pulseImpact(pos, 2.4 + lv * 0.8, 0.55 + lv * 0.14);
     if (lv >= 3 && !info.isTwin && info.first) {
       juice.impactFrame(pos, { element: 'fire', heavy: false });
       airShear.dome(pos, {
-        radius: 4.4 * sc, height: 2.8 * sc, echo: false,
-        life: 0.32, refract: 0.012, dispersion: 0.32, rimGain: 0.0,
+        radius: 2.8 * sc, height: 1.9 * sc, echo: false,
+        life: 0.32, refract: 0.007, dispersion: 0.06, rimGain: 0.0,
         core: '#fff5dc', edge: '#ff4a18',
       });
       juice.impulse(pos, { strength: 0.30, fovPunch: 1.6, color: [1.0, 0.52, 0.18], radius: 6.2, duration: 0.30, flashGain: 0.28 });
@@ -1314,8 +1313,8 @@ const fireCrescent = createVfxFireCrescent({
     });
     if (info.index % 2 === 0) {
       curlParticles.emitFireDissolve([pos[0], pos[1] + 0.08, pos[2]], {
-        radius: 0.26 * sc, height: 0.38 * sc, yBase: 0.0,
-        count: 2, scale: 0.68 * sc, strength: 0.36, stretchGain: 0.14, buoyancy: 0.45, life: 0.44, ash: 0,
+        radius: 0.26 * sc, height: 0.38 * sc, yBase: 0.06,
+        count: 2, scale: 0.68 * sc, strength: 0.36, stretchGain: 0.14, buoyancy: 1.15, life: 0.44, ash: 0,
       });
     }
   },
@@ -3913,7 +3912,7 @@ async function boot() {
   flipbook.warm(renderer, scene, camera);
   fireball.warm(renderer);
   fireSpear.warm(renderer);
-  fireCrescent.warm(renderer);
+  fireCrescent.warm(renderer, scene, camera);
   iceBolt.warm(renderer);
   iceSigil.warm(renderer);
   iceErupt.warm(renderer);
