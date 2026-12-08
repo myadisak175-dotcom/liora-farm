@@ -21,6 +21,9 @@
       wherever each will land. 🤖 ปัดอัตโนมัติ (or `?autoparry=1`): pressed for her, to watch it. 🌠 ยิงรัว (or
       `?barrage=1`): a barrage from circles all round her, bolts and beams, her guard held up (the anime waves kit,
       `vfx-anime-waves.js`, where they land).
+    - Her magic jump and her blink as the game has them (`vfx-gym-jump-warp.js`; 8 Dec 2026: "เอา กระโดด หลายชั้น กับ วารป
+      ลง สนาม Vfx ให้หน่อย", "เหมือนในเกมเป๊ะ"): the กระโดด button (Space) jumps up to four times, each off a circle; วาร์ป
+      (E) blinks her on. In the air no skill begins ("ยังกดไม่ได้"): the skill buttons are dimmed until she is down.
 -->
 <html lang="th">
 <head>
@@ -273,6 +276,30 @@
     #skParry { width: 50px; height: 50px; right: calc(max(12px, env(safe-area-inset-right)) + 152px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); }
   }
 
+  /* her jump and her blink (vfx-gym-jump-warp.js: the game's own): the game's two buttons, in its colours (the jump the
+     joystick's white, the blink its cyan, dimmed while it cools down). On a phone on its side a row along the bottom
+     beside the parry, as the game's row (วาร์ป · กระโดด · …); upright there is no room left of the parry (that half is
+     the stick's), so they stand over it */
+  #skJump, #skWarp {
+    position: fixed; z-index: 14; width: 58px; height: 58px;
+    right: calc(max(14px, env(safe-area-inset-right)) + 166px);
+    text-shadow: 0 1px 3px rgba(20, 40, 60, 0.7);
+  }
+  #skJump { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px); border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.24); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+  #skJump.hit { background: rgba(255, 255, 255, 0.5); }
+  #skWarp { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 142px); border: 2px solid rgba(214, 252, 255, 0.95); background: rgba(95, 230, 232, 0.3); box-shadow: 0 0 12px rgba(95, 230, 232, 0.55); transition: transform .1s ease, opacity .1s; }
+  #skWarp.hit { background: rgba(170, 248, 250, 0.55); }
+  #skWarp.wait { opacity: 0.5; box-shadow: none; }
+  #skJump svg, #skWarp svg { width: 22px; height: 22px; display: block; }
+  @media (max-height: 480px) {
+    #skJump, #skWarp { width: 50px; height: 50px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); }
+    #skJump { right: calc(max(12px, env(safe-area-inset-right)) + 210px); }
+    #skWarp { right: calc(max(12px, env(safe-area-inset-right)) + 268px); }
+    #skJump svg, #skWarp svg { width: 19px; height: 19px; }
+  }
+  /* in the air, or gone in a blink, no skill begins ("ยังกดไม่ได้"): their buttons dimmed, as a wind-up dims them */
+  body.aloft #skills .skBtn, body.aloft #skParry { filter: brightness(0.5) saturate(0.6); opacity: 0.75; }
+
   /* Element button color themes */
   body.theme-fire .skBtn {
     background: radial-gradient(circle at 35% 28%, rgba(255, 148, 52, 0.86), rgba(164, 44, 16, 0.84));
@@ -384,7 +411,17 @@
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
     "./broken-earth.js": "./broken-earth.js?v=1",
-    "./vivi-data.js": "./vivi-data.js?v=1"
+    "./vivi-data.js": "./vivi-data.js?v=1",
+    "./vfx-gym-jump-warp.js": "./vfx-gym-jump-warp.js?v=1",
+    "./magic-jump.js": "./magic-jump.js?v=16",
+    "./magic-circle-fx.js": "./magic-circle-fx.js?v=7",
+    "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
+    "./magic-jump-flow-anim.js": "./magic-jump-flow-anim.js?v=2",
+    "./blink.js": "./blink.js?v=2",
+    "./blink-fx.js": "./blink-fx.js?v=2",
+    "./blink-sounds.js": "./blink-sounds.js?v=2",
+    "./blink-stop-anim.js": "./blink-stop-anim.js?v=1",
+    "./step-sounds.js": "./step-sounds.js?v=18"
   }
 }
 </script>
@@ -460,6 +497,8 @@
 </div>
 
 <button id="skParry" class="skBtn" aria-label="ปัด"><span class="ico">🛡️</span><span class="lbl">ปัด</span><span class="cd"></span><span class="cdn"></span></button>
+<button id="skJump" class="skBtn" type="button" aria-label="กระโดด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span class="lbl">กระโดด</span></button>
+<button id="skWarp" class="skBtn" type="button" aria-label="วาร์ป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><span class="lbl">วาร์ป</span></button>
 
 <div id="toast">ลากซ้ายเดิน · ลากขวาหมุนกล้อง · กดขวาล่างปล่อยสกิล</div>
 
@@ -514,6 +553,10 @@ import { createVfxStylizedExplosion } from './vfx-stylized-explosion.js';
 import { createHexParry, HEX_PARRY } from './hex-parry.js';
 import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
+import { createGymJumpWarp } from './vfx-gym-jump-warp.js';
+import { CHARACTER_ANIM as MOCAP_ANIM } from './magic-jump-mocap-anim.js';
+import { CHARACTER_ANIM as FLOW_ANIM } from './magic-jump-flow-anim.js';
+import { CHARACTER_ANIM as STOP_ANIM } from './blink-stop-anim.js';
 
 // ---- 1. Renderer, Scene & Studio Lighting
 const gymQ = new URLSearchParams(location.search);
@@ -2413,6 +2456,27 @@ const player = {
   height: 1.75,
 };
 
+// Her magic jump and her blink, the game's own (vfx-gym-jump-warp.js; 8 Dec 2026: "เอา กระโดด หลายชั้น กับ วารป ลง สนาม Vfx
+// ให้หน่อย", the look "เหมือนในเกมเป๊ะ"). On the ground the gym walks her; while either has her, it moves her and plays her
+// clips. Kept on the gym's floor as her walk is; leaving the ground (or blinking) cuts what is left of a cast's move, as a
+// step does (nothing begins in a wind-up). Given her once she is loaded (boot)
+const jumpWarp = createGymJumpWarp({
+  player,
+  heightAt: (x, z) => stage.heightAt(x, z),
+  confine(p) {
+    const zMin = state.mode === 'hill' ? -22 : -14.2;
+    p.x = Math.max(-22, Math.min(22, p.x));
+    p.z = Math.max(zMin, Math.min(22, p.z));
+  },
+  onLeave() {
+    dismissToast();
+    cast.reset();                                    // (her last cast's move and a press it kept: over, as a step cuts them)
+    if (sunfall.isActive()) cineTaken = true;        // (the ultimate's camera gives her back, as it does when she walks)
+    heroClip = '';
+  },
+});
+vfxRoot.add(jumpWarp.object);
+
 const camLevel = { heightAt: (x, z) => stage.heightAt(x, z), crowns: [], cameraTrunks: [] };
 const followCam = createFollowCamera({ camera, level: camLevel });
 followCam.setView(0.0, 0.22, 5.4);
@@ -2489,6 +2553,7 @@ function wrapAngle(a) {
 }
 
 function placeHero(x, z, heading = player.heading) {
+  jumpWarp.reset();                 // (put somewhere: a jump or a blink that had her is over)
   const y = stage.heightAt(x, z);
   player.pos.set(x, y, z);
   player.heading = heading;
@@ -3335,6 +3400,7 @@ const struckDef = () => (hero && hero.actions.hurt ? { cooldown: 0, release: 0.2
 // The button: kept a moment by the guard, raised as soon as it may be (parryStep)
 function parryPress() {
   dismissToast();
+  if (jumpWarp.aloft) return;      // (in the air, or gone in a blink: not, as no skill is; the game's parry is on the ground only too)
   guard.press();
 }
 
@@ -3371,8 +3437,9 @@ drill.onTake = (point, dir, perfect, normal) => {
 drill.onStruck = (point) => {
   heard.parry('struck');
   juice.impulse([point.x, point.y, point.z], { strength: 0.3, fovPunch: 1.3, color: VIOLET, radius: 3.4, duration: 0.42, flashGain: 0.45 });
-  // (she flinches, unless she is in the middle of some other skill: that is not cut by a drill's bolt)
-  if (!cast.busy() || cast.state().kind === 'struck') cast.press('struck', { force: true });
+  // (she flinches, unless she is in the middle of some other skill: that is not cut by a drill's bolt; nor in the air or a
+  // blink, which have her body)
+  if (!jumpWarp.has && (!cast.busy() || cast.state().kind === 'struck')) cast.press('struck', { force: true });
 };
 drill.onReturn = (pos, dir) => {
   const at = [pos.x, pos.y, pos.z];
@@ -3698,7 +3765,8 @@ function spearStep(dt, mag) {
 }
 
 const cast = createSkillCast({
-  skill: (kind) => (kind === 'struck' ? struckDef() : skillDef(kind)),
+  // (in the air, or gone in a blink, no skill begins: "ยังกดไม่ได้", as the game has it. Not kept for her landing either)
+  skill: (kind) => (kind === 'struck' ? struckDef() : jumpWarp.aloft ? null : skillDef(kind)),
   onCast: (kind) => { if (kind !== 'struck') launchSkill(kind); },
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
@@ -3850,6 +3918,15 @@ function syncCooldowns() {
   skVolley.classList.toggle('holding', st.phase === 'windup' && st.hold && st.kind === 'volley');
 }
 
+// Her jump and blink's buttons: the skills dimmed while she is in the air or gone in a blink (none begins then: "ยังกด
+// ไม่ได้"), the blink's own dimmed while it cools down, as the game's (the page is touched only when one changes)
+const moveShown = { aloft: null, wait: null };
+function syncMoveButtons() {
+  const aloft = jumpWarp.aloft, wait = !jumpWarp.ready;
+  if (aloft !== moveShown.aloft) { moveShown.aloft = aloft; document.body.classList.toggle('aloft', aloft); }
+  if (wait !== moveShown.wait) { moveShown.wait = wait; skWarp.classList.toggle('wait', wait); }
+}
+
 function clearAllVfx() {
   drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear(); waves.clear(); flipbook.clear(); stylizedExplosion.clear();
   lastParryShear = -9;
@@ -3952,6 +4029,8 @@ function syncUI() {
   document.getElementById('tCine').classList.toggle('on', state.cine);
   document.getElementById('tSound').classList.toggle('on', heard.on);
   heard.pace = state.speed;
+  jumpWarp.setSound(heard.on);             // (the jump's and the blink's sounds: the game's own, on the 🔊 with the gym's)
+  jumpWarp.setPace(state.speed);
   document.getElementById('tDummies').classList.toggle('on', state.dummies);
   document.getElementById('tAuto').classList.toggle('on', state.autoLoop);
 }
@@ -4012,6 +4091,7 @@ function applyStageMode(modeId) {
   magicCircles.setFog(fogCfg);
   flipbook.setFog(fogCfg);
   magicCircles.setNight(M.id === 'dark');
+  jumpWarp.setNight(M.id === 'dark');      // (the jump's circles and the blink: their light by night, as in the game's dark)
   waves.setFog(fogCfg);
   stylizedExplosion.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
@@ -4103,8 +4183,23 @@ skParry.addEventListener('pointerdown', (e) => {
   parryPress();
   setTimeout(() => skParry.classList.remove('hit'), 130);
 });
+// her jump and her blink (vfx-gym-jump-warp.js): pressed, not clicked (a click waits for the finger to lift), as the game's
+// buttons. Space and E on a keyboard (below)
+const skJump = document.getElementById('skJump');
+const skWarp = document.getElementById('skWarp');
+for (const [el, press] of [[skJump, () => jumpWarp.jump()], [skWarp, () => jumpWarp.warp()]]) {
+  el.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    dismissToast();
+    el.classList.add('hit');
+    press();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => el.classList.remove('hit'));
+}
 
 addEventListener('keyup', (e) => {
+  if (e.code === 'Space') e.preventDefault();      // (the jump's key: not also a click on a chip the mouse last touched)
   if (e.code === 'Digit3' || e.code === 'KeyL') beam.down = false;
   else if (e.code === 'Digit2' || e.code === 'KeyK') {
     if (spear.down && isHeldSpearEl()) {
@@ -4141,6 +4236,8 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Digit4' || e.code === 'KeyU') castSkill('ult');
   else if (e.code === 'KeyP' || e.code === 'KeyF') parryPress();
   else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : (state.element === 'ice' ? 'water' : 'fire'));
+  else if (e.code === 'Space') { e.preventDefault(); jumpWarp.jump(); }      // her jump (the game's key; L is the volley here,
+  else if (e.code === 'KeyE') jumpWarp.warp();                               // so her blink is E alone)
 });
 
 // Settings drawer toggle (auto-close when tapping canvas)
@@ -4235,19 +4332,32 @@ function stepSim(rawDt) {
   const mag = testStick ? (stickVec.set(testStick.x, testStick.y), Math.min(1, Math.hypot(testStick.x, testStick.y))) : input.stick(stickVec);
   const ultHeld = cast.held() && cast.state().kind === 'ult';
   if (mag <= 0.12) stickWaits = false; else if (ultHeld) stickWaits = true;
-  if (mag > 0.12 && !cast.held() && !stickWaits) {
-    dismissToast();
-    cast.cut();
-    if (sunfall.isActive()) cineTaken = true;
-
+  // the stick as a way over the ground (the camera's way), for her walk and for her jump and blink
+  let nx = 0, nz = 0;
+  if (mag > 0.12) {
     const camYaw = state.camMode === 'player' ? followCam.yaw : Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z);
     const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
     const wx = stickVec.x * cy + stickVec.y * sy;
     const wz = -stickVec.x * sy + stickVec.y * cy;
     const wl = Math.hypot(wx, wz) || 1;
-    const nx = wx / wl, nz = wz / wl;
+    nx = wx / wl; nz = wz / wl;
+  }
+  const runMode = mag > 0.58;
+  const walks = mag > 0.12 && !cast.held() && !stickWaits;
+  // her jump and blink (vfx-gym-jump-warp.js): while either has her (in the air, gone, coming to a stop after it) it moves
+  // her and plays her clips; her landing plays out before the gym's walk, run or idle takes her clip again
+  const moved = jumpWarp.step(simDt, { x: nx, z: nz, amount: mag > 0.12 && !stickWaits ? mag : 0 },
+    { free: !cast.held(), speed: walks ? (runMode ? 4.6 : 1.9) * Math.min(1, mag) : 0 });
+  if (moved || jumpWarp.landing) heroClip = '';
+  // (out of her landing or her stop, the game's longer blends: up out of a landing; her stop ends in her standing pose)
+  const outOf = hero && /land/.test(hero.state) ? 'land' : hero && hero.state === 'blink_stop' ? 'stop' : '';
+  if (moved) {
+    /* (the jump or the blink has her) */
+  } else if (walks) {
+    dismissToast();
+    cast.cut();
+    if (sunfall.isActive()) cineTaken = true;
 
-    const runMode = mag > 0.58;
     const speed = (runMode ? 4.6 : 1.9) * Math.min(1, mag);
     const zMin = state.mode === 'hill' ? -22 : -14.2;
     const nextX = Math.max(-22, Math.min(22, player.pos.x + nx * speed * simDt));
@@ -4256,10 +4366,10 @@ function stepSim(rawDt) {
 
     const targetYaw = Math.atan2(nx, nz);
     player.heading = wrapAngle(player.heading + wrapAngle(targetYaw - player.heading) * Math.min(1, simDt * 13));
-    setHeroClip(runMode ? 'run' : 'walk', 0.14);
+    if (!jumpWarp.landing) setHeroClip(runMode ? 'run' : 'walk', outOf === 'land' ? 0.28 : outOf === 'stop' ? 0.2 : 0.14);
   } else {
     player.pos.y = stage.heightAt(player.pos.x, player.pos.z);
-    if (!cast.busy()) setHeroClip('idle', 0.18);
+    if (!cast.busy() && !jumpWarp.landing) setHeroClip('idle', outOf ? 0.3 : 0.18);
   }
   cast.update(simDt);
   beamStep(simDt, mag);
@@ -4268,6 +4378,7 @@ function stepSim(rawDt) {
   followLeap();
   if (fxWait && clockTime >= fxWait.at) { const w = fxWait; fxWait = null; w.run(); }
   syncCooldowns();
+  syncMoveButtons();
 
   // Optional auto-loop demo mode
   if (state.autoLoop && state.ready) {
@@ -4282,6 +4393,7 @@ function stepSim(rawDt) {
     hero.object.position.set(0, 0, 0);
     hero.object.rotation.set(0, player.heading, 0);
     hero.update(simDt);
+    jumpWarp.pose(simDt);           // her body in a flight (magic-jump.js: the flip, the turn, her limbs), her hair and skirt held in it
     hero.updateSprings(simDt);      // her hair and skirt (they were never moved here: `hero.springs` is not a thing)
     ultBody(simDt);                 // (the ultimate's fire about her and her trail: where her bones now are)
   }
@@ -4292,10 +4404,10 @@ function stepSim(rawDt) {
     const tall = innerHeight > innerWidth;
     followCam.update(dt, {
       pos: player.pos,
-      aimY: player.pos.y,
+      aimY: jumpWarp.aimY,          // (in a flight: the ground she left and most of the way up, as the game's camera)
       height: player.height,
       k: tall ? 1.24 : 1.0,
-      steady: true,
+      steady: !jumpWarp.flying,
     });
   } else {
     orbit.update();
@@ -4360,6 +4472,7 @@ function stepSim(rawDt) {
   stepBeamCrackRibbons(simDt);
   ribbons.update(simDt);
   magicCircles.update(simDt, camera);
+  jumpWarp.update(simDt, camera);         // (the jump's circles, the blink's light)
   waves.update(simDt);
   stylizedExplosion.update(simDt);
   flipbook.update(simDt);
@@ -4377,7 +4490,9 @@ function stepSim(rawDt) {
 }
 
 function hasVisibleDraw(obj) {
-  if (!obj.visible) return false;
+  // (her jump's circles and her blink are the game's, and the game has no bloom: drawn alone they do not switch the gym's
+  // on, so they look as they do in the game. "เหมือนในเกมเป๊ะ"; with the bloom on its 4th jump's burst was a white ball)
+  if (!obj.visible || obj === jumpWarp.object) return false;
   if (obj.isMesh || obj.isPoints || obj.isLine) {
     const g = obj.geometry;
     if (!g) return false;
@@ -4491,7 +4606,9 @@ async function boot() {
         import('./vivi-data.js'),
         fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
-      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips } }));
+      // (with the game's jump, its mocap take-off and landing and the four moves in the air, and her stop after a blink:
+      // vfx-gym-jump-warp.js)
+      hero = await loadCharacter(VIVI_GLB, withSkyThrow({ ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...COMBO_ANIM.clips, ...FIRE_ANIM.clips, ...SUNFALL_ANIM.clips, ...PARRY_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...STOP_ANIM.clips } }));
       if (spData) {
         springs = createSprings(hero.model, spData);
         hero.attachSprings(springs);
@@ -4501,6 +4618,7 @@ async function boot() {
       heroRoot.add(hero.object);
       placeHero(player.pos.x, player.pos.z, player.heading);
       setHeroClip('idle', 0);
+      jumpWarp.attach(hero);         // (her jump and blink: her meshes read now for the blink's afterimages)
       heroReady = true;
       const bone = (n) => hero.model.getObjectByName(n);
       heroBones = { hips: bone('J_Bip_C_Hips'), lHand: bone('J_Bip_L_Hand'), rHand: bone('J_Bip_R_Hand'),
@@ -4545,6 +4663,7 @@ async function boot() {
   airShear.warm(renderer);
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
+  jumpWarp.warm(renderer, camera);      // (the jump's circles, the blink's light and afterimages: as the game warms them)
   renderer.compile(scene, camera);
   const pictures = new Set(), take = (v) => { if (v && v.isTexture) pictures.add(v); else if (Array.isArray(v)) v.forEach(take); };
   scene.traverse((o) => {
@@ -4688,6 +4807,9 @@ window.__vfxGym = {
   setPaused: (v) => { state.paused = !!v; syncUI(); },
   setAutoLoop: (v) => { state.autoLoop = !!v; syncUI(); },
   parry: { guard, drill, fx: hexFx, burst: impactBurst, press: parryPress },
+  jumpWarp,                                                                                 // her jump and blink (vfx-gym-jump-warp.js)
+  jump: () => { jumpWarp.jump(); },                                                         // as their buttons do: step() to see it
+  warp: () => { jumpWarp.warp(); },
   setDrill: (v) => { setDrill(v); },
   setAutoParry: (v) => { setAutoParry(v); },
   setBarrage: (v) => { setBarrage(v); },
