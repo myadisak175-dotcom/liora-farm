@@ -245,15 +245,15 @@ export function createVfxIceCombo({
         });
         if (ribbons) {
           if (n.finisher) {
-            // Twin helical Frost Anime Erosion ribbons trailing the giant glacial core!
+            // Twin helical cel-carved Frost-Smoke ribbons trailing the giant glacial core!
             n.ribbons.push(
-              ribbons.begin({ palette: 'frost', style: 'anime', width: 0.44, life: 0.38, minStep: 0.08 }),
-              ribbons.begin({ palette: 'frost', style: 'anime', width: 0.30, life: 0.34, minStep: 0.08 }),
+              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: 0.72, life: 0.48, minStep: 0.08, expand: 1.25 }),
+              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: 0.54, life: 0.44, minStep: 0.08, expand: 1.10 }),
             );
           } else {
-            // Crisp Frost Anime Erosion ribbon trailing each thrown crystal!
+            // Cel-carved Frost-Smoke ribbon trailing each thrown crystal!
             n.ribbons.push(
-              ribbons.begin({ palette: 'frost', style: 'anime', width: n.wave ? 0.30 : 0.24, life: 0.26, minStep: 0.08 }),
+              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: n.wave ? 0.56 : 0.46, life: 0.38, minStep: 0.08, expand: 1.10 }),
             );
           }
         }
