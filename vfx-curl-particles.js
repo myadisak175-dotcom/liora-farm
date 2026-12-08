@@ -433,19 +433,21 @@ void main() {
     float glowHalo = (1.0 - smoothstep(0.58, 0.94, rHead)) * (1.0 - bodyHead) * 0.34;
     if (body <= 0.006 && glowHalo <= 0.004) discard;
 
-    // Pseudo-3D liquid sphere normal for crisp upper-left sun glint & iridescent periwinkle Fresnel rim
     vec2 nxy = clamp(vec2(vP.x * 1.22, (vP.y - 0.14) * 1.22), -0.92, 0.92);
     float nz = sqrt(max(0.05, 1.0 - dot(nxy, nxy)));
     vec3 N = normalize(vec3(nxy, nz));
     vec3 H = normalize(normalize(vec3(-0.42, 0.68, 0.60)) + vec3(0.0, 0.0, 1.0));
     float spec = pow(max(1e-4, dot(N, H)), 26.0);
     float fresnel = pow(max(1e-4, clamp(1.0 - nz, 0.0, 1.0)), 2.3);
+    vec2 scatP = vP - vec2(0.18, -0.22);
+    float caustic = exp(-dot(scatP, scatP) * 5.2) * 0.45;
 
-    vec3 deepBlue = vec3(0.045, 0.25, 0.62);
+    vec3 deepBlue = vec3(0.055, 0.28, 0.68);
     vec3 col = mix(heart * 0.96, rim, smoothstep(0.10, 0.44, rEff));
-    col = mix(col, deepBlue, smoothstep(0.42, 0.76, rEff) * 0.48);
+    col = mix(col, deepBlue, smoothstep(0.46, 0.80, rEff) * 0.34);
+    col += mix(rim, glow, 0.48) * caustic * bodyHead;
     col = mix(col, glow * 1.12, clamp(fresnel * 0.72, 0.0, 0.78));
-    col += vec3(1.36, 1.44, 1.62) * spec * (0.76 + 0.38 * bodyHead);
+    col += vec3(1.36, 1.44, 1.62) * spec * (0.78 + 0.38 * bodyHead);
 
     vec4 c = vec4(min(col * body + glow * glowHalo, vec3(1.42)), body);
     gl_FragColor = c * vK;
@@ -504,24 +506,24 @@ void main() {
   float ring2 = exp(-d2 * d2) * (1.0 - smoothstep(0.15, 0.85, vAge)) * 0.46;
 
   float breakup = smoothstep(
-    0.16 + vAge * 0.42,
-    0.56 + vAge * 0.34,
-    0.52 + 0.30 * sin(ang * 4.0 + vSeed * 19.0) + 0.22 * cos(ang * 7.0 - vSeed * 13.0)
+    0.26 + vAge * 0.36,
+    0.66 + vAge * 0.28,
+    0.50 + 0.32 * sin(ang * 3.0 + vSeed * 19.0) + 0.22 * cos(ang * 5.0 - vSeed * 13.0)
   );
   float quadGuard = 1.0 - smoothstep(0.84, 0.96, r);
   float fade = smoothstep(0.0, 0.12, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge));
 
   float ringMask = max(ring1, ring2) * quadGuard;
-  float al = clamp(ringMask * (0.35 + 0.65 * breakup) * fade * vAlpha, 0.0, 0.88);
+  float al = clamp(ringMask * breakup * fade * vAlpha, 0.0, 0.86);
   if (al <= 0.008) discard;
 
-  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 3.5);
-  vec3 cAzure = vec3(0.24, 0.58, 1.06);
-  vec3 cPeri  = vec3(0.58, 0.54, 1.24);
-  vec3 cCrest = vec3(1.26, 1.34, 1.52);
+  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 6.5);
+  vec3 cAzure = vec3(0.20, 0.58, 1.10);
+  vec3 cPeri  = vec3(0.56, 0.52, 1.24);
+  vec3 cCrest = vec3(1.24, 1.32, 1.50);
 
-  vec3 col = mix(cAzure, cPeri, 0.42 + 0.35 * sin(ang * 2.0 + vSeed * 11.0));
-  col = mix(col, cCrest, clamp(ring1 * (0.45 + 0.55 * specArc), 0.0, 1.0));
+  vec3 col = mix(cAzure, cPeri, 0.44 + 0.32 * sin(ang * 2.0 + vSeed * 11.0));
+  col = mix(col, cCrest, clamp(ring1 * specArc * 0.85, 0.0, 0.88));
   gl_FragColor = vec4(min(col * al, vec3(1.32)), al);
 }
 `;
@@ -939,7 +941,7 @@ export function createVfxCurlParticles({
 
   function stepBeads(dt) {
     let ripplesThisStep = 0;
-    const MAX_RIPPLES_PER_STEP = 4;
+    const MAX_RIPPLES_PER_STEP = 2;
     const rebounds = [];
 
     for (let i = beadList.length - 1; i >= 0; i--) {
@@ -975,7 +977,7 @@ export function createVfxCurlParticles({
             p.life = Math.min(p.life, p.age + 0.03);
             if (p.isChunk) {
               if (p.ribbonId >= 0 && ribbons) { ribbons.end(p.ribbonId); p.ribbonId = -1; }
-              emitRipple([p.x, gy, p.z], { r0: 0.14, r1: 0.76 + rng() * 0.34, life: 0.42 + rng() * 0.14, alpha: 0.90 });
+              emitRipple([p.x, gy, p.z], { r0: 0.14, r1: 0.72 + rng() * 0.30, life: 0.42 + rng() * 0.14, alpha: 0.88 });
               if (beadList.length + rebounds.length < MAX_BEADS - 10) {
                 const rc = 5 + (rng() < 0.5 ? 1 : 0);
                 for (let k = 0; k < rc; k++) {
@@ -991,12 +993,12 @@ export function createVfxCurlParticles({
                 }
               }
               emitWaterDissolve([p.x, gy, p.z], { radius: 0.30, height: 0.42, yBase: 0.04, count: 4, scale: 0.56, strength: 0.72 });
-            } else if (!p.rebound && p.size >= 0.036) {
-              if (ripplesThisStep < MAX_RIPPLES_PER_STEP) {
+            } else if (!p.rebound && p.size >= 0.044) {
+              if (p.size >= 0.068 && ripplesThisStep < MAX_RIPPLES_PER_STEP) {
                 ripplesThisStep++;
-                emitRipple([p.x, gy, p.z], { r0: 0.06, r1: 0.28 + rng() * 0.24, life: 0.28 + rng() * 0.16, alpha: 0.68 });
+                emitRipple([p.x, gy, p.z], { r0: 0.06, r1: 0.28 + rng() * 0.22, life: 0.28 + rng() * 0.16, alpha: 0.68 });
               }
-              if (beadList.length + rebounds.length < MAX_BEADS - 24 && rng() < 0.38) {
+              if (beadList.length + rebounds.length < MAX_BEADS - 24 && rng() < 0.36) {
                 const rc = rng() < 0.45 ? 2 : 1;
                 for (let k = 0; k < rc; k++) {
                   const az = rng() * TAU, el = 0.28 + rng() * 0.58, sp = 1.0 + rng() * 1.6;

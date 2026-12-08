@@ -653,11 +653,14 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         vec3 H = normalize(normalize(vec3(-0.42, 0.68, 0.60)) + vec3(0.0, 0.0, 1.0));
         float spec = pow(max(1e-4, dot(N, H)), 26.0);
         float fresnel = pow(max(1e-4, clamp(1.0 - nz, 0.0, 1.0)), 2.3);
+        vec2 scatP = vP - vec2(0.18, -0.22);
+        float caustic = exp(-dot(scatP, scatP) * 5.2) * 0.45;
 
         vec3 col = mix(uR7 * 0.82, uR4, smoothstep(0.10, 0.44, rEff));
-        col = mix(col, mix(uR1, uR2, 0.5), smoothstep(0.42, 0.76, rEff) * 0.48);
+        col = mix(col, mix(uR1, uR2, 0.5), smoothstep(0.46, 0.80, rEff) * 0.34);
+        col += mix(uR4, uR5, 0.48) * caustic * bodyHead;
         col = mix(col, uR5 * 1.12, clamp(fresnel * 0.72, 0.0, 0.78));
-        col += uR7 * (1.12 * spec * (0.76 + 0.38 * bodyHead));
+        col += uR7 * (1.12 * spec * (0.78 + 0.38 * bodyHead));
 
         vec4 c = vec4(min(col * alpha + uR5 * glowHalo, vec3(1.42)), alpha);
         gl_FragColor = c * vK;
