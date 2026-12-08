@@ -117,11 +117,13 @@
    ElevenLabs takes ("Eleven lab"; she chose "บาเรียเวทอนิเมะ": a barrier of clear magic, its perfect parry a clear keen
    ring): every piece but the far burst. What each take is and how it is cut: tools/make-gym-sounds.py.
 
-   Her voice (8 Dec 2026): heard.say(line, { due }), its moment `due` s from now; the layer `voice`. One line: 'ya', the
-   rising "Ya!" of the game's old water finisher (assets/audio/finish-1.mp3, cut by tools/make-gym-voice.py), on every
-   combo's last beat. Its moment is the blow it comes before: she cries out as it is made, and it lands on her heels.
-   (Before it the same day, Gigi's voice on every beat, the volley and the ultimate: "เสียงไม่ไหว … ไม่ต้องพูดขนาดนี้ก็ได้นะ",
-   then "เสียงน้ำของเก่าเราดีมาก พูดแค่ย๊า".) One mouth: a line cuts short the one she was saying, as it begins.
+   Her voice (8 Dec 2026): heard.say(line, { due }), its moment `due` s from now; the layer `voice`. On every combo,
+   a line a beat, rising to the cry: 'fu' (a soft closed breath), 'hup' (a crisp one), 'ha' (an open one), each of two
+   takes in turn ("เพิ่ม เสียงจังหวะ อื่น … ทำ เป็น เสียงหายใจแนวๆ อื่น"), then 'ya', the rising "Ya!" of the game's old
+   water finisher (assets/audio/finish-1.mp3). All cut by tools/make-gym-voice.py. A breath's moment is its attack: she
+   breathes out as the blow leaves her hand. The cry's is the blow it comes before: she cries out as it is made, and it
+   lands on her heels. (Before them the same day, Gigi's voice on every beat, the volley and the ultimate: "เสียงไม่ไหว …
+   ไม่ต้องพูดขนาดนี้ก็ได้นะ", then "เสียงน้ำของเก่าเราดีมาก พูดแค่ย๊า".) One mouth: a line cuts short the one she was saying.
 
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
@@ -268,8 +270,14 @@ export const PIECES = {
   'parry-struck-3':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-struck-4':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-back':      { top: 0.010, gain: 0.85, layer: 'particle' },
-  // her voice (heard.say): its top is the blow after it (tools/make-gym-voice.py)
+  // her voice (heard.say; tools/make-gym-voice.py): the cry's top is the blow after it; a breath's, its attack, on the blow
   'voice-ya':        { top: 0.340, gain: 1.00, layer: 'voice' },
+  'voice-fu-1':      { top: 0.094, gain: 1.00, layer: 'voice' },
+  'voice-fu-2':      { top: 0.078, gain: 1.00, layer: 'voice' },
+  'voice-hup-1':     { top: 0.077, gain: 1.00, layer: 'voice' },
+  'voice-hup-2':     { top: 0.077, gain: 1.00, layer: 'voice' },
+  'voice-ha-1':      { top: 0.098, gain: 1.00, layer: 'voice' },
+  'voice-ha-2':      { top: 0.106, gain: 1.00, layer: 'voice' },
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
@@ -295,6 +303,7 @@ const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2,
   'water-beam-charge': 2, 'water-beam-fire': 4,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4,
+  'voice-fu': 2, 'voice-hup': 2, 'voice-ha': 2,
 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
