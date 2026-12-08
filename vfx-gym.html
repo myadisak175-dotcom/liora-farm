@@ -354,7 +354,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=20",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=21",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=10",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -3002,6 +3002,9 @@ let quickHand = 0;      // the quick shot's two moves (the combo's first and sec
 // and a blow down (fc_c -> fireball.meteor dome). Pressed again within CHAIN_GAP s of the last it goes on to the next beat,
 // else it begins again. รัว 5: a palm on each shot from a wide stance. หอกไฟ (charged): held spear charge & swipe-up erupt.
 const FIRE_BEATS = ['fc_q1', 'fc_q2', 'fc_q3', 'fc_c'];
+// Her voice on every element's combo (vfx-gym-sounds.js' say; 8 Dec 2026, "ห้ะ ห๊าาาา แบบ สั้นๆ … ไว้ลงคอมโบ คล้ายเสียง
+// หายใจ", "ย้ะ ย๊าาาาา"): a breath on the two light beats, a shout on the third, the long cry on the last
+const VOICE_BEATS = ['hah', 'hah', 'ya', 'yaa'];
 const CHAIN_GAP = 1.35;         // s from one quick press to the next that still goes on with the chain
 const HEAVY_SCALE = 1.3;        // the heavy beat's orb
 const chain = { beat: -1, at: -1e9 };
@@ -4145,6 +4148,7 @@ function launchSkill(kind) {
       chain.beat = beat;
       chain.at = clockTime;
       const at = herPoint(m.at, aimYaw);
+      heard.say(VOICE_BEATS[beat], { due: beat === 3 ? m.beats.takeoff : m.hit });      // (the long cry from as she leaves the ground)
       if (beat === 3) {
         leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
         fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'dome' }) };
@@ -4160,6 +4164,7 @@ function launchSkill(kind) {
       } else {
         const origins = FIRE_CASTS.clips.fc_v.at.map((a) => herPoint(a, aimYaw));
         fireball.volley(origin, computeVolleyTargets(aimYaw), { scale: 1.0, origins, burst: 'small' });
+        heard.say('fireball', { due: FIRE_CASTS.clips.fc_v.hit[0] });      // ("พูด ว่า fire ball": as the first leaves her hand)
       }
     }
   } else if (state.element === 'water') {
@@ -4170,6 +4175,7 @@ function launchSkill(kind) {
       const clip = WATER_BEATS[wBeat];
       waterCast = { beat: wBeat, target, hasDummy, aimYaw };
       heard.shot('water', { kind: 'quick', finisher: wBeat === 3 }, MAGIC_COMBO.clips[clip].hit);
+      heard.say(VOICE_BEATS[wBeat], { due: MAGIC_COMBO.clips[clip].hit });
     } else {
       waterChain.beat = -1;
       if (kind === 'charged') {
@@ -4189,6 +4195,7 @@ function launchSkill(kind) {
       iceChain.at = clockTime;
       iceCast = { beat, target, hasDummy, aimYaw };
       heard.shot('ice', { kind: 'quick' }, iceAt(beat));
+      heard.say(VOICE_BEATS[beat], { due: iceAt(beat) });
     } else {
       iceChain.beat = -1;
       if (kind === 'charged') spearBegin(origin, target, aimYaw, hasDummy);
