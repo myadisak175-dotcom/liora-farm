@@ -57,20 +57,20 @@ function catmullTan(p0, p1, p2, p3, t) {
 const PAL_ID = {
   fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
   solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0,
+  frostSmoke: 12.0, waterCrack: 13.0,
 };
 const ANIME_PAL_MAP = {
   fire: 6.0, solar: 6.0,
   ice: 7.0, frost: 7.0,
   water: 8.0, waterAnime: 8.0,
   arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0,
+  frostSmoke: 12.0, waterCrack: 13.0,
 };
 
 const RIBBON_VS = /* glsl */`
 attribute vec3 aTang;  // analytic unit tangent along cubic Catmull-Rom spline
 attribute vec4 aMeta;  // x: u (0 head .. 1 tail), y: side (-1 or +1), z: halfWidth, w: alpha
-attribute vec3 aStyle; // x: palette (0..11), y: seed, z: world arcLen (meters)
+attribute vec3 aStyle; // x: palette (0..13), y: seed, z: world arcLen (meters)
 
 varying vec2 vUv;
 varying float vAlpha, vPal, vSeed, vArc, vDist, vViewZ;
@@ -166,6 +166,65 @@ void main() {
       float sceneZ = linearizeDepth(rawD);
       soft = smoothstep(0.0, 0.65, sceneZ - vViewZ);
     }
+  }
+
+  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: crisp ink stroke + seafoam-emerald core, zero speckles!)
+  if (vPal >= 12.5 && vPal < 13.5) {
+    float headIn = smoothstep(0.0, 0.03, u);
+    float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
+    float quadGuard = 1.0 - smoothstep(0.86, 0.96, across);
+
+    float sKey = floor(vSeed * 64.0);
+    float sArc = vArc * 1.15 + uT * 3.8 + sKey * 0.37;
+    float i0 = floor(sArc);
+    float f0 = smoothstep(0.10, 0.90, fract(sArc));
+    float z0 = mix(h21(vec2(i0, sKey + 19.0)), h21(vec2(i0 + 1.0, sKey + 19.0)), f0) - 0.5;
+    float i1 = floor(sArc * 2.2 + 3.1);
+    float f1 = smoothstep(0.08, 0.92, fract(sArc * 2.2 + 3.1));
+    float z1 = mix(h21(vec2(i1, sKey + 37.0)), h21(vec2(i1 + 1.0, sKey + 37.0)), f1) - 0.5;
+    float zigAmp = smoothstep(0.02, 0.14, u);
+    float centerY = 0.5 + clamp((z0 * 0.40 + z1 * 0.18) * zigAmp, -0.26, 0.26);
+
+    float pinch = 0.72 + 0.36 * sin(vArc * 2.4 + sKey * 0.31 + uT * 4.0);
+    float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
+    float halfW = (0.155 * (1.0 - 0.52 * u) * clamp(pinch, 0.65, 1.15)) * (0.45 + 0.55 * lifeFade);
+    float dLine = abs(vUv.y - centerY);
+    float aa = 0.016;
+    float edgeLo = max(0.010, halfW - aa);
+    float edgeHi = max(edgeLo + 0.004, halfW + aa);
+    float inkOuter = 1.0 - smoothstep(edgeLo, edgeHi, dLine);
+    float coreW = halfW * 0.56;
+    float cLo = max(0.004, coreW - aa);
+    float cHi = max(cLo + 0.004, coreW + aa);
+    float coreIn = 1.0 - smoothstep(cLo, cHi, dLine);
+
+    // Tiny cel-outlined hollow circular bubble rings ('o') dancing beside the jagged whip
+    float bCell = floor(vArc * 1.35 + sKey * 0.19);
+    float bx = fract(vArc * 1.35 + sKey * 0.19) - 0.5;
+    float bHas = step(0.64, h21(vec2(bCell, sKey + 41.0)));
+    float bSide = h21(vec2(bCell, sKey + 53.0)) > 0.5 ? 1.0 : -1.0;
+    float bOff = 0.16 + 0.13 * h21(vec2(bCell, sKey + 67.0));
+    float bY = clamp(centerY + bSide * bOff, 0.18, 0.82);
+    float bRad = 0.036 + 0.024 * h21(vec2(bCell, sKey + 79.0));
+    float bDist = length(vec2(bx * 0.68, vUv.y - bY));
+    float bOuter = (1.0 - smoothstep(bRad - 0.010, bRad + 0.010, bDist)) * bHas * (1.0 - smoothstep(0.75, 0.98, u));
+    float bInkRim = smoothstep(bRad * 0.62, bRad * 0.82, bDist) * bOuter;
+    float bWall = smoothstep(bRad * 0.34, bRad * 0.50, bDist) * (1.0 - smoothstep(bRad * 0.62, bRad * 0.82, bDist)) * bOuter;
+
+    float bRing = clamp(bInkRim + bWall * 0.92 + bOuter * 0.22, 0.0, 1.0);
+    float shape = max(inkOuter, bRing) * headIn * tailOut * quadGuard;
+    float alpha = clamp(shape * lifeFade * soft * 0.97, 0.0, 0.97);
+    if (alpha <= 0.014) discard;
+
+    vec3 cInk = vec3(0.004, 0.085, 0.135);
+    vec3 cPri = vec3(0.04, 0.84, 0.80);
+    vec3 cCore = vec3(1.22, 1.40, 1.38);
+    vec3 strokeCol = mix(cInk, mix(cPri, cCore, smoothstep(0.32, 0.86, coreIn)), smoothstep(0.20, 0.68, coreIn));
+    vec3 bubCol = mix(mix(cPri, cCore, 0.72), cInk, smoothstep(0.18, 0.68, bInkRim));
+    vec3 col = mix(strokeCol, bubCol, smoothstep(0.05, 0.35, bOuter * (1.0 - inkOuter)));
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
+    return;
   }
 
   // ---- CEL-CARVED CRYOGENIC FROST SMOKE RIBBON (vPal == 12: Crisp Anime Cel Cutouts + Deep Royal Cobalt Ink Rim + Ice-White/Glacier Billows)
@@ -298,12 +357,19 @@ void main() {
     if (alpha <= 0.014) discard;
 
     if (vPal >= 7.5 && vPal < 8.5) {
-      // Unreal × Houdini Deep-Ocean Water Ribbon: cobalt-indigo body + Voronoi caustics + cel whitewater foam crests & wet specular!
+      // Unreal × Houdini Emerald-Teal Water Ribbon w/ crisp Voronoi bite holes ("กัดขอบ") & dark sea-jade ink contours
+      float holeMask = (1.0 - cellHole) * 0.62 + brush1 * 0.38;
+      float holeThr = 0.24 + smoothstep(0.18, 0.92, u) * 0.30;
+      float holeCut = smoothstep(holeThr, holeThr + 0.06, holeMask);
+      float holeInk = smoothstep(holeThr - 0.03, holeThr + 0.05, holeMask) * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.16, holeMask));
+      float bodyAlpha = clamp(alpha * holeCut, 0.0, 0.96);
+      if (bodyAlpha <= 0.014) discard;
+      vec3 inkCol = cDeep * 0.52;
       float bodyFlow = clamp(brush1 * 0.56 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.44, 0.0, 1.0);
       vec3 col = mix(cDeep * 1.15, mix(cSec, cPri, 0.48), bodyFlow);
-      float outerRim = (1.0 - smoothstep(0.22, 0.54, bodyFlow)) * smoothstep(0.05, 0.34, alpha);
-      float grooveInk = (1.0 - smoothstep(0.28, 0.54, comb)) * (1.0 - spine) * 0.44;
-      col = mix(col, cDeep, clamp(outerRim * 0.86 + grooveInk, 0.0, 0.88));
+      float outerRim = (1.0 - smoothstep(0.24, 0.56, bodyFlow)) * smoothstep(0.05, 0.34, bodyAlpha);
+      float grooveInk = (1.0 - smoothstep(0.28, 0.54, comb)) * (1.0 - spine) * 0.48;
+      col = mix(col, inkCol, clamp(max(max(outerRim * 0.90, holeInk * 0.90), grooveInk), 0.0, 0.92));
       float caustic = pow(clamp(1.0 - cellHole, 1e-4, 1.0), 2.1) * smoothstep(0.24, 0.78, brush1);
       col += mix(cPri, cCore, 0.52) * caustic * 0.62;
       float foamLace = smoothstep(0.56, 0.80, (1.0 - cellHole) * 0.56 + comb * 0.48) * smoothstep(0.18, 0.72, bodyPaint);
@@ -311,9 +377,9 @@ void main() {
       float foamCel = smoothstep(0.36, 0.58, foamMask);
       col = mix(col, mix(cCore, vec3(1.12, 1.20, 1.18), 0.65), foamCel * 0.94);
       float wetSpec = pow(clamp(spine * 0.82 + comb * 0.36, 1e-4, 1.0), 5.0);
-      col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.65) * wetSpec * 0.82;
+      col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.65) * wetSpec * 0.82 * (1.0 - holeInk * 0.65);
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
-      gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), alpha);
+      gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), bodyAlpha);
       return;
     }
 
@@ -452,7 +518,7 @@ void main() {
 
 export function createVfxRibbonTrail({
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
-  maxTrails = 24,
+  maxTrails = 32,
   curveSegments = 48,
 } = {}) {
   const object = new THREE.Group();
@@ -532,16 +598,16 @@ export function createVfxRibbonTrail({
     const pal = style === 'anime'
       ? (ANIME_PAL_MAP[palette] ?? PAL_ID[palette] ?? 6.0)
       : (PAL_ID[palette] ?? 0.0);
-    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5) || pal >= 11.5;
+    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5) || (pal >= 11.5 && pal < 12.5);
     trails.push({
       id,
       pal,
       isVeil,
       width,
-      expand: expand || (pal >= 11.5 ? 1.15 : (isVeil ? 1.55 : 0.0)), // smoke/mist veils widen softly toward tail!
+      expand: expand || (pal >= 11.5 && pal < 12.5 ? 1.15 : (isVeil ? 1.55 : 0.0)), // smoke/mist veils widen softly toward tail!
       life,
       minStep,
-      seed: ((id * 0.6180339887) % 1),
+      seed: pal >= 12.5 ? (Math.floor(((id * 0.6180339887) % 1) * 64) + 0.5) / 64 : ((id * 0.6180339887) % 1),
       ended: false,
       totalArc: 0,
       pts: [],
@@ -598,7 +664,7 @@ export function createVfxRibbonTrail({
         tr.pts[s].age += dt;
         // Smoke rises, frost sinks gently, and sea-spray mist floats slightly!
         if (tr.isVeil && s > 0) {
-          const drift = tr.pal < 2.5 ? 0.42 : (tr.pal >= 11.5 ? -0.16 : (tr.pal > 4.5 ? 0.14 : -0.14));
+          const drift = tr.pal < 2.5 ? 0.42 : (tr.pal >= 11.5 && tr.pal < 12.5 ? -0.16 : (tr.pal > 4.5 ? 0.14 : -0.14));
           tr.pts[s].y += drift * dt;
         }
       }
@@ -666,6 +732,11 @@ export function createVfxRibbonTrail({
             const veilSpread = 0.55 + Math.pow(u, 0.55) * tr.expand;
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
+          } else if (tr.pal >= 12.5) {
+            // Jagged outlined waterCrack ribbon stays wide enough across belly & head so zig-zags & bubbles stay crisp
+            const headPinch = 0.48 + 0.52 * smoothstep(0.0, 0.08, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.25);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.56 + 0.44 * lifeA);
           } else if (tr.pal >= 5.5) {
             // Shared Anime Cel-Cut Ribbon: razor comet/blade spearpoint head -> lush brushwork belly -> graceful tapering tail!
             const headPinch = 0.05 + 0.95 * smoothstep(0.0, 0.16, u);

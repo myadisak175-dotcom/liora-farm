@@ -431,21 +431,30 @@ vec4 vfxUnrealWaterSurface(
   float caustic = pow(clamp(vor, 1e-4, 1.0), 2.5) * smoothstep(0.22, 0.74, fluid);
   col += mix(cPri, cCore, 0.55) * caustic * 0.64;
 
-  // Razor cel-trimmed Masked pure whitewater foam lace + dark-indigo contour backing for bright floors/grass
+  // Razor cel-trimmed Masked seafoam lace + crisp dark sea-jade ink outlines ("กัดขอบ") on outer silhouettes & Voronoi cutouts
+  vec3 inkCol = cDeep * 0.56;
+  float edgeBand = shapeMask * eroded;
+  float silEdge = (1.0 - smoothstep(0.06, 0.30, edgeBand)) * smoothstep(0.01, 0.09, edgeBand);
+  float perfEdge = (1.0 - smoothstep(0.08, 0.19, perf)) * smoothstep(0.075, 0.10, perf);
+  float biteRim = clamp(max(silEdge * 0.92, perfEdge * 0.90), 0.0, 0.95);
+  float innerGlowRim = smoothstep(0.16, 0.25, perf) * (1.0 - smoothstep(0.25, 0.38, perf)) * 0.42;
+  col += mix(cPri, cCore, 0.35) * innerGlowRim;
+
   float holeRim = (1.0 - smoothstep(0.08, 0.16, perf)) * (1.0 - smoothstep(0.68, 0.95, shapeMask)) * 0.86;
   float laceWeb = smoothstep(0.62, 0.86, vor * 0.62 + fluid * 0.50) * smoothstep(0.18, 0.78, shapeMask) * 0.38;
   float foamMask = clamp(max(max(foamBias, max(tearRim, holeRim)), laceWeb), 0.0, 1.0);
   float foamHalo = smoothstep(0.24, 0.42, foamMask);
   float foamCel  = smoothstep(0.42, 0.64, foamMask);
-  col = mix(col, deepWater * 0.72, clamp(foamHalo * (1.0 - foamCel) * 0.78, 0.0, 0.78));
+  col = mix(col, inkCol, clamp(max(biteRim * 0.88, foamHalo * (1.0 - foamCel) * 0.82), 0.0, 0.92));
   vec3 foamCol = mix(cCore * 0.96, vec3(1.12, 1.20, 1.18), 0.65);
   col = mix(col, foamCol, foamCel * 0.94);
 
-  // Glossy wet sunlight specular highlights (HDR peaks catch selective Bloom cleanly)
-  col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.62) * (specBroad * 0.34 + specSharp * (1.35 * glowGain) + fresW * 0.24);
+  // Glossy wet sunlight specular highlights (HDR peaks catch selective Bloom cleanly; keep ink contour crisp)
+  col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.62) * (specBroad * 0.34 + specSharp * (1.35 * glowGain) + fresW * 0.24) * (1.0 - biteRim * 0.70);
 
-  float bodyAl = mix(0.44, 0.86, clamp(fresW * 0.68 + fluid * 0.26 + shapeMask * 0.20, 0.0, 1.0));
-  float al = clamp(max(bodyAl, max(foamCel * 0.96, tearRim * 0.88)) * shapeMask * eroded * opacity + specSharp * 0.42 * shapeMask, 0.0, 0.97);
+  float bodyAl = mix(0.46, 0.88, clamp(fresW * 0.68 + fluid * 0.26 + shapeMask * 0.20, 0.0, 1.0));
+  float interiorAl = max(bodyAl, max(foamCel * 0.96, tearRim * 0.88)) * shapeMask * eroded;
+  float al = clamp(max(interiorAl, biteRim * 0.86) * opacity + specSharp * 0.42 * shapeMask * (1.0 - biteRim * 0.70), 0.0, 0.97);
   if (al <= 0.008) return vec4(0.0);
   vec3 preCol = min(col * al, vec3(1.52));
   return vec4(preCol, al);

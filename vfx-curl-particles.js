@@ -321,6 +321,7 @@ attribute vec4 iMeta; // x = ageU (0..1), y = look (BEAD_LOOKS id)
 varying vec2 vP;
 varying float vK;
 varying float vLook;
+varying float vRing;
 
 void main() {
   float u = clamp(iMeta.x, 0.0, 1.0);
@@ -328,13 +329,16 @@ void main() {
   vec3 way = (viewMatrix * vec4(iVel.xyz, 0.0)).xyz;
   float sp = length(way.xy);
   vec2 d = sp > 0.001 ? way.xy / sp : vec2(0.0, 1.0);
-  float size = iPos.w * (1.0 - 0.55 * u);
-  float longer = 1.0 + min(sp * 0.16, 3.2);                    // (drawn out along its way: a streak while it is fast)
+  float rnd = fract(sin(dot(iPos.xz, vec2(12.9898, 78.233)) + iVel.y * 4.31) * 43758.5453);
+  float isBubble = step(0.76, rnd) * (1.0 - step(0.5, iMeta.y));
+  float size = iPos.w * (1.0 - 0.55 * u) * (1.0 - 0.18 * isBubble);
+  float longer = mix(1.0 + min(sp * 0.16, 3.2), 1.0 + min(sp * 0.03, 0.30), isBubble); // bubbles stay round; droplets stretch
   vec2 q = position.xy * 2.0;
   mv.xy += (d * q.y * longer + vec2(-d.y, d.x) * q.x) * size;
   vP = q;
   vK = step(0.0001, iPos.w) * (1.0 - smoothstep(0.6, 1.0, u));
   vLook = iMeta.y;
+  vRing = rnd;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -342,19 +346,44 @@ const BEAD_FS = /* glsl */`
 varying vec2 vP;
 varying float vK;
 varying float vLook;
+varying float vRing;
 
 void main() {
   vec3 heart, rim, glow;
   ${BEAD_LOOK_GLSL}
-  float rWater = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
-  float rFrost = abs(vP.x) * (1.28 + 0.52 * (1.0 - vP.y)) * 0.92 + abs(vP.y) * 0.72;
-  float r = vLook < 0.5 ? rWater : rFrost;
-  float body = 1.0 - smoothstep(0.62, 0.78, r);
-  vec3 col = mix(heart, rim, smoothstep(0.2, 0.7, r));
   if (vLook < 0.5) {
-    col = mix(col, vec3(0.008, 0.16, 0.22), smoothstep(0.54, 0.76, r) * 0.85);
+    vec3 ink = vec3(0.004, 0.09, 0.145);
+    if (vRing > 0.76) {
+      // Crisp circular hollow dark-rimmed cel bubble ring ('o') matching reference style
+      float rc = length(vP);
+      float outerDisk = 1.0 - smoothstep(0.76, 0.84, rc);
+      if (outerDisk <= 0.006) discard;
+      float inkMask = smoothstep(0.62, 0.72, rc);
+      float wallMask = smoothstep(0.40, 0.52, rc) * (1.0 - smoothstep(0.62, 0.72, rc));
+      float glint = 1.0 - smoothstep(0.11, 0.21, length(vP - vec2(-0.20, 0.22)));
+      vec3 bCol = mix(mix(rim * 0.82, heart, 0.45), mix(rim, heart, 0.82), smoothstep(0.25, 0.75, wallMask));
+      bCol = mix(bCol, heart * 1.12, glint * 0.92);
+      bCol = mix(bCol, ink, inkMask * 0.94);
+      float al = mix(0.22, 0.92, clamp(max(inkMask, max(wallMask * 0.86, glint * 0.92)), 0.0, 1.0)) * outerDisk;
+      vec4 bc = vec4(bCol * al, al);
+      gl_FragColor = clamp(bc, 0.0, 1.0) * vK;
+      return;
+    }
+    float rWater = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
+    float body = 1.0 - smoothstep(0.70, 0.80, rWater);
+    if (body <= 0.006) discard;
+    vec3 col = mix(heart, rim, smoothstep(0.20, 0.66, rWater));
+    col = mix(col, ink, smoothstep(0.50, 0.62, rWater) * 0.92);
+    float past = clamp((rWater - 0.72) / 0.28, 0.0, 1.0);
+    vec4 c = vec4(col * body, body);
+    c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.32;
+    gl_FragColor = clamp(c, 0.0, 1.0) * vK;
+    return;
   }
-  float past = clamp((r - 0.7) / 0.3, 0.0, 1.0);
+  float rFrost = abs(vP.x) * (1.28 + 0.52 * (1.0 - vP.y)) * 0.92 + abs(vP.y) * 0.72;
+  float body = 1.0 - smoothstep(0.62, 0.78, rFrost);
+  vec3 col = mix(heart, rim, smoothstep(0.2, 0.7, rFrost));
+  float past = clamp((rFrost - 0.7) / 0.3, 0.0, 1.0);
   vec4 c = vec4(col * body, body);
   c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.38;
   gl_FragColor = clamp(c, 0.0, 1.0) * vK;
