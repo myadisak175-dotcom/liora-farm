@@ -2083,31 +2083,40 @@ void main() {
     float brushFlow = vfxFbm3(vec2(u * 3.6 - uT * 6.2, v * 5.8 + u * 1.6) + swWarp * 0.95);
     float fineCombs = vfxFbm3(vec2(u * 6.4 - uT * 9.0, v * 12.0 + swWarp.y * 1.1));
     float vorCut    = vfxVoronoi(vec2(u * 5.2 - uT * 4.2, v * 4.4) + swWarp * 0.85);
+    float vorStrand = vfxVoronoi(vec2(u * 4.4 - uT * 5.8, v * 7.2 + swWarp.y * 1.35));
+    float vorFine   = vfxVoronoi(vec2(u * 8.2 - uT * 8.4, v * 10.8 - swWarp.x * 1.0));
+    float braidSlash = 0.5 + 0.5 * sin((v * 2.8 + swWarp.y * 0.85 + u * 2.2) * 6.2831853);
     vec3 periwinkle = vec3(0.58, 0.54, 1.24);
     float dirCoord  = clamp(u * 0.60 + v * 0.40, 0.0, 1.0);
-    float cNoise    = clamp(brushFlow * 0.48 + vorCut * 0.52, 0.0, 1.0);
+    float cNoise    = clamp(brushFlow * 0.42 + vorStrand * 0.38 + vorFine * 0.20, 0.0, 1.0);
 
     if (vGlow > -6.5) {
-      // 'waterMist' (-6): wide silky billowing outer translucent marine-azure -> periwinkle fluid mist wisps
-      float dMist = abs(v - 0.48) * 2.0 + (brushFlow - 0.5) * 0.95 + (fineCombs - 0.5) * 0.36;
+      // 'waterMist' (-6): carved billowing translucent ocean-periwinkle fluid water strands
+      float dMist = abs(v - 0.48) * 2.0 + (brushFlow - 0.5) * 0.92 + (fineCombs - 0.5) * 0.36 + (braidSlash - 0.5) * 0.28;
       float mistProfile = (1.0 - smoothstep(0.18, 0.88, dMist)) * tipEnv * sweepReveal;
-      float holeCut = smoothstep(0.16 + dissolveU * 0.24, 0.38 + dissolveU * 0.24, vorCut * 0.62 + brushFlow * 0.38);
-      float erode = vfxDirErode(mistProfile, dirCoord, cNoise, dissolveU, 0.48, 0.84);
-      float body = smoothstep(0.14, 0.44, mistProfile * (0.64 + 0.52 * brushFlow)) * holeCut * erode * quadSafe;
-      if (body <= 0.006) discard;
-      float wHeat = clamp(v * 0.52 + brushFlow * 0.38 + fineCombs * 0.20, 0.0, 1.0);
-      vec3 col = mix(pSec * 1.08, pPri * 1.10, smoothstep(0.22, 0.60, wHeat));
-      col = mix(col, mix(periwinkle, pCore, 0.45), smoothstep(0.54, 0.86, wHeat) * 0.72);
-      float al = clamp(body * 0.68 * vAlpha, 0.0, 0.78);
+      float tear = vorStrand * 0.46 + vorFine * 0.24 + (fineCombs * 0.62 + braidSlash * 0.38) * 0.30;
+      float holeThr = 0.29 + dissolveU * 0.32;
+      float holeCut = smoothstep(holeThr, holeThr + 0.055, tear);
+      float holeRim = smoothstep(holeThr - 0.015, holeThr + 0.032, tear)
+                    * (1.0 - smoothstep(holeThr + 0.032, holeThr + 0.11, tear));
+      float erode = vfxDirErode(mistProfile, dirCoord, cNoise, dissolveU, 0.48, 0.88);
+      float body = smoothstep(0.14, 0.44, mistProfile * (0.58 + 0.58 * brushFlow + 0.18 * braidSlash)) * holeCut * erode * quadSafe;
+      if (max(body, holeRim * erode * mistProfile * quadSafe) <= 0.006) discard;
+      float wHeat = clamp(v * 0.48 + brushFlow * 0.32 + fineCombs * 0.24, 0.0, 1.0);
+      vec3 col = mix(pSec * 1.08, pPri * 1.12, smoothstep(0.22, 0.60, wHeat));
+      col = mix(col, mix(periwinkle, pCore, 0.52), clamp(smoothstep(0.54, 0.86, wHeat) * 0.68 + holeRim * 0.65, 0.0, 0.90));
+      float al = clamp((body * 0.72 + holeRim * erode * mistProfile * quadSafe * 0.28) * vAlpha, 0.0, 0.82);
       gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.42)) * al, al, uFog, uFogD, vDist), al);
       return;
     }
 
     if (vGlow > -7.5) {
-      // 'waterBody' (-7): curved 3D translucent marine-ocean liquid core blade via ink-free vfxUnrealWaterSurface
+      // 'waterBody' (-7): curved 3D translucent marine-ocean liquid core blade w/ wake-side strand slots
       float wakeFade = smoothstep(0.08 + (1.0 - brushFlow) * 0.44, 0.86, v);
-      float razorEdge = exp(-pow((v - 0.84) * 11.5, 2.0)) * (0.82 + 0.18 * fineCombs);
-      float bodyMask = clamp((wakeFade * (0.50 + 0.50 * fineCombs) + razorEdge * 0.95) * tipEnv * sweepReveal * quadSafe, 0.0, 1.0);
+      float razorEdge = exp(-pow(max(1e-4, abs(v - 0.84) * 11.5), 2.0)) * (0.82 + 0.18 * fineCombs);
+      float wakeSlot = smoothstep(0.28 + dissolveU * 0.24, 0.34 + dissolveU * 0.24,
+        vorStrand * 0.54 + fineCombs * 0.46 + smoothstep(0.68, 0.90, v) * 0.38);
+      float bodyMask = clamp((wakeFade * (0.50 + 0.50 * fineCombs) * wakeSlot + razorEdge * 0.96) * tipEnv * sweepReveal * quadSafe, 0.0, 1.0);
       if (bodyMask <= 0.008) discard;
       vec2 flowUv = vec2(u * 4.4 - uT * 5.2, v * 5.6 + u * 1.4);
       vec2 foamUv = vec2(u * 5.8 - uT * 3.1, v * 7.2 - uT * 0.9);
@@ -2125,20 +2134,23 @@ void main() {
     }
 
     if (vGlow > -8.5) {
-      // 'waterSheen' (-8): luminous iridescent periwinkle-violet & azure-white swirling plasma fluid stream
+      // 'waterSheen' (-8): carved braided multi-strand Ocean-Periwinkle liquid ribbons w/ glowing meniscus
       float waveUndul = 0.06 * sin(u * 9.0 - uT * 6.5 + swWarp.x * 2.5);
-      float dBand = abs(v - 0.62 + waveUndul) * 2.35 + (brushFlow - 0.5) * 0.85;
-      float sheenProf = (1.0 - smoothstep(0.16, 0.84, dBand)) * tipEnv * sweepReveal;
-      float bite = vorCut * 0.62 + brushFlow * 0.38;
-      float holeCut = smoothstep(0.24 + dissolveU * 0.28, 0.42 + dissolveU * 0.28, bite);
-      float erode = vfxDirErode(sheenProf, dirCoord, cNoise, dissolveU, 0.50, 0.88);
-      float seam = vfxDirErodeSeam(sheenProf, dirCoord, cNoise, dissolveU, 0.50, 0.88);
-      float body = smoothstep(0.16, 0.48, sheenProf * (0.62 + 0.56 * fineCombs)) * holeCut * erode * quadSafe;
-      if (body <= 0.006) discard;
-      float glowMix = clamp(fineCombs * 0.55 + brushFlow * 0.45 + v * 0.22, 0.0, 1.0);
-      vec3 col = mix(pPri * 1.10, periwinkle, smoothstep(0.24, 0.66, glowMix));
-      col = mix(col, pCore, clamp(max(seam * 0.72, smoothstep(0.72, 0.94, glowMix) * 0.68), 0.0, 0.90));
-      float al = clamp(body * vAlpha * 0.84, 0.0, 0.88);
+      float dBand = abs(v - 0.62 + waveUndul) * 2.25 + (brushFlow - 0.5) * 0.85 + (braidSlash - 0.5) * 0.30;
+      float sheenProf = (1.0 - smoothstep(0.16, 0.86, dBand)) * tipEnv * sweepReveal;
+      float tear = vorStrand * 0.48 + vorFine * 0.22 + (fineCombs * 0.58 + braidSlash * 0.42) * 0.30;
+      float holeThr = 0.31 + dissolveU * 0.32;
+      float holeCut = smoothstep(holeThr, holeThr + 0.052, tear);
+      float holeRim = smoothstep(holeThr - 0.015, holeThr + 0.032, tear)
+                    * (1.0 - smoothstep(holeThr + 0.032, holeThr + 0.105, tear));
+      float erode = vfxDirErode(sheenProf, dirCoord, cNoise, dissolveU, 0.50, 0.90);
+      float seam = vfxDirErodeSeam(sheenProf, dirCoord, cNoise, dissolveU, 0.50, 0.90);
+      float body = smoothstep(0.16, 0.46, sheenProf * (0.56 + 0.56 * fineCombs + 0.20 * braidSlash)) * holeCut * erode * quadSafe;
+      if (max(body, holeRim * erode * sheenProf * quadSafe) <= 0.006) discard;
+      float glowMix = clamp(fineCombs * 0.52 + brushFlow * 0.32 + braidSlash * 0.16 + v * 0.20, 0.0, 1.0);
+      vec3 col = mix(pPri * 1.12, periwinkle, smoothstep(0.24, 0.66, glowMix));
+      col = mix(col, pCore, clamp(max(max(seam * 0.72, holeRim * 0.78), smoothstep(0.72, 0.94, glowMix) * 0.68), 0.0, 0.92));
+      float al = clamp((body + holeRim * erode * sheenProf * quadSafe * 0.34) * vAlpha * 0.88, 0.0, 0.90);
       gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.46)) * al, al, uFog, uFogD, vDist), al);
       return;
     }
@@ -2148,8 +2160,8 @@ void main() {
     float dLine = abs(v - crestPos);
     float ringGlow = (1.0 - smoothstep(0.024, 0.072, dLine)) * tipEnv * sweepReveal * quadSafe;
     float ringCore = (1.0 - smoothstep(0.008, 0.030, dLine)) * tipEnv * sweepReveal * quadSafe;
-    float ovalGlint = exp(-pow((fract(u * 4.2 - uT * 1.6) - 0.5) * 3.8, 2.0))
-      * exp(-pow(dLine * 22.0, 2.0)) * tipEnv * sweepReveal * quadSafe;
+    float ovalGlint = exp(-pow(max(1e-4, abs(fract(u * 4.2 - uT * 1.6) - 0.5) * 3.8), 2.0))
+      * exp(-pow(max(1e-4, dLine * 22.0), 2.0)) * tipEnv * sweepReveal * quadSafe;
     float erode = vfxDirErode(ringGlow, dirCoord, cNoise, dissolveU, 0.50, 0.90);
     float al = clamp(max(ringGlow * 0.86, ovalGlint * 0.96) * erode * vAlpha, 0.0, 0.96);
     if (al <= 0.006) discard;
@@ -2376,9 +2388,11 @@ void main() {
   float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(vUv.y * 0.68 + across * 0.32, 0.0, 1.0);
   if (pid > 2.5 && pid < 3.5) {
-    // 3D Helical Luminous Ocean-Periwinkle Water Vortex: silky fluid wisps & Voronoi caustics (ZERO comic dark borders!)
-    float holeField = vfxVoronoi(vec2(vUv.x * 5.2 + uT * 1.1, vUv.y * 4.4 - uT * 4.8)) * 0.62 + flowStreak * 0.38;
-    float holeCut = smoothstep(0.18 + dissolveU * 0.24, 0.36 + dissolveU * 0.24, holeField);
+    // 3D Helical Luminous Ocean-Periwinkle Water Vortex: carved multi-strand fluid wisps (ZERO comic dark borders!)
+    float vorS1 = vfxVoronoi(vec2(vUv.x * 6.2 + uT * 1.2, vUv.y * 5.2 - uT * 5.4));
+    float vorS2 = vfxVoronoi(vec2(vUv.x * 10.4 - uT * 0.9, vUv.y * 8.6 - uT * 7.8));
+    float holeField = vorS1 * 0.50 + vorS2 * 0.22 + (fineSilk * 0.62 + flowStreak * 0.38) * 0.28;
+    float holeCut = smoothstep(0.30 + dissolveU * 0.30, 0.355 + dissolveU * 0.30, holeField);
     float spirMask = clamp(shapeMask * holeCut, 0.0, 1.0);
     if (spirMask <= 0.008) discard;
     vec2 flowUv = vec2(vUv.x * 4.2 + uT * 0.8, vUv.y * 5.2 - uT * 5.6);
