@@ -45,7 +45,7 @@ export const FIRE_SEEKER = Object.freeze({
   inner: { from: 1, k: 0.48, ahead: 0.30, spin: 1.65 },      // the small one before it, from level 1
   outer: { from: 2, k: 1.44, ahead: -0.22, spin: -0.52 },    // the wide one behind it, from level 2
   spin: 0.82,                           // the main circle's turning, rad/s
-  moon: 0.255,                          // a rim circle's radius, of the main one's
+  moon: 0.285,                          // a rim circle's radius, of the main one's
   moonAhead: 0.08,                      // forward offset (m) so each moon + orb sits proud of the main circle
   // where on the main circle's rim each fireball's small circle sits, by how many there are: degrees from her
   // right, up over the top
@@ -54,8 +54,8 @@ export const FIRE_SEEKER = Object.freeze({
   // how it bows: out to its side (m, and more by so much of the way's length), up (m; the top one more), where along
   // its way it is widest, plus a subtle alternating sweep on the center orb so it curves smoothly instead of vertical-popping
   bow: { side: 1.22, far: 0.055, lift: 1.25, top: 0.70, bias: 0.54, midCurve: 0.55 },
-  smoke: 0.62,                          // restrained trail smoke over the carved flame ribbon
-  trail: 0.42,                          // s its carved ribbon of fire lasts behind the orb
+  smoke: 0.48,                          // restrained trail smoke over the carved flame ribbon
+  trail: 0.48,                          // s its carved ribbon of fire lasts behind the orb
   gap: 0.065,                           // s from one fireball's leaving to the next
   reach: 10.5, fan: 2.1,                // no dummy before her: where they land, m ahead, m apart
   close: 0.34,                          // s the circles take to burn away once let go
@@ -276,7 +276,7 @@ export function createVfxFireSeeker({
       if (fireball) {
         const pulse = h.level >= 3 ? (1 + 0.065 * Math.sin(h.t * 14 + i * 2.1)) : 1;
         fireball.stampOrb(mPos, fwd, {
-          radius: tier.orb * k * 0.78 * (0.22 + 0.78 * open) * pulse * relPinch,
+          radius: tier.orb * k * 0.66 * (0.22 + 0.78 * open) * pulse * relPinch,
           alpha: Math.min(1, open * 1.35),
           spin: h.t * 3.8 + i * 1.9,
           seed: 0.19 + i * 0.31,

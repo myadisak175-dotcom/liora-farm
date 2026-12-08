@@ -1131,14 +1131,14 @@ void main() {
     float al = clamp(celPaint * centerClear * edgeFade * lifeFade * uAlpha * 0.76, 0.0, 0.78);
     if (al <= 0.008) discard;
 
-    vec3 windInk  = mix(mix(pDeep, vec3(0.18, 0.38, 0.68), 0.54), mix(pDeep, vec3(0.32, 0.06, 0.03), 0.58), isSolar);
-    vec3 windTint = mix(mix(vec3(0.76, 0.90, 0.98), mix(pPri, vec3(0.92, 0.97, 1.00), 0.74), 0.55), mix(vec3(1.06, 0.64, 0.24), mix(pPri, vec3(1.08, 0.86, 0.56), 0.58), 0.55), isSolar);
-    vec3 windLip  = mix(vec3(0.98, 1.02, 1.06), vec3(1.24, 1.06, 0.72), isSolar);
+    vec3 windInk  = mix(mix(pDeep, vec3(0.18, 0.38, 0.68), 0.54), mix(pDeep, vec3(0.46, 0.06, 0.02), 0.62), isSolar);
+    vec3 windTint = mix(mix(vec3(0.76, 0.90, 0.98), mix(pPri, vec3(0.92, 0.97, 1.00), 0.74), 0.55), mix(vec3(1.02, 0.34, 0.04), mix(pPri, vec3(1.16, 0.54, 0.08), 0.55), 0.55), isSolar);
+    vec3 windLip  = mix(vec3(0.98, 1.02, 1.06), vec3(1.28, 0.90, 0.26), isSolar);
     float lipHot  = (1.0 - smoothstep(0.00, 0.065, abs(d1))) * lead1 * (0.65 + 0.35 * streak);
     vec3 col = mix(windTint, windLip, clamp(lipHot * 0.82 + vCrest * 0.35, 0.0, 1.0));
     float edgeStroke = clamp(cutEdge * 0.48 + (1.0 - smoothstep(0.24, 0.50, windRaw)) * 0.35, 0.0, 0.52);
-    col = mix(col, windInk, edgeStroke * 0.45);
-    gl_FragColor = vec4(mix(min(col, mix(vec3(1.08), vec3(1.26), isSolar)), uFog, fg * 0.42), al);
+    col = mix(col, windInk, edgeStroke * mix(0.45, 0.58, isSolar));
+    gl_FragColor = vec4(mix(min(col, mix(vec3(1.08), vec3(1.30, 1.05, 0.62), isSolar)), uFog, fg * 0.42), al);
     return;
   }
 

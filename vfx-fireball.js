@@ -1679,7 +1679,19 @@ export function createVfxFireball({
         o.curR = o.radius * (1.0 + Math.sin(fu * Math.PI) * 0.12);
         o.stretch = 1.0;
         o.alpha = 1.0;
-        if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+        if (o.ribbonId && ribbons) {
+          if (Math.hypot(o.x - prevX, o.y - prevY, o.z - prevZ) > 0.20 && o.flightDur > 1e-4) {
+            const fuMid = clamp((o.age - dt * 0.5 - o.chargeTime) / o.flightDur, 0, 1);
+            const easeMid = fuMid < 0.25 ? fuMid * 0.9 + 0.1 * fuMid * fuMid : fuMid;
+            const bowMid = Math.sin((o.arcBias === 1 ? fuMid : fuMid / (fuMid + o.arcBias * (1 - fuMid))) * Math.PI);
+            ribbons.push(o.ribbonId, [
+              lerp(o.ox, o.tx, easeMid) + o.sideX * o.arcSide * bowMid,
+              lerp(o.oy, o.ty, easeMid) + bowMid * o.arcLift,
+              lerp(o.oz, o.tz, easeMid) + o.sideZ * o.arcSide * bowMid,
+            ]);
+          }
+          ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+        }
 
         // Dense sub-stepped silky volumetric dark volcanic smoke trail (negative heat = velvety trail mode!) + embers
         o.trailAcc += dt * (o.tier >= 1 ? 92 : 70) * o.trailRate;
