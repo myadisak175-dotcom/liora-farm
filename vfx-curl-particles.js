@@ -1,25 +1,31 @@
 /* ==========================================================================
    vfx-curl-particles.js  —  Houdini POPs / Unreal Niagara 3D Curl-Noise
-   Vector-Field Dissolve Particle System (🔥 Embers+Charred Ash & ❄️ Diamond
-   Snow+Frost Flakes).
+   & Ballistic Droplet Particle System (🔥 Embers+Charred Ash, ❄️ Diamond
+   Snow+Frost Flakes, 💧 Ocean-Periwinkle Hydro-Mist/Glints, Glossy 3D
+   Pinching Droplets, Niagara Chunk Ribbons & Ground Micro-Ripples).
 
    One job: advect lightweight micro-particles through a real divergence-free
-   3D Curl Noise turbulence field (plus thermal buoyancy for fire / gentle
-   swirling wind drift for ice) in 1 InstancedMesh draw call per element
-   (0 draws when idle), designed to receive continuous emission directly from
-   eroding 3D VAT surfaces (`vfx-vat.js`) or impact aftermath zones.
+   3D Curl Noise turbulence field plus ballistic water droplets/globules that
+   pinch & break up under surface tension, pull optional Niagara fluid trails,
+   and emit ground-collision ripples + rebound splashes on terrain impact
+   (1 InstancedMesh draw call per active layer, 0 draws when idle).
 
    Public API:
-     const curlFx = createVfxCurlParticles({ heightAt, fog, seed });
+     const curlFx = createVfxCurlParticles({ heightAt, fog, seed, ribbons });
      vfxRoot.add(curlFx.object);
-     curlFx.emitFireDissolve(pos, { radius, height, count, scale, strength, ash });   (ash: 0..1, of them ash flakes)
+     curlFx.emitFireDissolve(pos, { radius, height, count, scale, strength, ash });
      curlFx.emitIceDissolve(pos, { radius, height, count, scale, strength });
-     curlFx.emitBeads(pos, opts);     thrown beads: the VFX standard's particles (THROWN BEADS, below)
+     curlFx.emitWaterDissolve(pos, { radius, height, yBase, count, scale, strength, dir, spread, speed });
+     curlFx.emitWaterChunks(pos, opts);   hero ballistic water globules pulling 'waterFluid' ribbons
+     curlFx.emitBeads(pos, opts);         thrown droplets/shards with water ground-collision bounce & ripples
+     curlFx.emitRipple(pos, opts);        ground water micro-splash concentric ripple ring
+     curlFx.setDepth(tex, near, far, w, h);  Soft Particles (DepthFade) for Water Curl mist & glints
      curlFx.update(dt, camera);
      curlFx.setFog({ colour, density });
      curlFx.clear();
      curlFx.warm(renderer);
      curlFx.isActive();
+     curlFx.isWaterSoftActive();
    ========================================================================== */
 import * as THREE from 'three';
 
@@ -28,6 +34,7 @@ const MAX_FIRE = 420;
 const MAX_ICE = 420;
 const MAX_WATER = 420;
 const MAX_BEADS = 480;
+const MAX_RIPPLES = 96;
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -61,11 +68,11 @@ function evalCurl3(x, y, z, t, out) {
   out[2] = dPy_dx - dPx_dy;
 }
 
-// ---- Shared Billboard + Velocity-Stretch Vertex Shader (handles both Sparks/Ash & Diamond Snow!)
+// ---- Shared Billboard + Velocity-Stretch Vertex Shader (handles Sparks/Ash, Diamond Snow & Hydro-Mist/Glints!)
 const CURL_VS = /* glsl */`
 attribute vec4 iPos;  // xyz = world pos, w = size
 attribute vec4 iVel;  // xyz = velocity, w = roll angle (radians)
-attribute vec4 iMeta; // x = ageU (0..1), y = kind (0=spark/diamond, 1=ash/snow), z = seed, w = stretchGain
+attribute vec4 iMeta; // x = ageU (0..1), y = kind, z = seed, w = stretchGain
 
 varying vec2 vUv;
 varying float vAge;
@@ -73,6 +80,7 @@ varying float vKind;
 varying float vSeed;
 varying float vSpeed;
 varying float vCamDist;
+varying float vViewZ;
 
 void main() {
   vUv = uv;
@@ -90,8 +98,7 @@ void main() {
   vec3 camU = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 camF = normalize(cameraPosition - wp);
 
-  // Kind 0 (Ember Spark) stretches cleanly along screen-projected 3D curl velocity when stretchGain > 0;
-  // Kind 1 (Ash Flake / Diamond Snowflake) spins smoothly around camera normal!
+  // Velocity-aligned stretch when stretchGain > 0; otherwise camera-facing billboard spin!
   vec3 axisX = camR;
   vec3 axisY = camU;
   float sx = sz;
@@ -114,14 +121,17 @@ void main() {
     float s = sin(iVel.w);
     axisX = camR * c - camU * s;
     axisY = camR * s + camU * c;
-    // Slight angular aspect ratio for organic tumbling ash flakes
-    sx = sz * (1.0 + 0.28 * vKind);
-    sy = sz * (1.0 - 0.18 * vKind);
+    // Slight angular aspect ratio for kind 1 clouds/flakes; 1:1 symmetric for kind 0 glints
+    float k1 = step(0.5, vKind) * (1.0 - step(1.5, vKind));
+    sx = sz * (1.0 + 0.28 * k1);
+    sy = sz * (1.0 - 0.18 * k1);
   }
 
   vec3 corner = wp + axisX * (position.x * sx) + axisY * (position.y * sy);
+  vec4 mvCorner = viewMatrix * vec4(corner, 1.0);
   vCamDist = length(cameraPosition - corner);
-  gl_Position = projectionMatrix * viewMatrix * vec4(corner, 1.0);
+  vViewZ = -mvCorner.z;
+  gl_Position = projectionMatrix * mvCorner;
 }
 `;
 
@@ -241,11 +251,16 @@ void main() {
 }
 `;
 
-// ---- 💧 Water Dissolve Fragment Shader: Translucent Iridescent Bubbles + Sparkling Turquoise Droplets
+// ---- 💧 Water Niagara Dissolve Fragment Shader: Atomized 3D Curl Hydro-Spray + Sunlit 4-Point Hydro-Glints + DepthFade
 const WATER_CURL_FS = /* glsl */`
 uniform float uT;
 uniform vec3 uFog;
 uniform float uFogD;
+uniform sampler2D uDepthTex;
+uniform float uHasDepth;
+uniform float uCamNear;
+uniform float uCamFar;
+uniform vec2 uRes;
 
 varying vec2 vUv;
 varying float vAge;
@@ -253,56 +268,104 @@ varying float vKind;
 varying float vSeed;
 varying float vSpeed;
 varying float vCamDist;
+varying float vViewZ;
+
+float wHash(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+float wNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+    mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+float wFbm2(vec2 p) {
+  return wNoise(p) * 0.65 + wNoise(p * 2.13 + vec2(3.7, -2.4)) * 0.35;
+}
 
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
-  if (r > 1.0) discard;
-  float fadeIn  = smoothstep(0.0, 0.09, vAge);
-  float fadeOut = 1.0 - smoothstep(0.62, 1.0, vAge);
+  if (r > 0.96) discard;
+  float fadeIn  = smoothstep(0.0, 0.10, vAge);
+  float fadeOut = 1.0 - smoothstep(0.55, 1.0, vAge);
   float life = fadeIn * fadeOut;
+  if (life <= 0.005) discard;
+
+  // Unreal Soft Particles (DepthFade)
+  float soft = 1.0;
+  if (uHasDepth > 0.5) {
+    float rawD = texture2D(uDepthTex, gl_FragCoord.xy / max(uRes, vec2(1.0))).r;
+    if (rawD < 0.9999) {
+      float zNdc = rawD * 2.0 - 1.0;
+      float sceneZ = (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - zNdc * (uCamFar - uCamNear));
+      soft = smoothstep(0.0, 0.55, sceneZ - vViewZ);
+    }
+  }
+
+  vec3 cAzure = vec3(0.24, 0.58, 1.06);
+  vec3 cPeri  = vec3(0.58, 0.54, 1.24);
+  vec3 cSun   = vec3(1.36, 1.46, 1.66);
 
   vec3 col;
   float alpha;
 
   if (vKind < 0.5) {
-    // Kind 0: Translucent glossy marine-azure & iridescent periwinkle water pearl
-    float rim = smoothstep(0.45, 0.88, r) * (1.0 - smoothstep(0.88, 1.0, r));
-    float body = (1.0 - smoothstep(0.65, 0.98, r)) * 0.28;
-    vec2 specP = p - vec2(-0.32, 0.34);
-    float specDot = exp(-dot(specP, specP) * 28.0);
-    vec2 specP2 = p - vec2(0.28, -0.32);
-    float specRefl = exp(-dot(specP2, specP2) * 18.0) * 0.45;
-    float irid = 0.5 + 0.5 * sin(vSeed * 19.0 + uT * 5.0 + p.x * 3.0);
-    vec3 rimCol = mix(vec3(0.16, 0.50, 0.96), vec3(0.62, 0.56, 1.22), irid);
-    col = rimCol * (0.72 + 0.58 * rim) + vec3(1.55, 1.72, 1.98) * specDot + vec3(0.48, 0.58, 1.18) * specRefl;
-    alpha = clamp((rim * 0.92 + body + specDot * 0.95) * life, 0.0, 0.96);
+    // Kind 0: Crisp sunlit 4-point diamond/star hydro-glint (no hollow bubble rings!)
+    vec2 ap = abs(p);
+    float rayH = exp(-ap.y * 10.5) * (1.0 - smoothstep(0.06, 0.94, ap.x));
+    float rayV = exp(-ap.x * 10.5) * (1.0 - smoothstep(0.06, 0.94, ap.y));
+    float crossGlint = max(rayH, rayV);
+    float core = exp(-r * r * 12.0);
+    float halo = (1.0 - smoothstep(0.10, 0.72, r)) * 0.28;
+    float shape = max(crossGlint * 0.88, max(core, halo));
+    if (shape < 0.015) discard;
+
+    float glint = pow(max(1e-4, 0.5 + 0.5 * sin(uT * 17.0 + vSeed * 43.0 + vAge * 10.0)), 3.2);
+    vec3 prism = mix(cAzure, cPeri, 0.5 + 0.5 * sin(vSeed * 19.0 + p.x * 2.5));
+    col = mix(prism, cSun, clamp(core * 0.90 + crossGlint * 0.55, 0.0, 1.0)) * (0.68 + 0.58 * glint);
+    alpha = clamp(shape * life * mix(0.45, 1.0, soft), 0.0, 0.94);
+  } else if (vKind < 1.5) {
+    // Kind 1: Atomized 3D Curl-Noise Hydro-Spray Mist Wisp (airy backlit spray, NEVER dark smoke!)
+    vec2 nUv = p * 1.85 + vec2(vSeed * 17.3 + uT * 0.62, vSeed * 9.1 - uT * 0.44);
+    float n = wFbm2(nUv);
+    float quadMask = 1.0 - smoothstep(0.48, 0.94, r);
+    float erodeLo = clamp(vAge * 0.62, 0.0, 0.75);
+    float erode = smoothstep(erodeLo, erodeLo + 0.32, n * 0.72 + (1.0 - r) * 0.56);
+    float wisp = quadMask * erode;
+    if (wisp < 0.012) discard;
+
+    float litTop = smoothstep(-0.6, 0.7, p.y * 0.7 - p.x * 0.5 + (n - 0.5) * 0.6);
+    vec3 sprayBase = mix(cAzure * 0.92, cPeri * 0.95, 0.38 + 0.35 * sin(vSeed * 13.0 + n * 4.0));
+    col = mix(sprayBase, vec3(1.06, 1.14, 1.38), clamp(litTop * 0.62 + n * 0.24, 0.0, 0.88));
+    alpha = clamp(wisp * life * soft * 0.44, 0.0, 0.50);
   } else {
-    // Kind 1: Sparkling ocean-azure & periwinkle water mote
-    float core = exp(-r * r * 6.5);
-    float halo = 1.0 - smoothstep(0.14, 0.95, r);
-    float twinkle = 0.78 + 0.45 * pow(0.5 + 0.5 * sin(uT * 18.0 + vSeed * 31.0), 3.0);
-    vec3 aqua = mix(vec3(0.18, 0.52, 0.98), vec3(1.24, 1.32, 1.54), core);
-    col = aqua * twinkle;
-    alpha = clamp((halo * 0.72 + core * 0.58) * life, 0.0, 0.96);
+    // Kind 2: Velocity-stretched fine micro-spray droplet along curl vector field
+    float rMicro = length(vec2(p.x * (1.0 + 0.45 * (1.0 - p.y)), p.y));
+    float body = 1.0 - smoothstep(0.58, 0.88, rMicro);
+    if (body < 0.015) discard;
+    vec2 specP = p - vec2(-0.24, 0.28);
+    float spec = exp(-dot(specP, specP) * 16.0);
+    col = mix(cAzure, cPeri, smoothstep(0.32, 0.78, rMicro) * 0.65) + cSun * spec * 0.85;
+    alpha = clamp(body * life * soft * 0.88, 0.0, 0.92);
   }
 
   if (alpha < 0.015) discard;
   float fogF = 1.0 - exp(-uFogD * uFogD * vCamDist * vCamDist);
-  col = mix(col, uFog, clamp(fogF * 0.55, 0.0, 0.70));
+  col = mix(col, uFog, clamp(fogF * 0.50, 0.0, 0.65));
   gl_FragColor = vec4(col, alpha);
 }
 `;
 
 // ---- THROWN BEADS (8 Dec 2026: the VFX standard, docs/vfx-style.md section 0, point 3: "force is carried by
-// particles"). The water beam's drops (vfx-water-stream.js), for any skill to throw: hard-edged beads with a white
-// heart and their element's rim, round at the head and drawn out along their way when fast, thrown and falling,
-// shrinking away. No curl noise carries them: they are thrown, and fall. One draw, premultiplied (what a bead covers
-// it hides, its rim's glow only adds), as the beam's.
-// A look is three colours (heart, rim, the glow round it): the water's are the game's water ramp (assets/water-casts,
-// its three lightest steps but one). A new element's beads are a new entry here, its colours asked of her first.
-// They are written into the shader as constants: her phone gives a shader's arrays of colours only their red
-// (vfx-magic-circle.js found it).
+// particles"). Glossy 3D ocean-periwinkle water droplets with surface-tension necking pinch, trailing satellite
+// breakup & crisp sunlight specular (BEAD_LOOKS.water), plus crystal frost shards (BEAD_LOOKS.frost).
+// One draw, premultiplied (what a bead covers it hides, its rim's glow only adds).
 export const BEAD_LOOKS = Object.freeze({
   water: Object.freeze({ id: 0, heart: [0.96, 0.99, 1.0], rim: [0.28, 0.62, 1.04], glow: [0.54, 0.50, 1.14] }),
   frost: Object.freeze({ id: 1, heart: [0.94, 0.99, 1.0], rim: [0.34, 0.84, 1.0], glow: [0.22, 0.46, 0.95] }),
@@ -316,11 +379,13 @@ const BEAD_LOOK_GLSL = Object.values(BEAD_LOOKS).map((L, i, all) => {
 const BEAD_VS = /* glsl */`
 attribute vec4 iPos;  // xyz = world pos, w = size (m; 0: not thrown yet)
 attribute vec4 iVel;  // xyz = velocity
-attribute vec4 iMeta; // x = ageU (0..1), y = look (BEAD_LOOKS id)
+attribute vec4 iMeta; // x = ageU (0..1), y = look (BEAD_LOOKS id), z = seed
 
 varying vec2 vP;
 varying float vK;
 varying float vLook;
+varying float vStretch;
+varying float vSeed;
 
 void main() {
   float u = clamp(iMeta.x, 0.0, 1.0);
@@ -328,13 +393,15 @@ void main() {
   vec3 way = (viewMatrix * vec4(iVel.xyz, 0.0)).xyz;
   float sp = length(way.xy);
   vec2 d = sp > 0.001 ? way.xy / sp : vec2(0.0, 1.0);
-  float size = iPos.w * (1.0 - 0.55 * u);
-  float longer = 1.0 + min(sp * 0.16, 3.2);
+  float size = iPos.w * (1.0 - 0.52 * u);
+  float longer = 1.0 + min(sp * 0.17, 3.4);
   vec2 q = position.xy * 2.0;
   mv.xy += (d * q.y * longer + vec2(-d.y, d.x) * q.x) * size;
   vP = q;
-  vK = step(0.0001, iPos.w) * (1.0 - smoothstep(0.6, 1.0, u));
+  vK = step(0.0001, iPos.w) * (1.0 - smoothstep(0.62, 1.0, u));
   vLook = iMeta.y;
+  vStretch = clamp((longer - 1.0) / 3.4, 0.0, 1.0);
+  vSeed = iMeta.z;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -342,21 +409,48 @@ const BEAD_FS = /* glsl */`
 varying vec2 vP;
 varying float vK;
 varying float vLook;
+varying float vStretch;
+varying float vSeed;
 
 void main() {
   vec3 heart, rim, glow;
   ${BEAD_LOOK_GLSL}
   if (vLook < 0.5) {
-    float rWater = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
-    float body = 1.0 - smoothstep(0.66, 0.82, rWater);
-    if (body <= 0.006) discard;
-    vec3 deepBlue = vec3(0.05, 0.28, 0.66);
-    vec3 col = mix(heart * 1.06, rim, smoothstep(0.18, 0.60, rWater));
-    col = mix(col, mix(deepBlue, glow, 0.52), smoothstep(0.52, 0.78, rWater) * 0.68);
-    float past = clamp((rWater - 0.70) / 0.30, 0.0, 1.0);
-    vec4 c = vec4(col * body, body);
-    c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.38;
-    gl_FragColor = clamp(c, 0.0, 1.0) * vK;
+    // Houdini FLIP / Niagara Water: surface-tension waist pinch + trailing satellite droplet + 3D wet specular!
+    float pyPinch = (vP.y + 0.24) * 2.8;
+    float pinch = 1.0 + vStretch * 0.78 * exp(-pyPinch * pyPinch);
+    float rHead = length(vec2(vP.x * (1.0 + 0.48 * (1.0 - vP.y)) * pinch, (vP.y - 0.10) * 1.08));
+    float bodyHead = 1.0 - smoothstep(0.58, 0.76, rHead);
+
+    float satMask = smoothstep(0.22, 0.62, vStretch);
+    vec2 satUv = vec2(vP.x * 2.35 + sin(vSeed * 19.0) * 0.12, (vP.y + 0.62) * 3.10);
+    float rSat = length(satUv);
+    float satGuard = 1.0 - smoothstep(0.84, 0.96, max(abs(vP.x), abs(vP.y)));
+    float bodySat = (1.0 - smoothstep(0.54, 0.80, rSat)) * satMask * satGuard;
+
+    float body = max(bodyHead, bodySat * 0.92);
+    float rEff = bodySat > bodyHead ? rSat : rHead;
+    float glowHalo = (1.0 - smoothstep(0.58, 0.94, rHead)) * (1.0 - bodyHead) * 0.34;
+    if (body <= 0.006 && glowHalo <= 0.004) discard;
+
+    vec2 nxy = clamp(vec2(vP.x * 1.22, (vP.y - 0.14) * 1.22), -0.92, 0.92);
+    float nz = sqrt(max(0.05, 1.0 - dot(nxy, nxy)));
+    vec3 N = normalize(vec3(nxy, nz));
+    vec3 H = normalize(normalize(vec3(-0.42, 0.68, 0.60)) + vec3(0.0, 0.0, 1.0));
+    float spec = pow(max(1e-4, dot(N, H)), 26.0);
+    float fresnel = pow(max(1e-4, clamp(1.0 - nz, 0.0, 1.0)), 2.3);
+    vec2 scatP = vP - vec2(0.18, -0.22);
+    float caustic = exp(-dot(scatP, scatP) * 5.2) * 0.45;
+
+    vec3 deepBlue = vec3(0.055, 0.28, 0.68);
+    vec3 col = mix(heart * 0.96, rim, smoothstep(0.10, 0.44, rEff));
+    col = mix(col, deepBlue, smoothstep(0.46, 0.80, rEff) * 0.34);
+    col += mix(rim, glow, 0.48) * caustic * bodyHead;
+    col = mix(col, glow * 1.12, clamp(fresnel * 0.72, 0.0, 0.78));
+    col += vec3(1.36, 1.44, 1.62) * spec * (0.78 + 0.38 * bodyHead);
+
+    vec4 c = vec4(min(col * body + glow * glowHalo, vec3(1.42)), body);
+    gl_FragColor = c * vK;
     return;
   }
   float rFrost = abs(vP.x) * (1.28 + 0.52 * (1.0 - vP.y)) * 0.92 + abs(vP.y) * 0.72;
@@ -369,8 +463,74 @@ void main() {
 }
 `;
 
-function makeLayer(maxCount, fragShader, sharedUniforms, renderOrder, { vertexShader = CURL_VS, premultiplied = false } = {}) {
+// ---- Niagara Ground-Collision Concentric Splash Micro-Ripples (0 draws idle, 1 draw active, premultiplied)
+const RIPPLE_VS = /* glsl */`
+attribute vec4 iPos;  // xyz = ground pos, w = r0 (m)
+attribute vec4 iVel;  // x = r1 (m), y = alpha, z = seed
+attribute vec4 iMeta; // x = ageU (0..1)
+
+varying vec2 vP;
+varying float vAge;
+varying float vAlpha;
+varying float vSeed;
+
+void main() {
+  float u = clamp(iMeta.x, 0.0, 1.0);
+  float on = step(0.0, iMeta.x) * step(u, 1.0);
+  float ease = 1.0 - pow(max(1e-4, 1.0 - u), 2.4);
+  float rad = mix(iPos.w, iVel.x, ease) * on;
+  vec3 wp = iPos.xyz + vec3(position.x * (rad * 2.0), 0.0, position.z * (rad * 2.0));
+  vP = position.xz * 2.0;
+  vAge = u;
+  vAlpha = iVel.y * on;
+  vSeed = iVel.z;
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+}
+`;
+const RIPPLE_FS = /* glsl */`
+varying vec2 vP;
+varying float vAge;
+varying float vAlpha;
+varying float vSeed;
+
+void main() {
+  float r = length(vP);
+  if (r > 0.96 || vAlpha <= 0.005) discard;
+  float ang = atan(vP.y, vP.x);
+  float waveR = r + 0.028 * sin(ang * 5.0 + vSeed * 23.0 + vAge * 4.5);
+
+  float thin = mix(10.0, 16.0, vAge);
+  float d1 = (waveR - 0.80) * thin;
+  float ring1 = exp(-d1 * d1);
+  float d2 = (waveR - 0.48) * (thin * 1.15);
+  float ring2 = exp(-d2 * d2) * (1.0 - smoothstep(0.15, 0.85, vAge)) * 0.46;
+
+  float breakup = smoothstep(
+    0.26 + vAge * 0.36,
+    0.66 + vAge * 0.28,
+    0.50 + 0.32 * sin(ang * 3.0 + vSeed * 19.0) + 0.22 * cos(ang * 5.0 - vSeed * 13.0)
+  );
+  float quadGuard = 1.0 - smoothstep(0.84, 0.96, r);
+  float fade = smoothstep(0.0, 0.12, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge));
+
+  float ringMask = max(ring1, ring2) * quadGuard;
+  float al = clamp(ringMask * breakup * fade * vAlpha, 0.0, 0.86);
+  if (al <= 0.008) discard;
+
+  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 6.5);
+  vec3 cAzure = vec3(0.20, 0.58, 1.10);
+  vec3 cPeri  = vec3(0.56, 0.52, 1.24);
+  vec3 cCrest = vec3(1.24, 1.32, 1.50);
+
+  vec3 col = mix(cAzure, cPeri, 0.44 + 0.32 * sin(ang * 2.0 + vSeed * 11.0));
+  col = mix(col, cCrest, clamp(ring1 * specArc * 0.85, 0.0, 0.88));
+  gl_FragColor = vec4(min(col * al, vec3(1.32)), al);
+}
+`;
+
+function makeLayer(maxCount, fragShader, sharedUniforms, renderOrder, { vertexShader = CURL_VS, premultiplied = false, horizontal = false } = {}) {
   const base = new THREE.PlaneGeometry(1, 1);
+  if (horizontal) base.rotateX(-Math.PI / 2);
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = base.index;
   geo.attributes.position = base.attributes.position;
@@ -414,6 +574,7 @@ export function createVfxCurlParticles({
   heightAt = () => 0,
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
   seed = 20261285,
+  ribbons = null,
 } = {}) {
   const rng = makeRng(seed);
   const object = new THREE.Group();
@@ -425,18 +586,29 @@ export function createVfxCurlParticles({
     uFog: { value: fogCol },
     uFogD: { value: fog.density ?? 0.011 },
   };
+  const waterUniforms = {
+    ...sharedUniforms,
+    uDepthTex: { value: null },
+    uHasDepth: { value: 0 },
+    uCamNear: { value: 0.15 },
+    uCamFar: { value: 260 },
+    uRes: { value: new THREE.Vector2(1, 1) },
+  };
 
-  const fireLayer  = makeLayer(MAX_FIRE,  FIRE_CURL_FS,  sharedUniforms, 7);
-  const iceLayer   = makeLayer(MAX_ICE,   ICE_CURL_FS,   sharedUniforms, 7);
-  const waterLayer = makeLayer(MAX_WATER, WATER_CURL_FS, sharedUniforms, 7);
-  const beadLayer  = makeLayer(MAX_BEADS, BEAD_FS, {}, 8, { vertexShader: BEAD_VS, premultiplied: true });
+  const fireLayer   = makeLayer(MAX_FIRE,    FIRE_CURL_FS,  sharedUniforms, 7);
+  const iceLayer    = makeLayer(MAX_ICE,     ICE_CURL_FS,   sharedUniforms, 7);
+  const waterLayer  = makeLayer(MAX_WATER,   WATER_CURL_FS, waterUniforms,  7);
+  const rippleLayer = makeLayer(MAX_RIPPLES, RIPPLE_FS,     {},             6, { vertexShader: RIPPLE_VS, premultiplied: true, horizontal: true });
+  const beadLayer   = makeLayer(MAX_BEADS,   BEAD_FS,       {},             8, { vertexShader: BEAD_VS,   premultiplied: true });
+  rippleLayer.mesh.userData.noGrade = true;
   beadLayer.mesh.userData.noGrade = true;
-  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh);
+  object.add(fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, rippleLayer.mesh, beadLayer.mesh);
 
   const fireList = [];
   const iceList = [];
   const waterList = [];
   const beadList = [];
+  const rippleList = [];
   const curlTmp = [0, 0, 0];
 
   // Emit swirling volcanic embers (kind 0) + glowing-rim charred ash flakes (kind 1) rising from eroding Fire VAT!
@@ -540,59 +712,178 @@ export function createVfxCurlParticles({
     }
   }
 
-  // Emit iridescent floating soap/sea bubbles (kind 0) + sunlit turquoise splash droplets (kind 1) from eroding Water VAT!
+  function pushBeadSafe(item) {
+    if (beadList.length >= MAX_BEADS) {
+      const ev = beadList.shift();
+      if (ev && ev.ribbonId >= 0 && ribbons) ribbons.end(ev.ribbonId);
+    }
+    beadList.push(item);
+  }
+
+  // Emit ground water concentric splash micro-ripple ring at terrain height
+  function emitRipple(pos, { r0 = 0.08, r1 = 0.48, life = 0.38, alpha = 0.78, delay = 0 } = {}) {
+    if (rippleList.length >= MAX_RIPPLES) rippleList.shift();
+    const x = pos[0], z = pos[2];
+    const gy = heightAt(x, z) + 0.035;
+    rippleList.push({ x, y: gy, z, r0, r1, alpha, seed: rng(), age: -delay, life });
+  }
+
+  // Emit 3D Curl-Noise atomized hydro-spray mist (kind 1), sunlit 4-pt hydro-glints (kind 0), & velocity-stretched fine micro-spray (kind 2)
   function emitWaterDissolve(pos, {
-    radius = 2.2,
-    height = 2.4,
-    yBase = 0.20,
+    radius = 2.0,
+    height = 1.8,
+    yBase = 0.16,
     count = 16,
     scale = 1.0,
     strength = 1.0,
+    dir = null,
+    spread = 0.72,
+    speed = null,
+    mist = 0.34,
+    glints = 0.36,
+    life = null,
   } = {}) {
     const cx = pos[0], cy = pos[1], cz = pos[2];
+    const szK = Math.min(1.42, 0.80 + scale * 0.30);
+    let dx0 = 0, dy0 = 0, dz0 = 1, dux = 1, duy = 0, duz = 0, dvx = 0, dvy = 1, dvz = 0;
+    if (dir) {
+      dx0 = dir[0]; dy0 = dir[1]; dz0 = dir[2];
+      const dl = Math.hypot(dx0, dy0, dz0) || 1; dx0 /= dl; dy0 /= dl; dz0 /= dl;
+      dux = Math.abs(dy0) < 0.94 ? -dz0 : 1; duy = 0; duz = Math.abs(dy0) < 0.94 ? dx0 : 0;
+      const dul = Math.hypot(dux, duy, duz) || 1; dux /= dul; duy /= dul; duz /= dul;
+      dvx = dy0 * duz - dz0 * duy; dvy = dz0 * dux - dx0 * duz; dvz = dx0 * duy - dy0 * dux;
+    }
+
     for (let i = 0; i < count; i++) {
       if (waterList.length >= MAX_WATER) waterList.shift();
       const a = rng() * TAU;
-      const shellR = radius * (0.35 + 0.72 * Math.sqrt(rng()));
-      const hFrac = Math.pow(rng(), 0.78);
-      const px = cx + Math.cos(a) * shellR;
-      const py = cy + yBase + hFrac * height;
-      const pz = cz + Math.sin(a) * shellR;
+      const rPick = rng();
+      const kind = rPick < glints ? 0 : (rPick < glints + mist ? 1 : 2);
 
-      const isDroplet = rng() < 0.52 ? 1 : 0; // 48% floating iridescent bubbles, 52% sparkling arcing turquoise droplets
-      const radOut = (isDroplet ? (1.15 + rng() * 2.15) : (0.45 + rng() * 1.10)) * strength;
-      const swirl = (rng() < 0.5 ? 1 : -1) * (0.45 + rng() * 0.85);
-      const tx = -Math.sin(a), tz = Math.cos(a);
+      let px, py, pz, vx, vy, vz;
+      if (dir) {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const coneAng = spread * (0.18 + 0.82 * Math.sqrt(rng()));
+        const cang = Math.cos(coneAng), sang = Math.sin(coneAng);
+        const rx = dux * ca + dvx * sa, ry = duy * ca + dvy * sa, rz = duz * ca + dvz * sa;
+        const jR = radius * (0.20 + 0.72 * Math.sqrt(rng()));
+        px = cx + rx * jR;
+        py = cy + yBase + rng() * Math.max(0.15, height * 0.45) + ry * jR * 0.45;
+        pz = cz + rz * jR;
+        const spRange = speed || [2.8, 7.2];
+        const sp = (spRange[0] + (spRange[1] - spRange[0]) * rng()) * (kind === 1 ? 0.65 : 1.0) * strength;
+        vx = (dx0 * cang + rx * sang) * sp;
+        vy = (dy0 * cang + ry * sang + (kind === 2 ? 0.16 : 0.08)) * sp;
+        vz = (dz0 * cang + rz * sang) * sp;
+      } else {
+        const shellR = radius * (0.28 + 0.72 * Math.sqrt(rng()));
+        const hFrac = Math.pow(rng(), 0.82);
+        px = cx + Math.cos(a) * shellR;
+        py = cy + yBase + hFrac * height;
+        pz = cz + Math.sin(a) * shellR;
+        const radOut = (kind === 2 ? (1.6 + rng() * 2.4) : (kind === 1 ? (0.75 + rng() * 1.45) : (0.95 + rng() * 1.75))) * strength;
+        const swirl = (rng() < 0.5 ? 1 : -1) * (0.45 + rng() * 0.90);
+        const tx = -Math.sin(a), tz = Math.cos(a);
+        vx = Math.cos(a) * radOut + tx * swirl;
+        vy = (kind === 2 ? (1.25 + rng() * 2.25) : (kind === 1 ? (0.25 + rng() * 0.85) : (0.35 + rng() * 1.05))) * strength;
+        vz = Math.sin(a) * radOut + tz * swirl;
+      }
+
+      const pSize = kind === 0
+        ? (0.068 + rng() * 0.050) * szK
+        : (kind === 1 ? (0.17 + rng() * 0.14) * szK : (0.044 + rng() * 0.032) * szK);
+      const pLife = life !== null
+        ? life * (0.75 + rng() * 0.50)
+        : (kind === 0 ? (0.62 + rng() * 0.50) : (kind === 1 ? (0.55 + rng() * 0.45) : (0.45 + rng() * 0.37)));
 
       waterList.push({
-        x: px, y: py, z: pz,
-        vx: Math.cos(a) * radOut + tx * swirl,
-        vy: (isDroplet ? (1.65 + rng() * 2.85) : (0.75 + rng() * 1.35)) * strength,
-        vz: Math.sin(a) * radOut + tz * swirl,
-        size: (isDroplet ? (0.055 + rng() * 0.068) : (0.085 + rng() * 0.115)) * Math.min(1.4, 0.82 + scale * 0.3),
+        x: px, y: py, z: pz, vx, vy, vz,
+        size: pSize,
         rot: rng() * TAU,
-        rotV: (rng() - 0.5) * (isDroplet ? 2.4 : 1.6),
+        rotV: (rng() - 0.5) * (kind === 1 ? 1.8 : 2.6),
         age: 0,
-        life: isDroplet ? (0.85 + rng() * 0.65) : (1.35 + rng() * 0.95),
-        kind: isDroplet,
+        life: pLife,
+        kind,
         seed: rng(),
-        stretchGain: isDroplet ? 0.42 : 0.0,
-        curlGain: (isDroplet ? 1.45 : 2.75) * strength,
-        buoyancy: isDroplet ? -7.2 : (0.95 + rng() * 0.65) * strength, // droplets arc with gravity; bubbles float gently!
-        drag: isDroplet ? 0.55 : 1.65,
+        stretchGain: kind === 2 ? 0.34 : 0.0,
+        curlGain: (kind === 0 ? 2.35 : (kind === 1 ? 2.10 : 1.80)) * strength,
+        buoyancy: kind === 2 ? -4.2 : (kind === 1 ? -(0.22 + rng() * 0.30) : -(0.45 + rng() * 0.50)),
+        drag: kind === 1 ? 2.15 : (kind === 0 ? 1.55 : 0.85),
         cx, cz,
       });
     }
   }
 
-  // Thrown beads (THROWN BEADS, above), `count` of them, thrown out all round from `pos` about `normal` (the way the
-  // surface they burst from faces: up, for the ground):
-  //   look     a BEAD_LOOKS name ('water')
-  //   elev     [from, to] rad above that surface each is thrown (0: along it; 1.57: straight off it)
+  // Emit 4-6 hero ballistic water chunks that pull silky 'waterFluid' Niagara ribbons and burst on landing
+  function emitWaterChunks(pos, {
+    count = 5,
+    elev = [0.38, 1.05],
+    speed = [5.8, 10.6],
+    size = [0.10, 0.15],
+    life = [0.55, 0.88],
+    gravity = 15.5,
+    ribbonWidth = [0.16, 0.25],
+    ribbonLife = 0.26,
+    scale = 1.0,
+    delay = 0,
+    dir = null,
+    cone = 0.68,
+    shell = 0.32,
+  } = {}) {
+    const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
+    let dx0 = 0, dy0 = 1, dz0 = 0, ux = 1, uy = 0, uz = 0, vx = 0, vy = 0, vz = 1;
+    if (dir) {
+      dx0 = dir[0]; dy0 = dir[1]; dz0 = dir[2];
+      const dl = Math.hypot(dx0, dy0, dz0) || 1; dx0 /= dl; dy0 /= dl; dz0 /= dl;
+      ux = Math.abs(dy0) < 0.94 ? -dz0 : 1; uy = 0; uz = Math.abs(dy0) < 0.94 ? dx0 : 0;
+      const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+      vx = dy0 * uz - dz0 * uy; vy = dz0 * ux - dx0 * uz; vz = dx0 * uy - dy0 * ux;
+    }
+
+    for (let i = 0; i < count; i++) {
+      let dx, dy, dz;
+      const az = (i / Math.max(1, count)) * TAU + (rng() - 0.5) * 0.55;
+      const ca = Math.cos(az), sa = Math.sin(az);
+      if (dir) {
+        const ang = cone * (0.28 + 0.72 * Math.sqrt(rng())), cang = Math.cos(ang), sang = Math.sin(ang);
+        const rx = ux * ca + vx * sa, ry = uy * ca + vy * sa, rz = uz * ca + vz * sa;
+        let wx = dx0 * cang + rx * sang, wy = dy0 * cang + ry * sang + 0.16 + 0.12 * rng(), wz = dz0 * cang + rz * sang;
+        const wl = Math.hypot(wx, wy, wz) || 1;
+        dx = wx / wl; dy = wy / wl; dz = wz / wl;
+      } else {
+        const el = lerp(elev), ce = Math.cos(el), se = Math.sin(el);
+        dx = ca * ce; dy = se; dz = sa * ce;
+      }
+      const sp = lerp(speed) * scale;
+      const from = shell * scale;
+      pushBeadSafe({
+        x: pos[0] + dx * from, y: pos[1] + dy * from + 0.10, z: pos[2] + dz * from,
+        vx: dx * sp, vy: dy * sp, vz: dz * sp,
+        size: lerp(size) * Math.sqrt(scale),
+        age: -delay,
+        life: lerp(life),
+        look: 0,
+        gravity,
+        drag: 0.35,
+        seed: rng(),
+        isChunk: true,
+        rebound: false,
+        landed: false,
+        ribbonId: -1,
+        ribbonStarted: false,
+        ribbonW: lerp(ribbonWidth) * Math.sqrt(scale),
+        ribbonLife,
+      });
+    }
+  }
+
+  // Thrown beads (THROWN BEADS, above), `count` of them, thrown out all round from `pos` about `normal`:
+  //   look     a BEAD_LOOKS name ('water' or 'frost')
+  //   elev     [from, to] rad above that surface each is thrown
   //   speed    [from, to] m/s
-  //   shell    m from `pos` they start, each on its own way out (0: all from the one place; a dome's radius: off it)
-  //   size     [from, to] m (a bead's half width); chunks: so much of them (0..1) big slow ones
-  //   life     [from, to] s; one that comes down to the ground is gone there
+  //   shell    m from `pos` they start
+  //   size     [from, to] m (a bead's half width); chunks: fraction of big slow beads
+  //   life     [from, to] s
   //   gravity  m/s² they fall
   //   delay    s from now they are thrown
   //   scale    all of it (speed, size, shell) so many times as big
@@ -610,7 +901,6 @@ export function createVfxCurlParticles({
       const dul = Math.hypot(dux, duy, duz) || 1; dux /= dul; duy /= dul; duz /= dul;
       const dvx = dy0 * duz - dz0 * duy, dvy = dz0 * dux - dx0 * duz, dvz = dx0 * duy - dy0 * dux;
       for (let i = 0; i < count; i++) {
-        if (beadList.length >= MAX_BEADS) beadList.shift();
         const az = rng() * TAU, ca = Math.cos(az), sa = Math.sin(az);
         const ang = cone * (0.20 + 0.80 * Math.sqrt(rng())), cang = Math.cos(ang), sang = Math.sin(ang);
         const rx = dux * ca + dvx * sa, ry = duy * ca + dvy * sa, rz = duz * ca + dvz * sa;
@@ -619,11 +909,12 @@ export function createVfxCurlParticles({
         const dx = vx0 / vl, dy = vy0 / vl, dz = vz0 / vl;
         const chunk = rng() < chunks, sp = lerp(speed) * (chunk ? 0.55 : 1) * scale;
         const from = shell * scale, rOff = ringRad * scale * (0.35 + 0.65 * Math.sqrt(rng()));
-        beadList.push({
+        pushBeadSafe({
           x: pos[0] + rx * rOff + dx * from, y: pos[1] + ry * rOff + dy * from, z: pos[2] + rz * rOff + dz * from,
           vx: dx * sp, vy: dy * sp, vz: dz * sp,
           size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
           age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity, drag,
+          seed: rng(), isChunk: false, rebound: false, landed: false, ribbonId: -1, ribbonStarted: false,
         });
       }
       return;
@@ -635,32 +926,102 @@ export function createVfxCurlParticles({
     const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
     const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
     for (let i = 0; i < count; i++) {
-      if (beadList.length >= MAX_BEADS) beadList.shift();
       const az = rng() * TAU, el = lerp(elev), ce = Math.cos(el), se = Math.sin(el), ca = Math.cos(az), sa = Math.sin(az);
       const dx = (ux * ca + vx * sa) * ce + nx * se, dy = (uy * ca + vy * sa) * ce + ny * se, dz = (uz * ca + vz * sa) * ce + nz * se;
       const chunk = rng() < chunks, sp = lerp(speed) * (chunk ? 0.55 : 1) * scale, from = shell * scale;
-      beadList.push({
+      pushBeadSafe({
         x: pos[0] + dx * from + nx * 0.05, y: pos[1] + dy * from + ny * 0.05, z: pos[2] + dz * from + nz * 0.05,
         vx: dx * sp, vy: dy * sp, vz: dz * sp,
         size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
         age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity, drag,
+        seed: rng(), isChunk: false, rebound: false, landed: false, ribbonId: -1, ribbonStarted: false,
       });
     }
   }
+
   function stepBeads(dt) {
+    let ripplesThisStep = 0;
+    const MAX_RIPPLES_PER_STEP = 2;
+    const rebounds = [];
+
     for (let i = beadList.length - 1; i >= 0; i--) {
       const p = beadList[i];
       p.age += dt;
-      if (p.age < 0) continue;                                   // (not thrown yet)
-      if (p.age >= p.life) { beadList.splice(i, 1); continue; }
+      if (p.age < 0) continue; // not thrown yet
+      if (p.age >= p.life) {
+        if (p.ribbonId >= 0 && ribbons) { ribbons.end(p.ribbonId); p.ribbonId = -1; }
+        beadList.splice(i, 1);
+        continue;
+      }
       if (p.drag > 0) {
         const damp = Math.exp(-p.drag * dt);
         p.vx *= damp; p.vy *= damp; p.vz *= damp;
       }
       p.vy -= p.gravity * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      if (p.vy < 0 && p.y < heightAt(p.x, p.z) + 0.02) p.life = Math.min(p.life, p.age + 0.05);      // (come down: gone there)
+
+      if (p.isChunk && !p.landed) {
+        if (!p.ribbonStarted && ribbons) {
+          p.ribbonId = ribbons.begin({ palette: 'waterFluid', style: 'anime', width: p.ribbonW, life: p.ribbonLife, minStep: 0.065 });
+          p.ribbonStarted = true;
+        }
+        if (p.ribbonId >= 0 && ribbons) ribbons.push(p.ribbonId, [p.x, p.y, p.z]);
+      }
+
+      const gy = heightAt(p.x, p.z);
+      if (p.look === 0) {
+        if (p.vy < 0 && p.y <= gy + 0.03) {
+          p.y = gy + 0.02;
+          if (!p.landed) {
+            p.landed = true;
+            p.life = Math.min(p.life, p.age + 0.03);
+            if (p.isChunk) {
+              if (p.ribbonId >= 0 && ribbons) { ribbons.end(p.ribbonId); p.ribbonId = -1; }
+              emitRipple([p.x, gy, p.z], { r0: 0.14, r1: 0.72 + rng() * 0.30, life: 0.42 + rng() * 0.14, alpha: 0.88 });
+              if (beadList.length + rebounds.length < MAX_BEADS - 10) {
+                const rc = 5 + (rng() < 0.5 ? 1 : 0);
+                for (let k = 0; k < rc; k++) {
+                  const az = rng() * TAU, el = 0.25 + rng() * 0.65, sp = 1.8 + rng() * 2.6;
+                  const ce = Math.cos(el), se = Math.sin(el);
+                  rebounds.push({
+                    x: p.x, y: gy + 0.05, z: p.z,
+                    vx: Math.cos(az) * ce * sp, vy: se * sp, vz: Math.sin(az) * ce * sp,
+                    size: 0.024 + rng() * 0.022, age: 0, life: 0.20 + rng() * 0.16,
+                    look: 0, gravity: 14.5, drag: 0.2, seed: rng(),
+                    isChunk: false, rebound: true, landed: false, ribbonId: -1, ribbonStarted: false,
+                  });
+                }
+              }
+              emitWaterDissolve([p.x, gy, p.z], { radius: 0.30, height: 0.42, yBase: 0.04, count: 4, scale: 0.56, strength: 0.72 });
+            } else if (!p.rebound && p.size >= 0.044) {
+              if (p.size >= 0.068 && ripplesThisStep < MAX_RIPPLES_PER_STEP) {
+                ripplesThisStep++;
+                emitRipple([p.x, gy, p.z], { r0: 0.06, r1: 0.28 + rng() * 0.22, life: 0.28 + rng() * 0.16, alpha: 0.68 });
+              }
+              if (beadList.length + rebounds.length < MAX_BEADS - 24 && rng() < 0.36) {
+                const rc = rng() < 0.45 ? 2 : 1;
+                for (let k = 0; k < rc; k++) {
+                  const az = rng() * TAU, el = 0.28 + rng() * 0.58, sp = 1.0 + rng() * 1.6;
+                  const ce = Math.cos(el), se = Math.sin(el);
+                  rebounds.push({
+                    x: p.x, y: gy + 0.04, z: p.z,
+                    vx: Math.cos(az) * ce * sp, vy: se * sp, vz: Math.sin(az) * ce * sp,
+                    size: 0.018 + rng() * 0.014, age: 0, life: 0.16 + rng() * 0.10,
+                    look: 0, gravity: 13.5, drag: 0, seed: rng(),
+                    isChunk: false, rebound: true, landed: false, ribbonId: -1, ribbonStarted: false,
+                  });
+                }
+              }
+            }
+          }
+        }
+      } else if (p.vy < 0 && p.y < gy + 0.02) {
+        p.life = Math.min(p.life, p.age + 0.05); // frost shard hit ground
+      }
     }
+
+    for (let i = 0; i < rebounds.length; i++) pushBeadSafe(rebounds[i]);
+
     const n = beadList.length, L = beadLayer;
     L.mesh.visible = n > 0;
     L.geo.instanceCount = n;
@@ -669,7 +1030,26 @@ export function createVfxCurlParticles({
       const p = beadList[i], o = i * 4;
       L.posBuf[o] = p.x; L.posBuf[o + 1] = p.y; L.posBuf[o + 2] = p.z; L.posBuf[o + 3] = p.age < 0 ? 0 : p.size;
       L.velBuf[o] = p.vx; L.velBuf[o + 1] = p.vy; L.velBuf[o + 2] = p.vz; L.velBuf[o + 3] = 0;
-      L.metaBuf[o] = Math.max(0, p.age) / p.life; L.metaBuf[o + 1] = p.look; L.metaBuf[o + 2] = 0; L.metaBuf[o + 3] = 0;
+      L.metaBuf[o] = Math.max(0, p.age) / p.life; L.metaBuf[o + 1] = p.look; L.metaBuf[o + 2] = p.seed || 0; L.metaBuf[o + 3] = 0;
+    }
+    L.posAttr.needsUpdate = true; L.velAttr.needsUpdate = true; L.metaAttr.needsUpdate = true;
+  }
+
+  function stepRipples(dt) {
+    for (let i = rippleList.length - 1; i >= 0; i--) {
+      const r = rippleList[i];
+      r.age += dt;
+      if (r.age >= r.life) rippleList.splice(i, 1);
+    }
+    const n = rippleList.length, L = rippleLayer;
+    L.mesh.visible = n > 0;
+    L.geo.instanceCount = n;
+    if (n === 0) return;
+    for (let i = 0; i < n; i++) {
+      const r = rippleList[i], o = i * 4;
+      L.posBuf[o] = r.x; L.posBuf[o + 1] = r.y; L.posBuf[o + 2] = r.z; L.posBuf[o + 3] = r.r0;
+      L.velBuf[o] = r.r1; L.velBuf[o + 1] = r.alpha; L.velBuf[o + 2] = r.seed; L.velBuf[o + 3] = 0;
+      L.metaBuf[o] = r.age < 0 ? -1 : r.age / r.life; L.metaBuf[o + 1] = 0; L.metaBuf[o + 2] = 0; L.metaBuf[o + 3] = 0;
     }
     L.posAttr.needsUpdate = true; L.velAttr.needsUpdate = true; L.metaAttr.needsUpdate = true;
   }
@@ -708,11 +1088,11 @@ export function createVfxCurlParticles({
       const gy = heightAt(p.x, p.z) + 0.04;
       if (p.y < gy) {
         p.y = gy;
-        if (mode === 2 && p.kind > 0.5) {
-          // Droplets splash & skim lightly on landing!
-          p.vy = Math.abs(p.vy) * 0.28 + 0.45;
-          p.vx *= 0.65;
-          p.vz *= 0.65;
+        if (mode === 2) {
+          // Hydro mist/glints skim gently along the ground (zero bouncing bubbles!)
+          p.vy = Math.abs(p.vy) * 0.10;
+          p.vx *= 0.72;
+          p.vz *= 0.72;
         } else {
           p.vy = Math.abs(p.vy) * 0.35 + 0.25;
         }
@@ -754,6 +1134,15 @@ export function createVfxCurlParticles({
     stepList(iceList,   iceLayer,   dt, t, 1);
     stepList(waterList, waterLayer, dt, t, 2);
     stepBeads(dt);
+    stepRipples(dt);
+  }
+
+  function setDepth(tex, near, far, w, h) {
+    waterUniforms.uDepthTex.value = tex || null;
+    waterUniforms.uHasDepth.value = tex ? 1.0 : 0.0;
+    if (near !== undefined) waterUniforms.uCamNear.value = near;
+    if (far !== undefined) waterUniforms.uCamFar.value = far;
+    if (w !== undefined && h !== undefined) waterUniforms.uRes.value.set(w, h);
   }
 
   function setFog({ colour, density } = {}) {
@@ -765,14 +1154,21 @@ export function createVfxCurlParticles({
   }
 
   function clear() {
+    if (ribbons) {
+      for (let i = 0; i < beadList.length; i++) {
+        if (beadList[i].ribbonId >= 0) ribbons.end(beadList[i].ribbonId);
+      }
+    }
     fireList.length = 0;
     iceList.length = 0;
     waterList.length = 0;
     beadList.length = 0;
-    beadLayer.mesh.visible = false;  beadLayer.geo.instanceCount = 0;
-    fireLayer.mesh.visible = false;  fireLayer.geo.instanceCount = 0;
-    iceLayer.mesh.visible = false;   iceLayer.geo.instanceCount = 0;
-    waterLayer.mesh.visible = false; waterLayer.geo.instanceCount = 0;
+    rippleList.length = 0;
+    beadLayer.mesh.visible = false;   beadLayer.geo.instanceCount = 0;
+    rippleLayer.mesh.visible = false; rippleLayer.geo.instanceCount = 0;
+    fireLayer.mesh.visible = false;   fireLayer.geo.instanceCount = 0;
+    iceLayer.mesh.visible = false;    iceLayer.geo.instanceCount = 0;
+    waterLayer.mesh.visible = false;  waterLayer.geo.instanceCount = 0;
   }
 
   function warm(renderer) {
@@ -780,7 +1176,7 @@ export function createVfxCurlParticles({
     const tmpScene = new THREE.Scene();
     const tmpCam = new THREE.PerspectiveCamera(45, 1, 0.1, 20);
     tmpCam.position.set(0, 1, 4);
-    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, beadLayer.mesh];
+    const meshes = [fireLayer.mesh, iceLayer.mesh, waterLayer.mesh, rippleLayer.mesh, beadLayer.mesh];
     const vis = meshes.map((m) => m.visible);
     for (const m of meshes) { m.visible = true; tmpScene.add(m); }
     renderer.compile(tmpScene, tmpCam);
@@ -795,11 +1191,15 @@ export function createVfxCurlParticles({
     emitFireDissolve,
     emitIceDissolve,
     emitWaterDissolve,
+    emitWaterChunks,
     emitBeads,
+    emitRipple,
+    setDepth,
     update,
     setFog,
     clear,
     warm,
-    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0 || beadList.length > 0,
+    isActive: () => fireList.length > 0 || iceList.length > 0 || waterList.length > 0 || beadList.length > 0 || rippleList.length > 0,
+    isWaterSoftActive: () => waterList.length > 0,
   };
 }
