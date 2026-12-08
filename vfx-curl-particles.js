@@ -274,15 +274,15 @@ void main() {
     vec2 specP2 = p - vec2(0.28, -0.32);
     float specRefl = exp(-dot(specP2, specP2) * 18.0) * 0.45;
     float irid = 0.5 + 0.5 * sin(vSeed * 19.0 + uT * 5.0 + p.x * 3.0);
-    vec3 rimCol = mix(vec3(0.04, 0.42, 0.92), vec3(0.28, 0.78, 1.12), irid);
-    col = rimCol * (0.72 + 0.58 * rim) + vec3(1.55, 1.85, 2.05) * specDot + vec3(0.14, 0.68, 1.02) * specRefl;
+    vec3 rimCol = mix(vec3(0.03, 0.64, 0.66), vec3(0.24, 0.94, 0.88), irid);
+    col = rimCol * (0.72 + 0.58 * rim) + vec3(1.55, 1.98, 1.94) * specDot + vec3(0.14, 0.86, 0.84) * specRefl;
     alpha = clamp((rim * 0.92 + body + specDot * 0.95) * life, 0.0, 0.96);
   } else {
-    // Kind 1: Deep-ocean droplet & whitewater seafoam star-glint!
+    // Kind 1: Emerald-teal droplet & seafoam star-glint!
     float core = exp(-r * r * 6.5);
     float halo = 1.0 - smoothstep(0.14, 0.95, r);
     float twinkle = 0.78 + 0.45 * pow(0.5 + 0.5 * sin(uT * 18.0 + vSeed * 31.0), 3.0);
-    vec3 aqua = mix(vec3(0.03, 0.34, 0.84), vec3(1.30, 1.48, 1.62), core);
+    vec3 aqua = mix(vec3(0.02, 0.58, 0.62), vec3(1.26, 1.54, 1.50), core);
     col = aqua * twinkle;
     alpha = clamp((halo * 0.72 + core * 0.58) * life, 0.0, 0.96);
   }
@@ -304,7 +304,7 @@ void main() {
 // They are written into the shader as constants: her phone gives a shader's arrays of colours only their red
 // (vfx-magic-circle.js found it).
 export const BEAD_LOOKS = Object.freeze({
-  water: Object.freeze({ id: 0, heart: [0.985, 0.996, 1.0], rim: [0.06, 0.54, 0.96], glow: [0.025, 0.22, 0.64] }),
+  water: Object.freeze({ id: 0, heart: [0.98, 1.0, 0.995], rim: [0.05, 0.76, 0.74], glow: [0.02, 0.40, 0.46] }),
   frost: Object.freeze({ id: 1, heart: [0.94, 0.99, 1.0], rim: [0.34, 0.84, 1.0], glow: [0.22, 0.46, 0.95] }),
 });
 const beadVec3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
@@ -352,7 +352,7 @@ void main() {
   float body = 1.0 - smoothstep(0.62, 0.78, r);
   vec3 col = mix(heart, rim, smoothstep(0.2, 0.7, r));
   if (vLook < 0.5) {
-    col = mix(col, vec3(0.015, 0.08, 0.34), smoothstep(0.54, 0.76, r) * 0.85);
+    col = mix(col, vec3(0.008, 0.16, 0.22), smoothstep(0.54, 0.76, r) * 0.85);
   }
   float past = clamp((r - 0.7) / 0.3, 0.0, 1.0);
   vec4 c = vec4(col * body, body);
