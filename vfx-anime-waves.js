@@ -2003,6 +2003,107 @@ void main() {
 
   float u = vUv.x; // 0..1 along arc
   float v = vUv.y; // 0 = inner trailing wake, 1 = razor cutting lip
+  if (vGlow <= -5.5) {
+    float tipEnv = smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.80, 1.0, u));
+    float drawIn = smoothstep(0.0, 0.14, vAge);
+    float sweepReveal = 1.0 - smoothstep(drawIn * 1.18 - 0.18, drawIn * 1.18 + 0.04, u);
+    float dissolveU = smoothstep(0.16, 0.96, vAge);
+    float quadSafe = smoothstep(0.02, 0.10, v) * (1.0 - smoothstep(0.92, 0.99, v))
+      * smoothstep(0.015, 0.09, u) * (1.0 - smoothstep(0.91, 0.99, u));
+
+    float brushFlow = vfxFbm3(vec2(u * 3.2 - uT * 6.0, v * 7.5 + u * 1.8));
+    float spikeComb = vfxFbm3(vec2(u * 9.5 - uT * 10.5, v * 3.8 + brushFlow * 1.2));
+    float fineCombs = vfxFbm3(vec2(u * 6.0 - uT * 8.4, v * 14.0));
+    float vorCut    = vfxVoronoi(vec2(u * 6.2 - uT * 4.4, v * 5.2 + brushFlow * 1.1));
+    vec3 inkCol = pDeep * 0.50;
+    float dirCoord = clamp(u * 0.60 + v * 0.40, 0.0, 1.0);
+    float cNoise = clamp(brushFlow * 0.46 + vorCut * 0.54, 0.0, 1.0);
+
+    if (vGlow > -6.5) {
+      // 'waterSpikes' (-6): outer spiky emerald flame-water fin sheet w/ dark sea-jade ink edge & Voronoi bite holes
+      float spikeEnv = pow(max(1e-4, spikeComb), 1.45);
+      float outerLim = clamp(0.68 + 0.24 * spikeEnv + (brushFlow - 0.5) * 0.14, 0.48, 0.94);
+      float innerLim = clamp(0.16 + 0.34 * (1.0 - spikeEnv), 0.10, 0.56);
+      float inBand = smoothstep(innerLim - 0.08, innerLim + 0.06, v) * (1.0 - smoothstep(outerLim - 0.08, outerLim + 0.02, v));
+      float holeMask = vorCut * 0.64 + brushFlow * 0.36;
+      float holeThr = 0.28 + dissolveU * 0.28;
+      float holeCut = smoothstep(holeThr, holeThr + 0.06, holeMask);
+      float cutRim = smoothstep(holeThr - 0.03, holeThr + 0.05, holeMask) * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.16, holeMask));
+      float erode = vfxDirErode(inBand, dirCoord, cNoise, dissolveU, 0.52, 0.88);
+      float body = smoothstep(0.24, 0.36, inBand * (0.68 + 0.56 * spikeEnv)) * holeCut * erode * quadSafe;
+      if (body <= 0.006) discard;
+      float silInk = clamp(max((1.0 - smoothstep(0.24, 0.48, inBand * (0.68 + 0.56 * spikeEnv))) * smoothstep(0.08, 0.26, inBand), cutRim * 0.88), 0.0, 0.95);
+      float finHeat = clamp(v * 0.58 + spikeEnv * 0.38 + fineCombs * 0.18, 0.0, 1.0);
+      vec3 col = mix(pSec, pPri * 1.08, smoothstep(0.28, 0.62, finHeat));
+      col = mix(col, pCore, smoothstep(0.66, 0.88, finHeat));
+      col = mix(col, inkCol, silInk * 0.92);
+      float al = clamp(max(body * 0.88, silInk * 0.84 * holeCut * erode * quadSafe) * tipEnv * sweepReveal * vAlpha, 0.0, 0.95);
+      if (al <= 0.006) discard;
+      gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.48)) * al, al, uFog, uFogD, vDist), al);
+      return;
+    }
+
+    if (vGlow > -7.5) {
+      // 'waterBody' (-7): 3D Unreal wet water core blade + Voronoi caustics + cel-etched ink holes & bright lip
+      float wakeFade = smoothstep(0.08 + (1.0 - spikeComb) * 0.48, 0.86, v);
+      float razorEdge = exp(-pow((v - 0.84) * 12.0, 2.0)) * (0.82 + 0.18 * fineCombs);
+      float bodyMask = clamp((wakeFade * (0.50 + 0.50 * fineCombs) + razorEdge * 0.95) * tipEnv * sweepReveal * quadSafe, 0.0, 1.0);
+      if (bodyMask <= 0.008) discard;
+      vec2 flowUv = vec2(u * 4.4 - uT * 5.2, v * 5.6 + u * 1.4);
+      vec2 foamUv = vec2(u * 5.8 - uT * 3.1, v * 7.2 - uT * 0.9);
+      float waveCurl = smoothstep(0.66, 0.92, v) * (0.60 + 0.40 * fineCombs);
+      float foamBias = clamp(razorEdge * 1.06 + waveCurl * 0.38 + (1.0 - smoothstep(0.14, 0.40, v)) * 0.16, 0.0, 0.92);
+      vec4 surf = vfxUnrealWaterSurface(
+        flowUv, foamUv, vNorm, vView,
+        bodyMask, dirCoord, dissolveU, foamBias,
+        clamp(vAlpha * 1.15, 0.0, 1.0), 0.96, pCore, pPri, pSec, pDeep
+      );
+      if (surf.a <= 0.006) discard;
+      surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
+      gl_FragColor = surf;
+      return;
+    }
+
+    if (vGlow > -8.5) {
+      // 'waterInkCut' (-8): foreground deep sea-jade cel cutout blade drawn IN FRONT of luminous water core
+      float jg = sin(u * 16.0 - uT * 8.0 + brushFlow * 4.2) * 0.11;
+      float dBand = abs(v - 0.56) * 2.15 + (brushFlow - 0.5) * 1.20 + (spikeComb - 0.5) * 0.55 + jg;
+      float cutProfile = (1.0 - smoothstep(0.20, 0.84, dBand)) * tipEnv * sweepReveal;
+      float bite = vorCut * 0.66 + brushFlow * 0.34;
+      float hThr = 0.42 + dissolveU * 0.30;
+      float holeCut = smoothstep(hThr, hThr + 0.06, bite);
+      float cutRim = smoothstep(hThr - 0.03, hThr + 0.05, bite) * (1.0 - smoothstep(hThr + 0.05, hThr + 0.16, bite));
+      float erode = vfxDirErode(cutProfile, dirCoord, cNoise, dissolveU, 0.52, 0.90);
+      float seam = vfxDirErodeSeam(cutProfile, dirCoord, cNoise, dissolveU, 0.52, 0.90);
+      float body = smoothstep(0.24, 0.35, cutProfile * (0.64 + 0.64 * brushFlow)) * holeCut * erode * quadSafe;
+      if (body <= 0.006) discard;
+      vec3 col = mix(inkCol, pSec * 1.05, smoothstep(0.36, 0.66, fineCombs * 0.52 + brushFlow * 0.48));
+      col = mix(col, pPri * 1.18, clamp(max(cutRim * 0.82, seam * 0.68), 0.0, 0.85));
+      float al = clamp(body * vAlpha * 0.96, 0.0, 0.96);
+      gl_FragColor = vec4(vfxFogPremul(col * al, al, uFog, uFogD, vDist), al);
+      return;
+    }
+
+    // 'waterCrackWhip' (-9): outer jagged lightning-water whip w/ bold sea-jade ink border & seafoam core
+    float sU = u * 11.5 - uT * 11.0;
+    float zi0 = floor(sU);
+    float zf0 = smoothstep(0.10, 0.90, fract(sU));
+    float za = mix(vfxHash21(vec2(zi0, 3.7)), vfxHash21(vec2(zi0 + 1.0, 3.7)), zf0) - 0.5;
+    float zi1 = floor(sU * 2.1 + 4.7);
+    float zf1 = smoothstep(0.08, 0.92, fract(sU * 2.1 + 4.7));
+    float zb = mix(vfxHash21(vec2(zi1, 17.3)), vfxHash21(vec2(zi1 + 1.0, 17.3)), zf1) - 0.5;
+    float vCenter = clamp(0.56 + za * 0.38 + zb * 0.16, 0.22, 0.82);
+    float dLine = abs(v - vCenter);
+    float inkMask = (1.0 - smoothstep(0.056, 0.088, dLine)) * tipEnv * sweepReveal * quadSafe;
+    float coreMask = (1.0 - smoothstep(0.018, 0.044, dLine)) * tipEnv * sweepReveal * quadSafe;
+    float erode = vfxDirErode(inkMask, dirCoord, cNoise, dissolveU, 0.52, 0.90);
+    float body = smoothstep(0.25, 0.42, inkMask * erode);
+    if (body <= 0.006) discard;
+    vec3 col = mix(inkCol, mix(pPri * 1.16, pCore * 1.12, smoothstep(0.40, 0.85, coreMask)), smoothstep(0.25, 0.72, coreMask));
+    float al = clamp(body * vAlpha * 0.96, 0.0, 0.96);
+    gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.48)) * al, al, uFog, uFogD, vDist), al);
+    return;
+  }
   if (vGlow <= -1.5) {
     float tipEnv = smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.82, 1.0, u));
     float drawIn = smoothstep(0.0, 0.15, vAge);
@@ -2222,14 +2323,18 @@ void main() {
   float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(vUv.y * 0.68 + across * 0.32, 0.0, 1.0);
   if (pid > 2.5 && pid < 3.5) {
-    // 3D Helical Deep-Ocean Water Vortex: swirling cobalt liquid ribbons + Masked whitewater crest filaments!
+    // 3D Helical Emerald-Teal Water Vortex: cel-carved Voronoi bite holes ("กัดขอบ") + dark sea-jade ink edge + bright whip
+    float holeField = vfxVoronoi(vec2(vUv.x * 5.2 + uT * 1.1, vUv.y * 4.4 - uT * 4.8)) * 0.62 + flowStreak * 0.38;
+    float holeCut = smoothstep(0.24 + dissolveU * 0.24, 0.31 + dissolveU * 0.24, holeField);
+    float spirMask = clamp(shapeMask * holeCut, 0.0, 1.0);
+    if (spirMask <= 0.008) discard;
     vec2 flowUv = vec2(vUv.x * 4.2 + uT * 0.8, vUv.y * 5.2 - uT * 5.6);
     vec2 foamUv = vec2(vUv.x * 6.0 - uT * 1.2, vUv.y * 6.8 - uT * 3.4);
-    float foamBias = clamp(filament * 0.95 + smoothstep(0.68, 0.94, across) * 0.45 + (1.0 - smoothstep(0.05, 0.30, vUv.y)) * 0.35, 0.0, 1.0);
+    float foamBias = clamp(filament * 1.05 + smoothstep(0.68, 0.94, across) * 0.45 + (1.0 - smoothstep(0.05, 0.30, vUv.y)) * 0.35, 0.0, 1.0);
     vec4 surf = vfxUnrealWaterSurface(
       flowUv, foamUv, vNorm, vView,
-      shapeMask, dirCoord, dissolveU, foamBias,
-      vAlpha * 0.92, 1.0, pCore, pPri, pSec, pDeep
+      spirMask, dirCoord, dissolveU, foamBias,
+      vAlpha * 0.95, 1.04, pCore, pPri, pSec, pDeep
     );
     if (surf.a <= 0.006) discard;
     surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
@@ -2269,7 +2374,7 @@ export function createVfxAnimeWaves({
   maxBeams = 8,
   maxDomes = 10,
   maxStreaks = 240,
-  maxCrescents = 40,
+  maxCrescents = 44,
   maxSpirals = 12,
 } = {}) {
   const rng = mulberry32(seed);
@@ -2927,7 +3032,11 @@ export function createVfxAnimeWaves({
       : opts.layer === 'glow' ? -3.0
         : opts.layer === 'cobalt' ? -4.0
           : opts.layer === 'whip' ? -5.0
-            : null;
+            : opts.layer === 'waterSpikes' ? -6.0
+              : opts.layer === 'waterBody' ? -7.0
+                : opts.layer === 'waterInkCut' ? -8.0
+                  : opts.layer === 'waterCrackWhip' ? -9.0
+                    : null;
     crescents.push({
       x, y, z, ax, ay, az,
       r0: opts.r0 ?? opts.radius ?? 1.65,
@@ -3003,6 +3112,40 @@ export function createVfxAnimeWaves({
           r0: r0 * 0.80, r1: r1 * 0.88, width: width * 0.50, widthEnd: Math.max(0.10, wEnd * 0.50),
           arc: arc * 0.92, roll: roll - sgn * 0.06, spin: spin - sgn * 0.08, spinRate: spinRate * 0.97, travel: travel * 0.94,
           life: life * 0.86, alpha: alpha * 0.94, delay: delay + 0.012, distort,
+        });
+      }
+      return;
+    }
+
+    if (style === 'etchedWater') {
+      // 1. Outer spiky emerald flame-water fin halo w/ dark sea-jade ink edge & Voronoi bite holes
+      crescent(pos, dir, {
+        palette, chroma, layer: 'waterSpikes',
+        r0: r0 * 1.06, r1: r1 * 1.18, width: width * 1.38, widthEnd: Math.max(0.20, wEnd * 1.35),
+        arc: arc * 1.08, roll, spin, spinRate: spinRate * 0.94, travel,
+        life: life * 1.10, alpha: alpha * 0.94, delay, distort,
+      });
+      // 2. 3D Unreal wet water core blade + caustics + cel-etched holes & bright seafoam cutting lip
+      crescent(pos, dir, {
+        palette, chroma, layer: 'waterBody',
+        r0, r1, width: width * 1.04, widthEnd: wEnd,
+        arc, roll, spin, spinRate, travel,
+        life, alpha, delay, distort,
+      });
+      // 3. Foreground deep sea-jade cel cutout blade (drawn IN FRONT of luminous water core like ref!)
+      crescent(pos, dir, {
+        palette, chroma, layer: 'waterInkCut',
+        r0: r0 * 0.96, r1: r1 * 1.05, width: width * 0.90, widthEnd: Math.max(0.16, wEnd * 0.85),
+        arc: arc * 0.98, roll: roll + sgn * 0.08, spin: spin + sgn * 0.11, spinRate: spinRate * 1.03, travel,
+        life: life * 0.98, alpha, delay: delay + 0.01, distort,
+      });
+      // 4. Outer jagged zig-zagging lightning-water filament w/ dark sea-jade outline & seafoam core
+      if (layers >= 4) {
+        crescent(pos, dir, {
+          palette, chroma, layer: 'waterCrackWhip',
+          r0: r0 * 1.04, r1: r1 * 1.14, width: width * 0.52, widthEnd: Math.max(0.10, wEnd * 0.55),
+          arc: arc * 1.04, roll: roll - sgn * 0.05, spin: spin - sgn * 0.06, spinRate: spinRate * 1.02, travel: travel * 0.98,
+          life: life * 0.92, alpha: alpha * 0.98, delay: delay + 0.008, distort,
         });
       }
       return;

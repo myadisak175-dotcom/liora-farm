@@ -344,11 +344,11 @@ void main() {
   vec2 flowUv = circ * 2.4 + vec2(v * 3.6 - vAge * 4.4, vSeed * 13.7);
   vec2 foamUv = circ * 3.4 + vec2(v * 4.2 - vAge * 3.8, vSeed * 9.3);
 
-  // Scalloped jagged liquid splash tongues so outer rim never clips on a circle!
+  // Scalloped spiky liquid splash tongues so outer rim never clips on a circle!
   float nLobe = vfxFbm3(flowUv * 1.15);
-  float finA = pow(max(1e-4, 0.5 + 0.5 * sin(ang * 7.0 + vSeed * 21.1 + nLobe * 2.2)), 1.85);
-  float finB = pow(max(1e-4, 0.5 + 0.5 * cos(ang * 13.0 - vSeed * 17.3 + nLobe * 1.6)), 2.20);
-  float finPeak = clamp(0.32 + 0.36 * finA + 0.24 * finB + (nLobe - 0.5) * 0.18, 0.20, 0.94);
+  float finA = pow(max(1e-4, 0.5 + 0.5 * sin(ang * 7.0 + vSeed * 21.1 + nLobe * 2.2)), 2.15);
+  float finB = pow(max(1e-4, 0.5 + 0.5 * cos(ang * 13.0 - vSeed * 17.3 + nLobe * 1.6)), 2.45);
+  float finPeak = clamp(0.30 + 0.38 * finA + 0.24 * finB + (nLobe - 0.5) * 0.18, 0.20, 0.94);
   float tipDist = finPeak - v;
   if (tipDist < 0.0) discard;
 
@@ -643,11 +643,14 @@ export function createVfxWaterCombo({
           if (n.finisher) {
             n.ribbons.push(
               ribbons.begin({ palette: 'waterAnime', style: 'anime', width: 0.46, life: 0.40, minStep: 0.08 }),
-              ribbons.begin({ palette: 'waterAnime', style: 'anime', width: 0.32, life: 0.36, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterAnime', style: 'anime', width: 0.34, life: 0.36, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterCrack', style: 'anime', width: 0.64, life: 0.44, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterCrack', style: 'anime', width: 0.56, life: 0.42, minStep: 0.08 }),
             );
           } else {
             n.ribbons.push(
               ribbons.begin({ palette: 'waterAnime', style: 'anime', width: n.wave ? 0.34 : 0.28, life: n.wave ? 0.30 : 0.26, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterCrack', style: 'anime', width: n.wave ? 0.52 : 0.42, life: n.wave ? 0.36 : 0.30, minStep: 0.08 }),
             );
           }
         }
@@ -693,11 +696,27 @@ export function createVfxWaterCombo({
             0.29 * growK, n.way[0], n.way[1], n.way[2], 1.04 * growK,
             0.94, u * 0.72, -roll * 1.3 + o.spin, o.seed
           );
-          if (n.ribbons[oi] >= 0) ribbons.push(n.ribbons[oi], [ax + ox * 0.88, ay + oy * 0.88, az + oz * 0.88]);
+          if (ribbons && n.ribbons[oi] >= 0) ribbons.push(n.ribbons[oi], [ax + ox * 0.88, ay + oy * 0.88, az + oz * 0.88]);
+          if (ribbons && n.ribbons[2 + oi] >= 0) {
+            const cAng = o.phase - n.t * 13.5 + 1.1;
+            const cRad = o.rad * 1.44;
+            const cx = n.side[0] * Math.cos(cAng) * cRad + n.over[0] * Math.sin(cAng) * cRad;
+            const cy = n.side[1] * Math.cos(cAng) * cRad + n.over[1] * Math.sin(cAng) * cRad;
+            const cz = n.side[2] * Math.cos(cAng) * cRad + n.over[2] * Math.sin(cAng) * cRad;
+            ribbons.push(n.ribbons[2 + oi], [ax + cx - n.way[0] * 0.14, ay + cy - n.way[1] * 0.14, az + cz - n.way[2] * 0.14]);
+          }
         }
-      } else {
-        for (const id of n.ribbons) {
-          if (id >= 0) ribbons.push(id, [ax - n.way[0] * n.length * 0.25, ay - n.way[1] * n.length * 0.25, az - n.way[2] * n.length * 0.25]);
+      } else if (ribbons) {
+        if (n.ribbons[0] >= 0) {
+          ribbons.push(n.ribbons[0], [ax - n.way[0] * n.length * 0.25, ay - n.way[1] * n.length * 0.25, az - n.way[2] * n.length * 0.25]);
+        }
+        if (n.ribbons[1] >= 0) {
+          const ha = n.spin + n.t * 14.5;
+          const hr = n.rad * 1.12;
+          const hx = n.side[0] * Math.cos(ha) * hr + n.over[0] * Math.sin(ha) * hr;
+          const hy = n.side[1] * Math.cos(ha) * hr + n.over[1] * Math.sin(ha) * hr;
+          const hz = n.side[2] * Math.cos(ha) * hr + n.over[2] * Math.sin(ha) * hr;
+          ribbons.push(n.ribbons[1], [ax + hx - n.way[0] * n.length * 0.12, ay + hy - n.way[1] * n.length * 0.12, az + hz - n.way[2] * n.length * 0.12]);
         }
       }
 

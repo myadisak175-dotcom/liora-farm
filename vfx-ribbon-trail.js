@@ -57,20 +57,20 @@ function catmullTan(p0, p1, p2, p3, t) {
 const PAL_ID = {
   fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
   solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0,
+  frostSmoke: 12.0, waterCrack: 13.0,
 };
 const ANIME_PAL_MAP = {
   fire: 6.0, solar: 6.0,
   ice: 7.0, frost: 7.0,
   water: 8.0, waterAnime: 8.0,
   arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0,
+  frostSmoke: 12.0, waterCrack: 13.0,
 };
 
 const RIBBON_VS = /* glsl */`
 attribute vec3 aTang;  // analytic unit tangent along cubic Catmull-Rom spline
 attribute vec4 aMeta;  // x: u (0 head .. 1 tail), y: side (-1 or +1), z: halfWidth, w: alpha
-attribute vec3 aStyle; // x: palette (0..11), y: seed, z: world arcLen (meters)
+attribute vec3 aStyle; // x: palette (0..13), y: seed, z: world arcLen (meters)
 
 varying vec2 vUv;
 varying float vAlpha, vPal, vSeed, vArc, vDist, vViewZ;
@@ -166,6 +166,61 @@ void main() {
       float sceneZ = linearizeDepth(rawD);
       soft = smoothstep(0.0, 0.65, sceneZ - vViewZ);
     }
+  }
+
+  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: ref snake whip + dark sea-jade ink!)
+  if (vPal >= 12.5 && vPal < 13.5) {
+    float headIn = smoothstep(0.0, 0.03, u);
+    float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
+    float quadGuard = 1.0 - smoothstep(0.86, 0.96, across);
+
+    float sArc = vArc * 1.85 + uT * 5.2 + vSeed * 23.0;
+    float i0 = floor(sArc);
+    float f0 = smoothstep(0.12, 0.88, fract(sArc));
+    float z0 = mix(h21(vec2(i0, vSeed * 19.0)), h21(vec2(i0 + 1.0, vSeed * 19.0)), f0) - 0.5;
+    float i1 = floor(sArc * 2.4 + 3.1);
+    float f1 = smoothstep(0.08, 0.92, fract(sArc * 2.4 + 3.1));
+    float z1 = mix(h21(vec2(i1, vSeed * 37.0 + 4.0)), h21(vec2(i1 + 1.0, vSeed * 37.0 + 4.0)), f1) - 0.5;
+    float zigAmp = smoothstep(0.02, 0.16, u);
+    float centerY = 0.5 + clamp((z0 * 0.42 + z1 * 0.22) * zigAmp, -0.27, 0.27);
+
+    float pinch = 0.68 + 0.48 * h21(vec2(i1, vSeed * 11.0 + 7.0));
+    float halfW = 0.145 * (1.0 - 0.45 * u) * pinch;
+    float dLine = abs(vUv.y - centerY);
+    float aa = fwidth(dLine) * 1.2 + 0.008;
+    float inkOuter = 1.0 - smoothstep(halfW - aa, halfW + aa, dLine);
+    float coreW = halfW * 0.52;
+    float coreIn = 1.0 - smoothstep(coreW - aa, coreW + aa, dLine);
+
+    // Directional Voronoi tail breakup so jagged ribbon tears cleanly at tail
+    float vorT = vfxVoronoi(vec2(vArc * 1.6 + uT * 3.0, vUv.y * 3.6 + vSeed * 13.0));
+    float dProg = clamp(smoothstep(0.35, 0.96, u) * 0.82 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.46, 0.0, 1.0);
+    float erode = vfxDirErode(inkOuter, 1.0 - u, vorT, dProg, 0.52, 0.86);
+
+    // Tiny cel-outlined circular bubble rings ('o') dancing beside the jagged ribbon
+    float bCell = floor(vArc * 1.45 + vSeed * 13.0);
+    float bx = fract(vArc * 1.45 + vSeed * 13.0) - 0.5;
+    float bHas = step(0.54, h21(vec2(bCell, vSeed * 41.0)));
+    float bSide = h21(vec2(bCell, vSeed * 53.0)) > 0.5 ? 1.0 : -1.0;
+    float bOff = 0.14 + 0.15 * h21(vec2(bCell, vSeed * 67.0));
+    float bY = clamp(centerY + bSide * bOff, 0.18, 0.82);
+    float bRad = 0.048 + 0.042 * h21(vec2(bCell, vSeed * 79.0));
+    float bDist = length(vec2(bx * 0.65, vUv.y - bY));
+    float bInk = (1.0 - smoothstep(bRad - 0.010, bRad + 0.010, bDist)) * bHas;
+    float bFill = (1.0 - smoothstep(bRad * 0.56 - 0.008, bRad * 0.56 + 0.008, bDist)) * bHas;
+
+    float shape = max(inkOuter * erode, bInk * (1.0 - smoothstep(0.75, 0.98, u))) * headIn * tailOut * quadGuard;
+    float alpha = clamp(shape * sqrt(max(0.0, vAlpha)) * soft * 0.97, 0.0, 0.97);
+    if (alpha <= 0.014) discard;
+
+    vec3 cInk = vec3(0.004, 0.085, 0.135);
+    vec3 cPri = vec3(0.04, 0.82, 0.78);
+    vec3 cCore = vec3(1.22, 1.40, 1.38);
+    float fill = clamp(max(coreIn, bFill * 0.85), 0.0, 1.0);
+    vec3 col = mix(cInk, mix(cPri, cCore, smoothstep(0.35, 0.88, coreIn)), smoothstep(0.20, 0.72, fill));
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
+    return;
   }
 
   // ---- CEL-CARVED CRYOGENIC FROST SMOKE RIBBON (vPal == 12: Crisp Anime Cel Cutouts + Deep Royal Cobalt Ink Rim + Ice-White/Glacier Billows)
@@ -298,12 +353,19 @@ void main() {
     if (alpha <= 0.014) discard;
 
     if (vPal >= 7.5 && vPal < 8.5) {
-      // Unreal × Houdini Deep-Ocean Water Ribbon: cobalt-indigo body + Voronoi caustics + cel whitewater foam crests & wet specular!
+      // Unreal × Houdini Emerald-Teal Water Ribbon w/ crisp Voronoi bite holes ("กัดขอบ") & dark sea-jade ink contours
+      float holeMask = (1.0 - cellHole) * 0.62 + brush1 * 0.38;
+      float holeThr = 0.24 + smoothstep(0.18, 0.92, u) * 0.30;
+      float holeCut = smoothstep(holeThr, holeThr + 0.06, holeMask);
+      float holeInk = smoothstep(holeThr - 0.03, holeThr + 0.05, holeMask) * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.16, holeMask));
+      float bodyAlpha = clamp(alpha * holeCut, 0.0, 0.96);
+      if (bodyAlpha <= 0.014) discard;
+      vec3 inkCol = cDeep * 0.52;
       float bodyFlow = clamp(brush1 * 0.56 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.44, 0.0, 1.0);
       vec3 col = mix(cDeep * 1.15, mix(cSec, cPri, 0.48), bodyFlow);
-      float outerRim = (1.0 - smoothstep(0.22, 0.54, bodyFlow)) * smoothstep(0.05, 0.34, alpha);
-      float grooveInk = (1.0 - smoothstep(0.28, 0.54, comb)) * (1.0 - spine) * 0.44;
-      col = mix(col, cDeep, clamp(outerRim * 0.86 + grooveInk, 0.0, 0.88));
+      float outerRim = (1.0 - smoothstep(0.24, 0.56, bodyFlow)) * smoothstep(0.05, 0.34, bodyAlpha);
+      float grooveInk = (1.0 - smoothstep(0.28, 0.54, comb)) * (1.0 - spine) * 0.48;
+      col = mix(col, inkCol, clamp(max(max(outerRim * 0.90, holeInk * 0.90), grooveInk), 0.0, 0.92));
       float caustic = pow(clamp(1.0 - cellHole, 1e-4, 1.0), 2.1) * smoothstep(0.24, 0.78, brush1);
       col += mix(cPri, cCore, 0.52) * caustic * 0.62;
       float foamLace = smoothstep(0.56, 0.80, (1.0 - cellHole) * 0.56 + comb * 0.48) * smoothstep(0.18, 0.72, bodyPaint);
@@ -311,9 +373,9 @@ void main() {
       float foamCel = smoothstep(0.36, 0.58, foamMask);
       col = mix(col, mix(cCore, vec3(1.12, 1.20, 1.18), 0.65), foamCel * 0.94);
       float wetSpec = pow(clamp(spine * 0.82 + comb * 0.36, 1e-4, 1.0), 5.0);
-      col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.65) * wetSpec * 0.82;
+      col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.65) * wetSpec * 0.82 * (1.0 - holeInk * 0.65);
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
-      gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), alpha);
+      gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), bodyAlpha);
       return;
     }
 
@@ -452,7 +514,7 @@ void main() {
 
 export function createVfxRibbonTrail({
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
-  maxTrails = 24,
+  maxTrails = 32,
   curveSegments = 48,
 } = {}) {
   const object = new THREE.Group();
@@ -532,13 +594,13 @@ export function createVfxRibbonTrail({
     const pal = style === 'anime'
       ? (ANIME_PAL_MAP[palette] ?? PAL_ID[palette] ?? 6.0)
       : (PAL_ID[palette] ?? 0.0);
-    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5) || pal >= 11.5;
+    const isVeil = (pal >= 1.5 && pal < 3.5) || (pal >= 4.5 && pal < 5.5) || (pal >= 11.5 && pal < 12.5);
     trails.push({
       id,
       pal,
       isVeil,
       width,
-      expand: expand || (pal >= 11.5 ? 1.15 : (isVeil ? 1.55 : 0.0)), // smoke/mist veils widen softly toward tail!
+      expand: expand || (pal >= 11.5 && pal < 12.5 ? 1.15 : (isVeil ? 1.55 : 0.0)), // smoke/mist veils widen softly toward tail!
       life,
       minStep,
       seed: ((id * 0.6180339887) % 1),
@@ -598,7 +660,7 @@ export function createVfxRibbonTrail({
         tr.pts[s].age += dt;
         // Smoke rises, frost sinks gently, and sea-spray mist floats slightly!
         if (tr.isVeil && s > 0) {
-          const drift = tr.pal < 2.5 ? 0.42 : (tr.pal >= 11.5 ? -0.16 : (tr.pal > 4.5 ? 0.14 : -0.14));
+          const drift = tr.pal < 2.5 ? 0.42 : (tr.pal >= 11.5 && tr.pal < 12.5 ? -0.16 : (tr.pal > 4.5 ? 0.14 : -0.14));
           tr.pts[s].y += drift * dt;
         }
       }
