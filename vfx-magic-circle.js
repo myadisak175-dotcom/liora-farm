@@ -85,7 +85,7 @@ const hexVec3 = (h) => {
 export const CIRCLE_STYLES = Object.freeze({
   solar:   { id: 0, pattern: 0, core: '#fffbe8', main: '#ffb048', deep: '#e83e18', back: '#3a0b07', wash: 0.44 },
   frost:   { id: 1, pattern: 1, core: '#f4feff', main: '#64dcff', deep: '#1870ec', back: '#092258', wash: 0.62 },
-  water:   { id: 2, pattern: 2, core: '#f4fbff', main: '#168ff5', deep: '#063a9e', back: '#04123a', wash: 0.52 },
+  water:   { id: 2, pattern: 2, core: '#f0fffe', main: '#16d6cc', deep: '#087280', back: '#042834', wash: 0.52 },
   arcane:  { id: 3, pattern: 1, core: '#fef4ff', main: '#d890ff', deep: '#8230e8', back: '#200a3c', wash: 0.56 },
   parry:   { id: 4, pattern: 3, core: '#fff4ff', main: '#ff5ee8', deep: '#9c20cc', back: '#14062c', wash: 0.50 },
   sunfall: { id: 5, pattern: 0, core: '#fff7d4', main: '#ff9a2e', deep: '#db2a0c', back: '#380904', wash: 0.58 },
