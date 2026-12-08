@@ -27,6 +27,10 @@
     - Her magic jump and her blink as the game has them (`vfx-gym-jump-warp.js`; 8 Dec 2026: "เอา กระโดด หลายชั้น กับ วารป
       ลง สนาม Vfx ให้หน่อย", "เหมือนในเกมเป๊ะ"): the กระโดด button (Space) jumps up to four times, each off a circle; วาร์ป
       (E) blinks her on. In the air no skill begins ("ยังกดไม่ได้"): the skill buttons are dimmed until she is down.
+    - เปิดมิติ (`vfx-rift-door.js`; 9 Dec 2026: "อยากทำ สกิล เปิด มิติ แบบ เรียลไทม์", from a clip of a hole torn in
+      space and walked through): the เปิดมิติ button (G) tears a door open before her, to a spot further on; what is seen
+      through it is that spot, drawn live. Walked into, it comes over her and her camera and she is there, with no cut.
+      Pressed again while it stands open, it shuts.
 -->
 <html lang="th">
 <head>
@@ -213,6 +217,7 @@
   #skVolley  { --x: 185; --y: 72;  --s: 58; }      /* รัว 5 / บีมน้ำ: the outer arc, low */
   #skUlt     { --x: 132; --y: 158; --s: 58; }      /* ☀️ อัลติ (fire only): the outer arc, up-left */
   #skWarp    { --x: 36;  --y: 189; --s: 54; }      /* วาร์ป: the outer arc, top of the right edge */
+  #skRift    { --x: 96;  --y: 208; --s: 54; }      /* เปิดมิติ: the outer arc, between วาร์ป and ☀️ อัลติ */
   #skills .skBtn {
     position: absolute; pointer-events: auto;
     width: calc(var(--s) * var(--k) * 1px); height: calc(var(--s) * var(--k) * 1px);
@@ -352,8 +357,15 @@
   #skWarp { border: 2px solid rgba(214, 252, 255, 0.95); background: rgba(95, 230, 232, 0.3); box-shadow: 0 0 12px rgba(95, 230, 232, 0.55); transition: transform .1s ease, opacity .1s; }
   #skWarp.hit { background: rgba(170, 248, 250, 0.55); }
   #skWarp.wait { opacity: 0.5; box-shadow: none; }
+  /* เปิดมิติ (vfx-rift-door.js): no element's, the blink's sister: its tear's white-blue. Lit while a door stands open
+     (pressed again, it shuts); dimmed where none can be opened (no room before her), in a wind-up and in the air */
+  #skRift { text-shadow: 0 1px 3px rgba(20, 30, 70, 0.75); border: 2px solid rgba(226, 236, 255, 0.95); background: rgba(92, 132, 255, 0.34); box-shadow: 0 0 12px rgba(120, 160, 255, 0.55); transition: transform .1s ease, opacity .1s; }
+  #skRift.hit { background: rgba(170, 196, 255, 0.6); }
+  #skRift.on { background: rgba(214, 228, 255, 0.62); box-shadow: 0 0 0 3px rgba(226, 236, 255, 0.85), 0 0 18px rgba(120, 160, 255, 0.85); }
+  #skRift.wait { opacity: 0.5; box-shadow: none; }
+  #skills.held #skRift { filter: brightness(0.66) saturate(0.7); }
   /* in the air, or gone in a blink, no skill begins ("ยังกดไม่ได้"): their buttons dimmed, as a wind-up dims them */
-  body.aloft .cast, body.aloft #skParry { filter: brightness(0.5) saturate(0.6); opacity: 0.75; }
+  body.aloft .cast, body.aloft #skParry, body.aloft #skRift { filter: brightness(0.5) saturate(0.6); opacity: 0.75; }
 
   /* ---- Brief Fading Hint Toast (Auto-hides so nothing blocks screen!) ---- */
   #toast {
@@ -437,6 +449,7 @@
     "./broken-earth.js": "./broken-earth.js?v=1",
     "./vivi-data.js": "./vivi-data.js?v=1",
     "./vfx-gym-jump-warp.js": "./vfx-gym-jump-warp.js?v=1",
+    "./vfx-rift-door.js": "./vfx-rift-door.js?v=1",
     "./magic-jump.js": "./magic-jump.js?v=16",
     "./magic-circle-fx.js": "./magic-circle-fx.js?v=7",
     "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
@@ -541,6 +554,7 @@
   <button id="skVolley"  class="skBtn cast" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span><span class="cd"></span><span class="cdn"></span></button>
   <button id="skUlt"     class="skBtn cast" aria-label="อัลติ ตะวันถล่ม"><span class="ico">☀️</span><span class="lbl">อัลติ</span><span class="cd"></span><span class="cdn"></span></button>
   <button id="skWarp"    class="skBtn" type="button" aria-label="วาร์ป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><span class="lbl">วาร์ป</span></button>
+  <button id="skRift"    class="skBtn" type="button" aria-label="เปิดมิติ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.6 2.5L9.2 8.2l1.1 2.3-3 3.4 1.6 3.2-1.2 2.3 3.2 2.1 3.4-2.6-.6-2.7 2.9-3.3-1.5-2.9 1.4-2.4z"/><path d="M4 7.5l2 .8M19 16.5l1.8.7M5 17.2l1.6-.9" stroke-width="1.3"/></svg><span class="lbl">เปิดมิติ</span></button>
   <button id="skRainBadge" type="button" aria-label="ปัดขึ้นเพื่อใช้ฝนหอก"><span><svg viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l10-8 10 8"/></svg><span class="blbl">ฝนหอก</span></span></button>
 </div>
 
@@ -598,6 +612,7 @@ import { createHexParry, HEX_PARRY } from './hex-parry.js';
 import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
 import { createGymJumpWarp } from './vfx-gym-jump-warp.js';
+import { createVfxRiftDoor, RIFT_TIME } from './vfx-rift-door.js';
 import { CHARACTER_ANIM as MOCAP_ANIM } from './magic-jump-mocap-anim.js';
 import { CHARACTER_ANIM as FLOW_ANIM } from './magic-jump-flow-anim.js';
 import { CHARACTER_ANIM as STOP_ANIM } from './blink-stop-anim.js';
@@ -2553,9 +2568,40 @@ const jumpWarp = createGymJumpWarp({
 });
 vfxRoot.add(jumpWarp.object);
 
-const camLevel = { heightAt: (x, z) => stage.heightAt(x, z), crowns: [], cameraTrunks: [] };
+// ---- เปิดมิติ (vfx-rift-door.js; 9 Dec 2026: "อยากทำ สกิล เปิด มิติ แบบ เรียลไทม์ แนวๆ นี้อะ", with a clip of a hole torn
+// in space and walked through). She chose a door to a spot further on in the same map, tried here first, the clip's
+// shape in the game's own look. The module draws the tear and the place seen through it, and says when each beat comes;
+// here: where it opens (riftPlan), her move (riftDef), its shards (the kit's, on its `split`), and she and her camera
+// carried across when it has come over them (its `through`: riftCarry).
+const RIFT = {
+  ahead: 2.7,       // m before her that it opens
+  reach: 12,        // m beyond it that it leads
+  least: 4,         // not opened for less than this (no room before her: the floor's edge)
+  edge: 3.0,        // m its far side keeps from the floor's edge (she comes out of it walking)
+  flat: 0.5,        // its far side stands on ground no rougher than this within 1.2 m round it (m: not on a cliff's face)
+  rise: 2.5,        // ... and no more than this above or below where it opens (m)
+  from: 0.03,       // her move (mc_rise: up out of a dip, her hand swept up over her head) begun this far in
+  release: 0.46,    // s from the press that she may walk (the tear has parted: RIFT_TIME.split)
+};
+const rift = createVfxRiftDoor({ heightAt: (x, z) => stage.heightAt(x, z) });
+rift.setSize(innerWidth, innerHeight, dpr);
+vfxRoot.add(rift.object);
+// Her camera's own space. The follow camera (player-camera.js, the game's) keeps a soft point of its own that cannot
+// be moved from outside it, so it is never told that she went through a door: it is given her place less every door's
+// offset so far (riftShift), asks about the ground moved the same way (camLevel), and its camera is put back by as
+// much after it (followStep). To it she walks on in a straight line; nothing of its smoothing jumps.
+const riftShift = new THREE.Vector3();
+const followAt = new THREE.Vector3(), riftWas = new THREE.Vector3();
+let riftWasSet = false;
+
+const camLevel = { heightAt: (x, z) => stage.heightAt(x + riftShift.x, z + riftShift.z) - riftShift.y, crowns: [], cameraTrunks: [] };
 const followCam = createFollowCamera({ camera, level: camLevel });
 followCam.setView(0.0, 0.22, 5.4);
+function followStep(dt, aimY = player.pos.y, steady = true) {
+  camera.position.sub(riftShift);
+  followCam.update(dt, { pos: followAt.copy(player.pos).sub(riftShift), aimY: aimY - riftShift.y, height: player.height, k: innerHeight > innerWidth ? 1.24 : 1.0, steady });
+  camera.position.add(riftShift);
+}
 
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
@@ -2630,6 +2676,7 @@ function wrapAngle(a) {
 
 function placeHero(x, z, heading = player.heading) {
   jumpWarp.reset();                 // (put somewhere: a jump or a blink that had her is over)
+  rift.clear(); riftWasSet = false; // (and a door she had opened is gone: it led from where she stood)
   const y = stage.heightAt(x, z);
   player.pos.set(x, y, z);
   player.heading = heading;
@@ -2708,7 +2755,7 @@ function computeVolleyTargets(aimYaw) {
 }
 
 // ---- 6b. Her casts: wind-up that holds her, recovery that can be cut (skill-cast.js); cooldowns 0 in gym for rapid testing (6 Dec 2026)
-const COOLDOWN = { quick: 0, volley: 0, charged: 0, ult: 0 };
+const COOLDOWN = { quick: 0, volley: 0, charged: 0, ult: 0, rift: 0 };
 // When each element's skills leave her hand, s from the press: their kits' own charge times (a volley: its first shot
 // and its last). Her moves are timed to these, so her hand comes through as the skill goes.
 const LEAVES = {
@@ -3369,7 +3416,79 @@ function herPoint(at, yaw) {
   return [player.pos.x + (lx * at[0] + fx * at[2]) * u, player.pos.y + at[1] * u, player.pos.z + (lz * at[0] + fz * at[2]) * u];
 }
 
+// ---- เปิดมิติ: where a door may open, her move for it, and what the page does on its beats
+// Where: RIFT.ahead before her, the way her camera looks (Player mode) or the way she faces, leading RIFT.reach further
+// on, or as far as the floor lets it. null: no room before her (the floor's edge)
+function riftPlan() {
+  const yaw = state.camMode === 'player' ? Math.atan2(-Math.sin(followCam.yaw), -Math.cos(followCam.yaw)) : player.heading;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const lim = 22 - RIFT.edge, zMin = (state.mode === 'hill' ? -22 : -14.2) + RIFT.edge;
+  const ax = player.pos.x + fx * RIFT.ahead, az = player.pos.z + fz * RIFT.ahead;
+  let reach = RIFT.reach;
+  if (fx > 1e-4) reach = Math.min(reach, (lim - ax) / fx); else if (fx < -1e-4) reach = Math.min(reach, (-lim - ax) / fx);
+  if (fz > 1e-4) reach = Math.min(reach, (lim - az) / fz); else if (fz < -1e-4) reach = Math.min(reach, (zMin - az) / fz);
+  // the furthest spot that way she can stand on (the real ground has cliffs: nearer by a metre at a time until one is found)
+  const ay = stage.heightAt(ax, az);
+  for (; reach >= RIFT.least; reach -= 1) {
+    const bx = ax + fx * reach, bz = az + fz * reach, by = stage.heightAt(bx, bz);
+    let rough = Math.abs(by - ay) > RIFT.rise ? 9 : 0;
+    for (let i = 0; i < 4 && rough <= RIFT.flat; i++) rough = Math.max(rough, Math.abs(stage.heightAt(bx + (i < 2 ? i * 2.4 - 1.2 : 0), bz + (i < 2 ? 0 : i * 2.4 - 6.0)) - by));
+    if (rough <= RIFT.flat) return { yaw, at: [ax, ay, az], to: [bx, by, bz] };
+  }
+  return null;
+}
+// Her move: the game's rising cast (mc_rise), her hand swept up as the line climbs (RIFT_TIME.crack .. + climb); she is
+// held until it has parted, then may walk into it. One door at a time
+function riftDef() {
+  if (rift.isActive() || !riftPlan()) return null;
+  return { cooldown: COOLDOWN.rift, release: RIFT.release, end: MAGIC_COMBO.clips.mc_rise.dur - RIFT.from,
+    cues: [{ at: 0, clip: 'mc_rise', fade: 0.10, from: RIFT.from }] };
+}
+function riftOpen() {
+  const plan = riftPlan();
+  if (!plan) return;
+  player.heading = plan.yaw;
+  if (hero) hero.object.rotation.set(0, plan.yaw, 0);
+  rift.open(plan);
+}
+// The button: a door standing open is shut; else one is cast (skill-cast.js: not in a wind-up, not in the air)
+function riftPress() {
+  dismissToast();
+  if (rift.phase === 'open' || rift.phase === 'opening') { if (!cast.held()) rift.shut(); return; }
+  if (!rift.isActive()) castSkill('rift');
+}
+// She is through: she, her hair as it hangs, and her camera are carried across in the same frame (the door has come
+// over the camera by now: the picture does not change). A free camera stays where it is
+function riftCarry(off) {
+  player.pos.add(off);
+  heroRoot.position.copy(player.pos);
+  riftShift.add(off);
+  if (state.camMode === 'player') camera.position.add(off);
+  // (her hair and skirt keep their swing: the spring bones' tails are kept in the world's space, moved with her. The
+  // gym's own reach into three-vrm's joints: to be a method of character-springs.js when this goes into the game)
+  if (springs) for (const j of springs.manager.joints) if (!j.center && j._currentTail) { j._currentTail.add(off); j._prevTail.add(off); }
+  if (hero) heroRoot.updateMatrixWorld(true);
+  riftWasSet = false;
+}
+rift.onBeat = (name, data) => {
+  if (name === 'split') {
+    // its shards (docs/vfx-style.md, section 0: force is carried by particles): out of the line to both sides and a
+    // little toward her, falling, gone small. The kit's frost shards: what a crack throws is splinters, not drops
+    for (const side of [-1, 1]) {
+      for (let y = 0.5; y < data.height - 0.4; y += 0.7) {
+        curlParticles.emitBeads([data.at.x, data.at.y + y, data.at.z], {
+          look: 'frost', count: 5, dir: [data.right.x * side - data.normal.x * 0.4, 0.3, data.right.z * side - data.normal.z * 0.4],
+          cone: 0.62, speed: [2.2, 6.0], size: [0.028, 0.07], life: [0.32, 0.6], chunks: 0.08, gravity: 9, drag: 1.5, ringRad: 0.3, ripples: false,
+        });
+      }
+    }
+  } else if (name === 'through') {
+    riftCarry(data.offset);
+  }
+};
+
 function skillDef(kind) {
+  if (kind === 'rift') return riftDef();
   if (state.element === 'fire' && kind !== 'ult') return fireDef(kind);
   if (state.element === 'ice' && (kind === 'quick' || kind === 'charged')) return iceDef(kind);
   const L = LEAVES[state.element], sky = SKY_THROW, push = MAGIC_COMBO.clips.mc_4;
@@ -3870,6 +3989,7 @@ function castSkill(kind = 'quick', force = false, hold = 0) {
 
 // The casting itself: she turns to her aim and the skill's VFX begin (what her body does: skillDef's cues)
 function launchSkill(kind) {
+  if (kind === 'rift') { riftOpen(); return; }      // (no element's, aimed at nothing: where her camera looks)
   state.autoKind = kind;
   state.autoTimer = 0;
   if (kind === 'ult') { cineTaken = false; cineBack = 0; stickWaits = false; } else if (sunfall.isActive()) cineTaken = true;
@@ -3997,11 +4117,15 @@ function syncCooldowns() {
 
 // Her jump and blink's buttons: the skills dimmed while she is in the air or gone in a blink (none begins then: "ยังกด
 // ไม่ได้"), the blink's own dimmed while it cools down, as the game's (the page is touched only when one changes)
-const moveShown = { aloft: null, wait: null };
+const moveShown = { aloft: null, wait: null, riftOn: null, riftWait: null };
 function syncMoveButtons() {
   const aloft = jumpWarp.aloft, wait = !jumpWarp.ready;
   if (aloft !== moveShown.aloft) { moveShown.aloft = aloft; document.body.classList.toggle('aloft', aloft); }
   if (wait !== moveShown.wait) { moveShown.wait = wait; skWarp.classList.toggle('wait', wait); }
+  // เปิดมิติ: lit while a door stands open (pressed again it shuts), dimmed while one is taking her or none can open here
+  const riftOn = rift.phase === 'open' || rift.phase === 'opening', riftWait = !riftOn && (rift.isActive() || !riftPlan());
+  if (riftOn !== moveShown.riftOn) { moveShown.riftOn = riftOn; skRift.classList.toggle('on', riftOn); }
+  if (riftWait !== moveShown.riftWait) { moveShown.riftWait = riftWait; skRift.classList.toggle('wait', riftWait); }
 }
 
 function clearAllVfx() {
@@ -4016,6 +4140,7 @@ function clearAllVfx() {
   waterMain.clear();
   waterCombo.clear(); waterCast = null;
   waterStream.clear(); beam.on = false; beam.out = false;
+  rift.clear();
   spear.on = false; spear.down = false; spear.flicked = false; spear.finger = null; spear.near = 0; spear.until = 0; spear.el = '';
   updateRainBadge(false);
   vatFx.clear();
@@ -4264,7 +4389,8 @@ skParry.addEventListener('pointerdown', (e) => {
 // buttons. Space and E on a keyboard (below)
 const skJump = document.getElementById('skJump');
 const skWarp = document.getElementById('skWarp');
-for (const [el, press] of [[skJump, () => jumpWarp.jump()], [skWarp, () => jumpWarp.warp()]]) {
+const skRift = document.getElementById('skRift');      // เปิดมิติ (vfx-rift-door.js): G on a keyboard
+for (const [el, press] of [[skJump, () => jumpWarp.jump()], [skWarp, () => jumpWarp.warp()], [skRift, riftPress]]) {
   el.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     e.preventDefault();
@@ -4315,6 +4441,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyQ') setElement(state.element === 'fire' ? 'ice' : (state.element === 'ice' ? 'water' : 'fire'));
   else if (e.code === 'Space') { e.preventDefault(); jumpWarp.jump(); }      // her jump (the game's key; L is the volley here,
   else if (e.code === 'KeyE') jumpWarp.warp();                               // so her blink is E alone)
+  else if (e.code === 'KeyG') riftPress();                                   // เปิดมิติ
 });
 
 // Settings drawer toggle (auto-close when tapping canvas)
@@ -4485,17 +4612,15 @@ function stepSim(rawDt) {
   // Update Third-Person Player Camera (or Orbit Inspect) at full smooth dt
   const baseFov = innerHeight > innerWidth ? FOV_TALL : FOV_WIDE;
   if (state.camMode === 'player') {
-    const tall = innerHeight > innerWidth;
-    followCam.update(dt, {
-      pos: player.pos,
-      aimY: jumpWarp.aimY,          // (in a flight: the ground she left and most of the way up, as the game's camera)
-      height: player.height,
-      k: tall ? 1.24 : 1.0,
-      steady: !jumpWarp.flying,
-    });
+    followStep(dt, jumpWarp.aimY, !jumpWarp.flying);      // (in a flight: the ground she left and most of the way up, as the game's camera)
   } else {
     orbit.update();
   }
+  // เปิดมิติ: has she walked into its face? Then it comes over her and her camera, and its `through` carries them across
+  // (riftCarry). Not in a jump or a blink: she goes through it on her feet
+  if (rift.passable && !jumpWarp.has) rift.enter(player.pos, riftWasSet ? riftWas : null, state.camMode === 'player');
+  riftWas.copy(player.pos); riftWasSet = true;
+  rift.update(simDt, camera);
 
   // The ultimates: their own cameras laid over hers (Player mode, 🎬 on)
   sunfall.update(simDt, camera);
@@ -4644,6 +4769,10 @@ function renderOnce() {
     vatFx.setSceneCopy(null);
   }
 
+  // 1b) เปิดมิติ: what is seen through the door (the scene once more, from her camera moved to its far side; only while
+  // its window shows and is on the screen). While it passes over her she is drawn where she will be
+  if (rift.needsView) rift.renderView(renderer, scene, camera, { hide: [vfxRoot], carry: heroRoot });
+
   // 2) Mobile-safe RGBA8 Air Distortion Pass
   const hasDist = state.distort && airShear.hasActive();
   if (hasDist) airShear.renderDistortion(renderer, camera);
@@ -4674,6 +4803,7 @@ window.addEventListener('resize', () => {
   composer.setSize(w, h);
   bloomPass.setSize(Math.max(2, Math.round(w * 0.5)), Math.max(2, Math.round(h * 0.5)));
   airShear.setSize(w, h, ndpr);
+  rift.setSize(w, h, ndpr);
   depthRT.setSize(Math.max(2, Math.floor(w * ndpr * 0.5)), Math.max(2, Math.floor(h * ndpr * 0.5)));
   camera.aspect = w / h;
   camera.fov = h > w ? FOV_TALL : FOV_WIDE;
@@ -4748,6 +4878,7 @@ async function boot() {
   groundFx.warm(renderer);
   smokeAfter.warm(renderer);
   jumpWarp.warm(renderer, camera);      // (the jump's circles, the blink's light and afterimages: as the game warms them)
+  rift.warm(renderer);                  // (เปิดมิติ: its second view's target; its tear's shader is made by the compile just below)
   renderer.compile(scene, camera);
   const pictures = new Set(), take = (v) => { if (v && v.isTexture) pictures.add(v); else if (Array.isArray(v)) v.forEach(take); };
   scene.traverse((o) => {
@@ -4760,13 +4891,7 @@ async function boot() {
   renderer.setRenderTarget(null);
 
   // Snap player camera cleanly behind Vivi looking toward training dummies!
-  followCam.update(0.016, {
-    pos: player.pos,
-    aimY: player.pos.y,
-    height: player.height,
-    k: innerHeight > innerWidth ? 1.24 : 1.0,
-    steady: true,
-  });
+  followStep(0.016);
 
   // Upload active-stage VBOs + warm 0.5x depth/refract pre-pass without forcing hidden alternate stages visible
   const prevVfxVis = vfxRoot.visible;
@@ -4866,14 +4991,12 @@ window.__vfxGym = {
   clear: () => { clearAllVfx(); renderOnce(); },
   moveHero: (x, z, yaw) => {
     placeHero(x, z, yaw !== undefined ? yaw : player.heading);
-    if (state.camMode === 'player') {
-      followCam.update(0.016, { pos: player.pos, aimY: player.pos.y, height: player.height, k: innerHeight > innerWidth ? 1.24 : 1.0, steady: true });
-    }
+    if (state.camMode === 'player') followStep(0.016);
     renderOnce();
   },
   setCameraView: (yaw, pitch, dist) => {
     followCam.setView(yaw, pitch, dist);
-    followCam.update(0.016, { pos: player.pos, aimY: player.pos.y, height: player.height, k: innerHeight > innerWidth ? 1.24 : 1.0, steady: true });
+    followStep(0.016);
     renderOnce();
   },
   setCamMode: (m) => { setCamMode(m); renderOnce(); },
@@ -4894,6 +5017,9 @@ window.__vfxGym = {
   jumpWarp,                                                                                 // her jump and blink (vfx-gym-jump-warp.js)
   jump: () => { jumpWarp.jump(); },                                                         // as their buttons do: step() to see it
   warp: () => { jumpWarp.warp(); },
+  rift,                                                                                     // เปิดมิติ (vfx-rift-door.js)
+  riftPress: () => { riftPress(); },                                                        // as its button does
+  riftShift,
   setDrill: (v) => { setDrill(v); },
   setAutoParry: (v) => { setAutoParry(v); },
   setBarrage: (v) => { setBarrage(v); },
