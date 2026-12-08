@@ -332,21 +332,24 @@ void main() {
     col = mix(prism, cSun, clamp(core * 0.92 + rhomb * 0.65 + crossGlint * 0.62, 0.0, 1.0)) * (0.54 + 0.66 * glint);
     alpha = clamp(shape * life * mix(0.50, 1.0, soft), 0.0, 0.96);
   } else if (vKind < 1.5) {
-    // Kind 1: Luminous 3D Curl-Noise Atomized Hydro-Spray Mist (bright backlit spray, NEVER murky grey or dark smoke!)
-    vec2 nUv = p * 1.85 + vec2(vSeed * 17.3 + uT * 0.62, vSeed * 9.1 - uT * 0.44);
-    float n = wFbm2(nUv);
-    float quadMask = 1.0 - smoothstep(0.46, 0.94, r);
-    float erodeLo = clamp(vAge * 0.66, 0.0, 0.76);
-    float erode = smoothstep(erodeLo, erodeLo + 0.30, n * 0.72 + (1.0 - r) * 0.56);
-    float fadeOutM = 1.0 - smoothstep(0.52, 1.0, vAge);
+    // Kind 1: Luminous Multi-Octave Curl-Noise Hydro-Spray Wisps (crisp sunlit mist wisps, never soft cotton spheres)
+    vec2 q = vec2(p.x, p.y * 1.32);
+    vec2 nUv = q * 3.15 + vec2(vSeed * 17.3 + uT * 0.85, vSeed * 9.1 - uT * 0.55);
+    float n1 = wFbm2(nUv);
+    float n2 = wFbm2(nUv * 2.15 - vec2(uT * 0.42, -uT * 0.30));
+    float streak = n1 * 0.62 + n2 * 0.38;
+    float quadMask = 1.0 - smoothstep(0.28, 0.82, length(q));
+    float erodeLo = clamp(0.24 + vAge * 0.60, 0.0, 0.84);
+    float erode = smoothstep(erodeLo, erodeLo + 0.22, streak * 0.86 + (1.0 - r) * 0.32);
+    float fadeOutM = 1.0 - smoothstep(0.36, 0.90, vAge);
     float lifeM = fadeIn * fadeOutM;
     float wisp = quadMask * erode;
-    if (wisp < 0.012) discard;
+    if (wisp < 0.025) discard;
 
-    float litTop = smoothstep(-0.55, 0.72, p.y * 0.72 - p.x * 0.48 + (n - 0.5) * 0.62);
-    vec3 sprayBase = mix(vec3(0.36, 0.72, 1.18), vec3(0.64, 0.60, 1.32), 0.36 + 0.36 * sin(vSeed * 13.0 + n * 4.0));
-    col = mix(sprayBase, vec3(1.20, 1.28, 1.44), clamp(litTop * 0.68 + n * 0.24, 0.0, 0.92));
-    alpha = clamp(wisp * lifeM * soft * 0.58, 0.0, 0.58);
+    float litTop = smoothstep(-0.35, 0.65, p.y * 0.65 - p.x * 0.40 + (n2 - 0.5) * 0.68);
+    vec3 sprayBase = mix(vec3(0.34, 0.72, 1.18), vec3(0.62, 0.58, 1.32), 0.38 + 0.38 * sin(vSeed * 13.0 + n1 * 5.0));
+    col = mix(sprayBase, vec3(1.18, 1.28, 1.46), clamp(litTop * 0.56 + n2 * 0.24, 0.0, 0.88));
+    alpha = clamp(wisp * lifeM * soft * 0.34, 0.0, 0.34);
   } else {
     // Kind 2: Velocity-stretched glossy fine micro-spray needle along curl vector field
     float rMicro = length(vec2(p.x * (1.0 + 0.45 * (1.0 - p.y)), p.y));
@@ -502,36 +505,36 @@ void main() {
   float ang = atan(vP.y, vP.x);
   float waveR = r + 0.028 * sin(ang * 5.0 + vSeed * 23.0 + vAge * 4.5);
 
-  float centerPop = exp(-r * r * 14.0) * (1.0 - smoothstep(0.05, 0.24, vAge)) * 0.90;
-  float thin = mix(7.2, 12.2, vAge);
+  float centerPop = exp(-r * r * 18.0) * (1.0 - smoothstep(0.05, 0.22, vAge)) * 0.72;
+  float thin = mix(11.5, 19.0, vAge);
   float d1 = (waveR - 0.80) * thin;
   float ring1 = exp(-d1 * d1);
   float d2 = (waveR - 0.46) * (thin * 1.12);
-  float ring2 = exp(-d2 * d2) * (1.0 - smoothstep(0.18, 0.88, vAge)) * 0.58;
+  float ring2 = exp(-d2 * d2) * (1.0 - smoothstep(0.16, 0.84, vAge)) * 0.44;
 
   float breakup = smoothstep(
-    0.20 + vAge * 0.32,
-    0.64 + vAge * 0.28,
-    0.50 + 0.32 * sin(ang * 3.0 + vSeed * 19.0) + 0.22 * cos(ang * 5.0 - vSeed * 13.0)
+    0.28 + vAge * 0.34,
+    0.72 + vAge * 0.24,
+    0.50 + 0.34 * sin(ang * 3.0 + vSeed * 19.0) + 0.24 * cos(ang * 5.0 - vSeed * 13.0)
   );
-  float arcMod = 0.36 + 0.64 * breakup;
+  float arcMod = 0.14 + 0.86 * breakup;
   float quadGuard = 1.0 - smoothstep(0.84, 0.96, r);
-  float fade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge));
+  float fade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.36, 1.0, vAge));
 
   float ringMask = max(centerPop, max(ring1, ring2) * arcMod) * quadGuard;
-  float al = clamp(ringMask * fade * vAlpha * 1.08, 0.0, 0.94);
+  float al = clamp(ringMask * fade * vAlpha * 0.78, 0.0, 0.68);
   if (al <= 0.008) discard;
 
-  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 5.5);
+  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 7.5);
   vec3 cDeep  = vec3(0.05, 0.24, 0.62);
   vec3 cAzure = vec3(0.24, 0.62, 1.16);
   vec3 cPeri  = vec3(0.58, 0.54, 1.28);
-  vec3 cCrest = vec3(1.38, 1.46, 1.62);
+  vec3 cCrest = vec3(1.18, 1.32, 1.54);
 
   vec3 col = mix(cDeep, cAzure, smoothstep(0.18, 0.68, ring1 + ring2 * 0.6 + centerPop));
   col = mix(col, cPeri, 0.36 + 0.32 * sin(ang * 2.0 + vSeed * 11.0));
-  col = mix(col, cCrest, clamp(ring1 * (0.42 + 0.58 * specArc) + centerPop * 0.85, 0.0, 0.94));
-  gl_FragColor = vec4(min(col * al, vec3(1.42)), al);
+  col = mix(col, cCrest, clamp(ring1 * (0.20 + 0.76 * specArc) + centerPop * 0.70, 0.0, 0.86));
+  gl_FragColor = vec4(min(col * al, vec3(1.18)), al);
 }
 `;
 
@@ -799,10 +802,10 @@ export function createVfxCurlParticles({
 
       const pSize = kind === 0
         ? (0.14 + rng() * 0.12) * szK
-        : (kind === 1 ? (0.32 + rng() * 0.26) * szK : (0.068 + rng() * 0.048) * szK);
+        : (kind === 1 ? (0.22 + rng() * 0.16) * szK : (0.068 + rng() * 0.048) * szK);
       const pLife = life !== null
-        ? life * (0.75 + rng() * 0.50)
-        : (kind === 0 ? (0.85 + rng() * 0.60) : (kind === 1 ? (0.65 + rng() * 0.50) : (0.48 + rng() * 0.40)));
+        ? life * (kind === 1 ? 0.52 : 1.0) * (0.75 + rng() * 0.50)
+        : (kind === 0 ? (0.85 + rng() * 0.60) : (kind === 1 ? (0.42 + rng() * 0.30) : (0.48 + rng() * 0.40)));
 
       waterList.push({
         x: px, y: py, z: pz, vx, vy, vz,
@@ -825,21 +828,21 @@ export function createVfxCurlParticles({
   // Emit hero ballistic FLIP water chunks that arc high, shed falling droplets mid-air, pull 'waterFluid' Niagara whips, and burst on landing
   function emitWaterChunks(pos, {
     count = 7,
-    elev = [0.76, 1.24],
-    speed = [10.0, 14.5],
+    elev = [0.64, 1.06],
+    speed = [8.4, 11.6],
     size = [0.11, 0.17],
-    life = [0.95, 1.45],
-    gravity = 13.5,
-    drag = 0.22,
-    ribbonWidth = [0.36, 0.54],
-    ribbonLife = 0.56,
+    life = [0.85, 1.25],
+    gravity = 15.5,
+    drag = 0.24,
+    ribbonWidth = [0.34, 0.50],
+    ribbonLife = 0.44,
     scale = 1.0,
     delay = 0,
     dir = null,
     cone = 0.68,
     shell = 0.32,
     shed = true,
-    shedRate = 0.068,
+    shedRate = 0.072,
   } = {}) {
     const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
     let dx0 = 0, dy0 = 1, dz0 = 0, ux = 1, uy = 0, uz = 0, vx = 0, vy = 0, vz = 1;
@@ -906,7 +909,7 @@ export function createVfxCurlParticles({
   function emitBeads(pos, {
     look = 'water', count = 24, normal = [0, 1, 0], elev = [0.15, 1.3], speed = [5, 12], shell = 0,
     size = [0.035, 0.09], life = [0.32, 0.7], chunks = 0.12, gravity = 12, delay = 0, scale = 1,
-    drag = 0, dir = null, cone = 0.65, lift = 0.16, ringRad = 0,
+    drag = 0, dir = null, cone = 0.65, lift = 0.16, ringRad = 0, ripples = true,
   } = {}) {
     const L = BEAD_LOOKS[look] || BEAD_LOOKS.water;
     const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
@@ -930,7 +933,7 @@ export function createVfxCurlParticles({
           vx: dx * sp, vy: dy * sp, vz: dz * sp,
           size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
           age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity, drag,
-          seed: rng(), isChunk: false, rebound: false, landed: false, ribbonId: -1, ribbonStarted: false,
+          seed: rng(), isChunk: false, rebound: false, landed: false, ripples, ribbonId: -1, ribbonStarted: false,
         });
       }
       return;
@@ -950,14 +953,14 @@ export function createVfxCurlParticles({
         vx: dx * sp, vy: dy * sp, vz: dz * sp,
         size: (chunk ? size[1] * (1.05 + 0.7 * rng()) : lerp(size)) * Math.sqrt(scale),
         age: -delay, life: lerp(life) + (chunk ? 0.14 : 0), look: L.id, gravity, drag,
-        seed: rng(), isChunk: false, rebound: false, landed: false, ribbonId: -1, ribbonStarted: false,
+        seed: rng(), isChunk: false, rebound: false, landed: false, ripples, ribbonId: -1, ribbonStarted: false,
       });
     }
   }
 
   function stepBeads(dt) {
     let ripplesThisStep = 0;
-    const MAX_RIPPLES_PER_STEP = 5;
+    const MAX_RIPPLES_PER_STEP = 3;
     const rebounds = [];
 
     for (let i = beadList.length - 1; i >= 0; i--) {
@@ -990,12 +993,12 @@ export function createVfxCurlParticles({
             for (let s = 0; s < dropCount; s++) {
               rebounds.push({
                 x: p.x + (rng() - 0.5) * 0.08, y: p.y + (rng() - 0.5) * 0.08, z: p.z + (rng() - 0.5) * 0.08,
-                vx: p.vx * (0.68 + 0.18 * rng()) + (rng() - 0.5) * 1.6,
-                vy: p.vy * (0.62 + 0.18 * rng()) + (rng() - 0.5) * 1.2,
-                vz: p.vz * (0.68 + 0.18 * rng()) + (rng() - 0.5) * 1.6,
-                size: 0.036 + rng() * 0.028, age: 0, life: 0.55 + rng() * 0.45,
+                vx: p.vx * (0.68 + 0.18 * rng()) + (rng() - 0.5) * 1.2,
+                vy: p.vy * (0.62 + 0.18 * rng()) + (rng() - 0.5) * 0.9,
+                vz: p.vz * (0.68 + 0.18 * rng()) + (rng() - 0.5) * 1.2,
+                size: 0.032 + rng() * 0.024, age: 0, life: 0.55 + rng() * 0.45,
                 look: 0, gravity: 13.8, drag: 0.22, seed: rng(),
-                isChunk: false, rebound: false, landed: false, ribbonId: -1, ribbonStarted: false,
+                isChunk: false, rebound: false, landed: false, ripples: true, ribbonId: -1, ribbonStarted: false,
               });
             }
           }
@@ -1011,8 +1014,7 @@ export function createVfxCurlParticles({
             p.life = Math.min(p.life, p.age + 0.03);
             if (p.isChunk) {
               if (p.ribbonId >= 0 && ribbons) { ribbons.end(p.ribbonId); p.ribbonId = -1; }
-              emitRipple([p.x, gy, p.z], { r0: 0.14, r1: 0.95 + rng() * 0.38, life: 0.52 + rng() * 0.16, alpha: 0.96 });
-              emitRipple([p.x, gy, p.z], { r0: 0.18, r1: 1.25 + rng() * 0.35, life: 0.58, alpha: 0.68, delay: 0.07 });
+              emitRipple([p.x, gy, p.z], { r0: 0.10, r1: 0.56 + rng() * 0.26, life: 0.42 + rng() * 0.14, alpha: 0.76 });
               if (beadList.length + rebounds.length < MAX_BEADS - 10) {
                 const rc = 6 + (rng() < 0.65 ? (rng() < 0.5 ? 2 : 1) : 0);
                 for (let k = 0; k < rc; k++) {
@@ -1023,15 +1025,15 @@ export function createVfxCurlParticles({
                     vx: Math.cos(az) * ce * sp, vy: se * sp, vz: Math.sin(az) * ce * sp,
                     size: 0.030 + rng() * 0.024, age: 0, life: 0.28 + rng() * 0.18,
                     look: 0, gravity: 14.5, drag: 0.2, seed: rng(),
-                    isChunk: false, rebound: true, landed: false, ribbonId: -1, ribbonStarted: false,
+                    isChunk: false, rebound: true, landed: false, ripples: false, ribbonId: -1, ribbonStarted: false,
                   });
                 }
               }
-              emitWaterDissolve([p.x, gy, p.z], { radius: 0.42, height: 0.55, yBase: 0.05, count: 6, scale: 0.72, strength: 0.85, glints: 0.52, mist: 0.34 });
-            } else if (!p.rebound && p.size >= 0.038) {
+              emitWaterDissolve([p.x, gy, p.z], { radius: 0.38, height: 0.48, yBase: 0.05, count: 5, scale: 0.68, strength: 0.82, glints: 0.62, mist: 0.16 });
+            } else if (!p.rebound && p.ripples !== false && p.size >= 0.044) {
               if (ripplesThisStep < MAX_RIPPLES_PER_STEP) {
                 ripplesThisStep++;
-                emitRipple([p.x, gy, p.z], { r0: 0.08, r1: 0.44 + rng() * 0.34, life: 0.40 + rng() * 0.20, alpha: 0.88 });
+                emitRipple([p.x, gy, p.z], { r0: 0.05, r1: 0.26 + rng() * 0.22, life: 0.34 + rng() * 0.16, alpha: 0.70 });
               }
               if (beadList.length + rebounds.length < MAX_BEADS - 24 && rng() < 0.55) {
                 const rc = rng() < 0.45 ? 3 : 2;
@@ -1043,11 +1045,11 @@ export function createVfxCurlParticles({
                     vx: Math.cos(az) * ce * sp, vy: se * sp, vz: Math.sin(az) * ce * sp,
                     size: 0.022 + rng() * 0.018, age: 0, life: 0.22 + rng() * 0.14,
                     look: 0, gravity: 13.5, drag: 0, seed: rng(),
-                    isChunk: false, rebound: true, landed: false, ribbonId: -1, ribbonStarted: false,
+                    isChunk: false, rebound: true, landed: false, ripples: false, ribbonId: -1, ribbonStarted: false,
                   });
                 }
               }
-              if (p.size >= 0.054 && rng() < 0.38) {
+              if (p.size >= 0.056 && rng() < 0.36) {
                 emitWaterDissolve([p.x, gy, p.z], { radius: 0.16, height: 0.22, yBase: 0.06, count: 1, scale: 0.62, strength: 0.55, glints: 1.0, mist: 0.0 });
               }
             }
