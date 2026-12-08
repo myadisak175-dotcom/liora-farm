@@ -46,13 +46,14 @@
   }
   canvas { display: block; width: 100%; height: 100%; }
 
-  /* ---- Top-Left: Ultra-clean 3-Element Switcher Pill ---- */
+  /* ---- Top left: the three elements, as a game's tabs: the chosen one shows its name, the others their sign alone
+     (8 Dec 2026, "ปุ่มเยอะเกินไป": fewer words on the screen) ---- */
   #elemBar {
     position: fixed;
     left: max(10px, env(safe-area-inset-left));
     top: max(10px, env(safe-area-inset-top));
     z-index: 14;
-    display: flex; gap: 4px; padding: 3px;
+    display: flex; gap: 3px; padding: 3px;
     background: rgba(12, 16, 26, 0.62);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(150, 200, 255, 0.22);
@@ -62,11 +63,15 @@
   .elBtn {
     appearance: none; border: 1px solid transparent;
     background: transparent; color: #c7d8ee;
-    border-radius: 999px; padding: 5px 11px;
-    font: 700 12px/1.1 inherit; cursor: pointer;
+    border-radius: 999px; height: 36px; min-width: 40px; padding: 0 10px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1;
+    cursor: pointer; white-space: nowrap;
     transition: background .16s, color .16s, transform .1s, border-color .16s;
-    white-space: nowrap;
   }
+  .elBtn .ei { font-size: 17px; line-height: 1; }
+  .elBtn .en { display: none; }
+  .elBtn.on .en { display: inline; }
   .elBtn:active { transform: scale(0.95); }
   .elBtn.fire.on {
     background: linear-gradient(180deg, rgba(240, 114, 34, 0.94), rgba(188, 52, 20, 0.94));
@@ -84,22 +89,22 @@
     box-shadow: 0 0 12px rgba(18, 212, 218, 0.48);
   }
 
-  /* ---- Top-Right: Minimal Fullscreen & Settings Icon Buttons ---- */
+  /* ---- Top right: full screen and the ⚙️ panel ---- */
   #topRight {
     position: fixed;
     right: max(10px, env(safe-area-inset-right));
     top: max(10px, env(safe-area-inset-top));
     z-index: 16;
-    display: flex; gap: 6px;
+    display: flex; gap: 8px;
   }
   .iconBtn {
-    appearance: none; width: 36px; height: 36px;
+    appearance: none; width: 40px; height: 40px; padding: 0;
     display: grid; place-items: center;
     border-radius: 50%;
     border: 1px solid rgba(155, 202, 255, 0.26);
     background: rgba(12, 16, 26, 0.62);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    color: #e6f2ff; font-size: 16px; line-height: 1;
+    color: #e6f2ff; font-size: 17px; line-height: 1;
     cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
     transition: transform .1s, background .15s, border-color .15s;
   }
@@ -109,34 +114,59 @@
     border-color: rgba(184, 228, 255, 0.92); color: #fff;
   }
 
-  /* ---- Collapsible Settings Drawer (Hidden by default -> zero screen clutter!) ---- */
+  /* ---- The ⚙️ panel, in three tabs (8 Dec 2026: "แบ่งเป็นแท็บ"): 🎬 ฉาก (the stage, the camera, time), ✨ เอฟเฟกต์,
+     🎯 ซ้อม. One tab's buttons at a time, so it is small and never taller than the screen (on a phone on its side its
+     last buttons had fallen off the bottom); should a screen still be too short, it scrolls. Tapping the scene shuts it */
   #drawer {
     position: fixed;
     right: max(10px, env(safe-area-inset-right));
-    top: calc(max(10px, env(safe-area-inset-top)) + 44px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
     z-index: 18;
-    width: min(264px, calc(100vw - 20px));
-    background: rgba(12, 16, 26, 0.86);
+    width: min(304px, calc(100vw - 20px));
+    max-height: calc(100vh - max(10px, env(safe-area-inset-top)) - 58px - max(10px, env(safe-area-inset-bottom)));
+    max-height: calc(100dvh - max(10px, env(safe-area-inset-top)) - 58px - max(10px, env(safe-area-inset-bottom)));
+    overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    background: rgba(12, 16, 26, 0.88);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(145, 195, 255, 0.28);
-    border-radius: 15px; padding: 10px;
+    border-radius: 16px; padding: 8px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-    display: flex; flex-direction: column; gap: 8px;
     opacity: 0; pointer-events: none; transform: translateY(-6px) scale(0.98);
     transition: opacity .16s ease, transform .16s ease;
   }
-  #drawer.open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+  #drawer.open { opacity: 1; pointer-events: auto; transform: none; }
+  /* a phone on its side: the panel opens on the left, under the elements, so the buttons under her right thumb stay in
+     sight and can still be pressed while it is open (a touch on the scene shuts it, as a step on the stick does) */
+  @media (orientation: landscape) and (max-height: 480px) {
+    #drawer { right: auto; left: max(10px, env(safe-area-inset-left)); }
+  }
+  .dTabs {
+    display: flex; gap: 3px; padding: 3px; margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.06); border-radius: 12px;
+  }
+  .dTab {
+    appearance: none; flex: 1 1 0; min-width: 0; height: 34px; padding: 0 4px;
+    border: 0; border-radius: 9px; background: transparent; color: #a9c3e2;
+    font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1;
+    cursor: pointer; white-space: nowrap;
+    transition: background .14s, color .14s;
+  }
+  .dTab.on { background: rgba(46, 134, 240, 0.92); color: #fff; box-shadow: 0 2px 8px rgba(20, 60, 140, 0.45); }
+  .dPane { display: none; flex-direction: column; gap: 8px; }
+  .dPane.on { display: flex; }
   .dSec { display: flex; flex-direction: column; gap: 4px; }
-  .dLbl { font-size: 10px; font-weight: 700; letter-spacing: 0.4px; color: #8cb6e6; padding-left: 2px; }
-  .dRow { display: flex; flex-wrap: wrap; gap: 4px; }
+  .dLbl { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; color: #8cb6e6; padding-left: 2px; }
+  .dRow { display: flex; gap: 6px; }
   .chip {
-    appearance: none; flex: 1 1 auto;
+    appearance: none; flex: 1 1 0; min-width: 0; height: 36px; padding: 0 6px;
     border: 1px solid rgba(155, 200, 255, 0.22);
     background: rgba(24, 34, 54, 0.72); color: #dce9fa;
-    border-radius: 999px; padding: 5px 8px;
-    font: 600 11px/1.1 inherit; cursor: pointer; white-space: nowrap;
+    border-radius: 12px;
+    font-family: inherit; font-size: 12.5px; font-weight: 600; line-height: 1;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: transform .1s, background .14s;
   }
+  .dRow.fit .chip { flex: 1 1 auto; }      /* (a row whose names are of very different lengths: each as wide as its name) */
   .chip:active { transform: scale(0.95); }
   .chip.on {
     background: linear-gradient(180deg, rgba(46, 134, 240, 0.90), rgba(30, 82, 196, 0.90));
@@ -161,26 +191,55 @@
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.32);
   }
 
-  /* ---- Bottom-Right: Clean RPG 3-Skill Thumb Arc (Minimal footprint, zero clutter!) ---- */
+  /* ---- The HUD: every button she presses, in one cluster under her right thumb (8 Dec 2026: "เล่นยากอะบนมือถือ
+     จัดแบบเกมดังๆ", "รวมเป็นกลุ่มเดียวมุมขวาล่าง"), as the well-known action games lay theirs out: คอมโบ, the biggest,
+     in the corner; round it, nearest, ปัด on the bottom row, ชาร์จ up-left and กระโดด up the right edge; further out
+     รัว / บีมน้ำ low on the left, ☀️ อัลติ (the fire's) up-left and วาร์ป at the top of the right edge. The same cluster
+     upright and on its side, so the thumb learns it once.
+     #skills is a point at the screen's bottom right (inside the safe area). Each button sits on it by its centre, --x
+     to the left of the point and --y above it, and by its size --s (plain numbers: px at --k 1): a button is moved by
+     changing two numbers. --k shrinks the whole cluster on a small screen. Upright it keeps right of the stick's half
+     (player-input.js: the left 45 % of the screen). A new button: give it a slot here ---- */
   #skills {
-    position: fixed;
-    right: max(14px, env(safe-area-inset-right));
-    bottom: max(16px, env(safe-area-inset-bottom));
-    z-index: 14;
-    width: 152px; height: 142px;
-    pointer-events: none;
+    --k: 1;
+    position: fixed; z-index: 14; width: 0; height: 0; pointer-events: none;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
-  .skBtn {
+  #skQuick   { --x: 41;  --y: 41;  --s: 82; }      /* คอมโบ: the corner */
+  #skParry   { --x: 123; --y: 41;  --s: 58; }      /* ปัด: beside it on the bottom row (a parry wants the nearest reach) */
+  #skCharged { --x: 97;  --y: 101; --s: 62; }      /* ชาร์จ: up-left of it; its sky skill is a slide up to the badge */
+  #skJump    { --x: 35;  --y: 123; --s: 62; }      /* กระโดด: over the combo, up the right edge */
+  #skVolley  { --x: 185; --y: 72;  --s: 58; }      /* รัว 5 / บีมน้ำ: the outer arc, low */
+  #skUlt     { --x: 132; --y: 158; --s: 58; }      /* ☀️ อัลติ (fire only): the outer arc, up-left */
+  #skWarp    { --x: 36;  --y: 189; --s: 54; }      /* วาร์ป: the outer arc, top of the right edge */
+  #skills .skBtn {
     position: absolute; pointer-events: auto;
-    appearance: none; border-radius: 50%;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    cursor: pointer; color: #fff;
+    width: calc(var(--s) * var(--k) * 1px); height: calc(var(--s) * var(--k) * 1px);
+    right: calc((var(--x) - var(--s) / 2) * var(--k) * 1px);
+    bottom: calc((var(--y) - var(--s) / 2) * var(--k) * 1px);
+  }
+  /* a phone narrower than 380 upright (the stick's half is narrower too), or one on its side shorter than 380 */
+  @media (max-width: 380px) { #skills { --k: 0.86; } }
+  @media (max-height: 380px) { #skills { --k: 0.86; } }
+
+  .skBtn {
+    appearance: none; border-radius: 50%; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; color: #fff; font-family: inherit;
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     transition: transform .1s ease, box-shadow .16s ease, background .18s ease, border-color .18s ease;
+    -webkit-touch-callout: none; touch-action: none; user-select: none; -webkit-user-select: none;
   }
   .skBtn:active, .skBtn.hit { transform: scale(0.90); }
-  .skBtn .ico { font-size: 21px; line-height: 1; }
-  .skBtn .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.2px; opacity: 0.94; white-space: nowrap; line-height: 1.05; }
+  .skBtn .ico { font-size: calc(24px * var(--k, 1)); line-height: 1; }
+  .skBtn .lbl {
+    font-size: calc(11.5px * var(--k, 1)); font-weight: 800; letter-spacing: 0.1px; line-height: 1.05;
+    white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  }
+  #skQuick .ico { font-size: calc(31px * var(--k)); }
+  #skQuick .lbl { font-size: calc(12.5px * var(--k)); }
+  .skBtn svg { width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); display: block; }
   /* a skill cooling down (skill-cast.js): a dark sweep that runs out clockwise, and over it the seconds left */
   .skBtn .cd {
     position: absolute; inset: -1.5px; border-radius: 50%; pointer-events: none; opacity: 0;
@@ -188,40 +247,54 @@
   }
   .skBtn .cdn {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
-    font-size: 18px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); opacity: 0;
+    font-size: calc(20px * var(--k, 1)); font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); opacity: 0;
   }
   .skBtn.cooling .cd { opacity: 1; }
   .skBtn.counting .cdn { opacity: 1; }
   .skBtn.counting .ico, .skBtn.counting .lbl { opacity: 0.30; }
   .skBtn.ready { animation: skReady 0.32s ease-out; }
   @keyframes skReady { 0% { transform: scale(1.16); filter: brightness(1.7); } 100% { transform: scale(1); filter: brightness(1); } }
-  /* a long wind-up holds her: the other skills cannot be cast till it has left her hand */
-  #skills.held .skBtn { filter: brightness(0.66) saturate(0.7); }
-  /* a held skill's own button while it is held (💦 บีมน้ำ / 🔱 ปาหอก): lit, pressed in */
-  #skills.held .skBtn.holding { filter: none; transform: scale(0.92); box-shadow: 0 0 0 3px rgba(190, 250, 255, 0.85), 0 0 18px rgba(60, 230, 240, 0.8); }
-  body.theme-fire #skills.held .skBtn.holding { box-shadow: 0 0 0 3px rgba(255, 224, 160, 0.90), 0 0 18px rgba(255, 130, 32, 0.88); }
-  body.theme-ice  #skills.held .skBtn.holding { box-shadow: 0 0 0 3px rgba(206, 246, 255, 0.92), 0 0 18px rgba(68, 178, 255, 0.90); }
-  .skBtn { -webkit-touch-callout: none; touch-action: none; }
 
-  #skQuick { right: 0; bottom: 0; width: 68px; height: 68px; }
-  #skQuick .ico { font-size: 25px; }
-  #skQuick .lbl { font-size: 10px; }
-  #skCharged { right: 12px; bottom: 82px; width: 54px; height: 54px; }
-  #skVolley  { right: 82px; bottom: 16px; width: 54px; height: 54px; }
-  /* the Fire ultimate (☀️ ตะวันถล่ม): 4th slot in the arc (Water keeps 3 buttons + slide-up ↑ ฝนหอก) */
-  #skUlt     { right: 76px; bottom: 78px; width: 54px; height: 54px; display: none; }
+  /* the element's four skills (.cast): its colours */
+  body.theme-fire .cast {
+    background: radial-gradient(circle at 35% 28%, rgba(255, 148, 52, 0.86), rgba(164, 44, 16, 0.84));
+    border: 1.5px solid rgba(255, 214, 152, 0.85);
+    box-shadow: 0 6px 20px rgba(215, 76, 18, 0.38), inset 0 1px 0 rgba(255, 240, 210, 0.45);
+  }
+  body.theme-ice .cast {
+    background: radial-gradient(circle at 35% 28%, rgba(72, 198, 255, 0.86), rgba(26, 72, 188, 0.84));
+    border: 1.5px solid rgba(196, 240, 255, 0.88);
+    box-shadow: 0 6px 20px rgba(38, 134, 244, 0.40), inset 0 1px 0 rgba(225, 248, 255, 0.50);
+  }
+  body.theme-water .cast {
+    background: radial-gradient(circle at 35% 28%, rgba(28, 224, 226, 0.88), rgba(6, 114, 136, 0.86));
+    border: 1.5px solid rgba(196, 255, 252, 0.90);
+    box-shadow: 0 6px 20px rgba(14, 192, 204, 0.44), inset 0 1px 0 rgba(230, 255, 255, 0.55);
+  }
+  /* the Fire ultimate (☀️ ตะวันถล่ม): gold, and the fire's alone (Water and Ice keep 3 skills + the slide-up sky skill) */
+  #skUlt { display: none; }
   body.theme-fire #skUlt {
     display: flex;
     background: radial-gradient(circle at 35% 28%, rgba(255, 224, 120, 0.92), rgba(206, 92, 14, 0.88));
     border: 1.5px solid rgba(255, 244, 196, 0.95);
     box-shadow: 0 6px 22px rgba(255, 150, 30, 0.55), inset 0 1px 0 rgba(255, 252, 230, 0.6);
   }
-  /* 🌧️ ฝนหอก slide-up badge above #skCharged: hidden until charging 🔱 ปาหอก / 🎯 ไฟตามเป้า / 💠 หอกรูน */
+  /* a long wind-up holds her: the other skills cannot be cast till it has left her hand */
+  #skills.held .cast { filter: brightness(0.66) saturate(0.7); }
+  /* a held skill's own button while it is held (💦 บีมน้ำ / 🔱 ปาหอก): lit, pressed in */
+  #skills.held .cast.holding { filter: none; transform: scale(0.92); box-shadow: 0 0 0 3px rgba(190, 250, 255, 0.85), 0 0 18px rgba(60, 230, 240, 0.8); }
+  body.theme-fire #skills.held .cast.holding { box-shadow: 0 0 0 3px rgba(255, 224, 160, 0.90), 0 0 18px rgba(255, 130, 32, 0.88); }
+  body.theme-ice  #skills.held .cast.holding { box-shadow: 0 0 0 3px rgba(206, 246, 255, 0.92), 0 0 18px rgba(68, 178, 255, 0.90); }
+
+  /* the sky skill's slide-up badge (🌧️ ฝนหอก / 💠 ฝนรูน / 🌀 วังวน): hidden until the charged one is held, then over
+     it, where the finger slides to (SPEAR.flick: 48 px up). It may be tapped too. --near: how far the finger has come */
   #skRainBadge {
-    position: absolute; right: 1px; bottom: 144px; width: 76px; height: 30px; z-index: 15;
-    border-radius: 15px; border: 2px solid rgba(214, 252, 255, 0.95);
+    position: absolute; z-index: 15;
+    width: calc(76px * var(--k)); height: calc(30px * var(--k));
+    right: calc((97 - 38) * var(--k) * 1px); bottom: calc((101 + 31 + 6) * var(--k) * 1px);
+    border-radius: calc(15px * var(--k)); border: 2px solid rgba(214, 252, 255, 0.95);
     background: rgba(24, 186, 208, 0.56); color: #fff;
-    font: 700 11.5px system-ui, -apple-system, sans-serif; line-height: 1;
+    font-family: inherit; font-size: calc(12px * var(--k)); font-weight: 800; line-height: 1;
     text-shadow: 0 1px 3px rgba(10, 48, 66, 0.8);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     box-shadow: 0 0 calc(8px + 18px * var(--near, 0)) rgba(98, 235, 245, 0.85);
@@ -262,93 +335,41 @@
     border-color: #ffffff;
     box-shadow: 0 0 24px rgba(154, 232, 255, 0.98);
   }
-  #skills.held #skRainBadge.on { filter: none; }
   #skRainBadge svg { width: 13px; height: 9px; margin-right: 3px; vertical-align: 1px; animation: rainNudge 0.7s ease-in-out infinite; }
   @keyframes rainNudge { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-2px); } }
 
-  /* her live parry (hex-parry.js): its own button, left of the arc; every element's (a shield is no element's) */
+  /* her live parry (hex-parry.js): every element's (a shield is no element's), in its own blue */
   #skParry {
-    position: fixed; z-index: 14; width: 58px; height: 58px;
-    right: calc(max(14px, env(safe-area-inset-right)) + 166px);
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 6px);
     background: radial-gradient(circle at 35% 28%, rgba(150, 226, 255, 0.90), rgba(40, 92, 200, 0.86));
     border: 1.5px solid rgba(226, 248, 255, 0.95);
     box-shadow: 0 6px 20px rgba(64, 160, 255, 0.45), inset 0 1px 0 rgba(240, 252, 255, 0.6);
   }
-  @media (max-height: 480px) {
-    #skParry { width: 50px; height: 50px; right: calc(max(12px, env(safe-area-inset-right)) + 152px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); }
-  }
-
-  /* her jump and her blink (vfx-gym-jump-warp.js: the game's own): the game's two buttons, in its colours (the jump the
-     joystick's white, the blink its cyan, dimmed while it cools down). On a phone on its side a row along the bottom
-     beside the parry, as the game's row (วาร์ป · กระโดด · …); upright there is no room left of the parry (that half is
-     the stick's), so they stand over it */
-  #skJump, #skWarp {
-    position: fixed; z-index: 14; width: 58px; height: 58px;
-    right: calc(max(14px, env(safe-area-inset-right)) + 166px);
-    text-shadow: 0 1px 3px rgba(20, 40, 60, 0.7);
-  }
-  #skJump { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px); border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.24); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+  /* her jump and her blink (vfx-gym-jump-warp.js: the game's own), in the game's colours: the jump the joystick's
+     white, the blink its cyan, dimmed while it cools down */
+  #skJump, #skWarp { text-shadow: 0 1px 3px rgba(20, 40, 60, 0.7); }
+  #skJump { border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.24); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
   #skJump.hit { background: rgba(255, 255, 255, 0.5); }
-  #skWarp { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 142px); border: 2px solid rgba(214, 252, 255, 0.95); background: rgba(95, 230, 232, 0.3); box-shadow: 0 0 12px rgba(95, 230, 232, 0.55); transition: transform .1s ease, opacity .1s; }
+  #skWarp { border: 2px solid rgba(214, 252, 255, 0.95); background: rgba(95, 230, 232, 0.3); box-shadow: 0 0 12px rgba(95, 230, 232, 0.55); transition: transform .1s ease, opacity .1s; }
   #skWarp.hit { background: rgba(170, 248, 250, 0.55); }
   #skWarp.wait { opacity: 0.5; box-shadow: none; }
-  #skJump svg, #skWarp svg { width: 22px; height: 22px; display: block; }
-  @media (max-height: 480px) {
-    #skJump, #skWarp { width: 50px; height: 50px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 4px); }
-    #skJump { right: calc(max(12px, env(safe-area-inset-right)) + 210px); }
-    #skWarp { right: calc(max(12px, env(safe-area-inset-right)) + 268px); }
-    #skJump svg, #skWarp svg { width: 19px; height: 19px; }
-  }
   /* in the air, or gone in a blink, no skill begins ("ยังกดไม่ได้"): their buttons dimmed, as a wind-up dims them */
-  body.aloft #skills .skBtn, body.aloft #skParry { filter: brightness(0.5) saturate(0.6); opacity: 0.75; }
-
-  /* Element button color themes */
-  body.theme-fire .skBtn {
-    background: radial-gradient(circle at 35% 28%, rgba(255, 148, 52, 0.86), rgba(164, 44, 16, 0.84));
-    border: 1.5px solid rgba(255, 214, 152, 0.85);
-    box-shadow: 0 6px 20px rgba(215, 76, 18, 0.38), inset 0 1px 0 rgba(255, 240, 210, 0.45);
-  }
-  body.theme-ice .skBtn {
-    background: radial-gradient(circle at 35% 28%, rgba(72, 198, 255, 0.86), rgba(26, 72, 188, 0.84));
-    border: 1.5px solid rgba(196, 240, 255, 0.88);
-    box-shadow: 0 6px 20px rgba(38, 134, 244, 0.40), inset 0 1px 0 rgba(225, 248, 255, 0.50);
-  }
-  body.theme-water .skBtn {
-    background: radial-gradient(circle at 35% 28%, rgba(28, 224, 226, 0.88), rgba(6, 114, 136, 0.86));
-    border: 1.5px solid rgba(196, 255, 252, 0.90);
-    box-shadow: 0 6px 20px rgba(14, 192, 204, 0.44), inset 0 1px 0 rgba(230, 255, 255, 0.55);
-  }
+  body.aloft .cast, body.aloft #skParry { filter: brightness(0.5) saturate(0.6); opacity: 0.75; }
 
   /* ---- Brief Fading Hint Toast (Auto-hides so nothing blocks screen!) ---- */
   #toast {
     position: fixed; left: 50%;
-    top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 50px);
     transform: translateX(-50%); z-index: 12;
     padding: 5px 12px; border-radius: 999px;
     background: rgba(12, 16, 26, 0.62);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(155, 200, 255, 0.22);
-    color: #d8e9ff; font-size: 11px; font-weight: 600;
+    color: #d8e9ff; font-size: 12px; font-weight: 600;
     pointer-events: none; white-space: nowrap;
     transition: opacity .45s ease;
   }
   #toast.gone { opacity: 0; }
   body.fs #toast { opacity: 0 !important; }
-
-  /* Landscape phone refinement: keep skill cluster extra tidy */
-  @media (max-height: 480px) {
-    #skills { right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: 140px; height: 130px; }
-    #skQuick { width: 60px; height: 60px; }
-    #skCharged { right: 8px; bottom: 72px; width: 48px; height: 48px; }
-    #skVolley  { right: 72px; bottom: 10px; width: 48px; height: 48px; }
-    #skUlt     { right: 66px; bottom: 68px; width: 48px; height: 48px; }
-    #skRainBadge { right: -2px; bottom: 126px; width: 68px; height: 26px; font-size: 10.5px; }
-    .skBtn .ico { font-size: 18px; }
-    .skBtn .lbl { font-size: 8.5px; }
-    #skQuick .ico { font-size: 22px; }
-    #skQuick .lbl { font-size: 9.5px; }
-  }
 
   #loading {
     position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
@@ -433,9 +454,9 @@
 <div id="loading">กำลังเตรียมห้องซ้อม VFX…</div>
 
 <div id="elemBar" role="tablist" aria-label="เลือกธาตุ">
-  <button id="btnFire"  class="elBtn fire on" role="tab">🔥 ไฟ</button>
-  <button id="btnIce"   class="elBtn ice"     role="tab">❄️ น้ำแข็ง</button>
-  <button id="btnWater" class="elBtn water"   role="tab">💧 น้ำ</button>
+  <button id="btnFire"  class="elBtn fire on" role="tab" aria-label="ไฟ"><span class="ei">🔥</span><span class="en">ไฟ</span></button>
+  <button id="btnIce"   class="elBtn ice"     role="tab" aria-label="น้ำแข็ง"><span class="ei">❄️</span><span class="en">น้ำแข็ง</span></button>
+  <button id="btnWater" class="elBtn water"   role="tab" aria-label="น้ำ"><span class="ei">💧</span><span class="en">น้ำ</span></button>
 </div>
 
 <div id="topRight">
@@ -444,47 +465,68 @@
 </div>
 
 <div id="drawer" aria-label="ตั้งค่าห้องซ้อม">
-  <div class="dSec">
-    <div class="dLbl">ฉากทดสอบ</div>
-    <div class="dRow">
-      <button id="mLight" class="chip on">🏗️ สว่าง</button>
-      <button id="mDark"  class="chip">🌑 มืด</button>
-      <button id="mHill"  class="chip">⛰️ พื้นจริง</button>
+  <div class="dTabs" role="tablist">
+    <button class="dTab on" data-tab="scene" role="tab">🎬 ฉาก</button>
+    <button class="dTab" data-tab="fx" role="tab">✨ เอฟเฟกต์</button>
+    <button class="dTab" data-tab="drill" role="tab">🎯 ซ้อม</button>
+  </div>
+  <div class="dPane on" data-pane="scene">
+    <div class="dSec">
+      <div class="dLbl">ฉากทดสอบ</div>
+      <div class="dRow">
+        <button id="mLight" class="chip on">🏗️ สว่าง</button>
+        <button id="mDark"  class="chip">🌑 มืด</button>
+        <button id="mHill"  class="chip">⛰️ พื้นจริง</button>
+      </div>
+    </div>
+    <div class="dSec">
+      <div class="dLbl">มุมกล้อง</div>
+      <div class="dRow">
+        <button id="cPlayer" class="chip on">🎮 ผู้เล่น</button>
+        <button id="cOrbit"  class="chip">🎥 อิสระ</button>
+        <button id="tCine"   class="chip on">🎬 กล้องซีน</button>
+      </div>
+    </div>
+    <div class="dSec">
+      <div class="dLbl">ความเร็วเวลา</div>
+      <div class="dRow">
+        <button id="s1" class="chip on">×1</button>
+        <button id="s2" class="chip">×½</button>
+        <button id="s4" class="chip">×¼</button>
+        <button id="sPause" class="chip">⏸</button>
+      </div>
     </div>
   </div>
-  <div class="dSec">
-    <div class="dLbl">มุมกล้อง</div>
-    <div class="dRow">
-      <button id="cPlayer" class="chip on">🎮 มุมผู้เล่น</button>
-      <button id="cOrbit"  class="chip">🎥 กล้องอิสระ</button>
+  <div class="dPane" data-pane="fx">
+    <div class="dSec">
+      <div class="dLbl">ชั้นของเอฟเฟกต์ · เสียง</div>
+      <div class="dRow">
+        <button id="tDistort" class="chip on">〰️ บิดอากาศ</button>
+        <button id="tSoft"    class="chip on">🌫️ ขอบนุ่ม</button>
+        <button id="tBloom"   class="chip on">✨ บลูม</button>
+      </div>
+      <div class="dRow">
+        <button id="tVat"     class="chip on">🧊 VAT 3D</button>
+        <button id="tImpact"  class="chip on">⚡ อิมแพค</button>
+        <button id="tSound"   class="chip on">🔊 เสียง</button>
+      </div>
     </div>
   </div>
-  <div class="dSec">
-    <div class="dLbl">ความเร็วเวลา</div>
-    <div class="dRow">
-      <button id="s1" class="chip on">×1</button>
-      <button id="s2" class="chip">×½</button>
-      <button id="s4" class="chip">×¼</button>
-      <button id="sPause" class="chip">⏸</button>
+  <div class="dPane" data-pane="drill">
+    <div class="dSec">
+      <div class="dLbl">ตัวช่วยซ้อม</div>
+      <div class="dRow">
+        <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
+        <button id="tAuto"    class="chip">🔁 ยิงวน</button>
+      </div>
     </div>
-  </div>
-  <div class="dSec">
-    <div class="dLbl">เอฟเฟกต์ & ตัวช่วย</div>
-    <div class="dRow">
-      <button id="tDistort" class="chip on">〰️ บิดอากาศ</button>
-      <button id="tSoft"    class="chip on">🌫️ ขอบนุ่ม</button>
-      <button id="tBloom"   class="chip on">✨ บลูม</button>
-    </div>
-    <div class="dRow">
-      <button id="tVat"     class="chip on">🧊 VAT 3D</button>
-      <button id="tImpact"  class="chip on">⚡ อิมแพค</button>
-      <button id="tCine"    class="chip on">🎬 กล้องซีน</button>
-      <button id="tSound"   class="chip on">🔊 เสียง</button>
-      <button id="tDummies" class="chip on">🎯 หุ่นซ้อม</button>
-      <button id="tAuto"    class="chip">🔁 ยิงวน</button>
-      <button id="tDrill"   class="chip">🛡️ ซ้อมปัด</button>
-      <button id="tAutoParry" class="chip">🤖 ปัดอัตโนมัติ</button>
-      <button id="tBarrage" class="chip">🌠 ยิงรัว</button>
+    <div class="dSec">
+      <div class="dLbl">ซ้อมปัด</div>
+      <div class="dRow fit">
+        <button id="tDrill"   class="chip">🛡️ ซ้อมปัด</button>
+        <button id="tAutoParry" class="chip">🤖 ปัดอัตโนมัติ</button>
+        <button id="tBarrage" class="chip">🌠 ยิงรัว</button>
+      </div>
     </div>
   </div>
 </div>
@@ -492,16 +534,15 @@
 <div id="stick"><div class="knob"></div></div>
 
 <div id="skills">
-  <button id="skUlt"     class="skBtn" aria-label="อัลติ ตะวันถล่ม"><span class="ico">☀️</span><span class="lbl">อัลติ</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skQuick"   class="skBtn cast" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skParry"   class="skBtn" aria-label="ปัด"><span class="ico">🛡️</span><span class="lbl">ปัด</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skCharged" class="skBtn cast" aria-label="ชาร์จใหญ่"><span class="ico">☄️</span><span class="lbl">ชาร์จ</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skJump"    class="skBtn" type="button" aria-label="กระโดด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span class="lbl">กระโดด</span></button>
+  <button id="skVolley"  class="skBtn cast" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skUlt"     class="skBtn cast" aria-label="อัลติ ตะวันถล่ม"><span class="ico">☀️</span><span class="lbl">อัลติ</span><span class="cd"></span><span class="cdn"></span></button>
+  <button id="skWarp"    class="skBtn" type="button" aria-label="วาร์ป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><span class="lbl">วาร์ป</span></button>
   <button id="skRainBadge" type="button" aria-label="ปัดขึ้นเพื่อใช้ฝนหอก"><span><svg viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l10-8 10 8"/></svg><span class="blbl">ฝนหอก</span></span></button>
-  <button id="skCharged" class="skBtn" aria-label="ชาร์จใหญ่"><span class="ico">☄️</span><span class="lbl">ชาร์จ</span><span class="cd"></span><span class="cdn"></span></button>
-  <button id="skVolley"  class="skBtn" aria-label="ยิงรัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span><span class="cd"></span><span class="cdn"></span></button>
-  <button id="skQuick"   class="skBtn" aria-label="ยิงเร็ว"><span class="ico">🔥</span><span class="lbl">เร็ว</span><span class="cd"></span><span class="cdn"></span></button>
 </div>
-
-<button id="skParry" class="skBtn" aria-label="ปัด"><span class="ico">🛡️</span><span class="lbl">ปัด</span><span class="cd"></span><span class="cdn"></span></button>
-<button id="skJump" class="skBtn" type="button" aria-label="กระโดด"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span class="lbl">กระโดด</span></button>
-<button id="skWarp" class="skBtn" type="button" aria-label="วาร์ป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><span class="lbl">วาร์ป</span></button>
 
 <div id="toast">ลากซ้ายเดิน · ลากขวาหมุนกล้อง · กดขวาล่างปล่อยสกิล</div>
 
@@ -4255,6 +4296,13 @@ renderer.domElement.addEventListener('pointerdown', () => {
     btnGear.classList.remove('on');
   }
 });
+// its tabs (🎬 ฉาก · ✨ เอฟเฟกต์ · 🎯 ซ้อม): one pane shown at a time; the panel opens again on the tab it was left on
+function showDrawerTab(name) {
+  for (const t of drawer.querySelectorAll('.dTab')) t.classList.toggle('on', t.dataset.tab === name);
+  for (const p of drawer.querySelectorAll('.dPane')) p.classList.toggle('on', p.dataset.pane === name);
+  drawer.scrollTop = 0;
+}
+for (const t of drawer.querySelectorAll('.dTab')) t.addEventListener('click', () => showDrawerTab(t.dataset.tab));
 
 // Fullscreen toggle (real Web Fullscreen API + clean iOS/mobile minimal-chrome fallback!)
 function syncFsBtn() {
@@ -4819,6 +4867,7 @@ window.__vfxGym = {
   waves,
   stylizedExplosion,
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
+  drawerTab: (name) => showDrawerTab(name),                                                // 'scene' | 'fx' | 'drill'
   toggleFullscreen,
   step: (sec, sub = 0.025) => {
     let rem = sec;
