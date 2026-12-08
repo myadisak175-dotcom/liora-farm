@@ -125,6 +125,27 @@
    lands on her heels. (Before them the same day, Gigi's voice on every beat, the volley and the ultimate: "เสียงไม่ไหว …
    ไม่ต้องพูดขนาดนี้ก็ได้นะ", then "เสียงน้ำของเก่าเราดีมาก พูดแค่ย๊า".) One mouth: a line cuts short the one she was saying.
 
+   The small sounds (8 Dec 2026: "ไล่เก็บ พวก เสียง เล็กๆ กันดี กว่า เช่นเสียง พุ่งน้ำแข็ง เสียง ตอน ชาจ เสียง คลื่น ดีเทล
+   เสียงเล็กๆ"): what was seen and not heard, each under what it goes with. Her ElevenLabs takes, each element in its
+   style; cut by tools/make-gym-small-sounds.py (what each is, there):
+     heard.swing(element, { beat, wave, due })   a slash of the combo (คลื่นฟัน), its crest due s from now: the ice's
+                                           (ice-slash), the water's (water-slash), a beat fuller than the one before; the
+                                           fourth's two crossed, the second a breath after and lower; wave: the crescent
+                                           that flies on to what she casts at (lower)
+     heard.gust(element, { big, due })     the wind about her feet on the combo's big beats: the ice's frost wind
+                                           (ice-gust), the water's swirl (water-swirl); big: the fourth
+     heard.dart(element, { index, of, due, sky })   one thrown crystal leaving (พุ่งน้ำแข็ง: ice-dart), each of `of` a
+                                           little louder and higher; sky: one of the sky rain's leaving for the ground
+                                           (lower, softer, no more than one in 110 ms)
+     heard.form(element, { grand })        a crystal of the sky rain freezing into being (ice-form; no more than one in
+                                           120 ms, but the great one)
+     heard.hail('begin' | 'end')           the sky rain's rush (ice-rain): from its first crystal, swelling and dying
+                                           away; 'end', the great one lands: what is left of it dies at once
+     heard.step(element, level)            a level of a held charge reached (ตอนชาร์จ): the water's surge
+                                           (water-surge), the fire's flare (fire-flare), each level higher and fuller
+     heard.leap(element, { due })          the fire's fourth beat: her leap off the ground (fire-leap), its crest due s
+                                           from now
+
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
@@ -278,6 +299,29 @@ export const PIECES = {
   'voice-hup-2':     { top: 0.077, gain: 1.00, layer: 'voice' },
   'voice-ha-1':      { top: 0.098, gain: 1.00, layer: 'voice' },
   'voice-ha-2':      { top: 0.106, gain: 1.00, layer: 'voice' },
+  // the small sounds (tools/make-gym-small-sounds.py): a whoosh's top is its crest; a charge's level and a crystal forming,
+  // told only as they happen, their attack
+  'ice-dart-1':      { top: 0.062, gain: 1.00, layer: 'object' },
+  'ice-dart-2':      { top: 0.052, gain: 1.00, layer: 'object' },
+  'ice-dart-3':      { top: 0.056, gain: 1.00, layer: 'object' },
+  'ice-slash-1':     { top: 0.093, gain: 1.00, layer: 'cast' },
+  'ice-slash-2':     { top: 0.098, gain: 1.00, layer: 'cast' },
+  'ice-gust-1':      { top: 0.233, gain: 1.00, layer: 'cast' },
+  'ice-gust-2':      { top: 0.328, gain: 1.00, layer: 'cast' },
+  'ice-form-1':      { top: 0.049, gain: 1.00, layer: 'particle' },
+  'ice-form-2':      { top: 0.086, gain: 1.00, layer: 'particle' },
+  'ice-form-3':      { top: 0.093, gain: 1.00, layer: 'particle' },
+  'ice-rain':        { top: 0.000, gain: 1.00, layer: 'object' },      // (its moment its beginning, the first crystal: its crest 0.695 s on)
+  'water-slash-1':   { top: 0.063, gain: 1.00, layer: 'cast' },
+  'water-slash-2':   { top: 0.015, gain: 1.00, layer: 'cast' },
+  'water-swirl-1':   { top: 0.148, gain: 1.00, layer: 'cast' },
+  'water-swirl-2':   { top: 0.136, gain: 1.00, layer: 'cast' },
+  'water-surge-1':   { top: 0.000, gain: 1.00, layer: 'cast' },
+  'water-surge-2':   { top: 0.000, gain: 1.00, layer: 'cast' },
+  'fire-flare-1':    { top: 0.005, gain: 1.00, layer: 'cast' },
+  'fire-flare-2':    { top: 0.029, gain: 1.00, layer: 'cast' },
+  'fire-leap-1':     { top: 0.249, gain: 1.00, layer: 'cast' },
+  'fire-leap-2':     { top: 0.313, gain: 1.00, layer: 'cast' },
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
@@ -288,13 +332,18 @@ export const PIECES = {
 //   left    what is left there (a small one: no more than one in half a second; the charged one)
 //   ground  what breaks where it lands (small, charged), and how far its pitch may stray: the ice's crown shatters
 //           inside its piece where the bake says (a pitch that strays moves that moment with it: hardly at all)
+//   the small sounds (the header): slash, gust (the combo's), dart, form, hail (the ice's thrown crystals, the sky
+//   rain's), step (a held charge's levels), leap (the fire's fourth beat)
 const KIT = {
   fire: { big: ['fire-meteor', 'fire-blast'], sparks: 'fire-sparks', charge: 'fire-burn', after: ['fire-embers', 'fire-embers-big'],
-          left: ['fire-smoulder', 'fire-burn'], ground: ['fire-rocks', 'fire-rocks-big'], stray: [0.08, 0.04] },
+          left: ['fire-smoulder', 'fire-burn'], ground: ['fire-rocks', 'fire-rocks-big'], stray: [0.08, 0.04],
+          step: 'fire-flare', leap: 'fire-leap' },
   ice: { big: ['ice-grand', 'ice-burst'], sparks: 'ice-frost', circle: 'ice-circle', arch: 'ice-arch', charge: 'ice-hold', after: ['ice-crackle', 'ice-crackle-big'],
-         left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015] },
+         left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015],
+         slash: 'ice-slash', gust: 'ice-gust', dart: 'ice-dart', form: 'ice-form', hail: 'ice-rain' },
   water: { big: ['water-lance', 'water-burst'], charge: 'water-charge', after: ['water-drops', 'water-drops-big'],
-           left: ['water-drip', 'water-puddle'], stray: [0.06, 0.04] },
+           left: ['water-drip', 'water-puddle'], stray: [0.06, 0.04],
+           slash: 'water-slash', gust: 'water-swirl', step: 'water-surge' },
 };
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
 const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2, 'fire-fly': 2, 'fire-sparks': 2, 'fire-embers': 3, 'fire-rocks': 3, 'fire-rocks-big': 2,
@@ -304,6 +353,8 @@ const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4,
   'voice-fu': 2, 'voice-hup': 2, 'voice-ha': 2,
+  'ice-dart': 3, 'ice-slash': 2, 'ice-gust': 2, 'ice-form': 3, 'water-slash': 2, 'water-swirl': 2, 'water-surge': 2,
+  'fire-flare': 2, 'fire-leap': 2,
 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
@@ -357,6 +408,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   const beaming = { charge: null, fire: null };      // (the water's beam, while it is heard: heard.beam)
   let holding = null;    // (the water's held charge, while it is heard: heard.held)
   const rained = { next: -1e9, dive: null };      // (the rain's: when a landing may next be heard; the great spear's dive)
+  const small = { darted: -1e9, formed: -1e9, hail: null };      // (the sky rain's: when a dart, a forming may next be heard; its rush)
   // a piece, its moment `due` s from now (told `gone` s ago)
   function begin(name, due, gain, rate, gone, glide) {
     const p = PIECES[name], buf = bufs[name];
@@ -657,7 +709,58 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         play(pick('water-hit'), { due: 0.012 * rnd(), gain: 0.42 + 0.25 * rnd(), rate: sway(0.12) });
       }
     },
+    // ---- The small sounds (the header; 8 Dec 2026, "ไล่เก็บ พวก เสียง เล็กๆ … เสียง พุ่งน้ำแข็ง เสียง ตอน ชาจ เสียง คลื่น"):
+    // what was seen and not heard. Each under what it goes with: a breath of the move, never its blow
+    swing(element, { beat = 0, wave = false, due = 0 } = {}) {
+      const name = KIT[element] && KIT[element].slash;
+      if (!name || !has(name)) return;
+      const up = Math.min(3, beat) / 3;      // (each beat a little fuller and lower than the one before)
+      const rate = wave ? 0.86 * sway(0.03) : (1.06 - 0.08 * up) * sway(0.04);
+      play(pick(name), { due, gain: wave ? 0.9 : 0.62 + 0.2 * up, rate });
+      if (beat >= 3 && !wave) play(pick(name), { due: due + 0.025, gain: 0.62, rate: rate * 0.9 });      // (the fourth: two, crossed)
+    },
+    gust(element, { big = false, due = 0 } = {}) {
+      const name = KIT[element] && KIT[element].gust;
+      if (name && has(name)) play(pick(name), { due, gain: big ? 0.85 : 0.55, rate: (big ? 0.92 : 1.04) * sway(0.04) });
+    },
+    dart(element, { index = 0, of = 1, due = 0, sky = false } = {}) {
+      const name = KIT[element] && KIT[element].dart;
+      if (!name || !has(name)) return;
+      if (sky) {      // (the sky rain's: a crystal leaves every 80 ms or so; one now and then, 110 to 200 ms apart, never evenly)
+        const t = performance.now();
+        if (t < small.darted) return;
+        small.darted = t + 110 + 90 * rnd();
+        play(pick(name), { due, gain: 0.42 + 0.22 * rnd(), rate: 0.82 * sway(0.08) });
+        return;
+      }
+      const up = of > 1 ? index / (of - 1) : 0;
+      play(pick(name), { due, gain: 0.55 + 0.25 * up, rate: (0.98 + 0.1 * up) * sway(0.03) });
+    },
+    form(element, { grand = false } = {}) {
+      const name = KIT[element] && KIT[element].form;
+      if (!name || !has(name)) return;
+      const t = performance.now();
+      if (!grand && t < small.formed) return;
+      small.formed = t + 120 + 100 * rnd();
+      play(pick(name), { gain: grand ? 1 : 0.5 + 0.3 * rnd(), rate: grand ? 0.86 : sway(0.1) });
+    },
+    hail(what) {
+      if (what === 'begin') {
+        if (small.hail) end(small.hail, 0.1);
+        small.hail = play(KIT.ice.hail, { gain: 0.9, rate: sway(0.03) });
+      } else if (what === 'end' && small.hail) { end(small.hail, 0.06); small.hail = null; }
+    },
+    step(element, level = 1) {
+      const name = KIT[element] && KIT[element].step;
+      if (!name || !has(name)) return;
+      const lv = Math.max(1, Math.min(3, level));
+      play(pick(name), { gain: 0.6 + 0.15 * lv, rate: (0.9 + 0.08 * lv) * sway(0.015) });
+    },
+    leap(element, { due = 0 } = {}) {
+      const name = KIT[element] && KIT[element].leap;
+      if (name && has(name)) play(pick(name), { due, rate: sway(0.03) });
+    },
     say,
-    stop() { for (const f of flights) f.h.over = true; flights.length = 0; beaming.charge = beaming.fire = null; holding = null; rained.dive = null; if (speaking) speaking.over = true; speaking = null; fade(null, STOP); },
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; beaming.charge = beaming.fire = null; holding = null; rained.dive = null; small.hail = null; if (speaking) speaking.over = true; speaking = null; fade(null, STOP); },
   };
 }

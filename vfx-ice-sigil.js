@@ -20,6 +20,9 @@
    flash, a breath of frost and its sound (onSigilOpen(pos, index, { level, count, of, locks }) tells the page as it
    begins to open and in how long it locks; onSigilLock(pos, index, { lifts, of }) as it locks). The third, fifth and seventh bring the next level (3, 5, 7 lances): its accent (onChargeStep) and the great
    crystal grown to it come as that circle locks. Let go, they fire from the bottom of the arch up, the great one last.
+   The sky rain's crystals (8 Dec 2026, their sound: "ไล่เก็บ พวก เสียง เล็กๆ … เสียง พุ่งน้ำแข็ง"): onSkyLance(pos, { index,
+   of, grand, final, leaves }) tells the page as each freezes into being in the sky, and in how long (s) it leaves for
+   the ground.
      applyChargeCam(dt, camera, heroPos, heading, size)   the camera while she holds it (the page's 🎬, after the sky
                                                          cameras): low, behind her and a little to her right, the whole
                                                          arch, her and where she aims in view, upright and on its side;
@@ -195,6 +198,7 @@ export function createVfxIceSigil({
   onImpact = null,
   onSkyBegin = null,
   onSkyImpact = null,
+  onSkyLance = null,
 } = {}) {
   if (!ice || !ice.crystal || !ice.puff) {
     throw new Error('vfx-ice-sigil: requires ice: createVfxIceEruption(...) so all ice crystals share one look');
@@ -676,6 +680,7 @@ export function createVfxIceSigil({
       bloomGround: spec.bloomGround,
     };
     lances.push(l);
+    if (onSkyLance) onSkyLance([sx, sy, sz], { index: spec.index, of: l.count, grand: !!spec.grand, final: !!spec.final, leaves: l.wait });
   }
 
   // ---- The camera while she holds it (CHARGE_CAM): blended over the walker's camera, after the sky cameras
