@@ -11,12 +11,16 @@
 #   fire   each level of the held charge (a flare, over the ground's crack it had); her leap off the ground on beat 4
 # vfx-gym-sounds.js says when each is heard (swing, gust, dart, form, hail, step, leap).
 #
-#   python3 tools/make-gym-small-sounds.py TAKES.wav     writes assets/audio/gym/<piece>.mp3, and prints each piece's top
+#   python3 tools/make-gym-small-sounds.py TAKES.wav [--ground DIR] [piece ...]
+#                                                  writes assets/audio/gym/<piece>.mp3 (all, or those named), and prints
+#                                                  each piece's top
 #
 #   TAKES.wav  her ElevenLabs takes, all forty in one file as they were laid on her flow (not in the repo, as none of her
 #              takes are): "loria-small-sounds-takes.wav" on "Loria – เสียงเล็กๆ (vfx-gym)", flow CPpnMOUw8XQm4O9WvAuE.
 #              No agent can fetch from ElevenLabs: she downloads it there and sends it. Each take mixed down to one channel,
 #              48 kHz, one gain for all of them (x 0.7705: their loudest, +2.0 dBFS, brought to 0.97); where each lies: TAKES.
+#   DIR        the water's ground takes (THE WATER'S GROUND, below) as she downloaded them from the same flow: GROUND
+#              names each file. A piece whose takes are not given is left as it is in the repository, and said.
 #
 # THE TAKES (ElevenLabs sound effects v3, prompt influence 0.4, four takes of each, 8 Dec 2026; 132 credits). Each element
 #   in the style she chose for it before: the ice "น้ำแข็งเวท กรุบ คม" (crunchy and crisp, a cold wind, nothing shrill or
@@ -51,9 +55,25 @@
 #     fireleap   0.8 s  "Fiery magic jump, quick burst of flame and a rushing air whoosh upward, fantasy"   a rush to its
 #                        loudest at 0.1 to 0.31 s, under 1 kHz. Kept 1 and 2, lifted as the flares
 #
+# THE WATER'S GROUND (the same evening). Heard in the gym, the drops and trickle left on the ground for four seconds
+#   after the lance, the rain's great spear and the beam (water-puddle, tools/make-gym-sounds.py's, from her drip takes)
+#   were no good: "เสียง พื้น น้ำ อะ ใช้ไม่ได้ ต้องแก้"; asked, she chose new takes with ElevenLabs. Three ways, four
+#   takes of each, 1.5 s, prompt influence 0.4 (60 credits), each asked for "no dripping, no trickle":
+#     groundA  "Splash of water washing out across stone ground and settling, short wet sweep that fades out, anime RPG
+#              water magic"   each full from its start (its loudest by 0.15 s), dying away by 0.8 to 1.0 s; 1 to 3 kHz
+#     groundB  "Fine spray of water raining back down onto the ground after a big splash, soft short shower fading
+#              quickly, anime RPG water magic"   1 and 4 full from their start and dying by 1.1 s; 2 and 3 a quiet
+#              shower that never dies (not used)
+#     groundC  "Magic water settling into the ground after a splash, soft bubbling fizz fading out, anime RPG water
+#              magic, gentle"   dying by 0.8 to 1.1 s (kept on the flow, not used: she can ask for it)
+#   None glassy (0.19 to 0.26). The ground's wave washing out is seen, and the spray thrown up coming down: each piece
+#   is a wash with a spray laid on it a moment later (water-puddle-1, -2; vfx-gym-sounds.js plays them in turn), 1.3 s
+#   in all where the old was four.
+#
 # WHAT IS DONE to each (PIECES, below): the take cut (from, to: s of the take), less what lies under `hp` Hz, `lift` dB
 # more over 700 Hz (the fire's), faded in over 3 ms (where cut into) and out over its last `fade` share; the gym's own
-# fire-sparks laid on the fire's, `sparks` dB under and 20 ms in; then levelled as the gym's pieces are (its loudest
+# fire-sparks laid on the fire's, `sparks` dB under and 20 ms in (a piece of `layers`: each take cut and laid `at` s in,
+# so many dB under the first); then levelled as the gym's pieces are (its loudest
 # 0.1 s between 120 Hz and 9 kHz at `loud` dB: the new are small, so under what they go with: a cast -17, a flight -21,
 # a crackle -24), its peak under CEILING, an mp3 of 64 kb/s, one channel. Its `top` (printed; vfx-gym-sounds.js' PIECES
 # has the same numbers) is its moment: the crest of a whoosh (its loudest 10 ms), or, for what is told only as it
@@ -83,6 +103,20 @@ TAKES = {   # take: where it begins in the takes' file (samples at 48 kHz), how 
     'fireflare-1': (1893600, 38400), 'fireflare-2': (1944000, 38400), 'fireflare-3': (1994400, 38400), 'fireflare-4': (2044800, 38400),
     'fireleap-1': (2095200, 38400), 'fireleap-2': (2145600, 38400), 'fireleap-3': (2196000, 38400), 'fireleap-4': (2246400, 38400),
 }
+GROUND = {  # the water's ground takes, as she downloaded them ("ElevenLabs_12_files.zip"; matched to the flow's by their loudness)
+    'groundA-1': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Splash of water_2026-12-08T10-21-21.mp3',
+    'groundA-2': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Splash of water_2026-12-08T10-21-21 (2).mp3',
+    'groundA-3': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Splash of water_2026-12-08T10-21-46.mp3',
+    'groundA-4': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Splash of water_2026-12-08T10-21-38.mp3',
+    'groundB-1': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Fine spray of w_2026-12-08T10-21-21.mp3',
+    'groundB-2': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Fine spray of w_2026-12-08T10-21-40.mp3',
+    'groundB-3': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Fine spray of w_2026-12-08T10-21-46.mp3',
+    'groundB-4': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Fine spray of w_2026-12-08T10-21-38.mp3',
+    'groundC-1': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Magic water set_2026-12-08T10-21-20.mp3',
+    'groundC-2': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Magic water set_2026-12-08T10-21-46.mp3',
+    'groundC-3': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Magic water set_2026-12-08T10-21-47.mp3',
+    'groundC-4': 'ElevenLabs_audio_elevenlabs-sound-effects-v3_Magic water set_2026-12-08T10-21-31.mp3',
+}
 # piece: take, (from, to) s of the take, fade-out share, hp Hz, loud dB, and for the fire: lift dB, sparks (piece, dB under)
 PIECES = {
     'ice-dart-1':    dict(take='icedart-1', cut=(0.040, 0.340), fade=0.45, hp=90, loud=-21.0),
@@ -106,6 +140,11 @@ PIECES = {
     'fire-flare-2':  dict(take='fireflare-4', cut=(0.000, 0.500), fade=0.40, hp=100, loud=-20.0, lift=9.0, sparks=('fire-sparks-2', 4.0), moment='attack'),
     'fire-leap-1':   dict(take='fireleap-1', cut=(0.000, 0.550), fade=0.35, hp=100, loud=-19.0, lift=7.0),
     'fire-leap-2':   dict(take='fireleap-2', cut=(0.000, 0.550), fade=0.35, hp=100, loud=-19.0, lift=7.0),
+    # the water's ground: a wash, the spray coming down on it (layers: take, at s, (from, to) s of the take, dB)
+    'water-puddle-1': dict(layers=[('groundA-2', 0.00, (0.0, 1.10), 0.0), ('groundB-1', 0.18, (0.0, 1.10), -3.0)],
+                           fade=0.35, hp=120, loud=-22.0, moment='start'),
+    'water-puddle-2': dict(layers=[('groundA-3', 0.00, (0.0, 1.10), 0.0), ('groundB-4', 0.15, (0.0, 1.10), -3.0)],
+                           fade=0.35, hp=120, loud=-22.0, moment='start'),
 }
 
 
@@ -160,15 +199,37 @@ def write(z, out, name, top):
           f'{20 * np.log10(max(1e-9, heard_rms(back))):.1f} dB  peak {20 * np.log10(np.max(np.abs(back))):.1f} dB')
 
 
-def make(takes_file, only=None):
+def make(takes_file, ground=None, only=None):
     pack = read(takes_file)
+
+    def take(name):
+        """A take, whole: from the takes' file, or from the ground's (None: not given)."""
+        if name in TAKES:
+            at, n = TAKES[name]
+            return pack[at:at + n]
+        if name in GROUND and ground and os.path.exists(os.path.join(ground, GROUND[name])):
+            return read(os.path.join(ground, GROUND[name]))
+        return None
+
     for name, p in PIECES.items():
         if only and name not in only:
             continue
-        at, n = TAKES[p['take']]
-        take = pack[at:at + n]
-        a, b = p['cut']
-        z = take[int(round(a * SR)):int(round(b * SR))].copy()
+        if 'layers' in p:      # (several takes, each cut and laid `at` s in, so many dB under)
+            parts = [(take(t), at, cut, db) for t, at, cut, db in p['layers']]
+            if any(y is None for y, *_ in parts):
+                print(f'  {name:14s} left as it is: its takes are not given (--ground)')
+                continue
+            n = max(int(round(at * SR)) + int(round((cut[1] - cut[0]) * SR)) for _, at, cut, _ in parts)
+            z = np.zeros(n)
+            for y, at, cut, db in parts:
+                seg = y[int(round(cut[0] * SR)):int(round(cut[1] * SR))] * 10 ** (db / 20)
+                o = int(round(at * SR))
+                z[o:o + len(seg)] += seg
+            a = 0.0
+        else:
+            y = take(p['take'])
+            a, b = p['cut']
+            z = y[int(round(a * SR)):int(round(b * SR))].copy()
         z = signal.sosfiltfilt(signal.butter(2, p['hp'], 'hp', fs=SR, output='sos'), z)
         if p.get('lift'):      # (the fire's: what lies over 700 Hz made so much louder, beside the rest)
             over = signal.sosfiltfilt(signal.butter(2, 700, 'hp', fs=SR, output='sos'), z)
@@ -191,7 +252,13 @@ def make(takes_file, only=None):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or not os.path.exists(sys.argv[1]):
-        print(__doc__ or open(__file__, encoding='utf-8').read().split('\nimport ')[0])
+    args = sys.argv[1:]
+    ground = None
+    if '--ground' in args:
+        i = args.index('--ground')
+        ground = args[i + 1]
+        del args[i:i + 2]
+    if not args or not os.path.exists(args[0]):
+        print(open(__file__, encoding='utf-8').read().split('\nimport ')[0])
         sys.exit(2)
-    make(sys.argv[1], set(sys.argv[2:]) or None)
+    make(args[0], ground, set(args[1:]) or None)

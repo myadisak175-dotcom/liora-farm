@@ -69,8 +69,9 @@
      impact     water-hit (four), a slap and its splashes; the charged one's and the rain's great spear: water-burst (four)
      object     water-fly (two; the lance: water-fly-big), a jet's rush, until it lands
      particle   water-drops (two; the charged one's: water-drops-big), droplets thrown up a moment after the slap
-     ambient    water-drip after a small one (no more than one in half a second); water-puddle, drops and a trickle for
-                four seconds where the charged one came down
+     ambient    water-drip after a small one (no more than one in half a second); water-puddle (two, in turn) where the
+                charged one came down: the water washing out over the ground with the ground's wave, its spray coming
+                down on it, 1.3 s (8 Dec 2026: the drops and trickle for four seconds before it were "ใช้ไม่ได้")
    Its held charge (🔱 ปาหอก, the rain's): heard.held('water', 'open'): the water gathers (water-charge: a swell full in
    about a second, the vortex turning on under it while she holds); 'throw', leaves: it dies away as the lance leaves
    her hand; 'drop': given up, at once. (The fire's held cast keeps the game's charge hum: charge-hum.js.)
@@ -244,7 +245,8 @@ export const PIECES = {
   'water-drops-2':   { top: 0.000, gain: 0.72, layer: 'particle' },
   'water-drops-big': { top: 0.000, gain: 0.61, layer: 'particle' },
   'water-drip':      { top: 0.000, gain: 0.90, layer: 'ambient' },
-  'water-puddle':    { top: 0.000, gain: 0.85, layer: 'ambient' },
+  'water-puddle-1':  { top: 0.000, gain: 0.95, layer: 'ambient' },      // (the water's ground, 8 Dec 2026: tools/make-gym-small-sounds.py)
+  'water-puddle-2':  { top: 0.000, gain: 0.95, layer: 'ambient' },
   'water-beam-charge-1': { top: 0.000, gain: 0.66 },                  // (held: from her press, faded where she lets go)
   'water-beam-charge-2': { top: 0.000, gain: 0.66 },
   'water-beam-fire-1':   { top: 0.060, gain: 0.92, layer: 'cast' },    // (its moment: the blast as the water leaves her)
@@ -329,7 +331,8 @@ export const PIECES = {
 //   sparks  spat as it leaves her hand
 //   circle  a volley's rune circles, each heard as it appears (the charged one's are in its own piece)
 //   after   a moment after it lands (a small one, the charged one)
-//   left    what is left there (a small one: no more than one in half a second; the charged one)
+//   left    what is left there (a small one: no more than one in half a second; the charged one); leftAt: s after the
+//           blow each begins (0.12, 0.30 if not said)
 //   ground  what breaks where it lands (small, charged), and how far its pitch may stray: the ice's crown shatters
 //           inside its piece where the bake says (a pitch that strays moves that moment with it: hardly at all)
 //   the small sounds (the header): slash, gust (the combo's), dart, form, hail (the ice's thrown crystals, the sky
@@ -342,7 +345,7 @@ const KIT = {
          left: ['ice-chill', 'ice-freeze'], ground: ['ice-crown', 'ice-crown-big'], stray: [0.015, 0.015],
          slash: 'ice-slash', gust: 'ice-gust', dart: 'ice-dart', form: 'ice-form', hail: 'ice-rain' },
   water: { big: ['water-lance', 'water-burst'], charge: 'water-charge', after: ['water-drops', 'water-drops-big'],
-           left: ['water-drip', 'water-puddle'], stray: [0.06, 0.04],
+           left: ['water-drip', 'water-puddle'], leftAt: [0.12, 0.05], stray: [0.06, 0.04],
            slash: 'water-slash', gust: 'water-swirl', step: 'water-surge' },
 };
 // a sound that has several takes (NAME-1 ...): each once before any comes again, never the same twice running
@@ -354,7 +357,7 @@ const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4,
   'voice-fu': 2, 'voice-hup': 2, 'voice-ha': 2,
   'ice-dart': 3, 'ice-slash': 2, 'ice-gust': 2, 'ice-form': 3, 'water-slash': 2, 'water-swirl': 2, 'water-surge': 2,
-  'fire-flare': 2, 'fire-leap': 2,
+  'fire-flare': 2, 'fire-leap': 2, 'water-puddle': 2,
 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
@@ -561,7 +564,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
       const left = K.left && K.left[k], now = performance.now();
       if (left && has(left) && (heavy || now - (lefted[element] ?? -1e9) > 500)) {
         if (!heavy) lefted[element] = now;
-        play(left, { due: heavy ? 0.30 : 0.12, rate: heavy ? 1 : sway(0.08) });
+        play(pick(left), { due: (K.leftAt || [0.12, 0.30])[k], rate: heavy ? 1 : sway(0.08) });
       }
     },
     ult(name, d = {}) {
@@ -646,7 +649,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         }
       } else if (what === 'last') {
         play('water-drops-big', { gain: 0.7, rate: sway(0.05) });
-        play('water-puddle', { due: 0.25, gain: 0.8 });
+        play(pick('water-puddle'), { due: 0.10, gain: 0.8 });
       } else if (what === 'drop') {
         for (const key of ['charge', 'fire']) if (beaming[key]) { end(beaming[key], 0.12); beaming[key] = null; }
       }
@@ -697,7 +700,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
           if (rained.dive) { end(rained.dive, LANDS); rained.dive = null; }
           play(pick('water-burst'), { rate: sway(0.03) });
           play('water-drops-big', { due: 0.10 });
-          play('water-puddle', { due: 0.30 });
+          play(pick('water-puddle'), { due: 0.05 });
           return;
         }
         // a spear lands every 45 ms: a blow for each would be a machine gun ("เหมือนเสียงปืนกล"). Now and then one,
