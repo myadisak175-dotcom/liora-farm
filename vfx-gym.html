@@ -366,6 +366,7 @@
     "./vfx-flipbook.js": "./vfx-flipbook.js?v=3",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
+    "./vfx-stylized-explosion.js": "./vfx-stylized-explosion.js?v=2",
     "./hex-parry.js": "./hex-parry.js?v=3",
     "./parry-drill.js": "./parry-drill.js?v=3",
     "./parry.js": "./parry.js?v=2",
@@ -513,6 +514,7 @@ import { createVfxHexParry } from './vfx-hex-parry.js';
 import { createVfxImpactBurst } from './vfx-impact-burst.js';
 import { createVfxAnimeWaves } from './vfx-anime-waves.js';
 import { createVfxFlipbook } from './vfx-flipbook.js';
+import { createVfxStylizedExplosion } from './vfx-stylized-explosion.js';
 import { createHexParry, HEX_PARRY } from './hex-parry.js';
 import { createParryDrill, PARRY_DRILL } from './parry-drill.js';
 import { CHARACTER_ANIM as PARRY_ANIM } from './parry-anim.js';
@@ -578,6 +580,9 @@ vfxRoot.add(magicCircles.object);
 const waves = createVfxAnimeWaves({ heightAt: stage.heightAt, fog: initFog, seed: 20261207 });
 waves.setDistortionEnabled(false);
 vfxRoot.add(waves.object);
+
+const stylizedExplosion = createVfxStylizedExplosion({ heightAt: stage.heightAt, fog: initFog, seed: 20261209 });
+vfxRoot.add(stylizedExplosion.object);
 
 const flipbook = createVfxFlipbook({ fog: initFog });
 vfxRoot.add(flipbook.object);
@@ -2220,6 +2225,12 @@ const waterMain = createVfxWaterMain({
     const bR = (heavy ? 2.95 : 2.15) * Math.min(1.25, Math.max(0.8, scale)), bLife = heavy ? 0.52 : 0.42;
     const domeAt = [ix, gy + 0.02, iz];
     waves.dome(domeAt, [0, 1, 0], { palette: 'water', mode: 2, r0: bR * 0.24, r1: bR, squash: 0.94, alpha: 1, life: bLife });
+    stylizedExplosion.burst([ix, gy + (heavy ? 1.15 : 0.82), iz], {
+      element: 'water',
+      scale: (heavy ? 1.24 : 0.92) * Math.min(1.20, Math.max(0.82, scale)),
+      alpha: 0.95,
+      glow: heavy ? 1.05 : 0.92,
+    });
     // Explosive 360° Unreal translucent liquid splash fins tearing outward as the pressurized dome pops!
     waves.curtain(domeAt, [0, 1, 0], {
       palette: 'water', mode: 2, rad0: bR * 0.14, rad1: bR * 0.86, len0: bR * 0.22, len1: bR * 1.16,
@@ -2438,6 +2449,7 @@ const waterCombo = createVfxWaterCombo({
     const domeAt = [ix, gy + 0.02, iz];
     waterCombo.splash(domeAt, [0, 1, 0], { scale: 1.55, life: 0.42, heavy: true });
     waves.dome(domeAt, [0, 1, 0], { palette: 'water', mode: 2, r0: bR * 0.24, r1: bR, squash: 0.92, alpha: 0.98, life: bLife });
+    stylizedExplosion.burst([ix, gy + 0.85, iz], { element: 'water', scale: 0.96, alpha: 0.92, glow: 0.95 });
     waves.curtain(domeAt, [0, 1, 0], {
       palette: 'water', mode: 2, rad0: bR * 0.14, rad1: bR * 0.90, len0: bR * 0.20, len1: bR * 1.12,
       twist: 0.35, alpha: 0.98, delay: 0.025, life: 0.38,
@@ -4196,7 +4208,7 @@ function syncCooldowns() {
 }
 
 function clearAllVfx() {
-  drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear(); waves.clear(); flipbook.clear();
+  drill.clear(); guard.clear(); hexFx.clear(); impactBurst.clear(); waves.clear(); flipbook.clear(); stylizedExplosion.clear();
   lastParryShear = -9;
   sunfall.clear();
   fireball.clear();
@@ -4362,6 +4374,7 @@ function applyStageMode(modeId) {
   flipbook.setFog(fogCfg);
   magicCircles.setNight(M.id === 'dark');
   waves.setFog(fogCfg);
+  stylizedExplosion.setFog(fogCfg);
   airShear.setFog({ density: M.fogD });
   impactBurst.setFog(fogCfg);
   groundFx.setFog(fogCfg);
@@ -4713,6 +4726,7 @@ function stepSim(rawDt) {
   ribbons.update(simDt);
   magicCircles.update(simDt, camera);
   waves.update(simDt);
+  stylizedExplosion.update(simDt);
   flipbook.update(simDt);
   juice.update(dt, camera, baseFov + cineFov);
   airShear.update(simDt, camera);
@@ -4746,7 +4760,7 @@ function hasVisibleDraw(obj) {
 function isVfxIdle() {
   if (spellLight.intensity > 0.02 || flashTimer > 0 || blast.exposure < 0.998) return false;
   if (cast.busy() || cast.held() || beam.on || spear.on || drillOn || autoParry || barrage) return false;
-  if (fireball.isActive() || fireSpear.isActive() || fireCrescent.isActive() || fireSeeker.isActive() || fireMaelstrom.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || waterCombo.isActive() || airShear.hasActive()) return false;
+  if (fireball.isActive() || fireSpear.isActive() || fireCrescent.isActive() || fireSeeker.isActive() || fireMaelstrom.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || stylizedExplosion.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || waterCombo.isActive() || airShear.hasActive()) return false;
   return !hasVisibleDraw(vfxRoot);
 }
 
@@ -4883,6 +4897,7 @@ async function boot() {
   hexFx.warm(renderer);
   impactBurst.warm(renderer);
   waves.warm(renderer);
+  stylizedExplosion.warm(renderer, scene, camera);
   flipbook.warm(renderer, scene, camera);
   fireball.warm(renderer);
   fireSpear.warm(renderer);
@@ -5048,6 +5063,7 @@ window.__vfxGym = {
   setAutoParry: (v) => { setAutoParry(v); },
   setBarrage: (v) => { setBarrage(v); },
   waves,
+  stylizedExplosion,
   openDrawer: (v) => { drawer.classList.toggle('open', !!v); btnGear.classList.toggle('on', !!v); },
   toggleFullscreen,
   step: (sec, sub = 0.025) => {
