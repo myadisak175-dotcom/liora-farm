@@ -354,7 +354,7 @@
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
-    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=23",
+    "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=24",
     "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=10",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
@@ -381,7 +381,7 @@
     "./fire-casts-anim.js": "./fire-casts-anim.js?v=2",
     "./vfx-ice-combo.js": "./vfx-ice-combo.js?v=4",
     "./vfx-ice-eruption.js": "./vfx-ice-eruption.js?v=7",
-    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=4",
+    "./vfx-ice-sigil.js": "./vfx-ice-sigil.js?v=5",
     "./sunfall-anim.js": "./sunfall-anim.js?v=2",
     "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
     "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
@@ -480,7 +480,7 @@ import { createVfxFireCrescent } from './vfx-fire-crescent.js';
 import { createVfxFireSeeker } from './vfx-fire-seeker.js';
 import { createVfxFireMaelstrom } from './vfx-fire-maelstrom.js';
 import { createVfxIceBolt } from './vfx-ice-bolt.js';
-import { createVfxIceCombo } from './vfx-ice-combo.js';
+import { createVfxIceCombo, ICE_COMBO } from './vfx-ice-combo.js';
 import { createVfxIceEruption } from './vfx-ice-eruption.js';
 import { createVfxIceSigil } from './vfx-ice-sigil.js';
 import { createVfxWaterMain } from './vfx-water-main.js';
@@ -1294,7 +1294,7 @@ const fireCrescent = createVfxFireCrescent({
   onChargeStep(hand, level, info) {
     const sc = info?.size || 1;
     const pt = [hand[0], hand[1] + 0.16 * sc, hand[2]];
-    heard.crack('fire', { gain: 0.45 + level * 0.10, embers: level >= 2 });
+    heard.step('fire', level);      // (ตอนชาร์จ: the fire in her hand flaring up; it broke no ground: no crack)
     curlParticles.emitFireDissolve(pt, {
       radius: (0.28 + level * 0.08) * sc, height: 0.42 * sc, yBase: 0.08,
       count: 6 + level * 4, scale: 0.72 * sc, strength: 0.42, stretchGain: 0.14, buoyancy: 1.15, life: 0.44, ash: 0,
@@ -1493,7 +1493,7 @@ const fireSeeker = createVfxFireSeeker({
   },
   onChargeStep(pos, level, info) {
     const sc = info?.size || 1;
-    heard.crack('fire', { gain: 0.42 + level * 0.10, embers: level >= 2 });
+    heard.step('fire', level);      // (ตอนชาร์จ: a circle more, the fire flaring up; it broke no ground: no crack)
     curlParticles.emitFireDissolve([pos[0], pos[1] - info.radius * 0.5, pos[2]], {
       radius: info.radius, height: info.radius, yBase: 0, count: 5 + level * 3, scale: 0.72 * sc,
       strength: 0.42, stretchGain: 0.14, buoyancy: 1.15, life: 0.44, ash: 0,
@@ -1886,6 +1886,7 @@ const iceCombo = createVfxIceCombo({
 // 3B-3) Aimed Arcane Ice-Sigil Lance Salvo (held charge + aim) & Sky Sigil Barrage (swipe-up) (`vfx-ice-sigil.js` ?v=1)
 let lastIceSkyHit = -9;
 let lastIceWingHit = -9;
+let nextIcePierce = -9;      // (when a lance's going through another dummy may next be heard)
 const iceSigil = createVfxIceSigil({
   ice: iceErupt,
   ribbons,
@@ -1967,7 +1968,12 @@ const iceSigil = createVfxIceSigil({
     spellLight.position.set(ix, Math.max(iy, gy) + (heavy ? 2.0 : 1.2), iz);
     if (info.pierceHit) {
       lightTarget = 5.6 * scale;
-      heard.hit('ice', { small: true, kind: 'quick', ground: false });
+      // through a row of dummies a lance goes through one every 30 ms or so: a blow for each was a machine gun. The
+      // first is heard, then one now and then (70 to 150 ms apart, never evenly), softer
+      if (clockTime >= nextIcePierce) {
+        heard.hit('ice', { small: true, kind: clockTime - nextIcePierce < 0.3 ? 'volley' : 'quick', ground: false });
+        nextIcePierce = clockTime + 0.07 + 0.08 * Math.random();
+      }
       stage.pulseImpact(groundPos, 2.4 * scale, 0.78);
       curlParticles.emitIceDissolve(pos, { radius: 0.85 * scale, height: 1.15 * scale, yBase: iy - 0.15, count: 9, scale: 0.75 * scale, strength: 1.0 });
       airShear.dome(pos, { radius: 3.2 * scale, height: 1.9 * scale, life: 0.34, refract: 0.020, dispersion: 0.58, rimGain: 0.34, core: '#f4fcff', edge: '#58ccff' });
@@ -2019,6 +2025,13 @@ const iceSigil = createVfxIceSigil({
     anticipation.chargeGather(portalPos, { element: 'ice', radius: 2.4 + 0.35 * level, duration: 0.30, rate: 28 });
     juice.impulse(centre, { strength: 0.24 + 0.04 * level, fovPunch: 1.5, color: [0.24, 0.80, 1.0], radius: 6.0, duration: 0.34, flashGain: 0.30 });
   },
+  // the sky rain's crystals: each heard as it freezes into being, and shooting down as it leaves (พุ่งน้ำแข็ง), the
+  // rush of the rain from the first (onSkyImpact: the great one's landing ends it)
+  onSkyLance(pos, info) {
+    if (info.index === 0) heard.hail('begin');
+    heard.form('ice', { grand: info.grand });
+    heard.dart('ice', { sky: true, due: info.leaves });
+  },
   onSkyImpact(pos, info) {
     const [ix, iy, iz] = pos;
     const scale = 0.84 + 0.12 * (info.level || 0);
@@ -2037,6 +2050,7 @@ const iceSigil = createVfxIceSigil({
       return;
     }
     lightTarget = heavy ? 10.2 : 7.4;
+    heard.hail('end');      // (the rain's rush: what is left of it dies under the great one)
     heard.hit('ice', { heavy, kind: heavy ? 'grand' : 'quick', ground: vatFx.isEnabled() });
     flashTimer = heavy ? 0.088 : 0.056;
     stage.pulseImpact(pos, (heavy ? 5.2 : 3.4) * scale, heavy ? 1.54 : 1.05);
@@ -2125,6 +2139,7 @@ const waterMain = createVfxWaterMain({
     }
   },
   onChargeStep(pos, level) {
+    heard.step('water', level);      // (ตอนชาร์จ: the water pressed in, a level higher)
     juice.impulse(pos, {
       strength: 0.08 + 0.03 * level, fovPunch: 0.4 + 0.2 * level,
       color: [0.16, 0.88, 0.96], radius: 3.5, duration: 0.25, flashGain: 0.22,
@@ -3027,6 +3042,8 @@ function waterHold(beat) {
 }
 
 const WATER_DUMMY_FRONT = 0.22;
+// s from the press that each beat's slashes and the wind about her feet are made (waterBeat's castfx), and heard
+const WATER_CASTFX = [0.10, 0.13, 0.20, 0.20];
 let waterCast = null;           // { beat, target, hasDummy, aimYaw }: active 4-beat water combo cast
 
 function spawnWaterFootWind(cx, cz, beat) {
@@ -3171,6 +3188,8 @@ const ICE_DUMMY_FRONT = 0.20;       // m from a dummy's middle to its front (its
 // and half a frame on, as her bones are read as the last frame left them. The fourth's thorns: as her palms have come
 // out. (Her casts made again: read these again.)
 const ICE_LEAVES = [0.22, 0.205, 0.45];
+// s from the press that each beat's slashes and the wind about her feet are made (iceBeat's castfx), and heard
+const ICE_CASTFX = [0.16, 0.14, 0.22, 0.22];
 const iceAt = (beat) => (beat < 3 ? ICE_LEAVES[beat] : MAGIC_COMBO.clips[ICE_BEATS[3]].hit);
 const iceChain = { beat: -1, at: -1e9 };
 const nextIceBeat = () => (clockTime - iceChain.at <= CHAIN_GAP_W && iceChain.beat >= 0 ? (iceChain.beat + 1) % ICE_BEATS.length : 0);
@@ -3179,10 +3198,7 @@ function iceDef(kind) {
   if (kind === 'quick') {
     const beat = nextIceBeat(), clip = ICE_BEATS[beat], c = MAGIC_COMBO.clips[clip];
     const h = waterHold(beat), last = beat === ICE_BEATS.length - 1;
-    const cues = [{ at: 0, clip, fade: 0.06 }];
-    if (beat === 0) cues.push({ at: 0.16, beat: 'castfx' });
-    else if (beat === 1) cues.push({ at: 0.14, beat: 'castfx' });
-    else if (beat === 2 || beat === 3) cues.push({ at: 0.22, beat: 'castfx' });
+    const cues = [{ at: 0, clip, fade: 0.06 }, { at: ICE_CASTFX[beat], beat: 'castfx' }];
     cues.push({ at: iceAt(beat), beat: last ? 'finisher' : 'crystals' });
     return { cooldown: h.cooldown, release: h.release, end: c.dur, cues };
   }
@@ -3639,7 +3655,7 @@ function skillDef(kind) {
     if (kind === 'quick') {
       const wBeat = nextWaterBeat();
       const clip = WATER_BEATS[wBeat], c = MAGIC_COMBO.clips[clip], h = waterHold(wBeat);
-      const cues = [{ at: 0, clip, fade: 0.06 }, { at: wBeat === 0 ? 0.10 : (wBeat === 1 ? 0.13 : 0.20), beat: 'castfx' }];
+      const cues = [{ at: 0, clip, fade: 0.06 }, { at: WATER_CASTFX[wBeat], beat: 'castfx' }];
       cues.push({ at: c.hit, beat: wBeat === 3 ? 'finisher' : 'bolts' });
       return { cooldown: h.cooldown, release: h.release, end: c.dur, cues };
     }
@@ -4151,6 +4167,7 @@ function launchSkill(kind) {
       chain.at = clockTime;
       const at = herPoint(m.at, aimYaw);
       heard.say(VOICE_BEATS[beat], { due: beat === 3 ? m.beats.hurl : m.hit });      // (the leap's: as she is thrown down after the meteor)
+      if (beat === 3) heard.leap('fire', { due: m.beats.takeoff });      // (the flame under her and the rush as she leaves the ground)
       if (beat === 3) {
         leap = { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: aimYaw };
         fxWait = { at: clockTime + m.fx, run: () => fireball.meteor(at, target, { scale: 1.0, burst: 'dome' }) };
@@ -4177,6 +4194,10 @@ function launchSkill(kind) {
       waterCast = { beat: wBeat, target, hasDummy, aimYaw };
       heard.shot('water', { kind: 'quick', finisher: wBeat === 3 }, MAGIC_COMBO.clips[clip].hit);
       heard.say(VOICE_BEATS[wBeat], { due: MAGIC_COMBO.clips[clip].hit });
+      // its slash (คลื่นฟัน) as it sweeps, the water swirling round her on the fourth, the third's crescent flying on
+      heard.swing('water', { beat: wBeat, due: WATER_CASTFX[wBeat] + 0.04 });
+      if (wBeat === 3) heard.gust('water', { big: true, due: WATER_CASTFX[wBeat] + 0.12 });
+      if (wBeat === 2) heard.swing('water', { beat: wBeat, wave: true, due: MAGIC_COMBO.clips[clip].hit + 0.03 });
     } else {
       waterChain.beat = -1;
       if (kind === 'charged') {
@@ -4197,6 +4218,12 @@ function launchSkill(kind) {
       iceCast = { beat, target, hasDummy, aimYaw };
       heard.shot('ice', { kind: 'quick' }, iceAt(beat));
       heard.say(VOICE_BEATS[beat], { due: iceAt(beat) });
+      // its slash (คลื่นฟัน) as it sweeps, the frost wind about her feet on the third and fourth, each crystal shooting
+      // out (พุ่งน้ำแข็ง: ICE_COMBO.gap apart) and the third's crescent flying on
+      heard.swing('ice', { beat, due: ICE_CASTFX[beat] + 0.04 });
+      if (beat >= 2) heard.gust('ice', { big: beat === 3, due: ICE_CASTFX[beat] + 0.10 });
+      if (beat < 3) for (let i = 0; i <= beat; i++) heard.dart('ice', { index: i, of: beat + 1, due: iceAt(beat) + i * ICE_COMBO.gap });
+      if (beat === 2) heard.swing('ice', { beat, wave: true, due: iceAt(beat) + 0.03 });
     } else {
       iceChain.beat = -1;
       if (kind === 'charged') spearBegin(origin, target, aimYaw, hasDummy);
