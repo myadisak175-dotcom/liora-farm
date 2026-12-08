@@ -193,7 +193,12 @@ void main() {
     float mask = clamp(headIn * tailOut * edgeShape, 0.0, 1.0);
     if (mask <= 0.008) discard;
 
-    float holeField = smoothstep(0.16 + u * 0.22, 0.38 + u * 0.22, vorCut * 0.64 + wisp2 * 0.36);
+    float poreField = vorCut * 0.68 + wisp2 * 0.32;
+    float holeThr = 0.14 + smoothstep(0.16, 0.90, u) * 0.34;
+    float holeField = smoothstep(holeThr, holeThr + 0.14, poreField);
+    float holeRim = smoothstep(holeThr - 0.04, holeThr + 0.05, poreField)
+                  * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.18, poreField))
+                  * smoothstep(0.18, 0.45, u);
     float eNoise = clamp(wisp1 * 0.32 + wisp2 * 0.28 + silk * 0.14 + cellBreak * 0.34, 0.0, 1.0);
     float dirCoord = clamp((1.0 - u) * 0.58 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.42, 0.0, 1.0);
     float dProg = clamp(smoothstep(0.08, 0.94, u) * 0.86 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.44, 0.0, 1.0);
@@ -203,22 +208,23 @@ void main() {
       * smoothstep(0.14, 0.42, dProg)
       * smoothstep(0.08, 0.26, mask);
 
-    float spine = exp(-pow(coreDist * 3.4, 2.0)) * (0.55 + 0.45 * silk) * (1.0 - smoothstep(0.14, 0.86, u));
-    float glowCrest = smoothstep(0.32, 0.72, wisp1 * 0.52 + silk * 0.48) * (1.0 - smoothstep(0.28, 0.78, carvedAcross));
+    float cs = coreDist * 3.4;
+    float spine = exp(-cs * cs) * (0.58 + 0.42 * silk) * (1.0 - smoothstep(0.14, 0.88, u));
+    float glowCrest = smoothstep(0.28, 0.70, wisp1 * 0.52 + silk * 0.48) * (1.0 - smoothstep(0.26, 0.78, carvedAcross));
     float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
-    float alpha = clamp((edgeShape * (0.48 + 0.42 * wisp1) + spine * 0.48) * holeField * dirErode * lifeFade * soft * 0.90, 0.0, 0.92);
-    if (alpha <= 0.014) discard;
+    float alpha = clamp((edgeShape * (0.54 + 0.40 * wisp1) + spine * 0.52 + holeRim * 0.34) * holeField * dirErode * lifeFade * soft * 0.94, 0.0, 0.94);
+    if (alpha <= 0.012) discard;
 
-    vec3 cMarine = vec3(0.035, 0.18, 0.46);
-    vec3 cAzure  = vec3(0.24, 0.58, 1.06);
-    vec3 cPeri   = vec3(0.60, 0.55, 1.26);
-    vec3 cWhite  = vec3(1.24, 1.32, 1.50);
+    vec3 cMarine = vec3(0.032, 0.20, 0.56);
+    vec3 cAzure  = vec3(0.22, 0.60, 1.12);
+    vec3 cPeri   = vec3(0.62, 0.56, 1.32);
+    vec3 cWhite  = vec3(1.34, 1.42, 1.60);
 
-    vec3 col = mix(cMarine, cAzure, smoothstep(0.18, 0.64, glowCrest + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.32));
-    col = mix(col, cPeri, clamp(glowCrest * 0.58 + dirSeam * 0.52, 0.0, 0.85));
-    col = mix(col, cWhite, clamp(smoothstep(0.44, 0.86, spine + dirSeam * 0.65), 0.0, 1.0));
+    vec3 col = mix(cMarine, cAzure, smoothstep(0.16, 0.62, glowCrest + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.34));
+    col = mix(col, cPeri, clamp(glowCrest * 0.56 + dirSeam * 0.50 + holeRim * 0.32, 0.0, 0.85));
+    col = mix(col, cWhite, clamp(smoothstep(0.42, 0.84, spine * 1.12 + dirSeam * 0.72 + holeRim * 0.78), 0.0, 1.0));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
-    gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
+    gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), alpha);
     return;
   }
 
@@ -509,7 +515,7 @@ void main() {
 
 export function createVfxRibbonTrail({
   fog = { colour: [0.83, 0.86, 0.90], density: 0.011 },
-  maxTrails = 32,
+  maxTrails = 40,
   curveSegments = 48,
 } = {}) {
   const object = new THREE.Group();
@@ -724,10 +730,10 @@ export function createVfxRibbonTrail({
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
           } else if (tr.pal >= 12.5) {
-            // Luminous silky waterFluid ribbon tapers smoothly at head and flows wide before feathering into a mist tail
-            const headPinch = 0.22 + 0.78 * smoothstep(0.0, 0.14, u);
-            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.36);
-            hw = wHere * 0.5 * headPinch * tailTaper * (0.54 + 0.46 * lifeA);
+            // Luminous silky waterFluid whip-ribbon tapers smoothly from bold head into a long sculpted FLIP tail
+            const headPinch = 0.30 + 0.70 * smoothstep(0.0, 0.09, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.50);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.58 + 0.42 * lifeA);
           } else if (tr.pal >= 5.5) {
             // Shared Anime Cel-Cut Ribbon: razor comet/blade spearpoint head -> lush brushwork belly -> graceful tapering tail!
             const headPinch = 0.05 + 0.95 * smoothstep(0.0, 0.16, u);

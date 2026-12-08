@@ -374,13 +374,13 @@
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=13",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=14",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=5",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=24",
-    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=10",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=11",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=6",
@@ -391,7 +391,7 @@
     "./vfx-flipbook.js": "./vfx-flipbook.js?v=4",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
-    "./vfx-stylized-explosion.js": "./vfx-stylized-explosion.js?v=3",
+    "./vfx-stylized-explosion.js": "./vfx-stylized-explosion.js?v=4",
     "./hex-parry.js": "./hex-parry.js?v=3",
     "./parry-drill.js": "./parry-drill.js?v=3",
     "./parry.js": "./parry.js?v=2",
@@ -1804,23 +1804,28 @@ const waterMain = createVfxWaterMain({
     });
     spawnWaterBurstRibbons(ix, gy, iz, bR, heavy);
     curlParticles.emitWaterChunks(groundPos, {
-      count: heavy ? 6 : 5, elev: [0.38, 1.05], speed: [6.2, 11.4], size: [0.10, 0.15],
-      life: [0.58, 0.88], ribbonWidth: [0.17, 0.26], ribbonLife: 0.28,
-      scale: heavy ? 1.15 : 0.98, shell: bR * 0.35,
+      count: heavy ? 8 : 6, elev: [0.64, 1.06], speed: [8.6, 11.8], size: [0.11, 0.16],
+      life: [0.85, 1.25], gravity: 15.5, drag: 0.24, ribbonWidth: [0.34, 0.50], ribbonLife: 0.44,
+      scale: heavy ? 1.12 : 0.98, shell: bR * 0.35, shedRate: 0.072,
     });
     curlParticles.emitWaterDissolve(groundPos, {
-      radius: bR * 0.95, height: heavy ? 2.8 : 2.1, yBase: 0.16,
-      count: heavy ? 32 : 22, scale: heavy ? 1.12 : 0.94, strength: heavy ? 1.18 : 1.02,
+      radius: bR * 0.95, height: heavy ? 2.6 : 2.0, yBase: 0.16,
+      count: heavy ? 44 : 30, scale: heavy ? 1.10 : 0.94, strength: heavy ? 1.16 : 1.02, glints: 0.52, mist: 0.20,
+    });
+    curlParticles.emitWaterDissolve(groundPos, {
+      radius: bR * 1.10, height: heavy ? 2.4 : 1.8, yBase: 0.18,
+      count: heavy ? 26 : 18, scale: heavy ? 1.02 : 0.92, strength: 0.84, glints: 0.64, mist: 0.14, delay: 0.32, life: 0.96,
     });
     curlParticles.emitBeads(groundPos, {
-      count: heavy ? 85 : 54, elev: [0.12, 1.38], speed: [6.5, 16.5], scale: heavy ? 1.28 : 1.06, chunks: 0.18,
+      count: heavy ? 68 : 46, elev: [0.14, 1.12], speed: [6.4, 14.8], gravity: 14.4, drag: 0.25,
+      size: [0.036, 0.078], life: [0.36, 0.74], scale: heavy ? 1.18 : 1.02, chunks: 0.16,
     });
     curlParticles.emitBeads(groundPos, {
-      count: heavy ? 115 : 70, elev: [0.08, 1.48], speed: [4.2, 11.8], shell: bR * 0.88, delay: bLife * 0.32,
-      life: [0.36, 0.82], scale: heavy ? 1.22 : 1.02, chunks: 0.24,
+      count: heavy ? 52 : 36, elev: [0.96, 1.38], speed: [7.4, 11.2], gravity: 14.2, drag: 0.18,
+      size: [0.042, 0.072], life: [0.90, 1.48], shell: bR * 0.65, delay: 0.06, scale: heavy ? 1.12 : 1.00, chunks: 0.20,
     });
-    curlParticles.emitRipple(groundPos, { r0: 0.36, r1: heavy ? 2.15 : 1.70, life: 0.56, alpha: 0.88 });
-    curlParticles.emitRipple(groundPos, { r0: 0.58, r1: heavy ? 2.75 : 2.20, life: 0.70, alpha: 0.70, delay: 0.08 });
+    curlParticles.emitRipple(groundPos, { r0: 0.36, r1: heavy ? 2.25 : 1.75, life: 0.54, alpha: 0.70 });
+    curlParticles.emitRipple(groundPos, { r0: 0.56, r1: heavy ? 2.95 : 2.35, life: 0.68, alpha: 0.54, delay: 0.08 });
     parallaxDecals.waterPool(groundPos, { radius: heavy ? 5.2 : 3.7, duration: heavy ? 6.4 : 4.8, heavy });
     airShear.dome([ix, gy + 0.16, iz], {
       radius: heavy ? 11.2 : 7.0, height: heavy ? 6.0 : 3.8, echo: heavy,
@@ -1905,18 +1910,26 @@ const waterMain = createVfxWaterMain({
     vatFx.waterGeyser(at, { scale: 1.42 * gK, heavy: lv >= 2 });
     parallaxDecals.waterPool(at, { radius: 5.8 * gK, duration: 5.0 + 2.2 * gK, heavy: lv >= 2 });
     curlParticles.emitWaterChunks(at, {
-      count: 6, elev: [0.45, 1.12], speed: [6.8, 12.2], size: [0.11, 0.16],
-      life: [0.62, 0.92], ribbonWidth: [0.18, 0.28], ribbonLife: 0.30,
-      scale: 1.18 * gK, shell: 0.55 * gK,
+      count: 8, elev: [0.64, 1.06], speed: [8.6, 11.8], size: [0.11, 0.16],
+      life: [0.85, 1.25], gravity: 15.5, drag: 0.24, ribbonWidth: [0.34, 0.50], ribbonLife: 0.44,
+      scale: 1.14 * gK, shell: 0.55 * gK, shedRate: 0.072,
     });
     curlParticles.emitWaterDissolve(at, {
-      radius: 4.2 * gK, height: 4.4 * gK, yBase: 0.25, count: Math.round(34 * gK), scale: 1.28 * gK, strength: 1.1 + 0.25 * gK,
+      radius: 4.2 * gK, height: 4.0 * gK, yBase: 0.25, count: Math.round(44 * gK), scale: 1.18 * gK, strength: 1.08 + 0.24 * gK, glints: 0.52, mist: 0.20,
+    });
+    curlParticles.emitWaterDissolve(at, {
+      radius: 4.5 * gK, height: 3.2 * gK, yBase: 0.25, count: Math.round(26 * gK), scale: 1.08 * gK, strength: 0.85, glints: 0.64, mist: 0.14, delay: 0.30, life: 0.96,
     });
     curlParticles.emitBeads(at, {
-      look: 'water', count: Math.round(64 * gK), elev: [0.15, 1.38], speed: [6.0, 15.0], scale: 1.18 * gK, chunks: 0.22,
+      look: 'water', count: Math.round(56 * gK), elev: [0.16, 1.14], speed: [6.4, 14.6], gravity: 14.4, drag: 0.25,
+      size: [0.038, 0.080], life: [0.38, 0.76], scale: 1.16 * gK, chunks: 0.18,
     });
-    curlParticles.emitRipple(at, { r0: 0.42, r1: 2.05 * gK, life: 0.60, alpha: 0.90 });
-    curlParticles.emitRipple(at, { r0: 0.72, r1: 2.65 * gK, life: 0.76, alpha: 0.72, delay: 0.09 });
+    curlParticles.emitBeads(at, {
+      look: 'water', count: Math.round(44 * gK), elev: [0.96, 1.38], speed: [7.6, 11.4], gravity: 14.2, drag: 0.18,
+      size: [0.042, 0.074], life: [0.90, 1.48], delay: 0.06, scale: 1.12 * gK, chunks: 0.20,
+    });
+    curlParticles.emitRipple(at, { r0: 0.42, r1: 2.25 * gK, life: 0.58, alpha: 0.72 });
+    curlParticles.emitRipple(at, { r0: 0.72, r1: 3.00 * gK, life: 0.72, alpha: 0.56, delay: 0.09 });
     airShear.dome([at[0], at[1] + 0.20, at[2]], {
       radius: 15.0 * gK, height: 8.5 * gK, echo: lv >= 2, life: 0.65 + 0.40 * gK,
       refract: 0.044 * gK, dispersion: 0.95 * gK, rimGain: 0.72 * gK, core: '#f2f6ff', edge: '#6aa4ff',
@@ -1968,7 +1981,7 @@ const waterCombo = createVfxWaterCombo({
     spellLight.position.set(pos[0], pos[1] + (info?.finisher ? 0.6 : 0.3), pos[2]);
     if (info?.shedBead) {
       curlParticles.emitBeads(pos, {
-        look: 'water', count: 2, elev: [-0.15, 0.45], speed: [1.4, 4.0], scale: 0.62, chunks: 0.12,
+        look: 'water', count: 2, elev: [-0.15, 0.45], speed: [1.4, 4.0], scale: 0.62, chunks: 0.12, ripples: false,
       });
     }
   },
@@ -1992,14 +2005,20 @@ const waterCombo = createVfxWaterCombo({
       heard.hit('water', { heavy: false, finisher: false, small: !wave });
       const splashN = info.normal || (info.dir ? [-info.dir[0], 0.35, -info.dir[2]] : [0, 1, 0]);
       waterCombo.splash(pos, splashN, { scale: wave ? 1.18 : 0.84, life: wave ? 0.34 : 0.28, heavy: false });
+      curlParticles.emitWaterChunks([ix, Math.max(iy, gy + 0.15), iz], {
+        count: wave ? 3 : 2, elev: [0.55, 1.02], speed: wave ? [7.6, 10.8] : [6.2, 9.2],
+        size: [0.075, 0.115], life: [0.62, 0.90], gravity: 15.2, drag: 0.24,
+        ribbonWidth: wave ? [0.24, 0.36] : [0.18, 0.28], ribbonLife: wave ? 0.38 : 0.30,
+        scale: wave ? 1.02 : 0.86, shell: 0.22, shedRate: 0.09,
+      });
       curlParticles.emitWaterDissolve([ix, Math.max(iy, gy + 0.14), iz], {
         radius: wave ? 1.15 : 0.75, height: wave ? 1.10 : 0.75, yBase: 0.06,
-        count: wave ? 14 : 8, scale: wave ? 0.88 : 0.70, strength: wave ? 1.05 : 0.85,
+        count: wave ? 22 : 14, scale: wave ? 0.92 : 0.76, strength: wave ? 1.05 : 0.88, glints: 0.50, mist: 0.16,
       });
       curlParticles.emitBeads([ix, Math.max(iy, gy + 0.12), iz], {
-        look: 'water', count: wave ? 18 : 11, elev: [-0.35, 1.35], speed: [3.2, 9.2], scale: wave ? 0.92 : 0.72, chunks: 0.16,
+        look: 'water', count: wave ? 20 : 12, elev: [-0.35, 1.35], speed: [3.2, 9.2], scale: wave ? 0.94 : 0.76, chunks: 0.16, ripples: wave,
       });
-      if (wave) curlParticles.emitRipple(groundPos, { r0: 0.25, r1: 1.65, life: 0.48, alpha: 0.78 });
+      if (wave) curlParticles.emitRipple(groundPos, { r0: 0.25, r1: 1.85, life: 0.52, alpha: 0.72 });
       stage.pulseImpact(groundPos, wave ? 2.6 : 1.6, wave ? 0.82 : 0.45 + 0.08 * info.count);
       if (!info.last) return;
       spellLight.color.setHex(0x4aa0ff);
@@ -2022,7 +2041,7 @@ const waterCombo = createVfxWaterCombo({
       return;
     }
 
-    // Beat 4 Finisher Climax: Explosive Luminous Ocean-Periwinkle Water Dome + 3D Masked Splashes + Cellular Liquid Splash Curtains
+    // Beat 4 Finisher Climax: Explosive Luminous Ocean-Periwinkle Water Dome + High-Arc Liquid Whip-Ribbons + 2-Stage Niagara Raindown
     heard.hit('water', { heavy: false, finisher: true });
     spellLight.color.setHex(0x4aa0ff);
     spellLight.position.set(ix, Math.max(iy, gy) + 2.0, iz);
@@ -2049,17 +2068,26 @@ const waterCombo = createVfxWaterCombo({
     spawnWaterBurstRibbons(ix, gy, iz, bR * 1.10, false, 'waterAnime');
     spawnWaterCrackRibbons(ix, gy, iz, bR * 1.24, true);
     curlParticles.emitWaterChunks(groundPos, {
-      count: 5, elev: [0.42, 1.02], speed: [5.8, 9.8], size: [0.10, 0.14],
-      life: [0.55, 0.82], ribbonWidth: [0.16, 0.24], ribbonLife: 0.26, scale: 1.05, shell: 0.45,
+      count: 7, elev: [0.64, 1.06], speed: [8.4, 11.4], size: [0.11, 0.15],
+      life: [0.85, 1.22], gravity: 15.5, drag: 0.24,
+      ribbonWidth: [0.34, 0.48], ribbonLife: 0.44, scale: 1.06, shell: 0.45, shedRate: 0.072,
     });
     curlParticles.emitWaterDissolve(groundPos, {
-      radius: 2.2, height: 2.2, yBase: 0.14, count: 28, scale: 1.02, strength: 1.10,
+      radius: 2.4, height: 2.4, yBase: 0.16, count: 44, scale: 1.04, strength: 1.10, glints: 0.52, mist: 0.20,
+    });
+    curlParticles.emitWaterDissolve(groundPos, {
+      radius: 2.8, height: 2.1, yBase: 0.18, count: 26, scale: 0.98, strength: 0.84, glints: 0.64, mist: 0.14, delay: 0.30, life: 0.96,
     });
     curlParticles.emitBeads(groundPos, {
-      look: 'water', count: 52, elev: [0.12, 1.38], speed: [6.2, 15.0], scale: 1.12, chunks: 0.20,
+      look: 'water', count: 50, elev: [0.16, 1.12], speed: [6.6, 14.0], gravity: 14.4, drag: 0.25,
+      size: [0.036, 0.076], life: [0.36, 0.74], scale: 1.06, chunks: 0.16,
     });
-    curlParticles.emitRipple(groundPos, { r0: 0.35, r1: 2.20, life: 0.55, alpha: 0.86 });
-    curlParticles.emitRipple(groundPos, { r0: 0.55, r1: 2.95, life: 0.68, alpha: 0.70, delay: 0.08 });
+    curlParticles.emitBeads(groundPos, {
+      look: 'water', count: 42, elev: [0.96, 1.38], speed: [7.2, 10.8], gravity: 14.2, drag: 0.18,
+      size: [0.040, 0.070], life: [0.88, 1.44], delay: 0.06, scale: 1.04, chunks: 0.20, shell: 0.45,
+    });
+    curlParticles.emitRipple(groundPos, { r0: 0.35, r1: 2.25, life: 0.54, alpha: 0.70 });
+    curlParticles.emitRipple(groundPos, { r0: 0.55, r1: 3.05, life: 0.68, alpha: 0.54, delay: 0.08 });
     parallaxDecals.waterPool(groundPos, { radius: 4.0, duration: 5.2, heavy: true });
     airShear.dome([ix, gy + 0.15, iz], {
       radius: 7.4, height: 4.0, echo: false, life: 0.58, refract: 0.028, dispersion: 0.70,
@@ -2116,10 +2144,10 @@ const waterStream = createVfxWaterStream({
       beamLand.pool.set(1e9, 0, 0);
       wet(3.4, 5.5);
       curlParticles.emitWaterDissolve(point, {
-        radius: 1.1, height: 0.75, yBase: 0.08, count: 12, scale: 0.86, strength: 0.85,
-        dir: spreadDir, speed: [1.8, 4.8], spread: 0.95,
+        radius: 1.1, height: 0.75, yBase: 0.08, count: 16, scale: 0.90, strength: 0.88,
+        dir: spreadDir, speed: [2.0, 5.2], spread: 0.95, glints: 0.50, mist: 0.18,
       });
-      if (flatLand) curlParticles.emitRipple(ground, { r0: 0.30, r1: 2.1, life: 0.55, alpha: 0.78 });
+      if (flatLand) curlParticles.emitRipple(ground, { r0: 0.30, r1: 2.15, life: 0.56, alpha: 0.68 });
       stage.pulseImpact(ground, 3.0, 0.6);
       juice.impulse(point, { strength: 0.12, fovPunch: 0 });
       return;
@@ -2130,24 +2158,25 @@ const waterStream = createVfxWaterStream({
       lightTarget = Math.max(lightTarget, 7.5);
       stage.pulseImpact(ground, info.first ? 4.5 : 3.2, info.first ? 1.2 : 0.8);
       curlParticles.emitWaterDissolve(point, {
-        radius: 0.95, height: 0.72, yBase: 0.08, count: 16, scale: 0.94, strength: 1.0,
-        dir: spreadDir, speed: [3.2, 7.8], spread: 0.85,
+        radius: 0.95, height: 0.72, yBase: 0.08, count: 22, scale: 0.98, strength: 1.04,
+        dir: spreadDir, speed: [3.6, 8.2], spread: 0.85, glints: 0.50, mist: 0.18,
       });
       curlParticles.emitWaterChunks(point, {
-        count: 3, dir: spreadDir, cone: 0.68, speed: [5.5, 9.5], size: [0.08, 0.11],
-        life: [0.38, 0.55], ribbonWidth: [0.13, 0.19], ribbonLife: 0.20, shell: 0.18,
+        count: 4, dir: spreadDir, cone: 0.62, speed: [8.5, 13.2], size: [0.08, 0.11],
+        life: [0.50, 0.78], gravity: 13.8, drag: 0.24, ribbonWidth: [0.24, 0.38], ribbonLife: 0.34,
+        shell: 0.18, shedRate: 0.08,
       });
       if (flatLand) {
-        curlParticles.emitRipple(ground, { r0: 0.24, r1: 1.65, life: 0.44, alpha: 0.80 });
-        curlParticles.emitRipple(ground, { r0: 0.40, r1: 2.35, life: 0.56, alpha: 0.66, delay: 0.07 });
+        curlParticles.emitRipple(ground, { r0: 0.24, r1: 1.75, life: 0.46, alpha: 0.68 });
+        curlParticles.emitRipple(ground, { r0: 0.40, r1: 2.45, life: 0.58, alpha: 0.54, delay: 0.07 });
       }
       juice.impulse(point, { strength: info.first ? 0.26 : 0.16, fovPunch: info.first ? 0.9 : 0.4, color: [0.30, 0.58, 1.00], radius: 6.0, duration: 0.4, flashGain: 0.3 });
     } else {
       curlParticles.emitWaterDissolve(point, {
-        radius: 0.85, height: 0.62, yBase: 0.06, count: 6, scale: 0.80, strength: 0.90,
-        dir: spreadDir, speed: [2.4, 6.2], spread: 0.85,
+        radius: 0.85, height: 0.62, yBase: 0.06, count: 8, scale: 0.84, strength: 0.92,
+        dir: spreadDir, speed: [2.6, 6.6], spread: 0.85, glints: 0.50, mist: 0.18,
       });
-      if (flatLand) curlParticles.emitRipple(ground, { r0: 0.18, r1: 1.30, life: 0.38, alpha: 0.66 });
+      if (flatLand) curlParticles.emitRipple(ground, { r0: 0.18, r1: 1.40, life: 0.40, alpha: 0.74 });
     }
     wet(2.6, 4.2);
   },
@@ -2710,12 +2739,12 @@ function waterBeat(kind, name) {
         arc: 2.75, roll: -0.35, spin: 1.15, sweep: -2.75, life: 0.30, layers: 4, distort: 0.56,
       });
       curlParticles.emitWaterDissolve([cx + fx * 0.65, cy + 1.12, cz + fz * 0.65], {
-        radius: 0.72, height: 0.55, yBase: -0.25, count: 10, scale: 0.78, strength: 0.90,
-        dir: [fx, 0.05, fz], speed: [2.2, 5.2], spread: 0.65,
+        radius: 0.72, height: 0.55, yBase: -0.25, count: 16, scale: 0.82, strength: 0.94,
+        dir: [fx, 0.05, fz], speed: [2.6, 5.8], spread: 0.65, glints: 0.50, mist: 0.12,
       });
       curlParticles.emitBeads([cx + fx * 0.58, cy + 1.14, cz + fz * 0.58], {
-        look: 'water', count: 14, dir: [fx, 0.08, fz], cone: 0.58, lift: 0.18, ringRad: 0.28,
-        speed: [10, 17], drag: 5.8, gravity: 18, size: [0.036, 0.088], life: [0.38, 0.70], chunks: 0.18,
+        look: 'water', count: 16, dir: [fx, 0.08, fz], cone: 0.58, lift: 0.16, ringRad: 0.24,
+        speed: [7.5, 13.5], drag: 1.4, gravity: 14.5, size: [0.026, 0.056], life: [0.40, 0.72], chunks: 0.08, ripples: false,
       });
     } else if (c.beat === 1) {
       // Beat 2: Sweeping opposite-angle 4-layer luminous fluid slash + low ground arc + droplet spray
@@ -2728,12 +2757,12 @@ function waterBeat(kind, name) {
         arc: 2.85, roll: 0.03, spin: 0.6, sweep: -2.4, life: 0.28, distort: 0.58, alpha: 0.88,
       });
       curlParticles.emitWaterDissolve([cx + fx * 0.75, cy + 1.14, cz + fz * 0.75], {
-        radius: 0.92, height: 0.68, yBase: -0.25, count: 14, scale: 0.86, strength: 0.96,
-        dir: [fx, 0.06, fz], speed: [2.5, 5.8], spread: 0.72,
+        radius: 0.92, height: 0.68, yBase: -0.25, count: 22, scale: 0.88, strength: 1.00,
+        dir: [fx, 0.06, fz], speed: [2.8, 6.4], spread: 0.72, glints: 0.50, mist: 0.12,
       });
       curlParticles.emitBeads([cx + fx * 0.65, cy + 1.12, cz + fz * 0.65], {
-        look: 'water', count: 20, dir: [fx, 0.08, fz], cone: 0.66, lift: 0.20, ringRad: 0.38,
-        speed: [11, 19], drag: 5.6, gravity: 18, size: [0.038, 0.092], life: [0.40, 0.74], chunks: 0.18,
+        look: 'water', count: 22, dir: [fx, 0.08, fz], cone: 0.66, lift: 0.18, ringRad: 0.32,
+        speed: [8.0, 14.5], drag: 1.5, gravity: 14.5, size: [0.028, 0.060], life: [0.42, 0.74], chunks: 0.08, ripples: false,
       });
     } else if (c.beat === 2) {
       // Beat 3: Full 360-feel 4-layer Water-Wheel slash + ground swirl + ocean-periwinkle rim highlight
@@ -2747,12 +2776,12 @@ function waterBeat(kind, name) {
       });
       triggerHeroHighlight([cx + fx * 0.9, cy + 1.2, cz + fz * 0.9], { dur: 0.22, tint: 0.05, rim: 0.85, col: [0.34, 0.62, 1.00] });
       curlParticles.emitWaterDissolve([cx + fx * 0.85, cy + 1.16, cz + fz * 0.85], {
-        radius: 1.10, height: 0.75, yBase: -0.25, count: 18, scale: 0.95, strength: 1.04,
-        dir: [fx, 0.08, fz], speed: [2.8, 6.4], spread: 0.80,
+        radius: 1.10, height: 0.75, yBase: -0.25, count: 26, scale: 0.96, strength: 1.06,
+        dir: [fx, 0.08, fz], speed: [3.2, 7.0], spread: 0.80, glints: 0.50, mist: 0.12,
       });
       curlParticles.emitBeads([cx + fx * 0.75, cy + 1.15, cz + fz * 0.75], {
-        look: 'water', count: 26, dir: [fx, 0.10, fz], cone: 0.72, lift: 0.22, ringRad: 0.48,
-        speed: [12, 20], drag: 5.4, gravity: 18, size: [0.040, 0.096], life: [0.42, 0.78], chunks: 0.20,
+        look: 'water', count: 28, dir: [fx, 0.10, fz], cone: 0.72, lift: 0.20, ringRad: 0.42,
+        speed: [9.0, 15.8], drag: 1.6, gravity: 14.5, size: [0.030, 0.064], life: [0.44, 0.78], chunks: 0.08, ripples: false,
       });
     } else if (c.beat === 3) {
       // Beat 4: Crossed X-twin 4-layer luminous fluid slashes + Double-Helix Water Vortex + ground swirl
@@ -2777,12 +2806,12 @@ function waterBeat(kind, name) {
       });
       triggerHeroHighlight([cx + fx * 0.9, cy + 1.25, cz + fz * 0.9], { dur: 0.28, tint: 0.08, rim: 1.05, col: [0.34, 0.62, 1.00] });
       curlParticles.emitWaterDissolve([cx + fx * 0.90, cy + 1.20, cz + fz * 0.90], {
-        radius: 1.25, height: 0.85, yBase: -0.25, count: 22, scale: 1.02, strength: 1.10,
-        dir: [fx, 0.10, fz], speed: [3.2, 7.0], spread: 0.85,
+        radius: 1.25, height: 0.85, yBase: -0.25, count: 32, scale: 1.04, strength: 1.12,
+        dir: [fx, 0.10, fz], speed: [3.6, 7.6], spread: 0.85, glints: 0.50, mist: 0.12,
       });
       curlParticles.emitBeads([cx + fx * 0.85, cy + 1.20, cz + fz * 0.85], {
-        look: 'water', count: 32, dir: [fx, 0.14, fz], cone: 0.80, lift: 0.24, ringRad: 0.58,
-        speed: [13, 22], drag: 5.2, gravity: 18, size: [0.042, 0.102], life: [0.44, 0.82], chunks: 0.20,
+        look: 'water', count: 34, dir: [fx, 0.14, fz], cone: 0.80, lift: 0.22, ringRad: 0.50,
+        speed: [9.5, 16.5], drag: 1.8, gravity: 14.5, size: [0.030, 0.064], life: [0.46, 0.82], chunks: 0.08, ripples: false,
       });
       spellLight.color.setHex(0x4aa0ff);
       spellLight.position.set(vx, vy + 0.2, vz);
@@ -3615,12 +3644,13 @@ function beamStep(dt, mag) {
     const mouth = [at.x + d.x * 0.45, at.y + d.y * 0.45, at.z + d.z * 0.45];
     anticipation.launchSnap([at.x + d.x * 0.4, at.y, at.z + d.z * 0.4], { element: 'water', scale: 0.5, heavy: false });
     curlParticles.emitWaterDissolve(mouth, {
-      radius: 0.65, height: 0.55, yBase: -0.25, count: 18, scale: 0.92, strength: 1.0,
-      dir: beamDir, speed: [5.0, 11.0], spread: 0.72,
+      radius: 0.65, height: 0.55, yBase: -0.25, count: 22, scale: 0.96, strength: 1.04,
+      dir: beamDir, speed: [5.5, 11.5], spread: 0.72, glints: 0.44, mist: 0.36,
     });
     curlParticles.emitWaterChunks(mouth, {
-      count: 3, dir: beamDir, cone: 0.58, speed: [8.0, 13.0], size: [0.08, 0.11],
-      life: [0.36, 0.52], ribbonWidth: [0.12, 0.18], ribbonLife: 0.18, gravity: 14.0, shell: 0.25,
+      count: 4, dir: beamDir, cone: 0.56, speed: [9.0, 14.0], size: [0.08, 0.11],
+      life: [0.44, 0.68], gravity: 13.8, drag: 0.24, ribbonWidth: [0.20, 0.30], ribbonLife: 0.28,
+      shell: 0.25, shedRate: 0.08,
     });
     juice.impulse([at.x, at.y, at.z], { strength: 0.2, fovPunch: 0.9, color: [0.30, 0.58, 1.00], radius: 4.0, duration: 0.32, flashGain: 0.22 });
     // the air it shoves aside as it opens: clear air bent round the sheet of water it throws out there (her วงช็อกเวฟ:
@@ -3644,8 +3674,8 @@ function beamStep(dt, mag) {
     if (lenNow > 0.6) {
       const dOff = 0.6 + Math.random() * Math.min(6.0, lenNow);
       curlParticles.emitWaterDissolve([at.x + d.x * dOff, at.y + d.y * dOff, at.z + d.z * dOff], {
-        radius: 0.55, height: 0.45, yBase: -0.22, count: 6, scale: 0.78, strength: 0.90,
-        dir: [d.x, d.y, d.z], speed: [4.5, 9.0], spread: 0.48,
+        radius: 0.55, height: 0.45, yBase: -0.22, count: 8, scale: 0.84, strength: 0.94,
+        dir: [d.x, d.y, d.z], speed: [4.8, 9.4], spread: 0.48, glints: 0.44, mist: 0.36,
       });
     }
   }
