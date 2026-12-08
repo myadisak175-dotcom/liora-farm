@@ -446,7 +446,7 @@ float unpackWavePal(float rawCh, vec3 defCore, vec3 defPri, vec3 defSec, vec3 de
   } else if (pid > 3.5) {
     pCore = vec3(1.32, 1.22, 1.44); pPri = vec3(0.76, 0.34, 1.30); pSec = vec3(0.98, 0.24, 0.78); pDeep = vec3(0.16, 0.04, 0.28);
   } else if (pid > 2.5) {
-    pCore = vec3(1.24, 1.34, 1.44); pPri = vec3(0.06, 0.56, 0.96); pSec = vec3(0.025, 0.22, 0.64); pDeep = vec3(0.012, 0.055, 0.24);
+    pCore = vec3(1.20, 1.38, 1.36); pPri = vec3(0.04, 0.78, 0.76); pSec = vec3(0.018, 0.42, 0.50); pDeep = vec3(0.008, 0.14, 0.20);
   } else if (pid > 1.5) {
     pCore = vec3(1.26, 1.38, 1.48); pPri = vec3(0.26, 0.80, 1.30); pSec = vec3(0.38, 0.48, 1.22); pDeep = vec3(0.05, 0.12, 0.34);
   } else if (pid > 0.5) {

@@ -343,27 +343,27 @@
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
     "./vfx-water-combo.js": "./vfx-water-combo.js?v=1",
-    "./vfx-water-stream.js": "./vfx-water-stream.js?v=6",
+    "./vfx-water-stream.js": "./vfx-water-stream.js?v=7",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=9",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=10",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=20",
-    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=7",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=8",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=6",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
-    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=5",
-    "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=4",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=14",
-    "./vfx-flipbook.js": "./vfx-flipbook.js?v=2",
+    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=6",
+    "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=5",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=15",
+    "./vfx-flipbook.js": "./vfx-flipbook.js?v=3",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
     "./hex-parry.js": "./hex-parry.js?v=3",
@@ -2332,7 +2332,7 @@ const waterCombo = createVfxWaterCombo({
   seed: 20261210,
   onCast(pos, dir, info) {
     const fin = !!info.finisher, wave = !!info.wave;
-    spellLight.color.setHex(0x1888f5);
+    spellLight.color.setHex(0x16d4c8);
     spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
     lightTarget = fin ? 6.4 : (wave ? 4.8 : 3.4 + 0.5 * info.count);
     anticipation.launchSnap(pos, { element: 'water', scale: fin ? 0.72 : (wave ? 0.54 : 0.42), heavy: false });
@@ -2345,12 +2345,12 @@ const waterCombo = createVfxWaterCombo({
       const sp = wave ? 21.0 : 24.0;
       airShear.blade(pos, {
         vel: [dir[0] * sp, dir[1] * sp, dir[2] * sp], radius: wave ? 2.4 : 1.7, life: 0.36,
-        refract: 0.022, dispersion: 0.46, rimGain: 0.28, core: '#f2fbff', edge: '#1688f0',
+        refract: 0.022, dispersion: 0.46, rimGain: 0.28, core: '#f0fffe', edge: '#14ccb8',
       });
     } else if (fin) {
       airShear.cone(pos, {
         dir, radius: 2.0, length: 5.8, speed: 19.0, life: 0.44,
-        refract: 0.024, dispersion: 0.42, rimGain: 0.28, core: '#f2fbff', edge: '#1688f0',
+        refract: 0.024, dispersion: 0.42, rimGain: 0.28, core: '#f0fffe', edge: '#14ccb8',
       });
     }
     juice.impulse(pos, { strength: fin ? 0.24 : (wave ? 0.14 : 0.08), fovPunch: fin ? 1.4 : (wave ? 0.7 : 0.35) });
@@ -2388,7 +2388,7 @@ const waterCombo = createVfxWaterCombo({
       });
       stage.pulseImpact(groundPos, wave ? 2.6 : 1.6, wave ? 0.82 : 0.45 + 0.08 * info.count);
       if (!info.last) return;
-      spellLight.color.setHex(0x1888f5);
+      spellLight.color.setHex(0x16d4c8);
       spellLight.position.set(ix, Math.max(iy, gy) + (wave ? 1.4 : 0.8), iz);
       lightTarget = wave ? 5.8 : 4.2 + 0.5 * info.count;
       anticipation.launchSnap(pos, { element: 'water', scale: wave ? 0.78 : 0.48 + 0.08 * info.count, heavy: false });
@@ -2398,19 +2398,19 @@ const waterCombo = createVfxWaterCombo({
       }
       juice.impulse(groundPos, {
         strength: wave ? 0.30 : 0.14 + 0.04 * info.count, fovPunch: wave ? 1.3 : 0.5 + 0.15 * info.count,
-        color: [0.06, 0.56, 0.96], radius: wave ? 5.8 : 3.8, duration: wave ? 0.40 : 0.32, flashGain: wave ? 0.38 : 0.24,
+        color: [0.06, 0.80, 0.78], radius: wave ? 5.8 : 3.8, duration: wave ? 0.40 : 0.32, flashGain: wave ? 0.38 : 0.24,
       });
       airShear.dome([ix, Math.max(gy + 0.14, iy - 0.30), iz], {
         radius: wave ? 3.8 : 2.1 + 0.4 * info.count, height: wave ? 2.1 : 1.3, life: wave ? 0.40 : 0.30,
         refract: wave ? 0.022 : 0.016, dispersion: 0.56, rimGain: wave ? 0.32 : 0.18,
-        core: '#f2fbff', edge: '#1688f0',
+        core: '#f0fffe', edge: '#14ccb8',
       });
       return;
     }
 
-    // Beat 4 Finisher Climax: Explosive Deep-Ocean Water Dome + 3D Masked Splashes + Cellular Liquid Splash Curtains!
+    // Beat 4 Finisher Climax: Explosive Emerald-Teal Water Dome + 3D Masked Splashes + Cellular Liquid Splash Curtains!
     heard.hit('water', { heavy: false, finisher: true });
-    spellLight.color.setHex(0x1888f5);
+    spellLight.color.setHex(0x16d4c8);
     spellLight.position.set(ix, Math.max(iy, gy) + 2.0, iz);
     lightTarget = 8.4;
     flashTimer = 0.058;
@@ -2441,11 +2441,11 @@ const waterCombo = createVfxWaterCombo({
     parallaxDecals.waterPool(groundPos, { radius: 4.0, duration: 5.2, heavy: true });
     airShear.dome([ix, gy + 0.15, iz], {
       radius: 7.4, height: 4.0, echo: false, life: 0.58, refract: 0.028, dispersion: 0.70,
-      rimGain: 0.12, core: '#f2fbff', edge: '#1688f0',
+      rimGain: 0.12, core: '#f0fffe', edge: '#14ccb8',
     });
     juice.impactFrame(groundPos, { element: 'water', heavy: false });
     juice.impulse(groundPos, {
-      strength: 0.52, fovPunch: 2.5, color: [0.06, 0.56, 0.96], radius: 8.0, duration: 0.52, flashGain: 0.58,
+      strength: 0.52, fovPunch: 2.5, color: [0.06, 0.80, 0.78], radius: 8.0, duration: 0.52, flashGain: 0.58,
     });
   },
 });
@@ -2470,7 +2470,7 @@ const waterStream = createVfxWaterStream({
   solids: () => (state.dummies ? stage.dummies : []),
   onLand(point, normal, info) {
     const [px, py, pz] = point, gy = stage.heightAt(px, pz), ground = [px, gy, pz];
-    spellLight.color.setHex(0x1888f5);
+    spellLight.color.setHex(0x16d4c8);
     spellLight.position.set(px - info.from[0] * 0.8, Math.max(py, gy + 0.6), pz - info.from[2] * 0.8);
     lightTarget = Math.max(lightTarget, 4.8);
     if (info.solid && info.solid.hit) info.solid.hit([px - info.from[0], 0, pz - info.from[2]], 0.24);
@@ -2493,7 +2493,7 @@ const waterStream = createVfxWaterStream({
       heard.beam('hit', { first: info.first });
       lightTarget = Math.max(lightTarget, 7.5);
       stage.pulseImpact(ground, info.first ? 4.5 : 3.2, info.first ? 1.2 : 0.8);
-      juice.impulse(point, { strength: info.first ? 0.26 : 0.16, fovPunch: info.first ? 0.9 : 0.4, color: [0.06, 0.56, 0.96], radius: 6.0, duration: 0.4, flashGain: 0.3 });
+      juice.impulse(point, { strength: info.first ? 0.26 : 0.16, fovPunch: info.first ? 0.9 : 0.4, color: [0.06, 0.80, 0.78], radius: 6.0, duration: 0.4, flashGain: 0.3 });
     }
     wet(2.6, 4.2);
   },
@@ -3024,7 +3024,7 @@ function waterBeat(kind, name) {
       waves.spiral([vx, vy + 0.08, vz], [fx, 0, fz], {
         palette: 'water', r0: 0.22, r1: 0.92, h0: 0.15, h1: 1.4, width: 0.28, turns: 1.2, spinRate: -11.0, life: 0.40,
       });
-      spellLight.color.setHex(0x1888f5);
+      spellLight.color.setHex(0x16d4c8);
       spellLight.position.set(vx, vy + 0.2, vz);
       lightTarget = 5.4;
     }
@@ -3683,7 +3683,7 @@ const BEAM = {
   // as it opens, the air shoved aside: so many m before her hands (with the sheet of water it throws out), a dome of
   // clear air pointed along it (vfx-air-shear.js; flat, so its bent light is a ring round the beam), under the sheet's
   // own life
-  air: { ahead: 0.35, dome: { radius: 2.2, height: 0.8, life: 0.32, refract: 0.026, rimGain: 0.18, dispersion: 0.6, core: '#f2fbff', edge: '#1688f0', echo: false } },
+  air: { ahead: 0.35, dome: { radius: 2.2, height: 0.8, life: 0.32, refract: 0.026, rimGain: 0.18, dispersion: 0.6, core: '#f0fffe', edge: '#14ccb8', echo: false } },
 };
 const beam = { on: false, out: false, down: false, until: 0, shake: 0 };      // (down: its button or key is held; until: a demo's or a test's hold, the clock's time it lifts)
 const _bmA = new THREE.Vector3(), _bmB = new THREE.Vector3(), _bmD = new THREE.Vector3();
@@ -3706,7 +3706,7 @@ function beamBegin() {
   beamLand.pool.set(1e9, 0, 0);
   heard.beam('charge');
   heard.beam('fire', { due: BEAM.charge });
-  spellLight.color.setHex(0x1888f5);
+  spellLight.color.setHex(0x16d4c8);
   lightTarget = 3.0;
 }
 // she lets go (or it is given up: another element, the gym cleared)
@@ -3727,7 +3727,7 @@ function beamStep(dt, mag) {
     const turn = BEAM.turn * Math.min(1, mag / 0.6) * dt;
     player.heading = wrapAngle(player.heading + Math.max(-turn, Math.min(turn, wrapAngle(want - player.heading))));
   }
-  spellLight.color.setHex(0x1888f5);
+  spellLight.color.setHex(0x16d4c8);
   if (st.t < BEAM.charge) {
     const at = beamBall(st.t, _bmA);
     waterStream.gather(at, st.t / BEAM.charge, BEAM.ball);
@@ -3742,7 +3742,7 @@ function beamStep(dt, mag) {
   if (!beam.out) {
     beam.out = true;
     anticipation.launchSnap([at.x + d.x * 0.4, at.y, at.z + d.z * 0.4], { element: 'water', scale: 0.5, heavy: false });
-    juice.impulse([at.x, at.y, at.z], { strength: 0.2, fovPunch: 0.9, color: [0.06, 0.56, 0.96], radius: 4.0, duration: 0.32, flashGain: 0.22 });
+    juice.impulse([at.x, at.y, at.z], { strength: 0.2, fovPunch: 0.9, color: [0.06, 0.80, 0.78], radius: 4.0, duration: 0.32, flashGain: 0.22 });
     // the air it shoves aside as it opens: clear air bent round the sheet of water it throws out there (her วงช็อกเวฟ:
     // the sheet, its second and the drops off its rim are vfx-water-stream.js'), a flat dome laid across its way
     airShear.dome([at.x + d.x * BEAM.air.ahead, at.y, at.z + d.z * BEAM.air.ahead], { ...BEAM.air.dome, yaw: player.heading, pitch: Math.PI / 2 });

@@ -142,16 +142,16 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
     return m;
   };
 
-  // ---- the water's colours: Deep-Ocean Unreal x Houdini Stylized Water ramp (matches VFX_PALETTES.water)
+  // ---- the water's colours: Emerald-Teal Unreal x Houdini Stylized Water ramp (matches VFX_PALETTES.water)
   const R = {
-    uR0: { value: new THREE.Vector3(0.010, 0.048, 0.22) }, // abyssal indigo contour & depth shadow
-    uR1: { value: new THREE.Vector3(0.018, 0.11, 0.42) },  // deep ocean navy
-    uR2: { value: new THREE.Vector3(0.025, 0.22, 0.66) },  // deep cobalt
-    uR3: { value: new THREE.Vector3(0.045, 0.38, 0.84) },  // mid ocean sapphire
-    uR4: { value: new THREE.Vector3(0.06, 0.56, 0.96) },   // vibrant sunlit azure
-    uR5: { value: new THREE.Vector3(0.18, 0.76, 1.02) },   // backlit turquoise-azure subsurface
-    uR6: { value: new THREE.Vector3(0.78, 0.94, 1.06) },   // bright mist foam
-    uR7: { value: new THREE.Vector3(1.14, 1.24, 1.32) },   // crisp pure whitewater & wet specular glint
+    uR0: { value: new THREE.Vector3(0.008, 0.13, 0.19) }, // deep emerald-teal contour & depth shadow
+    uR1: { value: new THREE.Vector3(0.014, 0.24, 0.32) }, // deep sea-jade
+    uR2: { value: new THREE.Vector3(0.018, 0.40, 0.48) }, // rich jade-teal
+    uR3: { value: new THREE.Vector3(0.030, 0.58, 0.62) }, // mid lagoon turquoise
+    uR4: { value: new THREE.Vector3(0.045, 0.78, 0.76) }, // luminous emerald-turquoise
+    uR5: { value: new THREE.Vector3(0.24, 0.94, 0.88) },  // backlit aqua-mint subsurface
+    uR6: { value: new THREE.Vector3(0.78, 0.98, 0.97) },  // crisp mist seafoam
+    uR7: { value: new THREE.Vector3(1.14, 1.28, 1.26) },  // pure whitewater & wet specular glint
   };
   const ready = Promise.resolve(true);
   const uT = { value: 0 };
