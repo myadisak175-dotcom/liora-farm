@@ -168,56 +168,59 @@ void main() {
     }
   }
 
-  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: ref snake whip + dark sea-jade ink!)
+  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: crisp ink stroke + seafoam-emerald core, zero noise speckles!)
   if (vPal >= 12.5 && vPal < 13.5) {
     float headIn = smoothstep(0.0, 0.03, u);
     float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
     float quadGuard = 1.0 - smoothstep(0.86, 0.96, across);
 
-    float sArc = vArc * 1.85 + uT * 5.2 + vSeed * 23.0;
+    float sArc = vArc * 1.15 + uT * 3.8 + vSeed * 23.0;
     float i0 = floor(sArc);
-    float f0 = smoothstep(0.12, 0.88, fract(sArc));
+    float f0 = smoothstep(0.10, 0.90, fract(sArc));
     float z0 = mix(h21(vec2(i0, vSeed * 19.0)), h21(vec2(i0 + 1.0, vSeed * 19.0)), f0) - 0.5;
-    float i1 = floor(sArc * 2.4 + 3.1);
-    float f1 = smoothstep(0.08, 0.92, fract(sArc * 2.4 + 3.1));
+    float i1 = floor(sArc * 2.2 + 3.1);
+    float f1 = smoothstep(0.08, 0.92, fract(sArc * 2.2 + 3.1));
     float z1 = mix(h21(vec2(i1, vSeed * 37.0 + 4.0)), h21(vec2(i1 + 1.0, vSeed * 37.0 + 4.0)), f1) - 0.5;
-    float zigAmp = smoothstep(0.02, 0.16, u);
-    float centerY = 0.5 + clamp((z0 * 0.42 + z1 * 0.22) * zigAmp, -0.27, 0.27);
+    float zigAmp = smoothstep(0.02, 0.14, u);
+    float centerY = 0.5 + clamp((z0 * 0.40 + z1 * 0.18) * zigAmp, -0.26, 0.26);
 
-    float pinch = 0.68 + 0.48 * h21(vec2(i1, vSeed * 11.0 + 7.0));
-    float halfW = 0.145 * (1.0 - 0.45 * u) * pinch;
+    float pinch = 0.72 + 0.42 * sin(vArc * 2.6 + vSeed * 19.0 + uT * 4.0);
+    float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
+    float halfW = (0.145 * (1.0 - 0.42 * u) * clamp(pinch, 0.62, 1.18)) * (0.45 + 0.55 * lifeFade);
     float dLine = abs(vUv.y - centerY);
-    float aa = fwidth(dLine) * 1.2 + 0.008;
+    float aa = max(fwidth(dLine) * 1.15, 0.012);
     float inkOuter = 1.0 - smoothstep(halfW - aa, halfW + aa, dLine);
     float coreW = halfW * 0.52;
     float coreIn = 1.0 - smoothstep(coreW - aa, coreW + aa, dLine);
 
-    // Directional Voronoi tail breakup so jagged ribbon tears cleanly at tail
-    float vorT = vfxVoronoi(vec2(vArc * 1.6 + uT * 3.0, vUv.y * 3.6 + vSeed * 13.0));
-    float dProg = clamp(smoothstep(0.35, 0.96, u) * 0.82 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.46, 0.0, 1.0);
-    float erode = vfxDirErode(inkOuter, 1.0 - u, vorT, dProg, 0.52, 0.86);
+    // Clean 1D calligraphic break along arc ONLY on decaying tail (never speckled UV noise!)
+    float arcWave = n2(vec2(vArc * 0.75 - uT * 1.6, vSeed * 17.0));
+    float tailCut = smoothstep(0.0, 0.18, arcWave + 0.78 - smoothstep(0.55, 0.98, u) * 0.85 - (1.0 - lifeFade) * 0.55);
 
-    // Tiny cel-outlined circular bubble rings ('o') dancing beside the jagged ribbon
-    float bCell = floor(vArc * 1.45 + vSeed * 13.0);
-    float bx = fract(vArc * 1.45 + vSeed * 13.0) - 0.5;
-    float bHas = step(0.54, h21(vec2(bCell, vSeed * 41.0)));
+    // Tiny cel-outlined hollow circular bubble rings ('o') dancing beside the jagged whip
+    float bCell = floor(vArc * 1.35 + vSeed * 13.0);
+    float bx = fract(vArc * 1.35 + vSeed * 13.0) - 0.5;
+    float bHas = step(0.62, h21(vec2(bCell, vSeed * 41.0)));
     float bSide = h21(vec2(bCell, vSeed * 53.0)) > 0.5 ? 1.0 : -1.0;
-    float bOff = 0.14 + 0.15 * h21(vec2(bCell, vSeed * 67.0));
+    float bOff = 0.15 + 0.14 * h21(vec2(bCell, vSeed * 67.0));
     float bY = clamp(centerY + bSide * bOff, 0.18, 0.82);
-    float bRad = 0.048 + 0.042 * h21(vec2(bCell, vSeed * 79.0));
-    float bDist = length(vec2(bx * 0.65, vUv.y - bY));
-    float bInk = (1.0 - smoothstep(bRad - 0.010, bRad + 0.010, bDist)) * bHas;
-    float bFill = (1.0 - smoothstep(bRad * 0.56 - 0.008, bRad * 0.56 + 0.008, bDist)) * bHas;
+    float bRad = 0.036 + 0.026 * h21(vec2(bCell, vSeed * 79.0));
+    float bDist = length(vec2(bx * 0.68, vUv.y - bY));
+    float bOuter = (1.0 - smoothstep(bRad - 0.009, bRad + 0.009, bDist)) * bHas * (1.0 - smoothstep(0.75, 0.98, u));
+    float bInkRim = smoothstep(bRad * 0.62, bRad * 0.80, bDist) * bOuter;
+    float bWall = smoothstep(bRad * 0.34, bRad * 0.50, bDist) * (1.0 - smoothstep(bRad * 0.62, bRad * 0.80, bDist)) * bOuter;
 
-    float shape = max(inkOuter * erode, bInk * (1.0 - smoothstep(0.75, 0.98, u))) * headIn * tailOut * quadGuard;
-    float alpha = clamp(shape * sqrt(max(0.0, vAlpha)) * soft * 0.97, 0.0, 0.97);
+    float strokeShape = inkOuter * tailCut;
+    float shape = max(strokeShape, bOuter * 0.85) * headIn * tailOut * quadGuard;
+    float alpha = clamp(shape * lifeFade * soft * 0.97, 0.0, 0.97);
     if (alpha <= 0.014) discard;
 
     vec3 cInk = vec3(0.004, 0.085, 0.135);
-    vec3 cPri = vec3(0.04, 0.82, 0.78);
+    vec3 cPri = vec3(0.04, 0.84, 0.80);
     vec3 cCore = vec3(1.22, 1.40, 1.38);
-    float fill = clamp(max(coreIn, bFill * 0.85), 0.0, 1.0);
-    vec3 col = mix(cInk, mix(cPri, cCore, smoothstep(0.35, 0.88, coreIn)), smoothstep(0.20, 0.72, fill));
+    vec3 strokeCol = mix(cInk, mix(cPri, cCore, smoothstep(0.35, 0.88, coreIn)), smoothstep(0.22, 0.72, coreIn));
+    vec3 bubCol = mix(mix(cPri, cCore, 0.55), cInk, smoothstep(0.20, 0.70, bInkRim));
+    vec3 col = mix(strokeCol, bubCol, step(strokeShape + 0.01, bWall + bInkRim));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
     gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
     return;
@@ -728,6 +731,11 @@ export function createVfxRibbonTrail({
             const veilSpread = 0.55 + Math.pow(u, 0.55) * tr.expand;
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
+          } else if (tr.pal >= 12.5) {
+            // Jagged outlined waterCrack ribbon stays wide enough across belly & head so zig-zags & bubbles stay crisp
+            const headPinch = 0.48 + 0.52 * smoothstep(0.0, 0.08, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.25);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.56 + 0.44 * lifeA);
           } else if (tr.pal >= 5.5) {
             // Shared Anime Cel-Cut Ribbon: razor comet/blade spearpoint head -> lush brushwork belly -> graceful tapering tail!
             const headPinch = 0.05 + 0.95 * smoothstep(0.0, 0.16, u);

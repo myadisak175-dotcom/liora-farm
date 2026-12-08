@@ -330,9 +330,9 @@ void main() {
   float sp = length(way.xy);
   vec2 d = sp > 0.001 ? way.xy / sp : vec2(0.0, 1.0);
   float rnd = fract(sin(dot(iPos.xz, vec2(12.9898, 78.233)) + iVel.y * 4.31) * 43758.5453);
-  float isBubble = step(0.74, rnd) * (1.0 - step(0.5, iMeta.y));
-  float size = iPos.w * (1.0 - 0.55 * u) * (1.0 + 0.22 * isBubble);
-  float longer = mix(1.0 + min(sp * 0.16, 3.2), 1.0 + min(sp * 0.03, 0.35), isBubble); // bubbles stay round; droplets stretch
+  float isBubble = step(0.76, rnd) * (1.0 - step(0.5, iMeta.y));
+  float size = iPos.w * (1.0 - 0.55 * u) * (1.0 - 0.18 * isBubble);
+  float longer = mix(1.0 + min(sp * 0.16, 3.2), 1.0 + min(sp * 0.03, 0.30), isBubble); // bubbles stay round; droplets stretch
   vec2 q = position.xy * 2.0;
   mv.xy += (d * q.y * longer + vec2(-d.y, d.x) * q.x) * size;
   vP = q;
@@ -353,18 +353,18 @@ void main() {
   ${BEAD_LOOK_GLSL}
   if (vLook < 0.5) {
     vec3 ink = vec3(0.004, 0.09, 0.145);
-    if (vRing > 0.74) {
-      // Crisp circular dark-rimmed cel bubble ring ('o') matching reference style
+    if (vRing > 0.76) {
+      // Crisp circular hollow dark-rimmed cel bubble ring ('o') matching reference style
       float rc = length(vP);
       float outerDisk = 1.0 - smoothstep(0.76, 0.84, rc);
       if (outerDisk <= 0.006) discard;
-      float inkMask = smoothstep(0.54, 0.65, rc);
-      float wallMask = smoothstep(0.32, 0.44, rc) * (1.0 - smoothstep(0.54, 0.65, rc));
-      float glint = 1.0 - smoothstep(0.12, 0.24, length(vP - vec2(-0.18, 0.20)));
-      vec3 bCol = mix(mix(rim * 0.88, heart, 0.35), mix(rim, heart, 0.75), smoothstep(0.25, 0.75, wallMask));
-      bCol = mix(bCol, heart * 1.12, glint * 0.90);
+      float inkMask = smoothstep(0.62, 0.72, rc);
+      float wallMask = smoothstep(0.40, 0.52, rc) * (1.0 - smoothstep(0.62, 0.72, rc));
+      float glint = 1.0 - smoothstep(0.11, 0.21, length(vP - vec2(-0.20, 0.22)));
+      vec3 bCol = mix(mix(rim * 0.82, heart, 0.45), mix(rim, heart, 0.82), smoothstep(0.25, 0.75, wallMask));
+      bCol = mix(bCol, heart * 1.12, glint * 0.92);
       bCol = mix(bCol, ink, inkMask * 0.94);
-      float al = mix(0.38, 0.94, clamp(max(inkMask, max(wallMask * 0.85, glint * 0.90)), 0.0, 1.0)) * outerDisk;
+      float al = mix(0.22, 0.92, clamp(max(inkMask, max(wallMask * 0.86, glint * 0.92)), 0.0, 1.0)) * outerDisk;
       vec4 bc = vec4(bCol * al, al);
       gl_FragColor = clamp(bc, 0.0, 1.0) * vK;
       return;

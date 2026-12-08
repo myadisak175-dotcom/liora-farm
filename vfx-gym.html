@@ -3086,8 +3086,8 @@ function waterBeat(kind, name) {
       const dist = Math.max(2.5, Math.hypot(dx, dy, dz));
       const life = Math.min(0.56, Math.max(0.36, dist / 22));
       waves.slashStack([h.x, cy + 1.05, h.z], [dx / dist, dy / dist, dz / dist], {
-        style: 'etchedWater', palette: 'water', r0: 1.44, r1: 2.48, width: 1.38, widthEnd: 0.26,
-        arc: 2.70, roll: 0.46, spin: -0.28, sweep: 0.90, travel: dist, life, layers: 4, distort: 0.62,
+        style: 'etchedWater', palette: 'water', r0: 1.44, r1: 2.52, width: 1.50, widthEnd: 0.28,
+        arc: 2.75, roll: 0.62, spin: -0.32, sweep: 0.95, travel: dist, life, layers: 4, distort: 0.62,
       });
     }
     waterCombo.bolts(c.beat === 2 ? 2 : c.beat + 1, [h.x, h.y, h.z], to, {
@@ -3891,14 +3891,14 @@ function beamStep(dt, mag) {
     // the air it shoves aside as it opens: clear air bent round the sheet of water it throws out there (her วงช็อกเวฟ:
     // the sheet, its second and the drops off its rim are vfx-water-stream.js'), a flat dome laid across its way
     airShear.dome([at.x + d.x * BEAM.air.ahead, at.y, at.z + d.z * BEAM.air.ahead], { ...BEAM.air.dome, yaw: player.heading, pitch: Math.PI / 2 });
-    // Curved diagonal foreground etched water slashes across beam throat + snaking jagged waterCrack ribbons
+    // Curved diagonal foreground etched water slashes hugging the beam throat + snaking jagged waterCrack ribbons
     waves.slashStack(mouth, beamDir, {
-      style: 'etchedWater', palette: 'water', layers: 3, r0: 0.92, r1: 1.85, width: 0.78, widthEnd: 0.18,
-      arc: 2.55, roll: 0.52, spin: -0.45, sweep: 1.85, travel: 3.4, life: 0.34, distort: 0.58,
+      style: 'etchedWater', palette: 'water', layers: 3, r0: 0.68, r1: 1.32, width: 0.56, widthEnd: 0.14,
+      arc: 2.15, roll: 0.52, spin: -0.45, sweep: 1.85, travel: 3.6, life: 0.34, distort: 0.56,
     });
     waves.slashStack(mouth, beamDir, {
-      style: 'etchedWater', palette: 'water', layers: 3, r0: 0.96, r1: 1.92, width: 0.74, widthEnd: 0.18,
-      arc: 2.45, roll: -0.46, spin: 0.45, sweep: -1.75, travel: 3.8, delay: 0.03, life: 0.34, distort: 0.58,
+      style: 'etchedWater', palette: 'water', layers: 3, r0: 0.72, r1: 1.38, width: 0.54, widthEnd: 0.14,
+      arc: 2.05, roll: -0.46, spin: 0.45, sweep: -1.75, travel: 4.0, delay: 0.03, life: 0.34, distort: 0.56,
     });
     startBeamCrackRibbons();
   }
