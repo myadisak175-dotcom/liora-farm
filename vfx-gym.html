@@ -342,27 +342,28 @@
     "./vfx-fire-maelstrom.js": "./vfx-fire-maelstrom.js?v=1",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=3",
-    "./vfx-water-stream.js": "./vfx-water-stream.js?v=5",
+    "./vfx-water-combo.js": "./vfx-water-combo.js?v=1",
+    "./vfx-water-stream.js": "./vfx-water-stream.js?v=6",
     "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
     "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=16",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=8",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=9",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=4",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=3",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=20",
-    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=6",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=7",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=6",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
-    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=4",
-    "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=3",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=13",
-    "./vfx-flipbook.js": "./vfx-flipbook.js?v=1",
+    "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=5",
+    "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=4",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=14",
+    "./vfx-flipbook.js": "./vfx-flipbook.js?v=2",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
     "./hex-parry.js": "./hex-parry.js?v=3",
@@ -482,6 +483,7 @@ import { createVfxIceCombo } from './vfx-ice-combo.js';
 import { createVfxIceEruption } from './vfx-ice-eruption.js';
 import { createVfxIceSigil } from './vfx-ice-sigil.js';
 import { createVfxWaterMain } from './vfx-water-main.js';
+import { createVfxWaterCombo } from './vfx-water-combo.js';
 import { createVfxWaterStream } from './vfx-water-stream.js';
 import { loadPyroFlipbook } from './vfx-pyro-flipbook.js';
 import { loadPyro3d } from './vfx-pyro3d-flipbook.js';
@@ -2320,6 +2322,135 @@ const waterMain = createVfxWaterMain({
 });
 vfxRoot.add(waterMain.object);
 
+// 3C-2b) Unreal x Houdini Deep-Ocean Stylized Water Combo Kit (`vfx-water-combo.js` ?v=1):
+//        4-beat Demon Slayer Water Breathing combo (3D fluted Hydro-Bolts, Beat 3 sweeping crescent wave,
+//        Beat 4 Water Vortex -> Giant Ocean Torrent Core -> Explosive Deep-Ocean Water Dome + Masked Splashes!)
+const waterCombo = createVfxWaterCombo({
+  ribbons,
+  fog: initFog,
+  sunDir: SUN_DIR,
+  seed: 20261210,
+  onCast(pos, dir, info) {
+    const fin = !!info.finisher, wave = !!info.wave;
+    spellLight.color.setHex(0x1888f5);
+    spellLight.position.set(pos[0], pos[1] + 0.35, pos[2]);
+    lightTarget = fin ? 6.4 : (wave ? 4.8 : 3.4 + 0.5 * info.count);
+    anticipation.launchSnap(pos, { element: 'water', scale: fin ? 0.72 : (wave ? 0.54 : 0.42), heavy: false });
+    curlParticles.emitBeads(pos, {
+      look: 'water', count: fin ? 16 : 8, elev: [-0.25, 0.75], speed: [2.5, 6.5], scale: 0.76, chunks: 0.14,
+    });
+    if (info.beat === 0) {
+      waves.flare(pos, { palette: 'water', size0: 0.10, size1: 0.46, stretch: 1.4, life: 0.18, chroma: 0.92 });
+    } else if (info.beat === 1 || wave) {
+      const sp = wave ? 21.0 : 24.0;
+      airShear.blade(pos, {
+        vel: [dir[0] * sp, dir[1] * sp, dir[2] * sp], radius: wave ? 2.4 : 1.7, life: 0.36,
+        refract: 0.022, dispersion: 0.46, rimGain: 0.28, core: '#f2fbff', edge: '#1688f0',
+      });
+    } else if (fin) {
+      airShear.cone(pos, {
+        dir, radius: 2.0, length: 5.8, speed: 19.0, life: 0.44,
+        refract: 0.024, dispersion: 0.42, rimGain: 0.28, core: '#f2fbff', edge: '#1688f0',
+      });
+    }
+    juice.impulse(pos, { strength: fin ? 0.24 : (wave ? 0.14 : 0.08), fovPunch: fin ? 1.4 : (wave ? 0.7 : 0.35) });
+  },
+  onFly(pos, dir, info) {
+    spellLight.position.set(pos[0], pos[1] + (info?.finisher ? 0.6 : 0.3), pos[2]);
+    if (info?.shedBead) {
+      curlParticles.emitBeads(pos, {
+        look: 'water', count: 2, elev: [-0.15, 0.45], speed: [1.4, 4.0], scale: 0.62, chunks: 0.12,
+      });
+    }
+  },
+  onImpact(pos, info) {
+    const [ix, iy, iz] = pos;
+    const gy = stage.heightAt(ix, iz);
+    const groundPos = [ix, gy, iz];
+    const fin = !!info.finisher, wave = !!info.wave;
+
+    // Stagger nearby training dummies on Hydro-Bolt / Finisher impact
+    const dummies = state.dummies ? stage.dummies : [];
+    const hitR = fin ? 3.8 : (wave ? 2.4 : 1.5);
+    for (const d of dummies) {
+      if (!d || !d.pos || typeof d.hit !== 'function') continue;
+      if (Math.hypot(d.pos.x - ix, d.pos.z - iz) <= hitR + (d.radius || 0.45)) {
+        d.hit({ x: ix, y: iy, z: iz }, fin ? 1.30 : (wave ? 0.68 : 0.40));
+      }
+    }
+
+    if (!fin) {
+      heard.hit('water', { heavy: false, finisher: false, small: !wave });
+      const splashN = info.normal || (info.dir ? [-info.dir[0], 0.35, -info.dir[2]] : [0, 1, 0]);
+      waterCombo.splash(pos, splashN, { scale: wave ? 1.18 : 0.84, life: wave ? 0.34 : 0.28, heavy: false });
+      curlParticles.emitBeads([ix, Math.max(iy, gy + 0.12), iz], {
+        look: 'water', count: wave ? 18 : 11, elev: [-0.35, 1.35], speed: [3.2, 9.2], scale: wave ? 0.92 : 0.72, chunks: 0.16,
+      });
+      stage.pulseImpact(groundPos, wave ? 2.6 : 1.6, wave ? 0.82 : 0.45 + 0.08 * info.count);
+      if (!info.last) return;
+      spellLight.color.setHex(0x1888f5);
+      spellLight.position.set(ix, Math.max(iy, gy) + (wave ? 1.4 : 0.8), iz);
+      lightTarget = wave ? 5.8 : 4.2 + 0.5 * info.count;
+      anticipation.launchSnap(pos, { element: 'water', scale: wave ? 0.78 : 0.48 + 0.08 * info.count, heavy: false });
+      if (wave) {
+        waves.ring(pos, info.normal || [0, 1, 0], { palette: 'water', r0: 0.35, r1: 2.2, life: 0.34, alpha: 0.94 });
+        parallaxDecals.waterPool(groundPos, { radius: 2.6, duration: 4.0, heavy: false });
+      }
+      juice.impulse(groundPos, {
+        strength: wave ? 0.30 : 0.14 + 0.04 * info.count, fovPunch: wave ? 1.3 : 0.5 + 0.15 * info.count,
+        color: [0.06, 0.56, 0.96], radius: wave ? 5.8 : 3.8, duration: wave ? 0.40 : 0.32, flashGain: wave ? 0.38 : 0.24,
+      });
+      airShear.dome([ix, Math.max(gy + 0.14, iy - 0.30), iz], {
+        radius: wave ? 3.8 : 2.1 + 0.4 * info.count, height: wave ? 2.1 : 1.3, life: wave ? 0.40 : 0.30,
+        refract: wave ? 0.022 : 0.016, dispersion: 0.56, rimGain: wave ? 0.32 : 0.18,
+        core: '#f2fbff', edge: '#1688f0',
+      });
+      return;
+    }
+
+    // Beat 4 Finisher Climax: Explosive Deep-Ocean Water Dome + 3D Masked Splashes + Cellular Liquid Splash Curtains!
+    heard.hit('water', { heavy: false, finisher: true });
+    spellLight.color.setHex(0x1888f5);
+    spellLight.position.set(ix, Math.max(iy, gy) + 2.0, iz);
+    lightTarget = 8.4;
+    flashTimer = 0.058;
+    stage.pulseImpact(groundPos, 4.6, 1.28);
+
+    const bR = 2.30, bLife = 0.46;
+    const domeAt = [ix, gy + 0.02, iz];
+    waterCombo.splash(domeAt, [0, 1, 0], { scale: 1.55, life: 0.42, heavy: true });
+    waves.dome(domeAt, [0, 1, 0], { palette: 'water', mode: 2, r0: bR * 0.24, r1: bR, squash: 0.92, alpha: 0.98, life: bLife });
+    waves.curtain(domeAt, [0, 1, 0], {
+      palette: 'water', mode: 2, rad0: bR * 0.14, rad1: bR * 0.90, len0: bR * 0.20, len1: bR * 1.12,
+      twist: 0.35, alpha: 0.98, delay: 0.025, life: 0.38,
+    });
+    waves.curtain(domeAt, [0, 1, 0], {
+      palette: 'water', mode: 2, rad0: bR * 0.22, rad1: bR * 1.30, len0: bR * 0.16, len1: bR * 0.84,
+      twist: -0.42, alpha: 0.94, delay: 0.08, life: 0.42,
+    });
+    waves.groundRing(domeAt, {
+      palette: 'water', mode: 3, radius: 4.8, crestH: 0.68, alpha: 0.96, delay: 0.04, life: 0.50,
+    });
+    spawnWaterBurstRibbons(ix, gy, iz, bR * 1.10, false, 'waterAnime');
+    curlParticles.emitWaterDissolve(groundPos, {
+      radius: 2.1, height: 2.5, yBase: gy + 0.14, count: 16, scale: 0.92, strength: 1.05,
+    });
+    curlParticles.emitBeads(groundPos, {
+      look: 'water', count: 52, elev: [0.12, 1.38], speed: [6.2, 15.0], scale: 1.12, chunks: 0.20,
+    });
+    parallaxDecals.waterPool(groundPos, { radius: 4.0, duration: 5.2, heavy: true });
+    airShear.dome([ix, gy + 0.15, iz], {
+      radius: 7.4, height: 4.0, echo: false, life: 0.58, refract: 0.028, dispersion: 0.70,
+      rimGain: 0.12, core: '#f2fbff', edge: '#1688f0',
+    });
+    juice.impactFrame(groundPos, { element: 'water', heavy: false });
+    juice.impulse(groundPos, {
+      strength: 0.52, fovPunch: 2.5, color: [0.06, 0.56, 0.96], radius: 8.0, duration: 0.52, flashGain: 0.58,
+    });
+  },
+});
+vfxRoot.add(waterCombo.object);
+
 // 3C-3) 💦 บีมน้ำ: the water's beam (`vfx-water-stream.js` made big; 8 Dec 2026, in place of the stream she held:
 //       "ตัวบีมให้เปลี่ยนน้ำ ทำให้ดูใหญ่ๆ อลังการ เหมือนดราก้อนบอล"; who holds what: section 6h). The module draws the
 //       water and its spray, and says where it lands; what the landing does besides is here: a dummy pushed, the
@@ -2339,7 +2470,7 @@ const waterStream = createVfxWaterStream({
   solids: () => (state.dummies ? stage.dummies : []),
   onLand(point, normal, info) {
     const [px, py, pz] = point, gy = stage.heightAt(px, pz), ground = [px, gy, pz];
-    spellLight.color.setHex(0x28e8ec);
+    spellLight.color.setHex(0x1888f5);
     spellLight.position.set(px - info.from[0] * 0.8, Math.max(py, gy + 0.6), pz - info.from[2] * 0.8);
     lightTarget = Math.max(lightTarget, 4.8);
     if (info.solid && info.solid.hit) info.solid.hit([px - info.from[0], 0, pz - info.from[2]], 0.24);
@@ -2362,7 +2493,7 @@ const waterStream = createVfxWaterStream({
       heard.beam('hit', { first: info.first });
       lightTarget = Math.max(lightTarget, 7.5);
       stage.pulseImpact(ground, info.first ? 4.5 : 3.2, info.first ? 1.2 : 0.8);
-      juice.impulse(point, { strength: info.first ? 0.26 : 0.16, fovPunch: info.first ? 0.9 : 0.4, color: [0.10, 0.88, 0.92], radius: 6.0, duration: 0.4, flashGain: 0.3 });
+      juice.impulse(point, { strength: info.first ? 0.26 : 0.16, fovPunch: info.first ? 0.9 : 0.4, color: [0.06, 0.56, 0.96], radius: 6.0, duration: 0.4, flashGain: 0.3 });
     }
     wet(2.6, 4.2);
   },
@@ -2859,6 +2990,74 @@ function waterHold(beat) {
   return { release, cooldown: beat < 2 ? Math.min(release, 0.34) : release };
 }
 
+const WATER_DUMMY_FRONT = 0.22;
+let waterCast = null;           // { beat, target, hasDummy, aimYaw }: active 4-beat water combo cast
+
+function waterBeat(kind, name) {
+  if (kind !== 'quick' || state.element !== 'water' || !waterCast) return;
+  const c = waterCast, m = MAGIC_COMBO.clips[WATER_BEATS[c.beat]];
+  const fx = Math.sin(c.aimYaw), fz = Math.cos(c.aimYaw);
+  const cx = player.pos.x, cy = player.pos.y, cz = player.pos.z;
+
+  if (name === 'castfx') {
+    if (c.beat === 0) {
+      // Beat 1: Crisp right-hand Deep-Ocean water slash across Vivi's swing
+      waves.crescent([cx, cy + 1.12, cz], [fx, 0, fz], {
+        palette: 'water', r0: 0.92, r1: 1.62, width: 0.92, arc: 3.0, roll: -0.35, spin: 0.9, spinRate: -4.8, life: 0.34,
+      });
+    } else if (c.beat === 1) {
+      // Beat 2: Sweeping opposite-angle Deep-Ocean liquid crescent
+      waves.crescent([cx, cy + 1.15, cz], [fx, 0, fz], {
+        palette: 'water', r0: 0.98, r1: 1.76, width: 0.96, arc: 3.2, roll: 0.42, spin: -1.1, spinRate: 4.8, life: 0.36,
+      });
+    } else if (c.beat === 2) {
+      // Beat 3: Full Demon Slayer Water-Wheel 360° orbit arc round Vivi
+      waves.crescent([cx, cy + 1.20, cz], [fx, 0, fz], {
+        palette: 'water', r0: 1.15, r1: 1.94, width: 0.96, arc: 4.4, roll: -0.34, spin: 0.8, spinRate: -5.8, life: 0.40,
+      });
+    } else if (c.beat === 3) {
+      // Beat 4: Double-Helix Deep-Ocean Whirl opening before both outstretched palms
+      const vx = cx + fx * 0.55, vy = cy + 1.15, vz = cz + fz * 0.55;
+      waves.spiral([vx, vy, vz], [fx, 0, fz], {
+        palette: 'water', r0: 0.34, r1: 1.34, h0: 0.25, h1: 2.0, width: 0.40, turns: 1.5, spinRate: 9.0, life: 0.46,
+      });
+      waves.spiral([vx, vy + 0.08, vz], [fx, 0, fz], {
+        palette: 'water', r0: 0.22, r1: 0.92, h0: 0.15, h1: 1.4, width: 0.28, turns: 1.2, spinRate: -11.0, life: 0.40,
+      });
+      spellLight.color.setHex(0x1888f5);
+      spellLight.position.set(vx, vy + 0.2, vz);
+      lightTarget = 5.4;
+    }
+    return;
+  }
+
+  if (name === 'bolts') {
+    const h = getWaterHandPos(m.hand || 'R', _ultA);
+    const to = c.hasDummy
+      ? [c.target[0] - fx * WATER_DUMMY_FRONT, c.target[1], c.target[2] - fz * WATER_DUMMY_FRONT]
+      : [c.target[0], stage.heightAt(c.target[0], c.target[2]) + 0.55, c.target[2]];
+    const wide = c.beat === 2;
+    if (wide) {
+      // Beat 3: Sweeping Razor Deep-Ocean Crescent Wave surging toward target + flanking Hydro-Bolts
+      const dx = to[0] - h.x, dy = to[1] - (cy + 1.05), dz = to[2] - h.z;
+      const dist = Math.max(2.5, Math.hypot(dx, dy, dz));
+      const life = Math.min(0.56, Math.max(0.36, dist / 22));
+      waves.crescent([h.x, cy + 1.05, h.z], [dx / dist, dy / dist, dz / dist], {
+        palette: 'water', r0: 1.48, r1: 2.52, width: 1.56, arc: 2.75, roll: 0.48, spin: -0.25, spinRate: 0.9, travel: dist, life,
+      });
+    }
+    waterCombo.bolts(c.beat === 2 ? 2 : c.beat + 1, [h.x, h.y, h.z], to, {
+      beat: c.beat, wide, normal: c.hasDummy ? null : [0, 1, 0],
+    });
+  } else if (name === 'finisher') {
+    const from = [cx + fx * 0.72, cy + 1.22, cz + fz * 0.72];
+    const to = c.hasDummy
+      ? [c.target[0] - fx * WATER_DUMMY_FRONT, c.target[1], c.target[2] - fz * WATER_DUMMY_FRONT]
+      : [c.target[0], stage.heightAt(c.target[0], c.target[2]), c.target[2]];
+    waterCombo.finisher(from, to, { beat: 3, normal: c.hasDummy ? null : [0, 1, 0] });
+  }
+}
+
 // ---- 6c-2. The ice's basic combo, on the water's body (7 Dec 2026: "ใช้ ท่า คอมโบ แบบ น้ำ เป็น ฐานให้ หมด เรา ชอบ อันนั้น";
 // the ballet before it, mashed, she did not like: "ท่า น้ำแข็ง กด รัวๆ ยังไม่ ชอบ"; the fire keeps its own: "ท่าไฟ ตอนกด
 // รัว ๆ ก็ สนุกนะ"). The ice moves as the water does: its four casts (MAGIC_COMBO's mc_1..mc_4), each held as long and
@@ -3243,7 +3442,9 @@ function skillDef(kind) {
     if (kind === 'quick') {
       const wBeat = nextWaterBeat();
       const clip = WATER_BEATS[wBeat], c = MAGIC_COMBO.clips[clip], h = waterHold(wBeat);
-      return { cooldown: h.cooldown, release: h.release, end: c.dur, cues: [{ at: 0, clip, fade: 0.06 }] };
+      const cues = [{ at: 0, clip, fade: 0.06 }, { at: wBeat === 0 ? 0.10 : (wBeat === 1 ? 0.13 : 0.20), beat: 'castfx' }];
+      cues.push({ at: c.hit, beat: wBeat === 3 ? 'finisher' : 'bolts' });
+      return { cooldown: h.cooldown, release: h.release, end: c.dur, cues };
     }
     if (kind === 'charged') {
       return {
@@ -3482,7 +3683,7 @@ const BEAM = {
   // as it opens, the air shoved aside: so many m before her hands (with the sheet of water it throws out), a dome of
   // clear air pointed along it (vfx-air-shear.js; flat, so its bent light is a ring round the beam), under the sheet's
   // own life
-  air: { ahead: 0.35, dome: { radius: 2.2, height: 0.8, life: 0.32, refract: 0.026, rimGain: 0.18, dispersion: 0.6, core: '#effffe', edge: '#5fe6e8', echo: false } },
+  air: { ahead: 0.35, dome: { radius: 2.2, height: 0.8, life: 0.32, refract: 0.026, rimGain: 0.18, dispersion: 0.6, core: '#f2fbff', edge: '#1688f0', echo: false } },
 };
 const beam = { on: false, out: false, down: false, until: 0, shake: 0 };      // (down: its button or key is held; until: a demo's or a test's hold, the clock's time it lifts)
 const _bmA = new THREE.Vector3(), _bmB = new THREE.Vector3(), _bmD = new THREE.Vector3();
@@ -3505,7 +3706,7 @@ function beamBegin() {
   beamLand.pool.set(1e9, 0, 0);
   heard.beam('charge');
   heard.beam('fire', { due: BEAM.charge });
-  spellLight.color.setHex(0x28e8ec);
+  spellLight.color.setHex(0x1888f5);
   lightTarget = 3.0;
 }
 // she lets go (or it is given up: another element, the gym cleared)
@@ -3526,7 +3727,7 @@ function beamStep(dt, mag) {
     const turn = BEAM.turn * Math.min(1, mag / 0.6) * dt;
     player.heading = wrapAngle(player.heading + Math.max(-turn, Math.min(turn, wrapAngle(want - player.heading))));
   }
-  spellLight.color.setHex(0x28e8ec);
+  spellLight.color.setHex(0x1888f5);
   if (st.t < BEAM.charge) {
     const at = beamBall(st.t, _bmA);
     waterStream.gather(at, st.t / BEAM.charge, BEAM.ball);
@@ -3541,7 +3742,7 @@ function beamStep(dt, mag) {
   if (!beam.out) {
     beam.out = true;
     anticipation.launchSnap([at.x + d.x * 0.4, at.y, at.z + d.z * 0.4], { element: 'water', scale: 0.5, heavy: false });
-    juice.impulse([at.x, at.y, at.z], { strength: 0.2, fovPunch: 0.9, color: [0.10, 0.88, 0.92], radius: 4.0, duration: 0.32, flashGain: 0.22 });
+    juice.impulse([at.x, at.y, at.z], { strength: 0.2, fovPunch: 0.9, color: [0.06, 0.56, 0.96], radius: 4.0, duration: 0.32, flashGain: 0.22 });
     // the air it shoves aside as it opens: clear air bent round the sheet of water it throws out there (her วงช็อกเวฟ:
     // the sheet, its second and the drops off its rim are vfx-water-stream.js'), a flat dome laid across its way
     airShear.dome([at.x + d.x * BEAM.air.ahead, at.y, at.z + d.z * BEAM.air.ahead], { ...BEAM.air.dome, yaw: player.heading, pitch: Math.PI / 2 });
@@ -3679,7 +3880,7 @@ const cast = createSkillCast({
   onCast: (kind) => { if (kind !== 'struck') launchSkill(kind); },
   play: castClip,
   setRate(r) { if (hero) hero.setRate(r); },
-  onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); iceBeat(kind, name); },
+  onBeat(kind, name) { leapBeat(kind, name); ultBeat(kind, name); iceBeat(kind, name); waterBeat(kind, name); },
   onLet(kind, tag) {
     if (kind === 'volley') beamLet();
     else if (kind === 'charged' && spear.el) return spearLet(tag);
@@ -3762,15 +3963,8 @@ function launchSkill(kind) {
       waterChain.beat = wBeat;
       waterChain.at = clockTime;
       const clip = WATER_BEATS[wBeat];
-      waterMain.combo(wBeat, {
-        pos: origin,
-        target,
-        yaw: aimYaw,
-        getHand: getWaterHandPos,
-        feet: player.pos,
-        size: herSize(),
-        hitDelay: MAGIC_COMBO.clips[clip].hit,
-      });
+      waterCast = { beat: wBeat, target, hasDummy, aimYaw };
+      heard.shot('water', { kind: 'quick', finisher: wBeat === 3 }, MAGIC_COMBO.clips[clip].hit);
     } else {
       waterChain.beat = -1;
       if (kind === 'charged') {
@@ -3832,6 +4026,7 @@ function clearAllVfx() {
   iceBolt.clear();
   iceCombo.clear(); iceSigil.clear(); iceErupt.clear(); iceCast = null;
   waterMain.clear();
+  waterCombo.clear(); waterCast = null;
   waterStream.clear(); beam.on = false; beam.out = false;
   spear.on = false; spear.down = false; spear.flicked = false; spear.finger = null; spear.near = 0; spear.until = 0; spear.el = '';
   updateRainBadge(false);
@@ -3974,6 +4169,7 @@ function applyStageMode(modeId) {
   iceSigil.setFog(fogCfg);
   iceErupt.setFog(fogCfg);
   waterMain.setNight(M.id === 'dark');
+  waterCombo.setFog(fogCfg);
   vatFx.setFog(fogCfg);
   curlParticles.setFog(fogCfg);
   parallaxDecals.setFog(fogCfg);
@@ -4323,6 +4519,7 @@ function stepSim(rawDt) {
   iceSigil.update(simDt, camera);
   iceErupt.update(simDt);
   waterMain.update(simDt, camera);
+  waterCombo.update(simDt);
   waterStream.update(simDt, camera);
   vatFx.update(simDt);
   curlParticles.update(simDt);
@@ -4365,7 +4562,7 @@ function hasVisibleDraw(obj) {
 function isVfxIdle() {
   if (spellLight.intensity > 0.02 || flashTimer > 0 || blast.exposure < 0.998) return false;
   if (cast.busy() || cast.held() || beam.on || spear.on || drillOn || autoParry || barrage) return false;
-  if (fireball.isActive() || fireSpear.isActive() || fireCrescent.isActive() || fireSeeker.isActive() || fireMaelstrom.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || airShear.hasActive()) return false;
+  if (fireball.isActive() || fireSpear.isActive() || fireCrescent.isActive() || fireSeeker.isActive() || fireMaelstrom.isActive() || iceBolt.isActive() || iceSigil.isActive() || ribbons.isActive() || magicCircles.isActive() || vatFx.isWaterActive() || sunfall.isActive() || waterMain.isActive() || waterCombo.isActive() || airShear.hasActive()) return false;
   return !hasVisibleDraw(vfxRoot);
 }
 
@@ -4510,6 +4707,7 @@ async function boot() {
   iceSigil.warm(renderer);
   iceErupt.warm(renderer);
   waterMain.warm(renderer);
+  waterCombo.warm(renderer);
   waterStream.warm(renderer);
   ribbons.warm(renderer);
   magicCircles.warm(renderer);
@@ -4618,6 +4816,7 @@ window.__vfxGym = {
   fireSeeker,
   fireMaelstrom,
   waterMain,
+  waterCombo,
   waterStream,
   iceErupt,
   iceCombo,
