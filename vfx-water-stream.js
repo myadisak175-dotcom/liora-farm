@@ -597,13 +597,15 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
   dropGeo.setAttribute('iA', dAttrA); dropGeo.setAttribute('iB', dAttrB); dropGeo.setAttribute('iC', dAttrC);
   dropGeo.instanceCount = DM;
   const drops = put(dropGeo, material({
-    uniforms: { uT, uFall: { value: S.drops.fall }, uR2: R.uR2, uR4: R.uR4, uR5: R.uR5, uR7: R.uR7 },
+    uniforms: { uT, uFall: { value: S.drops.fall }, uR1: R.uR1, uR2: R.uR2, uR4: R.uR4, uR5: R.uR5, uR7: R.uR7 },
     vertexShader: /* glsl */`
       attribute vec4 iA, iB;
       attribute float iC;
       uniform float uT, uFall;
       varying vec2 vP;
       varying float vK;
+      varying float vStretch;
+      varying float vSeed;
       void main() {
         float t = uT - iA.w, u = t / max(iB.w, 0.001);
         float on = step(0.0, t) * step(u, 1.0);
@@ -613,27 +615,52 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         vec3 way = (viewMatrix * vec4(vel, 0.0)).xyz;
         float sp = length(way.xy);
         vec2 d = sp > 0.001 ? way.xy / sp : vec2(0.0, 1.0);
-        float size = iC * (1.0 - 0.55 * u) * on;
-        float longer = 1.0 + min(sp * 0.16, 3.2);
+        float size = iC * (1.0 - 0.52 * u) * on;
+        float longer = 1.0 + min(sp * 0.17, 3.4);
         mv.xy += (d * position.y * longer + vec2(-d.y, d.x) * position.x) * size;
         vP = position.xy;
-        vK = on * (1.0 - smoothstep(0.6, 1.0, u));
+        vK = on * (1.0 - smoothstep(0.62, 1.0, u));
+        vStretch = clamp((longer - 1.0) / 3.4, 0.0, 1.0);
+        vSeed = fract(iA.w * 7.31 + iC * 31.7);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uR2, uR4, uR5, uR7;
+      uniform vec3 uR1, uR2, uR4, uR5, uR7;
       varying vec2 vP;
       varying float vK;
+      varying float vStretch;
+      varying float vSeed;
       void main() {
-        float r = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (a drop: round at its head, thin behind)
-        float alpha = 1.0 - smoothstep(0.66, 0.84, r);
-        if (alpha <= 0.006) discard;
-        vec3 col = mix(uR7, uR4, smoothstep(0.16, 0.54, r));
-        col = mix(col, mix(uR2, uR5, 0.54), smoothstep(0.48, 0.78, r) * 0.72);
-        float past = clamp((r - 0.70) / 0.30, 0.0, 1.0);
-        vec4 c = vec4(col * alpha, alpha);
-        c.rgb += uR5 * (1.0 - alpha) * (1.0 - past) * 0.34;
-        gl_FragColor = clamp(c, 0.0, 1.0) * vK;
+        float pyPinch = (vP.y + 0.24) * 2.8;
+        float pinch = 1.0 + vStretch * 0.78 * exp(-pyPinch * pyPinch);
+        float rHead = length(vec2(vP.x * (1.0 + 0.48 * (1.0 - vP.y)) * pinch, (vP.y - 0.10) * 1.08));
+        float bodyHead = 1.0 - smoothstep(0.58, 0.76, rHead);
+
+        float satMask = smoothstep(0.22, 0.62, vStretch);
+        vec2 satUv = vec2(vP.x * 2.35 + sin(vSeed * 19.0) * 0.12, (vP.y + 0.62) * 3.10);
+        float rSat = length(satUv);
+        float satGuard = 1.0 - smoothstep(0.84, 0.96, max(abs(vP.x), abs(vP.y)));
+        float bodySat = (1.0 - smoothstep(0.54, 0.80, rSat)) * satMask * satGuard;
+
+        float alpha = max(bodyHead, bodySat * 0.92);
+        float rEff = bodySat > bodyHead ? rSat : rHead;
+        float glowHalo = (1.0 - smoothstep(0.58, 0.94, rHead)) * (1.0 - bodyHead) * 0.34;
+        if (alpha <= 0.006 && glowHalo <= 0.004) discard;
+
+        vec2 nxy = clamp(vec2(vP.x * 1.22, (vP.y - 0.14) * 1.22), -0.92, 0.92);
+        float nz = sqrt(max(0.05, 1.0 - dot(nxy, nxy)));
+        vec3 N = normalize(vec3(nxy, nz));
+        vec3 H = normalize(normalize(vec3(-0.42, 0.68, 0.60)) + vec3(0.0, 0.0, 1.0));
+        float spec = pow(max(1e-4, dot(N, H)), 26.0);
+        float fresnel = pow(max(1e-4, clamp(1.0 - nz, 0.0, 1.0)), 2.3);
+
+        vec3 col = mix(uR7 * 0.82, uR4, smoothstep(0.10, 0.44, rEff));
+        col = mix(col, mix(uR1, uR2, 0.5), smoothstep(0.42, 0.76, rEff) * 0.48);
+        col = mix(col, uR5 * 1.12, clamp(fresnel * 0.72, 0.0, 0.78));
+        col += uR7 * (1.12 * spec * (0.76 + 0.38 * bodyHead));
+
+        vec4 c = vec4(min(col * alpha + uR5 * glowHalo, vec3(1.42)), alpha);
+        gl_FragColor = c * vK;
       }`,
   }), 11);
   let dropAt = 0, dropsUntil = -1;
