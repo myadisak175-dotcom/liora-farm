@@ -251,18 +251,21 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         col = mix(col, uR7, smoothstep(0.56, 0.78, s + fl * 0.22) * smoothstep(0.28, 0.74, rim) * 0.78);
         col += mix(uR7, uR5, 0.42) * (spec * 0.92 + fres * 0.38);
         vec4 c = vec4(min(col, vec3(1.48)), 1.0);`, THREE.FrontSide);
-  // the coil: two silky translucent helical azure-periwinkle water bands with pearlescent crest & Voronoi liquid openings
+  // the coil: two carved helical Ocean-Periwinkle liquid strands with Voronoi openings & sunlit meniscus rims
   const coil = tube(7, { uRadius: { value: S.coil[0] }, uFlow: { value: S.coil[1] }, uWobble: { value: 0.06 }, uGlow: { value: 1 } }, /* glsl */`
         float w = fract(a * 2.0 + flow * 0.52 + 0.10 * sin(flow * 0.9));
         vec2 cA = vec2(cos(a * 6.2831853), sin(a * 6.2831853));
-        float qv = vfxVoronoi(cA * 2.4 + vec2(flow * 1.15, 0.0));
+        float qv = vfxVoronoi(cA * 3.4 + vec2(flow * 1.35, 0.0));
         float fl = vfxFbm3(cA * 1.8 + vec2(flow * 0.95, 1.9));
-        float edge = 0.29 + 0.10 * noise(flow * 1.1 + floor(a * 2.0 + flow * 0.52) * 3.1) + (fl - 0.5) * 0.08;
+        float st = vfxFbm3(cA * 4.6 + vec2(flow * 1.45, -2.3));
+        float edge = 0.30 + 0.10 * noise(flow * 1.1 + floor(a * 2.0 + flow * 0.52) * 3.1) + (fl - 0.5) * 0.08;
         float aa = fwidth(w) * 1.5 + 0.005;
         float band = smoothstep(0.0, aa, w) * (1.0 - smoothstep(edge - aa, edge, w));
         float u = w / max(edge, 0.01);
-        float biteField = (1.0 - qv) * 0.56 + fl * 0.44 + (1.0 - u) * 0.46;
-        band *= smoothstep(0.14, 0.36, biteField);
+        float coilTear = qv * 0.50 + st * 0.30 + (1.0 - u) * 0.26;
+        float cut = smoothstep(0.37, 0.43, coilTear);
+        float cRim = smoothstep(0.35, 0.41, coilTear) * (1.0 - smoothstep(0.41, 0.49, coilTear));
+        band *= cut;
         vec3 N = normalize(vWorldN + vec3(0.0, 1e-4, 0.0));
         vec3 V = normalize(vWorldV + vec3(0.0, 0.0, 1e-4));
         if (dot(N, V) < 0.0) N = -N;
@@ -270,12 +273,12 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         float spec = pow(max(1e-4, dot(N, H)), 48.0);
         float fres = pow(max(1e-4, rim), 1.85);
         vec3 col = mix(uR4, uR2, smoothstep(0.14, 0.78, u));
-        col = mix(col, uR5, clamp(fl * 0.58 + fres * 0.36, 0.0, 0.72));
+        col = mix(col, uR5, clamp(fl * 0.58 + fres * 0.36 + cRim * 0.45, 0.0, 0.80));
         col = mix(uR7, col, smoothstep(0.03, 0.20, u));
-        col += uR7 * spec * 0.85;
-        float al = band * max(0.72, 1.0 - 0.28 * (1.0 - rim));
+        col += uR7 * (spec * 0.85 + cRim * 0.78);
+        float al = clamp((band * max(0.72, 1.0 - 0.28 * (1.0 - rim)) + cRim * band * 0.35), 0.0, 0.94);
         vec4 c = vec4(min(col, vec3(1.42)) * al, al);`, THREE.DoubleSide);
-  // the foam: three smooth sinuous helical luminous periwinkle-white fluid threads wound the other way
+  // the foam: three carved counter-wound Ocean-Periwinkle liquid filaments
   const foam = tube(8, { uRadius: { value: S.foam[0] }, uFlow: { value: S.foam[1] }, uWobble: { value: 0.08 }, uGlow: { value: 1 } }, /* glsl */`
         float waveF = sin(flow * 0.82 + floor(a * 3.0) * 2.1 + uT * 1.4) * 0.09 + sin(flow * 1.45 - floor(a * 3.0) * 1.7) * 0.04;
         float w = fract(a * 3.0 - flow * 0.34 + waveF);
@@ -283,8 +286,9 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         float outer = smoothstep(0.0, aa, w) * (1.0 - smoothstep(0.090, 0.090 + aa, w));
         float inner = smoothstep(0.020, 0.020 + aa, w) * (1.0 - smoothstep(0.070, 0.070 + aa, w));
         float seg = smoothstep(0.28, 0.52, noise(flow * 0.52 + floor(a * 3.0 - flow * 0.34) * 7.7));
-        float fl = vfxFbm3(vec2(cos(a * 6.2831853), sin(a * 6.2831853)) * 2.2 + vec2(flow * 0.85, 0.0));
-        seg *= smoothstep(0.20, 0.48, fl + 0.22);
+        float qvF = vfxVoronoi(vec2(cos(a * 6.2831853), sin(a * 6.2831853)) * 3.6 + vec2(flow * 1.15, 0.7));
+        float fl = vfxFbm3(vec2(cos(a * 6.2831853), sin(a * 6.2831853)) * 3.0 + vec2(flow * 0.95, 0.0));
+        seg *= smoothstep(0.30, 0.40, qvF * 0.56 + fl * 0.44);
         outer *= seg; inner *= seg;
         vec3 col = mix(mix(uR4, uR5, 0.60), mix(uR7, uR5, smoothstep(0.42, 0.92, rim) * 0.45), inner / max(outer, 0.01));
         float al = outer * 0.90;
@@ -337,18 +341,21 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         vec2 q = vec2(vfxFbm3(wUv) - 0.5, vfxFbm3(wUv + vec2(3.4, -2.1)) - 0.5);
         float wisp = vfxFbm3(wUv * 1.45 + q * 1.35);
         float fine = vfxFbm3(cA * 4.8 + vec2(flow * 0.58, 1.9) - q * 0.95);
-        float vor = vfxVoronoi(cA * 3.2 + vec2(flow * 0.44, 0.8) + q * 0.85);
-        float swirlBand = smoothstep(0.32, 0.72, wisp * 0.62 + fine * 0.38 + smoothstep(0.24, 0.86, rim) * 0.16);
-        float fluidCut = smoothstep(0.16, 0.42, (1.0 - vor) * 0.58 + fine * 0.42);
+        float vor = vfxVoronoi(cA * 3.6 + vec2(flow * 0.54, 0.8) + q * 0.95);
+        float vor2 = vfxVoronoi(cA * 5.8 + vec2(flow * 0.72, -1.7) - q * 0.75);
+        float tear = vor * 0.48 + vor2 * 0.22 + fine * 0.30;
+        float swirlBand = smoothstep(0.28, 0.68, wisp * 0.56 + fine * 0.44 + smoothstep(0.24, 0.86, rim) * 0.16);
+        float fluidCut = smoothstep(0.31, 0.38, tear);
+        float cRim = smoothstep(0.29, 0.36, tear) * (1.0 - smoothstep(0.36, 0.45, tear));
         float mistMask = swirlBand * fluidCut;
         float streamPhase = fract(a * 2.0 + d * 0.32 - uT * 1.15);
         float streamArc = smoothstep(0.06, 0.16, streamPhase) * (1.0 - smoothstep(0.24, 0.40, streamPhase))
-          * smoothstep(0.28, 0.60, wisp) * (1.0 - smoothstep(2.8, 8.2, d));
-        float comb = max(mistMask * 0.64, streamArc * 0.78);
+          * smoothstep(0.28, 0.60, wisp) * (1.0 - smoothstep(2.8, 8.2, d)) * fluidCut;
+        float comb = max(mistMask * 0.72 + cRim * swirlBand * 0.24, streamArc * 0.84);
         if (comb <= 0.015 || vEdge <= 0.01) discard;
-        vec3 col = mix(uR3, uR5, smoothstep(0.28, 0.74, wisp * 0.55 + rim * 0.45));
-        col = mix(col, uR7, clamp(streamArc * 0.72 + smoothstep(0.68, 0.94, fine) * 0.42, 0.0, 0.88));
-        float al = clamp(comb * 0.68, 0.0, 0.74) * vEdge * vP.z * uK;
+        vec3 col = mix(uR3, uR5, smoothstep(0.28, 0.74, wisp * 0.55 + rim * 0.45 + cRim * 0.35));
+        col = mix(col, uR7, clamp(streamArc * 0.72 + smoothstep(0.68, 0.94, fine) * 0.42 + cRim * 0.65, 0.0, 0.92));
+        float al = clamp(comb * 0.74, 0.0, 0.78) * vEdge * vP.z * uK;
         gl_FragColor = vec4(min(col, vec3(1.36)) * al, al);
       }`,
   }), 8);

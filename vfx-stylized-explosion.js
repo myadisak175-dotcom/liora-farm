@@ -706,24 +706,36 @@ void main() {
   float erode = vfxDirErode(mask, 1.0 - vUv.x, n, dissolve, 0.55, 0.68);
 
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water Spray-Wind Arcs: Kind 0 = luminous ocean-periwinkle fluid arc, Kind 1 = airy mist-spray arc
-    float lead = smoothstep(0.50, 0.92, vUv.x) * (1.0 - abs(vUv.y * 2.0 - 1.0));
-    vec3 colW;
-    float aW;
-    if (vKind < 0.5) {
-      float vorW = vfxVoronoi(nUv * 1.45);
-      float holeW = 0.14 + vAge * 0.26;
-      float wCut = smoothstep(holeW, holeW + 0.14, vorW);
-      aW = clamp(mask * streak * erode * wCut * fadeIn * vAlpha * 0.72, 0.0, 0.80);
-      if (aW <= 0.006) discard;
-      colW = mix(cSec, cPri, smoothstep(0.20, 0.68, streak));
-      colW = mix(colW, cRim, clamp(streak * 0.42 + (1.0 - smoothstep(0.18, 0.56, mask * streak)) * 0.35, 0.0, 0.65));
-      colW = mix(colW, cCore, clamp(lead * 0.84, 0.0, 0.92));
-    } else {
-      aW = clamp(mask * streak * erode * fadeIn * vAlpha * 0.38, 0.0, 0.44);
-      if (aW <= 0.006) discard;
-      colW = mix(mix(cSmoke * 0.92, cRim, 0.24), cCore * 0.95, clamp(lead * 0.75 + streak * 0.25, 0.0, 1.0));
-    }
+    // Water Spray-Wind Arcs: carved multi-strand Ocean-Periwinkle water ribbons (BOTH vKind==0 and vKind==1!)
+    vec2 wFlow = vec2(vUv.x * 3.8 - vAge * 3.8 + vSeed * 11.1, vUv.y * 2.6 + vSeed * 5.3);
+    vec2 qW = vec2(vfxFbm3(wFlow) - 0.5, vfxFbm3(wFlow + vec2(3.7, -2.1)) - 0.5);
+    float sA = vfxFbm3(vec2(vUv.x * 4.8 - vAge * 4.6, vUv.y * 6.8 + qW.y * 1.35 + vSeed * 3.1));
+    float sB = vfxFbm3(vec2(vUv.x * 8.2 - vAge * 6.4, vUv.y * 11.4 - qW.x * 1.10 + vSeed * 7.3));
+    float braidW = 0.5 + 0.5 * sin((vUv.y * 2.5 + qW.y * 0.85 + vUv.x * 1.8) * 6.2831853);
+    float strandW = clamp(sA * 0.52 + sB * 0.28 + braidW * 0.26, 0.0, 1.0);
+
+    float acrossW = abs(vUv.y * 2.0 - 1.0) + (sA - 0.5) * 0.52 + (braidW - 0.5) * 0.26;
+    float evW = smoothstep(0.0, 0.22, 1.0 - acrossW) * (1.0 - smoothstep(0.84, 0.96, abs(vUv.y * 2.0 - 1.0)));
+    float maskW = clamp(eu * evW * gf, 0.0, 1.0);
+    if (maskW <= 0.005) discard;
+
+    float vorW1 = vfxVoronoi(vec2(vUv.x * 4.4 - vAge * 3.6, vUv.y * 6.4 + qW.y * 1.15 + vSeed * 9.0));
+    float vorW2 = vfxVoronoi(vec2(vUv.x * 7.8 - vAge * 5.2, vUv.y * 9.8 - qW.x * 0.95 + vSeed * 4.0));
+    float tearW = vorW1 * 0.46 + vorW2 * 0.24 + strandW * 0.30;
+    float holeThr = (vKind < 0.5 ? 0.30 : 0.33) + vAge * 0.34;
+    float wCut = smoothstep(holeThr, holeThr + 0.055, tearW);
+    float wRim = smoothstep(holeThr - 0.015, holeThr + 0.035, tearW)
+               * (1.0 - smoothstep(holeThr + 0.035, holeThr + 0.11, tearW));
+    float erodeW = vfxDirErode(maskW, 1.0 - vUv.x, clamp(strandW * 0.5 + vorW1 * 0.5, 0.0, 1.0), dissolve, 0.55, 0.86);
+
+    float lead = smoothstep(0.42, 0.90, vUv.x) * (1.0 - smoothstep(0.18, 0.78, acrossW));
+    float bodyMul = vKind < 0.5 ? 0.80 : 0.62;
+    float aW = clamp((maskW * (0.48 + 0.52 * strandW) * wCut + wRim * 0.34) * erodeW * fadeIn * vAlpha * bodyMul, 0.0, 0.86);
+    if (aW <= 0.006) discard;
+
+    vec3 colW = mix(cSec, cPri, smoothstep(0.22, 0.68, strandW));
+    colW = mix(colW, cRim, clamp(strandW * 0.42 + wRim * 0.58, 0.0, 0.82));
+    colW = mix(colW, cCore, clamp(max(lead * 0.78 * strandW, wRim * 0.72), 0.0, 0.94));
     vec3 preW = min(colW * aW, vec3(1.42));
     preW = vfxFogPremul(preW, aW, uFog, uFogD, vDist);
     gl_FragColor = vec4(preW, aW);
