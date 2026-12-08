@@ -793,16 +793,12 @@ PIECES = {
         L('el:waterburst-4', -3, at=0.10, frm=0.70, secs=1.50, hp=1800, lp=8000, pan=0.4, fout=0.80),
         L('el:waterdrip-1', -6, at=0.30, frm=0.40, secs=1.20, hp=300, lp=6500, pan=-0.4, fout=0.50),
     ]),
-    # ---- what is left: drops falling on the wet ground (after a small one, no more than one in half a second);
-    # after the charged one, a puddle's drops and trickle for four seconds. Held under 6 kHz: no drop is a "วิ้ง"
+    # ---- what is left: drops falling on the wet ground (after a small one, no more than one in half a second). Held
+    # under 6 kHz: no drop is a "วิ้ง". After the charged one (water-puddle) a puddle's drops and trickle for four
+    # seconds were here until 8 Dec 2026 ("เสียง พื้น น้ำ อะ ใช้ไม่ได้ ต้องแก้"): its new takes are cut by
+    # tools/make-gym-small-sounds.py (water-puddle-1, -2)
     'water-drip': dict(top=0.00, loud=-27, stereo=False, layers=[
         L('el:waterdrip-4', 0, at=0.00, frm=0.15, secs=1.60, hp=250, lp=6000, fin=0.05, fout=0.60),
-    ]),
-    'water-puddle': dict(top=0.00, loud=-23, stereo=True, layers=[
-        L('el:waterdrip-1', 0, at=0.00, frm=0.20, secs=1.80, hp=200, lp=6000, pan=-0.3, fout=0.40),
-        L('el:waterdrip-2', -2, at=1.20, frm=0.30, secs=1.70, hp=200, lp=6000, pan=0.3, fout=0.60),
-        L('el:waterdrip-3', -4, at=2.40, frm=0.30, secs=1.60, hp=200, lp=5500, fout=0.90),
-        L('el:waterburst-2', -14, at=0.00, frm=1.20, secs=2.00, lp=1200, fin=0.30, fout=1.20),
     ]),
     # ---- 💦 บีมน้ำ (vfx-water-stream.js made big, 8 Dec 2026: THE WATER BEAM'S TAKES, above; until then ลำน้ำ's two
     # pieces were here, the jet's charge and its spray). The water gathering between her hands (heard.beam 'charge'):
