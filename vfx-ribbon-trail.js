@@ -174,43 +174,45 @@ void main() {
     float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
     float quadGuard = 1.0 - smoothstep(0.86, 0.96, across);
 
-    float sArc = vArc * 1.15 + uT * 3.8 + vSeed * 23.0;
+    float sKey = floor(vSeed * 64.0);
+    float sArc = vArc * 1.15 + uT * 3.8 + sKey * 0.37;
     float i0 = floor(sArc);
     float f0 = smoothstep(0.10, 0.90, fract(sArc));
-    float z0 = mix(h21(vec2(i0, vSeed * 19.0)), h21(vec2(i0 + 1.0, vSeed * 19.0)), f0) - 0.5;
+    float z0 = mix(h21(vec2(i0, sKey + 19.0)), h21(vec2(i0 + 1.0, sKey + 19.0)), f0) - 0.5;
     float i1 = floor(sArc * 2.2 + 3.1);
     float f1 = smoothstep(0.08, 0.92, fract(sArc * 2.2 + 3.1));
-    float z1 = mix(h21(vec2(i1, vSeed * 37.0 + 4.0)), h21(vec2(i1 + 1.0, vSeed * 37.0 + 4.0)), f1) - 0.5;
+    float z1 = mix(h21(vec2(i1, sKey + 37.0)), h21(vec2(i1 + 1.0, sKey + 37.0)), f1) - 0.5;
     float zigAmp = smoothstep(0.02, 0.14, u);
     float centerY = 0.5 + clamp((z0 * 0.40 + z1 * 0.18) * zigAmp, -0.26, 0.26);
 
-    float pinch = 0.72 + 0.36 * sin(vArc * 2.4 + vSeed * 19.0 + uT * 4.0);
+    float pinch = 0.72 + 0.36 * sin(vArc * 2.4 + sKey * 0.31 + uT * 4.0);
     float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
     float halfW = (0.155 * (1.0 - 0.52 * u) * clamp(pinch, 0.65, 1.15)) * (0.45 + 0.55 * lifeFade);
     float dLine = abs(vUv.y - centerY);
-    float aa = 0.022;
-    float edgeLo = max(0.015, halfW - aa);
-    float edgeHi = max(edgeLo + 0.005, halfW + aa);
+    float aa = 0.016;
+    float edgeLo = max(0.010, halfW - aa);
+    float edgeHi = max(edgeLo + 0.004, halfW + aa);
     float inkOuter = 1.0 - smoothstep(edgeLo, edgeHi, dLine);
-    float coreW = halfW * 0.50;
-    float cLo = max(0.005, coreW - aa);
-    float cHi = max(cLo + 0.005, coreW + aa);
+    float coreW = halfW * 0.56;
+    float cLo = max(0.004, coreW - aa);
+    float cHi = max(cLo + 0.004, coreW + aa);
     float coreIn = 1.0 - smoothstep(cLo, cHi, dLine);
 
     // Tiny cel-outlined hollow circular bubble rings ('o') dancing beside the jagged whip
-    float bCell = floor(vArc * 1.35 + vSeed * 13.0);
-    float bx = fract(vArc * 1.35 + vSeed * 13.0) - 0.5;
-    float bHas = step(0.64, h21(vec2(bCell, vSeed * 41.0)));
-    float bSide = h21(vec2(bCell, vSeed * 53.0)) > 0.5 ? 1.0 : -1.0;
-    float bOff = 0.16 + 0.13 * h21(vec2(bCell, vSeed * 67.0));
+    float bCell = floor(vArc * 1.35 + sKey * 0.19);
+    float bx = fract(vArc * 1.35 + sKey * 0.19) - 0.5;
+    float bHas = step(0.64, h21(vec2(bCell, sKey + 41.0)));
+    float bSide = h21(vec2(bCell, sKey + 53.0)) > 0.5 ? 1.0 : -1.0;
+    float bOff = 0.16 + 0.13 * h21(vec2(bCell, sKey + 67.0));
     float bY = clamp(centerY + bSide * bOff, 0.18, 0.82);
-    float bRad = 0.036 + 0.024 * h21(vec2(bCell, vSeed * 79.0));
+    float bRad = 0.036 + 0.024 * h21(vec2(bCell, sKey + 79.0));
     float bDist = length(vec2(bx * 0.68, vUv.y - bY));
     float bOuter = (1.0 - smoothstep(bRad - 0.010, bRad + 0.010, bDist)) * bHas * (1.0 - smoothstep(0.75, 0.98, u));
     float bInkRim = smoothstep(bRad * 0.62, bRad * 0.82, bDist) * bOuter;
     float bWall = smoothstep(bRad * 0.34, bRad * 0.50, bDist) * (1.0 - smoothstep(bRad * 0.62, bRad * 0.82, bDist)) * bOuter;
 
-    float shape = max(inkOuter, bOuter * 0.85) * headIn * tailOut * quadGuard;
+    float bRing = clamp(bInkRim + bWall * 0.92 + bOuter * 0.22, 0.0, 1.0);
+    float shape = max(inkOuter, bRing) * headIn * tailOut * quadGuard;
     float alpha = clamp(shape * lifeFade * soft * 0.97, 0.0, 0.97);
     if (alpha <= 0.014) discard;
 
@@ -218,8 +220,8 @@ void main() {
     vec3 cPri = vec3(0.04, 0.84, 0.80);
     vec3 cCore = vec3(1.22, 1.40, 1.38);
     vec3 strokeCol = mix(cInk, mix(cPri, cCore, smoothstep(0.32, 0.86, coreIn)), smoothstep(0.20, 0.68, coreIn));
-    vec3 bubCol = mix(mix(cPri, cCore, 0.55), cInk, smoothstep(0.20, 0.70, bInkRim));
-    vec3 col = mix(strokeCol, bubCol, step(inkOuter + 0.01, bWall + bInkRim));
+    vec3 bubCol = mix(mix(cPri, cCore, 0.72), cInk, smoothstep(0.18, 0.68, bInkRim));
+    vec3 col = mix(strokeCol, bubCol, smoothstep(0.05, 0.35, bOuter * (1.0 - inkOuter)));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
     gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
     return;
@@ -605,7 +607,7 @@ export function createVfxRibbonTrail({
       expand: expand || (pal >= 11.5 && pal < 12.5 ? 1.15 : (isVeil ? 1.55 : 0.0)), // smoke/mist veils widen softly toward tail!
       life,
       minStep,
-      seed: ((id * 0.6180339887) % 1),
+      seed: pal >= 12.5 ? (Math.floor(((id * 0.6180339887) % 1) * 64) + 0.5) / 64 : ((id * 0.6180339887) % 1),
       ended: false,
       totalArc: 0,
       pts: [],
