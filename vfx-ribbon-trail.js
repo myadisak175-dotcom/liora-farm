@@ -168,7 +168,7 @@ void main() {
     }
   }
 
-  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: crisp ink stroke + seafoam-emerald core, zero noise speckles!)
+  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: crisp ink stroke + seafoam-emerald core, zero speckles!)
   if (vPal >= 12.5 && vPal < 13.5) {
     float headIn = smoothstep(0.0, 0.03, u);
     float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
@@ -184,43 +184,42 @@ void main() {
     float zigAmp = smoothstep(0.02, 0.14, u);
     float centerY = 0.5 + clamp((z0 * 0.40 + z1 * 0.18) * zigAmp, -0.26, 0.26);
 
-    float pinch = 0.72 + 0.42 * sin(vArc * 2.6 + vSeed * 19.0 + uT * 4.0);
+    float pinch = 0.72 + 0.36 * sin(vArc * 2.4 + vSeed * 19.0 + uT * 4.0);
     float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
-    float halfW = (0.145 * (1.0 - 0.42 * u) * clamp(pinch, 0.62, 1.18)) * (0.45 + 0.55 * lifeFade);
+    float halfW = (0.155 * (1.0 - 0.52 * u) * clamp(pinch, 0.65, 1.15)) * (0.45 + 0.55 * lifeFade);
     float dLine = abs(vUv.y - centerY);
-    float aa = max(fwidth(dLine) * 1.15, 0.012);
-    float inkOuter = 1.0 - smoothstep(halfW - aa, halfW + aa, dLine);
-    float coreW = halfW * 0.52;
-    float coreIn = 1.0 - smoothstep(coreW - aa, coreW + aa, dLine);
-
-    // Clean 1D calligraphic break along arc ONLY on decaying tail (never speckled UV noise!)
-    float arcWave = n2(vec2(vArc * 0.75 - uT * 1.6, vSeed * 17.0));
-    float tailCut = smoothstep(0.0, 0.18, arcWave + 0.78 - smoothstep(0.55, 0.98, u) * 0.85 - (1.0 - lifeFade) * 0.55);
+    float aa = 0.022;
+    float edgeLo = max(0.015, halfW - aa);
+    float edgeHi = max(edgeLo + 0.005, halfW + aa);
+    float inkOuter = 1.0 - smoothstep(edgeLo, edgeHi, dLine);
+    float coreW = halfW * 0.50;
+    float cLo = max(0.005, coreW - aa);
+    float cHi = max(cLo + 0.005, coreW + aa);
+    float coreIn = 1.0 - smoothstep(cLo, cHi, dLine);
 
     // Tiny cel-outlined hollow circular bubble rings ('o') dancing beside the jagged whip
     float bCell = floor(vArc * 1.35 + vSeed * 13.0);
     float bx = fract(vArc * 1.35 + vSeed * 13.0) - 0.5;
-    float bHas = step(0.62, h21(vec2(bCell, vSeed * 41.0)));
+    float bHas = step(0.64, h21(vec2(bCell, vSeed * 41.0)));
     float bSide = h21(vec2(bCell, vSeed * 53.0)) > 0.5 ? 1.0 : -1.0;
-    float bOff = 0.15 + 0.14 * h21(vec2(bCell, vSeed * 67.0));
+    float bOff = 0.16 + 0.13 * h21(vec2(bCell, vSeed * 67.0));
     float bY = clamp(centerY + bSide * bOff, 0.18, 0.82);
-    float bRad = 0.036 + 0.026 * h21(vec2(bCell, vSeed * 79.0));
+    float bRad = 0.036 + 0.024 * h21(vec2(bCell, vSeed * 79.0));
     float bDist = length(vec2(bx * 0.68, vUv.y - bY));
-    float bOuter = (1.0 - smoothstep(bRad - 0.009, bRad + 0.009, bDist)) * bHas * (1.0 - smoothstep(0.75, 0.98, u));
-    float bInkRim = smoothstep(bRad * 0.62, bRad * 0.80, bDist) * bOuter;
-    float bWall = smoothstep(bRad * 0.34, bRad * 0.50, bDist) * (1.0 - smoothstep(bRad * 0.62, bRad * 0.80, bDist)) * bOuter;
+    float bOuter = (1.0 - smoothstep(bRad - 0.010, bRad + 0.010, bDist)) * bHas * (1.0 - smoothstep(0.75, 0.98, u));
+    float bInkRim = smoothstep(bRad * 0.62, bRad * 0.82, bDist) * bOuter;
+    float bWall = smoothstep(bRad * 0.34, bRad * 0.50, bDist) * (1.0 - smoothstep(bRad * 0.62, bRad * 0.82, bDist)) * bOuter;
 
-    float strokeShape = inkOuter * tailCut;
-    float shape = max(strokeShape, bOuter * 0.85) * headIn * tailOut * quadGuard;
+    float shape = max(inkOuter, bOuter * 0.85) * headIn * tailOut * quadGuard;
     float alpha = clamp(shape * lifeFade * soft * 0.97, 0.0, 0.97);
     if (alpha <= 0.014) discard;
 
     vec3 cInk = vec3(0.004, 0.085, 0.135);
     vec3 cPri = vec3(0.04, 0.84, 0.80);
     vec3 cCore = vec3(1.22, 1.40, 1.38);
-    vec3 strokeCol = mix(cInk, mix(cPri, cCore, smoothstep(0.35, 0.88, coreIn)), smoothstep(0.22, 0.72, coreIn));
+    vec3 strokeCol = mix(cInk, mix(cPri, cCore, smoothstep(0.32, 0.86, coreIn)), smoothstep(0.20, 0.68, coreIn));
     vec3 bubCol = mix(mix(cPri, cCore, 0.55), cInk, smoothstep(0.20, 0.70, bInkRim));
-    vec3 col = mix(strokeCol, bubCol, step(strokeShape + 0.01, bWall + bInkRim));
+    vec3 col = mix(strokeCol, bubCol, step(inkOuter + 0.01, bWall + bInkRim));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
     gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
     return;

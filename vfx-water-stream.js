@@ -284,7 +284,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         float zigF = flow * 1.45 + floor(a * 3.0) * 5.3;
         float z0 = mix(hash(floor(zigF)), hash(floor(zigF) + 1.0), smoothstep(0.12, 0.88, fract(zigF))) - 0.5;
         float w = fract(a * 3.0 - flow * 0.34 + z0 * 0.24);
-        float aa = fwidth(w) * 1.5 + 0.004;
+        float aa = min(fwidth(w) * 1.5, 0.04) + 0.004;
         float outer = smoothstep(0.0, aa, w) * (1.0 - smoothstep(0.098, 0.098 + aa, w));
         float inner = smoothstep(0.022, 0.022 + aa, w) * (1.0 - smoothstep(0.076, 0.076 + aa, w));
         float seg = smoothstep(0.32, 0.50, noise(flow * 0.55 + floor(a * 3.0 - flow * 0.34) * 7.7));
@@ -398,22 +398,23 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
       void main() {
         float r = length(vP), a = atan(vP.y, vP.x);
         vec2 dir = vec2(cos(a), sin(a));
-        vec2 fUv = dir * 2.6 - vec2(r * 2.4 - uT * 2.8, 0.0);
+        vec2 fUv = dir * 2.8 - vec2(r * 2.6 - uT * 3.0, 0.0);
         float fl = vfxFbm3(fUv);
-        float vor = vfxVoronoi(dir * 3.8 - vec2(r * 3.4 - uT * 3.2, 1.7));
-        float n = noise(a * 2.2 + 11.0) * 0.40 + noise(a * 7.0 - uT * 2.0) * 0.40 + fl * 0.38;
-        float reach = 0.46 + 0.48 * n;
-        float petal = 1.0 - smoothstep(reach - 0.09, reach, r);
-        float holeField = (1.0 - vor) * 0.58 + fl * 0.42 + (1.0 - smoothstep(0.24, 0.72, r)) * 0.45;
-        petal *= smoothstep(0.18, 0.36, holeField);
-        float holeInk = (1.0 - smoothstep(0.22, 0.38, holeField)) * smoothstep(0.16, 0.24, holeField);
-        float spoke = smoothstep(0.32, 0.58, noise(a * 9.0 + floor(r * 3.0 - uT * 7.0) * 3.7));
-        vec3 ink = uR0 * 0.55;
-        vec3 col = mix(uR7, uR6, smoothstep(0.15, 0.48, r));
-        col = mix(col, uR4, smoothstep(0.38, 0.85, r));
-        col = mix(col, ink, clamp(max(smoothstep(reach - 0.14, reach - 0.03, r) * 0.90, holeInk * 0.88), 0.0, 0.92));
-        col = mix(col, uR7, spoke * smoothstep(0.22, 0.68, r) * 0.55);
-        float al = petal * (1.0 - smoothstep(0.76, 1.0, r)) * (0.64 + 0.36 * max(spoke, 1.0 - smoothstep(0.0, 0.3, r)));
+        float vor = vfxVoronoi(dir * 4.2 - vec2(r * 3.6 - uT * 3.2, 1.7));
+        float spA = pow(max(1e-4, 0.5 + 0.5 * sin(a * 9.0 + uT * 2.2 + fl * 1.8)), 2.2);
+        float spB = pow(max(1e-4, 0.5 + 0.5 * cos(a * 14.0 - uT * 1.8 + fl * 1.4)), 2.4);
+        float reach = clamp(0.18 + 0.44 * spA + 0.24 * spB + (fl - 0.5) * 0.12, 0.14, 0.88);
+        float tip = reach - r;
+        if (tip <= 0.0) discard;
+        float holeField = (1.0 - vor) * 0.56 + fl * 0.44 + (1.0 - smoothstep(0.16, 0.62, r)) * 0.45;
+        float petal = smoothstep(0.0, 0.08, tip) * smoothstep(0.20, 0.36, holeField);
+        float holeInk = (1.0 - smoothstep(0.22, 0.38, holeField)) * smoothstep(0.18, 0.24, holeField);
+        float tipInk = (1.0 - smoothstep(0.03, 0.10, tip)) * smoothstep(0.0, 0.03, tip);
+        vec3 ink = uR0 * 0.54;
+        vec3 col = mix(uR7, uR6, smoothstep(0.12, 0.42, r));
+        col = mix(col, uR4, smoothstep(0.32, 0.78, r));
+        col = mix(col, ink, clamp(max(tipInk * 0.92, holeInk * 0.88), 0.0, 0.94));
+        float al = clamp(max(petal * 0.86, tipInk * 0.82) * (1.0 - smoothstep(0.74, 0.96, r)), 0.0, 0.92);
         gl_FragColor = vec4(col * al, al) * uK;
       }`,
   }), 5);
@@ -987,7 +988,7 @@ export function createVfxWaterStream({ heightAt = () => 0, solids = () => [], on
         bloom.position.set(landing.point.x + n.x * 0.04, landing.point.y + n.y * 0.04, landing.point.z + n.z * 0.04);
         bloom.quaternion.setFromUnitVectors(_z, n);
       }
-      bloom.scale.setScalar(S.land.bloom * size * (0.6 + 0.4 * bloomK));
+      bloom.scale.setScalar(S.land.bloom * size * 0.72 * (0.6 + 0.4 * bloomK));
       bloomU.uK.value = bloomK;
     }
     // the rings round its foot: let go one after another while she holds it
