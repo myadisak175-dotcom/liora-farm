@@ -306,7 +306,7 @@ void main() {
       caustSum += cWave * exp(-z * 1.2);
     }
     // Keep organic caustics subtle & natural (well under bloom threshold!)
-    waterCol += vec3(0.12, 0.54, 0.62) * caustSum * 0.52 * puddleBody;
+    waterCol += vec3(0.18, 0.48, 0.86) * caustSum * 0.52 * puddleBody;
 
     // 4) Crisp Mirror Sky Reflection + Pinpoint Sun Glints along concentric wave crests!
     col = mix(waterCol, skyRefl, clamp(0.16 + fres * 0.72, 0.0, 0.84) * puddleBody);

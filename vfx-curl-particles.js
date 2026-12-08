@@ -266,7 +266,7 @@ void main() {
   float alpha;
 
   if (vKind < 0.5) {
-    // Kind 0: Translucent glossy Demon Slayer ocean bubble (deep cobalt rim + sunlit azure + top-left specular pearl!)
+    // Kind 0: Translucent glossy marine-azure & iridescent periwinkle water pearl
     float rim = smoothstep(0.45, 0.88, r) * (1.0 - smoothstep(0.88, 1.0, r));
     float body = (1.0 - smoothstep(0.65, 0.98, r)) * 0.28;
     vec2 specP = p - vec2(-0.32, 0.34);
@@ -274,15 +274,15 @@ void main() {
     vec2 specP2 = p - vec2(0.28, -0.32);
     float specRefl = exp(-dot(specP2, specP2) * 18.0) * 0.45;
     float irid = 0.5 + 0.5 * sin(vSeed * 19.0 + uT * 5.0 + p.x * 3.0);
-    vec3 rimCol = mix(vec3(0.03, 0.64, 0.66), vec3(0.24, 0.94, 0.88), irid);
-    col = rimCol * (0.72 + 0.58 * rim) + vec3(1.55, 1.98, 1.94) * specDot + vec3(0.14, 0.86, 0.84) * specRefl;
+    vec3 rimCol = mix(vec3(0.16, 0.50, 0.96), vec3(0.62, 0.56, 1.22), irid);
+    col = rimCol * (0.72 + 0.58 * rim) + vec3(1.55, 1.72, 1.98) * specDot + vec3(0.48, 0.58, 1.18) * specRefl;
     alpha = clamp((rim * 0.92 + body + specDot * 0.95) * life, 0.0, 0.96);
   } else {
-    // Kind 1: Emerald-teal droplet & seafoam star-glint!
+    // Kind 1: Sparkling ocean-azure & periwinkle water mote
     float core = exp(-r * r * 6.5);
     float halo = 1.0 - smoothstep(0.14, 0.95, r);
     float twinkle = 0.78 + 0.45 * pow(0.5 + 0.5 * sin(uT * 18.0 + vSeed * 31.0), 3.0);
-    vec3 aqua = mix(vec3(0.02, 0.58, 0.62), vec3(1.26, 1.54, 1.50), core);
+    vec3 aqua = mix(vec3(0.18, 0.52, 0.98), vec3(1.24, 1.32, 1.54), core);
     col = aqua * twinkle;
     alpha = clamp((halo * 0.72 + core * 0.58) * life, 0.0, 0.96);
   }
@@ -304,7 +304,7 @@ void main() {
 // They are written into the shader as constants: her phone gives a shader's arrays of colours only their red
 // (vfx-magic-circle.js found it).
 export const BEAD_LOOKS = Object.freeze({
-  water: Object.freeze({ id: 0, heart: [0.98, 1.0, 0.995], rim: [0.05, 0.76, 0.74], glow: [0.02, 0.40, 0.46] }),
+  water: Object.freeze({ id: 0, heart: [0.96, 0.99, 1.0], rim: [0.28, 0.62, 1.04], glow: [0.54, 0.50, 1.14] }),
   frost: Object.freeze({ id: 1, heart: [0.94, 0.99, 1.0], rim: [0.34, 0.84, 1.0], glow: [0.22, 0.46, 0.95] }),
 });
 const beadVec3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(', ')})`;
@@ -321,7 +321,6 @@ attribute vec4 iMeta; // x = ageU (0..1), y = look (BEAD_LOOKS id)
 varying vec2 vP;
 varying float vK;
 varying float vLook;
-varying float vRing;
 
 void main() {
   float u = clamp(iMeta.x, 0.0, 1.0);
@@ -329,16 +328,13 @@ void main() {
   vec3 way = (viewMatrix * vec4(iVel.xyz, 0.0)).xyz;
   float sp = length(way.xy);
   vec2 d = sp > 0.001 ? way.xy / sp : vec2(0.0, 1.0);
-  float rnd = fract(sin(dot(iPos.xz, vec2(12.9898, 78.233)) + iVel.y * 4.31) * 43758.5453);
-  float isBubble = step(0.76, rnd) * (1.0 - step(0.5, iMeta.y));
-  float size = iPos.w * (1.0 - 0.55 * u) * (1.0 - 0.18 * isBubble);
-  float longer = mix(1.0 + min(sp * 0.16, 3.2), 1.0 + min(sp * 0.03, 0.30), isBubble); // bubbles stay round; droplets stretch
+  float size = iPos.w * (1.0 - 0.55 * u);
+  float longer = 1.0 + min(sp * 0.16, 3.2);
   vec2 q = position.xy * 2.0;
   mv.xy += (d * q.y * longer + vec2(-d.y, d.x) * q.x) * size;
   vP = q;
   vK = step(0.0001, iPos.w) * (1.0 - smoothstep(0.6, 1.0, u));
   vLook = iMeta.y;
-  vRing = rnd;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -346,37 +342,20 @@ const BEAD_FS = /* glsl */`
 varying vec2 vP;
 varying float vK;
 varying float vLook;
-varying float vRing;
 
 void main() {
   vec3 heart, rim, glow;
   ${BEAD_LOOK_GLSL}
   if (vLook < 0.5) {
-    vec3 ink = vec3(0.004, 0.09, 0.145);
-    if (vRing > 0.76) {
-      // Crisp circular hollow dark-rimmed cel bubble ring ('o') matching reference style
-      float rc = length(vP);
-      float outerDisk = 1.0 - smoothstep(0.76, 0.84, rc);
-      if (outerDisk <= 0.006) discard;
-      float inkMask = smoothstep(0.62, 0.72, rc);
-      float wallMask = smoothstep(0.40, 0.52, rc) * (1.0 - smoothstep(0.62, 0.72, rc));
-      float glint = 1.0 - smoothstep(0.11, 0.21, length(vP - vec2(-0.20, 0.22)));
-      vec3 bCol = mix(mix(rim * 0.82, heart, 0.45), mix(rim, heart, 0.82), smoothstep(0.25, 0.75, wallMask));
-      bCol = mix(bCol, heart * 1.12, glint * 0.92);
-      bCol = mix(bCol, ink, inkMask * 0.94);
-      float al = mix(0.22, 0.92, clamp(max(inkMask, max(wallMask * 0.86, glint * 0.92)), 0.0, 1.0)) * outerDisk;
-      vec4 bc = vec4(bCol * al, al);
-      gl_FragColor = clamp(bc, 0.0, 1.0) * vK;
-      return;
-    }
     float rWater = length(vec2(vP.x * (1.0 + 0.5 * (1.0 - vP.y)), vP.y));     // (round at its head, thin behind)
-    float body = 1.0 - smoothstep(0.70, 0.80, rWater);
+    float body = 1.0 - smoothstep(0.66, 0.82, rWater);
     if (body <= 0.006) discard;
-    vec3 col = mix(heart, rim, smoothstep(0.20, 0.66, rWater));
-    col = mix(col, ink, smoothstep(0.50, 0.62, rWater) * 0.92);
-    float past = clamp((rWater - 0.72) / 0.28, 0.0, 1.0);
+    vec3 deepBlue = vec3(0.05, 0.28, 0.66);
+    vec3 col = mix(heart * 1.06, rim, smoothstep(0.18, 0.60, rWater));
+    col = mix(col, mix(deepBlue, glow, 0.52), smoothstep(0.52, 0.78, rWater) * 0.68);
+    float past = clamp((rWater - 0.70) / 0.30, 0.0, 1.0);
     vec4 c = vec4(col * body, body);
-    c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.32;
+    c.rgb += glow * (1.0 - body) * (1.0 - past) * 0.38;
     gl_FragColor = clamp(c, 0.0, 1.0) * vK;
     return;
   }
