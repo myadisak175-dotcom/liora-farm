@@ -247,13 +247,13 @@ export function createVfxIceCombo({
           if (n.finisher) {
             // Twin helical cel-carved Frost-Smoke ribbons trailing the giant glacial core!
             n.ribbons.push(
-              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: 0.66, life: 0.44, minStep: 0.08, expand: 1.20 }),
-              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: 0.48, life: 0.40, minStep: 0.08, expand: 1.05 }),
+              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: 0.72, life: 0.48, minStep: 0.08, expand: 1.25 }),
+              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: 0.54, life: 0.44, minStep: 0.08, expand: 1.10 }),
             );
           } else {
             // Cel-carved Frost-Smoke ribbon trailing each thrown crystal!
             n.ribbons.push(
-              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: n.wave ? 0.50 : 0.42, life: 0.34, minStep: 0.08, expand: 1.05 }),
+              ribbons.begin({ palette: 'frostSmoke', style: 'anime', width: n.wave ? 0.56 : 0.46, life: 0.38, minStep: 0.08, expand: 1.10 }),
             );
           }
         }

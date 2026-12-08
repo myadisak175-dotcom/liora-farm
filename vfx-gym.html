@@ -1690,20 +1690,32 @@ function spawnIceGroundWind(cx, cy, cz, heavy = false) {
   const gy = stage.heightAt(cx, cz);
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
   waves.crescent([cx, gy + 0.12, cz], [fx, 0, fz], {
-    palette: 'frost', layer: 'mist', r0: heavy ? 0.98 : 0.86, r1: heavy ? 2.38 : 1.92,
-    width: heavy ? 1.05 : 0.78, widthEnd: 0.24, arc: 3.10, roll: 0.04,
-    spin: 0.2, spinRate: 9.2, distort: 0.72, alpha: heavy ? 0.90 : 0.82, life: heavy ? 0.36 : 0.30,
+    palette: 'frost', layer: 'mist', r0: heavy ? 1.05 : 0.90, r1: heavy ? 2.48 : 1.98,
+    width: heavy ? 1.12 : 0.82, widthEnd: 0.28, arc: heavy ? 4.35 : 3.45, roll: 0.04,
+    spin: 0.20, spinRate: 8.2, distort: 0.72, alpha: heavy ? 0.90 : 0.82, life: heavy ? 0.36 : 0.30,
   });
   waves.crescent([cx, gy + 0.16, cz], [fx, 0, fz], {
-    palette: 'frost', layer: 'glow', r0: heavy ? 1.02 : 0.88, r1: heavy ? 2.28 : 1.84,
-    width: heavy ? 0.76 : 0.56, widthEnd: heavy ? 0.20 : 0.16, arc: 2.90, roll: 0.04,
-    spin: 0.3, spinRate: 9.8, distort: 0.58, alpha: heavy ? 0.96 : 0.88, life: heavy ? 0.34 : 0.28,
+    palette: 'frost', layer: 'glow', r0: heavy ? 1.00 : 0.88, r1: heavy ? 2.34 : 1.88,
+    width: heavy ? 0.82 : 0.60, widthEnd: 0.20, arc: heavy ? 3.95 : 3.15, roll: 0.04,
+    spin: 0.35, spinRate: 8.8, distort: 0.62, alpha: heavy ? 0.96 : 0.90, life: heavy ? 0.34 : 0.28,
   });
-  waves.crescent([cx, gy + 0.28, cz], [fx, 0, fz], {
-    palette: 'frost', layer: 'cobalt', r0: heavy ? 1.08 : 0.94, r1: heavy ? 2.40 : 1.94,
-    width: heavy ? 0.72 : 0.52, widthEnd: heavy ? 0.18 : 0.15, arc: 2.80, roll: -0.05,
-    spin: -2.2, spinRate: -8.6, distort: 0.65, alpha: heavy ? 0.96 : 0.88, delay: 0.015, life: heavy ? 0.36 : 0.30,
+  waves.crescent([cx, gy + 0.22, cz], [fx, 0, fz], {
+    palette: 'frost', layer: 'cobalt', r0: heavy ? 0.98 : 0.86, r1: heavy ? 2.38 : 1.92,
+    width: heavy ? 0.78 : 0.56, widthEnd: 0.18, arc: heavy ? 3.70 : 2.95, roll: 0.08,
+    spin: 0.52, spinRate: 9.2, distort: 0.68, alpha: heavy ? 0.98 : 0.92, delay: 0.01, life: heavy ? 0.36 : 0.30,
   });
+  if (heavy) {
+    waves.crescent([cx, gy + 0.20, cz], [fx, 0, fz], {
+      palette: 'frost', layer: 'glow', r0: 1.06, r1: 2.32,
+      width: 0.72, widthEnd: 0.18, arc: 3.20, roll: -0.10,
+      spin: 3.45, spinRate: 8.4, distort: 0.62, alpha: 0.94, delay: 0.015, life: 0.34,
+    });
+    waves.crescent([cx, gy + 0.26, cz], [fx, 0, fz], {
+      palette: 'frost', layer: 'cobalt', r0: 1.04, r1: 2.36,
+      width: 0.68, widthEnd: 0.16, arc: 3.00, roll: -0.10,
+      spin: 3.45, spinRate: 8.4, distort: 0.68, alpha: 0.96, delay: 0.022, life: 0.35,
+    });
+  }
   iceErupt.puff([cx, gy + 0.14, cz], {
     shards: heavy ? 5 : 2, flecks: heavy ? 14 : 8, vapor: heavy ? 4 : 2,
     dir: [0, 1, 0], speed: [1.4, heavy ? 4.2 : 2.8], spread: 3.2, lift: 0.35,
@@ -2914,9 +2926,9 @@ function iceBeat(kind, name) {
         style: 'painted', palette: 'frost', r0: 1.08, r1: 1.94, width: 0.88, widthEnd: 0.20,
         arc: 2.95, roll: -0.38, spin: 1.40, sweep: -2.95, life: 0.30, distort: 0.65,
       });
-      waves.crescent([cx, gy + 0.16, cz], [fx, 0, fz], {
-        palette: 'frost', layer: 'mist', r0: 0.92, r1: 1.84, width: 0.72, widthEnd: 0.18,
-        arc: 2.85, roll: 0.03, spin: 0.6, spinRate: -8.8, distort: 0.68, alpha: 0.88, life: 0.28,
+      waves.slashStack([cx, gy + 0.16, cz], [fx, 0, fz], {
+        style: 'painted', palette: 'frost', layers: 3, r0: 0.92, r1: 1.84, width: 0.66, widthEnd: 0.16,
+        arc: 2.85, roll: 0.03, spin: 0.6, sweep: -2.4, life: 0.28, distort: 0.65, alpha: 0.86,
       });
       spawnIceSlashDebris([cx + fx * 0.7, cy + 1.12, cz + fz * 0.7], [fx, 0.08, fz], {
         count: 20, speed: [12, 20], drag: 6.2, cone: 0.65, ringRad: 0.45,
@@ -2933,7 +2945,7 @@ function iceBeat(kind, name) {
         count: 26, speed: [13, 22], drag: 6.0, cone: 0.72, ringRad: 0.55,
       });
     } else if (c.beat === 3) {
-      // Beat 4: Crossed X-twin painted sculpted slash stacks + compact Frost Vortex + heavy ground wind + Hero Highlight
+      // Beat 4: Crossed X-twin painted sculpted slash stacks + heavy ground vortex + Hero Highlight
       const vx = cx + fx * 0.55, vy = cy + 1.15, vz = cz + fz * 0.55;
       waves.slashStack([cx, cy + 1.22, cz], [fx, 0, fz], {
         style: 'painted', palette: 'frost', r0: 1.30, r1: 2.42, width: 0.98, widthEnd: 0.22,
@@ -2942,9 +2954,6 @@ function iceBeat(kind, name) {
       waves.slashStack([cx, cy + 1.22, cz], [fx, 0, fz], {
         style: 'painted', palette: 'frost', r0: 1.30, r1: 2.42, width: 0.98, widthEnd: 0.22,
         arc: 2.95, roll: -0.52, spin: 1.45, sweep: -3.0, delay: 0.025, life: 0.32, distort: 0.72,
-      });
-      waves.spiral([vx, vy, vz], [fx, 0, fz], {
-        palette: 'frost', r0: 0.30, r1: 1.18, h0: 0.24, h1: 1.85, width: 0.28, turns: 1.4, spinRate: 9.2, life: 0.42,
       });
       spawnIceGroundWind(cx, cy, cz, true);
       triggerHeroHighlight([cx + fx * 0.9, cy + 1.25, cz + fz * 0.9], { dur: 0.28, tint: 0.09, rim: 1.12, col: [0.22, 0.74, 1.0] });
