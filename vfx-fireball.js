@@ -843,7 +843,7 @@ export function createVfxFireball({
   const uRes = { value: new THREE.Vector2(1, 1) };
 
   // ---- Instanced Pool Builders
-  const MAX_ORBS = 10;
+  const MAX_ORBS = 16;
   const MAX_BILLOWS = 240;
   const MAX_COLLARS = 18;
   const MAX_EMBERS = 220;
@@ -976,6 +976,8 @@ export function createVfxFireball({
 
   // ---- Active Pools
   const orbs = [];
+  const stampedOrbs = [];
+  let lastStampedCount = 0;
   const billows = [];
   const collars = [];
   const embers = [];
@@ -1017,6 +1019,29 @@ export function createVfxFireball({
       closeDur: Math.min(0.30, life * 0.36),
       flare: tier > 0 ? 0.62 : 0.28,
       spin: rng() * TAU,
+    });
+  }
+
+  /** Immediate per-frame boiling mini-fireball stamp (for charge moons before launch, rendered in coreLayer + mantleLayer). */
+  function stampOrb(pos, dir = [0, 0, 1], {
+    radius = 0.25,
+    alpha = 1,
+    spin = 0,
+    seed = 0.25,
+    stretch = 0,
+    heat = 0.94,
+    tailScale = 0.55,
+  } = {}) {
+    if (stampedOrbs.length >= MAX_ORBS || radius <= 0.005 || alpha <= 0.004) return;
+    const dx = dir ? dir[0] : 0, dy = dir ? dir[1] : 0, dz = dir ? dir[2] : 1;
+    const dl = Math.hypot(dx, dy, dz);
+    const fx = dl > 1e-4 ? dx / dl : 0;
+    const fy = dl > 1e-4 ? dy / dl : 0;
+    const fz = dl > 1e-4 ? dz / dl : 1;
+    stampedOrbs.push({
+      x: pos[0], y: pos[1], z: pos[2],
+      fx, fy, fz,
+      curR: radius, alpha, spin, seed, stretch, heat, tailScale,
     });
   }
 
@@ -1449,6 +1474,11 @@ export function createVfxFireball({
     sigil = true,
     trailLife = null,
     trailRate = 1,
+    ribbonPalette = 'fire',
+    ribbonStyle = 'classic',
+    ribbonWidth = null,
+    ribbonMinStep = 0.14,
+    heat = 1.0,
   } = {}) {
     if (orbs.length >= MAX_ORBS) orbs.shift();
     const ox = origin[0], oy = origin[1], oz = origin[2];
@@ -1476,6 +1506,7 @@ export function createVfxFireball({
       arcLift,
       arcSide, arcBias, sideX: 0, sideZ: 0,
       trailLife, trailRate,
+      ribbonPalette, ribbonStyle, ribbonWidth, ribbonMinStep, heat,
       radius,
       blastScale,
       burst,
@@ -1620,10 +1651,11 @@ export function createVfxFireball({
           }
           if (ribbons) {
             o.ribbonId = ribbons.begin({
-              palette: 'fire',
-              width: o.radius * (o.tier >= 1 ? 1.85 : 1.48),
+              palette: o.ribbonPalette || 'fire',
+              style: o.ribbonStyle || 'classic',
+              width: o.ribbonWidth ?? o.radius * (o.tier >= 1 ? 1.85 : 1.48),
               life: o.trailLife ?? (o.tier >= 1 ? 0.58 : 0.42),
-              minStep: 0.14,
+              minStep: o.ribbonMinStep ?? 0.14,
             });
             ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
           }
@@ -1647,7 +1679,19 @@ export function createVfxFireball({
         o.curR = o.radius * (1.0 + Math.sin(fu * Math.PI) * 0.12);
         o.stretch = 1.0;
         o.alpha = 1.0;
-        if (o.ribbonId && ribbons) ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+        if (o.ribbonId && ribbons) {
+          if (Math.hypot(o.x - prevX, o.y - prevY, o.z - prevZ) > 0.20 && o.flightDur > 1e-4) {
+            const fuMid = clamp((o.age - dt * 0.5 - o.chargeTime) / o.flightDur, 0, 1);
+            const easeMid = fuMid < 0.25 ? fuMid * 0.9 + 0.1 * fuMid * fuMid : fuMid;
+            const bowMid = Math.sin((o.arcBias === 1 ? fuMid : fuMid / (fuMid + o.arcBias * (1 - fuMid))) * Math.PI);
+            ribbons.push(o.ribbonId, [
+              lerp(o.ox, o.tx, easeMid) + o.sideX * o.arcSide * bowMid,
+              lerp(o.oy, o.ty, easeMid) + bowMid * o.arcLift,
+              lerp(o.oz, o.tz, easeMid) + o.sideZ * o.arcSide * bowMid,
+            ]);
+          }
+          ribbons.push(o.ribbonId, [o.x, o.y, o.z]);
+        }
 
         // Dense sub-stepped silky volumetric dark volcanic smoke trail (negative heat = velvety trail mode!) + embers
         o.trailAcc += dt * (o.tier >= 1 ? 92 : 70) * o.trailRate;
@@ -1743,26 +1787,41 @@ export function createVfxFireball({
     }
 
     // ---- Upload to Instanced GPU Buffers (0 draws when empty!)
-    // Orbs (Core + Flame Mantle)
+    // Orbs (Core + Flame Mantle): active projectiles + any stamped per-frame charge orbs
     const nOrbs = orbs.length;
-    coreLayer.geo.instanceCount = nOrbs;
-    mantleLayer.geo.instanceCount = nOrbs;
-    coreLayer.mesh.visible = nOrbs > 0;
-    mantleLayer.mesh.visible = nOrbs > 0;
-    if (nOrbs > 0) {
+    const nSt = Math.min(stampedOrbs.length, Math.max(0, MAX_ORBS - nOrbs));
+    const totalOrbs = nOrbs + nSt;
+    coreLayer.geo.instanceCount = totalOrbs;
+    mantleLayer.geo.instanceCount = totalOrbs;
+    coreLayer.mesh.visible = totalOrbs > 0;
+    mantleLayer.mesh.visible = totalOrbs > 0;
+    if (totalOrbs > 0) {
       for (let i = 0; i < nOrbs; i++) {
         const o = orbs[i], j = i * 4;
+        const oh = o.heat ?? 1.0;
         coreLayer.arrays.iPos[j] = o.x; coreLayer.arrays.iPos[j + 1] = o.y; coreLayer.arrays.iPos[j + 2] = o.z; coreLayer.arrays.iPos[j + 3] = o.curR;
         coreLayer.arrays.iDir[j] = o.fx; coreLayer.arrays.iDir[j + 1] = o.fy; coreLayer.arrays.iDir[j + 2] = o.fz; coreLayer.arrays.iDir[j + 3] = 1.0;
-        coreLayer.arrays.iMeta[j] = o.alpha; coreLayer.arrays.iMeta[j + 1] = o.seed; coreLayer.arrays.iMeta[j + 2] = o.stretch; coreLayer.arrays.iMeta[j + 3] = 1.0;
+        coreLayer.arrays.iMeta[j] = o.alpha; coreLayer.arrays.iMeta[j + 1] = o.seed; coreLayer.arrays.iMeta[j + 2] = o.stretch; coreLayer.arrays.iMeta[j + 3] = oh;
 
         mantleLayer.arrays.iPos[j] = o.x; mantleLayer.arrays.iPos[j + 1] = o.y; mantleLayer.arrays.iPos[j + 2] = o.z; mantleLayer.arrays.iPos[j + 3] = o.curR * 1.18;
         mantleLayer.arrays.iDir[j] = o.fx; mantleLayer.arrays.iDir[j + 1] = o.fy; mantleLayer.arrays.iDir[j + 2] = o.fz; mantleLayer.arrays.iDir[j + 3] = o.launched ? 1.45 : 0.55;
-        mantleLayer.arrays.iMeta[j] = o.alpha; mantleLayer.arrays.iMeta[j + 1] = o.seed; mantleLayer.arrays.iMeta[j + 2] = o.spin; mantleLayer.arrays.iMeta[j + 3] = 1.0;
+        mantleLayer.arrays.iMeta[j] = o.alpha; mantleLayer.arrays.iMeta[j + 1] = o.seed; mantleLayer.arrays.iMeta[j + 2] = o.spin; mantleLayer.arrays.iMeta[j + 3] = oh;
+      }
+      for (let k = 0; k < nSt; k++) {
+        const s = stampedOrbs[k], j = (nOrbs + k) * 4;
+        coreLayer.arrays.iPos[j] = s.x; coreLayer.arrays.iPos[j + 1] = s.y; coreLayer.arrays.iPos[j + 2] = s.z; coreLayer.arrays.iPos[j + 3] = s.curR;
+        coreLayer.arrays.iDir[j] = s.fx; coreLayer.arrays.iDir[j + 1] = s.fy; coreLayer.arrays.iDir[j + 2] = s.fz; coreLayer.arrays.iDir[j + 3] = 1.0;
+        coreLayer.arrays.iMeta[j] = s.alpha; coreLayer.arrays.iMeta[j + 1] = s.seed; coreLayer.arrays.iMeta[j + 2] = s.stretch; coreLayer.arrays.iMeta[j + 3] = s.heat;
+
+        mantleLayer.arrays.iPos[j] = s.x; mantleLayer.arrays.iPos[j + 1] = s.y; mantleLayer.arrays.iPos[j + 2] = s.z; mantleLayer.arrays.iPos[j + 3] = s.curR * 1.18;
+        mantleLayer.arrays.iDir[j] = s.fx; mantleLayer.arrays.iDir[j + 1] = s.fy; mantleLayer.arrays.iDir[j + 2] = s.fz; mantleLayer.arrays.iDir[j + 3] = s.tailScale;
+        mantleLayer.arrays.iMeta[j] = s.alpha; mantleLayer.arrays.iMeta[j + 1] = s.seed; mantleLayer.arrays.iMeta[j + 2] = s.spin; mantleLayer.arrays.iMeta[j + 3] = s.heat;
       }
       coreLayer.buffers.iPos.needsUpdate = coreLayer.buffers.iDir.needsUpdate = coreLayer.buffers.iMeta.needsUpdate = true;
       mantleLayer.buffers.iPos.needsUpdate = mantleLayer.buffers.iDir.needsUpdate = mantleLayer.buffers.iMeta.needsUpdate = true;
     }
+    lastStampedCount = nSt;
+    stampedOrbs.length = 0;
 
     // Billows (back-to-front depth sort relative to camera for clean NormalBlending pyroclastic layering!)
     const nBil = billows.length;
@@ -1882,6 +1941,8 @@ export function createVfxFireball({
   function clear() {
     for (const o of orbs) if (o.ribbonId && ribbons) ribbons.end(o.ribbonId);
     orbs.length = 0;
+    stampedOrbs.length = 0;
+    lastStampedCount = 0;
     billows.length = 0;
     collars.length = 0;
     embers.length = 0;
@@ -1913,12 +1974,13 @@ export function createVfxFireball({
     meteor,
     volley,
     launch,
+    stampOrb,
     update,
     setDepth,
     setFog,
     clear,
     warm,
-    isActive: () => orbs.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || sched.length > 0,
+    isActive: () => orbs.length > 0 || lastStampedCount > 0 || stampedOrbs.length > 0 || billows.length > 0 || collars.length > 0 || embers.length > 0 || chunks.length > 0 || sched.length > 0,
     get stats() {
       return {
         orbs: orbs.length,
