@@ -386,9 +386,9 @@
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
     "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.js",
     "./vfx-gym-stage.js": "./vfx-gym-stage.js?v=3",
-    "./vfx-fireball.js": "./vfx-fireball.js?v=27",
-    "./vfx-fire-seeker.js": "./vfx-fire-seeker.js?v=1",
-    "./vfx-fire-maelstrom.js": "./vfx-fire-maelstrom.js?v=1",
+    "./vfx-fireball.js": "./vfx-fireball.js?v=28",
+    "./vfx-fire-seeker.js": "./vfx-fire-seeker.js?v=2",
+    "./vfx-fire-maelstrom.js": "./vfx-fire-maelstrom.js?v=2",
     "./vfx-ice-bolt.js": "./vfx-ice-bolt.js?v=9",
     "./vfx-water-main.js": "./vfx-water-main.js?v=4",
     "./vfx-water-combo.js": "./vfx-water-combo.js?v=3",
@@ -398,20 +398,20 @@
     "./vfx-pyro-flipbook.js": "./vfx-pyro-flipbook.js?v=1",
     "./vfx-pyro3d-flipbook.js": "./vfx-pyro3d-flipbook.js?v=1",
     "./vfx-vat.js": "./vfx-vat.js?v=17",
-    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=14",
+    "./vfx-curl-particles.js": "./vfx-curl-particles.js?v=15",
     "./vfx-parallax-decal.js": "./vfx-parallax-decal.js?v=7",
     "./vfx-anticipation.js": "./vfx-anticipation.js?v=4",
     "./vfx-sunfall.js": "./vfx-sunfall.js?v=7",
     "./skill-cast.js": "./skill-cast.js?v=4",
     "./vfx-gym-sounds.js": "./vfx-gym-sounds.js?v=24",
-    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=12",
+    "./vfx-ribbon-trail.js": "./vfx-ribbon-trail.js?v=13",
     "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
     "./vfx-air-shear.js": "./vfx-air-shear.js?v=4",
     "./vfx-ground-fracture.js": "./vfx-ground-fracture.js?v=6",
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=8",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=6",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=19",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=20",
     "./vfx-flipbook.js": "./vfx-flipbook.js?v=4",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
@@ -735,7 +735,7 @@ function triggerHeroHighlight(pos, { dur = 0.24, tint = 0.34, rim = 1.05, col = 
   heroHighlight.pulse = 0.25;
 }
 function sampleHeroHighlight(dt) {
-  if (!heroHighlight.active || sunfall.isActive() || state.element !== 'ice') {
+  if (!heroHighlight.active || sunfall.isActive() || (state.element !== 'ice' && state.element !== 'fire')) {
     heroHighlight.active = false;
     heroHighlight.pulse = 0;
     return;
@@ -924,6 +924,14 @@ const fireball = createVfxFireball({
       stage.pulseImpact(pos, 1.4 * k, 0.4);
       juice.impulse(pos, { strength: 0.12 * k, fovPunch: 0.4 * k, color: [1.0, 0.50, 0.12], radius: 3.0 * k, duration: 0.26, flashGain: 0.2 });
       parallaxDecals.lavaCrater([ix, iy, iz], { radius: FIRE_SCORCH * k, duration: 2.2, heavy: false });
+      if (info.kind === 'seeker') {
+        waves.flare([ix, iy + 0.55, iz], { palette: 'solar', size0: 0.16 * k, size1: 1.15 * k, stretch: 2.2, life: 0.15 });
+        waves.groundRing([ix, iy + 0.04, iz], { mode: 4, palette: 'solar', radius: 2.05 * k, crestH: 0.18 * k, life: 0.28, alpha: 0.84 });
+        curlParticles.emitFireDissolve([ix, iy + 0.20, iz], {
+          radius: 0.55 * k, height: 0.85 * k, yBase: 0, count: Math.round(13 * k), scale: 0.84 * k,
+          strength: 0.96, stretchGain: 0.22, life: 0.62, ash: 0.28,
+        });
+      }
       return;      // (no dome of bent air: at this size it was a ball of dark glass round the target)
     }
     spellLight.color.setHex(0xff7818);
@@ -945,6 +953,10 @@ const fireball = createVfxFireball({
     });
     vatFx.fireBurst([ix, iy, iz], { scale: heavy ? info.scale * 1.08 : info.scale, heavy, soft: true });      // (soft: its outline like gas, not in facets)
     parallaxDecals.lavaCrater([ix, iy, iz], { radius: heavy ? 4.35 : 2.95 * info.scale, duration: heavy ? 5.8 : 4.4, heavy });
+    if (info.kind === 'maelCore') {
+      spawnFireBurstRibbons(ix, iy, iz, (heavy ? 3.2 : 2.5) * info.scale, heavy);
+      waves.groundRing([ix, iy + 0.05, iz], { mode: 4, palette: 'solar', radius: 3.4 * info.scale, crestH: 0.34 * info.scale, life: 0.38, alpha: 0.94 });
+    }
     groundFx.setPalette('ember');
     smokeAfter.setPalette('soot');
     if (heavy) {
@@ -1035,6 +1047,44 @@ function firePartFly(pos, dir, info) {
   });
 }
 
+function spawnFireFootWind(cx, cz, level = 0) {
+  const gy = stage.heightAt(cx, cz);
+  const rads = [1.70, 2.15, 2.75, 3.45];
+  const hs = [0.14, 0.18, 0.24, 0.30];
+  const lifes = [0.24, 0.28, 0.32, 0.36];
+  const alphas = [0.68, 0.78, 0.88, 0.96];
+  const i = Math.max(0, Math.min(3, level | 0));
+  waves.groundRing([cx, gy + 0.03, cz], { mode: 4, palette: 'solar', radius: rads[i], crestH: hs[i], life: lifes[i], alpha: alphas[i] });
+  if (i >= 3) {
+    waves.groundRing([cx, gy + 0.03, cz], { mode: 4, palette: 'solar', radius: 2.45, crestH: 0.20, life: 0.28, alpha: 0.72, delay: 0.055 });
+  }
+}
+
+// Reuses the shared burst-ribbon array (`waterBurstRibbons` / `stepWaterBurstRibbons`) with carved `fireFlame` strips
+function spawnFireBurstRibbons(cx, gy, cz, bR, heavy) {
+  const count = heavy ? 3 : 2;
+  const dur = heavy ? 0.36 : 0.30;
+  for (let i = 0; i < count; i++) {
+    const id = ribbons.begin({
+      palette: 'fireFlame', style: 'anime',
+      width: (heavy ? 0.62 : 0.48) * (1 - i * 0.08),
+      life: heavy ? 0.42 : 0.34,
+      minStep: 0.07,
+    });
+    if (id >= 0) {
+      const a0 = (i / count) * Math.PI * 2 + Math.random() * 0.55;
+      const r0 = bR * 0.28;
+      ribbons.push(id, [cx + Math.cos(a0) * r0, gy + 0.22, cz + Math.sin(a0) * r0]);
+      waterBurstRibbons.push({
+        id, cx, gy, cz, bR, a0, t: 0, dur,
+        sweep: (heavy ? 4.6 : 3.9) * (i % 2 === 0 ? 1 : -1),
+        maxH: bR * (0.82 + (i % 2) * 0.22),
+        jagged: false,
+      });
+    }
+  }
+}
+
 const seekerFx = { emberT: 0 };
 const fireSeeker = createVfxFireSeeker({
   heightAt: stage.heightAt,
@@ -1043,6 +1093,7 @@ const fireSeeker = createVfxFireSeeker({
   fireball,
   onCast(pos, dir, info) {
     if (info.kind === 'charge') {
+      const sc = info.size || 1;
       seekerFx.emberT = 0;
       heard.held('fire', 'open');
       spellLight.color.setHex(0xff6c28);
@@ -1050,6 +1101,12 @@ const fireSeeker = createVfxFireSeeker({
       lightTarget = 3.6;
       lampLit = true;
       juice.beginCharge(info.fullCharge || 1.25, { fovPull: -1.4, tremor: 0.035 });
+      spawnFireFootWind(info.feet ? info.feet[0] : player.pos.x, info.feet ? info.feet[2] : player.pos.z, 0);
+      curlParticles.emitFireDissolve([pos[0], pos[1] - 0.35, pos[2]], {
+        radius: 0.75, height: 0.7, yBase: 0, count: 4, scale: 0.62 * sc,
+        strength: 0.5, stretchGain: 0.16, buoyancy: 0.2, life: 0.44, ash: 0,
+        toward: pos, pull: 5.5, swirlDir: 1,
+      });
     } else if (info.kind === 'release') {
       heard.held('fire', 'throw', info.leaves);
       lampLit = true;
@@ -1061,25 +1118,30 @@ const fireSeeker = createVfxFireSeeker({
     spellLight.position.set(pos[0], pos[1] + 0.1, pos[2]);
     lightTarget = 3.6 + info.level * 1.0;
     lampLit = true;
-    if (info.level < 1) return;
-    // a few embers off the circles, more the higher its level
+    // Swirling inward embers drawn into the charge circles at every tier (0..3)
     seekerFx.emberT += info.dt;
-    if (seekerFx.emberT >= 0.2) {
+    if (seekerFx.emberT >= 0.15) {
       seekerFx.emberT = 0;
-      curlParticles.emitFireDissolve([pos[0], pos[1] - info.radius * 0.6, pos[2]], {
-        radius: info.radius * 0.9, height: info.radius * 1.2, yBase: 0, count: 1 + info.level, scale: 0.66 * sc,
-        strength: 0.34, stretchGain: 0.14, buoyancy: 1.15, life: 0.42, ash: 0,
+      curlParticles.emitFireDissolve([pos[0], pos[1] - info.radius * 0.55, pos[2]], {
+        radius: info.radius * 1.15, height: info.radius * 1.1, yBase: 0, count: 2 + info.level, scale: 0.68 * sc,
+        strength: 0.42, stretchGain: 0.16, buoyancy: 0.18, life: 0.46, ash: 0,
+        toward: pos, pull: 6.5 + info.level * 1.4, swirlDir: 1,
       });
     }
   },
   onChargeStep(pos, level, info) {
     const sc = info?.size || 1;
     heard.step('fire', level);      // (ตอนชาร์จ: a circle more, the fire flaring up; it broke no ground: no crack)
+    spawnFireFootWind(player.pos.x, player.pos.z, level);
     curlParticles.emitFireDissolve([pos[0], pos[1] - info.radius * 0.5, pos[2]], {
-      radius: info.radius, height: info.radius, yBase: 0, count: 5 + level * 3, scale: 0.72 * sc,
-      strength: 0.42, stretchGain: 0.14, buoyancy: 1.15, life: 0.44, ash: 0,
+      radius: info.radius * 1.15, height: info.radius, yBase: 0, count: 6 + level * 3, scale: 0.74 * sc,
+      strength: 0.48, stretchGain: 0.16, buoyancy: 0.2, life: 0.46, ash: 0,
+      toward: pos, pull: 7.5, swirlDir: 1,
     });
-    if (level >= 3) juice.impulse(pos, { strength: 0.10, fovPunch: 0.50, color: [1.0, 0.56, 0.20], radius: 2.8, duration: 0.20, flashGain: 0.14 });
+    if (level >= 3) {
+      triggerHeroHighlight(pos, { dur: 0.22, tint: 0.08, rim: 0.95, col: [1.0, 0.52, 0.14] });
+      juice.impulse(pos, { strength: 0.10, fovPunch: 0.50, color: [1.0, 0.56, 0.20], radius: 2.8, duration: 0.20, flashGain: 0.14 });
+    }
   },
   onChargeEnd(info) {
     if (info && info.reason !== 'release') heard.held(null, 'drop');
@@ -1088,7 +1150,13 @@ const fireSeeker = createVfxFireSeeker({
   // sound, light and haze: firePartCast / firePartFly, and the fire's small burst where each lands)
   onRelease(pos, dir, info) {
     const sc = info.size || 1, lv = info.level;
+    spawnFireFootWind(player.pos.x, player.pos.z, lv);
+    triggerHeroHighlight(pos, { dur: 0.18, tint: 0.07, rim: 0.85, col: [1.0, 0.56, 0.18] });
     waves.flare(pos, { palette: 'solar', size0: 0.2 * sc, size1: (0.72 + lv * 0.14) * sc, stretch: 2.0, life: 0.16 });
+    curlParticles.emitFireDissolve(pos, {
+      radius: 0.55 * sc, height: 0.55 * sc, yBase: -0.25 * sc, count: 8 + lv * 3, scale: 0.78 * sc,
+      strength: 1.05, stretchGain: 0.22, buoyancy: 0.4, life: 0.38, ash: 0,
+    });
     airShear.cone(pos, {
       dir, radius: (0.95 + lv * 0.2) * sc, length: (3.8 + lv * 0.9) * sc, speed: 24, life: 0.26,
       refract: 0.008, dispersion: 0.08, rimGain: 0.0, core: '#fff6df', edge: '#ff5218',
@@ -1102,6 +1170,7 @@ const fireSeeker = createVfxFireSeeker({
 });
 vfxRoot.add(fireSeeker.object);
 
+const maelFx = { midWind: false };
 const fireMaelstrom = createVfxFireMaelstrom({
   heightAt: stage.heightAt,
   fog: initFog,
@@ -1112,16 +1181,46 @@ const fireMaelstrom = createVfxFireMaelstrom({
     lampLit = true;
     juice.beginCharge(0.22, { fovPull: -1.4, tremor: 0.05 });
   },
-  // while it draws in: the camera shaken a little (each gone before the next: it never builds), and the dummies
-  // inside it drawn toward it
+  onPull(ballPos, info) {
+    const sc = info.size || 1, gy = stage.heightAt(ballPos[0], ballPos[2]);
+    maelFx.midWind = false;
+    waves.groundRing([ballPos[0], gy + 0.04, ballPos[2]], { mode: 4, palette: 'solar', radius: info.radius * 1.12, crestH: 0.26 * sc, life: 0.44, alpha: 0.88 });
+    curlParticles.emitFireDissolve([ballPos[0], gy + 0.12, ballPos[2]], {
+      radius: info.radius * 1.08, height: 0.6, yBase: 0, count: 10 + info.level * 3, scale: 0.85 * sc,
+      strength: 0.95, stretchGain: 0.22, buoyancy: 0.25, life: 0.58, ash: 0.30,
+      toward: ballPos, pull: 10.5, swirlDir: 1,
+    });
+  },
+  // while it draws in: ground embers sucked into core, ground heat-wind, camera shaken a little, and dummies drawn toward it
   onPullTick(centre, info) {
+    const sc = info.size || 1;
     juice.impulse(null, { strength: MAEL.rumble[0] + (MAEL.rumble[1] - MAEL.rumble[0]) * info.p, fovPunch: 0 });
+    curlParticles.emitFireDissolve([centre[0], centre[1] + 0.08, centre[2]], {
+      radius: info.radius * 1.12, height: 0.9, yBase: 0, count: 8 + info.level * 2, scale: 0.82 * sc,
+      strength: 0.92, stretchGain: 0.24, buoyancy: 0.35, life: 0.54, ash: 0.32,
+      toward: [centre[0], centre[1] + 1.30 * sc, centre[2]], pull: 11.5, swirlDir: 1,
+    });
+    if (!maelFx.midWind && info.p >= 0.45) {
+      maelFx.midWind = true;
+      waves.groundRing([centre[0], centre[1] + 0.04, centre[2]], { mode: 4, palette: 'solar', radius: info.radius * 1.02, crestH: 0.24 * sc, life: 0.38, alpha: 0.84 });
+    }
     if (!state.dummies) return;
     for (const d of stage.dummies) {
       const dx = d.pos.x - centre[0], dz = d.pos.z - centre[2], dist = Math.hypot(dx, dz);
       if (dist < 0.3 || dist > info.radius + 1.4) continue;
       d.hit([d.pos.x + dx, 0, d.pos.z + dz], MAEL.lean[0] + (MAEL.lean[1] - MAEL.lean[0]) * info.p);      // (struck from its far side: toward the whirl)
     }
+  },
+  onCollapse(ballPos, info) {
+    const sc = info.size || 1, gy = stage.heightAt(ballPos[0], ballPos[2]);
+    waves.flare(ballPos, { palette: 'solar', size0: (1.55 + info.level * 0.22) * sc, size1: 0.14 * sc, stretch: 2.1, life: 0.18 });
+    airShear.dome(ballPos, { radius: info.radius * 0.95, height: info.radius * 0.72, life: 0.24, refract: 0.026, dispersion: 0.58, rimGain: 0.0, core: '#fff6da', edge: '#ff781c' });
+    curlParticles.emitFireDissolve([ballPos[0], gy + 0.15, ballPos[2]], {
+      radius: info.radius * 0.92, height: 1.2 * sc, yBase: 0, count: 14 + info.level * 4, scale: 0.88 * sc,
+      strength: 1.15, stretchGain: 0.26, buoyancy: 0, life: 0.26, ash: 0.25,
+      toward: ballPos, pull: 19.0, swirlDir: 1,
+    });
+    waves.groundRing([ballPos[0], gy + 0.04, ballPos[2]], { mode: 4, palette: 'solar', radius: info.radius * 0.85, crestH: 0.22 * sc, life: 0.26, alpha: 0.86 });
   },
 });
 vfxRoot.add(fireMaelstrom.object);      // (in the scene, its shader is made at load with every other: boot's renderer.compile)

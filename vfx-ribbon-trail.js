@@ -57,14 +57,14 @@ function catmullTan(p0, p1, p2, p3, t) {
 const PAL_ID = {
   fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
   solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0,
+  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0, fireFlame: 14.0,
 };
 const ANIME_PAL_MAP = {
   fire: 6.0, solar: 6.0,
   ice: 7.0, frost: 7.0,
   water: 8.0, waterAnime: 8.0,
   arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0,
+  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0, fireFlame: 14.0,
 };
 
 const RIBBON_VS = /* glsl */`
@@ -166,6 +166,75 @@ void main() {
       float sceneZ = linearizeDepth(rawD);
       soft = smoothstep(0.0, 0.65, sceneZ - vViewZ);
     }
+  }
+
+  // ---- CARVED MULTI-STRAND UNREAL x ANIME FLAME RIBBON (vPal == 14: fireFlame, ZERO straight white rod!)
+  if (vPal >= 13.5) {
+    float headIn = smoothstep(0.0, 0.04, u);
+    float tailOut = 1.0 - smoothstep(0.82, 1.0, u);
+    float quadGuard = 1.0 - smoothstep(0.88, 0.97, across);
+
+    vec2 fUv = vec2(vArc * 1.05 + uT * 5.8, vUv.y * 2.5 + vSeed * 19.0);
+    vec2 sw = vec2(fbm3(fUv) - 0.5, fbm3(fUv + vec2(3.9, -2.7)) - 0.5);
+    float lickA = fbm3(vec2(vArc * 0.88 + uT * 6.8, vUv.y * 5.8 + sw.y * 1.45 + vSeed * 7.0));
+    float lickB = fbm3(vec2(vArc * 1.65 + uT * 9.4, vUv.y * 10.5 - sw.x * 1.15 + vSeed * 13.0));
+    float wave = sin(vArc * 2.5 + uT * 6.2 + vSeed * 9.0) * 0.22;
+    float strandRib = 0.5 + 0.5 * sin((vUv.y * 2.5 + sw.y * 0.88 + wave) * 6.2831853);
+    float flameField = clamp(lickA * 0.50 + lickB * 0.28 + strandRib * 0.26, 0.0, 1.0);
+
+    float vor1 = vfxVoronoi(vec2(vArc * 1.55 + uT * 5.2, vUv.y * 4.4 + sw.y * 1.10 + vSeed * 11.0));
+    float vor2 = vfxVoronoi(vec2(vArc * 2.95 + uT * 7.4, vUv.y * 6.8 - sw.x * 1.00 + vSeed * 5.0));
+
+    float ramp = smoothstep(0.03, 0.22, u);
+    float edgeRipple = ((lickA - 0.5) * 0.94 + (lickB - 0.5) * 0.42 + (strandRib - 0.5) * 0.30) * ramp;
+    float carvedAcross = across + edgeRipple;
+    float coreDist = abs(vUv.y - 0.5 + (sw.x * 0.26 + wave * 0.20) * ramp) * 2.0;
+
+    float outerEnv = (1.0 - smoothstep(0.18, 0.84, carvedAcross)) * quadGuard;
+    float tongueSilhouette = smoothstep(0.18, 0.46, outerEnv * (0.44 + 0.78 * flameField + 0.28 * lickB));
+    float headTip = (1.0 - smoothstep(0.03, 0.22, u)) * exp(-pow(max(1e-4, coreDist * 2.6), 2.0)) * quadGuard;
+    float mask = clamp(headIn * tailOut * max(tongueSilhouette, headTip), 0.0, 1.0);
+    if (mask <= 0.008) discard;
+
+    float tearField = vor1 * 0.48 + vor2 * 0.24 + flameField * 0.28;
+    float tearThr = mix(0.26, 0.58, smoothstep(0.05, 0.85, u)) + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.16;
+    float holeCut = mix(1.0, smoothstep(tearThr, tearThr + 0.055, tearField), smoothstep(0.03, 0.14, u));
+    float holeRim = smoothstep(tearThr - 0.015, tearThr + 0.035, tearField)
+                  * (1.0 - smoothstep(tearThr + 0.035, tearThr + 0.115, tearField))
+                  * smoothstep(0.05, 0.22, u);
+
+    float eNoise = clamp(flameField * 0.52 + vor1 * 0.32 + vor2 * 0.16, 0.0, 1.0);
+    float dirCoord = clamp((1.0 - u) * 0.56 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.26 + flameField * 0.18, 0.0, 1.0);
+    float dProg = clamp(smoothstep(0.08, 0.92, u) * 0.86 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.48, 0.0, 1.0);
+    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.52, 0.90);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.52, 0.90)
+      * smoothstep(0.12, 0.40, dProg)
+      * smoothstep(0.06, 0.24, mask);
+
+    float strandHot = smoothstep(0.56, 0.88, flameField * 0.62 + lickB * 0.38)
+                    * (1.0 - smoothstep(0.14, 0.62, carvedAcross))
+                    * holeCut;
+    float leadHot = headTip * exp(-pow(max(1e-4, coreDist * 2.4), 2.0)) * (0.58 + 0.42 * lickB) * (1.0 - smoothstep(0.04, 0.38, u));
+    float ridgeCrest = clamp(max(strandHot, max(leadHot, max(holeRim * 0.94, dirSeam * 0.92))), 0.0, 1.0);
+    float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
+    float alpha = clamp((mask * (0.62 + 0.36 * flameField) * holeCut + holeRim * 0.42 + dirSeam * 0.32) * dirErode * lifeFade * soft * 0.95, 0.0, 0.95);
+    if (alpha <= 0.012) discard;
+
+    vec3 cSoot  = vec3(0.11, 0.032, 0.028);
+    vec3 cRed   = vec3(0.94, 0.15, 0.035);
+    vec3 cAmber = vec3(1.30, 0.56, 0.08);
+    vec3 cCore  = vec3(1.52, 1.36, 0.92);
+
+    float bodyHeat = clamp(flameField * 0.66 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.34 - u * 0.18, 0.0, 1.0);
+    vec3 col = mix(cSoot, cRed, smoothstep(0.10, 0.38, bodyHeat));
+    col = mix(col, cAmber, smoothstep(0.36, 0.72, bodyHeat));
+    col = mix(col, cCore, smoothstep(0.52, 0.88, ridgeCrest));
+    float sootTip = (1.0 - smoothstep(0.18, 0.48, bodyHeat)) * smoothstep(0.14, 0.55, u) * (1.0 - ridgeCrest);
+    col = mix(col, cSoot, clamp(sootTip * 0.72, 0.0, 0.75));
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.54)), uFog, fg * 0.24), alpha);
+    return;
   }
 
   // ---- CARVED MULTI-STRAND LUMINOUS OCEAN-PERIWINKLE WATER RIBBON (vPal == 13: waterFluid / waterCrack, ZERO solid band or dark ink!)
