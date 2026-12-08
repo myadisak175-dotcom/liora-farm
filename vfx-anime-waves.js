@@ -446,7 +446,7 @@ float unpackWavePal(float rawCh, vec3 defCore, vec3 defPri, vec3 defSec, vec3 de
   } else if (pid > 3.5) {
     pCore = vec3(1.32, 1.22, 1.44); pPri = vec3(0.76, 0.34, 1.30); pSec = vec3(0.98, 0.24, 0.78); pDeep = vec3(0.16, 0.04, 0.28);
   } else if (pid > 2.5) {
-    pCore = vec3(1.20, 1.38, 1.36); pPri = vec3(0.04, 0.78, 0.76); pSec = vec3(0.018, 0.42, 0.50); pDeep = vec3(0.008, 0.14, 0.20);
+    pCore = vec3(1.22, 1.30, 1.50); pPri = vec3(0.24, 0.58, 1.06); pSec = vec3(0.068, 0.34, 0.64); pDeep = vec3(0.024, 0.115, 0.30);
   } else if (pid > 1.5) {
     pCore = vec3(1.26, 1.38, 1.48); pPri = vec3(0.26, 0.80, 1.30); pSec = vec3(0.38, 0.48, 1.22); pDeep = vec3(0.05, 0.12, 0.34);
   } else if (pid > 0.5) {
@@ -810,16 +810,18 @@ void main() {
     float specSharp = pow(max(0.0, dot(Nf, H)), 58.0);
     float sss = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 2.0) * (0.35 + 0.65 * v);
 
-    // Rich deep-ocean to translucent sunlit-turquoise depth ramp (NOT matte pastel paint!)
+    // Translucent marine-ocean to luminous azure + iridescent periwinkle liquid curtain
+    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
+    vec3 periwinkle = vec3(0.58, 0.54, 1.24);
     vec3 deepWater = pDeep * 1.15;
     vec3 midWater  = mix(pSec, pPri, 0.48);
-    vec3 sssAqua   = mix(pPri, pCore, 0.34) * 1.12;
+    vec3 sssAqua   = mix(mix(pPri, pCore, 0.34) * 1.12, periwinkle, 0.40 * isWater);
     vec3 col = mix(deepWater, midWater, clamp(0.28 + ndl * 0.58 + fluid * 0.28, 0.0, 1.0));
-    col = mix(col, sssAqua, clamp(sss * 0.62 + fres * 0.54, 0.0, 1.0));
+    col = mix(col, sssAqua, clamp(sss * 0.62 + fres * 0.58, 0.0, 1.0));
 
     // Shimmering Voronoi liquid caustic filaments dancing inside the flying water sheet
     float caustic = pow(clamp(vor, 0.0, 1.0), 2.6) * smoothstep(0.22, 0.72, fluid);
-    col += mix(pPri, pCore, 0.65) * caustic * 0.62;
+    col += mix(pPri, mix(pCore, periwinkle, 0.44 * isWater), 0.65) * caustic * 0.64;
 
     // Crisp organic anime foam-lace along breaking fin tips, perforated tear rims & turbulent crests
     float tipFoam = (1.0 - smoothstep(0.010, 0.090, tipDist)) * smoothstep(0.24, 0.62, fluid + (1.0 - vor) * 0.38);
@@ -827,17 +829,16 @@ void main() {
     float holeFoam = (1.0 - smoothstep(0.10, 0.18, filmHole)) * smoothstep(0.24, 0.45, vAge) * 0.85;
     float laceWeb = smoothstep(0.56, 0.78, vor * 0.58 + fluid * 0.56) * smoothstep(0.18, 0.65, v) * 0.62;
     float foamMask = clamp(max(max(tipFoam, tearFoam * 0.82), max(holeFoam, laceWeb)), 0.0, 1.0);
-    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
     float foamCel = smoothstep(0.32, mix(0.54, 0.48, isWater), foamMask);
-    vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
-    col = mix(col, foamCol, foamCel * mix(0.92, 0.96, isWater));
+    vec3 foamCol = mix(mix(pCore * 0.94, periwinkle * 0.94, 0.25 * isWater), vec3(1.12, 1.18, 1.30), 0.65);
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.94, isWater));
 
-    // Glossy wet sunlight specular glints + cool sky reflection on curved liquid ridges
-    col += mix(pCore, vec3(1.22, 1.38, 1.44), 0.65) * (specBroad * 0.32 + specSharp * 1.25 + fres * 0.28);
+    // Glossy wet sunlight specular glints + cool lavender-white reflection on curved liquid ridges
+    col += mix(pCore, vec3(1.24, 1.34, 1.52), 0.65) * (specBroad * 0.32 + specSharp * 1.25 + fres * 0.30);
 
-    // True translucent liquid alpha: crystal-clear middle (0.34..0.52), thick refractive rim & opaque white foam!
-    float bodyAl = mix(mix(0.34, 0.48, isWater), mix(0.74, 0.86, isWater), clamp(fres * 0.72 + (1.0 - v) * 0.28 + fluid * 0.22, 0.0, 1.0));
-    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.96, isWater) + specSharp * 0.55) * vAlpha * atten, 0.0, 0.96);
+    // True translucent liquid alpha: clear middle, luminous Fresnel rim & pearlescent foam
+    float bodyAl = mix(mix(0.34, 0.44, isWater), mix(0.74, 0.86, isWater), clamp(fres * 0.72 + (1.0 - v) * 0.28 + fluid * 0.22, 0.0, 1.0));
+    float al = clamp(max(bodyAl, foamCel * 0.94 + specSharp * 0.55) * vAlpha * atten, 0.0, 0.96);
     if (al <= 0.008) discard;
     gl_FragColor = vec4(min(col * al, vec3(1.42)), al);
     return;
@@ -1177,30 +1178,29 @@ void main() {
     float specBroad = pow(max(0.0, dot(Nf, H)), 14.0);
     float specSharp = pow(max(0.0, dot(Nf, H)), 54.0);
 
+    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
+    vec3 periwinkle = vec3(0.58, 0.54, 1.24);
     vec3 deepWater = pDeep * 1.15;
     vec3 midWater  = mix(pSec, pPri, 0.52);
-    vec3 sssAqua   = mix(pPri, pCore, 0.36) * 1.10;
+    vec3 sssAqua   = mix(mix(pPri, pCore, 0.36) * 1.10, periwinkle, 0.40 * isWater);
     vec3 col = mix(deepWater, midWater, clamp(0.25 + ndl * 0.55 + fluid * 0.32, 0.0, 1.0));
-    col = mix(col, sssAqua, clamp(vCrest * 0.52 + fres * 0.48, 0.0, 1.0));
+    col = mix(col, sssAqua, clamp(vCrest * 0.52 + fres * 0.52, 0.0, 1.0));
     // Shimmering caustic light web across the wet water body
-    col += mix(pPri, pCore, 0.60) * pow(vorFoam, 2.2) * 0.52;
+    col += mix(pPri, mix(pCore, periwinkle, 0.44 * isWater), 0.60) * pow(vorFoam, 2.2) * 0.54;
 
-    // Organic lacy anime white foam crashing along the steep leading crest & bubbling back over the wake
-    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
-    float foamLip = (1.0 - smoothstep(0.010, mix(0.068, 0.048, isWater), outerCut)) * smoothstep(0.20, 0.58, fluid + 0.34);
-    float wakeEdge = (1.0 - smoothstep(0.008, 0.044, wakeCut)) * smoothstep(0.32, 0.66, fluid + 0.16);
-    float frothLace = smoothstep(mix(0.54, 0.60, isWater), mix(0.78, 0.84, isWater), vorFoam * 0.62 + fluid * 0.52) * smoothstep(0.02, 0.16, wakeCut) * mix(0.68, 0.38, isWater);
+    // Organic translucent anime white-periwinkle foam crest (NO heavy dark border!)
+    float foamLip = (1.0 - smoothstep(0.010, mix(0.068, 0.056, isWater), outerCut)) * smoothstep(0.20, 0.58, fluid + 0.34);
+    float wakeEdge = (1.0 - smoothstep(0.008, 0.048, wakeCut)) * smoothstep(0.32, 0.66, fluid + 0.16);
+    float frothLace = smoothstep(mix(0.54, 0.58, isWater), mix(0.78, 0.82, isWater), vorFoam * 0.62 + fluid * 0.52) * smoothstep(0.02, 0.16, wakeCut) * mix(0.68, 0.42, isWater);
     float foamMask = clamp(max(foamLip, max(wakeEdge * 0.70, frothLace)), 0.0, 1.0);
-    float foamHalo = smoothstep(0.24, 0.44, foamMask);
-    float foamCel = smoothstep(mix(0.30, 0.44, isWater), mix(0.54, 0.68, isWater), foamMask);
-    col = mix(col, deepWater * 0.72, clamp(foamHalo * (1.0 - foamCel) * 0.74 * isWater, 0.0, 0.74));
-    vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
-    col = mix(col, foamCol, foamCel * mix(0.92, 0.94, isWater));
+    float foamCel = smoothstep(mix(0.30, 0.36, isWater), mix(0.54, 0.64, isWater), foamMask);
+    vec3 foamCol = mix(mix(pCore * 0.94, periwinkle * 0.94, 0.25 * isWater), vec3(1.12, 1.18, 1.30), 0.65);
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.90, isWater));
     // Crisp sunlight wet specular sparkles
-    col += mix(pCore, vec3(1.22, 1.38, 1.44), 0.65) * (specBroad * 0.34 + specSharp * 1.25 + fres * 0.25);
+    col += mix(pCore, vec3(1.24, 1.34, 1.52), 0.65) * (specBroad * 0.34 + specSharp * 1.25 + fres * 0.26);
 
-    float bodyAl = mix(mix(0.38, 0.54, isWater), mix(0.78, 0.90, isWater), clamp(vCrest * 0.55 + fres * 0.52 + fluid * 0.22, 0.0, 1.0));
-    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.95, isWater) + specSharp * 0.50) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.96);
+    float bodyAl = mix(mix(0.38, 0.46, isWater), mix(0.78, 0.86, isWater), clamp(vCrest * 0.55 + fres * 0.52 + fluid * 0.22, 0.0, 1.0));
+    float al = clamp(max(bodyAl, foamCel * mix(0.94, 0.92, isWater) + specSharp * 0.50) * (1.0 - smoothstep(0.88, 0.99, r)) * (1.0 - smoothstep(0.82, 1.0, uAge)), 0.0, 0.96);
     if (al <= 0.008) discard;
     gl_FragColor = vec4(mix(min(col, vec3(1.40)), uFog, fg * 0.45), al);
     return;
@@ -1772,20 +1772,21 @@ void main() {
     float specSharp = pow(max(0.0, dot(Nf, H)), 64.0);
     float sss = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 2.0) * (0.40 + 0.60 * fresW);
 
-    // Rich deep-ocean Fresnel shell + clear sunlit turquoise translucent body (matches Fire & Ice depth!)
+    // Rich translucent marine-ocean Fresnel shell + luminous azure/periwinkle sheen (matches f000.png!)
+    vec3 periwinkle = vec3(0.58, 0.54, 1.24);
     vec3 deepWater = pDeep * 1.15;
-    vec3 midWater  = mix(pSec, pPri, 0.46);
-    vec3 sssAqua   = mix(pPri, pCore, 0.34) * 1.12;
+    vec3 midWater  = mix(pSec, pPri, 0.48);
+    vec3 sssAqua   = mix(mix(pPri, pCore, 0.34) * 1.12, periwinkle, 0.40 * (pid > 2.5 && pid < 3.5 ? 1.0 : 0.0));
     vec3 col = mix(deepWater, midWater, clamp(0.24 + ndl * 0.54 + fluid * 0.32, 0.0, 1.0));
-    // Thick curved Fresnel silhouette deepens toward sapphire-teal on inner rim, catching sky reflection on outer grazing edge
-    col = mix(col, deepWater * 0.85, smoothstep(0.45, 0.82, fresW) * 0.42);
-    col = mix(col, sssAqua, clamp(sss * 0.62 + fresW * 0.55, 0.0, 1.0));
+    col = mix(col, deepWater * 0.85, smoothstep(0.45, 0.82, fresW) * 0.38);
+    col = mix(col, sssAqua, clamp(sss * 0.62 + fresW * 0.58, 0.0, 1.0));
 
     // Shimmering Voronoi underwater caustics + swirling pressurized current ridges
+    float isWater = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
     float caustic = pow(clamp(vor, 0.0, 1.0), 2.5) * smoothstep(0.22, 0.74, fluid);
     float swirlCrest = smoothstep(0.56, 0.80, sin(ang * 3.0 - rr * 7.5 - vAge * 14.0 + fluid * 4.2) * 0.5 + 0.5)
                      * smoothstep(0.14, 0.42, rr);
-    col += mix(pPri, pCore, 0.65) * (caustic * 0.68 + swirlCrest * 0.36);
+    col += mix(pPri, mix(pCore, periwinkle, 0.44 * isWater), 0.65) * (caustic * 0.68 + swirlCrest * 0.36);
 
     // Organic cel-trimmed anime white foam-lace on swirling wave crests, exploding tear edges & splashing foot collar
     float swirlFoam = swirlCrest * smoothstep(0.44, 0.76, fluid + vor * 0.42) * 0.92;
@@ -1794,17 +1795,16 @@ void main() {
     float laceWeb   = smoothstep(0.62, 0.84, vor * 0.62 + fluid * 0.50) * smoothstep(0.22, 0.78, rr) * 0.55;
     float coreFlash = (1.0 - smoothstep(0.02, 0.18, vAge)) * (1.0 - smoothstep(0.18, 0.76, rr)) * 0.85;
     float foamMask  = clamp(max(max(swirlFoam, tearFoam), max(footFoam, laceWeb)), 0.0, 1.0);
-    float isWater  = (pid > 2.5 && pid < 3.5) ? 1.0 : 0.0;
     float foamCel   = smoothstep(0.32, mix(0.56, 0.49, isWater), foamMask);
-    vec3 foamCol = mix(pCore * 0.94, vec3(1.08, 1.14, 1.20), 0.65);
-    col = mix(col, foamCol, foamCel * mix(0.92, 0.96, isWater));
+    vec3 foamCol = mix(mix(pCore * 0.94, periwinkle * 0.94, 0.25 * isWater), vec3(1.12, 1.18, 1.30), 0.65);
+    col = mix(col, foamCol, foamCel * mix(0.92, 0.94, isWater));
 
     // Pressurized inner core flash + glossy wet sunlight specular highlights (HDR glints catch selective Bloom at night!)
-    col += mix(pCore, vec3(1.26, 1.44, 1.52), 0.65) * (specBroad * 0.36 + specSharp * 1.45 + coreFlash * 0.95 + fresW * 0.28);
+    col += mix(pCore, vec3(1.24, 1.34, 1.52), 0.65) * (specBroad * 0.36 + specSharp * 1.42 + coreFlash * 0.92 + fresW * 0.28);
 
-    // True translucent liquid water alpha: clear center (0.28..0.46) showing inner depth, rich curved Fresnel rim & solid white foam!
-    float bodyAl = mix(mix(0.28, 0.44, isWater), mix(0.78, 0.88, isWater), clamp(fresW * 0.78 + fluid * 0.22 + swirlCrest * 0.18, 0.0, 1.0));
-    float al = clamp(max(bodyAl, max(foamCel * mix(0.94, 0.96, isWater), coreFlash * 0.82) + specSharp * 0.55), 0.0, 0.96);
+    // True translucent liquid water alpha: clear center showing inner depth, rich curved Fresnel rim & pearlescent foam
+    float bodyAl = mix(mix(0.28, 0.42, isWater), mix(0.78, 0.86, isWater), clamp(fresW * 0.78 + fluid * 0.22 + swirlCrest * 0.18, 0.0, 1.0));
+    float al = clamp(max(bodyAl, max(foamCel * mix(0.94, 0.95, isWater), coreFlash * 0.82) + specSharp * 0.55), 0.0, 0.96);
     float a = clamp(al * vAlpha * atten, 0.0, 1.0);
     if (a <= 0.008) discard;
     gl_FragColor = vec4(vfxFogPremul(min(col * a, vec3(1.50)), a, uFog, uFogD, vDist), a);
@@ -2078,42 +2078,35 @@ void main() {
     float quadSafe = smoothstep(0.02, 0.10, v) * (1.0 - smoothstep(0.92, 0.99, v))
       * smoothstep(0.015, 0.09, u) * (1.0 - smoothstep(0.91, 0.99, u));
 
-    float brushFlow = vfxFbm3(vec2(u * 3.2 - uT * 6.0, v * 7.5 + u * 1.8));
-    float spikeComb = vfxFbm3(vec2(u * 9.5 - uT * 10.5, v * 3.8 + brushFlow * 1.2));
-    float fineCombs = vfxFbm3(vec2(u * 6.0 - uT * 8.4, v * 14.0));
-    float vorCut    = vfxVoronoi(vec2(u * 6.2 - uT * 4.4, v * 5.2 + brushFlow * 1.1));
-    vec3 inkCol = pDeep * 0.50;
-    float dirCoord = clamp(u * 0.60 + v * 0.40, 0.0, 1.0);
-    float cNoise = clamp(brushFlow * 0.46 + vorCut * 0.54, 0.0, 1.0);
+    vec2 swUv = vec2(u * 2.8 - uT * 5.2, v * 3.2);
+    vec2 swWarp = vec2(vfxFbm3(swUv) - 0.5, vfxFbm3(swUv + vec2(3.9, -2.5)) - 0.5);
+    float brushFlow = vfxFbm3(vec2(u * 3.6 - uT * 6.2, v * 5.8 + u * 1.6) + swWarp * 0.95);
+    float fineCombs = vfxFbm3(vec2(u * 6.4 - uT * 9.0, v * 12.0 + swWarp.y * 1.1));
+    float vorCut    = vfxVoronoi(vec2(u * 5.2 - uT * 4.2, v * 4.4) + swWarp * 0.85);
+    vec3 periwinkle = vec3(0.58, 0.54, 1.24);
+    float dirCoord  = clamp(u * 0.60 + v * 0.40, 0.0, 1.0);
+    float cNoise    = clamp(brushFlow * 0.48 + vorCut * 0.52, 0.0, 1.0);
 
     if (vGlow > -6.5) {
-      // 'waterSpikes' (-6): outer spiky emerald flame-water fin sheet w/ dark sea-jade ink edge & Voronoi bite holes
-      float spikeEnv = pow(max(1e-4, spikeComb), 1.45);
-      float outerLim = clamp(0.68 + 0.24 * spikeEnv + (brushFlow - 0.5) * 0.14, 0.48, 0.94);
-      float innerLim = clamp(0.16 + 0.34 * (1.0 - spikeEnv), 0.10, 0.56);
-      float inBand = smoothstep(innerLim - 0.08, innerLim + 0.06, v) * (1.0 - smoothstep(outerLim - 0.08, outerLim + 0.02, v));
-      float holeMask = vorCut * 0.64 + brushFlow * 0.36;
-      float holeThr = 0.28 + dissolveU * 0.28;
-      float holeCut = smoothstep(holeThr, holeThr + 0.06, holeMask);
-      float cutRim = smoothstep(holeThr - 0.03, holeThr + 0.05, holeMask) * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.16, holeMask));
-      float erode = vfxDirErode(inBand, dirCoord, cNoise, dissolveU, 0.52, 0.88);
-      float body = smoothstep(0.24, 0.36, inBand * (0.68 + 0.56 * spikeEnv)) * holeCut * erode * quadSafe;
+      // 'waterMist' (-6): wide silky billowing outer translucent marine-azure -> periwinkle fluid mist wisps
+      float dMist = abs(v - 0.48) * 2.0 + (brushFlow - 0.5) * 0.95 + (fineCombs - 0.5) * 0.36;
+      float mistProfile = (1.0 - smoothstep(0.18, 0.88, dMist)) * tipEnv * sweepReveal;
+      float holeCut = smoothstep(0.16 + dissolveU * 0.24, 0.38 + dissolveU * 0.24, vorCut * 0.62 + brushFlow * 0.38);
+      float erode = vfxDirErode(mistProfile, dirCoord, cNoise, dissolveU, 0.48, 0.84);
+      float body = smoothstep(0.14, 0.44, mistProfile * (0.64 + 0.52 * brushFlow)) * holeCut * erode * quadSafe;
       if (body <= 0.006) discard;
-      float silInk = clamp(max((1.0 - smoothstep(0.24, 0.48, inBand * (0.68 + 0.56 * spikeEnv))) * smoothstep(0.08, 0.26, inBand), cutRim * 0.88), 0.0, 0.95);
-      float finHeat = clamp(v * 0.58 + spikeEnv * 0.38 + fineCombs * 0.18, 0.0, 1.0);
-      vec3 col = mix(pSec, pPri * 1.08, smoothstep(0.28, 0.62, finHeat));
-      col = mix(col, pCore, smoothstep(0.66, 0.88, finHeat));
-      col = mix(col, inkCol, silInk * 0.92);
-      float al = clamp(max(body * 0.88, silInk * 0.84 * holeCut * erode * quadSafe) * tipEnv * sweepReveal * vAlpha, 0.0, 0.95);
-      if (al <= 0.006) discard;
-      gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.48)) * al, al, uFog, uFogD, vDist), al);
+      float wHeat = clamp(v * 0.52 + brushFlow * 0.38 + fineCombs * 0.20, 0.0, 1.0);
+      vec3 col = mix(pSec * 1.08, pPri * 1.10, smoothstep(0.22, 0.60, wHeat));
+      col = mix(col, mix(periwinkle, pCore, 0.45), smoothstep(0.54, 0.86, wHeat) * 0.72);
+      float al = clamp(body * 0.68 * vAlpha, 0.0, 0.78);
+      gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.42)) * al, al, uFog, uFogD, vDist), al);
       return;
     }
 
     if (vGlow > -7.5) {
-      // 'waterBody' (-7): 3D Unreal wet water core blade + Voronoi caustics + cel-etched ink holes & bright lip
-      float wakeFade = smoothstep(0.08 + (1.0 - spikeComb) * 0.48, 0.86, v);
-      float razorEdge = exp(-pow((v - 0.84) * 12.0, 2.0)) * (0.82 + 0.18 * fineCombs);
+      // 'waterBody' (-7): curved 3D translucent marine-ocean liquid core blade via ink-free vfxUnrealWaterSurface
+      float wakeFade = smoothstep(0.08 + (1.0 - brushFlow) * 0.44, 0.86, v);
+      float razorEdge = exp(-pow((v - 0.84) * 11.5, 2.0)) * (0.82 + 0.18 * fineCombs);
       float bodyMask = clamp((wakeFade * (0.50 + 0.50 * fineCombs) + razorEdge * 0.95) * tipEnv * sweepReveal * quadSafe, 0.0, 1.0);
       if (bodyMask <= 0.008) discard;
       vec2 flowUv = vec2(u * 4.4 - uT * 5.2, v * 5.6 + u * 1.4);
@@ -2123,7 +2116,7 @@ void main() {
       vec4 surf = vfxUnrealWaterSurface(
         flowUv, foamUv, vNorm, vView,
         bodyMask, dirCoord, dissolveU, foamBias,
-        clamp(vAlpha * 1.15, 0.0, 1.0), 0.96, pCore, pPri, pSec, pDeep
+        clamp(vAlpha * 1.12, 0.0, 1.0), 0.98, pCore, pPri, pSec, pDeep
       );
       if (surf.a <= 0.006) discard;
       surf.rgb = vfxFogPremul(surf.rgb, surf.a, uFog, uFogD, vDist);
@@ -2132,43 +2125,36 @@ void main() {
     }
 
     if (vGlow > -8.5) {
-      // 'waterInkCut' (-8): foreground deep sea-jade cel cutout blade drawn IN FRONT of luminous water core
-      float jg = sin(u * 16.0 - uT * 8.0 + brushFlow * 4.2) * 0.11;
-      float dBand = abs(v - 0.56) * 2.15 + (brushFlow - 0.5) * 1.20 + (spikeComb - 0.5) * 0.55 + jg;
-      float cutProfile = (1.0 - smoothstep(0.20, 0.84, dBand)) * tipEnv * sweepReveal;
-      float bite = vorCut * 0.66 + brushFlow * 0.34;
-      float hThr = 0.42 + dissolveU * 0.30;
-      float holeCut = smoothstep(hThr, hThr + 0.06, bite);
-      float cutRim = smoothstep(hThr - 0.03, hThr + 0.05, bite) * (1.0 - smoothstep(hThr + 0.05, hThr + 0.16, bite));
-      float erode = vfxDirErode(cutProfile, dirCoord, cNoise, dissolveU, 0.52, 0.90);
-      float seam = vfxDirErodeSeam(cutProfile, dirCoord, cNoise, dissolveU, 0.52, 0.90);
-      float body = smoothstep(0.24, 0.35, cutProfile * (0.64 + 0.64 * brushFlow)) * holeCut * erode * quadSafe;
+      // 'waterSheen' (-8): luminous iridescent periwinkle-violet & azure-white swirling plasma fluid stream
+      float waveUndul = 0.06 * sin(u * 9.0 - uT * 6.5 + swWarp.x * 2.5);
+      float dBand = abs(v - 0.62 + waveUndul) * 2.35 + (brushFlow - 0.5) * 0.85;
+      float sheenProf = (1.0 - smoothstep(0.16, 0.84, dBand)) * tipEnv * sweepReveal;
+      float bite = vorCut * 0.62 + brushFlow * 0.38;
+      float holeCut = smoothstep(0.24 + dissolveU * 0.28, 0.42 + dissolveU * 0.28, bite);
+      float erode = vfxDirErode(sheenProf, dirCoord, cNoise, dissolveU, 0.50, 0.88);
+      float seam = vfxDirErodeSeam(sheenProf, dirCoord, cNoise, dissolveU, 0.50, 0.88);
+      float body = smoothstep(0.16, 0.48, sheenProf * (0.62 + 0.56 * fineCombs)) * holeCut * erode * quadSafe;
       if (body <= 0.006) discard;
-      vec3 col = mix(inkCol, pSec * 1.05, smoothstep(0.36, 0.66, fineCombs * 0.52 + brushFlow * 0.48));
-      col = mix(col, pPri * 1.18, clamp(max(cutRim * 0.82, seam * 0.68), 0.0, 0.85));
-      float al = clamp(body * vAlpha * 0.96, 0.0, 0.96);
-      gl_FragColor = vec4(vfxFogPremul(col * al, al, uFog, uFogD, vDist), al);
+      float glowMix = clamp(fineCombs * 0.55 + brushFlow * 0.45 + v * 0.22, 0.0, 1.0);
+      vec3 col = mix(pPri * 1.10, periwinkle, smoothstep(0.24, 0.66, glowMix));
+      col = mix(col, pCore, clamp(max(seam * 0.72, smoothstep(0.72, 0.94, glowMix) * 0.68), 0.0, 0.90));
+      float al = clamp(body * vAlpha * 0.84, 0.0, 0.88);
+      gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.46)) * al, al, uFog, uFogD, vDist), al);
       return;
     }
 
-    // 'waterCrackWhip' (-9): outer jagged lightning-water whip w/ bold sea-jade ink border & seafoam core
-    float sU = u * 11.5 - uT * 11.0;
-    float zi0 = floor(sU);
-    float zf0 = smoothstep(0.10, 0.90, fract(sU));
-    float za = mix(vfxHash21(vec2(zi0, 3.7)), vfxHash21(vec2(zi0 + 1.0, 3.7)), zf0) - 0.5;
-    float zi1 = floor(sU * 2.1 + 4.7);
-    float zf1 = smoothstep(0.08, 0.92, fract(sU * 2.1 + 4.7));
-    float zb = mix(vfxHash21(vec2(zi1, 17.3)), vfxHash21(vec2(zi1 + 1.0, 17.3)), zf1) - 0.5;
-    float vCenter = clamp(0.56 + za * 0.38 + zb * 0.16, 0.22, 0.82);
-    float dLine = abs(v - vCenter);
-    float inkMask = (1.0 - smoothstep(0.056, 0.088, dLine)) * tipEnv * sweepReveal * quadSafe;
-    float coreMask = (1.0 - smoothstep(0.018, 0.044, dLine)) * tipEnv * sweepReveal * quadSafe;
-    float erode = vfxDirErode(inkMask, dirCoord, cNoise, dissolveU, 0.52, 0.90);
-    float body = smoothstep(0.25, 0.42, inkMask * erode);
-    if (body <= 0.006) discard;
-    vec3 col = mix(inkCol, mix(pPri * 1.16, pCore * 1.12, smoothstep(0.40, 0.85, coreMask)), smoothstep(0.25, 0.72, coreMask));
-    float al = clamp(body * vAlpha * 0.96, 0.0, 0.96);
-    gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.48)) * al, al, uFog, uFogD, vDist), al);
+    // 'waterRing' (-9): razor-thin smooth pearlescent white-blue luminous crest arc + smooth elongated oval glints (ref f000.png)
+    float crestPos = 0.76 + 0.025 * sin(u * 8.0 - uT * 7.5 + brushFlow * 1.8) + (swWarp.y * 0.04);
+    float dLine = abs(v - crestPos);
+    float ringGlow = (1.0 - smoothstep(0.024, 0.072, dLine)) * tipEnv * sweepReveal * quadSafe;
+    float ringCore = (1.0 - smoothstep(0.008, 0.030, dLine)) * tipEnv * sweepReveal * quadSafe;
+    float ovalGlint = exp(-pow((fract(u * 4.2 - uT * 1.6) - 0.5) * 3.8, 2.0))
+      * exp(-pow(dLine * 22.0, 2.0)) * tipEnv * sweepReveal * quadSafe;
+    float erode = vfxDirErode(ringGlow, dirCoord, cNoise, dissolveU, 0.50, 0.90);
+    float al = clamp(max(ringGlow * 0.86, ovalGlint * 0.96) * erode * vAlpha, 0.0, 0.96);
+    if (al <= 0.006) discard;
+    vec3 col = mix(periwinkle, pCore * 1.06, clamp(ringCore * 0.92 + ovalGlint * 0.95, 0.0, 1.0));
+    gl_FragColor = vec4(vfxFogPremul(min(col, vec3(1.50)) * al, al, uFog, uFogD, vDist), al);
     return;
   }
   if (vGlow <= -1.5) {
@@ -2390,9 +2376,9 @@ void main() {
   float dissolveU = smoothstep(0.14, 0.96, vAge);
   float dirCoord = clamp(vUv.y * 0.68 + across * 0.32, 0.0, 1.0);
   if (pid > 2.5 && pid < 3.5) {
-    // 3D Helical Emerald-Teal Water Vortex: cel-carved Voronoi bite holes ("กัดขอบ") + dark sea-jade ink edge + bright whip
+    // 3D Helical Luminous Ocean-Periwinkle Water Vortex: silky fluid wisps & Voronoi caustics (ZERO comic dark borders!)
     float holeField = vfxVoronoi(vec2(vUv.x * 5.2 + uT * 1.1, vUv.y * 4.4 - uT * 4.8)) * 0.62 + flowStreak * 0.38;
-    float holeCut = smoothstep(0.24 + dissolveU * 0.24, 0.31 + dissolveU * 0.24, holeField);
+    float holeCut = smoothstep(0.18 + dissolveU * 0.24, 0.36 + dissolveU * 0.24, holeField);
     float spirMask = clamp(shapeMask * holeCut, 0.0, 1.0);
     if (spirMask <= 0.008) discard;
     vec2 flowUv = vec2(vUv.x * 4.2 + uT * 0.8, vUv.y * 5.2 - uT * 5.6);
@@ -3099,11 +3085,11 @@ export function createVfxAnimeWaves({
       : opts.layer === 'glow' ? -3.0
         : opts.layer === 'cobalt' ? -4.0
           : opts.layer === 'whip' ? -5.0
-            : opts.layer === 'waterSpikes' ? -6.0
-              : opts.layer === 'waterBody' ? -7.0
-                : opts.layer === 'waterInkCut' ? -8.0
-                  : opts.layer === 'waterCrackWhip' ? -9.0
-                    : null;
+          : (opts.layer === 'waterMist' || opts.layer === 'waterSpikes') ? -6.0
+            : opts.layer === 'waterBody' ? -7.0
+              : (opts.layer === 'waterSheen' || opts.layer === 'waterInkCut') ? -8.0
+                : (opts.layer === 'waterRing' || opts.layer === 'waterCrackWhip') ? -9.0
+                  : null;
     crescents.push({
       x, y, z, ax, ay, az,
       r0: opts.r0 ?? opts.radius ?? 1.65,
@@ -3184,35 +3170,35 @@ export function createVfxAnimeWaves({
       return;
     }
 
-    if (style === 'etchedWater') {
-      // 1. Outer spiky emerald flame-water fin halo w/ dark sea-jade ink edge & Voronoi bite holes
+    if (style === 'luminousWater' || style === 'etchedWater') {
+      // 1. Wide silky translucent ocean-azure -> periwinkle fluid mist wisps (outer f000.png tendrils)
       crescent(pos, dir, {
-        palette, chroma, layer: 'waterSpikes',
-        r0: r0 * 1.06, r1: r1 * 1.18, width: width * 1.38, widthEnd: Math.max(0.20, wEnd * 1.35),
+        palette, chroma, layer: 'waterMist',
+        r0: r0 * 1.04, r1: r1 * 1.18, width: width * 1.42, widthEnd: Math.max(0.22, wEnd * 1.38),
         arc: arc * 1.08, roll, spin, spinRate: spinRate * 0.94, travel,
-        life: life * 1.10, alpha: alpha * 0.94, delay, distort,
+        life: life * 1.08, alpha: alpha * 0.90, delay, distort,
       });
-      // 2. 3D Unreal wet water core blade + caustics + cel-etched holes & bright seafoam cutting lip
+      // 2. Curved 3D translucent marine-ocean liquid core blade + Voronoi caustics + glossy wet specular
       crescent(pos, dir, {
         palette, chroma, layer: 'waterBody',
-        r0, r1, width: width * 1.04, widthEnd: wEnd,
+        r0, r1, width: width * 1.06, widthEnd: wEnd,
         arc, roll, spin, spinRate, travel,
         life, alpha, delay, distort,
       });
-      // 3. Foreground deep sea-jade cel cutout blade (drawn IN FRONT of luminous water core like ref!)
+      // 3. Luminous iridescent periwinkle-violet & azure fluid plasma swirl stream along the blade
       crescent(pos, dir, {
-        palette, chroma, layer: 'waterInkCut',
-        r0: r0 * 0.96, r1: r1 * 1.05, width: width * 0.90, widthEnd: Math.max(0.16, wEnd * 0.85),
-        arc: arc * 0.98, roll: roll + sgn * 0.08, spin: spin + sgn * 0.11, spinRate: spinRate * 1.03, travel,
-        life: life * 0.98, alpha, delay: delay + 0.01, distort,
+        palette, chroma, layer: 'waterSheen',
+        r0: r0 * 0.96, r1: r1 * 1.06, width: width * 0.92, widthEnd: Math.max(0.16, wEnd * 0.88),
+        arc: arc * 1.00, roll: roll + sgn * 0.06, spin: spin + sgn * 0.09, spinRate: spinRate * 1.02, travel,
+        life: life * 0.98, alpha: alpha * 0.96, delay: delay + 0.008, distort,
       });
-      // 4. Outer jagged zig-zagging lightning-water filament w/ dark sea-jade outline & seafoam core
+      // 4. Razor-thin pearlescent white-blue luminous crest arc + sleek oval specular light glints
       if (layers >= 4) {
         crescent(pos, dir, {
-          palette, chroma, layer: 'waterCrackWhip',
-          r0: r0 * 1.04, r1: r1 * 1.14, width: width * 0.52, widthEnd: Math.max(0.10, wEnd * 0.55),
-          arc: arc * 1.04, roll: roll - sgn * 0.05, spin: spin - sgn * 0.06, spinRate: spinRate * 1.02, travel: travel * 0.98,
-          life: life * 0.92, alpha: alpha * 0.98, delay: delay + 0.008, distort,
+          palette, chroma, layer: 'waterRing',
+          r0: r0 * 1.02, r1: r1 * 1.12, width: width * 0.42, widthEnd: Math.max(0.10, wEnd * 0.46),
+          arc: arc * 1.02, roll: roll - sgn * 0.04, spin: spin - sgn * 0.05, spinRate: spinRate * 1.01, travel: travel * 0.98,
+          life: life * 0.92, alpha: alpha * 0.96, delay: delay + 0.006, distort,
         });
       }
       return;

@@ -60,10 +60,10 @@ export const VFX_PALETTES = Object.freeze({
     deep: [0.05, 0.12, 0.34],
   }),
   water: Object.freeze({
-    core: [1.20, 1.38, 1.36],      // Crisp seafoam whitewater & wet specular peak
-    primary: [0.04, 0.78, 0.76],   // Vibrant luminous emerald-turquoise body
-    secondary: [0.018, 0.42, 0.50],// Deep jade-teal underwater current
-    deep: [0.008, 0.14, 0.20],     // Dark emerald-abyss contour for bright floor & hill grass contrast
+    core: [1.22, 1.30, 1.50],      // Crisp pearlescent white-blue specular & glowing water crest
+    primary: [0.24, 0.58, 1.06],   // Luminous azure-ocean fluid swirl
+    secondary: [0.068, 0.34, 0.64],// Rich translucent marine-teal underwater current
+    deep: [0.024, 0.115, 0.30],    // Deep translucent ocean-sapphire body for daylight contrast
   }),
   arcane: Object.freeze({
     core: [1.32, 1.22, 1.44],
@@ -367,10 +367,11 @@ vec4 vfxMasterSurface(
 `;
 
 /**
- * Shared Unreal × Houdini Stylized Water Surface Evaluator (requires VFX_NOISE_GLSL + VFX_DISSOLVE_GLSL).
- * Combines 3D perturbed wet liquid normals, deep-ocean Fresnel depth, backlit azure SSS,
- * Voronoi underwater caustics, and glossy sunlight specular with crisp cel-trimmed Masked
- * whitewater foam lace & droplet perforations (Demon Slayer Water Breathing look).
+ * Shared Unreal Luminous Stylized Water Surface Evaluator (requires VFX_NOISE_GLSL + VFX_DISSOLVE_GLSL).
+ * Combines 3D perturbed wet liquid normals, deep translucent marine-ocean body, backlit
+ * azure & iridescent periwinkle-violet Fresnel sheen (ref f000.png), Voronoi caustics,
+ * glossy wet specular glints, and smooth feathered pearlescent whitewater foam crests
+ * (ZERO heavy dark cartoon ink outlines).
  */
 export const VFX_WATER_SURFACE_GLSL = /* glsl */`
 vec4 vfxUnrealWaterSurface(
@@ -389,21 +390,22 @@ vec4 vfxUnrealWaterSurface(
   vec3 cSec,
   vec3 cDeep
 ) {
-  // 2-stage curl-warped fluid ripples + Voronoi cellular foam/perforation lace
+  // 2-stage curl-warped fluid ripples + Voronoi cellular caustic/perforation lace
   vec2 q1 = vec2(vfxFbm3(flowUv) - 0.5, vfxFbm3(flowUv + vec2(3.7, -2.3)) - 0.5);
   vec2 q2 = vec2(vfxFbm3(flowUv * 1.65 + q1 * 1.50) - 0.5, vfxFbm3(flowUv * 1.65 + q1 * 1.50 + vec2(-2.9, 4.1)) - 0.5);
   float fluid = vfxFbm3(flowUv * 1.35 + q2 * 1.55);
   float vor = vfxVoronoi(foamUv + q1 * 1.30);
 
-  // Hard Masked directional liquid breakup + smooth Voronoi liquid air-hole perforations
+  // Smooth directional liquid breakup + soft feathered Voronoi liquid perforations
   float eNoise = clamp(fluid * 0.48 + (1.0 - vor) * 0.52, 0.0, 1.0);
-  float eroded = vfxDirErode(shapeMask, dirCoord, eNoise, dissolveU, 0.54, 0.88);
+  float eroded = vfxDirErode(shapeMask, dirCoord, eNoise, dissolveU, 0.50, 0.86);
   if (eroded <= 0.006) return vec4(0.0);
-  float tearRim = vfxDirErodeSeam(shapeMask, dirCoord, eNoise, dissolveU, 0.54, 0.88);
-  float perf = (1.0 - vor) * 0.56 + fluid * 0.44 - dissolveU * 0.70 + smoothstep(0.52, 0.92, shapeMask) * 0.52;
-  if (perf < 0.08) return vec4(0.0);
+  float tearRim = vfxDirErodeSeam(shapeMask, dirCoord, eNoise, dissolveU, 0.50, 0.86);
+  float perf = (1.0 - vor) * 0.56 + fluid * 0.44 - dissolveU * 0.68 + smoothstep(0.46, 0.90, shapeMask) * 0.52;
+  float perfMask = smoothstep(0.06, 0.22, perf);
+  if (perfMask <= 0.006) return vec4(0.0);
 
-  // 3D Perturbed Wet Liquid Normal + Physical Water Specular & Subsurface Scattering
+  // 3D Perturbed Wet Liquid Normal + Physical Water Specular & Backlit Subsurface Scatter
   vec3 N = normalize(worldN + vec3(0.0, 1e-4, 0.0));
   vec3 V = normalize(viewDir + vec3(0.0, 0.0, 1e-4));
   if (dot(N, V) < 0.0) N = -N;
@@ -416,45 +418,37 @@ vec4 vfxUnrealWaterSurface(
   vec3 H = normalize(L + V);
   float ndv = clamp(dot(Nf, V), 0.0, 1.0);
   float ndl = dot(Nf, L) * 0.5 + 0.5;
-  float fresW = pow(max(1e-4, 1.0 - ndv), 2.35);
+  float fresW = pow(max(1e-4, 1.0 - ndv), 2.30);
   float specBroad = pow(max(1e-4, dot(Nf, H)), 16.0);
   float specSharp = pow(max(1e-4, dot(Nf, H)), 64.0);
   float sss = pow(clamp(dot(V, -L) * 0.5 + 0.5, 1e-4, 1.0), 2.0) * (0.35 + 0.65 * fresW);
 
-  // Deep-ocean Demon Slayer color ramp + Voronoi underwater caustics + backlit azure SSS
-  vec3 deepWater = cDeep * 1.15;
-  vec3 midWater  = mix(cSec, cPri, 0.46);
-  vec3 sssAzure  = mix(cPri, cCore, 0.28) * 1.12;
-  vec3 col = mix(deepWater, midWater, clamp(0.24 + ndl * 0.54 + fluid * 0.32, 0.0, 1.0));
-  col = mix(col, deepWater * 0.86, smoothstep(0.42, 0.82, fresW) * 0.42);
-  col = mix(col, sssAzure, clamp(sss * 0.56 + fresW * 0.48, 0.0, 1.0));
-  float caustic = pow(clamp(vor, 1e-4, 1.0), 2.5) * smoothstep(0.22, 0.74, fluid);
-  col += mix(cPri, cCore, 0.55) * caustic * 0.64;
+  // Translucent marine-ocean depth + azure fluid + iridescent periwinkle-violet Fresnel sheen (ref f000.png)
+  vec3 periwinkle = vec3(0.58, 0.54, 1.24);
+  vec3 deepWater = cDeep * 1.18;
+  vec3 midWater  = mix(cSec, cPri, 0.50);
+  vec3 sssGlow   = mix(cPri * 1.12, periwinkle, 0.44 + 0.26 * fluid);
+  vec3 col = mix(deepWater, midWater, clamp(0.24 + ndl * 0.50 + fluid * 0.34, 0.0, 1.0));
+  col = mix(col, sssGlow, clamp(sss * 0.52 + fresW * 0.58, 0.0, 1.0));
+  float caustic = pow(clamp(vor, 1e-4, 1.0), 2.4) * smoothstep(0.20, 0.74, fluid);
+  col += mix(cPri, periwinkle, 0.40) * caustic * 0.68;
 
-  // Razor cel-trimmed Masked seafoam lace + crisp dark sea-jade ink outlines ("กัดขอบ") on outer silhouettes & Voronoi cutouts
-  vec3 inkCol = cDeep * 0.56;
-  float edgeBand = shapeMask * eroded;
-  float silEdge = (1.0 - smoothstep(0.06, 0.30, edgeBand)) * smoothstep(0.01, 0.09, edgeBand);
-  float perfEdge = (1.0 - smoothstep(0.08, 0.19, perf)) * smoothstep(0.075, 0.10, perf);
-  float biteRim = clamp(max(silEdge * 0.92, perfEdge * 0.90), 0.0, 0.95);
-  float innerGlowRim = smoothstep(0.16, 0.25, perf) * (1.0 - smoothstep(0.25, 0.38, perf)) * 0.42;
-  col += mix(cPri, cCore, 0.35) * innerGlowRim;
+  // Soft luminous edge sheen & feathered pearlescent foam crests (NO dark cartoon ink!)
+  float innerSheen = (1.0 - smoothstep(0.08, 0.30, perf)) * perfMask * 0.46;
+  col += mix(periwinkle, cCore, 0.42) * innerSheen;
 
-  float holeRim = (1.0 - smoothstep(0.08, 0.16, perf)) * (1.0 - smoothstep(0.68, 0.95, shapeMask)) * 0.86;
-  float laceWeb = smoothstep(0.62, 0.86, vor * 0.62 + fluid * 0.50) * smoothstep(0.18, 0.78, shapeMask) * 0.38;
+  float holeRim = (1.0 - smoothstep(0.08, 0.18, perf)) * (1.0 - smoothstep(0.68, 0.95, shapeMask)) * 0.78;
+  float laceWeb = smoothstep(0.60, 0.86, vor * 0.60 + fluid * 0.52) * smoothstep(0.18, 0.78, shapeMask) * 0.42;
   float foamMask = clamp(max(max(foamBias, max(tearRim, holeRim)), laceWeb), 0.0, 1.0);
-  float foamHalo = smoothstep(0.24, 0.42, foamMask);
-  float foamCel  = smoothstep(0.42, 0.64, foamMask);
-  col = mix(col, inkCol, clamp(max(biteRim * 0.88, foamHalo * (1.0 - foamCel) * 0.82), 0.0, 0.92));
-  vec3 foamCol = mix(cCore * 0.96, vec3(1.12, 1.20, 1.18), 0.65);
-  col = mix(col, foamCol, foamCel * 0.94);
+  float foamCel  = smoothstep(0.30, 0.62, foamMask);
+  vec3 foamCol   = mix(periwinkle * 0.92, cCore, 0.72);
+  col = mix(col, foamCol, foamCel * 0.90);
 
-  // Glossy wet sunlight specular highlights (HDR peaks catch selective Bloom cleanly; keep ink contour crisp)
-  col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.62) * (specBroad * 0.34 + specSharp * (1.35 * glowGain) + fresW * 0.24) * (1.0 - biteRim * 0.70);
+  // Glossy wet sunlight specular glints + cool lavender-white Fresnel glint
+  col += mix(cCore, vec3(1.24, 1.32, 1.52), 0.55) * (specBroad * 0.34 + specSharp * (1.32 * glowGain) + fresW * 0.26);
 
-  float bodyAl = mix(0.46, 0.88, clamp(fresW * 0.68 + fluid * 0.26 + shapeMask * 0.20, 0.0, 1.0));
-  float interiorAl = max(bodyAl, max(foamCel * 0.96, tearRim * 0.88)) * shapeMask * eroded;
-  float al = clamp(max(interiorAl, biteRim * 0.86) * opacity + specSharp * 0.42 * shapeMask * (1.0 - biteRim * 0.70), 0.0, 0.97);
+  float bodyAl = mix(0.42, 0.86, clamp(fresW * 0.66 + fluid * 0.26 + shapeMask * 0.22, 0.0, 1.0));
+  float al = clamp((max(bodyAl, max(foamCel * 0.92, tearRim * 0.82)) * shapeMask * eroded * perfMask) * opacity + specSharp * 0.40 * shapeMask * perfMask, 0.0, 0.96);
   if (al <= 0.008) return vec4(0.0);
   vec3 preCol = min(col * al, vec3(1.52));
   return vec4(preCol, al);
