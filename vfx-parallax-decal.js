@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 
 const MAX_SLOTS = 6;      // (4 until 5 Dec 2026: the fire's quick shots leave a small scorch each, 2.2 s of it, two a second)
-const GRID_SEG = 20;
+const GRID_SEG = 28;
 
 const DECAL_VS = /* glsl */`
 varying vec2 vLocal;    // -1..1 across decal disc
@@ -136,7 +136,7 @@ void main() {
   float appear = smoothstep(0.0, 0.055, uAge);
   float endFade = 1.0 - smoothstep(0.82, 1.0, uAge);
   float rimAlpha = (1.0 - smoothstep(0.56, 0.88, maskR)) * appear * endFade;
-  if (rimAlpha < 0.01) discard;
+  if (uMode < 1.5 && rimAlpha < 0.01) discard;
 
   vec2 baseUv = vLocal * (2.6 + 0.6 * uHeavy) + seedOff;
   vec3 col = vec3(0.0);
@@ -259,85 +259,87 @@ void main() {
     alpha *= clamp(0.88 + topLine * 0.12, 0.0, 1.0);
   } else {
     // =========================================================================
-    // 💧 MODE 2: OCEAN-PERIWINKLE SHIMMERING CAUSTICS & GLOSSY MIRROR PUDDLE
-    //    (Dual-layer domain-warped parallax caustics + capillary wave mirror!)
+    // 💧 MODE 2: SEAMLESS WORLD-SPACE OCEAN-PERIWINKLE CAUSTICS & SLOPE PUDDLE
+    //    (Zero radial uT pinch, seamless multi-pool match, slope-masked foothills)
     // =========================================================================
-    float dryWave = smoothstep(0.55, 0.99, uAge);
-    float dryNoise = fbm(baseUv * 1.9 + vec2(-2.4, 4.7));
-    float poolField = clamp((1.0 - maskR * 0.88) + dryNoise * 0.30, 0.0, 1.32);
-    float wetHalo    = smoothstep(dryWave * 1.18, dryWave * 1.18 + 0.26, poolField);
-    float puddleBody = smoothstep(dryWave * 1.24 + 0.10, dryWave * 1.24 + 0.24, poolField);
-    alpha = rimAlpha * wetHalo;
-    if (alpha < 0.015) discard;
+    vec2 wPos = vWorldPos.xz;
+    float tWrap = mod(uT, 1200.0);
+    float dryNoise = fbm(wPos * 0.85 + vec2(-2.4, 4.7));
+    float slopeMask = smoothstep(0.76, 0.93, N.y + (dryNoise - 0.5) * 0.08);
+    if (slopeMask < 0.01) discard;
 
-    // 1) Concentric harmonic ripples + organic cross-capillary waves for living surface shimmer
-    float ripWave1 = sin(rad * 22.0 - uT * 9.8 + fbm(baseUv * 2.2) * 1.4);
-    float ripWave2 = sin(rad * 36.0 - uT * 13.5 + 1.7) * 0.45;
-    float ripEnv = (1.0 - smoothstep(0.08, 0.94, rad)) * (0.28 + 0.72 * exp(-uAge * 1.85));
-    float ripple = (ripWave1 + ripWave2) * ripEnv;
+    float dryWave = smoothstep(0.55, 0.99, uAge);
+    float edgeWarp = fbm(wPos * 0.62 + seedOff * 0.35) * 0.38 + fbm(wPos * 1.45 - 4.2) * 0.18;
+    float poolMaskR = rad - edgeWarp * 0.48;
+    float discEdge = 1.0 - smoothstep(0.82, 0.99, rad);
+    float poolEdge = (1.0 - smoothstep(0.42, 0.86, poolMaskR)) * discEdge * appear * endFade;
+    float poolField = clamp((1.0 - poolMaskR * 0.86) + dryNoise * 0.28, 0.0, 1.32);
+    float wetHalo    = smoothstep(dryWave * 1.18, dryWave * 1.18 + 0.28, poolField);
+    float puddleBody = smoothstep(dryWave * 1.24 + 0.12, dryWave * 1.24 + 0.26, poolField);
+    alpha = poolEdge * wetHalo * slopeMask;
+    if (alpha < 0.012) discard;
+
+    // 1) Gentle decaying impact ripple + continuous world-space capillary surface shimmer
+    float impWave = sin(rad * 18.0 - tWrap * 9.0 + fbm(wPos * 1.1) * 1.4);
+    float impactEnv = (1.0 - smoothstep(0.10, 0.86, rad)) * exp(-uAge * 2.8);
+    float ripMod = impWave * impactEnv * 0.08;
     vec2 radDir = rad > 1e-4 ? vLocal / rad : vec2(0.0);
-    vec2 capUv = baseUv * 2.3 + vec2(uT * 0.42, -uT * 0.36);
+    vec2 capUv = wPos * 0.95 + vec2(tWrap * 0.18, -tWrap * 0.15);
     float capX = fbm(capUv) - 0.5;
     float capY = fbm(capUv + vec2(7.3, -4.1)) - 0.5;
 
-    // 2) Perturbed glossy water normal for crisp Fresnel Sky Mirror Reflection & sun sparkles
-    vec3 surfN = normalize(N + T * (radDir.x * ripple * 0.24 + capX * 0.14) + B * (radDir.y * ripple * 0.24 + capY * 0.14));
+    // 2) Restrained glossy water normal for sky mirror & soft sun sparkles (no glare blowout!)
+    vec3 surfN = normalize(N + T * (radDir.x * ripMod + capX * 0.12) + B * (radDir.y * ripMod + capY * 0.12));
     vec3 H = normalize(L + V);
     float ndv = clamp(abs(dot(surfN, V)), 0.0, 1.0);
     float fres = pow(max(1e-4, 1.0 - ndv), 2.8);
 
-    // Unified Ocean-Periwinkle sky reflection gradient across the wet mirror
     vec3 R = reflect(-V, surfN);
     float skyT = clamp(R.y * 0.65 + 0.35, 0.0, 1.0);
-    vec3 skyRefl = mix(vec3(0.36, 0.62, 1.02), vec3(0.92, 0.96, 1.04), smoothstep(0.12, 0.85, skyT));
+    vec3 skyRefl = mix(vec3(0.30, 0.56, 0.96), vec3(0.84, 0.90, 0.98), smoothstep(0.14, 0.86, skyT));
 
-    // 3) Rich Marine-Sapphire to Luminous Azure pool base + soft Periwinkle iridescence
+    // 3) Seamless Ocean-Periwinkle pool gradient blending transparently into flat grass/dirt
     vec3 deepPool    = vec3(0.028, 0.14, 0.38);
-    vec3 shallowPool = vec3(0.14, 0.44, 0.90);
-    vec3 periSheen   = vec3(0.48, 0.44, 1.12);
-    float depthFrac = smoothstep(0.05, 0.75, puddleBody) * (1.0 - smoothstep(0.25, 0.90, rad) * 0.55);
+    vec3 shallowPool = vec3(0.14, 0.44, 0.88);
+    vec3 periSheen   = vec3(0.46, 0.42, 1.08);
+    float depthFrac = smoothstep(0.08, 0.78, puddleBody) * (1.0 - smoothstep(0.24, 0.88, poolMaskR) * 0.50);
     vec3 waterCol = mix(shallowPool, deepPool, depthFrac);
-    float sheenMix = clamp(0.16 + fres * 0.34 + 0.16 * sin(ang * 2.0 + uSeed * 11.0 + uT * 0.8), 0.06, 0.52);
+    float sheenWave = sin(wPos.x * 0.55 + wPos.y * 0.48 + tWrap * 0.65);
+    float sheenMix = clamp(0.16 + fres * 0.32 + 0.12 * sheenWave, 0.08, 0.48);
     waterCol = mix(waterCol, periSheen, sheenMix);
 
-    // 4) Combine mirror sky reflection + damp outer earth rim FIRST so caustics read vividly over it!
-    col = mix(waterCol, skyRefl, clamp(0.14 + fres * 0.66, 0.0, 0.78) * puddleBody);
-    vec3 dampTint = vec3(0.025, 0.055, 0.13);
-    col = mix(dampTint, col, puddleBody);
+    col = mix(waterCol, skyRefl, clamp(0.10 + fres * 0.54, 0.0, 0.66) * puddleBody);
 
-    // 5) Dual-Layer Domain-Warped Parallax Underwater Caustics Web (curved organic liquid light!)
-    vec2 drift = radDir * (-uT * 0.24);
-    vec2 cUv1 = baseUv * 0.92 - parDir * 0.16;
-    vec2 wA = vec2(fbm(cUv1 * 1.15 + vec2(uT * 0.28, -uT * 0.21)), fbm(cUv1 * 1.15 + vec2(-uT * 0.24, uT * 0.31) + 4.7));
-    float c1 = crackPattern(cUv1 * 1.55 + (wA - 0.5) * 1.55 + drift);
-    float web1 = exp(-c1 * c1 * 56.0);
+    // 4) Dual-Layer World-Space Domain-Warped Parallax Underwater Caustics Web (NO radDir * uT!)
+    vec2 parSafe = parDir / max(1.0, length(parDir) * 0.65);
+    vec2 cUv1 = wPos * 0.48 - parSafe * 0.14;
+    vec2 flow1 = vec2(tWrap * 0.12, -tWrap * 0.09);
+    vec2 wA = vec2(fbm(cUv1 * 1.15 + flow1), fbm(cUv1 * 1.15 - flow1 * 0.9 + 4.7));
+    float c1 = crackPattern(cUv1 * 1.55 + (wA - 0.5) * 1.45 + flow1);
+    float web1 = exp(-c1 * c1 * 52.0);
 
-    vec2 cUv2 = baseUv * 1.18 - parDir * 0.36;
-    vec2 wB = vec2(fbm(cUv2 * 1.22 + vec2(-uT * 0.22, uT * 0.26) + 9.2), fbm(cUv2 * 1.22 + vec2(uT * 0.29, uT * 0.18) - 3.4));
-    float c2 = crackPattern(cUv2 * 1.85 + (wB - 0.5) * 1.45 - drift * 0.72);
-    float web2 = exp(-c2 * c2 * 38.0);
+    vec2 cUv2 = wPos * 0.62 - parSafe * 0.30;
+    vec2 flow2 = vec2(-tWrap * 0.10, tWrap * 0.13);
+    vec2 wB = vec2(fbm(cUv2 * 1.22 + flow2 + 9.2), fbm(cUv2 * 1.22 - flow2 * 0.85 - 3.4));
+    float c2 = crackPattern(cUv2 * 1.85 + (wB - 0.5) * 1.35 + flow2);
+    float web2 = exp(-c2 * c2 * 36.0);
 
-    float causticNodes = pow(max(1e-4, clamp(web1 * web2 * 2.6, 0.0, 1.0)), 1.25);
-    float causticFade = smoothstep(0.08, 0.50, puddleBody) * (1.0 - smoothstep(0.44, 0.95, rad) * 0.60);
-    float surge = 0.84 + 0.40 * exp(-uAge * 2.2);
-    vec3 caustCol = vec3(0.38, 0.76, 1.26) * web1 * 0.66
-                  + vec3(0.58, 0.52, 1.26) * web2 * 0.52
-                  + vec3(1.16, 1.24, 1.38) * causticNodes * 0.58;
+    float causticNodes = pow(max(1e-4, clamp(web1 * web2 * 2.4, 0.0, 1.0)), 1.30);
+    float causticFade = smoothstep(0.14, 0.66, puddleBody) * (1.0 - smoothstep(0.24, 0.84, poolMaskR));
+    float surge = 0.84 + 0.34 * exp(-uAge * 2.2);
+    vec3 caustCol = vec3(0.32, 0.68, 1.14) * web1 * 0.56
+                  + vec3(0.50, 0.46, 1.14) * web2 * 0.44
+                  + vec3(0.98, 1.06, 1.20) * causticNodes * 0.48;
     col += caustCol * causticFade * surge;
 
-    // 6) Crisp Mirror Sun Specular + Dancing Wave Crest Glints + Delicate Shoreline Foam
-    float specSharp = pow(max(dot(surfN, H), 0.0), 120.0) * 1.45 * puddleBody;
-    float ripGlint  = smoothstep(0.66, 0.98, ripWave1) * ripEnv * (0.28 + 0.55 * fres) * puddleBody;
-    col += vec3(1.18, 1.24, 1.36) * specSharp;
-    col += vec3(0.86, 0.94, 1.18) * ripGlint * 0.58;
+    // 5) Restrained Sun Specular & Impact Wave Glints + Translucent Blending (zero harsh borders!)
+    float specSharp = pow(max(1e-4, dot(surfN, H)), 96.0) * 0.68 * puddleBody * causticFade;
+    float ripGlint  = smoothstep(0.68, 0.98, impWave) * impactEnv * (0.20 + 0.42 * fres) * puddleBody;
+    col += vec3(1.06, 1.12, 1.24) * specSharp;
+    col += vec3(0.76, 0.86, 1.12) * ripGlint * 0.38;
 
-    float foamNoise = fbm(baseUv * 5.2 + vec2(uT * 0.22, -uT * 0.18));
-    float shoreRing = smoothstep(0.02, 0.16, puddleBody) * (1.0 - smoothstep(0.16, 0.36, puddleBody));
-    float shoreBubbles = shoreRing * smoothstep(0.48, 0.78, foamNoise);
-    col = mix(col, vec3(0.95, 0.98, 1.00), shoreBubbles * 0.75);
-
-    col = min(col, vec3(1.36));
-    alpha *= mix(0.36, clamp(0.64 + fres * 0.22 + shoreBubbles * 0.18, 0.0, 0.88), puddleBody);
+    col = min(col, vec3(1.20));
+    alpha *= mix(0.18, clamp(0.46 + fres * 0.20 + (web1 * 0.10 + causticNodes * 0.12) * causticFade, 0.0, 0.72), puddleBody);
   }
 
   // Distance fog
@@ -406,8 +408,8 @@ function makeDecalSlot(sharedFog, sharedSun) {
     depthTest: true,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -6,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -8,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -453,21 +455,23 @@ export function createVfxParallaxDecal({
         const lx = (i / GRID_SEG) * 2 - 1;
         const wx = cx + lx * radius;
         const wz = cz + lz * radius;
-        const wy = heightAt(wx, wz) + 0.032;
+        const wy = heightAt(wx, wz);
 
-        const k = (j * stride + i) * 3;
-        slot.posArr[k]     = wx;
-        slot.posArr[k + 1] = wy;
-        slot.posArr[k + 2] = wz;
-
-        // Terrain normal via central difference for accurate Parallax tangent basis on hills!
+        // Terrain normal via central difference for accurate Parallax tangent basis & slope-normal lift
         const hx = heightAt(wx + eps, wz) - heightAt(wx - eps, wz);
         const hz = heightAt(wx, wz + eps) - heightAt(wx, wz - eps);
-        const nx = -hx, ny = 2 * eps, nz = -hz;
-        const nl = Math.hypot(nx, ny, nz) || 1;
-        slot.norArr[k]     = nx / nl;
-        slot.norArr[k + 1] = ny / nl;
-        slot.norArr[k + 2] = nz / nl;
+        const nx0 = -hx, ny0 = 2 * eps, nz0 = -hz;
+        const nl = Math.hypot(nx0, ny0, nz0) || 1;
+        const nx = nx0 / nl, ny = ny0 / nl, nz = nz0 / nl;
+        const lift = 0.032 + 0.040 * (1 - ny);
+
+        const k = (j * stride + i) * 3;
+        slot.posArr[k]     = wx + nx * lift;
+        slot.posArr[k + 1] = wy + ny * lift;
+        slot.posArr[k + 2] = wz + nz * lift;
+        slot.norArr[k]     = nx;
+        slot.norArr[k + 1] = ny;
+        slot.norArr[k + 2] = nz;
       }
     }
     slot.posAttr.needsUpdate = true;
@@ -513,6 +517,12 @@ export function createVfxParallaxDecal({
   }
 
   function waterPool(pos, opts = {}) {
+    const px = pos[0], pz = pos[2];
+    const e = 0.45;
+    const hx = heightAt(px + e, pz) - heightAt(px - e, pz);
+    const hz = heightAt(px, pz + e) - heightAt(px, pz - e);
+    const ny = (2 * e) / (Math.hypot(hx, 2 * e, hz) || 1);
+    if (ny < 0.72) return;
     const heavy = !!opts.heavy;
     spawn(pos, 2, {
       radius: opts.radius ?? (heavy ? 4.65 : 3.05),
