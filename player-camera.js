@@ -8,6 +8,8 @@
 //   const cam = createFollowCamera({ camera, level });
 //   cam.turn(yaw, pitch)             the look was dragged (radians)          cam.zoom(d): nearer / further
 //   cam.setView(yaw, pitch, dist)    look from here, at once
+//   cam.carry(m, turn)               she was carried (a door: rift-teleport.js): the camera with her, by m (a turn of
+//                                    `turn` about the up, and a shift), going on as it was, nothing snapped
 //   every frame, after she has moved: cam.update(dt, { pos, aimY, height, k, steady })
 //   cam.yaw, cam.pitch, cam.dist, cam.lookDir
 //
@@ -28,6 +30,7 @@ import { cameraTrunkFraction } from './player.js';      // (a trunk between her 
 
 const PITCH_MIN = -0.22, PITCH_MAX = 1.05;
 const NONE = [];
+const UP = new THREE.Vector3(0, 1, 0), spin = new THREE.Quaternion();
 
 export function createFollowCamera({ camera, level }) {
   let yaw = 0, pitch = 0.17, dist = 4.3;      // what the player has chosen
@@ -44,6 +47,14 @@ export function createFollowCamera({ camera, level }) {
     turn(dYaw, dPitch) { yaw += dYaw; pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, pitch + dPitch)); },
     zoom(d) { dist = Math.min(9, Math.max(2.6, dist + d)); },
     setView(y, p, d) { yaw = y; if (p !== undefined) pitch = p; if (d !== undefined) dist = d; ready = false; },
+    carry(m, turn) {
+      yaw += turn;
+      base += m.elements[13];                       // (the height its view stands on: the door's move up or down)
+      look.applyMatrix4(m); target.applyMatrix4(m);
+      camera.position.applyMatrix4(m);
+      camera.quaternion.premultiply(spin.setFromAxisAngle(UP, turn));
+      camera.updateMatrixWorld();
+    },
     update(dt, { pos, aimY, height, k, steady }) {
       const camD = dist * k;
       if (!ready) base = aimY;

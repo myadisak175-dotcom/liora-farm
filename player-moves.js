@@ -1248,6 +1248,16 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
     },
     setView(yaw, pitch, dist) { cam.setView(yaw, pitch, dist); },
     turnView(dYaw, dPitch = 0) { cam.turn(dYaw, dPitch); },      // (as a drag of the look: a page keeping something in view)
+    // carried by a door torn in the air (rift-teleport.js): she, the way she faces and her camera moved by the door's move m
+    // (a turn of `turn` about the up, and a shift) in one step. Nothing begins again: she goes on as she was going (her run,
+    // her camera's ease), somewhere else. Her hair and cloth fall again from where they hang, as after a teleport
+    carry(m, turn) {
+      pos.applyMatrix4(m); lastSafe.copy(pos); heading += turn;
+      cam.carry(m, turn);
+      root.position.copy(pos); character.object.rotation.y += turn;
+      root.updateMatrixWorld(true);
+      if (character.resetSprings) character.resetSprings();
+    },
     update(dt) {
       dt = Math.min(dt, 0.05);
       const k = size(), WALK = WALK0 * k, RUN = RUN0 * k;

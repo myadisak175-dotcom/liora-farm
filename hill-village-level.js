@@ -959,6 +959,11 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
   };
   const hidden = [...water.surfaces, grass, droplets.points, rim], stretches = water.stretches;      // (not drawn into the water's own pictures: the rim is too far off to be mirrored)
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), camWorld = new THREE.Vector3();
+  // (lookFrom, below: another camera's view; the water's pictures stood in for by a pixel of sand and one of sky, as with them off)
+  const lookFrus = new THREE.Frustum(), lookPv = new THREE.Matrix4(), lookAt = new THREE.Vector3();
+  const lookPixel = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; };
+  const noThrough = lookPixel([232, 214, 164, 255]), noMirror = lookPixel([207, 234, 247, 255]);
+  let lookSaved = null;
   const herAt = new THREE.Vector3(P.spawn.x, H(P.spawn.x, P.spawn.z), P.spawn.z);      // (where she was last followed: the water's ripples are worked out round her)
   let frameNo = 0;
 
@@ -1222,6 +1227,40 @@ export async function buildHillVillageLevel({ seed = 7, far = '#cde6f2', grassCo
       }
     },
     devTiming: devT,                                                       // (?dev=1: index.html reads the parts of update from it, the line หนัก)
+    // A picture drawn from another camera too (the window of a door torn in the air: rift-teleport.js). What update chose
+    // for her camera alone is chosen again for that one: the groves and flowers in its view, their leaves, the rocks'
+    // detail, the falls. The water's two pictures (its mirror, what lies under it) are made for her camera only, so in the
+    // other picture the water shows neither: the sky's colour on it, sand under it, as with them off.
+    //   level.lookFrom(otherCamera, true)    before that picture is drawn
+    //   level.lookFrom(herCamera, false)     after it: all of it as update left it for her camera
+    lookFrom(camera, other) {
+      lookFrus.setFromProjectionMatrix(lookPv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      lookAt.setFromMatrixPosition(camera.matrixWorld);
+      rocks.userData.update(camera); wet.userData.update(camera);
+      let near = Infinity, lvl = WL;
+      if (!other) for (const s of stretches) {
+        if (!lookFrus.intersectsSphere(s.sphere) || (s.box && !lookFrus.intersectsBox(s.box))) continue;
+        const d = s.near(lookAt);
+        if (d < near) { near = d; lvl = s.level; }
+      }
+      const mirrorY = !other && optics.quality > 0 && near < 75 ? lvl : null;
+      for (const g of inView) {
+        const d = g.far ? g.box.distanceToPoint(lookAt) : 0;
+        g.obj.visible = lookFrus.intersectsBox(g.box) && (!g.far || d < g.far);
+        if (g.thin && g.obj.visible) g.thin(FAR_FULL ? (d < 38 ? 1 : d < 65 ? 0.6 : 0.35) : d < 32 ? 1 : d < 55 ? 0.5 : 0.25);
+        if (g.lod && g.obj.visible) { if (leafLodOff) g.lod(null); else g.lod(lookAt, lookFrus, mirrorY); }
+      }
+      for (const lod of leafLods) { if (leafLodOff) lod(null); else lod(lookAt, lookFrus, mirrorY); }
+      water.see(lookFrus, lookAt);
+      const u = optics.uniforms;
+      if (other) {
+        if (!lookSaved) lookSaved = { through: u.uThrough.value, mirror: u.uMirror.value, optics: u.uOptics.value, on: u.uMirrorOn.value };
+        u.uThrough.value = noThrough; u.uMirror.value = noMirror; u.uOptics.value = 0; u.uMirrorOn.value = 0;
+      } else if (lookSaved) {
+        u.uThrough.value = lookSaved.through; u.uMirror.value = lookSaved.mirror; u.uOptics.value = lookSaved.optics; u.uMirrorOn.value = lookSaved.on;
+        lookSaved = null;
+      }
+    },
     update(renderer, dt, scene = null, camera = null) {
       if (devT.on) lapAt = performance.now();
       const ws = terrain.userData._w || (terrain.userData._w = {

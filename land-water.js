@@ -25,6 +25,7 @@
 //   const lookup = waterLookup(stretches, { x0, z0, x1, z1 });        // lookup.at(x, z): the water there ({ d: metres past its edge, level }) or null
 //   const water = createLandWater({ stretches, heightAt, lookup, material, foamTexture, cells, expect, deep, deepFall, split, lower, still, outflows });
 //   scene.add(water.group);      every frame: water.update(renderer, frustum, cameraPosition)
+//   water.see(frustum, cameraPosition)    which falls are drawn for another camera's picture, nothing else (a door's window)
 //   water.surfaces (to hide while the water's own pictures are taken), water.small (the spray, billows and mist at the falls' feet:
 //   left out of the mirror picture too), water.stretches (level, sphere, near(point)), water.report
 //   lower: metres each stretch stands under the level its rows say (a drought: drought.js). Its bed and its edges are the
@@ -301,21 +302,27 @@ export function createLandWater({ stretches, heightAt: H, lookup, material, foam
   report.ok = report.hanging === 0 && report.noLip.length === 0 && report.falls.every(f => f.deep || f.onWater) && (expect === null || report.falls.length === expect);
   (report.ok ? console.info : console.warn)('[land-water]', report.ok ? 'clean' : 'NOT CLEAN', JSON.stringify(report));
 
+  function see(frustum = null, cam = null) {
+    for (const f of falls) {
+      const far = cam ? f.ball.distanceToPoint(cam) : 0;
+      f.fall.group.visible = !frustum || (frustum.intersectsSphere(f.ball) && far < 170);
+      if (!f.fall.group.visible || f.deep) continue;
+      for (const o of f.spray) o.visible = far < 60;
+      if (f.veil) f.veil.visible = far < 60;
+    }
+  }
   return {
     group, surfaces, falls, stretches: info, report,
     small,                    // the small things at the falls' feet: a level leaves them out of the water's mirror picture
     // every frame: a fall out of view (or far away) is not drawn, and one more than 60 m off is drawn without its spray, mist
     // and billows (too small to see from there); a low one without its veil too
     update(renderer, frustum = null, cam = null) {
-      for (const f of falls) {
-        const far = cam ? f.ball.distanceToPoint(cam) : 0;
-        f.fall.group.visible = !frustum || (frustum.intersectsSphere(f.ball) && far < 170);
-        if (!f.fall.group.visible || f.deep) continue;
-        for (const o of f.spray) o.visible = far < 60;
-        if (f.veil) f.veil.visible = far < 60;
-        f.fall.update(renderer);
-      }
+      see(frustum, cam);
+      for (const f of falls) if (f.fall.group.visible && !f.deep) f.fall.update(renderer);
     },
+    // which falls are drawn, and how fully, for a view (frustum) from cam, and nothing else: update's first half, for a
+    // picture drawn from another camera as well (a door's window, vfx-rift-door.js)
+    see,
     dispose() { for (const g of owned) g.dispose(); for (const f of falls) f.fall.dispose(); },
   };
 }
