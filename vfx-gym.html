@@ -362,7 +362,7 @@
     "./vfx-smoke-aftermath.js": "./vfx-smoke-aftermath.js?v=6",
     "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=7",
     "./vfx-magic-circle.js": "./vfx-magic-circle.js?v=5",
-    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=16",
+    "./vfx-anime-waves.js": "./vfx-anime-waves.js?v=17",
     "./vfx-flipbook.js": "./vfx-flipbook.js?v=3",
     "./vfx-hex-parry.js": "./vfx-hex-parry.js?v=3",
     "./vfx-impact-burst.js": "./vfx-impact-burst.js?v=1",
@@ -1685,6 +1685,24 @@ function spawnIceImpactFlash(pos, scale = 1.0, heavy = false) {
       spin: 2.15, life: 0.062, alpha: 1.38,
     });
     flipbook.play('impact', pos, { palette: 'frost', size: 1.85 * scale, life: 0.16 });
+  }
+}
+
+function spawnIceFootWind(cx, cz, beat) {
+  const gy = stage.heightAt(cx, cz);
+  if (beat === 0) {
+    waves.groundRing([cx, gy, cz], { mode: 4, palette: 'frost', radius: 1.75, crestH: 0.14, life: 0.24, alpha: 0.68 });
+    airShear.dome([cx, gy + 0.06, cz], { radius: 1.85, height: 0.72, life: 0.20, refract: 0.008, dispersion: 0.22, rimGain: 0, echo: false });
+  } else if (beat === 1) {
+    waves.groundRing([cx, gy, cz], { mode: 4, palette: 'frost', radius: 2.15, crestH: 0.18, life: 0.27, alpha: 0.78 });
+    airShear.dome([cx, gy + 0.06, cz], { radius: 2.25, height: 0.90, life: 0.22, refract: 0.011, dispersion: 0.28, rimGain: 0, echo: false });
+  } else if (beat === 2) {
+    waves.groundRing([cx, gy, cz], { mode: 4, palette: 'frost', radius: 2.85, crestH: 0.24, life: 0.32, alpha: 0.90 });
+    airShear.dome([cx, gy + 0.08, cz], { radius: 2.95, height: 1.25, life: 0.26, refract: 0.014, dispersion: 0.34, rimGain: 0, echo: false });
+  } else if (beat === 3) {
+    waves.groundRing([cx, gy, cz], { mode: 4, palette: 'frost', radius: 3.65, crestH: 0.32, life: 0.38, alpha: 1.00 });
+    waves.groundRing([cx, gy, cz], { mode: 4, palette: 'frost', radius: 2.55, crestH: 0.20, life: 0.28, alpha: 0.72, delay: 0.055 });
+    airShear.dome([cx, gy + 0.08, cz], { radius: 3.75, height: 1.55, life: 0.30, refract: 0.017, dispersion: 0.42, rimGain: 0, echo: false });
   }
 }
 
@@ -3153,6 +3171,7 @@ function iceBeat(kind, name) {
   const cx = player.pos.x, cy = player.pos.y, cz = player.pos.z;
 
   if (name === 'castfx') {
+    spawnIceFootWind(cx, cz, c.beat);
     if (c.beat === 0) {
       // Beat 1: painted sculpted forehand frost slash + directional high-drag shard burst
       waves.slashStack([cx + fx * 0.25, cy + 1.15, cz + fz * 0.25], [fx, 0, fz], {

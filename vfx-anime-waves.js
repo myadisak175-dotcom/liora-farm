@@ -997,7 +997,22 @@ void main() {
   float dhdr = 0.0;
   float cNorm = 0.0;
 
-  if (uMode > 2.5) {
+  if (uMode > 3.5) {
+    // Mode 4: Anime Brushstroke Cel-Carved Ground Wind Gust under feet
+    float fW = mix(0.12, 0.92, pow(clamp(uAge, 0.0, 1.0), 0.36));
+    float fW2 = mix(0.06, 0.60, pow(clamp((uAge - 0.10) / 0.90, 0.0, 1.0), 0.42));
+    float ang = atan(vLocal.y, vLocal.x);
+    float lobe = 1.0 + 0.22 * sin(ang * 6.0 + uRadius * 2.1) + 0.14 * cos(ang * 11.0 - uAge * 7.0);
+    float dW = r - fW;
+    float sW = dW >= 0.0 ? dW / (0.042 + 0.022 * uAge) : dW / (0.16 + 0.07 * uAge);
+    float crestW = exp(-sW * sW);
+    float outerDamp = 1.0 - smoothstep(0.84, 1.0, r);
+    h = crestW * uCrestH * (0.65 + 0.35 * mom) * lobe * outerDamp;
+    dhdr = crestW * (-2.0 * sW / max(0.03, dW >= 0.0 ? 0.045 : 0.16)) * (uCrestH / max(1.0, uRadius));
+    cNorm = crestW;
+    f1 = fW;
+    f2 = fW2;
+  } else if (uMode > 2.5) {
     // Mode 3: Hard-Cel Anime Liquid Ground Surge Wave (fast crashing foam lip + jagged 3D water crest!)
     float ang = atan(vLocal.y, vLocal.x);
     float fL = mix(0.16, 0.94, pow(clamp(uAge, 0.0, 1.0), 0.38));
@@ -1072,6 +1087,58 @@ void main() {
   float mistB = fbm3(circSlow * 4.8 + warp * 1.3 + vec2(r * 5.2 - uAge * 4.2, uSeed * 9.3));
   float edgeFade = 1.0 - smoothstep(0.82, 0.99, r);
   float fg = clamp(1.0 - exp(-vDist * uFogD * 0.72), 0.0, 0.85);
+
+  if (uMode > 3.5) {
+    // Mode 4: Anime Brushstroke Cel-Carved Ground Wind Gust ("คลื่นลมกระแทกพื้นขอบพู่กันกัดแหว่ง")
+    vec3 pCore, pPri, pSec, pDeep;
+    float ch;
+    unpackWavePal(uChroma, uCore, uCyan, uMagenta, uDeep, pCore, pPri, pSec, pDeep, ch);
+
+    float centerClear = smoothstep(0.08, 0.22, r);
+    vec2 cAng = vec2(cos(ang), sin(ang));
+    vec2 radUv = cAng * 4.2 + vec2(r * 5.6 - uAge * 7.8, uSeed * 19.3);
+    vec2 sw = vec2(fbm3(radUv * 0.72) - 0.5, fbm3(radUv * 0.72 + vec2(3.7, -2.3)) - 0.5);
+    float brush = fbm4(radUv * 1.15 + sw * 1.45);
+    float streak = fbm3(cAng * 9.5 + vec2(r * 3.8 - uAge * 9.2, uSeed * 11.7) + sw * 1.2);
+
+    float gustJag = 0.048 * sin(ang * 6.0 + uSeed * 17.0 + sw.x * 2.4)
+      + 0.032 * cos(ang * 11.0 - uSeed * 9.0 + sw.y * 2.1)
+      + (brush - 0.5) * 0.14;
+    float d1 = (r + gustJag) - vFront1;
+    float lead1 = 1.0 - smoothstep(-0.005, 0.028 + 0.020 * uAge, d1);
+    float wakeW = mix(0.24, 0.14, smoothstep(0.20, 0.95, uAge));
+    float tail1 = smoothstep(-wakeW, -0.015, d1 + (streak - 0.48) * 0.14);
+
+    // Break closed ring into 4-6 dynamic brushstroke arcs + cel-carved negative-space bite holes ("กัดแหว่ง")
+    float arcBreak = smoothstep(0.28 + uAge * 0.24, 0.40 + uAge * 0.24, brush * 0.58 + streak * 0.42);
+    float holeCell = abs(fbm3(radUv * 1.9 + sw * 1.5) - fbm3(radUv * 1.9 - sw * 1.2 + vec2(4.1, -2.6))) * 2.2 + brush * 0.44;
+    float biteCut = smoothstep(0.32 + uAge * 0.36, 0.40 + uAge * 0.36, holeCell);
+    float cutEdge = smoothstep(0.28 + uAge * 0.36, 0.38 + uAge * 0.36, holeCell)
+      * (1.0 - smoothstep(0.38 + uAge * 0.36, 0.50 + uAge * 0.36, holeCell));
+
+    float d2 = (r + gustJag * 0.7) - vFront2;
+    float echo = (1.0 - smoothstep(-0.004, 0.024, d2))
+      * smoothstep(-0.14, -0.01, d2)
+      * smoothstep(0.10, 0.26, uAge)
+      * smoothstep(0.38 + uAge * 0.24, 0.52 + uAge * 0.24, streak)
+      * 0.52;
+
+    float windRaw = clamp(lead1 * tail1 * arcBreak * biteCut + echo, 0.0, 1.0);
+    float celPaint = smoothstep(0.22, 0.36, windRaw);
+    float lifeFade = 1.0 - smoothstep(0.68, 1.0, uAge);
+    float al = clamp(celPaint * centerClear * edgeFade * lifeFade * uAlpha * 0.76, 0.0, 0.78);
+    if (al <= 0.008) discard;
+
+    vec3 windInk  = mix(pDeep, vec3(0.18, 0.38, 0.68), 0.54);
+    vec3 windTint = mix(vec3(0.76, 0.90, 0.98), mix(pPri, vec3(0.92, 0.97, 1.00), 0.74), 0.55);
+    vec3 windLip  = vec3(0.98, 1.02, 1.06);
+    float lipHot  = (1.0 - smoothstep(0.00, 0.065, abs(d1))) * lead1 * (0.65 + 0.35 * streak);
+    vec3 col = mix(windTint, windLip, clamp(lipHot * 0.82 + vCrest * 0.35, 0.0, 1.0));
+    float edgeStroke = clamp(cutEdge * 0.48 + (1.0 - smoothstep(0.24, 0.50, windRaw)) * 0.35, 0.0, 0.52);
+    col = mix(col, windInk, edgeStroke * 0.45);
+    gl_FragColor = vec4(mix(min(col, vec3(1.08)), uFog, fg * 0.42), al);
+    return;
+  }
 
   if (uMode > 2.5) {
     // Mode 3: Unreal Translucent Liquid Ground Surge + Organic Anime Foam Lip (matches Fire & Ice UE5 volume + anime texture!)
@@ -2370,7 +2437,7 @@ export function createVfxAnimeWaves({
   maxRings = 48,
   maxCurtains = 24,
   maxArcs = 36,
-  maxGroundWaves = 4,
+  maxGroundWaves = 6,
   maxBeams = 8,
   maxDomes = 10,
   maxStreaks = 240,
