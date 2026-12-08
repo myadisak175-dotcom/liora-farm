@@ -127,7 +127,7 @@ void main() {
     float across = exp(-pow(max(0.0, y / max(0.03, coreW)), 2.1));
     float headHot = smoothstep(-0.15, 0.72, x) * exp(-y * y * 9.5);
     a = across * taper * vAlpha;
-    vec3 hotWhite = vElem < 0.5 ? vec3(1.95, 1.65, 1.15) : (vElem < 1.5 ? vec3(1.65, 2.0, 2.35) : vec3(1.55, 2.25, 2.20));
+    vec3 hotWhite = vElem < 0.5 ? vec3(1.95, 1.65, 1.15) : (vElem < 1.5 ? vec3(1.65, 2.0, 2.35) : vec3(1.85, 1.98, 2.45));
     col = mix(vCol, hotWhite, clamp(headHot * 0.82, 0.0, 1.0));
   } else if (vKind < 1.5) {
     // ---- Kind 1: Contracting Vacuum Singularity Ring (crisp hollow implosion halo!) ----
@@ -143,7 +143,7 @@ void main() {
     float innerTail = smoothstep(ringR - 0.24, ringR, r) * step(r, ringR) * 0.20;
     float pinch = exp(-r * r * mix(22.0, 58.0, vAgeU)) * smoothstep(0.45, 0.96, vAgeU) * 0.65;
     a = clamp((edge * 0.92 + innerTail + pinch) * vAlpha, 0.0, 1.0);
-    vec3 edgeHot = vElem < 0.5 ? vec3(1.95, 1.55, 0.95) : (vElem < 1.5 ? vec3(1.55, 2.05, 2.45) : vec3(1.45, 2.28, 2.22));
+    vec3 edgeHot = vElem < 0.5 ? vec3(1.95, 1.55, 0.95) : (vElem < 1.5 ? vec3(1.55, 2.05, 2.45) : vec3(1.75, 1.88, 2.42));
     col = mix(vCol * 0.75, edgeHot, clamp(edge + pinch, 0.0, 1.0));
   } else {
     // ---- Kind 2: Anamorphic Sakuga Impact Star Flash (4-pt cross + diagonal rays + hot pin) ----
@@ -161,7 +161,7 @@ void main() {
     float halo = exp(-r * r * 9.5) * 0.22;
     float shape = core * 1.15 + horiz * 1.05 + vert * 0.90 + diag1 + diag2 + halo;
     a = clamp(shape * vAlpha, 0.0, 1.0);
-    vec3 whiteHot = vElem < 0.5 ? vec3(2.2, 1.85, 1.32) : (vElem < 1.5 ? vec3(1.80, 2.20, 2.55) : vec3(1.75, 2.38, 2.32));
+    vec3 whiteHot = vElem < 0.5 ? vec3(2.2, 1.85, 1.32) : (vElem < 1.5 ? vec3(1.80, 2.20, 2.55) : vec3(1.98, 2.08, 2.52));
     col = mix(vCol, whiteHot, clamp(core + (horiz + vert) * 0.40, 0.0, 1.0));
   }
 
@@ -225,7 +225,7 @@ export function createVfxAnticipation({
   }
 
   function elemColor(element) {
-    if (element === 'water') return [0.18, 1.48, 1.52];
+    if (element === 'water') return [0.42, 0.88, 1.88];
     return element === 'ice' ? [0.36, 1.15, 1.95] : [1.85, 0.88, 0.24];
   }
 

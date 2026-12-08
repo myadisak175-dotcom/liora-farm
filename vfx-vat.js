@@ -458,9 +458,8 @@ void main() {
 
   // Razor-sharp anti-aliased liquid cut edge (crisp cel-liquid silhouette!)
   float cutAA = smoothstep(0.0, 0.045, margin);
-  // Crisp thin white seafoam highlight rim right along torn liquid holes & outer wave lip!
-  float holeRim   = (1.0 - smoothstep(0.015, 0.115, margin)) * (isDroplet ? 0.0 : 1.0);
-  float inkBorder = (1.0 - smoothstep(0.0, 0.030, margin)) * (isDroplet ? 0.0 : 1.0);
+  // Crisp thin pearlescent foam highlight rim right along torn liquid holes & outer wave lip!
+  float holeRim = (1.0 - smoothstep(0.015, 0.115, margin)) * (isDroplet ? 0.0 : 1.0);
 
   vec3 N = normalize(gl_FrontFacing ? vWorldNorm : -vWorldNorm);
   vec3 V = normalize(vViewDir);
@@ -471,9 +470,9 @@ void main() {
   vec3 rippleN = normalize(N + vec3(wDisp * 0.26, (v1 - 0.5) * 0.16, -wDisp * 0.26));
   float ndl = dot(rippleN, L);
   float ndv = clamp(abs(dot(rippleN, V)), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 2.4);
+  float fres = pow(max(1e-4, 1.0 - ndv), 2.4);
 
-  // ---- 2. True Screen-Space Liquid Refraction + Crystal-Clear Beer-Lambert Absorption! ----
+  // ---- 2. True Screen-Space Liquid Refraction + Crystal-Clear Blue Beer-Lambert Absorption! ----
   vec3 viewN = normalize((viewMatrix * vec4(rippleN, 0.0)).xyz);
   vec2 suv = clamp(gl_FragCoord.xy / max(vec2(1.0), uRes), vec2(0.002), vec2(0.998));
   float refrGain = (isDroplet ? 0.055 : 0.042) * (0.45 + 0.55 * (1.0 - ndv));
@@ -482,7 +481,7 @@ void main() {
   vec2 refrG = clamp(suv + refrOff,        vec2(0.002), vec2(0.998));
   vec2 refrB = clamp(suv + refrOff * 0.88, vec2(0.002), vec2(0.998));
 
-  vec3 bgRefr = vec3(0.42, 0.62, 0.72);
+  vec3 bgRefr = vec3(0.36, 0.56, 0.84);
   if (uHasScene > 0.5) {
     bgRefr = vec3(
       texture2D(uSceneTex, refrR).r,
@@ -491,30 +490,30 @@ void main() {
     );
   }
 
-  // Sunlit tropical Beer-Lambert absorption: crystal-clear sparkling glass bending the live world behind it!
+  // Sunlit Ocean-Periwinkle Beer-Lambert absorption: crystal-clear blue refraction!
   float thickness = isDroplet ? (0.35 + 0.55 * ndv) : clamp(0.18 + (1.0 - vNormA) * 0.44 + (1.0 - ndv) * 0.42, 0.16, 1.05);
-  vec3 absorption = exp(-thickness * vec3(1.85, 0.34, 0.16));
+  vec3 absorption = exp(-thickness * vec3(1.55, 0.62, 0.14));
   vec3 refracted = bgRefr * absorption;
 
-  // ---- 3. Vibrant Sunlit Ghibli / Genshin Aquamarine + Crisp Ocean-Teal Cel Contrast ----
-  vec3 deepOcean  = vec3(0.020, 0.32, 0.52);
-  vec3 jewelTeal  = vec3(0.06,  0.72, 0.86);
-  vec3 brightAqua = vec3(0.34,  0.94, 0.96);
+  // ---- 3. Unified Ocean-Periwinkle Luminous Liquid Volume ----
+  vec3 deepOcean  = vec3(0.038, 0.18, 0.44);
+  vec3 midAzure   = vec3(0.20,  0.56, 1.04);
+  vec3 periBright = vec3(0.58,  0.56, 1.24);
 
   float celShadow = smoothstep(-0.22, 0.24, ndl);
   float celBright = smoothstep(0.38, 0.72, ndl);
-  vec3 waterTint = mix(deepOcean, jewelTeal, celShadow);
-  waterTint = mix(waterTint, brightAqua, celBright * 0.70);
+  vec3 waterTint = mix(deepOcean, midAzure, celShadow);
+  waterTint = mix(waterTint, periBright, clamp(celBright * 0.56 + fres * 0.36, 0.0, 0.82));
 
   // Let the live refracted background shine cleanly through the sparkling liquid!
-  float bodyTintMix = clamp(0.22 + (1.0 - celShadow) * 0.24 + fres * 0.28, 0.20, 0.62);
+  float bodyTintMix = clamp(0.22 + (1.0 - celShadow) * 0.22 + fres * 0.26, 0.20, 0.60);
   vec3 col = mix(refracted, waterTint, bodyTintMix);
 
-  // Internal sunlit aqua caustic glow inside the liquid belly
+  // Internal sunlit azure-periwinkle caustic glow inside the liquid belly
   float innerGlow = smoothstep(0.28, 0.76, v2) * (0.35 + 0.65 * celShadow);
-  col += vec3(0.10, 0.52, 0.58) * innerGlow * 0.45;
+  col += mix(vec3(0.22, 0.58, 1.12), vec3(0.56, 0.52, 1.24), fres) * innerGlow * 0.48;
 
-  // ---- 4. Crisp Cel-Glossy 2-Band Specular Crescent + Sky Mirror Rim + Thin Foam Lip ----
+  // ---- 4. Crisp Cel-Glossy 2-Band Specular Crescent + Iridescent Periwinkle Rim + Thin Foam Lip ----
   vec3 H  = normalize(L + V);
   vec3 H2 = normalize(L2 + V);
   float ndh = max(dot(rippleN, H), 0.0);
@@ -522,25 +521,22 @@ void main() {
   float pinGlint  = pow(ndh, 130.0) * 1.38;
   float skyMirror = smoothstep(0.78, 0.92, max(dot(rippleN, H2), 0.0)) * 0.48;
 
-  // Subtle crisp ocean-teal rim along grazing edges & cut borders
-  float darkRim = smoothstep(0.62, 0.92, fres) * (1.0 - celBright * 0.60);
-  col = mix(col, vec3(0.014, 0.22, 0.42), clamp(darkRim * 0.36 + inkBorder * 0.45, 0.0, 0.54));
+  // Luminous iridescent periwinkle rim (ZERO dark comic ink outlines!)
+  col += vec3(0.52, 0.58, 1.24) * fres * (0.42 + 0.22 * celBright);
 
-  // Crisp pure white foam ONLY along razor-thin breaking crown lip & tearing Voronoi hole rims!
+  // Crisp pearlescent foam ONLY along razor-thin breaking crown lip & tearing Voronoi hole rims!
   float lipFoam = smoothstep(0.56, 0.86, vA0 + (v1 - 0.5) * 0.35) * (isDroplet ? 0.0 : 1.0);
   float crispFoam = clamp(max(lipFoam * 0.88, holeRim * 0.82), 0.0, 0.92);
-  col = mix(col, vec3(0.96, 0.995, 1.00), crispFoam);
+  col = mix(col, vec3(0.95, 0.98, 1.00), crispFoam);
 
   // Crisp white anime glass specular + pinpoint sunlight sparkle
-  col = mix(col, vec3(0.98, 1.00, 1.00), clamp(celSpec + skyMirror * 0.55, 0.0, 0.94));
-  col += vec3(1.22, 1.28, 1.30) * pinGlint;
+  col = mix(col, vec3(0.96, 0.98, 1.00), clamp(celSpec + skyMirror * 0.55, 0.0, 0.94));
+  col += vec3(1.22, 1.28, 1.38) * pinGlint;
 
   float dist = length(cameraPosition - vWorldPos);
   float fogF = 1.0 - exp(-uFogD * uFogD * dist * dist);
   col = mix(col, uFog, clamp(fogF * 0.45, 0.0, 0.65));
 
-  // True refracting glass uses opaque-style compositing where uSceneTex is live (already blended bg inside!),
-  // and clean crisp alpha fallback if scene copy is off!
   float outAlpha = uHasScene > 0.5 ? cutAA : (cutAA * clamp(0.68 + fres * 0.24 + crispFoam * 0.28, 0.0, 0.96));
   gl_FragColor = vec4(col, outAlpha);
 }

@@ -62,6 +62,19 @@ const SKY_CAM = { back: 2.5, backSide: 3.2, under: 2.6, underSide: 2.35, upHold:
 const texLoaded = (tex) => !!(tex && tex.image && (tex.image.width || tex.image.naturalWidth || tex.image.videoWidth) > 0);
 const arrOf = (v) => [v.x, v.y, v.z];
 
+const OCEAN_RAMP = [
+  [0.055, 0.210, 0.490],
+  [0.105, 0.340, 0.720],
+  [0.185, 0.490, 0.940],
+  [0.310, 0.575, 1.000],
+  [0.480, 0.590, 1.000],
+  [0.650, 0.720, 1.000],
+  [0.835, 0.890, 1.000],
+  [0.960, 0.980, 1.000],
+];
+const OCEAN_LANCE = { core: [0.949, 0.965, 1.0], main: [0.322, 0.643, 1.0], deep: [0.227, 0.306, 0.839], sea: [0.408, 0.573, 1.0] };
+const OCEAN_DROP  = { core: [0.949, 0.965, 1.0], main: [0.290, 0.627, 1.0], deep: [0.086, 0.243, 0.588] };
+
 export function createVfxWaterMain({
   heightAt = () => 0,
   getDummies = () => [],
@@ -73,6 +86,7 @@ export function createVfxWaterMain({
   onRainLaunch = null,
   onRainBeat = null,
   onRainStrike = null,
+  palette = 'ocean',
   seed = 20261206,
 } = {}) {
   const object = new THREE.Group();
@@ -81,6 +95,76 @@ export function createVfxWaterMain({
   const comboFx = createMagicComboFx({ seed });
   comboFx.look('water');
   const rainFx = createSpearRainFx({ seed: seed + 19 });
+
+  const oceanMats = [];
+  const syncOceanUniforms = () => {
+    if (palette !== 'ocean') return;
+    for (let i = 0; i < oceanMats.length; i++) {
+      const u = oceanMats[i].uniforms;
+      if (!u) continue;
+      if (u.uCore?.value?.isVector3) u.uCore.value.set(...OCEAN_LANCE.core);
+      if (u.uMain?.value?.isVector3) u.uMain.value.set(...OCEAN_LANCE.main);
+      if (u.uDeep?.value?.isVector3) u.uDeep.value.set(...OCEAN_LANCE.deep);
+      if (u.uSea?.value?.isVector3) u.uSea.value.set(...OCEAN_LANCE.sea);
+      if (u.uWCore?.value?.isVector3) u.uWCore.value.set(...OCEAN_DROP.core);
+      if (u.uWMain?.value?.isVector3) u.uWMain.value.set(...OCEAN_DROP.main);
+      if (u.uWDeep?.value?.isVector3) u.uWDeep.value.set(...OCEAN_DROP.deep);
+      if (u.uWaterCore?.value?.isVector3) u.uWaterCore.value.set(...OCEAN_DROP.core);
+      if (u.uWater?.value?.isVector3) u.uWater.value.set(...OCEAN_DROP.main);
+    }
+  };
+  const applyOceanPalette = (root) => {
+    if (palette !== 'ocean') return;
+    const seen = new Set(oceanMats);
+    root.traverse((node) => {
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      for (const m of mats) {
+        if (!m || !m.uniforms) continue;
+        const u = m.uniforms;
+        for (let i = 0; i < 8; i++) {
+          const ri = u[`uR${i}`];
+          if (ri?.value?.isVector3) ri.value.set(...OCEAN_RAMP[i]);
+        }
+        let patchedShader = false;
+        if (typeof m.fragmentShader === 'string') {
+          if (u.uMap && m.fragmentShader.includes('vec4 pic = texture2D(uMap, vec2(x, 0.5 + 0.5 * vUv.y));')) {
+            m.fragmentShader = m.fragmentShader.replace(
+              'vec4 pic = texture2D(uMap, vec2(x, 0.5 + 0.5 * vUv.y));',
+              'vec4 pic = texture2D(uMap, vec2(x, 0.5 + 0.5 * vUv.y)); pic.rgb = vec3(min(pic.a, pic.r * 0.96 + pic.b * 0.16), pic.g * 0.84 + pic.b * 0.06, min(pic.a, pic.b * 1.06 + pic.g * 0.08));'
+            );
+            patchedShader = true;
+          }
+          if (u.uMap && m.fragmentShader.includes('vec4 pic = mix(vec4(mix(uMain, uCore, 0.6) * m, m), texture2D(uMap, vec2(x, 0.5 + 0.5 * vUv.y)), uHas);')) {
+            m.fragmentShader = m.fragmentShader.replace(
+              'vec4 pic = mix(vec4(mix(uMain, uCore, 0.6) * m, m), texture2D(uMap, vec2(x, 0.5 + 0.5 * vUv.y)), uHas);',
+              'vec4 rawPic = texture2D(uMap, vec2(x, 0.5 + 0.5 * vUv.y)); rawPic.rgb = vec3(min(rawPic.a, rawPic.r * 0.96 + rawPic.b * 0.16), rawPic.g * 0.84 + rawPic.b * 0.06, min(rawPic.a, rawPic.b * 1.06 + rawPic.g * 0.08)); vec4 pic = mix(vec4(mix(uMain, uCore, 0.6) * m, m), rawPic, uHas);'
+            );
+            patchedShader = true;
+          }
+          if (m.fragmentShader.includes('float ring = 1.0 - smoothstep(0.06, 0.12, abs(r - 0.72)), fill = 1.0 - smoothstep(0.66, 0.74, r);')) {
+            m.fragmentShader = m.fragmentShader.replace(
+              `          // a bead: clear, a white ring round it and a glint
+          float ring = 1.0 - smoothstep(0.06, 0.12, abs(r - 0.72)), fill = 1.0 - smoothstep(0.66, 0.74, r);
+          float glint = 1.0 - smoothstep(0.14, 0.2, length(vP - vec2(-0.25, 0.28)));
+          a = clamp(ring * 0.9 + fill * 0.34 + glint, 0.0, 1.0);
+          col = mix(mix(uWMain, uWCore, 0.5), uWCore, clamp(ring + glint, 0.0, 1.0)) * a;`,
+              `          // a glossy Ocean-Periwinkle bead with crisp specular (ZERO hollow bubble 'o' rings!)
+          float body = 1.0 - smoothstep(0.68, 0.86, r);
+          float glint = 1.0 - smoothstep(0.16, 0.24, length(vP - vec2(-0.24, 0.28)));
+          a = clamp(body * 0.88 + glint * 0.35, 0.0, 1.0);
+          col = mix(mix(uWMain, uWDeep, 0.35), uWCore, clamp(glint + (1.0 - r) * 0.35, 0.0, 1.0)) * a;`
+            );
+            patchedShader = true;
+          }
+        }
+        if (patchedShader) m.needsUpdate = true;
+        if (!seen.has(m)) { seen.add(m); oceanMats.push(m); }
+      }
+    });
+    syncOceanUniforms();
+  };
+  applyOceanPalette(comboFx.object);
+  applyOceanPalette(rainFx.object);
 
   object.add(comboFx.object);
   object.add(rainFx.object);
@@ -824,6 +908,7 @@ export function createVfxWaterMain({
       rainTail = Math.max(0, rainTail - dt);
     }
 
+    syncOceanUniforms();
     comboFx.object.visible = comboTail > 0;
     rainFx.object.visible = rainTail > 0;
 

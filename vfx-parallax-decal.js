@@ -259,10 +259,9 @@ void main() {
     alpha *= clamp(0.88 + topLine * 0.12, 0.0, 1.0);
   } else {
     // =========================================================================
-    // 💧 MODE 2: AAA WET MIRROR PUDDLE + SOFT ORGANIC CAUSTICS & CONCENTRIC RIPPLES
-    //    (ZERO glowing Voronoi sci-fi grid! Crystal-clear glossy wet water pool!)
+    // 💧 MODE 2: OCEAN-PERIWINKLE SHIMMERING CAUSTICS & GLOSSY MIRROR PUDDLE
+    //    (Dual-layer domain-warped parallax caustics + capillary wave mirror!)
     // =========================================================================
-    // Smooth organic drying from outer damp halo inward
     float dryWave = smoothstep(0.55, 0.99, uAge);
     float dryNoise = fbm(baseUv * 1.9 + vec2(-2.4, 4.7));
     float poolField = clamp((1.0 - maskR * 0.88) + dryNoise * 0.30, 0.0, 1.32);
@@ -271,62 +270,73 @@ void main() {
     alpha = rimAlpha * wetHalo;
     if (alpha < 0.015) discard;
 
-    // 1) Concentric expanding harmonic water ripples radiating smoothly from impact center!
+    // 1) Concentric harmonic ripples + organic cross-capillary waves for living surface shimmer
     float ripWave1 = sin(rad * 22.0 - uT * 9.8 + fbm(baseUv * 2.2) * 1.4);
     float ripWave2 = sin(rad * 36.0 - uT * 13.5 + 1.7) * 0.45;
     float ripEnv = (1.0 - smoothstep(0.08, 0.94, rad)) * (0.28 + 0.72 * exp(-uAge * 1.85));
     float ripple = (ripWave1 + ripWave2) * ripEnv;
     vec2 radDir = rad > 1e-4 ? vLocal / rad : vec2(0.0);
+    vec2 capUv = baseUv * 2.3 + vec2(uT * 0.42, -uT * 0.36);
+    float capX = fbm(capUv) - 0.5;
+    float capY = fbm(capUv + vec2(7.3, -4.1)) - 0.5;
 
-    // 2) Perturbed glossy water normal for crisp Fresnel Sky Mirror Reflection & dancing sun sparkles!
-    vec3 surfN = normalize(N + T * (radDir.x * ripple * 0.26) + B * (radDir.y * ripple * 0.26));
+    // 2) Perturbed glossy water normal for crisp Fresnel Sky Mirror Reflection & sun sparkles
+    vec3 surfN = normalize(N + T * (radDir.x * ripple * 0.24 + capX * 0.14) + B * (radDir.y * ripple * 0.24 + capY * 0.14));
     vec3 H = normalize(L + V);
     float ndv = clamp(abs(dot(surfN, V)), 0.0, 1.0);
-    float fres = pow(1.0 - ndv, 3.0);
+    float fres = pow(max(1e-4, 1.0 - ndv), 2.8);
 
-    // Sky reflection gradient reflected in the wet mirror surface
+    // Unified Ocean-Periwinkle sky reflection gradient across the wet mirror
     vec3 R = reflect(-V, surfN);
     float skyT = clamp(R.y * 0.65 + 0.35, 0.0, 1.0);
-    vec3 skyRefl = mix(vec3(0.44, 0.76, 0.88), vec3(0.86, 0.96, 1.00), smoothstep(0.15, 0.85, skyT));
+    vec3 skyRefl = mix(vec3(0.36, 0.62, 1.02), vec3(0.92, 0.96, 1.04), smoothstep(0.12, 0.85, skyT));
 
-    // 3) Soft Organic Double-Warped Sunlight Caustics (gentle flowing pool light ribbons, NEVER a straight hex grid!)
-    vec3 deepPool = vec3(0.016, 0.14, 0.24);
-    vec3 shallowPool = vec3(0.032, 0.38, 0.50);
+    // 3) Rich Marine-Sapphire to Luminous Azure pool base + soft Periwinkle iridescence
+    vec3 deepPool    = vec3(0.028, 0.14, 0.38);
+    vec3 shallowPool = vec3(0.14, 0.44, 0.90);
+    vec3 periSheen   = vec3(0.48, 0.44, 1.12);
     float depthFrac = smoothstep(0.05, 0.75, puddleBody) * (1.0 - smoothstep(0.25, 0.90, rad) * 0.55);
     vec3 waterCol = mix(shallowPool, deepPool, depthFrac);
+    float sheenMix = clamp(0.16 + fres * 0.34 + 0.16 * sin(ang * 2.0 + uSeed * 11.0 + uT * 0.8), 0.06, 0.52);
+    waterCol = mix(waterCol, periSheen, sheenMix);
 
-    float caustSum = 0.0;
-    for (int layer = 1; layer <= 3; layer++) {
-      float z = float(layer) * 0.28;
-      vec2 pUv = baseUv * 0.85 - parDir * (z * 0.45);
-      vec2 wA = vec2(fbm(pUv * 1.4 + vec2(uT * 0.32, -uT * 0.24)), fbm(pUv * 1.4 + vec2(-uT * 0.28, uT * 0.35) + 5.2));
-      vec2 pW = pUv * 2.1 + (wA - 0.5) * 2.2;
-      // Smooth curved wave interference caustic ribbons (organic & liquid!)
-      float cWave = pow(max(0.0, sin(pW.x + uT * 1.4) * cos(pW.y - uT * 1.1) * 0.5 + 0.5), 4.2);
-      caustSum += cWave * exp(-z * 1.2);
-    }
-    // Keep organic caustics subtle & natural (well under bloom threshold!)
-    waterCol += vec3(0.18, 0.48, 0.86) * caustSum * 0.52 * puddleBody;
-
-    // 4) Crisp Mirror Sky Reflection + Pinpoint Sun Glints along concentric wave crests!
-    col = mix(waterCol, skyRefl, clamp(0.16 + fres * 0.72, 0.0, 0.84) * puddleBody);
-
-    // Subtle damp outer wet-earth shadow rim before transitioning into mirror puddle!
-    vec3 dampTint = vec3(0.03, 0.08, 0.12);
+    // 4) Combine mirror sky reflection + damp outer earth rim FIRST so caustics read vividly over it!
+    col = mix(waterCol, skyRefl, clamp(0.14 + fres * 0.66, 0.0, 0.78) * puddleBody);
+    vec3 dampTint = vec3(0.025, 0.055, 0.13);
     col = mix(dampTint, col, puddleBody);
 
-    float specSharp = pow(max(dot(surfN, H), 0.0), 130.0) * 1.45 * puddleBody;
-    float ripGlint  = smoothstep(0.68, 0.98, ripWave1) * ripEnv * (0.28 + 0.55 * fres) * puddleBody;
-    col += vec3(1.18, 1.24, 1.26) * specSharp;
-    col += vec3(0.84, 0.96, 0.98) * ripGlint * 0.55;
+    // 5) Dual-Layer Domain-Warped Parallax Underwater Caustics Web (curved organic liquid light!)
+    vec2 drift = radDir * (-uT * 0.24);
+    vec2 cUv1 = baseUv * 0.92 - parDir * 0.16;
+    vec2 wA = vec2(fbm(cUv1 * 1.15 + vec2(uT * 0.28, -uT * 0.21)), fbm(cUv1 * 1.15 + vec2(-uT * 0.24, uT * 0.31) + 4.7));
+    float c1 = crackPattern(cUv1 * 1.55 + (wA - 0.5) * 1.55 + drift);
+    float web1 = exp(-c1 * c1 * 56.0);
 
-    // 5) Delicate Ghibli broken white shoreline foam beads (subtle & natural, never thick chalk!)
+    vec2 cUv2 = baseUv * 1.18 - parDir * 0.36;
+    vec2 wB = vec2(fbm(cUv2 * 1.22 + vec2(-uT * 0.22, uT * 0.26) + 9.2), fbm(cUv2 * 1.22 + vec2(uT * 0.29, uT * 0.18) - 3.4));
+    float c2 = crackPattern(cUv2 * 1.85 + (wB - 0.5) * 1.45 - drift * 0.72);
+    float web2 = exp(-c2 * c2 * 38.0);
+
+    float causticNodes = pow(max(1e-4, clamp(web1 * web2 * 2.6, 0.0, 1.0)), 1.25);
+    float causticFade = smoothstep(0.08, 0.50, puddleBody) * (1.0 - smoothstep(0.44, 0.95, rad) * 0.60);
+    float surge = 0.84 + 0.40 * exp(-uAge * 2.2);
+    vec3 caustCol = vec3(0.38, 0.76, 1.26) * web1 * 0.66
+                  + vec3(0.58, 0.52, 1.26) * web2 * 0.52
+                  + vec3(1.16, 1.24, 1.38) * causticNodes * 0.58;
+    col += caustCol * causticFade * surge;
+
+    // 6) Crisp Mirror Sun Specular + Dancing Wave Crest Glints + Delicate Shoreline Foam
+    float specSharp = pow(max(dot(surfN, H), 0.0), 120.0) * 1.45 * puddleBody;
+    float ripGlint  = smoothstep(0.66, 0.98, ripWave1) * ripEnv * (0.28 + 0.55 * fres) * puddleBody;
+    col += vec3(1.18, 1.24, 1.36) * specSharp;
+    col += vec3(0.86, 0.94, 1.18) * ripGlint * 0.58;
+
     float foamNoise = fbm(baseUv * 5.2 + vec2(uT * 0.22, -uT * 0.18));
     float shoreRing = smoothstep(0.02, 0.16, puddleBody) * (1.0 - smoothstep(0.16, 0.36, puddleBody));
     float shoreBubbles = shoreRing * smoothstep(0.48, 0.78, foamNoise);
-    col = mix(col, vec3(0.95, 0.99, 1.00), shoreBubbles * 0.75);
+    col = mix(col, vec3(0.95, 0.98, 1.00), shoreBubbles * 0.75);
 
-    // Translucent crystal-clear water alpha: damp edge softly darkens floor (0.34), glossy mirror puddle sits cleanly (0.68..0.86)
+    col = min(col, vec3(1.36));
     alpha *= mix(0.36, clamp(0.64 + fres * 0.22 + shoreBubbles * 0.18, 0.0, 0.88), puddleBody);
   }
 
