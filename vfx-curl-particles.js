@@ -32,9 +32,9 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 const MAX_FIRE = 420;
 const MAX_ICE = 420;
-const MAX_WATER = 420;
-const MAX_BEADS = 480;
-const MAX_RIPPLES = 96;
+const MAX_WATER = 560;
+const MAX_BEADS = 640;
+const MAX_RIPPLES = 144;
 
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -304,55 +304,58 @@ void main() {
     if (rawD < 0.9999) {
       float zNdc = rawD * 2.0 - 1.0;
       float sceneZ = (2.0 * uCamNear * uCamFar) / max(1e-4, uCamFar + uCamNear - zNdc * (uCamFar - uCamNear));
-      soft = smoothstep(0.0, 0.55, sceneZ - vViewZ);
+      soft = smoothstep(0.0, 0.45, sceneZ - vViewZ);
     }
   }
 
-  vec3 cAzure = vec3(0.24, 0.58, 1.06);
-  vec3 cPeri  = vec3(0.58, 0.54, 1.24);
-  vec3 cSun   = vec3(1.36, 1.46, 1.66);
+  vec3 cAzure = vec3(0.28, 0.66, 1.16);
+  vec3 cPeri  = vec3(0.62, 0.58, 1.32);
+  vec3 cSun   = vec3(1.44, 1.52, 1.70);
 
   vec3 col;
   float alpha;
 
   if (vKind < 0.5) {
-    // Kind 0: Crisp sunlit 4-point diamond/star hydro-glint (no hollow bubble rings!)
+    // Kind 0: Crisp sunlit 4-point diamond/star hydro-glint w/ inner rhombus core (no hollow bubble rings!)
     vec2 ap = abs(p);
-    float rayH = exp(-ap.y * 10.5) * (1.0 - smoothstep(0.06, 0.94, ap.x));
-    float rayV = exp(-ap.x * 10.5) * (1.0 - smoothstep(0.06, 0.94, ap.y));
+    float rayH = exp(-ap.y * 8.2) * (1.0 - smoothstep(0.06, 0.94, ap.x));
+    float rayV = exp(-ap.x * 8.2) * (1.0 - smoothstep(0.06, 0.94, ap.y));
     float crossGlint = max(rayH, rayV);
-    float core = exp(-r * r * 12.0);
+    float rhomb = 1.0 - smoothstep(0.18, 0.44, ap.x + ap.y);
+    float core = exp(-r * r * 10.5);
     float halo = (1.0 - smoothstep(0.10, 0.72, r)) * 0.28;
-    float shape = max(crossGlint * 0.88, max(core, halo));
+    float shape = max(crossGlint * 0.94, max(rhomb * 0.92, max(core, halo)));
     if (shape < 0.015) discard;
 
-    float glint = pow(max(1e-4, 0.5 + 0.5 * sin(uT * 17.0 + vSeed * 43.0 + vAge * 10.0)), 3.2);
+    float glint = pow(max(1e-4, 0.5 + 0.5 * sin(uT * 17.0 + vSeed * 43.0 + vAge * 10.0)), 3.0);
     vec3 prism = mix(cAzure, cPeri, 0.5 + 0.5 * sin(vSeed * 19.0 + p.x * 2.5));
-    col = mix(prism, cSun, clamp(core * 0.90 + crossGlint * 0.55, 0.0, 1.0)) * (0.68 + 0.58 * glint);
-    alpha = clamp(shape * life * mix(0.45, 1.0, soft), 0.0, 0.94);
+    col = mix(prism, cSun, clamp(core * 0.92 + rhomb * 0.65 + crossGlint * 0.62, 0.0, 1.0)) * (0.54 + 0.66 * glint);
+    alpha = clamp(shape * life * mix(0.50, 1.0, soft), 0.0, 0.96);
   } else if (vKind < 1.5) {
-    // Kind 1: Atomized 3D Curl-Noise Hydro-Spray Mist Wisp (airy backlit spray, NEVER dark smoke!)
+    // Kind 1: Luminous 3D Curl-Noise Atomized Hydro-Spray Mist (bright backlit spray, NEVER murky grey or dark smoke!)
     vec2 nUv = p * 1.85 + vec2(vSeed * 17.3 + uT * 0.62, vSeed * 9.1 - uT * 0.44);
     float n = wFbm2(nUv);
-    float quadMask = 1.0 - smoothstep(0.48, 0.94, r);
-    float erodeLo = clamp(vAge * 0.62, 0.0, 0.75);
-    float erode = smoothstep(erodeLo, erodeLo + 0.32, n * 0.72 + (1.0 - r) * 0.56);
+    float quadMask = 1.0 - smoothstep(0.46, 0.94, r);
+    float erodeLo = clamp(vAge * 0.66, 0.0, 0.76);
+    float erode = smoothstep(erodeLo, erodeLo + 0.30, n * 0.72 + (1.0 - r) * 0.56);
+    float fadeOutM = 1.0 - smoothstep(0.52, 1.0, vAge);
+    float lifeM = fadeIn * fadeOutM;
     float wisp = quadMask * erode;
     if (wisp < 0.012) discard;
 
-    float litTop = smoothstep(-0.6, 0.7, p.y * 0.7 - p.x * 0.5 + (n - 0.5) * 0.6);
-    vec3 sprayBase = mix(cAzure * 0.92, cPeri * 0.95, 0.38 + 0.35 * sin(vSeed * 13.0 + n * 4.0));
-    col = mix(sprayBase, vec3(1.06, 1.14, 1.38), clamp(litTop * 0.62 + n * 0.24, 0.0, 0.88));
-    alpha = clamp(wisp * life * soft * 0.44, 0.0, 0.50);
+    float litTop = smoothstep(-0.55, 0.72, p.y * 0.72 - p.x * 0.48 + (n - 0.5) * 0.62);
+    vec3 sprayBase = mix(vec3(0.36, 0.72, 1.18), vec3(0.64, 0.60, 1.32), 0.36 + 0.36 * sin(vSeed * 13.0 + n * 4.0));
+    col = mix(sprayBase, vec3(1.20, 1.28, 1.44), clamp(litTop * 0.68 + n * 0.24, 0.0, 0.92));
+    alpha = clamp(wisp * lifeM * soft * 0.58, 0.0, 0.58);
   } else {
-    // Kind 2: Velocity-stretched fine micro-spray droplet along curl vector field
+    // Kind 2: Velocity-stretched glossy fine micro-spray needle along curl vector field
     float rMicro = length(vec2(p.x * (1.0 + 0.45 * (1.0 - p.y)), p.y));
-    float body = 1.0 - smoothstep(0.58, 0.88, rMicro);
+    float body = 1.0 - smoothstep(0.56, 0.88, rMicro);
     if (body < 0.015) discard;
-    vec2 specP = p - vec2(-0.24, 0.28);
-    float spec = exp(-dot(specP, specP) * 16.0);
-    col = mix(cAzure, cPeri, smoothstep(0.32, 0.78, rMicro) * 0.65) + cSun * spec * 0.85;
-    alpha = clamp(body * life * soft * 0.88, 0.0, 0.92);
+    vec2 specP = p - vec2(-0.22, 0.26);
+    float spec = exp(-dot(specP, specP) * 15.0);
+    col = mix(cAzure, cPeri, smoothstep(0.30, 0.76, rMicro) * 0.65) + cSun * spec * 1.05;
+    alpha = clamp(body * life * soft * 0.92, 0.0, 0.94);
   }
 
   if (alpha < 0.015) discard;
@@ -420,7 +423,7 @@ void main() {
     float pyPinch = (vP.y + 0.24) * 2.8;
     float pinch = 1.0 + vStretch * 0.78 * exp(-pyPinch * pyPinch);
     float rHead = length(vec2(vP.x * (1.0 + 0.48 * (1.0 - vP.y)) * pinch, (vP.y - 0.10) * 1.08));
-    float bodyHead = 1.0 - smoothstep(0.58, 0.76, rHead);
+    float bodyHead = 1.0 - smoothstep(0.54, 0.72, rHead);
 
     float satMask = smoothstep(0.22, 0.62, vStretch);
     vec2 satUv = vec2(vP.x * 2.35 + sin(vSeed * 19.0) * 0.12, (vP.y + 0.62) * 3.10);
@@ -430,26 +433,26 @@ void main() {
 
     float body = max(bodyHead, bodySat * 0.92);
     float rEff = bodySat > bodyHead ? rSat : rHead;
-    float glowHalo = (1.0 - smoothstep(0.58, 0.94, rHead)) * (1.0 - bodyHead) * 0.34;
+    float glowHalo = (1.0 - smoothstep(0.54, 0.92, rHead)) * (1.0 - bodyHead) * 0.34;
     if (body <= 0.006 && glowHalo <= 0.004) discard;
 
     vec2 nxy = clamp(vec2(vP.x * 1.22, (vP.y - 0.14) * 1.22), -0.92, 0.92);
     float nz = sqrt(max(0.05, 1.0 - dot(nxy, nxy)));
     vec3 N = normalize(vec3(nxy, nz));
     vec3 H = normalize(normalize(vec3(-0.42, 0.68, 0.60)) + vec3(0.0, 0.0, 1.0));
-    float spec = pow(max(1e-4, dot(N, H)), 26.0);
-    float fresnel = pow(max(1e-4, clamp(1.0 - nz, 0.0, 1.0)), 2.3);
+    float spec = pow(max(1e-4, dot(N, H)), 24.0);
+    float fresnel = pow(max(1e-4, clamp(1.0 - nz, 0.0, 1.0)), 2.2);
     vec2 scatP = vP - vec2(0.18, -0.22);
-    float caustic = exp(-dot(scatP, scatP) * 5.2) * 0.45;
+    float caustic = exp(-dot(scatP, scatP) * 4.8) * 0.58;
 
-    vec3 deepBlue = vec3(0.055, 0.28, 0.68);
+    vec3 deepBlue = vec3(0.048, 0.26, 0.68);
     vec3 col = mix(heart * 0.96, rim, smoothstep(0.10, 0.44, rEff));
-    col = mix(col, deepBlue, smoothstep(0.46, 0.80, rEff) * 0.34);
-    col += mix(rim, glow, 0.48) * caustic * bodyHead;
-    col = mix(col, glow * 1.12, clamp(fresnel * 0.72, 0.0, 0.78));
-    col += vec3(1.36, 1.44, 1.62) * spec * (0.78 + 0.38 * bodyHead);
+    col = mix(col, deepBlue, smoothstep(0.46, 0.80, rEff) * 0.36);
+    col += mix(rim, glow, 0.50) * caustic * bodyHead;
+    col = mix(col, glow * 1.18, clamp(fresnel * 0.76, 0.0, 0.82));
+    col += vec3(1.42, 1.50, 1.68) * spec * (0.95 + 0.42 * bodyHead);
 
-    vec4 c = vec4(min(col * body + glow * glowHalo, vec3(1.42)), body);
+    vec4 c = vec4(min(col * body + glow * glowHalo, vec3(1.50)), body);
     gl_FragColor = c * vK;
     return;
   }
@@ -499,32 +502,36 @@ void main() {
   float ang = atan(vP.y, vP.x);
   float waveR = r + 0.028 * sin(ang * 5.0 + vSeed * 23.0 + vAge * 4.5);
 
-  float thin = mix(10.0, 16.0, vAge);
+  float centerPop = exp(-r * r * 14.0) * (1.0 - smoothstep(0.05, 0.24, vAge)) * 0.90;
+  float thin = mix(7.2, 12.2, vAge);
   float d1 = (waveR - 0.80) * thin;
   float ring1 = exp(-d1 * d1);
-  float d2 = (waveR - 0.48) * (thin * 1.15);
-  float ring2 = exp(-d2 * d2) * (1.0 - smoothstep(0.15, 0.85, vAge)) * 0.46;
+  float d2 = (waveR - 0.46) * (thin * 1.12);
+  float ring2 = exp(-d2 * d2) * (1.0 - smoothstep(0.18, 0.88, vAge)) * 0.58;
 
   float breakup = smoothstep(
-    0.26 + vAge * 0.36,
-    0.66 + vAge * 0.28,
+    0.20 + vAge * 0.32,
+    0.64 + vAge * 0.28,
     0.50 + 0.32 * sin(ang * 3.0 + vSeed * 19.0) + 0.22 * cos(ang * 5.0 - vSeed * 13.0)
   );
+  float arcMod = 0.36 + 0.64 * breakup;
   float quadGuard = 1.0 - smoothstep(0.84, 0.96, r);
-  float fade = smoothstep(0.0, 0.12, vAge) * (1.0 - smoothstep(0.45, 1.0, vAge));
+  float fade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge));
 
-  float ringMask = max(ring1, ring2) * quadGuard;
-  float al = clamp(ringMask * breakup * fade * vAlpha, 0.0, 0.86);
+  float ringMask = max(centerPop, max(ring1, ring2) * arcMod) * quadGuard;
+  float al = clamp(ringMask * fade * vAlpha * 1.08, 0.0, 0.94);
   if (al <= 0.008) discard;
 
-  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 6.5);
-  vec3 cAzure = vec3(0.20, 0.58, 1.10);
-  vec3 cPeri  = vec3(0.56, 0.52, 1.24);
-  vec3 cCrest = vec3(1.24, 1.32, 1.50);
+  float specArc = pow(max(1e-4, 0.5 + 0.5 * cos(ang - 2.2 + vSeed * 0.6)), 5.5);
+  vec3 cDeep  = vec3(0.05, 0.24, 0.62);
+  vec3 cAzure = vec3(0.24, 0.62, 1.16);
+  vec3 cPeri  = vec3(0.58, 0.54, 1.28);
+  vec3 cCrest = vec3(1.38, 1.46, 1.62);
 
-  vec3 col = mix(cAzure, cPeri, 0.44 + 0.32 * sin(ang * 2.0 + vSeed * 11.0));
-  col = mix(col, cCrest, clamp(ring1 * specArc * 0.85, 0.0, 0.88));
-  gl_FragColor = vec4(min(col * al, vec3(1.32)), al);
+  vec3 col = mix(cDeep, cAzure, smoothstep(0.18, 0.68, ring1 + ring2 * 0.6 + centerPop));
+  col = mix(col, cPeri, 0.36 + 0.32 * sin(ang * 2.0 + vSeed * 11.0));
+  col = mix(col, cCrest, clamp(ring1 * (0.42 + 0.58 * specArc) + centerPop * 0.85, 0.0, 0.94));
+  gl_FragColor = vec4(min(col * al, vec3(1.42)), al);
 }
 `;
 
@@ -742,6 +749,7 @@ export function createVfxCurlParticles({
     mist = 0.34,
     glints = 0.36,
     life = null,
+    delay = 0,
   } = {}) {
     const cx = pos[0], cy = pos[1], cz = pos[2];
     const szK = Math.min(1.42, 0.80 + scale * 0.30);
@@ -790,45 +798,48 @@ export function createVfxCurlParticles({
       }
 
       const pSize = kind === 0
-        ? (0.068 + rng() * 0.050) * szK
-        : (kind === 1 ? (0.17 + rng() * 0.14) * szK : (0.044 + rng() * 0.032) * szK);
+        ? (0.14 + rng() * 0.12) * szK
+        : (kind === 1 ? (0.32 + rng() * 0.26) * szK : (0.068 + rng() * 0.048) * szK);
       const pLife = life !== null
         ? life * (0.75 + rng() * 0.50)
-        : (kind === 0 ? (0.62 + rng() * 0.50) : (kind === 1 ? (0.55 + rng() * 0.45) : (0.45 + rng() * 0.37)));
+        : (kind === 0 ? (0.85 + rng() * 0.60) : (kind === 1 ? (0.65 + rng() * 0.50) : (0.48 + rng() * 0.40)));
 
       waterList.push({
         x: px, y: py, z: pz, vx, vy, vz,
         size: pSize,
         rot: rng() * TAU,
         rotV: (rng() - 0.5) * (kind === 1 ? 1.8 : 2.6),
-        age: 0,
+        age: -delay,
         life: pLife,
         kind,
         seed: rng(),
         stretchGain: kind === 2 ? 0.34 : 0.0,
         curlGain: (kind === 0 ? 2.35 : (kind === 1 ? 2.10 : 1.80)) * strength,
-        buoyancy: kind === 2 ? -4.2 : (kind === 1 ? -(0.22 + rng() * 0.30) : -(0.45 + rng() * 0.50)),
+        buoyancy: kind === 2 ? -4.2 : (kind === 1 ? -(0.12 + rng() * 0.20) : -(0.38 + rng() * 0.42)),
         drag: kind === 1 ? 2.15 : (kind === 0 ? 1.55 : 0.85),
         cx, cz,
       });
     }
   }
 
-  // Emit 4-6 hero ballistic water chunks that pull silky 'waterFluid' Niagara ribbons and burst on landing
+  // Emit hero ballistic FLIP water chunks that arc high, shed falling droplets mid-air, pull 'waterFluid' Niagara whips, and burst on landing
   function emitWaterChunks(pos, {
-    count = 5,
-    elev = [0.38, 1.05],
-    speed = [5.8, 10.6],
-    size = [0.10, 0.15],
-    life = [0.55, 0.88],
-    gravity = 15.5,
-    ribbonWidth = [0.16, 0.25],
-    ribbonLife = 0.26,
+    count = 7,
+    elev = [0.76, 1.24],
+    speed = [10.0, 14.5],
+    size = [0.11, 0.17],
+    life = [0.95, 1.45],
+    gravity = 13.5,
+    drag = 0.22,
+    ribbonWidth = [0.36, 0.54],
+    ribbonLife = 0.56,
     scale = 1.0,
     delay = 0,
     dir = null,
     cone = 0.68,
     shell = 0.32,
+    shed = true,
+    shedRate = 0.068,
   } = {}) {
     const lerp = (r) => r[0] + (r[1] - r[0]) * rng();
     let dx0 = 0, dy0 = 1, dz0 = 0, ux = 1, uy = 0, uz = 0, vx = 0, vy = 0, vz = 1;
@@ -842,8 +853,10 @@ export function createVfxCurlParticles({
 
     for (let i = 0; i < count; i++) {
       let dx, dy, dz;
-      const az = (i / Math.max(1, count)) * TAU + (rng() - 0.5) * 0.55;
+      const az = (i / Math.max(1, count)) * TAU + (rng() - 0.5) * 0.42;
       const ca = Math.cos(az), sa = Math.sin(az);
+      // Stagger elevations across arcs so silhouette reads in depth (tall high whips + mid sweeping arcs)
+      const stagT = count > 1 ? ((i % 3) / 2) * 0.45 + rng() * 0.55 : rng();
       if (dir) {
         const ang = cone * (0.28 + 0.72 * Math.sqrt(rng())), cang = Math.cos(ang), sang = Math.sin(ang);
         const rx = ux * ca + vx * sa, ry = uy * ca + vy * sa, rz = uz * ca + vz * sa;
@@ -851,10 +864,10 @@ export function createVfxCurlParticles({
         const wl = Math.hypot(wx, wy, wz) || 1;
         dx = wx / wl; dy = wy / wl; dz = wz / wl;
       } else {
-        const el = lerp(elev), ce = Math.cos(el), se = Math.sin(el);
+        const el = elev[0] + (elev[1] - elev[0]) * stagT, ce = Math.cos(el), se = Math.sin(el);
         dx = ca * ce; dy = se; dz = sa * ce;
       }
-      const sp = lerp(speed) * scale;
+      const sp = (speed[0] + (speed[1] - speed[0]) * (0.25 + 0.75 * stagT)) * scale;
       const from = shell * scale;
       pushBeadSafe({
         x: pos[0] + dx * from, y: pos[1] + dy * from + 0.10, z: pos[2] + dz * from,
@@ -864,11 +877,14 @@ export function createVfxCurlParticles({
         life: lerp(life),
         look: 0,
         gravity,
-        drag: 0.35,
+        drag,
         seed: rng(),
         isChunk: true,
         rebound: false,
         landed: false,
+        shed,
+        shedRate,
+        shedTimer: 0.05 + rng() * 0.04,
         ribbonId: -1,
         ribbonStarted: false,
         ribbonW: lerp(ribbonWidth) * Math.sqrt(scale),
@@ -941,7 +957,7 @@ export function createVfxCurlParticles({
 
   function stepBeads(dt) {
     let ripplesThisStep = 0;
-    const MAX_RIPPLES_PER_STEP = 2;
+    const MAX_RIPPLES_PER_STEP = 5;
     const rebounds = [];
 
     for (let i = beadList.length - 1; i >= 0; i--) {
@@ -966,6 +982,24 @@ export function createVfxCurlParticles({
           p.ribbonStarted = true;
         }
         if (p.ribbonId >= 0 && ribbons) ribbons.push(p.ribbonId, [p.x, p.y, p.z]);
+        if (p.shed && p.age > 0.06) {
+          p.shedTimer -= dt;
+          if (p.shedTimer <= 0 && beadList.length + rebounds.length < MAX_BEADS - 40) {
+            p.shedTimer = p.shedRate * (0.75 + rng() * 0.50);
+            const dropCount = rng() < 0.45 ? 2 : 1;
+            for (let s = 0; s < dropCount; s++) {
+              rebounds.push({
+                x: p.x + (rng() - 0.5) * 0.08, y: p.y + (rng() - 0.5) * 0.08, z: p.z + (rng() - 0.5) * 0.08,
+                vx: p.vx * (0.68 + 0.18 * rng()) + (rng() - 0.5) * 1.6,
+                vy: p.vy * (0.62 + 0.18 * rng()) + (rng() - 0.5) * 1.2,
+                vz: p.vz * (0.68 + 0.18 * rng()) + (rng() - 0.5) * 1.6,
+                size: 0.036 + rng() * 0.028, age: 0, life: 0.55 + rng() * 0.45,
+                look: 0, gravity: 13.8, drag: 0.22, seed: rng(),
+                isChunk: false, rebound: false, landed: false, ribbonId: -1, ribbonStarted: false,
+              });
+            }
+          }
+        }
       }
 
       const gy = heightAt(p.x, p.z);
@@ -977,40 +1011,44 @@ export function createVfxCurlParticles({
             p.life = Math.min(p.life, p.age + 0.03);
             if (p.isChunk) {
               if (p.ribbonId >= 0 && ribbons) { ribbons.end(p.ribbonId); p.ribbonId = -1; }
-              emitRipple([p.x, gy, p.z], { r0: 0.14, r1: 0.72 + rng() * 0.30, life: 0.42 + rng() * 0.14, alpha: 0.88 });
+              emitRipple([p.x, gy, p.z], { r0: 0.14, r1: 0.95 + rng() * 0.38, life: 0.52 + rng() * 0.16, alpha: 0.96 });
+              emitRipple([p.x, gy, p.z], { r0: 0.18, r1: 1.25 + rng() * 0.35, life: 0.58, alpha: 0.68, delay: 0.07 });
               if (beadList.length + rebounds.length < MAX_BEADS - 10) {
-                const rc = 5 + (rng() < 0.5 ? 1 : 0);
+                const rc = 6 + (rng() < 0.65 ? (rng() < 0.5 ? 2 : 1) : 0);
                 for (let k = 0; k < rc; k++) {
-                  const az = rng() * TAU, el = 0.25 + rng() * 0.65, sp = 1.8 + rng() * 2.6;
+                  const az = rng() * TAU, el = 0.32 + rng() * 0.68, sp = 2.2 + rng() * 2.2;
                   const ce = Math.cos(el), se = Math.sin(el);
                   rebounds.push({
                     x: p.x, y: gy + 0.05, z: p.z,
                     vx: Math.cos(az) * ce * sp, vy: se * sp, vz: Math.sin(az) * ce * sp,
-                    size: 0.024 + rng() * 0.022, age: 0, life: 0.20 + rng() * 0.16,
+                    size: 0.030 + rng() * 0.024, age: 0, life: 0.28 + rng() * 0.18,
                     look: 0, gravity: 14.5, drag: 0.2, seed: rng(),
                     isChunk: false, rebound: true, landed: false, ribbonId: -1, ribbonStarted: false,
                   });
                 }
               }
-              emitWaterDissolve([p.x, gy, p.z], { radius: 0.30, height: 0.42, yBase: 0.04, count: 4, scale: 0.56, strength: 0.72 });
-            } else if (!p.rebound && p.size >= 0.044) {
-              if (p.size >= 0.068 && ripplesThisStep < MAX_RIPPLES_PER_STEP) {
+              emitWaterDissolve([p.x, gy, p.z], { radius: 0.42, height: 0.55, yBase: 0.05, count: 6, scale: 0.72, strength: 0.85, glints: 0.52, mist: 0.34 });
+            } else if (!p.rebound && p.size >= 0.038) {
+              if (ripplesThisStep < MAX_RIPPLES_PER_STEP) {
                 ripplesThisStep++;
-                emitRipple([p.x, gy, p.z], { r0: 0.06, r1: 0.28 + rng() * 0.22, life: 0.28 + rng() * 0.16, alpha: 0.68 });
+                emitRipple([p.x, gy, p.z], { r0: 0.08, r1: 0.44 + rng() * 0.34, life: 0.40 + rng() * 0.20, alpha: 0.88 });
               }
-              if (beadList.length + rebounds.length < MAX_BEADS - 24 && rng() < 0.36) {
-                const rc = rng() < 0.45 ? 2 : 1;
+              if (beadList.length + rebounds.length < MAX_BEADS - 24 && rng() < 0.55) {
+                const rc = rng() < 0.45 ? 3 : 2;
                 for (let k = 0; k < rc; k++) {
-                  const az = rng() * TAU, el = 0.28 + rng() * 0.58, sp = 1.0 + rng() * 1.6;
+                  const az = rng() * TAU, el = 0.35 + rng() * 0.62, sp = 1.4 + rng() * 1.8;
                   const ce = Math.cos(el), se = Math.sin(el);
                   rebounds.push({
                     x: p.x, y: gy + 0.04, z: p.z,
                     vx: Math.cos(az) * ce * sp, vy: se * sp, vz: Math.sin(az) * ce * sp,
-                    size: 0.018 + rng() * 0.014, age: 0, life: 0.16 + rng() * 0.10,
+                    size: 0.022 + rng() * 0.018, age: 0, life: 0.22 + rng() * 0.14,
                     look: 0, gravity: 13.5, drag: 0, seed: rng(),
                     isChunk: false, rebound: true, landed: false, ribbonId: -1, ribbonStarted: false,
                   });
                 }
+              }
+              if (p.size >= 0.054 && rng() < 0.38) {
+                emitWaterDissolve([p.x, gy, p.z], { radius: 0.16, height: 0.22, yBase: 0.06, count: 1, scale: 0.62, strength: 0.55, glints: 1.0, mist: 0.0 });
               }
             }
           }
@@ -1023,15 +1061,19 @@ export function createVfxCurlParticles({
     for (let i = 0; i < rebounds.length; i++) pushBeadSafe(rebounds[i]);
 
     const n = beadList.length, L = beadLayer;
-    L.mesh.visible = n > 0;
-    L.geo.instanceCount = n;
-    if (n === 0) return;
+    let out = 0;
     for (let i = 0; i < n; i++) {
-      const p = beadList[i], o = i * 4;
-      L.posBuf[o] = p.x; L.posBuf[o + 1] = p.y; L.posBuf[o + 2] = p.z; L.posBuf[o + 3] = p.age < 0 ? 0 : p.size;
+      const p = beadList[i];
+      if (p.age < 0) continue;
+      const o = out * 4;
+      L.posBuf[o] = p.x; L.posBuf[o + 1] = p.y; L.posBuf[o + 2] = p.z; L.posBuf[o + 3] = p.size;
       L.velBuf[o] = p.vx; L.velBuf[o + 1] = p.vy; L.velBuf[o + 2] = p.vz; L.velBuf[o + 3] = 0;
-      L.metaBuf[o] = Math.max(0, p.age) / p.life; L.metaBuf[o + 1] = p.look; L.metaBuf[o + 2] = p.seed || 0; L.metaBuf[o + 3] = 0;
+      L.metaBuf[o] = p.age / p.life; L.metaBuf[o + 1] = p.look; L.metaBuf[o + 2] = p.seed || 0; L.metaBuf[o + 3] = 0;
+      out++;
     }
+    L.mesh.visible = out > 0;
+    L.geo.instanceCount = out;
+    if (out === 0) return;
     L.posAttr.needsUpdate = true; L.velAttr.needsUpdate = true; L.metaAttr.needsUpdate = true;
   }
 
@@ -1059,6 +1101,7 @@ export function createVfxCurlParticles({
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i];
       p.age += dt;
+      if (p.age < 0) continue;
       if (p.age >= p.life) {
         list.splice(i, 1);
         continue;
@@ -1100,13 +1143,11 @@ export function createVfxCurlParticles({
     }
 
     const n = list.length;
-    layer.mesh.visible = n > 0;
-    layer.geo.instanceCount = n;
-    if (n === 0) return;
-
+    let out = 0;
     for (let i = 0; i < n; i++) {
       const p = list[i];
-      const o = i * 4;
+      if (p.age < 0) continue;
+      const o = out * 4;
       layer.posBuf[o]     = p.x;
       layer.posBuf[o + 1] = p.y;
       layer.posBuf[o + 2] = p.z;
@@ -1121,7 +1162,11 @@ export function createVfxCurlParticles({
       layer.metaBuf[o + 1] = p.kind;
       layer.metaBuf[o + 2] = p.seed;
       layer.metaBuf[o + 3] = p.stretchGain;
+      out++;
     }
+    layer.mesh.visible = out > 0;
+    layer.geo.instanceCount = out;
+    if (out === 0) return;
     layer.posAttr.needsUpdate = true;
     layer.velAttr.needsUpdate = true;
     layer.metaAttr.needsUpdate = true;
