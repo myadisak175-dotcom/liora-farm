@@ -49,6 +49,7 @@ uniform float uRadius;
 uniform float uHeavy;
 uniform float uMode;     // 0 = 🔥 Molten Parallax Magma + Cooling Mask, 1 = ❄️ Parallax Glacier Ice
 uniform float uSeed;
+uniform float uCenterY;
 uniform vec3 uSun;
 uniform vec3 uFog;
 uniform float uFogD;
@@ -266,7 +267,8 @@ void main() {
     float tWrap = mod(uT, 1200.0);
     float dryNoise = fbm(wPos * 0.85 + vec2(-2.4, 4.7));
     float slopeMask = smoothstep(0.76, 0.93, N.y + (dryNoise - 0.5) * 0.08);
-    if (slopeMask < 0.01) discard;
+    float climbMask = 1.0 - smoothstep(0.32, 0.78, abs(vWorldPos.y - uCenterY));
+    if (slopeMask * climbMask < 0.01) discard;
 
     float dryWave = smoothstep(0.55, 0.99, uAge);
     float edgeWarp = fbm(wPos * 0.62 + seedOff * 0.35) * 0.38 + fbm(wPos * 1.45 - 4.2) * 0.18;
@@ -276,7 +278,7 @@ void main() {
     float poolField = clamp((1.0 - poolMaskR * 0.86) + dryNoise * 0.28, 0.0, 1.32);
     float wetHalo    = smoothstep(dryWave * 1.18, dryWave * 1.18 + 0.28, poolField);
     float puddleBody = smoothstep(dryWave * 1.24 + 0.12, dryWave * 1.24 + 0.26, poolField);
-    alpha = poolEdge * wetHalo * slopeMask;
+    alpha = poolEdge * wetHalo * slopeMask * climbMask;
     if (alpha < 0.012) discard;
 
     // 1) Gentle decaying impact ripple + continuous world-space capillary surface shimmer
@@ -394,6 +396,7 @@ function makeDecalSlot(sharedFog, sharedSun) {
     uHeavy: { value: 0 },
     uMode: { value: 0 },
     uSeed: { value: 0.37 },
+    uCenterY: { value: 0 },
     uSun: sharedSun,
     uFog: sharedFog.colour,
     uFogD: sharedFog.density,
@@ -494,6 +497,7 @@ export function createVfxParallaxDecal({
     s.uniforms.uHeavy.value = heavy ? 1.0 : 0.0;
     s.uniforms.uMode.value = mode;
     s.uniforms.uSeed.value = (seedStep / 4294967296);
+    s.uniforms.uCenterY.value = heightAt(pos[0], pos[2]);
     conformSlot(s, pos[0], pos[2], radius);
     s.mesh.visible = true;
   }
