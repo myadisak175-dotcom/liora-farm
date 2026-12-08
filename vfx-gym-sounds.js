@@ -274,7 +274,24 @@ export const PIECES = {
   'parry-struck-3':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-struck-4':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-back':      { top: 0.010, gain: 0.85, layer: 'particle' },
-  // her voice (heard.say; tools/make-gym-voice.py prints each top)
+  // her voice (heard.say; tools/make-gym-voice.py prints each top; a gain over 1: what the Opus that carried it took
+  // from a breath's noise, given back)
+  'voice-hah-1':        { top: 0.060, gain: 1.19, layer: 'voice' },
+  'voice-hah-2':        { top: 0.080, gain: 1.06, layer: 'voice' },
+  'voice-hah-3':        { top: 0.060, gain: 1.04, layer: 'voice' },
+  'voice-hah-4':        { top: 0.035, gain: 1.23, layer: 'voice' },
+  'voice-hah-5':        { top: 0.060, gain: 1.01, layer: 'voice' },
+  'voice-hah-6':        { top: 0.065, gain: 0.95, layer: 'voice' },
+  'voice-ya-1':         { top: 0.145, gain: 0.99, layer: 'voice' },
+  'voice-ya-2':         { top: 0.150, gain: 0.99, layer: 'voice' },
+  'voice-ya-3':         { top: 0.120, gain: 1.00, layer: 'voice' },
+  'voice-ya-4':         { top: 0.175, gain: 0.99, layer: 'voice' },
+  'voice-yaa-1':        { top: 0.135, gain: 0.98, layer: 'voice' },
+  'voice-yaa-2':        { top: 0.205, gain: 1.00, layer: 'voice' },
+  'voice-fireball-1':   { top: 0.040, gain: 1.01, layer: 'voice' },
+  'voice-fireball-2':   { top: 0.045, gain: 0.99, layer: 'voice' },
+  'voice-explosion-1':  { top: 1.370, gain: 1.02, layer: 'voice' },
+  'voice-explosion-2':  { top: 1.300, gain: 1.00, layer: 'voice' },
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
@@ -300,7 +317,7 @@ const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2,
   'water-beam-charge': 2, 'water-beam-fire': 4,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4,
-  // VOICE-SETS
+  'voice-hah': 6, 'voice-ya': 4, 'voice-yaa': 2, 'voice-fireball': 2, 'voice-explosion': 2,
 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
