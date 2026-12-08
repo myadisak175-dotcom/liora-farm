@@ -644,13 +644,13 @@ export function createVfxWaterCombo({
             n.ribbons.push(
               ribbons.begin({ palette: 'waterAnime', style: 'anime', width: 0.46, life: 0.40, minStep: 0.08 }),
               ribbons.begin({ palette: 'waterAnime', style: 'anime', width: 0.34, life: 0.36, minStep: 0.08 }),
-              ribbons.begin({ palette: 'waterCrack', style: 'anime', width: 0.64, life: 0.44, minStep: 0.08 }),
-              ribbons.begin({ palette: 'waterCrack', style: 'anime', width: 0.56, life: 0.42, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterFluid', style: 'anime', width: 0.64, life: 0.44, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterFluid', style: 'anime', width: 0.56, life: 0.42, minStep: 0.08 }),
             );
           } else {
             n.ribbons.push(
               ribbons.begin({ palette: 'waterAnime', style: 'anime', width: n.wave ? 0.34 : 0.28, life: n.wave ? 0.30 : 0.26, minStep: 0.08 }),
-              ribbons.begin({ palette: 'waterCrack', style: 'anime', width: n.wave ? 0.52 : 0.42, life: n.wave ? 0.36 : 0.30, minStep: 0.08 }),
+              ribbons.begin({ palette: 'waterFluid', style: 'anime', width: n.wave ? 0.52 : 0.42, life: n.wave ? 0.36 : 0.30, minStep: 0.08 }),
             );
           }
         }

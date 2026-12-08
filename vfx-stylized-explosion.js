@@ -122,13 +122,13 @@ void expPalette(
     cSmoke = vec3(0.070, 0.120, 0.220);
     cRim   = vec3(0.55, 0.92, 1.25);
   } else if (id < 2.5) {
-    // 2: water (Emerald-Teal / Sea-Jade Hydro-Spray)
-    cCore  = vec3(1.26, 1.44, 1.42);
-    cPri   = vec3(0.06, 0.84, 0.80);
-    cSec   = vec3(0.025, 0.48, 0.56);
-    cDeep  = vec3(0.008, 0.14, 0.20);
-    cSmoke = vec3(0.68, 0.94, 0.92);
-    cRim   = vec3(0.32, 0.96, 0.92);
+    // 2: water (Luminous Ocean-Periwinkle Fluid & Hydro-Mist matching f000.png)
+    cCore  = vec3(1.24, 1.32, 1.50);
+    cPri   = vec3(0.24, 0.58, 1.06);
+    cSec   = vec3(0.068, 0.34, 0.64);
+    cDeep  = vec3(0.024, 0.115, 0.30);
+    cSmoke = vec3(0.70, 0.86, 1.00);
+    cRim   = vec3(0.60, 0.56, 1.26);
   } else if (id < 3.5) {
     // 3: lightning
     cCore  = vec3(1.48, 1.54, 1.68);
@@ -159,7 +159,7 @@ void expPalette(
 
 // ============================================================================
 // 1. Dark Base Smoke + Soft Realistic Volumetric Smoke Accent (renderOrder 10)
-//    (or Airy Emerald-Teal Hydro-Mist & Fine Spray Clouds for element=='water')
+//    (or Airy Ocean-Periwinkle Hydro-Mist & Fine Spray Clouds for element=='water')
 // ============================================================================
 const SMOKE_VS = /* glsl */`
 attribute vec4 iPos;   // xyz: world pos, w: size
@@ -218,7 +218,7 @@ void main() {
   expPalette(vPal, cCore, cPri, cSec, cDeep, cSmoke, cRim);
 
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water-Spray Mode: Airy Translucent Hydro-Mist & Fine Spray Clouds (ZERO charcoal smoke)
+    // Water-Spray Mode: Airy Translucent Ocean-Periwinkle Hydro-Mist (ZERO charcoal smoke)
     float gf = vfxGroundFeather(vWorldY, vGroundY, 0.28);
     float mistSafety = edgeSafety * gf;
     if (mistSafety <= 0.004) discard;
@@ -244,13 +244,13 @@ void main() {
       if (alpha <= 0.005) discard;
 
       float topShade = clamp(p.y * 0.36 + 0.54 + (n1 - n2) * 0.46, 0.0, 1.0);
-      vec3 mistUnder = cSec * 0.65 + vec3(0.14, 0.34, 0.36);
-      vec3 mistCrest = vec3(0.96, 1.05, 1.04);
+      vec3 mistUnder = mix(cSec * 0.85, cPri * 0.72, 0.45);
+      vec3 mistCrest = vec3(0.95, 1.00, 1.12);
       col = mix(mistUnder, cSmoke, smoothstep(0.18, 0.54, topShade));
       col = mix(col, mistCrest, smoothstep(0.52, 0.88, topShade));
       col += cCore * smoothstep(0.68, 0.94, n2) * (1.0 - smoothstep(0.45, 0.95, vAge)) * 0.16;
       float innerGlow = (1.0 - smoothstep(0.04, 0.40, vAge)) * vHeat * smoothstep(0.75, 0.10, r) * (0.35 + 0.65 * n1);
-      col = mix(col, mix(cPri, cCore, 0.48), clamp(innerGlow * 0.58, 0.0, 0.65));
+      col = mix(col, mix(mix(cPri, cRim, 0.45), cCore, 0.42), clamp(innerGlow * 0.58, 0.0, 0.65));
     } else {
       // Kind 1: Outer Waterfall Spray Vapor Veil
       float veil = clamp(1.0 - r * 1.06 + (n1 * 0.60 + n2 * 0.40 - 0.48) * 0.64, 0.0, 1.0);
@@ -261,7 +261,7 @@ void main() {
       if (alpha <= 0.005) discard;
 
       float lightDir = clamp(p.y * 0.42 + p.x * 0.16 + 0.56 + (n1 - 0.5) * 0.42, 0.0, 1.0);
-      col = mix(cSmoke * 0.88, vec3(0.98, 1.06, 1.05), smoothstep(0.18, 0.84, lightDir));
+      col = mix(cSmoke * 0.88, vec3(0.96, 1.01, 1.12), smoothstep(0.18, 0.84, lightDir));
       float rimGlow = (1.0 - smoothstep(0.04, 0.38, vAge)) * vHeat * smoothstep(0.84, 0.18, r) * 0.38;
       col = mix(col, cRim, clamp(rimGlow, 0.0, 0.42));
     }
@@ -447,25 +447,22 @@ void main() {
     float seam = vfxDirErodeSeam(mask, shape, nErode, dissolve, 0.46, 0.78);
 
     if (vPal >= 1.5 && vPal < 2.5) {
-      // Water Kind 0: Etched-Ink Pressurized Water Splash Burst Core
-      float holeThr = 0.22 + smoothstep(0.25, 0.92, vAge) * 0.34;
-      float holeCut = smoothstep(holeThr, holeThr + 0.07, cell);
-      float holeInk = smoothstep(holeThr - 0.03, holeThr + 0.05, cell) * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.15, cell));
-      float silInk = (1.0 - smoothstep(0.38, 0.72, mask)) * smoothstep(0.06, 0.36, mask);
-      float a = clamp(mask * eroded * holeCut * fadeIn * vAlpha, 0.0, 0.96);
+      // Water Kind 0: Translucent Ocean-Periwinkle Fluid Splash Burst Core (zero dark ink)
+      float holeThr = 0.18 + smoothstep(0.25, 0.92, vAge) * 0.34;
+      float holeCut = smoothstep(holeThr, holeThr + 0.14, cell);
+      float a = clamp(mask * eroded * holeCut * fadeIn * vAlpha, 0.0, 0.92);
       if (a <= 0.008) discard;
 
       float ridge = clamp(flameA * 0.50 + (1.0 - cell) * 0.36 + (1.0 - r) * 0.40 - vAge * 0.22, 0.0, 1.0);
-      vec3 inkCol = cDeep * 0.45;
-      vec3 col = mix(cDeep * 1.15, mix(cSec, cPri, smoothstep(0.26, 0.64, ridge)), smoothstep(0.14, 0.44, ridge));
+      vec3 col = mix(cDeep * 1.15, mix(cSec, cPri, smoothstep(0.24, 0.62, ridge)), smoothstep(0.14, 0.44, ridge));
+      float sheenRim = clamp(max((1.0 - smoothstep(0.32, 0.68, mask)) * 0.55, seam * 0.65), 0.0, 0.72);
+      col = mix(col, cRim, sheenRim);
       float foamZone = clamp(max(smoothstep(0.66, 0.90, ridge + (1.0 - vAge) * 0.12), seam * 0.78), 0.0, 1.0);
-      col = mix(col, cCore * (0.96 + 0.18 * vGlow), foamZone * (1.0 - silInk * 0.70));
+      col = mix(col, cCore * (0.96 + 0.18 * vGlow), foamZone);
       float wetSpec = pow(max(1e-4, clamp(flameB * 0.72 + (1.0 - r) * 0.34, 0.0, 1.0)), 5.0);
-      float inkMask = clamp(max(silInk * 0.92, holeInk * 0.88), 0.0, 0.92);
-      col += cCore * 0.42 * wetSpec * (1.0 - inkMask * 0.85);
-      col = mix(col, inkCol, inkMask);
+      col += cCore * 0.40 * wetSpec;
 
-      vec3 preCol = min(col * a, vec3(1.56));
+      vec3 preCol = min(col * a, vec3(1.50));
       preCol = vfxFogPremul(preCol, a, uFog, uFogD, vDist);
       gl_FragColor = vec4(preCol, a);
       return;
@@ -509,28 +506,26 @@ void main() {
     float nErode = clamp(n * 0.52 + (1.0 - cell) * 0.48, 0.0, 1.0);
 
     if (vPal >= 1.5 && vPal < 2.5) {
-      // Water Kind 1: 3D VelocityParallel Spiky Water-Jet Shreds w/ crisp etched sea-jade ink border
+      // Water Kind 1: 3D VelocityParallel Translucent Fluid Water-Jet Shreds (zero dark ink)
       float jetShape = (1.0 - smoothstep(0.18, 0.84, dx + (1.0 - n) * 0.28))
                      * smoothstep(0.04, 0.22, along + warp.y * 0.12)
                      * (1.0 - smoothstep(0.72, 0.98, along - (n - 0.5) * 0.14))
                      * edgeSafety;
-      float holeT = 0.18 + vAge * 0.28;
-      float holeCut = smoothstep(holeT, holeT + 0.08, cell);
-      float holeInk = smoothstep(holeT - 0.03, holeT + 0.05, cell) * (1.0 - smoothstep(holeT + 0.05, holeT + 0.15, cell));
+      float holeT = 0.16 + vAge * 0.28;
+      float holeCut = smoothstep(holeT, holeT + 0.15, cell);
       float erodeJ = vfxDirErode(jetShape, along, nErode, dissolve, 0.50, 0.76);
       float seamJ = vfxDirErodeSeam(jetShape, along, nErode, dissolve, 0.50, 0.76);
-      float a = clamp(jetShape * erodeJ * holeCut * fadeIn * vAlpha, 0.0, 0.95);
+      float a = clamp(jetShape * erodeJ * holeCut * fadeIn * vAlpha, 0.0, 0.92);
       if (a <= 0.008) discard;
 
-      float silInk = smoothstep(0.14, 0.58, a) * (1.0 - smoothstep(0.56, 0.86, a));
       float ridge = clamp((1.0 - dx * 0.78) * 0.56 + n * 0.28 + (1.0 - cell) * 0.20 + along * 0.24 - vAge * 0.20, 0.0, 1.0);
       vec3 col = mix(cSec, cPri, smoothstep(0.20, 0.62, ridge));
-      float foamSpine = smoothstep(0.56, 0.86, ridge + seamJ * 0.35);
-      col = mix(col, cCore * (0.98 + 0.22 * vGlow), foamSpine);
-      float inkMask = clamp(max(silInk * 0.92, holeInk * 0.82), 0.0, 0.92);
-      col = mix(col, cDeep * 0.45, inkMask);
+      float rimSheen = clamp(max(smoothstep(0.32, 0.76, dx) * 0.48, seamJ * 0.55), 0.0, 0.68);
+      col = mix(col, cRim, rimSheen);
+      float foamSpine = smoothstep(0.58, 0.88, ridge + seamJ * 0.35);
+      col = mix(col, cCore * (0.98 + 0.20 * vGlow), foamSpine);
 
-      vec3 preCol = min(col * a, vec3(1.56));
+      vec3 preCol = min(col * a, vec3(1.50));
       preCol = vfxFogPremul(preCol, a, uFog, uFogD, vDist);
       gl_FragColor = vec4(preCol, a);
       return;
@@ -576,12 +571,13 @@ void main() {
   float dissolve = smoothstep(0.18, 0.94, vAge);
   float erode = vfxDirErode(plumeMask, along, n * 0.65 + n2 * 0.35, dissolve, 0.52, 0.68);
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water Kind 2: Airy Outward Radial Hydro-Spray Mist Plumes (never grey smoke!)
+    // Water Kind 2: Airy Outward Radial Ocean-Periwinkle Hydro-Spray Mist Plumes
     float aW = clamp(plumeMask * erode * fadeIn * vAlpha * 0.54, 0.0, 0.56);
     if (aW <= 0.006) discard;
     float sprayTone = clamp((1.0 - dx * 0.70) * 0.56 + n * 0.36 - vAge * 0.28, 0.0, 1.0);
-    vec3 colW = mix(cSmoke * 0.92, mix(cPri, cCore, smoothstep(0.52, 0.88, sprayTone)), smoothstep(0.24, 0.68, sprayTone));
-    vec3 preW = min(colW * aW, vec3(1.36));
+    vec3 colW = mix(cSmoke * 0.92, mix(cPri, cRim, smoothstep(0.28, 0.64, sprayTone) * 0.42), smoothstep(0.20, 0.60, sprayTone));
+    colW = mix(colW, cCore, smoothstep(0.56, 0.90, sprayTone));
+    vec3 preW = min(colW * aW, vec3(1.38));
     preW = vfxFogPremul(preW, aW, uFog, uFogD, vDist);
     gl_FragColor = vec4(preW, aW);
     return;
@@ -709,25 +705,23 @@ void main() {
   float erode = vfxDirErode(mask, 1.0 - vUv.x, n, dissolve, 0.55, 0.68);
 
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water Spray-Wind Arcs: Kind 0 = etched-ink water slash-spray arc, Kind 1 = airy mist-spray arc
+    // Water Spray-Wind Arcs: Kind 0 = luminous ocean-periwinkle fluid arc, Kind 1 = airy mist-spray arc
     float lead = smoothstep(0.50, 0.92, vUv.x) * (1.0 - abs(vUv.y * 2.0 - 1.0));
     vec3 colW;
     float aW;
     if (vKind < 0.5) {
       float vorW = vfxVoronoi(nUv * 1.45);
-      float holeW = 0.16 + vAge * 0.26;
-      float wCut = smoothstep(holeW, holeW + 0.08, vorW);
-      aW = clamp(mask * streak * erode * wCut * fadeIn * vAlpha * 0.74, 0.0, 0.82);
+      float holeW = 0.14 + vAge * 0.26;
+      float wCut = smoothstep(holeW, holeW + 0.14, vorW);
+      aW = clamp(mask * streak * erode * wCut * fadeIn * vAlpha * 0.72, 0.0, 0.80);
       if (aW <= 0.006) discard;
-      float rimInk = (1.0 - smoothstep(0.16, 0.52, mask * streak)) * smoothstep(0.05, 0.28, aW);
-      float vorInk = smoothstep(holeW - 0.03, holeW + 0.05, vorW) * (1.0 - smoothstep(holeW + 0.05, holeW + 0.14, vorW));
-      colW = mix(cSec, cPri, smoothstep(0.20, 0.70, streak));
+      colW = mix(cSec, cPri, smoothstep(0.20, 0.68, streak));
+      colW = mix(colW, cRim, clamp(streak * 0.42 + (1.0 - smoothstep(0.18, 0.56, mask * streak)) * 0.35, 0.0, 0.65));
       colW = mix(colW, cCore, clamp(lead * 0.84, 0.0, 0.92));
-      colW = mix(colW, cDeep * 0.46, clamp(max(rimInk * 0.88, vorInk * 0.75), 0.0, 0.90));
     } else {
       aW = clamp(mask * streak * erode * fadeIn * vAlpha * 0.38, 0.0, 0.44);
       if (aW <= 0.006) discard;
-      colW = mix(cSmoke * 0.92, cCore * 0.95, clamp(lead * 0.75 + streak * 0.25, 0.0, 1.0));
+      colW = mix(mix(cSmoke * 0.92, cRim, 0.24), cCore * 0.95, clamp(lead * 0.75 + streak * 0.25, 0.0, 1.0));
     }
     vec3 preW = min(colW * aW, vec3(1.42));
     preW = vfxFogPremul(preW, aW, uFog, uFogD, vDist);
@@ -889,16 +883,14 @@ void main() {
   float a = 0.0;
 
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water-Spray Flash Layer: crisp jagged aqua flash w/ thin dark ink edge, star, glow & mist prism
+    // Water-Spray Flash Layer: luminous ocean-periwinkle flash, star, glow & mist prism (zero dark ink)
     if (vKind < 0.5) {
-      float spike = 0.62 + 0.26 * cos(ang * 9.0 + vSeed * 9.0) + 0.14 * sin(ang * 15.0 - vSeed * 5.0);
+      float spike = 0.72 + 0.16 * cos(ang * 9.0 + vSeed * 9.0) + 0.08 * sin(ang * 15.0 - vSeed * 5.0);
       float shape = 1.0 - smoothstep(spike * 0.72, spike * 0.96, r);
       float core = exp(-r * r * 5.5);
-      a = clamp(shape * edgeSafety * vAlpha * (1.0 - smoothstep(0.45, 1.0, vAge)), 0.0, 0.96);
+      a = clamp(shape * edgeSafety * vAlpha * (1.0 - smoothstep(0.45, 1.0, vAge)), 0.0, 0.94);
       if (a <= 0.006) discard;
-      float inkEdge = smoothstep(0.22, 0.56, shape) * (1.0 - smoothstep(0.56, 0.84, shape));
-      col = mix(cPri, cCore * (1.04 + 0.18 * vGlow), smoothstep(0.0, 0.55, core + (1.0 - r)));
-      col = mix(col, cDeep * 0.46, inkEdge * 0.82);
+      col = mix(mix(cRim, cPri, 0.55), cCore * (1.04 + 0.18 * vGlow), smoothstep(0.0, 0.55, core + (1.0 - r)));
     } else if (vKind < 1.5) {
       vec2 ap = abs(p);
       vec2 rp = abs(vfxRot2(p, 0.785398));
@@ -1064,27 +1056,26 @@ void main() {
   float a;
 
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water-Spray Mode: Kind 0 = Inked Ballistic Droplets, Kind 1 = Hollow Cel Bubble Rings ('o'), Kind 2 = Mist Glints
+    // Water-Spray Mode: Kind 0 = Glossy 3D Ballistic Droplets, Kind 1 = Glossy 3D Translucent Droplets, Kind 2 = Mist Glints
     if (vKind < 0.5) {
-      float body = 1.0 - smoothstep(0.42, 0.76, r);
+      float body = 1.0 - smoothstep(0.46, 0.80, r);
       float fade = smoothstep(0.0, 0.05, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge));
-      a = clamp(body * edgeSafety * fade * vAlpha, 0.0, 0.96);
+      a = clamp(body * edgeSafety * fade * vAlpha, 0.0, 0.92);
       if (a <= 0.008) discard;
-      float inkRim = smoothstep(0.34, 0.68, r);
-      float glint = exp(-length(p - vec2(-0.14, 0.18)) * 5.5);
-      col = mix(cPri, cCore * (1.0 + 0.20 * vGlow), smoothstep(0.18, 0.74, glint + exp(-r * r * 5.0) * 0.45));
-      col = mix(col, cDeep * 0.44, smoothstep(0.24, 0.72, inkRim) * 0.92);
+      float rimFres = smoothstep(0.32, 0.72, r);
+      float glint = exp(-length(p - vec2(-0.16, 0.20)) * 5.2);
+      col = mix(cSec, cPri, smoothstep(0.12, 0.64, 1.0 - r * 0.7));
+      col = mix(col, cRim, rimFres * 0.58);
+      col = mix(col, cCore * (1.0 + 0.18 * vGlow), clamp(glint + exp(-r * r * 5.0) * 0.36, 0.0, 1.0));
     } else if (vKind < 1.5) {
-      float outer = 1.0 - smoothstep(0.76, 0.92, r);
+      float body = 1.0 - smoothstep(0.55, 0.84, r);
       float fade = smoothstep(0.0, 0.10, vAge) * (1.0 - smoothstep(0.62, 1.0, vAge));
-      float rimMask = smoothstep(0.58, 0.74, r) * outer;
-      float wallMask = smoothstep(0.32, 0.48, r) * (1.0 - smoothstep(0.60, 0.74, r)) * outer;
-      float glintDot = exp(-pow(length(p - vec2(-0.22, 0.24)) * 6.0, 2.0)) * outer;
-      a = clamp((rimMask * 0.94 + wallMask * 0.88 + outer * 0.18 + glintDot * 0.85) * edgeSafety * fade * vAlpha, 0.0, 0.95);
+      float rimEdge = smoothstep(0.42, 0.78, r) * body;
+      float glintDot = exp(-pow(length(p - vec2(-0.20, 0.22)) * 5.6, 2.0)) * body;
+      a = clamp((body * 0.64 + rimEdge * 0.28 + glintDot * 0.32) * edgeSafety * fade * vAlpha, 0.0, 0.90);
       if (a <= 0.008) discard;
-      col = mix(cRim * 0.55, mix(cPri, cCore, 0.76), clamp(wallMask + glintDot, 0.0, 1.0));
-      col = mix(col, cCore * 1.15, glintDot * 0.85);
-      col = mix(col, cDeep * 0.44, rimMask * 0.94);
+      col = mix(mix(cSec, cPri, 0.62), mix(cPri, cRim, 0.65), smoothstep(0.28, 0.76, rimEdge + (1.0 - r) * 0.25));
+      col = mix(col, cCore * 1.12, clamp(glintDot * 0.92 + rimEdge * 0.36, 0.0, 1.0));
     } else {
       vec2 ap = abs(p);
       float star4 = max(
@@ -1097,12 +1088,12 @@ void main() {
       float phase = uT * (14.0 + vSeed * 18.0) + vSeed * 57.0 + vAge * 12.0;
       float flicker = 0.28 + 0.72 * pow(max(1e-4, 0.5 + 0.5 * sin(phase) * cos(phase * 0.63 + 1.1)), 1.6);
       float fade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.58, 1.0, vAge));
-      a = clamp(chip * flicker * edgeSafety * fade * vAlpha, 0.0, 0.94);
+      a = clamp(chip * flicker * edgeSafety * fade * vAlpha, 0.0, 0.92);
       if (a <= 0.008) discard;
-      col = mix(cPri, cCore * 1.18, smoothstep(0.32, 0.82, chip * flicker));
+      col = mix(mix(cPri, cRim, 0.45), cCore * 1.14, smoothstep(0.32, 0.82, chip * flicker));
     }
 
-    vec3 preW = min(col * a, vec3(1.56));
+    vec3 preW = min(col * a, vec3(1.50));
     preW = vfxFogPremul(preW, a, uFog, uFogD, vDist);
     gl_FragColor = vec4(preW, a);
     return;
@@ -1546,8 +1537,8 @@ export function createVfxStylizedExplosion({
       glow,
     });
 
-    // 6. 3-Tier Embers & Flickering Non-Circular Debris Specs (or Water Droplets, Hollow Cel Bubble Rings & Mist Glints)
-    // Tier A: 16 Fast Radial Blast Sparks / Inked Ballistic Water Droplets
+    // 6. 3-Tier Embers & Flickering Non-Circular Debris Specs (or Glossy 3D Water Droplets & Mist Glints)
+    // Tier A: 16 Fast Radial Blast Sparks / Glossy Ballistic Water Droplets
     for (let i = 0; i < 16; i++) {
       if (sparkLayer.list.length >= MAX_SPARK) sparkLayer.list.shift();
       const d = randSphereDir(rng);
@@ -1577,7 +1568,7 @@ export function createVfxStylizedExplosion({
         glow,
       });
     }
-    // Tier B: 20 Orbiting / Rising Off-Center Embers (or Thrown Hollow Cel Bubble Rings 'o' for water — never rising!)
+    // Tier B: 20 Orbiting / Rising Off-Center Embers (or Thrown Glossy 3D Water Droplets for water — never rising!)
     for (let i = 0; i < 20; i++) {
       if (sparkLayer.list.length >= MAX_SPARK) sparkLayer.list.shift();
       const d = randSphereDir(rng);

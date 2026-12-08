@@ -102,11 +102,11 @@ void fbPalette(float id, out vec3 cCore, out vec3 cPri, out vec3 cSec, out vec3 
     cSec  = vec3(0.38, 0.48, 1.24);
     cDeep = vec3(0.05, 0.13, 0.36);
   } else if (id < 2.5) {
-    // 2: water (Emerald-Teal Unreal x Houdini Stylized Water)
-    cCore = vec3(1.20, 1.38, 1.36);
-    cPri  = vec3(0.04, 0.78, 0.76);
-    cSec  = vec3(0.018, 0.42, 0.50);
-    cDeep = vec3(0.008, 0.14, 0.20);
+    // 2: water (Luminous Ocean-Periwinkle Unreal Stylized Water)
+    cCore = vec3(1.22, 1.30, 1.50);
+    cPri  = vec3(0.24, 0.58, 1.06);
+    cSec  = vec3(0.068, 0.34, 0.64);
+    cDeep = vec3(0.024, 0.115, 0.30);
   } else if (id < 3.5) {
     // 3: arcane (violet/magenta)
     cCore = vec3(1.34, 1.24, 1.46);

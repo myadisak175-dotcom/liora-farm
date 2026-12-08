@@ -57,14 +57,14 @@ function catmullTan(p0, p1, p2, p3, t) {
 const PAL_ID = {
   fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
   solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0, waterCrack: 13.0,
+  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0,
 };
 const ANIME_PAL_MAP = {
   fire: 6.0, solar: 6.0,
   ice: 7.0, frost: 7.0,
   water: 8.0, waterAnime: 8.0,
   arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0, waterCrack: 13.0,
+  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0,
 };
 
 const RIBBON_VS = /* glsl */`
@@ -140,8 +140,8 @@ void animeRibbonPal(float id, out vec3 cCore, out vec3 cPri, out vec3 cSec, out 
     // 7: frost
     cCore = vec3(1.32, 1.44, 1.54); cPri = vec3(0.28, 0.84, 1.34); cSec = vec3(0.38, 0.48, 1.24); cDeep = vec3(0.05, 0.13, 0.36);
   } else if (id < 8.5) {
-    // 8: waterAnime (Emerald-Teal Unreal x Houdini Stylized Water)
-    cCore = vec3(1.20, 1.38, 1.36); cPri = vec3(0.04, 0.78, 0.76); cSec = vec3(0.018, 0.42, 0.50); cDeep = vec3(0.008, 0.14, 0.20);
+    // 8: waterAnime (Luminous Ocean-Periwinkle Unreal Stylized Water)
+    cCore = vec3(1.22, 1.30, 1.50); cPri = vec3(0.24, 0.58, 1.06); cSec = vec3(0.068, 0.34, 0.64); cDeep = vec3(0.024, 0.115, 0.30);
   } else if (id < 9.5) {
     // 9: arcane
     cCore = vec3(1.38, 1.26, 1.50); cPri = vec3(0.78, 0.34, 1.34); cSec = vec3(1.00, 0.24, 0.82); cDeep = vec3(0.17, 0.04, 0.30);
@@ -168,60 +168,55 @@ void main() {
     }
   }
 
-  // ---- JAGGED OUTLINED EMERALD WATER-LIGHTNING RIBBON + BUBBLE RINGS (vPal == 13: crisp ink stroke + seafoam-emerald core, zero speckles!)
+  // ---- SILKY LUMINOUS SWIRLING WATER-MIST RIBBON (vPal == 13: waterFluid / waterCrack, matching f000.png, ZERO zig-zag or dark ink!)
   if (vPal >= 12.5 && vPal < 13.5) {
-    float headIn = smoothstep(0.0, 0.03, u);
-    float tailOut = 1.0 - smoothstep(0.84, 1.0, u);
+    float headIn = smoothstep(0.0, 0.065, u);
+    float tailOut = 1.0 - smoothstep(0.82, 1.0, u);
     float quadGuard = 1.0 - smoothstep(0.86, 0.96, across);
 
-    float sKey = floor(vSeed * 64.0);
-    float sArc = vArc * 1.15 + uT * 3.8 + sKey * 0.37;
-    float i0 = floor(sArc);
-    float f0 = smoothstep(0.10, 0.90, fract(sArc));
-    float z0 = mix(h21(vec2(i0, sKey + 19.0)), h21(vec2(i0 + 1.0, sKey + 19.0)), f0) - 0.5;
-    float i1 = floor(sArc * 2.2 + 3.1);
-    float f1 = smoothstep(0.08, 0.92, fract(sArc * 2.2 + 3.1));
-    float z1 = mix(h21(vec2(i1, sKey + 37.0)), h21(vec2(i1 + 1.0, sKey + 37.0)), f1) - 0.5;
-    float zigAmp = smoothstep(0.02, 0.14, u);
-    float centerY = 0.5 + clamp((z0 * 0.40 + z1 * 0.18) * zigAmp, -0.26, 0.26);
+    vec2 s1Uv = vec2(vArc * 0.80 + uT * 3.1, vUv.y * 2.25 + vSeed * 19.0);
+    vec2 s2Uv = vec2(vArc * 1.25 + uT * 1.6, vUv.y * 3.60 - uT * 1.2 + vSeed * 11.0);
+    vec2 sw = vec2(fbm3(s1Uv) - 0.5, fbm3(s1Uv + vec2(4.1, -2.9)) - 0.5);
+    float wisp1 = fbm3(s1Uv * 1.18 + sw * 1.20);
+    float wisp2 = fbm3(s2Uv * 1.28 - sw * 0.75);
+    float silk = fbm3(vec2(vArc * 0.62 + uT * 4.8, vUv.y * 5.8 + sw.y * 1.05 + vSeed * 7.0));
+    float vorCut = vfxVoronoi(vec2(vArc * 1.35 + uT * 2.4, vUv.y * 2.7 - uT * 0.9 + vSeed * 11.0) + sw * 0.88);
+    float cellBreak = smoothstep(0.14, 0.72, vorCut);
 
-    float pinch = 0.72 + 0.36 * sin(vArc * 2.4 + sKey * 0.31 + uT * 4.0);
+    float ramp = smoothstep(0.04, 0.28, u);
+    float flankCurl = ((wisp1 - 0.5) * 0.85 + (wisp2 - 0.5) * 0.45) * ramp;
+    float carvedAcross = across + flankCurl;
+    float meander = (wisp1 - 0.5) * 0.24 * ramp;
+    float coreDist = abs(vUv.y - 0.5 + meander) * 2.0;
+
+    float edgeShape = (1.0 - smoothstep(0.18, 0.80, carvedAcross)) * quadGuard;
+    float mask = clamp(headIn * tailOut * edgeShape, 0.0, 1.0);
+    if (mask <= 0.008) discard;
+
+    float holeField = smoothstep(0.16 + u * 0.22, 0.38 + u * 0.22, vorCut * 0.64 + wisp2 * 0.36);
+    float eNoise = clamp(wisp1 * 0.32 + wisp2 * 0.28 + silk * 0.14 + cellBreak * 0.34, 0.0, 1.0);
+    float dirCoord = clamp((1.0 - u) * 0.58 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.42, 0.0, 1.0);
+    float dProg = clamp(smoothstep(0.08, 0.94, u) * 0.86 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.44, 0.0, 1.0);
+    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.48, 0.84);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.48, 0.84)
+      * smoothstep(0.14, 0.42, dProg)
+      * smoothstep(0.08, 0.26, mask);
+
+    float spine = exp(-pow(coreDist * 3.4, 2.0)) * (0.55 + 0.45 * silk) * (1.0 - smoothstep(0.14, 0.86, u));
+    float glowCrest = smoothstep(0.32, 0.72, wisp1 * 0.52 + silk * 0.48) * (1.0 - smoothstep(0.28, 0.78, carvedAcross));
     float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
-    float halfW = (0.155 * (1.0 - 0.52 * u) * clamp(pinch, 0.65, 1.15)) * (0.45 + 0.55 * lifeFade);
-    float dLine = abs(vUv.y - centerY);
-    float aa = 0.016;
-    float edgeLo = max(0.010, halfW - aa);
-    float edgeHi = max(edgeLo + 0.004, halfW + aa);
-    float inkOuter = 1.0 - smoothstep(edgeLo, edgeHi, dLine);
-    float coreW = halfW * 0.56;
-    float cLo = max(0.004, coreW - aa);
-    float cHi = max(cLo + 0.004, coreW + aa);
-    float coreIn = 1.0 - smoothstep(cLo, cHi, dLine);
-
-    // Tiny cel-outlined hollow circular bubble rings ('o') dancing beside the jagged whip
-    float bCell = floor(vArc * 1.35 + sKey * 0.19);
-    float bx = fract(vArc * 1.35 + sKey * 0.19) - 0.5;
-    float bHas = step(0.64, h21(vec2(bCell, sKey + 41.0)));
-    float bSide = h21(vec2(bCell, sKey + 53.0)) > 0.5 ? 1.0 : -1.0;
-    float bOff = 0.16 + 0.13 * h21(vec2(bCell, sKey + 67.0));
-    float bY = clamp(centerY + bSide * bOff, 0.18, 0.82);
-    float bRad = 0.036 + 0.024 * h21(vec2(bCell, sKey + 79.0));
-    float bDist = length(vec2(bx * 0.68, vUv.y - bY));
-    float bOuter = (1.0 - smoothstep(bRad - 0.010, bRad + 0.010, bDist)) * bHas * (1.0 - smoothstep(0.75, 0.98, u));
-    float bInkRim = smoothstep(bRad * 0.62, bRad * 0.82, bDist) * bOuter;
-    float bWall = smoothstep(bRad * 0.34, bRad * 0.50, bDist) * (1.0 - smoothstep(bRad * 0.62, bRad * 0.82, bDist)) * bOuter;
-
-    float bRing = clamp(bInkRim + bWall * 0.92 + bOuter * 0.22, 0.0, 1.0);
-    float shape = max(inkOuter, bRing) * headIn * tailOut * quadGuard;
-    float alpha = clamp(shape * lifeFade * soft * 0.97, 0.0, 0.97);
+    float alpha = clamp((edgeShape * (0.48 + 0.42 * wisp1) + spine * 0.48) * holeField * dirErode * lifeFade * soft * 0.90, 0.0, 0.92);
     if (alpha <= 0.014) discard;
 
-    vec3 cInk = vec3(0.004, 0.085, 0.135);
-    vec3 cPri = vec3(0.04, 0.84, 0.80);
-    vec3 cCore = vec3(1.22, 1.40, 1.38);
-    vec3 strokeCol = mix(cInk, mix(cPri, cCore, smoothstep(0.32, 0.86, coreIn)), smoothstep(0.20, 0.68, coreIn));
-    vec3 bubCol = mix(mix(cPri, cCore, 0.72), cInk, smoothstep(0.18, 0.68, bInkRim));
-    vec3 col = mix(strokeCol, bubCol, smoothstep(0.05, 0.35, bOuter * (1.0 - inkOuter)));
+    vec3 cMarine = vec3(0.035, 0.18, 0.46);
+    vec3 cAzure  = vec3(0.24, 0.58, 1.06);
+    vec3 cPeri   = vec3(0.60, 0.55, 1.26);
+    vec3 cWhite  = vec3(1.24, 1.32, 1.50);
+
+    vec3 col = mix(cMarine, cAzure, smoothstep(0.18, 0.64, glowCrest + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.32));
+    col = mix(col, cPeri, clamp(glowCrest * 0.58 + dirSeam * 0.52, 0.0, 0.85));
+    col = mix(col, cWhite, clamp(smoothstep(0.44, 0.86, spine + dirSeam * 0.65), 0.0, 1.0));
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
     gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), alpha);
     return;
@@ -357,29 +352,25 @@ void main() {
     if (alpha <= 0.014) discard;
 
     if (vPal >= 7.5 && vPal < 8.5) {
-      // Unreal × Houdini Emerald-Teal Water Ribbon w/ crisp Voronoi bite holes ("กัดขอบ") & dark sea-jade ink contours
+      // Silky Luminous Ocean-Periwinkle Water Ribbon w/ smooth feathered Voronoi perforations & iridescent sheen (ZERO dark ink!)
       float holeMask = (1.0 - cellHole) * 0.62 + brush1 * 0.38;
-      float holeThr = 0.24 + smoothstep(0.18, 0.92, u) * 0.30;
-      float holeCut = smoothstep(holeThr, holeThr + 0.06, holeMask);
-      float holeInk = smoothstep(holeThr - 0.03, holeThr + 0.05, holeMask) * (1.0 - smoothstep(holeThr + 0.05, holeThr + 0.16, holeMask));
-      float bodyAlpha = clamp(alpha * holeCut, 0.0, 0.96);
+      float holeThr = 0.20 + smoothstep(0.18, 0.92, u) * 0.28;
+      float holeCut = smoothstep(holeThr, holeThr + 0.14, holeMask);
+      float bodyAlpha = clamp(alpha * holeCut * 0.92, 0.0, 0.94);
       if (bodyAlpha <= 0.014) discard;
-      vec3 inkCol = cDeep * 0.52;
+      vec3 periwinkle = vec3(0.58, 0.54, 1.24);
       float bodyFlow = clamp(brush1 * 0.56 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.44, 0.0, 1.0);
-      vec3 col = mix(cDeep * 1.15, mix(cSec, cPri, 0.48), bodyFlow);
-      float outerRim = (1.0 - smoothstep(0.24, 0.56, bodyFlow)) * smoothstep(0.05, 0.34, bodyAlpha);
-      float grooveInk = (1.0 - smoothstep(0.28, 0.54, comb)) * (1.0 - spine) * 0.48;
-      col = mix(col, inkCol, clamp(max(max(outerRim * 0.90, holeInk * 0.90), grooveInk), 0.0, 0.92));
-      float caustic = pow(clamp(1.0 - cellHole, 1e-4, 1.0), 2.1) * smoothstep(0.24, 0.78, brush1);
-      col += mix(cPri, cCore, 0.52) * caustic * 0.62;
-      float foamLace = smoothstep(0.56, 0.80, (1.0 - cellHole) * 0.56 + comb * 0.48) * smoothstep(0.18, 0.72, bodyPaint);
-      float foamMask = clamp(max(spine * 1.12, max(dirSeam * 1.25, foamLace * 0.82)), 0.0, 1.0);
-      float foamCel = smoothstep(0.36, 0.58, foamMask);
-      col = mix(col, mix(cCore, vec3(1.12, 1.20, 1.18), 0.65), foamCel * 0.94);
+      vec3 col = mix(cDeep * 1.18, mix(cSec, cPri, 0.52), bodyFlow);
+      float caustic = pow(clamp(1.0 - cellHole, 1e-4, 1.0), 2.1) * smoothstep(0.22, 0.78, brush1);
+      col += mix(cPri, periwinkle, 0.48) * caustic * 0.62;
+      float foamLace = smoothstep(0.54, 0.80, (1.0 - cellHole) * 0.56 + comb * 0.48) * smoothstep(0.18, 0.72, bodyPaint);
+      float foamMask = clamp(max(spine * 1.12, max(dirSeam * 1.18, foamLace * 0.78)), 0.0, 1.0);
+      float foamCel = smoothstep(0.32, 0.62, foamMask);
+      col = mix(col, mix(periwinkle * 0.92, cCore, 0.72), foamCel * 0.90);
       float wetSpec = pow(clamp(spine * 0.82 + comb * 0.36, 1e-4, 1.0), 5.0);
-      col += mix(cCore, vec3(1.22, 1.42, 1.40), 0.65) * wetSpec * 0.82 * (1.0 - holeInk * 0.65);
+      col += mix(cCore, vec3(1.24, 1.32, 1.50), 0.55) * wetSpec * 0.80;
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
-      gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), bodyAlpha);
+      gl_FragColor = vec4(mix(min(col, vec3(1.48)), uFog, fg * 0.24), bodyAlpha);
       return;
     }
 
@@ -440,23 +431,23 @@ void main() {
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.45), 0.0, 1.0);
       gl_FragColor = vec4(mix(col, uFog, fg * 0.30), alpha);
     } else {
-      // 'waterMist': Hard-Cut Genshin/Riot outer translucent liquid splash whip (crisp droplet tears, ZERO foggy smoke!)
+      // 'waterMist': Silky luminous ocean-periwinkle outer liquid mist whip
       float liqField = wisp * 0.72 + (1.0 - across) * 0.52 - u * 0.36;
-      float cut = smoothstep(0.46, 0.54, liqField) * headIn * tailOut * soft;
+      float cut = smoothstep(0.40, 0.58, liqField) * headIn * tailOut * soft;
       if (cut <= 0.02) discard;
-      float rim = 1.0 - smoothstep(0.50, 0.62, liqField);
-      vec3 cDeep = vec3(0.015, 0.24, 0.42);
-      vec3 cAqua = vec3(0.06,  0.72, 0.84);
-      vec3 cFoam = vec3(0.94,  0.99, 1.00);
-      col = mix(cDeep, cAqua, smoothstep(0.48, 0.78, liqField));
-      col = mix(col, cFoam, rim * 0.82);
+      float sheen = smoothstep(0.54, 0.78, liqField);
+      vec3 cDeep = vec3(0.04, 0.24, 0.54);
+      vec3 cAqua = vec3(0.24, 0.58, 1.06);
+      vec3 cPeri = vec3(0.58, 0.54, 1.24);
+      col = mix(cDeep, cAqua, smoothstep(0.42, 0.74, liqField));
+      col = mix(col, mix(cPeri, vec3(1.18, 1.26, 1.44), 0.45), sheen * 0.72);
       float fg = clamp(1.0 - exp(-vDist * uFogD * 0.42), 0.0, 1.0);
-      gl_FragColor = vec4(mix(col, uFog, fg * 0.24), clamp(cut * 0.68 * sqrt(max(0.0, vAlpha)), 0.0, 0.74));
+      gl_FragColor = vec4(mix(col, uFog, fg * 0.24), clamp(cut * 0.72 * sqrt(max(0.0, vAlpha)), 0.0, 0.78));
     }
     return;
   }
 
-  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT / HARD-CUT HYDRO WHIP CORE RIBBON!
+  // ---- INNER LUMINOUS LIQUID-FLAME / GLACIAL-LIGHT / HYDRO STREAM CORE RIBBON!
   float flowS = vArc * 0.72 + uT * 3.0;
   vec2 uv1 = vec2(flowS, vUv.y * 1.85 + vSeed * 19.0);
   float w1 = fbm3(uv1);
@@ -474,18 +465,18 @@ void main() {
   float coreSpine = exp(-pow(across * 2.25, 2.0)) * (0.78 + 0.22 * w1) * (1.0 - smoothstep(0.08, 1.0, u));
 
   if (vPal > 3.5) {
-    // 'water': razor-crisp Hard-Cut Genshin Hydro Liquid Stream w/ deep ocean-teal silhouette & crisp white cel specular!
+    // 'water': Luminous translucent Ocean-Azure Hydro Stream w/ periwinkle sheen & pearlescent specular spine
     float liqField = (1.0 - across) * 0.78 + silk * 0.46 + streak * 0.16 - u * 0.42;
-    float cut = smoothstep(0.46, 0.53, liqField) * headBlend * tailBlend * sqrt(max(0.0, vAlpha)) * soft;
+    float cut = smoothstep(0.42, 0.56, liqField) * headBlend * tailBlend * sqrt(max(0.0, vAlpha)) * soft;
     if (cut <= 0.02) discard;
-    float darkEdge = 1.0 - smoothstep(0.48, 0.56, liqField);
-    float specSpine = smoothstep(0.76, 0.88, liqField + coreSpine * 0.22);
-    vec3 cDark = vec3(0.012, 0.20, 0.38);
-    vec3 cMid  = vec3(0.05,  0.72, 0.84);
-    vec3 cSpec = vec3(0.96,  1.00, 1.00);
-    vec3 col = mix(cDark, cMid, smoothstep(0.50, 0.78, liqField));
-    col = mix(col, cDark, darkEdge * 0.55);
-    col = mix(col, cSpec, specSpine * 0.92);
+    float specSpine = smoothstep(0.72, 0.88, liqField + coreSpine * 0.22);
+    vec3 cDark = vec3(0.04, 0.20, 0.50);
+    vec3 cMid  = vec3(0.24, 0.58, 1.06);
+    vec3 cPeri = vec3(0.58, 0.54, 1.24);
+    vec3 cSpec = vec3(1.18, 1.28, 1.46);
+    vec3 col = mix(cDark, cMid, smoothstep(0.46, 0.74, liqField));
+    col = mix(col, cPeri, smoothstep(0.60, 0.82, liqField) * 0.52);
+    col = mix(col, cSpec, specSpine * 0.90);
     float fg = clamp(1.0 - exp(-vDist * uFogD * 0.40), 0.0, 1.0);
     gl_FragColor = vec4(mix(col, uFog, fg * 0.22), clamp(cut * 0.88, 0.0, 0.92));
     return;
@@ -733,10 +724,10 @@ export function createVfxRibbonTrail({
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
           } else if (tr.pal >= 12.5) {
-            // Jagged outlined waterCrack ribbon stays wide enough across belly & head so zig-zags & bubbles stay crisp
-            const headPinch = 0.48 + 0.52 * smoothstep(0.0, 0.08, u);
-            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.25);
-            hw = wHere * 0.5 * headPinch * tailTaper * (0.56 + 0.44 * lifeA);
+            // Luminous silky waterFluid ribbon tapers smoothly at head and flows wide before feathering into a mist tail
+            const headPinch = 0.22 + 0.78 * smoothstep(0.0, 0.14, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.36);
+            hw = wHere * 0.5 * headPinch * tailTaper * (0.54 + 0.46 * lifeA);
           } else if (tr.pal >= 5.5) {
             // Shared Anime Cel-Cut Ribbon: razor comet/blade spearpoint head -> lush brushwork belly -> graceful tapering tail!
             const headPinch = 0.05 + 0.95 * smoothstep(0.0, 0.16, u);
