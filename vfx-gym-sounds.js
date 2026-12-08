@@ -117,17 +117,11 @@
    ElevenLabs takes ("Eleven lab"; she chose "บาเรียเวทอนิเมะ": a barrier of clear magic, its perfect parry a clear keen
    ring): every piece but the far burst. What each take is and how it is cut: tools/make-gym-sounds.py.
 
-   Her voice (8 Dec 2026: "ใส่เสียงแนวๆ anime ลง ไป ดี แบบ เสียง ย้ะ ย๊าาาาา แล้วก็ พูด ว่า fire ball ท่า ระเบิดก็ explosion
-   เป็นแนวๆ น่ารัก ญี่ปุ่นๆ แต่พูด อังกฤษ"; a voice designed for her had no weight, "อยากได้นักพากย์อาชีพ": of three
-   professional voices in ElevenLabs' library she chose Gigi, "เอา gigi"; and breaths, "น่าจะมีเสียง ห้ะ ห๊าาาา แบบ สั้นๆ ด้วย
-   ไว้ลงคอมโบ คล้ายเสียงหายใจ"): heard.say(line, { due }), its moment `due` s from now; the layer `voice`. Her takes, cut
-   and given weight by tools/make-gym-voice.py (what each is: there):
-     hah        a breath ("ห้ะ!"), a combo's light beats (the first two): its attack on the blow
-     ya         a shout ("Ya! Hah! Yah! Hyah!"), a combo's third
-     yaa        the long cry, a combo's last (the fire's: from as she leaves the ground for the meteor)
-     fireball   "Fireball!", 🔥 รัว 5: its first syllable as the first leaves her hand
-     explosion  "EXPLOSION!", ☀️ ตะวันถล่ม: said by heard.ult('cast') so that its last sound is the blast's moment
-   One mouth: a line cuts short the one she was saying, as it begins.
+   Her voice (8 Dec 2026): heard.say(line, { due }), its moment `due` s from now; the layer `voice`. One line: 'ya', the
+   rising "Ya!" of the game's old water finisher (assets/audio/finish-1.mp3, cut by tools/make-gym-voice.py), on every
+   combo's last beat. Its moment is the blow it comes before: she cries out as it is made, and it lands on her heels.
+   (Before it the same day, Gigi's voice on every beat, the volley and the ultimate: "เสียงไม่ไหว … ไม่ต้องพูดขนาดนี้ก็ได้นะ",
+   then "เสียงน้ำของเก่าเราดีมาก พูดแค่ย๊า".) One mouth: a line cuts short the one she was saying, as it begins.
 
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
@@ -274,24 +268,8 @@ export const PIECES = {
   'parry-struck-3':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-struck-4':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-back':      { top: 0.010, gain: 0.85, layer: 'particle' },
-  // her voice (heard.say; tools/make-gym-voice.py prints each top; a gain over 1: what the Opus that carried it took
-  // from a breath's noise, given back)
-  'voice-hah-1':        { top: 0.060, gain: 1.19, layer: 'voice' },
-  'voice-hah-2':        { top: 0.080, gain: 1.06, layer: 'voice' },
-  'voice-hah-3':        { top: 0.060, gain: 1.04, layer: 'voice' },
-  'voice-hah-4':        { top: 0.035, gain: 1.23, layer: 'voice' },
-  'voice-hah-5':        { top: 0.060, gain: 1.01, layer: 'voice' },
-  'voice-hah-6':        { top: 0.065, gain: 0.95, layer: 'voice' },
-  'voice-ya-1':         { top: 0.145, gain: 0.99, layer: 'voice' },
-  'voice-ya-2':         { top: 0.150, gain: 0.99, layer: 'voice' },
-  'voice-ya-3':         { top: 0.120, gain: 1.00, layer: 'voice' },
-  'voice-ya-4':         { top: 0.175, gain: 0.99, layer: 'voice' },
-  'voice-yaa-1':        { top: 0.135, gain: 0.98, layer: 'voice' },
-  'voice-yaa-2':        { top: 0.205, gain: 1.00, layer: 'voice' },
-  'voice-fireball-1':   { top: 0.040, gain: 1.01, layer: 'voice' },
-  'voice-fireball-2':   { top: 0.045, gain: 0.99, layer: 'voice' },
-  'voice-explosion-1':  { top: 1.370, gain: 1.02, layer: 'voice' },
-  'voice-explosion-2':  { top: 1.300, gain: 1.00, layer: 'voice' },
+  // her voice (heard.say): its top is the blow after it (tools/make-gym-voice.py)
+  'voice-ya':        { top: 0.340, gain: 1.00, layer: 'voice' },
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
@@ -317,7 +295,6 @@ const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2,
   'water-beam-charge': 2, 'water-beam-fire': 4,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
   'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4,
-  'voice-hah': 6, 'voice-ya': 4, 'voice-yaa': 2, 'voice-fireball': 2, 'voice-explosion': 2,
 };
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
@@ -450,11 +427,11 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     return `${name}-${last[name] = bag.pop()}`;
   }
   const sway = (by) => 1 + (rnd() * 2 - 1) * by;      // a little higher or lower each time: never the same thing twice
-  // Her voice: a line of hers (VOICE, the header), its moment `due` s from now. Her own pitch, never swayed. One
+  // Her voice: a line of hers (the header), its moment `due` s from now. Her own pitch, never swayed. One
   // mouth: the line she was saying dies over 40 ms as this one begins (its moment less its top), or never begins
   function say(line, { due = 0 } = {}) {
     const set = `voice-${line}`;
-    if (!on || !has(set)) return;
+    if (!line || !on || !has(set)) return;      // (a beat with no line: nothing)
     const name = pick(set), d = Math.max(0, due), was = speaking;
     if (was) {
       const v = was.voice;
@@ -528,7 +505,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     },
     ult(name, d = {}) {
       const T = sunfall || {};
-      if (name === 'cast') { play('ult-open'); say('explosion', { due: (T.impact ?? 6.05) - 0.04 }); }      // (her "EXPLOSION!": its end on the blast)
+      if (name === 'cast') play('ult-open');
       else if (name === 'skyStar') play('ult-sky');
       else if (name === 'sunRise') {
         const sun = play('ult-sun');
