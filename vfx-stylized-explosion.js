@@ -218,55 +218,56 @@ void main() {
   expPalette(vPal, cCore, cPri, cSec, cDeep, cSmoke, cRim);
 
   if (vPal >= 1.5 && vPal < 2.5) {
-    // Water-Spray Mode: Airy Translucent Ocean-Periwinkle Hydro-Mist (ZERO charcoal smoke)
+    // Water-Spray Mode: Clean Airy Sunlit Azure-Periwinkle Hydro-Mist (ZERO murky grey fog or charcoal)
     float gf = vfxGroundFeather(vWorldY, vGroundY, 0.28);
     float mistSafety = edgeSafety * gf;
     if (mistSafety <= 0.004) discard;
 
     vec2 sp = p * 1.48 + vec2(vSeed * 19.3, vSeed * 11.7);
-    vec2 flow = vec2(0.0, -vAge * 0.42);
+    vec2 flow = vec2(0.0, -vAge * 0.48);
     vec2 warp = vec2(vfxFbm3(sp + flow) - 0.5, vfxFbm3(sp * 1.15 - flow + vec2(4.2, 1.9)) - 0.5);
     float n1 = vfxFbm3(sp * 1.80 + warp * 1.45);
     float n2 = vfxFbm3(sp * 3.40 - warp * 1.20 + vec2(7.1, 3.3));
-    float vor = vfxVoronoi(sp * 1.65 + warp * 1.15);
+    float vor = vfxVoronoi(sp * 1.75 + warp * 1.20);
 
-    float fadeIn = smoothstep(0.0, 0.07, vAge);
+    float fadeIn = smoothstep(0.0, 0.06, vAge);
+    float holeCut = smoothstep(0.14 + vAge * 0.34, 0.32 + vAge * 0.34, vor * 0.70 + n2 * 0.30);
     vec3 col;
     float alpha;
 
     if (vKind < 0.5) {
-      // Kind 0: Inner Foaming Hydro-Mist Spray
-      float spray = clamp(1.0 - r * 1.02 + (n1 - 0.44) * 0.58 + (vor - 0.45) * 0.22, 0.0, 1.0);
-      float mask = smoothstep(0.14, 0.54, spray) * mistSafety;
-      float dissolve = smoothstep(0.22, 0.96, vAge);
+      // Kind 0: Inner Bright Foaming Hydro-Mist Spray
+      float spray = clamp(1.0 - r * 1.04 + (n1 - 0.44) * 0.58 + (vor - 0.45) * 0.22, 0.0, 1.0);
+      float mask = smoothstep(0.16, 0.54, spray) * mistSafety;
+      float dissolve = smoothstep(0.14, 0.84, vAge);
       float erode = vfxDirErode(mask, spray, clamp(n1 * 0.55 + (1.0 - vor) * 0.45, 0.0, 1.0), dissolve, 0.24, 0.54);
-      alpha = clamp(mask * erode * fadeIn * (1.0 - smoothstep(0.55, 1.0, vAge)) * vAlpha * 0.50, 0.0, 0.50);
+      alpha = clamp(mask * erode * holeCut * fadeIn * (1.0 - smoothstep(0.46, 0.96, vAge)) * vAlpha * 0.34, 0.0, 0.34);
       if (alpha <= 0.005) discard;
 
-      float topShade = clamp(p.y * 0.36 + 0.54 + (n1 - n2) * 0.46, 0.0, 1.0);
-      vec3 mistUnder = mix(cSec * 0.85, cPri * 0.72, 0.45);
-      vec3 mistCrest = vec3(0.95, 1.00, 1.12);
-      col = mix(mistUnder, cSmoke, smoothstep(0.18, 0.54, topShade));
-      col = mix(col, mistCrest, smoothstep(0.52, 0.88, topShade));
-      col += cCore * smoothstep(0.68, 0.94, n2) * (1.0 - smoothstep(0.45, 0.95, vAge)) * 0.16;
-      float innerGlow = (1.0 - smoothstep(0.04, 0.40, vAge)) * vHeat * smoothstep(0.75, 0.10, r) * (0.35 + 0.65 * n1);
-      col = mix(col, mix(mix(cPri, cRim, 0.45), cCore, 0.42), clamp(innerGlow * 0.58, 0.0, 0.65));
+      float topShade = clamp(p.y * 0.36 + 0.56 + (n1 - n2) * 0.46, 0.0, 1.0);
+      vec3 mistUnder = mix(vec3(0.42, 0.76, 1.18), cRim * 0.92, 0.44);
+      vec3 mistCrest = vec3(1.16, 1.24, 1.40);
+      col = mix(mistUnder, cSmoke * 1.08, smoothstep(0.16, 0.52, topShade));
+      col = mix(col, mistCrest, smoothstep(0.48, 0.86, topShade));
+      col += cCore * smoothstep(0.66, 0.94, n2) * (1.0 - smoothstep(0.42, 0.92, vAge)) * 0.18;
+      float innerGlow = (1.0 - smoothstep(0.04, 0.38, vAge)) * vHeat * smoothstep(0.75, 0.10, r) * (0.35 + 0.65 * n1);
+      col = mix(col, mix(mix(cPri, cRim, 0.45), cCore, 0.48), clamp(innerGlow * 0.55, 0.0, 0.62));
     } else {
-      // Kind 1: Outer Waterfall Spray Vapor Veil
-      float veil = clamp(1.0 - r * 1.06 + (n1 * 0.60 + n2 * 0.40 - 0.48) * 0.64, 0.0, 1.0);
-      float softMask = smoothstep(0.08, 0.68, veil) * mistSafety;
-      float dissolve = smoothstep(0.20, 0.95, vAge);
+      // Kind 1: Light Airy Waterfall Spray Veil
+      float veil = clamp(1.0 - r * 1.08 + (n1 * 0.60 + n2 * 0.40 - 0.48) * 0.62, 0.0, 1.0);
+      float softMask = smoothstep(0.10, 0.66, veil) * mistSafety;
+      float dissolve = smoothstep(0.14, 0.84, vAge);
       float erode = vfxDirErode(softMask, veil, n1 * 0.64 + n2 * 0.36, dissolve, 0.18, 0.28);
-      alpha = clamp(softMask * erode * smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.48, 1.0, vAge)) * vAlpha * 0.36, 0.0, 0.36);
+      alpha = clamp(softMask * erode * holeCut * fadeIn * (1.0 - smoothstep(0.42, 0.94, vAge)) * vAlpha * 0.24, 0.0, 0.24);
       if (alpha <= 0.005) discard;
 
-      float lightDir = clamp(p.y * 0.42 + p.x * 0.16 + 0.56 + (n1 - 0.5) * 0.42, 0.0, 1.0);
-      col = mix(cSmoke * 0.88, vec3(0.96, 1.01, 1.12), smoothstep(0.18, 0.84, lightDir));
-      float rimGlow = (1.0 - smoothstep(0.04, 0.38, vAge)) * vHeat * smoothstep(0.84, 0.18, r) * 0.38;
+      float lightDir = clamp(p.y * 0.42 + p.x * 0.16 + 0.58 + (n1 - 0.5) * 0.42, 0.0, 1.0);
+      col = mix(vec3(0.48, 0.78, 1.18), vec3(1.16, 1.24, 1.40), smoothstep(0.18, 0.82, lightDir));
+      float rimGlow = (1.0 - smoothstep(0.04, 0.36, vAge)) * vHeat * smoothstep(0.84, 0.18, r) * 0.38;
       col = mix(col, cRim, clamp(rimGlow, 0.0, 0.42));
     }
 
-    vec3 preCol = min(col * alpha, vec3(1.12));
+    vec3 preCol = min(col * alpha, vec3(1.20));
     preCol = vfxFogPremul(preCol, alpha, uFog, uFogD, vDist);
     gl_FragColor = vec4(preCol, alpha);
     return;
@@ -1068,14 +1069,15 @@ void main() {
       col = mix(col, cRim, rimFres * 0.58);
       col = mix(col, cCore * (1.0 + 0.18 * vGlow), clamp(glint + exp(-r * r * 5.0) * 0.36, 0.0, 1.0));
     } else if (vKind < 1.5) {
-      float body = 1.0 - smoothstep(0.55, 0.84, r);
-      float fade = smoothstep(0.0, 0.10, vAge) * (1.0 - smoothstep(0.62, 1.0, vAge));
-      float rimEdge = smoothstep(0.42, 0.78, r) * body;
-      float glintDot = exp(-pow(length(p - vec2(-0.20, 0.22)) * 5.6, 2.0)) * body;
-      a = clamp((body * 0.64 + rimEdge * 0.28 + glintDot * 0.32) * edgeSafety * fade * vAlpha, 0.0, 0.90);
+      float sd = length(p - vec2(-0.20, 0.22)) * 5.6;
+      float rTeardrop = length(vec2(p.x * (1.0 + 0.42 * (1.0 - p.y)), p.y));
+      float body = 1.0 - smoothstep(0.42, 0.72, rTeardrop);
+      float fade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.54, 1.0, vAge));
+      float glintDot = exp(-sd * sd) * body;
+      a = clamp((body * 0.70 + glintDot * 0.35) * edgeSafety * fade * vAlpha, 0.0, 0.90);
       if (a <= 0.008) discard;
-      col = mix(mix(cSec, cPri, 0.62), mix(cPri, cRim, 0.65), smoothstep(0.28, 0.76, rimEdge + (1.0 - r) * 0.25));
-      col = mix(col, cCore * 1.12, clamp(glintDot * 0.92 + rimEdge * 0.36, 0.0, 1.0));
+      col = mix(cPri, cRim, smoothstep(0.28, 0.76, rTeardrop) * 0.65);
+      col = mix(col, cCore * 1.14, clamp(glintDot * 0.92, 0.0, 1.0));
     } else {
       vec2 ap = abs(p);
       float star4 = max(
@@ -1294,8 +1296,8 @@ export function createVfxStylizedExplosion({
       const isSoft = i >= 14 ? 1 : 0;
       const d = randSphereDir(rng);
       if (isWater) {
-        const rad = (isSoft ? rand(0.40, 1.25) : rand(0.30, 1.05)) * sc;
-        const spd = (isSoft ? rand(3.2, 6.4) : rand(2.2, 5.2)) * 1.25 * sc;
+        const rad = (isSoft ? rand(0.36, 1.05) : rand(0.28, 0.90)) * sc;
+        const spd = (isSoft ? rand(3.4, 6.8) : rand(2.6, 5.6)) * 1.25 * sc;
         smokeLayer.list.push({
           x: cx + d[0] * rad,
           y: cy + (Math.abs(d[1]) * 0.65 + 0.12) * rad,
@@ -1303,19 +1305,19 @@ export function createVfxStylizedExplosion({
           vx: d[0] * spd,
           vy: (Math.abs(d[1]) * 0.65 + 0.15) * spd,
           vz: d[2] * spd,
-          drag: isSoft ? rand(4.4, 5.8) : rand(4.8, 6.2),
-          buoy: rand(-0.45, 0.20),
-          size0: rand(0.38, 0.62) * sc,
-          size1: (isSoft ? rand(1.75, 2.55) : rand(1.60, 2.30)) * sc,
+          drag: isSoft ? rand(4.6, 6.0) : rand(5.0, 6.4),
+          buoy: rand(-0.45, 0.15),
+          size0: rand(0.34, 0.56) * sc,
+          size1: (isSoft ? rand(1.25, 1.85) : rand(1.15, 1.70)) * sc,
           rot: rand(0, TAU),
           rotV: rand(-0.6, 0.6),
-          age: -rand(0.0, 0.03),
-          life: isSoft ? rand(0.72, 0.98) : rand(0.68, 0.92),
+          age: -rand(0.0, 0.02),
+          life: isSoft ? rand(0.42, 0.58) : rand(0.38, 0.54),
           kind: isSoft,
           palId,
           seed: rng(),
-          alpha: alpha * (isSoft ? rand(0.36, 0.52) : rand(0.44, 0.60)),
-          heat: isSoft ? rand(0.4, 0.7) : rand(0.65, 0.95),
+          alpha: alpha * (isSoft ? rand(0.26, 0.40) : rand(0.34, 0.48)),
+          heat: isSoft ? rand(0.45, 0.75) : rand(0.70, 1.0),
         });
       } else {
         const rad = (isSoft ? rand(0.45, 1.35) : rand(0.35, 1.15)) * sc;
@@ -1568,35 +1570,64 @@ export function createVfxStylizedExplosion({
         glow,
       });
     }
-    // Tier B: 20 Orbiting / Rising Off-Center Embers (or Thrown Glossy 3D Water Droplets for water — never rising!)
+    // Tier B: 20 Orbiting / Rising Off-Center Embers (or Falling Ballistic Droplets + 4-Pt Diamond Glints for water — NEVER floating blue dots!)
     for (let i = 0; i < 20; i++) {
       if (sparkLayer.list.length >= MAX_SPARK) sparkLayer.list.shift();
       const d = randSphereDir(rng);
-      const spd = (isWater ? rand(3.2, 7.2) : rand(2.4, 5.8)) * sc;
-      sparkLayer.list.push({
-        x: cx + d[0] * 0.45 * sc,
-        y: cy + (isWater ? Math.abs(d[1]) : d[1]) * 0.40 * sc,
-        z: cz + d[2] * 0.45 * sc,
-        vx: d[0] * spd,
-        vy: isWater ? (Math.abs(d[1]) * 0.65 + 0.22) * spd : (d[1] * 0.55 + 0.45) * spd,
-        vz: d[2] * spd,
-        drag: isWater ? rand(3.4, 5.0) : rand(1.4, 2.4),
-        buoy: isWater ? rand(-1.4, -0.4) : rand(1.6, 2.8),
-        curl: isWater ? rand(0.4, 1.0) : rand(1.8, 2.8),
-        cx, cz,
-        size0: (isWater ? rand(0.14, 0.24) : rand(0.18, 0.29)) * sc,
-        size1: (isWater ? rand(0.11, 0.18) : rand(0.05, 0.11)) * sc,
-        rot: rand(0, TAU),
-        rotV: rand(-2.2, 2.2),
-        stretch: 0.0,
-        age: isWater ? -rand(0.02, 0.08) : -rand(0.04, 0.14),
-        life: isWater ? rand(0.48, 0.78) : rand(0.95, 1.32),
-        kind: 1,
-        palId,
-        seed: rng(),
-        alpha,
-        glow,
-      });
+      if (isWater) {
+        const fastDrop = i < 10;
+        const spd = (fastDrop ? rand(5.2, 9.6) : rand(3.0, 6.2)) * sc;
+        sparkLayer.list.push({
+          x: cx + d[0] * 0.40 * sc,
+          y: cy + Math.abs(d[1]) * 0.36 * sc,
+          z: cz + d[2] * 0.40 * sc,
+          vx: d[0] * spd,
+          vy: (Math.abs(d[1]) * 0.72 + (fastDrop ? 0.28 : 0.18)) * spd,
+          vz: d[2] * spd,
+          drag: fastDrop ? 0.45 : rand(1.8, 2.8),
+          buoy: fastDrop ? -13.5 : rand(-1.6, -0.5),
+          curl: fastDrop ? 0.25 : rand(0.6, 1.4),
+          cx, cz,
+          size0: (fastDrop ? rand(0.065, 0.105) : rand(0.09, 0.15)) * sc,
+          size1: (fastDrop ? rand(0.03, 0.055) : rand(0.05, 0.10)) * sc,
+          rot: rand(0, TAU),
+          rotV: fastDrop ? 0 : rand(-2.6, 2.6),
+          stretch: fastDrop ? 0.30 : 0.0,
+          age: fastDrop ? -rand(0.01, 0.05) : -rand(0.02, 0.10),
+          life: fastDrop ? rand(0.36, 0.62) : rand(0.55, 0.88),
+          kind: fastDrop ? 0 : 2,
+          palId,
+          seed: rng(),
+          alpha,
+          glow,
+        });
+      } else {
+        const spd = rand(2.4, 5.8) * sc;
+        sparkLayer.list.push({
+          x: cx + d[0] * 0.45 * sc,
+          y: cy + d[1] * 0.40 * sc,
+          z: cz + d[2] * 0.45 * sc,
+          vx: d[0] * spd,
+          vy: (d[1] * 0.55 + 0.45) * spd,
+          vz: d[2] * spd,
+          drag: rand(1.4, 2.4),
+          buoy: rand(1.6, 2.8),
+          curl: rand(1.8, 2.8),
+          cx, cz,
+          size0: rand(0.18, 0.29) * sc,
+          size1: rand(0.05, 0.11) * sc,
+          rot: rand(0, TAU),
+          rotV: rand(-2.2, 2.2),
+          stretch: 0.0,
+          age: -rand(0.04, 0.14),
+          life: rand(0.95, 1.32),
+          kind: 1,
+          palId,
+          seed: rng(),
+          alpha,
+          glow,
+        });
+      }
     }
     // Tier C: 18 Non-Circular Flickering Specs (or Sunlit Hydro-Mist Glints for water)
     for (let i = 0; i < 18; i++) {
