@@ -117,6 +117,18 @@
    ElevenLabs takes ("Eleven lab"; she chose "บาเรียเวทอนิเมะ": a barrier of clear magic, its perfect parry a clear keen
    ring): every piece but the far burst. What each take is and how it is cut: tools/make-gym-sounds.py.
 
+   Her voice (8 Dec 2026: "ใส่เสียงแนวๆ anime ลง ไป ดี แบบ เสียง ย้ะ ย๊าาาาา แล้วก็ พูด ว่า fire ball ท่า ระเบิดก็ explosion
+   เป็นแนวๆ น่ารัก ญี่ปุ่นๆ แต่พูด อังกฤษ"; a voice designed for her had no weight, "อยากได้นักพากย์อาชีพ": of three
+   professional voices in ElevenLabs' library she chose Gigi, "เอา gigi"; and breaths, "น่าจะมีเสียง ห้ะ ห๊าาาา แบบ สั้นๆ ด้วย
+   ไว้ลงคอมโบ คล้ายเสียงหายใจ"): heard.say(line, { due }), its moment `due` s from now; the layer `voice`. Her takes, cut
+   and given weight by tools/make-gym-voice.py (what each is: there):
+     hah        a breath ("ห้ะ!"), a combo's light beats (the first two): its attack on the blow
+     ya         a shout ("Ya! Hah! Yah! Hyah!"), a combo's third
+     yaa        the long cry, a combo's last (the fire's: from as she leaves the ground for the meteor)
+     fireball   "Fireball!", 🔥 รัว 5: its first syllable as the first leaves her hand
+     explosion  "EXPLOSION!", ☀️ ตะวันถล่ม: said by heard.ult('cast') so that its last sound is the blast's moment
+   One mouth: a line cuts short the one she was saying, as it begins.
+
    A sound told to begin before the sound is awake (the very first touch: a browser wakes it as the finger comes
    up) is looked for a while longer and then comes in from where it would have been.
    ========================================================================== */
@@ -262,6 +274,7 @@ export const PIECES = {
   'parry-struck-3':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-struck-4':  { top: 0.010, gain: 0.90, layer: 'impact' },
   'parry-back':      { top: 0.010, gain: 0.85, layer: 'particle' },
+  // her voice (heard.say; tools/make-gym-voice.py prints each top)
 };
 // Each element's pieces besides its shot (ELEMENT-shot), its blow (ELEMENT-hit) and its flight (ELEMENT-fly,
 // ELEMENT-fly-big); a piece it has none of is simply not heard:
@@ -286,7 +299,9 @@ const SETS = { 'fire-shot': 4, 'fire-meteor': 2, 'fire-hit': 4, 'fire-blast': 2,
   'water-shot': 4, 'water-lance': 2, 'water-hit': 4, 'water-burst': 4, 'water-fly': 2, 'water-drops': 2, 'ice-arch': 4, 'ice-hold': 2,
   'water-beam-charge': 2, 'water-beam-fire': 4,
   'ult-meteor-in': 4, 'ult-meteor-hit': 4, 'ult-meteor-hit-big': 4,
-  'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4 };
+  'parry-cast': 3, 'parry-raise': 3, 'parry-take': 4, 'parry-perfect': 2, 'parry-struck': 4,
+  // VOICE-SETS
+};
 const HERO = (i) => i % 3 === 1;   // which of the ultimate's twelve meteors are the big ones: vfx-sunfall.js' own rule
 const has = (name) => !!(PIECES[name] || SETS[name]);
 const GLIDE = [0.88, 0.8];    // a thing going away from her: its sound falls to so much of its pitch, over so many s
@@ -299,7 +314,7 @@ const WAIT = 8, EVERY = 80;   // a sound told before the sound is awake: looked 
 export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   let ctx = null, out = null, vol = volume, on = true, pace = 1, failed = null, seed = 20261205;
   const raw = {}, bufs = {}, voices = new Set(), flights = [], last = {}, bags = {};
-  const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1, rock: 1 };
+  const mix = { cast: 1, impact: 1, object: 1, particle: 1, ambient: 1, rock: 1, voice: 1 };
   const stats = { played: 0, late: 0, dropped: 0, by: {}, layers: {}, last: [] };
   const parried = {};     // her parry's sounds: when each kind was last told, and how many in that same moment
   const lefted = {};      // when each element's small one last left something (no more than one in half a second)
@@ -335,6 +350,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, true);
   const lag = () => Math.min(0.15, (ctx && (ctx.outputLatency || ctx.baseLatency)) || 0);
 
+  let speaking = null;   // (the line she is saying: heard.say)
   const beaming = { charge: null, fire: null };      // (the water's beam, while it is heard: heard.beam)
   let holding = null;    // (the water's held charge, while it is heard: heard.held)
   const rained = { next: -1e9, dive: null };      // (the rain's: when a landing may next be heard; the great spear's dive)
@@ -417,6 +433,21 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     return `${name}-${last[name] = bag.pop()}`;
   }
   const sway = (by) => 1 + (rnd() * 2 - 1) * by;      // a little higher or lower each time: never the same thing twice
+  // Her voice: a line of hers (VOICE, the header), its moment `due` s from now. Her own pitch, never swayed. One
+  // mouth: the line she was saying dies over 40 ms as this one begins (its moment less its top), or never begins
+  function say(line, { due = 0 } = {}) {
+    const set = `voice-${line}`;
+    if (!on || !has(set)) return;
+    const name = pick(set), d = Math.max(0, due), was = speaking;
+    if (was) {
+      const v = was.voice;
+      if (v && ctx) {
+        const t = ctx.currentTime + Math.max(0, d / Math.max(0.05, pace) - PIECES[name].top - 0.03);
+        try { v.g.gain.setValueAtTime(v.level, t); v.g.gain.linearRampToValueAtTime(0, t + 0.04); v.src.stop(t + 0.06); } catch (err) { /* (ended already) */ }
+      } else was.over = true;
+    }
+    speaking = play(name, { due: d });
+  }
 
   return {
     get volume() { return vol; },
@@ -480,7 +511,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
     },
     ult(name, d = {}) {
       const T = sunfall || {};
-      if (name === 'cast') play('ult-open');
+      if (name === 'cast') { play('ult-open'); say('explosion', { due: (T.impact ?? 6.05) - 0.04 }); }      // (her "EXPLOSION!": its end on the blast)
       else if (name === 'skyStar') play('ult-sky');
       else if (name === 'sunRise') {
         const sun = play('ult-sun');
@@ -623,6 +654,7 @@ export function createGymSounds({ sunfall = null, volume = 1 } = {}) {
         play(pick('water-hit'), { due: 0.012 * rnd(), gain: 0.42 + 0.25 * rnd(), rate: sway(0.12) });
       }
     },
-    stop() { for (const f of flights) f.h.over = true; flights.length = 0; beaming.charge = beaming.fire = null; holding = null; rained.dive = null; fade(null, STOP); },
+    say,
+    stop() { for (const f of flights) f.h.over = true; flights.length = 0; beaming.charge = beaming.fire = null; holding = null; rained.dive = null; if (speaking) speaking.over = true; speaking = null; fade(null, STOP); },
   };
 }
