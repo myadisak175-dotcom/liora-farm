@@ -179,7 +179,7 @@ export async function createGuildWorld({ onStep = async () => {} } = {}) {
     place('🚪 หน้าประตูกิลด์', [0, 0.03, P.guild.z + 3.2], yaw(0, -1), -0.08),
     place('📜 บอร์ดเควส', sp('board'), yaw(-1, 0), 0.02),
     place('🍺 หน้าเคาน์เตอร์', sp('counter'), yaw(0, -1), 0.0),
-    place('🔥 ข้างเตาผิง', sp('hearth'), yaw(1, 0), 0.05),
+    place('🔥 ข้างเตาผิง', sp('hearth'), yaw(1, 0), 0.1),                      // (facing it from the hall, past the table: the fire beside her)
     place('🪜 ระเบียงชั้นลอย', toWorld([GUILD.W / 2 - 2.2, GUILD.gallery.top, GUILD.gallery.v0 + 1.6]), yaw(0, 1), 0.38),
     place('🔔 หอระฆังบนหลังคา', toWorld([GUILD.W / 2, guild.belfry.floor, 5.2]), yaw(0, 1), 0.3),
     place('🏘 มุมจัตุรัส', [-19, 0.03, 26], yaw(0.45, -0.9), -0.16),

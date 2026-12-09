@@ -627,7 +627,7 @@ export function createDistrictKit(kit, castle) {
       for (const [dv, h] of [[-0.3, 0.42], [0.02, 0.58], [0.3, 0.38], [-0.12, 0.3], [0.18, 0.33]]) flame(1.42 + (dv > 0 ? -0.06 : 0.04), F0 + 0.12, vc + dv, h);
       solid(u0, uf + 0.1, vc - 1.55, vc + 1.55, (u, v, o) => o.push([SD, CEIL, 'stone']));
       lamps.push([1.75, F0 + 0.55, vc, 2.0]);
-      spots.hearth = [3.2, F0, vc];
+      spots.hearth = [4.6, F0, vc + 2.4];
     }
 
     // ---- the tables and their benches, the chandeliers over the aisle, a lantern by the door and on the gallery
