@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2f72c4">
+<title>วีวี่ · ท่าโจมตีไฟใหม่ (Mixamo)</title>
+<!--
+  fire-anim.html — Standalone trial page for Vivi's new Mixamo-based fire attack animations
+  (fire-trial-anim.js, baked by tools/make-fire-trial-anim.py).
+  Pure character motion preview on a clean open training ground (no VFX clutter, does not touch
+  vfx-gym.html or index.html):
+    - 🔥 คอมโบ (4 beats): ft_1 -> ft_2 -> ft_3 (Hadouken) -> ft_4 (Leaping Flame Slam)
+    - 🌋 รัว 5: ft_v (4 alternating flame palms + 2H finisher)
+    - 🎯 ชาร์จ: hold ft_charge_in -> ft_charge loop, release -> ft_release; swipe up >= 48px -> ft_mael
+    - 🌀 วังวน: 1-tap ft_mael (skyward flame hurl)
+    - Top bar: Play full demo, Slow-mo (x1 / x0.5 / x0.25), Camera angle (Follow / Side / Front), Day/Night
+-->
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #2f72c4; color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; touch-action: none; }
+
+  /* Top-left HUD */
+  #hud {
+    position: fixed;
+    left: max(12px, calc(env(safe-area-inset-left) + 8px));
+    top: max(10px, calc(env(safe-area-inset-top) + 8px));
+    z-index: 5; pointer-events: none; max-width: calc(100vw - 155px);
+  }
+  #title {
+    font: 800 16px/1.2 system-ui, sans-serif;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .65);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  #title small {
+    font: 600 11px/1 system-ui, sans-serif;
+    padding: 2px 7px; border-radius: 999px;
+    background: rgba(255, 118, 42, .85); color: #fff;
+    letter-spacing: .2px;
+  }
+  #moveName {
+    margin-top: 4px;
+    font: 700 14px/1.25 system-ui, sans-serif;
+    color: #ffe7b8;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .75);
+    min-height: 18px;
+  }
+  #moveSub {
+    font: 500 11px/1.2 system-ui, sans-serif;
+    color: rgba(255, 255, 255, .86);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .75);
+    min-height: 14px;
+  }
+  #beatRow {
+    margin-top: 6px; display: flex; align-items: center; gap: 5px;
+    pointer-events: auto;
+  }
+  .beatPill {
+    border: 1.5px solid rgba(255, 255, 255, .55);
+    background: rgba(18, 24, 38, .55);
+    color: #fff; font: 700 12px/1 system-ui, sans-serif;
+    min-width: 28px; height: 26px; padding: 0 8px;
+    border-radius: 999px; cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: transform .1s, background .12s, border-color .12s;
+  }
+  .beatPill:active { transform: scale(.92); }
+  .beatPill.on {
+    background: linear-gradient(135deg, #ff7d26, #e23f18);
+    border-color: #fff3d1;
+    box-shadow: 0 0 10px rgba(255, 110, 40, .75);
+  }
+  #hitBadge {
+    font: 800 11px/1 system-ui, sans-serif;
+    padding: 4px 8px; border-radius: 999px;
+    background: #ffcf4d; color: #2b1204;
+    opacity: 0; transform: scale(.86);
+    transition: opacity .12s, transform .12s;
+    pointer-events: none;
+  }
+  #hitBadge.on { opacity: 1; transform: scale(1); transition: none; }
+
+  /* Top-right tool bar */
+  #bar {
+    position: fixed;
+    right: max(10px, calc(env(safe-area-inset-right) + 8px));
+    top: max(10px, calc(env(safe-area-inset-top) + 8px));
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    z-index: 6;
+  }
+  #bar button {
+    border: 1px solid rgba(255, 255, 255, .62);
+    border-radius: 999px; padding: 7px 12px;
+    background: rgba(24, 34, 54, .76);
+    color: #fff; font: 700 12px/1.1 system-ui, sans-serif;
+    backdrop-filter: blur(5px);
+    cursor: pointer; touch-action: manipulation;
+    white-space: nowrap;
+  }
+  #bar button.on {
+    background: rgba(235, 92, 32, .9);
+    border-color: #ffd89b;
+  }
+
+  /* Virtual left joystick */
+  #stick {
+    position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px;
+    border-radius: 50%; pointer-events: none; opacity: 0;
+    background: rgba(255, 255, 255, .2);
+    border: 2px solid rgba(255, 255, 255, .65);
+    transition: opacity .12s; z-index: 4;
+  }
+  #stick i {
+    position: absolute; left: 50%; top: 50%;
+    width: 48px; height: 48px; margin: -24px 0 0 -24px;
+    border-radius: 50%; background: rgba(255, 255, 255, .86);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  }
+
+  /* Bottom-right action skill cluster (ergonomic arc, portrait + landscape safe) */
+  #skills {
+    position: fixed;
+    right: max(16px, calc(env(safe-area-inset-right) + 12px));
+    bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px));
+    width: 196px; height: 184px;
+    pointer-events: none; z-index: 6;
+  }
+  .act {
+    position: absolute; pointer-events: auto;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 232, 198, .85);
+    background: rgba(34, 24, 22, .64);
+    color: #fff; font: 700 11px/1.15 system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+    backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+    transition: transform .08s, background .1s, border-color .1s;
+  }
+  .act .ico { font-size: 20px; line-height: 1.05; }
+  .act .lbl { font-size: 11px; margin-top: 2px; }
+  .act.down, .act.holding {
+    transform: scale(.93);
+    background: rgba(236, 94, 30, .86);
+    border-color: #fff6d9;
+    box-shadow: 0 0 16px rgba(255, 130, 50, .75);
+  }
+  #btnQuick {
+    right: 0; bottom: 0; width: 84px; height: 84px;
+    background: rgba(210, 74, 26, .58);
+    border-color: #ffd59a;
+  }
+  #btnQuick .ico { font-size: 24px; }
+  #btnQuick .lbl { font-size: 12px; }
+  #btnVolley { right: 98px; bottom: 6px; width: 64px; height: 64px; }
+  #btnCharge { right: 8px; bottom: 98px; width: 68px; height: 68px; }
+  #btnMael { right: 88px; bottom: 86px; width: 62px; height: 62px; }
+
+  #swipeHint {
+    position: fixed;
+    right: max(18px, calc(env(safe-area-inset-right) + 14px));
+    bottom: max(210px, calc(env(safe-area-inset-bottom) + 206px));
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(255, 118, 36, .92); color: #fff;
+    font: 700 12px system-ui, sans-serif;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+    opacity: 0; pointer-events: none; transition: opacity .12s;
+    z-index: 6;
+  }
+  #swipeHint.on { opacity: 1; }
+
+  #hint {
+    position: fixed;
+    left: max(12px, calc(env(safe-area-inset-left) + 10px));
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 10px));
+    max-width: calc(100vw - 230px);
+    font: 500 11px/1.45 system-ui, sans-serif;
+    color: rgba(255, 255, 255, .86);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .75);
+    pointer-events: none; z-index: 4;
+  }
+  #wait {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: rgba(20, 28, 46, .72); color: #fff;
+    font: 700 16px system-ui, sans-serif;
+    z-index: 20; pointer-events: none;
+  }
+
+  @media (max-width: 480px) {
+    #hint { display: none; }
+    #title { font-size: 14px; }
+    #moveName { font-size: 13px; }
+  }
+  @media (max-height: 480px) {
+    #skills { transform: scale(.9); transform-origin: bottom right; }
+    #hint { max-width: 42vw; font-size: 10px; }
+    #bar { gap: 4px; }
+    #bar button { padding: 5px 10px; font-size: 11px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+  "./fire-trial-anim.js": "./fire-trial-anim.js?v=1",
+  "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+  "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
+  "./character-springs.js": "./character-springs.js?v=2",
+  "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+  "./vivi-data.js": "./vivi-data.js?v=1",
+  "./skill-cast.js": "./skill-cast.js?v=4",
+  "./player-input.js": "./player-input.js?v=5",
+  "./player-camera.js": "./player-camera.js?v=6",
+  "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
+  "./player-moves.js": "./player-moves.js?v=35u261203u261209",
+  "./player-footsteps.js": "./player-footsteps.js?v=3",
+  "./player-climb.js": "./player-climb.js?v=2",
+  "./player-hurdle.js": "./player-hurdle.js?v=4",
+  "./player-vault.js": "./player-vault.js?v=2",
+  "./vault-anim.js": "./vault-anim.js?v=1",
+  "./player-climb-top.js": "./player-climb-top.js?v=2",
+  "./climb-top-anim.js": "./climb-top-anim.js?v=1",
+  "./magic-jump.js": "./magic-jump.js?v=16",
+  "./magic-circle-fx.js": "./magic-circle-fx.js?v=7",
+  "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
+  "./magic-jump-flow-anim.js": "./magic-jump-flow-anim.js?v=2",
+  "./player-spells.js": "./player-spells.js?v=7u261203",
+  "./magic-combo.js": "./magic-combo.js?v=8u261203",
+  "./magic-combo-fx.js": "./magic-combo-fx.js?v=8u261203u261206",
+  "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+  "./spear-rain.js": "./spear-rain.js?v=1",
+  "./spear-rain-fx.js": "./spear-rain-fx.js?v=4",
+  "./spear-rain-anim.js": "./spear-rain-anim.js?v=1",
+  "./spear-rain-sounds.js": "./spear-rain-sounds.js?v=1",
+  "./charge-hum.js": "./charge-hum.js?v=1",
+  "./step-sounds.js": "./step-sounds.js?v=18",
+  "./blink.js": "./blink.js?v=2",
+  "./blink-fx.js": "./blink-fx.js?v=2",
+  "./blink-sounds.js": "./blink-sounds.js?v=2",
+  "./blink-stop-anim.js": "./blink-stop-anim.js?v=1"
+} }
+</script>
+</head>
+<body>
+<div id="hud">
+  <div id="title">🔥 ท่าโจมตีไฟใหม่ <small>Mixamo</small></div>
+  <div id="moveName">พร้อมทดลองท่าทาง</div>
+  <div id="moveSub">แตะปุ่มด้านล่าง หรือกด 1–4 ดูทีละจังหวะ</div>
+  <div id="beatRow">
+    <button class="beatPill" data-beat="0" type="button">1</button>
+    <button class="beatPill" data-beat="1" type="button">2</button>
+    <button class="beatPill" data-beat="2" type="button">3</button>
+    <button class="beatPill" data-beat="3" type="button">4</button>
+    <span id="hitBadge">🔥 ปล่อยพลัง!</span>
+  </div>
+</div>
+
+<div id="bar">
+  <button id="btnDemo" type="button">▶ เดโมทั้งชุด</button>
+  <button id="btnSlow" type="button">⏱ ×1</button>
+  <button id="btnCam" type="button">🎥 ตามหลัง</button>
+  <button id="btnHour" type="button">🌙 กลางคืน</button>
+</div>
+
+<div id="stick"><i></i></div>
+<div id="swipeHint">↑ ปัดขึ้น = วังวนเพลิง</div>
+
+<div id="skills">
+  <button id="btnMael" class="act" type="button" aria-label="วังวนเพลิง"><span class="ico">🌀</span><span class="lbl">วังวน</span></button>
+  <button id="btnCharge" class="act" type="button" aria-label="ชาร์จไฟ"><span class="ico">🎯</span><span class="lbl">ชาร์จ</span></button>
+  <button id="btnVolley" class="act" type="button" aria-label="รัว 5"><span class="ico">🌋</span><span class="lbl">รัว 5</span></button>
+  <button id="btnQuick" class="act" type="button" aria-label="คอมโบไฟ"><span class="ico">🔥</span><span class="lbl">คอมโบ</span></button>
+</div>
+
+<div id="hint">
+  ซ้าย: เดิน/วิ่ง (เดินตัดจังหวะหลังปล่อยพลังได้) · ขวา: หมุนกล้อง<br>
+  คอมโบ (J/Space) · รัว 5 (K) · กดค้าง ชาร์จ (L) / ปัดขึ้นหรือกด R = วังวน
+</div>
+
+<div id="wait">กำลังโหลดวีวี่และชุดท่าไฟ…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as N from './stylized-nature.js';
+import { loadCharacter } from './stylized-character.js';
+import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { CHARACTER_ANIM as FIRE_ANIM, FIRE_TRIAL_CASTS } from './fire-trial-anim.js';
+import { createPlayerInput } from './player-input.js';
+import { createFollowCamera } from './player-camera.js';
+import { createSkillCast } from './skill-cast.js';
+
+const phone = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.75 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+// ---- Sky dome gradient (day / night)
+const skyTex = (() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return { c, t };
+})();
+function paintSky(night) {
+  const g = skyTex.c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  if (night) {
+    gr.addColorStop(0, '#070c1a'); gr.addColorStop(0.55, '#13203b'); gr.addColorStop(1, '#203252');
+  } else {
+    gr.addColorStop(0, '#2e71c4'); gr.addColorStop(0.55, '#82b6e8'); gr.addColorStop(1, '#dcecf5');
+  }
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  skyTex.t.needsUpdate = true;
+}
+paintSky(false);
+scene.background = skyTex.t;
+scene.fog = new THREE.FogExp2('#d6e8ef', 0.008);
+
+const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x6f7f68, 0.95);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfff6e8, 1.05);
+dirLight.position.set(14, 24, 14);
+scene.add(dirLight);
+
+// ---- Clean open training courtyard + soft distant Ghibli hills (zero grass blades poking through shoes!)
+scene.add(N.createAlphaFix());
+const floorUniforms = {
+  uNight: { value: 0 },
+};
+const groundMesh = new THREE.Mesh(
+  new THREE.CircleGeometry(90, 64).rotateX(-Math.PI / 2),
+  new THREE.ShaderMaterial({
+    uniforms: floorUniforms,
+    vertexShader: /* glsl */`
+      varying vec3 vW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uNight;
+      varying vec3 vW;
+      float ring(float r, float at, float w) {
+        return 1.0 - smoothstep(w * 0.5, w, abs(r - at));
+      }
+      void main() {
+        float r = length(vW.xz);
+        // Inner warm stone training circle (8m) transitioning smoothly to sunlit meadow turf
+        vec3 dayStoneA = vec3(0.66, 0.64, 0.58);
+        vec3 dayStoneB = vec3(0.61, 0.59, 0.53);
+        vec3 dayMeadow = vec3(0.36, 0.58, 0.28);
+        vec3 nightStoneA = vec3(0.16, 0.19, 0.27);
+        vec3 nightStoneB = vec3(0.14, 0.17, 0.24);
+        vec3 nightMeadow = vec3(0.09, 0.17, 0.14);
+
+        vec2 cell = floor(vW.xz);
+        float chk = mod(cell.x + cell.y, 2.0);
+        vec3 stone = mix(mix(dayStoneA, dayStoneB, chk), mix(nightStoneA, nightStoneB, chk), uNight);
+        vec3 meadow = mix(dayMeadow, nightMeadow, uNight);
+
+        // Soft 1m grid lines inside the 8m courtyard so foot placement & leaps read effortlessly
+        vec2 f = abs(fract(vW.xz - 0.5) - 0.5) / fwidth(vW.xz);
+        float grid = 1.0 - min(min(f.x, f.y), 1.0);
+        float arena = 1.0 - smoothstep(7.8, 8.6, r);
+        vec3 col = mix(meadow, stone, arena);
+        vec3 lineCol = mix(vec3(0.48, 0.46, 0.42), vec3(0.24, 0.30, 0.42), uNight);
+        col = mix(col, lineCol, grid * 0.28 * arena);
+
+        // Concentric metric rings (1.5m, 3m, 6m, 8m)
+        float rings = max(max(ring(r, 1.5, 0.045), ring(r, 3.0, 0.055)), max(ring(r, 6.0, 0.065), ring(r, 8.0, 0.09)));
+        vec3 ringCol = mix(vec3(0.88, 0.46, 0.18), vec3(0.95, 0.58, 0.26), uNight);
+        col = mix(col, ringCol, rings * 0.65);
+
+        // Center forward axis line (+Z toward dummy)
+        float axis = (1.0 - smoothstep(0.02, 0.05, abs(vW.x))) * step(0.0, vW.z) * (1.0 - smoothstep(6.0, 6.5, vW.z));
+        col = mix(col, ringCol, axis * 0.45);
+
+        // Far horizon haze blend
+        float dist = length(vW.xz);
+        vec3 fogCol = mix(vec3(0.84, 0.91, 0.94), vec3(0.08, 0.12, 0.21), uNight);
+        col = mix(col, fogCol, smoothstep(28.0, 88.0, dist));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+);
+scene.add(groundMesh);
+
+// ---- Clean target dummy at (0, 0, 6) so attack facing & range read immediately
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const dummyGeo = (() => {
+  const tint = (g, h) => {
+    const c = hex(h), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set(c, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    return g;
+  };
+  const cyl = (rt, rb, h, y, colour, seg = 14) => tint(new THREE.CylinderGeometry(rt, rb, h, seg).translate(0, y, 0), colour);
+  const parts = [
+    cyl(0.30, 0.34, 0.10, 0.05, '#7a5a3c'),
+    cyl(0.065, 0.075, 1.50, 0.75, '#8b6844'),
+    cyl(0.25, 0.30, 0.72, 0.90, '#e2c477', 16),
+    cyl(0.305, 0.315, 0.05, 0.72, '#8a5f3a', 16),
+    cyl(0.27, 0.28, 0.05, 1.10, '#8a5f3a', 16),
+    tint(new THREE.CylinderGeometry(0.045, 0.045, 1.10, 8).rotateZ(Math.PI / 2).translate(0, 1.16, 0), '#8b6844'),
+    tint(new THREE.SphereGeometry(0.20, 16, 12).translate(0, 1.56, 0), '#ead08a'),
+  ];
+  const g = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return g;
+})();
+const dummyMat = new THREE.ShaderMaterial({
+  uniforms: { uFlash: { value: 0 }, uNight: { value: 0 } },
+  vertexShader: /* glsl */`
+    attribute vec3 color;
+    varying vec3 vC, vN;
+    void main() { vC = color; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform float uFlash, uNight;
+    varying vec3 vC, vN;
+    void main() {
+      float d = dot(normalize(vN), normalize(vec3(0.42, 0.80, 0.44))) * 0.5 + 0.5;
+      vec3 col = vC * mix(vec3(0.66, 0.66, 0.78), vec3(1.03, 1.00, 0.96), smoothstep(0.43, 0.47, d));
+      col *= mix(1.0, 0.36, uNight);
+      gl_FragColor = vec4(mix(col, vec3(1.0, 0.65, 0.30), uFlash), 1.0);
+    }`,
+});
+const dummy = {
+  g: new THREE.Group(),
+  pos: new THREE.Vector3(0, 0, 6.0),
+  tx: 0, tz: 0, vx: 0, vz: 0, flash: 0,
+  hit(power = 1.0, dirX = 0, dirZ = 1) {
+    const p = 3.2 * power;
+    this.vx += dirX * p; this.vz += dirZ * p;
+    this.flash = 1.0;
+  },
+};
+dummy.g.add(new THREE.Mesh(dummyGeo, dummyMat));
+dummy.g.position.copy(dummy.pos);
+dummy.g.rotation.y = Math.PI;
+scene.add(dummy.g);
+
+// ---- Soft ground shadow under Vivi (scales down gently when she leaps in ft_4)
+const shadowMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uAlpha: { value: 0.42 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform float uAlpha;
+    varying vec2 vUv;
+    void main() {
+      float d = length(vUv - 0.5) * 2.0;
+      float a = (1.0 - smoothstep(0.15, 0.95, d)) * uAlpha;
+      gl_FragColor = vec4(0.05, 0.06, 0.10, a);
+    }
+  `,
+});
+const heroShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), shadowMat);
+heroShadow.position.y = 0.012;
+scene.add(heroShadow);
+
+// ---- Camera & Player state
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 250);
+const level = { heightAt: () => 0, crowns: [], cameraTrunks: [] };
+const cam = createFollowCamera({ camera, level });
+const CAM_PRESETS = [
+  { id: 'follow', label: '🎥 ตามหลัง', yaw: -Math.PI, pitch: 0.20 },
+  { id: 'side',   label: '🎥 ด้านข้าง', yaw: -Math.PI * 0.56, pitch: 0.14 },
+  { id: 'front',  label: '🎥 ด้านหน้า', yaw: -0.22, pitch: 0.16 },
+];
+let camIdx = 0;
+cam.setView(CAM_PRESETS[0].yaw, CAM_PRESETS[0].pitch);
+
+const player = { pos: new THREE.Vector3(0, 0, 0), heading: 0 };
+const heroRoot = new THREE.Group();
+heroRoot.name = 'player';
+scene.add(heroRoot);
+
+let hero = null, hipsBone = null, heroClip = 'idle';
+const _hipsWp = new THREE.Vector3();
+let slow = 1.0, night = false, demoActive = false, demoTimer = 0, demoStep = 0;
+let speed = 0, clockTime = 0, hitFlash = 0;
+let chainBeat = -1, chainAt = -1e9;
+let activeMove = null; // { kind, beat, clips, marks, pathClip, pathOrigin, aimYaw, hitsDone, leapSprings }
+
+const MOVE_META = {
+  ft_1:         { title: 'คอมโบ 1/4 · ปล่อยเปลวไฟมือขวา', sub: 'Standing 1H Magic Attack 01' },
+  ft_2:         { title: 'คอมโบ 2/4 · เสยฝ่ามือไฟซ้าย',   sub: 'Uppercut Jab (Open Flame Palm)' },
+  ft_3:         { title: 'คอมโบ 3/4 · ฮาโดเคนเพลิง 2 มือ', sub: 'Fireball (Street Fighter Hadouken)' },
+  ft_4:         { title: 'คอมโบ 4/4 · กระโดดทุ่มระเบิดไฟ',  sub: 'Mutant Jump Attack (Leaping Slam)' },
+  ft_v:         { title: 'รัว 5 · ซัดฝ่ามือไฟรัว 5 นัด',    sub: 'Quad Punch + Fireball Finisher' },
+  ft_charge_in: { title: 'ชาร์จ · ตั้งท่ารวมพลัง 2 มือ',   sub: 'Standing 2H Magic Attack 03 (Entry)' },
+  ft_charge:    { title: 'ชาร์จ · ค้างวงเวทยิงตามเป้า',     sub: 'Standing 2H Magic Attack 03 (Loop)' },
+  ft_release:   { title: 'ปล่อยชาร์จ · ซัดคลื่นเพลิง 2 มือ', sub: 'Standing 2H Magic Attack 02' },
+  ft_mael:      { title: 'วังวนเพลิง · ขว้างลูกไฟขึ้นฟ้า',   sub: 'Standing 1H Cast Spell 01' },
+};
+
+const elMoveName = document.getElementById('moveName');
+const elMoveSub  = document.getElementById('moveSub');
+const elHitBadge = document.getElementById('hitBadge');
+const beatPills  = [...document.querySelectorAll('.beatPill')];
+
+function showMove(clip, forceText = null) {
+  const m = MOVE_META[clip];
+  elMoveName.textContent = forceText || (m ? m.title : 'พร้อมทดลองท่าทาง');
+  elMoveSub.textContent  = m ? m.sub : 'แตะปุ่มด้านล่าง หรือกด 1–4 ดูทีละจังหวะ';
+}
+
+function updateBeatPills(activeIdx) {
+  beatPills.forEach((p, i) => p.classList.toggle('on', i === activeIdx));
+}
+
+function flashHit(label = '🔥 ปล่อยพลัง!') {
+  elHitBadge.textContent = label;
+  elHitBadge.classList.add('on');
+  hitFlash = 0.22;
+}
+
+const input = createPlayerInput({
+  dom: renderer.domElement,
+  ui: document.getElementById('stick'),
+  onLook(dyaw, dpitch) { cam.turn(dyaw, dpitch); },
+  onZoom(dz) { cam.zoom(dz); },
+});
+
+function setHeroClip(clip, fade = 0.14) {
+  if (!hero || heroClip === clip) return;
+  heroClip = clip;
+  hero.play(clip, fade, false);
+}
+
+function castClip(clip, fade = 0.08, from = 0) {
+  const a = hero && hero.actions[clip];
+  if (!a) return;
+  const loop = clip === 'ft_charge';
+  if (hero.state === clip && !loop) {
+    a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+  } else {
+    hero.play(clip, fade, loop);
+  }
+  if (from > 0) a.time = from;
+  heroClip = clip;
+  showMove(clip);
+}
+
+function wrapAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function computeAimYaw() {
+  const dx = dummy.pos.x - player.pos.x;
+  const dz = dummy.pos.z - player.pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 0.5 && dist < 14) return Math.atan2(dx, dz);
+  return player.heading;
+}
+
+const COMBO_CLIPS = ['ft_1', 'ft_2', 'ft_3', 'ft_4'];
+const CHAIN_GAP = 1.45;
+const nextBeat = () => (clockTime - chainAt <= CHAIN_GAP && chainBeat >= 0 ? (chainBeat + 1) % 4 : 0);
+
+function defForBeat(beat) {
+  const clip = COMBO_CLIPS[beat], m = FIRE_TRIAL_CASTS.clips[clip];
+  if (beat === 3) {
+    const b = m.beats;
+    return {
+      cooldown: 0, release: m.again, end: m.dur,
+      cues: [
+        { at: 0, clip, fade: 0.06 },
+        { at: b.takeoff, beat: 'takeoff' },
+        { at: b.apex, beat: 'apex' },
+        { at: b.slam, beat: 'hit' },
+        { at: b.land, beat: 'land' },
+      ],
+    };
+  }
+  return {
+    cooldown: 0, release: m.cancel, end: m.dur,
+    cues: [{ at: 0, clip, fade: 0.06 }, { at: m.hit, beat: 'hit' }],
+  };
+}
+
+function skillDef(kind) {
+  const C = FIRE_TRIAL_CASTS.clips;
+  if (kind === 'quick') return defForBeat(nextBeat());
+  if (kind === 'b0' || kind === 'b1' || kind === 'b2' || kind === 'b3') return defForBeat(Number(kind[1]));
+  if (kind === 'volley') {
+    const m = C.ft_v;
+    return {
+      cooldown: 0, release: m.again, end: m.dur,
+      cues: [{ at: 0, clip: 'ft_v', fade: 0.08 }, ...m.hit.map((t, i) => ({ at: t, beat: `v${i}` }))],
+    };
+  }
+  if (kind === 'charged') {
+    const ci = C.ft_charge_in, cr = C.ft_release;
+    return {
+      cooldown: 0,
+      cues: [{ at: 0, clip: 'ft_charge_in', fade: 0.08 }, { at: ci.dur - 0.04, clip: 'ft_charge', fade: 0.06 }],
+      hold: {
+        from: 0, least: 0.16, most: 8.0, after: cr.dur,
+        cues: [{ at: 0, clip: 'ft_release', fade: 0.06 }, { at: cr.hit, beat: 'hit' }],
+      },
+    };
+  }
+  if (kind === 'mael') {
+    const m = C.ft_mael;
+    return {
+      cooldown: 0, release: m.again, end: m.dur,
+      cues: [{ at: 0, clip: 'ft_mael', fade: 0.08 }, { at: m.hit, beat: 'hit' }],
+    };
+  }
+  return null;
+}
+
+const cast = createSkillCast({
+  skill: skillDef,
+  onCast(kind) {
+    const aimYaw = computeAimYaw();
+    player.heading = aimYaw;
+    if (kind === 'quick' || /^b[0-3]$/.test(kind)) {
+      const b = kind === 'quick' ? nextBeat() : Number(kind[1]);
+      chainBeat = b;
+      chainAt = clockTime;
+      updateBeatPills(b);
+      const clip = COMBO_CLIPS[b];
+      activeMove = {
+        kind, clip,
+        pathClip: FIRE_TRIAL_CASTS.clips[clip].path ? clip : null,
+        origin: { x: player.pos.x, z: player.pos.z, yaw: aimYaw },
+        aimYaw,
+      };
+    } else {
+      chainBeat = -1;
+      updateBeatPills(-1);
+      activeMove = { kind, clip: null, pathClip: null, origin: { x: player.pos.x, z: player.pos.z, yaw: aimYaw }, aimYaw };
+    }
+  },
+  play(clip, fade, from) { castClip(clip, fade, from); },
+  setRate() {},
+  onBeat(kind, beat) {
+    if (!activeMove) return;
+    const fx = Math.sin(activeMove.aimYaw), fz = Math.cos(activeMove.aimYaw);
+    if (beat === 'apex') {
+      if (hero) hero.holdSprings(0.75, -0.35);
+    } else if (beat === 'land') {
+      if (hero) hero.holdSprings(1, 1);
+      flashHit('💥 กระแทกพื้น!');
+      dummy.hit(1.3, fx, fz);
+    } else if (beat === 'hit') {
+      const label = kind === 'mael' ? '🌀 ขว้างขึ้นฟ้า!' : kind === 'charged' ? '🎯 ปล่อยพลังชาร์จ!' : '🔥 ปล่อยพลัง!';
+      flashHit(label);
+      dummy.hit(kind === 'quick' && chainBeat === 2 ? 1.15 : 0.85, fx, fz);
+    } else if (beat && beat.startsWith('v')) {
+      const n = Number(beat.slice(1)) + 1;
+      flashHit(n === 5 ? '🌋 ปิดท้าย 5/5!' : `🔥 นัด ${n}/5`);
+      dummy.hit(n === 5 ? 1.1 : 0.5, fx, fz);
+    }
+  },
+  onLet(kind, tag) {
+    if (kind === 'charged' && tag === 'mael') {
+      const m = FIRE_TRIAL_CASTS.clips.ft_mael;
+      if (activeMove) activeMove.kind = 'mael';
+      return {
+        wind: m.again,
+        after: m.dur,
+        cooldown: 0,
+        cues: [{ at: 0, clip: 'ft_mael', fade: 0.08 }, { at: m.hit, beat: 'hit' }],
+      };
+    }
+    return null;
+  },
+  onEnd() {
+    if (hero) hero.holdSprings(1, 1);
+    activeMove = null;
+    updateBeatPills(-1);
+    showMove(null);
+  },
+});
+
+function followClipPath() {
+  if (!activeMove || !activeMove.pathClip) return;
+  const st = cast.state();
+  if (!cast.busy()) { activeMove.pathClip = null; return; }
+  const m = FIRE_TRIAL_CASTS.clips[activeMove.pathClip];
+  const path = m.path;
+  if (!path) return;
+  const n = path.length / 2;
+  const f = Math.max(0, st.t * FIRE_TRIAL_CASTS.fps);
+  const i = Math.min(Math.floor(f), n - 2), u = Math.min(1, f - i);
+  const x = path[2 * i] + (path[2 * i + 2] - path[2 * i]) * u;
+  const z = path[2 * i + 1] + (path[2 * i + 3] - path[2 * i + 1]) * u;
+  const unit = hero ? hero.hipsHeight * hero.size : 0.92;
+  const yaw = activeMove.origin.yaw;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
+  let px = activeMove.origin.x + (lx * x + fx * z) * unit;
+  let pz = activeMove.origin.z + (lz * x + fz * z) * unit;
+  // Keep clear of dummy collider
+  const dx = px - dummy.pos.x, dz = pz - dummy.pos.z, dist = Math.hypot(dx, dz), minR = 0.85;
+  if (dist < minR && dist > 1e-4) {
+    px = dummy.pos.x + (dx / dist) * minR;
+    pz = dummy.pos.z + (dz / dist) * minR;
+  }
+  player.pos.set(Math.max(-14, Math.min(14, px)), 0, Math.max(-14, Math.min(14, pz)));
+}
+
+function resetHero(x = 0, z = 0, heading = 0) {
+  cast.reset({ cooldowns: true });
+  activeMove = null;
+  chainBeat = -1;
+  chainAt = -1e9;
+  updateBeatPills(-1);
+  player.pos.set(x, 0, z);
+  player.heading = heading;
+  heroRoot.position.copy(player.pos);
+  if (hero) {
+    hero.object.position.set(0, 0, 0);
+    hero.object.rotation.set(0, heading, 0);
+    heroRoot.updateMatrixWorld(true);
+    hero.resetSprings();
+    setHeroClip('idle', 0);
+  }
+  showMove(null);
+}
+
+// ---- Buttons & Controls
+const btnQuick  = document.getElementById('btnQuick');
+const btnVolley = document.getElementById('btnVolley');
+const btnCharge = document.getElementById('btnCharge');
+const btnMael   = document.getElementById('btnMael');
+const swipeHint = document.getElementById('swipeHint');
+
+function stopDemo() {
+  if (!demoActive) return;
+  demoActive = false;
+  document.getElementById('btnDemo').textContent = '▶ เดโมทั้งชุด';
+  document.getElementById('btnDemo').classList.remove('on');
+}
+
+function pressSkill(kind, opts) {
+  if (!hero) return;
+  if (!opts?.fromDemo) stopDemo();
+  // Keep Vivi neatly near center if demoing or if she drifted far past dummy
+  if (Math.hypot(player.pos.x, player.pos.z) > 7.5 && !opts?.keepPos) {
+    resetHero(0, 0, 0);
+  }
+  return cast.press(kind, opts);
+}
+
+for (const [el, kind] of [[btnQuick, 'quick'], [btnVolley, 'volley'], [btnMael, 'mael']]) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('down');
+    pressSkill(kind);
+  });
+  for (const ev of ['pointerup', 'pointercancel']) {
+    el.addEventListener(ev, () => el.classList.remove('down'));
+  }
+}
+
+// Charged skill button: hold -> ft_charge loop, release -> ft_release, swipe up >= 48px -> ft_mael!
+let chargePtr = null;
+btnCharge.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  btnCharge.setPointerCapture(e.pointerId);
+  btnCharge.classList.add('down');
+  chargePtr = { id: e.pointerId, startY: e.clientY, swiped: false };
+  swipeHint.classList.add('on');
+  pressSkill('charged');
+});
+btnCharge.addEventListener('pointermove', (e) => {
+  if (!chargePtr || e.pointerId !== chargePtr.id) return;
+  e.stopPropagation();
+  if (!chargePtr.swiped && chargePtr.startY - e.clientY >= 48) {
+    chargePtr.swiped = true;
+    swipeHint.classList.remove('on');
+    cast.lift('charged', 'mael');
+  }
+});
+function endCharge(e) {
+  if (!chargePtr || (e && e.pointerId !== chargePtr.id)) return;
+  btnCharge.classList.remove('down');
+  swipeHint.classList.remove('on');
+  if (!chargePtr.swiped) cast.lift('charged');
+  chargePtr = null;
+}
+btnCharge.addEventListener('pointerup', endCharge);
+btnCharge.addEventListener('pointercancel', endCharge);
+
+// Individual beat pills 1..4
+beatPills.forEach((pill) => {
+  pill.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = Number(pill.dataset.beat);
+    stopDemo();
+    resetHero(0, 0, 0);
+    pressSkill(`b${b}`, { force: true });
+  });
+});
+
+// Top bar controls
+const btnDemo = document.getElementById('btnDemo');
+const btnSlow = document.getElementById('btnSlow');
+const btnCam  = document.getElementById('btnCam');
+const btnHour = document.getElementById('btnHour');
+
+const DEMO_SCRIPT = [
+  { at: 0.10, fn: () => { resetHero(0, 0, 0); pressSkill('b0', { force: true, fromDemo: true }); } },
+  { at: 0.46, fn: () => pressSkill('b1', { force: true, fromDemo: true }) },
+  { at: 0.82, fn: () => pressSkill('b2', { force: true, fromDemo: true }) },
+  { at: 1.32, fn: () => pressSkill('b3', { force: true, fromDemo: true }) },
+  { at: 3.35, fn: () => { resetHero(0, 0, 0); pressSkill('volley', { force: true, fromDemo: true }); } },
+  { at: 5.15, fn: () => { resetHero(0, 0, 0); pressSkill('charged', { force: true, fromDemo: true }); } },
+  { at: 6.45, fn: () => cast.lift('charged') },
+  { at: 7.55, fn: () => { resetHero(0, 0, 0); pressSkill('charged', { force: true, fromDemo: true }); } },
+  { at: 8.35, fn: () => cast.lift('charged', 'mael') },
+  { at: 9.75, fn: () => { resetHero(0, 0, 0); demoTimer = 0; demoStep = 0; } },
+];
+
+btnDemo.addEventListener('click', () => {
+  if (!hero) return;
+  if (demoActive) { stopDemo(); return; }
+  demoActive = true;
+  demoTimer = 0;
+  demoStep = 0;
+  resetHero(0, 0, 0);
+  btnDemo.textContent = '⏹ หยุดเดโม';
+  btnDemo.classList.add('on');
+});
+
+const SLOW_STEPS = [1.0, 0.5, 0.25];
+let slowIdx = 0;
+function setSlow(v) {
+  slow = v;
+  slowIdx = Math.max(0, SLOW_STEPS.indexOf(v));
+  btnSlow.textContent = `⏱ ×${v}`;
+  btnSlow.classList.toggle('on', v < 1);
+}
+btnSlow.addEventListener('click', () => setSlow(SLOW_STEPS[(slowIdx + 1) % SLOW_STEPS.length]));
+
+function setCam(idx) {
+  camIdx = ((idx % CAM_PRESETS.length) + CAM_PRESETS.length) % CAM_PRESETS.length;
+  const p = CAM_PRESETS[camIdx];
+  cam.setView(p.yaw, p.pitch);
+  btnCam.textContent = p.label;
+}
+btnCam.addEventListener('click', () => setCam(camIdx + 1));
+
+function setNight(on) {
+  night = !!on;
+  paintSky(night);
+  scene.fog.color.set(night ? '#141e35' : '#d6e8ef');
+  floorUniforms.uNight.value = night ? 1 : 0;
+  dummyMat.uniforms.uNight.value = night ? 1 : 0;
+  hemiLight.intensity = night ? 0.48 : 0.95;
+  dirLight.intensity = night ? 0.45 : 1.05;
+  btnHour.textContent = night ? '☀️ กลางวัน' : '🌙 กลางคืน';
+  btnHour.classList.toggle('on', night);
+}
+btnHour.addEventListener('click', () => setNight(!night));
+
+// Keyboard shortcuts
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'KeyJ' || e.code === 'Space') { e.preventDefault(); pressSkill('quick'); }
+  else if (e.code === 'KeyK') pressSkill('volley');
+  else if (e.code === 'KeyL') pressSkill('charged');
+  else if (e.code === 'KeyR') pressSkill('mael');
+  else if (e.code === 'Digit1') { stopDemo(); resetHero(0, 0, 0); pressSkill('b0', { force: true }); }
+  else if (e.code === 'Digit2') { stopDemo(); resetHero(0, 0, 0); pressSkill('b1', { force: true }); }
+  else if (e.code === 'Digit3') { stopDemo(); resetHero(0, 0, 0); pressSkill('b2', { force: true }); }
+  else if (e.code === 'Digit4') { stopDemo(); resetHero(0, 0, 0); pressSkill('b3', { force: true }); }
+});
+addEventListener('keyup', (e) => { if (e.code === 'KeyL') cast.lift('charged'); });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---- Load Vivi + animations
+let ready = false;
+(async () => {
+  const [{ VIVI_GLB }, data] = await Promise.all([
+    import('./vivi-data.js'),
+    fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  hero = await loadCharacter(VIVI_GLB, {
+    ...CHARACTER_ANIM,
+    clips: { ...CHARACTER_ANIM.clips, ...FIRE_ANIM.clips },
+  });
+  if (data) {
+    const springs = createSprings(hero.model, data);
+    hero.attachSprings(springs);
+  }
+  hero.setSize(1.75 / hero.baseHeight);
+  hipsBone = hero.model.getObjectByName('J_Bip_C_Hips');
+  heroRoot.add(hero.object);
+  hero.play('idle', 0);
+  heroRoot.updateMatrixWorld(true);
+  hero.resetSprings();
+  document.getElementById('wait').remove();
+  ready = true;
+})().catch((err) => {
+  document.getElementById('wait').textContent = 'โหลดไม่สำเร็จ: ' + err.message;
+  console.error(err);
+});
+
+// ---- Main update + render loop (step-callable for deterministic headless tests)
+const WALK_SPD = 1.6, RUN_SPD = 4.6;
+let prevT = null;
+
+function stepFrame(rawDt) {
+  const dt = Math.min(0.05, Math.max(0, rawDt)) * slow;
+  clockTime += dt;
+
+  if (hitFlash > 0) {
+    hitFlash = Math.max(0, hitFlash - rawDt);
+    if (hitFlash <= 0) elHitBadge.classList.remove('on');
+  }
+
+  // Demo sequencer
+  if (demoActive && ready) {
+    demoTimer += dt;
+    while (demoStep < DEMO_SCRIPT.length && demoTimer >= DEMO_SCRIPT[demoStep].at) {
+      DEMO_SCRIPT[demoStep++].fn();
+    }
+  }
+
+  // Movement & walk-cut out of cast recovery
+  const stick = input.stick();
+  if (ready) {
+    const want = stick.amount > 0.04;
+    if (want && !cast.held()) {
+      cast.cut();
+      stopDemo();
+      const targetSpd = stick.amount > 0.62 ? RUN_SPD : WALK_SPD;
+      speed += (targetSpd - speed) * Math.min(1, dt * 10);
+      const camYaw = Math.atan2(-camera.position.x + player.pos.x, -camera.position.z + player.pos.z);
+      const moveYaw = camYaw + Math.atan2(-stick.x, stick.z);
+      player.heading += wrapAngle(moveYaw - player.heading) * Math.min(1, dt * 14);
+      player.pos.x += Math.sin(player.heading) * speed * dt;
+      player.pos.z += Math.cos(player.heading) * speed * dt;
+      const dx = player.pos.x - dummy.pos.x, dz = player.pos.z - dummy.pos.z, dist = Math.hypot(dx, dz), minR = 0.85;
+      if (dist < minR && dist > 1e-4) {
+        player.pos.x = dummy.pos.x + (dx / dist) * minR;
+        player.pos.z = dummy.pos.z + (dz / dist) * minR;
+      }
+      player.pos.x = Math.max(-14, Math.min(14, player.pos.x));
+      player.pos.z = Math.max(-14, Math.min(14, player.pos.z));
+    } else {
+      speed = Math.max(0, speed - 18 * dt);
+    }
+
+    cast.update(dt);
+    followClipPath();
+
+    if (!cast.busy()) {
+      if (speed > 2.6) setHeroClip('run', 0.14);
+      else if (speed > 0.2) setHeroClip('walk', 0.14);
+      else setHeroClip('idle', 0.16);
+    }
+
+    heroRoot.position.copy(player.pos);
+    hero.object.rotation.y = player.heading;
+    hero.update(dt);
+    hero.updateSprings(dt);
+
+    // Track real hips offset for subtle shadow shrinking on leaps
+    const hipsLift = hipsBone ? Math.max(0, hipsBone.getWorldPosition(_hipsWp).y - hero.hipsHeight * hero.size) : 0;
+    heroShadow.position.set(player.pos.x, 0.012, player.pos.z);
+    const sc = Math.max(0.58, 1.0 - hipsLift * 0.28);
+    heroShadow.scale.setScalar(sc);
+    shadowMat.uniforms.uAlpha.value = Math.max(0.18, 0.42 - hipsLift * 0.14);
+
+    // Sync holding visual highlight
+    const st = cast.state();
+    btnCharge.classList.toggle('holding', st.hold);
+  }
+
+  // Update target dummy spring
+  dummy.vx += (-150 * dummy.tx - 6.0 * dummy.vx) * dt;
+  dummy.vz += (-150 * dummy.tz - 6.0 * dummy.vz) * dt;
+  dummy.tx = Math.max(-0.65, Math.min(0.65, dummy.tx + dummy.vx * dt));
+  dummy.tz = Math.max(-0.65, Math.min(0.65, dummy.tz + dummy.vz * dt));
+  dummy.flash = Math.max(0, dummy.flash - rawDt / 0.18);
+  dummy.g.rotation.set(dummy.tz, Math.PI, -dummy.tx, 'YXZ');
+  dummyMat.uniforms.uFlash.value = dummy.flash * dummy.flash;
+
+  cam.update(rawDt, player.pos, player.heading, speed > 0.25);
+  renderer.render(scene, camera);
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const rawDt = prevT === null ? 0.016 : Math.max(0, (now - prevT) / 1000);
+  prevT = now;
+  stepFrame(rawDt);
+}
+requestAnimationFrame(animate);
+
+window.__fireAnim = {
+  get ready() { return ready; },
+  get hero() { return hero; },
+  get root() { return heroRoot; },
+  get player() { return player; },
+  get cast() { return cast; },
+  get clip() { return heroClip; },
+  press: (k, opts) => pressSkill(k, opts),
+  lift: (k, tag) => cast.lift(k, tag),
+  resetHero,
+  setSlow,
+  setCam,
+  setNight,
+  step: (dt) => stepFrame(dt),
+  info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  casts: FIRE_TRIAL_CASTS,
+};
+</script>
+</body>
+</html>
