@@ -171,9 +171,11 @@ export function createRiftTeleport({ level, player, camera, renderer, scene, spr
         if (heard) heard.update(dt, camera, doors);
         return;
       }
-      // she goes through one on her feet (not in a jump, a blink, a climb or a swim), into its face
-      if (player.mode === undefined || player.mode === 'ground') {
-        for (const d of doors) if (d.passable && d.enter(player.position, prevSet ? prev : null, true)) break;
+      // she goes through one on her feet (not in a jump, a blink, a climb or a swim), into its face. Not in the frame
+      // after she came through one (where she was a frame ago is the other side of the world: walking on out of the far
+      // door must not read as walking into it)
+      if (prevSet && (player.mode === undefined || player.mode === 'ground')) {
+        for (const d of doors) if (d.passable && d.enter(player.position, prev, true)) break;
       }
       prev.copy(player.position); prevSet = true;
       for (const d of doors) d.update(dt, camera);
@@ -200,8 +202,20 @@ export function createRiftTeleport({ level, player, camera, renderer, scene, spr
     },
     draw() {
       juice.applyCamera(camera); shaken = true;                   // (the shake; drawn() takes it off)
-      // what lies behind the air round a door as it breaks (before its window has a picture of its own)
-      for (const d of doors) if (d.needsSnap) d.renderSnap(renderer, scene, camera, { hide: doors.filter((o) => o !== d).map((o) => o.object) });
+      // what lies behind the air round a door as it breaks (before its window has a picture of its own): drawn lighter,
+      // as a window's picture is (it is seen only through the broken air, shifted, at half the screen's resolution)
+      for (const d of doors) if (d.needsSnap) d.renderSnap(renderer, scene, camera, {
+        hide: doors.filter((o) => o !== d).map((o) => o.object),
+        onView: (snapCam, share) => {
+          if (grass) { grassWas = grass.density; grass.setDensity(Math.max(0.25, Math.min(1, share * 0.85)) * grassWas); }
+          // (her own camera, narrowed: the water as she sees it, its groves and small things as a window's are)
+          if (level.lookFrom) level.lookFrom(snapCam, false, LIGHTER);
+        },
+        onDone: () => {
+          if (grass && grassWas > 0) { grass.setDensity(grassWas); grassWas = -1; }
+          if (level.lookFrom) level.lookFrom(camera, false, null);
+        },
+      });
       const rf = shown;
       if (!rf || !rf.needsView) return;
       renderer.getDrawingBufferSize(size);                        // (its picture: a share of the screen's, kept so)

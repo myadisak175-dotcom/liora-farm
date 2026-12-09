@@ -39,7 +39,7 @@ export function createRiftSounds({ context = null, volume = 1 } = {}) {
   const raw = {}, bufs = {}, voices = new Set();
   const stats = { beats: 0, played: 0, last: [] };
   const opened = new Set();               // doors that have parted (or are simply there): they hum while they stand
-  let hum = null, humLevel = 0, humIdle = 0;
+  let hum = null, humLevel = 0, humIdle = 0, humPan = 0;
   for (const [name, file] of Object.entries(PIECES)) {
     fetch(AT + file).then((r) => { if (!r.ok) throw new Error(file + ': HTTP ' + r.status); return r.arrayBuffer(); })
       .then((b) => { raw[name] = b; if (ctx) decode(name); })
@@ -102,7 +102,7 @@ export function createRiftSounds({ context = null, volume = 1 } = {}) {
   return {
     get volume() { return vol; },
     set volume(v) { vol = Math.min(2, Math.max(0, +v || 0)); if (out) out.gain.value = MASTER * vol; },
-    get stats() { return { ...stats, state: ctx ? ctx.state : 'asleep', ready: Object.keys(bufs).length, of: Object.keys(PIECES).length, humming: +humLevel.toFixed(2), failed: failed ? String(failed) : null, sounding: voices.size }; },
+    get stats() { return { ...stats, state: ctx ? ctx.state : 'asleep', ready: Object.keys(bufs).length, of: Object.keys(PIECES).length, humming: +humLevel.toFixed(3), humPan: +humPan.toFixed(2), failed: failed ? String(failed) : null, sounding: voices.size }; },
     beat(name, door) {
       if (name === 'split' || (name === 'take' && door)) opened.add(door);
       if (name === 'shut' || name === 'gone') opened.delete(door);
@@ -126,6 +126,7 @@ export function createRiftSounds({ context = null, volume = 1 } = {}) {
         if (near > want) { want = near; pan = p; }
       }
       humLevel += (want - humLevel) * Math.min(1, dt / HUM.ease);
+      humPan = pan;
       if (!ctx || ctx.state !== 'running' || !bufs.hum) return;
       if (humLevel > 0.005 && !hum) {
         const src = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;

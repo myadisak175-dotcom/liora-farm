@@ -39,7 +39,8 @@
    the page draws its frame, renderView() draws the scene once more from her camera carried by M, into a picture of its
    own, with everything nearer than the far side's plane cut away (an oblique near plane: the camera's own projection,
    its near plane laid on the far door: no clipping plane, so no shader is made again). The window's pixels then read
-   that picture at their own place on the screen. One-way: seen from behind, the tear is its dark.
+   that picture at their own place on the screen. A window only from before its face: from behind, its rim and glow, and
+   what is behind it seen through it.
 
    The sweep. A follow camera some metres behind her would cross the door's plane well after she does, and beside or
    over the opening as often as through it. So the door comes to the camera instead: once she walks into it, its plane
@@ -81,8 +82,10 @@
          carry    her root (or a list of roots): while the door passes over her she is drawn where she will be
          onView   just before the second view is drawn: what follows her may be put where the view is (the grass)
          onDone   just after: put back
-       if (rift.needsSnap) rift.renderSnap(renderer, scene, camera, { hide })      (before renderView: what lies behind the
-                                                 broken air round it, while it climbs and parts)
+       if (rift.needsSnap) rift.renderSnap(renderer, scene, camera, { hide, onView(snapCam, share), onDone() })
+                                                 (before renderView: what lies behind the broken air round it, while
+                                                 it climbs and parts; onView: the page may draw it lighter, share: how
+                                                 much of the screen it is drawn on; onDone: put back)
      rift.map(p, out)  a point carried by the door: where it is on the far side
      rift.phase        '' | 'opening' | 'open' | 'sweep' | 'shut'
      rift.sweepT       0..1: how far the sweep has come (0 when there is none)
@@ -1099,7 +1102,8 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   // it: she and what stands before it are not in it), only where the air is broken, at half the screen's resolution.
   // Taken each frame while the line climbs and parts (rift.needsSnap); held once its window has a picture to show
   const glassBox = new THREE.Box3(), snapRect = { x0: -1, y0: -1, x1: 1, y1: 1 };
-  function renderSnap(renderer, scene, camera, { hide: hidden = [] } = {}) {
+  let snapShare = 0;
+  function renderSnap(renderer, scene, camera, { hide: hidden = [], onView = null, onDone = null } = {}) {
     if (!api.needsSnap) return false;
     camera.updateMatrixWorld();
     snapCam.fov = camera.fov; snapCam.aspect = camera.aspect; snapCam.near = camera.near; snapCam.far = camera.far; snapCam.zoom = camera.zoom;
@@ -1115,7 +1119,10 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     snapCam.matrixWorld.decompose(snapCam.position, snapCam.quaternion, snapCam.scale);
     obliqueNear(snapCam, nrm, at);
     snapCam.projectionMatrixInverse.copy(snapCam.projectionMatrix).invert();
+    snapShare = (r.x1 - r.x0) * (r.y1 - r.y0) / 4;
+    if (onView) onView(snapCam, snapShare);
     renderInto(renderer, scene, snapCam, snap, r, hidden);
+    if (onDone) onDone();
     snapTaken = true;
     glass.visible = glassOn;
     return true;
