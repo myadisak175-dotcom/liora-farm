@@ -84,7 +84,7 @@ export function createAlleyKit(kit, castle) {
       const t = TAN(pitch);
       let ridge;
       if (gableFront) kit.at({ x: L, yaw: -Math.PI / 2 }, () => { ridge = gableRoof({ L: D, D: L, e, pitch, over: 0.35, gable: 0.32, ends: [true, true], endKind: plaster, roofMat: roof }).ridge; });
-      else ridge = gableRoof({ L, D, e, pitch, over: 0.45, gable: 0.3, ends: [true, true], endKind: plaster, roofMat: roof }).ridge;
+      else ridge = gableRoof({ L, D, e, pitch, over: 0.45, gable: [ends[0] ? 0.3 : 0, ends[1] ? 0.3 : 0], ends: [true, true], endKind: plaster, roofMat: roof }).ridge;      // (no overhang over a neighbour: two such roofs would lie in one plane there and flicker)
       if (chimney !== null) {
         const [cx, cz] = gableFront ? [L / 2 + 0.9, chimney] : [chimney, D / 2 + 0.9], top = ridge + 1.2;
         M.stone.box(cx - 0.45, cx + 0.45, e, top, cz - 0.35, cz + 0.35, 'xXzZ');

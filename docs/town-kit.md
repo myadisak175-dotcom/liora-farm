@@ -105,6 +105,10 @@ Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town
   outlines 0.40 m higher, heads 8 cm past the eaves on three corbel courses, and a chimney stack over the higher ridge
   where wanted (the flue rose in the fire wall); dressed stone 0.33 m from each end and a 0.55 m plinth, a stone
   coping 4 cm over each face. Neighbours of any heights and depths fit.
+- **A roof in a row** (the code kits: `castle-kit.js` `gableRoof`, `town-alleys-kit.js` `house`): a house's roof overhangs
+  its ends only where they show; against a neighbour it stops on the party line (`gable: [x 0, x L]`), or two such roofs
+  lie in one plane there and flicker (the hill quarter's did, 10 Dec 2026, mended the same day). Check a page's whole
+  scene with `coplanar.py`, exported from the page: a piece checked alone misses what its neighbours do.
 - **Levels of detail.** Three sets of every piece (`_l1`, `_l2` names): level 1 without bevels, plain shutters and
   boxes (about 1/3 of the triangles), level 2 without tile rows, brackets, beds, small fittings (about 1/5:
   `DROP` in `facade_kit.py`). A building's pieces go in groups `<id>_facade`, `<id>_roof`/`_tiles`/`_trim`/`_brackets`,
@@ -260,7 +264,8 @@ square, its fountain and the great landmarks are Gemini's (#429): not here.
 - **What she can do** (checked headless): walk up the grand stair from the square to the top (about 15 s), down an open
   alley and along the lanes, through the alley under a bridging room, up the steps along a wall onto the lane above;
   climb a house's front and its roof to the ridge (9 s), jump from roof to roof across an alley, jump off a roof to the
-  lane, climb a retaining wall and its parapet. No page errors; no faces of different stuff in one plane (`coplanar.py`).
+  lane, climb a retaining wall and its parapet. No page errors; no faces of different stuff in one plane (`coplanar.py`; its
+  rows' roofs overlapped where neighbours met until 10 Dec: *A roof in a row*, above).
 - **What it costs a phone**: the heaviest of its seven places and two views from afar 40 draws and 0.18 M triangles a
   frame, the sun's shadows included, upright and on its side. Its level is made in about 0.5 s (96 k columns).
 - **Not yet**: her textures; the quarter on Gemini's metropolis terraces (Tier 3a / 3b) when she wants it; inside the
