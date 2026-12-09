@@ -1,0 +1,207 @@
+// town-guild-world.js
+// The adventurers' guild's trial (town-guild.html): the first of the districts' own buildings (the user, 10 Dec 2026:
+// "อาคารประจำย่าน", the guild first, walked into: "เข้าได้"), on the north side of a paved square of the half-timbered
+// town, the town's houses round the square, lanes either side of the guild.
+//
+// ONE PLAN, two readings, as the town wall's, the castle's and the hill quarter's: what she plays on (a floor map read
+// by cave-level.js: her run, the step up into the guild, the hall, the stair to the gallery, climbing any wall and roof
+// to its top, the belfry; several floors over one spot) and what is seen (the kits' stones, timber, slates and tiles,
+// one draw a material; the hall's own materials lit by its lamps).
+//
+//   const world = await createGuildWorld({ onStep })
+//   world.level, world.object, world.places (the first is where she starts), world.floorMap, world.tick(dt) (the
+//   flames' sway and the hearth's flicker), world.guild (what district-kit.js said of it, in the guild's own frame)
+//   PLAN: the sizes (m)
+//
+// THE PLAN (three.js metres: x east, z south, y up; the square at y 0): the guild's front on z = -8, its middle on x 0,
+// facing south (the afternoon sun from the south-west lights its front); the square x -24..24, z -8..30, paved; a row of
+// houses along each of its sides (west and east facing in, south facing north with a street through its middle), a
+// house either side of the guild on its line; lanes 4.6 m wide between the guild and them, going north.
+
+import * as THREE from 'three';
+import { createCaveLevel } from './cave-level.js';
+import { createWallKit, LAMPS } from './town-wall-kit.js';
+import { createCastleKit } from './castle-kit.js';
+import { createAlleyKit } from './town-alleys-kit.js';
+import { createDistrictKit, GUILD } from './district-kit.js';
+
+export const PLAN = {
+  cell: 0.4, sky: 300,
+  map: { x0: -56, x1: 56, z0: -50, z1: 58 },
+  guild: { z: -8 },                                             // its front's line; its middle on x 0
+  square: { x0: -24, x1: 24, z0: -8, z1: 30 },
+  lanes: { w: [9.6, 14], z0: -32 },                             // either side of the guild: |x| 9.6..14, from the square north
+  street: { x: 4, z1: 58 },                                      // through the south row: |x| < 4
+  depth: 11,                                                    // a house's depth
+  well: { x: -13, z: 15 },
+  seed: 11,
+};
+const P = PLAN, NONE = -32768, DEEP = -40;
+
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
+// the guild's own frame -> the world's (x, z): it faces south, so its x runs west
+const toWorld = ([u, y, v]) => [GUILD.W / 2 - u, y, P.guild.z - v];
+
+// ---- the square's houses: rows of the town's half-timbered houses on level ground
+function buildHouses(kit, alleys) {
+  const r = rng(P.seed);
+  const PLASTERS = ['plaster', 'plasterButter', 'plasterPeach', 'plasterMint', 'plaster', 'plasterPeach'];
+  const ROOFS = ['tileRed', 'tileRed', 'tileOrange', 'tileOchre', 'tileBrown', 'tileRed'];
+  const SHUTTERS = [null, 'shutterRed', 'shutterBlue', 'shutterGreen', 'shutterYellow', null];
+  const houses = [];
+  // a row of houses along its frame's x from 0 to len (the frame: where its front's line begins, turned so the house's
+  // own -z, its front, faces the square: yaw -PI/2 east, PI/2 west, 0 north, PI south); the row's two ends show
+  const row = (frame, len) => {
+    let x = 0, prev = null;
+    while (len - x > 0.1) {
+      let L = pick(r, [6.5, 7.5, 8.5, 9.5]);
+      if (len - x - L < 5.5) L = len - x;
+      const gableFront = r() < 0.4, chimney = r() < 0.5 ? 1.5 + r() * (L - 3) : null;
+      const first = x < 0.01, last = len - x - L < 0.01;
+      let roof = pick(r, ROOFS);
+      // two eaves-front neighbours have their roofs in one plane where their ends overhang each other: one colour of
+      // tiles then (one roof run along the row, as such terraces were), or the overlap would flicker
+      if (!gableFront && prev && !prev.gableFront) roof = prev.roof;
+      kit.at(frame, () => kit.at({ x }, () => alleys.house({
+        L, D: P.depth, ground: 3.2, back: 0, storeys: [2.8, 2.8], pitch: gableFront ? 55 : 50, gableFront,
+        plaster: pick(r, PLASTERS), roof, shutters: pick(r, SHUTTERS), door: 1.4 + r() * (L - 2.8), backDoor: null,
+        ends: [first, last], chimney: chimney === null ? null : gableFront ? Math.min(P.depth - 2, P.depth * 0.6) : chimney,
+      })));
+      houses.push({ frame, x0: x, x1: x + L });
+      prev = { gableFront, roof };
+      x += L;
+    }
+  };
+  const S = P.square, lane = P.lanes.w[1];
+  row({ x: S.x0, z: S.z0, yaw: -Math.PI / 2 }, S.z1 - S.z0);                  // the west row, south from the guild's line, facing east
+  row({ x: S.x1, z: S.z1, yaw: Math.PI / 2 }, S.z1 - S.z0);                   // the east row, north from the square's foot, facing west
+  row({ x: S.x0, z: S.z1, yaw: 0 }, -P.street.x - S.x0);                      // the south row west of the street, facing north
+  row({ x: P.street.x, z: S.z1, yaw: 0 }, S.x1 - P.street.x);                 // ... and east of it
+  row({ x: -lane, z: S.z0, yaw: Math.PI }, lane + S.x0 < 0 ? -S.x0 - lane : 0); // the house west of the guild, facing south
+  row({ x: S.x1, z: S.z0, yaw: Math.PI }, S.x1 - lane);                        // the house east of it
+  return houses;
+}
+
+// ---- the floor map (cave-level.js, THE FLOOR MAP), as the hill quarter's
+const PAINT = { grass: [0, 0, 200, 0], earth: [220, 0, 0, 0], stone: [0, 0, 0, 150], roof: [0, 0, 0, 150], wood: [0, 0, 0, 150], paving: [0, 0, 0, 150] };
+const paved = (x, z) => (x > P.square.x0 && x < P.square.x1 && z > P.square.z0 && z < P.square.z1)
+  || (Math.abs(x) > P.lanes.w[0] && Math.abs(x) < P.lanes.w[1] && z > P.lanes.z0 && z <= P.square.z0)
+  || (Math.abs(x) < P.street.x && z >= P.square.z1 && z < P.street.z1);
+function bakeFloorMap(kit) {
+  const c = P.cell, x0 = P.map.x0 + c / 2, z0 = P.map.z0 + c / 2;
+  const nx = Math.floor((P.map.x1 - P.map.x0) / c), nz = Math.floor((P.map.z1 - P.map.z0) / c), n = nx * nz;
+  const B = 8, bx = Math.ceil((P.map.x1 - P.map.x0) / B), bz = Math.ceil((P.map.z1 - P.map.z0) / B), bins = Array.from({ length: bx * bz }, () => []);
+  for (const q of kit.solids) {
+    const i0 = Math.max(0, Math.floor((q.box[0] - P.map.x0) / B)), i1 = Math.min(bx - 1, Math.floor((q.box[1] - P.map.x0) / B));
+    const j0 = Math.max(0, Math.floor((q.box[2] - P.map.z0) / B)), j1 = Math.min(bz - 1, Math.floor((q.box[3] - P.map.z0) / B));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) bins[i * bz + j].push(q);
+  }
+  const cols = new Array(n), out = [];
+  let K = 1;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const x = x0 + i * c, z = z0 + j * c;
+    out.length = 0;
+    out.push([DEEP, 0, paved(x, z) ? 'paving' : Math.abs(x) < 36 && z > -36 && z < 44 ? 'earth' : 'grass']);
+    for (const q of bins[Math.floor((x - P.map.x0) / B) * bz + Math.floor((z - P.map.z0) / B)]) {
+      if (x >= q.box[0] && x <= q.box[1] && z >= q.box[2] && z <= q.box[3]) q.at(x, z, out);
+    }
+    out.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const q of out) {
+      const last = merged[merged.length - 1];
+      if (last && q[0] <= last[1] + 1.0) { if (q[1] > last[1]) { last[1] = q[1]; last[2] = q[2]; } }
+      else merged.push(q.slice());
+    }
+    const spans = merged.map((m, a) => [m[1], a + 1 < merged.length ? merged[a + 1][0] : P.sky, m[2]]);
+    cols[i * nz + j] = spans;
+    if (spans.length > K) K = spans.length;
+  }
+  const fl = new Int16Array(K * n).fill(NONE), ce = new Int16Array(K * n).fill(NONE), paint = new Uint8Array(K * n * 4);
+  for (let k = 0; k < n; k++) cols[k].forEach(([f, top, what], s) => {
+    const q = s * n + k;
+    fl[q] = Math.round(f * 100); ce[q] = Math.round(Math.min(top, 320) * 100);
+    paint.set(PAINT[what] || PAINT.stone, q * 4);
+  });
+  return { nx, nz, x0, z0, cell: c, layers: K, fl, ce, paint };
+}
+
+// ---- the land seen: level, the town's trodden earth round the square, meadow beyond, out to the haze
+function buildLand() {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), group = new THREE.Group();
+  const grass = new THREE.Color(0x8db568), earth = new THREE.Color(0xb59b74), cc = new THREE.Color();
+  const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+  for (const [X, Z, s, name] of [[[-64, 64], [-60, 66], 1, 'land'], [[-260, 260], [-240, 260], 4, 'land-far']]) {
+    const g = new THREE.PlaneGeometry(X[1] - X[0], Z[1] - Z[0], Math.round((X[1] - X[0]) / s), Math.round((Z[1] - Z[0]) / s));
+    g.rotateX(-Math.PI / 2); g.translate((X[0] + X[1]) / 2, 0, (Z[0] + Z[1]) / 2);
+    const p = g.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), far = name === 'land-far';
+      let y = -0.01;
+      if (far && Math.abs(x) < 63 && z > -59 && z < 65) y -= 1.5;           // (under the near land: out of sight)
+      if (far) y += Math.max(0, Math.hypot(x, z * 0.8) - 140) * 0.12;          // (the land rising gently far off)
+      p.setY(i, y);
+      const town = Math.abs(x) < 36 && z > -36 && z < 44;
+      cc.copy(town ? earth : grass).multiplyScalar(0.93 + 0.12 * hash(Math.floor(x / 3), Math.floor(z / 3)));
+      col.set([cc.r, cc.g, cc.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.name = name; mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
+export async function createGuildWorld({ onStep = async () => {} } = {}) {
+  await onStep('กิลด์นักผจญภัย');
+  const kit = createWallKit(), castle = createCastleKit(kit), alleys = createAlleyKit(kit, castle), district = createDistrictKit(kit, castle);
+  let guild;
+  kit.at({ x: GUILD.W / 2, y: 0, z: P.guild.z, yaw: Math.PI }, () => { guild = district.guildHall({ plaster: 'plaster', seed: 5 }); });
+  await onStep('บ้านรอบจัตุรัส');
+  buildHouses(kit, alleys);
+  // the square, the lanes and the street, paved; the well
+  const S = P.square;
+  kit.M.paving.box(S.x0, S.x1, -0.2, 0.03, S.z0, S.z1, 'Y');
+  for (const sx of [-1, 1]) kit.M.paving.box(Math.min(sx * P.lanes.w[0], sx * P.lanes.w[1]), Math.max(sx * P.lanes.w[0], sx * P.lanes.w[1]), -0.2, 0.03, P.lanes.z0, S.z0, 'Y');
+  kit.M.paving.box(-P.street.x, P.street.x, -0.2, 0.03, S.z1, P.street.z1, 'Y');
+  kit.at({ x: P.well.x, y: 0.03, z: P.well.z }, () => castle.well());
+  await onStep('ทางเดินของ Vivi');
+  const floorMap = bakeFloorMap(kit);
+  // the lamps of the hall, where they hang in the world; the hearth's the one that flickers
+  const lamps = guild.lamps.map((l) => { const [x, y, z] = toWorld(l); return [x, y, z, l[3]]; });
+  lamps.forEach(([x, y, z, w], i) => LAMPS.uLamps.value[i].set(x, y, z, w));
+  for (let i = lamps.length; i < LAMPS.uLamps.value.length; i++) LAMPS.uLamps.value[i].set(0, -999, 0, 0);
+  const hearth = lamps.reduce((b, l, i) => (l[3] > lamps[b][3] ? i : b), 0);
+  // where the page's 📍 puts her
+  const yaw = (dx, dz) => Math.atan2(dx, dz);
+  const sp = (name) => toWorld(guild.spots[name]);
+  const place = (name, p, heading, pitch) => ({ name, x: p[0], z: p[2], y: p[1], heading, pitch });
+  const places = [
+    place('🏛 จัตุรัส มองกิลด์', [-2.6, 0.03, 19], yaw(0.1, -1), -0.22),
+    place('🚪 หน้าประตูกิลด์', [0, 0.03, P.guild.z + 3.2], yaw(0, -1), -0.08),
+    place('📜 บอร์ดเควส', sp('board'), yaw(-1, 0), 0.02),
+    place('🍺 หน้าเคาน์เตอร์', sp('counter'), yaw(0, -1), 0.0),
+    place('🔥 ข้างเตาผิง', sp('hearth'), yaw(1, 0), 0.05),
+    place('🪜 ระเบียงชั้นลอย', toWorld([GUILD.W / 2 - 2.2, GUILD.gallery.top, GUILD.gallery.v0 + 1.6]), yaw(0, 1), 0.38),
+    place('🔔 หอระฆังบนหลังคา', toWorld([GUILD.W / 2, guild.belfry.floor, 5.2]), yaw(0, 1), 0.3),
+    place('🏘 มุมจัตุรัส', [-19, 0.03, 26], yaw(0.45, -0.9), -0.16),
+  ];
+  const level = createCaveLevel({
+    floorMap, colliders: kit.colliders.slice(), trunks: [], crowns: [],
+    layout: { spawn: { x: places[0].x, z: places[0].z, yaw: places[0].heading, y: places[0].y }, places },
+  });
+  level.farDrop = 26;                                                     // (off the ridge and the belfry, to the square)
+  await onStep('หลังคาและผนัง');
+  const object = new THREE.Group();
+  object.add(buildLand(), kit.object());
+  let time = 0;
+  const tick = (dt) => {
+    time += dt;
+    LAMPS.uTime.value = time;
+    const w = lamps[hearth][3];
+    LAMPS.uLamps.value[hearth].w = w * (0.88 + 0.07 * Math.sin(time * 11.3) + 0.05 * Math.sin(time * 23.7 + 1.3) + 0.03 * Math.sin(time * 41.1));
+  };
+  return { level, object, places, floorMap, kit, guild, lamps, tick, LAMPS };
+}

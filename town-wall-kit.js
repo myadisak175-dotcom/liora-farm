@@ -36,6 +36,9 @@
 //   kit.tower({ ..., roof: { h, over } })   a round tower with a cone roof instead of its platform and merlons
 //   kit.M, kit.parapetPiece: the makers by material, for castle-kit.js
 // The town wall's pieces make the same stones as before in the world's own frame (nothing of town-wall.html changes).
+// Since the districts' buildings (district-kit.js, 10 Dec 2026: the adventurers' guild, walked into), what is inside has
+// makers of its own (hall*, the furniture's timber and wood, parchment, leather; glow, flame, roundels unlit; steel):
+// lit by lamps (LAMPS: the page says where they hang) and by the sky only through the windows; nothing outside uses them.
 
 import * as THREE from 'three';
 
@@ -58,6 +61,10 @@ const STONES = {
   tileOrange: { color: 0xc9541c, course: [0.21, 0.3, 0.1], joint: 0.03 },
   tileOchre: { color: 0xb5571b, course: [0.21, 0.3, 0.1], joint: 0.03 },
   tileBrown: { color: 0x6b3a22, course: [0.21, 0.3, 0.1], joint: 0.03 },
+  // inside a building of the districts (district-kit.js): lit by its lamps, and by the sky only through its windows
+  hallPlaster: { color: 0xeadfc4, course: [2.6, 3.4, 0.03], joint: 0.001, lamps: true },     // the walls, whitewashed
+  hallPaving: { color: 0xa39a8a, course: [0.62, 0.78, 0.08], joint: 0.035, lamps: true },    // the floor's flags
+  hallStone: { color: 0xb8ad9b, course: [0.36, 0.82, 0.06], joint: 0.03, lamps: true },      // the hearth, the posts' feet
 };
 const MASONRY = /* glsl */`
 uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
@@ -89,8 +96,94 @@ function stoneMaterial(name) {
     shader.uniforms.uCourse = { value: new THREE.Vector3(...S.course) };
     shader.uniforms.uJoint = { value: S.joint };
     shader.fragmentShader = MASONRY + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = masonry(vUv, diffuseColor.rgb);');
+    if (S.lamps) addLamps(shader);
   };
-  mat.customProgramCacheKey = () => 'town-wall-masonry';
+  mat.customProgramCacheKey = () => (S.lamps ? 'town-wall-masonry-lamps' : 'town-wall-masonry');
+  return mat;
+}
+
+// ---- lamps inside (district-kit.js): warm light from where lamps hang, on the inside's own materials only (nothing
+// outside is lit through a wall), and the sky's light inside dimmed (a roof over it: it comes in only by the windows;
+// the sun's own light comes in through them as everywhere, its shadows the walls'). One set for the page: the page puts
+// the lamps where they hang (world metres; w: how strong, 0: none) and may flicker one (a hearth)
+export const LAMPS = {
+  uLamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },
+  uLampColor: { value: new THREE.Color(1.0, 0.6, 0.3) },
+  uLampReach: { value: 7.0 },                                    // m: a lamp's light is gone by then
+  uIndoor: { value: 0.25 },                                      // how much of the sky's light is left inside
+  uTime: { value: 0 },                                           // s: the flames' sway
+};
+const LAMP_FS = /* glsl */`
+uniform vec4 uLamps[8];
+uniform vec3 uLampColor;
+uniform float uLampReach;
+uniform float uIndoor;
+varying vec3 vLampW;
+vec3 lampLight(vec3 p, vec3 n) {
+  float sum = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 d = uLamps[i].xyz - p;
+    float l = length(d), f = clamp(1.0 - l / uLampReach, 0.0, 1.0);
+    sum += uLamps[i].w * f * f * (0.3 + 0.7 * max(dot(n, d / max(l, 1e-3)), 0.0));
+  }
+  return uLampColor * sum;
+}
+`;
+function addLamps(shader) {
+  for (const k of ['uLamps', 'uLampColor', 'uLampReach', 'uIndoor']) shader.uniforms[k] = LAMPS[k];
+  shader.vertexShader = 'varying vec3 vLampW;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vLampW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  shader.fragmentShader = LAMP_FS + shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n'
+    + '  reflectedLight.indirectDiffuse *= uIndoor;\n'
+    + '  reflectedLight.directDiffuse += diffuseColor.rgb * lampLight(vLampW, inverseTransformDirection(normal, viewMatrix));');
+}
+// a plain colour inside, lit as the inside's stones are (its timber, its furniture, paper)
+function lampMaterial(name, color) {
+  const mat = new THREE.MeshLambertMaterial({ color });
+  mat.name = name;
+  mat.onBeforeCompile = (shader) => addLamps(shader);
+  mat.customProgramCacheKey = () => 'town-kit-lamp-lit';
+  return mat;
+}
+// a flame (a candle's, the hearth's): unlit, pale gold at its root to orange at its tip, its tip swaying (uv.y: up it)
+function flameMaterial() {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  mat.name = 'flame';
+  mat.defines = { USE_UV: '' };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = LAMPS.uTime;
+    shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n'
+      + '  float sway = uv.y * uv.y * 0.012;\n'
+      + '  transformed.x += sin(uTime * 7.3 + position.y * 9.0 + position.z * 5.0) * sway;\n'
+      + '  transformed.z += cos(uTime * 6.1 + position.y * 7.0 + position.x * 4.0) * sway;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'
+      + '  diffuseColor.rgb = mix(vec3(1.0, 0.94, 0.66), vec3(1.0, 0.5, 0.14), smoothstep(0.12, 0.95, vUv.y));');
+  };
+  mat.customProgramCacheKey = () => 'town-kit-flame';
+  return mat;
+}
+// a window seen from inside: roundels (the bull's-eye panes of the time, 11 cm across, set in lead in rows that nest),
+// pale green glass lit by the day behind it (unlit); its uv in metres on the window
+const ROUNDELS = /* glsl */`
+vec3 roundels(vec2 m) {
+  vec2 r = vec2(0.12, 0.20785), h = r * 0.5;
+  vec2 a = mod(m, r) - h, b = mod(m - h, r) - h;
+  vec2 g = dot(a, a) < dot(b, b) ? a : b;                                   // from the nearest pane's middle
+  float d = length(g), px = max(length(fwidth(m)), 1e-4);
+  float lead = smoothstep(0.049 - px, 0.049 + px * 0.5, d);
+  vec3 glass = vec3(0.79, 0.86, 0.74) * (0.9 + 0.14 * (1.0 - d / 0.05));
+  glass = mix(glass, vec3(0.6, 0.69, 0.56), (1.0 - smoothstep(0.007, 0.015, d)) * 0.7);   // the knob at its middle
+  float far = smoothstep(0.01, 0.03, px);                                   // (from afar: an even grey, no shimmer)
+  return mix(mix(glass, vec3(0.1, 0.1, 0.09), lead), mix(vec3(0.74, 0.8, 0.7), vec3(0.1, 0.1, 0.09), 0.3), far);
+}
+`;
+function roundelsMaterial() {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  mat.name = 'roundels';
+  mat.defines = { USE_UV: '' };
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = ROUNDELS + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = roundels(vUv);');
+  };
+  mat.customProgramCacheKey = () => 'town-kit-roundels';
   return mat;
 }
 
@@ -251,6 +344,8 @@ export function createWallKit() {
   for (const name of ['ashlar', 'slate', 'plaster', 'inStone', 'inPaving', 'timber', 'glass', 'stained', 'water']) M[name] = new Maker();      // (the castle's)
   for (const name of ['plasterButter', 'plasterPeach', 'plasterMint', 'tileRed', 'tileOrange', 'tileOchre', 'tileBrown',
     'shutterRed', 'shutterBlue', 'shutterGreen', 'shutterYellow']) M[name] = new Maker();      // (the town's)
+  for (const name of ['hallPlaster', 'hallPaving', 'hallStone', 'hallTimber', 'hallWood', 'parchment', 'leather', 'glow', 'flame',
+    'roundels', 'steel']) M[name] = new Maker();                                               // (the districts' buildings: district-kit.js)
   const DEEP = -5;                                                           // m: where what stands in the ground begins
   const SOLID_DEEP = -40;                                                    // m (in its frame): where what she meets of a piece begins
 
@@ -499,13 +594,19 @@ export function createWallKit() {
         tileRed: () => stoneMaterial('tileRed'), tileOrange: () => stoneMaterial('tileOrange'), tileOchre: () => stoneMaterial('tileOchre'), tileBrown: () => stoneMaterial('tileBrown'),
         shutterRed: () => new THREE.MeshLambertMaterial({ color: 0x9a1b15 }), shutterBlue: () => new THREE.MeshLambertMaterial({ color: 0x224b91 }),
         shutterGreen: () => new THREE.MeshLambertMaterial({ color: 0x265732 }), shutterYellow: () => new THREE.MeshLambertMaterial({ color: 0xc97a1b }),
+        hallPlaster: () => stoneMaterial('hallPlaster'), hallPaving: () => stoneMaterial('hallPaving'), hallStone: () => stoneMaterial('hallStone'),
+        hallTimber: () => lampMaterial('hallTimber', 0x4d3424), hallWood: () => lampMaterial('hallWood', 0x80593a),
+        parchment: () => lampMaterial('parchment', 0xeadcb6), leather: () => lampMaterial('leather', 0x6f3b27),
+        glow: () => new THREE.MeshBasicMaterial({ color: 0xffc27a }), flame: () => flameMaterial(), roundels: () => roundelsMaterial(),
+        steel: () => new THREE.MeshLambertMaterial({ color: 0xb3bbc2 }),
       };
+      const LIGHTS = ['stained', 'glass', 'glow', 'flame', 'roundels'];       // (seen through, or giving light: no shadow of their own)
       for (const [name, mk] of Object.entries(M)) {
         if (!mk.p.length) continue;
         const mat = mats[name] || (mats[name] = extra[name]());
         mat.name = name;
         const mesh = new THREE.Mesh(mk.geometry(), mat);
-        mesh.name = name; mesh.castShadow = name !== 'stained' && name !== 'glass'; mesh.receiveShadow = name !== 'stained';
+        mesh.name = name; mesh.castShadow = !LIGHTS.includes(name); mesh.receiveShadow = !['stained', 'glow', 'flame', 'roundels'].includes(name);
         group.add(mesh);
       }
       return group;
