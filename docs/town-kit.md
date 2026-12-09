@@ -67,6 +67,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-river-kit.js` | The river's pieces: a bridge of many arches, a quay's face with rings and bollards, water stairs, timber piers, mooring lines, boats (rowboat, barge); on the wall and castle kits. |
 | `town-plaza.html`, `town-plaza-world.js` | The market plaza & bell tower's trial (*The market plaza & bell tower's trial*): the page, and its 92 × 64 m square plan, north stair link, animated bell & fountain jets, her multi-floor level. |
 | `town-plaza-kit.js` | The plaza's pieces: 62+ m 4-way open-arch bell/clocktower, tiered fountain, 5-bay walkable guild arcade, merchant shop houses, market stalls, benches, street lamps, heraldic banners; on the wall, castle, and alley kits. |
+| `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild on its square, the square's houses, her level, the hall's lamps. |
+| `district-kit.js` | The districts' own buildings: the adventurers' guild (its stone hall and timber storeys, oriels, gables, belfry; inside: the hall, gallery, stair, counter, shelves, quest board, hearth, tables, chandeliers); on the wall and castle kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -320,6 +322,54 @@ quay at +2.5 m, the town's bank at +6.5 m, the bridge's crown at +7.8 m, the far
   0.78 M on its side. Its level is made in about 1 s (246 k columns).
 - **Not yet**: her textures; the pieces on Gemini's river itself when she wants it (the bridge at its South Bridge Gate,
   the quay and piers at its harbour); cargo on the quay; a jetty on the natural bank.
+## The district buildings: the adventurers' guild (`town-guild.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-guild.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Of the sets left for her town she chose **"อาคารประจำย่าน"** (the districts' own buildings: the adventurers'
+guild, the inn, the smithy, a noble's house, one at a time), the guild first, and that she can walk into it ("เข้าได้").
+(Not the guild of 24–25 Nov on the old branches `guild-hall` and `guild-in-village`: that one was the village kit's.)
+
+- **After the guild halls of the time**: Hildesheim's butchers' guild hall (1529: its gable 26 m to the market, storeys
+  jettied one over another), Michelstadt's town hall (1484: oriels at its corners under pointed roofs), the Diele of a
+  merchant's house (Lübeck, Lüneburg: a hall two storeys high inside the street door, a wooden gallery along it reached
+  by a stair standing free in it, a high window wall). The adventurers' guild of an isekai town is such a hall: its
+  counter, its quest board, its tables.
+- **Its sizes** (`district-kit.js`, `GUILD`; its own frame: x 0..16 along its front, z 0..17 into its lot, its front at
+  z 0): a stone ground floor 6.4 m high, walls 0.8 m thick (the portal a round arch 3.2 m wide springing at 3.2; cross
+  windows of dressed stone with mullion and transom; quoins long and short by turns; a plinth 0.5 m; stone benches along
+  the front); the hall's floor 0.18 m up (one step); two timber storeys of 2.8 and 3.0 m, the first jettied 0.4 m on the
+  front and sides, the second 0.75 m on the front (joists' heads, a filling board, a soffit, a bracket under each post);
+  eaves at 12.4 m; a roof of slates at 55 degrees, its ridge at 24.4 m from the great gable to the back. The oriels:
+  eight-sided, 1.05 m to a face, corbelled out of the front corners from 4.85 m, timber-framed to 13.3 m (a window in
+  each face on each storey), slate spires 6.3 m. The gables in tiers (12.4, 15.3, 18.2, 20.9 m, then the point), a
+  moulded beam between them; the great one with the loading door in its third tier and the hoist over it. The belfry a
+  third of the way back: an eight-sided base hung with slates, its floor 1.35 m over the ridge, posts and a rail, the
+  bell, a spire 5.6 m and a vane.
+- **Inside** (the hall: x 0.8..15.2, z 0.8..16.2): flagstones, oak panelling to 1.2 m (board and batten, a rail, a
+  skirting; not across a door nor behind the hearth); a ceiling of boards on joists, a great beam across on two oak
+  posts on stone feet with braces; the gallery along the back (its floor at 3.4 m, from z 12.6) on a beam and two posts,
+  a balustrade of flat balusters with the guild's arms on it; the stair (18 risers of 0.18 m, open treads on two strings,
+  a rail on its open side) along the wall on her left as she comes in, from z 7.2 up to the gallery; the counter under
+  the gallery (6.6 m, panelled, an open ledger and two lanterns on it), shelves of ledgers behind it either side of the
+  back door; the quest board by the door on her left (notices pinned, a little roof, a lantern); the hearth on her right
+  (jambs, a mantel beam, a hood to the ceiling, its fire); four trestle tables with benches; two chandeliers of eight
+  candles over the aisle; a chest and a bench on the gallery; the portal's doors standing open against the walls.
+- **The inside's light** (`town-wall-kit.js` `?v=5`, `LAMPS`): what is inside has its own materials (`hallPlaster`,
+  `hallPaving`, `hallStone`, `hallTimber`, `hallWood`, `parchment`, `leather`), lit by up to eight lamps the page hangs
+  in the world (warm, gone within 7 m; a candle's, a lantern's, the hearth's flickering) and by a quarter of the sky's
+  light; the sun comes in through the windows with its shadows as everywhere. Nothing outside uses them, so nothing
+  outside is lit through a wall. Flames (`flame`) and glowing panes (`glow`) are unlit; a window seen from inside is
+  `roundels` (bull's-eye panes in lead, pale green, unlit: the day behind them).
+- **What she can do** (checked headless, her own moves stepped): walk in through the portal to the counter; up the stair
+  onto the gallery and along it; climb either side wall over the jetty, up the roof to the ridge and into the belfry;
+  jump or slide off the roof into a lane (`level.farDrop` 26). A gable end leads to no top she can stand on (the roof's
+  edge at 55 degrees), so she does not climb the front or the back: as the castle's walls, she stands at their foot.
+  No page errors; no faces of different stuff in one plane (`coplanar.py` on the whole scene exported from the page).
+- **What it costs a phone**: every pass of a frame counted, the heaviest of its eight places 96 draws and 0.23 M
+  triangles, upright and on its side. The castle, the town wall, the hill quarter, the river and the plaza are made byte for
+  byte as before (the wall kit's new makers are empty on their pages).
+- **Not yet**: her textures; the inn, the smithy and a noble's house (ask her which next); the guild on Gemini's guild
+  quarter (#428: its pad inside the West Stampede Gate) when she wants it; its upper floors inside; people in it.
 
 ## The market plaza & bell tower's trial (`town-plaza.html`)
 
