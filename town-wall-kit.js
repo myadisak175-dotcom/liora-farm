@@ -50,6 +50,14 @@ const STONES = {
   plaster: { color: 0xe6dabb, course: [2.6, 3.4, 0.025], joint: 0.001 },     // between the timbers (no joints: broad patches only)
   inStone: { color: 0x81796d, course: [0.42, 0.95, 0.05], joint: 0.03 },     // inside: the church's walls in their own dimness
   inPaving: { color: 0x736d64, course: [0.85, 0.95, 0.07], joint: 0.04 },    // inside: its floor
+  // the town's own (town-alleys-kit.js): its plasters and its roofs of clay tiles, the colours of assets/town
+  plasterButter: { color: 0xeece7a, course: [2.6, 3.4, 0.025], joint: 0.001 },
+  plasterPeach: { color: 0xe3b085, course: [2.6, 3.4, 0.025], joint: 0.001 },
+  plasterMint: { color: 0xacceac, course: [2.6, 3.4, 0.025], joint: 0.001 },
+  tileRed: { color: 0xb53213, course: [0.21, 0.3, 0.1], joint: 0.03 },         // rows of clay tiles
+  tileOrange: { color: 0xc9541c, course: [0.21, 0.3, 0.1], joint: 0.03 },
+  tileOchre: { color: 0xb5571b, course: [0.21, 0.3, 0.1], joint: 0.03 },
+  tileBrown: { color: 0x6b3a22, course: [0.21, 0.3, 0.1], joint: 0.03 },
 };
 const MASONRY = /* glsl */`
 uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
@@ -241,6 +249,8 @@ export function towerRing(r, merlon) {
 export function createWallKit() {
   const M = { stone: new Maker(), dressing: new Maker(), paving: new Maker(), iron: new Maker(), wood: new Maker() };
   for (const name of ['ashlar', 'slate', 'plaster', 'inStone', 'inPaving', 'timber', 'glass', 'stained', 'water']) M[name] = new Maker();      // (the castle's)
+  for (const name of ['plasterButter', 'plasterPeach', 'plasterMint', 'tileRed', 'tileOrange', 'tileOchre', 'tileBrown',
+    'shutterRed', 'shutterBlue', 'shutterGreen', 'shutterYellow']) M[name] = new Maker();      // (the town's)
   const DEEP = -5;                                                           // m: where what stands in the ground begins
   const SOLID_DEEP = -40;                                                    // m (in its frame): where what she meets of a piece begins
 
@@ -485,6 +495,10 @@ export function createWallKit() {
         glass: () => new THREE.MeshLambertMaterial({ color: 0x2b3747 }),
         stained: () => stainedMaterial(),
         water: () => new THREE.MeshLambertMaterial({ color: 0x1d2c33 }),
+        plasterButter: () => stoneMaterial('plasterButter'), plasterPeach: () => stoneMaterial('plasterPeach'), plasterMint: () => stoneMaterial('plasterMint'),
+        tileRed: () => stoneMaterial('tileRed'), tileOrange: () => stoneMaterial('tileOrange'), tileOchre: () => stoneMaterial('tileOchre'), tileBrown: () => stoneMaterial('tileBrown'),
+        shutterRed: () => new THREE.MeshLambertMaterial({ color: 0x9a1b15 }), shutterBlue: () => new THREE.MeshLambertMaterial({ color: 0x224b91 }),
+        shutterGreen: () => new THREE.MeshLambertMaterial({ color: 0x265732 }), shutterYellow: () => new THREE.MeshLambertMaterial({ color: 0xc97a1b }),
       };
       for (const [name, mk] of Object.entries(M)) {
         if (!mk.p.length) continue;

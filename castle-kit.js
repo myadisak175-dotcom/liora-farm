@@ -136,18 +136,33 @@ export function createCastleKit(kit) {
   }
 
   // ---- half-timbering on a storey (a run's frame): sill and head, posts, a rail under the windows, braces at the ends;
-  // a window in every other panel (recessed panes in the plaster)
-  function timberStorey({ L, y0, h, windows = true }) {
+  // a window in every other panel (recessed panes in the plaster). plaster: its colour (a maker's name); door: the panel
+  // a door is in (its middle along); shutters: a maker's name: a pair of shutters, open, beside each window
+  function timberStorey({ L, y0, h, windows = true, plaster = 'plaster', door = null, shutters = null }) {
     const n = Math.max(2, Math.round(L / 1.35)), step = L / n, wy0 = y0 + 0.95, wy1 = y0 + h - 0.42;
-    const holes = [];
-    if (windows) for (let i = 1; i < n - 1; i += 2) holes.push({ z: (i + 0.5) * step, w: Math.min(0.95, step - 0.36), y0: wy0, spring: wy1, kind: 'flat', depth: 0.14 });
-    face({ L, y0, y1: y0 + h, out: 'plaster', holes, reveal: 'timber' });
+    const holes = [], dp = door === null ? -1 : Math.max(0, Math.min(n - 1, Math.floor(door / step)));
+    if (windows) for (let i = 1; i < n - 1; i += 2) if (i !== dp) holes.push({ z: (i + 0.5) * step, w: Math.min(0.95, step - 0.36), y0: wy0, spring: wy1, kind: 'flat', depth: 0.14 });
+    const dw = Math.min(1.05, step - 0.3), dTop = y0 + Math.min(2.3, h - 0.38);
+    if (dp >= 0) holes.push({ z: (dp + 0.5) * step, w: dw, y0, spring: dTop, kind: 'flat', depth: 0.16, glass: false, door: true });
+    face({ L, y0, y1: y0 + h, out: plaster, holes, reveal: 'timber' });
+    for (const q of holes) {
+      if (q.door) { poly('wood', [[0.15, y0, q.z - dw / 2], [0.15, y0, q.z + dw / 2], [0.15, dTop, q.z + dw / 2], [0.15, dTop, q.z - dw / 2]], [-1, 0, 0]); continue; }
+      if (shutters) for (const sd of [-1, 1]) {                                 // (each the window's height, half its width, swung open flat to the wall)
+        const za = q.z + sd * (q.w / 2 + 0.03), zb = za + sd * (q.w / 2);
+        M[shutters].box(-0.095, -0.055, q.y0, q.spring, Math.min(za, zb), Math.max(za, zb));      // (over the posts: in front of their faces)
+      }
+    }
+    if (dp >= 0) {                                                              // the door's frame: its posts and its head
+      const zc = (dp + 0.5) * step;
+      beam(zc - dw / 2 - 0.07, y0 + 0.26, zc - dw / 2 - 0.07, dTop, 0.14); beam(zc + dw / 2 + 0.07, y0 + 0.26, zc + dw / 2 + 0.07, dTop, 0.14);
+      beam(zc - dw / 2 - 0.14, dTop + 0.1, zc + dw / 2 + 0.14, dTop + 0.1, 0.2);
+    }
     beam(0, y0 + 0.13, L, y0 + 0.13, 0.26); beam(0, y0 + h - 0.13, L, y0 + h - 0.13, 0.26);
     for (let i = 0; i <= n; i++) beam(Math.min(L - 0.15, Math.max(0.15, i * step)), y0 + 0.26, Math.min(L - 0.15, Math.max(0.15, i * step)), y0 + h - 0.26, i === 0 || i === n ? 0.3 : 0.2);      // (the corner posts within the face: the next face's own meets them at the corner)
     for (let i = 0; i < n; i++) {
       const za = i * step + 0.1, zb = (i + 1) * step - 0.1;
-      beam(za, wy0 - 0.08, zb, wy0 - 0.08, 0.16);                             // the breast rail
-      if (i === 0 || i === n - 1) {                                            // braces in the end panels
+      if (i !== dp) beam(za, wy0 - 0.08, zb, wy0 - 0.08, 0.16);               // the breast rail (none across a door)
+      if ((i === 0 || i === n - 1) && i !== dp) {                              // braces in the end panels
         const [p, q] = i === 0 ? [za, zb] : [zb, za];
         beam(p, y0 + 0.3, q, wy0 - 0.16, 0.17); beam(p, y0 + h - 0.3, q, wy0 + 0.12, 0.17);
       }
@@ -157,25 +172,25 @@ export function createCastleKit(kit) {
   // ---- a gabled roof of slates over x 0..L, z 0..D (in the frame it is made in), its ridge along x at z D/2, its eaves
   // at y e (the walls' head), over m out at the eaves and `gable` m out at the gables; ends: which gables to wall in, as
   // `endKind` ('plaster': timber-framed; or a stone)
-  function gableRoof({ L, D, e, pitch, over = 0.45, gable = 0.3, ends = [true, true], endKind = 'plaster' }) {
+  function gableRoof({ L, D, e, pitch, over = 0.45, gable = 0.3, ends = [true, true], endKind = 'plaster', roofMat = 'slate' }) {
     const t = TAN(pitch), H = (D / 2) * t, ridge = e + H, x0 = -gable, x1 = L + gable, ye = e - over * t, th = 0.18;
     for (const sd of [-1, 1]) {                                                // each slope: its slates, its edge, its underside to the wall
       const zE = sd < 0 ? -over : D + over, zW = sd < 0 ? 0 : D, up = [0, 1, -sd * 0.0001];
       const n = [0, (D / 2 + over) / Math.hypot(D / 2 + over, H + over * t), sd * (H + over * t) / Math.hypot(D / 2 + over, H + over * t)];
-      poly('slate', [[x0, ye, zE], [x1, ye, zE], [x1, ridge, D / 2], [x0, ridge, D / 2]], n);
+      poly(roofMat, [[x0, ye, zE], [x1, ye, zE], [x1, ridge, D / 2], [x0, ridge, D / 2]], n);
       poly('wood', [[x0, ye - th, zE], [x1, ye - th, zE], [x1, ye, zE], [x0, ye, zE]], [0, 0, sd]);
       poly('wood', [[x0, ye - th, zE], [x1, ye - th, zE], [x1, e - th, zW], [x0, e - th, zW]], [0, -1, 0]);
       void up;
     }
     M.dressing.box(x0 - 0.03, x1 + 0.03, ridge - 0.06, ridge + 0.16, D / 2 - 0.16, D / 2 + 0.16);   // the ridge's cap (just past the verges)
-    for (const [x, sx] of [[x0, -1], [x1, 1]]) for (const sd of [-1, 1]) {      // the verges: boards under the slates' edges
+    if (gable > 0) for (const [x, sx] of [[x0, -1], [x1, 1]]) for (const sd of [-1, 1]) {      // the verges: boards under the slates' edges (none where the roof meets a wall)
       const zE = sd < 0 ? -over : D + over;
       poly('wood', [[x, ye - th, zE], [x, ridge - th, D / 2], [x, ridge, D / 2], [x, ye, zE]], [sx, 0, 0]);
     }
     for (const [x, sx, on] of [[0, -1, ends[0]], [L, 1, ends[1]]]) {           // the gables: a wall's triangle up to the ridge
       if (!on) continue;
       poly(endKind, [[x, e, 0], [x, e, D], [x, ridge, D / 2]], [sx, 0, 0]);
-      if (endKind === 'plaster') side([x, 0], [x, D], [sx, 0], (Lr) => {      // its timbers: the tie, a collar, a king post, the rakes
+      if (endKind.startsWith('plaster')) side([x, 0], [x, D], [sx, 0], (Lr) => {      // its timbers: the tie, a collar, a king post, the rakes
         const yc = e + H * 0.5;
         beam(0.15, e + 0.12, Lr - 0.15, e + 0.12, 0.24);
         beam(Lr / 4, yc, Lr * 3 / 4, yc, 0.2);
@@ -217,7 +232,7 @@ export function createCastleKit(kit) {
   }
 
   const castle = {
-    archOutline, archTop, face, surround, beam, turret, gableRoof, poly, side,
+    archOutline, archTop, face, surround, beam, turret, gableRoof, poly, side, timberStorey,
 
     // ---- a square tower: the keep, a gate tower
     squareTower({ s, top, talus = 0, talusTop = 0, strings = [], parapet = 0.8, merlon = null, bartizan = null, roof = null,
