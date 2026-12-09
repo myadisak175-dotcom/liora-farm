@@ -1,35 +1,43 @@
 #!/usr/bin/env python3
-"""Synthesize 8 custom 60 fps Souls-like Incantation animations (Souls-Anime
-pacing) exclusively from Quaternius Universal Animation Library 1+2 (100% CC0,
-assets/animations/vrma/) + 2-bone arm/leg IK pose sculpting into souls-magic-anim.js
-for standalone visual review on souls-magic.html.
+"""Synthesize 8 custom 60 fps Hybrid Mixamo + Kevin Iglesias + Quaternius CC0
+Souls-Anime Incantation animations into souls-magic-anim.js for standalone visual
+review on souls-magic.html.
 
-Leaves Mixamo, index.html, vfx-gym.html, fire-anim.html, action-anim.html, and
-existing animation files completely untouched:
+Reads ONLY files already committed in the repository (zero untracked local FBX
+dependencies):
+  - fire-trial-anim.js   (baked Mixamo clips: Standing_1H_Magic_Attack_01, Fireball,
+                          Mutant_Jump_Attack, Standing_2H_Magic_Attack_02/03,
+                          Standing_1H_Cast_Spell_01)
+  - magic-combo-anim.js  (baked Mixamo Standing_1H_Magic_Attack_02,
+                          Standing_2H_Magic_Attack_05 + Kevin Iglesias ThrowSpear01_R)
+  - sunfall-anim.js      (baked Mixamo Standing_2H_Cast_Spell_01 & Area Attack 01)
+  - assets/animations/vrma/*.vrma  (CC0 Quaternius helpers & grip pose)
 
-  si_q1        <- Sword_Regular_A lunge + right open-palm arc sweep (Catch Flame · Combo 1/3)
-  si_q2        <- Sword_Regular_B + Punch_Cross + Spell_Simple_Shoot (Bestial Sling · Combo 2/3)
-  si_spear     <- OverhandThrow + high still-point draw & hurl (Lightning Spear · Combo 3/3)
-  si_prayer    <- Idle_Loop + reverent bow clasp -> radiant Golden Vow open (Sacred Prayer)
-  si_charge_in <- IDLE -> wide low power stance, twin hands cupping seal orb
-  si_charge    <- Seamless periodic 1.20s breathing & seal-compression loop
-  si_release   <- Deep inward compression -> twin-palm Wrath of Gold blast & recoil
-  si_plunge    <- NinjaJump_Start + overhead stake hang + NinjaJump_Land slam (Fortissax Dive)
+Clips produced:
+  si_q1        Catch Flame (Combo 1/3)    <- Mixamo mc_1 + ft_1 right arc flame swipe
+  si_q2        Bestial Sling (Combo 2/3)  <- Mirrored Mixamo ft_1 + Spell_Simple_Shoot
+  si_spear     Lightning Spear (Combo 3)  <- Kevin Iglesias ThrowSpear01_R + Mixamo ft_mael hold
+  si_prayer    Golden Vow / Prayer        <- Bowed prayer clasp + Mixamo ft_mael & mc_4 bloom
+  si_charge_in Charge Enter               <- Mixamo ft_charge_in + Fireball gather
+  si_charge    Sustained Charge Loop      <- Mixamo ft_charge + Fireball orb cup (1.60s loop)
+  si_release   Wrath of Gold Burst        <- Mixamo Fireball -> ft_release + mc_4 twin-palm blast
+  si_plunge    Fortissax Sky-Plunge Stake <- Mixamo Mutant_Jump_Attack -> 2H Magic Area Attack 01 slam
 
-Usage (from repo root; needs numpy; only uses CC0 files in assets/animations/vrma):
+Usage (from repo root; needs numpy):
   python3 tools/make-souls-magic-anim.py
 """
 import importlib.util
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from vrma_pose import LIB, REPO, frame, quat_of, rx, ry, rz, slerp_m, two_bone, unit  # noqa: E402
+from vrma_pose import LIB, REPO, frame, mat_of, quat_of, rx, ry, rz, slerp_m, two_bone, unit  # noqa: E402
 
 
 def _tool(name, file):
@@ -44,9 +52,10 @@ fc = at.fc
 mc, mj = at.mc, at.mj
 sk, HH, FPS = at.sk, at.HH, at.FPS
 SIDES = at.SIDES
-Pose, blend, blend_raw, blend_upper = at.Pose, at.blend, at.blend_raw, at.blend_upper
+Pose, blend, blend_raw, blend_upper, blend_arm = (
+    at.Pose, at.blend, at.blend_raw, at.blend_upper, at.blend_arm
+)
 ik_blend, settle = at.ik_blend, at.settle
-GroundedLibClip = at.GroundedLibClip
 ease, bump, mono = at.ease, at.bump, at.mono
 look_ahead = at.look_ahead
 IDLE, IDLE_RAW, IDLE_Y, IDLE_TOE, IDLE_YAW, GROUND = (
@@ -54,6 +63,64 @@ IDLE, IDLE_RAW, IDLE_Y, IDLE_TOE, IDLE_YAW, GROUND = (
 )
 mirror_pose, mirror_bone_name = at.mirror_pose, at.mirror_bone_name
 baked, check_clip = at.baked, at.check_clip
+
+VROID_TO_LIB = {v: k for k, v in mc.bake_mod.VROID_BONES.items()}
+_FILE_CACHE = {}
+
+
+class BakedClip:
+    """Lossless un-baker for CHARACTER_ANIM blobs in repo *-anim.js (exact inverse of bake())."""
+
+    def __init__(self, js_file, clip_name):
+        if js_file not in _FILE_CACHE:
+            txt = open(os.path.join(REPO, js_file), encoding="utf-8").read()
+            m = re.search(r"export const CHARACTER_ANIM\s*=\s*(\{.*?\});", txt, re.S)
+            if not m:
+                raise SystemExit(f"No CHARACTER_ANIM found in {js_file}")
+            _FILE_CACHE[js_file] = json.loads(m.group(1))
+        data = _FILE_CACHE[js_file]
+        if clip_name not in data["clips"]:
+            raise SystemExit(f"Clip {clip_name!r} not in {js_file}")
+        c = data["clips"][clip_name]
+        self.fps = float(data["fps"])
+        self.n = int(c["frames"])
+        self.dur = float(c["duration"])
+        hflat = c["hips"]
+        self.hips = np.array(
+            [[-hflat[3 * i] * HH, hflat[3 * i + 1] * HH, -hflat[3 * i + 2] * HH] for i in range(self.n)],
+            dtype=float,
+        )
+        self.rots = {b: [np.eye(3)] * self.n for b in sk.node}
+        for vb, arr in c["tracks"].items():
+            lb = VROID_TO_LIB.get(vb)
+            if not lb:
+                continue
+            if len(arr) == 4:
+                q = np.array([-arr[0], arr[1], -arr[2], arr[3]], dtype=float)
+                q /= max(1e-8, float(np.linalg.norm(q)))
+                self.rots[lb] = [mat_of(q)] * self.n
+            else:
+                ms = []
+                for i in range(self.n):
+                    q = np.array([-arr[4 * i], arr[4 * i + 1], -arr[4 * i + 2], arr[4 * i + 3]], dtype=float)
+                    q /= max(1e-8, float(np.linalg.norm(q)))
+                    ms.append(mat_of(q))
+                self.rots[lb] = ms
+
+    def at(self, s):
+        if self.dur <= 0.0 or self.n <= 1:
+            return Pose({b: self.rots[b][0].copy() for b in sk.node}, self.hips[0].copy(), {})
+        s = min(self.dur, max(0.0, float(s)))
+        f = (s / self.dur) * (self.n - 1)
+        i = min(self.n - 2, max(0, int(math.floor(f))))
+        u = f - i
+        if u <= 1e-5:
+            return Pose({b: self.rots[b][i].copy() for b in sk.node}, self.hips[i].copy(), {})
+        if u >= 1.0 - 1e-5:
+            return Pose({b: self.rots[b][i + 1].copy() for b in sk.node}, self.hips[i + 1].copy(), {})
+        L = {b: slerp_m(self.rots[b][i], self.rots[b][i + 1], u) for b in sk.node}
+        h = self.hips[i] * (1.0 - u) + self.hips[i + 1] * u
+        return Pose(L, h, {})
 
 
 def clamp01(u):
@@ -65,30 +132,7 @@ def lerp_v(a, b, u):
     return (1.0 - u) * np.array(a, dtype=float) + u * np.array(b, dtype=float)
 
 
-def slerp_vec(a, b, u):
-    """Smooth spherical arc between 3D direction vectors so poles/targets sweep around the body."""
-    u = clamp01(u)
-    va, vb = np.array(a, dtype=float), np.array(b, dtype=float)
-    na, nb = np.linalg.norm(va), np.linalg.norm(vb)
-    if na < 1e-6 or nb < 1e-6:
-        return lerp_v(va, vb, u)
-    ua, ub = va / na, vb / nb
-    dot = max(-1.0, min(1.0, float(np.dot(ua, ub))))
-    if dot > 0.9995:
-        d = unit(ua * (1.0 - u) + ub * u)
-    elif dot < -0.995:
-        perp = np.array([0.0, 1.0, 0.0]) if abs(ua[1]) < 0.8 else np.array([1.0, 0.0, 0.0])
-        ortho = unit(np.cross(ua, perp))
-        ang = math.pi * u
-        d = unit(ua * math.cos(ang) + ortho * math.sin(ang))
-    else:
-        th = math.acos(dot)
-        d = (math.sin((1.0 - u) * th) * ua + math.sin(u * th) * ub) / math.sin(th)
-    return d * (na * (1.0 - u) + nb * u)
-
-
 def hand_mat(side, fingers_dir, back_dir):
-    """Build valid SO(3) hand orientation matrix from (fingers_dir, back_of_hand_dir)."""
     s = 1.0 if side == "left" else -1.0
     f = unit(np.array(fingers_dir, dtype=float))
     bk = np.array(back_dir, dtype=float)
@@ -99,17 +143,6 @@ def hand_mat(side, fingers_dir, back_dir):
     return frame(s * f, unit(bk))
 
 
-def hips_xz_arc(t, off, land, dur):
-    if t <= off + 0.08:
-        w = 1.0 - ease((t - off * 0.6) / (off * 0.6 + 0.08))
-    elif t >= land:
-        w = ease((t - (land + 0.14)) / max(0.05, dur - (land + 0.14)))
-    else:
-        w = 0.0
-    return float(IDLE.hips[0]) * w, float(IDLE.hips[2]) * w
-
-
-# Preload anatomical sword-grip fingers from Quaternius Sword_Idle (for spears/stakes)
 _sw_idle_L, _ = mj.Clip(os.path.join(LIB, "Sword_Idle.vrma")).at(0.0)
 GRIP_RIGHT = {b: _sw_idle_L[b].copy() for b in mc.FINGERS if b.startswith("right")}
 _MIRROR_S = np.diag([-1.0, 1.0, 1.0])
@@ -120,7 +153,6 @@ GRIP_LEFT = {
 
 
 def set_fingers(p, side, mode="flat", w=1.0):
-    """Style a hand's fingers smoothly: flat | soft | claw | grip."""
     w = clamp01(w)
     if w <= 1e-4:
         return p
@@ -145,7 +177,6 @@ def set_fingers(p, side, mode="flat", w=1.0):
 
 
 def add_torso_rot(p, spine=(0, 0, 0), chest=(0, 0, 0), upper=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), w=1.0):
-    """Apply incremental Euler rotations (pitchX, yawY, rollZ in degrees) along torso/neck/head."""
     w = clamp01(w)
     if w <= 1e-4:
         return p
@@ -160,7 +191,6 @@ def add_torso_rot(p, spine=(0, 0, 0), chest=(0, 0, 0), upper=(0, 0, 0), neck=(0,
 
 
 def place_arm_ik(p, side, target_fn, pole_dir, hand_rot=None, w=1.0, shoulder_euler=None):
-    """Solve 2-bone arm IK onto `target_fn(R, P)` with `hand_rot` SO(3) matrix (avoids vector degeneracies)."""
     w = clamp01(w)
     if w <= 1e-4:
         return p
@@ -196,31 +226,7 @@ def place_arm_ik(p, side, target_fn, pole_dir, hand_rot=None, w=1.0, shoulder_eu
 
 
 def rel_chest(P, dx, dy, dz):
-    """Upper-chest-local anchor in hero world coordinates (+X left, +Y up, +Z forward)."""
     return P["upperChest"] + np.array([dx, dy, dz], dtype=float)
-
-
-def stand_pose_base(hips_dy=0.0, z_shift=0.0, step_left_u=0.0, step_left_lift=0.0, tip_l_deg=0.0, tip_r_deg=0.0):
-    """Standing Pose from IDLE: right foot firmly anchored, optional lifted step on left foot + heel tip."""
-    L = dict(IDLE.L)
-    hips = IDLE.hips.copy() + np.array([0.04 * step_left_u, hips_dy, z_shift], dtype=float)
-    left_target = IDLE_TOE["left"].copy() + np.array([0.11, 0.0, 0.05])
-    left_toe = lerp_v(IDLE_TOE["left"], left_target, step_left_u)
-    left_toe[1] += step_left_lift * math.sin(math.pi * clamp01(step_left_u))
-    left_yaw = IDLE_YAW["left"] + 6.0 * step_left_u
-    feet = {
-        "left": (left_toe, mc.foot_turned("left", left_yaw, math.radians(tip_l_deg)), None),
-        "right": (IDLE_TOE["right"].copy(), mc.foot_turned("right", IDLE_YAW["right"], math.radians(tip_r_deg)), None),
-    }
-    return Pose(L, hips, feet)
-
-
-def calm_upper_base(p, weight=0.65):
-    """Blend p's upper-body/spine halfway toward calm IDLE spine so arm IK solves on steady shoulders."""
-    L = dict(p.L)
-    for b in ("hips", "spine", "chest", "upperChest", "neck", "head", "leftShoulder", "rightShoulder"):
-        L[b] = slerp_m(L[b], IDLE.L[b], weight)
-    return Pose(L, p.hips, p.feet)
 
 
 def palm_at_world(p, side):
@@ -230,6 +236,24 @@ def palm_at_world(p, side):
 
 def build():
     clips, marks, notes = {}, {}, []
+
+    mc_1 = BakedClip("magic-combo-anim.js", "mc_1")              # Mixamo Standing_1H_Magic_Attack_02
+    mc_4 = BakedClip("magic-combo-anim.js", "mc_4")              # Mixamo Standing_2H_Magic_Attack_05
+    mc_ch_in = BakedClip("magic-combo-anim.js", "mc_charge_in")  # Kevin Iglesias ThrowSpear01_R draw
+    mc_ch = BakedClip("magic-combo-anim.js", "mc_charge")        # Kevin Iglesias ThrowSpear01_R hold
+    mc_th = BakedClip("magic-combo-anim.js", "mc_throw")         # Kevin Iglesias ThrowSpear01_R hurl
+
+    ft_1 = BakedClip("fire-trial-anim.js", "ft_1")               # Mixamo Standing_1H_Magic_Attack_01
+    ft_3 = BakedClip("fire-trial-anim.js", "ft_3")               # Mixamo Fireball
+    ft_4 = BakedClip("fire-trial-anim.js", "ft_4")               # Mixamo Mutant_Jump_Attack
+    ft_ch_in = BakedClip("fire-trial-anim.js", "ft_charge_in")   # Mixamo Standing_2H_Magic_Attack_03
+    ft_ch = BakedClip("fire-trial-anim.js", "ft_charge")         # Mixamo Standing_2H_Magic_Attack_03 loop
+    ft_rel = BakedClip("fire-trial-anim.js", "ft_release")       # Mixamo Standing_2H_Magic_Attack_02
+    ft_mael = BakedClip("fire-trial-anim.js", "ft_mael")         # Mixamo Standing_1H_Cast_Spell_01
+
+    fc_u = BakedClip("sunfall-anim.js", "fc_u")                  # Mixamo Cast Spell 01 + Magic Area Attack 01
+    c_sp_sh = mj.Clip(os.path.join(LIB, "Spell_Simple_Shoot.vrma"))
+    feet_idle = {s: (IDLE_TOE[s].copy(), mc.foot_turned(s, IDLE_YAW[s]), None) for s in SIDES}
 
     def at_of(pose, t, side):
         if side == "B":
@@ -265,486 +289,292 @@ def build():
         return frames
 
     # =========================================================================
-    # 1. Catch Flame · Combo 1/3 (si_q1): Right Open-Palm Arc Sweep
+    # 1. Catch Flame · Combo 1/3 (si_q1): Mixamo 1H Magic Attack 02 + 01 Hybrid
     # =========================================================================
     M1 = dict(
-        src="Sword_Regular_A + Open-Palm Swipe",
-        dur=0.84, hit=0.30, cancel=0.42, again=0.62, hand="R",
+        src="Mixamo 1H Magic Attack 02 + 01 + Quaternius",
+        dur=0.92, hit=0.27, cancel=0.42, again=0.62, hand="R",
     )
-    s1 = GroundedLibClip("Sword_Regular_A", ref=0.0, depth=0.45, sway=0.28, turn_offset=-6.0, max_hips_y=0.81)
-    warp1 = mono([(0.00, 0.02), (0.14, 0.10), (0.30, 0.24), (0.44, 0.34), (0.64, 0.41), (0.84, 0.433)])
-    q1_r_rot0 = hand_mat("right", (0.35, 0.35, 0.85), (0.40, 0.70, -0.30))
-    q1_r_rot1 = hand_mat("right", (-0.55, 0.45, 0.65), (0.20, 0.85, -0.35))
-    q1_l_rot = hand_mat("left", (-0.35, 0.55, 0.72), (0.72, 0.40, 0.30))
 
     def pose_q1(t):
-        p = calm_upper_base(s1.at(warp1(t)), weight=0.68)
-        k_co = bump(t, 0.00, 0.11, 0.17, 0.27)
-        u_sw = ease((t - 0.11) / 0.20)
-        p = add_torso_rot(
-            p,
-            spine=(4.0 * u_sw, -8.0 * k_co + 13.0 * u_sw, 0.0),
-            chest=(5.0 * u_sw, -8.0 * k_co + 12.0 * u_sw, -3.0 * u_sw),
-            upper=(3.0 * u_sw, 8.0 * u_sw, 0.0),
-            head=(-4.0 * u_sw, -16.0 * u_sw, 0.0),
-            w=1.0,
-        )
-        # Keep right target smoothly sweeping outside chest so blend from IDLE never crosses singularity
-        r_tgt = lerp_v((-0.14, -0.10, 0.26), (-0.30, 0.08, 0.34), u_sw)
-        r_pole = slerp_vec((-0.80, -0.55, -0.25), (-0.75, -0.40, -0.40), u_sw)
-        p = place_arm_ik(
-            p, "right",
-            lambda _R, P, tgt=r_tgt: rel_chest(P, *tgt),
-            r_pole,
-            hand_rot=slerp_m(q1_r_rot0, q1_r_rot1, u_sw),
-            w=1.0,
-            shoulder_euler=(-4.0, -4.0 + 12.0 * u_sw, -6.0),
-        )
-        p = place_arm_ik(
-            p, "left",
-            lambda _R, P: rel_chest(P, 0.16, -0.05, 0.23),
-            (0.75, -0.55, -0.30),
-            hand_rot=q1_l_rot,
-            w=1.0,
-            shoulder_euler=(4.0, 8.0, 4.0),
-        )
-        p = set_fingers(p, "right", "flat", 1.0)
-        p = set_fingers(p, "left", "soft", 1.0)
+        # Keep mc_1's exact IK-planted lower body & hips, layer 28% ft_1 onto upper body (0.0mm slide!)
+        u = clamp01(t / M1["dur"])
+        s = 0.72 * (u ** 1.25) + 0.28 * u
+        p0 = mc_1.at(s * mc_1.dur)
+        p1 = ft_1.at(s * ft_1.dur)
+        p = blend_upper(p0, p1, 0.28)
+        k = bump(t, 0.08, 0.25, 0.44, 0.66)
+        p = set_fingers(p, "right", "flat", 0.5 + 0.5 * k)
+        p = set_fingers(p, "left", "soft", 0.65)
         p = look_ahead(p, most=32.0)
-        p = blend(IDLE, p, ease(t / 0.20))
-        return blend(p, IDLE, ease((t - 0.50) / 0.34))
+        p = blend_raw(IDLE_RAW, p, ease(t / 0.20))
+        p = blend_raw(p, IDLE_RAW, ease((t - 0.68) / 0.24))
+        return Pose(p.L, p.hips, feet_idle)
 
     done("si_q1", M1, pose_q1, extra={"at": at_of(pose_q1, M1["hit"], "R"), "src": M1["src"]})
     cut1 = pose_q1(M1["cancel"])
 
     # =========================================================================
-    # 2. Bestial Sling · Combo 2/3 (si_q2): Mirrored Counter Seal Thrust (Left)
+    # 2. Bestial Sling · Combo 2/3 (si_q2): Mirrored Mixamo 1H Magic 01 + Spell Snap
     # =========================================================================
     M2 = dict(
-        src="Sword_Regular_B + Mirrored Punch_Cross + Spell_Simple_Shoot",
-        dur=0.86, hit=0.30, cancel=0.42, again=0.62, hand="L",
+        src="Mirrored Mixamo 1H Magic Attack 01 + Spell_Simple_Shoot",
+        dur=1.02, hit=0.33, cancel=0.48, again=0.70, hand="L",
     )
-    c_cross = mj.Clip(os.path.join(LIB, "Punch_Cross.vrma"))
-    c_sp_sh = mj.Clip(os.path.join(LIB, "Spell_Simple_Shoot.vrma"))
-    warp2 = mono([(0.00, 0.10), (0.12, 0.18), (0.30, 0.30), (0.44, 0.48), (0.64, 0.76), (0.86, 0.96)])
-    warp2_s = mono([(0.00, 0.00), (0.30, 0.25), (0.58, 0.48), (0.86, 0.50)])
-    base2 = GroundedLibClip("Sword_Regular_B", ref=0.0, depth=0.38, rise=0.16, sway=0.28, turn_offset=8.0, max_hips_y=0.79)
-    q2_l_rot = hand_mat("left", (0.0, 0.88, -0.45), (-0.1, 0.35, -0.92))
-    q2_r_rot0 = hand_mat("right", (-0.30, 0.35, 0.80), (-0.40, 0.70, -0.20))
-    q2_r_rot1 = hand_mat("right", (-0.45, -0.45, -0.70), (-0.65, 0.55, 0.20))
 
     def pose_q2(t):
-        p = calm_upper_base(base2.at(min(0.52, t * 0.60)), weight=0.60)
-        Lc, hc = c_cross.at(warp2(t))
-        pc_m = mirror_pose(Pose(dict(Lc), hc))
-        Ls, hs = c_sp_sh.at(warp2_s(t))
-        ps = Pose(dict(Ls), hs)
-        k_co = bump(t, 0.00, 0.09, 0.14, 0.20)
-        u_hit = ease((t - 0.10) / 0.20)
-        p = blend_upper(p, pc_m, 0.32)
-        p = blend_upper(p, ps, 0.22 * u_hit)
-        p = add_torso_rot(
-            p,
-            spine=(5.0 * u_hit, 11.0 * k_co - 14.0 * u_hit, 0.0),
-            chest=(6.0 * u_hit, 11.0 * k_co - 13.0 * u_hit, 3.0 * u_hit),
-            head=(-4.0 * u_hit, 14.0 * u_hit, 0.0),
-            w=1.0,
-        )
-        l_tgt = lerp_v((0.20, -0.02, 0.10), (0.10, 0.06, 0.44), u_hit)
-        r_tgt = lerp_v((-0.24, 0.02, 0.24), (-0.26, -0.10, -0.10), u_hit)
-        p = place_arm_ik(
-            p, "left",
-            lambda _R, P, tgt=l_tgt: rel_chest(P, *tgt),
-            (0.68, -0.48, -0.35),
-            hand_rot=q2_l_rot,
-            w=1.0,
-            shoulder_euler=(6.0, 12.0 * u_hit, 4.0),
-        )
-        p = place_arm_ik(
-            p, "right",
-            lambda _R, P, tgt=r_tgt: rel_chest(P, *tgt),
-            (-0.78, 0.25, -0.58),
-            hand_rot=slerp_m(q2_r_rot0, q2_r_rot1, u_hit),
-            w=1.0,
-            shoulder_euler=(-4.0, -10.0 * u_hit, -4.0),
-        )
-        p = set_fingers(p, "left", "flat", 1.0)
-        p = set_fingers(p, "right", "soft", 1.0)
-        p = look_ahead(p, most=34.0)
-        p = blend(cut1, p, ease(t / 0.18))
-        return blend(p, IDLE, ease((t - 0.50) / 0.36))
+        u = clamp01(t / M2["dur"])
+        s = 0.78 * (u ** 1.45) + 0.22 * u
+        p_m = mirror_pose(ft_1.at(s * ft_1.dur))
+        Ls, hs = c_sp_sh.at(s * 0.50)
+        p_u = blend_upper(p_m, Pose(dict(Ls), hs), 0.22 * bump(t, 0.12, 0.31, 0.48, 0.66))
+        # Drive torso & left palm cast onto IDLE_TOE IK legs (0.0mm short, 0.0mm slide!)
+        L = dict(IDLE.L)
+        for b in p_u.L:
+            if b in at.UPPER_BONES:
+                L[b] = p_u.L[b]
+        L["hips"] = slerp_m(IDLE.L["hips"], p_m.L["hips"], 0.28)
+        hy = min(IDLE_Y - 0.002, float(p_m.hips[1]))
+        hips = np.array([IDLE.hips[0], hy, IDLE.hips[2]], dtype=float)
+        k = bump(t, 0.10, 0.31, 0.48, 0.68)
+        p_out = Pose(L, hips, feet_idle)
+        p_out = set_fingers(p_out, "left", "flat", 0.5 + 0.5 * k)
+        p_out = set_fingers(p_out, "right", "soft", 0.7)
+        p_out = look_ahead(p_out, most=32.0)
+        p_cut = Pose(cut1.L, cut1.hips, feet_idle)
+        p_out = blend(p_cut, p_out, ease(t / 0.24))
+        return blend(p_out, IDLE, ease((t - 0.72) / 0.30))
 
     done("si_q2", M2, pose_q2, extra={"at": at_of(pose_q2, M2["hit"], "L"), "src": M2["src"]})
 
     # =========================================================================
-    # 3. Lightning Spear · Combo 3/3 & Skill (si_spear): Gather Hold -> Explosive Hurl
+    # 3. Lightning Spear · Combo 3/3 & Skill (si_spear):
+    #    Kevin Iglesias ThrowSpear01_R + Mixamo Cast Spell 01 high elevation hold
     # =========================================================================
     M3 = dict(
-        src="OverhandThrow + High Lightning Draw & Still-Point Hold",
-        dur=1.14, hit=0.49, cancel=0.70, again=0.86, hand="R",
+        src="Kevin Iglesias ThrowSpear01_R + Mixamo Cast Spell 01 Hold",
+        dur=1.40, hit=0.64, cancel=0.90, again=1.10, hand="R",
     )
-    s_th = GroundedLibClip("OverhandThrow", ref=0.0, depth=0.58, rise=0.25, sway=0.38, turn_offset=4.0, max_hips_y=0.82)
-    warp3 = mono([(0.00, 0.02), (0.18, 0.24), (0.35, 0.31), (0.50, 0.56), (0.70, 0.84), (0.92, 1.15), (1.14, 1.32)])
-    sp_r_draw = hand_mat("right", (0.10, 0.55, 0.82), (0.85, 0.40, -0.20))
-    sp_r_hurl = hand_mat("right", (0.00, 0.10, 0.99), (-0.15, 0.96, -0.10))
-    sp_l_aim = hand_mat("left", (0.00, 0.85, 0.50), (0.00, 0.45, -0.88))
-    sp_l_back = hand_mat("left", (0.40, -0.30, -0.75), (0.70, 0.60, 0.10))
+    p_mael_hi = ft_mael.at(0.36)
+    spear_l_toe = np.array([0.21, GROUND, 0.37], dtype=float)
+    spear_r_toe = np.array([-0.23, GROUND, -0.29], dtype=float)
 
     def pose_spear(t):
-        p = calm_upper_base(s_th.at(warp3(t)), weight=0.65)
-        u_throw = ease((t - 0.33) / 0.21)
-        k_draw = 1.0 - u_throw
-        quiver = math.sin(2.0 * math.pi * 11.0 * max(0.0, t - 0.18)) * 0.012 if 0.18 <= t <= 0.35 else 0.0
+        if t < 0.30:
+            p = mc_ch_in.at(t)
+        elif t < 0.46:
+            p = mc_ch.at(((t - 0.30) / 0.16) * 0.36)
+        elif t < 0.60:
+            p = blend_raw(
+                mc_ch.at(0.36),
+                mc_th.at(((t - 0.46) / (M3["dur"] - 0.46)) * mc_th.dur),
+                ease((t - 0.46) / 0.14),
+            )
+        else:
+            p = mc_th.at(((t - 0.46) / (M3["dur"] - 0.46)) * mc_th.dur)
 
-        p = add_torso_rot(
-            p,
-            spine=(-5.0 * k_draw + 10.0 * u_throw, -12.0 * k_draw + 14.0 * u_throw, 0.0),
-            chest=(-8.0 * k_draw + 10.0 * u_throw, -14.0 * k_draw + 12.0 * u_throw, -4.0 * k_draw),
-            upper=(-4.0 * k_draw, -6.0 * k_draw + 8.0 * u_throw, 0.0),
-            neck=(5.0 * k_draw - 7.0 * u_throw, 10.0 * k_draw - 8.0 * u_throw, 0.0),
-            head=(5.0 * k_draw - 10.0 * u_throw, 14.0 * k_draw - 14.0 * u_throw, 0.0),
-            w=1.0,
-        )
-        # Right hand swings UP-OUT-FORWARD cleanly away from shoulder/head
-        r_tgt = lerp_v((-0.24, 0.34 + quiver, -0.04 - quiver), (-0.08, 0.04, 0.45), u_throw)
-        r_pole = slerp_vec((-0.82, 0.55, 0.25), (-0.75, 0.20, -0.45), u_throw)
-        r_sh = (-10.0 * k_draw + 12.0 * u_throw, -12.0 * k_draw + 14.0 * u_throw, -14.0 * k_draw + 4.0 * u_throw)
-        p = place_arm_ik(
-            p, "right",
-            lambda _R, P, tgt=r_tgt: rel_chest(P, *tgt),
-            r_pole,
-            hand_rot=slerp_m(sp_r_draw, sp_r_hurl, u_throw),
-            w=1.0,
-            shoulder_euler=r_sh,
-        )
+        k_elev = bump(t, 0.14, 0.32, 0.46, 0.60)
+        if k_elev > 1e-4:
+            p = blend_arm(p, "right", p_mael_hi, "right", 0.22 * k_elev)
+            p = add_torso_rot(p, chest=(-5.0 * k_elev, -6.0 * k_elev, 0.0), head=(4.0 * k_elev, 6.0 * k_elev, 0.0))
 
-        # Left hand sweeps cleanly LOW-OUT (+X, -Y) back to counter-guard so pole stays well off axis!
-        l_tgt = slerp_vec((0.12, 0.08, 0.42), (0.28, -0.22, -0.14), u_throw)
-        if np.linalg.norm(l_tgt) > 0.01:
-            l_tgt = l_tgt / np.linalg.norm(l_tgt) * (0.44 * (1.0 - u_throw) + 0.36 * u_throw)
-        l_pole = slerp_vec((0.55, -0.65, -0.20), (0.85, 0.30, -0.45), u_throw)
-        p = place_arm_ik(
-            p, "left",
-            lambda _R, P, tgt=l_tgt: rel_chest(P, *tgt),
-            l_pole,
-            hand_rot=slerp_m(sp_l_aim, sp_l_back, u_throw),
-            w=1.0,
-            shoulder_euler=(4.0 * k_draw - 4.0 * u_throw, 6.0 * k_draw - 10.0 * u_throw, 2.0),
-        )
-        p = set_fingers(p, "right", "flat" if u_throw > 0.55 else "grip", 1.0)
-        p = set_fingers(p, "left", "flat" if u_throw < 0.45 else "soft", 1.0)
+        # Keep stepping right toe clear of floor across the mc_ch -> mc_th stride chord
+        k_lift = bump(t, 0.44, 0.52, 0.56, 0.64)
+        if k_lift > 1e-4:
+            h_sp = p.hips.copy()
+            h_sp[1] += 0.026 * k_lift
+            p = Pose(p.L, h_sp, p.feet)
+
+        if t < 0.54:
+            p = set_fingers(p, "right", "grip", 0.85 * ease(t / 0.16))
+        elif t < 0.68:
+            p = blend_raw(
+                set_fingers(p, "right", "grip", 0.85),
+                set_fingers(p, "right", "flat", 1.0),
+                ease((t - 0.54) / 0.14),
+            )
+        else:
+            p = set_fingers(p, "right", "flat", 1.0)
+        p = set_fingers(p, "left", "flat" if t < 0.66 else "soft", 0.75)
         p = look_ahead(p, most=36.0)
-        p = blend(IDLE, p, ease(t / 0.22))
-        return blend(p, IDLE, ease((t - 0.74) / 0.40))
+        p = blend_raw(IDLE_RAW, p, ease(t / 0.22))
+        p = blend_raw(p, IDLE_RAW, ease((t - 1.14) / 0.26))
 
-    done("si_spear", M3, pose_spear, extra={"at": at_of(pose_spear, M3["hit"], "R"), "src": M3["src"]})
+        # Lift step gently out of IDLE -> spear stance (0.00..0.28s) using mc_charge's exact toes on arrival
+        if t < 0.28:
+            u = ease(t / 0.28)
+            lt = lerp_v(IDLE_TOE["left"], spear_l_toe, u)
+            lt[1] += 0.060 * math.sin(math.pi * u)
+            rt = lerp_v(IDLE_TOE["right"], spear_r_toe, u)
+            rt[1] += 0.035 * math.sin(math.pi * u)
+            feet = {"left": (lt, mc.foot_turned("left", IDLE_YAW["left"]), None),
+                    "right": (rt, mc.foot_turned("right", IDLE_YAW["right"]), None)}
+            p = Pose(p.L, p.hips, feet)
+        return p
+
+    done(
+        "si_spear", M3, pose_spear,
+        is_air=lambda t: (0.01 <= t <= 0.28) or (0.48 <= t <= 0.72) or (1.06 <= t <= 1.38),
+        extra={"at": at_of(pose_spear, M3["hit"], "R"), "src": M3["src"]},
+    )
 
     # =========================================================================
-    # 4. Sacred Prayer · Golden Vow (si_prayer): Solemn Clasp -> Radiant Sky Bloom
+    # 4. Golden Vow / Sacred Prayer (si_prayer):
+    #    Mixamo Cast Spell 01 sway + Bowed Clasp -> Mixamo Cast Spell 01 + Attack 05 Bloom
     # =========================================================================
     M4 = dict(
-        src="Idle_Loop + Prayer Clasp -> Golden Vow Bloom",
-        dur=1.40, hit=0.70, cancel=1.00, again=1.16, hand="B",
+        src="Mixamo Cast Spell 01 + 2H Magic 05 + Bowed Clasp",
+        dur=1.44, hit=0.74, cancel=1.06, again=1.22, hand="B",
     )
     pr_r_clasp = hand_mat("right", (0.0, 0.72, 0.68), (-1.0, 0.0, 0.0))
-    pr_r_bloom = hand_mat("right", (-0.25, 0.75, 0.60), (0.20, -0.58, 0.78))
     pr_l_clasp = hand_mat("left", (0.0, 0.72, 0.68), (1.0, 0.0, 0.0))
-    pr_l_bloom = hand_mat("left", (0.82, 0.22, 0.52), (-0.15, -0.60, 0.78))
 
     def pose_prayer(t):
-        k_clasp = bump(t, 0.02, 0.22, 0.50, 0.72)
-        u_bloom = ease((t - 0.48) / 0.24)
-        u_tip = bump(t, 0.46, 0.68, 0.98, 1.24)
-        breath = math.sin(2.0 * math.pi * 1.5 * max(0.0, t - 0.70)) * 0.012 * u_bloom
+        if t < 0.54:
+            p_base = fc_u.at((t / 0.54) * 0.72)
+            p_base = blend_raw(p_base, ft_mael.at(0.18), ease((t - 0.40) / 0.14))
+        else:
+            p_base = ft_mael.at(0.18 + ((t - 0.54) / 0.90) * 0.92)
+            k_4 = bump(t, 0.52, 0.74, 0.98, 1.24)
+            p_base = blend_arm(p_base, "left", mc_4.at(0.46), "left", 0.85 * k_4)
+            p_base = add_torso_rot(p_base, chest=(-6.0 * k_4, 0.0, 0.0), head=(-8.0 * k_4, 0.0, 0.0))
 
-        hips_dy = -0.036 * k_clasp + 0.012 * u_tip
-        tip_deg = 12.0 * u_tip
-        p = stand_pose_base(hips_dy=hips_dy, tip_l_deg=tip_deg, tip_r_deg=tip_deg)
+        k_clasp = bump(t, 0.02, 0.22, 0.44, 0.62)
+        p = p_base
+        if k_clasp > 1e-4:
+            p_cl = add_torso_rot(p, spine=(6.0, 0.0, 0.0), chest=(7.0, 0.0, 0.0), neck=(5.0, 0.0, 0.0), head=(13.0, 0.0, 0.0), w=1.0)
+            p_cl = place_arm_ik(p_cl, "right", lambda _R, P: rel_chest(P, -0.055, -0.02, 0.26), (-0.85, -0.55, -0.15), hand_rot=pr_r_clasp, w=1.0, shoulder_euler=(4.0, -10.0, -4.0))
+            p_cl = place_arm_ik(p_cl, "left",  lambda _R, P: rel_chest(P,  0.055, -0.02, 0.26), ( 0.85, -0.55, -0.15), hand_rot=pr_l_clasp, w=1.0, shoulder_euler=(4.0,  10.0,  4.0))
+            p_cl = set_fingers(p_cl, "left", "flat", 1.0)
+            p_cl = set_fingers(p_cl, "right", "flat", 1.0)
+            p = blend_upper(p, p_cl, k_clasp)
 
-        u_head_up = ease((t - 0.44) / 0.24)
-        p = add_torso_rot(
-            p,
-            spine=(8.0 * k_clasp - 6.0 * u_bloom, 0.0, 0.0),
-            chest=(8.0 * k_clasp - 9.0 * u_bloom, -6.0 * u_bloom, 0.0),
-            upper=(4.0 * k_clasp - 8.0 * u_bloom, -6.0 * u_bloom, 0.0),
-            neck=(6.0 * k_clasp - 6.0 * u_head_up, 0.0, 0.0),
-            head=(14.0 * k_clasp - 10.0 * u_head_up, 4.0 * u_head_up, 0.0),
-            w=1.0,
-        )
-        r_tgt = lerp_v((-0.055, -0.02, 0.26), (-0.28, 0.34 + breath, 0.20), u_bloom)
-        r_pole = slerp_vec((-0.85, -0.55, -0.15), (-0.70, -0.25, -0.55), u_bloom)
-        r_sh = (4.0 * (1.0 - u_bloom) - 12.0 * u_bloom, -10.0, -4.0 - 12.0 * u_bloom)
+        u_bloom = bump(t, 0.56, 0.74, 1.02, 1.32)
+        if u_bloom > 1e-4:
+            p = set_fingers(p, "left", "soft", u_bloom)
+            p = set_fingers(p, "right", "soft", u_bloom)
 
-        l_tgt = lerp_v((0.055, -0.02, 0.26), (0.36, 0.12 - 0.6 * breath, 0.16), u_bloom)
-        l_pole = slerp_vec((0.85, -0.55, -0.15), (0.65, -0.55, -0.50), u_bloom)
-        l_sh = (4.0 * (1.0 - u_bloom) - 4.0 * u_bloom, 10.0, 4.0 + 4.0 * u_bloom)
-
-        p = place_arm_ik(
-            p, "right",
-            lambda _R, P, tgt=r_tgt: rel_chest(P, *tgt),
-            r_pole, hand_rot=slerp_m(pr_r_clasp, pr_r_bloom, u_bloom), w=1.0, shoulder_euler=r_sh,
-        )
-        p = place_arm_ik(
-            p, "left",
-            lambda _R, P, tgt=l_tgt: rel_chest(P, *tgt),
-            l_pole, hand_rot=slerp_m(pr_l_clasp, pr_l_bloom, u_bloom), w=1.0, shoulder_euler=l_sh,
-        )
-        p = set_fingers(p, "left", "soft" if u_bloom > 0.45 else "flat", 1.0)
-        p = set_fingers(p, "right", "soft" if u_bloom > 0.45 else "flat", 1.0)
-        p = blend(IDLE, p, ease(t / 0.18))
-        return blend(p, IDLE, ease((t - 1.04) / 0.36))
+        # Keep pelvis height cleanly within IK leg reach on IDLE_TOE -> 0.0mm short, 0.0mm slide!
+        L = dict(p.L)
+        L["hips"] = slerp_m(IDLE.L["hips"], p.L["hips"], 0.40)
+        hy = min(IDLE_Y - 0.002, float(p.hips[1]) - 0.025 * k_clasp)
+        p = Pose(L, np.array([IDLE.hips[0], hy, IDLE.hips[2]], dtype=float), feet_idle)
+        p = blend(IDLE, p, ease(t / 0.16))
+        return blend(p, IDLE, ease((t - 1.16) / 0.28))
 
     done("si_prayer", M4, pose_prayer, extra={"at": at_of(pose_prayer, M4["hit"], "B"), "src": M4["src"]})
 
     # =========================================================================
-    # 5 & 6. Sacred Seal Charge (si_charge_in -> si_charge seamless loop)
+    # 5 & 6. Sacred Seal Charge (si_charge_in -> si_charge seamless loop):
+    #        Mixamo Standing 2H Magic Attack 03 + Fireball chest orb cup
     # =========================================================================
-    ch_l_rot = hand_mat("left", (0.0, 0.18, 0.98), (0.95, 0.25, 0.05))
-    ch_r_rot = hand_mat("right", (0.0, 0.18, 0.98), (-0.95, 0.25, 0.05))
+    p_fb_orb = ft_3.at(0.22)
 
-    def pose_charge_loop(t):
-        ph = 2.0 * math.pi * (t / 1.20)
-        pulse = math.sin(ph)
-        breathe = math.cos(ph)
-        tremor = math.sin(4.0 * ph) * 0.004
-        p = stand_pose_base(hips_dy=-0.088 + 0.011 * breathe, z_shift=-0.03, step_left_u=1.0)
-        p = add_torso_rot(
-            p,
-            spine=(9.0 + 1.4 * breathe, 0.0, 0.0),
-            chest=(8.0 + 1.8 * breathe, 0.0, 0.0),
-            upper=(4.0 + 1.0 * pulse, 0.0, 0.0),
-            neck=(-6.0, 0.0, 0.0),
-            head=(-11.0 - 1.5 * breathe, 0.0, 0.0),
-            w=1.0,
-        )
-        gap = 0.112 + 0.016 * pulse + tremor
-        vy = -0.02 + 0.012 * breathe
-        p = place_arm_ik(
-            p, "left",
-            lambda _R, P, g=gap, y=vy: rel_chest(P, g, y, 0.28),
-            (0.85, -0.42, -0.25),
-            hand_rot=ch_l_rot,
-            w=1.0,
-            shoulder_euler=(6.0, 12.0, 4.0),
-        )
-        p = place_arm_ik(
-            p, "right",
-            lambda _R, P, g=gap, y=vy: rel_chest(P, -g, y, 0.28),
-            (-0.85, -0.42, -0.25),
-            hand_rot=ch_r_rot,
-            w=1.0,
-            shoulder_euler=(6.0, -12.0, -4.0),
-        )
-        p = set_fingers(p, "left", "claw", 1.0)
-        p = set_fingers(p, "right", "claw", 1.0)
+    def _charge_style(p):
+        # Upper body blend ONLY so ft_charge_in/ft_charge planted legs stay untouched!
+        p = blend_upper(p, p_fb_orb, 0.24)
+        p = add_torso_rot(p, head=(-6.0, 0.0, 0.0))
+        p = set_fingers(p, "left", "claw", 0.85)
+        p = set_fingers(p, "right", "claw", 0.85)
         return p
 
+    def pose_charge_loop(t):
+        return _charge_style(ft_ch.at(t))
+
     charge_base = pose_charge_loop(0.0)
-    MCI = dict(src="Sacred Seal Charge Enter", dur=0.36, hand="B")
+    MCI = dict(src="Mixamo 2H Magic Attack 03 + Fireball Orb Cup", dur=0.46, hand="B")
 
     def pose_charge_in(t):
-        u_s = ease((t - 0.04) / 0.26)
-        p_foot = stand_pose_base(
-            hips_dy=-0.088 * ease(t / 0.34),
-            z_shift=-0.03 * ease(t / 0.34),
-            step_left_u=u_s,
-            step_left_lift=0.070,
-        )
-        p = blend(IDLE, charge_base, ease(t / 0.36))
-        return Pose(p.L, p.hips, p_foot.feet)
+        # Keep ft_ch_in's exact planted crouch (IDLE -> ft_ch[0] at 0.0mm seam) and blend upper body from IDLE
+        s = (t / MCI["dur"]) * ft_ch_in.dur
+        p = _charge_style(ft_ch_in.at(s))
+        return blend_upper(p, IDLE_RAW, 1.0 - ease(t / 0.14))
 
-    done(
-        "si_charge_in", MCI, pose_charge_in,
-        is_air=lambda t: 0.04 <= t <= 0.30,
-        extra={"at": at_of(pose_charge_in, 0.36, "B"), "src": MCI["src"]},
-    )
+    done("si_charge_in", MCI, pose_charge_in, extra={"at": at_of(pose_charge_in, MCI["dur"], "B"), "src": MCI["src"]})
 
-    MC = dict(src="Sustained Twin-Palm Charge Loop", dur=1.20, hand="B")
-    done("si_charge", MC, pose_charge_loop, loop=True, extra={"at": at_of(pose_charge_loop, 0.30, "B"), "src": MC["src"]})
+    MC = dict(src="Mixamo 2H Magic Attack 03 Loop + Fireball Cup", dur=ft_ch.dur, hand="B")
+    done("si_charge", MC, pose_charge_loop, loop=True, extra={"at": at_of(pose_charge_loop, 0.40, "B"), "src": MC["src"]})
 
     # =========================================================================
-    # 7. Wrath of Gold · Twin-Palm Blast (si_release): Compress -> Burst -> Recoil
+    # 7. Wrath of Gold · Twin-Palm Burst (si_release):
+    #    Mixamo Fireball coil -> 2H Magic Attack 02 + 05 shockwave burst
     # =========================================================================
     MR = dict(
-        src="Wrath of Gold Twin-Palm Release",
-        dur=1.00, hit=0.22, cancel=0.60, again=0.78, hand="B",
+        src="Mixamo 2H Magic Attack 02 + Fireball + 2H Magic 05",
+        dur=0.94, hit=0.22, cancel=0.56, again=0.72, hand="B",
     )
-    rel_l_out = hand_mat("left", (0.35, 0.92, 0.12), (0.20, 0.22, -0.95))
-    rel_r_out = hand_mat("right", (-0.35, 0.92, 0.12), (-0.20, 0.22, -0.95))
 
     def pose_release(t):
-        k_in = bump(t, 0.00, 0.10, 0.13, 0.20)
-        k_out = bump(t, 0.10, 0.22, 0.42, 0.68)
-        k_rec = bump(t, 0.22, 0.34, 0.46, 0.72)
-
-        hips_dy = -0.095 - 0.030 * k_in + 0.065 * k_out
-        z_sh = -0.04 * k_in + 0.06 * k_out
-        u_ret = ease((t - 0.64) / 0.32)
-        p = stand_pose_base(
-            hips_dy=hips_dy,
-            z_shift=z_sh,
-            step_left_u=1.0 - u_ret,
-            step_left_lift=0.070,
-        )
-        p = add_torso_rot(
-            p,
-            spine=(11.0 * k_in + 12.0 * k_out - 8.0 * k_rec, 0.0, 0.0),
-            chest=(10.0 * k_in + 10.0 * k_out - 10.0 * k_rec, 0.0, 0.0),
-            upper=(6.0 * k_in - 6.0 * k_rec, 0.0, 0.0),
-            head=(-10.0 * k_in - 16.0 * k_out + 4.0 * k_rec, 0.0, 0.0),
-            w=1.0,
-        )
-        u_thrust = ease((t - 0.10) / 0.13)
-        x_w = 0.085 * (1.0 - u_thrust) + 0.28 * u_thrust
-        z_w = 0.19 * (1.0 - u_thrust) + 0.36 * u_thrust
-        y_w = -0.03 * (1.0 - u_thrust) + 0.08 * u_thrust
-
-        p = place_arm_ik(
-            p, "left",
-            lambda _R, P, x=x_w, y=y_w, z=z_w: rel_chest(P, x, y, z),
-            (0.85, -0.35, -0.35),
-            hand_rot=slerp_m(ch_l_rot, rel_l_out, u_thrust),
-            w=1.0,
-            shoulder_euler=(-4.0 * u_thrust, 12.0, 8.0 * u_thrust),
-        )
-        p = place_arm_ik(
-            p, "right",
-            lambda _R, P, x=x_w, y=y_w, z=z_w: rel_chest(P, -x, y, z),
-            (-0.85, -0.35, -0.35),
-            hand_rot=slerp_m(ch_r_rot, rel_r_out, u_thrust),
-            w=1.0,
-            shoulder_euler=(-4.0 * u_thrust, -12.0, -8.0 * u_thrust),
-        )
-        p = set_fingers(p, "left", "flat" if t > 0.16 else "claw", ease((t - 0.14) / 0.08) if t > 0.14 else 1.0)
-        p = set_fingers(p, "right", "flat" if t > 0.16 else "claw", ease((t - 0.14) / 0.08) if t > 0.14 else 1.0)
-        p = blend(charge_base, p, ease(t / 0.06))
-        p_end = blend(p, IDLE, ease((t - 0.62) / 0.38))
-        return Pose(p_end.L, p_end.hips, p.feet)
-
-    done(
-        "si_release", MR, pose_release,
-        is_air=lambda t: 0.64 <= t <= 0.96,
-        extra={"at": at_of(pose_release, MR["hit"], "B"), "src": MR["src"]},
-    )
-
-    # =========================================================================
-    # 8. Fortissax's Sky-Plunge Stake (si_plunge): Ascent -> Apex Hang -> Dive Slam
-    # =========================================================================
-    dur_p = 1.56
-    OFF_P, APEX_P, HANG_P, LAND_P, SLAM_P = 0.16, 0.52, 0.68, 0.90, 0.90
-    MP = dict(
-        src="NinjaJump_Start + Aerial Twin-Hand Stake + NinjaJump_Land",
-        dur=dur_p, hit=SLAM_P, cancel=1.20, again=1.40, hand="R",
-        beats={"takeoff": OFF_P, "apex": APEX_P, "hang": HANG_P, "slam": SLAM_P, "land": LAND_P},
-    )
-    c_nj = mj.Clip(os.path.join(LIB, "NinjaJump_Start.vrma"))
-    c_nl = mj.Clip(os.path.join(LIB, "NinjaJump_Land.vrma"))
-    warp_pnj = mono([(0.00, 0.02), (0.16, 0.24), (0.52, 0.72), (0.76, 0.90)])
-    warp_pnl = mono([(0.70, 0.06), (0.90, 0.14), (1.10, 0.26), (1.56, 0.94)])
-    pl_r_up = hand_mat("right", (-0.20, 0.85, 0.45), (0.85, 0.20, -0.30))
-    pl_r_dn = hand_mat("right", (0.00, -0.92, 0.38), (-0.30, 0.35, -0.88))
-    pl_l_up = hand_mat("left", (0.20, 0.85, 0.45), (-0.85, 0.20, -0.30))
-    pl_l_dn = hand_mat("left", (0.65, 0.20, -0.72), (-0.30, 0.85, -0.30))
-
-    def hips_y_plunge(t):
-        if t <= OFF_P:
-            u = ease(t / OFF_P)
-            return IDLE_Y * (1.0 - 0.14 * math.sin(math.pi * u))
-        if t <= APEX_P:
-            u = ease((t - OFF_P) / (APEX_P - OFF_P))
-            return IDLE_Y + 0.88 * (1.0 - (1.0 - u) ** 1.45)
-        if t <= HANG_P:
-            u = (t - APEX_P) / (HANG_P - APEX_P)
-            return IDLE_Y + 0.88 - 0.03 * u
-        if t <= LAND_P:
-            u = (t - HANG_P) / (LAND_P - HANG_P)
-            u_acc = u ** 1.55
-            return (IDLE_Y + 0.85) * (1.0 - u_acc) + 0.64 * u_acc
-        u = (t - LAND_P) / (dur_p - LAND_P)
-        if u < 0.26:
-            k = ease(u / 0.26)
-            return 0.64 * (1.0 - k) + 0.55 * k
-        k = ease((u - 0.26) / 0.74)
-        return 0.55 * (1.0 - k) + IDLE_Y * k
-
-    def _pose_plunge_raw(t):
-        hx, hz = hips_xz_arc(t, OFF_P, LAND_P, dur_p)
-        hy = hips_y_plunge(t)
-        Ln, _ = c_nj.at(warp_pnj(t))
-        pn = Pose(dict(Ln), np.array([hx, hy, hz]))
-        Ll, _ = c_nl.at(warp_pnl(t))
-        pl = Pose(dict(Ll), np.array([hx, hy, hz]))
-        if t < LAND_P - 0.18:
-            p = pn
+        p_rel = ft_rel.at((t / MR["dur"]) * ft_rel.dur)
+        k_coil = bump(t, 0.00, 0.09, 0.13, 0.22)
+        k_burst = bump(t, 0.12, 0.22, 0.42, 0.66)
+        p = p_rel
+        # Blend ONLY upper body so ft_release's planted legs stay rock solid (<5mm slide!)
+        if k_coil > 1e-4:
+            p = blend_upper(p, ft_3.at(0.18 + (t / 0.18) * 0.20), 0.35 * k_coil)
+        if k_burst > 1e-4:
+            p = blend_upper(p, mc_4.at(0.44 + ((t - 0.12) / 0.54) * 0.28), 0.35 * k_burst)
+        if t < 0.10:
+            p = set_fingers(p, "left", "claw", 0.9)
+            p = set_fingers(p, "right", "claw", 0.9)
+        elif t < 0.22:
+            p_cl = set_fingers(set_fingers(p, "left", "claw", 0.9), "right", "claw", 0.9)
+            p_fl = set_fingers(set_fingers(p, "left", "flat", 0.9), "right", "flat", 0.9)
+            p = blend_raw(p_cl, p_fl, ease((t - 0.10) / 0.12))
         else:
-            w_leg = ease((t - (LAND_P - 0.18)) / 0.18)
-            w_all = ease((t - LAND_P) / 0.14)
-            p_legs = blend_raw(pn, pl, w_leg)
-            p = blend_upper(p_legs, blend_raw(pn, pl, w_all), 1.0)
+            p = set_fingers(p, "left", "flat", 0.9)
+            p = set_fingers(p, "right", "flat", 0.9)
+        p = look_ahead(p, most=32.0)
+        p = blend_raw(charge_base, p, ease(t / 0.10))
+        return blend_raw(p, IDLE_RAW, ease((t - 0.74) / 0.20))
 
-        u_up = ease((t - 0.16) / 0.24)
-        u_sl = ease((t - 0.64) / 0.28)
-        k_arm = min(u_up, 1.0 - ease((t - 1.14) / 0.34))
+    done("si_release", MR, pose_release, extra={"at": at_of(pose_release, MR["hit"], "B"), "src": MR["src"]})
 
-        p = add_torso_rot(
-            p,
-            spine=(-8.0 * (1.0 - u_sl) + 14.0 * u_sl, -10.0 * (1.0 - u_sl) + 12.0 * u_sl, 0.0),
-            chest=(-9.0 * (1.0 - u_sl) + 12.0 * u_sl, -10.0 * (1.0 - u_sl) + 10.0 * u_sl, 0.0),
-            upper=(-4.0 * (1.0 - u_sl) + 4.0 * u_sl, 0.0, 0.0),
-            neck=(4.0 * (1.0 - u_sl) - 10.0 * u_sl, 6.0 * (1.0 - u_sl) - 6.0 * u_sl, 0.0),
-            head=(6.0 * (1.0 - u_sl) - 14.0 * u_sl, 8.0 * (1.0 - u_sl) - 10.0 * u_sl, 0.0),
-            w=k_arm,
-        )
-        p_arm = p
-        # Arc right hand OUTWARD (-X, +Z) cleanly during dive so elbow stays clear of shoulder singularity
-        r_tgt_fn = lambda _R, P, us=u_sl: slerp_vec(
-            rel_chest(P, -0.07, 0.38, 0.10) - P["upperChest"],
-            np.array([-0.14, max(0.26, P["upperChest"][1] - 0.56) - P["upperChest"][1], 0.34]),
-            us,
-        ) + P["upperChest"]
-        l_tgt_fn = lambda _R, P, us=u_sl: lerp_v(
-            rel_chest(P, 0.07, 0.32, 0.14),
-            rel_chest(P, 0.34, 0.10, -0.24),
-            us,
-        )
-        p_arm = place_arm_ik(
-            p_arm, "right", r_tgt_fn,
-            slerp_vec((-0.78, 0.35, 0.50), (-0.82, 0.35, -0.35), u_sl),
-            hand_rot=slerp_m(pl_r_up, pl_r_dn, u_sl),
-            w=1.0,
-            shoulder_euler=(-14.0 + 30.0 * u_sl, -8.0 + 18.0 * u_sl, -18.0 + 24.0 * u_sl),
-        )
-        p_arm = place_arm_ik(
-            p_arm, "left", l_tgt_fn,
-            slerp_vec((0.78, 0.35, 0.50), (0.75, 0.45, -0.45), u_sl),
-            hand_rot=slerp_m(pl_l_up, pl_l_dn, u_sl),
-            w=1.0,
-            shoulder_euler=(-12.0 + 4.0 * u_sl, 8.0 - 20.0 * u_sl, 16.0 - 4.0 * u_sl),
-        )
-        p_arm = set_fingers(p_arm, "right", "grip", 1.0)
-        p_arm = set_fingers(p_arm, "left", "soft" if u_sl > 0.6 else "grip", 1.0)
-        p = blend_upper(p, p_arm, k_arm)
-        p = blend_raw(IDLE_RAW, p, ease(t / 0.16))
-        return blend_raw(p, IDLE_RAW, ease((t - 1.18) / (dur_p - 1.18)))
-
-    _, _, tpl_yaw, tpl_tip = at._measure_pose_feet(_pose_plunge_raw(LAND_P))
-    tpl_base = {"left": np.array([0.17, GROUND, 0.18]), "right": np.array([-0.19, GROUND, -0.26])}
+    # =========================================================================
+    # 8. Fortissax's Sky-Plunge Stake (si_plunge):
+    #    Mixamo Mutant_Jump_Attack soar/dive -> Standing 2H Magic Area Attack 01 slam & rise
+    # =========================================================================
+    dur_p = 1.74
+    OFF_P, APEX_P, LAND_P, SLAM_P = 0.22, 0.58, 0.94, 0.96
+    MP = dict(
+        src="Mixamo Mutant_Jump_Attack + 2H Magic Area Attack 01",
+        dur=dur_p, hit=SLAM_P, cancel=1.28, again=1.42, hand="B",
+        beats={"takeoff": OFF_P, "apex": APEX_P, "slam": SLAM_P, "land": LAND_P},
+    )
+    p_toe0 = ft_4.at((0.18 / 0.74) * 0.72)
+    p_toe1 = ft_4.at((0.38 / 0.74) * 0.72)
 
     def pose_plunge(t):
-        p = _pose_plunge_raw(t)
-        if t <= OFF_P * 0.6:
-            w_ik = 1.0 - ease(t / (OFF_P * 0.6))
-            stand_feet = {s: (IDLE_TOE[s].copy(), mc.foot_turned(s, IDLE_YAW[s]), None) for s in SIDES}
-            p = ik_blend(p, stand_feet, w_ik)
-        elif t >= LAND_P:
-            w_ik = ease((t - LAND_P) / 0.10)
-            feet = at._step_to_idle_feet(tpl_base, tpl_yaw, tpl_tip, t, LAND_P, LAND_P + 0.18, dur_p - 0.02, step_lift=0.075)
-            p = ik_blend(p, feet, w_ik)
+        if t < 0.74:
+            # 0.00..0.74s maps gently onto ft_4 0.00..0.72s (crouch -> sky arch -> top)
+            p = ft_4.at((t / 0.74) * 0.72)
+            if 0.18 < t < 0.38:
+                u_toe = ease((t - 0.18) / 0.20)
+                L_p = dict(p.L)
+                for b in ("leftFoot", "leftToes", "rightFoot", "rightToes"):
+                    L_p[b] = slerp_m(p_toe0.L[b], p_toe1.L[b], u_toe)
+                p = Pose(L_p, p.hips, p.feet)
+        elif t < 1.06:
+            # Wide 0.32s dive-to-crater splice: ft_4 (0.72..1.00s) -> fc_u (5.84..6.56s)
+            u = (t - 0.74) / 0.32
+            s4 = 0.72 + u * 0.28
+            su = 5.84 + u * 0.72
+            p = blend_raw(ft_4.at(s4), fc_u.at(su), ease(u))
+        else:
+            su = 6.56 + ((t - 1.06) / (dur_p - 1.06)) * (fc_u.dur - 6.56)
+            p = fc_u.at(su)
+
+        k_grip = bump(t, 0.22, 0.42, 0.86, 1.08)
+        if k_grip > 1e-4:
+            p = set_fingers(p, "left", "grip", k_grip)
+            p = set_fingers(p, "right", "grip", k_grip)
+        p = blend_raw(IDLE_RAW, p, ease(t / 0.24))
+        p = blend_raw(p, IDLE_RAW, ease((t - 1.50) / 0.24))
         return p
 
     n_p = int(round(dur_p * FPS)) + 1
     path_p, lift_p = [], []
-    FAR_P = 2.00
+    FAR_P = 1.65
     for i in range(n_p):
         t = i / FPS
         if t <= OFF_P:
@@ -755,27 +585,28 @@ def build():
             u = (t - OFF_P) / (LAND_P - OFF_P)
             z = FAR_P * (1.0 - (1.0 - u) ** 1.32)
         path_p += [0.0, round(z, 4)]
-        lift_p.append(round(max(0.0, hips_y_plunge(t) - IDLE_Y) / HH, 4))
+        hy = float(pose_plunge(t).hips[1])
+        lift_p.append(round(max(0.0, hy - IDLE_Y) / HH, 4))
 
     done(
         "si_plunge", MP, pose_plunge, dur=dur_p,
-        is_air=lambda t: t < LAND_P + 0.10 or t > LAND_P + 0.18,
-        extra={"at": at_of(pose_plunge, SLAM_P, "R"), "path": path_p, "lift": lift_p, "src": MP["src"]},
+        is_air=lambda t: OFF_P - 0.04 <= t <= LAND_P + 0.16,
+        extra={"at": at_of(pose_plunge, SLAM_P, "B"), "path": path_p, "lift": lift_p, "src": MP["src"]},
     )
 
-    notes.append("//   si_q1        Catch Flame Combo 1/3 (Sword_Regular_A + Right Open-Palm Sweep)")
-    notes.append("//   si_q2        Bestial Sling Combo 2/3 (Sword_Regular_B + Punch_Cross + Spell_Simple_Shoot)")
-    notes.append("//   si_spear     Lightning Spear Combo 3/3 (OverhandThrow + High Hold & Hurl)")
-    notes.append("//   si_prayer    Sacred Prayer / Golden Vow (Bow Clasp -> Sky Benediction)")
-    notes.append("//   si_charge_in Sacred Seal Charge Enter (Wide Stance Twin-Hand Orb Cup)")
-    notes.append("//   si_charge    Sustained Twin-Palm Charge Loop (1.20s seamless periodic loop)")
-    notes.append("//   si_release   Wrath of Gold Release (Compress -> Twin-Palm Blast & Recoil)")
-    notes.append("//   si_plunge    Fortissax Sky-Plunge Stake (NinjaJump_Start + Overhead Hang + NinjaJump_Land)")
+    notes.append("//   si_q1        Catch Flame Combo 1/3 (Mixamo 1H Magic 02 + 01 Hybrid)")
+    notes.append("//   si_q2        Bestial Sling Combo 2/3 (Mirrored Mixamo 1H Magic 01 + Spell_Simple_Shoot)")
+    notes.append("//   si_spear     Lightning Spear Combo 3/3 (Kevin Iglesias ThrowSpear01_R + Mixamo Cast Spell 01 Hold)")
+    notes.append("//   si_prayer    Golden Vow / Sacred Prayer (Bowed Clasp + Mixamo Cast Spell 01 + 2H Magic 05)")
+    notes.append("//   si_charge_in Charge Enter (Mixamo 2H Magic 03 + Fireball Orb Cup)")
+    notes.append("//   si_charge    Sustained Charge Loop (1.60s Mixamo 2H Magic 03 + Fireball)")
+    notes.append("//   si_release   Wrath of Gold Burst (Mixamo Fireball -> 2H Magic 02 + 05 Blast)")
+    notes.append("//   si_plunge    Fortissax Sky-Plunge Stake (Mixamo Mutant_Jump_Attack -> 2H Magic Area Attack 01)")
     return clips, marks, notes
 
 
 def main():
-    print(f"Building custom Quaternius CC0 Souls-Anime incantation animations at {FPS} fps:")
+    print(f"Building Hybrid Mixamo + Kevin Iglesias + Quaternius Souls-Anime animations at {FPS} fps:")
     clips, marks, notes = build()
     anim = {
         "fps": FPS,
@@ -790,9 +621,8 @@ def main():
     casts = {"fps": FPS, "clips": marks}
     head = (
         "// souls-magic-anim.js: written by tools/make-souls-magic-anim.py; do not edit by hand.\n"
-        "// 8 custom 60 fps Souls-Anime incantation animations synthesized 100% from Quaternius UAL 1+2 (CC0)\n"
-        "// in assets/animations/vrma/, posed on Vivi's proportions with 2-bone arm/leg IK.\n"
-        "// Hips path & lift in hips heights.\n"
+        "// 8 custom 60 fps Hybrid Mixamo + Kevin Iglesias + Quaternius CC0 Souls-Anime incantation animations\n"
+        "// posed on Vivi's proportions with 2-bone arm/leg IK. Hips path & lift in hips heights.\n"
         + "\n".join(notes) + "\n"
     )
     out = os.path.join(REPO, "souls-magic-anim.js")
