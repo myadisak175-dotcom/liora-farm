@@ -1,0 +1,822 @@
+{
+ "BUILDINGS": {
+  "g1": {
+   "rects": [
+    [
+     -20.0,
+     -12.0,
+     -27.0,
+     -15.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "g2": {
+   "rects": [
+    [
+     -10.55,
+     -4.55,
+     -25.0,
+     -15.0
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "e1": {
+   "rects": [
+    [
+     -3.02,
+     2.98,
+     -23.0,
+     -15.0
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "e2": {
+   "rects": [
+    [
+     3.38,
+     7.38,
+     -23.0,
+     -15.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "e3": {
+   "rects": [
+    [
+     7.78,
+     15.78,
+     -23.0,
+     -15.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "e4": {
+   "rects": [
+    [
+     16.18,
+     22.18,
+     -21.0,
+     -15.0
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t1": {
+   "rects": [
+    [
+     -44.79,
+     -36.79,
+     -0.0,
+     6.0
+    ]
+   ],
+   "eave": 2.8,
+   "sag": null
+  },
+  "t2": {
+   "rects": [
+    [
+     -35.26,
+     -27.26,
+     -6.0,
+     6.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t3": {
+   "rects": [
+    [
+     -25.81,
+     -17.81,
+     -6.0,
+     6.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t4": {
+   "rects": [
+    [
+     29.9,
+     33.9,
+     -0.0,
+     6.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t5": {
+   "rects": [
+    [
+     34.3,
+     38.3,
+     -2.0,
+     6.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t6": {
+   "rects": [
+    [
+     38.7,
+     44.7,
+     -2.0,
+     6.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t7": {
+   "rects": [
+    [
+     -20.6,
+     -16.6,
+     12.5,
+     20.5
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t8": {
+   "rects": [
+    [
+     -27.0,
+     -21.0,
+     12.5,
+     20.5
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t9": {
+   "rects": [
+    [
+     -35.4,
+     -27.4,
+     12.5,
+     20.5
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t10": {
+   "rects": [
+    [
+     -45.0,
+     -37.0,
+     12.5,
+     22.5
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t11": {
+   "rects": [
+    [
+     36.065,
+     44.065,
+     12.5,
+     18.5
+    ]
+   ],
+   "eave": 2.8,
+   "sag": null
+  },
+  "t12": {
+   "rects": [
+    [
+     26.535,
+     34.535,
+     12.5,
+     24.5
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t13": {
+   "rects": [
+    [
+     -44.79,
+     -36.79,
+     -21.0,
+     -15.0
+    ]
+   ],
+   "eave": 2.8,
+   "sag": null
+  },
+  "t14": {
+   "rects": [
+    [
+     -35.26,
+     -29.26,
+     -27.0,
+     -15.0
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t15": {
+   "rects": [
+    [
+     -27.81,
+     -21.81,
+     -25.0,
+     -15.0
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t16": {
+   "rects": [
+    [
+     24.585,
+     30.585,
+     -25.0,
+     -15.0
+    ]
+   ],
+   "eave": 5.8,
+   "sag": null
+  },
+  "t17": {
+   "rects": [
+    [
+     32.115,
+     38.115,
+     -21.0,
+     -15.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  },
+  "t18": {
+   "rects": [
+    [
+     38.515,
+     44.515,
+     -23.0,
+     -15.0
+    ]
+   ],
+   "eave": 8.8,
+   "sag": null
+  }
+ },
+ "ROOFS": {
+  "g1_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "g1_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "g1_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "g2_roof": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1224,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "g2_trim": {
+   "set": "wooden_roof_tiles_05",
+   "mode": "edge",
+   "tint": 1
+  },
+  "g2_tiles": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1457,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "e1_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "e1_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "e1_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "e2_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "e2_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "e2_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "e3_roof": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1224,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "e3_trim": {
+   "set": "wooden_roof_tiles_05",
+   "mode": "edge",
+   "tint": 1
+  },
+  "e3_tiles": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1457,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "e4_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "e4_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "e4_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t1_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 2.8005
+  },
+  "t1_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t1_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 2.8005
+  },
+  "t2_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t2_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t2_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t3_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t3_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t3_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t4_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t4_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t4_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t5_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t5_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t5_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t6_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t6_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t6_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t7_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t7_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t7_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t8_roof": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1224,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t8_trim": {
+   "set": "wooden_roof_tiles_05",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t8_tiles": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1457,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t9_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t9_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t9_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t10_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t10_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t10_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t11_roof": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1224,
+   "align": true,
+   "tint": 1,
+   "eaveY": 2.8005
+  },
+  "t11_trim": {
+   "set": "wooden_roof_tiles_05",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t11_tiles": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1457,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 2.8005
+  },
+  "t12_roof": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1224,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t12_trim": {
+   "set": "wooden_roof_tiles_05",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t12_tiles": {
+   "set": "wooden_roof_tiles_05",
+   "rep": 2.4000000000000004,
+   "phase": 0.1457,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t13_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 2.8005
+  },
+  "t13_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t13_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 2.8005
+  },
+  "t14_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t14_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t14_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t15_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t15_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t15_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t16_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t16_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t16_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 5.8005
+  },
+  "t17_roof": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t17_trim": {
+   "set": "roof_tiles_09",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t17_tiles": {
+   "set": "roof_tiles_09",
+   "rep": 2.8000000000000003,
+   "phase": 0.1384,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t18_roof": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "align": true,
+   "tint": 1,
+   "eaveY": 8.8005
+  },
+  "t18_trim": {
+   "set": "roof_tiles_07",
+   "mode": "edge",
+   "tint": 1
+  },
+  "t18_tiles": {
+   "set": "roof_tiles_07",
+   "rep": 2.4000000000000004,
+   "phase": 0.1094,
+   "course": true,
+   "depth": 0.0,
+   "tint": 1,
+   "eaveY": 8.8005
+  }
+ }
+}

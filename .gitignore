@@ -6,3 +6,7 @@ assets/animations/mixamo/
 # forbid handing the files on): kept out of the repo like Mixamo's, only what is baked from them is committed.
 # docs/mocap-packs.md says what is in them and where to get them again.
 assets/animations/packs/
+# The town kit's working files (made again by tools/town-kit/build.sh) and its textures from FreeStylized (free to use,
+# but their licence forbids handing the files on through another site): docs/town-kit.md says which and where from.
+tools/town-kit/out/
+tools/town-kit/tex/

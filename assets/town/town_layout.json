@@ -1,0 +1,2679 @@
+{
+ "generator": "Liora Farm towngen",
+ "seed": 12,
+ "units": "metres",
+ "axes": "Sculta / layout: x east, y north, z up. three.js: (x, z, -y).",
+ "house_frame": "origin at the house's front-left corner on the street line of its top storey; x along the street, y into the lot; lower storeys step back one jetty (0.3 m) each when jetty is true",
+ "modules": "front/back/side_l/side_r: one list per storey (ground floor first), one entry per 2 m module, left to right as seen from outside; g* = stone ground floor (gplain, gwindow, gdoor, ggate, gshop), else timber frame (plain, brace, brace_m, cross, window); +1..3 = flower box, +L/+M = lantern right/left of a door",
+ "streets": [
+  {
+   "name": "high street",
+   "rect": [
+    -48.0,
+    -11.4,
+    48.0,
+    -7.0
+   ]
+  },
+  {
+   "name": "back street",
+   "rect": [
+    -48.0,
+    10.65,
+    48.0,
+    15.65
+   ]
+  },
+  {
+   "name": "west lane",
+   "rect": [
+    -48.0,
+    -11.4,
+    -45.6,
+    15.65
+   ]
+  },
+  {
+   "name": "east lane",
+   "rect": [
+    45.6,
+    -11.4,
+    48.0,
+    15.65
+   ]
+  }
+ ],
+ "frontages": [
+  {
+   "name": "high-north-west",
+   "origin": [
+    -45.0,
+    -6.0
+   ],
+   "dir_deg": 0.0,
+   "length": 27.4,
+   "lot_depth": 16.0,
+   "kind": "main",
+   "row_start": [
+    -44.79,
+    -6.0
+   ],
+   "row_length": 26.98,
+   "houses": [
+    "t1",
+    "t2",
+    "t3"
+   ]
+  },
+  {
+   "name": "high-north-east",
+   "origin": [
+    29.6,
+    -6.0
+   ],
+   "dir_deg": 0.0,
+   "length": 15.4,
+   "lot_depth": 16.0,
+   "kind": "main",
+   "row_start": [
+    29.9,
+    -6.0
+   ],
+   "row_length": 14.8,
+   "houses": [
+    "t4",
+    "t5",
+    "t6"
+   ]
+  },
+  {
+   "name": "high-south-west",
+   "origin": [
+    -16.6,
+    -12.5
+   ],
+   "dir_deg": 180.0,
+   "length": 28.4,
+   "lot_depth": 17.0,
+   "kind": "main",
+   "row_start": [
+    -16.6,
+    -12.5
+   ],
+   "row_length": 28.4,
+   "houses": [
+    "t7",
+    "t8",
+    "t9",
+    "t10"
+   ]
+  },
+  {
+   "name": "high-south-east",
+   "origin": [
+    45.0,
+    -12.5
+   ],
+   "dir_deg": 180.0,
+   "length": 19.4,
+   "lot_depth": 17.0,
+   "kind": "main",
+   "row_start": [
+    44.065,
+    -12.5
+   ],
+   "row_length": 17.53,
+   "houses": [
+    "t11",
+    "t12"
+   ]
+  },
+  {
+   "name": "back-north-west",
+   "origin": [
+    -45.0,
+    15.0
+   ],
+   "dir_deg": 0.0,
+   "length": 23.4,
+   "lot_depth": 16.0,
+   "kind": "back",
+   "row_start": [
+    -44.79,
+    15.0
+   ],
+   "row_length": 22.98,
+   "houses": [
+    "t13",
+    "t14",
+    "t15"
+   ]
+  },
+  {
+   "name": "back-north-east",
+   "origin": [
+    24.1,
+    15.0
+   ],
+   "dir_deg": 0.0,
+   "length": 20.9,
+   "lot_depth": 16.0,
+   "kind": "back",
+   "row_start": [
+    24.585,
+    15.0
+   ],
+   "row_length": 19.93,
+   "houses": [
+    "t16",
+    "t17",
+    "t18"
+   ]
+  }
+ ],
+ "houses": [
+  {
+   "frontage": "back-north-core",
+   "frame": {
+    "x": -20.0,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "g1",
+   "kind": "gable",
+   "W": 8,
+   "Dp": 12,
+   "n": 3,
+   "jetty": true,
+   "back_end": "kwalm",
+   "plaster": [
+    "peach",
+    "cream",
+    "cream"
+   ],
+   "shutter": "green",
+   "roof_col": "red",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gwindow",
+     "ggate",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window+2",
+     "window+2",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ],
+    [
+     "plain",
+     "window",
+     "window",
+     "plain"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "cross",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "plain",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "cross",
+     "plain",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "plain",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "chimney": "slope",
+   "chimney_y": 7.0,
+   "front_gable": "load"
+  },
+  {
+   "frontage": "back-north-core",
+   "frame": {
+    "x": -10.55,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "g2",
+   "kind": "gable",
+   "W": 6,
+   "Dp": 10,
+   "n": 2,
+   "jetty": true,
+   "back_end": "gable",
+   "plaster": [
+    "butter",
+    "cream"
+   ],
+   "shutter": "blue",
+   "roof_col": "brown",
+   "tiles": "wooden_roof_tiles_05",
+   "front": [
+    [
+     "gwindow",
+     "gdoor+L",
+     "gwindow"
+    ],
+    [
+     "window+1",
+     "window",
+     "window+1"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "chimney": "slope",
+   "chimney_y": 5.5
+  },
+  {
+   "frontage": "back-north-core",
+   "frame": {
+    "x": -3.02,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "e1",
+   "kind": "eaves",
+   "W": 6,
+   "Dp": 8,
+   "n": 2,
+   "jetty": true,
+   "left": "free",
+   "right": "party",
+   "ends": {
+    "left": "gable"
+   },
+   "plaster": [
+    "peach",
+    "cream"
+   ],
+   "shutter": "red",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "stack_r": true,
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window+3",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "brace",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-core",
+   "frame": {
+    "x": 3.38,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "e2",
+   "kind": "eaves",
+   "W": 4,
+   "Dp": 8,
+   "n": 3,
+   "jetty": true,
+   "left": "party",
+   "right": "party",
+   "plaster": [
+    "mint",
+    "butter",
+    "butter"
+   ],
+   "shutter": "yellow",
+   "roof_col": "red",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window"
+    ],
+    [
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "window",
+     "plain"
+    ],
+    [
+     "window",
+     "brace_m"
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-core",
+   "frame": {
+    "x": 7.78,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "e3",
+   "kind": "eaves",
+   "W": 8,
+   "Dp": 8,
+   "n": 3,
+   "jetty": true,
+   "left": "party",
+   "right": "party",
+   "plaster": [
+    "butter",
+    "cream",
+    "cream"
+   ],
+   "shutter": "green",
+   "roof_col": "ochre",
+   "tiles": "wooden_roof_tiles_05",
+   "stack_r": true,
+   "zwerch": true,
+   "front": [
+    [
+     "gwindow",
+     "gshop",
+     "gdoor+L",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window+1",
+     "window+1",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gwindow",
+     "gdoor",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ],
+    [
+     "plain",
+     "window",
+     "window",
+     "plain"
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-core",
+   "frame": {
+    "x": 16.18,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "e4",
+   "kind": "eaves",
+   "W": 6,
+   "Dp": 6,
+   "n": 2,
+   "jetty": true,
+   "left": "party",
+   "right": "party",
+   "plaster": [
+    "cream",
+    "peach"
+   ],
+   "shutter": "blue",
+   "roof_col": "green",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "brace_m"
+    ]
+   ]
+  },
+  {
+   "frontage": "high-north-west",
+   "frame": {
+    "x": -44.79,
+    "y": -6.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t1",
+   "kind": "eaves",
+   "W": 8,
+   "Dp": 6,
+   "n": 1,
+   "jetty": false,
+   "left": "free",
+   "right": "free",
+   "ends": {
+    "left": "kwalm",
+    "right": "kwalm"
+   },
+   "plaster": [
+    "cream"
+   ],
+   "shutter": "blue",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ]
+   ],
+   "back": [
+    [
+     "gdoor",
+     "gwindow",
+     "gplain",
+     "gwindow"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ]
+   ],
+   "chimney": "slope",
+   "chimney_x": 3.0,
+   "yard": []
+  },
+  {
+   "frontage": "high-north-west",
+   "frame": {
+    "x": -35.26,
+    "y": -6.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t2",
+   "kind": "gable",
+   "W": 8,
+   "Dp": 12,
+   "n": 3,
+   "jetty": true,
+   "plaster": [
+    "mint",
+    "butter",
+    "butter"
+   ],
+   "shutter": "blue",
+   "roof_col": "red",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gwindow",
+     "ggate",
+     "gdoor+L",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window+1"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gplain",
+     "gdoor",
+     "gplain"
+    ],
+    [
+     "plain",
+     "plain",
+     "window",
+     "brace_m"
+    ],
+    [
+     "window",
+     "brace",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "cross",
+     "cross",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "plain",
+     "plain",
+     "plain",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "plain",
+     "plain",
+     "window",
+     "cross",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "cross",
+     "plain",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "load",
+   "chimney": "slope",
+   "chimney_y": 5.6,
+   "back_end": "gable",
+   "yard": [
+    [
+     "garden_bed",
+     1.3333333333333333,
+     13.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.0,
+     13.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     6.666666666666667,
+     13.6,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     1.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     3.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     5.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     7.0,
+     15.4,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "high-north-west",
+   "frame": {
+    "x": -25.81,
+    "y": -6.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t3",
+   "kind": "gable",
+   "W": 8,
+   "Dp": 12,
+   "n": 3,
+   "jetty": true,
+   "plaster": [
+    "mint",
+    "butter",
+    "butter"
+   ],
+   "shutter": "red",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window+1",
+     "window+3",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gwindow",
+     "gwindow",
+     "gdoor",
+     "gplain"
+    ],
+    [
+     "plain",
+     "brace",
+     "window",
+     "plain"
+    ],
+    [
+     "window",
+     "brace",
+     "plain",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "plain",
+     "window",
+     "cross",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "window",
+     "window",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "cross",
+     "cross",
+     "plain",
+     "plain",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "plain",
+     "window",
+     "cross",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "plain",
+   "chimney": "slope",
+   "chimney_y": 5.6,
+   "back_end": "gable",
+   "yard": [
+    [
+     "garden_bed",
+     1.3333333333333333,
+     13.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.0,
+     13.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     6.666666666666667,
+     13.6,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "high-north-east",
+   "frame": {
+    "x": 29.9,
+    "y": -6.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t4",
+   "kind": "eaves",
+   "W": 4,
+   "Dp": 6,
+   "n": 3,
+   "jetty": true,
+   "left": "free",
+   "right": "party",
+   "ends": {
+    "left": "gable"
+   },
+   "plaster": [
+    "cream",
+    "peach",
+    "peach"
+   ],
+   "shutter": "yellow",
+   "roof_col": "red",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor"
+    ],
+    [
+     "window+1",
+     "window+3"
+    ],
+    [
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gdoor",
+     "gplain"
+    ],
+    [
+     "brace",
+     "brace_m"
+    ],
+    [
+     "window",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "stack_r": false,
+   "yard": []
+  },
+  {
+   "frontage": "high-north-east",
+   "frame": {
+    "x": 34.3,
+    "y": -6.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t5",
+   "kind": "eaves",
+   "W": 4,
+   "Dp": 8,
+   "n": 3,
+   "jetty": true,
+   "left": "party",
+   "right": "party",
+   "ends": {},
+   "plaster": [
+    "peach",
+    "butter",
+    "butter"
+   ],
+   "shutter": "green",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor+M"
+    ],
+    [
+     "window+3",
+     "window+2"
+    ],
+    [
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor"
+    ],
+    [
+     "window",
+     "window"
+    ],
+    [
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "stack_r": false,
+   "yard": []
+  },
+  {
+   "frontage": "high-north-east",
+   "frame": {
+    "x": 38.7,
+    "y": -6.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t6",
+   "kind": "eaves",
+   "W": 6,
+   "Dp": 8,
+   "n": 3,
+   "jetty": true,
+   "left": "party",
+   "right": "free",
+   "ends": {
+    "right": "gable"
+   },
+   "plaster": [
+    "butter",
+    "peach",
+    "peach"
+   ],
+   "shutter": "red",
+   "roof_col": "orange",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gwindow",
+     "gdoor+L",
+     "gshop"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gwindow",
+     "gdoor"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ],
+    [
+     "plain",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "plain",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "stack_r": false,
+   "extras": [
+    [
+     4,
+     0.3,
+     3.62,
+     "sign_barrel"
+    ]
+   ],
+   "yard": []
+  },
+  {
+   "frontage": "high-south-west",
+   "frame": {
+    "x": -16.6,
+    "y": -12.5,
+    "rot_deg": 180.0
+   },
+   "hid": "t7",
+   "kind": "eaves",
+   "W": 4,
+   "Dp": 8,
+   "n": 2,
+   "jetty": true,
+   "left": "free",
+   "right": "party",
+   "ends": {
+    "left": "kwalm"
+   },
+   "plaster": [
+    "cream",
+    "cream"
+   ],
+   "shutter": "blue",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor"
+    ],
+    [
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "brace",
+     "plain"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "cross",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "plain",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "stack_r": false,
+   "yard": []
+  },
+  {
+   "frontage": "high-south-west",
+   "frame": {
+    "x": -21.0,
+    "y": -12.5,
+    "rot_deg": 180.0
+   },
+   "hid": "t8",
+   "kind": "eaves",
+   "W": 6,
+   "Dp": 8,
+   "n": 3,
+   "jetty": true,
+   "left": "party",
+   "right": "party",
+   "ends": {},
+   "plaster": [
+    "butter",
+    "peach",
+    "peach"
+   ],
+   "shutter": "red",
+   "roof_col": "brown",
+   "tiles": "wooden_roof_tiles_05",
+   "front": [
+    [
+     "gwindow",
+     "gdoor+L",
+     "gshop"
+    ],
+    [
+     "window",
+     "window",
+     "window+1"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "brace",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "window",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "cross",
+     "cross",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "window",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "plain",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "stack_r": true,
+   "extras": [
+    [
+     4,
+     0.3,
+     3.62,
+     "sign_bread"
+    ]
+   ],
+   "yard": [
+    [
+     "garden_bed",
+     1.5,
+     9.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.5,
+     9.6,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     1.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     3.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     5.0,
+     16.4,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "high-south-west",
+   "frame": {
+    "x": -27.4,
+    "y": -12.5,
+    "rot_deg": 180.0
+   },
+   "hid": "t9",
+   "kind": "eaves",
+   "W": 8,
+   "Dp": 8,
+   "n": 2,
+   "jetty": true,
+   "left": "party",
+   "right": "party",
+   "ends": {},
+   "plaster": [
+    "cream",
+    "cream"
+   ],
+   "shutter": "green",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gshop",
+     "gwindow",
+     "gdoor+L",
+     "gwindow"
+    ],
+    [
+     "brace",
+     "window+3",
+     "window+3",
+     "brace_m"
+    ]
+   ],
+   "back": [
+    [
+     "gwindow",
+     "gplain",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "plain",
+     "plain",
+     "window",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "stack_r": true,
+   "extras": [
+    [
+     2,
+     0.0,
+     3.62,
+     "sign_bread"
+    ]
+   ],
+   "yard": [
+    [
+     "garden_bed",
+     1.3333333333333333,
+     9.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.0,
+     9.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     6.666666666666667,
+     9.6,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "high-south-west",
+   "frame": {
+    "x": -37.0,
+    "y": -12.5,
+    "rot_deg": 180.0
+   },
+   "hid": "t10",
+   "kind": "gable",
+   "W": 8,
+   "Dp": 10,
+   "n": 2,
+   "jetty": true,
+   "plaster": [
+    "cream",
+    "cream"
+   ],
+   "shutter": "red",
+   "roof_col": "orange",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gshop",
+     "gdoor",
+     "gwindow",
+     "gwindow"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor",
+     "gplain",
+     "gwindow"
+    ],
+    [
+     "window",
+     "brace",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "plain",
+     "window",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "cross",
+     "window",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "plain",
+   "chimney": "slope",
+   "chimney_y": 5.2,
+   "back_end": "kwalm",
+   "extras": [
+    [
+     2,
+     0.0,
+     3.62,
+     "sign_bread"
+    ]
+   ],
+   "yard": []
+  },
+  {
+   "frontage": "high-south-east",
+   "frame": {
+    "x": 44.065,
+    "y": -12.5,
+    "rot_deg": 180.0
+   },
+   "hid": "t11",
+   "kind": "eaves",
+   "W": 8,
+   "Dp": 6,
+   "n": 1,
+   "jetty": false,
+   "left": "free",
+   "right": "free",
+   "ends": {
+    "left": "kwalm",
+    "right": "kwalm"
+   },
+   "plaster": [
+    "peach"
+   ],
+   "shutter": "green",
+   "roof_col": "brown",
+   "tiles": "wooden_roof_tiles_05",
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow",
+     "gwindow"
+    ]
+   ],
+   "back": [
+    [
+     "gdoor",
+     "gplain",
+     "gplain",
+     "gwindow"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ]
+   ],
+   "chimney": "slope",
+   "chimney_x": 3.0,
+   "yard": [
+    [
+     "garden_bed",
+     1.3333333333333333,
+     7.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.0,
+     7.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     6.666666666666667,
+     7.6,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     1.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     3.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     5.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     7.0,
+     16.4,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "high-south-east",
+   "frame": {
+    "x": 34.535,
+    "y": -12.5,
+    "rot_deg": 180.0
+   },
+   "hid": "t12",
+   "kind": "gable",
+   "W": 8,
+   "Dp": 12,
+   "n": 3,
+   "jetty": true,
+   "plaster": [
+    "butter",
+    "cream",
+    "cream"
+   ],
+   "shutter": "red",
+   "roof_col": "ochre",
+   "tiles": "wooden_roof_tiles_05",
+   "front": [
+    [
+     "gwindow",
+     "ggate",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gdoor",
+     "gwindow",
+     "gplain",
+     "gwindow"
+    ],
+    [
+     "plain",
+     "brace",
+     "plain",
+     "window"
+    ],
+    [
+     "plain",
+     "brace",
+     "brace_m",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "window",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "window",
+     "cross",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "plain",
+     "window",
+     "window",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "cross",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "load",
+   "chimney": "slope",
+   "chimney_y": 7.3,
+   "back_end": "gable",
+   "yard": [
+    [
+     "fence_wattle_1",
+     1.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     3.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     5.0,
+     16.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     7.0,
+     16.4,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-west",
+   "frame": {
+    "x": -44.79,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t13",
+   "kind": "eaves",
+   "W": 8,
+   "Dp": 6,
+   "n": 1,
+   "jetty": false,
+   "left": "free",
+   "right": "free",
+   "ends": {
+    "left": "kwalm",
+    "right": "kwalm"
+   },
+   "plaster": [
+    "cream"
+   ],
+   "shutter": "yellow",
+   "roof_col": "terracotta",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ]
+   ],
+   "back": [
+    [
+     "gwindow",
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ]
+   ],
+   "chimney": "slope",
+   "chimney_x": 5.0,
+   "yard": [
+    [
+     "garden_bed",
+     1.3333333333333333,
+     7.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.0,
+     7.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     6.666666666666667,
+     7.6,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-west",
+   "frame": {
+    "x": -35.26,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t14",
+   "kind": "gable",
+   "W": 6,
+   "Dp": 12,
+   "n": 2,
+   "jetty": true,
+   "plaster": [
+    "cream",
+    "peach"
+   ],
+   "shutter": "red",
+   "roof_col": "orange",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gwindow",
+     "gdoor+L",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gplain",
+     "gdoor"
+    ],
+    [
+     "plain",
+     "window",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "cross",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "cross",
+     "window",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "plain",
+   "chimney": "slope",
+   "chimney_y": 6.4,
+   "back_end": "kwalm",
+   "yard": [
+    [
+     "garden_bed",
+     1.5,
+     13.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.5,
+     13.6,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     1.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     3.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     5.0,
+     15.4,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-west",
+   "frame": {
+    "x": -27.81,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t15",
+   "kind": "gable",
+   "W": 6,
+   "Dp": 10,
+   "n": 2,
+   "jetty": true,
+   "plaster": [
+    "mint",
+    "butter"
+   ],
+   "shutter": "green",
+   "roof_col": "red",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor+L",
+     "gwindow"
+    ],
+    [
+     "window+3",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gdoor",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "cross",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "cross",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "plain",
+   "chimney": "slope",
+   "chimney_y": 4.5,
+   "back_end": "kwalm",
+   "yard": [
+    [
+     "garden_bed",
+     1.5,
+     11.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.5,
+     11.6,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-east",
+   "frame": {
+    "x": 24.585,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t16",
+   "kind": "gable",
+   "W": 6,
+   "Dp": 10,
+   "n": 2,
+   "jetty": true,
+   "plaster": [
+    "butter",
+    "peach"
+   ],
+   "shutter": "red",
+   "roof_col": "orange",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window+1",
+     "window+2",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gwindow",
+     "gdoor",
+     "gplain"
+    ],
+    [
+     "window",
+     "window",
+     "plain"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "cross",
+     "cross",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "front_gable": "plain",
+   "chimney": "slope",
+   "chimney_y": 5.9,
+   "back_end": "gable",
+   "yard": []
+  },
+  {
+   "frontage": "back-north-east",
+   "frame": {
+    "x": 32.115,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t17",
+   "kind": "eaves",
+   "W": 6,
+   "Dp": 6,
+   "n": 3,
+   "jetty": true,
+   "left": "free",
+   "right": "party",
+   "ends": {
+    "left": "kwalm"
+   },
+   "plaster": [
+    "cream",
+    "butter",
+    "butter"
+   ],
+   "shutter": "yellow",
+   "roof_col": "orange",
+   "tiles": "roof_tiles_09",
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "plain",
+     "plain",
+     "window"
+    ],
+    [
+     "brace",
+     "plain",
+     "plain"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "cross",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "plain",
+     "brace_m"
+    ]
+   ],
+   "stack_r": false,
+   "yard": [
+    [
+     "garden_bed",
+     1.5,
+     7.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.5,
+     7.6,
+     0.0
+    ]
+   ]
+  },
+  {
+   "frontage": "back-north-east",
+   "frame": {
+    "x": 38.515,
+    "y": 15.0,
+    "rot_deg": 0.0
+   },
+   "hid": "t18",
+   "kind": "eaves",
+   "W": 6,
+   "Dp": 8,
+   "n": 3,
+   "jetty": true,
+   "left": "party",
+   "right": "free",
+   "ends": {
+    "right": "gable"
+   },
+   "plaster": [
+    "mint",
+    "peach",
+    "peach"
+   ],
+   "shutter": "blue",
+   "roof_col": "green",
+   "tiles": "roof_tiles_07",
+   "front": [
+    [
+     "gwindow",
+     "gdoor",
+     "gwindow"
+    ],
+    [
+     "window+2",
+     "window",
+     "window"
+    ],
+    [
+     "window",
+     "window",
+     "window"
+    ]
+   ],
+   "back": [
+    [
+     "gplain",
+     "gwindow",
+     "gdoor"
+    ],
+    [
+     "plain",
+     "brace",
+     "brace_m"
+    ],
+    [
+     "window",
+     "brace",
+     "brace_m"
+    ]
+   ],
+   "side_l": [
+    [
+     "gplain",
+     "gwindow",
+     "gplain",
+     "gplain"
+    ],
+    [
+     "brace",
+     "plain",
+     "window",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "cross",
+     "cross",
+     "brace_m"
+    ]
+   ],
+   "side_r": [
+    [
+     "gplain",
+     "gwindow",
+     "gwindow",
+     "gplain"
+    ],
+    [
+     "brace",
+     "window",
+     "plain",
+     "brace_m"
+    ],
+    [
+     "brace",
+     "window",
+     "window",
+     "brace_m"
+    ]
+   ],
+   "stack_r": false,
+   "yard": [
+    [
+     "garden_bed",
+     1.5,
+     9.6,
+     0.0
+    ],
+    [
+     "garden_bed",
+     4.5,
+     9.6,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     1.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_2",
+     3.0,
+     15.4,
+     0.0
+    ],
+    [
+     "fence_wattle_1",
+     5.0,
+     15.4,
+     0.0
+    ]
+   ]
+  }
+ ],
+ "fire_walls": [
+  {
+   "id": "fw_e1_0",
+   "at": [
+    3.18,
+    15.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "e1",
+    "e2"
+   ],
+   "stack_over": "e2"
+  },
+  {
+   "id": "fw_e2_1",
+   "at": [
+    7.58,
+    15.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "e2",
+    "e3"
+   ],
+   "stack_over": null
+  },
+  {
+   "id": "fw_e3_2",
+   "at": [
+    15.98,
+    15.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "e3",
+    "e4"
+   ],
+   "stack_over": "e3"
+  },
+  {
+   "id": "fw_e4_3",
+   "at": [
+    22.38,
+    15.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "e4"
+   ],
+   "stack_over": null
+  },
+  {
+   "id": "fw_t4_0",
+   "at": [
+    34.1,
+    -6.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "t4",
+    "t5"
+   ],
+   "stack_over": null
+  },
+  {
+   "id": "fw_t5_1",
+   "at": [
+    38.5,
+    -6.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "t5",
+    "t6"
+   ],
+   "stack_over": null
+  },
+  {
+   "id": "fw_t7_0",
+   "at": [
+    -20.8,
+    -12.5
+   ],
+   "rot_deg": 180.0,
+   "houses": [
+    "t7",
+    "t8"
+   ],
+   "stack_over": null
+  },
+  {
+   "id": "fw_t8_1",
+   "at": [
+    -27.2,
+    -12.5
+   ],
+   "rot_deg": 180.0,
+   "houses": [
+    "t8",
+    "t9"
+   ],
+   "stack_over": "t8"
+  },
+  {
+   "id": "fw_t9_2",
+   "at": [
+    -35.6,
+    -12.5
+   ],
+   "rot_deg": 180.0,
+   "houses": [
+    "t9"
+   ],
+   "stack_over": "t9"
+  },
+  {
+   "id": "fw_t17_0",
+   "at": [
+    38.315,
+    15.0
+   ],
+   "rot_deg": 0.0,
+   "houses": [
+    "t17",
+    "t18"
+   ],
+   "stack_over": null
+  }
+ ],
+ "fire_wall_frame": "at: where the wall's centre line meets the street line; it runs into the lots along the houses' y; 0.44 m thick, its profile the union of both houses' storeys and roofs (rowkit.firewall_profile)",
+ "classic": [
+  "a",
+  "b",
+  "c",
+  "d",
+  "e"
+ ]
+}

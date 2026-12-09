@@ -32,6 +32,14 @@ She asked for them in one place ("มาทำกันค่ะ"), so that whoe
 - Clear, its surface really heaving with waves; nothing drawn on open water (patterns read as oil); no splash crown (a step in water throws drops and a ring); a fall's foam small puffs that spread like cloud and fade, not mounds (*Painted foam*, *Splashes and footsteps*).
 - Shaped as water shapes it (`tools/water_shape.py`; in a cave `"worn"`): no dug basin, straight channel or small round pool; it flows over the land, never cuts through it ("เอาแค่น้ำไหล ไม่ต้องผ่าเขา"); every stream comes from somewhere out of sight ("น้ำดูไม่มีที่มาที่ไปเลย"); a ravine stops short of a cliff's edge ("ตัดหน้าผา ตลกอะ"); not too many rivers ("แม่น้ำจะเยอะไปละ"), not too many tiers of falls ("น้ำตกหลายชั้นเกิน"). A brook: a sand beach, clear in the shallows, dark in the deeps.
 
+**Houses and the town**
+- Her town (9 Dec 2026, two pictures): a castle on a hilltop, colourful half-timbered houses stepping down the slope to a market square, a walled city's plan; very big, with alleys and lanes to explore many ways ("ใหญ่มาก ซอก ตรอก เดิน สำรวจได้หลากหลาย"). **Its rules are set before it is built**, so nothing has to be put right later ("เราต้องมาวางกฎดีๆ ไปเลย จะได้ไม่ต้องไล่แก้"). The kit and generator made so far, and what is still open: `docs/town-kit.md`; the story: *The half-timbered town*.
+- A house is built as the real ones of its time were ("อิง ตามประวัติศาสตร์ การทำ บ้านยุค นั้น ด้วยนะคะ จัด วาง ตำแหน่ง ประตูหน้าต่าง ชั้นหิน ของ ตกแต่งให้ make sense หน่อยค่ะ"): for the half-timbered town, the towns of Central Europe about 1450–1700; a stone ground floor, timber frames above, its door on the street, windows over the openings below, a flower box, a lantern or a sign only where someone would have put one.
+- Its detail calm and structural, plain over busy: heart cut-outs, scalloped boards and hanging pendants were turned down.
+- No knife edge where a roof ends ("ขอบ หลังคา เส้นคม มาก เหมือนจะ บาด", then "มัน ดู คม เหมือน ใช้กรรไกรตัด ควร ให้ คานไม้ นูน มา อีกนิดไหม"): a wooden verge board stands proud of the tiles.
+- Nothing flickers ("หน้าต่างภาพกระพริบ"): no two surfaces of different stuff in one plane where they can be seen.
+- The hill village turned down the house kit's stairs, door steps and stone bases (*Land, cliffs, rock*, above): the town's houses have stone plinths and thresholds, so ask her before any of them goes there.
+
 **Thorns, magic, effects**
 - One thorn for everything: the thicket's thorned vines (`thicket-fx.js`; "หนามควรใช้ design เดียวไปเลย… ไม่เอาแบบอื่น"). Ground broken by roots: the game's own cracked earth ("ใช้ texture ดินแตกของเราดีกว่า"); no hex plates.
 - Her spells look like the basic combo's water (*The look of her magic*). Effects stay light and brief (*The animation standard*); the rings of light on the serpent's second form's shocks were taken out (her own reference to come).
