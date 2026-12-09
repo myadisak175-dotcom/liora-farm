@@ -164,7 +164,7 @@
   "./blockout-level.js": "./blockout-level.js?v=5",
   "./pit-level.js": "./pit-level.js?v=6",
   "./village-level.js": "./village-level.js?v=4",
-  "./hill-village-level.js": "./hill-village-level.js?v=85",
+  "./hill-village-level.js": "./hill-village-level.js?v=86",
   "./east-ruins.js": "./east-ruins.js?v=4",
   "./forest-floor.js": "./forest-floor.js?v=2",
   "./farm-soil.js": "./farm-soil.js?v=4",
@@ -206,7 +206,7 @@
   "./foliage-editor.js": "./foliage-editor.js?v=2",
   "./foliage-edits.js": "./foliage-edits.js?v=4",
   "./place-edits.js": "./place-edits.js?v=2",
-  "./land-water.js": "./land-water.js?v=12",
+  "./land-water.js": "./land-water.js?v=13",
   "./blockout-layout.js": "./blockout-layout.js?v=1",
   "./terrain-blocks.js": "./terrain-blocks.js?v=1",
   "./rock-editor.js": "./rock-editor.js?v=3",
@@ -232,7 +232,10 @@
   "./hills-level.js": "./hills-level.js?v=rocks1t4",
   "./valley-level.js": "./valley-level.js?v=skin2j1rocks2o1t4",
   "./depths-level.js": "./depths-level.js?v=2j1rocks1t4",
-  "./teleport-menu.js": "./teleport-menu.js?v=19",
+  "./teleport-menu.js": "./teleport-menu.js?v=20",
+  "./rift-teleport.js": "./rift-teleport.js?v=1",
+  "./vfx-rift-door.js": "./vfx-rift-door.js?v=1",
+  "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=8",
   "./game-map.js": "./game-map.js?v=7",
   "./warp-ui.js": "./warp-ui.js?v=2j1",
   "./valley-edits.js": "./valley-edits.js?v=1",
@@ -242,7 +245,7 @@
   "./abyss-scene.js": "./abyss-scene.js?v=7",
   "./abyss-depths.js": "./abyss-depths.js?v=3j2",
   "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
-  "./player-moves.js": "./player-moves.js?v=35u261203",
+  "./player-moves.js": "./player-moves.js?v=35u261203u261209",
   "./blink.js": "./blink.js?v=2",
   "./blink-fx.js": "./blink-fx.js?v=2",
   "./blink-sounds.js": "./blink-sounds.js?v=2",
@@ -265,7 +268,7 @@
   "./magic-jump.js": "./magic-jump.js?v=16",
   "./magic-circle-fx.js": "./magic-circle-fx.js?v=7",
   "./player-input.js": "./player-input.js?v=5",
-  "./player-camera.js": "./player-camera.js?v=5",
+  "./player-camera.js": "./player-camera.js?v=6",
   "./player-climb.js": "./player-climb.js?v=2",
   "./player-hurdle.js": "./player-hurdle.js?v=4",
   "./player-footsteps.js": "./player-footsteps.js?v=3",
@@ -1107,8 +1110,12 @@ const picker = createCharacterPicker({
     try { localStorage.setItem(HERO_KEY, id); } catch (e) { /* not remembered */ }
   },
 });
-// ---- 📍 ไปที่…: straight to any of the places the map offers (the village, the abyss's rim, ...)
-const teleportMenu = createTeleportMenu({ level, player, top: 164 + 42 * ((sceneEditor ? 1 : 0) + (rockEditor ? 1 : 0) + (placeEditor ? 1 : 0) + (pathBrush ? 1 : 0)) });
+// ---- 📍 ไปที่…: straight to any of the places the map offers (the village, the abyss's rim, ...). ?rift=1 (a trial, 9 Dec 2026:
+// "ทำ teleport แนวๆ นี้ได้ไหม", with a clip of a hole torn in space): a door tears open before her instead, the place seen
+// through it, and she walks into it (rift-teleport.js)
+const riftTp = Q.get('rift') === '1' && level.views ? (await import('./rift-teleport.js')).createRiftTeleport({ level, player, camera, renderer, scene, sprite }) : null;
+const teleportMenu = createTeleportMenu({ level, player, top: 164 + 42 * ((sceneEditor ? 1 : 0) + (rockEditor ? 1 : 0) + (placeEditor ? 1 : 0) + (pathBrush ? 1 : 0)),
+  onPick: riftTp ? v => riftTp.go(v) : null });
 // ---- 🗺 the map: a small round one at the top that follows her; a tap opens the whole map, where a pin takes her to a place
 let gameMap = null;
 if (typeof level.map === 'string') try {                    // (only a level that offers its map's picture: on the others level.map is the ground's colour map, not a file)
@@ -1180,6 +1187,7 @@ const frame = (dt = clock.getDelta()) => {
   A.updateAnimals(dt);
   lap('สัตว์');
   player.update(dt);
+  if (riftTp) riftTp.update(dt);                                          // (a door she walks into takes her and her camera across here)
   lap('ตัวละคร');
   if (farmTools) farmTools.update(dt, editing());                         // (her farm's bar: only near the farm, and not while an editor is open)
   if (npcs) npcs.update(dt);                                              // (after her: they turn to where she now is)
@@ -1250,7 +1258,9 @@ const frame = (dt = clock.getDelta()) => {
   level.update(renderer, dt, scene, camera);
   lap('ฉาก');
   if (devWatch && level.devTiming) { const t = level.devTiming.t; for (const k in t) { partT['ฉาก·' + k] = (partT['ฉาก·' + k] || 0) + t[k]; t[k] = 0; } }
+  if (riftTp) riftTp.draw();                                              // (the place a door leads to, drawn into its window)
   drawFrame(scene, dt, raw);
+  if (riftTp) riftTp.drawn();
   if (!moved && player.speed > 0.5) { moved = true; setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 2500); }
 };
 // No more frames than the target. A 120 Hz screen calls this 120 times a second, and drawing every one of them is work the
@@ -1301,6 +1311,7 @@ await new Promise(r => requestAnimationFrame(r));                     // (the st
 try {
   if (charShadow && charShadow.update) charShadow.update(renderer, player.position, NOON, 1);
   if (level.warmWater) level.warmWater(renderer, scene, camera);
+  if (riftTp) riftTp.warm();                                              // (the picture a door's window shows)
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera);
   await Promise.race([
     Promise.all([spellKit && spellKit.comboFx && spellKit.comboFx.ready, spellKit && spellKit.rainFx && spellKit.rainFx.ready]),
@@ -1320,6 +1331,7 @@ try {
     spellKit && spellKit.comboFx && spellKit.comboFx.object,
     spellKit && spellKit.rainFx && spellKit.rainFx.object,
     blinkKit && blinkKit.fx && blinkKit.fx.object,
+    riftTp && riftTp.rift.object,
   ].filter(Boolean);
   const skillSet = new Set(skillRoots);
   const savedRootVis = scene.children.map(c => [c, c.visible]);
@@ -1369,7 +1381,7 @@ barEl.style.width = '100%';
 document.getElementById('loading').style.opacity = 0;
 setTimeout(() => document.getElementById('loading').remove(), 700);
 if (measuring) (await import('./frame-measure.js')).createFrameMeasure({ frame, renderer, scene, camera, level, player, sky, charShadow, setDPR, dpr: () => renderDPR, sounds });
-window.__game = { curse, bossTrial, spriteTrial, sprite, npcs, goblin, farmTools, caveMouth, dungeon, sounds, air, music, soundSettings, pictureSettings, spellKit, blinkKit, sceneEditor, rockEditor, placeEditor, foliageEditor, pathBrush, visitWater, THREE, N, scene, camera, renderer, level, player, get hero() { return hero; }, get vivi() { return hero; }, picker, frame, sky, shadows, tod, charShadow, warpUI, gameMap };
+window.__game = { curse, bossTrial, spriteTrial, sprite, npcs, goblin, farmTools, caveMouth, dungeon, sounds, air, music, soundSettings, pictureSettings, spellKit, blinkKit, riftTp, teleportMenu, sceneEditor, rockEditor, placeEditor, foliageEditor, pathBrush, visitWater, THREE, N, scene, camera, renderer, level, player, get hero() { return hero; }, get vivi() { return hero; }, picker, frame, sky, shadows, tod, charShadow, warpUI, gameMap };
 </script>
 </body>
 </html>

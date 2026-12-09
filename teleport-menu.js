@@ -2,6 +2,7 @@
    teleport-menu.js  —  a button that takes her straight to a place on the map
 
      createTeleportMenu({ level, player, top: 206 });      // reads level.views ({ name: { x, z, yaw } }; with a label: shown in place of the name here)
+     createTeleportMenu({ …, onPick: (view, key) => … })   // a tap asks onPick first: true, it takes her there its own way (a door: rift-teleport.js)
      teleportPlaces(level)                                 // the same places as a list, for the map's pins
 
    One job: show the places the level offers, grouped by area, and send her there on a tap.
@@ -46,7 +47,7 @@ export function teleportPlaces(level) {
   return GROUPS.flatMap(([, items]) => items.filter(([k]) => views[k]).map(([key, label]) => ({ key, label, ...views[key] })));
 }
 
-export function createTeleportMenu({ level, player, top = 206, onGo = null } = {}) {
+export function createTeleportMenu({ level, player, top = 206, onGo = null, onPick = null } = {}) {
   const views = level.views || {};
   const groups = GROUPS.map(([title, items]) => [title, items.filter(([k]) => views[k])]).filter(([, items]) => items.length);
   if (!groups.length) return null;
@@ -61,7 +62,7 @@ export function createTeleportMenu({ level, player, top = 206, onGo = null } = {
     const row = document.createElement('div'); row.className = 'row';
     for (const [k, label] of items) {
       const b = document.createElement('button'); b.textContent = views[k].label || label;
-      b.onclick = () => { const v = views[k]; player.teleport(v.x, v.z, v.yaw); close(); if (onGo) onGo(k); };
+      b.onclick = () => { const v = views[k]; close(); if (onPick && onPick(v, k)) return; player.teleport(v.x, v.z, v.yaw); if (onGo) onGo(k); };
       row.append(b);
     }
     box.append(h, row);
