@@ -59,12 +59,19 @@ Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town
 2. `python3 -m pip install shapely` (the fire walls' profiles).
 3. `SCULTA=… tools/town-kit/build.sh 12` (about 7 s). It writes `assets/town/*` and a page to try in
    `tools/town-kit/out/page/`. Seed 12 is the town she saw; another seed is another town on the same streets.
-4. **Textures** (FreeStylized, free to use but their licence forbids handing the files on through another site, so
-   not in git): put these 1024² WebP files in `tools/town-kit/tex/`: `roof_tiles_07_*`, `roof_tiles_09_*`,
-   `wooden_roof_tiles_05_*` (`col nor ao h r`), `plaster_wall_02_*` (`col nor r`), `wood_01_*`, `cobblestone_01_*`
-   (`col nor ao h r`): from freestylized.com, the same names, each made a 1024² WebP; the lawn and path paints are the
-   game's own (`assets/ground/`). So on Pages `tools/town-kit/preview.html` and a page built from it have no textures:
-   to show her the town as it looks, use a page private to her (as her artifact); never put the textures in git.
+4. **Textures are hers** (10 Dec 2026: "Texture เดี๋ยว เรา ทำเอง ก็ได้ น่าจะสวยกว่าด้วย"): she paints the town's
+   own, and no other set is brought in for it meanwhile. What hers need to fit the kit: square and seamless both ways;
+   1024 × 1024 is enough for a phone (*iOS*); a colour picture is all she has to send (the normal, AO, height and
+   roughness are made from it where she sends none); a roof's picture holds a whole number of tile rows (the stand-ins
+   hold 6, or 7, over the picture: `rep` in `ROOFS`, 0.40 m a row), so the painted rows lie on the modelled ones. The
+   sets: two clay roof tiles, wooden shingles, lime plaster, timber, cobbles; dressed stone (ground floors, fire walls)
+   has none yet. Until hers come, FreeStylized's stand in (free to use, but their licence forbids handing the files on
+   through another site, so not in git): put these 1024² WebP files in `tools/town-kit/tex/`: `roof_tiles_07_*`,
+   `roof_tiles_09_*`, `wooden_roof_tiles_05_*` (`col nor ao h r`), `plaster_wall_02_*` (`col nor r`), `wood_01_*`,
+   `cobblestone_01_*` (`col nor ao h r`): from freestylized.com, the same names, each made a 1024² WebP; the lawn and
+   path paints are the game's own (`assets/ground/`). So on Pages `tools/town-kit/preview.html` and a page built from
+   it have no textures: to show her the town as it looks, use a page private to her (as her artifact); never put the
+   stand-ins in git.
 5. Look: `THREE_DIR=…/three python3 tools/town-kit/views.py OUT.png 2 900 600 'label|tx=0&ty=0&tz=0&dist=90&dx=-0.6&dy=0.9&dz=1'`
    (query in `preview.html`'s header; Playwright, Chrome, and trimesh, numpy, Pillow for the checks); the page:
    `python3 tools/town-kit/shoot_page.py OUT.png 412 860 town`.
@@ -166,7 +173,7 @@ What the town's page costs as it stands (10 Dec 2026, seed 12; `measure_page.py`
 - **Heavier than it needs**: the page's model is 5.6 MB of base64 (the game loads the 4.2 MB `.glb` as it is), and
   the viewer expands thousands of instances as it loads (*iOS*); a whole city wants a coarser level still (blocks or
   impostors).
-- **Looks**: an open fire wall in shade reads mauve (the viewer's cool shadow tint); she wanted another stone texture
-  (asked her to send one; none came).
+- **Looks**: an open fire wall in shade reads mauve (the viewer's cool shadow tint); the textures are hers to paint
+  (*Building it*, 4), stone among them.
 - **The hill village** turned down the house kit's stairs, door steps and stone bases (`docs/world-rules.md`): this
   kit's stone plinths and thresholds she has seen only on the town's page. Ask before taking these houses there.
