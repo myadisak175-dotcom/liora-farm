@@ -170,10 +170,11 @@ export function createCastleKit(kit) {
   }
 
   // ---- a gabled roof of slates over x 0..L, z 0..D (in the frame it is made in), its ridge along x at z D/2, its eaves
-  // at y e (the walls' head), over m out at the eaves and `gable` m out at the gables; ends: which gables to wall in, as
-  // `endKind` ('plaster': timber-framed; or a stone)
+  // at y e (the walls' head), over m out at the eaves and `gable` m out at the gables (or [at x 0, at x L]: none where a
+  // neighbour's roof goes on); ends: which gables to wall in, as `endKind` ('plaster': timber-framed; or a stone)
   function gableRoof({ L, D, e, pitch, over = 0.45, gable = 0.3, ends = [true, true], endKind = 'plaster', roofMat = 'slate' }) {
-    const t = TAN(pitch), H = (D / 2) * t, ridge = e + H, x0 = -gable, x1 = L + gable, ye = e - over * t, th = 0.18;
+    const [g0, g1] = Array.isArray(gable) ? gable : [gable, gable];
+    const t = TAN(pitch), H = (D / 2) * t, ridge = e + H, x0 = -g0, x1 = L + g1, ye = e - over * t, th = 0.18;
     for (const sd of [-1, 1]) {                                                // each slope: its slates, its edge, its underside to the wall
       const zE = sd < 0 ? -over : D + over, zW = sd < 0 ? 0 : D, up = [0, 1, -sd * 0.0001];
       const n = [0, (D / 2 + over) / Math.hypot(D / 2 + over, H + over * t), sd * (H + over * t) / Math.hypot(D / 2 + over, H + over * t)];
@@ -183,7 +184,7 @@ export function createCastleKit(kit) {
       void up;
     }
     M.dressing.box(x0 - 0.03, x1 + 0.03, ridge - 0.06, ridge + 0.16, D / 2 - 0.16, D / 2 + 0.16);   // the ridge's cap (just past the verges)
-    if (gable > 0) for (const [x, sx] of [[x0, -1], [x1, 1]]) for (const sd of [-1, 1]) {      // the verges: boards under the slates' edges (none where the roof meets a wall)
+    for (const [x, sx, g] of [[x0, -1, g0], [x1, 1, g1]]) if (g > 0) for (const sd of [-1, 1]) {      // the verges: boards under the slates' edges (none where the roof meets a wall)
       const zE = sd < 0 ? -over : D + over;
       poly('wood', [[x, ye - th, zE], [x, ridge - th, D / 2], [x, ridge, D / 2], [x, ye, zE]], [sx, 0, 0]);
     }
