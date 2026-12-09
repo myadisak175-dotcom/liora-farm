@@ -56,6 +56,7 @@ Several agents work here at once. Claude is the lead (the user, 3 Dec 2026: "เ
   - At the end of loading `index.html` makes every shader and sends every picture in the scene (the warm-up, for the iPhone: Safari freezes a moment for each it has to make in play). Something added later still costs that freeze: build it hidden-but-in-the-scene before the warm-up, or warm it yourself (`renderer.compile`, `renderer.initTexture`).
 - Testing without a phone: serve the folder (`python3 -m http.server`) and use Playwright with Chrome and SwiftShader (route `cdn.jsdelivr.net` to a local `three@0.170.0`). The game hands itself to tests as `window.__game` (`level`, `player`, `camera`, `renderer`, `farmTools`, `pathBrush` …); `player.teleport(x, z, yaw)` puts her somewhere. A SwiftShader frame takes seconds, so the game's own tap never counts there: call `farmTools.tap(origin, dir)` with a ray from the camera instead.
 - Check a module with `node --input-type=module --check < FILE` (plain `node --check` missed a stray bracket once).
+- Mocap packs she sent (not CC0: their files never in git): baked whole in `rapa-mage-anim.js`, `mco-demo-anim.js`; read `docs/mocap-packs.md`.
 
 ## What a frame may cost (the user, 29 Nov 2026)
 
