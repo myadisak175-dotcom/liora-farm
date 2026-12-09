@@ -69,6 +69,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-plaza-kit.js` | The plaza's pieces: 62+ m 4-way open-arch bell/clocktower, tiered fountain, 5-bay walkable guild arcade, merchant shop houses, market stalls, benches, street lamps, heraldic banners; on the wall, castle, and alley kits. |
 | `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild on its square, the square's houses, her level, the hall's lamps. |
 | `district-kit.js` | The districts' own buildings: the adventurers' guild (its stone hall and timber storeys, oriels, gables, belfry; inside: the hall, gallery, stair, counter, shelves, quest board, hearth, tables, chandeliers); on the wall and castle kits. |
+| `town-arcane.html`, `town-arcane-world.js` | The arcane spire & academy's trial (*The arcane spire & academy's trial*): the page, and its spur courtyard plan, rotating golden armillary rings, mana crystal, interior orrery & `LAMPS`, her multi-floor level. |
+| `town-arcane-kit.js` | The arcane spire & academy's pieces: 65+ m octagonal spire (walk-in rotunda hall, octagonal library mezzanine & staircase, 3 climbable tiers, brass telescope, open 8-column celestial sanctum), twin 7-bay cloistered academy wings with corner turrets, ceremonial bridge with crystal pylons, north overlook wall, crystal lamps, benches, banners; on the wall, castle, and alley kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -404,6 +406,37 @@ building **"ชุดจัตุรัสกลางเมือง & หอ�
   185,868 triangles (`0.19 M`)** on its side (`892 × 412`), `23` shader programs (`🏛 ลานจัตุรัส มองหอระฆัง`).
 - **Not yet**: her textures; placing the plaza onto Gemini's `+7 m` pad `(0, +128)` and linking `#434`'s walk-in guild
   interior when she is ready; phone check.
+
+## The arcane spire & academy's trial (`town-arcane.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-arcane.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Built on the modular town chain (`town-wall-kit.js` `?v=5` → `castle-kit.js` `?v=3` → `town-alleys-kit.js` `?v=2`)
+matching the Arcane Spire landmark in `docs/metropolis-plan.md` (`10. arcane_spire` at `(-146, -18)`, `+27.0 m`, `~+91 m ASL`).
+
+- **The plan** (`town-arcane-world.js?v=1`, `PLAN`): cliff-spur academy courtyard (`x: -26..+26`, `z: -28.9..+26`) entered
+  across a **24 m Ceremonial Entrance Bridge** (`z: 26..50`) with Twin Crystal Gate Pylons; at `(0, -6)` the **65+ m
+  octagonal Arcane Spire** (`R0 = 11.4 m`); along `x = ±26` twin 30 × 12 m **7-Bay Cloistered Academy Wings**; along
+  `z = -30` a **North Cliff Overlook Wall**; crystal lamps, stone benches, and blue/gold banners. Eight places in `📍 ไปที่…`.
+- **The kit's rules** (`town-arcane-kit.js?v=1`): arcane/gilding/crystal materials (`pavingDark`, `gold`, `velvetBlue`,
+  `crystalShell`, `starSlate`) live inside `town-arcane-kit.js` synced to `M.stone.f` (`town-wall-kit.js?v=5`, `castle-kit.js?v=3`,
+  and `town-alleys-kit.js?v=2` stay untouched).
+  - **Walk-in Rotunda Hall** (`Rin = 10.05`, `hallCeil = 10.60`, open South Gothic Portal): lit by 6 warm `LAMPS` (`5` flame
+    braziers + hanging astrolabe chandelier), central stepped dais + spinning brass/cyan Orrery, recessed oak bookshelves,
+    lecterns, and a 26-step interior stone/oak staircase (`u = -8.4..-6.4`) onto a crisp octagonal **Library Mezzanine**
+    (`+5.20 m`) with inner timber balustrades.
+  - **Climbable exterior tiers**: 4 ordinal diagonal buttresses cap at `y = 10.45 m` so all 4 cardinal ashlar faces stay
+    flush vertical climbable through three `3`-cell walkable decks (`parT = 1.20`): **Lower Observatory Terrace (`+11 m`)**,
+    **Star Observatory Deck (`+31 m` with Brass Astral Telescope)**, and **Open 8-Column Celestial Sanctum (`+45.03 m`, golden
+    star compass ring inlay)** under an open crown (`+54.4 m`), two counter-rotating **Golden Armillary Rings** (`R = 9 m` / `6 m`),
+    and a bobbing cyan crystal (`y = 59.5 m`, apex `~66 m`). `level.farDrop = 58`.
+- **What she can do** (checked headless): walk across the South Bridge and in through the Rotunda portal; climb the 26-step
+  interior staircase onto the `+5.20 m` Mezzanine; climb the flush West face across all 3 tiers (`0 → 11 → 31 → 45 m`) to the
+  Sanctum center; stroll the Observatory Deck and drop across tiers down to the Courtyard (`46.18 → 11.0 → 0.03 m`); walk both
+  West and East 7-bay Cloister arcades. Zero coplanar overlap pairs (`0` pairs `>= 2 cm²`); `town-wall`, `castle`,
+  `town-plaza`, and `town-guild` boot unchanged (`0` errors); WebKit `412 × 892` DPR 2 boots cleanly with `0` errors.
+- **What it costs a phone**: heaviest frame **62 draws / 118,702 triangles (`0.12 M`)** upright (`412 × 892`) and **54 draws /
+  118,644 triangles (`0.12 M`)** on its side (`892 × 412`), `27` shader programs (`🔮 ลานสถาบัน มองหอคอยเวท`).
+- **Not yet**: her textures; placing onto Gemini's `10. arcane_spire` pad `(-146, -18)` at `+27 m`; phone check.
 
 ## iOS: her iPhone first
 
