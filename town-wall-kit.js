@@ -37,7 +37,8 @@
 //   kit.M, kit.parapetPiece: the makers by material, for castle-kit.js
 // The town wall's pieces make the same stones as before in the world's own frame (nothing of town-wall.html changes).
 // The town's own colours (town-alleys-kit.js) and the river's materials (town-river-kit.js: wetStone, planks, hull,
-// boatWood, rope) are makers too: empty, and so not drawn, on a page whose pieces do not use them.
+// boatWood, rope) are makers too: empty, and so not drawn, on a page whose pieces do not use them; so are the houses'
+// (town-houses-kit.js: timberRed, timberGrey, plasterWhite, plasterOchre, plasterGrey, shingles, doorWood).
 // Since the districts' buildings (district-kit.js, 10 Dec 2026: the adventurers' guild, walked into), what is inside has
 // makers of its own (hall*, the furniture's timber and wood, parchment, leather; glow, flame, roundels unlit; steel):
 // lit by lamps (LAMPS: the page says where they hang) and by the sky only through the windows; nothing outside uses them.
@@ -73,6 +74,13 @@ const STONES = {
   hallPlaster: { color: 0xeadfc4, course: [2.6, 3.4, 0.03], joint: 0.001, lamps: true },     // the walls, whitewashed
   hallPaving: { color: 0xa39a8a, course: [0.62, 0.78, 0.08], joint: 0.035, lamps: true },    // the floor's flags
   hallStone: { color: 0xb8ad9b, course: [0.36, 0.82, 0.06], joint: 0.03, lamps: true },      // the hearth, the posts' feet
+  // the town's houses (town-houses-kit.js): quieter plasters (white, ochre, grey), roofs of wooden shingles (short rows,
+  // each shingle its own shade), a door's planks (rows of boards: drawn upright, its uv turned)
+  plasterWhite: { color: 0xefe9dc, course: [2.6, 3.4, 0.025], joint: 0.001 },
+  plasterOchre: { color: 0xd9b87e, course: [2.6, 3.4, 0.025], joint: 0.001 },
+  plasterGrey: { color: 0xd6d3ca, course: [2.6, 3.4, 0.025], joint: 0.001 },
+  shingles: { color: 0x7d6a55, course: [0.17, 0.21, 0.16], joint: 0.02 },
+  doorWood: { color: 0x5c3c26, course: [0.15, 3.0, 0.1], joint: 0.012 },
 };
 const MASONRY = /* glsl */`
 uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
@@ -355,6 +363,7 @@ export function createWallKit() {
   for (const name of ['wetStone', 'planks', 'hull', 'boatWood', 'rope']) M[name] = new Maker();      // (the river's)
   for (const name of ['hallPlaster', 'hallPaving', 'hallStone', 'hallTimber', 'hallWood', 'parchment', 'leather', 'glow', 'flame',
     'roundels', 'steel']) M[name] = new Maker();                                               // (the districts' buildings: district-kit.js)
+  for (const name of ['timberRed', 'timberGrey', 'plasterWhite', 'plasterOchre', 'plasterGrey', 'shingles', 'doorWood']) M[name] = new Maker();      // (the town's houses: town-houses-kit.js)
   const DEEP = -5;                                                           // m: where what stands in the ground begins
   const SOLID_DEEP = -40;                                                    // m (in its frame): where what she meets of a piece begins
 
@@ -610,6 +619,9 @@ export function createWallKit() {
         parchment: () => lampMaterial('parchment', 0xeadcb6), leather: () => lampMaterial('leather', 0x6f3b27),
         glow: () => new THREE.MeshBasicMaterial({ color: 0xffc27a }), flame: () => flameMaterial(), roundels: () => roundelsMaterial(),
         steel: () => new THREE.MeshLambertMaterial({ color: 0xb3bbc2 }),
+        timberRed: () => new THREE.MeshLambertMaterial({ color: 0x5f2b1d }), timberGrey: () => new THREE.MeshLambertMaterial({ color: 0x5e5247 }),
+        plasterWhite: () => stoneMaterial('plasterWhite'), plasterOchre: () => stoneMaterial('plasterOchre'), plasterGrey: () => stoneMaterial('plasterGrey'),
+        shingles: () => stoneMaterial('shingles'), doorWood: () => stoneMaterial('doorWood'),
       };
       const LIGHTS = ['stained', 'glass', 'glow', 'flame', 'roundels'];       // (seen through, or giving light: no shadow of their own)
       for (const [name, mk] of Object.entries(M)) {
