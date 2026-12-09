@@ -236,7 +236,7 @@
   "./rift-teleport.js": "./rift-teleport.js?v=1",
   "./vfx-rift-door.js": "./vfx-rift-door.js?v=1",
   "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=8",
-  "./game-map.js": "./game-map.js?v=7",
+  "./game-map.js": "./game-map.js?v=8",
   "./warp-ui.js": "./warp-ui.js?v=2j1",
   "./valley-edits.js": "./valley-edits.js?v=1",
   "./scene-editor.js": "./scene-editor.js?v=2",
@@ -1119,7 +1119,8 @@ const teleportMenu = createTeleportMenu({ level, player, top: 164 + 42 * ((scene
 // ---- 🗺 the map: a small round one at the top that follows her; a tap opens the whole map, where a pin takes her to a place
 let gameMap = null;
 if (typeof level.map === 'string') try {                    // (only a level that offers its map's picture: on the others level.map is the ground's colour map, not a file)
-  gameMap = await createGameMap({ url: level.map, player, places: teleportPlaces(level), overlay: level.mapOverlay });
+  gameMap = await createGameMap({ url: level.map, player, places: teleportPlaces(level), overlay: level.mapOverlay,
+    onPick: riftTp ? v => riftTp.go(v) : null });           // (?rift=1: ไปที่นี่ opens a door before her too; the map is how she goes places, 📍 is ?dev=1's)
   document.getElementById('credit').style.maxWidth = 'calc(50vw - 70px)';     // (the small map sits in the middle of the top edge)
 } catch (err) { console.warn('[map]', err); }
 // ---- 🌀 warp stones: by one, a button offers the others (the rim of the abyss and the stones down it)

@@ -2,6 +2,8 @@
    game-map.js  —  the map as a game shows it: a small round one that follows her, and the whole map on a tap
 
      const map = await createGameMap({ url: level.map, player, places, overlay: level.mapOverlay });      // places: teleportPlaces(level)
+     createGameMap({ …, onPick: (place, key) => … })   ไปที่นี่ asks onPick first: true, it takes her there its own way (a
+                            door: rift-teleport.js, the game's ?rift=1); false or none, she is put there at once
      every frame: map.update()
      map.hidden = true      put away, and back (false)
      tools: [button, ...]   (optional) the page's own lesser switches, shown in the whole map's top bar beside its title
@@ -62,7 +64,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 // overlay (optional): something the level draws onto the picture once, as it loads (the curse's pools: drought.js), called
 // with a canvas's 2d context, at (x, z) -> [px, py], and the picture's pixels to a metre
-export async function createGameMap({ url, player, places = [], onGo = null, overlay = null, tools = [] } = {}) {
+export async function createGameMap({ url, player, places = [], onGo = null, onPick = null, overlay = null, tools = [] } = {}) {
   const info = await (await fetch(url)).json();
   let src = new URL(info.file, new URL(url, location.href)).href;
   const ppm = info.width / (info.x1 - info.x0);                           // the picture's pixels to a metre
@@ -110,7 +112,12 @@ export async function createGameMap({ url, player, places = [], onGo = null, ove
     picked = p; card.classList.toggle('on', !!p);
     if (p) cardName.textContent = p.label;
   };
-  go.onclick = e => { e.stopPropagation(); if (!picked) return; const p = picked; player.teleport(p.x, p.z, p.yaw, p.y); close(); if (onGo) onGo(p.key); };
+  go.onclick = e => {
+    e.stopPropagation(); if (!picked) return; const p = picked;
+    close();
+    if (onPick && onPick(p, p.key)) return;                               // (taken there its own way: a door opens before her)
+    player.teleport(p.x, p.z, p.yaw, p.y); if (onGo) onGo(p.key);
+  };
 
   // the whole map's view: the picture at scale k, its corner at (ox, oy) on the screen
   let k = 0.6, ox = 0, oy = 0;
