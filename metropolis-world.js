@@ -552,7 +552,7 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
       const tl = Math.hypot(tx, tz) || 1;
       tx /= tl; tz /= tl;
       const nxv = -tz, nzv = tx;
-      const spanW = p[2] + 15.0;
+      const spanW = p[2] + 6.0;
       for (let j = 0; j < cols; j++) {
         const u = (j / (cols - 1)) * 2.0 - 1.0;
         const wx = p[0] + nxv * u * spanW;
@@ -571,8 +571,8 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     for (let i = 0; i < rows - 1; i++) {
       for (let j = 0; j < cols - 1; j++) {
         const a = i * cols + j, b = a + cols;
-        idxArr[q++] = a; idxArr[q++] = b; idxArr[q++] = a + 1;
-        idxArr[q++] = b; idxArr[q++] = b + 1; idxArr[q++] = a + 1;
+        idxArr[q++] = a; idxArr[q++] = a + 1; idxArr[q++] = b;
+        idxArr[q++] = b; idxArr[q++] = a + 1; idxArr[q++] = b + 1;
       }
     }
     riverGeo = new THREE.BufferGeometry();
