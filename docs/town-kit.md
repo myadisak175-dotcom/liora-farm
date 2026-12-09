@@ -35,7 +35,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
   market square, the slopes), and answered with what the wall must be: "กำแพง อยาก ให้ ปีน ได้ กระโดด ลง จากกำแพงได้
   ทีป้อม อาวุธอย่างปืน ใหญ่ เผื่อไว้เล่นเกมส์ ป้องกัน เมือง จาก มอน สแตมบีด ไว้ เดิน ชม บรรยากาศเมืองได้": climbed,
   walked along over the town, jumped down from; towers with cannons; ready for a game of defending the town from a
-  monster stampede one day. Its sizes are tried in plain blocks first (*The wall's trial*, below), its stones after.
+  monster stampede one day. Its sizes were tried in plain blocks first, then made in stone as she chose (*The wall's
+  trial*, below): 25 m high, the walk open all along, no stairs, iron cannons.
 
 ## Files
 
@@ -55,7 +56,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `assets/town/town.glb` | The town (seed 12): 29 houses, three levels each, 119 k unique triangles, 4.2 MB. |
 | `assets/town/town_config.json` | The viewer's facts per house: footprint (`BUILDINGS`, for the eave upturn and levels of detail) and tile settings (`ROOFS`). |
 | `assets/town/town_layout.json` | The layout for the game: streets, frontages, every house's full spec and frame, the fire walls (its header fields say the axes, frames and module codes). |
-| `town-wall.html`, `town-wall-world.js` | The wall's trial (*The wall's trial*): the page, and its world: one plan read as her level and as blocks. |
+| `town-wall.html`, `town-wall-world.js` | The wall's trial (*The wall's trial*): the page, and its world: one plan read as her level and as the wall kit's stones. |
+| `town-wall-kit.js` | The wall kit: walls, round towers, the gate, cannons, made in code to a plan; the stone drawn in the shader until her textures come. |
 | `town-backdrop.js` | The town for another page to show: one level of detail merged by material (one draw each), plain colours, the houses' footprints. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
@@ -132,34 +134,46 @@ cottage. Taller, richer houses (three storeys, shops, signs, merchant's gables w
 gables) toward the middle; neighbours differ in roof, shutter and plaster colours; garden beds and some wattle fences
 behind. Everything comes from the seed.
 
-## The wall's trial (`town-wall.html`)
+## The wall's trial (`town-wall.html`), now in stone
 
-https://myadisak175-dotcom.github.io/liora-farm/town-wall.html (10 Dec 2026; nothing of the game is touched). A stretch
-of the town's wall in plain blocks on the town's west side, the town behind it, the field falling away before it, and
-Vivi playing as in the game (`player-moves.js`); 📍 ไปที่… puts her at each place. Its sizes are what it is for: her word
-on them comes before the wall kit's stones are made to them.
+https://myadisak175-dotcom.github.io/liora-farm/town-wall.html (10 Dec 2026; nothing of the game is touched but the
+player's one new allowance, below). A stretch of the town's wall on the town's west side, the town behind it, the field
+falling away before it, and Vivi playing as in the game (`player-moves.js`); 📍 ไปที่… puts her at each place.
 
+- **Tried first in plain blocks** (#425: a walk 9 m up, roofed north of the gate and open south of it, stairs up from
+  the town). She liked it ("ชอบ") and chose: the walk **open all along** ("เปิดโล่งตลอดแนว"); **no stairs**, she climbs
+  ("อา บรรได ออก ก็ ได้ นะ มัน ปีนได้แล้ว"); the wall **25 m high** ("อยาก ให้กำแพง สูง กว่านี้ สัก 25 เมตร"); the real stone
+  wall next ("กำแพงหินของจริง"); cannons of **iron on wooden carriages**.
 - **One plan, read twice** (`town-wall-world.js`, `PLAN`): as her level, a floor map read by `cave-level.js`, the caves'
-  own reader (a room of several floors: the gate's passage under the walk, the roofed walk under its roof; the open sky
-  a roof 300 m up), so climbing, hopping off an edge, falling and vaulting a low thing are the game's own; and as blocks
-  merged by material (5 draws). The houses (`town-backdrop.js`, level 1) are solid to her and not to be stood on (their
-  spans painted 255: walls); colliders for the cannons and the roof's posts. The floor map's columns sit at the middles
-  of the plan's 0.4 m cells, so a face of the plan falls between two of them.
-- **The sizes to try**: the wall 3.2 m thick, its walk 9 m up and 2.4 m wide; a parapet 0.8 m thick on the field side
-  only, merlons 1.8 m over the walk and 1.6 m long, embrasures 1.0 m and 0.8 m; north of the gate the walk is roofed
-  (2.6 m under the roof at its inner edge, the parapet closed up to it), south of it open; the gate a round arch 4.4 m
-  wide and 5.8 m high, the walk over it; round towers 15 m high (4.4 m across at the ends, 3.4 m by the gate), their
-  tops platforms for cannons, two more cannons on the open walk; stone stairs 1.6 m wide (0.2 m steps on 0.4 m treads)
-  up the inner face, each ending against an end tower; the field falling 3 m over 19 m from the wall's foot.
-- **What she can do** (checked headless, her own moves stepped by `wallTrial.run`): climb the outer face in about five
-  seconds and come over a merlon or an embrasure onto the walk (outside the roofed stretch, onto its roof); walk the
-  whole walk at 9 m, over the gate and under the roof; hop off its town side (a 9 m fall, onto her feet) or over
-  an embrasure into the field; walk through the gate from the field into the town; go up either stair (straight on at
-  its top is a tower's face: she climbs it); climb a tower from the walk (6 m) onto its cannon platform.
-- **What it costs a phone**: the heaviest of its eight places 77 draws and 0.49 M triangles a frame, the sun's shadows
-  included, upright and on its side; about 15 MB of geometry, 60 MB of JavaScript heap, 21 shader programs.
-- **Not yet**: her word on its sizes and on the walk (roofed, open, or both); the cannons' kind; then the wall kit's
-  stones, with her textures; the castle from the same kit; a stampede to defend against, one day.
+  own reader (several floors over one spot: the gate's passage under the walk; the open sky a roof 300 m up), so
+  climbing, hopping off an edge, falling and vaulting a low thing are the game's own; and as the wall kit's stones
+  (`town-wall-kit.js`, one draw a material). The houses (`town-backdrop.js`, level 1) are solid to her and not to be
+  stood on (their spans painted 255: walls); colliders for the cannons. The floor map's columns sit at the middles of
+  the plan's 0.4 m cells, so a face of the plan falls between two of them.
+- **Its sizes now**: the walk 25 m up and 4 m wide, the wall 5 m thick with its parapet, its base battered 1.6 m out
+  over its lowest 6 m with a cordon where the batter ends; an open parapet 1 m thick on the field side only, merlons
+  1.8 m over the walk and 1.6 m long (a slit through each), embrasures 1.0 m and 0.8 m; nothing on the town side. The
+  gate a round arch 6 m wide and 9 m high, the walk over it, the batter cut back 1 m either side of it. Round towers
+  33 m high (12 m across at the ends, 9.2 m either side of the gate), battered and corded as the wall, a platform at the
+  top inside a ring of merlons turned so an embrasure faces the field; cannons on every tower (three on each end tower)
+  and five along the walk. The field falls 3 m over 19 m from the batter's foot.
+- **The wall kit** (`town-wall-kit.js`): its pieces made in code to any such plan (`wall`, `tower`, the gate's slab with
+  its voussoirs and jamb quoins, `cannon`: an iron barrel with its rings, breech and trunnions on two cheeks and four
+  trucks). The stone's pattern is drawn in the shader from each surface's own metres (its uv): courses, stones each a
+  flat patch of its own shade, soft joints that fade before they are thinner than a pixel; it stands in until her
+  textures come. No two faces of different stones in one plane where they show (`coplanar.py` on it, exported: none).
+- **A drop taller than the game's**: `player-moves.js` keeps her from any drop over 20 m (she stops at its brink, or
+  climbs down) and fetches her back from a fall of over 27. A level may now allow more, `level.farDrop` (m at the
+  player's own height); this one says 28 (35 m at Vivi's), so she may walk or jump off the walk into the town or off
+  an embrasure into the field. Without it (every other level) nothing changes; the game was loaded and walked in after.
+- **What she can do** (checked headless, her own moves stepped by `wallTrial.run`): climb the outer face in about 15 s
+  and come over a merlon onto the walk; walk the whole walk at 25 m, over the gate, to an end tower and climb it (8 m)
+  onto its cannon platform; walk or jump off into the town (a 25 m fall); jump from an embrasure into the field; walk
+  through the gate from the field into the town; climb the inner face from the town.
+- **What it costs a phone**: the heaviest of its seven places 77 draws and 0.52 M triangles a frame, the sun's shadows
+  included, upright and on its side.
+- **Not yet**: her textures for the stone; the castle from the same kit; the town's own ground and streets in front of
+  it; a stampede to defend against, one day.
 
 ## iOS: her iPhone first
 
