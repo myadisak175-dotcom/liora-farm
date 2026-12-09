@@ -366,8 +366,8 @@ guild, the inn, the smithy, a noble's house, one at a time), the guild first, an
   edge at 55 degrees), so she does not climb the front or the back: as the castle's walls, she stands at their foot.
   No page errors; no faces of different stuff in one plane (`coplanar.py` on the whole scene exported from the page).
 - **What it costs a phone**: every pass of a frame counted, the heaviest of its eight places 96 draws and 0.23 M
-  triangles, upright and on its side. The castle, the town wall, the hill quarter and the river are made byte for byte
-  as before (the wall kit's new makers are empty on their pages).
+  triangles, upright and on its side. The castle, the town wall, the hill quarter, the river and the plaza are made byte for
+  byte as before (the wall kit's new makers are empty on their pages).
 - **Not yet**: her textures; the inn, the smithy and a noble's house (ask her which next); the guild on Gemini's guild
   quarter (#428: its pad inside the West Stampede Gate) when she wants it; its upper floors inside; people in it.
 
