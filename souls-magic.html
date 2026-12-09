@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1e1b33">
+<title>วีวี่ · เวทมนตร์แนว Souls (Incantation · Quaternius CC0)</title>
+<!--
+  souls-magic.html — Standalone trial page for Vivi's 8 custom Souls-Anime incantation
+  animations synthesized from Quaternius UAL 1+2 (CC0) + 2-bone arm/leg IK via
+  tools/make-souls-magic-anim.py into souls-magic-anim.js (leaves index.html,
+  vfx-gym.html, fire-anim.html & action-anim.html untouched):
+    - 🔥 คอมโบ (3 beats): si_q1 (Catch Flame) -> si_q2 (Bestial Sling) -> si_spear (Lightning Spear)
+    - ⚡ หอก: si_spear (Direct Lightning Spear draw hold -> hurl)
+    - 🙏 สวด: si_prayer (Reverent prayer clasp -> Golden Vow radiant bloom)
+    - 💥 ชาร์จ: si_charge_in -> si_charge (hold) -> si_release (Wrath of Gold twin-palm burst)
+    - 🌩️ ปักพื้น: si_plunge (Aerial twin-hand stake hang -> Fortissax sky-plunge ground slam)
+-->
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #1e1b33; color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; touch-action: none; }
+
+  /* Top-left HUD */
+  #hud {
+    position: fixed;
+    left: max(12px, calc(env(safe-area-inset-left) + 8px));
+    top: max(10px, calc(env(safe-area-inset-top) + 8px));
+    z-index: 5; pointer-events: none; max-width: calc(100vw - 155px);
+  }
+  #title {
+    font: 800 16px/1.2 system-ui, sans-serif;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .75);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  #title small {
+    font: 600 11px/1 system-ui, sans-serif;
+    padding: 2px 7px; border-radius: 999px;
+    background: rgba(212, 152, 48, .90); color: #1f1404;
+    letter-spacing: .2px;
+  }
+  #moveName {
+    margin-top: 4px;
+    font: 700 14px/1.25 system-ui, sans-serif;
+    color: #ffe8a8;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .82);
+    min-height: 18px;
+  }
+  #moveSub {
+    font: 500 11px/1.2 system-ui, sans-serif;
+    color: rgba(255, 248, 232, .86);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .80);
+    min-height: 14px;
+  }
+  #beatRow {
+    margin-top: 6px; display: flex; align-items: center; gap: 5px;
+    pointer-events: auto;
+  }
+  .beatPill {
+    border: 1.5px solid rgba(255, 232, 178, .62);
+    background: rgba(20, 18, 34, .65);
+    color: #fff6de; font: 700 12px/1 system-ui, sans-serif;
+    min-width: 28px; height: 26px; padding: 0 8px;
+    border-radius: 999px; cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: transform .1s, background .12s, border-color .12s;
+  }
+  .beatPill:active { transform: scale(.92); }
+  .beatPill.on {
+    background: linear-gradient(135deg, #f5b942, #c97316);
+    color: #211002;
+    border-color: #fff2c6;
+    box-shadow: 0 0 10px rgba(248, 188, 72, .75);
+  }
+  #hitBadge {
+    font: 800 11px/1 system-ui, sans-serif;
+    padding: 4px 8px; border-radius: 999px;
+    background: #ffe07c; color: #241303;
+    opacity: 0; transform: scale(.86);
+    transition: opacity .12s, transform .12s;
+    pointer-events: none;
+  }
+  #hitBadge.on { opacity: 1; transform: scale(1); transition: none; }
+
+  /* Top-right tool bar */
+  #bar {
+    position: fixed;
+    right: max(10px, calc(env(safe-area-inset-right) + 8px));
+    top: max(10px, calc(env(safe-area-inset-top) + 8px));
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    z-index: 6;
+  }
+  #bar button {
+    border: 1px solid rgba(255, 236, 195, .58);
+    border-radius: 999px; padding: 7px 12px;
+    background: rgba(22, 20, 38, .78);
+    color: #fff8e6; font: 700 12px/1.1 system-ui, sans-serif;
+    backdrop-filter: blur(5px);
+    cursor: pointer; touch-action: manipulation;
+    white-space: nowrap;
+  }
+  #bar button.on {
+    background: rgba(214, 146, 38, .92);
+    color: #1f1103;
+    border-color: #fff2c6;
+  }
+
+  /* Virtual left joystick */
+  #stick {
+    position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px;
+    border-radius: 50%; pointer-events: none; opacity: 0;
+    background: rgba(255, 240, 200, .2);
+    border: 2px solid rgba(255, 232, 175, .65);
+    transition: opacity .12s; z-index: 4;
+  }
+  #stick i {
+    position: absolute; left: 50%; top: 50%;
+    width: 48px; height: 48px; margin: -24px 0 0 -24px;
+    border-radius: 50%; background: rgba(255, 246, 224, .88);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  }
+
+  /* Bottom-right incantation cluster (portrait + landscape safe, zero overlap) */
+  #skills {
+    position: fixed;
+    right: max(14px, calc(env(safe-area-inset-right) + 10px));
+    bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
+    width: 226px; height: 158px;
+    pointer-events: none; z-index: 6;
+  }
+  .act {
+    position: absolute; pointer-events: auto;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 232, 176, .84);
+    background: rgba(26, 22, 42, .72);
+    color: #fff9ec; font: 700 11px/1.1 system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .85);
+    backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .42);
+    transition: transform .08s, background .1s, border-color .1s;
+  }
+  .act .ico { font-size: 19px; line-height: 1.05; }
+  .act .lbl { font-size: 10.5px; margin-top: 2px; }
+  .act.down {
+    transform: scale(.93);
+    background: rgba(226, 152, 42, .90);
+    color: #211103;
+    border-color: #fff6d6;
+    box-shadow: 0 0 16px rgba(255, 198, 84, .82);
+  }
+  #btnQuick {
+    right: 0; bottom: 0; width: 80px; height: 80px;
+    background: rgba(188, 108, 28, .72);
+    border-color: #ffe3a8;
+  }
+  #btnQuick .ico { font-size: 23px; }
+  #btnQuick .lbl { font-size: 12px; }
+  #btnSpear  { right: 92px; bottom: 0; width: 60px; height: 60px; }
+  #btnPrayer { right: 164px; bottom: 16px; width: 60px; height: 60px; }
+  #btnCharge { right: 86px; bottom: 84px; width: 60px; height: 60px; }
+  #btnPlunge { right: 4px; bottom: 94px; width: 60px; height: 60px; }
+
+  #hint {
+    position: fixed;
+    left: max(12px, calc(env(safe-area-inset-left) + 10px));
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 10px));
+    max-width: calc(100vw - 255px);
+    font: 500 11px/1.45 system-ui, sans-serif;
+    color: rgba(255, 245, 224, .86);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .82);
+    pointer-events: none; z-index: 4;
+  }
+  #wait {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: rgba(22, 18, 36, .78); color: #fff6dc;
+    font: 700 16px system-ui, sans-serif;
+    z-index: 20; pointer-events: none;
+  }
+
+  @media (max-width: 480px) {
+    #hint { display: none; }
+    #title { font-size: 14px; }
+    #moveName { font-size: 13px; }
+  }
+  @media (max-height: 460px) {
+    #hint { max-width: 42vw; font-size: 10px; }
+    #bar { gap: 4px; }
+    #bar button { padding: 5px 10px; font-size: 11px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+  "./souls-magic-anim.js": "./souls-magic-anim.js?v=1",
+  "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
+  "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
+  "./character-springs.js": "./character-springs.js?v=2",
+  "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+  "./vivi-data.js": "./vivi-data.js?v=1",
+  "./skill-cast.js": "./skill-cast.js?v=4",
+  "./player-input.js": "./player-input.js?v=5",
+  "./player-camera.js": "./player-camera.js?v=6",
+  "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1"
+} }
+</script>
+</head>
+<body>
+<div id="hud">
+  <div id="title">✨ เวทมนตร์แนว Souls <small>Incantation · CC0</small></div>
+  <div id="moveName">พร้อมร่ายคาถาศักดิ์สิทธิ์</div>
+  <div id="moveSub">แตะปุ่มด้านล่าง หรือกด 1–3 ดูคอมโบทีละจังหวะ</div>
+  <div id="beatRow">
+    <button class="beatPill" data-beat="0" type="button">1</button>
+    <button class="beatPill" data-beat="1" type="button">2</button>
+    <button class="beatPill" data-beat="2" type="button">3</button>
+    <span id="hitBadge">⚡ ปล่อยพลัง!</span>
+  </div>
+</div>
+
+<div id="bar">
+  <button id="btnDemo" type="button">▶ เดโมทั้งชุด</button>
+  <button id="btnSlow" type="button">⏱ ×1</button>
+  <button id="btnCam" type="button">🎥 ตามหลัง</button>
+  <button id="btnHour" type="button">☀️ กลางวัน</button>
+</div>
+
+<div id="stick"><i></i></div>
+
+<div id="skills">
+  <button id="btnPlunge" class="act" type="button" aria-label="กระโดดปักหอก"><span class="ico">🌩️</span><span class="lbl">ปักพื้น</span></button>
+  <button id="btnCharge" class="act" type="button" aria-label="ชาร์จสองมือ"><span class="ico">💥</span><span class="lbl">ชาร์จ</span></button>
+  <button id="btnPrayer" class="act" type="button" aria-label="ร่ายอธิษฐาน"><span class="ico">🙏</span><span class="lbl">สวด</span></button>
+  <button id="btnSpear"  class="act" type="button" aria-label="หอกสายฟ้า"><span class="ico">⚡</span><span class="lbl">หอก</span></button>
+  <button id="btnQuick"  class="act" type="button" aria-label="คอมโบเวท"><span class="ico">🔥</span><span class="lbl">คอมโบ</span></button>
+</div>
+
+<div id="hint">
+  ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · กดค้าง 💥 ชาร์จ แล้วปล่อยมือเพื่อระเบิด!<br>
+  คอมโบ (J/Space) · หอก (K) · สวด (P) · ชาร์จค้าง (H) · ปักพื้น (U)
+</div>
+
+<div id="wait">กำลังโหลดวีวี่และชุดคาถาแนว Souls…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as N from './stylized-nature.js';
+import { loadCharacter } from './stylized-character.js';
+import { createSprings } from './character-springs.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { CHARACTER_ANIM as SOULS_ANIM, SOULS_MAGIC_CASTS } from './souls-magic-anim.js';
+import { createPlayerInput } from './player-input.js';
+import { createFollowCamera } from './player-camera.js';
+import { createSkillCast } from './skill-cast.js';
+
+const phone = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.75 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+// ---- Sky dome gradient: Default Souls Dusk -> toggleable Daylight
+const skyTex = (() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return { c, t };
+})();
+function paintSky(dayMode) {
+  const g = skyTex.c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  if (dayMode) {
+    gr.addColorStop(0, '#2e71c4'); gr.addColorStop(0.55, '#82b6e8'); gr.addColorStop(1, '#dcecf5');
+  } else {
+    gr.addColorStop(0, '#101025'); gr.addColorStop(0.45, '#2b2447');
+    gr.addColorStop(0.76, '#6e494d'); gr.addColorStop(1, '#b87f52');
+  }
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  skyTex.t.needsUpdate = true;
+}
+paintSky(false);
+scene.background = skyTex.t;
+scene.fog = new THREE.FogExp2('#4b3847', 0.0085);
+
+const hemiLight = new THREE.HemisphereLight(0xd9c2f0, 0x4b3f44, 0.85);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xffcf88, 1.18);
+dirLight.position.set(14, 18, 12);
+scene.add(dirLight);
+
+// ---- Ancient Stone Courtyard + Metric/Rune Rings (no grass covering shoes)
+scene.add(N.createAlphaFix());
+const arenaUniforms = { uDay: { value: 0 } };
+const groundMesh = new THREE.Mesh(
+  new THREE.CircleGeometry(90, 64).rotateX(-Math.PI / 2),
+  new THREE.ShaderMaterial({
+    uniforms: arenaUniforms,
+    vertexShader: /* glsl */`
+      varying vec3 vW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uDay;
+      varying vec3 vW;
+      float ring(float r, float at, float w) {
+        return 1.0 - smoothstep(w * 0.5, w, abs(r - at));
+      }
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        float r = length(vW.xz);
+        vec3 duskStoneA = vec3(0.24, 0.23, 0.28);
+        vec3 duskStoneB = vec3(0.20, 0.19, 0.24);
+        vec3 duskGrass  = vec3(0.14, 0.18, 0.17);
+        vec3 dayStoneA  = vec3(0.64, 0.61, 0.56);
+        vec3 dayStoneB  = vec3(0.58, 0.55, 0.50);
+        vec3 dayGrass   = vec3(0.35, 0.56, 0.27);
+
+        vec2 cell = floor(vW.xz * 0.9);
+        float chk = mod(cell.x + cell.y, 2.0);
+        float grain = hash(cell) * 0.035;
+        vec3 stone = mix(mix(duskStoneA, duskStoneB, chk), mix(dayStoneA, dayStoneB, chk), uDay) + grain;
+        vec3 grass = mix(duskGrass, dayGrass, uDay);
+
+        vec2 f = abs(fract(vW.xz * 0.9 - 0.5) - 0.5) / (fwidth(vW.xz * 0.9) + 1e-4);
+        float grid = 1.0 - min(min(f.x, f.y), 1.0);
+        float arena = 1.0 - smoothstep(10.0, 10.7, r);
+        vec3 col = mix(grass, stone, arena);
+        vec3 seamCol = mix(vec3(0.12, 0.11, 0.16), vec3(0.45, 0.43, 0.39), uDay);
+        col = mix(col, seamCol, grid * 0.36 * arena);
+
+        float rings = max(max(ring(r, 1.5, 0.045), ring(r, 3.0, 0.055)), max(ring(r, 6.0, 0.065), ring(r, 8.5, 0.09)));
+        vec3 runeCol = mix(vec3(0.92, 0.68, 0.26), vec3(0.76, 0.52, 0.16), uDay);
+        col = mix(col, runeCol, rings * mix(0.55, 0.42, uDay));
+
+        float axis = (1.0 - smoothstep(0.02, 0.05, abs(vW.x))) * step(0.0, vW.z) * (1.0 - smoothstep(5.5, 6.0, vW.z));
+        col = mix(col, runeCol, axis * 0.35);
+
+        vec3 fogCol = mix(vec3(0.30, 0.22, 0.28), vec3(0.84, 0.91, 0.94), uDay);
+        col = mix(col, fogCol, smoothstep(28.0, 88.0, r));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+);
+scene.add(groundMesh);
+
+// ---- 4 Weathered Ancient Temple Pillars far outside camera lines (r ~ 9.3m, merged -> 1 draw)
+const pillarGeo = (() => {
+  const parts = [];
+  const spots = [[-6.8, 6.8], [6.8, 6.8], [-6.8, -5.8], [6.8, -5.8]];
+  for (const [px, pz] of spots) {
+    parts.push(new THREE.BoxGeometry(1.10, 0.38, 1.10).translate(px, 0.19, pz));
+    parts.push(new THREE.CylinderGeometry(0.36, 0.42, 3.1, 8).translate(px, 1.93, pz));
+    parts.push(new THREE.BoxGeometry(0.96, 0.30, 0.96).translate(px, 3.63, pz));
+  }
+  const g = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return g;
+})();
+const pillarMat = new THREE.ShaderMaterial({
+  uniforms: arenaUniforms,
+  vertexShader: /* glsl */`
+    varying vec3 vW, vN;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uDay;
+    varying vec3 vW, vN;
+    void main() {
+      float d = dot(normalize(vN), normalize(vec3(0.45, 0.72, 0.42))) * 0.5 + 0.5;
+      float band = step(0.47, d);
+      vec3 duskCol = mix(vec3(0.20, 0.18, 0.25), vec3(0.48, 0.39, 0.36), band);
+      vec3 dayCol  = mix(vec3(0.44, 0.44, 0.48), vec3(0.72, 0.69, 0.63), band);
+      vec3 col = mix(duskCol, dayCol, uDay);
+      float moss = smoothstep(0.6, 0.92, vN.y) * 0.35;
+      col = mix(col, mix(vec3(0.14, 0.20, 0.16), vec3(0.34, 0.50, 0.26), uDay), moss);
+      vec3 fogCol = mix(vec3(0.30, 0.22, 0.28), vec3(0.84, 0.91, 0.94), uDay);
+      col = mix(col, fogCol, smoothstep(28.0, 88.0, length(vW.xz)));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(pillarGeo, pillarMat));
+
+// ---- Knight Training Dummy at (0, 0, 5.5)
+const hex = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const dummyGeo = (() => {
+  const tint = (g, h) => {
+    const c = hex(h), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set(c, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    return g;
+  };
+  const cyl = (rt, rb, h, y, colour, seg = 14) => tint(new THREE.CylinderGeometry(rt, rb, h, seg).translate(0, y, 0), colour);
+  const parts = [
+    cyl(0.32, 0.36, 0.12, 0.06, '#56473a'),
+    cyl(0.065, 0.075, 1.50, 0.75, '#6b533b'),
+    cyl(0.25, 0.30, 0.72, 0.90, '#c8a762', 16),
+    cyl(0.305, 0.315, 0.05, 0.72, '#6d4b2d', 16),
+    cyl(0.27, 0.28, 0.05, 1.10, '#6d4b2d', 16),
+    tint(new THREE.CylinderGeometry(0.045, 0.045, 1.10, 8).rotateZ(Math.PI / 2).translate(0, 1.16, 0), '#6b533b'),
+    tint(new THREE.SphereGeometry(0.20, 16, 12).translate(0, 1.56, 0), '#d4b572'),
+  ];
+  const g = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return g;
+})();
+const dummyMat = new THREE.ShaderMaterial({
+  uniforms: { uFlash: { value: 0 }, uDay: { value: 0 } },
+  vertexShader: /* glsl */`
+    attribute vec3 color;
+    varying vec3 vC, vN;
+    void main() { vC = color; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform float uFlash, uDay;
+    varying vec3 vC, vN;
+    void main() {
+      float d = dot(normalize(vN), normalize(vec3(0.45, 0.75, 0.44))) * 0.5 + 0.5;
+      vec3 duskTint = mix(vec3(0.42, 0.36, 0.48), vec3(0.98, 0.84, 0.68), smoothstep(0.43, 0.47, d));
+      vec3 dayTint  = mix(vec3(0.66, 0.66, 0.78), vec3(1.03, 1.00, 0.96), smoothstep(0.43, 0.47, d));
+      vec3 col = vC * mix(duskTint, dayTint, uDay);
+      gl_FragColor = vec4(mix(col, vec3(1.0, 0.82, 0.34), uFlash), 1.0);
+    }`,
+});
+const dummy = {
+  g: new THREE.Group(),
+  pos: new THREE.Vector3(0, 0, 5.5),
+  tx: 0, tz: 0, vx: 0, vz: 0, flash: 0,
+  hit(power = 1.0, dirX = 0, dirZ = 1) {
+    const p = 3.2 * power;
+    this.vx += dirX * p; this.vz += dirZ * p;
+    this.flash = 1.0;
+  },
+};
+dummy.g.add(new THREE.Mesh(dummyGeo, dummyMat));
+dummy.g.position.copy(dummy.pos);
+dummy.g.rotation.y = Math.PI;
+scene.add(dummy.g);
+
+// ---- Minimal Golden Sacred-Seal Cast Cue (1 palm halo + 1 floor rune pulse, zero VFX clutter)
+const sealTex = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.translate(128, 128);
+  const gr = g.createRadialGradient(0, 0, 8, 0, 0, 122);
+  gr.addColorStop(0.0, 'rgba(255, 244, 190, 0.88)');
+  gr.addColorStop(0.32, 'rgba(255, 198, 76, 0.45)');
+  gr.addColorStop(0.70, 'rgba(232, 138, 28, 0.16)');
+  gr.addColorStop(1.0, 'rgba(232, 138, 28, 0.0)');
+  g.fillStyle = gr;
+  g.beginPath(); g.arc(0, 0, 122, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(255, 232, 148, 0.92)';
+  g.lineWidth = 4;
+  g.beginPath(); g.arc(0, 0, 84, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 2.5;
+  g.beginPath(); g.arc(0, 0, 62, 0, Math.PI * 2); g.stroke();
+  for (let k = 0; k < 2; k++) {
+    g.save();
+    g.rotate((k * Math.PI) / 4);
+    g.strokeRect(-58, -58, 116, 116);
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+
+const sealUniforms = { uTex: { value: sealTex }, uAlpha: { value: 0 }, uRot: { value: 0 } };
+const sealPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.56, 0.56),
+  new THREE.ShaderMaterial({
+    uniforms: sealUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uTex;
+      uniform float uAlpha, uRot;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv - 0.5;
+        float c = cos(uRot), s = sin(uRot);
+        vec2 r = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
+        vec4 tex = texture2D(uTex, r);
+        gl_FragColor = vec4(tex.rgb, tex.a * uAlpha);
+      }
+    `,
+  })
+);
+sealPlane.visible = false;
+scene.add(sealPlane);
+
+const floorRuneUniforms = { uTex: { value: sealTex }, uAlpha: { value: 0 }, uRot: { value: 0 } };
+const floorRune = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2),
+  new THREE.ShaderMaterial({
+    uniforms: floorRuneUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uTex;
+      uniform float uAlpha, uRot;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv - 0.5;
+        float c = cos(uRot), s = sin(uRot);
+        vec2 r = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
+        vec4 tex = texture2D(uTex, r);
+        gl_FragColor = vec4(tex.rgb, tex.a * uAlpha);
+      }
+    `,
+  })
+);
+floorRune.position.y = 0.018;
+floorRune.visible = false;
+scene.add(floorRune);
+
+// ---- Soft ground shadow tracking Vivi's hips world position & airborne height
+const shadowMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uAlpha: { value: 0.44 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform float uAlpha;
+    varying vec2 vUv;
+    void main() {
+      float d = length(vUv - 0.5) * 2.0;
+      float a = (1.0 - smoothstep(0.15, 0.95, d)) * uAlpha;
+      gl_FragColor = vec4(0.04, 0.04, 0.08, a);
+    }
+  `,
+});
+const heroShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), shadowMat);
+heroShadow.position.y = 0.012;
+scene.add(heroShadow);
+
+// ---- Camera & Player state
+const BASE_FOV = 54;
+const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.1, 250);
+const level = { heightAt: () => 0, crowns: [], cameraTrunks: [] };
+const cam = createFollowCamera({ camera, level });
+const CAM_PRESETS = [
+  { id: 'follow', label: '🎥 ตามหลัง', yaw: -Math.PI, pitch: 0.20 },
+  { id: 'side',   label: '🎥 ด้านข้าง', yaw: Math.PI * 0.56, pitch: 0.14 },
+  { id: 'front',  label: '🎥 ด้านหน้า', yaw: -0.22, pitch: 0.16 },
+];
+let camIdx = 0;
+cam.setView(CAM_PRESETS[0].yaw, CAM_PRESETS[0].pitch);
+
+const player = { pos: new THREE.Vector3(0, 0, 0), heading: 0 };
+const heroRoot = new THREE.Group();
+heroRoot.name = 'player';
+scene.add(heroRoot);
+
+let hero = null, hipsBone = null, lHandBone = null, rHandBone = null, heroClip = 'idle';
+const _hipsWp = new THREE.Vector3(), _lhWp = new THREE.Vector3(), _rhWp = new THREE.Vector3();
+let slow = 1.0, dayMode = false, demoActive = false, demoTimer = 0, demoStep = 0;
+let speed = 0, clockTime = 0, hitFlash = 0, hitstopLeft = 0, fovKick = 0, camShake = 0;
+let chainBeat = -1, chainAt = -1e9;
+let activeMove = null, chargeHeld = false;
+let sealAlpha = 0, sealTarget = 0, sealScale = 1.0, sealHand = 'R';
+let runeAlpha = 0, runeAge = 0, runeMaxScale = 1.1;
+
+const MOVE_META = {
+  si_q1:        { title: 'คอมโบ 1/3 · ปัดเปลวเวทขวา',           sub: 'Catch Flame · Right Open-Palm Arc Sweep' },
+  si_q2:        { title: 'คอมโบ 2/3 · ซัดตราเวทซ้าย',           sub: 'Bestial Sling · Mirrored Counter Seal Thrust' },
+  si_spear:     { title: 'หอกสายฟ้า · กักสายฟ้าแล้วขว้าง',       sub: 'Lightning Spear · Still-Point Draw & Explosive Hurl' },
+  si_prayer:    { title: 'คำอธิษฐาน · กุมมือสวดแล้วแผ่พลัง',    sub: 'Golden Vow · Reverent Clasp -> Radiant Benediction' },
+  si_charge_in: { title: 'ชาร์จสองมือ · ตั้งท่ารวมพลัง',        sub: 'Sacred Seal Charge · กดค้างเพื่อสะสมพลัง' },
+  si_charge:    { title: 'ชาร์จสองมือ · กักพลังลูกแก้วเวท',    sub: 'Sacred Seal Loop · ปล่อยมือเพื่อระเบิดพลัง!' },
+  si_release:   { title: 'ระเบิดคลื่นพลัง · ผลักสองฝ่ามือ',      sub: 'Wrath of Gold · Compression -> Twin-Palm Blast' },
+  si_plunge:    { title: 'ปักหอกสายฟ้า · ค้างฟ้าแล้วปักพื้น',     sub: 'Fortissax Dive · Aerial Twin-Hand Stake Ground Slam' },
+};
+
+const elMoveName = document.getElementById('moveName');
+const elMoveSub  = document.getElementById('moveSub');
+const elHitBadge = document.getElementById('hitBadge');
+const beatPills  = [...document.querySelectorAll('.beatPill')];
+
+function showMove(clip, forceText = null) {
+  const m = MOVE_META[clip];
+  elMoveName.textContent = forceText || (m ? m.title : 'พร้อมร่ายคาถาศักดิ์สิทธิ์');
+  elMoveSub.textContent  = m ? m.sub : 'แตะปุ่มด้านล่าง หรือกด 1–3 ดูคอมโบทีละจังหวะ';
+}
+
+function updateBeatPills(activeIdx) {
+  beatPills.forEach((p, i) => p.classList.toggle('on', i === activeIdx));
+}
+
+function flashHit(label = '⚡ ปล่อยพลัง!') {
+  elHitBadge.textContent = label;
+  elHitBadge.classList.add('on');
+  hitFlash = 0.26;
+}
+
+const input = createPlayerInput({
+  dom: renderer.domElement,
+  ui: document.getElementById('stick'),
+  onLook(dyaw, dpitch) { cam.turn(dyaw, dpitch); },
+  onZoom(dz) { cam.zoom(dz); },
+});
+
+function setHeroClip(clip, fade = 0.14) {
+  if (!hero || heroClip === clip) return;
+  heroClip = clip;
+  hero.play(clip, fade, false);
+}
+
+function castClip(clip, fade = 0.08, from = 0) {
+  const a = hero && hero.actions[clip];
+  if (!a) return;
+  if (hero.state === clip) {
+    a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+  } else {
+    hero.play(clip, fade, false);
+  }
+  if (from > 0) a.time = from;
+  heroClip = clip;
+  showMove(clip);
+  if (clip === 'si_q1' || clip === 'si_spear') { sealHand = 'R'; sealTarget = 0.65; sealScale = 0.85; }
+  else if (clip === 'si_q2') { sealHand = 'L'; sealTarget = 0.65; sealScale = 0.85; }
+  else if (clip === 'si_prayer') { sealHand = 'B'; sealTarget = 0.75; sealScale = 0.90; }
+  else if (clip === 'si_charge_in' || clip === 'si_charge') { sealHand = 'B'; sealTarget = 0.92; sealScale = 1.15; }
+  else if (clip === 'si_plunge') { sealHand = 'R'; sealTarget = 0.85; sealScale = 1.05; }
+}
+
+function wrapAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function computeAimYaw() {
+  const dx = dummy.pos.x - player.pos.x;
+  const dz = dummy.pos.z - player.pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 0.5 && dist < 14) return Math.atan2(dx, dz);
+  return player.heading;
+}
+
+function heroUnit() {
+  return hero ? hero.hipsHeight * hero.size : 0.92;
+}
+
+const COMBO_CLIPS = ['si_q1', 'si_q2', 'si_spear'];
+const CHAIN_GAP = 1.45;
+const nextBeat = () => (clockTime - chainAt <= CHAIN_GAP && chainBeat >= 0 ? (chainBeat + 1) % 3 : 0);
+
+function defForBeat(beat) {
+  const clip = COMBO_CLIPS[beat], m = SOULS_MAGIC_CASTS.clips[clip];
+  return {
+    cooldown: 0, release: m.cancel, end: m.dur,
+    cues: [{ at: 0, clip, fade: 0.08 }, { at: m.hit, beat: 'hit' }],
+  };
+}
+
+function skillDef(kind) {
+  const C = SOULS_MAGIC_CASTS.clips;
+  if (kind === 'quick') return defForBeat(nextBeat());
+  if (/^b[0-2]$/.test(kind)) return defForBeat(Number(kind[1]));
+  if (kind === 'spear') {
+    const m = C.si_spear;
+    return { cooldown: 0, release: m.cancel, end: m.dur, cues: [{ at: 0, clip: 'si_spear', fade: 0.08 }, { at: m.hit, beat: 'hit' }] };
+  }
+  if (kind === 'prayer') {
+    const m = C.si_prayer;
+    return { cooldown: 0, release: m.cancel, end: m.dur, cues: [{ at: 0, clip: 'si_prayer', fade: 0.10 }, { at: m.hit, beat: 'hit' }] };
+  }
+  if (kind === 'charge') {
+    const ci = C.si_charge_in, cr = C.si_release;
+    return {
+      cooldown: 0,
+      cues: [{ at: 0, clip: 'si_charge_in', fade: 0.08 }, { at: ci.dur - 0.03, clip: 'si_charge', fade: 0.05 }],
+      hold: {
+        from: 0, least: ci.dur + 0.16, most: 8.0, after: cr.dur,
+        cues: [{ at: 0, clip: 'si_release', fade: 0.06 }, { at: cr.hit, beat: 'hit' }],
+      },
+    };
+  }
+  if (kind === 'plunge') {
+    const m = C.si_plunge, b = m.beats;
+    return {
+      cooldown: 0, release: m.again, end: m.dur,
+      cues: [
+        { at: 0, clip: 'si_plunge', fade: 0.06 },
+        { at: b.takeoff, beat: 'takeoff' },
+        { at: b.apex, beat: 'apex' },
+        { at: b.land, beat: 'land' },
+      ],
+    };
+  }
+  return null;
+}
+
+const cast = createSkillCast({
+  skill: skillDef,
+  onCast(kind) {
+    hitFlash = 0;
+    elHitBadge.classList.remove('on');
+    const aimYaw = computeAimYaw();
+    player.heading = aimYaw;
+    let pathClip = null;
+    if (kind === 'quick' || /^b[0-2]$/.test(kind)) {
+      const b = kind === 'quick' ? nextBeat() : Number(kind[1]);
+      chainBeat = b;
+      chainAt = clockTime;
+      updateBeatPills(b);
+    } else {
+      chainBeat = -1;
+      updateBeatPills(-1);
+      if (kind === 'plunge') pathClip = 'si_plunge';
+    }
+    activeMove = {
+      kind, pathClip,
+      origin: { x: player.pos.x, z: player.pos.z, yaw: aimYaw },
+      aimYaw,
+    };
+  },
+  play(clip, fade, from) { castClip(clip, fade, from); },
+  setRate() {},
+  onBeat(kind, beat) {
+    if (!activeMove) return;
+    const fx = Math.sin(activeMove.aimYaw), fz = Math.cos(activeMove.aimYaw);
+    if (beat === 'apex') {
+      if (hero) hero.holdSprings(0.75, -0.32);
+    } else if (beat === 'land') {
+      if (hero) hero.holdSprings(1, 1);
+      hitstopLeft = 0.052;
+      fovKick = 4.0;
+      camShake = 0.24;
+      sealAlpha = 1.0; sealScale = 1.5; sealTarget = 0.0;
+      floorRune.position.set(player.pos.x, 0.018, player.pos.z);
+      runeAlpha = 0.95; runeAge = 0; runeMaxScale = 1.35;
+      flashHit('🌩️ ปักหอกสายฟ้า!');
+      dummy.hit(1.40, fx, fz);
+    } else if (beat === 'hit') {
+      const heavy = kind === 'charge' || kind === 'spear' || (kind === 'quick' && chainBeat === 2);
+      if (heavy) {
+        hitstopLeft = 0.044;
+        fovKick = 3.2;
+        camShake = 0.16;
+      }
+      sealAlpha = 1.0; sealScale = 1.45; sealTarget = 0.0;
+      if (kind === 'prayer' || kind === 'charge') {
+        floorRune.position.set(player.pos.x, 0.018, player.pos.z);
+        runeAlpha = kind === 'charge' ? 0.95 : 0.80;
+        runeAge = 0;
+        runeMaxScale = kind === 'charge' ? 1.45 : 1.15;
+      }
+      const label =
+        kind === 'prayer' ? '🙏 อธิษฐานศักดิ์สิทธิ์!' :
+        kind === 'charge' ? '💥 ระเบิดคลื่นพลัง!' :
+        (kind === 'spear' || (kind === 'quick' && chainBeat === 2)) ? '⚡ ขว้างหอกสายฟ้า!' :
+        chainBeat === 1 ? '✨ ซัดตราเวท!' : '🔥 ปัดเปลวเวท!';
+      flashHit(label);
+      if (kind !== 'prayer') dummy.hit(heavy ? 1.25 : 0.80, fx, fz);
+    }
+  },
+  onEnd() {
+    if (hero) hero.holdSprings(1, 1);
+    activeMove = null;
+    sealTarget = 0;
+    updateBeatPills(-1);
+    showMove(null);
+  },
+});
+
+function clampToArena(px, pz) {
+  const dx = px - dummy.pos.x, dz = pz - dummy.pos.z, dist = Math.hypot(dx, dz), minR = 0.85;
+  if (dist < minR && dist > 1e-4) {
+    px = dummy.pos.x + (dx / dist) * minR;
+    pz = dummy.pos.z + (dz / dist) * minR;
+  }
+  return [Math.max(-14, Math.min(14, px)), Math.max(-14, Math.min(14, pz))];
+}
+
+function followClipPath() {
+  if (!activeMove || !activeMove.pathClip) return;
+  const st = cast.state();
+  if (!cast.busy()) { activeMove.pathClip = null; return; }
+  const m = SOULS_MAGIC_CASTS.clips[activeMove.pathClip];
+  const path = m.path;
+  if (!path) return;
+  const n = path.length / 2;
+  const f = Math.max(0, st.t * SOULS_MAGIC_CASTS.fps);
+  const i = Math.min(Math.floor(f), n - 2), u = Math.min(1, f - i);
+  const x = path[2 * i] + (path[2 * i + 2] - path[2 * i]) * u;
+  const z = path[2 * i + 1] + (path[2 * i + 3] - path[2 * i + 1]) * u;
+  const unit = heroUnit();
+  const yaw = activeMove.origin.yaw;
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw);
+  const [px, pz] = clampToArena(
+    activeMove.origin.x + (lx * x + fx * z) * unit,
+    activeMove.origin.z + (lz * x + fz * z) * unit
+  );
+  player.pos.set(px, 0, pz);
+}
+
+function resetHero(x = 0, z = 0, heading = 0) {
+  cast.reset({ cooldowns: true });
+  activeMove = null;
+  chargeHeld = false;
+  chainBeat = -1;
+  chainAt = -1e9;
+  hitFlash = 0;
+  elHitBadge.classList.remove('on');
+  hitstopLeft = 0;
+  fovKick = 0;
+  camShake = 0;
+  sealAlpha = 0; sealTarget = 0; sealPlane.visible = false;
+  runeAlpha = 0; floorRune.visible = false;
+  updateBeatPills(-1);
+  player.pos.set(x, 0, z);
+  player.heading = heading;
+  heroRoot.position.copy(player.pos);
+  if (hero) {
+    hero.object.position.set(0, 0, 0);
+    hero.object.rotation.set(0, heading, 0);
+    heroRoot.updateMatrixWorld(true);
+    hero.resetSprings();
+    setHeroClip('idle', 0);
+  }
+  showMove(null);
+}
+
+// ---- Buttons & Controls
+const btnQuick  = document.getElementById('btnQuick');
+const btnSpear  = document.getElementById('btnSpear');
+const btnPrayer = document.getElementById('btnPrayer');
+const btnCharge = document.getElementById('btnCharge');
+const btnPlunge = document.getElementById('btnPlunge');
+
+function stopDemo() {
+  if (!demoActive) return;
+  demoActive = false;
+  document.getElementById('btnDemo').textContent = '▶ เดโมทั้งชุด';
+  document.getElementById('btnDemo').classList.remove('on');
+}
+
+function releaseCharge() {
+  chargeHeld = false;
+  cast.lift('charge');
+}
+
+function pressSkill(kind, opts) {
+  if (!hero) return false;
+  if (!opts?.fromDemo) stopDemo();
+  if (Math.hypot(player.pos.x, player.pos.z) > 7.5 && !opts?.keepPos) {
+    resetHero(0, 0, 0);
+  }
+  if (kind === 'charge') chargeHeld = true;
+  return cast.press(kind, opts);
+}
+
+for (const [el, kind] of [
+  [btnQuick, 'quick'], [btnSpear, 'spear'], [btnPrayer, 'prayer'], [btnPlunge, 'plunge'],
+]) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('down');
+    pressSkill(kind);
+  });
+  for (const ev of ['pointerup', 'pointercancel']) {
+    el.addEventListener(ev, () => el.classList.remove('down'));
+  }
+}
+
+// Hold-to-charge button (pointerdown -> si_charge_in -> si_charge loop; pointerup -> si_release)
+let chargePtr = null;
+btnCharge.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation();
+  btnCharge.setPointerCapture(e.pointerId);
+  btnCharge.classList.add('down');
+  chargePtr = e.pointerId;
+  pressSkill('charge');
+});
+function endCharge(e) {
+  if (chargePtr === null || (e && e.pointerId !== chargePtr)) return;
+  btnCharge.classList.remove('down');
+  chargePtr = null;
+  releaseCharge();
+}
+btnCharge.addEventListener('pointerup', endCharge);
+btnCharge.addEventListener('pointercancel', endCharge);
+
+// Individual beat pills 1..3
+beatPills.forEach((pill) => {
+  pill.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = Number(pill.dataset.beat);
+    stopDemo();
+    resetHero(0, 0, 0);
+    pressSkill(`b${b}`, { force: true });
+  });
+});
+
+// Top bar controls
+const btnDemo = document.getElementById('btnDemo');
+const btnSlow = document.getElementById('btnSlow');
+const btnCam  = document.getElementById('btnCam');
+const btnHour = document.getElementById('btnHour');
+
+const DEMO_SCRIPT = [
+  { at: 0.10, fn: () => { resetHero(0, 0, 0); pressSkill('b0', { force: true, fromDemo: true }); } },
+  { at: 0.50, fn: () => pressSkill('b1', { force: true, fromDemo: true }) },
+  { at: 0.92, fn: () => pressSkill('b2', { force: true, fromDemo: true }) },
+  { at: 2.25, fn: () => { resetHero(0, 0, 0); pressSkill('prayer', { force: true, fromDemo: true }); } },
+  { at: 3.85, fn: () => { resetHero(0, 0, 0); pressSkill('charge', { force: true, fromDemo: true }); } },
+  { at: 5.05, fn: () => releaseCharge() },
+  { at: 6.35, fn: () => { resetHero(0, -1.0, 0); pressSkill('plunge', { force: true, fromDemo: true }); } },
+  { at: 8.20, fn: () => { resetHero(0, 0, 0); demoTimer = 0; demoStep = 0; } },
+];
+
+btnDemo.addEventListener('click', () => {
+  if (!hero) return;
+  if (demoActive) { stopDemo(); return; }
+  demoActive = true;
+  demoTimer = 0;
+  demoStep = 0;
+  resetHero(0, 0, 0);
+  btnDemo.textContent = '⏹ หยุดเดโม';
+  btnDemo.classList.add('on');
+});
+
+const SLOW_STEPS = [1.0, 0.5, 0.25];
+let slowIdx = 0;
+function setSlow(v) {
+  slow = v;
+  slowIdx = Math.max(0, SLOW_STEPS.indexOf(v));
+  btnSlow.textContent = `⏱ ×${v}`;
+  btnSlow.classList.toggle('on', v < 1);
+}
+btnSlow.addEventListener('click', () => setSlow(SLOW_STEPS[(slowIdx + 1) % SLOW_STEPS.length]));
+
+function setCam(idx) {
+  camIdx = ((idx % CAM_PRESETS.length) + CAM_PRESETS.length) % CAM_PRESETS.length;
+  const p = CAM_PRESETS[camIdx];
+  cam.setView(p.yaw, p.pitch);
+  btnCam.textContent = p.label;
+}
+btnCam.addEventListener('click', () => setCam(camIdx + 1));
+
+function setDay(on) {
+  dayMode = !!on;
+  paintSky(dayMode);
+  scene.fog.color.set(dayMode ? '#d6e8ef' : '#4b3847');
+  arenaUniforms.uDay.value = dayMode ? 1 : 0;
+  dummyMat.uniforms.uDay.value = dayMode ? 1 : 0;
+  hemiLight.color.set(dayMode ? 0xeef6ff : 0xd9c2f0);
+  hemiLight.groundColor.set(dayMode ? 0x6f7f68 : 0x4b3f44);
+  hemiLight.intensity = dayMode ? 0.96 : 0.85;
+  dirLight.color.set(dayMode ? 0xfff6e8 : 0xffcf88);
+  dirLight.intensity = dayMode ? 1.08 : 1.18;
+  btnHour.textContent = dayMode ? '🌅 โพล้เพล้' : '☀️ กลางวัน';
+  btnHour.classList.toggle('on', dayMode);
+}
+btnHour.addEventListener('click', () => setDay(!dayMode));
+
+// Keyboard shortcuts
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'KeyJ' || e.code === 'Space') { e.preventDefault(); pressSkill('quick'); }
+  else if (e.code === 'KeyK') pressSkill('spear');
+  else if (e.code === 'KeyP') pressSkill('prayer');
+  else if (e.code === 'KeyH') pressSkill('charge');
+  else if (e.code === 'KeyU') pressSkill('plunge');
+  else if (e.code === 'Digit1') { stopDemo(); resetHero(0, 0, 0); pressSkill('b0', { force: true }); }
+  else if (e.code === 'Digit2') { stopDemo(); resetHero(0, 0, 0); pressSkill('b1', { force: true }); }
+  else if (e.code === 'Digit3') { stopDemo(); resetHero(0, 0, 0); pressSkill('b2', { force: true }); }
+});
+addEventListener('keyup', (e) => {
+  if (e.code === 'KeyH') releaseCharge();
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---- Load Vivi + Souls-Anime incantation clips
+let ready = false;
+(async () => {
+  const [{ VIVI_GLB }, data] = await Promise.all([
+    import('./vivi-data.js'),
+    fetch('assets/characters/vivi.springs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  hero = await loadCharacter(VIVI_GLB, {
+    ...CHARACTER_ANIM,
+    clips: { ...CHARACTER_ANIM.clips, ...SOULS_ANIM.clips },
+  });
+  if (data) {
+    const springs = createSprings(hero.model, data);
+    hero.attachSprings(springs);
+  }
+  hero.setSize(1.75 / hero.baseHeight);
+  hipsBone = hero.model.getObjectByName('J_Bip_C_Hips');
+  lHandBone = hero.model.getObjectByName('J_Bip_L_Hand');
+  rHandBone = hero.model.getObjectByName('J_Bip_R_Hand');
+  heroRoot.add(hero.object);
+  hero.play('idle', 0);
+  heroRoot.updateMatrixWorld(true);
+  hero.resetSprings();
+  document.getElementById('wait').remove();
+  ready = true;
+})().catch((err) => {
+  document.getElementById('wait').textContent = 'โหลดไม่สำเร็จ: ' + err.message;
+  console.error(err);
+});
+
+// ---- Main update + render loop
+const WALK_SPD = 1.6, RUN_SPD = 4.6;
+const stickV = new THREE.Vector2();
+let prevT = null;
+
+function stepFrame(rawDt) {
+  const frameDt = Math.min(0.05, Math.max(0, rawDt));
+  const hitFrozen = hitstopLeft > 0;
+  if (hitFrozen) hitstopLeft = Math.max(0, hitstopLeft - frameDt);
+  const dt = hitFrozen ? 0 : frameDt * slow;
+  clockTime += dt;
+
+  if (hitFlash > 0) {
+    hitFlash = Math.max(0, hitFlash - frameDt);
+    if (hitFlash <= 0) elHitBadge.classList.remove('on');
+  }
+
+  if (demoActive && ready && !hitFrozen) {
+    demoTimer += dt;
+    while (demoStep < DEMO_SCRIPT.length && demoTimer >= DEMO_SCRIPT[demoStep].at) {
+      DEMO_SCRIPT[demoStep++].fn();
+    }
+  }
+
+  const stickAmt = input.stick(stickV);
+  if (ready) {
+    const want = stickAmt > 0.08;
+    if (want && !cast.held() && !hitFrozen) {
+      cast.cut();
+      stopDemo();
+      const targetSpd = stickAmt > 0.65 ? RUN_SPD : WALK_SPD;
+      speed += (targetSpd - speed) * Math.min(1, dt * 10);
+      const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw), rx = -fwz, rz = fwx;
+      const wx = rx * stickV.x - fwx * stickV.y, wz = rz * stickV.x - fwz * stickV.y;
+      if (Math.hypot(wx, wz) > 1e-4) {
+        const moveYaw = Math.atan2(wx, wz);
+        player.heading += wrapAngle(moveYaw - player.heading) * Math.min(1, dt * 14);
+      }
+      const nx = player.pos.x + Math.sin(player.heading) * speed * dt;
+      const nz = player.pos.z + Math.cos(player.heading) * speed * dt;
+      const [cx, cz] = clampToArena(nx, nz);
+      player.pos.set(cx, 0, cz);
+    } else if (!hitFrozen) {
+      speed = Math.max(0, speed - 18 * dt);
+    }
+
+    if (!hitFrozen) {
+      cast.update(dt);
+      const cst = cast.state();
+      if (!chargeHeld && cst.kind === 'charge' && cst.hold) cast.lift('charge');
+      followClipPath();
+      if (!cast.busy()) {
+        if (speed > 2.6) setHeroClip('run', 0.14);
+        else if (speed > 0.2) setHeroClip('walk', 0.14);
+        else setHeroClip('idle', 0.16);
+      }
+    }
+
+    heroRoot.position.copy(player.pos);
+    hero.object.rotation.y = player.heading;
+    if (!hitFrozen) {
+      hero.update(dt);
+      hero.updateSprings(dt);
+    } else {
+      heroRoot.updateMatrixWorld(true);
+    }
+
+    if (hipsBone) {
+      hipsBone.getWorldPosition(_hipsWp);
+      const hipsLift = Math.max(0, _hipsWp.y - hero.hipsHeight * hero.size);
+      heroShadow.position.set(_hipsWp.x, 0.012, _hipsWp.z);
+      heroShadow.scale.setScalar(Math.max(0.54, 1.0 - hipsLift * 0.26));
+      shadowMat.uniforms.uAlpha.value = Math.max(0.16, 0.44 - hipsLift * 0.14);
+    }
+
+    // Minimal golden seal halo following Vivi's palm(s) while casting
+    sealAlpha += (sealTarget - sealAlpha) * Math.min(1, frameDt * 12);
+    if (!cast.busy()) sealTarget = 0;
+    if (sealAlpha > 0.01 && rHandBone && lHandBone) {
+      rHandBone.getWorldPosition(_rhWp);
+      lHandBone.getWorldPosition(_lhWp);
+      if (sealHand === 'B') sealPlane.position.copy(_lhWp).add(_rhWp).multiplyScalar(0.5);
+      else if (sealHand === 'L') sealPlane.position.copy(_lhWp);
+      else sealPlane.position.copy(_rhWp);
+      sealPlane.lookAt(camera.position);
+      sealScale += (1.0 - sealScale) * Math.min(1, frameDt * 8);
+      sealPlane.scale.setScalar(sealScale);
+      sealUniforms.uAlpha.value = sealAlpha * 0.85;
+      sealUniforms.uRot.value = clockTime * 2.1;
+      sealPlane.visible = true;
+    } else {
+      sealPlane.visible = false;
+    }
+
+    if (runeAlpha > 0.01) {
+      runeAge += frameDt;
+      const u = Math.min(1, runeAge / 0.55);
+      floorRune.scale.setScalar(0.55 + (runeMaxScale - 0.55) * (1 - (1 - u) ** 2));
+      floorRuneUniforms.uAlpha.value = runeAlpha * (1 - u);
+      floorRuneUniforms.uRot.value = clockTime * 0.9;
+      floorRune.visible = true;
+      if (u >= 1) runeAlpha = 0;
+    } else {
+      floorRune.visible = false;
+    }
+  }
+
+  // Update training dummy spring
+  dummy.vx += (-150 * dummy.tx - 6.0 * dummy.vx) * frameDt;
+  dummy.vz += (-150 * dummy.tz - 6.0 * dummy.vz) * frameDt;
+  dummy.tx = Math.max(-0.65, Math.min(0.65, dummy.tx + dummy.vx * frameDt));
+  dummy.tz = Math.max(-0.65, Math.min(0.65, dummy.tz + dummy.vz * frameDt));
+  dummy.flash = Math.max(0, dummy.flash - frameDt / 0.18);
+  dummy.g.rotation.set(dummy.tz, Math.PI, -dummy.tx, 'YXZ');
+  dummyMat.uniforms.uFlash.value = dummy.flash * dummy.flash;
+
+  // Camera follow + subtle damped FOV / shake feel
+  cam.update(frameDt, { pos: player.pos, aimY: player.pos.y, height: 1.75, k: 1, steady: false });
+  if (fovKick > 0.01 || Math.abs(camera.fov - BASE_FOV) > 0.01) {
+    fovKick *= Math.exp(-frameDt * 11);
+    camera.fov = BASE_FOV + fovKick;
+    camera.updateProjectionMatrix();
+  }
+  if (camShake > 0.002) {
+    camShake *= Math.exp(-frameDt * 14);
+    camera.position.x += Math.sin(clockTime * 75) * camShake * 0.18;
+    camera.position.y += Math.cos(clockTime * 92) * camShake * 0.22;
+  }
+
+  renderer.render(scene, camera);
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const rawDt = prevT === null ? 0.016 : Math.max(0, (now - prevT) / 1000);
+  prevT = now;
+  stepFrame(rawDt);
+}
+requestAnimationFrame(animate);
+
+window.__soulsAnim = {
+  get ready() { return ready; },
+  get hero() { return hero; },
+  get root() { return heroRoot; },
+  get player() { return player; },
+  get cast() { return cast; },
+  get clip() { return heroClip; },
+  press: (k, opts) => pressSkill(k, opts),
+  releaseCharge,
+  resetHero,
+  setSlow,
+  setCam,
+  setDay,
+  step: (dt) => stepFrame(dt),
+  info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  casts: SOULS_MAGIC_CASTS,
+};
+</script>
+</body>
+</html>
