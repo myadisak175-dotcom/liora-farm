@@ -61,6 +61,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-backdrop.js` | The town for another page to show: one level of detail merged by material (one draw each), plain colours, the houses' footprints. |
 | `castle.html`, `castle-world.js` | The castle's trial (*The castle's trial*): the page, and its world: the castle's plan, its stand-in rock and road, her level. |
 | `castle-kit.js` | The castle's pieces on the wall kit: square towers (the keep, the inner gate), houses of stone and timber framing (the palace, barracks, stables), the church with its inside, a ramp, the well, turrets. |
+| `town-alleys.html`, `town-alleys-world.js` | The hill quarter's trial (*The hill quarter's trial*): the page, and its world: the slope's plan, her level. |
+| `town-alleys-kit.js` | The hill quarter's pieces: houses built into the slope, stairs, retaining walls, rooms bridging alleys; on the wall and castle kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -228,6 +230,41 @@ stone base, timber-framed storeys, pointed turrets).
   side. Its level is made in about 1.4 s on a desktop (189 k columns).
 - **Not yet**: her textures; the land from the world's heightmap; inside the keep and the palace; a flag on the keep;
   the town's other half in her level (she walks only its east end).
+
+## The hill quarter's trial (`town-alleys.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-alleys.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Offered the next sets of pieces for her town (terraced alleys; a stone bridge and harbour; the districts' own
+buildings; things in the street), she chose **"ซอกตรอกขั้นบันได"**: retaining walls, stairs, arches over the alleys,
+houses stepping down the slope, many ways through (her town: "ใหญ่มาก ซอก ตรอก เดิน สำรวจได้หลากหลาย"). The market
+square, its fountain and the great landmarks are Gemini's (#429): not here.
+
+- **The plan** (`town-alleys-world.js`, `PLAN`): a slope facing south in five levels 6 m apart (y 0 to 24), each held by
+  a retaining wall along x; on each level a row of houses 12 m deep facing south onto a lane 6 m wide; the rows' backs
+  on the walls' lines. The grand stair (6 m wide) up through every row; two alleys of steps (3 m) in each row, one under
+  a room that bridges it; at the rows' ends, steps along the retaining wall's face (east and west by turns); a paved
+  square with the well at the foot; round the quarter the levels go on as terraced gardens. 52 houses from a seed.
+- **The kit's rules** (so the town's slopes are built alike; `town-alleys-kit.js`): a step 0.18 m high and 0.34 m deep;
+  a flight of 6 m has a landing of 2 m half way. A house built into the slope: a stone storey of 3.2 m on the lane below
+  (its door, a window beside it), two timber-framed storeys of 2.8 m, so the top storey's floor is level with the lane
+  above (6.0 m) and a back door opens onto it; its ends are fire walls of stone up to that lane, timber over them where
+  an end shows (an alley, a row's end); its ridge along the lane or its gable to it; plaster in the town's colours (cream,
+  butter, peach, mint), clay tile roofs (red, orange, ochre, brown) or slate, shutters (red, blue, green, yellow) on
+  some, a chimney on half. A room bridging an alley stands over the alley's foot (2.6 m deep, where the steps are low),
+  its floor level with the houses' top storey, on a round arch springing at 3.9 m with a ring of voussoirs; it is set
+  6 cm back from the houses' fronts. Retaining walls battered 0.25 m with a coping; a parapet 1 m high where the lane
+  above has open air before it.
+- **On the kits**: `town-wall-kit.js` `?v=3` gains the town's colours (plasters, tiles, shutters); `castle-kit.js` `?v=2`:
+  a timber storey may take a door, shutters and a plaster colour, a roof its tiles, and a roof that meets a wall has no
+  verge boards. The castle and the town wall are made byte for byte as before (compared).
+- **What she can do** (checked headless): walk up the grand stair from the square to the top (about 15 s), down an open
+  alley and along the lanes, through the alley under a bridging room, up the steps along a wall onto the lane above;
+  climb a house's front and its roof to the ridge (9 s), jump from roof to roof across an alley, jump off a roof to the
+  lane, climb a retaining wall and its parapet. No page errors; no faces of different stuff in one plane (`coplanar.py`).
+- **What it costs a phone**: the heaviest of its seven places and two views from afar 40 draws and 0.18 M triangles a
+  frame, the sun's shadows included, upright and on its side. Its level is made in about 0.5 s (96 k columns).
+- **Not yet**: her textures; the quarter on Gemini's metropolis terraces (Tier 3a / 3b) when she wants it; inside the
+  houses; flower boxes, lanterns and signs where someone would have put them.
 
 ## iOS: her iPhone first
 
