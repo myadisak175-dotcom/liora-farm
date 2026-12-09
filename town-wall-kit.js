@@ -22,6 +22,20 @@
 //   kit.object()       -> THREE.Group, one mesh per material: stone, dressing, paving, iron, wood
 //   towerRing(r, merlon) -> { k, a, m }: k merlons round it, a radians each with its embrasure, m of them the merlon's
 // All in three.js metres: x east, z south, y up. merlon: { high, low, len, gap } (m over the walk; m along it).
+//
+// Since the castle (castle-kit.js, castle-world.js; the user, 10 Dec 2026: "ปราสาท ขอ แบบ ยิ่งใหญ่ เลย นะ"), the same kit
+// stands its pieces anywhere and says where they are solid, for her level (a floor map, as cave-level.js reads it):
+//   kit.at({ x, y, z, yaw }, fn)    every piece made in fn stands in that frame (its x, y, z moved there, turned by yaw
+//                      about y, as THREE.Matrix4.makeRotationY: local +x toward (cos yaw, -sin yaw)); frames nest
+//   kit.run(A, B, y, fn)            the frame of a straight run of wall from A to B ([x, z]): local z along it from A,
+//                      its outside on the right going from A to B (north up: a run going south has the west outside)
+//   kit.solid(u0, u1, v0, v1, fn)   in the frame: over local x u0..u1, z v0..v1, fn(u, v, out) pushes [bottom, top, kind]
+//                      (local heights; kind 'stone' | 'roof' | 'wood' | 'paving' | 'earth' | 'grass' | 'house')
+//   kit.collider(u, v, r, low, high) a post or a cannon, for player-moves.js (in the frame)
+//   kit.solidsAt(x, z, out), kit.solids, kit.colliders: what the pieces made say, in the world's own metres
+//   kit.tower({ ..., roof: { h, over } })   a round tower with a cone roof instead of its platform and merlons
+//   kit.M, kit.parapetPiece: the makers by material, for castle-kit.js
+// The town wall's pieces make the same stones as before in the world's own frame (nothing of town-wall.html changes).
 
 import * as THREE from 'three';
 
@@ -30,6 +44,12 @@ const STONES = {
   stone: { color: 0xb2aa9c, course: [0.48, 1.05, 0.09], joint: 0.05 },       // coursed rubble: the walls' and the towers' own
   dressing: { color: 0xcbc2b2, course: [0.36, 1.3, 0.05], joint: 0.035 },    // dressed stone: cordons, copings, quoins, voussoirs
   paving: { color: 0xa29b8f, course: [0.85, 0.95, 0.07], joint: 0.04 },      // flags: the walk, the towers' platforms
+  // the castle's (castle-kit.js)
+  ashlar: { color: 0xc8bfad, course: [0.42, 0.95, 0.05], joint: 0.03 },      // the church's dressed walls
+  slate: { color: 0x5e6c7d, course: [0.2, 0.34, 0.08], joint: 0.025 },       // the roofs: rows of slates
+  plaster: { color: 0xe6dabb, course: [2.6, 3.4, 0.025], joint: 0.001 },     // between the timbers (no joints: broad patches only)
+  inStone: { color: 0x81796d, course: [0.42, 0.95, 0.05], joint: 0.03 },     // inside: the church's walls in their own dimness
+  inPaving: { color: 0x736d64, course: [0.85, 0.95, 0.07], joint: 0.04 },    // inside: its floor
 };
 const MASONRY = /* glsl */`
 uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
@@ -66,10 +86,45 @@ function stoneMaterial(name) {
   return mat;
 }
 
+// stained glass, seen from inside a church (castle-kit.js): small panes of deep colour in lead, lit by the day behind them
+// (drawn unlit: they glow in the dim nave), brighter toward the top of each light; its uv in metres on the window
+const STAINED = /* glsl */`
+float sHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 stained(vec2 m) {
+  vec2 q = vec2(m.x + m.y, m.y - m.x) / 0.36;                              // diamond quarries in their lead
+  vec2 c = floor(q), f = fract(q);
+  float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+  float px = max(length(fwidth(q)), 1e-4);
+  float lead = 1.0 - smoothstep(0.03, 0.03 + max(0.05, px * 1.5), e);
+  float h = sHash(c), band = fract(m.y / 1.7);
+  // calm (her rule: "เราชอบเรียบๆ ไม่ชอบลายเยอะ"): the deep blue of the old glass, a band of ruby and gold every 1.7 m
+  vec3 col = band < 0.22 ? (h < 0.6 ? vec3(0.6, 0.11, 0.15) : vec3(0.84, 0.6, 0.2))
+           : (h < 0.55 ? vec3(0.11, 0.22, 0.6) : h < 0.9 ? vec3(0.16, 0.32, 0.72) : vec3(0.48, 0.66, 0.86));
+  col *= 0.86 + 0.22 * sHash(c + 3.1);
+  return mix(col, vec3(0.05, 0.045, 0.04), lead);
+}
+`;
+function stainedMaterial() {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  mat.defines = { USE_UV: '' };
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = STAINED + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = stained(vUv);');
+  };
+  mat.customProgramCacheKey = () => 'castle-stained';
+  return mat;
+}
+
 // ---- making surfaces: every vertex with its normal and its uv in metres (along the surface, up it)
 class Maker {
-  constructor() { this.p = []; this.n = []; this.u = []; }
-  vert(p, n, uv) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.u.push(uv[0], uv[1]); }
+  constructor() { this.p = []; this.n = []; this.u = []; this.f = null; }
+  vert(p, n, uv) {
+    const e = this.f;                                                        // (the frame it stands in: turned and moved; none: the world's own)
+    if (e) {
+      p = [e[0] * p[0] + e[4] * p[1] + e[8] * p[2] + e[12], e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13], e[2] * p[0] + e[6] * p[1] + e[10] * p[2] + e[14]];
+      n = [e[0] * n[0] + e[4] * n[1] + e[8] * n[2], e[1] * n[0] + e[5] * n[1] + e[9] * n[2], e[2] * n[0] + e[6] * n[1] + e[10] * n[2]];
+    }
+    this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.u.push(uv[0], uv[1]);
+  }
   // a flat rectangle from o, lu metres along U and lv along V (unit vectors); its face is U x V; uv from (u0, v0)
   rect(o, U, V, lu, lv, u0 = 0, v0 = 0) {
     const n = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]];
@@ -141,12 +196,33 @@ class Maker {
       else { this.tri(oa, ob, ia, uv(oa), uv(ob), uv(ia)); if (rIn > 0) this.tri(ia, ob, ib, uv(ia), uv(ob), uv(ib)); }
     }
   }
-  // a geometry made elsewhere (position, normal, uv), moved by m
-  take(g, m) {
+  // a geometry made elsewhere (position, normal, uv), moved by m; flip: turned to face the other way
+  take(g, m, flip = false) {
     const h = g.index ? g.toNonIndexed() : g;
     if (m) h.applyMatrix4(m);
-    const P = h.attributes.position, N = h.attributes.normal, U = h.attributes.uv;
-    for (let i = 0; i < P.count; i++) this.vert([P.getX(i), P.getY(i), P.getZ(i)], [N.getX(i), N.getY(i), N.getZ(i)], U ? [U.getX(i), U.getY(i)] : [0, 0]);
+    const P = h.attributes.position, N = h.attributes.normal, U = h.attributes.uv, s = flip ? -1 : 1;
+    for (let i = 0; i < P.count; i++) {
+      const j = flip ? i - (i % 3) + [0, 2, 1][i % 3] : i;
+      this.vert([P.getX(j), P.getY(j), P.getZ(j)], [s * N.getX(j), s * N.getY(j), s * N.getZ(j)], U ? [U.getX(j), U.getY(j)] : [0, 0]);
+    }
+  }
+  // a cone (a spire's or a tower's roof): radius r at y0 to its apex at y0 + h, in bands (its slates' rows narrowing
+  // as they go up: u is metres round at each height), from angle a0 to a1; sides: k (0: as many as its size asks)
+  cone(cx, cz, r, y0, h, a0 = 0, a1 = Math.PI * 2, k = 0, bands = 0) {
+    k = k || Math.max(6, Math.ceil(Math.abs(a1 - a0) * r / 0.75));
+    bands = bands || Math.max(2, Math.ceil(h / 2.4));
+    const l = Math.hypot(r, h), ny = r / l, nh = h / l;
+    const N = (t) => [Math.cos(t) * nh, ny, Math.sin(t) * nh];
+    for (let b = 0; b < bands; b++) {
+      const f0 = b / bands, f1 = (b + 1) / bands, r0 = r * (1 - f0), r1 = r * (1 - f1), y0b = y0 + h * f0, y1b = y0 + h * f1;
+      for (let i = 0; i < k; i++) {
+        const ta = a0 + (a1 - a0) * i / k, tb = a0 + (a1 - a0) * (i + 1) / k;
+        const V = (t, rr, y) => [cx + Math.cos(t) * rr, y, cz + Math.sin(t) * rr];
+        const A0 = V(ta, r0, y0b), B0 = V(tb, r0, y0b), A1 = V(ta, r1, y1b), B1 = V(tb, r1, y1b);
+        const q = [[B0, [-tb * r0, y0b], tb], [A0, [-ta * r0, y0b], ta], [A1, [-ta * r1, y1b], ta], [B1, [-tb * r1, y1b], tb]];
+        for (const i2 of b === bands - 1 ? [0, 1, 2] : [0, 1, 2, 0, 2, 3]) this.vert(q[i2][0], N(q[i2][2]), q[i2][1]);
+      }
+    }
   }
   geometry() {
     const g = new THREE.BufferGeometry();
@@ -164,7 +240,42 @@ export function towerRing(r, merlon) {
 
 export function createWallKit() {
   const M = { stone: new Maker(), dressing: new Maker(), paving: new Maker(), iron: new Maker(), wood: new Maker() };
+  for (const name of ['ashlar', 'slate', 'plaster', 'inStone', 'inPaving', 'timber', 'glass', 'stained', 'water']) M[name] = new Maker();      // (the castle's)
   const DEEP = -5;                                                           // m: where what stands in the ground begins
+  const SOLID_DEEP = -40;                                                    // m (in its frame): where what she meets of a piece begins
+
+  // ---- frames: where a piece stands ({ x, y, z, yaw }; none: the world's own, as the town wall's pieces always were)
+  let F = { x: 0, y: 0, z: 0, yaw: 0 };
+  const setFrame = (f) => {
+    F = f;
+    const e = !f.x && !f.y && !f.z && !f.yaw ? null : new THREE.Matrix4().makeRotationY(f.yaw).setPosition(f.x, f.y, f.z).elements;
+    for (const mk of Object.values(M)) mk.f = e;
+  };
+  const compose = (a, b) => {
+    const c = Math.cos(a.yaw), s = Math.sin(a.yaw), bx = b.x || 0, bz = b.z || 0;
+    return { x: a.x + bx * c + bz * s, y: a.y + (b.y || 0), z: a.z - bx * s + bz * c, yaw: a.yaw + (b.yaw || 0) };
+  };
+  // ---- what she meets: each piece's solids, kept with the frame it was made in
+  const solids = [], colliders = [];
+  const solid = (u0, u1, v0, v1, fn) => {
+    const f = F, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+    const xs = [], zs = [];
+    for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) { xs.push(f.x + u * c + v * s); zs.push(f.z - u * s + v * c); }
+    solids.push({
+      box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)],
+      at(x, z, out) {
+        const dx = x - f.x, dz = z - f.z, u = dx * c - dz * s, v = dx * s + dz * c;
+        if (u < u0 || u > u1 || v < v0 || v > v1) return;
+        const n0 = out.length;
+        fn(u, v, out);
+        for (let i = n0; i < out.length; i++) { out[i][0] += f.y; out[i][1] += f.y; }
+      },
+    });
+  };
+  const collider = (u, v, r, low, high) => {
+    const f = F, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+    colliders.push([f.x + u * c + v * s, f.z - u * s + v * c, r, low + f.y, high + f.y]);
+  };
 
   // ---- a parapet's piece along z on a wall: a merlon (a slit through it) or an embrasure, a dressed coping on each
   const parapetPiece = (x0, x1, y, z0, z1, high, isMerlon) => {
@@ -182,24 +293,37 @@ export function createWallKit() {
     // a straight run of wall
     wall({ outer, inner, z0, z1, walk, talus, talusTop, parapet, merlon, gate = null }) {
       const pave = 0.1, P1 = outer + parapet, step = merlon.len + merlon.gap, mouth = gate ? (gate.mouth || 0) : 0;
+      // where she meets it (town-wall-world.js reads the town wall's from its own plan, as it did)
+      {
+        const merlonAt = (q) => ((q % step) + step) % step < merlon.len;
+        const r = gate ? (gate.z1 - gate.z0) / 2 : 0, c = gate ? (gate.z0 + gate.z1) / 2 : 0;
+        solid(outer - talus - 0.01, inner, z0, z1, (x, z, out) => {
+          if (talus > 0 && x <= outer && !(gate && z > gate.z0 - mouth && z < gate.z1 + mouth)) out.push([SOLID_DEEP, talusTop * (x - (outer - talus)) / talus, 'stone']);
+          if (x > outer && x < inner) {
+            const top = x < P1 ? walk + (merlonAt(z - z0) ? merlon.high : merlon.low) : walk;
+            if (gate && z > gate.z0 && z < gate.z1) out.push([gate.spring + Math.sqrt(Math.max(0, r * r - (z - c) * (z - c))), top, 'stone']);
+            else out.push([SOLID_DEEP, top, 'stone']);
+          }
+        });
+      }
       const runs = gate ? [[z0, gate.z0 - mouth], [gate.z1 + mouth, z1]] : [[z0, z1]];      // (the batter and its cordon cut back round the gate)
       const gw = 1.6;                                                         // m of wall either side of the arch in its slab
       // the body: up to the walk's flags, the gate's slab with its arch through it
       for (const [a, b] of gate ? [[z0, gate.z0 - gw], [gate.z1 + gw, z1]] : runs) M.stone.box(outer, inner, DEEP, walk - pave, a, b, 'xXy');
       if (gate) kit.gateSlab({ outer, inner, walk: walk - pave, talus, talusTop, ...gate, gw });
       // the batter: from the field up to the cordon, the gate's passage through it
-      for (const [a, b] of runs) {
+      if (talus > 0) for (const [a, b] of runs) {
         const s = Math.hypot(talus, talusTop);
         M.stone.rect([outer - talus, 0, a], [0, 0, 1], [talus / s, talusTop / s, 0], b - a, s, a, 0);
         M.stone.box(outer - talus, outer, DEEP, 0, a, b, 'x');                 // (its foot, where the field falls away)
       }
-      if (gate) for (const [zz, dir] of [[gate.z0 - mouth, 1], [gate.z1 + mouth, -1]]) {      // the batter's sides at the gate's mouth
+      if (gate && talus > 0) for (const [zz, dir] of [[gate.z0 - mouth, 1], [gate.z1 + mouth, -1]]) {      // the batter's sides at the gate's mouth
         const A = [outer - talus, 0, zz], B = [outer, 0, zz], C = [outer, talusTop, zz];
         if (dir > 0) M.stone.tri(A, B, C, [outer - talus, 0], [outer, 0], [outer, talusTop]);
         else M.stone.tri(A, C, B, [outer - talus, 0], [outer, talusTop], [outer, 0]);
       }
       // the cordon at the batter's top and the string course under the walk, along the outer face
-      for (const [a, b] of runs) M.dressing.box(outer - 0.24, outer, talusTop - 0.16, talusTop + 0.16, a + (a > z0 ? 0.03 : 0), b - (b < z1 ? 0.03 : 0), 'xyYzZ');      // (its ends just short of the batter's cut: not in one plane with it)
+      if (talus > 0) for (const [a, b] of runs) M.dressing.box(outer - 0.24, outer, talusTop - 0.16, talusTop + 0.16, a + (a > z0 ? 0.03 : 0), b - (b < z1 ? 0.03 : 0), 'xyYzZ');      // (its ends just short of the batter's cut: not in one plane with it)
       M.dressing.box(outer - 0.16, outer, walk - 0.75, walk - 0.45, z0, z1, 'xyYzZ');
       // the walk: flags, and a dressed edge on the town side
       M.paving.box(P1, inner - 0.36, walk - pave, walk, z0, z1, 'Y');
@@ -246,17 +370,52 @@ export function createWallKit() {
       }
     },
 
-    // a round tower
-    tower({ x, z, r, top, foot = 0, talus, talusTop, walk, parapet, merlon, phase = 0 }) {
-      const rAt = (y) => r + talus * (talusTop - y) / talusTop, rf = rAt(foot);
-      M.stone.round(x, z, rf, rf, DEEP, foot);                               // (under the batter's foot, where the field falls away)
-      M.stone.round(x, z, rf, r, foot, talusTop);                            // the batter
-      M.stone.round(x, z, r, r, talusTop, top);
-      M.dressing.round(x, z, r + 0.24, r + 0.24, talusTop - 0.16, talusTop + 0.16);      // the cordon
-      M.dressing.ring(x, z, r, r + 0.24, talusTop + 0.16, true); M.dressing.ring(x, z, r, r + 0.24, talusTop - 0.16, false);
-      M.dressing.round(x, z, r + 0.16, r + 0.16, walk - 0.75, walk - 0.45);  // the string course, level with the wall's
-      M.dressing.ring(x, z, r, r + 0.16, walk - 0.45, true); M.dressing.ring(x, z, r, r + 0.16, walk - 0.75, false);
-      M.paving.ring(x, z, 0, r - parapet, top, true);                        // the platform
+    // a round tower; roof: { h, over }: a cone roof h high, its eaves over m out, in place of the platform and merlons;
+    // roof: { h, over, drum, lift }: the platform and its merlons kept, the cone on a round drum `drum` m across its middle,
+    // `lift` m high (she climbs onto the merlons and walks round the drum: a cone's tip is no top she could stand on)
+    tower({ x, z, r, top, foot = 0, talus, talusTop, walk, parapet, merlon, phase = 0, roof = null }) {
+      const rAt = (y) => (talus > 0 ? r + talus * (talusTop - y) / talusTop : r), rf = rAt(foot);
+      // where she meets it: the batter, the body, the merlons (or the cone: from the wall's head, its eaves left out, so
+      // that she climbs on up the roof from the wall)
+      const drum = roof && roof.drum ? roof.drum : 0, R = roof ? (drum || r) + roof.over : r, coneY = drum ? top + roof.lift : top;
+      solid(x - rf - 0.1, x + rf + 0.1, z - rf - 0.1, z + rf + 0.1, (u, v, out) => {
+        const d = Math.hypot(u - x, v - z);
+        if (d >= rf) return;
+        if (d > r) { out.push([SOLID_DEEP, talusTop * (1 - (d - r) / talus), 'stone']); return; }
+        if (roof && (!drum || d < drum)) { out.push([SOLID_DEEP, coneY + roof.h * (1 - d / R), 'roof']); return; }
+        let t = top;
+        if (d > r - parapet) {
+          const R0 = towerRing(r, merlon), w = (((Math.atan2(v - z, u - x) - phase) % R0.a) + R0.a) % R0.a;
+          t += w < R0.m ? merlon.high : merlon.low;
+        }
+        out.push([SOLID_DEEP, t, 'stone']);
+      });
+      if (foot > DEEP) M.stone.round(x, z, rf, rf, DEEP, foot);              // (under the batter's foot, where the field falls away)
+      if (talus > 0) M.stone.round(x, z, rf, r, foot, talusTop);             // the batter
+      M.stone.round(x, z, r, r, talus > 0 ? talusTop : foot, top);
+      if (talus > 0) {
+        M.dressing.round(x, z, r + 0.24, r + 0.24, talusTop - 0.16, talusTop + 0.16);      // the cordon
+        M.dressing.ring(x, z, r, r + 0.24, talusTop + 0.16, true); M.dressing.ring(x, z, r, r + 0.24, talusTop - 0.16, false);
+      }
+      if (walk) {
+        M.dressing.round(x, z, r + 0.16, r + 0.16, walk - 0.75, walk - 0.45);  // the string course, level with the wall's
+        M.dressing.ring(x, z, r, r + 0.16, walk - 0.45, true); M.dressing.ring(x, z, r, r + 0.16, walk - 0.75, false);
+      }
+      if (roof) {
+        // the wall's head (or the drum's): a dressed cornice, the eaves' underside over it, the cone of slates, an iron
+        // finial at its tip
+        const rr = drum || r;
+        if (drum) M.stone.round(x, z, drum, drum, top - 0.2, coneY);
+        M.dressing.round(x, z, rr + 0.14, rr + 0.14, coneY - 0.42, coneY - 0.12);
+        M.dressing.ring(x, z, rr, rr + 0.14, coneY - 0.12, true); M.dressing.ring(x, z, rr, rr + 0.14, coneY - 0.42, false);
+        M.wood.ring(x, z, rr, R, coneY, false);
+        M.slate.cone(x, z, R, coneY, roof.h);
+        const tip = coneY + roof.h;
+        M.iron.take(new THREE.CylinderGeometry(0.05, 0.09, 2.4, 8).translate(x, tip + 0.7, z));
+        M.iron.take(new THREE.SphereGeometry(0.16, 10, 8).translate(x, tip + 0.55, z));
+        if (!drum) return;
+      }
+      M.paving.ring(x, z, drum, r - parapet, top, true);                     // the platform
       // the ring of merlons and embrasures, copings over them
       const { k, a, m } = towerRing(r, merlon), rin = r - parapet;
       const sector = (t0, t1, r0, r1, y0, y1, mk) => {
@@ -280,6 +439,7 @@ export function createWallKit() {
     cannon({ x, y, z, yaw }) {
       const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
       const put = (mk, g) => mk.take(g, m);
+      collider(x, z, 0.8, y - 0.1, y + 1.4);
       const axisZ = (g) => { g.rotateX(Math.PI / 2); return g; };
       const ironRound = (r0, r1, len, zc) => { const g = axisZ(new THREE.CylinderGeometry(r1, r0, len, 18, 1)); g.translate(0, 0.86, zc); return g; };
       put(M.iron, ironRound(0.27, 0.2, 2.3, 0.35));                           // the barrel, breech to muzzle (+z)
@@ -302,6 +462,15 @@ export function createWallKit() {
       }
     },
 
+    // ---- frames and what she meets (the castle's: see the header)
+    M, parapetPiece, solids, colliders, solid, collider, DEEP, SOLID_DEEP,
+    at(f, fn) { const was = F; setFrame(compose(was, f)); try { fn(); } finally { setFrame(was); } },
+    run(A, B, y, fn) {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz);
+      kit.at({ x: A[0], y, z: A[1], yaw: Math.atan2(dx / L, dz / L) }, () => fn(L));
+    },
+    solidsAt(x, z, out) { for (const q of solids) if (x >= q.box[0] && x <= q.box[1] && z >= q.box[2] && z <= q.box[3]) q.at(x, z, out); return out; },
+
     object() {
       const group = new THREE.Group();
       group.name = 'town-wall';
@@ -309,10 +478,20 @@ export function createWallKit() {
         stone: stoneMaterial('stone'), dressing: stoneMaterial('dressing'), paving: stoneMaterial('paving'),
         iron: new THREE.MeshLambertMaterial({ color: 0x34363a }), wood: new THREE.MeshLambertMaterial({ color: 0x7a5a3b }),
       };
+      const extra = {                                                        // (the castle's, made only where a piece uses them)
+        ashlar: () => stoneMaterial('ashlar'), slate: () => stoneMaterial('slate'), plaster: () => stoneMaterial('plaster'),
+        inStone: () => stoneMaterial('inStone'), inPaving: () => stoneMaterial('inPaving'),
+        timber: () => new THREE.MeshLambertMaterial({ color: 0x4b3323 }),
+        glass: () => new THREE.MeshLambertMaterial({ color: 0x2b3747 }),
+        stained: () => stainedMaterial(),
+        water: () => new THREE.MeshLambertMaterial({ color: 0x1d2c33 }),
+      };
       for (const [name, mk] of Object.entries(M)) {
         if (!mk.p.length) continue;
-        const mesh = new THREE.Mesh(mk.geometry(), mats[name]);
-        mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true;
+        const mat = mats[name] || (mats[name] = extra[name]());
+        mat.name = name;
+        const mesh = new THREE.Mesh(mk.geometry(), mat);
+        mesh.name = name; mesh.castShadow = name !== 'stained' && name !== 'glass'; mesh.receiveShadow = name !== 'stained';
         group.add(mesh);
       }
       return group;

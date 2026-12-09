@@ -59,6 +59,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-wall.html`, `town-wall-world.js` | The wall's trial (*The wall's trial*): the page, and its world: one plan read as her level and as the wall kit's stones. |
 | `town-wall-kit.js` | The wall kit: walls, round towers, the gate, cannons, made in code to a plan; the stone drawn in the shader until her textures come. |
 | `town-backdrop.js` | The town for another page to show: one level of detail merged by material (one draw each), plain colours, the houses' footprints. |
+| `castle.html`, `castle-world.js` | The castle's trial (*The castle's trial*): the page, and its world: the castle's plan, its stand-in rock and road, her level. |
+| `castle-kit.js` | The castle's pieces on the wall kit: square towers (the keep, the inner gate), houses of stone and timber framing (the palace, barracks, stables), the church with its inside, a ramp, the well, turrets. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -172,8 +174,60 @@ falling away before it, and Vivi playing as in the game (`player-moves.js`); �
   through the gate from the field into the town; climb the inner face from the town.
 - **What it costs a phone**: the heaviest of its seven places 77 draws and 0.52 M triangles a frame, the sun's shadows
   included, upright and on its side.
-- **Not yet**: her textures for the stone; the castle from the same kit; the town's own ground and streets in front of
-  it; a stampede to defend against, one day.
+- **Not yet**: her textures for the stone; the town's own ground and streets in front of it; a stampede to defend
+  against, one day. (The castle came from the same kit: *The castle's trial*.)
+
+## The castle's trial (`castle.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/castle.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). She asked: "ปราสาท ขอ แบบ ยิ่งใหญ่ เลย นะ โซนปราสาท ก็ สำรวจได้ มี โบสถ์ มี อะไรก็ว่าไป", after three looks
+were shown her; the one recommended was built: a fortress on its rock (Hohensalzburg) with Burg Eltz's warmth (a
+stone base, timber-framed storeys, pointed turrets).
+
+- **The plan** (`castle-world.js`, `PLAN`; its header has it whole): a rock east of the town, its top (the outer ward)
+  30 m up, the inner ward's platform 38 m. A road up its west face in three legs from the high street's end, each a
+  shelf 7 m wide with a parapet on its open side. The outer walls (walk 14 m over the ward, 4 m thick) round x 96..204,
+  z -52..52; on the town's side the gate between two towers and five round towers for cannons (eleven cannons); round
+  towers on the other sides with their merlons round a drum under a cone of slate. The church in the ward's north-west
+  (its tower 11 m square, a walk round its spire at 64 m, the spire's cross at 96 m: the castle's tallest; a nave of five
+  bays and an apse, to walk into: the tower's hall, pews, the altar up a step, tall windows of stained glass, a pointed
+  barrel of boards over it all). Barracks and stables along the south wall, the well in the middle. A ramp up the inner
+  platform's west side to the inner gate (a square tower, its passage under a round arch); the inner ward's walls
+  (walk 50 m) and its two towers; the palace along its south side, its face down to the outer ward (a stone base with
+  windows, two storeys of timber framing, turrets at its outer corners, chimneys); the keep (16 m square, 40 m high,
+  battered, a turret at each corner of its top).
+- **One plan, read twice**, as the wall's: her level (a floor map of 525 × 360 columns 0.4 m apart, two floors where
+  there are two: under the church's roof, through the gates) and what is seen. Every piece of the kits says where it is
+  solid as it is made (`kit.solid`, in the piece's own frame: `kit.at`, `kit.run`); the land is a function of its own
+  (`groundAt`), the same for both. `level.farDrop` 34 (42 m at Vivi's): she may jump off the keep into its courtyard.
+- **The kits** (`town-wall-kit.js` `?v=2`, `castle-kit.js` `?v=1`): every piece stands in a frame (moved, turned) and
+  says where it is solid; the new materials (dressed ashlar for the church, slates, plaster, timber, glass; the stones
+  inside the church in their own dimness; stained glass drawn in its shader, unlit, so it glows in the dim nave: deep
+  blue with a band of ruby and gold every 1.7 m, calm by her rule); a face with openings (`face`: reveals, panes,
+  mullions, louvres) and their dressed surrounds; timber framing (posts, rails, braces, windows in every other panel);
+  slate roofs (gables, verges, ridges, eaves' undersides); cones in bands. The town wall's stones are made byte for
+  byte as before (checked).
+- **A top she can stand on**: her climb holds only to a face that leads to one (`player-moves.js`, `caveClimbable`).
+  A cone's tip is none, so every tower with a pointed roof has its merlons round a drum and the cone on the drum (she
+  climbs onto the merlons and walks round it), the inner gate tower is open at the top, and the church tower's parapet
+  is 0.9 m thick (at 0.45 she could not get over it).
+- **The land is a stand-in**: Gemini is making the world's heightmaps (her word, 10 Dec 2026: "ตอนนี้ Gemini กำลัง ทำ
+  hightmap อยู่นะ"). The castle needs from any land: its two levels flat under it (30 m over x 93..211, z -61..61 with
+  bulges round the towers and the gate's terrace at x 78..96, z -32..-2; 38 m over x 151.6..192.4, z -30.4..28.2,
+  whose faces are the revetment's masonry) and a way up to the gate. To set it on another land, give `groundAt` that
+  land and keep those levels; the hill's own mesh (`buildHill`) is then the land's.
+- **What she can do** (checked headless, her moves stepped by `castleTrial.run`): walk from the town's high street up
+  all three legs and both bends (about 50 s), through the gate, into the church to the altar and out, to the well, up
+  the ramp, through the inner gate to the palace's door; climb the keep from its courtyard (23 s to 78 m) and jump off
+  it into the courtyard; climb the curtain from the ward (8 s), the rock and the wall from the meadow, the church's
+  tower to the walk round its spire, every kind of tower, the church's, palace's, barracks' and apse's roofs; drop off
+  the gate's terrace to the road below. No page errors. No two faces of different stuff in one plane where they show
+  (`coplanar.py`: one pair left, inside a tower's closed body; one sliver where a window's surround meets its reveal).
+- **What it costs a phone**: the heaviest of its twelve places and three views from afar 92 draws and 0.73 M triangles a
+  frame, the sun's shadows included (its 2048² map, 180 m across, follows her a texel at a time), upright and on its
+  side. Its level is made in about 1.4 s on a desktop (189 k columns).
+- **Not yet**: her textures; the land from the world's heightmap; inside the keep and the palace; a flag on the keep;
+  the town's other half in her level (she walks only its east end).
 
 ## iOS: her iPhone first
 
@@ -218,7 +272,7 @@ What the town's page costs as it stands (10 Dec 2026, seed 12; `measure_page.py`
   What the model holds (instanced copies counted, shadows not, nothing culled): about 260 k triangles with every
   house at its far level, 400 k at its middle one, 1.2 M at its near one; 119 k unique.
 - **Her city**: market square, cross streets and winding lanes, slopes with terraced lots, a town wall with towers and
-  a gate (its trial first: *The wall's trial*), the castle hill (her two pictures). The generator now knows only straight frontages along two streets.
+  a gate (its trial first: *The wall's trial*), the castle hill (her two pictures; its trial: *The castle's trial*). The generator now knows only straight frontages along two streets.
 - **At run time**: the generator is Python + Sculta, offline. For a big town built in the game: the pieces as one
   kit .glb (three levels), placed from a layout with `InstancedMesh`; fire walls from a precomputed set of profiles.
 - **Heavier than it needs**: the page's model is 5.6 MB of base64 (the game loads the 4.2 MB `.glb` as it is), and

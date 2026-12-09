@@ -17,6 +17,8 @@
 //   world.object      the wall, the cannons and the ground (add to the scene)
 //   world.places      [{ name, x, z, heading, y }]: the first is where she starts
 //   PLAN, groundAt(x, z): the sizes (m) and the land
+//   addTownWall(kit)  the wall's stones, its towers and cannons into a wall kit (town-wall-kit.js): the castle's page
+//                     (castle-world.js) shows the town wall far off with it
 //
 // THE PLAN (three.js metres: x east, z south, y up; the town's ground is y 0; assets/town's houses stand where they stand):
 //   the wall along the town's west side, its walk 25 m up and 4 m wide, 5 m thick with its parapet; its base battered
@@ -164,6 +166,16 @@ function buildGround() {
   return mesh;
 }
 
+// the wall's stones, its towers, its cannons, into a kit
+export function addTownWall(kit) {
+  for (const t of P.towers) { t.ring = ringOf(t); t.foot = footOf(t); }
+  kit.wall({ ...W, merlon: M, gate: G });
+  for (const t of P.towers) kit.tower({ x: t.x, z: t.z, r: t.r, top: t.top, foot: t.foot, talus: W.talus, talusTop: W.talusTop, walk: W.walk, parapet: W.parapet, merlon: M, phase: t.ring.phase });
+  const cannons = cannonsOf();
+  for (const c of cannons) kit.cannon(c);
+  return cannons;
+}
+
 export async function createTownWallWorld({ town = null } = {}) {
   for (const t of P.towers) { t.ring = ringOf(t); t.foot = footOf(t); }
   const houses = town ? town.footprints : [];
@@ -191,9 +203,7 @@ export async function createTownWallWorld({ town = null } = {}) {
   level.farDrop = 28;
   // what is seen: the wall kit's stones, to the same plan
   const kit = createWallKit();
-  kit.wall({ ...W, merlon: M, gate: G });
-  for (const t of P.towers) kit.tower({ x: t.x, z: t.z, r: t.r, top: t.top, foot: t.foot, talus: W.talus, talusTop: W.talusTop, walk: W.walk, parapet: W.parapet, merlon: M, phase: t.ring.phase });
-  for (const c of cannons) kit.cannon(c);
+  addTownWall(kit);
   const object = new THREE.Group();
   object.add(buildGround(), kit.object());
   if (town) object.add(town.object);

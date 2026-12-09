@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ปราสาท">
+<meta name="theme-color" content="#cfe3ee">
+<title>ปราสาท · บนเขาหินข้างเมือง</title>
+<!--
+  castle.html  —  the castle's trial (since 10 Dec 2026; a page of its own: nothing of the game is touched).
+  The user: "ปราสาท ขอ แบบ ยิ่งใหญ่ เลย นะ โซนปราสาท ก็ สำรวจได้ มี โบสถ์ มี อะไรก็ว่าไป". A great castle on a rock east of
+  the half-timbered town (castle-world.js: the plan, her level in it; castle-kit.js and town-wall-kit.js: its stones):
+  a road up the rock in three legs from the high street's end, the outer walls and their towers (cannons on the town's
+  side, cones of slate on the others), the church (walk in: its tower's hall, the nave under a timber ceiling, windows
+  of stained glass, the apse; climb its spire's tower), the ramp to the inner ward's gate, the palace, the keep (40 m,
+  the town seen whole from its top), barracks, stables, the well. Vivi plays as in the game (player-moves.js: her run,
+  climbing any face to its top, the magic jump, hopping off an edge, the game's touch screen); the town (town-backdrop.js)
+  and its wall (town-wall-world.js) seen below. The sun's shadows follow her. 📍 ไปที่… (top right) puts her at each
+  place. ?sound=0: no sound; ?dpr=N: the picture's sharpness.
+  For a test: window.castleTrial (run, place, keys, draw, player, level, world), as town-wall.html's wallTrial.
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe3ee; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; touch-action: none; }
+  #name { position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); max-width: calc(60vw - 40px); pointer-events: none;
+    font: 700 15px system-ui; color: #fff; text-shadow: 0 1px 6px #0009; }
+  #name small { display: block; font: 500 12px system-ui; opacity: 0.9; margin-top: 3px; }
+  #placesBtn { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); z-index: 5; border: 1px solid #ffffffaa;
+    border-radius: 999px; padding: 8px 13px; background: #20404ccc; color: #fff; font: 700 13px system-ui; touch-action: manipulation; }
+  #places { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(52px + env(safe-area-inset-top)); z-index: 5; display: none;
+    flex-direction: column; align-items: flex-end; gap: 6px; max-height: calc(100% - 150px); overflow: auto; }
+  #places.open { display: flex; }
+  #places button { border: 1px solid #ffffff88; border-radius: 999px; padding: 8px 12px; background: #183440e6; color: #fff; font: 600 13px system-ui; text-align: left; touch-action: manipulation; }
+  /* the stick and the jump button: the game's own (index.html, cave-room.html) */
+  #stick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: rgba(255, 255, 255, .2); border: 2px solid rgba(255, 255, 255, .6); transition: opacity .12s; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+    background: rgba(255, 255, 255, .82); box-shadow: 0 2px 8px rgba(40, 60, 30, .25); }
+  #jumpBtn { position: fixed; right: max(24px, calc(env(safe-area-inset-right) + 14px)); bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+    z-index: 4; width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75); background: rgba(255, 255, 255, .26);
+    color: #fff; font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 3px rgba(40, 60, 30, .6); touch-action: none; user-select: none;
+    -webkit-user-select: none; -webkit-tap-highlight-color: transparent; display: grid; place-items: center; padding: 0; }
+  #jumpBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #jumpBtn.down { background: rgba(255, 255, 255, .5); }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 0 120px 0 24px; text-align: center; pointer-events: none;
+    font: 500 12px system-ui; color: #fff; opacity: .9; text-shadow: 0 1px 4px #000b; }
+  #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #cfe3ee; color: #23414d; font: 600 15px system-ui; z-index: 9; text-align: center; }
+  #wait small { display: block; opacity: .7; font-weight: 500; margin-top: 6px; }
+  @media (max-width: 640px) { #name small { display: none; } #hint { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+  "./cave-level.js": "./cave-level.js?v=9",
+  "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+  "./character-springs.js": "./character-springs.js?v=2",
+  "./characters.js": "./characters.js?v=1",
+  "./climb-top-anim.js": "./climb-top-anim.js?v=1",
+  "./magic-circle-fx.js": "./magic-circle-fx.js?v=7",
+  "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+  "./magic-combo.js": "./magic-combo.js?v=8u261203",
+  "./magic-jump-flow-anim.js": "./magic-jump-flow-anim.js?v=2",
+  "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
+  "./magic-jump.js": "./magic-jump.js?v=16",
+  "./player-camera.js": "./player-camera.js?v=6",
+  "./player-climb-top.js": "./player-climb-top.js?v=2",
+  "./player-climb.js": "./player-climb.js?v=2",
+  "./player-footsteps.js": "./player-footsteps.js?v=3",
+  "./player-hurdle.js": "./player-hurdle.js?v=4",
+  "./player-input.js": "./player-input.js?v=5",
+  "./player-moves.js": "./player-moves.js?v=35u261203u261209u261210",
+  "./player-spells.js": "./player-spells.js?v=7u261203",
+  "./player-vault.js": "./player-vault.js?v=2",
+  "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
+  "./step-sounds.js": "./step-sounds.js?v=18",
+  "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
+  "./vault-anim.js": "./vault-anim.js?v=1",
+  "./town-backdrop.js": "./town-backdrop.js?v=1",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=2",
+  "./town-wall-world.js": "./town-wall-world.js?v=3",
+  "./castle-kit.js": "./castle-kit.js?v=1",
+  "./castle-world.js": "./castle-world.js?v=1"
+} }
+</script>
+</head>
+<body>
+<div id="name">ปราสาท (ทดลอง)<small>เดินขึ้นเขา เข้าโบสถ์ ปีนหอคอยใหญ่ · 📍 ไปที่… พาไปแต่ละจุด</small></div>
+<button id="placesBtn" type="button">📍 ไปที่…</button>
+<div id="places"></div>
+<div id="stick"><i></i></div>
+<button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
+<div id="hint">ซ้าย: เดิน วิ่ง · ขวา: หมุนกล้อง · เดินดันเข้าหากำแพงหรือหน้าผา: ปีน · เดินออกจากขอบ: กระโดดลง · กระโดดซ้ำกลางอากาศ: 4 ชั้น</div>
+<div id="wait">กำลังโหลดปราสาท…<small id="step"></small></div>
+<script type="module">
+import * as THREE from 'three';
+import { loadPlayable } from './characters.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { VAULT_ANIM } from './vault-anim.js';
+import { CHARACTER_ANIM as MOCAP_ANIM } from './magic-jump-mocap-anim.js';
+import { CHARACTER_ANIM as FLOW_ANIM } from './magic-jump-flow-anim.js';
+import { CLIMB_TOP_ANIM } from './climb-top-anim.js';
+import { createPlayer } from './player-moves.js';
+import { createMagicCircles } from './magic-circle-fx.js';
+import { createStepSounds } from './step-sounds.js';
+import { loadTownBackdrop } from './town-backdrop.js';
+import { createCastleWorld } from './castle-world.js';
+
+const Q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, +Q.get('dpr') || 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+{                                                            // the sky: deep blue overhead to the haze at the horizon
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#3b7cc6'); gr.addColorStop(0.55, '#8dbde6'); gr.addColorStop(1, '#dbeaf1');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+scene.fog = new THREE.Fog(0xd6e6ee, 140, 560);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.15, 1000);
+const fit = () => {
+  camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 70 : 55; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+};
+addEventListener('resize', fit); fit();
+// the light: an afternoon sun from the south-west (the castle's face toward the town lit as she comes up to it), the
+// sky's light everywhere. The sun's shadows over 180 m round her, following her (moved a whole texel of its map at a
+// time: they do not crawl as she runs)
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x7d8a6a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff0da, 2.1);
+const SUN = new THREE.Vector3(-52, 74, 50).normalize(), REACH = 90, MAP = 2048;
+sun.castShadow = true;
+sun.shadow.mapSize.set(MAP, MAP);
+Object.assign(sun.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 1, far: 480 });
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+const sunR = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), sunU = new THREE.Vector3().crossVectors(SUN, sunR).normalize();
+function followSun(p) {
+  const texel = 2 * REACH / MAP, a = Math.round(p.dot(sunR) / texel) * texel, b = Math.round(p.dot(sunU) / texel) * texel, c = p.dot(SUN);
+  sun.target.position.copy(sunR).multiplyScalar(a).addScaledVector(sunU, b).addScaledVector(SUN, c);
+  sun.position.copy(sun.target.position).addScaledVector(SUN, 240);
+}
+
+const stepEl = document.getElementById('step');
+const onStep = async (t) => { stepEl.textContent = t + '…'; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+
+// ---- the town below (its middle level of detail, plain colours), then the castle on its rock: her level
+await onStep('บ้านในเมือง');
+const town = await loadTownBackdrop({ level: 1 }).catch((e) => { console.warn('[castle] no town', e); return null; });
+const world = await createCastleWorld({ town, onStep });
+scene.add(world.object);
+if (town) scene.add(town.object);
+const level = world.level;
+
+// ---- Vivi, with the game's moves and their clips (as cave-room.html: the vault, the magic jump's take-off and landing and
+// its moves in the air, her way over a top)
+await onStep('ปลุก Vivi');
+const PLAYER_ANIM = { ...CHARACTER_ANIM, clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips } };
+const hero = await loadPlayable('vivi', PLAYER_ANIM, { height: 1.75 });
+const circles = createMagicCircles({ seed: 2 });             // the magic jump's circles
+scene.add(circles.object);
+const soundVol = Q.has('sound') ? +Q.get('sound') : 1;
+const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol }) : null;
+const player = createPlayer({ character: hero, level, camera, dom: renderer.domElement, ui: document.getElementById('stick'), circles, sounds, ramp: true, dash: false, roll: false });
+scene.add(player.object);
+player.blob.visible = false;                                 // (the sun throws her shadow here)
+if (world.places[0].pitch !== undefined) player.setView(world.places[0].heading - Math.PI, world.places[0].pitch);      // (the castle in view from the first moment)
+hero.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+const jumpBtn = document.getElementById('jumpBtn');
+jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn.classList.add('down'); player.jump(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jumpBtn.addEventListener(ev, () => jumpBtn.classList.remove('down'));
+
+// ---- 📍 ไปที่…: each place, at its own height
+const placesEl = document.getElementById('places');
+const go = (p) => { player.teleport(p.x, p.z, p.heading, p.y); if (p.pitch !== undefined) player.setView(p.heading - Math.PI, p.pitch); placesEl.classList.remove('open'); };
+for (const p of world.places) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = p.name;
+  b.addEventListener('click', (e) => { e.stopPropagation(); go(p); });
+  placesEl.append(b);
+}
+document.getElementById('placesBtn').addEventListener('click', (e) => { e.stopPropagation(); placesEl.classList.toggle('open'); });
+
+// ---- a frame
+function step(dt) {
+  dt = Math.min(dt, 0.05);
+  player.update(dt);
+  circles.update(dt, camera);
+  followSun(player.object.position);
+}
+function draw() { renderer.render(scene, camera); }
+
+// for a test (or the console): run(s) steps the game without drawing (then draws once); keys('KeyW', true) holds a key
+window.castleTrial = {
+  ready: false, held: false, player, level, world, town, hero, camera, renderer, scene, sounds,
+  run(seconds, { fps = 30, show = true, each = null } = {}) { this.held = true; for (let u = 0; u < seconds - 1e-6; u += 1 / fps) { step(1 / fps); if (each) each(); } if (show) draw(); },
+  place(i) { go(world.places[i]); },
+  keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },
+  draw, info() { return renderer.info.render; },
+};
+
+// ---- every shader made before she is shown (Safari freezes a moment for each it makes in play), then go
+await onStep('เตรียมภาพ');
+step(1 / 60);
+try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+draw();
+document.getElementById('wait').remove();
+window.castleTrial.ready = true;
+let then = performance.now(), shown = 0;
+const syncClock = () => { then = performance.now(); shown = 0; };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+addEventListener('pageshow', syncClock);
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (document.hidden || (shown && now - shown < 11.5)) return;         // (at most 60 a second, as the game)
+  shown = shown && now - shown < 25 ? shown + 1000 / 60 : now;
+  const dt = (now - then) / 1000; then = now;
+  if (window.castleTrial.held) return;
+  step(dt);
+  draw();
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
