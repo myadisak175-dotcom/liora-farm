@@ -45,6 +45,7 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `tools/town-kit/preview.html` | Headless renderer of the model (for `views.py`, `shoot.py`): the viewer's shaders, materials, eave upturn, levels of detail. |
 | `tools/town-kit/make_page.py` | The viewer page (orbit, presets, loader) from `preview.html`'s core. |
 | `tools/town-kit/checkdefs.py`, `coplanar.py`, `views.py`, `shoot.py`, `shoot_page.py` | Checks: every def watertight and manifold; surfaces in one plane (z-fighting); rendered views and page screenshots (Playwright + SwiftShader, files routed from the repo). |
+| `tools/town-kit/measure_page.py` | What the page costs a phone, upright and on its side: draws and triangles a frame (the picture, and with the shadows), shader programs, memory on the GPU and in JavaScript (*iOS*). |
 | `assets/town/town.glb` | The town (seed 12): 29 houses, three levels each, 119 k unique triangles, 4.2 MB. |
 | `assets/town/town_config.json` | The viewer's facts per house: footprint (`BUILDINGS`, for the eave upturn and levels of detail) and tile settings (`ROOFS`). |
 | `assets/town/town_layout.json` | The layout for the game: streets, frontages, every house's full spec and frame, the fire walls (its header fields say the axes, frames and module codes). |
@@ -116,18 +117,55 @@ cottage. Taller, richer houses (three storeys, shops, signs, merchant's gables w
 gables) toward the middle; neighbours differ in roof, shutter and plaster colours; garden beds and some wattle fences
 behind. Everything comes from the seed.
 
+## iOS: her iPhone first
+
+"อย่าลืม ios" (10 Dec 2026). She plays on an iPhone 17 Pro, an iPad and a Samsung; the target is the iPhone at 60 fps
+with the picture at สวย (`AGENTS.md`, *What a frame may cost*). Whatever of the town goes into the game is made to fit
+what Safari on iOS allows, and tried on her iPhone before it lands.
+
+What the town's page costs as it stands (10 Dec 2026, seed 12; `measure_page.py`: WebGL's own calls counted, headless):
+
+| | the phone upright (412 × 892) | on its side (892 × 412) |
+|---|---|---|
+| a frame while she turns the view (the picture only) | 56–350 draws, 0.09–0.30 M triangles | 106–434 draws, 0.20–0.50 M triangles |
+| the frame a house changes level (every shadow drawn again too) | up to 780 draws, 1.39 M triangles | up to 941 draws, 1.59 M triangles |
+
+- **Memory is the first risk**: iOS Safari reloads a page that takes too much. The page holds about 245 MB of
+  geometry on the GPU (every instanced copy expanded by the viewer, at all three levels), 150 MB of textures (the 28
+  at 1024² with their mip levels, uncompressed), 128 MB for its 4096² shadow map (its picture and its depth: the page
+  takes the big map wherever 8192-pixel textures are allowed, as on iPhones), and about 320 MB of JavaScript heap. In
+  the game: keep the copies instanced, let the arrays go once they are on the GPU, textures compressed (KTX2: ASTC on
+  the iPhone) or packed (AO, roughness and height in one) and smaller far off, and the game's own shadows, not a
+  second big map.
+- **Draws**: one per material per house per level, 434 for the whole town on its side. In the game, houses merged by
+  material (a block of the town to a mesh, per level): tens of draws, not hundreds.
+- **A level change draws every shadow again at once** (the table's second row: over the 780-draw ceiling for that
+  frame, a hitch on a phone). In the game the shadows are the level's own (`map.beginCast` / `stepCast`, spread over
+  frames): the town casts into that, from a level that does not change as she walks.
+- **Safari freezes the first time it draws a new shader**: the page links 12 programs, all behind its loader
+  (`renderer.compileAsync`). In the game the town is built hidden but in the scene before the warm-up (`AGENTS.md`,
+  *Three traps*), with as few materials of its own as it can.
+- **Pixels**: the walls' and paving's height maps are marched up to 22 steps (parallax) at a pixel ratio up to 1.75,
+  the dearest part of a pixel on a phone: fewer steps, or none in ลื่น (only on her word).
+- **Flicker** shows on a phone first (that is where she saw it): *Z-fighting* above, and a near plane no closer than
+  the page's 0.3 m.
+- **The test that counts is her iPhone**: Safari, the trial link, and her word on how it runs (smooth, hot, reloaded).
+  SwiftShader gives counts, not an iPhone's speed; Claude's sandbox has no WebKit (where an agent has Playwright's
+  WebKit, a first look at an iPhone's size there catches what Safari's engine does not run).
+
 ## Not yet, and open questions (ask her before starting any)
 
 - **Into the game**: a trial behind a `?flag` loading `assets/town/town.glb` with the viewer's merge and levels of
-  detail (`preview.html`), counted by the repo's frame rules (`AGENTS.md`). What the model holds (instanced copies
-  counted, shadows not, nothing culled): about 260 k triangles with every house at its far level, 400 k at its middle
-  one, 1.2 M at its near one; 119 k unique. A view sees far fewer houses near, but measure it.
+  detail (`preview.html`), made for the iPhone (*iOS* above) and counted by the repo's frame rules (`AGENTS.md`).
+  What the model holds (instanced copies counted, shadows not, nothing culled): about 260 k triangles with every
+  house at its far level, 400 k at its middle one, 1.2 M at its near one; 119 k unique.
 - **Her city**: market square, cross streets and winding lanes, slopes with terraced lots, a town wall with towers and
   a gate, the castle hill (her two pictures). The generator now knows only straight frontages along two streets.
 - **At run time**: the generator is Python + Sculta, offline. For a big town built in the game: the pieces as one
   kit .glb (three levels), placed from a layout with `InstancedMesh`; fire walls from a precomputed set of profiles.
-- **Heavier than it needs**: the page's model is 5.6 MB and the viewer merges thousands of instances as it loads; a
-  whole city wants a coarser level still (blocks or impostors).
+- **Heavier than it needs**: the page's model is 5.6 MB of base64 (the game loads the 4.2 MB `.glb` as it is), and
+  the viewer expands thousands of instances as it loads (*iOS*); a whole city wants a coarser level still (blocks or
+  impostors).
 - **Looks**: an open fire wall in shade reads mauve (the viewer's cool shadow tint); she wanted another stone texture
   (asked her to send one; none came).
 - **The hill village** turned down the house kit's stairs, door steps and stone bases (`docs/world-rules.md`): this
