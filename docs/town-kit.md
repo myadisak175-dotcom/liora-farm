@@ -266,6 +266,12 @@ square, its fountain and the great landmarks are Gemini's (#429): not here.
 - **Not yet**: her textures; the quarter on Gemini's metropolis terraces (Tier 3a / 3b) when she wants it; inside the
   houses; flower boxes, lanterns and signs where someone would have put them.
 
+## The district buildings: the adventurers' guild (`guild-hall.html`)
+
+In progress on `guild-hall` (10 Dec 2026). Offered four sets for her town, she chose **"อาคารประจำย่าน"** (the districts'
+own buildings: the adventurers' guild, the inn, the smithy, a noble's house, one at a time), the guild first, and asked
+that she can walk into it ("เข้าได้": its hall on the ground floor, the counter, the quest board, the tables).
+
 ## iOS: her iPhone first
 
 "อย่าลืม ios" (10 Dec 2026). She plays on an iPhone 17 Pro, an iPad and a Samsung; the target is the iPhone at 60 fps
