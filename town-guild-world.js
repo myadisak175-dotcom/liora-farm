@@ -53,23 +53,19 @@ function buildHouses(kit, alleys) {
   // a row of houses along its frame's x from 0 to len (the frame: where its front's line begins, turned so the house's
   // own -z, its front, faces the square: yaw -PI/2 east, PI/2 west, 0 north, PI south); the row's two ends show
   const row = (frame, len) => {
-    let x = 0, prev = null;
+    let x = 0;
     while (len - x > 0.1) {
       let L = pick(r, [6.5, 7.5, 8.5, 9.5]);
       if (len - x - L < 5.5) L = len - x;
       const gableFront = r() < 0.4, chimney = r() < 0.5 ? 1.5 + r() * (L - 3) : null;
       const first = x < 0.01, last = len - x - L < 0.01;
-      let roof = pick(r, ROOFS);
-      // two eaves-front neighbours have their roofs in one plane where their ends overhang each other: one colour of
-      // tiles then (one roof run along the row, as such terraces were), or the overlap would flicker
-      if (!gableFront && prev && !prev.gableFront) roof = prev.roof;
+      const roof = pick(r, ROOFS);                                        // (neighbours' roofs meet on the party line: town-alleys-kit.js)
       kit.at(frame, () => kit.at({ x }, () => alleys.house({
         L, D: P.depth, ground: 3.2, back: 0, storeys: [2.8, 2.8], pitch: gableFront ? 55 : 50, gableFront,
         plaster: pick(r, PLASTERS), roof, shutters: pick(r, SHUTTERS), door: 1.4 + r() * (L - 2.8), backDoor: null,
         ends: [first, last], chimney: chimney === null ? null : gableFront ? Math.min(P.depth - 2, P.depth * 0.6) : chimney,
       })));
       houses.push({ frame, x0: x, x1: x + L });
-      prev = { gableFront, roof };
       x += L;
     }
   };

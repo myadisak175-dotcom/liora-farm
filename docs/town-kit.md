@@ -63,6 +63,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `castle-kit.js` | The castle's pieces on the wall kit: square towers (the keep, the inner gate), houses of stone and timber framing (the palace, barracks, stables), the church with its inside, a ramp, the well, turrets. |
 | `town-alleys.html`, `town-alleys-world.js` | The hill quarter's trial (*The hill quarter's trial*): the page, and its world: the slope's plan, her level. |
 | `town-alleys-kit.js` | The hill quarter's pieces: houses built into the slope, stairs, retaining walls, rooms bridging alleys; on the wall and castle kits. |
+| `town-river.html`, `town-river-world.js` | The river's trial (*The river's trial*): the page, and its world: the river's plan, its land and bed, the game's water on it, her level with the water in it. |
+| `town-river-kit.js` | The river's pieces: a bridge of many arches, a quay's face with rings and bollards, water stairs, timber piers, mooring lines, boats (rowboat, barge); on the wall and castle kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -266,6 +268,56 @@ square, its fountain and the great landmarks are Gemini's (#429): not here.
 - **Not yet**: her textures; the quarter on Gemini's metropolis terraces (Tier 3a / 3b) when she wants it; inside the
   houses; flower boxes, lanterns and signs where someone would have put them.
 
+## The river's trial (`town-river.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-river.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Asked for the next set ("ทำ ชุด ต่อไปค่ะ"), she chose **"สะพานหินกับท่าเรือ"**: a stone bridge of several arches
+across the river, a stone quay, timber piers, boats moored, to fit the river of Gemini's metropolis (#428, #429,
+`docs/metropolis-plan.md`). Its heights are Gemini's, so the pieces go straight onto that river: the water at 0 m, the
+quay at +2.5 m, the town's bank at +6.5 m, the bridge's crown at +7.8 m, the far bank at +4 m.
+
+- **The plan** (`town-river-world.js`, `PLAN`): the river 54 m wide from west to east, bending north past the quay and
+  away south at either end, out of sight (her rule: *Water*). On the outside of the bend the bed is deep right up to the
+  quay's face (4.5 m); across it, on the inside, a long bar of sand, a beach going up to grass and the meadow; at the
+  bridge a straight reach, deepest in its middle. The quay (+2.5 m) along the north bank from its wing wall to the
+  bridge, 10 to 18 m deep, paved; behind it the wall of the town's terrace (+6.5 m) with a ramp and a flight of steps
+  up it; on the terrace a lane and a row of the hill quarter's houses facing the river. The bridge (x 30) runs south
+  from the terrace in four arches (12, 12.5, 12.5, 11.2 m) on piers 3.4 m thick, its gate tower on the abutment over the
+  quay, its deck rising to +7.8 m and coming down to a causeway onto the meadow. Four timber piers and two flights of
+  water stairs off the quay; two barges and four rowboats moored, one rowboat drawn up on the beach.
+- **The kit's rules** (`town-river-kit.js`): stone the river wets is `wetStone` up to 0.3 m over the water (the same
+  courses as `stone`, so they run on across the line). A bridge is drawn from a deck profile and its openings: each arch
+  a segment of a circle springing at +1.0 m up to 1.25 m under the deck (a ring of voussoirs 0.7 m, standing out 6 cm;
+  never more than a half circle: the piers go up instead); a cutwater either side of each pier (2.1 m), capped 1.4 m
+  over the springing by a slope of dressed stone against the face; a parapet 1.05 m with its coping, a string course
+  under it. A quay's face follows a line (corners mitred), its coping flush with the top and 8 cm out over the water,
+  rings on the face every 9 m, stone bollards behind the coping every 14 m. Water stairs stand out from the face along
+  it (a landing 0.35 m over the water, steps on down into it, a dressed edge stepping with the flight on the open side).
+  A pier: boards across it on three joists, caps on pairs of piles 2.6 m apart, two bollards at its end, its deck level
+  with the quay. Boats are flat-bottomed: a rowboat 4.4 × 1.36 m with two thwarts, a barge 12.5 × 2.7 m with a long
+  rising bow and a hut of boards at the stern; moored against their fenders (12 cm off), never with a slot of water
+  beside them to fall into.
+- **The water is the game's** (`stylized-water.js`, as the game's maps lay it): a ribbon down the river carrying the flow,
+  over a picture of the bed (`createHeightField`: the quay's own bed under the quay, so no foam lines its face); the
+  wave simulation round her, the picture through the water (the bed, the wet stone, the piles, the boats, her) and the
+  mirror on it every other frame; drops and a ring for a splash, no crown (her rule). Each boat rides the swell a little
+  in a group of its own, a lid in its depth alone keeping the river out of it. The light is put on the water's layer too
+  (three.js lights only what is on a pass's layers: without it the bed through the shallows was black), and the sun's
+  shadows are drawn once a frame, not for each of the water's pictures. The air is the game's by day
+  (`ambience-places.js`: the wind, the birds, the river along its bank).
+- **On the kits**: `town-wall-kit.js` `?v=4` gains the river's materials (`wetStone`, `planks`, `hull`, `boatWood`,
+  `rope`); `castle-kit.js` `?v=3`: a roof's overhang may differ at its two ends; `town-alleys-kit.js` `?v=2`: a house's
+  roof has no overhang at an end against a neighbour (two roofs in one plane flickered where they met). The castle and
+  the town wall are made byte for byte as before (compared); the hill quarter's roofs now meet their neighbours flush.
+- **What she can do** (checked headless): swim to the quay and climb its face, then the terrace's wall into the town;
+  walk down the water stairs into the river; along a pier and off its end; over the bridge from the gate tower to the
+  meadow (her run, about 20 s); jump off the parapet into the river; wade in from the beach until she swims; swim onto a
+  barge, and from it up the quay. No page errors; no faces of different stuff in one plane (`coplanar.py`).
+- **What it costs a phone**: every pass of a frame counted (the shadows, the picture through the water, the mirror, the
+  screen): the heaviest of its seven places and four views from afar 186 draws and 0.78 M triangles upright, 192 and
+  0.78 M on its side. Its level is made in about 1 s (246 k columns).
+- **Not yet**: her textures; the pieces on Gemini's river itself when she wants it (the bridge at its South Bridge Gate,
+  the quay and piers at its harbour); cargo on the quay; a jetty on the natural bank.
 ## The district buildings: the adventurers' guild (`guild-hall.html`)
 
 In progress on `guild-hall` (10 Dec 2026). Offered four sets for her town, she chose **"อาคารประจำย่าน"** (the districts'

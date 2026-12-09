@@ -36,6 +36,8 @@
 //   kit.tower({ ..., roof: { h, over } })   a round tower with a cone roof instead of its platform and merlons
 //   kit.M, kit.parapetPiece: the makers by material, for castle-kit.js
 // The town wall's pieces make the same stones as before in the world's own frame (nothing of town-wall.html changes).
+// The town's own colours (town-alleys-kit.js) and the river's materials (town-river-kit.js: wetStone, planks, hull,
+// boatWood, rope) are makers too: empty, and so not drawn, on a page whose pieces do not use them.
 // Since the districts' buildings (district-kit.js, 10 Dec 2026: the adventurers' guild, walked into), what is inside has
 // makers of its own (hall*, the furniture's timber and wood, parchment, leather; glow, flame, roundels unlit; steel):
 // lit by lamps (LAMPS: the page says where they hang) and by the sky only through the windows; nothing outside uses them.
@@ -61,6 +63,12 @@ const STONES = {
   tileOrange: { color: 0xc9541c, course: [0.21, 0.3, 0.1], joint: 0.03 },
   tileOchre: { color: 0xb5571b, course: [0.21, 0.3, 0.1], joint: 0.03 },
   tileBrown: { color: 0x6b3a22, course: [0.21, 0.3, 0.1], joint: 0.03 },
+  // the river's (town-river-kit.js): stone the water wets (the courses of `stone`, so they run on across the wet line),
+  // a pier's deck of weathered boards (each row a board across it), a boat's tarred planks outside and bare inside
+  wetStone: { color: 0x75735f, course: [0.48, 1.05, 0.09], joint: 0.05 },
+  planks: { color: 0x9a8a72, course: [0.26, 3.2, 0.12], joint: 0.016 },
+  hull: { color: 0x4c3b2c, course: [0.22, 6.0, 0.07], joint: 0.012 },
+  boatWood: { color: 0x9c7a55, course: [0.2, 3.0, 0.1], joint: 0.012 },
   // inside a building of the districts (district-kit.js): lit by its lamps, and by the sky only through its windows
   hallPlaster: { color: 0xeadfc4, course: [2.6, 3.4, 0.03], joint: 0.001, lamps: true },     // the walls, whitewashed
   hallPaving: { color: 0xa39a8a, course: [0.62, 0.78, 0.08], joint: 0.035, lamps: true },    // the floor's flags
@@ -344,6 +352,7 @@ export function createWallKit() {
   for (const name of ['ashlar', 'slate', 'plaster', 'inStone', 'inPaving', 'timber', 'glass', 'stained', 'water']) M[name] = new Maker();      // (the castle's)
   for (const name of ['plasterButter', 'plasterPeach', 'plasterMint', 'tileRed', 'tileOrange', 'tileOchre', 'tileBrown',
     'shutterRed', 'shutterBlue', 'shutterGreen', 'shutterYellow']) M[name] = new Maker();      // (the town's)
+  for (const name of ['wetStone', 'planks', 'hull', 'boatWood', 'rope']) M[name] = new Maker();      // (the river's)
   for (const name of ['hallPlaster', 'hallPaving', 'hallStone', 'hallTimber', 'hallWood', 'parchment', 'leather', 'glow', 'flame',
     'roundels', 'steel']) M[name] = new Maker();                                               // (the districts' buildings: district-kit.js)
   const DEEP = -5;                                                           // m: where what stands in the ground begins
@@ -594,6 +603,8 @@ export function createWallKit() {
         tileRed: () => stoneMaterial('tileRed'), tileOrange: () => stoneMaterial('tileOrange'), tileOchre: () => stoneMaterial('tileOchre'), tileBrown: () => stoneMaterial('tileBrown'),
         shutterRed: () => new THREE.MeshLambertMaterial({ color: 0x9a1b15 }), shutterBlue: () => new THREE.MeshLambertMaterial({ color: 0x224b91 }),
         shutterGreen: () => new THREE.MeshLambertMaterial({ color: 0x265732 }), shutterYellow: () => new THREE.MeshLambertMaterial({ color: 0xc97a1b }),
+        wetStone: () => stoneMaterial('wetStone'), planks: () => stoneMaterial('planks'), hull: () => stoneMaterial('hull'), boatWood: () => stoneMaterial('boatWood'),
+        rope: () => new THREE.MeshLambertMaterial({ color: 0xb09a72 }),
         hallPlaster: () => stoneMaterial('hallPlaster'), hallPaving: () => stoneMaterial('hallPaving'), hallStone: () => stoneMaterial('hallStone'),
         hallTimber: () => lampMaterial('hallTimber', 0x4d3424), hallWood: () => lampMaterial('hallWood', 0x80593a),
         parchment: () => lampMaterial('parchment', 0xeadcb6), leather: () => lampMaterial('leather', 0x6f3b27),
