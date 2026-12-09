@@ -263,22 +263,23 @@ export function createArcaneKit(kit, castle, _alleys) {
       collider(0, 0, 1.25, 0, 4.5);
 
       // Helper: interior Oak Bookshelf (depth 0.65 along -z..0, width W, height H in hallWood/hallTimber + 3 tiers of books)
-      function bookshelf(w = 2.6, h = 3.2, baseY = 0.04) {
-        box('hallWood', -w / 2, w / 2, baseY, h + baseY, -0.55, 0.0, 'xXyYzZ');
-        for (const bx of [-w / 2 + 0.06, w / 2 - 0.06]) box('hallTimber', bx - 0.06, bx + 0.06, baseY, baseY + h + 0.10, -0.62, 0.05, 'xXyYzZ');
+      function bookshelf(w = 2.6, h = 3.2, baseY = 0) {
+        const ix0 = -w / 2 + 0.125, ix1 = w / 2 - 0.125;
+        box('hallWood', ix0, ix1, baseY + 0.01, h + baseY - 0.01, -0.60, -0.46, 'yYzZ');
+        for (const bx of [-w / 2 + 0.06, w / 2 - 0.06]) box('hallTimber', bx - 0.06, bx + 0.06, baseY, baseY + h, -0.62, 0.05, 'xXyYzZ');
         box('hallTimber', -w / 2 - 0.08, w / 2 + 0.08, baseY + h, baseY + h + 0.14, -0.65, 0.08, 'xXyYzZ');
         const bookMats = ['leather', 'parchment', 'velvetBlue'];
         for (let sh = 0; sh < 3; sh++) {
           const sy = baseY + 0.55 + sh * 0.88;
-          box('hallWood', -w / 2 + 0.12, w / 2 - 0.12, sy - 0.06, sy, -0.64, 0.06, 'xXyYzZ');
+          box('hallWood', ix0, ix1, sy - 0.06, sy, -0.46, 0.04, 'yYzZ');
           for (let b = 0; b < 5; b++) {
             const x0 = -w / 2 + 0.24 + b * ((w - 0.48) / 5);
-            box(bookMats[(sh + b) % 3], x0, x0 + 0.26, sy, sy + 0.36 + ((b + sh) % 2) * 0.08, -0.60, 0.04, 'xXyYzZ');
+            box(bookMats[(sh + b) % 3], x0, x0 + 0.26, sy, sy + 0.36 + ((b + sh) % 2) * 0.08, -0.44, 0.01, 'xXyYzZ');
           }
         }
       }
       // Helper: Reading Lectern + Parchment Scroll
-      function lectern(baseY = 0.04) {
+      function lectern(baseY = 0) {
         box('hallTimber', -0.22, 0.22, baseY, baseY + 0.14, -0.22, 0.22, 'xXyYzZ');
         box('hallWood', -0.09, 0.09, baseY + 0.14, baseY + 1.05, -0.09, 0.09, 'xXzZ');
         box('hallWood', -0.34, 0.34, baseY + 1.05, baseY + 1.15, -0.24, 0.24, 'xXyYzZ');
@@ -308,7 +309,7 @@ export function createArcaneKit(kit, castle, _alleys) {
       }
       brazier(-3.6, 0.04, 4.8, 1.7);
       brazier(3.6, 0.04, 4.8, 1.7);
-      brazier(3.8, 0.04, -3.8, 1.5);
+      brazier(5.4, 0.04, -1.6, 1.5);
       // Interior central hanging chandelier (above void around dais, feeds central lamp)
       M.iron.take(new THREE.CylinderGeometry(0.04, 0.04, 3.2, 6).translate(0, hallCeil - 1.6, 0));
       am('gold').take(new THREE.TorusGeometry(1.15, 0.07, 6, 16).rotateX(Math.PI / 2).translate(0, hallCeil - 3.1, 0));
@@ -316,20 +317,45 @@ export function createArcaneKit(kit, castle, _alleys) {
       M.flame.take(new THREE.ConeGeometry(0.10, 0.28, 6).translate(-1.15, hallCeil - 2.95, 0));
       lamps.push([0, hallCeil - 3.0, 0, 2.0]);
 
-      // 3. Walkable Curved Interior Arcane Library Mezzanine (y = mezY = 5.20, slab y = 4.80..5.20, north half v <= -3.8 & east wing u >= 6.4, v <= 1.2)
-      const mezMask = (u, v) => octDist(u, v) <= Rin + 0.01 && octDist(u, v) >= mezInnerR && (v <= stairZ0 || (u >= mezInnerR && v <= 1.2));
-      // Subdivide interior grid (0.4 m aligned rectangular pieces -> crisp octagonal fit, zero z-fight!)
-      for (let gx = -10; gx < 10; gx += 0.8) {
-        for (let gz = -10; gz < 2; gz += 0.8) {
-          const cx = gx + 0.4, cz = gz + 0.4;
-          if (!mezMask(cx, cz)) continue;
-          M.hallWood.box(gx, gx + 0.8, mezBot, mezY, gz, gz + 0.8, 'xXyYzZ');
+      // 3. Walkable Curved Interior Arcane Library Mezzanine (y = mezY = 5.20, slab y = mezBot..mezY, north half v <= stairZ0 & east wing u >= mezInnerR, v <= 1.2)
+      const extrudePoly = (mkName, pts, y0, y1, wallEdges = [], { capTop = true, capBot = true } = {}) => {
+        const tgt = M[mkName];
+        if (capTop) {
+          for (let i = 1; i + 1 < pts.length; i++) {
+            const p0 = pts[0], p1 = pts[i], p2 = pts[i + 1];
+            tgt.tri([p0[0], y1, p0[1]], [p1[0], y1, p1[1]], [p2[0], y1, p2[1]], [p0[0], p0[1]], [p1[0], p1[1]], [p2[0], p2[1]]);
+          }
         }
-      }
-      // Mezzanine Balustrades (on inner gallery rims: south edge v = -3.8 for u=-6.4..+6.4, west edge of east wing u = +6.4 for v=-3.8..+1.2, end cap at v=+1.2)
-      box('hallTimber', -6.35, 6.45, mezY, mezY + 0.92, stairZ0, stairZ0 + 0.30, 'xXyYzZ');
-      box('hallTimber', mezInnerR, mezInnerR + 0.30, mezY, mezY + 0.92, stairZ0 + 0.31, 1.20, 'xXyYzZ');
-      box('hallTimber', mezInnerR + 0.31, 9.85, mezY, mezY + 0.92, 0.90, 1.20, 'xXyYzZ');
+        if (capBot) {
+          for (let i = 1; i + 1 < pts.length; i++) {
+            const p0 = pts[0], p1 = pts[i], p2 = pts[i + 1];
+            tgt.tri([p0[0], y0, p0[1]], [p2[0], y0, p2[1]], [p1[0], y0, p1[1]], [p0[0], p0[1]], [p2[0], p2[1]], [p1[0], p1[1]]);
+          }
+        }
+        for (const k of wallEdges) {
+          const pA = pts[k], pB = pts[(k + 1) % pts.length];
+          const dx = pB[0] - pA[0], dz = pB[1] - pA[1], len = Math.hypot(dx, dz);
+          if (len < 1e-4) continue;
+          const nrm = [-dz / len, 0, dx / len];
+          const A = [pA[0], y0, pA[1]], B = [pB[0], y0, pB[1]], C = [pB[0], y1, pB[1]], D = [pA[0], y1, pA[1]];
+          const uvA = [0, y0], uvB = [len, y0], uvC = [len, y1], uvD = [0, y1];
+          for (const [v, uv] of [[A, uvA], [B, uvB], [C, uvC], [A, uvA], [C, uvC], [D, uvD]]) tgt.vert(v, nrm, uv);
+        }
+      };
+      const mezI = octVerts(mezInnerR), mezO = octVerts(Rin - 0.01);
+      const uInS = -(mezInnerR * Math.SQRT2 + stairZ0);
+      extrudePoly('hallWood', [[-10.04, stairZ0], [uInS, stairZ0], mezI[6], mezO[6], mezO[5]], mezBot, mezY, [0, 1]);
+      extrudePoly('hallWood', [mezI[6], mezI[7], mezO[7], mezO[6]], mezBot, mezY, [0]);
+      extrudePoly('hallWood', [mezI[7], mezI[0], mezO[0], mezO[7]], mezBot, mezY, [0]);
+      extrudePoly('hallWood', [mezI[0], [mezInnerR, 1.20], [10.04, 1.20], mezO[0]], mezBot, mezY, [0, 1]);
+      // Mezzanine Balustrades sitting cleanly on the exact inner octagonal rim (y = mezY..mezY + 0.92)
+      const mezB = octVerts(mezInnerR + 0.28), uOutS = -((mezInnerR + 0.28) * Math.SQRT2 + stairZ0);
+      extrudePoly('hallTimber', [[uInS, stairZ0], mezI[6], mezB[6], [uOutS, stairZ0]], mezY, mezY + 0.92, [0, 2, 3], { capTop: true, capBot: false });
+      extrudePoly('hallTimber', [mezI[6], mezI[7], mezB[7], mezB[6]], mezY, mezY + 0.92, [0, 2], { capTop: true, capBot: false });
+      extrudePoly('hallTimber', [mezI[7], mezI[0], mezB[0], mezB[7]], mezY, mezY + 0.92, [0, 2], { capTop: true, capBot: false });
+      extrudePoly('hallTimber', [mezI[0], [mezInnerR, 1.20], [mezInnerR + 0.28, 1.20], mezB[0]], mezY, mezY + 0.92, [0, 1, 2], { capTop: true, capBot: false });
+      box('hallTimber', mezInnerR + 0.28, 9.95, mezY, mezY + 0.92, 0.92, 1.20, 'XYzZ');
+      box('hallTimber', stairX1, uOutS - 0.004, mezY, mezY + 0.92, stairZ0 - 0.28, stairZ0, 'xXYzZ');
       // Mezzanine Upper Bookshelves + Glowing Lanterns
       kit.at({ x: -2.2, y: mezY, z: -9.1, yaw: 0 }, () => bookshelf(2.4, 3.0));
       kit.at({ x: 2.2, y: mezY, z: -9.1, yaw: 0 }, () => bookshelf(2.4, 3.0));
@@ -344,7 +370,7 @@ export function createArcaneKit(kit, castle, _alleys) {
         // Solid stone masonry carriage step + warm oak tread + side guard wall (h=0.85) on east side u=stairX1
         box('hallStone', stairX0, stairX1, 0.04, yTop - 0.05, za, zb, 'xXzZ');
         box('hallWood', stairX0, stairX1, yTop - 0.05, yTop, za, zb, 'xXYzZ');
-        box('hallTimber', stairX1 - 0.02, stairX1 + 0.24, Math.max(0.04, yPrev - 0.1), yTop + 0.82, za, zb, 'xXYzZ');
+        box('hallTimber', stairX1, stairX1 + 0.24, Math.max(0.04, yPrev - 0.1), yTop + 0.82, za, zb, 'xXYzZ');
       }
       const stairTopAt = (v) => {
         if (v >= stairZ1) return 0.04;
@@ -468,7 +494,7 @@ export function createArcaneKit(kit, castle, _alleys) {
 
         // Interior staircase footprint (u = -8.4..-6.4, v = -3.8..+4.8) rises monotonically from 0.04 to mezY
         const onStair = u >= stairX0 - 0.05 && u <= stairX1 + 0.05 && v >= stairZ0 && v <= stairZ1;
-        const onMez = r >= mezInnerR && (v <= stairZ0 || (u >= mezInnerR && v <= 1.2));
+        const onMez = r >= mezInnerR && (v <= stairZ0 || (u >= 0 && v <= 1.2));
 
         if (onStair) {
           o.push([SD, stairTopAt(v), 'wood']);
@@ -497,12 +523,12 @@ export function createArcaneKit(kit, castle, _alleys) {
       return { lowerY: hallH, obsY: midTop, crownY: crownBase + 0.03, crystalY: 59.5, mezzanineY: mezY, lamps };
     },
 
-    // ---- 2-Storey Gothic Academy Wing with Walkable 5-Bay Pointed-Arch Cloister & Corner Observatory Turret
-    academyWing({ L = 30, D = 12, cloisterH = 4.4, cloisterD = 3.4, bays = 5, storeys = [3.6], pitch = 54, turretEnd = 'south' } = {}) {
-      const bW = L / bays, archW = bW - 1.20, spring = cloisterH - 2.35, wallD = 0.85;
+    // ---- 2-Storey Gothic Academy Wing with Walkable 7-Bay Pointed-Arch Cloister & Corner Observatory Turret
+    academyWing({ L = 30, D = 12, cloisterH = 5.2, cloisterD = 3.4, bays = 7, storeys = [3.6], pitch = 54, turretEnd = 'south' } = {}) {
+      const bW = L / bays, archW = Math.min(2.90, bW - 1.20), spring = cloisterH - 3.05, wallD = 0.85;
       const e = cloisterH + storeys.reduce((a, b) => a + b, 0);
 
-      // Walkable 5-bay pointed cloister front at z = 0 (out toward -z)
+      // Walkable pointed cloister front at z = 0 (out toward -z)
       side([0, 0], [L, 0], [0, -1], () => {
         const holes = [];
         for (let i = 0; i < bays; i++) holes.push({ z: (i + 0.5) * bW, w: archW, y0: 0, spring, kind: 'pointed', depth: wallD, glass: false, sill: false });
@@ -512,7 +538,7 @@ export function createArcaneKit(kit, castle, _alleys) {
       });
       for (const [ax, nx] of [[0, -1], [L, 1]]) {
         side([ax, wallD], [ax, cloisterD], [nx, 0], (len) => {
-          const endArch = { z: len / 2, w: len - 0.85, y0: 0, spring: cloisterH - 2.0, kind: 'pointed', depth: wallD * 0.7, glass: false, sill: false };
+          const endArch = { z: len / 2, w: len - 0.85, y0: 0, spring: cloisterH - 2.35, kind: 'pointed', depth: wallD * 0.7, glass: false, sill: false };
           face({ L: len, y0: DEEP, y1: cloisterH, out: 'ashlar', holes: [endArch], reveal: 'ashlar' });
           surround(endArch, 0.22, 0.06);
         });

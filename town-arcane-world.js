@@ -20,12 +20,12 @@ import { createArcaneKit } from './town-arcane-kit.js';
 export const PLAN = {
   cell: 0.4,
   sky: 320,
-  map: { x0: -52, x1: 52, z0: -48, z1: 50 },
+  map: { x0: -52, x1: 52, z0: -48, z1: 56 },
   courtyard: { x0: -26, x1: 26, z0: -28.9, z1: 26 },
   spire: { x: 0, z: -6, R0: 11.4 },
   westWing: { x: -26, z: -18, L: 30, D: 12 },
   eastWing: { x: 26, z: 12, L: 30, D: 12 },
-  bridge: { x0: -6, x1: 6, z0: 26, len: 18, w: 12 },
+  bridge: { x0: -6, x1: 6, z0: 26, len: 24, w: 12 },
   northCliffZ: -30,
 };
 const P = PLAN, NONE = -32768, DEEP = -40;
@@ -234,10 +234,10 @@ function landMesh(X0, X1, Z0, Z1, s, sink) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
     const inAcademy = (Math.abs(x) <= 39.0 && z >= P.northCliffZ - 0.1 && z <= 27.0)
-      || (Math.abs(x) <= 6.5 && z >= 25.0 && z <= 44.5);
+      || (Math.abs(x) <= 6.5 && z >= 25.0 && z <= 50.5);
     let y = groundAt(x, z);
     if (inAcademy) y = -0.6;
-    if (sink && Math.abs(x) < 58 && z > -48 && z < 52) y -= 2.2;
+    if (sink && Math.abs(x) < 58 && z > -48 && z < 58) y -= 2.2;
     p.setY(i, y - 0.04);
     cc.copy(y < -4 ? cliff.clone().lerp(grass, 0.55) : grass).multiplyScalar(0.92 + 0.14 * hash(Math.floor(x / 3), Math.floor(z / 3)));
     col.set([cc.r, cc.g, cc.b], i * 3);
@@ -266,11 +266,11 @@ export async function createArcaneWorld({ onStep = async () => {} } = {}) {
   const yaw = (dx, dz) => Math.atan2(dx, dz);
 
   const places = [
-    { name: '🔮 ลานสถาบัน มองหอคอยเวท', x: 0, z: 32, heading: yaw(0, -1), y: 0.03, pitch: -0.28 },
+    { name: '🔮 ลานสถาบัน มองหอคอยเวท', x: 0, z: 43.0, heading: yaw(0, -1), y: 0.03, pitch: -0.36 },
     { name: '🏛 โถงเวทมนตร์ (เดินเข้าข้างใน)', x: 0, z: -1.4, heading: yaw(0, -1), y: 0.04, pitch: -0.06 },
     { name: '📚 ระเบียงหอสมุดชั้นลอย (+5.2 ม.)', x: 2.6, z: -13.4, heading: yaw(-0.92, -0.38), y: spireMeta.mezzanineY + 0.03, pitch: 0.05 },
-    { name: '🔭 หอดูดาวชั้นกลาง (+31 ม.)', x: 1.8, z: 0.3, heading: yaw(1, 0), y: spireMeta.obsY + 0.03, pitch: 0.12 },
-    { name: '✨ ยอดหอคอย & วงแหวนทอง (+45 ม.)', x: 0, z: -7.6, heading: yaw(0, -1), y: spireMeta.crownY, pitch: -0.25 },
+    { name: '🔭 หอดูดาวชั้นกลาง (+31 ม.)', x: 4.5, z: -1.5, heading: yaw(0.36, -0.93), y: spireMeta.obsY + 0.03, pitch: 0.25 },
+    { name: '✨ ยอดหอคอย & วงแหวนทอง (+45 ม.)', x: 0, z: -7.6, heading: yaw(0, -1), y: spireMeta.crownY, pitch: -0.35 },
     { name: '🏛 ซุ้มทางเดินปีกหอสมุดตะวันตก', x: -27.7, z: 7.0, heading: yaw(0, -1), y: 0.04 },
     { name: '⚗️ ปีกเรือนปรุงยาฝั่งตะวันออก', x: 16.5, z: 6.0, heading: yaw(1, -0.3), y: 0.03, pitch: -0.14 },
     { name: '🌄 ระเบียงชมวิวเหนือผา', x: -15.5, z: -26.5, heading: yaw(1, 0.3), y: 0.03, pitch: -0.05 },
