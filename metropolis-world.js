@@ -281,8 +281,8 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
       uPathPaint: { value: pathPaint },
       uSunDir: { value: new THREE.Vector3(-0.48, 0.72, 0.50).normalize() },
       uFogColor: { value: new THREE.Color(0xcfe4f0) },
-      uFogNear: { value: 260.0 },
-      uFogFar: { value: 1050.0 },
+      uFogNear: { value: 310.0 },
+      uFogFar: { value: 1250.0 },
     },
     vertexShader: /* glsl */`
       varying vec3 vWP;
@@ -458,8 +458,8 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     uniforms: {
       uTime: { value: 0 },
       uFogColor: { value: new THREE.Color(0xcfe4f0) },
-      uFogNear: { value: 260.0 },
-      uFogFar: { value: 1050.0 },
+      uFogNear: { value: 310.0 },
+      uFogFar: { value: 1250.0 },
     },
     vertexShader: /* glsl */`
       attribute float aDepth;
@@ -603,11 +603,18 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     iron: [],
     gold: [],
     foliage: [],
+    fountainWater: [],
   };
 
   const colliders = [];
   const decks = [];
   let windmillSails = null;
+  let bellPivot = null;
+  let arcaneOuterRing = null;
+  let arcaneInnerRing = null;
+  let arcaneCrystal = null;
+  let elapsedT = 0;
+  const extraDisposables = [];
 
   const pushCircleCollider = (x, z, r, low, high) => {
     colliders.push(low !== undefined ? [x, z, r, low, high] : [x, z, r]);
@@ -830,80 +837,158 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
   }
 
   // ------------------------------------------------------------------ Hero Landmark Massings (14 Districts)
-  // 14. Royal Castle (0, -228, y=54.0 -> spires soaring to ~+104m ASL)
+  // 14. Royal Castle (0, -228, y=54.0 -> Central Sky Keep soaring to +120.0m ASL)
   {
     const cy = 54.0;
     bins.stoneWall.push(
-      boxGeo(-37, 37, cy - 2, cy + 13, -258, -254),
-      boxGeo(-37, -33, cy - 2, cy + 13, -258, -200),
-      boxGeo(33, 37, cy - 2, cy + 13, -258, -200),
-      boxGeo(-37, -7, cy - 2, cy + 13, -204, -200),
-      boxGeo(7, 37, cy - 2, cy + 13, -204, -200),
+      boxGeo(-37, 37, cy - 2, cy + 15, -258, -254),
+      boxGeo(-37, -33, cy - 2, cy + 15, -258, -200),
+      boxGeo(33, 37, cy - 2, cy + 15, -258, -200),
+      boxGeo(-37, -7, cy - 2, cy + 15, -204, -200),
+      boxGeo(7, 37, cy - 2, cy + 15, -204, -200),
     );
-    bins.stoneWall.push(archedGateGeo(0, -202, 0, cy, 7.5, 9.5, 14.5, 4.2, 14.0));
+    bins.stoneWall.push(archedGateGeo(0, -202, 0, cy, 7.5, 9.5, 14.5, 4.2, 15.0));
     for (const [tx, tz, r, h] of [
-      [-37, -202, 5.2, 22], [37, -202, 5.2, 22], [-37, -258, 5.8, 24], [37, -258, 5.8, 24],
-      [-7, -200, 3.8, 19], [7, -200, 3.8, 19],
+      [-37, -202, 5.2, 26], [37, -202, 5.2, 26], [-37, -258, 5.8, 30], [37, -258, 5.8, 30],
+      [-7, -200, 3.8, 22], [7, -200, 3.8, 22],
     ]) {
       const tw = new THREE.CylinderGeometry(r, r * 1.05, h + 2, 20);
       tw.translate(tx, cy + h * 0.5 - 1, tz);
       bins.stoneWall.push(tw);
-      const sp = new THREE.ConeGeometry(r + 0.6, h * 0.45, 20);
+      const sp = new THREE.ConeGeometry(r + 0.65, h * 0.45, 20);
       sp.translate(tx, cy + h + h * 0.22, tz);
       bins.roofSlate.push(sp);
     }
-    bins.plaster.push(boxGeo(-19, 19, cy, cy + 22, -248, -222));
-    bins.roofSlate.push(boxGeo(-20, 20, cy + 22, cy + 26, -249, -221));
-    const keepSpire = new THREE.CylinderGeometry(5.8, 7.8, 32, 16);
-    keepSpire.translate(0, cy + 16, -238);
+    bins.plaster.push(boxGeo(-24, 24, cy, cy + 26, -252, -222));
+    const palaceGable = gableHouseGeos(0, cy + 26, -237, 30, 48, Math.PI / 2, 0);
+    palaceGable.body.dispose();
+    bins.roofSlate.push(palaceGable.roof);
+
+    // Soaring Central Keep + 4 flanking sky turrets -> peak +120.0 m ASL
+    const keepSpire = new THREE.CylinderGeometry(7.2, 9.2, 46, 20);
+    keepSpire.translate(0, cy + 23, -240);
     bins.stoneWall.push(keepSpire);
-    const keepRoof = new THREE.ConeGeometry(7.2, 17.0, 16);
-    keepRoof.translate(0, cy + 40.5, -238);
+    const keepCollar = new THREE.CylinderGeometry(7.9, 7.9, 2.0, 20);
+    keepCollar.translate(0, cy + 45.5, -240);
+    bins.stoneDark.push(keepCollar);
+    for (const [sx, sz, h] of [
+      [-8.6, -246.8, 42], [8.6, -246.8, 42], [-8.6, -233.2, 40], [8.6, -233.2, 40],
+    ]) {
+      const st = new THREE.CylinderGeometry(2.8, 3.2, h, 14);
+      st.translate(sx, cy + h * 0.5, sz);
+      bins.stoneWall.push(st);
+      const sc = new THREE.ConeGeometry(3.4, 13.0, 14);
+      sc.translate(sx, cy + h + 6.5, sz);
+      bins.roofSlate.push(sc);
+    }
+    const keepRoof = new THREE.ConeGeometry(8.6, 20.0, 20);
+    keepRoof.translate(0, cy + 56.0, -240);
     bins.roofSlate.push(keepRoof);
-    const crown = new THREE.OctahedronGeometry(1.5, 0);
-    crown.translate(0, cy + 50.0, -238);
+    const crown = new THREE.OctahedronGeometry(2.0, 0);
+    crown.translate(0, cy + 66.8, -240);
     bins.gold.push(crown);
-    pushCircleCollider(0, -235, 19);
+    pushCircleCollider(0, -237, 22);
   }
 
-  // 11. Grand Cathedral (+106, -96, y=38.0 -> twin spires +84m ASL)
+  // 11. Grand Cathedral (+106, -96, y=38.0 -> Twin Bell Spires towering to +95.5m ASL)
   {
     const cy = 38.0;
-    bins.stoneWall.push(boxGeo(94, 118, cy - 2, cy + 20, -120, -72));
-    bins.stoneWall.push(boxGeo(83, 129, cy - 2, cy + 18, -112, -94));
-    const naveRoof = gableHouseGeos(106, cy + 14, -96, 24, 48, 0, 2).roof;
-    bins.roofSlate.push(naveRoof);
-    for (const tx of [96, 116]) {
-      bins.stoneWall.push(boxGeo(tx - 4.4, tx + 4.4, cy - 2, cy + 30, -74, -66));
-      const sp = new THREE.ConeGeometry(4.8, 16.0, 8);
-      sp.translate(tx, cy + 38.0, -70);
+    bins.stoneWall.push(boxGeo(92, 120, cy - 2, cy + 24, -124, -68));
+    bins.stoneWall.push(boxGeo(78, 134, cy - 2, cy + 22, -112, -90));
+    const naveGable = gableHouseGeos(106, cy + 24, -96, 28, 56, 0, 0);
+    naveGable.body.dispose();
+    bins.roofSlate.push(naveGable.roof);
+    const tranGable = gableHouseGeos(106, cy + 22, -101, 22, 56, Math.PI / 2, 0);
+    tranGable.body.dispose();
+    bins.roofSlate.push(tranGable.roof);
+
+    // Central crossing fleche spirelet
+    const crDrum = new THREE.CylinderGeometry(2.4, 2.8, 20.0, 12);
+    crDrum.translate(106, cy + 32.0, -101);
+    bins.stoneWall.push(crDrum);
+    const crSpire = new THREE.ConeGeometry(3.2, 14.0, 12);
+    crSpire.translate(106, cy + 49.0, -101);
+    bins.roofSlate.push(crSpire);
+
+    // South Rose Window
+    const roseRim = new THREE.TorusGeometry(4.4, 0.52, 8, 20);
+    roseRim.translate(106, cy + 16.5, -67.6);
+    bins.gold.push(roseRim);
+    const roseDisk = new THREE.CylinderGeometry(4.2, 4.2, 0.5, 20);
+    roseDisk.rotateX(Math.PI / 2);
+    roseDisk.translate(106, cy + 16.5, -67.8);
+    bins.roofSlate.push(roseDisk);
+
+    // Twin Monumental Spires (+95.0 m ASL tip)
+    for (const tx of [95, 117]) {
+      bins.stoneWall.push(boxGeo(tx - 4.8, tx + 4.8, cy - 2, cy + 38, -72.8, -63.2));
+      bins.stoneDark.push(
+        boxGeo(tx - 5.2, tx + 5.2, cy + 24.5, cy + 26.2, -73.2, -62.8),
+        boxGeo(tx - 5.3, tx + 5.3, cy + 37.2, cy + 38.6, -73.3, -62.7),
+      );
+      const sp = new THREE.ConeGeometry(5.8, 19.0, 8);
+      sp.translate(tx, cy + 47.5, -68);
       bins.roofSlate.push(sp);
-      const fin = new THREE.OctahedronGeometry(1.0, 0);
-      fin.translate(tx, cy + 46.5, -70);
+      const fin = new THREE.OctahedronGeometry(1.2, 0);
+      fin.translate(tx, cy + 57.8, -68);
       bins.gold.push(fin);
     }
-    pushCircleCollider(106, -96, 15);
+    pushCircleCollider(106, -96, 17);
   }
 
-  // 10. Arcane Spire (-146, -18, y=27.0 -> spire +75m ASL)
+  // 10. Arcane Spire (-146, -18, y=27.0 -> animated spell rings & crystal to ~+91m ASL)
   {
     const cy = 27.0;
-    const baseOct = new THREE.CylinderGeometry(11.0, 13.0, 7.5, 8);
+    const baseOct = new THREE.CylinderGeometry(12.5, 14.5, 8.5, 8);
     baseOct.translate(-146, cy + 2.5, -18);
     bins.stoneDark.push(baseOct);
-    const shaft = new THREE.CylinderGeometry(5.2, 8.4, 30.0, 8);
-    shaft.translate(-146, cy + 20.0, -18);
+    for (const [fx, fz] of [[-12, 0], [12, 0], [0, -12], [0, 12]]) {
+      const fin = boxGeo(fx ? -3.0 : -1.4, fx ? 3.0 : 1.4, cy - 1, cy + 14.5, fz ? -3.0 : -1.4, fz ? 3.0 : 1.4);
+      fin.translate(-146 + fx, 0, -18 + fz);
+      bins.stoneDark.push(fin);
+    }
+    const shaft = new THREE.CylinderGeometry(5.6, 8.8, 36.0, 8);
+    shaft.translate(-146, cy + 24.0, -18);
     bins.stoneWall.push(shaft);
-    const ring = new THREE.TorusGeometry(9.2, 0.75, 8, 24);
-    ring.rotateX(Math.PI / 2); ring.translate(-146, cy + 31.0, -18);
-    bins.gold.push(ring);
-    const roof = new THREE.ConeGeometry(7.0, 14.0, 8);
-    roof.translate(-146, cy + 42.0, -18);
-    bins.roofSlate.push(roof);
-    const orb = new THREE.OctahedronGeometry(2.3, 1);
-    orb.translate(-146, cy + 51.0, -18);
-    bins.gold.push(orb);
-    pushCircleCollider(-146, -18, 12.5);
+    const gallery = new THREE.CylinderGeometry(9.4, 8.6, 2.2, 8);
+    gallery.translate(-146, cy + 31.0, -18);
+    bins.stoneDark.push(gallery);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const col = new THREE.CylinderGeometry(0.55, 0.65, 8.0, 8);
+      col.translate(-146 + Math.cos(a) * 5.2, cy + 45.5, -18 + Math.sin(a) * 5.2);
+      bins.stoneWall.push(col);
+    }
+    const capRing = new THREE.CylinderGeometry(6.4, 5.8, 1.5, 8);
+    capRing.translate(-146, cy + 49.8, -18);
+    bins.stoneDark.push(capRing);
+
+    const goldRingMat = new THREE.MeshLambertMaterial({ color: 0xf4cc64, flatShading: true });
+    const crystalMat = new THREE.MeshBasicMaterial({ color: 0x7ae4ff });
+    extraDisposables.push(goldRingMat, crystalMat);
+
+    const gOut = new THREE.TorusGeometry(11.5, 0.72, 10, 32);
+    arcaneOuterRing = new THREE.Mesh(gOut, goldRingMat);
+    arcaneOuterRing.position.set(-146, cy + 57.5, -18);
+    arcaneOuterRing.rotation.set(0.38, 0, 0.18);
+    massingGroup.add(arcaneOuterRing);
+    extraDisposables.push(gOut);
+
+    const gIn = new THREE.TorusGeometry(8.2, 0.52, 10, 28);
+    arcaneInnerRing = new THREE.Mesh(gIn, goldRingMat);
+    arcaneInnerRing.position.set(-146, cy + 57.5, -18);
+    arcaneInnerRing.rotation.set(-0.52, 0.3, -0.25);
+    massingGroup.add(arcaneInnerRing);
+    extraDisposables.push(gIn);
+
+    const gCry = new THREE.OctahedronGeometry(3.4, 0);
+    gCry.scale(0.75, 1.9, 0.75);
+    arcaneCrystal = new THREE.Mesh(gCry, crystalMat);
+    arcaneCrystal.position.set(-146, cy + 58.0, -18);
+    massingGroup.add(arcaneCrystal);
+    extraDisposables.push(gCry);
+
+    pushCircleCollider(-146, -18, 14.5);
   }
 
   // 13. Royal Library Rotunda (0, -106, y=37.0)
@@ -918,24 +1003,96 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     pushCircleCollider(0, -106, 15.5);
   }
 
-  // 5. Market Plaza Clocktower (+28, +112, y=7.0 -> 32m tower) & Fountain (0, +128) & 6. Guild Hall (-108, +106)
+  // 5. Grand Market Plaza (my=7.0): Tiered Fountain (0, +134) + Open-Arch 60m Bell/Clocktower (0, +108 -> +67.5m ASL) + 6. Guild Hall (-108, +106)
   {
     const my = 7.0;
-    const rim = new THREE.CylinderGeometry(5.8, 6.2, 1.1, 20);
-    rim.translate(0, my + 0.55, 128);
-    bins.stoneWall.push(rim);
-    const colF = new THREE.CylinderGeometry(1.1, 1.4, 3.8, 12);
-    colF.translate(0, my + 1.9, 128);
-    bins.stoneDark.push(colF);
-    pushCircleCollider(0, 128, 6.2);
 
-    bins.stoneWall.push(boxGeo(23.5, 32.5, my - 2, my + 24, 107.5, 116.5));
-    const sp = new THREE.ConeGeometry(5.8, 10.5, 4);
-    sp.rotateY(Math.PI / 4); sp.translate(28, my + 29.25, 112);
+    // Grand Tiered Fountain (0, +134)
+    const rim = new THREE.CylinderGeometry(7.8, 8.2, 1.15, 20);
+    rim.translate(0, my + 0.58, 134);
+    bins.stoneWall.push(rim);
+    const lip = new THREE.TorusGeometry(7.45, 0.42, 8, 24);
+    lip.rotateX(Math.PI / 2);
+    lip.translate(0, my + 1.15, 134);
+    bins.stoneDark.push(lip);
+    const pool = new THREE.CylinderGeometry(7.1, 7.1, 0.18, 24);
+    pool.translate(0, my + 0.96, 134);
+    bins.fountainWater.push(pool);
+    const colF = new THREE.CylinderGeometry(1.4, 2.2, 5.8, 16);
+    colF.translate(0, my + 2.9, 134);
+    bins.stoneDark.push(colF);
+    const bowlMid = new THREE.CylinderGeometry(3.6, 2.2, 0.85, 16);
+    bowlMid.translate(0, my + 3.4, 134);
+    bins.stoneWall.push(bowlMid);
+    const poolMid = new THREE.CylinderGeometry(3.2, 3.2, 0.14, 16);
+    poolMid.translate(0, my + 3.84, 134);
+    bins.fountainWater.push(poolMid);
+    const bowlTop = new THREE.CylinderGeometry(1.9, 1.1, 0.65, 16);
+    bowlTop.translate(0, my + 5.6, 134);
+    bins.stoneWall.push(bowlTop);
+    const finF = new THREE.OctahedronGeometry(0.95, 0);
+    finF.translate(0, my + 6.9, 134);
+    bins.gold.push(finF);
+    pushCircleCollider(0, 134, 7.8);
+
+    // 60m Grand Bell & Clocktower (0, +108): 4-way open 7.2 x 8.5m walk-through arches
+    const bz = 108.0;
+    for (const [px, pz] of [[-5.4, bz - 5.4], [5.4, bz - 5.4], [-5.4, bz + 5.4], [5.4, bz + 5.4]]) {
+      bins.stoneWall.push(boxGeo(px - 1.8, px + 1.8, my - 2.0, my + 12.6, pz - 1.8, pz + 1.8));
+      pushCircleCollider(px, pz, 2.0);
+    }
+    bins.stoneWall.push(boxGeo(-7.2, 7.2, my + 8.5, my + 12.6, bz - 7.2, bz + 7.2));
+    bins.stoneDark.push(boxGeo(-7.8, 7.8, my + 12.2, my + 13.8, bz - 7.8, bz + 7.8));
+
+    // Main tapered shaft & cornices
+    bins.stoneWall.push(boxGeo(-5.8, 5.8, my + 13.8, my + 25.0, bz - 5.8, bz + 5.8));
+    bins.stoneDark.push(boxGeo(-6.3, 6.3, my + 24.8, my + 26.0, bz - 6.3, bz + 6.3));
+    bins.stoneWall.push(boxGeo(-5.0, 5.0, my + 26.0, my + 35.5, bz - 5.0, bz + 5.0));
+
+    // Clock Chamber (+35.5..+43.5 above plaza) with 4 giant golden clock faces
+    bins.stoneWall.push(boxGeo(-5.4, 5.4, my + 35.5, my + 43.5, bz - 5.4, bz + 5.4));
+    bins.stoneDark.push(boxGeo(-5.9, 5.9, my + 43.2, my + 44.2, bz - 5.9, bz + 5.9));
+    for (const faceYaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const mDial = new THREE.Matrix4().makeRotationY(faceYaw).setPosition(0, my + 39.5, bz);
+      const ring = new THREE.TorusGeometry(3.2, 0.35, 8, 24);
+      ring.translate(0, 0, 5.55); ring.applyMatrix4(mDial);
+      bins.gold.push(ring);
+      const face = new THREE.CylinderGeometry(3.0, 3.0, 0.25, 24);
+      face.rotateX(Math.PI / 2); face.translate(0, 0, 5.48); face.applyMatrix4(mDial);
+      bins.roofSlate.push(face);
+      const h1 = boxGeo(-0.22, 0.22, 0, 1.85, -0.1, 0.1);
+      h1.rotateZ(-0.65); h1.translate(0, 0, 5.66); h1.applyMatrix4(mDial);
+      bins.gold.push(h1);
+      const h2 = boxGeo(-0.16, 0.16, 0, 2.55, -0.1, 0.1);
+      h2.rotateZ(0.45); h2.translate(0, 0, 5.66); h2.applyMatrix4(mDial);
+      bins.gold.push(h2);
+    }
+
+    // Open Sky Belfry (+44.2..+50.2) + Swinging Golden Bell + Tall Spire (tip +61m above plaza = +68m ASL)
+    for (const [bx, pz] of [[-3.6, bz - 3.6], [3.6, bz - 3.6], [-3.6, bz + 3.6], [3.6, bz + 3.6]]) {
+      bins.stoneWall.push(boxGeo(bx - 0.8, bx + 0.8, my + 44.2, my + 50.2, pz - 0.8, pz + 0.8));
+    }
+    bins.stoneDark.push(boxGeo(-4.8, 4.8, my + 50.0, my + 51.0, bz - 4.8, bz + 4.8));
+
+    bellPivot = new THREE.Group();
+    bellPivot.position.set(0, my + 49.4, bz);
+    const bellMat = new THREE.MeshLambertMaterial({ color: 0xf4cc64, flatShading: true });
+    const bellBodyGeo = new THREE.CylinderGeometry(0.95, 2.15, 3.4, 16);
+    bellBodyGeo.translate(0, -1.7, 0);
+    const bellLipGeo = new THREE.TorusGeometry(2.15, 0.24, 8, 16);
+    bellLipGeo.rotateX(Math.PI / 2);
+    bellLipGeo.translate(0, -3.35, 0);
+    bellPivot.add(new THREE.Mesh(bellBodyGeo, bellMat), new THREE.Mesh(bellLipGeo, bellMat));
+    massingGroup.add(bellPivot);
+    extraDisposables.push(bellMat, bellBodyGeo, bellLipGeo);
+
+    const sp = new THREE.ConeGeometry(5.6, 10.5, 8);
+    sp.rotateY(Math.PI / 8);
+    sp.translate(0, my + 56.2, bz);
     bins.roofSlate.push(sp);
-    const dial = boxGeo(26.2, 29.8, my + 19.5, my + 22.8, 107.2, 116.8);
-    bins.gold.push(dial);
-    pushCircleCollider(28, 112, 5.2);
+    const bFin = new THREE.OctahedronGeometry(1.15, 0);
+    bFin.translate(0, my + 62.0, bz);
+    bins.gold.push(bFin);
 
     const gh = gableHouseGeos(-108, my, 106, 20, 30, Math.PI / 2, 2);
     bins.plaster.push(gh.body); bins.roofWarm.push(gh.roof);
@@ -1035,6 +1192,7 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     iron: { color: 0x3a3d45 },
     gold: { color: 0xf4cc64 },
     foliage: { color: 0x62a442 },
+    fountainWater: { color: 0x45b8dc },
   };
   const massMeshes = [];
   for (const [key, list] of Object.entries(bins)) {
@@ -1044,7 +1202,7 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     const mat = new THREE.MeshLambertMaterial({ color: MAT_SPECS[key].color, flatShading: true });
     const mesh = new THREE.Mesh(merged, mat);
     mesh.name = 'mass_' + key;
-    mesh.castShadow = key !== 'gold';
+    mesh.castShadow = key !== 'gold' && key !== 'fountainWater';
     mesh.receiveShadow = true;
     massingGroup.add(mesh);
     massMeshes.push(mesh);
@@ -1212,8 +1370,16 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     setBlocks,
     get blocksVisible() { return blocksVisible; },
     update(dt) {
+      elapsedT += dt;
       riverMat.uniforms.uTime.value += dt;
       if (windmillSails) windmillSails.rotation.z += dt * 0.55;
+      if (bellPivot) bellPivot.rotation.x = Math.sin(elapsedT * 1.9) * 0.22;
+      if (arcaneOuterRing) arcaneOuterRing.rotation.z += dt * 0.48;
+      if (arcaneInnerRing) arcaneInnerRing.rotation.y -= dt * 0.72;
+      if (arcaneCrystal) {
+        arcaneCrystal.rotation.y += dt * 0.85;
+        arcaneCrystal.position.y = 85.0 + Math.sin(elapsedT * 2.1) * 0.65;
+      }
     },
     dispose() {
       chunkGeos.forEach(g => g.dispose());
@@ -1226,6 +1392,7 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
       riverMat.dispose();
       massMeshes.forEach(m => { m.geometry.dispose(); m.material.dispose(); });
       if (windmillSails) { windmillSails.geometry.dispose(); windmillSails.material.dispose(); }
+      extraDisposables.forEach(x => x.dispose());
     },
   };
 }
