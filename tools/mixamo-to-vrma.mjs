@@ -3,7 +3,10 @@
 // library's skeleton, made the way the library's own clips are: turns of the bones away from T-pose (identity rest
 // rotations), facing +Z, 30 frames a second, the hips' place in the library skeleton's lengths. tools/bake-character-anim.py
 // and tools/vrma_pose.py read it like any library clip. It also takes Kevin Iglesias' humanoid rig (his animation packs:
-// bones named B-hips, B-upperArmL, ...; no upper chest, which is then left straight), told apart by its bone names.
+// bones named B-hips, B-upperArmL, ...; no upper chest, which is then left straight), told apart by its bone names, and
+// MoCap Online's MotusMan (Mixamo's bone names under a Root bone, with roll bones; its free demo pack's FBX/ folder): its
+// clip files' own transforms hold no rest pose (whatever pose the take was saved in: sat down, crouched over a rifle), but
+// the skin in each was bound in T-pose, so its rest is read from the skin (docs/mocap-packs.md).
 //
 // The retarget is three-vrm's for Mixamo (loadMixamoAnimation): Mixamo's rig stands in T-pose too, so each bone's turn in
 // the world away from its rest is the same turn on any T-pose skeleton. Each frame: D(bone) = world(t) * world(rest)^-1,
@@ -30,6 +33,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+
+// An FBX that carries its character's pictures (MoCap Online's do) would reach for a browser's window to read them: none
+// are wanted here.
+globalThis.window ??= { URL: { createObjectURL: () => '' } };
+THREE.TextureLoader.prototype.load = () => new THREE.Texture();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = path.join(HERE, '..', 'assets', 'animations', 'vrma', 'Idle_Loop.vrma');
@@ -139,14 +147,26 @@ function convert(fbxFile, outDir, tpl) {
   // Mixamo at rest (as the FBX has it, before any frame is played): each bone's turn in the world, the hips' height
   root.updateMatrixWorld(true);
   inSpace();
+  // MoCap Online's MotusMan rests as its skin was bound (a T-pose), not as its file's own transforms have it (a pose from
+  // the take): each bone's place and turn then, read back from the skin's bind matrices.
+  const MOTUS = MAP === MIXAMO && !!(byName.Root && byName.LeafLeftArmRoll1), bind = {};
+  if (MOTUS) {
+    root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.bones.forEach((bo, i) => { bind[bo.name] ??= o.skeleton.boneInverses[i].clone().invert(); }); });
+    for (const m of Object.values(MAP)) if (!bind[m]) throw new Error(`${fbxFile}: no bone ${m} in its skin`);
+  }
+  const bound = (m, part) => { const t = new THREE.Vector3(), q = new THREE.Quaternion(); bind[m].decompose(t, q, new THREE.Vector3()); return part === 'q' ? q : t; };
+  const restTurn = m => MOTUS ? spaceQ.clone().multiply(bound(m, 'q')) : turnOf(m);
+  const restPlace = m => MOTUS ? bound(m, 't').applyMatrix4(spaceInv) : placeOf(m);
   const restInv = {}, p = new THREE.Vector3();
-  for (const [bone, m] of Object.entries(MAP)) restInv[bone] = turnOf(m).invert();
+  for (const [bone, m] of Object.entries(MAP)) restInv[bone] = restTurn(m).invert();
   // A file not made by Mixamo itself (one for a Mixamo skeleton from elsewhere, e.g. RapaMotion's) may rest with its arms
   // down, not in T-pose: then every turn above would be off by as much (her arms out level when the move has them down).
   // It is stood in T-pose first: each bone swung, parents first, to point where the library's T-pose has it, its own
-  // twist about its length kept. A file already in T-pose (Mixamo's) is left as it is.
-  const armDir = placeOf(MAP.leftHand).sub(placeOf(MAP.leftUpperArm)).normalize();
-  if (armDir.x < 0.97) {
+  // twist about its length kept. A file already in T-pose (Mixamo's) is left as it is. MotusMan's T-pose is stood in the
+  // library's too (its legs are 6 degrees out and 5 back of straight down).
+  const armDir = restPlace(MAP.leftHand).sub(restPlace(MAP.leftUpperArm)).normalize();
+  const stood = armDir.x < 0.97 || MOTUS;
+  if (stood) {
     const CHILD = { hips: 'spine', spine: 'chest', chest: 'upperChest', upperChest: 'neck', neck: 'head' };
     for (const sd of ['left', 'right']) {
       Object.assign(CHILD, { [sd + 'Shoulder']: sd + 'UpperArm', [sd + 'UpperArm']: sd + 'LowerArm', [sd + 'LowerArm']: sd + 'Hand',
@@ -155,7 +175,7 @@ function convert(fbxFile, outDir, tpl) {
       for (const f of ['Index', 'Middle', 'Ring', 'Little'])
         Object.assign(CHILD, { [sd + f + 'Proximal']: sd + f + 'Intermediate', [sd + f + 'Intermediate']: sd + f + 'Distal' });
     }
-    const S = {}, at = placeOf;
+    const S = {}, at = restPlace;
     const mapped = b => { while (b && !MAP[b]) b = parent[b]; return b; };      // (a bone the rig has not: its parent's)
     for (const b of order.filter(x => MAP[x])) {
       const pb = mapped(parent[b]);
@@ -168,11 +188,22 @@ function convert(fbxFile, outDir, tpl) {
         want.add(new THREE.Vector3(...nodes[human[c].node].translation)).normalize();
         S[b] = new THREE.Quaternion().setFromUnitVectors(now, want).multiply(Sp);
       } else S[b] = Sp;
-      restInv[b] = S[b].clone().multiply(turnOf(MAP[b])).invert();
+      restInv[b] = S[b].clone().multiply(restTurn(MAP[b])).invert();
     }
     console.log(`${path.basename(fbxFile)}: rests with its arms ${(Math.acos(Math.min(1, armDir.x)) * 180 / Math.PI).toFixed(0)} degrees from T-pose: stood in T-pose first`);
   }
-  const mixHips = placeOf(MAP.hips).y;
+  // The hips height the library's lengths are measured against: the rig's, standing as the library's T-pose stands. A rig
+  // stood in T-pose above is measured with its legs straight down (hips over the tops of its legs, the legs' lengths, its
+  // ankles' height at rest), not as its rest bends them: RapaMotion's rest spreads its legs, which measured as it rests put
+  // her hips 9 % too high. A file already in T-pose (Mixamo's) is measured as it rests, as before.
+  let mixHips = restPlace(MAP.hips).y;
+  if (stood) {
+    const len = (a, c) => restPlace(MAP[a]).distanceTo(restPlace(MAP[c]));
+    const leg = sd => len(sd + 'UpperLeg', sd + 'LowerLeg') + len(sd + 'LowerLeg', sd + 'Foot');
+    const tops = (restPlace(MAP.leftUpperLeg).y + restPlace(MAP.rightUpperLeg).y) / 2;
+    const ankles = Math.min(restPlace(MAP.leftFoot).y, restPlace(MAP.rightFoot).y);
+    mixHips = restPlace(MAP.hips).y - tops + (leg('left') + leg('right')) / 2 + ankles;
+  }
   const scale = libHips / mixHips;
   // every frame
   const mixer = new THREE.AnimationMixer(root), action = mixer.clipAction(clip);
@@ -199,7 +230,7 @@ function convert(fbxFile, outDir, tpl) {
   const name = path.basename(fbxFile).replace(/\.fbx$/i, '');
   const out = path.join(outDir, `${name}.vrma`);
   writeVrma(out, tpl, times, rot, hips, name);
-  console.log(`${name}: ${clip.duration.toFixed(2)} s, ${frames} frames, ${MAP === IGLESIAS ? 'Iglesias' : 'Mixamo'} hips ${mixHips.toFixed(1)} -> ${libHips.toFixed(3)} (x${scale.toFixed(4)}) -> ${out}`);
+  console.log(`${name}: ${clip.duration.toFixed(2)} s, ${frames} frames, ${MAP === IGLESIAS ? 'Iglesias' : MOTUS ? 'MotusMan' : 'Mixamo'} hips ${mixHips.toFixed(1)} -> ${libHips.toFixed(3)} (x${scale.toFixed(4)}) -> ${out}`);
 }
 
 const [outDir, ...files] = process.argv.slice(2);

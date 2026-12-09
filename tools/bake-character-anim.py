@@ -18,8 +18,9 @@ writes character-anim.js next to index.html. No packages needed beyond Python 3.
 
 A page kept apart from the game bakes the few clips it plays into a file of its own, so the game's character-anim.js
 is not made bigger by them: name the file and the clips (game name:library clip; one with Loop in its name loops,
-and every one is played in place):
+unless it says :loop or :once after it; every one is played in place):
   python3 tools/bake-character-anim.py assets/animations/vrma barrier-anim.js idle:Idle_Loop barrier:Barrier_Cast
+  python3 tools/bake-character-anim.py assets/animations/packs/mco-demo mco-demo-anim.js MOB1_Walk_F_IPC:MOB1_Walk_F_IPC:loop
 """
 import json
 import os
@@ -57,7 +58,11 @@ CLIPS = [
 SOURCES = {
     "vrma": "Quaternius' Universal Animation Library 1+2 (CC0)",
     "mixamo": "Mixamo's moves (Adobe: free to use in this game, not CC0) posed again by tools/make-magic-jump-mocap.py",
+    # the mocap packs she downloaded (docs/mocap-packs.md): free to use in this game, their files never handed on
+    "rapa-mage": "RapaMotion's free Mage Collection Samples (royalty-free, not CC0), as captured",
+    "mco-demo": "MoCap Online's free demo pack (its Standard License: use in this game, never hand the files on), as captured",
 }
+PACKS = {"rapa-mage", "mco-demo"}
 
 # VRM 1.0 humanoid bone (the library's names) -> VRoid bone. VRM 0.x thumbs are one joint further out than VRM 1.0's:
 # VRM 1.0 thumbMetacarpal is VRoid's Thumb1.
@@ -214,10 +219,11 @@ def main(argv):
         clips = []
         for spec in argv[3:]:
             game_name, _, lib_name = spec.partition(":")
-            if not game_name or not lib_name:
-                print(f"not a clip: {spec!r} (game name:library clip, e.g. barrier:Barrier_Cast)")
+            lib_name, _, how = lib_name.partition(":")
+            if not game_name or not lib_name or how not in ("", "loop", "once"):
+                print(f"not a clip: {spec!r} (game name:library clip[:loop|:once], e.g. barrier:Barrier_Cast)")
                 return 1
-            clips.append((game_name, lib_name, "Loop" in lib_name, 0.0))
+            clips.append((game_name, lib_name, how == "loop" if how else "Loop" in lib_name, 0.0))
     anim = {"fps": 30, "forwardYaw": 3.1416, "hipsBone": "J_Bip_C_Hips", "hipsUnit": "hipsHeight", "clips": {}}
     lines = []
     for game_name, lib_name, loop, speed in clips:
@@ -235,7 +241,9 @@ def main(argv):
                      + (f" (played as {speed:.2f})" if speed else ""))
         print(lines[-1][4:])
     head = (f"// {os.path.basename(out_path)}: written by tools/bake-character-anim.py from the shared animation library; do not edit by hand.\n"
-            + ("// Every playable character's moves" if clips is CLIPS else "// The moves one page plays")
+            + ("// Every playable character's moves" if clips is CLIPS
+               else "// A mocap pack's moves, each clip whole (docs/mocap-packs.md)" if os.path.basename(os.path.normpath(lib)) in PACKS
+               else "// The moves one page plays")
             + f": {SOURCES.get(os.path.basename(os.path.normpath(lib)), SOURCES['vrma'])}, for VRoid bones.\n"
             "// Hips path and ground speeds are in hips heights: stylized-character.js scales them to each model.\n"
             + "\n".join(lines) + "\n")

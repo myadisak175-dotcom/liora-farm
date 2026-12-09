@@ -2,3 +2,7 @@ __pycache__/
 node_modules/
 # Mixamo's moves (Adobe's, not CC0): kept out of the repo, only what is baked from them is committed
 assets/animations/mixamo/
+# Mocap packs she downloaded (MoCap Online's free demo pack, Rapa Motion's free Mage samples; not CC0, their licences
+# forbid handing the files on): kept out of the repo like Mixamo's, only what is baked from them is committed.
+# docs/mocap-packs.md says what is in them and where to get them again.
+assets/animations/packs/
