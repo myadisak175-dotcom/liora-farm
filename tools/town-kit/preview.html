@@ -1,0 +1,618 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>loading</title>
+<style>html,body{margin:0;background:#cde6f2}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<script type="module">
+// The town kit's preview (tools/town-kit/preview.html): renders assets/town/town.glb (or ?glb=) once and sets the
+// title to 'done', for shoot.py / views.py. Needs the FreeStylized textures in tools/town-kit/tex/ (not in git:
+// docs/town-kit.md says which and where from). Query: w, h, fov, tx ty tz dist (target and distance), dx dy dz
+// (direction to the camera), lod1, lod2 (switch distances), tex=0 (painted walls), kick.
+// Facade kit v1 preview in the game's look: real sun shadows, roof kit v2 on top (eave upturn, ridge sag,
+// the user's tiles), painted-looking plaster / timber / stone, stylised glass, glowing lanterns.
+// Facade modules are merged per house and material; chamfers read round through area-weighted normals.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { toCreasedNormals, mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1600), H = +(q.get('h') || 900);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#cde6f2');
+const camera = new THREE.PerspectiveCamera(+(q.get("fov") || 30), W / H, 0.3, 500);
+const LIGHT = new THREE.Vector3(-0.4, 0.9, 0.5).normalize();
+
+const sun = new THREE.DirectionalLight(0xffffff, 1);
+sun.position.copy(LIGHT).multiplyScalar(80);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 30, bottom: -30, near: 1, far: 200 });
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2;
+scene.add(sun); scene.add(sun.target);
+
+const tl = new THREE.TextureLoader();
+async function tex(name) { const t = await tl.loadAsync(name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; }
+const TILES = {};
+for (const n of ['roof_tiles_07', 'wooden_roof_tiles_05', 'roof_tiles_09'])
+  TILES[n] = { col: await tex('tex/' + n + '_col.webp'), nor: await tex('tex/' + n + '_nor.webp'), ao: await tex('tex/' + n + '_ao.webp'), h: await tex('tex/' + n + '_h.webp'), r: await tex('tex/' + n + '_r.webp') };
+const LAWN = await tex('../../assets/ground/cave-lawn-paint.webp');
+// generated houses: footprints and tile settings come with the model (assets/town/town_config.json, or ?cfg=)
+const CFG = await fetch(q.get('cfg') || '../../assets/town/town_config.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const PATH = await tex('../../assets/ground/path-paint.webp');
+// FreeStylized wall set (royalty-free): plaster wash, wood grain, rock, cobblestone
+const WT = {};
+for (const [k, n, maps] of [['plaster', 'plaster_wall_02', ['col', 'nor', 'r']], ['wood', 'wood_01', ['col', 'nor', 'ao', 'h', 'r']],
+                            ['cobble', 'cobblestone_01', ['col', 'nor', 'ao', 'h', 'r']]]) {
+  WT[k] = {};
+  for (const m of maps) WT[k][m] = await tex('tex/' + n + '_' + m + '.webp');
+}
+
+// ---------------------------------------------------------------- shaders (one vertex shader for all, with shadows)
+const VS = /* glsl */`
+  #include <common>
+  #include <shadowmap_pars_vertex>
+  attribute vec3 rest; attribute vec3 grain;
+  varying vec3 vN; varying vec3 vW; varying vec3 vR; varying vec3 vGr;
+  void main() {
+    #include <beginnormal_vertex>
+    #include <defaultnormal_vertex>
+    #include <begin_vertex>
+    #include <project_vertex>
+    #include <worldpos_vertex>
+    #include <shadowmap_vertex>
+    mat4 m = modelMatrix;
+    #ifdef USE_INSTANCING
+      m = modelMatrix * instanceMatrix;
+    #endif
+    vW = (m * vec4(transformed, 1.0)).xyz;
+    vR = (m * vec4(rest, 1.0)).xyz;
+    vGr = mat3(m) * grain;
+    vN = normalize(mat3(m) * objectNormal);
+  }`;
+const FS_HEAD = /* glsl */`
+  #include <common>
+  #include <packing>
+  #include <lights_pars_begin>
+  #include <shadowmap_pars_fragment>
+  #include <shadowmask_pars_fragment>
+  uniform vec3 uLight;
+  varying vec3 vN; varying vec3 vW; varying vec3 vR; varying vec3 vGr;
+  // the game's fruit light, with the sun's shadow folded into the lit side
+  vec3 shade(vec3 base, vec3 n, float gloss) {
+    float d = dot(n, uLight);
+    float lit = smoothstep(-0.35, 0.55, d) * mix(0.18, 1.0, getShadowMask());
+    vec3 col = mix(base * vec3(0.62, 0.52, 0.66), base * 1.08 + 0.02, lit);
+    col = mix(col, vec3(1.0, 0.97, 0.9), smoothstep(0.86, 0.97, d) * gloss * getShadowMask());
+    vec3 v = normalize(cameraPosition - vW);
+    col += pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.12 * mix(vec3(1.0, 0.92, 0.75), base, 0.35);
+    return col;
+  }
+  // n = the surface's smooth normal (keeps the game's soft ramp for the big form), nn = with the texture's bumps.
+  // The bump term is taken against the sun where it is lit and against the sky in shade, then boosted: relief reads
+  // even though the ramp is soft. A small toon sparkle sits on bump crests.
+  // like shade2, plus the texture's roughness: smooth spots (polished cobble tops, glazed tiles) get a soft sheen
+  vec3 shade3(vec3 base, vec3 n, vec3 nn, float gloss, float detail, float rough) {
+    float sm = getShadowMask();
+    float d0 = dot(n, uLight), d1 = dot(nn, uLight);
+    float lit = smoothstep(-0.35, 0.55, d0) * mix(0.18, 1.0, sm);
+    vec3 col = mix(base * vec3(0.62, 0.52, 0.66), base * 1.08 + 0.02, lit);
+    float rel = mix(nn.y - n.y, d1 - d0, sm * step(0.0, d0));
+    col *= 1.0 + clamp(rel * detail, -0.5, 0.4);
+    vec3 v = normalize(cameraPosition - vW), h = normalize(uLight + v);
+    float sh = clamp(1.0 - rough, 0.0, 1.0), nh = max(dot(nn, h), 0.0);
+    col += (smoothstep(0.80, 0.97, nh) * gloss * (0.25 + sh) * 0.5 + pow(nh, mix(6.0, 40.0, sh)) * sh * sh * 0.5) * sm * vec3(1.0, 0.97, 0.9);
+    col += pow(1.0 - max(dot(nn, v), 0.0), 3.0) * 0.12 * mix(vec3(1.0, 0.92, 0.75), base, 0.35);
+    return col;
+  }
+  // parallax occlusion: march the height map along the view ray (depth in uv units), refine between the last two steps
+  vec2 parallax(sampler2D hm, vec2 uv, vec3 vts, float depth) {
+    depth *= smoothstep(0.12, 0.45, vts.z);              // fade out at grazing angles, where the march swims as the view moves
+    if (depth <= 0.0 || vts.z <= 0.02) return uv;
+    vec2 gx = dFdx(uv), gy = dFdy(uv);
+    float n = floor(mix(22.0, 8.0, clamp(vts.z, 0.0, 1.0)));
+    float layer = 1.0 / n;
+    vec2 dUV = vts.xy / max(vts.z, 0.25) * depth * layer;
+    vec2 p = uv; float cur = 0.0, d = 1.0 - textureGrad(hm, p, gx, gy).r;
+    for (int i = 0; i < 22; i++) {
+      if (cur >= d || float(i) >= n) break;
+      p -= dUV; cur += layer; d = 1.0 - textureGrad(hm, p, gx, gy).r;
+    }
+    vec2 q = p + dUV;
+    float a = d - cur, b = (1.0 - textureGrad(hm, q, gx, gy).r) - (cur - layer);
+    return mix(p, q, (a - b) < -1e-5 ? clamp(a / (a - b), 0.0, 1.0) : 0.0);
+  }
+  vec3 shade2(vec3 base, vec3 n, vec3 nn, float gloss, float detail) {
+    float sm = getShadowMask();
+    float d0 = dot(n, uLight), d1 = dot(nn, uLight);
+    float lit = smoothstep(-0.35, 0.55, d0) * mix(0.18, 1.0, sm);
+    vec3 col = mix(base * vec3(0.62, 0.52, 0.66), base * 1.08 + 0.02, lit);
+    float rel = mix(nn.y - n.y, d1 - d0, sm * step(0.0, d0));
+    col *= 1.0 + clamp(rel * detail, -0.5, 0.4);
+    vec3 v = normalize(cameraPosition - vW), h = normalize(uLight + v);
+    col += smoothstep(0.80, 0.97, dot(nn, h)) * gloss * 0.45 * sm * vec3(1.0, 0.97, 0.9);
+    col += pow(1.0 - max(dot(nn, v), 0.0), 3.0) * 0.12 * mix(vec3(1.0, 0.92, 0.75), base, 0.35);
+    return col;
+  }`;
+function mat(uniforms, body) {
+  const u = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);
+  Object.assign(u, { uLight: { value: LIGHT } }, uniforms);
+  return new THREE.ShaderMaterial({ uniforms: u, lights: true, side: THREE.DoubleSide, vertexShader: VS, fragmentShader: FS_HEAD + body });
+}
+const bodyMat = (col, gloss) => mat({ uCol: { value: col }, uGloss: { value: gloss } }, /* glsl */`
+  uniform vec3 uCol; uniform float uGloss;
+  void main() {
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    vec3 col = shade(uCol, n, uGloss);
+    col *= mix(0.8, 1.0, smoothstep(0.0, 1.0, vW.y));
+    gl_FragColor = vec4(col, 1.0);
+  }`);
+const lawnMat = () => mat({ uTex: { value: LAWN } }, /* glsl */`
+  uniform sampler2D uTex;
+  void main() {
+    vec3 c = texture2D(uTex, vW.xz * 0.28).rgb; c = mix(c, textureLod(uTex, vec2(0.5), 12.0).rgb, 0.4);
+    float sh = mix(0.55, 1.0, getShadowMask());
+    vec3 col = mix(c * vec3(0.70, 0.66, 0.78), c, sh);
+    if (abs(vN.y) < 0.5) col *= 0.7;
+    gl_FragColor = vec4(col, 1.0);
+  }`);
+// tiles laid along each slope (or round a spire); trims take a plain darker tone of the same tiles
+function tileMat(cfg, tint, mesh) {
+  const t = TILES[cfg.set];
+  mesh.geometry.computeBoundingBox();
+  const bb = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+  const c = bb.getCenter(new THREE.Vector3());
+  return mat({ uC: { value: t.col }, uNr: { value: t.nor }, uA: { value: t.ao }, uTint: { value: tint }, uTintK: { value: cfg.tint || 0 },
+    uRep: { value: cfg.rep || 3 }, uCone: { value: cfg.mode === 'cone' ? 1 : 0 }, uEdge: { value: cfg.mode === 'edge' ? 1 : 0 },
+    uAxis: { value: new THREE.Vector2(c.x, c.z) }, uApex: { value: bb.max.y },
+    uWc: { value: WT.wood.col }, uWn: { value: WT.wood.nor }, uWood: { value: new THREE.Color(0.45, 0.29, 0.18) }, uH: { value: t.h },
+    uRg: { value: t.r }, uWr: { value: WT.wood.r }, uDepth: { value: cfg.depth ?? 0.015 },
+    uCourse: { value: cfg.course ? 1 : 0 }, uPhase: { value: cfg.phase || 0 }, uAlign: { value: cfg.align || cfg.course ? 1 : 0 }, uEaveY: { value: cfg.eaveY ?? 5.8007 }, uSinP: { value: cfg.sinP ?? 0.788011 }, uV0: { value: cfg.v0 ?? 0.02797 },
+    uCut: { value: cfg.cut || 0 }, uCutF: { value: cfg.cutF || 0 } }, /* glsl */`
+    uniform sampler2D uC, uNr, uA, uWc, uWn, uH, uRg, uWr; uniform float uDepth, uCourse, uPhase, uAlign, uCut, uCutF, uEaveY, uSinP, uV0;
+    const float DBG = ${q.get('dbg') ? '1.0' : '0.0'}; uniform vec3 uTint, uWood; uniform float uTintK, uRep, uCone, uEdge, uApex; uniform vec2 uAxis;
+    vec3 tinted(vec3 b) { return mix(b, uTint * (0.55 + 0.9 * dot(b, vec3(0.299, 0.587, 0.114))), uTintK); }
+    void main() {
+      vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+      vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(fn, n) < 0.0) fn = -fn;
+      vec3 base; vec3 nn = n; float ao = 1.0;
+      bool tiles = uEdge < 0.5;
+      vec2 uv; vec3 T, B, N; float rough = 0.85;
+      if (tiles && uCone > 0.5) {
+        vec2 d = vW.xz - uAxis;
+        uv = vec2(atan(d.y, d.x) / 6.2831853 * uRep, (8.0 - length(vec2(length(d), uApex - vW.y))) / 2.6);
+        T = normalize(vec3(-d.y, 0.0, d.x)); N = n; B = normalize(cross(N, T)); if (B.y < 0.0) B = -B;
+        if (n.y < 0.05) tiles = false;
+      } else if (tiles) {
+        vec3 rn = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(rn, n) < 0.0) rn = -rn;
+        if (rn.y < 0.08 || rn.y > 0.97) tiles = false;
+        vec3 rb = normalize(vec3(0.0, 1.0, 0.0) - rn * rn.y), rt = normalize(cross(rb, rn));
+        uv = vec2(dot(vR, rt), dot(vR, rb)) / uRep;
+        if (uAlign > 0.5) uv.y = ((vR.y - uEaveY) / uSinP + uV0) / uRep + uPhase;   // v = 0 on the first butt, 6 cm past the fascia
+        vec3 vv = normalize(cameraPosition - vW);
+        if (tiles) uv = parallax(uH, uv, vec3(dot(vv, rt), dot(vv, rb), dot(vv, rn)), uDepth / uRep);
+        if (uCourse > 0.5 && uCut > 0.0) {
+          // shaped tile ends: along the bottom of each row, the gaps between the points are cut away, so the row
+          // below shows through, a real step lower; the row's edge face stays only under each tile's thick end
+          float N = uRep / 0.4;
+          if (tiles) {
+            if (fract((uv.y - uPhase) * N) < uCutF && texture2D(uH, uv).r < uCut) discard;
+          } else if (rn.y < -0.3) {
+            float k = floor((uv.y - uPhase) * N + 0.5);
+            if (texture2D(uH, vec2(uv.x, uPhase + (k + 0.03) / N)).r < uCut) discard;
+          }
+        }
+        N = n; B = normalize(vec3(0.0, 1.0, 0.0) - N * N.y); T = normalize(cross(B, N));
+      }
+      if (tiles) {
+        vec3 tc = texture2D(uC, uv).rgb, ta = textureLod(uC, vec2(0.5), 12.0).rgb;
+        base = tinted(ta + (tc - ta) * mix(0.6, 1.0, uCourse));   // real rows keep the texture's full contrast
+        vec3 m = texture2D(uNr, uv).xyz * 2.0 - 1.0; m.xy *= 0.6; m = normalize(m);
+        nn = normalize(T * m.x + B * m.y + N * m.z);
+        ao = texture2D(uA, uv).r;
+        rough = texture2D(uRg, uv).r;
+      } else if (uEdge < 0.5 && uCourse < 0.5) {
+        // the roof's own timber: fascia, boards under the overhang, the slab's gable ends. Grain runs level along each face.
+        vec3 rn2 = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(rn2, n) < 0.0) rn2 = -rn2;
+        vec3 G = cross(rn2, vec3(0.0, 1.0, 0.0));
+        G = length(G) < 0.2 ? vec3(1.0, 0.0, 0.0) : normalize(G);
+        vec3 Tw = normalize(cross(G, rn2));
+        vec2 wuv = vec2(dot(vR, Tw), dot(vR, G)) / 1.3;
+        vec3 wc = texture2D(uWc, wuv).rgb, wa = textureLod(uWc, vec2(0.5), 12.0).rgb;
+        float wl = dot(wc, vec3(0.299, 0.587, 0.114)) / dot(wa, vec3(0.299, 0.587, 0.114));
+        base = mix(wc * uWood / max(wa, vec3(0.03)), uWood * wl, 0.3);
+        vec3 m = texture2D(uWn, wuv).xyz * 2.0 - 1.0; m.xy *= 0.3; m = normalize(m);
+        vec3 Tn = normalize(Tw - n * dot(Tw, n)), Bn = normalize(cross(n, Tn));
+        nn = normalize(Tn * m.x + Bn * m.y + n * m.z);
+        rough = texture2D(uWr, wuv).r;
+      } else {
+        base = tinted(textureLod(uC, vec2(0.5), 12.0).rgb) * 0.8;
+      }
+      float cav = tiles ? mix(mix(0.86, 0.72, uCourse), 1.04, texture2D(uH, uv).r) : 1.0;
+      if (DBG > 0.5 && uCourse > 0.5 && tiles) { float f = fract((uv.y - uPhase) * uRep / 0.4); if (f < 0.04 || f > 0.96) base = vec3(0.0, 0.9, 1.0); }
+      if (!tiles && uCourse > 0.5) base *= 0.85;   // the butt edge of each row: the tile's own colour, a little darker
+      vec3 col = shade3(base, n, nn, mix(0.12, 0.28, uCourse), uEdge < 0.5 ? mix(0.9, 1.5, uCourse) : 0.0, mix(max(rough, 0.75), rough, uCourse)) * mix(0.8, 1.0, ao) * cav;
+      gl_FragColor = vec4(col, 1.0);
+    }`);
+}
+const ROOFS = {
+  a_roof: { set: 'wooden_roof_tiles_05', rep: 6 * 0.40, phase: 0.1224, align: true }, a_trim: { set: 'wooden_roof_tiles_05', mode: 'edge' },
+  b_roof: { set: 'roof_tiles_09', rep: 7 * 0.40, phase: 0.1384, align: true }, b_trim: { set: 'roof_tiles_09', mode: 'edge' },
+  // real tile rows (0.40 m apart): rep = rows-in-texture x 0.40 so each texture row lands on one geometric row
+  a_tiles: { set: 'wooden_roof_tiles_05', rep: 6 * 0.40, phase: 0.1457, course: true, depth: 0.0 },
+  b_tiles: { set: 'roof_tiles_09', rep: 7 * 0.40, phase: 0.1384, course: true, depth: 0.0 },
+  b_dtiles: { set: 'roof_tiles_09', rep: 7 * 0.40, phase: 0.1384, course: true, depth: 0.0, eaveY: 9.7204, sinP: 0.636881, v0: 0.01037 },
+  c_roof: { set: 'roof_tiles_07', rep: 6 * 0.40, phase: 0.1094, align: true, tint: 1, eaveY: 6.4007 }, c_trim: { set: 'roof_tiles_07', mode: 'edge', tint: 1 },
+  c_tiles: { set: 'roof_tiles_07', rep: 6 * 0.40, phase: 0.1094, course: true, depth: 0.0, tint: 1, eaveY: 6.4007 },
+  d_roof: { set: 'wooden_roof_tiles_05', rep: 6 * 0.40, phase: 0.1224, align: true, tint: 1, eaveY: 2.8007 }, d_trim: { set: 'wooden_roof_tiles_05', mode: 'edge', tint: 1 },
+  d_tiles: { set: 'wooden_roof_tiles_05', rep: 6 * 0.40, phase: 0.1457, course: true, depth: 0.0, tint: 1, eaveY: 2.8007 },
+  e_roof: { set: 'roof_tiles_09', rep: 7 * 0.40, phase: 0.1384, align: true, tint: 1 }, e_trim: { set: 'roof_tiles_09', mode: 'edge', tint: 1 },
+  e_tiles: { set: 'roof_tiles_09', rep: 7 * 0.40, phase: 0.1384, course: true, depth: 0.0, tint: 1 },
+  e_dtiles: { set: 'roof_tiles_09', rep: 7 * 0.40, phase: 0.1384, course: true, depth: 0.0, tint: 1, eaveY: 9.7204, sinP: 0.636881, v0: 0.01037 },
+};
+// painted surfaces: soft value noise for a hand-painted wash (plaster), grain-ish mottling (timber), stone
+const NOISE = /* glsl */`
+  float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vnoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }`;
+const paintMat = (col, gloss, amp, freq, fine) => mat({ uCol: { value: col }, uGloss: { value: gloss }, uAmp: { value: amp }, uFreq: { value: freq }, uFine: { value: fine } }, NOISE + /* glsl */`
+  uniform vec3 uCol; uniform float uGloss, uAmp, uFreq, uFine;
+  void main() {
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    float w = vnoise(vW * uFreq) * 0.65 + vnoise(vW * uFreq * 2.7 + 3.1) * 0.35;
+    float s = vnoise(vW * uFine);
+    vec3 base = uCol * (1.0 + uAmp * (w - 0.5) * 2.0 + uAmp * 0.35 * (s - 0.5));
+    vec3 col = shade(base, n, uGloss);
+    col *= mix(0.82, 1.0, smoothstep(0.0, 1.2, vW.y));
+    gl_FragColor = vec4(col, 1.0);
+  }`);
+const glassMat = () => mat({}, /* glsl */`
+  void main() {
+    vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    vec3 v = normalize(cameraPosition - vW), r = reflect(-v, n);
+    float sky = smoothstep(-0.25, 0.7, r.y);
+    vec3 col = mix(vec3(0.13, 0.18, 0.29), vec3(0.52, 0.70, 0.86), sky * 0.5);
+    vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), n) + 1e-4);
+    float s = fract((dot(vW, t) + vW.y * 0.8) * 1.6);
+    col += (smoothstep(0.08, 0.1, s) - smoothstep(0.16, 0.18, s) + 0.6 * (smoothstep(0.22, 0.235, s) - smoothstep(0.255, 0.27, s))) * vec3(0.22, 0.25, 0.27);
+    col += pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.12;
+    col *= mix(0.72, 1.0, getShadowMask());
+    gl_FragColor = vec4(col, 1.0);
+  }`);
+const lampMat = (col) => mat({ uCol: { value: col } }, /* glsl */`
+  uniform vec3 uCol;
+  void main() { gl_FragColor = vec4(min(uCol * 1.25 + 0.05, vec3(1.0)), 1.0); }`);
+// textured surfaces: mode 0 = walls (horizontal x up), 1 = along each piece's grain, 2 = ground plan.
+// Colour: the texture's average is moved onto the house colour (keeps the painted streaks), blended with a
+// luminance-only tint (tintK); raw = keep the texture's own colours.
+const wallMat = (cfg) => {
+  const t = WT[cfg.set];
+  return mat({ uC: { value: t.col }, uNr: { value: t.nor || t.col }, uA: { value: t.ao || t.col }, uTint: { value: cfg.tint },
+    uTintK: { value: cfg.tintK ?? 1 }, uCon: { value: cfg.contrast ?? 1 }, uScale: { value: cfg.scale }, uNStr: { value: cfg.nstr ?? 0 },
+    uAoK: { value: cfg.ao ?? 0 }, uMode: { value: cfg.mode ?? 0 }, uGloss: { value: cfg.gloss ?? 0.15 }, uRaw: { value: cfg.raw ? 1 : 0 },
+    uH: { value: t.h || t.col }, uHK: { value: cfg.hk ?? 0 }, uRelief: { value: cfg.relief ?? 0 }, uDetail: { value: cfg.detail ?? 1 },
+    uRg: { value: t.r || t.col }, uDepth: { value: t.h ? (cfg.depth ?? 0) : 0 }, uRK: { value: t.r ? 1 : 0 } }, NOISE + /* glsl */`
+    uniform sampler2D uC, uNr, uA, uH, uRg; uniform vec3 uTint;
+    uniform float uTintK, uCon, uScale, uNStr, uAoK, uMode, uGloss, uRaw, uHK, uRelief, uDetail, uDepth, uRK;
+    void main() {
+      vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+      vec3 rn = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(rn, n) < 0.0) rn = -rn;
+      vec3 T, B;
+      if (uMode > 1.5 || (uMode < 0.5 && abs(rn.y) > 0.75)) { T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 0.0, -1.0); }
+      else if (uMode > 0.5) {
+        vec3 g = normalize(vGr + 1e-5), G = g - rn * dot(g, rn);
+        if (length(G) < 0.25) G = abs(rn.y) < 0.9 ? vec3(0.0, 1.0, 0.0) - rn * rn.y : vec3(1.0, 0.0, 0.0);
+        B = normalize(G); T = normalize(cross(B, rn));
+      } else { B = normalize(vec3(0.0, 1.0, 0.0) - rn * rn.y); T = normalize(cross(B, rn)); }
+      vec2 uv = vec2(dot(vR, T), dot(vR, B)) / uScale;
+      vec3 vv = normalize(cameraPosition - vW);
+      uv = parallax(uH, uv, vec3(dot(vv, T), dot(vv, B), dot(vv, rn)), uDepth / uScale);
+      vec3 c = texture2D(uC, uv).rgb, avg = textureLod(uC, vec2(0.5), 12.0).rgb;
+      float lum = dot(c, vec3(0.299, 0.587, 0.114)), al = dot(avg, vec3(0.299, 0.587, 0.114));
+      vec3 base = uRaw > 0.5 ? c * uTint
+        : mix(c * uTint / max(avg, vec3(0.03)), uTint * (1.0 + (lum / al - 1.0) * uCon), uTintK);
+      vec3 m = vec3(0.0, 0.0, 1.0);
+      if (uNStr > 0.0) { m = texture2D(uNr, uv).xyz * 2.0 - 1.0; m.xy *= uNStr; m = normalize(m); }
+      if (uRelief > 0.0) {   // plaster: gentle trowel waves from its own wash + a fine stucco grain
+        const vec3 L3 = vec3(0.299, 0.587, 0.114);
+        float e = 6.0 / 1024.0;
+        float l0 = dot(texture2D(uC, uv).rgb, L3), lx = dot(texture2D(uC, uv + vec2(e, 0.0)).rgb, L3), ly = dot(texture2D(uC, uv + vec2(0.0, e)).rgb, L3);
+        vec3 p = vR * 11.0;
+        float s0 = vnoise(p), sx = vnoise(p + T * 0.35), sy = vnoise(p + B * 0.35);
+        m = normalize(vec3(m.xy / max(m.z, 0.3) + vec2((l0 - lx) * 11.0 + (s0 - sx) * 0.16, (l0 - ly) * 11.0 + (s0 - sy) * 0.16) * uRelief, 1.0));
+      }
+      vec3 Tn = normalize(T - n * dot(T, n)), Bn = normalize(cross(n, Tn));
+      vec3 nn = normalize(Tn * m.x + Bn * m.y + n * m.z);
+      float ao = mix(1.0, texture2D(uA, uv).r, uAoK);
+      float cav = mix(1.0, mix(0.70, 1.07, texture2D(uH, uv).r), uHK);
+      float rough = mix(0.8, texture2D(uRg, uv).r, uRK);
+      vec3 col = shade3(base, n, nn, uGloss, uDetail, rough) * mix(0.62, 1.0, ao) * cav;
+      if (uMode < 1.5) col *= mix(0.82, 1.0, smoothstep(0.0, 1.2, vW.y));
+      gl_FragColor = vec4(col, 1.0);
+    }`);
+};
+const pathMat = () => mat({ uTex: { value: PATH } }, /* glsl */`
+  uniform sampler2D uTex;
+  void main() {
+    vec3 c = texture2D(uTex, vW.xz * 0.22).rgb;
+    float sh = mix(0.55, 1.0, getShadowMask());
+    gl_FragColor = vec4(mix(c * vec3(0.70, 0.66, 0.78), c, sh), 1.0);
+  }`);
+// ---------------------------------------------------------------- the hand-made touch: eave upturn + ridge sag
+// footprints in three.js coordinates (x, z); eave base height; ridge sag along x for long roofs
+const BUILDINGS = {
+  a: { rects: [[-16, -8, -6, 6]], eave: 5.8, sag: { axis: 'z', c: 0, half: 6.6, amount: 0.14 } },
+  b: { rects: [[0, 12, -4, 4]], eave: 5.8, sag: { axis: 'x', c: 3.8, half: 4.6, amount: 0.11 } },
+  c: { rects: [[16, 28, -6, 2], [20, 28, 2, 6]], eave: 6.4, sag: null },   // the L, raised 0.6 m on its stone base
+  d: { rects: [[-9, -3, 12.5, 18.5]], eave: 2.8, sag: null },              // one-storey cottage, 6 m span
+  e: { rects: [[8, 24, 16.5, 24.5], [10, 18, 12.5, 16.5]], eave: 5.8, sag: null },   // the T: main wing + wing
+};
+const KICK = +(q.get('kick') || 0.24);
+function outside(x, z, rects) {
+  let best = 1e9;
+  for (const [x0, x1, z0, z1] of rects) {
+    const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1);
+    const sq = Math.max(dx, dz);
+    best = Math.min(best, sq + 0.35 * (Math.hypot(dx, dz) - sq));
+  }
+  return best;
+}
+function lift(x, y, z, b) {
+  const d = Math.min(outside(x, z, b.rects), 0.9);
+  y += KICK * (d / 0.62) ** 2;
+  if (b.sag) {
+    const t = ((b.sag.axis === 'z' ? z : x) - b.sag.c) / b.sag.half;
+    if (Math.abs(t) < 1) y -= b.sag.amount * (1 - t * t) * THREE.MathUtils.clamp((y - b.eave) / 5.9, 0, 1);
+  }
+  return y;
+}
+function deform(mesh, b) {
+  const g = mesh.geometry.clone();
+  const p = g.attributes.position, v = new THREE.Vector3();
+  g.setAttribute('rest', p.clone());
+  const inv = mesh.matrixWorld.clone().invert();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
+    v.y = lift(v.x, v.y, v.z, b);
+    v.applyMatrix4(inv);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// adaptive refinement: split an edge only where the bend would be visible (error at its midpoint > tol).
+// The test uses only the edge's own two ends, so both triangles that share an edge make the same choice: no cracks.
+function refine(g, b, tol, minLen) {
+  const f = (x, y, z) => lift(x, y, z, b) - y;
+  let pos = g.attributes.position.array;
+  for (let it = 0; it < 40; it++) {
+    const out = []; let split = 0;
+    for (let i = 0; i < pos.length; i += 9) {
+      let best = -1, bestErr = tol;
+      for (let e = 0; e < 3; e++) {
+        const a = i + e * 3, c = i + ((e + 1) % 3) * 3;
+        const ax = pos[a], ay = pos[a + 1], az = pos[a + 2], bx = pos[c], by = pos[c + 1], bz = pos[c + 2];
+        if (Math.hypot(ax - bx, ay - by, az - bz) < minLen) continue;
+        const err = Math.abs(f((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2) - (f(ax, ay, az) + f(bx, by, bz)) / 2);
+        if (err > bestErr) { bestErr = err; best = e; }
+      }
+      if (best < 0) { for (let k = 0; k < 9; k++) out.push(pos[i + k]); continue; }
+      split++;
+      const A = i + best * 3, B = i + ((best + 1) % 3) * 3, C = i + ((best + 2) % 3) * 3;
+      const mx = (pos[A] + pos[B]) / 2, my = (pos[A + 1] + pos[B + 1]) / 2, mz = (pos[A + 2] + pos[B + 2]) / 2;
+      out.push(pos[A], pos[A + 1], pos[A + 2], mx, my, mz, pos[C], pos[C + 1], pos[C + 2],
+               mx, my, mz, pos[B], pos[B + 1], pos[B + 2], pos[C], pos[C + 1], pos[C + 2]);
+    }
+    pos = out;
+    if (!split) break;
+  }
+  const r = new THREE.BufferGeometry();
+  r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return r;
+}
+
+// ---------------------------------------------------------------- normals: area-weighted, creased
+// big faces keep their own normal, small chamfers blend between their neighbours: edges read rounded
+function weightedNormals(geo, creaseDeg) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const p = g.attributes.position.array, n = p.length / 9;
+  const fn = new Float32Array(n * 3), fa = new Float32Array(n * 3), map = new Map();
+  const key = (i) => Math.round(p[i] * 1e4) + ',' + Math.round(p[i + 1] * 1e4) + ',' + Math.round(p[i + 2] * 1e4);
+  for (let t = 0; t < n; t++) {
+    const o = t * 9;
+    const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2];
+    const bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2];
+    const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+    const l = Math.hypot(cx, cy, cz) || 1e-12;
+    fa.set([cx, cy, cz], t * 3); fn.set([cx / l, cy / l, cz / l], t * 3);
+    for (let k = 0; k < 3; k++) { const kk = key(o + k * 3); let L = map.get(kk); if (!L) map.set(kk, L = []); L.push(t); }
+  }
+  const c = Math.cos(THREE.MathUtils.degToRad(creaseDeg)), out = new Float32Array(p.length);
+  for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) {
+    let sx = 0, sy = 0, sz = 0;
+    for (const u of map.get(key(t * 9 + k * 3)))
+      if (fn[t * 3] * fn[u * 3] + fn[t * 3 + 1] * fn[u * 3 + 1] + fn[t * 3 + 2] * fn[u * 3 + 2] >= c) { sx += fa[u * 3]; sy += fa[u * 3 + 1]; sz += fa[u * 3 + 2]; }
+    const l = Math.hypot(sx, sy, sz) || 1;
+    out.set([sx / l, sy / l, sz / l], t * 9 + k * 3);
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  return g;
+}
+
+function addGrain(g) {
+  const idx = g.index.array, pos = g.attributes.position.array, nv = pos.length / 3;
+  const par = new Int32Array(nv).map((_, i) => i);
+  const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  for (let t = 0; t < idx.length; t += 3) for (const k of [1, 2]) { const a = find(idx[t]), b = find(idx[t + k]); if (a !== b) par[b] = a; }
+  const groups = new Map();
+  for (let i = 0; i < nv; i++) { const r = find(i); let G = groups.get(r); if (!G) groups.set(r, G = []); G.push(i); }
+  const out = new Float32Array(nv * 3);
+  for (const G of groups.values()) {
+    let mx = 0, my = 0, mz = 0;
+    for (const i of G) { mx += pos[3 * i]; my += pos[3 * i + 1]; mz += pos[3 * i + 2]; }
+    mx /= G.length; my /= G.length; mz /= G.length;
+    let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+    for (const i of G) {
+      const dx = pos[3 * i] - mx, dy = pos[3 * i + 1] - my, dz = pos[3 * i + 2] - mz;
+      xx += dx * dx; xy += dx * dy; xz += dx * dz; yy += dy * dy; yz += dy * dz; zz += dz * dz;
+    }
+    let v = [0.31, 0.89, 0.27];
+    for (let k = 0; k < 40; k++) {
+      const a = xx * v[0] + xy * v[1] + xz * v[2], b = xy * v[0] + yy * v[1] + yz * v[2], c = xz * v[0] + yz * v[1] + zz * v[2];
+      const l = Math.hypot(a, b, c) || 1; v = [a / l, b / l, c / l];
+    }
+    for (const i of G) out.set(v, 3 * i);
+  }
+  g.setAttribute('grain', new THREE.BufferAttribute(out, 3));
+}
+
+// ---------------------------------------------------------------- load, merge per house + material, dress
+const gltf = await new GLTFLoader().loadAsync(q.get('glb') || '../../assets/town/town.glb');
+Object.assign(ROOFS, CFG.ROOFS || {}); Object.assign(BUILDINGS, CFG.BUILDINGS || {});
+const root = gltf.scene;
+scene.add(root);
+root.updateMatrixWorld(true);
+const near = (b, x, z, m) => b.rects.some(([x0, x1, z0, z1]) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m);
+const meshes = [];
+// levels of detail: every building is a THREE.LOD (near: the full pieces; middle: no bevels, plain shutters and boxes;
+// far: no tile rows, brackets or small fittings). The switch distances can be set with ?lod1=&lod2= (metres).
+const LOD_D = [0, +(q.get('lod1') || 38), +(q.get('lod2') || 85)];
+const LODS = new Map();
+function lodOf(bid) {
+  let e = LODS.get(bid);
+  if (!e) {
+    const b = BUILDINGS[bid];
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const r of b.rects) { x0 = Math.min(x0, r[0]); x1 = Math.max(x1, r[1]); z0 = Math.min(z0, r[2]); z1 = Math.max(z1, r[3]); }
+    const c = new THREE.Vector3((x0 + x1) / 2, (b.eave || 5) * 0.6, (z0 + z1) / 2);
+    const lod = new THREE.LOD(); lod.name = bid + '_lod'; lod.position.copy(c);
+    if ('hysteresis' in lod) lod.hysteresis = 0.08;
+    const levels = [0, 1, 2].map(i => { const g = new THREE.Group(); g.name = bid + '_L' + i; g.position.copy(c).negate(); return g; });
+    e = { lod, levels }; LODS.set(bid, e); scene.add(lod);
+  }
+  return e;
+}
+{
+  const buckets = new Map(), keep = [], bb = new THREE.Box3(), cc = new THREE.Vector3();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    let p = o, key = null, fac = null, lvl = 0;
+    for (; p; p = p.parent) {     // (the loader numbers repeated names: e_roof, e_roof_1, ...)
+      const nm = p.name || '';
+      let m;
+      if (!key && (m = /^([a-z][a-z0-9]*_(?:roof|trim|brackets|tiles|dtiles))(?:_\d+)?$/.exec(nm))) key = m[1];
+      if (!fac && (m = /^([a-z][a-z0-9]*)_facade(?:_\d+)?$/.exec(nm)) && BUILDINGS[m[1]]) fac = m[1] + '_facade';
+      if ((m = /^lod([12])(?:_\d+)?$/.exec(nm))) lvl = +m[1];
+    }
+    key = key || fac;      // anything else (chimneys, fire walls, props) stays as it is, the same at every distance
+    if (!key || !BUILDINGS[key.split('_')[0]]) { if (lvl === 0) keep.push(o); else o.visible = false; return; }
+    const k = key + '|' + lvl + '|' + o.material.name;
+    if (!buckets.has(k)) buckets.set(k, { key, lvl, mat: o.material, geos: [] });
+    const base = o.geometry.clone();
+    for (const a of Object.keys(base.attributes)) if (a !== 'position') base.deleteAttribute(a);
+    const flat = base.index ? base.toNonIndexed() : base;
+    const n = o.isInstancedMesh ? o.count : 1, mi = new THREE.Matrix4();       // GPU-instanced copies: one per placement
+    for (let i = 0; i < n; i++) {
+      if (o.isInstancedMesh) { o.getMatrixAt(i, mi); mi.premultiply(o.matrixWorld); } else mi.copy(o.matrixWorld);
+      buckets.get(k).geos.push(flat.clone().applyMatrix4(mi));
+    }
+    o.visible = false;
+  });
+  for (const { key, lvl, mat, geos } of buckets.values()) {
+    const raw = mergeGeometries(geos);
+    const [bid, kind] = key.split('_'), bd = BUILDINGS[bid], t = lvl === 0 ? 1 : 3;
+    const fine = lvl === 2 ? raw : kind === 'roof' ? refine(raw, bd, 0.008 * t, 0.04) : kind === 'trim' ? refine(raw, bd, 0.02 * t, 0.2)
+      : kind === 'brackets' ? refine(raw, bd, 0.012 * t, 0.08) : (kind === 'tiles' || kind === 'dtiles') ? refine(raw, bd, 0.006 * t, 0.04) : raw;
+    const g = mergeVertices(fine, 1e-4);
+    if (/^(timber|door|boxwood|shutter|wood)/.test((mat.name || '').toLowerCase())) addGrain(g);
+    const holder = new THREE.Group(); holder.name = key;
+    const m = new THREE.Mesh(g, mat); m.name = key + '_L' + lvl + '_merged';
+    holder.add(m); lodOf(bid).levels[lvl].add(holder);
+    meshes.push(m);
+  }
+  for (const { lod, levels } of LODS.values()) {
+    lod.addLevel(levels[0], LOD_D[0]);
+    for (const i of [1, 2]) if (levels[i].children.length) lod.addLevel(levels[i], LOD_D[i]);
+  }
+  scene.updateMatrixWorld(true);
+  for (const o of keep) meshes.push(o);
+}
+const PAINT = {   // name prefix -> [gloss, noise amount, noise freq, fine freq]
+  plaster: [0.12, 0.035, 0.9, 7.0], timber: [0.18, 0.07, 3.0, 14.0], dressing: [0.12, 0.07, 2.2, 9.0], stone: [0.12, 0.05, 1.6, 8.0],
+  trim: [0.12, 0.05, 1.6, 8.0], frame: [0.3, 0.015, 2, 8], shutter: [0.25, 0.04, 2.5, 10], door: [0.2, 0.08, 3.0, 16], boxwood: [0.2, 0.06, 3, 12],
+  wood: [0.2, 0.06, 3, 12], iron: [0.55, 0.03, 4, 10], gold: [0.6, 0.0, 1, 1], leaf: [0.3, 0.12, 6, 12], flower: [0.35, 0.06, 6, 12],
+  slate: [0.3, 0.05, 3, 10], water: [0.8, 0.02, 2, 6], bread: [0.25, 0.08, 6, 14], rope: [0.08, 0.1, 9, 22], sack: [0.08, 0.06, 4, 12],
+  soil: [0.04, 0.12, 3, 10], interior: [0.04, 0.02, 1, 4], sign: [0.35, 0.03, 2, 8],
+};
+let drawn = 0;
+const TEXON = q.get('tex') !== '0';
+const matCache = new Map(), stats = {};
+for (const o of meshes) {
+  let p = o, key = null;
+  while (p && !key) { if (p.name && ROOFS[p.name]) key = p.name; p = p.parent; }
+  let grp = null; p = o;
+  while (p && !grp) { const m = /^([a-z][a-z0-9]*)_(roof|trim|brackets|tiles|dtiles)/.exec(p.name || ''); if (m && BUILDINGS[m[1]]) grp = m[1]; p = p.parent; }
+  const facade = /_facade/.test(o.name);
+  const name = (o.material.name || '').toLowerCase();
+  const col = o.material.color.clone().convertLinearToSRGB();
+  if (grp) o.geometry = deform(o, BUILDINGS[grp]);
+  if (!o.geometry.attributes.rest) o.geometry.setAttribute('rest', o.geometry.attributes.position.clone());
+  if (!o.geometry.attributes.grain) o.geometry.setAttribute('grain', new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 3).fill(0.577), 3));
+  o.geometry = facade ? weightedNormals(o.geometry, 50) : toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(40));
+  if (key) o.material = tileMat(ROOFS[key], col, o);
+  else if (name === 'grass') o.material = lawnMat();
+  else if (name === 'path') o.material = TEXON ? wallMat({ set: 'cobble', raw: true, tint: new THREE.Color(1.14, 1.10, 1.02), scale: 3.4, mode: 2, nstr: 0.55, ao: 0.45, gloss: 0.08, hk: 0.3, detail: 0.8, depth: 0.012 }) : pathMat();
+  else if (TEXON && name.startsWith('plaster')) o.material = wallMat({ set: 'plaster', tint: col, tintK: 1.0, contrast: 1.3, scale: 3.2, mode: 0, gloss: 0.06 });
+  else if (TEXON && /^(timber|door|boxwood|wood)/.test(name)) o.material = wallMat({ set: 'wood', tint: col, tintK: 0.7, contrast: 0.5, scale: 1.6, mode: 1, nstr: 0.3, ao: 0.2, gloss: 0.1, detail: 0.8 });
+  else if (TEXON && name.startsWith('shutter')) o.material = wallMat({ set: 'wood', tint: col, tintK: 1.0, contrast: 0.2, scale: 1.2, mode: 1, nstr: 0.3, ao: 0.15, gloss: 0.12, detail: 0.8 });
+  else if (TEXON && /^(dressing|stone|trim)/.test(name)) o.material = wallMat({ set: 'plaster', tint: col, tintK: 1.0, contrast: 1.5, scale: 1.2, mode: 0, gloss: 0.08 });
+  else if (name === 'glass' || name === 'window') o.material = glassMat();
+  else if (name === 'lamp') o.material = lampMat(col);
+  else {
+    if (!matCache.has(name)) {
+      const pr = PAINT[Object.keys(PAINT).find(k => name.startsWith(k))] || [0.15, 0.03, 1, 6];
+      matCache.set(name, paintMat(col, ...pr));
+    }
+    o.material = matCache.get(name);
+  }
+  o.castShadow = name !== 'lamp'; o.receiveShadow = true;
+  const lv = /_L(\d)_merged$/.exec(o.name), sk = (o.name.split('_')[0] || 'other') + (lv ? 'L' + lv[1] : '') + ':' + (facade ? 'facade' : grp ? 'roof' : 'other');
+  const tris = o.geometry.attributes.position.count / 3;
+  if (!lv || +lv[1] === 0) drawn += tris;   // the near level (the others replace it at distance)
+  stats[sk] = (stats[sk] || 0) + tris;
+}
+
+const box = new THREE.Box3().setFromObject(root);
+const sphere = box.getBoundingSphere(new THREE.Sphere());
+const R = Math.min(sphere.radius, 60);
+Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 200 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.target.position.copy(sphere.center); sun.position.copy(sphere.center).addScaledVector(LIGHT, 80);
+const dir = new THREE.Vector3(+(q.get('dx') || -0.12), +(q.get('dy') || 0.42), +(q.get('dz') || 1)).normalize();
+let target = sphere.center.clone().add(new THREE.Vector3(0, +(q.get('ty') || -1), 0));
+let dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * +(q.get('zoom') || 0.56);
+if (q.get('tx')) { target = new THREE.Vector3(+q.get('tx'), +q.get('ty'), +q.get('tz')); dist = +q.get('dist'); }
+camera.position.copy(target).addScaledVector(dir, dist);
+camera.lookAt(target);
+renderer.render(scene, camera);
+console.log('frame triangles ' + renderer.info.render.triangles + ' levels ' + [...LODS.entries()].map(([k, v]) => k + v.lod.getCurrentLevel()).join(' '));
+console.log('drawn triangles ' + Math.round(drawn) + ' ' + JSON.stringify(stats));
+document.title = 'done';
+</script>
+</body>
+</html>

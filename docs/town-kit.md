@@ -1,0 +1,134 @@
+# The town kit (half-timbered town, built with Sculta)
+
+> สรุปสั้นๆ สำหรับ agent ที่มาทำต่อ: ชุดชิ้นส่วนบ้านโครงไม้แบบเมืองยุโรปกลาง ค.ศ. 1450–1700 กับตัวสร้างเมืองจากกฎ
+> สร้างด้วย Sculta (โค้ด Python เขียนสคริปต์ Sculta แล้ว build เป็น .glb) ยังไม่ได้ใส่ในเกม เธอดูผลงานในหน้า artifact
+> ส่วนตัว (ลิงก์ด้านล่าง) อ่านไฟล์นี้ให้จบก่อนแตะงานนี้ และถามเธอก่อนเริ่มชิ้นใหม่
+
+A modular kit of half-timbered town houses after Central European towns of about 1450–1700, a town generator that
+lays them out by rules, and a viewer page. Made by Claude on 9–10 Dec 2026 with Sculta, the modelling tool she gave
+it on 9 Dec (it began as a kit of roofs, spires included, and grew; the session's own story is not in git: this brief
+is what carries over; the short story: `README.md`, *The half-timbered town*). **Not in the game**: nothing in
+`index.html` or any level uses it yet. The last state she saw is her private page
+https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/town/town.glb`, seed 12).
+
+## What she asked, what she decided
+
+- The houses and their details follow the real period ("อิง ตามประวัติศาสตร์ การทำ บ้านยุค นั้น ด้วยนะคะ จัด วาง
+  ตำแหน่ง ประตูหน้าต่าง ชั้นหิน ของ ตกแต่งให้ make sense หน่อยค่ะ"): stone ground floors, timber frames above, roofs
+  of 52°, gables or half-hips, doors to the street, windows in axes over the openings below, flower boxes at the living
+  room's windows, lanterns and signs only where someone would need them.
+- Calm, structural detail; no frills. Heart cut-outs, scalloped boards and pendants were turned down.
+- No knife-edge roofs: "ขอบ หลังคา เส้นคม มาก เหมือนจะ บาด แถม มี ภาพ กระพริบด้วย", then of the verge seen from high
+  up "มัน ดู คม เหมือน ใช้กรรไกรตัด ควร ให้ คานไม้ นูน มา อีกนิดไหม": the verge board stands 9 cm above the slab
+  (`BOARD_UP` in `roof_kit2.py`), the tile rows end flush with it.
+- Nothing may flicker on her phone ("หน้าต่างภาพกระพริบ"): see *Z-fighting* below.
+- Growing it into a big town, she took the order proposed ("ทำ ตามที่เทอแนะนำเลย"): row houses with shared fire walls
+  and three-storey houses, then levels of detail and instancing, then the generator. Then (10 Dec 2026): "เอา ขึ้น
+  GitHub แล้ว ฝากบอก agent อื่นต่อเลย".
+- Her picture of the town (9 Dec 2026): a castle on a hilltop, colourful half-timbered houses stepping down the slope
+  to a market square, very big, alleys and lanes to explore ("ใหญ่มาก ซอก ตรอก เดิน สำรวจได้หลากหลาย"); a second
+  picture, a walled city's plan (castle on a rocky hill inside an inner wall, winding streets round the market, an
+  outer wall with round towers and a gate). The city's rules are set before it is built, so nothing has to be put right
+  later ("เราต้องมาวางกฎดีๆ ไปเลย จะได้ไม่ต้องไล่แก้"). The generator here is a first step toward it, not the city.
+
+## Files
+
+| | |
+|---|---|
+| `tools/town-kit/roof_kit2.py` | Roof modules (Sculta defs): runs (4 m, 2 m), gable end, hip, half-hip (Krüppelwalm), cross gable (Zwerchhaus), L corner, T, dormer, chimney, spires; real tile rows (0.40 m courses), ridge/hip/valley tiles with mortar beds, caps, bargeboards, brackets. Env: `RK_W=6 RK_SUF=_s6` the 6 m span, `RK_LOD=1/2` the lower levels. |
+| `tools/town-kit/facade_kit.py` | Wall pieces on a 2 m × 3 m grid (half-timber, stone ground floor, windows, shutters, flower boxes, doors, gates, shop openings, oriel, jetty joists and corbels, gables plain / half-hip / cross / merchant's with loading door and hoist, signs, lantern, foundation, fences, garden walls and beds, well); `Scene` (placement as instances, levels of detail, scripts split under the statement limit); `wall_run`, `gable`, `roof_mod` …; `build_classic`: the five hand-placed houses. Env `FK_LOD=1/2`. |
+| `tools/town-kit/rowkit.py` | Houses from a spec (`build_house`), rows (`place_row`, `row_layout`): gable-front houses with eaves-drip lanes, eaves-front runs sharing fire walls (`firewall_profile`: one profile, the union of both neighbours' storeys and roofs, cut into plastered masonry, dressed stone and coping). Viewer facts (`viewer_config`). |
+| `tools/town-kit/town.py` | The back-street row of the old core (`back_street()`: g1, g2, e1–e4). |
+| `tools/town-kit/towngen.py` | The town generator (`python3 towngen.py SEED`). |
+| `tools/town-kit/build.sh` | Everything, in order: `SCULTA=…/bin/sculta.mjs tools/town-kit/build.sh [SEED]`. |
+| `tools/town-kit/pack_model.py` | Merges the built parts into one .glb: identical meshes shared, normals dropped, copies folded into `EXT_mesh_gpu_instancing`; also the page's JSON (base64 + config). |
+| `tools/town-kit/preview.html` | Headless renderer of the model (for `views.py`, `shoot.py`): the viewer's shaders, materials, eave upturn, levels of detail. |
+| `tools/town-kit/make_page.py` | The viewer page (orbit, presets, loader) from `preview.html`'s core. |
+| `tools/town-kit/checkdefs.py`, `coplanar.py`, `views.py`, `shoot.py`, `shoot_page.py` | Checks: every def watertight and manifold; surfaces in one plane (z-fighting); rendered views and page screenshots (Playwright + SwiftShader, files routed from the repo). |
+| `assets/town/town.glb` | The town (seed 12): 29 houses, three levels each, 119 k unique triangles, 4.2 MB. |
+| `assets/town/town_config.json` | The viewer's facts per house: footprint (`BUILDINGS`, for the eave upturn and levels of detail) and tile settings (`ROOFS`). |
+| `assets/town/town_layout.json` | The layout for the game: streets, frontages, every house's full spec and frame, the fire walls (its header fields say the axes, frames and module codes). |
+
+Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
+
+## Building it
+
+1. **Sculta**: her own copy (`sculta-main.zip`, which she gave Claude on 9 Dec 2026; GPL-3.0, so not in this repo). Its
+   CLI is `node bin/sculta.mjs eval --scene --json --out X.glb X.sculta`. Set `SCULTA` to that `bin/sculta.mjs`.
+2. `python3 -m pip install shapely` (the fire walls' profiles).
+3. `SCULTA=… tools/town-kit/build.sh 12` (about 7 s). It writes `assets/town/*` and a page to try in
+   `tools/town-kit/out/page/`. Seed 12 is the town she saw; another seed is another town on the same streets.
+4. **Textures** (FreeStylized, free to use but their licence forbids handing the files on through another site, so
+   not in git): put these 1024² WebP files in `tools/town-kit/tex/`: `roof_tiles_07_*`, `roof_tiles_09_*`,
+   `wooden_roof_tiles_05_*` (`col nor ao h r`), `plaster_wall_02_*` (`col nor r`), `wood_01_*`, `cobblestone_01_*`
+   (`col nor ao h r`): from freestylized.com, the same names, each made a 1024² WebP; the lawn and path paints are the
+   game's own (`assets/ground/`). So on Pages `tools/town-kit/preview.html` and a page built from it have no textures:
+   to show her the town as it looks, use a page private to her (as her artifact); never put the textures in git.
+5. Look: `THREE_DIR=…/three python3 tools/town-kit/views.py OUT.png 2 900 600 'label|tx=0&ty=0&tz=0&dist=90&dx=-0.6&dy=0.9&dz=1'`
+   (query in `preview.html`'s header; Playwright, Chrome, and trimesh, numpy, Pillow for the checks); the page:
+   `python3 tools/town-kit/shoot_page.py OUT.png 412 860 town`.
+
+## How the kit is made (rules to keep)
+
+- **Frames.** Sculta / layout: x east, y north, z up; three.js: (x, z, −y). A wall piece: x along the wall (−1..1),
+  z up (0..3), outer face on y = 0 facing −y. Roof pieces sit at the wall top minus `SEAT` (0.1995): a run along x,
+  turned for y. Spans 8 m and 6 m (`_s6`), eaves 0.6 m, slab 0.35 m, pitch 52°.
+- **A house** (`build_house`): its frame's origin at its front-left corner on the street line of its top storey; x
+  along the street, y into the lot. Each storey below steps back one jetty (0.3 m) between side walls that run to the
+  street line (stone corbels under the jetty at the inner posts). Modules per storey, ground floor first: `gplain
+  gwindow gdoor ggate gshop` (stone) / `plain brace brace_m cross window` (timber); `+1..3` a flower box, `+L/+M` a
+  lantern right / left of a door.
+- **Fire walls** 0.44 m thick on the lot line; each house's walls and roof run 2 cm into it. Its profile is the union of
+  both houses' storeys (pier 8 cm before the outer facade, two corbel courses where a pier steps forward), their roof
+  outlines 0.40 m higher, heads 8 cm past the eaves on three corbel courses, and a chimney stack over the higher ridge
+  where wanted (the flue rose in the fire wall); dressed stone 0.33 m from each end and a 0.55 m plinth, a stone
+  coping 4 cm over each face. Neighbours of any heights and depths fit.
+- **Levels of detail.** Three sets of every piece (`_l1`, `_l2` names): level 1 without bevels, plain shutters and
+  boxes (about 1/3 of the triangles), level 2 without tile rows, brackets, beds, small fittings (about 1/5:
+  `DROP` in `facade_kit.py`). A building's pieces go in groups `<id>_facade`, `<id>_roof`/`_tiles`/`_trim`/`_brackets`,
+  and the lower levels under `lod1/…`, `lod2/…`. The viewer merges each building and level by material into a
+  `THREE.LOD` (switching at 38 m and 85 m) and draws the sun's shadows again when a level changes. Chimneys, fire
+  walls and props outside the houses are the same at every distance.
+- **Sculta's limits and traps.** A script holds at most 4,096 statements: `Scene.scripts` splits the scene (one or more
+  scripts per level), `pack_model.py` merges the built files. Two `inst()` of one piece in different groups share a
+  default name and the later replaces the earlier: every `inst` gets its own `name=`. Booleans tear on faces in one
+  plane: members stand 1 mm apart (`EPS`), and a cutter runs well past both faces of what it opens (an opening's cut
+  goes 0.5 m through the wall either side), never ending in one of them. three's GLTFLoader numbers
+  repeated names (`e_roof`, `e_roof_1`): the viewer's patterns strip the number.
+- **Z-fighting** (what flickered on her phone): two surfaces of different materials in one plane, facing the same way,
+  where they can be seen. Faces back to back are hidden; the same material in one plane draws the same (the viewer
+  shades from world position). Check with `coplanar.py SCENE.glb 1.0` on a level-0 part (`out/town_part0.glb`): the
+  pairs it always lists are hidden ones (gable bases and tops under the roof, a roof's tile rows and beds inside the
+  slab, floor-level tops inside the houses).
+- **Historical rules the generator follows** (from the session's reading on the history of German towns):
+  lots narrow and deep at right angles to the street; small burgher houses 4–7 m wide; stone fire walls with
+  timber-framed upper floors (Freiburg, 13th–14th c.), eaves-fronted houses sharing their side walls; gable fronts
+  jettied storey over storey; eaves-drip lanes about 1–1.6 m (Aachen); bare fire walls at the ends of rows were seen
+  as ugly by the 19th century, so they are used sparingly.
+
+## The generator (`towngen.py`)
+
+The old core (houses A–E, the back street's row) stays where it is; six frontages along the two streets reach out to
+x = ±45 m (`FRONTAGES`, with `STREETS` and lanes at the ends). Each frontage is filled 48 ways and the fill that uses
+it best, with both kinds of house where there is room, is kept: a free gable-front house, a run of 2–4 eaves-front
+houses sharing fire walls (now and then ending in an open fire wall), or toward the edges a one-storey half-hipped
+cottage. Taller, richer houses (three storeys, shops, signs, merchant's gables with loading door and hoist, cross
+gables) toward the middle; neighbours differ in roof, shutter and plaster colours; garden beds and some wattle fences
+behind. Everything comes from the seed.
+
+## Not yet, and open questions (ask her before starting any)
+
+- **Into the game**: a trial behind a `?flag` loading `assets/town/town.glb` with the viewer's merge and levels of
+  detail (`preview.html`), counted by the repo's frame rules (`AGENTS.md`). What the model holds (instanced copies
+  counted, shadows not, nothing culled): about 260 k triangles with every house at its far level, 400 k at its middle
+  one, 1.2 M at its near one; 119 k unique. A view sees far fewer houses near, but measure it.
+- **Her city**: market square, cross streets and winding lanes, slopes with terraced lots, a town wall with towers and
+  a gate, the castle hill (her two pictures). The generator now knows only straight frontages along two streets.
+- **At run time**: the generator is Python + Sculta, offline. For a big town built in the game: the pieces as one
+  kit .glb (three levels), placed from a layout with `InstancedMesh`; fire walls from a precomputed set of profiles.
+- **Heavier than it needs**: the page's model is 5.6 MB and the viewer merges thousands of instances as it loads; a
+  whole city wants a coarser level still (blocks or impostors).
+- **Looks**: an open fire wall in shade reads mauve (the viewer's cool shadow tint); she wanted another stone texture
+  (asked her to send one; none came).
+- **The hill village** turned down the house kit's stairs, door steps and stone bases (`docs/world-rules.md`): this
+  kit's stone plinths and thresholds she has seen only on the town's page. Ask before taking these houses there.
