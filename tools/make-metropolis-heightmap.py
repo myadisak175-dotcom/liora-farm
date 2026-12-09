@@ -204,8 +204,8 @@ DISTRICTS = [
     },
     {
         'id': 'market_plaza', 'num': 5, 'tier': 2, 'emoji': '🏛️',
-        'name': 'จัตุรัสตลาดกลาง', 'en': 'Grand Market Plaza',
-        'x': 0.0, 'z': 128.0, 'w': 72.0, 'd': 60.0, 'y': 7.0, 'flat': True,
+        'name': 'จัตุรัสกลาง & หอระฆังยักษ์', 'en': 'Grand Market Plaza',
+        'x': 0.0, 'z': 128.0, 'w': 92.0, 'd': 64.0, 'y': 7.0, 'flat': True,
     },
     {
         'id': 'guild_quarter', 'num': 6, 'tier': 2, 'emoji': '🍺',
@@ -297,7 +297,7 @@ ROADS = [
     # 6. Grand Switchback Avenue (Market +7m -> Lower-Mid +16m -> Upper-Mid +26m -> Inner Gate +37m)
     {
         'id': 'switchback_leg_a', 'half': 4.6, 'paved': True,
-        'pts': [(-8.0, 100.0, 7.0), (26.0, 93.0, 10.2), (62.0, 82.0, 14.0), (78.0, 68.0, 16.0), (60.0, 54.0, 16.0), (0.0, 52.0, 16.0), (-64.0, 46.0, 16.0)],
+        'pts': [(14.0, 102.0, 7.0), (38.0, 92.0, 10.6), (64.0, 81.0, 14.2), (78.0, 68.0, 16.0), (60.0, 54.0, 16.0), (0.0, 52.0, 16.0), (-64.0, 46.0, 16.0)],
     },
     {
         'id': 'arena_branch', 'half': 4.4, 'paved': True,
@@ -598,8 +598,8 @@ wall_pts = np.vstack([
 wall_tree = cKDTree(wall_pts)
 
 HERO_CLEAR = [
-    (0.0, 128.0, 38.0),     # Market Plaza & Fountain
-    (28.0, 112.0, 15.0),    # Market Clocktower
+    (0.0, 128.0, 48.0),     # Grand Market Plaza & Fountain
+    (0.0, 108.0, 16.0),     # 60 m Grand Bell/Clocktower
     (-108.0, 110.0, 23.0),  # Guild Hall
     (112.0, 132.0, 18.0),   # Artisan Smithy
     (135.0, 30.0, 43.0),    # Grand Arena ring
@@ -720,13 +720,13 @@ prev = Image.fromarray((norm.astype(np.float32)), 'F').resize((650, 650), Image.
 Image.fromarray((np.clip(np.array(prev), 0.0, 1.0) * 65535.0).round().astype(np.uint16)).save(OUT / 'metropolis.png')
 
 PLACES = [
-    {'id': 'market_plaza', 'label': '🏛️ จัตุรัสตลาดกลาง (+7 ม.)', 'x': 0.0, 'z': 142.0, 'yaw': math.pi, 'y': 7.0},
-    {'id': 'stampede_field', 'label': '⚔️ ทุ่งรับมอนสแตมบีด (+3 ม.)', 'x': -290.0, 'z': 112.0, 'yaw': math.pi / 2 - 0.15, 'y': float(sample_bilinear(H, -290.0, 112.0)[0])},
+    {'id': 'market_plaza', 'label': '🏛️ จัตุรัสกลาง & หอระฆังยักษ์ (+7 ม.)', 'x': 12.0, 'z': 158.0, 'yaw': math.pi + 0.29, 'y': 7.0},
+    {'id': 'stampede_field', 'label': '⚔️ ทุ่งรับมอนสแตมบีด (+3 ม.)', 'x': -340.0, 'z': 146.0, 'yaw': math.pi / 2 + 0.62, 'y': float(sample_bilinear(H, -340.0, 146.0)[0])},
     {'id': 'west_wall', 'label': '💣 ป้อมปืนใหญ่กำแพงตะวันตก 25ม. (+31.5 ม.)', 'x': -204.6, 'z': 138.0, 'yaw': -math.pi / 2, 'y': 31.5},
     {'id': 'guild_quarter', 'label': '🍺 ย่านกิลด์นักผจญภัย (+7 ม.)', 'x': -108.0, 'z': 134.0, 'yaw': 0.0, 'y': 7.0},
     {'id': 'harbour', 'label': '⚓ ท่าเรือการค้า (+2.5 ม.)', 'x': -75.0, 'z': 217.5, 'yaw': 0.0, 'y': 2.5},
     {'id': 'grand_bridge', 'label': '🌉 สะพานหินหลวง (+7.8 ม.)', 'x': 21.0, 'z': 242.0, 'yaw': math.pi, 'y': 7.8},
-    {'id': 'suburbs', 'label': '🌾 ชานเมืองฝั่งใต้ (+4 ม.)', 'x': 44.0, 'z': 312.0, 'yaw': math.pi, 'y': 4.0},
+    {'id': 'suburbs', 'label': '🌾 ชานเมืองฝั่งใต้ (วิวริมน้ำ)', 'x': -48.0, 'z': 302.0, 'yaw': math.pi - 0.18, 'y': float(sample_bilinear(H, -48.0, 302.0)[0])},
     {'id': 'artisan_ward', 'label': '🔨 ย่านช่างตีเหล็ก (+6.5 ม.)', 'x': 110.0, 'z': 132.0, 'yaw': -math.pi / 2, 'y': 6.5},
     {'id': 'terraced_alleys_low', 'label': '🏘️ ย่านบ้านลดหลั่นล่าง (+16 ม.)', 'x': -12.0, 'z': 54.0, 'yaw': math.pi, 'y': 16.0},
     {'id': 'arena', 'label': '🏟️ ลานประลองยุทธ์ (+16.5 ม.)', 'x': 135.0, 'z': 48.0, 'yaw': math.pi, 'y': 16.5},
@@ -735,7 +735,7 @@ PLACES = [
     {'id': 'royal_library', 'label': '📚 หอสมุดหลวงและประตูชัย (+37 ม.)', 'x': 0.0, 'z': -80.0, 'yaw': math.pi, 'y': 37.0},
     {'id': 'noble_quarter', 'label': '🌳 ย่านขุนนางและสวนลอยฟ้า (+36.5 ม.)', 'x': -84.0, 'z': -82.0, 'yaw': math.pi * 0.85, 'y': 36.5},
     {'id': 'cathedral', 'label': '⛪ มหาวิหารหลวง (+38 ม.)', 'x': 100.0, 'z': -74.0, 'yaw': -math.pi * 0.85, 'y': 38.0},
-    {'id': 'royal_castle', 'label': '🏰 ปราสาทหลวงบนผาหิน (+54 ม.)', 'x': 0.0, 'z': -204.0, 'yaw': 0.0, 'y': 54.0},
+    {'id': 'royal_castle', 'label': '🏰 ปราสาทหลวง (+54 / ยอด 120 ม.)', 'x': 0.0, 'z': -204.0, 'yaw': 0.0, 'y': 54.0},
 ]
 
 riv_sparse = [
