@@ -39,6 +39,7 @@ She asked for them in one place ("มาทำกันค่ะ"), so that whoe
 - No knife edge where a roof ends ("ขอบ หลังคา เส้นคม มาก เหมือนจะ บาด", then "มัน ดู คม เหมือน ใช้กรรไกรตัด ควร ให้ คานไม้ นูน มา อีกนิดไหม"): a wooden verge board stands proud of the tiles.
 - Nothing flickers ("หน้าต่างภาพกระพริบ"): no two surfaces of different stuff in one plane where they can be seen.
 - **The town's textures are hers** (10 Dec 2026: "Texture เดี๋ยว เรา ทำเอง ก็ได้ น่าจะสวยกว่าด้วย"): she paints them; the set on her page only stands in until hers come, and no other set is brought in for the town meanwhile.
+- **The town wall** (10 Dec 2026, having tried it: "กำแพง อยาก ให้ ปีน ได้ กระโดด ลง จากกำแพงได้ ทีป้อม อาวุธอย่างปืน ใหญ่ … ไว้ เดิน ชม บรรยากาศเมืองได้"): stone, 25 m high ("อยาก ให้กำแพง สูง กว่านี้ สัก 25 เมตร"), its walk open all along ("เปิดโล่งตลอดแนว"), no stairs up it: she climbs ("มัน ปีนได้แล้ว"); cannons of iron on wooden carriages on its towers and walk; climbed, walked along over the town, jumped down from; ready for defending the town from a monster stampede one day (`docs/town-kit.md`, *The wall's trial*).
 - The hill village turned down the house kit's stairs, door steps and stone bases (*Land, cliffs, rock*, above): the town's houses have stone plinths and thresholds, so ask her before any of them goes there.
 
 **Thorns, magic, effects**

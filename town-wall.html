@@ -7,17 +7,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="กำแพงเมือง">
 <meta name="theme-color" content="#cfe3ee">
-<title>กำแพงเมือง · ทดลอง</title>
+<title>กำแพงเมือง · กำแพงหิน</title>
 <!--
-  town-wall.html  —  the town wall's trial, in plain blocks (since 10 Dec 2026; nothing of the game is touched).
+  town-wall.html  —  the town wall's trial (since 10 Dec 2026; a page of its own: nothing of the game is touched).
   The user: "กำแพง อยาก ให้ ปีน ได้ กระโดด ลง จากกำแพงได้ ทีป้อม อาวุธอย่างปืน ใหญ่ เผื่อไว้เล่นเกมส์ ป้องกัน เมือง จาก มอน
-  สแตมบีด ไว้ เดิน ชม บรรยากาศเมืองได้". Before the wall kit's stones are made, its sizes are tried here with Vivi as she plays
-  in the game (player-moves.js: her run, climbing any face to its top, the magic jump, hopping off an edge and falling, the
-  game's touch screen): a stretch of the wall on the town's west side (town-wall-world.js: the plan, her level in it, the
-  blocks), the half-timbered town behind it at its middle level of detail (town-backdrop.js, from assets/town/), the field
-  falling away in front of it. North of the gate the wall walk is roofed, south of it open, to compare; a round tower
-  either side of the gate and at each end, cannons on the towers' tops and on the open walk; stone stairs up from the
-  town, each ending against an end tower. 📍 ไปที่… (top right) puts her at each place. ?sound=0: no sound; ?dpr=N: the picture's sharpness.
+  สแตมบีด ไว้ เดิน ชม บรรยากาศเมืองได้". Its sizes were tried first in plain blocks ("ชอบ"); then, as she chose, in stone
+  (town-wall-kit.js): "กำแพงหินของจริง", the walk open all along, no stairs ("มัน ปีนได้แล้ว"), 25 m high, cannons of iron
+  on wooden carriages. Vivi plays as in the game (player-moves.js: her run, climbing any face to its top, the magic jump,
+  hopping off an edge and falling, the game's touch screen) on a stretch of the wall on the town's west side
+  (town-wall-world.js: the plan, her level in it, the wall kit's stones to it), the half-timbered town behind it at its
+  middle level of detail (town-backdrop.js, from assets/town/), the field falling away in front of it. A round tower either
+  side of the gate and at each end, 33 m, cannons on their platforms and along the walk. 📍 ไปที่… (top right) puts her at
+  each place. ?sound=0: no sound; ?dpr=N: the picture's sharpness.
   For a test: window.wallTrial (run, place, keys, draw, player, level, world), as cave-room.html's caveTrial.
 -->
 <style>
@@ -71,7 +72,7 @@
   "./player-footsteps.js": "./player-footsteps.js?v=3",
   "./player-hurdle.js": "./player-hurdle.js?v=4",
   "./player-input.js": "./player-input.js?v=5",
-  "./player-moves.js": "./player-moves.js?v=35u261203u261209",
+  "./player-moves.js": "./player-moves.js?v=35u261203u261209u261210",
   "./player-spells.js": "./player-spells.js?v=7u261203",
   "./player-vault.js": "./player-vault.js?v=2",
   "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
@@ -79,17 +80,18 @@
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
   "./vault-anim.js": "./vault-anim.js?v=1",
   "./town-backdrop.js": "./town-backdrop.js?v=1",
-  "./town-wall-world.js": "./town-wall-world.js?v=1"
+  "./town-wall-kit.js": "./town-wall-kit.js?v=1",
+  "./town-wall-world.js": "./town-wall-world.js?v=2"
 } }
 </script>
 </head>
 <body>
-<div id="name">กำแพงเมือง · ทดลองแบบกล่อง<small>ปีน เดินบนกำแพง กระโดดลง ลองป้อมปืนใหญ่ · เหนือประตู: ทางเดินมีหลังคา · ใต้ประตู: เปิดโล่ง</small></div>
+<div id="name">กำแพงเมือง · กำแพงหิน (ทดลอง)<small>สูง 25 เมตร · ปีนขึ้น เดินบนกำแพง กระโดดลง · ป้อมปืนใหญ่บนหอคอยทุกหลัง</small></div>
 <button id="placesBtn" type="button">📍 ไปที่…</button>
 <div id="places"></div>
 <div id="stick"><i></i></div>
 <button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
-<div id="hint">ซ้าย: เดิน วิ่ง · ขวา: หมุนกล้อง · เดินดันเข้าหากำแพง: ปีน · กระโดดซ้ำกลางอากาศ: 4 ชั้น · เดินออกจากขอบ: กระโดดลง</div>
+<div id="hint">ซ้าย: เดิน วิ่ง · ขวา: หมุนกล้อง · เดินดันเข้าหากำแพง: ปีน · เดินออกจากขอบ: กระโดดลง · กระโดดซ้ำกลางอากาศ: 4 ชั้น</div>
 <div id="wait">กำลังโหลดกำแพงเมือง…<small id="step"></small></div>
 <script type="module">
 import * as THREE from 'three';

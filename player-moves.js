@@ -88,6 +88,9 @@
 // is no climbing or swimming; the rest works the same. standAt, footing and waterDepthAt are asked with her height (y), which
 // tells a bridge's deck from the bed under it. A map with a roof over it (a cave: cave-level.js) says where it is,
 // level.ceilAt(x, z, y): in the air her head stops under it (the hill village has none, and nothing of this is done there).
+// A level may let her take taller drops than the game's own (FAR0: 20 m at 1.75 m): level.farDrop, m at the height every
+// number here is given at (the town wall's trial, town-wall-world.js, 10 Dec 2026: "กระโดด ลง จากกำแพงได้" off a wall
+// 25 m high). Without it, as ever.
 //
 // Her height (character.height, against Vivi's 1.412 m as modelled, the height every number here is given at) scales what
 // goes with her body, whoever is playing, as in player.js.
@@ -169,6 +172,7 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
   const surfaceAt = (x, z) => level.heightAt(x, z) + depthAt(x, z);
   const footing = level.footing ? (x, z) => { const f = level.footing(x, z, pos.y); return f === 'cliff' && depthAt(x, z) > 0.28 * size() ? 'ground' : f; } : null;
   const size = () => (character.height || TUNED_HEIGHT) / TUNED_HEIGHT;
+  const FAR = level.farDrop || FAR0;          // the tallest drop she takes (the level's own, or the game's)
   const face = createFace(standAt, footing || (() => 'ground'));
   pos.y = standOn(pos.x, pos.z);
   let heading = level.spawn.yaw;              // where she faces (0 = +Z)
@@ -336,7 +340,7 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
     if (f !== 'cliff' || pos.y < standAt(x, z)) return false;
     if (footing(pos.x, pos.z) !== 'ground') return true;                      // (already out over the face)
     const dx = x - pos.x, dz = z - pos.z, len = Math.hypot(dx, dz);
-    return len > 1e-6 && shy <= 0 && beyond(pos.x, pos.z, dx / len, dz / len, len) <= FAR0 * k;      // (NaN, nothing beyond: no)
+    return len > 1e-6 && shy <= 0 && beyond(pos.x, pos.z, dx / len, dz / len, len) <= FAR * k;      // (NaN, nothing beyond: no)
   }
   // The land's say on a step from where she is to p (x, z): p is left, moved, or put back
   function land(p, k) {
@@ -348,13 +352,13 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
       if (f === 'water') {
         const drop = pos.y - surfaceAt(p.x, p.z);
         if (drop < 0.5 * k) return;                                           // the water is at her feet: in she wades
-        if (drop <= FAR0 * k && shy <= 0) { leave(HOP0 * k, k, false, HOP_OUT0 * k); return; }      // far below her: in she jumps
+        if (drop <= FAR * k && shy <= 0) { leave(HOP0 * k, k, false, HOP_OUT0 * k); return; }      // far below her: in she jumps
       } else if (f === 'cliff' && len > 1e-6) {
         // a cliff's top edge with a way down (not a wall with a lower land behind it: the land a step on stands no higher than
         // her knees): going square at it, off she hops
         const ex = dx / len, ez = dz / len, wall = standAt(pos.x + ex * 0.9, pos.z + ez * 0.9) > pos.y + 0.45 * k;
         const drop = wall ? NaN : beyond(pos.x, pos.z, ex, ez, len);
-        if (drop > 0.15 && drop <= FAR0 * k && shy <= 0) {
+        if (drop > 0.15 && drop <= FAR * k && shy <= 0) {
           if (squareOn(ex, ez)) {
             if (drop <= TALL0 * k || dashT > 0 || edgeT >= EDGE_WAIT) { leave(HOP0 * k, k, false, HOP_OUT0 * k); return; }
             edgeGrace = 0.15;                                                 // a tall one: she is held at the brink first
@@ -773,7 +777,7 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
         const dx = tmp.x - pos.x, dz = tmp.z - pos.z, len = Math.hypot(dx, dz);
         if (len > 1e-6 && shy <= 0 && standAt(tmp.x, tmp.z) < here - 0.4) {
           const drop = beyond(pos.x, pos.z, dx / len, dz / len, len, here);
-          if (drop > 0.4 && drop <= FAR0 * k) {
+          if (drop > 0.4 && drop <= FAR * k) {
             lip = true; lipT += dt;
             if (lipT >= EDGE_WAIT) { lipT = 0; pos.y = here; leave(HOP0 * k, k, false, HOP_OUT0 * k); return; }
           }
@@ -1073,13 +1077,13 @@ export function createPlayer({ character: firstCharacter, level, camera, dom, ui
         pos.y = ground;
         if (footing && footing(pos.x, pos.z) === 'cliff') { air.end(); if (pushing && grabShy <= 0 && pushedAt(want, pos.x, pos.z)) grab(k, dt); else startSlide(k); }
         else if (down === 'landed') touchDown(k, depth, false);
-      } else if (footing && peakY - pos.y > (FAR0 + 6) * k) rescue(true);      // (it does not happen: the edges of such drops are walls)
+      } else if (footing && peakY - pos.y > (FAR + 6) * k) rescue(true);      // (it does not happen: the edges of such drops are walls)
     } else if (mode === 'slide') {
       pos.y = ground;
       const f = footing(pos.x, pos.z);
       if (deep) swimIn(k, true);
       else if (f === 'ground') touchDown(k, depth, true);
-      else if (peakY - pos.y > (FAR0 + 6) * k) rescue(true);                  // a face that ran on into a far deeper one: not down there
+      else if (peakY - pos.y > (FAR + 6) * k) rescue(true);                  // a face that ran on into a far deeper one: not down there
       else if (stuckT > 0.2 && f === 'cliff' && !level.ceilAt) grab();        // nowhere to slide on to (the map's end below her): she holds on to the rock
       // (a cave's: its faces are steps between columns, and a slide stops on them; put on the ground beside, as below)
       else if (stuckT > 0.35 || slideT > 8) rescue();
