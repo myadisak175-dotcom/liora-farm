@@ -32,6 +32,8 @@ const DOOR = {
   deep: 0.6,            // m of water at its foot: too deep for her to walk into it
   out: 1.1,             // m before the place's own point that its far side stands: she walks out of it and is there
 };
+const LIGHTER = { far: 200, small: 40 };      // the window's picture: no grove further off than this, no flowers, ferns or tufts (m)
+const EDGES = { far: 90, small: 25 };         // the world at the screen's edges while the window all but fills it (the sweep's end)
 
 export function createRiftTeleport({ level, player, camera, renderer, scene, sprite = null }) {
   const H = (x, z) => level.heightAt(x, z);
@@ -41,7 +43,7 @@ export function createRiftTeleport({ level, player, camera, renderer, scene, spr
   scene.add(rift.object);
   const grass = level.grass && level.grass.userData && level.grass.userData.follow ? level.grass.userData : null;
   const prev = new THREE.Vector3(), at = new THREE.Vector3(), to = new THREE.Vector3(), tmp = new THREE.Vector3(), look = new THREE.Vector3();
-  let prevSet = false;
+  let prevSet = false, held = false;
   const size = new THREE.Vector2(), sized = new THREE.Vector2();
   const covered = [];                // what draw() hid behind the window for the frame (drawn() shows it again)
   let grassWas = -1;                 // the grass's own thickness, while draw() has it thinner (drawn() puts it back)
@@ -51,48 +53,6 @@ export function createRiftTeleport({ level, player, camera, renderer, scene, spr
     if (grassWas > 0 && grass) { grass.setDensity(grassWas); grassWas = -1; }
   };
 
-  // Things wholly behind the window (sh: rift.shade): each drawn piece of the scene whose ball is past the window's plane
-  // and whose picture on the screen falls wholly within its inside. Only what three would cull by its ball (frustumCulled)
-  const ball = new THREE.Sphere(), vp = new THREE.Vector3(), pvM = new THREE.Matrix4();
-  function inQuad(q, x, y) {
-    let sign = 0;
-    for (let i = 0; i < 4; i++) {
-      const ax = q[i * 2], ay = q[i * 2 + 1], bx = q[((i + 1) % 4) * 2], by = q[((i + 1) % 4) * 2 + 1];
-      const c = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-      if (c === 0) continue;
-      if (sign === 0) sign = Math.sign(c); else if (Math.sign(c) !== sign) return false;
-    }
-    return true;
-  }
-  function hideBehind(sh) {
-    const e = camera.projectionMatrix.elements, px = e[0], py = e[5];
-    pvM.copy(camera.matrixWorldInverse);
-    const walk = (o) => {
-      if (!o.visible || o === rift.object || o.isLight) return;
-      if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) {
-        let bs = null;
-        if (o.boundingSphere !== undefined) { if (o.boundingSphere === null && o.computeBoundingSphere) o.computeBoundingSphere(); bs = o.boundingSphere; }
-        else if (o.geometry) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); bs = o.geometry.boundingSphere; }
-        if (bs && bs.radius > 0) {
-          ball.copy(bs).applyMatrix4(o.matrixWorld);
-          if (sh.plane.distanceToPoint(ball.center) > ball.radius) {
-            vp.copy(ball.center).applyMatrix4(pvM);
-            const z = -vp.z - ball.radius;                         // its nearest depth before her camera
-            if (z > 0.2) {
-              const x = (px * vp.x) / -vp.z, y = (py * vp.y) / -vp.z, rx = px * ball.radius / z, ry = py * ball.radius / z;
-              if (inQuad(sh.quad, x - rx, y - ry) && inQuad(sh.quad, x + rx, y - ry) && inQuad(sh.quad, x + rx, y + ry) && inQuad(sh.quad, x - rx, y + ry)) {
-                o.visible = false; covered.push(o); return;
-              }
-            }
-          }
-        }
-      }
-      const ch = o.children;
-      for (let i = 0; i < ch.length; i++) walk(ch[i]);
-    };
-    const ch = scene.children;
-    for (let i = 0; i < ch.length; i++) walk(ch[i]);
-  }
 
   // is the ground at a door's foot fit for one? (x, z its middle; (rx, rz) its width's way)
   const solid = (x, z, r) => (level.colliders || []).some(([cx, cz, cr, lo, hi]) => {
@@ -156,11 +116,16 @@ export function createRiftTeleport({ level, player, camera, renderer, scene, spr
     go,
     update(dt) {
       if (covered.length) showCovered();                          // (shown again, should a frame have been cut short)
-      if (!rift.isActive()) { prevSet = false; return; }
+      if (!rift.isActive()) { prevSet = false; if (held) { held = false; if (level.holdPictures) level.holdPictures(false); } return; }
       // she goes through it on her feet (not in a jump, a blink, a climb or a swim)
       if (rift.passable && (player.mode === undefined || player.mode === 'ground')) rift.enter(player.position, prevSet ? prev : null, true);
       prev.copy(player.position); prevSet = true;
       rift.update(dt, camera);
+      // while its window's picture is drawn, the water's mirror is held (hill-village-level.js: holdPictures; what it last
+      // showed stays on the water: the world drawn a third time is more than a frame may cost, by the falls), and as it
+      // sweeps over her camera the picture under the water too (the world round the window is all but hidden by then)
+      const hold = rift.phase === 'sweep' ? 'all' : rift.needsView ? 'mirror' : false;
+      if (hold !== held && level.holdPictures) { held = hold; level.holdPictures(hold); }
     },
     draw() {
       if (!rift.needsView) return;
@@ -174,24 +139,25 @@ export function createRiftTeleport({ level, player, camera, renderer, scene, spr
           if (grass) {
             map(player.position, tmp); viewCam.getWorldDirection(look); grass.follow(tmp, look);
             // its grass as thick as the share of the screen it is seen on calls for (the blades left are made wider so
-            // the carpet stays closed: stylized-grassfield.js, setDensity); the world's own, round her, thinned as it
-            // is hidden (drawn() puts it back)
+            // the carpet stays closed: stylized-grassfield.js, setDensity); the world's own put back by drawn()
             grassWas = grass.density;
-            grass.setDensity(Math.max(0.25, Math.min(1, rift.share * 1.25)) * grassWas);
+            grass.setDensity((rift.covers ? 1 : Math.max(0.25, Math.min(1, rift.share * 0.85))) * grassWas);
           }
-          if (level.lookFrom) level.lookFrom(viewCam, true);
+          // as the water's mirror is drawn: lighter far off, where a window this size cannot show it (no grove further
+          // off than 200 m, no flowers, ferns or tufts further off than 40 m)
+          if (level.lookFrom) level.lookFrom(viewCam, true, LIGHTER);
         },
         onDone: () => {
-          if (grass) { grass.follow(player.position, player.lookDir); grass.setDensity(grassWas * (rift.phase === 'sweep' ? Math.max(0.25, Math.min(1, 1.15 - rift.share)) : 1)); }
-          if (level.lookFrom) level.lookFrom(camera, false);
+          // (the world round the window as it rushes over her camera, drawn over everything: what is left of it at the
+          // screen's edges, for the few frames before the window fills the screen, with its grass thin, and once the
+          // window all but fills the screen, without its far groves and small things)
+          if (grass) { grass.follow(player.position, player.lookDir); grass.setDensity(grassWas * (rift.rushing ? 0.25 : 1)); }
+          if (level.lookFrom) level.lookFrom(camera, false, rift.rushing && rift.share > 0.9 ? EDGES : null);
         },
       });
       // the window fills her screen (it is sweeping over her camera): the world behind it is not drawn this frame
       // (its lights stay: hidden, every shader in sight would be made again for the scene without them)
-      if (rift.covers) { for (const o of scene.children) if (o !== rift.object && o.visible && !o.isLight) { o.visible = false; covered.push(o); } return; }
-      // nor anything that stands wholly behind the window, where it surely hides it
-      const sh = rift.shade(camera);
-      if (sh) hideBehind(sh);
+      if (rift.covers) for (const o of scene.children) if (o !== rift.object && o.visible && !o.isLight) { o.visible = false; covered.push(o); }
     },
     drawn: showCovered,
     warm() { renderer.getDrawingBufferSize(sized); rift.setSize(sized.x, sized.y, 1); rift.warm(renderer); },

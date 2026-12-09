@@ -65,8 +65,7 @@
      rift.passable     she may walk in
      rift.covers       its window fills her whole screen (as it sweeps over her camera): the page need draw nothing else
      rift.share        how much of her screen its window takes (0..1)
-     rift.shade(camera)   what of her screen it surely hides ({ quad, plane }: four NDC points and its plane), or null:
-                       a thing wholly past the plane and within the quad need not be drawn
+     rift.rushing      it is well on its way over her camera: drawn over everything (nothing before it is seen)
      rift.isActive()   something of it is drawn
      rift.clear()      gone at once
      rift.warm(renderer)     its second view's picture made before she first opens one (its shaders: the page's own
@@ -107,7 +106,7 @@ const ZIP = 0.55;           // how much later its ends part than its middle
 const FRACTURE_W = 0.020;   // m: half a crack's width at its root (it ends in a point)
 // She walks into its face: within this of its middle line, from this far before its plane
 const ENTER = { half: 0.70, before: 0.55, after: 0.45, tall: 2.4 };
-const SWEEP = { scale: 3.2, past: 0.6, near: 0.30 };      // how big it grows as it comes; how far past the camera it aims; the camera is through this far before it
+const SWEEP = { scale: 4.6, wider: 0.6, past: 0.6, near: 0.30 };      // how big it grows as it comes, and how much wider it tears; how far past the camera it aims; the camera is through this far before it
 const VIEW_FAR = 8;         // the second view sees this many times as far (an oblique near plane tilts the far one)
 const FOOT = { soft: 0.30, x: 1.2 };      // m over the ground that its window melts into it; the ground is read this far to each side of its middle (m, at its own size)
 const SHARDS = 44;          // splinters thrown out as it parts
@@ -278,6 +277,7 @@ uniform sampler2D tView;
 uniform float uTime, uLo, uHi, uClear, uLive, uFrHead, uFrTail, uFlash, uGlow, uSize;
 uniform vec3 uCore, uPrimary, uSecondary, uDeep;
 uniform vec3 uFoot;      // the ground's height under it: to its left, at its middle, to its right
+uniform float uFootOn;   // 1: its foot melts into the ground; 0 (as it rushes at her camera): it is whole
 varying vec4 vData;
 varying vec4 vClip;
 varying vec2 vAt;
@@ -341,7 +341,7 @@ void main() {
     // its foot melts into the ground it stands in: the two places meet without a line
     float k = clamp(abs(vAt.x) / ${FOOT.x.toFixed(2)}, 0.0, 2.5);
     float ground = mix(uFoot.y, vAt.x < 0.0 ? uFoot.x : uFoot.z, k);
-    float a = smoothstep(0.0, ${FOOT.soft.toFixed(2)}, vUp - ground);
+    float a = uFootOn > 0.5 ? smoothstep(0.0, ${FOOT.soft.toFixed(2)}, vUp - ground) : 1.0;
     gl_FragColor = vec4(col * a, a);
     return;
   }
@@ -486,7 +486,7 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     tView: { value: view.texture },
     uTime: { value: 0 }, uOpen: { value: 0 }, uOver: { value: 1 }, uLo: { value: Y0 }, uHi: { value: Y0 },
     uClear: { value: 0 }, uLive: { value: 1 }, uFrHead: { value: 0 }, uFrTail: { value: 0 }, uFlash: { value: 0 }, uGlow: { value: 0 }, uSize: { value: 1 },
-    uFoot: { value: new THREE.Vector3() },
+    uFoot: { value: new THREE.Vector3() }, uFootOn: { value: 1 },
     ...colours,
   };
   const mesh = new THREE.Mesh(buildGeometry(), new THREE.ShaderMaterial({
@@ -526,6 +526,7 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   const rel = new THREE.Vector3(), plane = new THREE.Plane(), planeAt = new THREE.Vector3();
   const corner = new THREE.Vector4(), inv = new THREE.Matrix4(), rectM = new THREE.Matrix4(), ray = new THREE.Ray(), hit = new THREE.Vector3();
   let covers = false;                // the window fills her whole screen (the sweep's end): nothing but it need be drawn
+  let rushing = false;               // the sweep, well on its way to her camera: drawn over everything, its foot whole
   let share = 0;                     // how much of her screen the window's rectangle takes (0..1)
   const clip = new THREE.Vector4(), q = new THREE.Vector4();
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
@@ -553,7 +554,8 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   }
 
   function hide() {
-    phase = ''; covers = false;
+    phase = ''; covers = false; rushing = false;
+    mesh.material.depthTest = true; uniforms.uFootOn.value = 1;
     mesh.visible = false; ground.visible = false; shards.visible = false;
     back = 0; grow = 0; tSplit = -1;
     uniforms.uOpen.value = 0; uniforms.uClear.value = 0; uniforms.uFlash.value = 0; uniforms.uGlow.value = 0; groundU.uGlow.value = 0;
@@ -652,14 +654,21 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
       groundU.uGlow.value = 0.4;
       if (tOpen >= T.hold) shut();
     } else if (phase === 'sweep') {
-      // its plane runs back over her to her camera, faster as it comes; the opening grows and centres on the camera
+      // its plane runs back over her to her camera, faster as it comes; the opening grows, tears a little wider, and
+      // centres on the camera
       tSweep += dt;
       const w = clamp01(tSweep / T.sweep);
-      u.uOpen.value = 1; u.uOver.value = 1; u.uClear.value = 1; u.uFlash.value = 0; u.uHi.value = H + 0.02;
+      u.uOpen.value = 1; u.uClear.value = 1; u.uFlash.value = 0; u.uHi.value = H + 0.02;
+      u.uOver.value = 1 + SWEEP.wider * w * w;
       u.uGlow.value = 0.35 * (1 - w);
       groundU.uGlow.value = 0.4 * (1 - w);
       grow = w * w * (3 - 2 * w);
       back = Math.max(back, Math.pow(w, 1.6) * (-sCam + SWEEP.past));
+      // well on its way to her camera, it is drawn over everything (the ground right before the camera no longer
+      // stands in front of it) and its foot is whole: it fills the screen a few frames sooner (rift.covers)
+      rushing = grow > 0.2;
+      mesh.material.depthTest = !rushing;
+      u.uFootOn.value = rushing ? 0 : 1;
       if (back >= -sCam - SWEEP.near || w >= 1) { through(true); return; }
     } else if (phase === 'shut') {
       // the dark comes back from the rim in, it shuts to a line, and the line draws in to its middle and is gone
@@ -703,8 +712,9 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   function windowRect(camera) {
     rectM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, behind = false;
-    for (const [x, y] of [[-1.25, Y0], [1.25, Y0], [-1.25, H + 0.1], [1.25, H + 0.1], [-1.25, YC], [1.25, YC]]) {
-      corner.set(x, y, 0, 1).applyMatrix4(rectM);
+    const ox = 1.25 * Math.max(1, uniforms.uOver.value);                     // (its widest, torn wider as it rushes)
+    for (const [x, y] of [[-1, Y0], [1, Y0], [-1, H + 0.1], [1, H + 0.1], [-1, YC], [1, YC]]) {
+      corner.set(x * ox, y, 0, 1).applyMatrix4(rectM);
       if (corner.w <= 0.05) { behind = true; break; }
       const nx = corner.x / corner.w, ny = corner.y / corner.w;
       x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny);
@@ -715,25 +725,6 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     if (rect.y1 - rect.y0 < 0.02) { rect.y0 = Math.max(-1, rect.y0 - 0.01); rect.y1 = Math.min(1, rect.y1 + 0.01); }
     return rect;
   }
-  // What of her screen the window surely hides: the inside of its cut (well within its rim, above where its foot melts
-  // into the ground) as four screen points (NDC, in order round it), and its plane, facing the far side. A thing wholly
-  // past that plane whose picture falls wholly within those points cannot be seen: the page need not draw it. Only once
-  // it is wide open and its dark has burnt away; null when its window shows nothing here
-  const INNER = [[-0.48, 0.75], [0.42, 0.75], [0.42, 2.65], [-0.48, 2.65]];
-  const shade = { quad: new Float64Array(8), plane: new THREE.Plane() };
-  function shadeOf(camera) {
-    if (!(phase === 'open' || phase === 'sweep') || !live || !seen || uniforms.uClear.value < 0.999) return null;
-    rectM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
-    for (let i = 0; i < 4; i++) {
-      corner.set(INNER[i][0], INNER[i][1], 0, 1).applyMatrix4(rectM);
-      if (corner.w <= 0.05) return null;
-      shade.quad[i * 2] = corner.x / corner.w; shade.quad[i * 2 + 1] = corner.y / corner.w;
-    }
-    hit.setFromMatrixPosition(mesh.matrixWorld);
-    shade.plane.setFromNormalAndCoplanarPoint(nrm, hit);
-    return shade;
-  }
-
   // Does the window, as it sweeps over her camera, fill the whole screen? (each corner of the screen seen through it,
   // well inside its rim and above where its foot melts into the ground): then nothing else need be drawn
   function coversScreen(camera) {
@@ -746,8 +737,10 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
       const k = -ray.origin.z / ray.direction.z;
       if (!(k > 0)) return false;
       const lx = ray.origin.x + ray.direction.x * k, ly = ray.origin.y + ray.direction.y * k;
-      if (ly < 0.5 || ly > H - 0.3) return false;
-      if (lx < chainAt(LEFT, ly) + 0.12 || lx > chainAt(RIGHT, ly) - 0.12) return false;
+      if (ly < (rushing ? Y0 + 0.1 : 0.5) || ly > H - 0.3) return false;
+      const mid = chainAt(SPINE, ly), over = uniforms.uOver.value;               // (torn wider as it rushes: uOver)
+      if (lx < mid + (chainAt(LEFT, ly) - mid) * over + 0.12 || lx > mid + (chainAt(RIGHT, ly) - mid) * over - 0.12) return false;
+      if (rushing) continue;                                                     // (drawn over everything, its foot whole)
       hit.set(lx, ly, 0).applyMatrix4(mesh.matrixWorld);
       if (heightAt && hit.y - heightAt(hit.x, hit.z) < FOOT.soft + 0.1) return false;
     }
@@ -761,7 +754,8 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   function renderView(renderer, scene, camera, { carry = null, onView = null, onDone = null, hide: hidden = [] } = {}) {
     if (!api.needsView) return false;
     camera.updateMatrixWorld();
-    viewCam.fov = camera.fov; viewCam.aspect = camera.aspect; viewCam.near = camera.near; viewCam.far = camera.far * VIEW_FAR; viewCam.zoom = camera.zoom;
+    viewCam.fov = camera.fov; viewCam.aspect = camera.aspect; viewCam.near = camera.near; viewCam.zoom = camera.zoom;
+    viewCam.far = rushing ? camera.far : camera.far * VIEW_FAR;            // (no oblique near plane while it rushes: her camera's own)
     viewCam.updateProjectionMatrix();
     // only the part of the screen the window covers is drawn (its corners as her camera sees them, with room to spare):
     // the view's frustum narrowed to it, so what is not seen through the window is not drawn at all (three's culling,
@@ -775,18 +769,22 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     viewCam.matrixWorldInverse.copy(viewCam.matrixWorld).invert();
     viewCam.matrixWorld.decompose(viewCam.position, viewCam.quaternion, viewCam.scale);
     // its near plane laid on the far side's plane (an oblique near plane: http://www.terathon.com/code/oblique.html, as
-    // three.js' Reflector does it)
-    planeAt.copy(at).addScaledVector(nrm, -back).applyMatrix4(M);
-    plane.setFromNormalAndCoplanarPoint(nrmTo, planeAt).applyMatrix4(viewCam.matrixWorldInverse);
-    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
-    const pm = viewCam.projectionMatrix, e = pm.elements;
-    q.x = (Math.sign(clip.x) + e[8]) / e[0];
-    q.y = (Math.sign(clip.y) + e[9]) / e[5];
-    q.z = -1.0;
-    q.w = (1.0 + e[10]) / e[14];
-    clip.multiplyScalar(2.0 / clip.dot(q));
-    e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1.0; e[14] = clip.w;
-    viewCam.projectionMatrixInverse.copy(pm).invert();
+    // three.js' Reflector does it). Not as it rushes over her camera: drawn over everything then, its window shows all
+    // the place as her camera will see it once through (what stands between there and the far door too: nothing comes
+    // into sight only as she arrives), and the ground right before her camera is not cut away to nothing
+    if (!rushing) {
+      planeAt.copy(at).addScaledVector(nrm, -back).applyMatrix4(M);
+      plane.setFromNormalAndCoplanarPoint(nrmTo, planeAt).applyMatrix4(viewCam.matrixWorldInverse);
+      clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      const pm = viewCam.projectionMatrix, e = pm.elements;
+      q.x = (Math.sign(clip.x) + e[8]) / e[0];
+      q.y = (Math.sign(clip.y) + e[9]) / e[5];
+      q.z = -1.0;
+      q.w = (1.0 + e[10]) / e[14];
+      clip.multiplyScalar(2.0 / clip.dot(q));
+      e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1.0; e[14] = clip.w;
+    }
+    viewCam.projectionMatrixInverse.copy(viewCam.projectionMatrix).invert();
 
     const shown = hidden.map((o) => o.visible);
     for (const o of hidden) o.visible = false;
@@ -832,7 +830,7 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   }
 
   Object.assign(api, {
-    open, shut, enter, update, renderView, setSize, warm, shade: shadeOf,
+    open, shut, enter, update, renderView, setSize, warm,
     map: mapPoint,
     clear() { if (phase) { hide(); beat('gone'); } },
     isActive: () => phase !== '',
@@ -843,6 +841,7 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     passable: { get: () => phase === 'open' || (phase === 'opening' && t >= RIFT_TIME.pass) },
     needsView: { get: () => phase !== '' && live && seen && uniforms.uClear.value > 0.001 },
     covers: { get: () => covers && live },
+    rushing: { get: () => rushing },
     share: { get: () => (phase && live && seen ? share : 0) },
     yaw: { get: () => yaw },
     at: { get: () => at },
