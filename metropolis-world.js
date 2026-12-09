@@ -1035,11 +1035,21 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
     bins.gold.push(finF);
     pushCircleCollider(0, 134, 7.8);
 
-    // 60m Grand Bell & Clocktower (0, +108): 4-way open 7.2 x 8.5m walk-through arches
+    // 60m Grand Bell & Clocktower (0, +108): 4-way open 7.2 x 8.5m walk-through arches w/ corbel haunches
     const bz = 108.0;
     for (const [px, pz] of [[-5.4, bz - 5.4], [5.4, bz - 5.4], [-5.4, bz + 5.4], [5.4, bz + 5.4]]) {
       bins.stoneWall.push(boxGeo(px - 1.8, px + 1.8, my - 2.0, my + 12.6, pz - 1.8, pz + 1.8));
-      pushCircleCollider(px, pz, 2.0);
+      bins.stoneDark.push(boxGeo(px - 2.0, px + 2.0, my - 2.0, my + 0.9, pz - 2.0, pz + 2.0));
+      pushCircleCollider(px, pz, 2.05);
+    }
+    for (const faceYaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const mArch = new THREE.Matrix4().makeRotationY(faceYaw).setPosition(0, my, bz);
+      for (const side of [-1, 1]) {
+        const s1 = boxGeo(side < 0 ? -3.6 : 2.95, side < 0 ? -2.95 : 3.6, 6.7, 7.6, 3.6, 7.2);
+        const s2 = boxGeo(side < 0 ? -3.6 : 2.35, side < 0 ? -2.35 : 3.6, 7.6, 8.55, 3.6, 7.2);
+        s1.applyMatrix4(mArch); s2.applyMatrix4(mArch);
+        bins.stoneDark.push(s1, s2);
+      }
     }
     bins.stoneWall.push(boxGeo(-7.2, 7.2, my + 8.5, my + 12.6, bz - 7.2, bz + 7.2));
     bins.stoneDark.push(boxGeo(-7.8, 7.8, my + 12.2, my + 13.8, bz - 7.8, bz + 7.8));

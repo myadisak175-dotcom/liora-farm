@@ -720,13 +720,13 @@ prev = Image.fromarray((norm.astype(np.float32)), 'F').resize((650, 650), Image.
 Image.fromarray((np.clip(np.array(prev), 0.0, 1.0) * 65535.0).round().astype(np.uint16)).save(OUT / 'metropolis.png')
 
 PLACES = [
-    {'id': 'market_plaza', 'label': '🏛️ จัตุรัสกลาง & หอระฆังยักษ์ (+7 ม.)', 'x': 0.0, 'z': 151.0, 'yaw': math.pi, 'y': 7.0},
-    {'id': 'stampede_field', 'label': '⚔️ ทุ่งรับมอนสแตมบีด (+3 ม.)', 'x': -290.0, 'z': 112.0, 'yaw': math.pi / 2 - 0.15, 'y': float(sample_bilinear(H, -290.0, 112.0)[0])},
+    {'id': 'market_plaza', 'label': '🏛️ จัตุรัสกลาง & หอระฆังยักษ์ (+7 ม.)', 'x': 12.0, 'z': 158.0, 'yaw': math.pi + 0.29, 'y': 7.0},
+    {'id': 'stampede_field', 'label': '⚔️ ทุ่งรับมอนสแตมบีด (+3 ม.)', 'x': -340.0, 'z': 146.0, 'yaw': math.pi / 2 + 0.62, 'y': float(sample_bilinear(H, -340.0, 146.0)[0])},
     {'id': 'west_wall', 'label': '💣 ป้อมปืนใหญ่กำแพงตะวันตก 25ม. (+31.5 ม.)', 'x': -204.6, 'z': 138.0, 'yaw': -math.pi / 2, 'y': 31.5},
     {'id': 'guild_quarter', 'label': '🍺 ย่านกิลด์นักผจญภัย (+7 ม.)', 'x': -108.0, 'z': 134.0, 'yaw': 0.0, 'y': 7.0},
     {'id': 'harbour', 'label': '⚓ ท่าเรือการค้า (+2.5 ม.)', 'x': -75.0, 'z': 217.5, 'yaw': 0.0, 'y': 2.5},
     {'id': 'grand_bridge', 'label': '🌉 สะพานหินหลวง (+7.8 ม.)', 'x': 21.0, 'z': 242.0, 'yaw': math.pi, 'y': 7.8},
-    {'id': 'suburbs', 'label': '🌾 ชานเมืองฝั่งใต้ (+4 ม.)', 'x': 44.0, 'z': 312.0, 'yaw': math.pi, 'y': 4.0},
+    {'id': 'suburbs', 'label': '🌾 ชานเมืองฝั่งใต้ (วิวริมน้ำ)', 'x': -48.0, 'z': 302.0, 'yaw': math.pi - 0.18, 'y': float(sample_bilinear(H, -48.0, 302.0)[0])},
     {'id': 'artisan_ward', 'label': '🔨 ย่านช่างตีเหล็ก (+6.5 ม.)', 'x': 110.0, 'z': 132.0, 'yaw': -math.pi / 2, 'y': 6.5},
     {'id': 'terraced_alleys_low', 'label': '🏘️ ย่านบ้านลดหลั่นล่าง (+16 ม.)', 'x': -12.0, 'z': 54.0, 'yaw': math.pi, 'y': 16.0},
     {'id': 'arena', 'label': '🏟️ ลานประลองยุทธ์ (+16.5 ม.)', 'x': 135.0, 'z': 48.0, 'yaw': math.pi, 'y': 16.5},
