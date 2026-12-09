@@ -181,36 +181,46 @@ export function createPlazaKit(kit, castle, alleys) {
     },
 
     // ---- 60+ m Monumental 4-Way Open-Arch Bell & Clocktower (climbable outside to Lower Gallery 12.5m, Sky Belfry 39m, Spire Walk 46.5m)
-    bellTower({ baseHalf = 7.5, archW = 7.0, archSpring = 5.4, baseH = 12.5, shaftHalf = 5.6, shaftTop = 39.0, belfryHalf = 3.8, belfryTop = 46.5, spireR = 2.15, spireH = 14.5 } = {}) {
-      const bH = baseHalf, aH = archW / 2, bCrown = archSpring + aH;
+    bellTower({ baseHalf = 8.9, archW = 7.0, archSpring = 5.4, baseH = 12.5, shaftHalf = 6.3, shaftTop = 39.0, belfryHalf = 3.9, belfryTop = 46.5, spireR = 1.65, spireH = 15.8 } = {}) {
+      const bH = baseHalf, aH = archW / 2, bCrown = archSpring + aH, parT = 1.15;
       const archSpec = { w: archW, y0: 0, spring: archSpring, kind: 'round', depth: bH - aH, glass: false, sill: false };
       const bFaces = [[[-bH, -bH], [-bH, bH], [-1, 0]], [[-bH, bH], [bH, bH], [0, 1]], [[bH, bH], [bH, -bH], [1, 0]], [[bH, -bH], [-bH, -bH], [0, -1]]];
+      const innerSpandrel = (d, zMid, w, spring, yTop) => {
+        const segs = 14, r = w / 2;
+        for (let i = 0; i < segs; i++) {
+          const t0 = i / segs * Math.PI, t1 = (i + 1) / segs * Math.PI;
+          const z0 = zMid + Math.cos(t0) * r, y0 = spring + Math.sin(t0) * r;
+          const z1 = zMid + Math.cos(t1) * r, y1 = spring + Math.sin(t1) * r;
+          poly('inStone', [[d, y0, z0], [d, yTop, z0], [d, yTop, z1], [d, y1, z1]], [1, 0, 0]);
+        }
+      };
 
       // 1. Base (y 0..baseH) with 4 open walk-through arches meeting cleanly at the central crossing (±aH)
       bFaces.forEach(([A, B, n]) => side(A, B, n, (L) => {
         const arch = { ...archSpec, z: L / 2 };
         face({ L, y0: DEEP, y1: baseH, out: 'ashlar', holes: [arch], reveal: 'ashlar' });
         surround(arch, 0.42, 0.12);
+        innerSpandrel(bH - aH, L / 2, archW, archSpring, bCrown + 0.05);
         // Plinths only on outer piers beside the arch surround (0 coplanar with surround)
         const sOut = aH + 0.42 + 0.06;
-        M.dressing.box(-0.18, 0.02, DEEP, 1.35, 0, L / 2 - sOut, 'xyYzZ');
-        M.dressing.box(-0.18, 0.02, DEEP, 1.35, L / 2 + sOut, L, 'xyYzZ');
+        M.dressing.box(-0.18, 0.0, DEEP, 1.35, 0, L / 2 - sOut, 'xyYZ');
+        M.dressing.box(-0.18, 0.0, DEEP, 1.35, L / 2 + sOut, L + 0.18, 'xyYZ');
         // Lower gallery cornice lip (stops 2 cm short of gallery top)
-        M.dressing.box(-0.22, 0.02, baseH - 0.42, baseH - 0.02, -0.22, L + 0.22, 'xyYzZ');
+        M.dressing.box(-0.22, 0.0, baseH - 0.42, baseH - 0.02, 0, L + 0.22, 'xyYZ');
       }));
 
       // Crossing floor (inPaving y=0.04 spanning the 4 arch tunnels without overlapping corner piers or exterior paving)
       M.inPaving.box(-aH, aH, -0.15, 0.04, -bH, bH, 'Y');
       M.inPaving.box(-bH, -aH, -0.15, 0.04, -aH, aH, 'Y');
       M.inPaving.box(aH, bH, -0.15, 0.04, -aH, aH, 'Y');
-      // Crossing vaulted-effect coffered ceiling at y = bCrown (inset ribs)
-      poly('inStone', [[-aH, bCrown, -aH], [aH, bCrown, -aH], [aH, bCrown, aH], [-aH, bCrown, aH]], [0, -1, 0]);
+      // Crossing vaulted-effect coffered ceiling at y = bCrown + 0.05 (inset ribs)
+      poly('inStone', [[-aH, bCrown + 0.05, -aH], [aH, bCrown + 0.05, -aH], [aH, bCrown + 0.05, aH], [-aH, bCrown + 0.05, aH]], [0, -1, 0]);
       M.dressing.box(-0.22, 0.22, bCrown - 0.18, bCrown - 0.01, -aH + 0.02, aH - 0.02, 'xXyzZ');
       M.dressing.box(-aH + 0.02, -0.23, bCrown - 0.18, bCrown - 0.01, -0.22, 0.22, 'xXyzZ');
       M.dressing.box(0.23, aH - 0.02, bCrown - 0.18, bCrown - 0.01, -0.22, 0.22, 'xXyzZ');
 
-      // Lower Gallery walk (y = baseH, between ±shaftHalf and ±parapetIn) + Flush Climbable Parapet
-      const lowParIn = bH - 0.90;
+      // Lower Gallery walk (y = baseH, between ±shaftHalf and ±parapetIn) + Flush 1.15 m Climbable Parapet
+      const lowParIn = bH - parT;
       for (const [xa, xb, za, zb] of [
         [-lowParIn, lowParIn, -lowParIn, -shaftHalf],
         [-lowParIn, lowParIn, shaftHalf, lowParIn],
@@ -219,8 +229,8 @@ export function createPlazaKit(kit, castle, alleys) {
       ]) M.paving.rect([xa, baseH, zb], [1, 0, 0], [0, 0, -1], xb - xa, zb - za, xa, -zb);
 
       bFaces.forEach(([A, B, n]) => side(A, B, n, (L) => {
-        M.ashlar.box(0, 0.90, baseH, baseH + 1.00, 0, L, 'xXzZ');
-        M.dressing.box(-0.05, 0.95, baseH + 1.00, baseH + 1.18, -0.05, L, 'xyYZ');
+        M.ashlar.box(0, parT, baseH, baseH + 1.00, 0, L, 'xXzZ');
+        M.dressing.box(-0.05, parT + 0.05, baseH + 1.00, baseH + 1.18, 0, L + 0.05, 'xXyYZ');
       }));
 
       // 2. Main Clock Shaft (y = baseH..shaftTop, ±shaftHalf, FLUSH climbable vertical walls)
@@ -230,48 +240,49 @@ export function createPlazaKit(kit, castle, alleys) {
         const wins = [-1.45, 1.45].map((dz) => ({ z: L / 2 + dz, w: 1.05, y0: baseH + 2.8, spring: baseH + 8.6, kind: 'pointed', depth: 0.45 }));
         face({ L, y0: baseH, y1: shaftTop, out: 'ashlar', holes: wins, reveal: 'ashlar' });
         for (const h of wins) surround(h, 0.24, 0.06);
-        for (const cy of [baseH + 1.4, 24.4, 27.2]) M.dressing.box(-0.14, 0.02, cy - 0.16, cy + 0.16, -0.14, L, 'xyYZ');
+        for (const cy of [baseH + 1.4, 24.4, 27.2]) M.dressing.box(-0.14, 0.0, cy - 0.16, cy + 0.16, 0, L + 0.14, 'xyYZ');
         // Giant Clock Face centered at y = 33.0 m
         clockFace(L / 2, 33.0, 2.82);
-        // Belfry gallery cornice (2 cm below shaftTop) + Flush Climbable Parapet
-        M.dressing.box(-0.24, 0.02, shaftTop - 0.45, shaftTop - 0.02, -0.24, L + 0.24, 'xyYzZ');
-        M.ashlar.box(0, 0.90, shaftTop, shaftTop + 1.00, 0, L, 'xXzZ');
-        M.dressing.box(-0.05, 0.95, shaftTop + 1.00, shaftTop + 1.18, -0.05, L, 'xyYZ');
+        // Belfry gallery cornice (2 cm below shaftTop) + Flush 1.15 m Climbable Parapet
+        M.dressing.box(-0.24, 0.0, shaftTop - 0.45, shaftTop - 0.02, 0, L + 0.24, 'xyYZ');
+        M.ashlar.box(0, parT, shaftTop, shaftTop + 1.00, 0, L, 'xXzZ');
+        M.dressing.box(-0.05, parT + 0.05, shaftTop + 1.00, shaftTop + 1.18, 0, L + 0.05, 'xXyYZ');
       }));
 
       // 3. Sky Gallery & Open Belfry Floor (y = shaftTop, cut cleanly around the 4 piers inside ±belfryHalf)
-      const skyParIn = sH - 0.90, fH = belfryHalf, fArchIn = fH - 1.15; // fArchIn = 2.65 m
+      const skyParIn = sH - parT, fH = belfryHalf, fArchIn = fH - parT; // fArchIn = 2.75 m
       for (const [xa, xb, za, zb] of [
         [-skyParIn, skyParIn, -skyParIn, -fH],
         [-skyParIn, skyParIn, fH, skyParIn],
         [-skyParIn, -fH, -fH, fH],
         [fH, skyParIn, -fH, fH],
       ]) M.paving.rect([xa, shaftTop, zb], [1, 0, 0], [0, 0, -1], xb - xa, zb - za, xa, -zb);
-      // Open belfry interior inPaving floor (cross spanning through all 4 open belfry arches)
-      M.inPaving.box(-fArchIn, fArchIn, shaftTop - 0.12, shaftTop + 0.01, -fH, fH, 'Y');
-      M.inPaving.box(-fH, -fArchIn, shaftTop - 0.12, shaftTop + 0.01, -fArchIn, fArchIn, 'Y');
-      M.inPaving.box(fArchIn, fH, shaftTop - 0.12, shaftTop + 0.01, -fArchIn, fArchIn, 'Y');
+      // Open belfry interior inPaving floor (2.5 cm proud step sitting cleanly above 39.005 ashlar sill)
+      M.inPaving.box(-fArchIn, fArchIn, shaftTop + 0.006, shaftTop + 0.03, -fH, fH, 'xXYzZ');
+      M.inPaving.box(-fH, -fArchIn, shaftTop + 0.006, shaftTop + 0.03, -fArchIn, fArchIn, 'xYzZ');
+      M.inPaving.box(fArchIn, fH, shaftTop + 0.006, shaftTop + 0.03, -fArchIn, fArchIn, 'XYzZ');
 
-      // 4. Open Belfry (y = shaftTop..belfryTop, ±belfryHalf, 4 open 5.30m round arches)
+      // 4. Open Belfry (y = shaftTop..belfryTop, ±belfryHalf, 4 open 5.50m round arches)
       const fArchW = 2 * fArchIn, fSpring = shaftTop + 3.60, fCrown = fSpring + fArchIn;
       const fFaces = [[[-fH, -fH], [-fH, fH], [-1, 0]], [[-fH, fH], [fH, fH], [0, 1]], [[fH, fH], [fH, -fH], [1, 0]], [[fH, -fH], [-fH, -fH], [0, -1]]];
       fFaces.forEach(([A, B, n]) => side(A, B, n, (L) => {
-        const arch = { z: L / 2, w: fArchW, y0: shaftTop - 0.02, spring: fSpring, kind: 'round', depth: fH - fArchIn, glass: false, sill: false };
-        face({ L, y0: shaftTop, y1: belfryTop, out: 'ashlar', holes: [arch], reveal: 'ashlar' });
+        const arch = { z: L / 2, w: fArchW, y0: shaftTop + 0.005, spring: fSpring, kind: 'round', depth: fH - fArchIn, glass: false, sill: false };
+        face({ L, y0: shaftTop - 0.12, y1: belfryTop, out: 'ashlar', holes: [arch], reveal: 'ashlar' });
         surround(arch, 0.28, 0.08);
-        M.dressing.box(-0.20, 0.02, belfryTop - 0.40, belfryTop - 0.02, -0.20, L + 0.20, 'xyYzZ');
-        M.ashlar.box(0, 0.90, belfryTop, belfryTop + 1.00, 0, L, 'xXzZ');
-        M.dressing.box(-0.05, 0.95, belfryTop + 1.00, belfryTop + 1.18, -0.05, L, 'xyYZ');
+        innerSpandrel(fH - fArchIn, L / 2, fArchW, fSpring, fCrown + 0.05);
+        M.dressing.box(-0.20, 0.0, belfryTop - 0.40, belfryTop - 0.02, 0, L + 0.20, 'xyYZ');
+        M.ashlar.box(0, parT, belfryTop, belfryTop + 1.00, 0, L, 'xXzZ');
+        M.dressing.box(-0.05, parT + 0.05, belfryTop + 1.00, belfryTop + 1.18, 0, L + 0.05, 'xXyYZ');
       }));
       // Belfry ceiling (flat stone at crown + 0.05) + heavy timber bell beam
       poly('inStone', [[-fArchIn, fCrown + 0.05, -fArchIn], [fArchIn, fCrown + 0.05, -fArchIn], [fArchIn, fCrown + 0.05, fArchIn], [-fArchIn, fCrown + 0.05, fArchIn]], [0, -1, 0]);
       M.timber.box(-fArchIn - 0.02, fArchIn + 0.02, fCrown - 0.72, fCrown - 0.34, -0.22, 0.22, 'xXyYzZ');
 
       // 5. Spire Walk (y = belfryTop), Corner Pinnacles, Octagonal Slate Spire & Gold Finial
-      const spParIn = fH - 0.90;
+      const spParIn = fH - parT;
       M.paving.rect([-spParIn, belfryTop, -spParIn], [1, 0, 0], [0, 0, -1], 2 * spParIn, 2 * spParIn, -spParIn, -spParIn);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const px = sx * (fH - 0.45), pz = sz * (fH - 0.45), py = belfryTop + 1.18;
+        const px = sx * (fH - parT * 0.5), pz = sz * (fH - parT * 0.5), py = belfryTop + 1.18;
         M.dressing.box(px - 0.22, px + 0.22, py, py + 1.75, pz - 0.22, pz + 0.22, 'xXyZz');
         M.slate.cone(px, pz, 0.30, py + 1.75, 1.55, 0, Math.PI * 2, 4, 2);
         pm('gold').take(new THREE.SphereGeometry(0.11, 8, 6).translate(px, py + 3.38, pz));
@@ -340,20 +351,28 @@ export function createPlazaKit(kit, castle, alleys) {
       M.paving.ring(0, 0, 1.15, rIn, 0.65, true);
       pm('fountainWater').ring(0, 0, 0.90, rIn - 0.02, 1.16, true);
 
-      // Central column & mid carved basin (y 2.75..3.25 m)
+      // Central column & mid carved basin (stepped collar + bright upright drum so it reads solid from below)
       polyColumn('ashlar', 0, 0, 1.45, 1.10, 0.65, 1.85, 8, true, false);
-      polyColumn('dressing', 0, 0, 0.92, 0.80, 1.85, 2.75, 8, false, false);
-      polyColumn('dressing', 0, 0, 1.10, 2.95, 2.75, 3.25, 12, false, false);
+      polyColumn('dressing', 0, 0, 0.92, 0.80, 1.85, 2.55, 8, false, false);
+      polyColumn('dressing', 0, 0, 1.15, 2.75, 2.55, 2.88, 12, false, false);
+      polyColumn('ashlar', 0, 0, 2.95, 2.95, 2.88, 3.25, 12, false, false);
+      M.dressing.ring(0, 0, 2.75, 2.95, 2.88, false);
       M.dressing.ring(0, 0, 2.55, 2.95, 3.25, true);
+      M.dressing.round(0, 0, 2.55, 2.55, 2.98, 3.25, 0, Math.PI * 2, false);
+      M.paving.ring(0, 0, 0.55, 2.55, 2.98, true);
       pm('fountainWater').ring(0, 0, 0.55, 2.55, 3.12, true);
 
-      // Upper pedestal & top basin (y 4.65..5.05 m) + gilt finial
-      polyColumn('dressing', 0, 0, 0.62, 0.50, 3.12, 4.65, 8, false, false);
-      polyColumn('dressing', 0, 0, 0.62, 1.48, 4.65, 5.05, 12, false, false);
+      // Upper pedestal & top carved basin (stepped collar + bright upright drum) + gilt finial
+      polyColumn('dressing', 0, 0, 0.62, 0.50, 2.98, 4.45, 8, false, false);
+      polyColumn('dressing', 0, 0, 0.68, 1.36, 4.45, 4.72, 12, false, false);
+      polyColumn('ashlar', 0, 0, 1.48, 1.48, 4.72, 5.05, 12, false, false);
+      M.dressing.ring(0, 0, 1.36, 1.48, 4.72, false);
       M.dressing.ring(0, 0, 1.16, 1.48, 5.05, true);
+      M.dressing.round(0, 0, 1.16, 1.16, 4.82, 5.05, 0, Math.PI * 2, false);
+      M.paving.ring(0, 0, 0.34, 1.16, 4.82, true);
       pm('fountainWater').ring(0, 0, 0.34, 1.16, 4.94, true);
 
-      polyColumn('dressing', 0, 0, 0.38, 0.22, 4.94, 5.85, 8, true, false);
+      polyColumn('dressing', 0, 0, 0.38, 0.22, 4.82, 5.85, 8, true, false);
       pm('gold').take(new THREE.SphereGeometry(0.28, 10, 8).translate(0, 6.08, 0));
       pm('gold').take(new THREE.ConeGeometry(0.12, 0.45, 8).translate(0, 6.45, 0));
       for (let i = 0; i < 4; i++) {
@@ -391,7 +410,7 @@ export function createPlazaKit(kit, castle, alleys) {
         for (let i = 0; i < bays; i++) holes.push({ z: (i + 0.5) * bW, w: archW, y0: 0, spring, kind: 'round', depth: wallD, glass: false, sill: false });
         face({ L, y0: DEEP, y1: arcadeH, out: 'ashlar', inn: 'inStone', t: wallD, holes, reveal: 'ashlar' });
         for (const h of holes) surround(h, 0.28, 0.08);
-        M.dressing.box(-0.18, 0.02, arcadeH - 0.34, arcadeH - 0.02, -0.18, L + 0.18, 'xyYZ');
+        M.dressing.box(-0.18, 0.0, arcadeH - 0.34, arcadeH - 0.02, 0.02, L - 0.02, 'xyY');
       });
       // Arcade ends at x = 0 and x = L (open end arch from z wallD..arcadeD)
       for (const [ax, nx] of [[0, -1], [L, 1]]) {
@@ -435,7 +454,7 @@ export function createPlazaKit(kit, castle, alleys) {
         }
         face({ L: len, y0: arcadeH, y1: arcadeH + h1, out: 'ashlar', holes: ws, reveal: 'ashlar' });
         for (const h of ws) surround(h, 0.22, 0.06);
-        M.dressing.box(-0.14, 0.02, arcadeH + h1 - 0.26, arcadeH + h1 - 0.01, -0.14, len + 0.14, 'xyYZ');
+        M.dressing.box(-0.14, 0.0, arcadeH + h1 - 0.26, arcadeH + h1 - 0.01, 0, len + 0.14, 'xyYZ');
         timberStorey({ L: len, y0: arcadeH + h1, h: h2, plaster, windows: true });
       }));
 
@@ -546,16 +565,17 @@ export function createPlazaKit(kit, castle, alleys) {
       side([0, 0], [L, 0], [0, -1], (len) => {
         const archW = Math.max(2.2, Math.min(3.4, len - dAt - 1.5));
         const az = Math.min(len - 1.2 - archW / 2, Math.max(dAt + 1.0 + archW / 2, len * 0.62));
+        const sp = Math.min(1.35, ground - archW / 2 - 0.35);
         const holes = [
           { z: dAt, w: 1.05, y0: 0, spring: 2.25, kind: 'flat', depth: 0.32, glass: false, sill: false },
-          { z: az, w: archW, y0: 0, spring: 1.65, kind: 'round', depth: 0.34, glass: false, sill: false },
+          { z: az, w: archW, y0: 0, spring: sp, kind: 'round', depth: 0.34, glass: false, sill: false },
         ];
         face({ L: len, y0: DEEP, y1: ground, out: 'stone', holes, reveal: 'dressing' });
         for (const h of holes) surround(h, 0.18, 0.05);
         poly('wood', [[0.30, 0, dAt - 0.525], [0.30, 0, dAt + 0.525], [0.30, 2.25, dAt + 0.525], [0.30, 2.25, dAt - 0.525]], [-1, 0, 0]);
         poly('wood', [[0.30, 0, az - archW / 2], [0.30, 0, az + archW / 2], [0.30, 0.92, az + archW / 2], [0.30, 0.92, az - archW / 2]], [-1, 0, 0]);
-        poly('glass', [[0.32, 0.92, az - archW / 2], [0.32, 0.92, az + archW / 2], [0.32, 1.65 + archW / 2, az + archW / 2], [0.32, 1.65 + archW / 2, az - archW / 2]], [-1, 0, 0]);
-        M.dressing.box(-0.1, 0.02, ground - 0.25, ground, 0, len, 'xyYZ');
+        poly('glass', [[0.32, 0.92, az - archW / 2], [0.32, 0.92, az + archW / 2], [0.32, sp + archW / 2, az + archW / 2], [0.32, sp + archW / 2, az - archW / 2]], [-1, 0, 0]);
+        M.dressing.box(-0.1, 0.0, ground - 0.25, ground - 0.01, 0.01, len - 0.01, 'xyY');
         if (awning) {
           poly('wood', [[-0.95, ground - 0.95, 0.4], [0, ground - 0.55, 0.4], [0, ground - 0.55, len - 0.4], [-0.95, ground - 0.95, len - 0.4]], [-0.4, 0.9, 0]);
           poly('wood', [[-0.95, ground - 1.03, 0.4], [0, ground - 0.63, 0.4], [0, ground - 0.63, len - 0.4], [-0.95, ground - 1.03, len - 0.4]], [0.4, -0.9, 0]);
@@ -566,7 +586,7 @@ export function createPlazaKit(kit, castle, alleys) {
       // Back wall
       side([0, D], [L, D], [0, 1], (len) => {
         face({ L: len, y0: DEEP, y1: ground, out: 'stone' });
-        M.dressing.box(-0.08, 0.02, ground - 0.22, ground, 0, len, 'xyYZ');
+        M.dressing.box(-0.08, 0.0, ground - 0.22, ground - 0.01, 0.01, len - 0.01, 'xyY');
         for (const [y0, h] of levels) timberStorey({ L: len, y0, h, plaster, shutters });
       });
 
@@ -575,7 +595,7 @@ export function createPlazaKit(kit, castle, alleys) {
         if (!shows) return;
         side(A, B, n, (len) => {
           face({ L: len, y0: DEEP, y1: ground, out: 'stone' });
-          M.dressing.box(-0.08, 0.02, ground - 0.22, ground, 0, len, 'xyYZ');
+          M.dressing.box(-0.08, 0.0, ground - 0.22, ground - 0.01, 0.01, len - 0.01, 'xyY');
           for (const [y0, h] of levels) timberStorey({ L: len, y0, h, plaster, shutters, windows: len > 7 });
         });
       });

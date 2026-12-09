@@ -22,7 +22,7 @@ export const PLAN = {
   square: { x0: -46, x1: 46, z0: -32, z1: 32 },           // 92 x 64 m plaza (matching docs/metropolis-plan.md)
   southRoad: { x0: -10, x1: 10, z0: 32, z1: 52 },
   eastRoad: { x0: 46, x1: 64, z0: -5, z1: 5 },
-  bellTower: { x: 0, z: -20, baseHalf: 7.5 },
+  bellTower: { x: 0, z: -20, baseHalf: 8.9 },
   fountain: { x: 0, z: 6, rStep: 7.6 },
   guildHall: { x: -46, z0: -14, L: 28, D: 14, arcadeD: 3.6 },
   northWallZ: -32,
@@ -52,8 +52,8 @@ function buildPlaza(kit, castle, alleys, plaza) {
 
   // 1. Inlaid Plaza & Avenue Paving (exact cutouts for Bell Tower inPaving floor & North Stairs so 0 coplanar)
   const bt = P.bellTower;
-  const xCuts = [-46, -38, -28, -18, -10, -7.5, -3, 3, 7.5, 10, 18, 28, 38, 46];
-  const zCuts = [-32, -27.5, -24, -18, -12.5, -8, 0, 6, 14, 22, 32];
+  const xCuts = [-46, -38, -28, -18, -10, -8.9, -3, 3, 8.9, 10, 18, 28, 38, 46];
+  const zCuts = [-32, -28.9, -24, -18, -11.1, -8, 0, 6, 14, 22, 32];
   plaza.paving({
     ...P.square, y: 0.03, xCuts, zCuts,
     isDark: (cx, cz, i, j) => (Math.abs(cx) < 10 && Math.abs(cx) > 3) || (Math.abs(cz - 6) > 14 && Math.abs(cx) > 10 && (i + j) % 2 === 0) || Math.abs(cz - (-2)) < 2.5,
@@ -87,13 +87,13 @@ function buildPlaza(kit, castle, alleys, plaza) {
   // 4. Grand Guild Hall along West Flank (x = -46, arcade opening East into square)
   kit.at({ x: P.guildHall.x, y: 0, z: P.guildHall.z0, yaw: -Math.PI / 2 }, () => plaza.guildHall({ L: P.guildHall.L, D: P.guildHall.D }));
 
-  // 5. Flanking Merchant ShopHouses (around West, East, and South sides of square)
+  // 5. Flanking Merchant ShopHouses (around West, East, and South sides with 1.0 m medieval eaves-drip lanes)
   const buildRow = (x0, y, z0, yaw, totalL, backInto) => {
-    // Runs along local +x from origin (x0, y, z0) oriented by yaw
+    const gap = 1.0;
     let off = 0;
     while (off < totalL - 0.1) {
-      let L = pick(r, [8.0, 9.0, 10.0]);
-      if (totalL - off - L < 6.5) L = totalL - off;
+      let L = pick(r, [7.5, 8.5, 9.2]);
+      if (totalL - off - (L + gap) < 6.5) L = totalL - off;
       const dx = Math.cos(yaw) * off, dz = -Math.sin(yaw) * off;
       const gableFront = r() < 0.65;
       kit.at({ x: x0 + dx, y, z: z0 + dz, yaw }, () => {
@@ -101,28 +101,28 @@ function buildPlaza(kit, castle, alleys, plaza) {
           alleys.house({
             L, D: 11.5, ground: 3.2, back: 0, storeys: [2.8, 2.8], pitch: gableFront ? 55 : 50,
             gableFront, plaster: pick(r, PLASTERS), roof: pick(r, ROOFS), shutters: pick(r, SHUTTERS),
-            door: 1.8, ends: [off === 0, off + L >= totalL - 0.05], chimney: r() < 0.5 ? L * 0.6 : null,
+            door: 1.8, ends: [true, true], chimney: r() < 0.5 ? L * 0.6 : null,
           });
         } else {
           plaza.shopHouse({
             L, D: 11.5, ground: 3.5, storeys: [3.0, 2.8], pitch: 54, gableFront,
             plaster: pick(r, PLASTERS), roof: pick(r, ROOFS), shutters: pick(r, SHUTTERS),
-            door: 1.6, ends: [off === 0, off + L >= totalL - 0.05], chimney: r() < 0.5 ? L * 0.6 : null, awning: r() < 0.7,
+            door: 1.6, ends: [true, true], chimney: r() < 0.5 ? L * 0.6 : null, awning: r() < 0.7,
           });
         }
       });
-      off += L;
+      off += L + gap;
     }
   };
   // West north/south flanking wings
-  buildRow(-46, 0, -32, -Math.PI / 2, 15.5, 0);
-  buildRow(-46, 0, 16.5, -Math.PI / 2, 15.5, 0);
+  buildRow(-46, 0, -31.5, -Math.PI / 2, 15.0, 0);
+  buildRow(-46, 0, 16.5, -Math.PI / 2, 14.3, 0);
   // East north/south wings leaving x=+46, z=-5..+5 East Market Avenue open
-  buildRow(46, 0, -5, Math.PI / 2, 27, 0);
-  buildRow(46, 0, 32, Math.PI / 2, 27, 0);
+  buildRow(46, 0, -5, Math.PI / 2, 26.5, 0);
+  buildRow(46, 0, 30.8, Math.PI / 2, 25.8, 0);
   // South wings framing South Royal Avenue (x: -10..+10)
-  buildRow(-46, 0, 32, 0, 36, 0);
-  buildRow(10, 0, 32, 0, 36, 0);
+  buildRow(-44.8, 0, 32, 0, 34.8, 0);
+  buildRow(10, 0, 32, 0, 34.8, 0);
 
   // 6. North Hill-Quarter Retaining Wall (z = -32, +6m), Centered Grand Stairs & North Terrace Row
   for (const [a, b] of [[-64, -3.1], [3.1, 64]]) {
@@ -196,7 +196,7 @@ function buildAnimatedDecor(towerMeta) {
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2, pts = [];
     for (let k = 0; k <= 10; k++) {
-      const t = k / 10, r = 1.65 + t * 2.55, y = 4.98 - t * t * 3.82 + Math.sin(t * Math.PI) * 0.35;
+      const t = k / 10, r = 1.48 + t * 2.75, y = 4.90 - t * t * 3.74 + Math.sin(t * Math.PI) * 0.35;
       pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -276,11 +276,11 @@ function landMesh(X0, X1, Z0, Z1, s, sink) {
   const grass = new THREE.Color(0x8db568), hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
-    const inPlaza = (x >= P.square.x0 - 1 && x <= P.square.x1 + 1 && z >= P.square.z0 + 0.2 && z <= P.square.z1 + 1)
+    const inPlaza = (x >= -64 && x <= 64 && z >= P.northWallZ - 0.1 && z <= P.square.z1 + 1)
       || (Math.abs(x) <= P.southRoad.x1 + 1 && z >= P.southRoad.z0)
       || (x >= P.eastRoad.x0 - 0.5 && Math.abs(z) <= P.eastRoad.z1 + 1);
     const inStairWell = Math.abs(x) <= 3.1 && z <= P.northWallZ + 0.5 && z >= P.northStair.z1 - 0.2;
-    let y = (z <= P.northWallZ + 0.001 && !inStairWell) ? P.northRise : 0;
+    let y = (z <= P.northWallZ - 0.1 && !inStairWell) ? P.northRise : 0;
     if (z < -60) y += Math.min(28, (-60 - z) * 0.25);
     if (inPlaza || inStairWell) y = -0.35;
     if (sink && Math.abs(x) < 79 && z > -69 && z < 69) y -= 1.8;
@@ -312,14 +312,14 @@ export async function createPlazaWorld({ onStep = async () => {} } = {}) {
   const yaw = (dx, dz) => Math.atan2(dx, dz);
 
   const places = [
-    { name: '🏛 ลานจัตุรัส มองหอระฆัง', x: 0, z: 38, heading: yaw(0, -1), y: 0.03, pitch: -0.22 },
+    { name: '🏛 ลานจัตุรัส มองหอระฆัง', x: 0, z: 44, heading: yaw(0, -1), y: 0.03, pitch: -0.26 },
     { name: '⛲ น้ำพุกลางจัตุรัส', x: 9.5, z: 13, heading: yaw(-9.5, -7), y: 0.03 },
-    { name: '⛩ ใต้ซุ้มประตูหอระฆัง', x: 0, z: -9.5, heading: yaw(0, -1), y: 0.03, pitch: -0.25 },
-    { name: '🔔 ระเบียงหอระฆัง (+39 ม.)', x: 0, z: -15.75, heading: yaw(0, -1), y: towerMeta.galleryY, pitch: 0.20 },
-    { name: '🕰 ยอดหอคอย (+46.5 ม.)', x: 0, z: -17.45, heading: yaw(0, 1), y: towerMeta.spireWalkY, pitch: 0.35 },
-    { name: '🏛 ซุ้มอาร์เคดหอกิลด์', x: -47.8, z: 10.5, heading: yaw(0, -1), y: 0.04 },
-    { name: '🏪 แผงตลาดฝั่งตะวันออก', x: 14.0, z: 14.0, heading: yaw(6, -6), y: 0.03 },
-    { name: '🪜 ลานเนินทิศเหนือ (+6 ม.)', x: -16.0, z: -34.2, heading: yaw(16, 40), y: P.northRise + 0.03, pitch: 0.22 },
+    { name: '⛩ ใต้ซุ้มประตูหอระฆัง', x: 0, z: -9.0, heading: yaw(0, -1), y: 0.03, pitch: -0.25 },
+    { name: '🔔 ระเบียงหอระฆัง (+39 ม.)', x: -0.6, z: -20.0, heading: yaw(1, 0), y: towerMeta.galleryY + 0.03, pitch: -0.05 },
+    { name: '🕰 ยอดหอคอย (+46.5 ม.)', x: -2.2, z: -17.8, heading: yaw(0, 1), y: towerMeta.spireWalkY + 0.03, pitch: 0.28 },
+    { name: '🏛 ซุ้มอาร์เคดหอกิลด์', x: -48.2, z: 10.5, heading: yaw(0, -1), y: 0.04 },
+    { name: '🏪 แผงตลาดฝั่งตะวันออก', x: 16.5, z: 12.5, heading: yaw(1, -0.35), y: 0.03 },
+    { name: '🪜 ลานเนินทิศเหนือ (+6 ม.)', x: -16.0, z: -33.2, heading: yaw(1, 0.25), y: P.northRise + 0.03, pitch: 0.16 },
   ];
 
   const level = createCaveLevel({

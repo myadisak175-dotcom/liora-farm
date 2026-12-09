@@ -65,6 +65,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-alleys-kit.js` | The hill quarter's pieces: houses built into the slope, stairs, retaining walls, rooms bridging alleys; on the wall and castle kits. |
 | `town-river.html`, `town-river-world.js` | The river's trial (*The river's trial*): the page, and its world: the river's plan, its land and bed, the game's water on it, her level with the water in it. |
 | `town-river-kit.js` | The river's pieces: a bridge of many arches, a quay's face with rings and bollards, water stairs, timber piers, mooring lines, boats (rowboat, barge); on the wall and castle kits. |
+| `town-plaza.html`, `town-plaza-world.js` | The market plaza & bell tower's trial (*The market plaza & bell tower's trial*): the page, and its 92 × 64 m square plan, north stair link, animated bell & fountain jets, her multi-floor level. |
+| `town-plaza-kit.js` | The plaza's pieces: 62+ m 4-way open-arch bell/clocktower, tiered fountain, 5-bay walkable guild arcade, merchant shop houses, market stalls, benches, street lamps, heraldic banners; on the wall, castle, and alley kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -318,6 +320,40 @@ quay at +2.5 m, the town's bank at +6.5 m, the bridge's crown at +7.8 m, the far
   0.78 M on its side. Its level is made in about 1 s (246 k columns).
 - **Not yet**: her textures; the pieces on Gemini's river itself when she wants it (the bridge at its South Bridge Gate,
   the quay and piers at its harbour); cargo on the quay; a jetty on the natural bank.
+
+## The market plaza & bell tower's trial (`town-plaza.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-plaza.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Continued from Claude's modular kit chain (`town-wall-kit.js` → `castle-kit.js` → `town-alleys-kit.js`),
+building **"ชุดจัตุรัสกลางเมือง & หอระฆังยักษ์แบบละเอียด"** at the 92 × 64 m Plaza dimensions of Gemini's metropolis
+(`docs/metropolis-plan.md`, `5. market_plaza` `(0, +128)` at `+7 m`).
+
+- **The plan** (`town-plaza-world.js?v=1`, `PLAN`): inlaid square `92 × 64 m` (`x: -46..+46`, `z: -32..+32`) crossed by the
+  20 m South Royal Avenue (`z: 32..52`) and 10 m East Market Avenue (`x: 46..64`); at `(0, -20)` the **62+ m Bell &
+  Clocktower** (`baseHalf = 8.9 m`); at `(0, +6)` the **Grand Tiered Fountain** (`rStep1 = 7.6 m`); along `x = -46` the
+  28 × 14 m **West Civic Guild Hall** facade facing east into the square; flanking **`shopHouse`** wings with 1.0 m
+  medieval eaves-drip lanes (`ends: [true, true]`); a +6 m north retaining wall (`z = -32`) with centered 6 m
+  `alleys.stairs` ascending to a North Terrace promenade (`zFront = -36.5`) and hill-quarter houses; 8 market stalls, 8
+  stone benches, 12 street lamps, and 6 heraldic banners. Eight viewpoints in `📍 ไปที่…`.
+- **The kit's rules** (`town-plaza-kit.js?v=1`): plaza-only materials (`pavingDark` with procedural masonry shader,
+  `gold`, `clockDial`, `fountainWater`, `clothRed`, `clothBlue`, `clothGreen`, `clothCream`) live inside
+  `town-plaza-kit.js` synced to `M.stone.f` so `town-wall-kit.js?v=4`, `castle-kit.js?v=3`, and
+  `town-alleys-kit.js?v=2` stay untouched. Every exterior Bell Tower tier & `1.15 m` parapet is aligned to 3 cells
+  (`0.4 m` grid) for clean walkability: Lower Gallery `12.5 m` (`baseHalf = 8.9 m`), Clock Shaft (`shaftHalf = 6.3 m`)
+  with 4 gold-rimmed dials up to Sky Gallery `39.0 m`, Open Belfry (`belfryHalf = 3.9 m`, 4 × 5.5 m round arches, animated
+  swaying Golden Bell), and Spire Walk `46.5 m` + corner pinnacles & slate spire; `level.farDrop = 52`. The Civic Guild Hall
+  provides an open walkable 5-bay stone arcade facade here; the walk-in adventurers' guild interior kit is its own
+  companion work (`#434`).
+- **What she can do** (checked headless): walk N–S and E–W through the Bell Tower crossing arches; climb the outer pier in
+  two stages Plaza → Lower Gallery (`12.5 m`) → Sky Gallery (`39 m`), stroll round the exterior Sky Gallery and under the
+  swinging Golden Bell, and drop/leap across the tiers down to the Plaza (`46.5 → 40.18 → 0.03 m`); walk through the
+  5-bay Guild Hall arcade; climb the +6 m North Grand Stairs; auto-vault the Fountain coping (`1.38 m`) into the `0.65 m`
+  basin and climb the central carved fountain pedestal (`3.18 m`). Zero coplanar overlap pairs (`coplanar`); `town-wall`,
+  `castle`, and `town-alleys` draw unchanged; WebKit `412 × 892` DPR 2 boots cleanly with `0` errors.
+- **What it costs a phone**: heaviest frame **62 draws / 185,870 triangles (`0.19 M`)** upright (`412 × 892`) and **61 draws /
+  185,868 triangles (`0.19 M`)** on its side (`892 × 412`), `23` shader programs (`🏛 ลานจัตุรัส มองหอระฆัง`).
+- **Not yet**: her textures; placing the plaza onto Gemini's `+7 m` pad `(0, +128)` and linking `#434`'s walk-in guild
+  interior when she is ready; phone check.
 
 ## iOS: her iPhone first
 
