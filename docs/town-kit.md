@@ -30,6 +30,12 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
   picture, a walled city's plan (castle on a rocky hill inside an inner wall, winding streets round the market, an
   outer wall with round towers and a gate). The city's rules are set before it is built, so nothing has to be put right
   later ("เราต้องมาวางกฎดีๆ ไปเลย จะได้ไม่ต้องไล่แก้"). The generator here is a first step toward it, not the city.
+- The wall comes next (10 Dec 2026). Asked what modular work should follow ("ต่อไป งานmodular อะไร ดี เมือง ต้องออกมา
+  ยิ่งใหญ่อลังการ"), she was offered the fortifications first (wall, round towers, gate; then the castle from them, the
+  market square, the slopes), and answered with what the wall must be: "กำแพง อยาก ให้ ปีน ได้ กระโดด ลง จากกำแพงได้
+  ทีป้อม อาวุธอย่างปืน ใหญ่ เผื่อไว้เล่นเกมส์ ป้องกัน เมือง จาก มอน สแตมบีด ไว้ เดิน ชม บรรยากาศเมืองได้": climbed,
+  walked along over the town, jumped down from; towers with cannons; ready for a game of defending the town from a
+  monster stampede one day. Its sizes are tried in plain blocks first (*The wall's trial*, below), its stones after.
 
 ## Files
 
@@ -49,6 +55,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `assets/town/town.glb` | The town (seed 12): 29 houses, three levels each, 119 k unique triangles, 4.2 MB. |
 | `assets/town/town_config.json` | The viewer's facts per house: footprint (`BUILDINGS`, for the eave upturn and levels of detail) and tile settings (`ROOFS`). |
 | `assets/town/town_layout.json` | The layout for the game: streets, frontages, every house's full spec and frame, the fire walls (its header fields say the axes, frames and module codes). |
+| `town-wall.html`, `town-wall-world.js` | The wall's trial (*The wall's trial*): the page, and its world: one plan read as her level and as blocks. |
+| `town-backdrop.js` | The town for another page to show: one level of detail merged by material (one draw each), plain colours, the houses' footprints. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -124,6 +132,35 @@ cottage. Taller, richer houses (three storeys, shops, signs, merchant's gables w
 gables) toward the middle; neighbours differ in roof, shutter and plaster colours; garden beds and some wattle fences
 behind. Everything comes from the seed.
 
+## The wall's trial (`town-wall.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-wall.html (10 Dec 2026; nothing of the game is touched). A stretch
+of the town's wall in plain blocks on the town's west side, the town behind it, the field falling away before it, and
+Vivi playing as in the game (`player-moves.js`); 📍 ไปที่… puts her at each place. Its sizes are what it is for: her word
+on them comes before the wall kit's stones are made to them.
+
+- **One plan, read twice** (`town-wall-world.js`, `PLAN`): as her level, a floor map read by `cave-level.js`, the caves'
+  own reader (a room of several floors: the gate's passage under the walk, the roofed walk under its roof; the open sky
+  a roof 300 m up), so climbing, hopping off an edge, falling and vaulting a low thing are the game's own; and as blocks
+  merged by material (5 draws). The houses (`town-backdrop.js`, level 1) are solid to her and not to be stood on (their
+  spans painted 255: walls); colliders for the cannons and the roof's posts. The floor map's columns sit at the middles
+  of the plan's 0.4 m cells, so a face of the plan falls between two of them.
+- **The sizes to try**: the wall 3.2 m thick, its walk 9 m up and 2.4 m wide; a parapet 0.8 m thick on the field side
+  only, merlons 1.8 m over the walk and 1.6 m long, embrasures 1.0 m and 0.8 m; north of the gate the walk is roofed
+  (2.6 m under the roof at its inner edge, the parapet closed up to it), south of it open; the gate a round arch 4.4 m
+  wide and 5.8 m high, the walk over it; round towers 15 m high (4.4 m across at the ends, 3.4 m by the gate), their
+  tops platforms for cannons, two more cannons on the open walk; stone stairs 1.6 m wide (0.2 m steps on 0.4 m treads)
+  up the inner face, each ending against an end tower; the field falling 3 m over 19 m from the wall's foot.
+- **What she can do** (checked headless, her own moves stepped by `wallTrial.run`): climb the outer face in about five
+  seconds and come over a merlon or an embrasure onto the walk (outside the roofed stretch, onto its roof); walk the
+  whole walk at 9 m, over the gate and under the roof; hop off its town side (a 9 m fall, onto her feet) or over
+  an embrasure into the field; walk through the gate from the field into the town; go up either stair (straight on at
+  its top is a tower's face: she climbs it); climb a tower from the walk (6 m) onto its cannon platform.
+- **What it costs a phone**: the heaviest of its eight places 77 draws and 0.49 M triangles a frame, the sun's shadows
+  included, upright and on its side; about 15 MB of geometry, 60 MB of JavaScript heap, 21 shader programs.
+- **Not yet**: her word on its sizes and on the walk (roofed, open, or both); the cannons' kind; then the wall kit's
+  stones, with her textures; the castle from the same kit; a stampede to defend against, one day.
+
 ## iOS: her iPhone first
 
 "อย่าลืม ios" (10 Dec 2026). She plays on an iPhone 17 Pro, an iPad and a Samsung; the target is the iPhone at 60 fps
@@ -167,7 +204,7 @@ What the town's page costs as it stands (10 Dec 2026, seed 12; `measure_page.py`
   What the model holds (instanced copies counted, shadows not, nothing culled): about 260 k triangles with every
   house at its far level, 400 k at its middle one, 1.2 M at its near one; 119 k unique.
 - **Her city**: market square, cross streets and winding lanes, slopes with terraced lots, a town wall with towers and
-  a gate, the castle hill (her two pictures). The generator now knows only straight frontages along two streets.
+  a gate (its trial first: *The wall's trial*), the castle hill (her two pictures). The generator now knows only straight frontages along two streets.
 - **At run time**: the generator is Python + Sculta, offline. For a big town built in the game: the pieces as one
   kit .glb (three levels), placed from a layout with `InstancedMesh`; fire walls from a precomputed set of profiles.
 - **Heavier than it needs**: the page's model is 5.6 MB of base64 (the game loads the 4.2 MB `.glb` as it is), and
