@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1e1b33">
-<title>วีวี่ · เวทมนตร์แนว Souls (Incantation · Quaternius CC0)</title>
+<title>วีวี่ · เวทมนตร์แนว Souls (Mixamo + Quaternius)</title>
 <!--
-  souls-magic.html — Standalone trial page for Vivi's 8 custom Souls-Anime incantation
-  animations synthesized from Quaternius UAL 1+2 (CC0) + 2-bone arm/leg IK via
+  souls-magic.html — Standalone trial page for Vivi's 8 custom 60 fps Hybrid Mixamo +
+  Kevin Iglesias + Quaternius CC0 Souls-Anime incantation animations posed via
   tools/make-souls-magic-anim.py into souls-magic-anim.js (leaves index.html,
   vfx-gym.html, fire-anim.html & action-anim.html untouched):
     - 🔥 คอมโบ (3 beats): si_q1 (Catch Flame) -> si_q2 (Bestial Sling) -> si_spear (Lightning Spear)
-    - ⚡ หอก: si_spear (Direct Lightning Spear draw hold -> hurl)
-    - 🙏 สวด: si_prayer (Reverent prayer clasp -> Golden Vow radiant bloom)
-    - 💥 ชาร์จ: si_charge_in -> si_charge (hold) -> si_release (Wrath of Gold twin-palm burst)
-    - 🌩️ ปักพื้น: si_plunge (Aerial twin-hand stake hang -> Fortissax sky-plunge ground slam)
+    - ⚡ หอก: si_spear (Kevin Iglesias ThrowSpear01_R + Cast Spell 01 high elevation hold)
+    - 🙏 สวด: si_prayer (Bowed Clasp -> Mixamo Cast Spell 01 + 2H Magic 05 radiant bloom)
+    - 💥 ชาร์จ: si_charge_in -> si_charge (2H Magic 03 + Fireball cup) -> si_release (Wrath of Gold)
+    - 🌩️ ปักพื้น: si_plunge (Mutant_Jump_Attack soar/dive -> 2H Magic Area Attack 01 slam)
 -->
 <style>
   html, body {
@@ -200,7 +200,7 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
-  "./souls-magic-anim.js": "./souls-magic-anim.js?v=1",
+  "./souls-magic-anim.js": "./souls-magic-anim.js?v=2",
   "./stylized-nature.js": "./stylized-nature.js?v=dry4u261203",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
   "./character-springs.js": "./character-springs.js?v=2",
@@ -215,7 +215,7 @@
 </head>
 <body>
 <div id="hud">
-  <div id="title">✨ เวทมนตร์แนว Souls <small>Incantation · CC0</small></div>
+  <div id="title">✨ เวทมนตร์แนว Souls <small>Mixamo + Quaternius</small></div>
   <div id="moveName">พร้อมร่ายคาถาศักดิ์สิทธิ์</div>
   <div id="moveSub">แตะปุ่มด้านล่าง หรือกด 1–3 ดูคอมโบทีละจังหวะ</div>
   <div id="beatRow">
@@ -577,14 +577,14 @@ let sealAlpha = 0, sealTarget = 0, sealScale = 1.0, sealHand = 'R';
 let runeAlpha = 0, runeAge = 0, runeMaxScale = 1.1;
 
 const MOVE_META = {
-  si_q1:        { title: 'คอมโบ 1/3 · ปัดเปลวเวทขวา',           sub: 'Catch Flame · Right Open-Palm Arc Sweep' },
-  si_q2:        { title: 'คอมโบ 2/3 · ซัดตราเวทซ้าย',           sub: 'Bestial Sling · Mirrored Counter Seal Thrust' },
-  si_spear:     { title: 'หอกสายฟ้า · กักสายฟ้าแล้วขว้าง',       sub: 'Lightning Spear · Still-Point Draw & Explosive Hurl' },
-  si_prayer:    { title: 'คำอธิษฐาน · กุมมือสวดแล้วแผ่พลัง',    sub: 'Golden Vow · Reverent Clasp -> Radiant Benediction' },
-  si_charge_in: { title: 'ชาร์จสองมือ · ตั้งท่ารวมพลัง',        sub: 'Sacred Seal Charge · กดค้างเพื่อสะสมพลัง' },
+  si_q1:        { title: 'คอมโบ 1/3 · ปัดเปลวเวทขวา',           sub: 'Catch Flame · Mixamo 1H Magic 02 + 01 Palm Sweep' },
+  si_q2:        { title: 'คอมโบ 2/3 · ซัดตราเวทซ้าย',           sub: 'Bestial Sling · Mirrored Mixamo 1H + Quaternius Snap' },
+  si_spear:     { title: 'หอกสายฟ้า · กักสายฟ้าแล้วขว้าง',       sub: 'Lightning Spear · Kevin Iglesias ThrowSpear + Cast Hold' },
+  si_prayer:    { title: 'คำอธิษฐาน · กุมมือสวดแล้วแผ่พลัง',    sub: 'Golden Vow · Bowed Clasp -> Mixamo Cast 01 + 2H 05 Bloom' },
+  si_charge_in: { title: 'ชาร์จสองมือ · ตั้งท่ารวมพลัง',        sub: 'Sacred Seal Charge · กดค้างเพื่อสะสมพลัง (Mixamo 2H 03)' },
   si_charge:    { title: 'ชาร์จสองมือ · กักพลังลูกแก้วเวท',    sub: 'Sacred Seal Loop · ปล่อยมือเพื่อระเบิดพลัง!' },
-  si_release:   { title: 'ระเบิดคลื่นพลัง · ผลักสองฝ่ามือ',      sub: 'Wrath of Gold · Compression -> Twin-Palm Blast' },
-  si_plunge:    { title: 'ปักหอกสายฟ้า · ค้างฟ้าแล้วปักพื้น',     sub: 'Fortissax Dive · Aerial Twin-Hand Stake Ground Slam' },
+  si_release:   { title: 'ระเบิดคลื่นพลัง · ผลักสองฝ่ามือ',      sub: 'Wrath of Gold · Fireball Coil -> Mixamo 2H 02 + 05 Blast' },
+  si_plunge:    { title: 'ปักหอกสายฟ้า · ค้างฟ้าแล้วปักพื้น',     sub: 'Fortissax Dive · Mutant Jump Soar -> 2H Area Slam' },
 };
 
 const elMoveName = document.getElementById('moveName');
@@ -636,7 +636,7 @@ function castClip(clip, fade = 0.08, from = 0) {
   else if (clip === 'si_q2') { sealHand = 'L'; sealTarget = 0.65; sealScale = 0.85; }
   else if (clip === 'si_prayer') { sealHand = 'B'; sealTarget = 0.75; sealScale = 0.90; }
   else if (clip === 'si_charge_in' || clip === 'si_charge') { sealHand = 'B'; sealTarget = 0.92; sealScale = 1.15; }
-  else if (clip === 'si_plunge') { sealHand = 'R'; sealTarget = 0.85; sealScale = 1.05; }
+  else if (clip === 'si_plunge') { sealHand = 'B'; sealTarget = 0.85; sealScale = 1.05; }
 }
 
 function wrapAngle(a) {
@@ -918,13 +918,13 @@ const btnHour = document.getElementById('btnHour');
 
 const DEMO_SCRIPT = [
   { at: 0.10, fn: () => { resetHero(0, 0, 0); pressSkill('b0', { force: true, fromDemo: true }); } },
-  { at: 0.50, fn: () => pressSkill('b1', { force: true, fromDemo: true }) },
-  { at: 0.92, fn: () => pressSkill('b2', { force: true, fromDemo: true }) },
-  { at: 2.25, fn: () => { resetHero(0, 0, 0); pressSkill('prayer', { force: true, fromDemo: true }); } },
-  { at: 3.85, fn: () => { resetHero(0, 0, 0); pressSkill('charge', { force: true, fromDemo: true }); } },
-  { at: 5.05, fn: () => releaseCharge() },
-  { at: 6.35, fn: () => { resetHero(0, -1.0, 0); pressSkill('plunge', { force: true, fromDemo: true }); } },
-  { at: 8.20, fn: () => { resetHero(0, 0, 0); demoTimer = 0; demoStep = 0; } },
+  { at: 0.56, fn: () => pressSkill('b1', { force: true, fromDemo: true }) },
+  { at: 1.08, fn: () => pressSkill('b2', { force: true, fromDemo: true }) },
+  { at: 2.55, fn: () => { resetHero(0, 0, 0); pressSkill('prayer', { force: true, fromDemo: true }); } },
+  { at: 4.08, fn: () => { resetHero(0, 0, 0); pressSkill('charge', { force: true, fromDemo: true }); } },
+  { at: 5.25, fn: () => releaseCharge() },
+  { at: 6.30, fn: () => { resetHero(0, -1.0, 0); pressSkill('plunge', { force: true, fromDemo: true }); } },
+  { at: 8.25, fn: () => { resetHero(0, 0, 0); demoTimer = 0; demoStep = 0; } },
 ];
 
 btnDemo.addEventListener('click', () => {
