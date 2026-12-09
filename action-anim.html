@@ -127,7 +127,7 @@
     position: fixed;
     right: max(14px, calc(env(safe-area-inset-right) + 10px));
     bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
-    width: 224px; height: 158px;
+    width: 226px; height: 158px;
     pointer-events: none; z-index: 6;
   }
   .act {
@@ -158,10 +158,10 @@
   }
   #btnQuick .ico { font-size: 23px; }
   #btnQuick .lbl { font-size: 12px; }
-  #btnDash  { right: 90px; bottom: 2px; width: 60px; height: 60px; }
-  #btnSlide { right: 158px; bottom: 26px; width: 60px; height: 60px; }
-  #btnFlip  { right: 76px; bottom: 78px; width: 60px; height: 60px; }
-  #btnWall  { right: 4px; bottom: 92px; width: 60px; height: 60px; }
+  #btnDash  { right: 92px; bottom: 0; width: 60px; height: 60px; }
+  #btnSlide { right: 164px; bottom: 16px; width: 60px; height: 60px; }
+  #btnFlip  { right: 86px; bottom: 84px; width: 60px; height: 60px; }
+  #btnWall  { right: 4px; bottom: 94px; width: 60px; height: 60px; }
 
   #hint {
     position: fixed;
@@ -487,7 +487,7 @@ const level = { heightAt: () => 0, crowns: [], cameraTrunks: [] };
 const cam = createFollowCamera({ camera, level });
 const CAM_PRESETS = [
   { id: 'follow', label: '🎥 ตามหลัง', yaw: -Math.PI, pitch: 0.20 },
-  { id: 'side',   label: '🎥 ด้านข้าง', yaw: -Math.PI * 0.56, pitch: 0.14 },
+  { id: 'side',   label: '🎥 ด้านข้าง', yaw: Math.PI * 0.56, pitch: 0.14 },
   { id: 'front',  label: '🎥 ด้านหน้า', yaw: -0.22, pitch: 0.16 },
 ];
 let camIdx = 0;
