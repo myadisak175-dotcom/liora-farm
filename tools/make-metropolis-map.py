@@ -196,10 +196,10 @@ def main():
         d.polygon(box_pts(br['x'], cz_mid, br['width'], length, 0.0), fill=COL['stone'])
 
     # Market Fountain & Clocktower
-    fcx, fcz = P(0.0, 128.0)
-    fr = 6.5 * K
-    d.ellipse([fcx - fr, fcz - fr, fcx + fr, fcz + fr], fill=COL['stone'], outline=COL['stone_dark'], width=max(1, int(0.7 * K)))
-    d.ellipse([fcx - fr * 0.65, fcz - fr * 0.65, fcx + fr * 0.65, fcz + fr * 0.65], fill=COL['water_mid'])
+    fcx, fcz = P(0.0, 134.0)
+    fr = 7.8 * K
+    d.ellipse([fcx - fr, fcz - fr, fcx + fr, fcz + fr], fill=COL['stone'], outline=COL['stone_dark'], width=max(1, int(0.8 * K)))
+    d.ellipse([fcx - fr * 0.72, fcz - fr * 0.72, fcx + fr * 0.72, fcz + fr * 0.72], fill=COL['water_mid'])
 
     # Shadows layer under buildings & walls & trees
     sh = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
@@ -247,9 +247,12 @@ def main():
     lr = 16.0 * K
     d.ellipse([lx - lr, lz - lr, lx + lr, lz + lr], fill='#c86d46', outline='#6b341e', width=max(1, int(0.9 * K)))
 
-    # 6. Guild Hall + Market Clocktower
+    # 6. Guild Hall + 5. Grand Market Bell/Clocktower
     d.polygon(box_pts(-108.0, 110.0, 32.0, 20.0, 0.0), fill='#d9683b', outline=COL['roof_edge'], width=max(1, int(0.8 * K)))
-    d.polygon(box_pts(28.0, 112.0, 12.0, 12.0, 0.0), fill='#607a96', outline='#34465a', width=max(1, int(0.8 * K)))
+    d.polygon(box_pts(0.0, 108.0, 14.5, 14.5, 0.0), fill='#54708f', outline='#2f3f54', width=max(1, int(0.9 * K)))
+    bx, bz = P(0.0, 108.0)
+    br_dot = 3.2 * K
+    d.ellipse([bx - br_dot, bz - br_dot, bx + br_dot, bz + br_dot], fill='#f4cc64', outline='#5c4514', width=max(1, int(0.6 * K)))
 
     # Two-Tier Walls & Bastion Towers (drawn crisp over terrain!)
     def draw_wall(verts, thick_m, tower_r):
@@ -368,16 +371,16 @@ def main():
 
     # Callout labels for all 14 districts + River + Walls (carefully offset to stay readable!)
     CALLOUTS = [
-        ('14. ปราสาทหลวง (+54 ม.)', (0, -228), (0, -315)),
+        ('14. ปราสาทหลวง (+54 / ยอด +120 ม.)', (0, -228), (0, -315)),
         ('13. หอสมุดหลวง (+37 ม.)', (0, -100), (0, -150)),
         ('12. ย่านขุนนาง (+36.5 ม.)', (-90, -96), (-185, -148)),
-        ('11. มหาวิหารหลวง (+38 ม.)', (106, -96), (225, -148)),
-        ('10. หอคอยเวทมนตร์ (+27 ม.)', (-146, -18), (-290, -45)),
-        ('8. ย่านบ้านลดหลั่น (+16/+26 ม.)', (-20, 26), (-20, 18)),
+        ('11. มหาวิหารหลวง (ยอด +95 ม.)', (106, -96), (225, -148)),
+        ('10. หอคอยเวทมนตร์ (ยอด +91 ม.)', (-146, -18), (-285, -45)),
+        ('8. ย่านบ้านลดหลั่น (+16/+26 ม.)', (-20, 26), (-20, 14)),
         ('9. ลานประลองยุทธ์ (+16.5 ม.)', (135, 30), (265, 22)),
         ('1. ทุ่งรับมอนสแตมบีด (+3.2 ม.)', (-300, 95), (-300, 52)),
         ('6. ย่านกิลด์นักผจญภัย (+7 ม.)', (-108, 122), (-145, 165)),
-        ('5. จัตุรัสตลาดกลาง (+7 ม.)', (0, 128), (0, 108)),
+        ('5. จัตุรัสกลาง & หอระฆัง (ยอด +67 ม.)', (0, 118), (0, 92)),
         ('7. ย่านช่างตีเหล็ก (+6.5 ม.)', (110, 132), (245, 152)),
         ('2. ท่าเรือการค้า (+2.5 ม.)', (-75, 218), (-165, 255)),
         ('3. สะพานหินหลวง (+7.8 ม.)', (21, 242), (145, 232)),

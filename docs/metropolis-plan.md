@@ -25,7 +25,7 @@
 
 ## 3. Six Elevation Tiers & 14 Locked Landmarks / Districts
 
-Because the Outer City Wall stands **25 m** high (`walk = +31.5 m`, `bastions = +39.5 m`), the mid and upper amphitheatre terraces rise cleanly (`+16 m` → `+26 m` → `+37 m` → `+54 m`) so the stepping city, Arcane Spire (`+75 m` ASL), Cathedral (`+84 m` ASL), and Royal Castle (`~+102 m` ASL) soar majestically above the fortifications.
+Because the Outer City Wall stands **25 m** high (`walk = +31.5 m`, `bastions = +39.5 m`), the 4-Anchor Skyline rises far above the walls so every major district reads from miles away: **60 m Grand Bell/Clocktower** (`+67.5 m` ASL), **Arcane Spire** (`~+91 m` ASL), **Grand Cathedral Twin Spires** (`+95.5 m` ASL), and **Royal Castle Sky-Keep** (`+120 m` ASL).
 
 | Tier | Elevation (m) | ID | District / Landmark | Center `(x, z)` | Footprint / Notes |
 |---|---|---|---|---|---|
@@ -34,17 +34,17 @@ Because the Outer City Wall stands **25 m** high (`walk = +31.5 m`, `bastions = 
 | **Tier 1** | `+2.5` | `2. harbour` | ⚓ ท่าเรือการค้า & ตลาดริมน้ำ | `(-75, +218)` | Stone quay `94 × 10 m` (`+2.5 m`) + east customs apron + 4 timber piers over river `0.0 m` |
 | **Tier 1** | `+7.8` deck / `+4.0` bank | `3. grand_bridge` | 🌉 สะพานหินหลวง | `(+21, +242)` | Multi-arch masonry bridge spanning `z: +192..+278`, toll towers |
 | **Tier 1** | `+4.0` | `4. suburbs` | 🌾 ชานเมือง & ลานคาราวาน | `(+48, +318)` & `(-248, +205)` | South Bank caravan yard & SW suburbs windmill knoll |
-| **Tier 2** | `+7.0` | `5. market_plaza` | 🏛️ จัตุรัสตลาดกลาง & หอนาฬิกา | `(0, +128)` | Main paved square `72 × 60 m`, fountain + `32 m` Clocktower |
+| **Tier 2** | `+7.0` | `5. market_plaza` | 🏛️ จัตุรัสกลาง & หอระฆังยักษ์ | `(0, +128)` | Open paved square `92 × 64 m`, tiered fountain `(0, +134)` + `60 m` open-arch Bell/Clocktower `(0, +108)` (`+68 m` ASL) |
 | **Tier 2** | `+7.0` | `6. guild_quarter` | 🍺 ย่านกิลด์นักผจญภัย & โรงเตี๊ยม | `(-108, +122)` | Flat pad `78 × 62 m` inside West Stampede Gate |
 | **Tier 2** | `+6.5` | `7. artisan_ward` | 🔨 ย่านช่างตีเหล็ก & โรงหลอม | `(+110, +132)` | Flat pad `76 × 58 m` near East Gate & Harbour |
 | **Tier 3a** | `+16.0` | `8a. terraced_alleys_low` | 🏘️ ย่านบ้านลดหลั่น (ชั้นล่าง) | `(-24, +54)` | Amphitheatre row houses, alleys & stairways (`z: +24..+84`) |
 | **Tier 3a** | `+16.5` | `9. arena` | 🏟️ ลานประลองยุทธ์ | `(+135, +30)` | Octagonal/circular plaza `r = 37 m` on East mid-terrace |
 | **Tier 3b** | `+26.0` | `8b. terraced_alleys_high` | 🏘️ ย่านบ้านลดหลั่น (ชั้นบน) | `(-12, -10)` | Upper stepped town blocks, hidden alleys & vista terraces (`z: -36..+16`) |
-| **Tier 3b** | `+27.0` | `10. arcane_spire` | 🔮 ย่านหอคอยเวทมนตร์ & สถาบัน | `(-146, -18)` | West rocky spur `60 × 54 m`, spire `+48 m` (`+75 m` ASL) |
-| **Tier 4** | `+38.0` | `11. cathedral` | ⛪ มหาวิหารหลวง & จัตุรัสแสงตะวัน | `(+106, -96)` | East citadel plaza `74 × 66 m`, twin spires (`+84 m` ASL) |
+| **Tier 3b** | `+27.0` | `10. arcane_spire` | 🔮 ย่านหอคอยเวทมนตร์ & สถาบัน | `(-146, -18)` | West rocky spur `60 × 54 m`, observatory + orbiting gold rings & cyan crystal (`~+91 m` ASL) |
+| **Tier 4** | `+38.0` | `11. cathedral` | ⛪ มหาวิหารหลวง & จัตุรัสแสงตะวัน | `(+106, -96)` | East citadel plaza `74 × 66 m`, rose window + twin spires (`+95.5 m` ASL) |
 | **Tier 4** | `+36.5` | `12. noble_quarter` | 🌳 ย่านคฤหาสน์ขุนนาง & สวนลอยฟ้า | `(-90, -96)` | West citadel villa pads `76 × 66 m` & hanging-garden overlook |
 | **Tier 4** | `+37.0` | `13. royal_library` | 📚 หอสมุดหลวง & หอประชุมสภา | `(0, -100)` | Central upper citadel plaza `68 × 56 m` before Castle Bridge |
-| **Tier 5** | `+54.0` | `14. royal_castle` | 🏰 ปราสาทหลวงบนผาหิน | `(0, -228)` | Sheer rocky crag `114 × 88 m` across `z ≈ -160` saddle, keep rising to `~+102 m` ASL |
+| **Tier 5** | `+54.0` | `14. royal_castle` | 🏰 ปราสาทหลวงบนผาหิน | `(0, -228)` | Sheer rocky crag `114 × 88 m` across `z ≈ -160` saddle, sky-keep soaring to `+120 m` ASL |
 
 ## 4. Two-Tier Defensive Fortifications (Standard `#426`)
 
@@ -64,7 +64,7 @@ Every tier connects continuously by walkable smoothed ramps (`slope < 0.58`, wel
 3. **South Bridge Road**: Market `(0, +128)` `+7.0 m` → South Gate `(+21, +191.5)` `+6.5 m` → Grand Stone Bridge (`+7.8 m` crown) → South Bank `(+21, +278)` `+4.0 m` → Suburbs `(+48, +318)`.
 4. **East Valley Road**: Market → Artisan Ward `(+110, +132)` `+6.5 m` → East Gate `(+203, +105)` `+6.5 m` → river path `(+248, +70)` `+3.0 m`.
 5. **Grand Switchback Avenue**:
-   - **Leg A**: Market N `(-8, +100)` (`+7.0 m`) → `(+78, +68)` (`+16.0 m`) → West across Tier 3a `(-64, +46)` (`+16.0 m`), branching East to Arena `(+135, +30)` (`+16.5 m`).
+   - **Leg A**: Market NE `(+14, +102)` (`+7.0 m`) → `(+78, +68)` (`+16.0 m`) → West across Tier 3a `(-64, +46)` (`+16.0 m`), branching East to Arena `(+135, +30)` (`+16.5 m`).
    - **Leg B**: `(-64, +46)` (`+16.0 m`) → sweeps NW around `(-106, +14)` → `(-84, -4)` (`+26.0 m`), branching west to Arcane Spire `(-146, -18)` (`+27.0 m`).
    - **Leg C**: `(-48, -10)` (`+26.0 m`) → `(+18, -12)` (`+26.0 m`) → climbs east-to-north `(+56, -24)` → `(+34, -37)` → Inner Triumphal Gate `(0, -46)` (`+37.0 m`) → Royal Library `(0, -100)` (`+37.0 m`), fanning to Noble Quarter `(-90, -96)` (`+36.5 m`) and Cathedral `(+106, -96)` (`+38.0 m`).
 6. **Pedestrian Alley Shortcuts**: direct walkable stair-ramps linking Tier 2 ↔ Tier 3a (`x = 0` & `x = -112`) and Tier 3a ↔ Tier 3b (`x = +14` & `x = +74`).
