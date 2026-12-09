@@ -36,27 +36,27 @@ export const FIRE_SEEKER = Object.freeze({
   // each level: how many fireballs, the main circle's radius (m, for a girl 1.75 m tall), a fireball's radius,
   // how hard it bursts (the fireball kit's blastScale: 1 is her quick shot's)
   tiers: [
-    { shots: 1, radius: 0.52, orb: 0.28, blast: 0.90 },
-    { shots: 2, radius: 0.64, orb: 0.30, blast: 0.95 },
-    { shots: 3, radius: 0.76, orb: 0.32, blast: 1.00 },
-    { shots: 3, radius: 0.90, orb: 0.38, blast: 1.18 },
+    { shots: 1, radius: 0.52, orb: 0.28, blast: 0.92 },
+    { shots: 2, radius: 0.64, orb: 0.30, blast: 0.98 },
+    { shots: 3, radius: 0.76, orb: 0.32, blast: 1.04 },
+    { shots: 3, radius: 0.90, orb: 0.38, blast: 1.20 },
   ],
   at: { ahead: 0.98, up: 1.20 },        // where the main circle stands: before her, above her feet (m, for 1.75 m)
-  inner: { from: 1, k: 0.50, ahead: 0.26, spin: 1.55 },      // the small one before it, from level 1
-  outer: { from: 2, k: 1.42, ahead: -0.15, spin: -0.46 },    // the wide one behind it, from level 2
+  inner: { from: 1, k: 0.48, ahead: 0.30, spin: 1.65 },      // the small one before it, from level 1
+  outer: { from: 2, k: 1.44, ahead: -0.22, spin: -0.52 },    // the wide one behind it, from level 2
   spin: 0.82,                           // the main circle's turning, rad/s
-  moon: 0.215,                          // a rim circle's radius, of the main one's
+  moon: 0.285,                          // a rim circle's radius, of the main one's
+  moonAhead: 0.08,                      // forward offset (m) so each moon + orb sits proud of the main circle
   // where on the main circle's rim each fireball's small circle sits, by how many there are: degrees from her
   // right, up over the top
   moons: { 1: [90], 2: [152, 28], 3: [90, 205, -25] },
-  speed: 13.5,                          // m/s over the straight way to its target (its bowed way is longer)
+  speed: 14.4,                          // m/s over the straight way to its target (its bowed way is longer)
   // how it bows: out to its side (m, and more by so much of the way's length), up (m; the top one more), where along
-  // its way it is widest. Mostly up: with the phone upright the picture is narrow (about 3 m to each side where the
-  // dummies stand), and bowed wide the side ones left it and came back
-  bow: { side: 0.5, far: 0.03, lift: 2.0, top: 1.2, bias: 0.62 },
-  smoke: 1.5,                           // its smoke laid this much thicker (its bowed way is longer in the same time)
-  trail: 0.62,                          // s its ribbon of fire lasts: the curve it flew stays drawn in the air
-  gap: 0.07,                            // s from one fireball's leaving to the next
+  // its way it is widest, plus a subtle alternating sweep on the center orb so it curves smoothly instead of vertical-popping
+  bow: { side: 1.22, far: 0.055, lift: 1.25, top: 0.70, bias: 0.54, midCurve: 0.55 },
+  smoke: 0.48,                          // restrained trail smoke over the carved flame ribbon
+  trail: 0.48,                          // s its carved ribbon of fire lasts behind the orb
+  gap: 0.065,                           // s from one fireball's leaving to the next
   reach: 10.5, fan: 2.1,                // no dummy before her: where they land, m ahead, m apart
   close: 0.34,                          // s the circles take to burn away once let go
 });
@@ -76,6 +76,7 @@ export function createVfxFireSeeker({
   const object = new THREE.Group();
   object.name = 'vfx-fire-seeker';
   let held = null;
+  let castParity = 1;
   const sched = [];
   const vFeet = new THREE.Vector3();
   const centre = [0, 0, 0], fwd = [0, 0, 1], right = [-1, 0, 0];
@@ -96,10 +97,10 @@ export function createVfxFireSeeker({
     centre[2] = f.z + fwd[2] * S.at.ahead * k;
   }
   const along = (d) => [centre[0] + fwd[0] * d, centre[1], centre[2] + fwd[2] * d];
-  // a point on the main circle's rim, `deg` from her right up over the top
-  function rim(deg, r) {
+  // a point on the main circle's rim, `deg` from her right up over the top (and `front` ahead along fwd)
+  function rim(deg, r, front = 0) {
     const a = deg * Math.PI / 180, c = Math.cos(a) * r, s = Math.sin(a) * r;
-    return [centre[0] + right[0] * c, centre[1] + s, centre[2] + right[2] * c];
+    return [centre[0] + right[0] * c + fwd[0] * front, centre[1] + s, centre[2] + right[2] * c + fwd[2] * front];
   }
 
   function closeAll(h, dur) {
@@ -188,19 +189,23 @@ export function createVfxFireSeeker({
   function fire(h) {
     h.fired = true;
     place(h);
+    castParity *= -1;
     const tier = S.tiers[h.level], n = tier.shots, k = h.size;
     const targets = pickTargets(h, n);
     // the rim circles from her left to her right, as the targets are
     const order = S.moons[n].slice().sort((a, b) => Math.cos(a * Math.PI / 180) - Math.cos(b * Math.PI / 180));
     for (let j = 0; j < n; j++) {
-      const deg = order[j], from = rim(deg, h.radius), to = targets[j];
+      const deg = order[j], from = rim(deg, h.radius * 1.04, S.moonAhead * k), to = targets[j];
       const a = deg * Math.PI / 180, dist = Math.hypot(to[0] - from[0], to[2] - from[2]);
+      const sideBow = Math.abs(Math.cos(a)) < 0.25
+        ? castParity * S.bow.midCurve * k
+        : Math.cos(a) * (S.bow.side + S.bow.far * dist) * k;
       const opts = {
         kind: 'seeker',
-        chargeTime: 0.05,
+        chargeTime: 0.03,
         radius: tier.orb * k,
         speed: S.speed,
-        arcSide: Math.cos(a) * (S.bow.side + S.bow.far * dist) * k,
+        arcSide: sideBow,
         arcLift: (S.bow.lift + S.bow.top * Math.max(0, Math.sin(a))) * k,
         arcBias: S.bow.bias,
         blastScale: tier.blast * k,
@@ -209,6 +214,11 @@ export function createVfxFireSeeker({
         burst: 'small',
         trailLife: S.trail,
         trailRate: S.smoke,
+        ribbonPalette: 'fireFlame',
+        ribbonStyle: 'anime',
+        ribbonWidth: tier.orb * k * 2.15,
+        ribbonMinStep: 0.07,
+        heat: 0.90,
       };
       // (the middle one first, then out to the sides: n 3 -> its order 1, 0, 2)
       const turn = n === 3 ? [1, 0, 2][j] : j;
@@ -237,7 +247,6 @@ export function createVfxFireSeeker({
         if (h.main) h.main.pulse(h.level === 3 ? 1.2 : 0.8);
         onChargeStep?.([...centre], h.level, { size: k, radius: S.tiers[h.level].radius * k });
       }
-      onChargeTick?.([...centre], { level: h.level, dt, size: k, radius: h.radius, t: h.t });
     } else if (h.releasing && !h.fired) {
       h.throwT += dt;
       if (h.throwT >= h.throwHit) { fire(h); held = null; return; }
@@ -246,6 +255,42 @@ export function createVfxFireSeeker({
     // the circles: the main one eased to its level's size, a layer more at each level, each where it stands now
     const tier = S.tiers[h.level];
     h.radius += (tier.radius * k - h.radius) * Math.min(1, dt * 9);
+    const n = tier.shots, degs = S.moons[n], moons = [];
+    const relU = h.releasing ? clamp(h.throwT / Math.max(0.03, h.throwHit), 0, 1) : 0;
+    const relPinch = h.releasing ? (1 - 0.18 * Math.sin(relU * Math.PI)) : 1;
+
+    for (let i = 0; i < n; i++) {
+      if (!h.moonT[i]) { h.moonT[i] = h.t; h.moonDeg[i] = degs[i]; }
+      const turn = ((degs[i] - h.moonDeg[i] + 540) % 360) - 180;
+      h.moonDeg[i] += turn * Math.min(1, dt * 8);
+      const open = smoothstep(0, 0.2, h.t - h.moonT[i]);
+      const mPos = rim(h.moonDeg[i], h.radius * 1.04, S.moonAhead * k);
+      moons.push(mPos);
+      if (circles) {
+        circles.draw({
+          pos: mPos, normal: fwd, radius: h.radius * S.moon * (0.62 + 0.38 * open), style: 'solar',
+          spin: -h.t * 2.4 + i * 2.1, alpha: open, open, pop: 0.7 + 0.3 * open + relU * 0.14,
+          flare: Math.max((1 - open) * 0.85, relU * 0.9), seed: 0.37 + i * 0.21,
+        });
+      }
+      if (fireball) {
+        const pulse = h.level >= 3 ? (1 + 0.065 * Math.sin(h.t * 14 + i * 2.1)) : 1;
+        fireball.stampOrb(mPos, fwd, {
+          radius: tier.orb * k * 0.66 * (0.22 + 0.78 * open) * pulse * relPinch,
+          alpha: Math.min(1, open * 1.35),
+          spin: h.t * 3.8 + i * 1.9,
+          seed: 0.19 + i * 0.31,
+          stretch: relU * 0.35,
+          heat: clamp(0.86 + 0.04 * h.level + relU * 0.14, 0.8, 1.08),
+          tailScale: 0.42 + relU * 0.28,
+        });
+      }
+    }
+    for (let i = n; i < 3; i++) h.moonT[i] = 0;
+
+    if (h.holding) {
+      onChargeTick?.([...centre], { level: h.level, dt, size: k, radius: h.radius, t: h.t, moons });
+    }
     if (!circles) return;
     if (h.main) h.main.set({ pos: centre, normal: fwd, radius: h.radius });
     if (h.level >= S.inner.from && !h.inner) {
@@ -253,25 +298,10 @@ export function createVfxFireSeeker({
     }
     if (h.level >= S.outer.from && !h.outer) {
       h.outer = circles.open({ pos: along(S.outer.ahead * k), normal: fwd, radius: h.radius * S.outer.k, style: 'solar', spinRate: S.outer.spin, openDur: 0.26 });
-      h.outer.set({ alpha: 0.82 });
+      h.outer.set({ alpha: 0.68 });
     }
     if (h.inner) h.inner.set({ pos: along(S.inner.ahead * k), normal: fwd, radius: h.radius * S.inner.k });
     if (h.outer) h.outer.set({ pos: along(S.outer.ahead * k), normal: fwd, radius: h.radius * S.outer.k });
-
-    // a small circle on the rim for each fireball it will let go: each opens as its level comes, and those already
-    // there slide round the rim to make room
-    const n = tier.shots, degs = S.moons[n];
-    for (let i = 0; i < n; i++) {
-      if (!h.moonT[i]) { h.moonT[i] = h.t; h.moonDeg[i] = degs[i]; }
-      const turn = ((degs[i] - h.moonDeg[i] + 540) % 360) - 180;
-      h.moonDeg[i] += turn * Math.min(1, dt * 8);
-      const open = smoothstep(0, 0.2, h.t - h.moonT[i]);
-      circles.draw({
-        pos: rim(h.moonDeg[i], h.radius), normal: fwd, radius: h.radius * S.moon * (0.6 + 0.4 * open), style: 'solar',
-        spin: -h.t * 2.4 + i * 2.1, alpha: open, open, pop: 0.7 + 0.3 * open, flare: (1 - open) * 0.8, seed: 0.37 + i * 0.21,
-      });
-    }
-    for (let i = n; i < 3; i++) h.moonT[i] = 0;
   }
 
   function clear() {

@@ -57,14 +57,14 @@ function catmullTan(p0, p1, p2, p3, t) {
 const PAL_ID = {
   fire: 0.0, ice: 1.0, fireSmoke: 2.0, iceMist: 3.0, water: 4.0, waterMist: 5.0,
   solar: 6.0, frost: 7.0, waterAnime: 8.0, arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0,
+  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0, fireFlame: 14.0,
 };
 const ANIME_PAL_MAP = {
   fire: 6.0, solar: 6.0,
   ice: 7.0, frost: 7.0,
   water: 8.0, waterAnime: 8.0,
   arcane: 9.0, wind: 10.0, parry: 11.0,
-  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0,
+  frostSmoke: 12.0, waterCrack: 13.0, waterFluid: 13.0, fireFlame: 14.0,
 };
 
 const RIBBON_VS = /* glsl */`
@@ -166,6 +166,79 @@ void main() {
       float sceneZ = linearizeDepth(rawD);
       soft = smoothstep(0.0, 0.65, sceneZ - vViewZ);
     }
+  }
+
+  // ---- CARVED MULTI-STRAND UNREAL x ANIME FLAME RIBBON (vPal == 14: fireFlame, ZERO straight white rod!)
+  if (vPal >= 13.5) {
+    float headIn = smoothstep(0.0, 0.055, u);
+    float tailOut = 1.0 - smoothstep(0.80, 1.0, u);
+    float quadGuard = 1.0 - smoothstep(0.86, 0.97, across);
+
+    vec2 fUv = vec2(vArc * 1.05 + uT * 6.0, vUv.y * 2.6 + vSeed * 19.0);
+    vec2 sw = vec2(fbm3(fUv) - 0.5, fbm3(fUv + vec2(3.9, -2.7)) - 0.5);
+    float lickA = fbm3(vec2(vArc * 0.90 + uT * 7.2, vUv.y * 5.8 + sw.y * 1.45 + vSeed * 7.0));
+    float lickB = fbm3(vec2(vArc * 1.65 + uT * 9.6, vUv.y * 10.2 - sw.x * 1.15 + vSeed * 13.0));
+    float wave = sin(vArc * 2.4 + uT * 6.4 + vSeed * 9.0) * 0.24;
+    float strandRib = 0.5 + 0.5 * sin((vUv.y * 2.45 + sw.y * 0.88 + wave) * 6.2831853);
+    float flameField = clamp(lickA * 0.50 + lickB * 0.28 + strandRib * 0.26, 0.0, 1.0);
+
+    float vor1 = vfxVoronoi(vec2(vArc * 1.50 + uT * 5.2, vUv.y * 4.2 + sw.y * 1.10 + vSeed * 11.0));
+    float vor2 = vfxVoronoi(vec2(vArc * 2.85 + uT * 7.4, vUv.y * 6.6 - sw.x * 1.00 + vSeed * 5.0));
+
+    float ramp = smoothstep(0.015, 0.11, u);
+    float edgeRipple = ((lickA - 0.5) * 0.86 + (lickB - 0.5) * 0.36 + (strandRib - 0.5) * 0.28) * ramp;
+    float carvedAcross = across + edgeRipple;
+    float coreDist = abs(vUv.y - 0.5 + (sw.x * 0.24 + wave * 0.20) * ramp) * 2.0;
+
+    float outerEnv = (1.0 - smoothstep(0.14, 0.76, carvedAcross)) * quadGuard;
+    float tongueSilhouette = smoothstep(0.14, 0.44, outerEnv * (0.48 + 0.74 * flameField + 0.24 * lickB));
+    float headTip = (1.0 - smoothstep(0.02, 0.18, u)) * exp(-pow(max(1e-4, coreDist * 2.8), 2.0)) * quadGuard;
+    float mask = clamp(headIn * tailOut * max(tongueSilhouette, headTip), 0.0, 1.0);
+    if (mask <= 0.008) discard;
+
+    float edgeZone = smoothstep(0.16, 0.62, carvedAcross);
+    float tearField = vor1 * 0.46 + vor2 * 0.24 + flameField * 0.30;
+    float tearThr = mix(0.08, 0.34, smoothstep(0.10, 0.90, u)) * (0.42 + 0.58 * edgeZone) + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.14;
+    float holeCut = mix(1.0, smoothstep(tearThr, tearThr + 0.095, tearField), smoothstep(0.08, 0.24, u));
+    float holeRim = smoothstep(tearThr - 0.02, tearThr + 0.05, tearField)
+                  * (1.0 - smoothstep(tearThr + 0.05, tearThr + 0.16, tearField))
+                  * smoothstep(0.10, 0.28, u);
+
+    float eNoise = clamp(flameField * 0.52 + vor1 * 0.32 + vor2 * 0.16, 0.0, 1.0);
+    float dirCoord = clamp((1.0 - u) * 0.56 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.26 + flameField * 0.18, 0.0, 1.0);
+    float dProg = clamp(smoothstep(0.28, 0.98, u) * 0.78 + (1.0 - clamp(vAlpha, 0.0, 1.0)) * 0.42, 0.0, 1.0);
+    float dirErode = vfxDirErode(mask, dirCoord, eNoise, dProg, 0.52, 0.90);
+    if (dirErode <= 0.008) discard;
+    float dirSeam = vfxDirErodeSeam(mask, dirCoord, eNoise, dProg, 0.52, 0.90)
+      * smoothstep(0.14, 0.42, dProg)
+      * smoothstep(0.06, 0.24, mask);
+
+    float innerSpine = exp(-pow(max(1e-4, coreDist * 1.9), 2.0)) * (0.68 + 0.32 * flameField) * (1.0 - smoothstep(0.35, 0.92, u));
+    float strandHot = smoothstep(0.50, 0.86, flameField * 0.60 + lickB * 0.40)
+                    * (1.0 - smoothstep(0.14, 0.58, carvedAcross))
+                    * holeCut;
+    float leadHot = headTip * (0.65 + 0.35 * lickB);
+    float ridgeCrest = clamp(max(innerSpine * 0.88, max(strandHot, leadHot)), 0.0, 1.0);
+    float emberRim = clamp(max(holeRim * 0.82, dirSeam * 0.84), 0.0, 1.0);
+
+    float lifeFade = sqrt(clamp(vAlpha, 0.0, 1.0));
+    float alpha = clamp((mask * (0.66 + 0.34 * flameField) * holeCut + emberRim * 0.28) * dirErode * lifeFade * soft * 0.95, 0.0, 0.95);
+    if (alpha <= 0.012) discard;
+
+    vec3 cSoot  = vec3(0.14, 0.032, 0.022);
+    vec3 cRed   = vec3(0.96, 0.16, 0.028);
+    vec3 cAmber = vec3(1.32, 0.56, 0.075);
+    vec3 cCore  = vec3(1.50, 1.24, 0.72);
+
+    float bodyHeat = clamp(flameField * 0.58 + (1.0 - clamp(carvedAcross, 0.0, 1.0)) * 0.42 - u * 0.14, 0.0, 1.0);
+    vec3 col = mix(cSoot, cRed, smoothstep(0.08, 0.34, bodyHeat));
+    col = mix(col, cAmber, smoothstep(0.32, 0.68, bodyHeat + emberRim * 0.26));
+    col = mix(col, cCore, smoothstep(0.48, 0.88, ridgeCrest));
+    float sootTip = (1.0 - smoothstep(0.16, 0.42, bodyHeat)) * smoothstep(0.24, 0.72, u) * (1.0 - ridgeCrest);
+    col = mix(col, cSoot, clamp(sootTip * 0.55, 0.0, 0.60));
+    float fg = clamp(1.0 - exp(-vDist * uFogD * 0.38), 0.0, 1.0);
+    gl_FragColor = vec4(mix(min(col, vec3(1.52)), uFog, fg * 0.24), alpha);
+    return;
   }
 
   // ---- CARVED MULTI-STRAND LUMINOUS OCEAN-PERIWINKLE WATER RIBBON (vPal == 13: waterFluid / waterCrack, ZERO solid band or dark ink!)
@@ -763,6 +836,11 @@ export function createVfxRibbonTrail({
             const veilSpread = 0.55 + Math.pow(u, 0.55) * tr.expand;
             const endPinch = smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.80, u);
             hw = wHere * 0.5 * veilSpread * (0.35 + 0.65 * endPinch);
+          } else if (tr.pal >= 13.5) {
+            // Carved multi-strand fireFlame ribbon: tucked flame wake behind orb -> sinuous belly -> tapering whip tail
+            const headPinch = 0.14 + 0.86 * smoothstep(0.0, 0.14, u);
+            const tailTaper = Math.pow(Math.max(0, 1 - u), 0.68);
+            hw = wHere * 0.44 * headPinch * tailTaper * (0.58 + 0.42 * lifeA);
           } else if (tr.pal >= 12.5) {
             // Carved multi-strand waterFluid ribbon: generous envelope so braided liquid strands & tear slots read cleanly
             const headPinch = 0.24 + 0.76 * smoothstep(0.0, 0.09, u);

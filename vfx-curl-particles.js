@@ -634,8 +634,12 @@ export function createVfxCurlParticles({
     stretchGain = null,  // optional override (<= 0.25 produces short forge embers with stretch <= ~2.5, never needles)
     buoyancy = null,     // optional upward buoyancy override so sparks stay near their source
     life = null,         // optional lifetime override (seconds)
+    toward = null,       // optional [x, y, z] suction target (for maelstrom / charge vortex pull)
+    pull = 0,            // inward acceleration magnitude toward `toward`
+    swirlDir = 0,        // optional coherent swirl sign (+1 or -1; 0 = random per particle)
   } = {}) {
     const cx = pos[0], cy = pos[1], cz = pos[2];
+    const hasPull = !!(toward && pull > 0);
     for (let i = 0; i < count; i++) {
       if (fireList.length >= MAX_FIRE) fireList.shift();
       const a = rng() * TAU;
@@ -648,7 +652,8 @@ export function createVfxCurlParticles({
 
       const isAsh = rng() < ash ? 1 : 0; // (44% by default) charred glowing-rim ash flakes, the rest hot swirling ember sparks
       const radOut = (0.55 + rng() * 1.45) * strength;
-      const swirl = (rng() < 0.5 ? 1 : -1) * (0.4 + rng() * 0.9);
+      const sSign = swirlDir || (rng() < 0.5 ? 1 : -1);
+      const swirl = sSign * (0.4 + rng() * 0.9);
       const tx = -Math.sin(a), tz = Math.cos(a);
 
       const sGain = isAsh ? 0.0 : (stretchGain !== null ? stretchGain : 0.46);
@@ -658,11 +663,24 @@ export function createVfxCurlParticles({
         ? (0.45 + rng() * 0.85) * strength
         : (isAsh ? 1.15 + rng() * 1.65 : 1.75 + rng() * 2.55) * strength;
 
+      let vx0 = Math.cos(a) * radOut + tx * swirl;
+      let vy0 = vyBase;
+      let vz0 = Math.sin(a) * radOut + tz * swirl;
+      if (hasPull) {
+        const ix = toward[0] - px, iy = toward[1] - py, iz = toward[2] - pz;
+        const id = Math.hypot(ix, iy, iz) || 1;
+        const radSpd = (0.35 + rng() * 0.65) * Math.min(2.6, pull * 0.25);
+        const swSpd = sSign * (1.1 + rng() * 1.35) * strength;
+        vx0 = (ix / id) * radSpd + tx * swSpd;
+        vy0 = (iy / id) * radSpd + (0.15 + rng() * 0.40) * strength;
+        vz0 = (iz / id) * radSpd + tz * swSpd;
+      }
+
       fireList.push({
         x: px, y: py, z: pz,
-        vx: Math.cos(a) * radOut + tx * swirl,
-        vy: vyBase,
-        vz: Math.sin(a) * radOut + tz * swirl,
+        vx: vx0,
+        vy: vy0,
+        vz: vz0,
         size: (isAsh ? (0.095 + rng() * 0.115) : (0.055 + rng() * 0.068)) * Math.min(1.4, 0.8 + scale * 0.3),
         rot: rng() * TAU,
         rotV: (rng() - 0.5) * (isAsh ? 5.5 : 2.0),
@@ -673,8 +691,13 @@ export function createVfxCurlParticles({
         stretchGain: sGain,
         curlGain: (isAsh ? 2.65 : (buoyancy !== null ? 1.85 : 3.45)) * strength,
         buoyancy: buoy,
-        drag: isAsh ? 1.35 : (buoyancy !== null ? 1.75 : 1.05),
+        drag: hasPull ? 1.35 : (isAsh ? 1.35 : (buoyancy !== null ? 1.75 : 1.05)),
         cx, cz,
+        tx: hasPull ? toward[0] : 0,
+        ty: hasPull ? toward[1] : 0,
+        tz: hasPull ? toward[2] : 0,
+        pull: hasPull ? pull : 0,
+        swirlSign: sSign,
       });
     }
   }
@@ -1112,10 +1135,11 @@ export function createVfxCurlParticles({
       // Evaluate true 3D divergence-free Curl Noise at particle position!
       evalCurl3(p.x, p.y, p.z, t, curlTmp);
 
-      // Add gentle convective spiral around the impact column center
+      // Add gentle convective spiral around the impact column center (or coherent inward suction if pull > 0)
       const dx = p.x - p.cx, dz = p.z - p.cz;
       const d = Math.hypot(dx, dz) + 0.35;
-      const swirlF = mode === 0 ? 0.85 : (mode === 2 ? 0.72 : 0.65);
+      const hasPull = mode === 0 && p.pull > 0;
+      const swirlF = mode === 0 ? (hasPull ? p.swirlSign * (0.85 + p.pull * 0.42) : 0.85) : (mode === 2 ? 0.72 : 0.65);
       const sx = (-dz / d) * swirlF;
       const sz = (dx / d) * swirlF;
       const windX = mode === 1 ? 0.45 : 0.0;
@@ -1124,6 +1148,14 @@ export function createVfxCurlParticles({
       p.vx = p.vx * damp + (curlTmp[0] * p.curlGain + sx + windX) * dt;
       p.vy = p.vy * damp + (curlTmp[1] * p.curlGain * 0.75 + p.buoyancy) * dt;
       p.vz = p.vz * damp + (curlTmp[2] * p.curlGain + sz) * dt;
+      if (hasPull) {
+        const ix = p.tx - p.x, iy = p.ty - p.y, iz = p.tz - p.z;
+        const td = Math.hypot(ix, iy, iz) + 0.22;
+        p.vx += (ix / td) * p.pull * dt;
+        p.vy += (iy / td) * p.pull * dt;
+        p.vz += (iz / td) * p.pull * dt;
+        if (td < 0.34) p.age = Math.max(p.age, p.life * 0.88);
+      }
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;

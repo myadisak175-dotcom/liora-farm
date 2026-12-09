@@ -44,35 +44,32 @@ export const FIRE_MAELSTROM = Object.freeze({
   // (the fireball kit's blastScale: her charged fireball's is 1.65; 1.25 and over breaks the ground and throws
   // rocks), how long it draws in (s)
   tiers: [
-    { radius: 2.7, core: 0.60, blast: 0.85, pull: 0.85 },
-    { radius: 3.1, core: 0.68, blast: 0.98, pull: 0.92 },
-    { radius: 3.6, core: 0.78, blast: 1.12, pull: 1.00 },
-    { radius: 4.2, core: 0.90, blast: 1.30, pull: 1.10 },
+    { radius: 2.7, core: 0.60, blast: 0.88, pull: 0.85 },
+    { radius: 3.1, core: 0.68, blast: 1.00, pull: 0.92 },
+    { radius: 3.6, core: 0.78, blast: 1.14, pull: 1.00 },
+    { radius: 4.2, core: 0.90, blast: 1.32, pull: 1.10 },
   ],
   // thrown up: s from the swipe until it is made over her hand, s it gathers there (it leaves as her hand does:
-  // spear-rain-anim.js' SKY_THROW.let, 0.30 s), its radius, how high over the straight way it goes, s in the air
-  lob: { wait: 0.14, charge: 0.16, radius: 0.30, lift: 5.2, time: 0.62, trail: 0.5 },
+  // spear-rain-anim.js' SKY_THROW.let, 0.30 s), its radius, how high over the straight way it goes (framed cleanly), s in the air
+  lob: { wait: 0.14, charge: 0.16, radius: 0.30, lift: 3.4, time: 0.54, trail: 0.26 },
   hover: 1.30,              // m over the ground the ball hangs
   tilt: 24,                 // degrees the whirl is tipped up toward where she threw it from, its far side high: seen
                             // from behind her as a whirl, not as a line (her camera is low: a level one is edge-on)
-  drop: 0.18,               // s from the whirl's falling in to the burst (the ball's drop: the fireball kit's shortest flight)
+  drop: 0.20,               // s from the whirl's falling in to the burst (the ball's drop: the fireball kit's shortest flight)
   // the whirl: its two layers [the wide one, the small one over it]
   layers: [
-    { k: 1.00, up: 0.00, arms: 3, twist: 2.6, lift: 0.11, ridge: 0.10, rate: 1.00, race: 2.3 },
-    { k: 0.58, up: 0.30, arms: 2, twist: 3.3, lift: 0.15, ridge: 0.12, rate: 1.55, race: 3.1 },
+    { k: 1.00, up: 0.00, arms: 3, twist: 2.8, lift: 0.16, ridge: 0.13, rate: 1.00, race: 2.6 },
+    { k: 0.60, up: 0.28, arms: 2, twist: 3.5, lift: 0.19, ridge: 0.14, rate: 1.65, race: 3.5 },
   ],
-  turn: [2.4, 6.4, 10.5],   // rad/s the whirl turns: as it opens, as it is about to fall in, falling in
-  // trails of fire coming down round it into the ball (the fireball's own trail: vfx-ribbon-trail.js' 'fire'): when
-  // each wave of them begins (of the drawing in), how many, s each takes, how far round it goes, m over the whirl it
-  // begins, its width, s its tail lasts
-  ribbons: { waves: [0.0, 0.34, 0.66], each: 3, life: 0.50, sweep: 1.55 * Math.PI, high: [1.5, 2.6], width: 0.30, tail: 0.34 },
+  turn: [2.4, 6.8, 11.4],   // rad/s the whirl turns: as it opens, as it is about to fall in, falling in
+  // trails of fire coming down round it into the ball (carved multi-strand fireFlame ribbons hugging the whirl bowl)
+  ribbons: { waves: [0.0, 0.24, 0.48, 0.72], each: 3, life: 0.52, sweep: 1.85 * Math.PI, high: [0.35, 1.05], width: 0.56, tail: 0.44 },
   tick: 0.16,               // s between the page's ticks while it draws in (the camera's rumble, the dummies drawn to it)
 });
 
 // How the whirl is drawn: with the fireball's own fire. The colours are the fireball kit's flame ramp (vfx-fireball.js:
-// fireRamp; soot, vermilion, amber, white-gold), and the flames are cut as its flame mantle's are: nearly whole along an
-// arm's leading crest, thinned to tongues toward its trailing edge, dark soot at their tips. So it reads as the same fire
-// as the ball that hangs in it.
+// fireRamp; soot, vermilion, amber, white-gold), and the flames are cut as its flame mantle's are + Voronoi flame-bite pockets:
+// crisp along an arm's leading crest, thinned to jagged licking tongues toward its trailing edge, dark soot at tips.
 const ARM_GLSL = /* glsl */`
 // across the whirl's arms: the whole number is which arm, the fraction how far across it (0 its trailing edge, 1 its
 // leading crest). It turns the way the angle grows, its inner parts ahead: wound in. q: the disc's own -1..1
@@ -94,11 +91,11 @@ float maelRidge(vec2 q) {
   float r = length(q);
   float u = fract(maelArms(q, r, uTwist, uArms, uTurn));
   // (none near the middle: wound that tight, the arms are finer than the mesh, and stood up they were a row of teeth)
-  return sin(3.14159265 * pow(clamp(r, 1e-4, 1.0), 0.72)) * smoothstep(0.14, 0.44, r) * sin(3.14159265 * pow(u, 3.4));
+  return sin(3.14159265 * pow(clamp(r, 1e-4, 1.0), 0.72)) * smoothstep(0.14, 0.44, r) * sin(3.14159265 * pow(max(u, 1e-4), 3.4));
 }
 // how high over its own plane, in radii
 float maelHeight(vec2 q) {
-  return uLift * pow(max(length(q), 1e-4), 1.6) + uRidge * maelRidge(q);
+  return uLift * pow(max(length(q), 1e-4), 1.45) + uRidge * maelRidge(q);
 }
 void main() {
   vec2 q = position.xz;
@@ -146,35 +143,49 @@ void main() {
   // the arms' edges waver (a noise that turns with the whirl)
   float ct = cos(uTurn), st = sin(uTurn);
   vec2 qr = vec2(ct * q.x + st * q.y, -st * q.x + ct * q.y);
-  float ang = maelArms(q, r, uTwist, uArms, uTurn) + (vfxNoise2(qr * 3.4 + uSeed * 7.0) - 0.5) * 0.22;
+  float ang = maelArms(q, r, uTwist, uArms, uTurn) + (vfxNoise2(qr * 3.4 + uSeed * 7.0) - 0.5) * 0.24;
   float u = fract(ang);
   float arm = mod(floor(ang), uArms);
   float t = 1.0 - u;                                  // 0 at the arm's leading crest .. 1 at its trailing edge
 
   // flames streaked along the arm and racing in toward the ball, a finer set carried on the first
-  float along = log(max(r, 0.02)) * 2.4 + uRace + arm * 3.7 + uSeed * 9.0;
+  float along = log(max(r, 0.02)) * 2.5 + uRace + arm * 3.7 + uSeed * 9.0;
   float w1 = armFbm(u, 2.0, along * 0.95);
-  float w2 = armFbm(u, 4.0, along * 1.85 + w1 * 1.6 + 2.3);
-  float flames = w1 * 0.55 + w2 * 0.45;
+  float w2 = armFbm(u, 4.0, along * 1.90 + w1 * 1.6 + 2.3);
+  float flames = w1 * 0.54 + w2 * 0.46;
 
-  // an arm ends in a point at the rim; a whirl still weak is only its crests
-  float thin = t + smoothstep(0.50, 1.0, r) * 0.80 + (1.0 - uStrength) * 0.55;
-  float cut = smoothstep(0.16 + thin * 0.36, 0.72 + thin * 0.18, flames + (1.0 - min(1.0, thin)) * 0.30);
+  // Voronoi cel flame-bite pockets along trailing skirts & outer arms so flames tear organically into sharp licks
+  float vor = vfxVoronoi(vec2(u * 2.6 + (w1 - 0.5) * 0.35, along * 0.74 + uSeed * 5.0));
+  float biteThr = 0.14 + t * 0.24 + smoothstep(0.42, 0.96, r) * 0.26;
+  float biteField = vor * 0.62 + flames * 0.38;
+  float pocket = smoothstep(biteThr, biteThr + 0.24, biteField);
+  float vorRim = smoothstep(biteThr - 0.04, biteThr + 0.06, biteField)
+               * (1.0 - smoothstep(biteThr + 0.06, biteThr + 0.20, biteField))
+               * smoothstep(0.16, 0.40, r);
+
+  // an arm ends in a carved point at the rim; a whirl still weak is only its crests
+  float thin = t + smoothstep(0.46, 0.98, r) * 0.78 + (1.0 - uStrength) * 0.52;
+  float cutLo = 0.15 + min(1.6, thin) * 0.34;
+  float cut = smoothstep(cutLo, cutLo + 0.36, flames + (1.0 - min(1.0, thin)) * 0.32)
+            * mix(1.0, pocket, smoothstep(0.22, 0.56, r));
 
   // the ridges lit from the ball: a face turned to it is hotter
   vec3 n = normalize(vN);
   float lit = clamp(dot(n, normalize(uCentre + uUp * (0.55 * uRadius) - vW)), 0.0, 1.0);
 
-  // its heat: most at the crest and near the ball, less out along the arm's tail and toward the rim
+  // sharp Unreal x Anime contrast: razor cream-gold leading crest & eye vs deep soot trailing tips
+  float crestRidge = (1.0 - smoothstep(0.0, 0.18, t)) * (1.0 - smoothstep(0.32, 0.92, r));
+  float eyeHot = (1.0 - smoothstep(0.18, 0.52, r)) * (0.65 + 0.35 * flames);
   float near = 1.0 - smoothstep(0.16, 0.95, r);
-  float heat = (1.0 - t * 0.80) * 0.72 + (flames - 0.35) * 0.62 + (lit - 0.5) * 0.26 + vH * 0.10;
-  heat = clamp(heat * (0.50 + 0.60 * near) + uHot * 0.45, 0.0, 1.0);
-  float sootEdge = smoothstep(0.24, 0.56, thin) * (1.0 - smoothstep(0.26, 0.56, heat));
-  vec3 col = mix(maelRamp(heat), vec3(0.06, 0.045, 0.05), sootEdge * 0.72);
+  float heat = (1.0 - t * 0.84) * 0.70 + (flames - 0.34) * 0.58 + (lit - 0.5) * 0.24 + vH * 0.12;
+  heat = clamp(heat * (0.48 + 0.62 * near) + crestRidge * 0.28 + eyeHot * 0.24 + vorRim * 0.22 + uHot * 0.42, 0.0, 1.0);
+  float sootEdge = smoothstep(0.22, 0.54, thin) * (1.0 - smoothstep(0.24, 0.56, heat));
+  vec3 col = mix(maelRamp(heat), vec3(0.055, 0.025, 0.028), clamp(sootEdge * 0.84, 0.0, 0.86));
+  col = mix(col, vec3(1.56, 1.40, 0.96), clamp(crestRidge * 0.45 + vorRim * 0.32, 0.0, 0.72));
 
-  float mask = cut * (1.0 - smoothstep(0.90, 1.0, r)) * smoothstep(0.09, 0.24, r) * uAlpha;      // (its middle open: the ball's place)
+  float mask = cut * (1.0 - smoothstep(0.88, 1.0, r)) * smoothstep(0.09, 0.24, r) * uAlpha;      // (its middle open: the ball's place)
   if (mask <= 0.014) discard;
-  float a = clamp(mask * 1.18, 0.0, 0.96);
+  float a = clamp(mask * 1.22, 0.0, 0.96);
   float d = length(vW - cameraPosition);
   col = mix(col, uFog, (1.0 - exp(-uFogD * uFogD * d * d)) * 0.6);
   gl_FragColor = vec4(col * a, a);
@@ -271,7 +282,8 @@ export function createVfxFireMaelstrom({
       const dist = Math.hypot(ball[0] - hand[0], ball[1] - hand[1], ball[2] - hand[2]);
       fireball.launch(hand, ball, {
         kind: 'maelLob', chargeTime: M.lob.charge, radius: M.lob.radius * k, speed: Math.max(4.5, dist / M.lob.time),
-        arcLift: M.lob.lift * k, sigil: false, tier: 0, burst: 'none', trailLife: M.lob.trail,
+        arcLift: M.lob.lift * k, sigil: false, tier: 0, burst: 'none', trailLife: M.lob.trail, trailRate: 0.48,
+        ribbonPalette: 'fireFlame', ribbonStyle: 'anime', ribbonWidth: M.lob.radius * k * 2.1, ribbonMinStep: 0.07, heat: 0.92,
       });
     } });
     onBegin?.(hand, { level: lv, size: k, centre: [cx, gy, cz], leaves: c.tShow, lands: c.tLand, bursts: c.tBlast });
@@ -296,8 +308,8 @@ export function createVfxFireMaelstrom({
     const R = c.tier.radius * c.k, n = M.ribbons.each, th0 = rng() * TAU;
     for (let i = 0; i < n; i++) {
       c.ribbons.push({
-        id: ribbons.begin({ palette: 'fire', width: M.ribbons.width * c.k, life: M.ribbons.tail, minStep: 0.12 }),
-        s: 0, th: th0 + (i / n) * TAU + (rng() - 0.5) * 0.5, r0: R * (0.86 + rng() * 0.16),
+        id: ribbons.begin({ palette: 'fireFlame', style: 'anime', width: M.ribbons.width * c.k, life: M.ribbons.tail, minStep: 0.06 }),
+        s: 0, th: th0 + (i / n) * TAU + (rng() - 0.5) * 0.5, r0: R * (0.94 + rng() * 0.22),
         h0: lerp(M.ribbons.high[0], M.ribbons.high[1], rng()) * c.k, life: M.ribbons.life * (0.9 + rng() * 0.25), done: false,
       });
     }
@@ -321,12 +333,12 @@ export function createVfxFireMaelstrom({
     const p = clamp((c.t - c.tLand) / c.tier.pull, 0, 1);                 // drawing in
     const d = clamp((c.t - c.tDrop) / M.drop, 0, 1);                      // falling in
     const pulling = c.phase !== 'lob';
-    const strength = pulling ? 0.42 + 0.58 * smoothstep(0, 0.28, p) : 0.42 * show;
+    const strength = pulling ? 0.44 + 0.56 * smoothstep(0, 0.28, p) : 0.44 * show;
     const grown = pulling ? 0.84 + 0.16 * smoothstep(0, 0.4, p) : 0.52 + 0.32 * show;
-    const fall = 1 - 0.93 * Math.pow(d, 1.7);
+    const fall = 1 - 0.94 * Math.pow(d, 1.7);
     const rate = d > 0 ? M.turn[2] : lerp(M.turn[0], M.turn[1], pulling ? Math.pow(p, 1.5) : 0);
     c.turn += rate * dt;
-    c.race += dt * (0.6 + 1.0 * strength + 2.0 * d);
+    c.race += dt * (0.65 + 1.1 * strength + 2.2 * d);
     const R = c.tier.radius * k * grown * fall;
     for (const disc of discs) {
       const u = disc.uniforms, L = disc.L;
@@ -337,11 +349,12 @@ export function createVfxFireMaelstrom({
       u.uAway.value.set(P.away[0], P.away[1], P.away[2]);
       u.uUp.value.set(P.up[0], P.up[1], P.up[2]);
       u.uRadius.value = R * L.k;
+      u.uTwist.value = L.twist + d * 2.8;
       u.uTurn.value = c.turn * L.rate;
       u.uRace.value = c.race * L.race * Math.sign(L.rate);
       u.uStrength.value = strength;
-      u.uHot.value = 0.12 * p + 0.75 * d;
-      u.uAlpha.value = Math.min(1, show * 3) * (1 - smoothstep(0.82, 1.0, d));
+      u.uHot.value = 0.14 * p + 0.78 * d;
+      u.uAlpha.value = Math.min(1, show * 3) * (1 - smoothstep(0.80, 1.0, d));
       u.uSeed.value = c.seed + L.k;
     }
 
@@ -354,20 +367,25 @@ export function createVfxFireMaelstrom({
         onPullTick?.([c.cx, c.gy, c.cz], { level: c.level, size: k, radius: c.tier.radius * k, p });
       }
     }
-    if (ribbons) {
-      const core = c.tier.core * k * 0.9;
+    if (ribbons && c.ribbons.length) {
+      const core = c.tier.core * k * 0.9, P = c.plane;
+      const sub = Math.max(1, Math.min(4, Math.ceil(dt / 0.011)));
+      const rDt = dt / sub;
       for (const r of c.ribbons) {
         if (r.done) continue;
-        r.s += dt / r.life;
-        const e = Math.min(1, r.s), th = r.th + M.ribbons.sweep * (0.25 * e + 0.75 * e * e);
-        const rad = lerp(r.r0, core, Math.pow(e, 0.8)), up = r.h0 * Math.pow(1 - e, 1.4), P = c.plane;
-        const qx = Math.cos(th) * rad, qz = Math.sin(th) * rad;
-        ribbons.push(r.id, [
-          c.ball[0] + P.across[0] * qx + P.away[0] * qz + P.up[0] * up,
-          c.ball[1] + P.across[1] * qx + P.away[1] * qz + P.up[1] * up,
-          c.ball[2] + P.across[2] * qx + P.away[2] * qz + P.up[2] * up,
-        ]);
-        if (r.s >= 1) { ribbons.end(r.id); r.done = true; }
+        for (let sIdx = 0; sIdx < sub; sIdx++) {
+          r.s += rDt / r.life;
+          const e = Math.min(1, r.s), th = r.th + M.ribbons.sweep * (0.25 * e + 0.75 * e * e);
+          const rad = lerp(r.r0, core, Math.pow(e, 0.8)), up = r.h0 * Math.pow(1 - e, 1.4);
+          const qx = Math.cos(th) * rad, qz = Math.sin(th) * rad;
+          const wRib = M.ribbons.width * k * smoothstep(0, 0.16, e) * (1 - 0.52 * e);
+          ribbons.push(r.id, [
+            c.ball[0] + P.across[0] * qx + P.away[0] * qz + P.up[0] * up,
+            c.ball[1] + P.across[1] * qx + P.away[1] * qz + P.up[1] * up,
+            c.ball[2] + P.across[2] * qx + P.away[2] * qz + P.up[2] * up,
+          ], wRib);
+          if (r.s >= 1) { ribbons.end(r.id); r.done = true; break; }
+        }
       }
     }
   }
