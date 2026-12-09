@@ -233,8 +233,10 @@
   "./valley-level.js": "./valley-level.js?v=skin2j1rocks2o1t4",
   "./depths-level.js": "./depths-level.js?v=2j1rocks1t4",
   "./teleport-menu.js": "./teleport-menu.js?v=20",
-  "./rift-teleport.js": "./rift-teleport.js?v=1",
-  "./vfx-rift-door.js": "./vfx-rift-door.js?v=1",
+  "./rift-teleport.js": "./rift-teleport.js?v=2",
+  "./vfx-rift-door.js": "./vfx-rift-door.js?v=2",
+  "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
+  "./rift-sounds.js": "./rift-sounds.js?v=1",
   "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=8",
   "./game-map.js": "./game-map.js?v=8",
   "./warp-ui.js": "./warp-ui.js?v=2j1",
@@ -1113,7 +1115,7 @@ const picker = createCharacterPicker({
 // ---- 📍 ไปที่…: straight to any of the places the map offers (the village, the abyss's rim, ...). ?rift=1 (a trial, 9 Dec 2026:
 // "ทำ teleport แนวๆ นี้ได้ไหม", with a clip of a hole torn in space): a door tears open before her instead, the place seen
 // through it, and she walks into it (rift-teleport.js)
-const riftTp = Q.get('rift') === '1' && level.views ? (await import('./rift-teleport.js')).createRiftTeleport({ level, player, camera, renderer, scene, sprite }) : null;
+const riftTp = Q.get('rift') === '1' && level.views ? (await import('./rift-teleport.js')).createRiftTeleport({ level, player, camera, renderer, scene, sprite, sounds }) : null;
 const teleportMenu = createTeleportMenu({ level, player, top: 164 + 42 * ((sceneEditor ? 1 : 0) + (rockEditor ? 1 : 0) + (placeEditor ? 1 : 0) + (pathBrush ? 1 : 0)),
   onPick: riftTp ? v => riftTp.go(v) : null });
 // ---- 🗺 the map: a small round one at the top that follows her; a tap opens the whole map, where a pin takes her to a place
@@ -1332,7 +1334,7 @@ try {
     spellKit && spellKit.comboFx && spellKit.comboFx.object,
     spellKit && spellKit.rainFx && spellKit.rainFx.object,
     blinkKit && blinkKit.fx && blinkKit.fx.object,
-    riftTp && riftTp.rift.object,
+    riftTp && riftTp.objects[0], riftTp && riftTp.objects[1],
   ].filter(Boolean);
   const skillSet = new Set(skillRoots);
   const savedRootVis = scene.children.map(c => [c, c.visible]);

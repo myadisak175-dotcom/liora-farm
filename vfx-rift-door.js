@@ -17,16 +17,30 @@
               the window by then is the whole screen
    Nobody comes: it closes by itself (the dark comes back from its rim in, it shuts to a line, the line draws in).
 
+   The air round it (9 Dec 2026, "ตอนฉีกเปิดแรงขึ้น: อากาศรอบรอยแยกบิดเหมือนกระจกร้าว"): as the line climbs, the air
+   along it bends as over a fire, the bend racing up it; as it parts, the air round it breaks like a pane of glass, each
+   piece between its cracks knocked a little out of line (what lies behind is seen through each piece shifted and turned,
+   its colours split a hair at the edges), and settles back as the cracks fade. What lies behind it is a picture of its
+   own (renderSnap: her own camera, only what is beyond its plane, only where the air is broken), taken while the line
+   climbs and parts, before its window has a picture to show; after that the last one is held.
+
+   Both ways (the same day, "เดิน เข้าเดิน ออก ได้ดี ไหม"): a door may be kept (`keep`): once she is through, it stands
+   where it was, open, instead of being gone; a second door, opened `wide` (no crack, no parting: it is simply there),
+   stands at the far side facing back and leads here, and she steps out of it (the page, rift-teleport.js, makes the
+   pair). A door is a window only from the side one walks into it: from behind it is its rim and its glow, and what is
+   behind it is seen through it (so her camera, coming out behind the far door, sees what it saw through the near one).
+
    One job: the door itself (the tear: one mesh with its window, rim, glow and cracks; the light it throws on the
-   ground; its splinters: three draws), the second view it shows, and when each beat comes. It moves nobody: the page
-   carries her and her camera across on `through` (onBeat).
+   ground; its splinters; the broken air round it while it parts: three draws, four as it parts), the second view it
+   shows, and when each beat comes. It moves nobody: the page carries her and her camera across on `through` (onBeat).
 
    How the window works. The door stands at `at` facing `yaw` (the way she walks into it) and leads to `to`, facing
    `toYaw`: everything beyond it is the world carried by the door's own move, M = to · turn(toYaw - yaw) · at⁻¹. Before
    the page draws its frame, renderView() draws the scene once more from her camera carried by M, into a picture of its
    own, with everything nearer than the far side's plane cut away (an oblique near plane: the camera's own projection,
    its near plane laid on the far door: no clipping plane, so no shader is made again). The window's pixels then read
-   that picture at their own place on the screen. One-way: seen from behind, the tear is its dark.
+   that picture at their own place on the screen. A window only from before its face: from behind, its rim and glow, and
+   what is behind it seen through it.
 
    The sweep. A follow camera some metres behind her would cross the door's plane well after she does, and beside or
    over the opening as often as through it. So the door comes to the camera instead: once she walks into it, its plane
@@ -37,6 +51,7 @@
 
      const rift = createVfxRiftDoor({ heightAt, viewScale });      heightAt(x, z): the ground (the window's foot melts
                                                                     into it: no hard line where the two places meet)
+     createVfxRiftDoor({ …, view: other.view })        two doors that share one picture (only one window is drawn a frame)
      scene.add(rift.object);                             before the page's warm-up (its shaders are made with the rest)
      rift.setSize(width, height, pixelRatio);            the page's canvas (and again when it changes)
      rift.onBeat = (name, data) => { … };
@@ -50,6 +65,13 @@
          'gone'                                  nothing of it is left
      rift.open({ at, yaw, to, toYaw })           ground points (Vector3 or [x, y, z]); yaw: the way she walks into it;
                                                  toYaw: the way she faces coming out (default: yaw)
+              { …, wide: true }                  already open (the far one of a pair: she steps out of it)
+              { …, hold: s }                     how long it stays open when nobody comes (RIFT_TIME.hold; Infinity)
+     rift.keep = true                            once she is through, it stands where it was, open (a pair's)
+     rift.hold = s                               (as open's, from now)
+     rift.alpha = 0..1                           how much of it is drawn (the far one of a pair fades in as she comes)
+     rift.dim()                                  its window its dark this frame (another door's is the one drawn)
+     rift.blind(true | false)                    while another door's view is drawn: its window dark, its picture not read
      rift.shut()                                 close it now (not while it is taking her)
      every frame, once her camera is placed:
        rift.enter(pos, prev, follow)  -> true    her feet now and a frame ago: it takes her if she walked into its face.
@@ -60,8 +82,13 @@
          carry    her root (or a list of roots): while the door passes over her she is drawn where she will be
          onView   just before the second view is drawn: what follows her may be put where the view is (the grass)
          onDone   just after: put back
+       if (rift.needsSnap) rift.renderSnap(renderer, scene, camera, { hide, onView(snapCam, share), onDone() })
+                                                 (before renderView: what lies behind the broken air round it, while
+                                                 it climbs and parts; onView: the page may draw it lighter, share: how
+                                                 much of the screen it is drawn on; onDone: put back)
      rift.map(p, out)  a point carried by the door: where it is on the far side
      rift.phase        '' | 'opening' | 'open' | 'sweep' | 'shut'
+     rift.sweepT       0..1: how far the sweep has come (0 when there is none)
      rift.passable     she may walk in
      rift.covers       its window fills her whole screen (as it sweeps over her camera): the page need draw nothing else
      rift.share        how much of her screen its window takes (0..1)
@@ -71,9 +98,10 @@
      rift.warm(renderer)     its second view's picture made before she first opens one (its shaders: the page's own
                              warm-up, with this object already in the scene)
 
-   Colours: the water's (VFX_PALETTES.water). Its cost: three draws of its own, and while the window shows (from the split
-   until she is through, or it has shut) the scene drawn a second time, at `viewScale` of the screen (not at all while it
-   is off the screen or seen from behind).
+   Colours: the water's (VFX_PALETTES.water). Its cost: three draws of its own (four while the air round it is broken),
+   and while the window shows (from the split until she is through, or it has shut) the scene drawn a second time, at
+   `viewScale` of the screen (not at all while it is off the screen or seen from behind); while the line climbs and parts,
+   before that, the scene beyond its plane drawn a second time where the air is broken, at half the screen's resolution.
    ========================================================================== */
 import * as THREE from 'three';
 import { VFX_NOISE_GLSL, VFX_PALETTES, VFX_PREMUL_BLEND } from './vfx-shader-chunks.js';
@@ -104,13 +132,18 @@ const CRACK_W = 0.026;      // m: each half of the line it opens from
 const HALO = { crack: 0.34, open: 0.20 };      // m: the glow round the line, and round the rim once open
 const ZIP = 0.55;           // how much later its ends part than its middle
 const FRACTURE_W = 0.020;   // m: half a crack's width at its root (it ends in a point)
-// She walks into its face: within this of its middle line, from this far before its plane
-const ENTER = { half: 0.70, before: 0.55, after: 0.45, tall: 2.4 };
+// She walks into its face: through its opening as it is at her hips, or into its rim (margin: about her own half
+// width: a body that would touch the rim is taken, not passed through its edge), from this far before its plane
+const ENTER = { hip: 0.9, margin: 0.3, before: 0.55, after: 0.45, tall: 2.4 };
 const SWEEP = { scale: 4.6, wider: 0.6, past: 0.6, near: 0.30 };      // how big it grows as it comes, and how much wider it tears; how far past the camera it aims; the camera is through this far before it
 const VIEW_FAR = 8;         // the second view sees this many times as far (an oblique near plane tilts the far one)
 const FOOT = { soft: 0.30, x: 1.2 };      // m over the ground that its window melts into it; the ground is read this far to each side of its middle (m, at its own size)
 const SHARDS = 44;          // splinters thrown out as it parts
 const GROUND = { w: 3.6, d: 2.6 };        // m: the light it throws on the ground (across, along)
+// The broken air round it: the bend along the line as it climbs (m each side, m it shifts what is behind), and the
+// panes between its cracks as it parts (m each is knocked out of line, at least and at most; how far it turns, rad;
+// s to the knock's height, and s it settles back in; how much its colours split at the edges)
+const GLASS = { shimmerW: 0.34, shimmer: 0.07, knock: [0.09, 0.20], turn: 0.05, rise: 0.05, settle: 1.05, split: 0.10, top: 0.55 };
 
 const chainAt = (chain, y) => {
   if (y <= chain[0][0]) return chain[0][1];
@@ -231,6 +264,102 @@ function buildGeometry() {
   return geo;
 }
 
+// The broken air round it, one geometry: the strip along its line that bends as it climbs (kind 0), and the panes of
+// air between its cracks (kind 1): each crack from the rim out is a pane's side, the rim its inner edge, a line from
+// one crack's point to the next its outer; each cut in two across, half way out (a crack round it); over its top one
+// pane, up to a point over it. A pane is a fan from its middle (each of its triangles drawn on its own, so that each
+// edge knows whether it is a crack), so its edges are known in it (aG.y: 1 at its middle, 0 on its edge). Its knock is
+// whole at the rim and none at its outer edge (aW.x): the air beyond its cracks' points is whole, no line where it ends.
+// Only the cracks round it are drawn as lines here (aW.y, on some of them): the cracks out from the rim are the tear's own.
+//   aMid    a pane's middle (m, on the door)
+//   aCell   a pane: how far it is knocked out of line at the rim (m, x y), how far it turns (rad), its own random (0..1)
+//   aG      kind; then the strip: across it (-1..1); a pane: 1 at its middle .. 0 on its edge
+//   aW      a pane: how much of its knock is here (1 at the rim .. 0 at its outer edge); its edge here a crack (0..1)
+function buildGlass() {
+  const rnd = seeded(53);
+  const pos = [], mid = [], cell = [], g = [], w = [];
+  const vert = (x, y, mx, my, c, k, e, ww, line) => { pos.push(x, y, 0); mid.push(mx, my); cell.push(...c); g.push(k, e); w.push(ww, line); };
+  // the strip along the line
+  const strip = [];
+  for (let y = Y0; y < H + 0.12; y += 0.12) {
+    const sx = chainAt(SPINE, Math.min(y, H)), sw = GLASS.shimmerW;
+    strip.push([[sx - sw, y, -1], [sx, y, 0], [sx + sw, y, 1]]);
+  }
+  for (let i = 1; i < strip.length; i++) {
+    const a = strip[i - 1], b = strip[i];
+    for (const [p, q, r] of [[a[0], a[1], b[1]], [a[0], b[1], b[0]], [a[1], a[2], b[2]], [a[1], b[2], b[1]]]) {
+      for (const [x, y, across] of [p, q, r]) vert(x, y, 0, 0, [0, 0, 0, 0], 0, across, 0, 0);
+    }
+  }
+  // a pane: its edge (a ring of [x, y, its knock here, the edge from here to the next a crack]), fanned from its middle,
+  // knocked out of line outward (more the nearer the rim)
+  const pane = (ring, near) => {
+    let cx = 0, cy = 0, cw = 0;
+    for (const [x, y, k] of ring) { cx += x; cy += y; cw += k; }
+    cx /= ring.length; cy /= ring.length; cw /= ring.length;
+    const out = Math.sign(cx - chainAt(SPINE, Math.min(Math.max(cy, Y0), H))) || 1;
+    let dx = out * 1.0 + (rnd() - 0.5) * 0.9, dy = (cy - YC) * 0.18 + (rnd() - 0.5) * 0.9;
+    if (cy > H - 0.2) { dx *= 0.5; dy = Math.abs(dy) + 0.8; }                     // (the pane over its top: up)
+    const l = Math.hypot(dx, dy) || 1, [k0, k1] = GLASS.knock;
+    const k = near ? k0 + (k1 - k0) * (0.55 + 0.45 * rnd()) : k0 + (k1 - k0) * 0.7 * rnd();
+    const c = [dx / l * k, dy / l * k, (rnd() - 0.5) * 2 * GLASS.turn, rnd()];
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i], q = ring[(i + 1) % ring.length], line = p[3] || 0;
+      vert(cx, cy, cx, cy, c, 1, 1, cw, line);
+      vert(p[0], p[1], cx, cy, c, 1, 0, p[2], line);
+      vert(q[0], q[1], cx, cy, c, 1, 0, q[2], line);
+    }
+  };
+  // each side's cracks (the main ones, not their branches), from its foot up: its corners, out from the rim
+  const sides = { [-1]: [], [1]: [] };
+  for (const f of fractureLines()) {
+    if (f.u0 > 0) continue;
+    const chain = f.side < 0 ? LEFT : RIGHT, x0 = chainAt(chain, f.y);
+    sides[f.side].push({ y: f.y, pts: f.pts.map(([px, py]) => [x0 + f.side * px, f.y + py]) });
+  }
+  // (a point on a crack, its knock: whole at the rim, none at its point)
+  const at = (pts, i, line = 0) => [pts[i][0], pts[i][1], 1 - i / (pts.length - 1), line];
+  const rim = (chain, y0, y1) => chain.filter(([y]) => y > y0 + 1e-4 && y < y1 - 1e-4).map(([y, x]) => [x, y, 1, 0]);
+  for (const s of [-1, 1]) {
+    const list = sides[s].sort((p, q) => p.y - q.y), chain = s < 0 ? LEFT : RIGHT;
+    for (let i = 0; i + 1 < list.length; i++) {
+      // (cut across at its own place on each of its two cracks, so that the cuts of one pane and the next do not join
+      // into a second rim; a crack drawn along the cut on some of them, the others two panes knocked apart without one)
+      const a = list[i].pts, b = list[i + 1].pts;
+      const ha = 1 + Math.floor(rnd() * (a.length - 2)), hb = Math.max(1, Math.min(b.length - 2, ha + Math.floor(rnd() * 3) - 1));
+      const round = rnd() < 0.45 ? 0.55 : 0;
+      // the inner pane: the rim between the two, out along the upper crack half way, across, back down the lower
+      const inner = [at(a, 0), ...rim(chain, list[i].y, list[i + 1].y)];
+      for (let k = 0; k <= hb; k++) inner.push(at(b, k, k === hb ? round : 0));
+      for (let k = ha; k >= 1; k--) inner.push(at(a, k));
+      pane(inner, true);
+      // the outer: from half way out to each crack's point, and across between the points (no line there)
+      const outer = [];
+      for (let k = ha; k < a.length; k++) outer.push(at(a, k));
+      for (let k = b.length - 1; k >= hb; k--) outer.push(at(b, k, k === hb ? round : 0));
+      pane(outer, false);
+    }
+  }
+  // over its top: from the topmost crack on its left, up round its top to the topmost on its right, out to that one's
+  // point, up to a point over it, and back down to the left one's point
+  const l = sides[-1][sides[-1].length - 1], r = sides[1][sides[1].length - 1];
+  if (l && r) {
+    const ring = [at(l.pts, 0), ...rim(LEFT, l.y, H), [LEFT[LEFT.length - 1][1], H, 1, 0], ...rim(RIGHT, r.y, H).reverse()];
+    for (let k = 0; k < r.pts.length; k++) ring.push(at(r.pts, k));
+    ring.push([chainAt(SPINE, H), H + GLASS.top, 0, 0]);
+    for (let k = l.pts.length - 1; k >= 1; k--) ring.push(at(l.pts, k));
+    pane(ring, true);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aMid', new THREE.Float32BufferAttribute(mid, 2));
+  geo.setAttribute('aCell', new THREE.Float32BufferAttribute(cell, 4));
+  geo.setAttribute('aG', new THREE.Float32BufferAttribute(g, 2));
+  geo.setAttribute('aW', new THREE.Float32BufferAttribute(w, 2));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, YC, 0), 3.6);
+  return geo;
+}
+
 const RIFT_VS = /* glsl */`
 attribute float aSpine;
 attribute vec4 aData;
@@ -278,6 +407,7 @@ uniform float uTime, uLo, uHi, uClear, uLive, uFrHead, uFrTail, uFlash, uGlow, u
 uniform vec3 uCore, uPrimary, uSecondary, uDeep;
 uniform vec3 uFoot;      // the ground's height under it: to its left, at its middle, to its right
 uniform float uFootOn;   // 1: its foot melts into the ground; 0 (as it rushes at her camera): it is whole
+uniform float uAlpha;    // how much of it is drawn (the far one of a pair, fading in as she comes through)
 varying vec4 vData;
 varying vec4 vClip;
 varying vec2 vAt;
@@ -310,11 +440,12 @@ void main() {
     float flick = 0.85 + 0.15 * vfxNoise2(vec2(vData.z * 3.0 - uTime * 7.0, vData.w));
     float k = (1.0 - b) * (1.0 - b) * uGlow * flick;
     vec3 col = mix(uPrimary, uCore, 0.35 + 0.4 * (1.0 - b)) * k;
-    gl_FragColor = vec4(col, 0.0);
+    gl_FragColor = vec4(col * uAlpha, 0.0);
     return;
   }
   if (kind < 0.5) {
-    // ---- the window
+    // ---- the window: only from the side one walks into it (from behind, what is behind it is seen through it)
+    if (gl_FrontFacing) discard;
     vec3 dark = riftDark(vAt);
     vec3 col = dark;
     float inFrom = (1.0 - vData.y) * vData.z * vZip * uSize;        // m from its rim, inward
@@ -341,7 +472,7 @@ void main() {
     // its foot melts into the ground it stands in: the two places meet without a line
     float k = clamp(abs(vAt.x) / ${FOOT.x.toFixed(2)}, 0.0, 2.5);
     float ground = mix(uFoot.y, vAt.x < 0.0 ? uFoot.x : uFoot.z, k);
-    float a = uFootOn > 0.5 ? smoothstep(0.0, ${FOOT.soft.toFixed(2)}, vUp - ground) : 1.0;
+    float a = (uFootOn > 0.5 ? smoothstep(0.0, ${FOOT.soft.toFixed(2)}, vUp - ground) : 1.0) * uAlpha;
     gl_FragColor = vec4(col * a, a);
     return;
   }
@@ -359,7 +490,7 @@ void main() {
     col = mix(col, uCore * (1.0 + 0.3 * uFlash), smoothstep(deepW - aa, deepW + aa, b));
     col = mix(col, mix(uPrimary, uCore, run * 0.7 + (1.0 - vZip) * 0.6), smoothstep(0.54 - aa, 0.54 + aa, b));
     col = mix(col, uSecondary * 1.25, smoothstep(0.82 - aa, 0.82 + aa, b) * vZip);
-    float a = 1.0 - smoothstep(outer - aa, outer + aa, b);
+    float a = (1.0 - smoothstep(outer - aa, outer + aa, b)) * uAlpha;
     gl_FragColor = vec4(col * a, a);
     return;
   }
@@ -368,7 +499,7 @@ void main() {
   if (u > uFrHead || u < uFrTail) discard;
   float head = smoothstep(uFrHead - 0.22, uFrHead, u);                // (brightest where it is running)
   vec3 col = mix(uCore, uPrimary, smoothstep(0.30, 0.95, u) * 0.5) * (0.9 + 0.3 * head);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col * uAlpha, uAlpha);
 }
 `;
 
@@ -434,6 +565,86 @@ void main() {
 }
 `;
 
+// ---- the broken air round it: what lies behind it (its own picture, tSnap: her camera's, uSnapPV) seen through the
+// air, bent along the line as it climbs, and through each pane knocked out of line as it parts
+const GLASS_VS = /* glsl */`
+attribute vec2 aMid;
+attribute vec4 aCell;
+attribute vec2 aG;
+attribute vec2 aW;
+varying vec2 vAt;
+varying vec2 vMid;
+varying vec4 vCell;
+varying vec2 vG;
+varying vec2 vW;
+varying vec3 vWorld;
+varying vec3 vAcross;     // the door's way across, in the world (a metre of it)
+varying vec3 vUpW;        // and its way up
+void main() {
+  vAt = position.xy; vMid = aMid; vCell = aCell; vG = aG; vW = aW;
+  vec4 w = modelMatrix * vec4(position.xy, 0.0, 1.0);
+  vWorld = w.xyz;
+  vAcross = (modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
+  vUpW = (modelMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const GLASS_FS = /* glsl */`
+precision highp float;
+uniform sampler2D tSnap;
+uniform mat4 uSnapPV;
+uniform float uShimmer, uKnock, uHi, uTime;
+uniform vec3 uCore, uPrimary;
+varying vec2 vAt;
+varying vec2 vMid;
+varying vec4 vCell;
+varying vec2 vG;
+varying vec2 vW;
+varying vec3 vWorld;
+varying vec3 vAcross;
+varying vec3 vUpW;
+// what lies behind the door at a point of it (m on the door), as her camera saw it when the picture was taken
+vec3 behind(vec2 p) {
+  vec3 wp = vWorld + vAcross * (p.x - vAt.x) + vUpW * (p.y - vAt.y);
+  vec4 c = uSnapPV * vec4(wp, 1.0);
+  vec2 uv = clamp(c.xy / c.w * 0.5 + 0.5, vec2(0.001), vec2(0.999));
+  return texture2D(tSnap, uv).rgb;
+}
+void main() {
+  if (vG.x < 0.5) {
+    // the bend along the line as it climbs: what is behind shifted across it, in waves racing up it, most at the line,
+    // none above where it has climbed to
+    float across = vG.y;
+    float k = uShimmer * (1.0 - smoothstep(0.25, 1.0, abs(across))) * (1.0 - smoothstep(uHi - 0.05, uHi + 0.30, vAt.y));
+    if (k < 0.003) discard;
+    float wave = sin(vAt.y * 11.0 - uTime * 21.0 + across * 1.7) * 0.65 + sin(vAt.y * 27.0 - uTime * 37.0 + 1.3) * 0.35;
+    vec3 col = behind(vAt + vec2(wave * k * ${GLASS.shimmer.toFixed(3)}, 0.0));
+    float a = smoothstep(0.0, 0.3, k);
+    gl_FragColor = vec4(col * a, a);
+    return;
+  }
+  // a pane: knocked out of line and turned about its middle (wholly at the rim, not at all where its cracks end), what
+  // is behind it seen through it moved the same way, its colours split a hair along the move; a crack round it a hard
+  // bright line; a thin band of light across it
+  float j = uKnock * vW.x;
+  if (uKnock < 0.003) discard;
+  float t = -vCell.z * j, cs = cos(t), sn = sin(t);
+  vec2 q = vAt - vCell.xy * j - vMid;
+  vec2 s = vMid + vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+  vec2 sp = (s - vAt) * ${GLASS.split.toFixed(3)};
+  vec3 col = vec3(behind(s + sp).r, behind(s).g, behind(s - sp).b);
+  float band = fract(dot(vAt - vMid, vec2(0.83, 0.56)) * 1.6 + vCell.w * 7.0);
+  float bw = max(fwidth(band), 0.002);
+  float sheen = smoothstep(0.0, bw, band) * (1.0 - smoothstep(0.055 - bw, 0.055 + bw, band));
+  col += mix(uPrimary, uCore, 0.5) * sheen * 0.22 * j;
+  float e = vG.y, ew = max(fwidth(e), 1e-4);
+  float edge = (1.0 - smoothstep(ew * 0.6, ew * 1.6, e)) * vW.y;
+  col = mix(col, mix(uPrimary, uCore, 0.7), edge * clamp(uKnock * 2.2, 0.0, 1.0));
+  float a = smoothstep(0.0, 0.25, uKnock);
+  gl_FragColor = vec4(col * a, a);
+}
+`;
+
 function buildShards() {
   const rnd = seeded(37);
   const base = new THREE.BufferGeometry();
@@ -464,7 +675,11 @@ const easeOut = (u) => 1 - (1 - u) * (1 - u) * (1 - u);
 const easeBack = (u) => { const c = 1.25, x = u - 1; return 1 + (c + 1) * x * x * x + c * x * x; };      // a little past, and back
 const toVec = (v, out) => (Array.isArray(v) ? out.set(v[0], v[1], v[2]) : out.copy(v));
 
-export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = false } = {}) {
+// (a door's window while another door's view is drawn: its picture not read, its window its dark)
+const BLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+BLANK.needsUpdate = true;
+
+export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = false, view: shared = null } = {}) {
   const object = new THREE.Group();
   object.name = 'vfx-rift-door';
   const P = VFX_PALETTES.water;
@@ -473,20 +688,28 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     uSecondary: { value: new THREE.Vector3(...P.secondary) }, uDeep: { value: new THREE.Vector3(...P.deep) },
   };
 
-  // what is seen through it: the scene from her camera carried to the far side
-  const view = new THREE.WebGLRenderTarget(4, 4, {
+  // what is seen through it: the scene from her camera carried to the far side (a pair shares one: shared)
+  const view = shared || new THREE.WebGLRenderTarget(4, 4, {
     type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4,
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false,
   });
   const viewCam = new THREE.PerspectiveCamera();
   viewCam.matrixAutoUpdate = false;
   viewCam.matrixWorldAutoUpdate = false;      // (its matrices are written here, from her camera's)
+  // what lies behind the broken air round it: her own camera's view beyond its plane, at half the screen's resolution
+  const snap = new THREE.WebGLRenderTarget(4, 4, {
+    type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false,
+  });
+  const snapCam = new THREE.PerspectiveCamera();
+  snapCam.matrixAutoUpdate = false;
+  snapCam.matrixWorldAutoUpdate = false;
 
   const uniforms = {
     tView: { value: view.texture },
     uTime: { value: 0 }, uOpen: { value: 0 }, uOver: { value: 1 }, uLo: { value: Y0 }, uHi: { value: Y0 },
     uClear: { value: 0 }, uLive: { value: 1 }, uFrHead: { value: 0 }, uFrTail: { value: 0 }, uFlash: { value: 0 }, uGlow: { value: 0 }, uSize: { value: 1 },
-    uFoot: { value: new THREE.Vector3() }, uFootOn: { value: 1 },
+    uFoot: { value: new THREE.Vector3() }, uFootOn: { value: 1 }, uAlpha: { value: 1 },
     ...colours,
   };
   const mesh = new THREE.Mesh(buildGeometry(), new THREE.ShaderMaterial({
@@ -509,7 +732,15 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   shards.frustumCulled = false;
   shards.renderOrder = 11;
   shards.visible = false;
-  object.add(ground, mesh, shards);
+  // the broken air round it (drawn before its light on the ground and its tear, which lie over it)
+  const glassU = { tSnap: { value: snap.texture }, uSnapPV: { value: new THREE.Matrix4() }, uShimmer: { value: 0 }, uKnock: { value: 0 },
+    uHi: uniforms.uHi, uTime: uniforms.uTime, uCore: colours.uCore, uPrimary: colours.uPrimary };
+  const glass = new THREE.Mesh(buildGlass(), new THREE.ShaderMaterial({
+    uniforms: glassU, vertexShader: GLASS_VS, fragmentShader: GLASS_FS, side: THREE.DoubleSide, depthTest: true, ...VFX_PREMUL_BLEND,
+  }));
+  glass.renderOrder = 8;
+  glass.visible = false;
+  object.add(glass, ground, mesh, shards);
 
   // ---- where it stands, and its state
   const at = new THREE.Vector3(), to = new THREE.Vector3();
@@ -528,6 +759,12 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   let covers = false;                // the window fills her whole screen (the sweep's end): nothing but it need be drawn
   let rushing = false;               // the sweep, well on its way to her camera: drawn over everything, its foot whole
   let share = 0;                     // how much of her screen the window's rectangle takes (0..1)
+  let keep = false;                  // once she is through, it stands where it was, open (a pair's)
+  let hold = RIFT_TIME.hold;         // s it stays open when nobody comes
+  let alpha = 1;                     // how much of it is drawn
+  let wide = false;                  // opened already open (no crack, no parting, no broken air)
+  let glassOn = false, snapTaken = false;      // the air round it is broken (seen); there is a picture of what is behind it
+  let liveWas = 1;                   // (its window's state while it is blind)
   const clip = new THREE.Vector4(), q = new THREE.Vector4();
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
   const carried = [];
@@ -556,12 +793,24 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
   function hide() {
     phase = ''; covers = false; rushing = false;
     mesh.material.depthTest = true; uniforms.uFootOn.value = 1;
-    mesh.visible = false; ground.visible = false; shards.visible = false;
+    mesh.visible = false; ground.visible = false; shards.visible = false; glass.visible = false; glassOn = false;
     back = 0; grow = 0; tSplit = -1;
     uniforms.uOpen.value = 0; uniforms.uClear.value = 0; uniforms.uFlash.value = 0; uniforms.uGlow.value = 0; groundU.uGlow.value = 0;
+    glassU.uShimmer.value = 0; glassU.uKnock.value = 0;
   }
 
-  function open({ at: a, yaw: y = 0, to: b, toYaw: ty = y }) {
+  // wide open where it stands, as it is once it has opened (a pair's far door, and a kept one once she is through it)
+  function stand() {
+    phase = 'open'; tOpen = 0; covers = false; rushing = false; back = 0; grow = 0;
+    live = false; seen = false; share = 0;                             // (until its next update: her camera may be elsewhere now)
+    mesh.material.depthTest = true; uniforms.uFootOn.value = 1;
+    uniforms.uOpen.value = 1; uniforms.uOver.value = 1; uniforms.uClear.value = 1; uniforms.uFlash.value = 0;
+    uniforms.uLo.value = Y0; uniforms.uHi.value = H + 0.02;
+    uniforms.uGlow.value = 0.35; groundU.uGlow.value = 0.4 * alpha;
+    place();
+  }
+
+  function open({ at: a, yaw: y = 0, to: b, toYaw: ty = y, wide: w = false, hold: h = RIFT_TIME.hold }) {
     toVec(a, at); toVec(b, to);
     yaw = y; toYaw = ty; turn = toYaw - yaw;
     nrm.set(Math.sin(yaw), 0, Math.cos(yaw));
@@ -581,6 +830,10 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     ground.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');      // (laid flat, then turned with it)
     ground.visible = true; groundU.uGlow.value = 0;
     shards.position.copy(at); shards.rotation.set(0, yaw, 0); shards.visible = false;
+    glass.position.copy(at); glass.rotation.set(0, yaw, 0); glass.updateMatrixWorld(true);
+    glass.visible = false; glassOn = false; snapTaken = false; glassU.uShimmer.value = 0; glassU.uKnock.value = 0;
+    keep = false; hold = h; wide = !!w; alpha = 1; uniforms.uAlpha.value = 1;
+    if (wide) { said = { crack: true, split: true }; stand(); return; }      // (simply there: no beat)
     place();
   }
 
@@ -595,9 +848,9 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
 
   function through(swept) {
     const m = M.clone();
-    hide();
+    if (keep) stand(); else hide();                                    // (a pair's: it stays where it was, open)
     beat('through', { map: (p, out = new THREE.Vector3()) => out.copy(p).applyMatrix4(m), matrix: m, turn, swept });
-    beat('gone');
+    if (!keep) beat('gone');
   }
 
   // Her feet now and a frame ago: did she walk into its face? Then it takes her
@@ -609,10 +862,11 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     if (prev) { const qx = prev.x - at.x, qz = prev.z - at.z; sWas = qx * nrm.x + qz * nrm.z; lxWas = qx * right.x + qz * right.z; }
     if (up < -1.2 || up > ENTER.tall) return false;
     if (sWas >= 0.05 || s < sWas - 1e-4) return false;                  // (from behind it, or backing away: no)
-    let inside = s >= -ENTER.before && s <= ENTER.after && Math.abs(lx) <= ENTER.half;
+    const lo = chainAt(LEFT, ENTER.hip) - ENTER.margin, hi = chainAt(RIGHT, ENTER.hip) + ENTER.margin;
+    let inside = s >= -ENTER.before && s <= ENTER.after && lx >= lo && lx <= hi;
     if (!inside && sWas < 0 && s > ENTER.after) {                       // (through it in one step: a blink)
-      const f = sWas / (sWas - s);
-      inside = Math.abs(lxWas + (lx - lxWas) * f) <= ENTER.half;
+      const f = sWas / (sWas - s), l = lxWas + (lx - lxWas) * f;
+      inside = l >= lo && l <= hi;
     }
     if (!inside) return false;
     if (!follow || sCam > -0.8) { through(false); return true; }        // (no camera to bring through its face: at once)
@@ -651,8 +905,8 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     } else if (phase === 'open') {
       tOpen += dt;
       u.uGlow.value = 0.35 + 0.05 * Math.sin(u.uTime.value * 3.0);
-      groundU.uGlow.value = 0.4;
-      if (tOpen >= T.hold) shut();
+      groundU.uGlow.value = 0.4 * alpha;
+      if (tOpen >= hold) shut();
     } else if (phase === 'sweep') {
       // its plane runs back over her to her camera, faster as it comes; the opening grows, tears a little wider, and
       // centres on the camera
@@ -691,6 +945,16 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
       shardU.uT.value = tSplit;
       if (tSplit > 1.3) shards.visible = false;
     } else { u.uFrHead.value = 0; u.uFrTail.value = 0; }
+    // the air round it: bent along the line as it climbs; broken as it parts, knocked out of line at once, settling back
+    // as its cracks fade (a little shiver in it as it settles)
+    let sh = 0, kn = 0;
+    if (!wide && phase === 'opening' && t >= T.crack) sh = t < T.split ? clamp01((t - T.crack) / T.climb) : Math.max(0, 1 - (t - T.split) / 0.15);
+    if (!wide && tSplit >= 0) {
+      const rise = clamp01(tSplit / GLASS.rise), s0 = clamp01((tSplit - 0.18) / (GLASS.settle - 0.18));
+      kn = rise * rise * (3 - 2 * rise) * (1 - s0 * s0 * (3 - 2 * s0)) * (1 + 0.16 * Math.sin(tSplit * 31) * Math.exp(-tSplit * 5));
+    }
+    glassU.uShimmer.value = sh; glassU.uKnock.value = kn;
+    u.uAlpha.value = alpha;
     place();
 
     covers = phase === 'sweep' && coversScreen(camera);
@@ -704,26 +968,76 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     seen = frustum.intersectsSphere(sphere);
     const r = windowRect(camera);
     share = covers ? 1 : (r.x1 - r.x0) * (r.y1 - r.y0) / 4;
+    // the broken air is drawn while it is broken and seen from before its face (its picture is of what lies beyond)
+    sphere.center.set(0, YC + 0.4, 0).applyMatrix4(glass.matrixWorld);
+    sphere.radius = 3.6;
+    glassOn = (sh > 0.003 || kn > 0.003) && sCam < -0.3 && frustum.intersectsSphere(sphere);
+    glass.visible = glassOn && snapTaken;
   }
 
   // The window's rectangle on her screen (NDC, -1..1), padded, the whole screen when a corner of it is behind her camera.
   // Its corners: the widest it opens (and a little), from its foot to its top
   const rect = { x0: -1, y0: -1, x1: 1, y1: 1 };
   function windowRect(camera) {
-    rectM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, behind = false;
     const ox = 1.25 * Math.max(1, uniforms.uOver.value);                     // (its widest, torn wider as it rushes)
-    for (const [x, y] of [[-1, Y0], [1, Y0], [-1, H + 0.1], [1, H + 0.1], [-1, YC], [1, YC]]) {
-      corner.set(x * ox, y, 0, 1).applyMatrix4(rectM);
+    return screenRect(camera, mesh.matrixWorld, -ox, ox, Y0, H + 0.1, rect);
+  }
+  // a rectangle on the door (m: x0..x1 across, y0..y1 up, on it as `matrix` places it), on her screen (NDC), padded
+  function screenRect(camera, matrix, ax, bx, ay, by, out) {
+    rectM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(matrix);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, behind = false;
+    for (const [x, y] of [[ax, ay], [bx, ay], [ax, by], [bx, by], [ax, YC], [bx, YC]]) {
+      corner.set(x, y, 0, 1).applyMatrix4(rectM);
       if (corner.w <= 0.05) { behind = true; break; }
       const nx = corner.x / corner.w, ny = corner.y / corner.w;
       x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny);
     }
-    if (behind) { rect.x0 = -1; rect.y0 = -1; rect.x1 = 1; rect.y1 = 1; return rect; }
-    rect.x0 = Math.max(-1, x0 - 0.04); rect.y0 = Math.max(-1, y0 - 0.04); rect.x1 = Math.min(1, x1 + 0.04); rect.y1 = Math.min(1, y1 + 0.04);
-    if (rect.x1 - rect.x0 < 0.02) { rect.x0 = Math.max(-1, rect.x0 - 0.01); rect.x1 = Math.min(1, rect.x1 + 0.01); }
-    if (rect.y1 - rect.y0 < 0.02) { rect.y0 = Math.max(-1, rect.y0 - 0.01); rect.y1 = Math.min(1, rect.y1 + 0.01); }
-    return rect;
+    if (behind) { out.x0 = -1; out.y0 = -1; out.x1 = 1; out.y1 = 1; return out; }
+    out.x0 = Math.max(-1, x0 - 0.04); out.y0 = Math.max(-1, y0 - 0.04); out.x1 = Math.min(1, x1 + 0.04); out.y1 = Math.min(1, y1 + 0.04);
+    if (out.x1 - out.x0 < 0.02) { out.x0 = Math.max(-1, out.x0 - 0.01); out.x1 = Math.min(1, out.x1 + 0.01); }
+    if (out.y1 - out.y0 < 0.02) { out.y0 = Math.max(-1, out.y0 - 0.01); out.y1 = Math.min(1, out.y1 + 0.01); }
+    return out;
+  }
+  // a camera's frustum narrowed to a rectangle of the screen (NDC): what is not in it is not drawn at all (three's
+  // culling, the level's and the grass's go by it); drawn into that part of the picture (renderInto)
+  function narrow(cam, r) {
+    const e = cam.projectionMatrix.elements, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, hx = (r.x1 - r.x0) / 2, hy = (r.y1 - r.y0) / 2;
+    e[0] /= hx; e[8] = (e[8] + cx) / hx; e[5] /= hy; e[9] = (e[9] + cy) / hy;
+  }
+  // its near plane laid on a plane of the world (an oblique near plane: http://www.terathon.com/code/oblique.html, as
+  // three.js' Reflector does it): nothing on this side of it is drawn. The plane's normal points the way that is kept
+  function obliqueNear(cam, normal, point) {
+    plane.setFromNormalAndCoplanarPoint(normal, point).applyMatrix4(cam.matrixWorldInverse);
+    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const e = cam.projectionMatrix.elements;
+    q.x = (Math.sign(clip.x) + e[8]) / e[0];
+    q.y = (Math.sign(clip.y) + e[9]) / e[5];
+    q.z = -1.0;
+    q.w = (1.0 + e[10]) / e[14];
+    clip.multiplyScalar(2.0 / clip.dot(q));
+    e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1.0; e[14] = clip.w;
+  }
+  // the scene from `cam` into that part of `target` that the rectangle r is of the screen, with things hidden for it
+  function renderInto(renderer, scene, cam, target, r, hidden) {
+    const W = target.width, Hh = target.height;
+    const px0 = Math.max(0, Math.floor((r.x0 + 1) / 2 * W)), py0 = Math.max(0, Math.floor((r.y0 + 1) / 2 * Hh));
+    const px1 = Math.min(W, Math.ceil((r.x1 + 1) / 2 * W)), py1 = Math.min(Hh, Math.ceil((r.y1 + 1) / 2 * Hh));
+    if (px1 - px0 < 1 || py1 - py0 < 1) return false;                   // (none of it on the screen)
+    target.viewport.set(px0, py0, px1 - px0, py1 - py0);
+    target.scissor.copy(target.viewport);
+    target.scissorTest = true;
+    const shown = hidden.map((o) => o.visible);
+    for (const o of hidden) o.visible = false;
+    const self = object.visible;
+    object.visible = false;
+    const was = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.clear(true, true, false);
+    renderer.render(scene, cam);
+    renderer.setRenderTarget(was);
+    object.visible = self;
+    hidden.forEach((o, i) => { o.visible = shown[i]; });
+    return true;
   }
   // Does the window, as it sweeps over her camera, fill the whole screen? (each corner of the screen seen through it,
   // well inside its rim and above where its foot melts into the ground): then nothing else need be drawn
@@ -758,38 +1072,18 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
     viewCam.far = rushing ? camera.far : camera.far * VIEW_FAR;            // (no oblique near plane while it rushes: her camera's own)
     viewCam.updateProjectionMatrix();
     // only the part of the screen the window covers is drawn (its corners as her camera sees them, with room to spare):
-    // the view's frustum narrowed to it, so what is not seen through the window is not drawn at all (three's culling,
-    // the level's and the grass's go by it), and of the picture only those pixels
+    // the view's frustum narrowed to it, and of the picture only those pixels
     const r = windowRect(camera);
-    {
-      const e = viewCam.projectionMatrix.elements, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, hx = (r.x1 - r.x0) / 2, hy = (r.y1 - r.y0) / 2;
-      e[0] /= hx; e[8] = (e[8] + cx) / hx; e[5] /= hy; e[9] = (e[9] + cy) / hy;
-    }
+    narrow(viewCam, r);
     viewCam.matrixWorld.multiplyMatrices(M, camera.matrixWorld);
     viewCam.matrixWorldInverse.copy(viewCam.matrixWorld).invert();
     viewCam.matrixWorld.decompose(viewCam.position, viewCam.quaternion, viewCam.scale);
-    // its near plane laid on the far side's plane (an oblique near plane: http://www.terathon.com/code/oblique.html, as
-    // three.js' Reflector does it). Not as it rushes over her camera: drawn over everything then, its window shows all
-    // the place as her camera will see it once through (what stands between there and the far door too: nothing comes
-    // into sight only as she arrives), and the ground right before her camera is not cut away to nothing
-    if (!rushing) {
-      planeAt.copy(at).addScaledVector(nrm, -back).applyMatrix4(M);
-      plane.setFromNormalAndCoplanarPoint(nrmTo, planeAt).applyMatrix4(viewCam.matrixWorldInverse);
-      clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
-      const pm = viewCam.projectionMatrix, e = pm.elements;
-      q.x = (Math.sign(clip.x) + e[8]) / e[0];
-      q.y = (Math.sign(clip.y) + e[9]) / e[5];
-      q.z = -1.0;
-      q.w = (1.0 + e[10]) / e[14];
-      clip.multiplyScalar(2.0 / clip.dot(q));
-      e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1.0; e[14] = clip.w;
-    }
+    // its near plane laid on the far side's plane. Not as it rushes over her camera: drawn over everything then, its
+    // window shows all the place as her camera will see it once through (what stands between there and the far door
+    // too: nothing comes into sight only as she arrives), and the ground right before her camera is not cut away
+    if (!rushing) obliqueNear(viewCam, nrmTo, planeAt.copy(at).addScaledVector(nrm, -back).applyMatrix4(M));
     viewCam.projectionMatrixInverse.copy(viewCam.projectionMatrix).invert();
 
-    const shown = hidden.map((o) => o.visible);
-    for (const o of hidden) o.visible = false;
-    const self = object.visible;
-    object.visible = false;
     const carrying = phase === 'sweep' ? [].concat(carry || []).filter(Boolean) : [];
     for (let i = 0; i < carrying.length; i++) {
       const o = carrying[i];
@@ -798,52 +1092,83 @@ export function createVfxRiftDoor({ heightAt = null, viewScale = 0.6, hdr = fals
       o.position.applyMatrix4(M); o.rotation.y += turn; o.updateMatrixWorld(true);
     }
     if (onView) onView(viewCam, mapPoint);
-    const target = renderer.getRenderTarget();
-    const W = view.width, Hh = view.height;
-    const px0 = Math.max(0, Math.floor((r.x0 + 1) / 2 * W)), py0 = Math.max(0, Math.floor((r.y0 + 1) / 2 * Hh));
-    const px1 = Math.min(W, Math.ceil((r.x1 + 1) / 2 * W)), py1 = Math.min(Hh, Math.ceil((r.y1 + 1) / 2 * Hh));
-    view.viewport.set(px0, py0, px1 - px0, py1 - py0);
-    view.scissor.copy(view.viewport);
-    view.scissorTest = true;
-    renderer.setRenderTarget(view);
-    renderer.clear(true, true, false);
-    renderer.render(scene, viewCam);
-    renderer.setRenderTarget(target);
+    renderInto(renderer, scene, viewCam, view, r, hidden);
     if (onDone) onDone();
     for (let i = 0; i < carrying.length; i++) { const o = carrying[i]; o.position.copy(carried[i].pos); o.rotation.y = carried[i].rot; o.updateMatrixWorld(true); }
-    object.visible = self;
-    hidden.forEach((o, i) => { o.visible = shown[i]; });
+    return true;
+  }
+
+  // What lies behind the broken air round it: her own camera's view, only beyond its plane (an oblique near plane on
+  // it: she and what stands before it are not in it), only where the air is broken, at half the screen's resolution.
+  // Taken each frame while the line climbs and parts (rift.needsSnap); held once its window has a picture to show
+  const glassBox = new THREE.Box3(), snapRect = { x0: -1, y0: -1, x1: 1, y1: 1 };
+  let snapShare = 0;
+  function renderSnap(renderer, scene, camera, { hide: hidden = [], onView = null, onDone = null } = {}) {
+    if (!api.needsSnap) return false;
+    camera.updateMatrixWorld();
+    snapCam.fov = camera.fov; snapCam.aspect = camera.aspect; snapCam.near = camera.near; snapCam.far = camera.far; snapCam.zoom = camera.zoom;
+    snapCam.updateProjectionMatrix();
+    // (the picture is read where the screen is: through her camera as it is now, whole)
+    glassU.uSnapPV.value.multiplyMatrices(snapCam.projectionMatrix, camera.matrixWorldInverse);
+    if (!glass.geometry.boundingBox) glass.geometry.computeBoundingBox();
+    glassBox.copy(glass.geometry.boundingBox);
+    const r = screenRect(camera, glass.matrixWorld, glassBox.min.x, glassBox.max.x, glassBox.min.y, glassBox.max.y, snapRect);
+    narrow(snapCam, r);
+    snapCam.matrixWorld.copy(camera.matrixWorld);
+    snapCam.matrixWorldInverse.copy(camera.matrixWorldInverse);
+    snapCam.matrixWorld.decompose(snapCam.position, snapCam.quaternion, snapCam.scale);
+    obliqueNear(snapCam, nrm, at);
+    snapCam.projectionMatrixInverse.copy(snapCam.projectionMatrix).invert();
+    snapShare = (r.x1 - r.x0) * (r.y1 - r.y0) / 4;
+    if (onView) onView(snapCam, snapShare);
+    renderInto(renderer, scene, snapCam, snap, r, hidden);
+    if (onDone) onDone();
+    snapTaken = true;
+    glass.visible = glassOn;
     return true;
   }
 
   function setSize(width, height, pixelRatio = 1) {
     view.setSize(Math.max(2, Math.floor(width * pixelRatio * viewScale)), Math.max(2, Math.floor(height * pixelRatio * viewScale)));
+    snap.setSize(Math.max(2, Math.floor(width * pixelRatio * 0.5)), Math.max(2, Math.floor(height * pixelRatio * 0.5)));
   }
 
   // Its second view's picture made known to the renderer before she first opens one (a phone freezes a moment for it
   // otherwise). Its shaders are made by the page's own warm-up, as long as this object is in the scene by then
   function warm(renderer) {
     const target = renderer.getRenderTarget();
-    renderer.setRenderTarget(view);
-    renderer.clear(true, true, false);
+    for (const rt of [view, snap]) { renderer.setRenderTarget(rt); renderer.clear(true, true, false); }
     renderer.setRenderTarget(target);
+    renderer.initTexture(BLANK);
   }
 
   Object.assign(api, {
-    open, shut, enter, update, renderView, setSize, warm,
+    open, shut, enter, update, renderView, renderSnap, setSize, warm,
     map: mapPoint,
     clear() { if (phase) { hide(); beat('gone'); } },
     isActive: () => phase !== '',
+    // its window its dark this frame (another door's is the one drawn)
+    dim() { uniforms.uLive.value = 0; },
+    // while another door's view is drawn (this one may be in it): its window dark, its picture (theirs too) not read
+    blind(on) {
+      if (on) { liveWas = uniforms.uLive.value; uniforms.tView.value = BLANK; uniforms.uLive.value = 0; } else { uniforms.tView.value = view.texture; uniforms.uLive.value = liveWas; }
+    },
     view,
   });
   Object.defineProperties(api, {
     phase: { get: () => phase },
     passable: { get: () => phase === 'open' || (phase === 'opening' && t >= RIFT_TIME.pass) },
-    needsView: { get: () => phase !== '' && live && seen && uniforms.uClear.value > 0.001 },
+    needsView: { get: () => phase !== '' && live && seen && uniforms.uClear.value > 0.001 && alpha > 0.01 },
+    needsSnap: { get: () => phase === 'opening' && glassOn && uniforms.uClear.value <= 0.001 },
     covers: { get: () => covers && live },
     rushing: { get: () => rushing },
     share: { get: () => (phase && live && seen ? share : 0) },
+    sweepT: { get: () => (phase === 'sweep' ? clamp01(tSweep / RIFT_TIME.sweep) : 0) },
+    keep: { get: () => keep, set: (v) => { keep = !!v; } },
+    hold: { get: () => hold, set: (v) => { hold = v; } },
+    alpha: { get: () => alpha, set: (v) => { alpha = clamp01(v); uniforms.uAlpha.value = alpha; if (phase === 'open') groundU.uGlow.value = 0.4 * alpha; } },
     yaw: { get: () => yaw },
+    toYaw: { get: () => toYaw },
     at: { get: () => at },
     to: { get: () => to },
     turn: { get: () => turn },
