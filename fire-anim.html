@@ -585,7 +585,6 @@ function defForBeat(beat) {
         { at: 0, clip, fade: 0.06 },
         { at: b.takeoff, beat: 'takeoff' },
         { at: b.apex, beat: 'apex' },
-        { at: b.slam, beat: 'hit' },
         { at: b.land, beat: 'land' },
       ],
     };
@@ -631,6 +630,8 @@ function skillDef(kind) {
 const cast = createSkillCast({
   skill: skillDef,
   onCast(kind) {
+    hitFlash = 0;
+    elHitBadge.classList.remove('on');
     const aimYaw = computeAimYaw();
     player.heading = aimYaw;
     if (kind === 'quick' || /^b[0-3]$/.test(kind)) {
@@ -925,6 +926,7 @@ let ready = false;
 
 // ---- Main update + render loop (step-callable for deterministic headless tests)
 const WALK_SPD = 1.6, RUN_SPD = 4.6;
+const stickV = new THREE.Vector2();
 let prevT = null;
 
 function stepFrame(rawDt) {
@@ -945,17 +947,20 @@ function stepFrame(rawDt) {
   }
 
   // Movement & walk-cut out of cast recovery
-  const stick = input.stick();
+  const stickAmt = input.stick(stickV);
   if (ready) {
-    const want = stick.amount > 0.04;
+    const want = stickAmt > 0.08;
     if (want && !cast.held()) {
       cast.cut();
       stopDemo();
-      const targetSpd = stick.amount > 0.62 ? RUN_SPD : WALK_SPD;
+      const targetSpd = stickAmt > 0.65 ? RUN_SPD : WALK_SPD;
       speed += (targetSpd - speed) * Math.min(1, dt * 10);
-      const camYaw = Math.atan2(-camera.position.x + player.pos.x, -camera.position.z + player.pos.z);
-      const moveYaw = camYaw + Math.atan2(-stick.x, stick.z);
-      player.heading += wrapAngle(moveYaw - player.heading) * Math.min(1, dt * 14);
+      const fwx = -Math.sin(cam.yaw), fwz = -Math.cos(cam.yaw), rx = -fwz, rz = fwx;
+      const wx = rx * stickV.x - fwx * stickV.y, wz = rz * stickV.x - fwz * stickV.y;
+      if (Math.hypot(wx, wz) > 1e-4) {
+        const moveYaw = Math.atan2(wx, wz);
+        player.heading += wrapAngle(moveYaw - player.heading) * Math.min(1, dt * 14);
+      }
       player.pos.x += Math.sin(player.heading) * speed * dt;
       player.pos.z += Math.cos(player.heading) * speed * dt;
       const dx = player.pos.x - dummy.pos.x, dz = player.pos.z - dummy.pos.z, dist = Math.hypot(dx, dz), minR = 0.85;
@@ -1004,7 +1009,7 @@ function stepFrame(rawDt) {
   dummy.g.rotation.set(dummy.tz, Math.PI, -dummy.tx, 'YXZ');
   dummyMat.uniforms.uFlash.value = dummy.flash * dummy.flash;
 
-  cam.update(rawDt, player.pos, player.heading, speed > 0.25);
+  cam.update(rawDt, { pos: player.pos, aimY: player.pos.y, height: 1.75, k: 1, steady: false });
   renderer.render(scene, camera);
 }
 
