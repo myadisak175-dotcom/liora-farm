@@ -559,7 +559,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   | set | where | how it was fitted |
   |---|---|---|
   | the stone wall (`town-wall-kit.js`) | along the plan's outer line (1.4 km, 18 towers) and the citadel's (6 towers) | as the trial: 25 m to its walk, towers 33 m (the citadel's 14 m and 20 m); level runs stepping with the land (a step where the land rises 2.4 m), their ends closed; the four outer gates and the citadel's as the plan has them, two towers out either side of each outer gate; cannons along the west (the stampede field's side) |
-  | the new houses (`town-houses-kit.js`) | the plan's 103 lots | each lot one house of the recipe, its front to the nearest road; an outside stair or a lean-to only where no lot is beside it |
+  | the new houses (`town-houses-kit.js`) | the quarters' rows (below); the plan's lots on the citadel and outside the walls (24) | a lot's house: one of the recipe, its front to the nearest road; an outside stair or a lean-to only where no lot is beside it |
   | the plaza, bell tower, fountain (`town-plaza-kit.js`) | the market pad, the tower and fountain where the plan has them | `buildPlaza` with `north`, `flanks`, `roads` false: the land's own roads and lots frame the square (the trial's shop rows stood across the west and harbour roads; its west hall across the west road; its north terrace is 6 m, the land's 9 m and further back) |
   | the guild (`district-kit.js`) | north of the west road, its front to it | moved 12 m east of the plan's block: the alley's steps up to the terrace begin behind it |
   | the inn (`district-inn.js`) | on the same road, west of those steps | as made: its front to the road, its carriage way through to the yard and stable behind; the steps go up between it and the guild |
@@ -580,16 +580,51 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   `bridgeRoom`); a small square with the well where S1 meets an alley; the two stairways up the bank are stone steps now
   (the hill quarter's `stairs`: behind the bell tower's arch, and between the inn and the guild with the arcane spire
   over them). A row is laid by `rows.row(way, …)`: its frontage filled exactly between the ways and kept places that
-  cross it, each house against its neighbours, no two alike side by side. **The rest of the town is still a house a
-  lot**: to build all of it up as densely (some 800 houses) the far houses must be drawn in a lighter form first (a
-  house of the system is about 4 to 6 thousand triangles; the town has room for one more quarter at full detail).
+  cross it, each house against its neighbours, no two alike side by side.
+- **Built up: the whole town below the citadel** (the same day: "ใช่ๆๆ ชอบแบบแน่น แบบนี้", "ต่อค่ะแน่นๆ"). Four quarters
+  (`CITY.quarters`, `buildQuarters`), each on its own level of the land (`level`: a house only where all its ground is
+  on it, never on a bank) and in its own box: **lower-west** (above), **lower-east** (the artisans' ward: the east road;
+  NE1 and SE1 25.5 m either side of it, each running into the plaza through its side's row, NE1 at the bell tower;
+  SE2 along the wall; alleys every 26 m; the forge's square with a well), **terrace-low** (+16: the switchback's level
+  leg and TW0 west of it; TL1 under the bank above, in three pieces between the stairways; TL2 along the edge, houses
+  on its south side only, their backs over the town below, the market and west alley steps arriving in it; TL3 to the
+  east steps; TE east of the arena; the viewpoint's square), **terrace-high** (+26: the switchbacks' level legs, the
+  spire at the street's west end; TH1 under the citadel's cliff; TH3 and TH4 east of the climbing road; the square
+  where the middle steps arrive). A lane is drawn (`pts`) or a main street's line moved to its side (`line`, `off`,
+  `x`: `offset`, `clipX` in `town-city-rows.js`); its depths are set so the rows of two streets meet back to back
+  (a row needs its whole depth free: its last sample at `depth[1] + 0.3`); `again: true` lays a lane's side once more,
+  shallower, for what is left (against the wall). Every quarter's ways are laid before any rows, so a quarter's rows
+  see the next one's lanes. Houses stand against the town wall's inner face (1 m from it; 2.2 m round its corner
+  towers). Left free: the arena's ring, the academy, the plaza, the guild, the inn, the gates. 412 houses in rows, 24
+  on lots; 34 alleys; 4 squares; the four stairways between the levels stone steps. To see what is laid, and why a
+  spot is empty: `world.rows.why(x, z)` ('quarter', 'level', 'way', 'kept N', 'house').
+- **Near and far** (`town-city-quarters.js`). A house of the system is 4 to 6 thousand triangles and takes some 3 to 6
+  ms to make; 436 of them whole would be 2.2 M triangles and 200 MB. So every house is laid once, at load, LIGHT
+  (`createHouseKit(kit, castle, { mode: 'light' })`: the same recipe and the same calls, but a beam its front face only,
+  a curved brace straight, a window, a door or a shop a dark pane on the wall (no reveals, bars, glass in a recess,
+  straps), a surround a flat band, the joists' ends one band, a roof's slopes whole, an outside stair one slope, an end
+  against a neighbour plaster only; about 740 triangles, 1.3 ms) into one kit whose solids are her level's (exactly
+  the whole house's: the same `solid` calls). The light houses are one mesh for the town (`farMesh`), each vertex
+  marked with its 40 m square (`aCell`). Each frame (`quarters.update(eye)`): the squares within 62 m of the eye (and
+  of its height over them: the sky view is all light) are built whole, nearest first, in a kit of their own, a house a
+  step, and merged in pieces of 12 thousand vertices (`merger`), steps while a house's time is left of 4 ms; done, its
+  mesh shows and its square is hidden in the light mesh (a texel a square, `hideTexture`; the shadow map too:
+  `customDepthMaterial`). Past 92 m a square's whole houses are let go (their arrays were let go once on the GPU:
+  `release`). `quarters.settle(eye)` builds what is near at once (the first frame; pictures). Walking the town headless:
+  0.3 ms a frame on average, 2.8 at the 95th, 11.5 at most.
+- **One material for a set** (`town-merged.js`). A kit drew a mesh a material, some twenty-five for a house; every set
+  is now `mergeKit(kit)`: one mesh of everything that throws a shadow and one of what does not (paving, glass, doors,
+  shutters, iron), drawn by one material that reads each vertex's material (`aMat`) and takes that material's colour
+  and pattern from the kit's own tables (`STONES`, `PLAIN`; the masonry is the kit's `masonryAt`, shared). What it
+  cannot draw (the lamps' insides, stained glass, glow, flame) stays the kit's own mesh. The pictures are the same to
+  the pixel (the wall kit's pages compared before and after).
 - **Not placed: the hill quarter** (`town-alleys-kit.js`; its stairs and bridging rooms are in the lower town now). It is built for a slope in steps of 6 m with a lane on each
   (a house's top storey level with the lane above); the metropolis's terraces are 9 to 11 m apart, wide and flat, with
   steep banks between and stair-ramps painted on them. Its houses, stairs and retaining walls want either steps of
   their own height made for this land, or the land's banks cut as walls. Hers to choose; the terraces carry the new
   houses meanwhile.
-- **Still the metropolis's blocks**: the library, the arena, the noble quarter's villas, the artisans' ward, the
-  windmill and caravan yard, the trees. 🧱 in the sky view hides them.
+- **Still the metropolis's blocks**: the library, the arena, the noble quarter's villas, the windmill and caravan yard,
+  the trees. 🧱 in the sky view hides them.
 - **How a set stands here** (for whoever adds the next): each set is built into a kit of its
   own (`newSet(name)`: one mesh a material, so a set out of view is not drawn) inside a frame at its place
   (`kit.at({ x, y, z, yaw }, () => build…(kit, …))`: export the set's build function from its world file; flags for
@@ -612,13 +647,15 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   into the spire's rotunda and onto its top; into the cathedral up its nave; over the west wall (up its inner face,
   across the walk, down to the field); every one of the 26 places (the plan's 16, ten in the sets) puts her where it
   says. No page errors.
-- **What it costs a phone** (every pass of a frame; with the lower town built up): the heaviest view, the sky's, 589
-  draws and 3.24 M triangles upright, 616 and 3.36 M on its side; on foot at most 369 and 2.69 M upright, 499 and
-  2.98 M on its side (before the rows: 551 / 2.57 M, 578 / 2.69 M). 2.0 M triangles in all, 18 kits. Made in about
-  6 s headless.
-- **Not yet**: the hill quarter (above); the sets still to come onto it (the smithy, a noble's house, the library, the arena); the trials'
-  own houses changed to the new ones (when she says); her textures; a coarser far level for the whole (every set is
-  drawn at full detail from the sky); her phone's own measure.
+- **What it costs a phone** (every pass of a frame; the whole town built up, the near squares whole): the heaviest
+  view 300 draws (the sky's) and 2.70 M triangles (in the guild) on its side, 275 and 2.37 M upright; on foot at most
+  271 draws (before: with the lower town only built up and every house whole, 616 / 3.36 M on its side, 589 / 3.24 M
+  upright). The light houses are 0.30 M triangles for the whole town; some 10 to 18 squares are whole round her. Made
+  in about 5 s headless.
+- **Not yet**: the hill quarter (above); the citadel's quarter built up (its lots still a house each); props before
+  the houses (flower boxes, barrels, pots, vines) and curved lanes, as in her picture; the sets still to come onto it
+  (the smithy, a noble's house, the library, the arena); the trials' own houses changed to the new ones (when she
+  says); her textures; her phone's own measure (its memory with the whole squares near her).
 ## The grand cathedral's trial (`town-cathedral.html`)
 
 https://myadisak175-dotcom.github.io/liora-farm/town-cathedral.html (10 Dec 2026; a page of its own: nothing of the game is
