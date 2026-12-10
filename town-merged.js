@@ -16,6 +16,9 @@
 //   geometryOf([[maker, nameIndex, cells?] …])  one geometry of several makers (cells: [[from, to, cell] …] of the
 //                     maker's vertices, for aCell)
 //   INDEX[name]       a material's number in the one material; NAMES
+//   PAVE.world.value = 1   every piece of paving that faces up takes its pattern from where it lies in the world, not
+//                     from its own piece (town-city-ground.js, her "พื้นผืนเดียว", 10 Dec 2026): pieces laid side by side,
+//                     and the ground painted round them in the same paving, meet as one. 0: each piece its own (as before)
 //
 // Each vertex: position, normal (bytes), uv (metres, as the kit's), aMat (which material), aCell (the far mesh's).
 
@@ -31,11 +34,23 @@ const COLORS = NAMES.map((n) => new THREE.Color(n in STONES ? STONES[n].color : 
 const COURSES = NAMES.map((n) => (n in STONES ? new THREE.Vector4(...STONES[n].course, STONES[n].joint) : new THREE.Vector4(1, 1, 0, -1)));      // (w < 0: a plain colour)
 const N = NAMES.length;
 
+export const PAVE = { world: { value: 0 } };
+// (paving laid in the world drifts a little, warmer and cooler, lighter and darker, over tens of metres, as a town's
+// paving laid at many times does: the same here and on the ground painted round it, town-city-ground.js; after MASONRY_FN)
+export const PAVE_DRIFT = /* glsl */`
+vec3 paveDrift(vec2 m, vec3 base) {
+  return base * (1.0 + 0.09 * (mNoise(m * 0.035) - 0.5)) * mix(vec3(1.02, 1.0, 0.97), vec3(0.97, 0.99, 1.02), mNoise(m * 0.021 + 7.0));
+}
+`;
 const FRAG = /* glsl */`
 uniform vec3 uTownColor[${N}];
 uniform vec4 uTownCourse[${N}];
+uniform float uTownPaveWorld;
 flat varying float vTownMat;
+varying vec3 vTownW;
+varying float vTownUp;
 ${MASONRY_FN}
+${PAVE_DRIFT}
 `;
 const HIDE = /* glsl */`
 attribute float aCell;
@@ -54,14 +69,20 @@ function townMaterial(hide = null) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTownColor = { value: COLORS };
     shader.uniforms.uTownCourse = { value: COURSES };
-    let vs = 'attribute float aMat;\nflat varying float vTownMat;\n' + (hide ? HIDE : '') + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTownMat = aMat;');
+    shader.uniforms.uTownPaveWorld = PAVE.world;
+    let vs = 'attribute float aMat;\nflat varying float vTownMat;\nvarying vec3 vTownW;\nvarying float vTownUp;\n' + (hide ? HIDE : '') + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n  vTownMat = aMat;\n  vTownW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vTownUp = normalize(mat3(modelMatrix) * objectNormal).y;');
     if (hide) {
       shader.uniforms.uTownHide = hide.uniforms.uTownHide; shader.uniforms.uTownHideW = hide.uniforms.uTownHideW;
       vs = vs.replace('#include <project_vertex>', '#include <project_vertex>' + HIDE_AT);
     }
     shader.vertexShader = vs;
     shader.fragmentShader = FRAG + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  { int i = int(vTownMat + 0.5); vec4 c = uTownCourse[i]; diffuseColor.rgb = c.w < 0.0 ? uTownColor[i] : masonryAt(vUv, uTownColor[i], c.xyz, c.w); }`);
+  { int i = int(vTownMat + 0.5); vec4 c = uTownCourse[i];
+    bool world = i == ${INDEX.paving} && uTownPaveWorld > 0.5 && vTownUp > 0.7;      // (PAVE.world)
+    vec2 tuv = world ? vec2(vTownW.x, -vTownW.z) : vUv;
+    vec3 base = world ? paveDrift(tuv, uTownColor[i]) : uTownColor[i];
+    diffuseColor.rgb = c.w < 0.0 ? base : masonryAt(tuv, base, c.xyz, c.w); }`);
   };
   mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged');
   return mat;

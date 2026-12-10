@@ -704,7 +704,41 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   Baked whole it would be five million spans.
 - **The sun's shadows on the land**: the metropolis's land is drawn by a shader of its own that takes no shadows, so
   the town's part of it is drawn once more as shadows alone (`ShadowMaterial`). What is flat on a wall or the ground,
-  thin, or inside throws no shadow (a draw less each).
+  thin, or inside throws no shadow (a draw less each). With `?ground=1` (below) the land's own material takes them.
+- **The ground as one surface** (`?ground=1&edge=grass|kerb|earth`, a trial; `town-city-ground.js`; her "พื้นผืนเดียว",
+  10 Dec 2026, of a slit across a bank's walk, grass up through a lane, the plaza's paving meeting the land's cream road
+  at a toothed edge). Measured before: the banks' walks were boxes along each piece of the wall's face (26 wedges where
+  it turns, up to metres wide at the far side); the lanes' and alleys' paving flat boxes a stretch (8 m) at a time at the
+  highest of the land under the middle (117 steps between stretches, 58 with the land up through them, gaps at 31
+  bends; some lanes, offset from a jagged bank face, fold back on themselves); the plan's roads the land's own paint (a
+  metre a texel). Now:
+  - **The map** (`createTownGround`): over the town (x −236..244, z −300..240) a texel every 0.5 m, R the signed
+    distance to the edge of what is paved (±4 m), G the distance to a wall's foot (0..2.5 m); made from shapes, exact
+    near the edges: the plan's paved roads (not its four stairways: stone steps, nothing round them) out to the houses'
+    fronts (half + 0.8), every quarter's lanes (half + 0.8) and alleys (1.55), squares, the flights' courts (from
+    `banks.build`), the plaza (±46.6 × ±32.6), the quay's pad; each quarter throughout on its own level (`areas`:
+    its box, the land's height within its `level` ± 0.3; a distance transform of that mask); the houses' feet (`box`:
+    the frame's corner, L, D) and the walls' (the town's to the foot of the batter, open at the gates; the banks' faces)
+    with an apron of 0.8 m paved round them (no grass edge in the slips between houses); never where the land's own
+    slope (from its heights, not its triangles) passes 0.47 (`GROUND.steep`). About 0.17 s to make (desk, headless).
+  - **The material** (put on every piece of the land; Lambert, so it is lit, shadowed and fogged as every kit's stone):
+    paving is the kit's (`STONES.paving`, `masonryAt`) held to the world (`m = (x, −z)`) with a slow drift of tone
+    (`PAVE_DRIFT`, shared); the edge from the map (`grass`: a stone whose middle lies within 1.3 m of the edge goes
+    missing more often toward it, grass in the joints; `kerb`: dressed stones 0.34 m, a gutter, their run in steps of 5°;
+    `earth`: stones go missing over trodden earth, the earth running ragged ~1 m into the grass); grime within 0.85 m of
+    a wall's foot; grass the game's flat tones in long dabs (`stylized-grassfield.js`'s look, ported: its colours as seen
+    in the sun, `townAlbedo`); outside the town the land as it was (its sand, cliffs, earth roads; its paved roads the
+    same paving, plain).
+  - **The kit's paving held to the world** (`town-merged.js`, `PAVE.world.value = 1`): a vertex of `paving` facing up
+    takes its pattern from where it lies, so pieces laid side by side and the painted ground meet as one.
+  - **The banks' walks** (`town-city-banks.js`, `strip`): one strip a run, x by x as `fillAt` reads the fill, its ends
+    along the end walls; the courts before the flights painted, not boxed. The lanes', alleys' and squares' boxes are not
+    laid (the wells stay).
+  - Her level is not changed (her walks the same to the centimetre); `kindAt` is `'stone'` on the paving. Heaviest frame,
+    every pass: 311 → 287 draws, 2.94 → 2.80 M triangles on its side; 275 → 253, 2.57 → 2.47 M upright (the land's
+    second drawing for its shadows gone; the boxes gone).
+  - **Her textures for it**: one cobbles picture (square, seamless both ways, 1024², colour only) would take the place
+    of `masonryAt` in both shaders; the edges, grime and grass stay the map's and the shader's.
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
   through the west gate; into the guild to its counter; up the castle's bridge, through its gate into the ward, the
   inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;
