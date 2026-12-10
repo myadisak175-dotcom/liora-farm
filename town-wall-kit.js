@@ -487,7 +487,7 @@ export function createWallKit() {
       M.dressing.box(outer - 0.16, outer, walk - 0.75, walk - 0.45, z0, z1, 'xyYzZ');
       // the walk: flags, and a dressed edge on the town side
       M.paving.box(P1, inner - 0.36, walk - pave, walk, z0, z1, 'Y');
-      M.dressing.box(inner - 0.36, inner + 0.03, walk - pave, walk + 0.03, z0, z1, 'XYzZ');
+      M.dressing.box(inner - 0.36, inner + 0.03, walk - pave, walk + 0.03, z0, z1, 'xXyYzZ');
       // the parapet, open along every slice not in `openings` (at an opening, the walk continues to the outer face)
       for (let s = 0; s < z1 - z0 - 1e-6; s += step) {
         const za = z0 + s, zm = Math.min(z1, za + merlon.len), zb = Math.min(z1, za + step);

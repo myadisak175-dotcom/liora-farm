@@ -969,6 +969,13 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
       if (s < L) walls.push({ line: [[ax + ux * s, az + uz * s], [bx, bz]], r: S.thick / 2 + S.talus });
     }
     for (const b of Object.values(bankOf)) for (const r of b.runs) walls.push({ line: r.face, r: 0.05 });
+    const Pwalk = plan.town.profile.walk;
+    const swRoads = plan.roads.filter((q) => /^switchback_leg_[abc]$/.test(q.id));
+    for (const b of Object.values(bankOf)) for (const r of b.runs) {
+      const ends = [[r.x0, r.face[0][1], -1]];
+      if (r.x1 < 200) ends.push([r.x1, r.face[r.face.length - 1][1], 1]);
+      for (const [xe, fz, sDir] of ends) walls.push({ line: [[xe - sDir * 0.25, fz - Pwalk], [xe - sDir * 0.25, fz]], r: 0.25 });
+    }
     // (the stairways: not their way's own paving, which followed the land's ragged slope beside them, but a border either
     // side paved however the land slopes, flaring out round their top and foot into the ways they meet: her "บางจุด ปิด
     // ไม่ สนิท", a stairway's head with grass right up to it)
@@ -978,6 +985,19 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
       const at = (o, u, v) => [o[0] + ux * u - uz * v, o[1] + uz * u + ux * v], w0 = q.half + 1.5, w1 = q.half + 4.5;
       sloped.push({ line: [[a[0], a[1]], [b[0], b[1]]], r: w0 });
       for (const [o, s] of [[b, 1], [a, -1]]) sloped.push({ poly: [at(o, -s * 7, -w0), at(o, 0, -w1), at(o, s * 2, -w1), at(o, s * 2, w1), at(o, 0, w1), at(o, -s * 7, w0)] });
+    }
+    for (const q of swRoads) sloped.push({ line: thin(q.pts.map((p) => [p[0], p[1]]), 0.25), r: q.half + 0.35 });
+    for (const b of Object.values(bankOf)) for (const r of b.runs) {
+      const ends = [[r.x0, r.face[0][1], -1]];
+      if (r.x1 < 200) ends.push([r.x1, r.face[r.face.length - 1][1], 1]);
+      for (const [xe, fz, sDir] of ends) for (const q of swRoads) {
+        const reach = q.half + 3.2;
+        const hits = q.pts.filter(([rx, rz]) => rz >= fz - Pwalk - 1.5 && rz <= fz + 0.8 && (rx - xe) * sDir > 0 && (rx - xe) * sDir < reach).map(([rx, rz]) => [rx, Math.min(rz, fz - 0.15)]).sort((a, c) => a[1] - c[1]);
+        if (hits.length >= 2) {
+          const zStart = Math.max(fz - Pwalk - 0.8, hits[0][1] - 0.8), zEnd = hits[hits.length - 1][1];
+          sloped.push({ poly: [[xe, zStart], ...hits, [xe, zEnd]] });
+        }
+      }
     }
     townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, sloped, walls, areas: CITY.quarters.map((Q) => ({ box: Q.box, level: Q.level })), edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material, heightAt: ground0 });
     for (const m of metro.terrainGroup.children) if (m.isMesh) m.material = townGround.material;

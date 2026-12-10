@@ -116,8 +116,8 @@ def run_weight(bank, x):
     x = np.asarray(x, float)
     out = np.zeros(x.shape, float)
     for x0, x1 in BANKS[bank]['runs']:
-        w0 = sm(x0 - 0.35, x0 + 2.0, x)
-        w1 = np.ones_like(x) if x1 >= 200.0 else (1.0 - sm(x1 - 2.0, x1 + 0.35, x))
+        w0 = sm(x0 - 1.4, x0 + 0.4, x)
+        w1 = np.ones_like(x) if x1 >= 200.0 else (1.0 - sm(x1 - 0.4, x1 + 1.4, x))
         out = np.maximum(out, w0 * w1)
     return out
 
@@ -173,9 +173,9 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         sub2 = (slice(jz0, jz1), slice(i0l, i1l))
         x, z, h = WX[sub2], WZ[sub2], H[sub2]
         if terr == 'low':
-            za, zb = line_z('upper', x) + P['front'], line_z('lower', x) - P['back']
+            za, zb = line_z('upper', x) + P['front'] - 3.0, line_z('lower', x) - P['walk']
         else:
-            za, zb = np.full(x.shape, LANE['high_north']), line_z('upper', x) - P['back']
+            za, zb = np.full(x.shape, LANE['high_north']), line_z('upper', x) - P['walk']
         f = LANE['fade']
         w = sm(lx0 - f, lx0, x) * (1.0 - sm(lx1, lx1 + f, x)) * sm(za - f, za, z) * (1.0 - sm(zb, zb + f, z))
         h[:] = h * (1.0 - w) + plane(terr, x, z) * w
@@ -185,30 +185,30 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
     ew_z = np.array([p[0] for p in EAST_WALL], float)
     ew_x = np.array([p[1] for p in EAST_WALL], float)
     ex0, ef = EAST_LANE['x0'], EAST_LANE['fade']
-    i0e, i1e = int((ex0 - ef - 1 - X0) / CELL), int((216.0 - X0) / CELL) + 1
+    i0e, i1e = int((ex0 - ef - 1 - X0) / CELL), int((218.0 - X0) / CELL) + 1
     jz0e, jz1e = int((-72 - Z0) / CELL), int((100 - Z0) / CELL)
     for terr in ('low', 'high'):
         sub_e = (slice(jz0e, jz1e), slice(i0e, i1e))
         x, z, h = WX[sub_e], WZ[sub_e], H[sub_e]
         xw = np.interp(z, ew_z, ew_x)
         if terr == 'low':
-            za, zb = line_z('upper', x) + P['front'], line_z('lower', x) - P['back']
+            za, zb = line_z('upper', x) + P['front'] - 3.0, line_z('lower', x) - P['walk']
             fz = 2.0
         else:
-            za, zb = np.full(x.shape, EAST_LANE['high_north']), line_z('upper', x) - P['back']
+            za, zb = np.full(x.shape, EAST_LANE['high_north']), line_z('upper', x) - P['walk']
             fz = 4.0
-        w = sm(ex0 - ef, ex0, x) * (1.0 - sm(xw - 2.0, xw + 0.5, x)) * sm(za - fz, za, z) * (1.0 - sm(zb, zb + 2.0, z))
+        w = sm(ex0 - ef, ex0, x) * (1.0 - sm(xw - 0.2, xw + 1.8, x)) * sm(za - fz, za, z) * (1.0 - sm(zb, zb + 2.0, z))
         h[:] = h * (1.0 - w) + plane(terr, x, z) * w
         H[sub_e] = h
 
     # ---- 4. each bank along its line
-    zmin = min(min(p[1] for p in b['line']) for b in BANKS.values()) - P['back'] - 2
+    zmin = min(min(p[1] for p in b['line']) for b in BANKS.values()) - 14.0
     zmax = max(max(p[1] for p in b['line']) for b in BANKS.values()) + P['front'] + 2
     j0, j1 = int((zmin - Z0) / CELL), int((zmax - Z0) / CELL) + 1
-    i0, i1 = int((WEST - 4 - X0) / CELL), int((EAST + 4 - X0) / CELL) + 1
+    i0, i1 = int((WEST - 4 - X0) / CELL), int((218.0 - X0) / CELL) + 1
     sub = (slice(j0, j1), slice(i0, i1))
     x, z, h = WX[sub], WZ[sub], H[sub]
-    ins_sub = inside[sub]
+    xw_b = np.interp(z, ew_z, ew_x)
     levels = {}
     for name, bank in BANKS.items():
         zl = line_z(name, x)
@@ -226,16 +226,17 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         prof_run = np.where(d < P['level'], low, np.where(d < P['level'] + P['slope'], low + (up - low) * (d - P['level']) / P['slope'], up))
         prof_gap = low + (up - low) * np.clip(d / P['gap'], 0.0, 1.0)
         prof = prof_gap * (1.0 - rw) + prof_run * rw
-        # (made from the line out to `front` before it and `back` behind it, fading into the land over `feather`; between
-        # WEST and EAST, fading strictly inside the city wall so outside terrain stays untouched)
-        w = sm(-P['front'], -P['front'] + P['feather'], d) * (1.0 - sm(P['back'] - P['feather'], P['back'], d))
-        w *= sm(WEST - 3.0, WEST, x) * (1.0 - sm(EAST - 1.0, EAST + 2.0, x)) * np.where(x > 198.0, ins_sub, 1.0)
+        # (made from the line out to `front` before it and `back` behind it, fading gently into the terrace over the area
+        # north of the walk so pad edges like the arena never steepen past GROUND.steep; east end held to the wall centreline)
+        back_end = 13.5 if name == 'lower' else P['back']
+        w = sm(-P['front'], -P['front'] + P['feather'], d) * (1.0 - sm(P['walk'] + 0.3, back_end, d))
+        w *= sm(WEST - 3.0, WEST, x) * (1.0 - sm(212.0, 214.5, x)) * (1.0 - sm(xw_b - 0.2, xw_b + 1.8, x))
         if arena and name == 'upper':                          # (the arena's floor where the upper bank's line crosses it)
             w *= sm(arena[2] + ARENA_EDGE - 2.0, arena[2] + ARENA_EDGE + 2.0, np.hypot(x - arena[0], z - arena[1]))
         h[:] = h * (1.0 - w) + prof * w
     H[sub] = h
 
-    # ---- 5. the ramps graded again where they cross a bank (their own width; a 3 m shoulder)
+    # ---- 5. the ramps graded again where they cross a bank (their own width; a 3 m shoulder, 4.5 m along switchbacks)
     for r in roads:
         if 'steps' in r['id']:
             continue
@@ -244,6 +245,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         for name in BANKS:
             dl = line_z(name, dense[:, 0]) - dense[:, 1]
             near |= (dl > -P['front']) & (dl < P['back']) & (dense[:, 0] > WEST) & (dense[:, 0] < EAST)
+        shoulder = 4.5 if 'switchback' in r['id'] else 3.0
         # (each stretch of it near a bank on its own)
         k = 0
         while k < len(dense):
@@ -254,7 +256,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
             while e + 1 < len(dense) and near[e + 1]:
                 e += 1
             if e > k:
-                grade_strip(H, WX, WZ, CELL, X0, Z0, dense[max(0, k - 2):e + 3], r['half'], 3.0)
+                grade_strip(H, WX, WZ, CELL, X0, Z0, dense[max(0, k - 2):e + 3], r['half'], shoulder)
             k = e + 1
 
     # ---- 6. the stairways on their own line (the land along it, filled where it stood lower, a 3 m shoulder; where
