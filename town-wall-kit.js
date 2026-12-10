@@ -432,11 +432,26 @@ export function createWallKit() {
     } else M.stone.box(x0, x1, y, top - cap, z0, z1, 'xXzZ');
     M.dressing.box(x0 - over, x1 + over, top - cap, top, z0, z1);
   };
+  const clipOut = (a, b, gaps) => {
+    let segs = [[a, b]];
+    for (const [ga, gb] of gaps) {
+      const next = [];
+      for (const [u, v] of segs) {
+        if (gb <= u + 1e-4 || ga >= v - 1e-4) next.push([u, v]);
+        else { if (ga > u + 0.05) next.push([u, ga]); if (gb < v - 0.05) next.push([gb, v]); }
+      }
+      segs = next;
+    }
+    return segs;
+  };
+  const normAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const angPos = (a) => { const p = a % (Math.PI * 2); return p < 0 ? p + Math.PI * 2 : p; };
 
   const kit = {
-    // a straight run of wall
-    wall({ outer, inner, z0, z1, walk, talus, talusTop, parapet, merlon, gate = null }) {
+    // a straight run of wall (openings: optional [[za, zb], ...] along local z where the outer parapet is left open)
+    wall({ outer, inner, z0, z1, walk, talus, talusTop, parapet, merlon, gate = null, openings = null, caps = false }) {
       const pave = 0.1, P1 = outer + parapet, step = merlon.len + merlon.gap, mouth = gate ? (gate.mouth || 0) : 0;
+      const openList = openings && openings.length ? openings.filter(([a, b]) => b > z0 + 0.05 && a < z1 - 0.05) : null;
       // where she meets it (town-wall-world.js reads the town wall's from its own plan, as it did)
       {
         const merlonAt = (q) => ((q % step) + step) % step < merlon.len;
@@ -444,7 +459,8 @@ export function createWallKit() {
         solid(outer - talus - 0.01, inner, z0, z1, (x, z, out) => {
           if (talus > 0 && x <= outer && !(gate && z > gate.z0 - mouth && z < gate.z1 + mouth)) out.push([SOLID_DEEP, talusTop * (x - (outer - talus)) / talus, 'stone']);
           if (x > outer && x < inner) {
-            const top = x < P1 ? walk + (merlonAt(z - z0) ? merlon.high : merlon.low) : walk;
+            const isOpen = openList && openList.some(([a, b]) => z > a && z < b);
+            const top = !isOpen && x < P1 ? walk + (merlonAt(z - z0) ? merlon.high : merlon.low) : walk;
             if (gate && z > gate.z0 && z < gate.z1) out.push([gate.spring + Math.sqrt(Math.max(0, r * r - (z - c) * (z - c))), top, 'stone']);
             else out.push([SOLID_DEEP, top, 'stone']);
           }
@@ -453,7 +469,7 @@ export function createWallKit() {
       const runs = gate ? [[z0, gate.z0 - mouth], [gate.z1 + mouth, z1]] : [[z0, z1]];      // (the batter and its cordon cut back round the gate)
       const gw = 1.6;                                                         // m of wall either side of the arch in its slab
       // the body: up to the walk's flags, the gate's slab with its arch through it
-      for (const [a, b] of gate ? [[z0, gate.z0 - gw], [gate.z1 + gw, z1]] : runs) M.stone.box(outer, inner, DEEP, walk - pave, a, b, 'xXy');
+      for (const [a, b] of gate ? [[z0, gate.z0 - gw], [gate.z1 + gw, z1]] : runs) M.stone.box(outer, inner, DEEP, walk - pave, a, b, caps ? 'xXyzZ' : 'xXy');
       if (gate) kit.gateSlab({ outer, inner, walk: walk - pave, talus, talusTop, ...gate, gw });
       // the batter: from the field up to the cordon, the gate's passage through it
       if (talus > 0) for (const [a, b] of runs) {
@@ -472,12 +488,18 @@ export function createWallKit() {
       // the walk: flags, and a dressed edge on the town side
       M.paving.box(P1, inner - 0.36, walk - pave, walk, z0, z1, 'Y');
       M.dressing.box(inner - 0.36, inner + 0.03, walk - pave, walk + 0.03, z0, z1, 'XYzZ');
-      // the parapet, open all along
+      // the parapet, open along every slice not in `openings` (at an opening, the walk continues to the outer face)
       for (let s = 0; s < z1 - z0 - 1e-6; s += step) {
         const za = z0 + s, zm = Math.min(z1, za + merlon.len), zb = Math.min(z1, za + step);
-        parapetPiece(outer, P1, walk - pave, za, zm, merlon.high + pave, true);
-        if (zb > zm) parapetPiece(outer, P1, walk - pave, zm, zb, merlon.low + pave, false);
+        if (!openList) {
+          parapetPiece(outer, P1, walk - pave, za, zm, merlon.high + pave, true);
+          if (zb > zm) parapetPiece(outer, P1, walk - pave, zm, zb, merlon.low + pave, false);
+        } else {
+          for (const [ua, ub] of clipOut(za, zm, openList)) parapetPiece(outer, P1, walk - pave, ua, ub, merlon.high + pave, true);
+          if (zb > zm) for (const [ua, ub] of clipOut(zm, zb, openList)) parapetPiece(outer, P1, walk - pave, ua, ub, merlon.low + pave, false);
+        }
       }
+      if (openList) for (const [oa, ob] of openList) M.paving.box(outer, P1, walk - pave, walk, Math.max(z0, oa), Math.min(z1, ob), 'xY');
     },
 
     // the slab of wall the gate's arch goes through (its two faces, the vault, the jambs' quoins, the voussoirs)
@@ -517,33 +539,249 @@ export function createWallKit() {
     // a round tower; roof: { h, over }: a cone roof h high, its eaves over m out, in place of the platform and merlons;
     // roof: { h, over, drum, lift }: the platform and its merlons kept, the cone on a round drum `drum` m across its middle,
     // `lift` m high (she climbs onto the merlons and walks round the drum: a cone's tip is no top she could stand on)
-    tower({ x, z, r, top, foot = 0, talus, talusTop, walk, parapet, merlon, phase = 0, roof = null }) {
+    // doors: optional [{ angle (rad outward from tower +x toward +z), y (sill height), w, spring }] to make a hollow
+    //        walk-through chamber across the wall walk (and interior stairs when two doors meet at different heights)
+    tower({ x, z, r, top, foot = 0, talus, talusTop, walk, parapet, merlon, phase = 0, roof = null, doors = null }) {
       const rAt = (y) => (talus > 0 ? r + talus * (talusTop - y) / talusTop : r), rf = rAt(foot);
-      // where she meets it: the batter, the body, the merlons (or the cone: from the wall's head, its eaves left out, so
-      // that she climbs on up the roof from the wall)
       const drum = roof && roof.drum ? roof.drum : 0, R = roof ? (drum || r) + roof.over : r, coneY = drum ? top + roof.lift : top;
+      const wallT = Math.min(1.0, r * 0.2), rIn = r - wallT;
+      const openDoors = doors && doors.length ? doors.map((d) => {
+        const w = d.w ?? 2.8, hw = w / 2, sp = d.y + (d.spring ?? 2.4), da = Math.asin(Math.min(0.72, hw / r));
+        return { angle: angPos(d.angle), y: d.y, w, hw, sp, springRel: d.spring ?? 2.4, da, a0: angPos(d.angle - da), a1: angPos(d.angle + da) };
+      }).sort((p, q) => p.angle - q.angle) : null;
+
+      let yLo = 0, yHi = 0, ceilY = top, floorAt = null;
+      if (openDoors) {
+        yLo = Math.min(...openDoors.map((d) => d.y));
+        yHi = Math.max(...openDoors.map((d) => d.y));
+        const maxPeak = Math.max(...openDoors.map((d) => d.sp + d.hw));
+        ceilY = Math.min(top - 0.8, maxPeak + 0.5);
+        if (yHi - yLo <= 0.25) {
+          floorAt = () => yLo;
+        } else {
+          // sloped interior landing -> stair -> landing from the lowest door toward the highest
+          const dLo = openDoors.reduce((a, b) => (b.y < a.y ? b : a));
+          const dHi = openDoors.reduce((a, b) => (b.y > a.y ? b : a));
+          const px = Math.cos(dHi.angle) - Math.cos(dLo.angle), pz = Math.sin(dHi.angle) - Math.sin(dLo.angle);
+          const pl = Math.hypot(px, pz) || 1, ux = px / pl, uz = pz / pl;
+          const projS = (d, edge) => {
+            let best = edge > 0 ? -Infinity : Infinity;
+            for (const rr of [rIn * 0.96, rIn]) for (const da2 of [-d.da, 0, d.da]) {
+              const s = rr * (Math.cos(d.angle + da2) * ux + Math.sin(d.angle + da2) * uz);
+              best = edge > 0 ? Math.max(best, s) : Math.min(best, s);
+            }
+            return best;
+          };
+          const sLo = Math.max(projS(dLo, 1) + 0.15, -rIn * 0.65);
+          const sHi = Math.min(projS(dHi, -1) - 0.15, rIn * 0.65);
+          const sA = Math.min(sLo, (sLo + sHi) * 0.5 - 1.0), sB = Math.max(sHi, (sLo + sHi) * 0.5 + 1.0);
+          const stepsN = Math.max(2, Math.round((yHi - yLo) / 0.21));
+          const stepH = (yHi - yLo) / stepsN, stepGo = (sB - sA) / stepsN;
+          floorAt = (dx, dz) => {
+            const s = dx * ux + dz * uz;
+            if (s <= sA) return yLo;
+            if (s >= sB) return yHi;
+            const k = Math.min(stepsN - 1, Math.max(0, Math.floor((s - sA) / stepGo)));
+            return yLo + (k + 1) * stepH;
+          };
+          // store stair plan for mesh generation below
+          floorAt.plan = { ux, uz, sA, sB, stepsN, stepH, stepGo };
+        }
+      }
+
+      // where she meets it: the batter, the body (or hollow chamber + vaulted doorways), the merlons / cone roof
       solid(x - rf - 0.1, x + rf + 0.1, z - rf - 0.1, z + rf + 0.1, (u, v, out) => {
-        const d = Math.hypot(u - x, v - z);
+        const dx = u - x, dz = v - z, d = Math.hypot(dx, dz);
         if (d >= rf) return;
         if (d > r) { out.push([SOLID_DEEP, talusTop * (1 - (d - r) / talus), 'stone']); return; }
-        if (roof && (!drum || d < drum)) { out.push([SOLID_DEEP, coneY + roof.h * (1 - d / R), 'roof']); return; }
-        let t = top;
-        if (d > r - parapet) {
-          const R0 = towerRing(r, merlon), w = (((Math.atan2(v - z, u - x) - phase) % R0.a) + R0.a) % R0.a;
-          t += w < R0.m ? merlon.high : merlon.low;
+        let tTop = top, topKind = 'stone';
+        if (roof && (!drum || d < drum)) { tTop = coneY + roof.h * (1 - d / R); topKind = 'roof'; }
+        else if (d > r - parapet) {
+          const R0 = towerRing(r, merlon), w = (((Math.atan2(dz, dx) - phase) % R0.a) + R0.a) % R0.a;
+          tTop = top + (w < R0.m ? merlon.high : merlon.low);
         }
-        out.push([SOLID_DEEP, t, 'stone']);
+        if (openDoors && d < rIn) {
+          out.push([SOLID_DEEP, floorAt(dx, dz), 'paving']);
+          out.push([ceilY, tTop, topKind]);
+          return;
+        }
+        if (openDoors) {
+          const ang = angPos(Math.atan2(dz, dx));
+          for (const dr of openDoors) {
+            const diff = Math.abs(normAng(ang - dr.angle));
+            if (diff < dr.da) {
+              const frac = (d * Math.sin(diff)) / dr.hw;
+              const archTopY = Math.min(ceilY, dr.sp + Math.sqrt(Math.max(0, 1 - frac * frac)) * dr.hw);
+              if (archTopY - dr.y >= 1.8) {
+                out.push([SOLID_DEEP, dr.y, 'paving']);
+                out.push([archTopY, tTop, topKind]);
+                return;
+              }
+            }
+          }
+        }
+        out.push([SOLID_DEEP, tTop, topKind]);
       });
+
+      const bodyLow = talus > 0 ? talusTop : foot;
       if (foot > DEEP) M.stone.round(x, z, rf, rf, DEEP, foot);              // (under the batter's foot, where the field falls away)
       if (talus > 0) M.stone.round(x, z, rf, r, foot, talusTop);             // the batter
-      M.stone.round(x, z, r, r, talus > 0 ? talusTop : foot, top);
-      if (talus > 0) {
-        M.dressing.round(x, z, r + 0.24, r + 0.24, talusTop - 0.16, talusTop + 0.16);      // the cordon
-        M.dressing.ring(x, z, r, r + 0.24, talusTop + 0.16, true); M.dressing.ring(x, z, r, r + 0.24, talusTop - 0.16, false);
-      }
-      if (walk) {
-        M.dressing.round(x, z, r + 0.16, r + 0.16, walk - 0.75, walk - 0.45);  // the string course, level with the wall's
-        M.dressing.ring(x, z, r, r + 0.16, walk - 0.45, true); M.dressing.ring(x, z, r, r + 0.16, walk - 0.75, false);
+
+      if (!openDoors) {
+        M.stone.round(x, z, r, r, bodyLow, top);
+        if (talus > 0) {
+          M.dressing.round(x, z, r + 0.24, r + 0.24, talusTop - 0.16, talusTop + 0.16);
+          M.dressing.ring(x, z, r, r + 0.24, talusTop + 0.16, true); M.dressing.ring(x, z, r, r + 0.24, talusTop - 0.16, false);
+        }
+        if (walk) {
+          M.dressing.round(x, z, r + 0.16, r + 0.16, walk - 0.75, walk - 0.45);
+          M.dressing.ring(x, z, r, r + 0.16, walk - 0.45, true); M.dressing.ring(x, z, r, r + 0.16, walk - 0.75, false);
+        }
+      } else {
+        // ---- hollow walk-through chamber: lower solid drum, upper solid drum, wall piers between doorways, vaulted arches & stair
+        const rClip = rIn + 0.04;
+        if (yLo > bodyLow + 0.01) M.stone.round(x, z, r, r, bodyLow, yLo);
+        if (top > ceilY + 0.01) M.stone.round(x, z, r, r, ceilY, top);
+        if (talus > 0) {
+          M.dressing.round(x, z, r + 0.24, r + 0.24, talusTop - 0.16, talusTop + 0.16);
+          M.dressing.ring(x, z, r, r + 0.24, talusTop + 0.16, true); M.dressing.ring(x, z, r, r + 0.24, talusTop - 0.16, false);
+        }
+        // find solid wall arcs outside every doorway's angular span (handle sorted intervals cleanly on [0, 2*PI])
+        const cuts = [];
+        for (const dr of openDoors) {
+          const a = dr.angle - dr.da, b = dr.angle + dr.da;
+          if (a < 0) { cuts.push([0, b]); cuts.push([a + Math.PI * 2, Math.PI * 2]); }
+          else if (b > Math.PI * 2) { cuts.push([a, Math.PI * 2]); cuts.push([0, b - Math.PI * 2]); }
+          else cuts.push([a, b]);
+        }
+        cuts.sort((p, q) => p[0] - q[0]);
+        const mergedCuts = [];
+        for (const c of cuts) {
+          const last = mergedCuts[mergedCuts.length - 1];
+          if (last && c[0] <= last[1] + 1e-4) last[1] = Math.max(last[1], c[1]);
+          else mergedCuts.push(c.slice());
+        }
+        const solidArcs = [];
+        let cursor = 0;
+        for (const [ca, cb] of mergedCuts) {
+          if (ca > cursor + 1e-4) solidArcs.push([cursor, ca]);
+          cursor = Math.max(cursor, cb);
+        }
+        if (cursor < Math.PI * 2 - 1e-4) solidArcs.push([cursor, Math.PI * 2]);
+        for (const [sa, sb] of solidArcs) {
+          M.stone.round(x, z, r, r, yLo, ceilY, sa, sb, true);
+          M.inStone.round(x, z, rIn, rIn, yLo, ceilY, sa, sb, false);
+          if (walk && walk - 0.75 > yLo) {
+            // string course below the upper walk level, capped cleanly beside any opening cutting it
+            const sc0 = walk - 0.75, sc1 = walk - 0.45;
+            M.dressing.round(x, z, r + 0.16, r + 0.16, sc0, sc1, sa, sb, true);
+            M.dressing.ring(x, z, r, r + 0.16, sc1, true, sa, sb);
+            M.dressing.ring(x, z, r, r + 0.16, sc0, false, sa, sb);
+            if (sa > 0 || sb < Math.PI * 2 - 1e-4) {
+              for (const [ang, flip] of [[sa, false], [sb, true]]) {
+                const pa = [x + Math.cos(ang) * r, sc0, z + Math.sin(ang) * r], pb = [x + Math.cos(ang) * (r + 0.16), sc0, z + Math.sin(ang) * (r + 0.16)];
+                const pc = [pb[0], sc1, pb[2]], pd = [pa[0], sc1, pa[2]];
+                if (flip) { M.dressing.tri(pa, pb, pc, [0, 0], [0.16, 0], [0.16, 0.3]); M.dressing.tri(pa, pc, pd, [0, 0], [0.16, 0.3], [0, 0.3]); }
+                else { M.dressing.tri(pa, pc, pb, [0, 0], [0.16, 0.3], [0.16, 0]); M.dressing.tri(pa, pd, pc, [0, 0], [0, 0.3], [0.16, 0.3]); }
+              }
+            }
+          }
+        }
+        if (walk && walk - 0.75 <= yLo) {
+          M.dressing.round(x, z, r + 0.16, r + 0.16, yLo - 0.75, yLo - 0.45);
+          M.dressing.ring(x, z, r, r + 0.16, yLo - 0.45, true); M.dressing.ring(x, z, r, r + 0.16, yLo - 0.75, false);
+        }
+        // chamber ceiling & floor (flat disc or landing + circular steps)
+        M.inStone.ring(x, z, 0, rClip, ceilY, false);
+        if (!floorAt.plan) {
+          M.inPaving.ring(x, z, 0, rClip, yLo - 0.004, true);
+          M.stone.ring(x, z, 0, rClip, yLo - 0.25, false);
+        } else {
+          const { ux, uz, sA, sB, stepsN, stepH, stepGo } = floorAt.plan;
+          const chordStrip = (sa, sb, botY, topY) => {
+            const a = Math.max(-rClip + 0.02, sa), b = Math.min(rClip - 0.02, sb);
+            if (b - a < 0.04) return;
+            const n = Math.max(2, Math.ceil((b - a) / 0.35)), pts = [];
+            const toW = (s, t) => [x + s * ux - t * uz, z + s * uz + t * ux];
+            for (let i = 0; i <= n; i++) { const s = a + (b - a) * i / n, w = Math.sqrt(Math.max(0.01, rClip * rClip - s * s)); pts.push(toW(s, -w)); }
+            for (let i = n; i >= 0; i--) { const s = a + (b - a) * i / n, w = Math.sqrt(Math.max(0.01, rClip * rClip - s * s)); pts.push(toW(s, w)); }
+            M.inPaving.prism(pts, botY, topY, true);
+          };
+          chordStrip(-rClip, sA, yLo - 0.25, yLo - 0.004);
+          for (let k = 0; k < stepsN; k++) {
+            const ya = yLo + k * stepH, yb = yLo + (k + 1) * stepH;
+            chordStrip(sA + k * stepGo, sA + (k + 1) * stepGo + 0.02, Math.max(yLo - 0.25, ya - 0.12), yb - 0.004);
+          }
+          chordStrip(sB, rClip, Math.max(yLo - 0.25, yHi - 0.45), yHi - 0.004);
+        }
+        // each arched doorway: apron below sill, threshold sill, jamb reveals, spandrels + soffit, proud voussoirs & quoins
+        const SLICES = 12, pt = (ang, rr, yy) => [x + Math.cos(ang) * rr, yy, z + Math.sin(ang) * rr];
+        for (const dr of openDoors) {
+          const a0 = dr.angle - dr.da, a1 = dr.angle + dr.da;
+          if (dr.y > yLo + 0.01) {
+            M.stone.round(x, z, r, r, yLo, dr.y, a0, a1, true);
+            M.inStone.round(x, z, rIn, rIn, yLo, dr.y, a0, a1, false);
+          }
+          // threshold sill (6 mm below exact walk height to stay flush with zero coplanar overlap)
+          const sillTop = dr.y - 0.006, sillBot = Math.max(yLo - 0.25, dr.y - 0.28);
+          {
+            const n = 6, pts = [];
+            for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; pts.push([x + Math.cos(t) * (r + 0.04), z + Math.sin(t) * (r + 0.04)]); }
+            for (let i = n; i >= 0; i--) { const t = a0 + (a1 - a0) * i / n; pts.push([x + Math.cos(t) * (rIn - 0.04), z + Math.sin(t) * (rIn - 0.04)]); }
+            M.paving.prism(pts, sillBot, sillTop, true);
+          }
+          // jamb reveals (in dressing) at a0 and a1 from sill up to springing height
+          for (const [ang, flip] of [[a0, false], [a1, true]]) {
+            const P0 = pt(ang, rIn, dr.y), P1 = pt(ang, r, dr.y), P2 = pt(ang, r, dr.sp), P3 = pt(ang, rIn, dr.sp);
+            const u = (p) => [Math.hypot(p[0] - x, p[2] - z), p[1]];
+            if (flip) { M.dressing.tri(P0, P1, P2, u(P0), u(P1), u(P2)); M.dressing.tri(P0, P2, P3, u(P0), u(P2), u(P3)); }
+            else { M.dressing.tri(P0, P2, P1, u(P0), u(P2), u(P1)); M.dressing.tri(P0, P3, P2, u(P0), u(P3), u(P2)); }
+          }
+          // vaulted arch spandrels (outer M.stone, inner M.inStone) & curved intrados soffit (M.dressing)
+          for (let i = 0; i < SLICES; i++) {
+            const t0 = a0 + (a1 - a0) * i / SLICES, t1 = a0 + (a1 - a0) * (i + 1) / SLICES;
+            const u0 = -1 + 2 * i / SLICES, u1 = -1 + 2 * (i + 1) / SLICES;
+            const ay0 = Math.min(ceilY - 0.04, dr.sp + Math.sqrt(Math.max(0, 1 - u0 * u0)) * dr.hw);
+            const ay1 = Math.min(ceilY - 0.04, dr.sp + Math.sqrt(Math.max(0, 1 - u1 * u1)) * dr.hw);
+            const Oa = pt(t0, r, ay0), Ob = pt(t1, r, ay1), Oc = pt(t1, r, ceilY), Od = pt(t0, r, ceilY);
+            M.stone.tri(Oa, Oc, Ob, [-t0 * r, ay0], [-t1 * r, ceilY], [-t1 * r, ay1]);
+            M.stone.tri(Oa, Od, Oc, [-t0 * r, ay0], [-t0 * r, ceilY], [-t1 * r, ceilY]);
+            const Ia = pt(t0, rIn, ay0), Ib = pt(t1, rIn, ay1), Ic = pt(t1, rIn, ceilY), Id = pt(t0, rIn, ceilY);
+            M.inStone.tri(Ia, Ib, Ic, [-t0 * rIn, ay0], [-t1 * rIn, ay1], [-t1 * rIn, ceilY]);
+            M.inStone.tri(Ia, Ic, Id, [-t0 * rIn, ay0], [-t1 * rIn, ceilY], [-t0 * rIn, ceilY]);
+            M.dressing.tri(Ia, Oa, Ob, [-t0 * rIn, 0], [-t0 * r, 1], [-t1 * r, 1]);
+            M.dressing.tri(Ia, Ob, Ib, [-t0 * rIn, 0], [-t1 * r, 1], [-t1 * rIn, 0]);
+          }
+          // proud dressed-stone arch voussoirs & jamb quoins on outer cylinder surface (right-handed det +1 basis)
+          const dirX = Math.cos(dr.angle), dirZ = Math.sin(dr.angle), tanX = dirZ, tanZ = -dirX;
+          const midDist = r - 0.42;
+          const mDoor = new THREE.Matrix4().makeBasis(
+            new THREE.Vector3(tanX, 0, tanZ), new THREE.Vector3(0, 1, 0), new THREE.Vector3(dirX, 0, dirZ)
+          ).setPosition(x + dirX * midDist, 0, z + dirZ * midDist);
+          const Nv = 11, vGap = 0.018, ringW = 0.28, vDepth = 0.52;
+          for (let i = 0; i < Nv; i++) {
+            const ta = Math.PI - i * Math.PI / Nv - vGap, tb = Math.PI - (i + 1) * Math.PI / Nv + vGap;
+            const outW = ringW + (i % 2 ? 0.0 : 0.08);
+            const vSh = new THREE.Shape([
+              new THREE.Vector2(Math.cos(ta) * dr.hw, dr.sp + Math.sin(ta) * dr.hw),
+              new THREE.Vector2(Math.cos(ta) * (dr.hw + outW), dr.sp + Math.sin(ta) * (dr.hw + outW)),
+              new THREE.Vector2(Math.cos(tb) * (dr.hw + outW), dr.sp + Math.sin(tb) * (dr.hw + outW)),
+              new THREE.Vector2(Math.cos(tb) * dr.hw, dr.sp + Math.sin(tb) * dr.hw),
+            ]);
+            M.dressing.take(new THREE.ExtrudeGeometry(vSh, { depth: vDepth, bevelEnabled: false }), mDoor);
+          }
+          for (let j = 0, qy = dr.y; qy < dr.sp - 0.05; j++) {
+            const qh = Math.min(0.5, dr.sp - qy), qw = j % 2 ? 0.22 : 0.34;
+            for (const sd of [-1, 1]) {
+              const qSh = new THREE.Shape([
+                new THREE.Vector2(sd * dr.hw, qy + 0.01), new THREE.Vector2(sd * (dr.hw + qw), qy + 0.01),
+                new THREE.Vector2(sd * (dr.hw + qw), qy + qh - 0.01), new THREE.Vector2(sd * dr.hw, qy + qh - 0.01),
+              ]);
+              M.dressing.take(new THREE.ExtrudeGeometry(qSh, { depth: vDepth, bevelEnabled: false }), mDoor);
+            }
+            qy += qh;
+          }
+        }
       }
       if (roof) {
         // the wall's head (or the drum's): a dressed cornice, the eaves' underside over it, the cone of slates, an iron

@@ -184,10 +184,31 @@ const frameOf = (f) => { const c = Math.cos(f.yaw || 0), s = Math.sin(f.yaw || 0
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
-// ---- the wall along a line of the plan: towers at its corners, level runs between them stepping with the land
-function buildCircuit({ verts, spec, gates, ground, newSet, name, per, cannonsOn = () => false }) {
-  const M = CITY.merlon, T = spec.thick, o = -T / 2, inn = T / 2, cannons = [];
-  // the land under a stretch of the wall's bed (its lowest, and its height along the middle)
+// ---- mid-run stone stairs along a wall walk (from y0 at z0 up/down to y1 at z1 inside [x0, x1])
+function wallStairs(kit, { x0, x1, z0, z1, y0, y1 }) {
+  const dz = z1 - z0, run = Math.abs(dz), rise = y1 - y0;
+  if (run < 0.2 || Math.abs(rise) < 0.05) return;
+  const n = Math.max(2, Math.round(Math.abs(rise) / 0.21)), dir = Math.sign(dz), stepZ = run / n, stepY = rise / n;
+  const zMin = Math.min(z0, z1), zMax = Math.max(z0, z1), baseY = Math.min(y0, y1) - 0.15;
+  for (let i = 0; i < n; i++) {
+    const za = z0 + dir * i * stepZ, zb = z0 + dir * (i + 1) * stepZ;
+    const zaClip = Math.min(za, zb) - (i === n - 1 && dir < 0 ? 0.02 : 0);
+    const zbClip = Math.max(za, zb) + (i === n - 1 && dir > 0 ? 0.02 : 0);
+    const yt = y0 + (i + 1) * stepY - 0.003;
+    kit.M.stone.box(x0, x1, baseY, yt - 0.06, zaClip, zbClip, 'xXzZ');
+    kit.M.dressing.box(x0, x1, yt - 0.06, yt, zaClip, zbClip, 'xXYzZ');
+  }
+  kit.solid(x0, x1, zMin - 0.02, zMax + 0.02, (u, v, out) => {
+    const t = Math.min(1, Math.max(0, (v - z0) / dz)), k = Math.min(n - 1, Math.max(0, Math.floor(t * n)));
+    out.push([kit.SOLID_DEEP, y0 + (k + 1) * stepY, 'stone']);
+  });
+}
+
+// ---- the wall along a line of the plan: towers at its corners (with walk-through arched doors), level runs between them
+// stepping with the land (with stone stairs between differing run heights)
+function buildCircuit({ verts, spec, gates, ground, newSet, name, per, cannonsOn = () => false, extraDoors = null }) {
+  const M = CITY.merlon, T = spec.thick, o = -T / 2, inn = T / 2, walkOff = (o + spec.parapet + inn) / 2, cannons = [];
+  const sCut = Math.sqrt(Math.max(1, spec.tower.r * spec.tower.r - (T / 2) * (T / 2))) - 0.25;
   const bed = (ax, az, ux, uz, a, b) => {
     let lo = Infinity, mid = 0, n = 0;
     for (let s = a; s <= b + 1e-6; s += Math.max(0.5, (b - a) / 12)) {
@@ -196,62 +217,196 @@ function buildCircuit({ verts, spec, gates, ground, newSet, name, per, cannonsOn
     return { lo, mid: mid / n };
   };
   let set = null;
-  const tops = [], kitOf = [];                                   // each corner's wall heads (the runs meeting it); each run's set
+  const tops = [], doorsAt = Array.from({ length: verts.length }, () => []), kitOf = [], segs = [];
   for (let i = 0; i + 1 < verts.length; i++) {
     if (i % per === 0) set = newSet(`${name}-${i / per | 0}`);
     kitOf[i] = set;
     const kit = set.kit, [ax, az] = verts[i], [bx, bz] = verts[i + 1];
     const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-    const s0 = spec.tower.r - 1.2, s1 = len - spec.tower.r + 1.2;
+    const inX = uz, inZ = -ux;                                    // inward toward walk (right of segment)
+    const s0 = sCut, s1 = len - sCut;
     const mine = gates.map((g) => ({ g, d: (g.x - ax) * ux + (g.z - az) * uz, off: Math.abs((g.x - ax) * uz - (g.z - az) * ux) })).filter((q) => q.d > 8 && q.d < len - 8 && q.off < 6);
-    // level runs: pieces of about 12 m, each at its own height over the land, joined where they differ by less than a step
     const k = Math.max(1, Math.round((s1 - s0) / 12)), runs = [];
     for (let j = 0; j < k; j++) {
       const a = s0 + (s1 - s0) * j / k, b = s0 + (s1 - s0) * (j + 1) / k, B = bed(ax, az, ux, uz, a, b);
       const gate = mine.find((q) => q.d > a - 6 && q.d < b + 6) || null;
       const top = gate ? gate.g.baseY + spec.walk : Math.round((B.mid + spec.walk) * 10) / 10, last = runs[runs.length - 1];
-      if (last && (Math.abs(last.top - top) < spec.step || (gate && last.gate === gate) )) { last.b = b; last.lo = Math.min(last.lo, B.lo); last.top = last.gate ? last.top : gate ? top : Math.max(last.top, top); last.gate = last.gate || gate; }
-      else runs.push({ a, b, lo: B.lo, top, gate });
+      const spanOk = last && Math.max(last.hi, top) - Math.min(last.loTop, top) < spec.step;
+      if (last && (spanOk || (gate && last.gate === gate))) {
+        last.b = b; last.lo = Math.min(last.lo, B.lo);
+        last.hi = Math.max(last.hi, top); last.loTop = Math.min(last.loTop, top);
+        last.top = last.gate ? last.top : gate ? top : last.hi;
+        last.gate = last.gate || gate;
+      } else runs.push({ a, b, lo: B.lo, top, hi: top, loTop: top, gate });
     }
+    const stairZones = [];
     runs.forEach((r, j) => {
       const fy = (r.gate ? Math.min(r.lo, r.gate.g.baseY) : r.lo) - 0.05, L = r.b - r.a;
       const gate = r.gate ? { z0: r.gate.d - r.a - r.gate.g.width / 2, z1: r.gate.d - r.a + r.gate.g.width / 2, spring: r.gate.g.baseY - fy + r.gate.g.height - r.gate.g.width / 2, mouth: 1 } : null;
+      const prev = runs[j - 1], next = runs[j + 1];
+      const sc = [];
+      if (prev && prev.top > r.top + 0.25) {
+        const sr = Math.min(L * 0.42, Math.max(2.6, (prev.top - r.top) / 0.55));
+        sc.push({ z0: sr, z1: 0, y0: r.top - fy, y1: prev.top - fy });
+        stairZones.push([r.a, r.a + sr + 1.5]);
+      }
+      if (next && next.top > r.top + 0.25) {
+        const sr = Math.min(L * 0.42, Math.max(2.6, (next.top - r.top) / 0.55));
+        sc.push({ z0: L - sr, z1: L, y0: r.top - fy, y1: next.top - fy });
+        stairZones.push([r.b - sr - 1.5, r.b]);
+      }
       kit.run([ax + ux * r.a, az + uz * r.a], [ax + ux * r.b, az + uz * r.b], fy, () => {
         kit.wall({ outer: o, inner: inn, z0: 0, z1: L, walk: r.top - fy, talus: spec.talus, talusTop: spec.talusTop, parapet: spec.parapet, merlon: M, gate });
-        // where the next run's head is lower (or the one before): this one's end, closed
-        const prev = runs[j - 1], next = runs[j + 1];
+        for (const s of sc) wallStairs(kit, { x0: o + spec.parapet + 0.04, x1: inn - 0.06, ...s });
         if (prev && prev.top < r.top - 0.05) kit.M.stone.box(o, inn, prev.top - fy - 0.4, r.top - fy - 0.1, 0, 0.02, 'z');
         if (next && next.top < r.top - 0.05) kit.M.stone.box(o, inn, next.top - fy - 0.4, r.top - fy - 0.1, L - 0.02, L, 'Z');
-        if (cannonsOn(i)) for (let z = 7; z < L - 5; z += 16) { const c = { x: o + spec.parapet + 1.0, y: r.top - fy, z, yaw: -Math.PI / 2 }; kit.cannon(c); cannons.push([ax + ux * (r.a + z), r.top, az + uz * (r.a + z)]); }
+        if (cannonsOn(i)) for (let z = 7; z < L - 5; z += 16) {
+          const ws = r.a + z;
+          if (stairZones.some(([za, zb]) => ws >= za && ws <= zb)) continue;
+          const c = { x: o + spec.parapet + 1.0, y: r.top - fy, z, yaw: -Math.PI / 2 };
+          kit.cannon(c);
+          cannons.push([ax + ux * ws + inX * (o + spec.parapet + 1.0), r.top, az + uz * ws + inZ * (o + spec.parapet + 1.0)]);
+        }
       });
-      // a gate's two towers, out from the wall either side of it
       if (r.gate && spec === CITY.outer) {
         const G = CITY.gateTower, g = r.gate.g;
         for (const sd of [-1, 1]) {
-          const s = r.gate.d + sd * G.side, x = ax + ux * s - uz * G.out, z = az + uz * s + ux * G.out;      // (the outside: on the right going along the line)
+          const s = r.gate.d + sd * G.side, x = ax + ux * s - uz * G.out, z = az + uz * s + ux * G.out;
           tower(kit, x, z, G.r, g.baseY, g.baseY + spec.tower.top, r.top, spec, Math.atan2(ux, -uz));
         }
       }
     });
-    (tops[i] = tops[i] || []).push(runs[0].top); (tops[i + 1] = tops[i + 1] || []).push(runs[runs.length - 1].top);
+    const r0 = runs[0], rN = runs[runs.length - 1];
+    (tops[i] = tops[i] || []).push(r0.top); (tops[i + 1] = tops[i + 1] || []).push(rN.top);
+    const doorPtA = [ux * spec.tower.r + inX * walkOff, uz * spec.tower.r + inZ * walkOff];
+    const doorPtB = [-ux * spec.tower.r + inX * walkOff, -uz * spec.tower.r + inZ * walkOff];
+    doorsAt[i].push({ angle: Math.atan2(doorPtA[1], doorPtA[0]), absY: r0.top });
+    doorsAt[i + 1].push({ angle: Math.atan2(doorPtB[1], doorPtB[0]), absY: rN.top });
+    segs.push({ i, ax, az, bx, bz, ux, uz, inX, inZ, walkOff, len, runs, stairZones, atS: (s) => [ax + ux * s + inX * walkOff, az + uz * s + inZ * walkOff] });
   }
-  // the towers at its corners: each over the higher of the wall heads that meet it, its foot on the land's lowest round it
-  function tower(kit, x, z, r, base, top, walk, sp, facing = 0) {
+  function tower(kit, x, z, r, base, top, walk, sp, facing = 0, doors = null) {
     let lo = Infinity;
     const rr = r + sp.talus * 1.5;
     for (let q = 0; q < 24; q++) { const a = q / 24 * Math.PI * 2; lo = Math.min(lo, ground(x + Math.cos(a) * rr, z + Math.sin(a) * rr)); }
     const R = towerRing(r, M);
-    kit.at({ x, y: base, z }, () => kit.tower({ x: 0, z: 0, r, top: top - base, foot: Math.min(0, lo - base) - 0.1, talus: sp.talus, talusTop: sp.talusTop, walk: walk - base, parapet: sp.parapet, merlon: M, phase: facing - R.m - (R.a - R.m) / 2 }));
+    kit.at({ x, y: base, z }, () => kit.tower({ x: 0, z: 0, r, top: top - base, foot: Math.min(0, lo - base) - 0.1, talus: sp.talus, talusTop: sp.talusTop, walk: walk - base, parapet: sp.parapet, merlon: M, phase: facing - R.m - (R.a - R.m) / 2, doors }));
   }
   verts.forEach(([x, z], i) => {
-    const ts = kitOf[Math.min(i, verts.length - 2)];                // (in the kit of the run that leaves it)
+    const ts = kitOf[Math.min(i, verts.length - 2)];
     const walk = Math.max(...tops[i]), base = ground(x, z), top = Math.max(base + spec.tower.top, walk + spec.tower.top - spec.walk);
-    // the way out of the town at this corner: the right of the line through it
     const a = verts[Math.max(i - 1, 0)], b = verts[Math.min(i + 1, verts.length - 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
-    tower(ts.kit, x, z, spec.tower.r, base, top, walk, spec, Math.atan2(nz, nx));
+    const rawDoors = doorsAt[i].slice();
+    if (extraDoors) rawDoors.push(...extraDoors(i, x, z, base, walk, tops[i]));
+    const dw = spec === CITY.outer ? 2.8 : 2.5;
+    const doors = rawDoors.map((d) => ({ angle: d.angle, y: d.absY - base, w: d.w ?? dw, spring: d.spring ?? 2.4 }));
+    tower(ts.kit, x, z, spec.tower.r, base, top, walk, spec, Math.atan2(nz, nx), doors.length ? doors : null);
     if (cannonsOn(i) || cannonsOn(i - 1)) { ts.kit.cannon({ x: x + nx * 3.4, y: top, z: z + nz * 3.4, yaw: Math.atan2(nx, nz) }); cannons.push([x + nx * 3.4, top, z + nz * 3.4]); }
   });
-  return cannons;
+  return { cannons, segs, tops };
+}
+
+// ---- a walkable stone viaduct/stairway bridge connecting two walls or towers
+function connectWallBridge(kit, { from, to, y0, y1, w = 3.2, landClear = 2.1, parStart = 0, endStop = 0.55, startCut = -0.35, deckBias = -0.004, ground }) {
+  const dx = to[0] - from[0], dz = to[1] - from[1], L = Math.hypot(dx, dz);
+  if (L < 0.5) return;
+  const hw = w / 2, par = 0.45, ph = 1.0, landA = Math.max(startCut + 0.5, 0.9), landB = Math.max(1.2, landClear + 0.35), deep = -3.0;
+  let footY = Infinity;
+  for (let i = 0; i <= 12; i++) {
+    const s = L * i / 12, ux = dx / L, uz = dz / L;
+    for (const d of [-hw - par, 0, hw + par]) footY = Math.min(footY, ground(from[0] + ux * s - uz * d, from[1] + uz * s + ux * d));
+  }
+  const fy = footY + deep, sA = Math.min(landA, L * 0.25), sB = Math.max(sA + 0.5, L - landB), stairLen = sB - sA;
+  const nSteps = Math.abs(y1 - y0) > 0.25 ? Math.max(2, Math.round(Math.abs(y1 - y0) / 0.21)) : 0;
+  const stepZ = nSteps ? stairLen / nSteps : stairLen, stepY = nSteps ? (y1 - y0) / nSteps : 0;
+  const parStop = Math.max(parStart, L - landClear), deckEnd = L + endStop;
+  const yAt = (z) => {
+    if (z <= sA) return y0;
+    if (z >= sB || !nSteps) return y1;
+    const k = Math.min(nSteps - 1, Math.max(0, Math.floor((z - sA) / stepZ)));
+    return y0 + (k + 1) * stepY;
+  };
+  kit.run(from, to, 0, () => {
+    // bridge body + treads under landing A, steps, landing B
+    if (!nSteps) {
+      kit.M.stone.box(-hw, hw, fy, y0 - 0.12, startCut, deckEnd, 'xXyzZ');
+      kit.M.paving.box(-hw, hw, y0 - 0.12, y0 + deckBias, startCut, deckEnd, 'xXYzZ');
+    } else {
+      kit.M.stone.box(-hw, hw, fy, y0 - 0.12, startCut, sA, 'xXyzZ');
+      kit.M.paving.box(-hw, hw, y0 - 0.12, y0 + deckBias, startCut, sA, 'xXYzZ');
+      for (let i = 0; i < nSteps; i++) {
+        const za = sA + i * stepZ, zb = sA + (i + 1) * stepZ, yt = y0 + (i + 1) * stepY;
+        kit.M.stone.box(-hw, hw, fy, yt - 0.1, za, zb, 'xXyzZ');
+        kit.M.dressing.box(-hw, hw, yt - 0.1, yt + deckBias, za, zb, 'xXYzZ');
+      }
+      kit.M.stone.box(-hw, hw, fy, y1 - 0.12, sB, deckEnd, 'xXyzZ');
+      kit.M.paving.box(-hw, hw, y1 - 0.12, y1 + deckBias, sB, deckEnd, 'xXYzZ');
+    }
+    // side parapets + copings along both flanks (clipped clear of start/end landings)
+    const slices = !nSteps ? [[parStart, parStop, y0]] : [
+      [parStart, sA, y0],
+      ...Array.from({ length: nSteps }, (_, i) => [sA + i * stepZ, sA + (i + 1) * stepZ, y0 + (i + 1) * stepY]),
+      [sB, parStop, y1],
+    ];
+    for (const [za, zb, yy] of slices) {
+      const a = Math.max(za, parStart), b = Math.min(zb, parStop);
+      if (b - a < 0.05) continue;
+      for (const [px0, px1] of [[-hw - par, -hw], [hw, hw + par]]) {
+        kit.M.stone.box(px0, px1, fy, yy + ph, a, b, 'xXyzZ');
+        kit.M.dressing.box(px0 - 0.04, px1 + 0.04, yy + ph, yy + ph + 0.12, a, b);
+      }
+    }
+    kit.solid(-hw - par - 0.05, hw + par + 0.05, Math.min(startCut, 0), deckEnd, (x, z, out) => {
+      if (x >= -hw && x <= hw) { out.push([kit.SOLID_DEEP, yAt(z), 'paving']); return; }
+      if (z >= parStart && z <= parStop) out.push([kit.SOLID_DEEP, yAt(z) + ph + 0.12, 'stone']);
+    });
+  });
+}
+
+// ---- an open circular dressed-stone bastion corner landing turning an angled bridge 90 deg onto a host wall
+function connectWallBastion(kit, { at, y, r = 2.35, openAngles, w = 3.2, ground }) {
+  const [x, z] = at, ph = 1.0, rw = r + 0.45, da = Math.asin(Math.min(0.95, (w * 0.55) / r));
+  let lo = ground(x, z);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; lo = Math.min(lo, ground(x + Math.cos(a) * rw, z + Math.sin(a) * rw)); }
+  const fy = lo - 3.0;
+  kit.M.stone.round(x, z, r, r, fy, y - 0.01);
+  kit.M.paving.ring(x, z, 0, r, y - 0.005, true);
+  // solid arcs of the parapet ring leaving clean entry mouths for each connecting viaduct leg
+  const cuts = [];
+  for (const ang of openAngles) {
+    const u = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const a = u - da, b = u + da;
+    if (a < 0) { cuts.push([0, b]); cuts.push([a + Math.PI * 2, Math.PI * 2]); }
+    else if (b > Math.PI * 2) { cuts.push([a, Math.PI * 2]); cuts.push([0, b - Math.PI * 2]); }
+    else cuts.push([a, b]);
+  }
+  cuts.sort((p, q) => p[0] - q[0]);
+  const merged = [];
+  for (const c of cuts) { const q = merged[merged.length - 1]; if (q && c[0] <= q[1] + 1e-4) q[1] = Math.max(q[1], c[1]); else merged.push(c.slice()); }
+  const arcs = [];
+  let cur = 0;
+  for (const [ca, cb] of merged) { if (ca > cur + 1e-4) arcs.push([cur, ca]); cur = Math.max(cur, cb); }
+  if (cur < Math.PI * 2 - 1e-4) arcs.push([cur, Math.PI * 2]);
+  for (const [sa, sb] of arcs) {
+    kit.M.stone.round(x, z, rw, rw, fy, y + ph, sa, sb, true);
+    kit.M.stone.round(x, z, r, r, y - 0.01, y + ph, sa, sb, false);
+    kit.M.dressing.round(x, z, rw + 0.04, rw + 0.04, y + ph, y + ph + 0.12, sa, sb, true);
+    kit.M.dressing.round(x, z, r - 0.04, r - 0.04, y + ph, y + ph + 0.12, sa, sb, false);
+    kit.M.dressing.ring(x, z, r - 0.04, rw + 0.04, y + ph + 0.12, true, sa, sb);
+    for (const [ang, flip] of [[sa, false], [sb, true]]) {
+      const p0 = [x + Math.cos(ang) * r, fy, z + Math.sin(ang) * r], p1 = [x + Math.cos(ang) * rw, fy, z + Math.sin(ang) * rw];
+      const p2 = [p1[0], y + ph + 0.12, p1[2]], p3 = [p0[0], y + ph + 0.12, p0[2]];
+      if (flip) { kit.M.stone.tri(p0, p1, p2, [0, 0], [0.45, 0], [0.45, 1]); kit.M.stone.tri(p0, p2, p3, [0, 0], [0.45, 1], [0, 1]); }
+      else { kit.M.stone.tri(p0, p2, p1, [0, 0], [0.45, 1], [0.45, 0]); kit.M.stone.tri(p0, p3, p2, [0, 0], [0, 1], [0.45, 1]); }
+    }
+  }
+  kit.solid(x - rw - 0.05, x + rw + 0.05, z - rw - 0.05, z + rw + 0.05, (px, pz, out) => {
+    const d = Math.hypot(px - x, pz - z);
+    if (d <= r) { out.push([kit.SOLID_DEEP, y, 'paving']); return; }
+    if (d <= rw + 0.02) {
+      const a = ((Math.atan2(pz - z, px - x) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (arcs.some(([sa, sb]) => a >= sa && a <= sb)) out.push([kit.SOLID_DEEP, y + ph + 0.12, 'stone']);
+    }
+  });
 }
 
 // ---- the plan's lots left (the citadel's, outside the walls), each a house of the house system, detached (its front to
@@ -341,9 +496,9 @@ function castlePatch(own, metroH, box) {
 
 // ---- the castle (castle-world.js, buildCastle: its walls and towers, the keep, the palace, the church, the barracks and
 // stables, the ramp, the well) and the bridge up to it from the citadel over the saddle (town-river-kit.js's bridge)
-function buildCastleSet({ ground, newSet, frame }) {
+function buildCastleSet({ ground, newSet, frame, castleOpts = {} }) {
   const set = newSet('castle'), kit = set.kit, castle = createCastleKit(kit);
-  kit.at(frame, () => { set.built = buildCastle(kit, castle); });
+  kit.at(frame, () => { set.built = buildCastle(kit, castle, castleOpts); });
   set.frame = frame;
   const bs = newSet('castle-bridge'), bk = bs.kit, river = createRiverKit(bk, createCastleKit(bk)), B = CITY.castleBridge;
   const [ax, az] = B.from, [bx, bz] = B.to, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
@@ -637,16 +792,85 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   const discs = [], bands = [];
 
   await onStep('กำแพงเมือง หอคอย ประตู');
+  const outerVerts = plan.walls.outer.map((p) => p.slice());
+  outerVerts[outerVerts.length - 1] = [72, -206, 50];           // clear Castle East Wall (x = 60) cleanly before NE bridge
+  const innerVerts = plan.walls.inner.map((p) => p.slice());
+  innerVerts[innerVerts.length - 1] = [154, -126, 37];           // clear Outer Seg 15 and Cathedral pad before IE bridge
   const gatesOf = (w) => plan.gates.filter((g) => g.wall === w);
   const west = (i) => i >= 3 && i <= 6;                           // the stampede field's side: cannons along it
-  const cannons = buildCircuit({ verts: plan.walls.outer, spec: CITY.outer, gates: gatesOf('outer'), ground, newSet, name: 'wall', per: 6, cannonsOn: west });
-  buildCircuit({ verts: plan.walls.inner, spec: CITY.inner, gates: gatesOf('inner'), ground, newSet, name: 'citadel', per: 6 });
+  let nwDoorY = 73.0, neDoorY = 71.2;
+  const outerCircuit = buildCircuit({
+    verts: outerVerts, spec: CITY.outer, gates: gatesOf('outer'), ground, newSet, name: 'wall', per: 6, cannonsOn: west,
+    extraDoors: (i, x, z, base, walk, walks) => {
+      if (i === 0) {
+        nwDoorY = Math.min(walks[0], Math.max(69.5, (walks[0] + 68.0) / 2));
+        return [{ angle: 0, absY: nwDoorY, w: 2.8, spring: 2.4 }];
+      }
+      if (i === outerVerts.length - 1) {
+        neDoorY = Math.min(walks[0], Math.max(69.5, (walks[0] + 68.0) / 2));
+        return [{ angle: Math.PI, absY: neDoorY, w: 2.8, spring: 2.4 }];
+      }
+      return [];
+    },
+  });
+  const cannons = outerCircuit.cannons;
+  const pickAnchor = (seg, preferLast) => {
+    const r = preferLast ? seg.runs[seg.runs.length - 1] : seg.runs[0];
+    let lo = Math.max(r.a + 1.5, 8.5), hi = Math.min(r.b - 1.5, seg.len - 8.5);
+    for (const [za, zb] of seg.stairZones) {
+      if (zb <= lo || za >= hi) continue;
+      if (za - 1.5 - lo >= hi - (zb + 1.5)) hi = Math.min(hi, za - 1.5);
+      else lo = Math.max(lo, zb + 1.5);
+    }
+    const s = hi > lo ? (lo + hi) * 0.5 : (r.a + r.b) * 0.5;
+    const [x, z] = seg.atS(s);
+    return { s, x, z, y: r.top };
+  };
+  const iwSeg = outerCircuit.segs[1], iwA = pickAnchor(iwSeg, true);
+  const iwElbow = [iwA.x + iwSeg.inX * 6.5, iwA.z + iwSeg.inZ * 6.5];
+  const ieSeg = outerCircuit.segs[15], ieA = pickAnchor(ieSeg, false);
+  const ieElbow = [ieA.x + ieSeg.inX * 6.5, ieA.z + ieSeg.inZ * 6.5];
+  const innerCircuit = buildCircuit({
+    verts: innerVerts, spec: CITY.inner, gates: gatesOf('inner'), ground, newSet, name: 'citadel', per: 6,
+    extraDoors: (i, x, z, base, walk, walks) => {
+      if (i === 0) return [{ angle: Math.atan2(iwElbow[1] - z, iwElbow[0] - x), absY: walks[0], w: 2.6, spring: 2.4 }];
+      if (i === innerVerts.length - 1) return [{ angle: Math.atan2(ieElbow[1] - z, ieElbow[0] - x), absY: walks[0], w: 2.6, spring: 2.4 }];
+      return [];
+    },
+  });
+  // 4 connector routes (Castle NW, Castle NE, InnerW L-viaduct, InnerE L-viaduct) closing the full 360° walkable wall loop + inner citadel links
+  const iwAng = Math.atan2(iwElbow[1] - innerVerts[0][1], iwElbow[0] - innerVerts[0][0]);
+  const ieAng = Math.atan2(ieElbow[1] - innerVerts[5][1], ieElbow[0] - innerVerts[5][0]);
+  const iwFrom = [innerVerts[0][0] + Math.cos(iwAng) * 3.7, innerVerts[0][1] + Math.sin(iwAng) * 3.7];
+  const ieFrom = [innerVerts[5][0] + Math.cos(ieAng) * 3.7, innerVerts[5][1] + Math.sin(ieAng) * 3.7];
+  const wallElbows = [
+    { at: iwElbow, y: iwA.y, from: iwFrom, to: [iwA.x, iwA.z] },
+    { at: ieElbow, y: ieA.y, from: ieFrom, to: [ieA.x, ieA.z] },
+  ];
+  const wallLinks = [
+    { from: [outerVerts[0][0] + 4.8, outerVerts[0][1]], to: [-41.5, -206], y0: nwDoorY, y1: 68.0, w: 3.0, landClear: 1.6 },
+    { from: [outerVerts[outerVerts.length - 1][0] - 4.8, outerVerts[outerVerts.length - 1][1]], to: [57.5, -206], y0: neDoorY, y1: 68.0, w: 3.0, landClear: 1.6 },
+    { from: iwFrom, to: iwElbow, y0: innerCircuit.tops[0][0], y1: iwA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
+    { from: iwElbow, to: [iwA.x, iwA.z], y0: iwA.y, y1: iwA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
+    { from: ieFrom, to: ieElbow, y0: innerCircuit.tops[5][0], y1: ieA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
+    { from: ieElbow, to: [ieA.x, ieA.z], y0: ieA.y, y1: ieA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
+  ];
+  {
+    const linksSet = newSet('wall-links');
+    for (const b of wallLinks) connectWallBridge(linksSet.kit, { ...b, ground });
+    for (const e of wallElbows) connectWallBastion(linksSet.kit, {
+      at: e.at, y: e.y, r: 2.35, w: 3.2, ground,
+      openAngles: [Math.atan2(e.from[1] - e.at[1], e.from[0] - e.at[0]), Math.atan2(e.to[1] - e.at[1], e.to[0] - e.at[0])],
+    });
+  }
   seal();
-  for (const w of [plan.walls.outer, plan.walls.inner]) for (let i = 0; i + 1 < w.length; i++) bands.push([w[i][0], w[i][1], w[i + 1][0], w[i + 1][1], 11]);
+  for (const w of [outerVerts, innerVerts]) for (let i = 0; i + 1 < w.length; i++) bands.push([w[i][0], w[i][1], w[i + 1][0], w[i + 1][1], 11]);
+  for (const b of wallLinks) bands.push([b.from[0], b.from[1], b.to[0], b.to[1], 6]);
   for (const g of plan.gates) discs.push([g.x, g.z, 22]);
 
   await onStep('ปราสาทบนผาหิน');
-  const [castle, castleBridge] = buildCastleSet({ ground, newSet, frame: CF });
+  const castleOpts = { towerDoors: true, sideOpenings: { east: [[14.0, 18.0]], west: [[90.0, 94.0]] } };
+  const [castle, castleBridge] = buildCastleSet({ ground, newSet, frame: CF, castleOpts });
   castle.extra = [castlePatch(castleH, metroH, castleBox)];
   seal();
   discs.push([0, -232, 80]);
@@ -679,7 +903,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   // (houses stand against the town wall's inner face, as a town's did; its corner towers a little further off)
   const inBox = (x, z, x0, x1, z0, z1) => x > x0 && x < x1 && z > z0 && z < z1, WALL = CITY.outer.thick / 2 + 1.0, TOWER = CITY.outer.tower.r + 2.2;
   const wallNear = (x, z) => {
-    const w = plan.walls.outer;
+    const w = outerVerts;
     for (let i = 0; i + 1 < w.length; i++) { const vx = w[i + 1][0] - w[i][0], vz = w[i + 1][1] - w[i][1], t = Math.min(1, Math.max(0, ((x - w[i][0]) * vx + (z - w[i][1]) * vz) / (vx * vx + vz * vz))), dx = x - w[i][0] - vx * t, dz = z - w[i][1] - vz * t; if (dx * dx + dz * dz < WALL * WALL) return true; }
     return w.some(([tx, tz]) => (x - tx) * (x - tx) + (z - tz) * (z - tz) < TOWER * TOWER);
   };
@@ -747,7 +971,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     // (a house's feet: from its frame's corner, L along its front (the frame's x), D in (its z))
     for (const s of [...rows.specs, ...houses]) if (s.L && s.D) walls.push({ box: [s.at[0], s.at[1], Math.cos(s.yaw), -Math.sin(s.yaw), s.L, s.D] });
     // (the town's walls to the foot of their batter, open where a gate is; the banks' walls along their faces)
-    for (const [w, S] of [[plan.walls.outer, CITY.outer], [plan.walls.inner, CITY.inner]]) for (let i = 0; i + 1 < w.length; i++) {
+    for (const [w, S] of [[outerVerts, CITY.outer], [innerVerts, CITY.inner]]) for (let i = 0; i + 1 < w.length; i++) {
       const [ax, az] = w[i], [bx, bz] = w[i + 1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, gaps = [];
       for (const g of plan.gates) { const t = (g.x - ax) * ux + (g.z - az) * uz; if (t > -cut && t < L + cut && Math.abs((g.x - ax) * uz - (g.z - az) * ux) < 2) gaps.push([t - g.width / 2 - 1, t + g.width / 2 + 1]); }
       let s = 0;
@@ -805,12 +1029,14 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   }
   // (and one that falls on a house of the lower town's rows: out before its front, onto its street)
   for (const q of places) { const h = rows.at(q.x, q.z); if (h) { q.x -= h.n[0] * (h.v + 3.2); q.z -= h.n[1] * (h.v + 3.2); q.y = ground(q.x, q.z); } }
-  // and into the sets themselves
+  // and into the sets themselves + each walkable wall station along the 360° circuit
   {
     const yawTo = (dx, dz) => Math.atan2(dx, dz);
     const add = (key, label, [x, y, z], heading) => places.push({ name: label, label, key, x, z, heading, yaw: heading, y });
     const art = places.find((p) => p.key === 'artisan_ward');
     if (art) { art.x = 113.0; art.z = 132.4; art.y = ground(113.0, 132.4); art.heading = art.yaw = yawTo(1.4, -7.2); }
+    const westW = places.find((p) => p.key === 'west_wall');
+    if (westW) { westW.x = -204.5; westW.y = 31.5; }
     const pf = frameOf(plaza.frame), gf = guild.toWorld, af = frameOf(arcane.frame), cf = frameOf(CF), CB = CITY.castleBridge, H = CITY.harbour;
     add('set_bell', '🔔 ระเบียงหอระฆัง (+39 ม.)', pf([-0.6, plaza.meta.galleryY + 0.03, -20]), yawTo(0, 1));
     add('set_guild', '🍺 ในกิลด์ หน้าเคาน์เตอร์', gf(guild.guild.spots.counter), yawTo(0, -1));
@@ -824,6 +1050,24 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     add('set_castle_inner', '🏰 ลานปราสาทชั้นใน', cf([166, CASTLE.inner, -6]), yawTo(0, -1));
     add('set_pier', '⚓ ปลายท่าเรือไม้', [H.piers[1], H.top, H.face + 12.5], yawTo(0, 1));
     add('set_wall_gate', '🚪 หน้าประตูเมืองตะวันตก (นอกเมือง)', [-236, ground(-236, 122), 122], yawTo(1, 0));
+    const wallAt = (seg, s, dir = 1) => {
+      const [wx, wz] = seg.atS(s);
+      const r = seg.runs.find((q) => s >= q.a && s <= q.b) || seg.runs[0];
+      return { pos: [wx, r.top, wz], yaw: yawTo(seg.ux * dir, seg.uz * dir) };
+    };
+    const wNW = wallAt(outerCircuit.segs[1], 54, 1);
+    add('wall_nw', '⛰️ กำแพงพายัพ (วิวหอคอยเวท)', wNW.pos, wNW.yaw);
+    const wHb = wallAt(outerCircuit.segs[8], 68, 1);
+    add('wall_harbour', '⚓ กำแพงเหนือท่าเรือ (+31.5 ม.)', wHb.pos, wHb.yaw);
+    const wS = wallAt(outerCircuit.segs[9], 28, 1);
+    add('wall_south', '🌉 กำแพงประตูสะพานใต้ (+31.5 ม.)', wS.pos, wS.yaw);
+    const wE = wallAt(outerCircuit.segs[12], 40, 1);
+    add('wall_east', '🌄 กำแพงตะวันออก (+31.5 ม.)', wE.pos, wE.yaw);
+    const wNE = wallAt(outerCircuit.segs[15], 15, 1);
+    add('wall_ne', '🛡️ กำแพงอีสาน & ลานประลอง', wNE.pos, wNE.yaw);
+    const wIn = wallAt(innerCircuit.segs[2], 50, 1);
+    add('wall_inner', '🏛️ กำแพงปราการชั้นใน (+51 ม.)', wIn.pos, wIn.yaw);
+    add('wall_north_castle', '👑 กำแพงหลวงปราสาท (+68 ม.)', [57.5, 68.0, -242], yawTo(0, 1));
   }
   const level = createCityLevel({
     ground, kindAt: (x, z) => { const k = metro.level.surfaceAt(x, z); return townGround && k === 'grass' && townGround.pavedAt(x, z) < 0 ? 'stone' : kindOf[k] || k; },      // (her steps on the painted paving sound of stone)
@@ -858,12 +1102,14 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     LAMPS.uLamps.value.forEach((v, i) => { const l = lit.list[i]; if (l) v.set(l[0], l[1], l[2], l[3] * (0.92 + 0.05 * Math.sin(time * 9.1 + i * 1.7) + 0.03 * Math.sin(time * 21.3 + i))); else v.set(0, -999, 0, 0); });
   };
   light({ x: plan.spawn.x, z: plan.spawn.z });
+  level.lookFrom = (cam) => { if (cam) light(cam.position); };
   // the houses: whole round where she starts, before the first frame (and the shaders' warm-up)
   object.add(quarters.object);
   quarters.settle({ x: places[0].x, y: places[0].y + 1.6, z: places[0].z });
 
   return {
     metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, banks, bankOf, cannons, plaza, guild, inn, smithy, arcane, cathedral, bridge, harbour, castle, castleBridge, ground, townGround,
+    walls: { outer: outerVerts, inner: innerVerts, bridges: wallLinks, elbows: wallElbows },
     districtAt: metro.districtAt,
     setBlocks(on) { blocks = !!on; metro.massingGroup.visible = blocks; },
     get blocksVisible() { return blocks; },

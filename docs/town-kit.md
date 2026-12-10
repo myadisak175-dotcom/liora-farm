@@ -797,6 +797,14 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   `assets/maps/town-city-map.json`, and `assets/maps/town-city-blueprint.webp` (1800x1800) so the minimap, full map, and
   blueprint match the 3D town. `town-city.html` moves `#gmMini` to the top-right (action pills below in portrait,
   2x2 to its left in landscape) and removes the top-left `#hudBadge` while keeping all 28 warp spots.
+- **360° Walkable wall loop & 2-way Rift Portals (`town-city-wall-loop-portal`)**: `town-wall-kit.js?v=9` adds hollow arched
+  tower chambers (`doors`, flat or stepped interior stairs, spandrels/voussoirs/quoins) and `wall` parapet `openings`/`caps`;
+  `castle-world.js?v=3` adds `{ towerDoors, sideOpenings }` through all outer cannon/cone towers; `town-city-world.js?v=12`
+  & `town-city-level.js?v=2` connect all outer & Castle walls plus Inner Citadel (`InnerW`/`InnerE` orthogonal L-viaducts
+  & elbow bastions), add an indoor thin-wall `cameraReach` guard, update `35` warps (+7 wall points), and rebake
+  `town-city-map.webp?v=3`. `town-city.html` & `rift-teleport.js?v=3` open 2-way Rift Portals from `📍 วาร์ป (35)` & map
+  `ไปที่นี่` (pre-warmed across screen + offscreen RT, `Δprog = 0`, instant fallback in `🦅 มุมสูง` / `?rift=0`). Frames:
+  idle `121 / 1.56 M` upright, `77 / 1.23 M` side; live portal `128 / 1.94 M` upright, `141 / 2.00 M` side.
 - **Not yet**: the hill quarter (above); the citadel's quarter built up (its lots still a house each); props before
   the houses (flower boxes, barrels, pots, vines) and curved lanes, as in her picture; the sets still to come onto it
   (a noble's house, the library, the arena); the trials' own houses changed to the new ones (when she
