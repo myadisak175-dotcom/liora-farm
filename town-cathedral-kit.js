@@ -176,10 +176,10 @@ export function createCathedralKit(kit, castle) {
       const lamps = [];
 
       // 1. Three Ceremonial Forecourt Stone Steps & South Parvis Landing (y = 0.03 -> 0.54)
-      box('paving', -16.5, 16.5, DEEP, 0.20, 17.2, 17.8, 'xXyYzZ');
-      box('paving', -16.5, 16.5, DEEP, 0.37, 16.6, 17.2, 'xXYzZ');
-      box('paving', -16.5, 16.5, DEEP, baseY, 16.0, 16.6, 'xXYzZ');
-      box('paving', -16.5, 16.5, DEEP, baseY, 14.0, 16.0, 'xXYzZ');
+      box('paving', -16.5, 16.5, DEEP, 0.20, 17.2, 17.8, 'xXYZ');
+      box('paving', -16.5, 16.5, DEEP, 0.37, 16.6, 17.2, 'xXYZ');
+      box('paving', -16.5, 16.5, DEEP, baseY, 16.0, 16.6, 'xXYZ');
+      box('paving', -16.5, 16.5, DEEP, baseY, 14.0, 16.0, 'xXYZ');
       // Subtle flanking stair cheek blocks at x = ±16.5..±17.1
       for (const sx of [-1, 1]) {
         const cx0 = sx < 0 ? -17.1 : 16.5, cx1 = sx < 0 ? -16.5 : 17.1;
@@ -187,9 +187,9 @@ export function createCathedralKit(kit, castle) {
       }
 
       // 2. Twin 61.8 m Monumental Gothic Bell Towers (West: x -15.5..-6.5, East: x +6.5..+15.5, z +5.0..+14.0)
-      const southPortal = { w: 2.6, y0: baseY, spring: 3.4, kind: 'pointed', glass: false, sill: false };
-      const northAisleArch = { w: 4.6, y0: baseY, spring: 6.4, kind: 'pointed', glass: false, sill: false };
-      const innerArch = { w: 3.4, y0: baseY, spring: 7.4, kind: 'pointed', glass: false, sill: false };
+      const southPortal = { w: 2.6, y0: 0, spring: 3.4, kind: 'pointed', glass: false, sill: false };
+      const northAisleArch = { w: 4.6, y0: 0, spring: 6.4, kind: 'pointed', glass: false, sill: false };
+      const innerArch = { w: 3.4, y0: 0, spring: 7.4, kind: 'pointed', glass: false, sill: false };
 
       for (const isWest of [true, false]) {
         const sx = isWest ? -1 : 1;
@@ -229,15 +229,15 @@ export function createCathedralKit(kit, castle) {
         });
         // Tower lower hall interior lined faces (South, Outer X, North, Inner X) + Timber Ceiling + Paving Floor (0.54)
         const txIn0 = xA + wallT, txIn1 = xB - wallT, tzIn0 = tz0 + wallT, tzIn1 = tz1 - wallT;
-        side([txIn0, tzIn1], [txIn1, tzIn1], [0, -1], (L) => face({ L, y0: baseY, y1: 11.2, out: 'hallStone', holes: [{ ...southPortal, z: L / 2, depth: 0.005, glass: false }] }));
-        side([isWest ? txIn0 : txIn1, tzIn0], [isWest ? txIn0 : txIn1, tzIn1], [-sx, 0], (L) => face({ L, y0: baseY, y1: 11.2, out: 'hallStone' }));
-        side([isWest ? txIn1 : txIn0, tzIn0], [isWest ? txIn1 : txIn0, tzIn1], [sx, 0], (L) => face({ L, y0: baseY, y1: 11.2, out: 'hallStone', holes: [{ ...innerArch, z: L / 2, depth: 0.005, glass: false }] }));
-        side([txIn0, tzIn0], [txIn1, tzIn0], [0, 1], (L) => face({ L, y0: baseY, y1: 11.2, out: 'hallStone', holes: [{ ...northAisleArch, z: L / 2, depth: 0.005, glass: false }] }));
+        side([txIn0, tzIn1], [txIn1, tzIn1], [0, -1], (L) => face({ L, y0: 0, y1: 11.2, out: 'hallStone', holes: [{ ...southPortal, z: L / 2, depth: 0.005, glass: false }] }));
+        side([isWest ? txIn0 : txIn1, tzIn0], [isWest ? txIn0 : txIn1, tzIn1], [-sx, 0], (L) => face({ L, y0: 0, y1: 11.2, out: 'hallStone' }));
+        side([isWest ? txIn1 : txIn0, tzIn0], [isWest ? txIn1 : txIn0, tzIn1], [sx, 0], (L) => face({ L, y0: 0, y1: 11.2, out: 'hallStone', holes: [{ ...innerArch, z: L / 2, depth: 0.005, glass: false }] }));
+        side([txIn0, tzIn0], [txIn1, tzIn0], [0, 1], (L) => face({ L, y0: 0, y1: 11.2, out: 'hallStone', holes: [{ ...northAisleArch, z: L / 2, depth: 0.005, glass: false }] }));
         poly('hallTimber', [[txIn0, 11.2, tzIn0], [txIn1, 11.2, tzIn0], [txIn1, 11.2, tzIn1], [txIn0, 11.2, tzIn1]], [0, -1, 0]);
         box('hallPaving', txIn0, txIn1, DEEP, baseY, tzIn0, tzIn1, 'Y');
-        box('hallPaving', tcX - northAisleArch.w / 2 - 0.05, tcX + northAisleArch.w / 2 + 0.05, DEEP, baseY, tz0 - 0.01, tzIn0, 'Y');
-        box('hallPaving', tcX - southPortal.w / 2 - 0.05, tcX + southPortal.w / 2 + 0.05, DEEP, baseY, tzIn1, tz1 + 0.01, 'Y');
-        box('hallPaving', isWest ? txIn1 : innerX, isWest ? innerX : txIn0, DEEP, baseY, tcZ - innerArch.w / 2 - 0.05, tcZ + innerArch.w / 2 + 0.05, 'Y');
+        box('hallPaving', tcX - northAisleArch.w / 2 - 0.05, tcX + northAisleArch.w / 2 + 0.05, DEEP, baseY, tz0 + 0.01, tzIn0, 'Y');
+        box('hallPaving', tcX - southPortal.w / 2 - 0.05, tcX + southPortal.w / 2 + 0.05, DEEP, baseY, tzIn1, tz1 - 0.01, 'Y');
+        box('hallPaving', isWest ? txIn1 : innerX + 0.01, isWest ? innerX - 0.01 : txIn0, DEEP, baseY, tcZ - innerArch.w / 2 - 0.05, tcZ + innerArch.w / 2 + 0.05, 'Y');
         // Swung-open oak tower doors
         for (const sd of [-1, 1]) {
           const dx = tcX + sd * (southPortal.w / 2 - 0.14);
@@ -326,17 +326,17 @@ export function createCathedralKit(kit, castle) {
       box('gold', -6.48, 6.48, 34.55, 34.68, 11.70, 11.76, 'ZxyY');
 
       // 4. Central Westwork Façade, Great Gothic Portal & Luminous Radial Rose Window (x = -6.5..+6.5, z = +5.0..+14.0)
-      const mainPortal = { w: 4.6, y0: baseY, spring: 4.8, kind: 'pointed', glass: false, sill: false };
+      const mainPortal = { w: 4.6, y0: 0, spring: 4.8, kind: 'pointed', glass: false, sill: false };
       side([-6.5, 14.0], [6.5, 14.0], [0, 1], () => {
         const p = { ...mainPortal, z: 6.5, depth: 1.4 };
         face({ L: 13.0, y0: DEEP, y1: 12.80, out: 'ashlar', holes: [p], reveal: 'ashlar' });
         surround(p, 0.42, 0.08);
       });
       side([-6.5, 12.6], [6.5, 12.6], [0, -1], () => {
-        face({ L: 13.0, y0: baseY, y1: 12.80, out: 'hallStone', holes: [{ ...mainPortal, z: 6.5, depth: 0.005, glass: false }] });
+        face({ L: 13.0, y0: 0, y1: 12.80, out: 'hallStone', holes: [{ ...mainPortal, z: 6.5, depth: 0.005, glass: false }] });
       });
       // Main Portal floor threshold + swung-open Oak/Gold Grand Portal Doors
-      box('hallPaving', -mainPortal.w / 2 - 0.05, mainPortal.w / 2 + 0.05, DEEP, baseY, 12.58, 14.02, 'Y');
+      box('hallPaving', -mainPortal.w / 2 - 0.05, mainPortal.w / 2 + 0.05, DEEP, baseY, 12.58, 13.99, 'Y');
       for (const sd of [-1, 1]) {
         const dx = sd * (mainPortal.w / 2 - 0.16);
         box('doorWood', dx - 0.09, dx + 0.09, baseY, 5.2, 12.65, 13.92, 'xXyYzZ');
@@ -387,19 +387,24 @@ export function createCathedralKit(kit, castle) {
       box('paving', -6.5, 6.5, 21.4, 22.05, 5.0, 12.6, 'Y');
 
       // 5. Walkable Organ Loft (+6.20 m), Pipe Organ & Interior 28-Step West Aisle Staircase
-      // West Tower Gallery Landing (x = -14.1..-6.5, z = +5.0..+10.5, y = 5.72..6.20) + Organ Loft (x = -6.5..+6.5, z = +5.0..+12.6, y = 5.72..6.20)
-      box('hallWood', -14.08, -6.5, loftBot, loftY, 5.0, 10.5, 'xXyYzZ');
-      box('hallWood', -6.5, 6.5, loftBot, loftY, 5.0, 12.58, 'xXyYzZ');
-      // 2 Carved Oak Pillars under Organ Loft North edge (z = +5.15, x = ±2.4, y = 0.54..5.72) + North Balustrade (y = 6.20..7.15)
+      box('hallWood', -14.08, -7.92, loftBot, loftY, 6.42, 10.50, 'xXyYzZ');
+      box('hallWood', -13.28, -8.72, loftBot, loftY, 5.02, 6.42, 'xXyYzZ');
+      box('hallWood', -7.92, -6.51, loftBot, loftY, 7.82, 10.48, 'xXyYzZ');
+      box('hallWood', -6.49, 6.49, loftBot, loftY, 5.02, 12.58, 'xXyYzZ');
+      // 2 Carved Oak Pillars under Organ Loft North edge (z = +5.15, x = ±2.4, y = 0.54..5.72) + North Balustrade (y = 6.20..7.12)
       for (const px of [-2.4, 2.4]) {
-        box('hallStone', px - 0.34, px + 0.34, baseY, 0.92, 5.0, 5.68, 'xXyZz');
-        box('hallTimber', px - 0.24, px + 0.24, 0.92, loftBot, 5.10, 5.58, 'xXzZ');
+        box('hallStone', px - 0.34, px + 0.34, baseY, 0.92, 5.04, 5.68, 'xXyZz');
+        box('hallTimber', px - 0.24, px + 0.24, 0.92, loftBot, 5.12, 5.58, 'xXzZ');
       }
-      box('hallTimber', -6.48, 6.48, loftY, loftY + 0.92, 5.0, 5.28, 'xXYzZ');
-      // South & East Gallery Balustrades on West Tower Landing (keeps staircase landing u = -11.4..-9.4 clear!)
-      box('hallTimber', -14.06, -6.52, loftY, loftY + 0.92, 10.22, 10.50, 'xXYzZ');
-      box('hallTimber', -9.4, -6.52, loftY, loftY + 0.92, 5.0, 5.28, 'xXYzZ');
-      box('hallTimber', -14.06, -11.4, loftY, loftY + 0.92, 5.0, 5.28, 'xXYzZ');
+      box('hallTimber', -6.48, 6.48, loftY, loftY + 0.14, 5.04, 5.30, 'xXYzZ');
+      box('hallTimber', -6.48, 6.48, loftY + 0.80, loftY + 0.92, 5.04, 5.30, 'xXyYzZ');
+      for (let bx = -5.95; bx <= 6.0; bx += 0.85) {
+        box('hallTimber', bx - 0.06, bx + 0.06, loftY + 0.14, loftY + 0.80, 5.11, 5.23, 'xXzZ');
+      }
+      // South & North Gallery Balustrades on West Tower Landing (keeps staircase mouth u = -11.4..-9.4 open!)
+      box('hallTimber', -14.06, -7.94, loftY, loftY + 0.92, 10.22, 10.50, 'xXYzZ');
+      box('hallTimber', -9.4, -8.74, loftY, loftY + 0.92, 5.04, 5.30, 'xXYzZ');
+      box('hallTimber', -13.26, -11.4, loftY, loftY + 0.92, 5.04, 5.30, 'xXYzZ');
 
       // Monumental Golden Pipe Organ at Organ Loft South Wall (x = -4.6..+4.6, z = +11.1..+12.4, dips at center under Rose Window!)
       box('hallTimber', -4.7, 4.7, loftY, loftY + 1.95, 11.2, 12.45, 'xXYzZ');
@@ -447,7 +452,7 @@ export function createCathedralKit(kit, castle) {
 
       // Nave Arcades (|x| = 6.5..7.7, y = 0.54..10.5) & Clerestory (y = 10.5..21.5), 4 x 5.0 m bays centered at z = -12.5..-2.5, +2.5
       const bayZ = [-12.5, -7.5, -2.5, 2.5];
-      const mkArcade = (wx, zOf) => bayZ.map((wz) => ({ z: zOf([wx, wz]), w: 3.7, y0: baseY, spring: 6.2, kind: 'pointed', glass: false, sill: false }));
+      const mkArcade = (wx, zOf) => bayZ.map((wz) => ({ z: zOf([wx, wz]), w: 3.7, y0: 0, spring: 6.2, kind: 'pointed', glass: false, sill: false }));
       const mkCler = (wx, zOf) => bayZ.map((wz) => ({ z: zOf([wx, wz]), w: 1.75, y0: 13.8, spring: 17.8, kind: 'pointed', inner: 'stained', mullion: true, depth: 1.2 }));
       const mkAisleWin = (wx, zOf) => bayZ.map((wz) => ({ z: zOf([wx, wz]), w: 1.85, y0: 2.8, spring: 6.8, kind: 'pointed', inner: 'stained', mullion: true, depth: 1.1 }));
       for (const sd of [-1, 1]) {
@@ -552,7 +557,7 @@ export function createCathedralKit(kit, castle) {
       }
 
       // 9. Grand Cruciform Transepts (x = ±6.5..±21.5, z = -25.0..-15.0) & Crossing Flèche Spire (48.5 m)
-      const crossingArch = { z: 5.0, w: 7.4, y0: baseY, spring: 13.0, kind: 'pointed', glass: false, sill: false };
+      const crossingArch = { z: 5.0, w: 7.4, y0: 0, spring: 13.0, kind: 'pointed', glass: false, sill: false };
       for (const sd of [-1, 1]) {
         const inX = sd * 6.5, outX = sd * 7.7, endX = sd * tranX, endIn = sd * (tranX - 1.2);
         // Crossing Arch Pier walls (z = -25.0..-15.0 at x = ±6.5..±7.7) + Crossing Floor strip
@@ -584,18 +589,18 @@ export function createCathedralKit(kit, castle) {
           surround(hs[0], 0.20, 0.05);
         });
         side([outX, tranZ1], [sd * 13.1, tranZ1], [0, 1], (L, zOf) => {
-          const hs = [{ z: zOf([sd * 10.4, tranZ1]), w: 3.8, y0: baseY, spring: 6.2, kind: 'pointed', glass: false, sill: false, depth: 1.2 }];
+          const hs = [{ z: zOf([sd * 10.4, tranZ1]), w: 3.8, y0: 0, spring: 6.2, kind: 'pointed', glass: false, sill: false, depth: 1.2 }];
           face({ L, y0: DEEP, y1: 10.6, out: 'hallStone', holes: hs, reveal: 'hallStone' });
         });
         side([inX, tranZ1 - 1.2], [endIn, tranZ1 - 1.2], [0, -1], (L, zOf) => {
           const hs = [
-            { z: zOf([sd * 10.4, tranZ1 - 1.2]), w: 3.8, y0: baseY, spring: 6.2, kind: 'pointed', depth: 0.005, glass: false },
+            { z: zOf([sd * 10.4, tranZ1 - 1.2]), w: 3.8, y0: 0, spring: 6.2, kind: 'pointed', depth: 0.005, glass: false },
             { z: zOf([sd * 11.0, tranZ1 - 1.2]), w: 1.60, y0: 14.2, spring: 18.0, kind: 'pointed', depth: 0.005, glass: false },
             { z: zOf([sd * 17.8, tranZ1 - 1.2]), w: 1.75, y0: 4.0, spring: 11.5, kind: 'pointed', depth: 0.005, glass: false },
           ];
-          face({ L, y0: baseY, y1: eave, out: 'hallStone', holes: hs });
+          face({ L, y0: 0, y1: eave, out: 'hallStone', holes: hs });
         });
-        box('hallPaving', Math.min(sd * 8.4, sd * 12.4), Math.max(sd * 8.4, sd * 12.4), DEEP, baseY, tranZ1 - 1.21, tranZ1 + 0.01, 'Y');
+        box('hallPaving', Math.min(sd * 8.4, sd * 12.4), Math.max(sd * 8.4, sd * 12.4), DEEP, baseY, tranZ1 - 1.19, tranZ1 - 0.01, 'Y');
 
         // Transept Gable End Wall (x = ±21.5 / ±20.3) with Triple Lancet Windows & Gable Triangle
         const tgWZ = [-22.4, -20.0, -17.6];
@@ -654,10 +659,16 @@ export function createCathedralKit(kit, castle) {
           const P = (a, r, y) => [Math.cos(a) * r, y, apseZ + Math.sin(a) * r];
           poly('slate', [P(a0, r0, yeRoof), P(a1, r1, yeRoof), [0, ridge, apseZ]], [Math.cos(am), 1 / pitchT, Math.sin(am)]);
           const Ai = apsePt(k, iw), Bi = apsePt(k + 1, iw);
-          poly('hallTimber', [[0, vCrown, apseZ], [Ai[0], 18.0, Ai[1]], [Bi[0], 18.0, Bi[1]]], [0, -1, 0]);
+          poly('hallTimber', [[0, vSpring + 1.5, apseZ], [Ai[0], vSpring, Ai[1]], [Bi[0], vSpring, Bi[1]]], [0, -1, 0]);
         }
-        // Chancel arch upper tympanum closing North Nave Vault above Apse Ceiling (z = -25.0)
-        poly('hallStone', [[-iw, 18.0, apseZ], [iw, 18.0, apseZ], [0, vCrown, apseZ]], [0, 0, 1]);
+        // Curved Chancel Arch Tympanum closing North Nave Vault down to Apse ceiling baseline (z = -25.0, facing +z)
+        const apBaseY = (x) => vSpring + (1.0 - Math.min(1, Math.abs(x) / iw)) * 1.5;
+        const tSegs = 12;
+        for (let i = 0; i < tSegs; i++) {
+          const xa = -iw + (2 * iw * i) / tSegs, xb = -iw + (2 * iw * (i + 1)) / tSegs;
+          const ya = naveCeilAt(xa), yb = naveCeilAt(xb);
+          poly('hallStone', [[xa, apBaseY(xa), apseZ], [xb, apBaseY(xb), apseZ], [xb, yb, apseZ], [xa, ya, apseZ]], [0, 0, 1]);
+        }
       }
       // 3 Sanctuary Steps (z = -21.5..-22.9 rising 0.54 -> 1.08) + Apse Sanctuary Platform (y = 1.08)
       box('hallStone', -6.5, 6.5, DEEP, 0.72, -21.95, -21.5, 'YZ');
@@ -734,7 +745,7 @@ export function createCathedralKit(kit, castle) {
           const inS = v >= tz1 - wallT && absRU < southPortal.w / 2;
           const inN = v <= tz0 + wallT && absRU < northAisleArch.w / 2;
           const inInner = (isWest ? u > twX1 - wallT : u < teX0 + wallT) && Math.abs(v - 9.5) < innerArch.w / 2;
-          const onLanding = isWest && absRU < 4.5 - wallT && v <= 10.5;
+          const onLanding = isWest && ((inCore && v <= 10.5) || inN || (inInner && v <= 10.5));
           let ceilingLow = 34.0;
           if (inCore) ceilingLow = 11.2;
           else if (inS) ceilingLow = archTop(southPortal.w, southPortal.spring, 'pointed', relU);
@@ -743,7 +754,7 @@ export function createCathedralKit(kit, castle) {
 
           if (inCore || inS || inN || inInner) {
             o.push([SD, baseY, 'paving']);
-            if (onLanding) { o.push([loftBot, loftY, 'wood']); o.push([11.2, 33.9, 'stone']); }
+            if (onLanding) { o.push([loftBot, loftY, 'wood']); o.push([ceilingLow, 33.9, 'stone']); }
             else o.push([ceilingLow, 33.9, 'stone']);
           } else {
             o.push([SD, 33.9, 'stone']);
@@ -851,7 +862,7 @@ export function createCathedralKit(kit, castle) {
           if (dAp >= apI) o.push([SD, rAp, 'roof']);
           else {
             o.push([SD, 1.08, 'paving']);
-            o.push([18.0, rAp, 'roof']);
+            o.push([vSpring, rAp, 'roof']);
           }
         }
       });

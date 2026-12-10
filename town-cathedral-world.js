@@ -15,8 +15,8 @@ import { createCathedralKit } from './town-cathedral-kit.js';
 export const PLAN = {
   cell: 0.4,
   sky: 320,
-  map: { x0: -48, x1: 48, z0: -48, z1: 64 },
-  plaza: { x0: -37, x1: 37, z0: -38, z1: 58 },
+  map: { x0: -48, x1: 48, z0: -48, z1: 70 },
+  plaza: { x0: -37, x1: 37, z0: -38, z1: 64 },
 };
 const P = PLAN, NONE = -32768, DEEP = -40;
 
@@ -34,7 +34,7 @@ export function groundAt(x, z) {
 function buildCathedral(kit, cath) {
   // 1. Stately Sunlit Forecourt Plaza Paving (skips Cathedral footprint so 0 coplanar faces!)
   const xCuts = [-37, -21.5, -16.5, -6.5, 6.5, 16.5, 21.5, 37];
-  const zCuts = [-38, -25, -15, 5, 14, 17.8, 28, 40, 58];
+  const zCuts = [-38, -25, -15, 5, 14, 17.8, 28, 40, 64];
   cath.paving({
     ...P.plaza, y: 0.03, xCuts, zCuts,
     isDark: (cx, cz, i, j) => (Math.abs(cx) < 6.5 && cz > 17.8) || ((i + j) % 2 === 0 && Math.abs(cx) > 21.5),
@@ -173,7 +173,7 @@ function landMesh(X0, X1, Z0, Z1, s, sink) {
     const inPlaza = Math.abs(x) <= 38.0 && z >= P.plaza.z0 - 0.1 && z <= P.plaza.z1 + 0.1;
     let y = groundAt(x, z);
     if (inPlaza) y = -0.6;
-    if (sink && Math.abs(x) < 52 && z > -50 && z < 66) y -= 2.2;
+    if (sink && Math.abs(x) < 52 && z > -50 && z < 72) y -= 2.2;
     p.setY(i, y - 0.04);
     cc.copy(y < -4 ? cliff.clone().lerp(grass, 0.55) : grass).multiplyScalar(0.92 + 0.14 * hash(Math.floor(x / 3), Math.floor(z / 3)));
     col.set([cc.r, cc.g, cc.b], i * 3);
@@ -185,7 +185,7 @@ function landMesh(X0, X1, Z0, Z1, s, sink) {
 
 function buildLand() {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), group = new THREE.Group();
-  for (const [g, name] of [[landMesh(-74, 74, -68, 80, 1, false), 'land'], [landMesh(-210, 210, -180, 190, 4, true), 'land-far']]) {
+  for (const [g, name] of [[landMesh(-74, 74, -68, 86, 1, false), 'land'], [landMesh(-210, 210, -180, 190, 4, true), 'land-far']]) {
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = name; mesh.receiveShadow = true;
     group.add(mesh);
@@ -202,10 +202,10 @@ export async function createCathedralWorld({ onStep = async () => {} } = {}) {
   const yaw = (dx, dz) => Math.atan2(dx, dz);
 
   const places = [
-    { name: '⛪ จัตุรัสแสงตะวัน มองมหาวิหารคู่', x: 0, z: 52.0, heading: yaw(0, -1), y: 0.03, pitch: -0.36 },
+    { name: '⛪ จัตุรัสแสงตะวัน มองมหาวิหารคู่', x: 0, z: 58.0, heading: yaw(0, -1), y: 0.03, pitch: -0.36 },
     { name: '🌈 โถงกลางมหาวิหาร & แท่นบูชา', x: 0, z: 2.0, heading: yaw(0, -1), y: 0.56, pitch: -0.08 },
-    { name: '🎹 ระเบียงออร์แกนท่อทอง & กระจกกุหลาบ', x: 0, z: 5.8, heading: yaw(0, 1), y: meta.loftY + 0.02, pitch: -0.22 },
-    { name: '👀 ชมโถงมหาวิหารจากชั้นลอย (+6.2 ม.)', x: -1.8, z: 7.6, heading: yaw(0, -1), y: meta.loftY + 0.02, pitch: 0.14 },
+    { name: '🎹 ระเบียงออร์แกนท่อทอง & กระจกกุหลาบ', x: 0, z: 6.0, heading: yaw(0, 1), y: meta.loftY + 0.02, pitch: -0.40 },
+    { name: '👀 ชมโถงมหาวิหารจากชั้นลอย (+6.2 ม.)', x: -2.0, z: 6.2, heading: yaw(0, -1), y: meta.loftY + 0.02, pitch: 0.18 },
     { name: '🕯 แท่นบูชาเอก & หน้าต่างกระจกสี', x: 0, z: -20.5, heading: yaw(0, -1), y: 0.56, pitch: -0.10 },
     { name: '🔔 หอระฆังตะวันตก & สะพานลอย (+34 ม.)', x: -11.8, z: 9.5, heading: yaw(1, 0), y: meta.belfryY + 0.02, pitch: 0.08 },
     { name: '🌉 สะพานลอยเชื่อมหอคอยคู่ (+34 ม.)', x: -3.2, z: 9.5, heading: yaw(1, 0), y: meta.belfryY + 0.02, pitch: 0.08 },
