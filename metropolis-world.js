@@ -333,9 +333,7 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
         vec3 grass = mix(mix(gLow, gMid, smoothstep(0.32, 0.68, nBroad)), gHigh, elevT * 0.65 + nFine * 0.14);
 
         // Far northern mountain alpine cap (> 74 m)
-        // (not on the castle's crag: its top at 114 m since 10 Dec 2026, tools/castle_crag.py)
-        float crag = (1.0 - smoothstep(100.0, 125.0, abs(vWP.x))) * smoothstep(-345.0, -320.0, vWP.z) * (1.0 - smoothstep(-125.0, -110.0, vWP.z));
-        float alp = smoothstep(74.0, 118.0, vWP.y + (nBroad - 0.5) * 18.0) * (1.0 - crag);
+        float alp = smoothstep(74.0, 118.0, vWP.y + (nBroad - 0.5) * 18.0);
         vec3 alpineCol = mix(vec3(0.62, 0.70, 0.72), vec3(0.88, 0.93, 0.96), smoothstep(92.0, 128.0, vWP.y));
         grass = mix(grass, alpineCol, alp * 0.85);
 
@@ -792,9 +790,8 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
   }
 
   // Ceremonial Castle Bridge (0, -132 -> -188): deckUV yaw = +PI/2 -> z=-132 is u=-len/2 (y0=37) -> z=-188 is u=+len/2 (y1=54)
-  // (only while the plan has one: since 10 Dec 2026 the castle is reached by a road cut into its crag's face, plan.castle)
-  if (plan.bridges.some((b) => b.id === 'castle_bridge')) {
-    const cb = plan.bridges.find((b) => b.id === 'castle_bridge');
+  {
+    const cb = plan.bridges[1];
     const z0 = cb.z0, z1 = cb.z1, len = Math.abs(z1 - z0), midZ = (z0 + z1) * 0.5;
     const deckY = u => {
       const t = Math.min(1, Math.max(0, (u + len * 0.5) / len));
