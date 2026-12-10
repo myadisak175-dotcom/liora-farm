@@ -147,19 +147,19 @@ export function createSmithyKit(kit, castle, district) {
     }
 
     // Timber posts & front eave plate for Open Forge Porch
-    for (const u of [0.32, 3.8, 7.1]) {
+    for (const u of [0.80, 3.8, 7.1]) {
       M.dressing.box(u - 0.17, u + 0.17, -0.05, 0.30, 0.02, 0.36, 'xXzZY');
       M.timber.box(u - 0.12, u + 0.12, 0.30, 3.25, 0.07, 0.31, 'xXzZ');
       collider(u, 0.19, 0.22, 0, 3.4);
     }
-    M.timber.box(0.05, fx - 0.01, 3.25, 3.52, 0.04, 0.34, 'xXyYzZ');
-    for (const u of [0.44, 3.68, 3.92, 6.98]) {
-      const sd = (u === 0.44 || u === 3.92) ? 1 : -1;
+    M.timber.box(0.61, fx - 0.01, 3.25, 3.52, 0.04, 0.34, 'xXyYzZ');
+    for (const u of [0.92, 3.68, 3.92, 6.98]) {
+      const sd = (u === 0.92 || u === 3.92) ? 1 : -1;
       stick('timber', [u - sd * 0.02, 2.55, 0.19], [u + sd * 0.65, 3.25, 0.19], 0.11, 0.12);
     }
     // Rear timber beam across forge back (v = D - 0.28..D, supporting forge rafters)
-    for (const u of [0.32, 3.8]) {
-      M.dressing.box(u - 0.16, u + 0.16, -0.05, 0.26, D - 0.32, D, 'xXzZY');
+    for (const u of [0.80, 3.8]) {
+      M.dressing.box(u - 0.16, u + 0.16, -0.05, 0.26, D - 0.32, D - 0.01, 'xXzZY');
       M.timber.box(u - 0.11, u + 0.11, 0.26, 3.25, D - 0.27, D - 0.05, 'xXzZ');
       if (u > 1) collider(u, D - 0.16, 0.2, 0, 3.3);
     }
@@ -349,7 +349,7 @@ export function createSmithyKit(kit, castle, district) {
 
     // Exterior Shop Sign (Hanging Iron Anvil Bracket) & Front Lantern
     {
-      const ux = 7.75, y = 4.90, zw = -j, ze = -2.0, zc = -1.35, yb = y - 1.15;
+      const ux = 8.15, y = 4.55, zw = -j, ze = -2.0, zc = -1.35, yb = y - 1.15;
       M.iron.box(ux - 0.05, ux + 0.05, y - 0.50, y + 0.08, zw - 0.02, zw, 'zxXyY');
       stick('iron', [ux, y, zw], [ux, y, ze], 0.045, 0.055);
       stick('iron', [ux, y - 0.45, zw], [ux, y - 0.03, zw - 1.05], 0.035);
@@ -358,8 +358,8 @@ export function createSmithyKit(kit, castle, district) {
       M.iron.box(ux - 0.08, ux + 0.08, yb + 0.10, yb + 0.22, zc - 0.15, zc + 0.15, 'xXzZ');
       M.steel.box(ux - 0.11, ux + 0.11, yb + 0.22, yb + 0.36, zc - 0.32, zc + 0.22, 'xXyYzZ');
       for (const dz of [-0.18, 0.18]) stick('iron', [ux, y - 0.03, zc + dz], [ux, yb + 0.36, zc + dz], 0.015);
-      for (const x of [S.shopDoor.x - 1.45, S.shopDoor.x + 1.45]) {
-        stick('iron', [x, 2.85, 0], [x, 2.85, -0.36], 0.032);
+      for (const x of [S.shopDoor.x - 1.24, S.shopDoor.x + 1.24]) {
+        stick('iron', [x, 2.85, 0.02], [x, 2.85, -0.36], 0.032);
         stick('iron', [x, 2.87, -0.36], [x, 2.68, -0.36], 0.018);
         lantern(x, 2.28, -0.36);
       }
@@ -411,7 +411,7 @@ export function createSmithyKit(kit, castle, district) {
     // ======== 3. UPPER TIMBER STOREY (y 3.8..6.7 m), WALKABLE MASTER ROOM, 20-STEP STAIR & COVERED GALLERY
     // Jetty along Front (v = -j..0, u = fx..W, y = G = 3.8)
     const postsOf = (L) => { const n = Math.max(2, Math.round(L / 1.35)), st = L / n; return Array.from({ length: n + 1 }, (_, i) => i * st); };
-    side([fx, 0], [W, 0], [0, -1], (L) => jetty({ z0: 0, z1: L, y: G, out: j,
+    side([fx, 0], [W, 0], [0, -1], (L) => jetty({ z0: 0, z1: L, y: G - 0.20, out: j,
       posts: postsOf(L).filter((z) => !shopFrontHoles.some((h) => !h.door && Math.abs(z - h.z) < h.w / 2 + 0.45)) }));
 
     // Exterior Timber Framing (Shop Upper Storey: Front, South, West blank above Forge roof, Rear with roomDoor & windows)
@@ -477,16 +477,18 @@ export function createSmithyKit(kit, castle, district) {
       poly(roof, [[u0r, ye, -j - over], [u1r, ye, -j - over], [u1r, ridge, vMid], [u0r, ridge, vMid]], nFront);
       poly('wood', [[u0r, ye - thR, -j - over], [u1r, ye - thR, -j - over], [u1r, ye, -j - over], [u0r, ye, -j - over]], [0, 0, -1]);
       poly('wood', [[u0r, ye - thR, -j - over], [u1r, ye - thR, -j - over], [u1r, sTop - thR, -j], [u0r, sTop - thR, -j]], [0, -1, 0]);
-      // Rear slope stopping flush at v = D (gallery eave sits right below at y = 6.45)
-      poly(roof, [[u0r, sTop, D], [u1r, sTop, D], [u1r, ridge, vMid], [u0r, ridge, vMid]], nBack);
-      poly('wood', [[u0r, sTop - 0.12, D], [u1r, sTop - 0.12, D], [u1r, sTop, D], [u0r, sTop, D]], [0, 0, 1]);
+      // Rear slope extends 6 cm past v = D so wood eave fascia never overlaps rear plasterOchre or timber
+      const vBk = D + 0.06, yeBk = sTop - 0.06 * tP;
+      poly(roof, [[u0r, yeBk, vBk], [u1r, yeBk, vBk], [u1r, ridge, vMid], [u0r, ridge, vMid]], nBack);
+      poly('wood', [[u0r, yeBk - 0.12, vBk], [u1r, yeBk - 0.12, vBk], [u1r, yeBk, vBk], [u0r, yeBk, vBk]], [0, 0, 1]);
+      poly('wood', [[u0r, yeBk - 0.12, vBk], [u1r, yeBk - 0.12, vBk], [u1r, sTop - 0.12, D], [u0r, sTop - 0.12, D]], [0, -1, 0]);
       M.dressing.box(u0r - 0.03, u1r + 0.03, ridge - 0.06, ridge + 0.15, vMid - 0.15, vMid + 0.15);
       // Gable triangles & verges on West (u = fx) & East (u = W)
       for (const [ux, sx] of [[fx, -1], [W, 1]]) {
         const vx = ux === fx ? u0r : u1r;
         poly(plaster, [[ux, sTop, -j], [ux, sTop, D], [ux, ridge, vMid]], [sx, 0, 0]);
         poly('wood', [[vx, ye - thR, -j - over], [vx, ridge - thR, vMid], [vx, ridge, vMid], [vx, ye, -j - over]], [sx, 0, 0]);
-        poly('wood', [[vx, sTop - thR, D], [vx, ridge - thR, vMid], [vx, ridge, vMid], [vx, sTop, D]], [sx, 0, 0]);
+        poly('wood', [[vx, yeBk - thR, vBk], [vx, ridge - thR, vMid], [vx, ridge, vMid], [vx, yeBk, vBk]], [sx, 0, 0]);
         side([ux, -j], [ux, D], [sx, 0], (Lr) => {
           const yc = sTop + Hroof * 0.5;
           beam(0.15, sTop + 0.12, Lr - 0.15, sTop + 0.12, 0.24);
@@ -528,21 +530,21 @@ export function createSmithyKit(kit, castle, district) {
       // Strongbox Chest (u 14.5..15.5, v 3.0..3.65)
       M.hallWood.box(14.5, 15.5, G, G + 0.56, 3.0, 3.65, 'xXzZ');
       M.hallTimber.box(14.48, 15.52, G + 0.56, G + 0.62, 2.98, 3.67, 'xXyYzZ');
-      for (const z of [3.16, 3.49]) M.iron.box(14.48, 15.52, G, G + 0.63, z - 0.025, z + 0.025, 'xXzZY');
+      for (const z of [3.16, 3.49]) M.iron.box(14.47, 15.53, G, G + 0.63, z - 0.025, z + 0.025, 'xXzZY');
       solid(14.48, 15.52, 2.98, 3.67, (u, v, o) => o.push([G, G + 0.63, 'wood']));
       // Material Storage Shelves along West wall (u 7.64..8.45, v 1.4..5.6): steel billets, leather rolls, wooden crates
       {
         const bx0 = rx0 + 0.02, bx1 = rx0 + 0.62, bz0 = 1.4, bz1 = 5.6;
         for (const z of [bz0, (bz0 + bz1) / 2, bz1]) M.hallTimber.box(bx0, bx1, G, G + 2.15, z - 0.05, z + 0.05, 'xXzZY');
         for (const sy of [0.12, 0.86, 1.62]) {
-          M.hallWood.box(bx0, bx1, G + sy, G + sy + 0.05, bz0, bz1, 'xXyYzZ');
+          M.hallWood.box(bx0 + 0.02, bx1 - 0.02, G + sy, G + sy + 0.05, bz0 + 0.01, bz1 - 0.01, 'xXyYzZ');
           for (let vz = bz0 + 0.3; vz < bz1 - 0.3; vz += 0.95) {
             if (sy < 0.5) M.steel.box(bx0 + 0.12, bx1 - 0.08, G + sy + 0.05, G + sy + 0.30, vz - 0.22, vz + 0.22, 'xXyYzZ');
             else if (sy < 1.2) put('leather', new THREE.CylinderGeometry(0.11, 0.11, 0.44, 8).rotateX(Math.PI / 2), at(bx0 + 0.32, G + sy + 0.16, vz));
             else M.hallWood.box(bx0 + 0.1, bx1 - 0.1, G + sy + 0.05, G + sy + 0.42, vz - 0.24, vz + 0.24, 'xXyYzZ');
           }
         }
-        solid(bx0, bx1 + 0.08, bz0, bz1, (u, v, o) => o.push([SD, G + 2.15, 'wood']));
+        solid(bx0, bx1 + 0.08, bz0, bz1, (u, v, o) => o.push([G, G + 2.15, 'wood']));
       }
       openLeaf({ hinge: [S.roomDoor.u - rdW / 2, D - 0.18], into: [0, -1], w: rdW, y0: G, flat: rdH });
     }
@@ -551,7 +553,8 @@ export function createSmithyKit(kit, castle, district) {
     {
       const ga = S.gallery, gv1 = ga.v1, gE = 6.08, gRoofTop = 6.45;
       M.wood.box(ga.u0, ga.u1, G - 0.32, G, D, gv1, 'xXyYzZ');
-      for (const u of [ga.u0 + 0.14, 11.7, ga.u1 - 0.14]) {
+      const galPosts = [ga.u0 + 0.14, 9.45, 13.25, ga.u1 - 0.14];
+      for (const u of galPosts) {
         M.dressing.box(u - 0.15, u + 0.15, 0, 0.24, gv1 - 0.26, gv1 + 0.04, 'xXzZY');
         M.timber.box(u - 0.10, u + 0.10, 0.24, gE - 0.18, gv1 - 0.21, gv1 - 0.01, 'xXzZ');
         collider(u, gv1 - 0.11, 0.16, 0, gE);
@@ -567,7 +570,7 @@ export function createSmithyKit(kit, castle, district) {
       stick('wood', [ga.u1 - 0.11, yb + 0.96, D], [ga.u1 - 0.11, yb + 0.96, vz], 0.09, 0.08);
       stick('wood', [ga.u1 - 0.11, yb + 0.1, D], [ga.u1 - 0.11, yb + 0.1, vz], 0.08, 0.07);
       for (let u = ga.u0 + 0.24; u < ga.u1 - 0.24; u += 0.24) {
-        if ([ga.u0 + 0.14, 11.7, ga.u1 - 0.14].some((p) => Math.abs(p - u) < 0.16)) continue;
+        if (galPosts.some((p) => Math.abs(p - u) < 0.16)) continue;
         M.wood.box(u - 0.04, u + 0.04, yb + 0.13, yb + 0.92, vz - 0.02, vz + 0.02, 'xXzZ');
       }
       for (let v = D + 0.22; v < vz - 0.18; v += 0.24) M.wood.box(ga.u1 - 0.13, ga.u1 - 0.09, yb + 0.13, yb + 0.92, v - 0.04, v + 0.04, 'xXzZ');
@@ -586,7 +589,7 @@ export function createSmithyKit(kit, castle, district) {
       const treadAt = (u) => {
         if (u <= St.u0) return 0.03;
         if (u >= St.u1) return G;
-        return Math.min(St.n, Math.floor((u - St.u0) / going) + 1) * rise;
+        return 0.03 + (G - 0.03) * ((u - St.u0) / (St.u1 - St.u0));
       };
       for (let i = 0; i < St.n; i++) {
         const y = (i + 1) * rise, ua = St.u0 + i * going;
@@ -597,7 +600,7 @@ export function createSmithyKit(kit, castle, district) {
       M.timber.box(St.u0 - 0.08, St.u0 + 0.08, 0.03, 1.12, St.v1 - 0.14, St.v1, 'xXyYzZ');
       stick('timber', [St.u0, 1.02, St.v1 - 0.065], [St.u1 - 0.04, G + 0.96, St.v1 - 0.065], 0.09, 0.08);
       solid(St.u0 - 0.1, St.u1, St.v0, St.v1, (u, v, o) => o.push([SD, treadAt(u), 'wood']));
-      solid(St.u0, St.u1 - 0.1, St.v1 - 0.22, St.v1 + 0.15, (u, v, o) => o.push([SD, treadAt(u) + 0.98, 'wood']));
+      solid(St.u0, St.u1 - 0.1, St.v1 - 0.02, St.v1 + 0.30, (u, v, o) => o.push([SD, treadAt(u) + 0.98, 'wood']));
       // Lantern hanging by upper door on gallery
       stick('iron', [11.2, G + 2.25, D], [11.2, G + 2.25, D + 0.32], 0.028);
       lantern(11.2, G + 1.92, D + 0.32, 0.95);
@@ -681,7 +684,7 @@ export function createSmithyKit(kit, castle, district) {
       const top = roofTop(u, v);
       // Front jetty soffit band above square walkway
       if (v < 0) {
-        if (u >= fx) o.push([G - 0.02, top, 'roof']);
+        if (u >= fx) o.push([G - 0.22, top, 'roof']);
         return;
       }
       // Forge Porch Zone (u 0..7.4, v 0..10.5)
