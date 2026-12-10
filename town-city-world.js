@@ -177,6 +177,7 @@ export const CITY = {
   banks: {
     upper: { tall: 8.4, stairs: [{ x: -150, dir: 1 }, { x: -60, dir: 1 }, { x: 44, dir: 1 }] },
     lower: { tall: 7.4, stairs: [{ x: -160, dir: 1 }, { x: -70, dir: -1 }, { x: 140, dir: 1 }] },
+    arena_edge: { stairs: [] },
     wallLane: { x: -192.5 },
   },
   castleBridge: { from: [0, -132], to: [-8, -181], W: 8, t: 0.5, spans: [[14.5, 27.5], [30.9, 43.9]] },      // from the road's end on the citadel to before the castle's gate (8 m west of the road's line: between its two towers)
@@ -774,7 +775,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   // the banks between the levels, where the town's plan has them (the land made to it: tools/town_ground.py); their walks
   // are the town's ground too
   const banks = createBanks({ town: plan.town, land: ground0 });
-  const bankOf = { upper: banks.bank('upper'), lower: banks.bank('lower') };
+  const bankOf = { upper: banks.bank('upper'), lower: banks.bank('lower'), arena_edge: banks.bank('arena_edge') };
   const ground = (x, z) => Math.max(ground0(x, z), banks.fillAt(x, z));
   const metroColliders = metro.level.colliders.slice();           // (the massing's: taken before its blocks are switched off its own level)
   metro.setBlocks(false);
