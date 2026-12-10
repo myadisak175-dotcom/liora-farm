@@ -70,10 +70,14 @@ Every tier connects continuously by walkable smoothed ramps (`slope < 0.58`, wel
 6. **Pedestrian Alley Shortcuts**: direct walkable stair-ramps linking Tier 2 ↔ Tier 3a (`x = 0` & `x = -112`) and Tier 3a ↔ Tier 3b (`x = +14` & `x = +74`).
 7. **Ceremonial Castle Bridge**: rises smoothly across the `+25 m` castle chasm from `z = -132` (`+37.0 m`) to `z = -188` (`+54.0 m`) (`~30%` walkable grade).
 
+### 5b. The town's own ground (`tools/town_ground.py`, 10 Dec 2026)
+
+Inside the walls the land is made from the town's plan, last of all (her "ปั้นพื้นใหม่จากผัง", "ลาดเอียงนิดๆ"): Tier 3a and 3b are planes, gently sloping (1.5 cm a metre down to the south, 0.5 cm a metre across: `16.0 m` at `(78, 68)`, `26.0 m` at `(-84, -4)`), so the districts now read `terraced_alleys_low` `+16.7`, `arena` `+16.8`, `terraced_alleys_high` `+26.5`, `arcane_spire` `+26.9` at their centres; each bank between the tiers is a step along its stone wall's line; ramps, the four stairways, the lane inside the west wall and its two flights are graded into it. What it made is written into `metropolis.json` (`plan.town`), and `town-city.html` builds its walls, walks and flights from that. Detail and how to run it: `docs/town-kit.md`, *The town's own ground*.
+
 ## 6. Mobile / iOS Budget & Next Steps
 
 - **Terrain**: `8 × 8` frustum-culled mesh chunks (`~160 k` tris visible), 1-draw `Y = 0.0 m` river water shader (no extra render target), merged architectural massing (`<= 12` draws), well below the `780 draws / 4.8 M tris` ceiling (`AGENTS.md`).
 - **Artifacts**:
-  - `tools/make-metropolis-heightmap.py` → `assets/heightmaps/metropolis.{bin,png,json}`
+  - `tools/make-metropolis-heightmap.py` → `assets/heightmaps/metropolis.{bin,png,json}` (its last step `tools/town_ground.py`: the town's own ground, §5b)
   - `tools/make-metropolis-map.py` → `assets/maps/metropolis-map.{webp,json}` & `assets/maps/metropolis-blueprint.webp`
   - `metropolis-world.js` & `metropolis-map.html` (standalone trial; existing game untouched)
