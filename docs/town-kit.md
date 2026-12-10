@@ -704,23 +704,28 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   Baked whole it would be five million spans.
 - **The sun's shadows on the land**: the metropolis's land is drawn by a shader of its own that takes no shadows, so
   the town's part of it is drawn once more as shadows alone (`ShadowMaterial`). What is flat on a wall or the ground,
-  thin, or inside throws no shadow (a draw less each). With `?ground=1` (below) the land's own material takes them.
-- **The ground as one surface** (`?ground=1&edge=grass|kerb|earth`, a trial; `town-city-ground.js`; her "พื้นผืนเดียว",
-  10 Dec 2026, of a slit across a bank's walk, grass up through a lane, the plaza's paving meeting the land's cream road
-  at a toothed edge). Measured before: the banks' walks were boxes along each piece of the wall's face (26 wedges where
+  thin, or inside throws no shadow (a draw less each). With the ground as one surface (below) the land's own material
+  takes them; only `?ground=0` draws it twice.
+- **The ground as one surface** (`town-city-ground.js`; her "พื้นผืนเดียว", 10 Dec 2026, of a slit across a bank's walk,
+  grass up through a lane, the plaza's paving meeting the land's cream road at a toothed edge): the page's own since her
+  pick of its edge the same day, the kerb ("ชอบ อันที่ สอง"); `?ground=0` the ground as it was, `&edge=grass|earth` the
+  other two. Measured before: the banks' walks were boxes along each piece of the wall's face (26 wedges where
   it turns, up to metres wide at the far side); the lanes' and alleys' paving flat boxes a stretch (8 m) at a time at the
   highest of the land under the middle (117 steps between stretches, 58 with the land up through them, gaps at 31
   bends; some lanes, offset from a jagged bank face, fold back on themselves); the plan's roads the land's own paint (a
   metre a texel). Now:
   - **The map** (`createTownGround`): over the town (x −236..244, z −300..240) a texel every 0.5 m, R the signed
     distance to the edge of what is paved (±4 m), G the distance to a wall's foot (0..2.5 m); made from shapes, exact
-    near the edges: the plan's paved roads (not its four stairways: stone steps, nothing round them) out to the houses'
-    fronts (half + 0.8), every quarter's lanes (half + 0.8) and alleys (1.55), squares, the flights' courts (from
+    near the edges: the plan's paved roads (not its four stairways: their own `sloped` border instead, below) out to the
+    houses' fronts (half + 0.8), every quarter's lanes (half + 0.8) and alleys (1.55), squares, the flights' courts (from
     `banks.build`), the plaza (±46.6 × ±32.6), the quay's pad; each quarter throughout on its own level (`areas`:
     its box, the land's height within its `level` ± 0.3; a distance transform of that mask); the houses' feet (`box`:
     the frame's corner, L, D) and the walls' (the town's to the foot of the batter, open at the gates; the banks' faces)
     with an apron of 0.8 m paved round them (no grass edge in the slips between houses); never where the land's own
-    slope (from its heights, not its triangles) passes 0.47 (`GROUND.steep`). About 0.17 s to make (desk, headless).
+    slope (from its heights, not its triangles) passes 0.47 (`GROUND.steep`), but for the `sloped` shapes: the four
+    stairways' borders, 1.5 m either side, and round their head and foot a flare (out to 4.5 m beside the steps, 2 m
+    beyond their end, back to 1.5 m 7 m along them), paved however steep (their way's own paving had followed the
+    land's ragged slope; grass came up to a stairway's head). About 0.17 s to make (desk, headless).
   - **The material** (put on every piece of the land; Lambert, so it is lit, shadowed and fogged as every kit's stone):
     paving is the kit's (`STONES.paving`, `masonryAt`) held to the world (`m = (x, −z)`) with a slow drift of tone
     (`PAVE_DRIFT`, shared); the edge from the map (`grass`: a stone whose middle lies within 1.3 m of the edge goes
@@ -731,12 +736,30 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
     same paving, plain).
   - **The kit's paving held to the world** (`town-merged.js`, `PAVE.world.value = 1`): a vertex of `paving` facing up
     takes its pattern from where it lies, so pieces laid side by side and the painted ground meet as one.
-  - **The banks' walks** (`town-city-banks.js`, `strip`): one strip a run, x by x as `fillAt` reads the fill, its ends
-    along the end walls; the courts before the flights painted, not boxed. The lanes', alleys' and squares' boxes are not
-    laid (the wells stay).
-  - Her level is not changed (her walks the same to the centimetre); `kindAt` is `'stone'` on the paving. Heaviest frame,
-    every pass: 311 → 287 draws, 2.94 → 2.80 M triangles on its side; 275 → 253, 2.57 → 2.47 M upright (the land's
-    second drawing for its shadows gone; the boxes gone).
+  - **The banks' walks** (`town-city-banks.js`, `strip`): one strip a run, x by x as `fillAt` reads the fill, from end
+    wall to end wall; the courts before the flights painted, not boxed. The lanes', alleys' and squares' boxes are not
+    laid (the wells stay). Closed all round (her "บางจุด ปิด ไม่ สนิท"): the strip from 0.1 m behind the wall's face (the
+    coping reaches 0.35 m back and its back is open, the parapet 0.5 m: at 0.5 m, as before, a slit showed where the
+    parapet opens for a flight); from its far edge a face of stone down to half a metre under the land a metre round
+    (0.8 m at least; on the upper bank's west end the land lies 0.84 m under the walk for 12 m, a slit under its edge:
+    the picture she sent); its end walls along x0 and x1 (where `fillAt` ends the fill), from 0.25 m before the wall's
+    foot back to the walk's end, capped with dressed stone as the wall's coping (their tops were open: a 0.3 m slit).
+  - **The flights by the town wall** (`banks.flightAt` plans one, `banks.flight` builds it): each was laid on a bank
+    steeper than itself (its top 5 m of treads up to 1.1 m under the land, grass over them: "บันได มันไม่พอดี"). Now
+    the land is dug under it (`below`: 0.3 m under the line of its treads' front edges, none at its foot; 0.9 m flat
+    either side, then grass back up at 0.8 a metre: her "ให้หญ้าขึ้น") and the land's own pieces with it (`digLand`
+    in `town-city-world.js`: a vertex no higher than that, its light from the dug land's slope as the metropolis makes
+    it); a 2.4 m landing of stone at its top (the land's pieces are 2 m a side: dug, a slope ending in level ground sagged
+    0.4 m under the top tread's edge; it ends on the landing, the land 0.12 m under its far edge and rising from there);
+    widened east to stand against the walk's end wall (`east`: a 0.4 m slot lay between them). The rows are laid on
+    the land as it was (`fill0`) and the flights keep the ground they kept: every house where it stood (checked: 464
+    rows, 24 lots the same); where the dug ground lies before a house (four of them, by the landings) its stone storey
+    goes on down (every house's does, 5 m). The treads stand 0.1 m over the land's pieces at least; up each flight she
+    walks onto the landing and on into the lane (before: she climbed the land over the top treads).
+  - Her level is not changed (her walks the same to the centimetre; but up the two flights by the town wall, above);
+    `kindAt` is `'stone'` on the paving. Heaviest frame, every pass: 311 → 287 draws, 2.94 → 2.80 M triangles on its
+    side; 275 → 253, 2.57 → 2.47 M upright (the land's second drawing for its shadows gone; the boxes gone); with the
+    walks closed, the flights' landings and the end walls' copings 287 / 2.81 M and 253 / 2.47 M.
   - **Her textures for it**: one cobbles picture (square, seamless both ways, 1024², colour only) would take the place
     of `masonryAt` in both shaders; the edges, grime and grass stay the map's and the shader's.
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
