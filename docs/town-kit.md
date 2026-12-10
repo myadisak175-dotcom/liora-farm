@@ -76,6 +76,7 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-houses-kit.js` | The house system: a house's parts chosen by rules (`recipe`: no two neighbours alike) and the house built from them (`house`): a stone storey, jettied timber storeys in four framing patterns, gables framed in tiers, roofs with half-hips, dormers, cross gables, chimneys; outside stairs, lean-tos; on the wall and castle kits. |
 | `town-city.html`, `town-city-world.js` | The whole town on one land (*The whole town on the metropolis land*): the page (the metropolis page's sky view, map and places), and its world: every set at its place on the metropolis's heightmap, the metropolis's blocks where no set exists yet. |
 | `town-city-level.js` | A level for a whole town: open land with the kits' solids on it, baked as floor maps a tile at a time round her (each read by `cave-level.js`), so 760 m of town fits a phone. |
+| `town-city-rows.js` | A town's streets built up: houses of the house system wall to wall along both sides of a way, each frontage filled exactly between whatever crosses it; ways, kept places, the gaps where alleys open (for rooms bridging them). |
 | `town-cathedral.html`, `town-cathedral-world.js` | The grand cathedral's trial (*The grand cathedral's trial*): the page, and its 74 × 102 m sunlit forecourt citadel plan, animated swinging belfry bells, warm `LAMPS` flicker, her multi-floor level (`level.farDrop = 62`). |
 | `town-cathedral-kit.js` | The cathedral's pieces: 61.8 m Twin-Spire Cruciform Gothic Cathedral (walk-in Grand Nave, glowing radial Rose Window, High Altar & 5-sided stained-glass Apse, flying buttresses & Transepts, interior 28-step staircase to `+6.20 m` Golden Pipe Organ Loft, flush-climbable bell towers to `+34.03 m` 4-arch Belfries & Elevated Skybridge), terrace parapets, lamps, benches, banners; on the wall and castle kits. |
 
@@ -567,7 +568,22 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   | the stone bridge, the quay, piers, boats (`town-river-kit.js`) | the plan's bridge line from the south gate; the harbour pad's edge | the bridge's four arches over the metropolis's river (its water at 0 m, as the kit was made for); the quay's face along the pad's edge, a strip of paving out to its coping; the river and its water are the metropolis's (flat: the boats lie still) |
   | the castle (`castle-kit.js`, `buildCastle`) | the crag, its gate to the south | the castle is 108 x 104 m, the crag's top 115 x 82 m: its north third stands past the crag on rock of its own (`castleLand`, drawn as the trial's rock), as does its inner ward; a stone bridge of two tall arches (the river kit's) climbs from the citadel road's end to before its gate |
 
-- **Not placed: the hill quarter** (`town-alleys-kit.js`). It is built for a slope in steps of 6 m with a lane on each
+- **Built up: the lower town, from the west gate to the plaza** (`CITY.lower`, `town-city-rows.js`; 10 Dec 2026, her
+  word on seeing the town with a house on each lot: "Medieval town มัน ต้อง แน่น ไหม อันนี้ dead air เต็มไป หมดเลย", her
+  picture of a street of joined houses, "มัน ติดกัน เป็น ซอก ตรอก ลัดไป นู้นนี่นั้นได้หมด", "ขอ จุดนำสายตา เด่นๆด้วยนะคะ";
+  the rule is in `docs/world-rules.md`). In place of that quarter's 20 lots, 110 houses in rows: along both sides of
+  the west road, the harbour road and the south road; along two lanes of its own south of the west road (S1, S2) and
+  one at the bank's foot (N1), their rows back to back with the next street's (the depths are set for it); round the
+  plaza's west, south and east sides. Five alleys cross them all, 2.4 m wide, every thirty metres or so, so there is a
+  short way from any street to the next; the lanes and alleys are paved to the houses' fronts. What leads the eye: the
+  west road runs to the bell tower; rooms on round arches bridge five of the alleys' mouths (the hill quarter's
+  `bridgeRoom`); a small square with the well where S1 meets an alley; the two stairways up the bank are stone steps now
+  (the hill quarter's `stairs`: behind the bell tower's arch, and between the inn and the guild with the arcane spire
+  over them). A row is laid by `rows.row(way, …)`: its frontage filled exactly between the ways and kept places that
+  cross it, each house against its neighbours, no two alike side by side. **The rest of the town is still a house a
+  lot**: to build all of it up as densely (some 800 houses) the far houses must be drawn in a lighter form first (a
+  house of the system is about 4 to 6 thousand triangles; the town has room for one more quarter at full detail).
+- **Not placed: the hill quarter** (`town-alleys-kit.js`; its stairs and bridging rooms are in the lower town now). It is built for a slope in steps of 6 m with a lane on each
   (a house's top storey level with the lane above); the metropolis's terraces are 9 to 11 m apart, wide and flat, with
   steep banks between and stair-ramps painted on them. Its houses, stairs and retaining walls want either steps of
   their own height made for this land, or the land's banks cut as walls. Hers to choose; the terraces carry the new
@@ -596,9 +612,10 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   into the spire's rotunda and onto its top; into the cathedral up its nave; over the west wall (up its inner face,
   across the walk, down to the field); every one of the 26 places (the plan's 16, ten in the sets) puts her where it
   says. No page errors.
-- **What it costs a phone** (every pass of a frame): the heaviest view, the sky's, 551 draws and 2.57 M triangles
-  upright, 578 and 2.69 M on its side; on foot at most 365 and 2.14 M upright, 482 and 2.40 M on its side. 1.67 M
-  triangles in all, 17 kits. Made in about 5 s headless.
+- **What it costs a phone** (every pass of a frame; with the lower town built up): the heaviest view, the sky's, 589
+  draws and 3.24 M triangles upright, 616 and 3.36 M on its side; on foot at most 369 and 2.69 M upright, 499 and
+  2.98 M on its side (before the rows: 551 / 2.57 M, 578 / 2.69 M). 2.0 M triangles in all, 18 kits. Made in about
+  6 s headless.
 - **Not yet**: the hill quarter (above); the sets still to come onto it (the smithy, a noble's house, the library, the arena); the trials'
   own houses changed to the new ones (when she says); her textures; a coarser far level for the whole (every set is
   drawn at full detail from the sky); her phone's own measure.
