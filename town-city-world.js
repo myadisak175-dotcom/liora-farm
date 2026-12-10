@@ -694,7 +694,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
 
   // ---- the sun's shadows on the land: the metropolis's land is drawn by a shader of its own that takes none, so each of
   // its near pieces is drawn once more as the shadows alone
-  const shade = new THREE.ShadowMaterial({ color: 0x1b2836, opacity: 0.4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const shade = new THREE.ShadowMaterial({ color: 0x1b2836, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const shadows = new THREE.Group();
   shadows.name = 'land-shadows';
   const P = plan.land.play;
