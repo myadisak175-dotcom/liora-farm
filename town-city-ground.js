@@ -162,7 +162,7 @@ ${MASONRY_FN}
 ${PAVE_DRIFT}
 // colours seen in the sun (sRGB) to what lit in the sun shows them (linear, over the page's sun and sky on level ground)
 const vec3 TOWN_LIT = vec3(0.783, 0.746, 0.696);
-vec3 townAlbedo(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) / TOWN_LIT; }
+vec3 townAlbedo(vec3 c) { c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) / TOWN_LIT; }
 // the game's painterly grass (stylized-grassfield.js): a few flat tones, in long dabs that all lean the same way
 float townClump(vec2 xz) { return mNoise(xz * 0.6) * 0.65 + mNoise(xz * 1.7 + 9.0) * 0.35; }
 float townStroke(vec2 xz) {
@@ -235,6 +235,9 @@ vec3 townGround() {
   float e = dP;
   vec2 g = vec2(texture2D(uTown, tuv + vec2(uTownTexel.x, 0.0)).r - texture2D(uTown, tuv - vec2(uTownTexel.x, 0.0)).r,
                 texture2D(uTown, tuv + vec2(0.0, uTownTexel.y)).r - texture2D(uTown, tuv - vec2(0.0, uTownTexel.y)).r);
+  // (deep in the paving the map is flat, g is (0, 0) and atan(0, 0) is NaN on the iPhone's GPU: through the mixes below
+  // that NaN blacked out whole patches of the paving; there is no kerb there, so any direction does)
+  g = dot(g, g) > 1e-10 ? g : vec2(1.0, 0.0);
   float ang = floor(atan(g.y, g.x) / 0.0873 + 0.5) * 0.0873;   // (its run in steps of 5 degrees: a kerb is straight stones)
   vec2 tang = vec2(-sin(ang), cos(ang));
   float along = dot(xz - floor(xz / 24.0) * 24.0, tang), kL = 0.9, kf = fract(along / kL) * kL;
