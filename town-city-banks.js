@@ -74,36 +74,57 @@ export function createBanks({ town, land }) {
     },
     build(kit, alleys, b, { stairs = [], land: ground = land } = {}) {
       const keeps = [], courts = [];
+      const quad = (mk, A, B, C, D, uA, uB, uC, uD, out) => {
+        const n = [(B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])];
+        if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0) { mk.tri(A, B, C, uA, uB, uC); mk.tri(A, C, D, uA, uC, uD); }
+        else { mk.tri(A, C, B, uA, uC, uB); mk.tri(A, D, C, uA, uD, uC); }
+      };
       for (const r of b.runs) {
         const F = (x) => [x, zAt(r.face, x)], U = (x) => r.top(x, zAt(r.face, x));
         // the flights along its face: each from its foot to a landing at the top, the parapet open behind the landing
         const opens = [];
         for (const s of stairs) {
-          const L0 = r.foot(s.x), h = U(s.x) - L0, { run } = flightRun(h), len = run + TOP;
+          const east = s.dir > 0;
+          const lg = flightRun(U(s.x) - r.foot(s.x)).run + TOP;
+          const L0 = r.foot(east ? s.x - lg / 2 : s.x + lg / 2);
+          const h = U(east ? s.x + lg / 2 - TOP / 2 : s.x - lg / 2 + TOP / 2) - L0;
+          const { run } = flightRun(h), len = run + TOP;
           if (s.x - len / 2 < r.x0 + 1 || s.x + len / 2 > r.x1 - 1) continue;
           const xa = s.x - len / 2, xb = s.x + len / 2, A = F(xa), B = F(xb), l = Math.hypot(B[0] - A[0], B[1] - A[1]);
           const ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l, sx = -uz, sz = ux;          // (along it going east; s: toward the lower side)
-          const east = s.dir > 0, off = 0.02;                                              // (against the face: its lowest treads run into the wall's batter)
+          const off = 0.02;                                                                  // (against the face: its lowest treads run into the wall's batter)
+          let sag = 0;
+          for (let k = 1; k < 16; k++) {
+            const p = F(xa + (xb - xa) * k / 16), across = (p[0] - A[0]) * sx + (p[1] - A[1]) * sz;
+            if (-across > sag) sag = -across;
+          }
+          const backPad = Math.max(0.6, sag + 0.35);
           // (the flight's frame: x up along it, z across from its wall side (east: z toward the lower side) or its open side)
           const o = east ? [A[0] + sx * off, A[1] + sz * off] : [B[0] + sx * (off + W), B[1] + sz * (off + W)];
           const yaw = east ? Math.atan2(-uz, ux) : Math.atan2(uz, -ux);
           kit.at({ x: o[0], y: L0, z: o[1], yaw }, () => {
             alleys.stairs({ run, rise: h, w: W, landing: LANDING, left: east ? null : 'parapet', right: east ? 'parapet' : null });
-            // the landing at the top: a block of stone against the wall, a parapet on its open side
+            // the landing at the top: a block of stone against the wall, a parapet on its open side (solid down to DEEP)
             const zp = east ? [W, W + PAR] : [-PAR, 0];
-            kit.M.stone.box(run, run + TOP, kit.DEEP, h - 0.12, 0, W, 'xXzZ');
-            kit.M.dressing.box(run, run + TOP, h - 0.12, h, 0, W, 'xXYzZ');
-            kit.M.stone.box(run, run + TOP + PAR, h, h + 1.0, zp[0], zp[1], 'xXzZ');
+            const ws = east ? [-backPad, 0.01] : [W - 0.01, W + backPad];
+            kit.M.stone.box(run, run + TOP, kit.DEEP, h - 0.12, Math.min(0, ws[0]), Math.max(W, ws[1]), 'xXzZ');
+            kit.M.dressing.box(run, run + TOP, h - 0.12, h, Math.min(0, ws[0]), Math.max(W, ws[1]), 'xXYzZ');
+            kit.M.stone.box(run, run + TOP + PAR, kit.DEEP, h + 1.0, zp[0], zp[1], 'xXzZ');
             kit.M.dressing.box(run - 0.02, run + TOP + PAR + 0.02, h + 1.0, h + 1.12, zp[0] - 0.04, zp[1] + 0.04);
             kit.M.stone.box(run + TOP, run + TOP + PAR, kit.DEEP, h + 1.0, Math.min(0, zp[0]), Math.max(W, zp[1]), 'xXzZ');      // (its far end walled)
+            // solid backing behind the stair's wall side so concave bends of the retaining wall never open beside the treads
+            const half = (run - LANDING) / 2, nSteps = Math.max(2, Math.ceil(run / 1.5));
+            for (let k = 0; k < nSteps; k++) {
+              const u0 = run * k / nSteps, u1 = run * (k + 1) / nSteps, um = (u0 + u1) / 2;
+              const ym = um < half ? h / 2 * um / half : um < half + LANDING ? h / 2 : h / 2 + h / 2 * (um - half - LANDING) / half;
+              kit.M.stone.box(u0, u1, kit.DEEP, ym, ws[0], ws[1], 'xXYzZ');
+            }
             // (what she meets: the landing out to the wall's face and a little over it, so nothing lies between it and the
             // walk; under the flight, along the wall, its slope, so no slot lies between the treads and the wall)
-            const ws = east ? [-0.6, 0] : [W, W + 0.6];
             kit.solid(run, run + TOP + PAR, Math.min(ws[0], zp[0]) - 0.02, Math.max(ws[1], zp[1]) + 0.02, (u, v, out) => {
               const wall = u > run + TOP || (v >= zp[0] && v <= zp[1]);
               out.push([kit.SOLID_DEEP, wall ? h + 1.12 : h, 'stone']);
             });
-            const half = (run - LANDING) / 2;
             kit.solid(0, run, ws[0], ws[1], (u, v, out) => out.push([kit.SOLID_DEEP, u < half ? h / 2 * u / half : u < half + LANDING ? h / 2 : h / 2 + h / 2 * (u - half - LANDING) / half, 'stone']));
           });
           opens.push(east ? [xb - TOP, xb] : [xa, xa + TOP]);
@@ -114,27 +135,127 @@ export function createBanks({ town, land }) {
           const Pt = (along, across) => [A[0] + ux * along + sx * across, A[1] + uz * along + sz * across];
           courts.push([Pt(-2.2, -0.5), Pt(l + 2.2, -0.5), Pt(l + 2.2, reach + 1.8), Pt(-2.2, reach + 1.8)]);
         }
-        // the wall along its face, its parapet open where a flight lands: piece by piece, each from the land before it
-        // up to the walk (as both slope gently along it)
-        const cuts = new Set([r.x0, r.x1, ...r.face.map((p) => p[0])]);
-        for (const [o0, o1] of opens) for (const c of [o0, o1]) if (c > r.x0 && c < r.x1) cuts.add(c);
-        const xs = [...cuts].sort((p, q) => p - q);
-        for (let i = 0; i + 1 < xs.length; i++) {
-          const n = Math.max(1, Math.ceil((xs[i + 1] - xs[i]) / PIECE));
-          for (let k = 0; k < n; k++) {
-            const c0 = xs[i] + (xs[i + 1] - xs[i]) * k / n, c1 = xs[i] + (xs[i + 1] - xs[i]) * (k + 1) / n;
-            if (c1 - c0 < 0.05) continue;
-            const open = opens.some(([o0, o1]) => (c0 + c1) / 2 > o0 && (c0 + c1) / 2 < o1);
-            const L0 = Math.min(r.foot(c0), r.foot(c1)), h = (U(c0) + U(c1)) / 2 - L0;
-            kit.run(F(c0), F(c1), L0, (len) => alleys.retaining({ L: len, h, parapet: !open }));
+
+        // ---- the wall along its face: one continuous welded mitered ribbon (zero vertical slits at bends or ends),
+        // from well below the foot up to the terrace plane at every vertex; parapet & coping continuous per span
+        const cuts = new Set([r.x0, r.x1]);
+        for (const p of r.face) if (p[0] > r.x0 + 0.05 && p[0] < r.x1 - 0.05) cuts.add(p[0]);
+        for (const [o0, o1] of opens) for (const c of [o0, o1]) if (c > r.x0 + 0.05 && c < r.x1 - 0.05) cuts.add(c);
+        const keyXs = [...cuts].sort((p, q) => p - q);
+        const xs = [];
+        for (let i = 0; i + 1 < keyXs.length; i++) {
+          const n = Math.max(1, Math.ceil((keyXs[i + 1] - keyXs[i]) / PIECE));
+          for (let k = 0; k < n; k++) xs.push(keyXs[i] + (keyXs[i + 1] - keyXs[i]) * k / n);
+        }
+        xs.push(keyXs[keyXs.length - 1]);
+
+        const N = xs.length, pts = xs.map((x) => F(x)), yT = pts.map((p) => r.top(p[0], p[1]));
+        let yBase = Infinity;
+        for (const x of xs) yBase = Math.min(yBase, r.foot(x));
+        yBase -= 1.5;
+        const yDeep = yBase + kit.DEEP, BAT = 0.25;
+
+        const segU = [], segN = [], arc = [0];
+        for (let i = 0; i + 1 < N; i++) {
+          const dx = pts[i + 1][0] - pts[i][0], dz = pts[i + 1][1] - pts[i][1], l = Math.hypot(dx, dz) || 1;
+          segU.push([dx / l, dz / l]);
+          segN.push([-dz / l, dx / l]);
+          arc.push(arc[i] + l);
+        }
+        const mit = [];
+        for (let i = 0; i < N; i++) {
+          if (i === 0) mit.push(segN[0]);
+          else if (i === N - 1) mit.push(segN[N - 2]);
+          else {
+            const na = segN[i - 1], nb = segN[i], sx = na[0] + nb[0], sz = na[1] + nb[1], sl = Math.hypot(sx, sz) || 1;
+            const ux = sx / sl, uz = sz / sl, k = 1 / Math.max(0.7, na[0] * ux + na[1] * uz);
+            mit.push([ux * k, uz * k]);
           }
         }
-        // the run's two ends: a wall from before the wall's foot back as far as a gap's slope beside it rises (the terrace
-        // held at the wall's end), its top the walk's (its highest), a dressed coping on it as the wall's
-        for (const [xa, xb, fc, xe] of [[r.x0 - 0.3, r.x0, 'xzZ', r.x0], [r.x1, r.x1 + 0.3, 'XzZ', r.x1]]) {
-          const f = zAt(r.face, xe), z0 = f - P.gap, z1 = f + 0.25, y0 = r.foot(xe), y1 = Math.max(r.top(xe, f), r.top(xe, z0));
-          kit.M.stone.box(xa, xb, y0 + kit.DEEP, y1, z0, z1, fc);
-          kit.M.dressing.box(xa - (xe === r.x0 ? 0.04 : 0), xb + (xe === r.x0 ? 0 : 0.04), y1 - 0.04, y1 + 0.1, z0 - 0.04, z1 + 0.04, 'xXYzZ');
+        const offAt = (i, d) => [pts[i][0] + mit[i][0] * d, pts[i][1] + mit[i][1] * d];
+
+        // continuous battered wall face & below-ground skirt (zero gaps anywhere along the face)
+        for (let i = 0; i + 1 < N; i++) {
+          const [bax, baz] = offAt(i, BAT), [bbx, bbz] = offAt(i + 1, BAT);
+          const A = [bax, yBase, baz], B = [bbx, yBase, bbz], C = [pts[i + 1][0], yT[i + 1], pts[i + 1][1]], D = [pts[i][0], yT[i], pts[i][1]];
+          const Da = [bax, yDeep, baz], Db = [bbx, yDeep, bbz];
+          const out = [segN[i][0], 0.05, segN[i][1]];
+          quad(kit.M.stone, A, B, C, D, [arc[i], yBase], [arc[i + 1], yBase], [arc[i + 1], yT[i + 1]], [arc[i], yT[i]], out);
+          quad(kit.M.stone, Da, Db, B, A, [arc[i], yDeep], [arc[i + 1], yDeep], [arc[i + 1], yBase], [arc[i], yBase], [segN[i][0], 0, segN[i][1]]);
+        }
+
+        // parapet & coping along spans split cleanly at open stair mouths (all sides + bottom + end caps closed)
+        const emitStrip = (mk, i0, i1, dOut, dIn, yLoAt, yHiAt) => {
+          for (let i = i0; i < i1; i++) {
+            const [oax, oaz] = offAt(i, dOut), [obx, obz] = offAt(i + 1, dOut);
+            const [iax, iaz] = offAt(i, dIn), [ibx, ibz] = offAt(i + 1, dIn);
+            const ya0 = yLoAt(i), yb0 = yLoAt(i + 1), ya1 = yHiAt(i), yb1 = yHiAt(i + 1);
+            const OB0 = [oax, ya0, oaz], OB1 = [obx, yb0, obz], OT1 = [obx, yb1, obz], OT0 = [oax, ya1, oaz];
+            const IB0 = [iax, ya0, iaz], IB1 = [ibx, yb0, ibz], IT1 = [ibx, yb1, ibz], IT0 = [iax, ya1, iaz];
+            const out = [segN[i][0], 0, segN[i][1]], inn = [-segN[i][0], 0, -segN[i][1]];
+            quad(mk, OB0, OB1, OT1, OT0, [arc[i], ya0], [arc[i + 1], yb0], [arc[i + 1], yb1], [arc[i], ya1], out);
+            quad(mk, IB0, IB1, IT1, IT0, [arc[i], ya0], [arc[i + 1], yb0], [arc[i + 1], yb1], [arc[i], ya1], inn);
+            quad(mk, OT0, OT1, IT1, IT0, [oax, -oaz], [obx, -obz], [ibx, -ibz], [iax, -iaz], [0, 1, 0]);
+            quad(mk, OB0, OB1, IB1, IB0, [oax, -oaz], [obx, -obz], [ibx, -ibz], [iax, -iaz], [0, -1, 0]);
+          }
+          for (const [idx, sDir] of [[i0, -1], [i1, 1]]) {
+            const sIdx = Math.min(N - 2, idx === i1 ? i1 - 1 : i0);
+            const [ox, oz] = offAt(idx, dOut), [ix, iz] = offAt(idx, dIn), y0 = yLoAt(idx), y1 = yHiAt(idx);
+            const out = [sDir * segU[sIdx][0], 0, sDir * segU[sIdx][1]];
+            quad(mk, [ox, y0, oz], [ix, y0, iz], [ix, y1, iz], [ox, y1, oz], [0, y0], [dOut - dIn, y0], [dOut - dIn, y1], [0, y1], out);
+          }
+        };
+
+        const pw = 0.5, ph = 1.0, ov = 0.02, ch = 0.12, cov = 0.05;
+        let spanStart = 0;
+        const isOpenSeg = (i) => { const xm = (xs[i] + xs[i + 1]) / 2; return opens.some(([o0, o1]) => xm > o0 && xm < o1); };
+        while (spanStart < N - 1) {
+          const open = isOpenSeg(spanStart);
+          let spanEnd = spanStart + 1;
+          while (spanEnd < N - 1 && isOpenSeg(spanEnd) === open) spanEnd++;
+          if (!open) {
+            emitStrip(kit.M.stone, spanStart, spanEnd, ov, -pw, (i) => yT[i] - 0.03, (i) => yT[i] + ph);
+            emitStrip(kit.M.dressing, spanStart, spanEnd, ov + cov, -pw - cov, (i) => yT[i] + ph, (i) => yT[i] + ph + ch);
+            for (let i = spanStart; i < spanEnd; i++) {
+              const ya = yT[i], yb = yT[i + 1];
+              kit.run(pts[i], pts[i + 1], 0, (len) => {
+                kit.solid(-0.08, pw + 0.08, 0, len, (u, v, out) => {
+                  if (u >= -ov && u <= pw) out.push([kit.SOLID_DEEP, ya + (yb - ya) * (v / len) + ph + ch, 'stone']);
+                });
+              });
+            }
+          } else {
+            emitStrip(kit.M.dressing, spanStart, spanEnd, 0.10, -0.35, (i) => yT[i] - 0.04, (i) => yT[i] + 0.04);
+          }
+          spanStart = spanEnd;
+        }
+
+        // the run's exposed ends: a watertight wall closing the walk's side from z0 = f - P.walk to the battered front,
+        // with every face closed and sloped dressed coping following r.top (skipped where buried in the East Town Wall)
+        const ends = [[r.x0, -1]];
+        if (r.x1 < 200) ends.push([r.x1, 1]);
+        for (const [xe, sDir] of ends) {
+          const ew = 0.35, xa = sDir < 0 ? xe - ew : xe - 0.02, xb = sDir < 0 ? xe + 0.02 : xe + ew;
+          const f = zAt(r.face, xe), z0 = f - P.walk, z1 = f, zfBot = f + BAT;
+          const yb = r.top(xe, z0), yf = r.top(xe, z1);
+          const outX = [sDir, 0, 0], inX = [-sDir, 0, 0];
+          const [xOut, xIn] = sDir < 0 ? [xa, xb] : [xb, xa];
+          // outer side, inner side facing the walk, back face at z0, battered front face at z1..zfBot
+          quad(kit.M.stone, [xOut, yDeep, z0], [xOut, yDeep, zfBot], [xOut, yf, z1], [xOut, yb, z0], [z0, yDeep], [zfBot, yDeep], [z1, yf], [z0, yb], outX);
+          quad(kit.M.stone, [xIn, yDeep, z0], [xIn, yDeep, zfBot], [xIn, yf, z1], [xIn, yb, z0], [z0, yDeep], [zfBot, yDeep], [z1, yf], [z0, yb], inX);
+          quad(kit.M.stone, [xa, yDeep, z0], [xb, yDeep, z0], [xb, yb, z0], [xa, yb, z0], [xa, yDeep], [xb, yDeep], [xb, yb], [xa, yb], [0, 0, -1]);
+          quad(kit.M.stone, [xa, yDeep, zfBot], [xb, yDeep, zfBot], [xb, yBase, zfBot], [xa, yBase, zfBot], [xa, yDeep], [xb, yDeep], [xb, yBase], [xa, yBase], [0, 0, 1]);
+          quad(kit.M.stone, [xa, yBase, zfBot], [xb, yBase, zfBot], [xb, yf, z1], [xa, yf, z1], [xa, yBase], [xb, yBase], [xb, yf], [xa, yf], [0, BAT, 1]);
+          // sloped dressed coping on top (all visible faces: top, bottom, sides, front, back)
+          const ca = xa - 0.04, cb = xb + 0.04, cz0 = z0 - 0.04, cz1 = z1 + 0.06;
+          const cy0 = yb - 0.04, cy1 = yb + 0.08, fy0 = yf - 0.04, fy1 = yf + 0.08;
+          quad(kit.M.dressing, [ca, cy1, cz0], [cb, cy1, cz0], [cb, fy1, cz1], [ca, fy1, cz1], [ca, -cz0], [cb, -cz0], [cb, -cz1], [ca, -cz1], [0, 1, 0]);
+          quad(kit.M.dressing, [ca, cy0, cz0], [cb, cy0, cz0], [cb, fy0, cz1], [ca, fy0, cz1], [ca, -cz0], [cb, -cz0], [cb, -cz1], [ca, -cz1], [0, -1, 0]);
+          quad(kit.M.dressing, [ca, cy0, cz0], [ca, cy0, cz1], [ca, fy1, cz1], [ca, cy1, cz0], [cz0, cy0], [cz1, fy0], [cz1, fy1], [cz0, cy1], [-1, 0, 0]);
+          quad(kit.M.dressing, [cb, cy0, cz0], [cb, cy0, cz1], [cb, fy1, cz1], [cb, cy1, cz0], [cz0, cy0], [cz1, fy0], [cz1, fy1], [cz0, cy1], [1, 0, 0]);
+          quad(kit.M.dressing, [ca, cy0, cz0], [cb, cy0, cz0], [cb, cy1, cz0], [ca, cy1, cz0], [ca, cy0], [cb, cy0], [cb, cy1], [ca, cy1], [0, 0, -1]);
+          quad(kit.M.dressing, [ca, fy0, cz1], [cb, fy0, cz1], [cb, fy1, cz1], [ca, fy1, cz1], [ca, fy0], [cb, fy0], [cb, fy1], [ca, fy1], [0, 0, 1]);
+          kit.solid(ca, cb, cz0, cz1, (u, v, out) => out.push([kit.SOLID_DEEP, r.top(xe, v) + 0.08, 'stone']));
         }
         // the walk: one strip along the run, x by x as fillAt reads it (from just behind the face, under the coping, back
         // WALK m), every half metre and at each of the face's corners, on the terrace's plane; from its far edge a face of

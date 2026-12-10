@@ -46,22 +46,26 @@ BANKS = {
         'below': 'city', 'above': 'low',
         'line': [[-204.0, 79.65], [-191.0, 79.63], [-185.0, 79.52], [-176.5, 79.24], [-158.5, 78.47], [-151.0, 78.27], [-144.0, 78.24], [-139.0, 78.4], [-136.0, 78.63], [-133.5, 78.92], [-131.5, 79.23], [-129.0, 79.71], [-124.5, 80.8], [-117.5, 82.86], [-114.0, 83.81], [-110.5, 84.57], [-108.0, 84.92], [-105.5, 85.05], [-103.0, 84.99], [-93.5, 84.2], [-90.0, 84.03], [-86.0, 84.01], [-83.5, 84.1], [-80.0, 84.34], [-76.5, 84.71], [-72.5, 85.26], [-64.0, 86.61], [-60.0, 87.18], [-54.0, 87.82], [-47.0, 88.26], [-30.5, 88.8], [-25.0, 89.05], [-19.0, 89.49], [-9.0, 90.53], [-6.0, 90.69], [-2.5, 90.58], [1.0, 90.25], [84.0, 81.27], [94.0, 80.51], [102.0, 80.09], [107.0, 80.0], [111.0, 80.02], [124.5, 80.37], [133.0, 80.51], [149.5, 80.36], [157.5, 80.41], [165.0, 80.68], [171.0, 81.06], [184.0, 82.06], [191.0, 82.41], [197.0, 82.53], [212.0, 82.54]],
         # (the stairways between the first and second runs (x -112) and after the second (x 0): each run's end wall
-        # against the stairway's side)
-        'runs': [[-190.6, -115.1], [-108.9, -3.5], [85.0, 194.5]],
+        # against the stairway's side; east end buried cleanly inside the East Town Wall)
+        'runs': [[-190.6, -115.1], [-108.9, -3.5], [85.0, 206.5]],
     },
     'upper': {
         'below': 'low', 'above': 'high',
         'line': [[-204.0, 26.09], [-191.0, 26.03], [-187.0, 25.84], [-183.5, 25.56], [-178.5, 25.0], [-175.5, 24.59], [-159.5, 21.95], [-152.0, 20.9], [-146.0, 20.21], [-140.5, 19.68], [-135.5, 19.34], [-132.0, 19.25], [-129.5, 19.28], [-126.0, 19.47], [-117.0, 20.42], [-113.5, 20.63], [-110.0, 20.6], [-96.0, 20.05], [-91.5, 19.95], [-86.0, 19.98], [-78.0, 20.17], [-70.5, 20.46], [-64.5, 20.81], [-59.5, 21.24], [-49.0, 22.36], [-45.5, 22.65], [-42.5, 22.82], [-36.5, 22.95], [-22.5, 22.84], [-15.5, 23.01], [-10.5, 23.34], [-5.5, 23.88], [-1.0, 24.54], [6.5, 25.8], [9.0, 26.13], [11.5, 26.35], [15.5, 26.53], [19.0, 26.48], [21.5, 26.27], [32.5, 24.76], [36.0, 24.35], [41.5, 23.85], [50.0, 23.36], [59.0, 23.1], [68.0, 23.1], [172.5, 23.96], [180.0, 23.89], [196.5, 23.34], [212.0, 23.3]],
-        # (the stairway at x 14 between the second and third runs: their end walls against its sides)
-        'runs': [[-190.6, -113.0], [-93.0, 10.7], [17.3, 62.0], [177.0, 197.0]],
+        # (the stairway at x 14 between the second and third runs: their end walls against its sides; east end inside East Wall)
+        'runs': [[-190.6, -113.0], [-93.0, 10.7], [17.3, 62.0], [177.0, 210.5]],
     },
 }
 # the banks are made from x WEST to EAST (outside it, by the town wall, the land the tool made: the bench along the wall)
-WEST, EAST = -197.0, 206.0
+WEST, EAST = -197.0, 212.0
 # the lane along the inside of the west town wall (town-city-world.js: WL1 on the low terrace, WL2 on the high one, x
 # -192.5): its terrace's plane under it and its houses' fronts, out to x LANE[0] (the land falls from there to the
 # bench along the wall, under the houses between the lane and the wall); between the banks, z within each terrace
 LANE = {'x': (-197.5, -189.0), 'fade': 2.0, 'high_north': -30.0}
+# east wall terrace edge: level each terrace cleanly up to the inner face of the East Town Wall (preventing wall-bench
+# trenches and grass spikes inside the city while keeping the outer wall face untouched)
+EAST_WALL = [(-78.0, 196.0), (12.0, 212.0), (82.0, 208.0)]
+EAST_LANE = {'x0': 186.0, 'fade': 3.0, 'high_north': -52.0}
 # the two flights by the town wall (x; one up each bank): their top beyond the walk on the terrace above, a landing
 # of stone beyond that; built by town-city-banks.js from what is written here
 FLIGHTS = {'x': -192.5, 'w': 2.4, 'landing': 2.0, 'top': 2.4, 'step': (0.18, 0.34)}
@@ -105,6 +109,16 @@ def in_runs(bank, x):
     out = np.zeros(x.shape, bool)
     for x0, x1 in BANKS[bank]['runs']:
         out |= (x >= x0) & (x <= x1)
+    return out
+
+
+def run_weight(bank, x):
+    x = np.asarray(x, float)
+    out = np.zeros(x.shape, float)
+    for x0, x1 in BANKS[bank]['runs']:
+        w0 = sm(x0 - 0.35, x0 + 2.0, x)
+        w1 = np.ones_like(x) if x1 >= 200.0 else (1.0 - sm(x1 - 2.0, x1 + 0.35, x))
+        out = np.maximum(out, w0 * w1)
     return out
 
 
@@ -167,6 +181,26 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         h[:] = h * (1.0 - w) + plane(terr, x, z) * w
         H[sub2] = h
 
+    # ---- 3b. level the terraces cleanly up to the inner face of the East Town Wall (so no wall-bench trench forms)
+    ew_z = np.array([p[0] for p in EAST_WALL], float)
+    ew_x = np.array([p[1] for p in EAST_WALL], float)
+    ex0, ef = EAST_LANE['x0'], EAST_LANE['fade']
+    i0e, i1e = int((ex0 - ef - 1 - X0) / CELL), int((216.0 - X0) / CELL) + 1
+    jz0e, jz1e = int((-72 - Z0) / CELL), int((100 - Z0) / CELL)
+    for terr in ('low', 'high'):
+        sub_e = (slice(jz0e, jz1e), slice(i0e, i1e))
+        x, z, h = WX[sub_e], WZ[sub_e], H[sub_e]
+        xw = np.interp(z, ew_z, ew_x)
+        if terr == 'low':
+            za, zb = line_z('upper', x) + P['front'], line_z('lower', x) - P['back']
+            fz = 2.0
+        else:
+            za, zb = np.full(x.shape, EAST_LANE['high_north']), line_z('upper', x) - P['back']
+            fz = 4.0
+        w = sm(ex0 - ef, ex0, x) * (1.0 - sm(xw - 2.0, xw + 0.5, x)) * sm(za - fz, za, z) * (1.0 - sm(zb, zb + 2.0, z))
+        h[:] = h * (1.0 - w) + plane(terr, x, z) * w
+        H[sub_e] = h
+
     # ---- 4. each bank along its line
     zmin = min(min(p[1] for p in b['line']) for b in BANKS.values()) - P['back'] - 2
     zmax = max(max(p[1] for p in b['line']) for b in BANKS.values()) + P['front'] + 2
@@ -174,6 +208,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
     i0, i1 = int((WEST - 4 - X0) / CELL), int((EAST + 4 - X0) / CELL) + 1
     sub = (slice(j0, j1), slice(i0, i1))
     x, z, h = WX[sub], WZ[sub], H[sub]
+    ins_sub = inside[sub]
     levels = {}
     for name, bank in BANKS.items():
         zl = line_z(name, x)
@@ -187,14 +222,14 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         else:
             low = plane(bank['below'], x, z)
         up = plane(bank['above'], x, z)
-        run = in_runs(name, x)
+        rw = run_weight(name, x)
         prof_run = np.where(d < P['level'], low, np.where(d < P['level'] + P['slope'], low + (up - low) * (d - P['level']) / P['slope'], up))
         prof_gap = low + (up - low) * np.clip(d / P['gap'], 0.0, 1.0)
-        prof = np.where(run, prof_run, prof_gap)
+        prof = prof_gap * (1.0 - rw) + prof_run * rw
         # (made from the line out to `front` before it and `back` behind it, fading into the land over `feather`; between
-        # WEST and EAST, fading at those ends too)
+        # WEST and EAST, fading strictly inside the city wall so outside terrain stays untouched)
         w = sm(-P['front'], -P['front'] + P['feather'], d) * (1.0 - sm(P['back'] - P['feather'], P['back'], d))
-        w *= sm(WEST - 3.0, WEST, x) * (1.0 - sm(EAST, EAST + 3.0, x))
+        w *= sm(WEST - 3.0, WEST, x) * (1.0 - sm(EAST - 1.0, EAST + 2.0, x)) * np.where(x > 198.0, ins_sub, 1.0)
         if arena and name == 'upper':                          # (the arena's floor where the upper bank's line crosses it)
             w *= sm(arena[2] + ARENA_EDGE - 2.0, arena[2] + ARENA_EDGE + 2.0, np.hypot(x - arena[0], z - arena[1]))
         h[:] = h * (1.0 - w) + prof * w

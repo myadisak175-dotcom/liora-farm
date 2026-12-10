@@ -141,7 +141,7 @@ export function createCityLevel({ ground, kindAt = () => 'grass', waterLevel = n
           const px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
           const lv = T(px, pz).lv;
           if (py <= lv.standAt(px, pz, oy) + 0.12 || py >= lv.ceilAt(px, pz, oy) - 0.18) {
-            reach = Math.max(0.7, t - 0.35);
+            reach = Math.max(0.6, t - 0.45);
             break;
           }
         }

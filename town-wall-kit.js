@@ -623,6 +623,13 @@ export function createWallKit() {
         out.push([SOLID_DEEP, tTop, topKind]);
       });
 
+      const sector = (t0, t1, r0, r1, y0, y1, mk) => {
+        const pts = [], n = Math.max(2, Math.ceil(Math.abs(t1 - t0) * r1 / 0.4));
+        for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push([x + Math.cos(t) * r1, z + Math.sin(t) * r1]); }
+        for (let i = n; i >= 0; i--) { const t = t0 + (t1 - t0) * i / n; pts.push([x + Math.cos(t) * r0, z + Math.sin(t) * r0]); }
+        mk.prism(pts, y0, y1);
+      };
+
       const bodyLow = talus > 0 ? talusTop : foot;
       if (foot > DEEP) M.stone.round(x, z, rf, rf, DEEP, foot);              // (under the batter's foot, where the field falls away)
       if (talus > 0) M.stone.round(x, z, rf, r, foot, talusTop);             // the batter
@@ -714,7 +721,7 @@ export function createWallKit() {
           }
           chordStrip(sB, rClip, Math.max(yLo - 0.25, yHi - 0.45), yHi - 0.004);
         }
-        // each arched doorway: apron below sill, threshold sill, jamb reveals, spandrels + soffit, proud voussoirs & quoins
+        // each arched doorway: apron below sill, threshold sill, jamb reveals, spandrels + soffit, curved voussoirs & quoins
         const SLICES = 12, pt = (ang, rr, yy) => [x + Math.cos(ang) * rr, yy, z + Math.sin(ang) * rr];
         for (const dr of openDoors) {
           const a0 = dr.angle - dr.da, a1 = dr.angle + dr.da;
@@ -723,16 +730,16 @@ export function createWallKit() {
             M.inStone.round(x, z, rIn, rIn, yLo, dr.y, a0, a1, false);
           }
           // threshold sill (6 mm below exact walk height to stay flush with zero coplanar overlap)
-          const sillTop = dr.y - 0.006, sillBot = Math.max(yLo - 0.25, dr.y - 0.28);
+          const sillTop = dr.y - 0.006, sillBot = Math.min(dr.y - 0.35, yLo - 0.25);
           {
-            const n = 6, pts = [];
-            for (let i = 0; i <= n; i++) { const t = a0 + (a1 - a0) * i / n; pts.push([x + Math.cos(t) * (r + 0.04), z + Math.sin(t) * (r + 0.04)]); }
-            for (let i = n; i >= 0; i--) { const t = a0 + (a1 - a0) * i / n; pts.push([x + Math.cos(t) * (rIn - 0.04), z + Math.sin(t) * (rIn - 0.04)]); }
+            const n = 6, pts = [], sa0 = a0 - 0.004, sa1 = a1 + 0.004;
+            for (let i = 0; i <= n; i++) { const t = sa0 + (sa1 - sa0) * i / n; pts.push([x + Math.cos(t) * (r + 0.04), z + Math.sin(t) * (r + 0.04)]); }
+            for (let i = n; i >= 0; i--) { const t = sa0 + (sa1 - sa0) * i / n; pts.push([x + Math.cos(t) * (rIn - 0.04), z + Math.sin(t) * (rIn - 0.04)]); }
             M.paving.prism(pts, sillBot, sillTop, true);
           }
-          // jamb reveals (in dressing) at a0 and a1 from sill up to springing height
-          for (const [ang, flip] of [[a0, false], [a1, true]]) {
-            const P0 = pt(ang, rIn, dr.y), P1 = pt(ang, r, dr.y), P2 = pt(ang, r, dr.sp), P3 = pt(ang, rIn, dr.sp);
+          // jamb reveals (in dressing) at a0 and a1 from sill up to springing height, wound to face INTO the doorway
+          for (const [ang, flip] of [[a0, true], [a1, false]]) {
+            const P0 = pt(ang, rIn - 0.01, dr.y - 0.02), P1 = pt(ang, r + 0.01, dr.y - 0.02), P2 = pt(ang, r + 0.01, dr.sp + 0.01), P3 = pt(ang, rIn - 0.01, dr.sp + 0.01);
             const u = (p) => [Math.hypot(p[0] - x, p[2] - z), p[1]];
             if (flip) { M.dressing.tri(P0, P1, P2, u(P0), u(P1), u(P2)); M.dressing.tri(P0, P2, P3, u(P0), u(P2), u(P3)); }
             else { M.dressing.tri(P0, P2, P1, u(P0), u(P2), u(P1)); M.dressing.tri(P0, P3, P2, u(P0), u(P3), u(P2)); }
@@ -752,33 +759,54 @@ export function createWallKit() {
             M.dressing.tri(Ia, Oa, Ob, [-t0 * rIn, 0], [-t0 * r, 1], [-t1 * r, 1]);
             M.dressing.tri(Ia, Ob, Ib, [-t0 * rIn, 0], [-t1 * r, 1], [-t1 * rIn, 0]);
           }
-          // proud dressed-stone arch voussoirs & jamb quoins on outer cylinder surface (right-handed det +1 basis)
-          const dirX = Math.cos(dr.angle), dirZ = Math.sin(dr.angle), tanX = dirZ, tanZ = -dirX;
-          const midDist = r - 0.42;
-          const mDoor = new THREE.Matrix4().makeBasis(
-            new THREE.Vector3(tanX, 0, tanZ), new THREE.Vector3(0, 1, 0), new THREE.Vector3(dirX, 0, dirZ)
-          ).setPosition(x + dirX * midDist, 0, z + dirZ * midDist);
-          const Nv = 11, vGap = 0.018, ringW = 0.28, vDepth = 0.52;
+          // proud dressed-stone arch voussoirs & jamb quoins curved cleanly along the outer tower cylinder
+          const Nv = 11, vGap = 0.018, ringW = 0.28, arcHW = dr.da * r;
+          const rInV = r - 0.05, rOutV = r + 0.09;
+          const emitQuad = (A, B, C, D, ua, ub, uc, ud, outRef) => {
+            const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+            const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+            if (n[0] * outRef[0] + n[1] * outRef[1] + n[2] * outRef[2] >= 0) {
+              M.dressing.tri(A, B, C, ua, ub, uc); M.dressing.tri(A, C, D, ua, uc, ud);
+            } else {
+              M.dressing.tri(A, C, B, ua, uc, ub); M.dressing.tri(A, D, C, ua, ud, uc);
+            }
+          };
           for (let i = 0; i < Nv; i++) {
             const ta = Math.PI - i * Math.PI / Nv - vGap, tb = Math.PI - (i + 1) * Math.PI / Nv + vGap;
             const outW = ringW + (i % 2 ? 0.0 : 0.08);
-            const vSh = new THREE.Shape([
-              new THREE.Vector2(Math.cos(ta) * dr.hw, dr.sp + Math.sin(ta) * dr.hw),
-              new THREE.Vector2(Math.cos(ta) * (dr.hw + outW), dr.sp + Math.sin(ta) * (dr.hw + outW)),
-              new THREE.Vector2(Math.cos(tb) * (dr.hw + outW), dr.sp + Math.sin(tb) * (dr.hw + outW)),
-              new THREE.Vector2(Math.cos(tb) * dr.hw, dr.sp + Math.sin(tb) * dr.hw),
-            ]);
-            M.dressing.take(new THREE.ExtrudeGeometry(vSh, { depth: vDepth, bevelEnabled: false }), mDoor);
+            const corners = [
+              [Math.cos(ta) * arcHW, Math.min(ceilY - 0.04, dr.sp + Math.sin(ta) * dr.hw)],
+              [Math.cos(ta) * (arcHW + outW), Math.min(top - 0.1, dr.sp + Math.sin(ta) * (dr.hw + outW))],
+              [Math.cos(tb) * (arcHW + outW), Math.min(top - 0.1, dr.sp + Math.sin(tb) * (dr.hw + outW))],
+              [Math.cos(tb) * arcHW, Math.min(ceilY - 0.04, dr.sp + Math.sin(tb) * dr.hw)],
+            ];
+            const O = corners.map(([s, yv]) => pt(dr.angle + s / r, rOutV, yv));
+            const I = corners.map(([s, yv]) => pt(dr.angle + s / r, rInV, yv));
+            const cen = [0, 0, 0];
+            for (const p of [...O, ...I]) { cen[0] += p[0] / 8; cen[1] += p[1] / 8; cen[2] += p[2] / 8; }
+            const ref = (pts) => {
+              const m = [0, 0, 0];
+              for (const p of pts) { m[0] += p[0] / 4; m[1] += p[1] / 4; m[2] += p[2] / 4; }
+              return [m[0] - cen[0], m[1] - cen[1], m[2] - cen[2]];
+            };
+            const uvs = corners.map(([s, yv]) => [s, yv]);
+            emitQuad(O[0], O[1], O[2], O[3], uvs[0], uvs[1], uvs[2], uvs[3], ref(O));
+            emitQuad(I[0], I[1], I[2], I[3], uvs[0], uvs[1], uvs[2], uvs[3], ref(I));
+            for (let k = 0; k < 4; k++) {
+              const nk = (k + 1) % 4;
+              const sidePts = [O[k], O[nk], I[nk], I[k]];
+              const horiz = Math.abs(corners[nk][0] - corners[k][0]) >= Math.abs(corners[nk][1] - corners[k][1]);
+              const ua = horiz ? [corners[k][0], 0] : [0, corners[k][1]];
+              const ub = horiz ? [corners[nk][0], 0] : [0, corners[nk][1]];
+              const uc = horiz ? [corners[nk][0], rOutV - rInV] : [rOutV - rInV, corners[nk][1]];
+              const ud = horiz ? [corners[k][0], rOutV - rInV] : [rOutV - rInV, corners[k][1]];
+              emitQuad(O[k], O[nk], I[nk], I[k], ua, ub, uc, ud, ref(sidePts));
+            }
           }
           for (let j = 0, qy = dr.y; qy < dr.sp - 0.05; j++) {
-            const qh = Math.min(0.5, dr.sp - qy), qw = j % 2 ? 0.22 : 0.34;
-            for (const sd of [-1, 1]) {
-              const qSh = new THREE.Shape([
-                new THREE.Vector2(sd * dr.hw, qy + 0.01), new THREE.Vector2(sd * (dr.hw + qw), qy + 0.01),
-                new THREE.Vector2(sd * (dr.hw + qw), qy + qh - 0.01), new THREE.Vector2(sd * dr.hw, qy + qh - 0.01),
-              ]);
-              M.dressing.take(new THREE.ExtrudeGeometry(qSh, { depth: vDepth, bevelEnabled: false }), mDoor);
-            }
+            const qh = Math.min(0.5, dr.sp - qy), qw = j % 2 ? 0.22 : 0.34, dq = qw / r;
+            sector(a0 - dq, a0 + 0.005, rInV, rOutV, qy + 0.01, qy + qh - 0.01, M.dressing);
+            sector(a1 - 0.005, a1 + dq, rInV, rOutV, qy + 0.01, qy + qh - 0.01, M.dressing);
             qy += qh;
           }
         }
@@ -800,12 +828,6 @@ export function createWallKit() {
       M.paving.ring(x, z, drum, r - parapet, top, true);                     // the platform
       // the ring of merlons and embrasures, copings over them
       const { k, a, m } = towerRing(r, merlon), rin = r - parapet;
-      const sector = (t0, t1, r0, r1, y0, y1, mk) => {
-        const pts = [], n = Math.max(2, Math.ceil((t1 - t0) * r1 / 0.4));
-        for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push([x + Math.cos(t) * r1, z + Math.sin(t) * r1]); }
-        for (let i = n; i >= 0; i--) { const t = t0 + (t1 - t0) * i / n; pts.push([x + Math.cos(t) * r0, z + Math.sin(t) * r0]); }
-        mk.prism(pts, y0, y1);
-      };
       for (let i = 0; i < k; i++) {
         const t0 = phase + i * a, tm = t0 + m, t1 = t0 + a, cap = 0.22, slit = 0.12 / r;
         const hi = top + merlon.high, lo = top + merlon.low, tc = (t0 + tm) / 2;

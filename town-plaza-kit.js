@@ -412,11 +412,12 @@ export function createPlazaKit(kit, castle, alleys) {
         for (const h of holes) surround(h, 0.28, 0.08);
         M.dressing.box(-0.18, 0.0, arcadeH - 0.34, arcadeH - 0.02, 0.02, L - 0.02, 'xyY');
       });
-      // Arcade ends at x = 0 and x = L (open end arch from z wallD..arcadeD)
+      // Arcade ends at x = 0 and x = L (cap front wall thickness + open end arch with inner stone face)
       for (const [ax, nx] of [[0, -1], [L, 1]]) {
+        side([ax, 0], [ax, wallD], [nx, 0], (len) => face({ L: len, y0: DEEP, y1: arcadeH, out: 'ashlar' }));
         side([ax, wallD], [ax, arcadeD], [nx, 0], (len) => {
           const endArch = { z: len / 2, w: len - 0.85, y0: 0, spring: arcadeH - 2.1, kind: 'round', depth: wallD * 0.7, glass: false, sill: false };
-          face({ L: len, y0: DEEP, y1: arcadeH, out: 'ashlar', holes: [endArch], reveal: 'ashlar' });
+          face({ L: len, y0: DEEP, y1: arcadeH, out: 'ashlar', inn: 'inStone', t: wallD * 0.7, holes: [endArch], reveal: 'ashlar' });
           surround(endArch, 0.24, 0.06);
         });
       }
@@ -481,7 +482,7 @@ export function createPlazaKit(kit, castle, alleys) {
         M.dressing.box(cx - 0.68, cx + 0.68, top, top + 0.20, D / 2 + 0.47, D / 2 + 1.53);
       }
 
-      const t = TAN(pitch);
+      const t = TAN(pitch), endArchW = arcadeD - wallD - 0.85, endSpring = arcadeH - 2.1, endMidV = (wallD + arcadeD) / 2;
       solid(-0.1, L + 0.1, -0.1, D + 0.1, (u, v, o) => {
         if (u < 0 || u > L || v < 0 || v > D) return;
         let top = e + (D / 2 - Math.abs(v - D / 2)) * t;
@@ -489,14 +490,24 @@ export function createPlazaKit(kit, castle, alleys) {
         if (v < arcadeD) {
           const i = Math.min(bays - 1, Math.max(0, Math.floor(u / bW)));
           const dz = u - (i + 0.5) * bW;
-          if (v < wallD && Math.abs(dz) < archW / 2) {
-            o.push([SD, 0.04, 'paving']);
-            o.push([archTop(archW, spring, 'round', dz), top, 'roof']);
-          } else if (v >= wallD) {
+          if (v < wallD) {
+            if (Math.abs(dz) < archW / 2) {
+              o.push([SD, 0.04, 'paving']);
+              o.push([archTop(archW, spring, 'round', dz), top, 'roof']);
+            } else {
+              o.push([SD, top, 'roof']);
+            }
+          } else if (u < wallD * 0.7 || u > L - wallD * 0.7) {
+            const dv = v - endMidV;
+            if (Math.abs(dv) < endArchW / 2) {
+              o.push([SD, 0.04, 'paving']);
+              o.push([archTop(endArchW, endSpring, 'round', dv), top, 'roof']);
+            } else {
+              o.push([SD, top, 'roof']);
+            }
+          } else {
             o.push([SD, 0.04, 'paving']);
             o.push([arcadeH - 0.28, top, 'roof']);
-          } else {
-            o.push([SD, top, 'roof']);
           }
           return;
         }
