@@ -73,6 +73,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-arcane-kit.js` | The arcane spire & academy's pieces: 65+ m octagonal spire (walk-in rotunda hall, octagonal library mezzanine & staircase, 3 climbable tiers, brass telescope, open 8-column celestial sanctum), twin 7-bay cloistered academy wings with corner turrets, ceremonial bridge with crystal pylons, north overlook wall, crystal lamps, benches, banners; on the wall, castle, and alley kits. |
 | `town-houses.html`, `town-houses-world.js` | The house system's trial (*The house system*): the page, and its world: a street with ten houses standing free on one side and a row of houses on the other, her level. |
 | `town-houses-kit.js` | The house system: a house's parts chosen by rules (`recipe`: no two neighbours alike) and the house built from them (`house`): a stone storey, jettied timber storeys in four framing patterns, gables framed in tiers, roofs with half-hips, dormers, cross gables, chimneys; outside stairs, lean-tos; on the wall and castle kits. |
+| `town-city.html`, `town-city-world.js` | The whole town on one land (*The whole town on the metropolis land*): the page (the metropolis page's sky view, map and places), and its world: every set at its place on the metropolis's heightmap, the metropolis's blocks where no set exists yet. |
+| `town-city-level.js` | A level for a whole town: open land with the kits' solids on it, baked as floor maps a tile at a time round her (each read by `cave-level.js`), so 760 m of town fits a phone. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -485,6 +487,61 @@ houses side by side, as in her second picture. Offered too and not chosen yet: w
   `timberGrey`, `plasterWhite`, `plasterOchre`, `plasterGrey`, `shingles`, `doorWood`): empty, and so not drawn, elsewhere.
 - **Not yet**: the new houses in the trials (the hill quarter, the river, the castle, the guild's square) and on Gemini's
   metropolis, when she says; the other fixes offered; her textures; inside the houses.
+
+## The whole town on the metropolis land (`town-city.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-city.html (10 Dec 2026; a page of its own: nothing of the game or
+of the trials' pages is touched). Asked whether the trials' houses should change to the new ones, she said first:
+**"รวมงานที่ทำเข้าด้วยกันก่อนค่ะ จะได้เห็นภาพรวม"**. So every set made so far stands at its place on Gemini's metropolis
+(`docs/metropolis-plan.md`: its heightmap, river, walls' lines, gates, lots, districts; `metropolis-world.js` is read,
+never changed), and where no real set exists yet the metropolis's own blocks stay, so what is left to make is seen.
+
+- **What stands where** (`town-city-world.js`, `CITY`):
+
+  | set | where | how it was fitted |
+  |---|---|---|
+  | the stone wall (`town-wall-kit.js`) | along the plan's outer line (1.4 km, 18 towers) and the citadel's (6 towers) | as the trial: 25 m to its walk, towers 33 m (the citadel's 14 m and 20 m); level runs stepping with the land (a step where the land rises 2.4 m), their ends closed; the four outer gates and the citadel's as the plan has them, two towers out either side of each outer gate; cannons along the west (the stampede field's side) |
+  | the new houses (`town-houses-kit.js`) | the plan's 103 lots | each lot one house of the recipe, its front to the nearest road; an outside stair or a lean-to only where no lot is beside it |
+  | the plaza, bell tower, fountain (`town-plaza-kit.js`) | the market pad, the tower and fountain where the plan has them | `buildPlaza` with `north`, `flanks`, `roads` false: the land's own roads and lots frame the square (the trial's shop rows stood across the west and harbour roads; its west hall across the west road; its north terrace is 6 m, the land's 9 m and further back) |
+  | the guild (`district-kit.js`) | north of the west road, its front to it | moved 12 m east of the plan's block: the alley's steps up to the terrace begin behind it |
+  | the arcane spire and academy (`town-arcane-kit.js`) | the spur | the spire as made, its portal turned east (the road comes from there); the two wings along the spur's north and west edges; no entrance bridge or overlook wall (the trial was entered from the south over a chasm, wings east and west, 76 m across: the spur is 60 x 54 m, entered from the east, drops south, a cliff north) |
+  | the stone bridge, the quay, piers, boats (`town-river-kit.js`) | the plan's bridge line from the south gate; the harbour pad's edge | the bridge's four arches over the metropolis's river (its water at 0 m, as the kit was made for); the quay's face along the pad's edge, a strip of paving out to its coping; the river and its water are the metropolis's (flat: the boats lie still) |
+  | the castle (`castle-kit.js`, `buildCastle`) | the crag, its gate to the south | the castle is 108 x 104 m, the crag's top 115 x 82 m: its north third stands past the crag on rock of its own (`castleLand`, drawn as the trial's rock), as does its inner ward; a stone bridge of two tall arches (the river kit's) climbs from the citadel road's end to before its gate |
+
+- **Not placed: the hill quarter** (`town-alleys-kit.js`). It is built for a slope in steps of 6 m with a lane on each
+  (a house's top storey level with the lane above); the metropolis's terraces are 9 to 11 m apart, wide and flat, with
+  steep banks between and stair-ramps painted on them. Its houses, stairs and retaining walls want either steps of
+  their own height made for this land, or the land's banks cut as walls. Hers to choose; the terraces carry the new
+  houses meanwhile.
+- **Still the metropolis's blocks**: the cathedral, the library, the arena, the noble quarter's villas, the artisans'
+  ward, the windmill and caravan yard, the trees. 🧱 in the sky view hides them.
+- **How a set stands here** (for whoever adds the next: the inn, the cathedral …): each set is built into a kit of its
+  own (`newSet(name)`: one mesh a material, so a set out of view is not drawn) inside a frame at its place
+  (`kit.at({ x, y, z, yaw }, () => build…(kit, …))`: export the set's build function from its world file; flags for
+  what the land already has). Its ground goes into `discs` or `bands`: the metropolis's massing is cut away there (its
+  triangles left out; its moving parts hidden), and so are the massing's colliders. Its solids and colliders reach her
+  level by themselves; lamps inside go in `set.lamps` (the page has one set of `LAMPS`: those of the inside she is
+  nearest); what moves, in `set.update`. The land is not changed: a set that needs land of its own brings it as a
+  height function (the castle's) and the town's ground is the higher of the two.
+- **Her level** (`town-city-level.js`): the land's height at every spot with the kits' solids on it, baked as floor maps
+  a tile at a time (32 m squares with a 10 m margin, 0.4 m columns; about 20 thousandths of a second each on a desk,
+  made ahead of her as she nears a tile's edge, twenty held), each read by `cave-level.js` as a room is: she walks
+  through the gates, into the guild, the bell tower and the spire, climbs walls and roofs, wades and swims the river.
+  Baked whole it would be five million spans.
+- **The sun's shadows on the land**: the metropolis's land is drawn by a shader of its own that takes no shadows, so
+  the town's part of it is drawn once more as shadows alone (`ShadowMaterial`). What is flat on a wall or the ground,
+  thin, or inside throws no shadow (a draw less each).
+- **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
+  through the west gate; into the guild to its counter; up the castle's bridge, through its gate into the ward, the
+  inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;
+  into the spire's rotunda and onto its top; every one of the 24 places (the plan's 16, eight in the sets) puts her
+  where it says. No page errors.
+- **What it costs a phone** (every pass of a frame): the heaviest view, the sky's, 480 draws and 2.49 M triangles
+  upright, 507 and 2.61 M on its side; on foot at most 334 and 2.12 M upright, 418 and 2.32 M on its side. 1.6 M
+  triangles in all, 15 kits. Made in about 5 s headless.
+- **Not yet**: the hill quarter (above); the sets still to come onto it (the inn #438, the cathedral #440); the trials'
+  own houses changed to the new ones (when she says); her textures; a coarser far level for the whole (every set is
+  drawn at full detail from the sky); her phone's own measure.
 
 ## iOS: her iPhone first
 
