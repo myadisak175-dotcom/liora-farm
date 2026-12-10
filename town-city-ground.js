@@ -325,6 +325,9 @@ export function createTownGround({ rect, paved, sloped = [], walls, areas = [], 
   const EDGE = GROUND.edges[edge] ?? 0;
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
   material.name = 'town-ground';
+  // (the land a hair behind whatever lies flush on it: the stone bridge's deck runs onto the land at exactly its height,
+  // and the two drew over each other by turns, flickering on the iPhone: "ภาพ มัน กระพริบ ตรง สะพาน นอกเมือง")
+  material.polygonOffset = true; material.polygonOffsetFactor = 1; material.polygonOffsetUnits = 2;
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = 'varying vec3 vTownWP;\nvarying vec3 vTownN;\n' + sh.vertexShader.replace('#include <begin_vertex>',
