@@ -18,9 +18,10 @@
 // of a house stands into its neighbour's lot (docs/town-kit.md, *The house system*).
 //
 //   const kit = createWallKit(), castle = createCastleKit(kit), houses = createHouseKit(kit, castle);
-//   const spec = houses.recipe(rng, { L, D, detached, prev, ends, shop })   a house chosen: rng() 0..1; prev the neighbour's
-//                     spec (the next differs from it in height or roof, framing, plaster and roof stuff); ends: [x 0, x L]
-//                     shown (a row's end, a gap) or against a neighbour
+//   const spec = houses.recipe(rng, { L, D, detached, prev, ends, shop, tall })   a house chosen: rng() 0..1; prev the
+//                     neighbour's spec (the next differs from it in height or roof, framing, plaster and roof stuff); ends:
+//                     [x 0, x L] shown (a row's end, a gap) or against a neighbour; tall: its eave at least so high (m; a
+//                     house against a terrace's wall). A deep house (D over 12 m) turns its gable to the street
 //   kit.at({ x, y, z, yaw }, () => houses.house(spec))      in its own frame: x 0..L along its street, z 0..D into its lot
 //                     (z 0 the stone storey's front, facing -z), y 0 the street. Returns { eave, ridge, front (z of its top
 //                     storey's front), axes }
@@ -290,8 +291,8 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   }
 
   // ---- the stone storey's face (a run's frame): its openings with dressed surrounds, quoins at its corners, its sill course
-  function stoneFace({ len, h, holes = [], quoins = [true, true], course = true }) {
-    face({ L: len, y0: DEEP, y1: h, out: 'stone', holes });
+  function stoneFace({ len, h, holes = [], quoins = [true, true], course = true, base = DEEP }) {
+    face({ L: len, y0: base, y1: h, out: 'stone', holes });
     for (const q of holes) {
       surround(q, q.door ? 0.3 : q.shop ? 0.26 : 0.15, q.door || q.shop ? 0.08 : 0.06);
       if (q.door) door(q, 0.3);
@@ -515,7 +516,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   }
 
   // ---- the recipe: a house's parts, chosen
-  function recipe(rng, { L, D, detached = false, prev = null, ends = [true, true], shop = null } = {}) {
+  function recipe(rng, { L, D, detached = false, prev = null, ends = [true, true], shop = null, tall = 0 } = {}) {
     const pick = (list) => list[Math.floor(rng() * list.length) % list.length];
     const pickNot = (list, not) => { for (let i = 0; i < 16; i++) { const v = pick(list); if (v !== not) return v; } return pick(list); };
     const narrow = L < 7.3;
@@ -524,8 +525,13 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
     if (prev && prev.kind === kind && prev.storeys.length === n) {              // (no two alike side by side: their height or their roof)
       if (rng() < 0.5) kind = kind === 'gable' ? 'eaves' : 'gable'; else n = n === 1 ? 2 : n === 3 ? 2 : pick([1, 3]);
     }
-    const stone = 2.85 + rng() * 0.5;
+    const least = !tall || tall <= 5.9 ? 1 : tall <= 8.6 ? 2 : 3;               // (tall: storeys enough for its eave, the stone one taller if need be)
+    if (n < least) n = least;
+    if (tall && n === least && least < 3 && prev && prev.storeys.length === n && prev.kind === kind) n = least + 1;
+    if (D > 12) kind = 'gable';
+    let stone = 2.85 + rng() * 0.5;
     const storeys = Array.from({ length: n }, (_, i) => 2.72 - i * 0.1 + rng() * 0.12);
+    if (tall) stone = Math.min(4.2, Math.max(stone, tall - storeys.reduce((a, b) => a + b, 0)));
     const jetty = storeys.map((_, i) => (rng() < 0.18 ? 0 : (0.3 + rng() * 0.22) * (i ? 0.8 : 1)));
     const frame = pickNot(FRAMES, prev && prev.frame);
     const timber = frame === 'franconian' && rng() < 0.6 ? 'timberRed' : pickNot(['timber', 'timber', 'timberGrey'], prev && prev.timber);
@@ -564,21 +570,21 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
     const n = storeys.length, ys = [], fz = [];
     { let y = S, z = 0; for (let i = 0; i < n; i++) { ys.push(y); z -= jetty[i]; fz.push(z); y += storeys[i]; } }
     const e = S + storeys.reduce((a, b) => a + b, 0), fT = n ? fz[n - 1] : 0;
-    const shown = (k) => ends[k] || s.detached;
+    const shown = (k) => ends[k] || s.detached, base = Math.min(DEEP, s.base || DEEP);      // (base: its stone storey down to the land's lowest under it)
     // the stone storey: its front (door, windows, a shop), its back, its ends
     side([0, 0], [L, 0], [0, -1], (len, zOf) => {
       const holes = axes.map((x, i) => (i === s.doorAx ? { z: zOf([x, 0]), w: 1.15, y0: 0.03, spring: 1.78, kind: 'round', glass: false, depth: 0.32, sill: false, door: true }
         : i === s.shopAx ? { z: zOf([x, 0]), w: Math.min(2.2, L / axes.length - 0.5), y0: 0.82, spring: 1.75, kind: 'round', depth: 0.3, shop: true }
           : { z: zOf([x, 0]), w: 0.92, y0: 0.95, spring: 2.0, kind: 'flat', depth: 0.3 }));
-      stoneFace({ len, h: S, holes, quoins: [shown(1), shown(0)] });
+      stoneFace({ len, h: S, holes, quoins: [shown(1), shown(0)], base });
     });
     side([0, D], [L, D], [0, 1], (len, zOf) => {
       const holes = s.detached ? axes.filter((_, i) => i % 2 === 0).map((x) => ({ z: zOf([x, D]), w: 0.85, y0: 1.0, spring: 1.95, kind: 'flat', depth: 0.3 })) : [];
-      stoneFace({ len, h: S, holes, quoins: [shown(0), shown(1)] });
+      stoneFace({ len, h: S, holes, quoins: [shown(0), shown(1)], base });
     });
     for (const [k, xw, sx] of [[0, 0, -1], [1, L, 1]]) side([xw, 0], [xw, D], [sx, 0], (len, zOf) => {
       const holes = shown(k) && s.detached && D > 7 && s.leanAt !== k && s.stairAt !== k ? [{ z: zOf([xw, D * 0.62]), w: 0.85, y0: 1.0, spring: 1.95, kind: 'flat', depth: 0.3 }] : [];
-      stoneFace({ len, h: S, holes, quoins: [shown(k), shown(k)], course: shown(k) });
+      stoneFace({ len, h: S, holes, quoins: [shown(k), shown(k)], course: shown(k), base });
     });
     // the timber storeys: front (in axes over the openings below), back, ends; the jetties under them
     const stair = s.stairAt >= 0 ? { k: s.stairAt, z0: Math.max(0.6, D * 0.18) } : null;
