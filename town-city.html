@@ -212,13 +212,13 @@
   "./town-cathedral-world.js": "./town-cathedral-world.js?v=3",
   "./town-city-banks.js": "./town-city-banks.js?v=4",
   "./town-city-ground.js": "./town-city-ground.js?v=2",
-  "./town-city-level.js": "./town-city-level.js?v=1",
+  "./town-city-level.js": "./town-city-level.js?v=2",
   "./town-city-quarters.js": "./town-city-quarters.js?v=2",
   "./town-city-rows.js": "./town-city-rows.js?v=3",
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=11",
+  "./town-city-world.js": "./town-city-world.js?v=12",
   "./town-houses-kit.js": "./town-houses-kit.js?v=3",
   "./town-merged.js": "./town-merged.js?v=3",
   "./town-wall-kit.js": "./town-wall-kit.js?v=9",
@@ -714,8 +714,9 @@ await onStep('เตรียมภาพและแสง');
 step(1 / 60);
 if (riftTp) riftTp.warm();
 {
+  const skillRoots = [blinkFx.object, ...(riftTp ? riftTp.objects : [])];
   const saved = [], geos = new Map();
-  for (const root of [blinkFx.object, ...(riftTp ? riftTp.objects : [])]) root.traverse((o) => {
+  for (const root of skillRoots) root.traverse((o) => {
     saved.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : -1]);
     o.visible = true;
     if ('frustumCulled' in o) o.frustumCulled = false;
@@ -728,9 +729,23 @@ if (riftTp) riftTp.warm();
       if (g.isInstancedBufferGeometry && g.instanceCount > 1) g.instanceCount = 1;
     }
   });
+  const warmRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
+  const prevTarget = renderer.getRenderTarget();
+  const savedTopVis = scene.children.map((c) => [c, c.visible]);
+  const skillSet = new Set(skillRoots);
   try {
     try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+    if (riftTp && riftTp.doors.length) {
+      renderer.setRenderTarget(riftTp.doors[0].view);
+      try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+    }
+    for (const [c] of savedTopVis) c.visible = c.isLight || skillSet.has(c);
+    renderer.setRenderTarget(warmRT);
+    renderer.render(scene, camera);
   } finally {
+    renderer.setRenderTarget(prevTarget);
+    warmRT.dispose();
+    for (const [c, vis] of savedTopVis) c.visible = vis;
     for (const [o, vis, cull, cnt] of saved) { o.visible = vis; o.frustumCulled = cull; if (cnt >= 0) o.count = cnt; }
     for (const [g, [st, dc, ic]] of geos) { g.drawRange.start = st; g.drawRange.count = dc; if (ic >= 0) g.instanceCount = ic; }
   }

@@ -282,7 +282,7 @@ function buildCircuit({ verts, spec, gates, ground, newSet, name, per, cannonsOn
     const doorPtB = [-ux * spec.tower.r + inX * walkOff, -uz * spec.tower.r + inZ * walkOff];
     doorsAt[i].push({ angle: Math.atan2(doorPtA[1], doorPtA[0]), absY: r0.top });
     doorsAt[i + 1].push({ angle: Math.atan2(doorPtB[1], doorPtB[0]), absY: rN.top });
-    segs.push({ i, ax, az, bx, bz, ux, uz, inX, inZ, walkOff, len, runs, atS: (s) => [ax + ux * s + inX * walkOff, az + uz * s + inZ * walkOff] });
+    segs.push({ i, ax, az, bx, bz, ux, uz, inX, inZ, walkOff, len, runs, stairZones, atS: (s) => [ax + ux * s + inX * walkOff, az + uz * s + inZ * walkOff] });
   }
   function tower(kit, x, z, r, base, top, walk, sp, facing = 0, doors = null) {
     let lo = Infinity;
@@ -306,10 +306,10 @@ function buildCircuit({ verts, spec, gates, ground, newSet, name, per, cannonsOn
 }
 
 // ---- a walkable stone viaduct/stairway bridge connecting two walls or towers
-function connectWallBridge(kit, { from, to, y0, y1, w = 3.2, landClear = 2.1, ground }) {
+function connectWallBridge(kit, { from, to, y0, y1, w = 3.2, landClear = 2.1, parStart = 0, endStop = 0.55, startCut = -0.35, deckBias = -0.004, ground }) {
   const dx = to[0] - from[0], dz = to[1] - from[1], L = Math.hypot(dx, dz);
   if (L < 0.5) return;
-  const hw = w / 2, par = 0.45, ph = 1.0, landA = 0.9, landB = Math.max(1.2, landClear + 0.35), deep = -3.0;
+  const hw = w / 2, par = 0.45, ph = 1.0, landA = Math.max(startCut + 0.5, 0.9), landB = Math.max(1.2, landClear + 0.35), deep = -3.0;
   let footY = Infinity;
   for (let i = 0; i <= 12; i++) {
     const s = L * i / 12, ux = dx / L, uz = dz / L;
@@ -318,7 +318,7 @@ function connectWallBridge(kit, { from, to, y0, y1, w = 3.2, landClear = 2.1, gr
   const fy = footY + deep, sA = Math.min(landA, L * 0.25), sB = Math.max(sA + 0.5, L - landB), stairLen = sB - sA;
   const nSteps = Math.abs(y1 - y0) > 0.25 ? Math.max(2, Math.round(Math.abs(y1 - y0) / 0.21)) : 0;
   const stepZ = nSteps ? stairLen / nSteps : stairLen, stepY = nSteps ? (y1 - y0) / nSteps : 0;
-  const parStop = Math.max(sA, L - landClear);                    // stop side parapets before entering target wall walk
+  const parStop = Math.max(parStart, L - landClear), deckEnd = L + endStop;
   const yAt = (z) => {
     if (z <= sA) return y0;
     if (z >= sB || !nSteps) return y1;
@@ -327,29 +327,85 @@ function connectWallBridge(kit, { from, to, y0, y1, w = 3.2, landClear = 2.1, gr
   };
   kit.run(from, to, 0, () => {
     // bridge body + treads under landing A, steps, landing B
-    kit.M.stone.box(-hw, hw, fy, y0 - 0.12, -0.35, sA, 'xXyzZ');
-    kit.M.paving.box(-hw, hw, y0 - 0.12, y0 - 0.004, -0.35, sA, 'xXYzZ');
-    for (let i = 0; i < nSteps; i++) {
-      const za = sA + i * stepZ, zb = sA + (i + 1) * stepZ, yt = y0 + (i + 1) * stepY;
-      kit.M.stone.box(-hw, hw, fy, yt - 0.1, za, zb, 'xXyzZ');
-      kit.M.dressing.box(-hw, hw, yt - 0.1, yt - 0.004, za, zb, 'xXYzZ');
+    if (!nSteps) {
+      kit.M.stone.box(-hw, hw, fy, y0 - 0.12, startCut, deckEnd, 'xXyzZ');
+      kit.M.paving.box(-hw, hw, y0 - 0.12, y0 + deckBias, startCut, deckEnd, 'xXYzZ');
+    } else {
+      kit.M.stone.box(-hw, hw, fy, y0 - 0.12, startCut, sA, 'xXyzZ');
+      kit.M.paving.box(-hw, hw, y0 - 0.12, y0 + deckBias, startCut, sA, 'xXYzZ');
+      for (let i = 0; i < nSteps; i++) {
+        const za = sA + i * stepZ, zb = sA + (i + 1) * stepZ, yt = y0 + (i + 1) * stepY;
+        kit.M.stone.box(-hw, hw, fy, yt - 0.1, za, zb, 'xXyzZ');
+        kit.M.dressing.box(-hw, hw, yt - 0.1, yt + deckBias, za, zb, 'xXYzZ');
+      }
+      kit.M.stone.box(-hw, hw, fy, y1 - 0.12, sB, deckEnd, 'xXyzZ');
+      kit.M.paving.box(-hw, hw, y1 - 0.12, y1 + deckBias, sB, deckEnd, 'xXYzZ');
     }
-    kit.M.stone.box(-hw, hw, fy, y1 - 0.12, sB, L + 0.55, 'xXyzZ');
-    kit.M.paving.box(-hw, hw, y1 - 0.12, y1 - 0.004, sB, L + 0.55, 'xXYzZ');
-    // side parapets + copings along both flanks (stepping cleanly up/down with bridge)
-    const slices = [[0, sA, y0], ...Array.from({ length: nSteps }, (_, i) => [sA + i * stepZ, sA + (i + 1) * stepZ, y0 + (i + 1) * stepY]), [sB, parStop, y1]];
+    // side parapets + copings along both flanks (clipped clear of start/end landings)
+    const slices = !nSteps ? [[parStart, parStop, y0]] : [
+      [parStart, sA, y0],
+      ...Array.from({ length: nSteps }, (_, i) => [sA + i * stepZ, sA + (i + 1) * stepZ, y0 + (i + 1) * stepY]),
+      [sB, parStop, y1],
+    ];
     for (const [za, zb, yy] of slices) {
-      if (zb - za < 0.05 || za >= parStop) continue;
-      const zc = Math.min(zb, parStop);
+      const a = Math.max(za, parStart), b = Math.min(zb, parStop);
+      if (b - a < 0.05) continue;
       for (const [px0, px1] of [[-hw - par, -hw], [hw, hw + par]]) {
-        kit.M.stone.box(px0, px1, fy, yy + ph, za, zc, 'xXyzZ');
-        kit.M.dressing.box(px0 - 0.04, px1 + 0.04, yy + ph, yy + ph + 0.12, za, zc);
+        kit.M.stone.box(px0, px1, fy, yy + ph, a, b, 'xXyzZ');
+        kit.M.dressing.box(px0 - 0.04, px1 + 0.04, yy + ph, yy + ph + 0.12, a, b);
       }
     }
-    kit.solid(-hw - par - 0.05, hw + par + 0.05, -0.25, L + 0.55, (x, z, out) => {
+    kit.solid(-hw - par - 0.05, hw + par + 0.05, Math.min(startCut, 0), deckEnd, (x, z, out) => {
       if (x >= -hw && x <= hw) { out.push([kit.SOLID_DEEP, yAt(z), 'paving']); return; }
-      if (z >= 0 && z <= parStop) out.push([kit.SOLID_DEEP, yAt(z) + ph + 0.12, 'stone']);
+      if (z >= parStart && z <= parStop) out.push([kit.SOLID_DEEP, yAt(z) + ph + 0.12, 'stone']);
     });
+  });
+}
+
+// ---- an open circular dressed-stone bastion corner landing turning an angled bridge 90 deg onto a host wall
+function connectWallBastion(kit, { at, y, r = 2.35, openAngles, w = 3.2, ground }) {
+  const [x, z] = at, ph = 1.0, rw = r + 0.45, da = Math.asin(Math.min(0.95, (w * 0.55) / r));
+  let lo = ground(x, z);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; lo = Math.min(lo, ground(x + Math.cos(a) * rw, z + Math.sin(a) * rw)); }
+  const fy = lo - 3.0;
+  kit.M.stone.round(x, z, r, r, fy, y - 0.01);
+  kit.M.paving.ring(x, z, 0, r, y - 0.005, true);
+  // solid arcs of the parapet ring leaving clean entry mouths for each connecting viaduct leg
+  const cuts = [];
+  for (const ang of openAngles) {
+    const u = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const a = u - da, b = u + da;
+    if (a < 0) { cuts.push([0, b]); cuts.push([a + Math.PI * 2, Math.PI * 2]); }
+    else if (b > Math.PI * 2) { cuts.push([a, Math.PI * 2]); cuts.push([0, b - Math.PI * 2]); }
+    else cuts.push([a, b]);
+  }
+  cuts.sort((p, q) => p[0] - q[0]);
+  const merged = [];
+  for (const c of cuts) { const q = merged[merged.length - 1]; if (q && c[0] <= q[1] + 1e-4) q[1] = Math.max(q[1], c[1]); else merged.push(c.slice()); }
+  const arcs = [];
+  let cur = 0;
+  for (const [ca, cb] of merged) { if (ca > cur + 1e-4) arcs.push([cur, ca]); cur = Math.max(cur, cb); }
+  if (cur < Math.PI * 2 - 1e-4) arcs.push([cur, Math.PI * 2]);
+  for (const [sa, sb] of arcs) {
+    kit.M.stone.round(x, z, rw, rw, fy, y + ph, sa, sb, true);
+    kit.M.stone.round(x, z, r, r, y - 0.01, y + ph, sa, sb, false);
+    kit.M.dressing.round(x, z, rw + 0.04, rw + 0.04, y + ph, y + ph + 0.12, sa, sb, true);
+    kit.M.dressing.round(x, z, r - 0.04, r - 0.04, y + ph, y + ph + 0.12, sa, sb, false);
+    kit.M.dressing.ring(x, z, r - 0.04, rw + 0.04, y + ph + 0.12, true, sa, sb);
+    for (const [ang, flip] of [[sa, false], [sb, true]]) {
+      const p0 = [x + Math.cos(ang) * r, fy, z + Math.sin(ang) * r], p1 = [x + Math.cos(ang) * rw, fy, z + Math.sin(ang) * rw];
+      const p2 = [p1[0], y + ph + 0.12, p1[2]], p3 = [p0[0], y + ph + 0.12, p0[2]];
+      if (flip) { kit.M.stone.tri(p0, p1, p2, [0, 0], [0.45, 0], [0.45, 1]); kit.M.stone.tri(p0, p2, p3, [0, 0], [0.45, 1], [0, 1]); }
+      else { kit.M.stone.tri(p0, p2, p1, [0, 0], [0.45, 1], [0.45, 0]); kit.M.stone.tri(p0, p3, p2, [0, 0], [0, 1], [0.45, 1]); }
+    }
+  }
+  kit.solid(x - rw - 0.05, x + rw + 0.05, z - rw - 0.05, z + rw + 0.05, (px, pz, out) => {
+    const d = Math.hypot(px - x, pz - z);
+    if (d <= r) { out.push([kit.SOLID_DEEP, y, 'paving']); return; }
+    if (d <= rw + 0.02) {
+      const a = ((Math.atan2(pz - z, px - x) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (arcs.some(([sa, sb]) => a >= sa && a <= sb)) out.push([kit.SOLID_DEEP, y + ph + 0.12, 'stone']);
+    }
   });
 }
 
@@ -758,30 +814,54 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     },
   });
   const cannons = outerCircuit.cannons;
-  const iwSeg = outerCircuit.segs[1], iwS = 62.0, [iwX, iwZ] = iwSeg.atS(iwS);
-  const iwY = (iwSeg.runs.find((r) => iwS >= r.a && iwS <= r.b) || iwSeg.runs[1]).top;
-  const ieSeg = outerCircuit.segs[15], ieS = 21.0, [ieX, ieZ] = ieSeg.atS(ieS);
-  const ieY = (ieSeg.runs.find((r) => ieS >= r.a && ieS <= r.b) || ieSeg.runs[0]).top;
+  const pickAnchor = (seg, preferLast) => {
+    const r = preferLast ? seg.runs[seg.runs.length - 1] : seg.runs[0];
+    let lo = Math.max(r.a + 1.5, 8.5), hi = Math.min(r.b - 1.5, seg.len - 8.5);
+    for (const [za, zb] of seg.stairZones) {
+      if (zb <= lo || za >= hi) continue;
+      if (za - 1.5 - lo >= hi - (zb + 1.5)) hi = Math.min(hi, za - 1.5);
+      else lo = Math.max(lo, zb + 1.5);
+    }
+    const s = hi > lo ? (lo + hi) * 0.5 : (r.a + r.b) * 0.5;
+    const [x, z] = seg.atS(s);
+    return { s, x, z, y: r.top };
+  };
+  const iwSeg = outerCircuit.segs[1], iwA = pickAnchor(iwSeg, true);
+  const iwElbow = [iwA.x + iwSeg.inX * 6.5, iwA.z + iwSeg.inZ * 6.5];
+  const ieSeg = outerCircuit.segs[15], ieA = pickAnchor(ieSeg, false);
+  const ieElbow = [ieA.x + ieSeg.inX * 6.5, ieA.z + ieSeg.inZ * 6.5];
   const innerCircuit = buildCircuit({
     verts: innerVerts, spec: CITY.inner, gates: gatesOf('inner'), ground, newSet, name: 'citadel', per: 6,
     extraDoors: (i, x, z, base, walk, walks) => {
-      if (i === 0) return [{ angle: Math.atan2(iwZ - z, iwX - x), absY: walks[0], w: 2.6, spring: 2.4 }];
-      if (i === innerVerts.length - 1) return [{ angle: Math.atan2(ieZ - z, ieX - x), absY: walks[0], w: 2.6, spring: 2.4 }];
+      if (i === 0) return [{ angle: Math.atan2(iwElbow[1] - z, iwElbow[0] - x), absY: walks[0], w: 2.6, spring: 2.4 }];
+      if (i === innerVerts.length - 1) return [{ angle: Math.atan2(ieElbow[1] - z, ieElbow[0] - x), absY: walks[0], w: 2.6, spring: 2.4 }];
       return [];
     },
   });
-  // 4 connector viaduct bridges closing the full 360° walkable wall loop + inner citadel links
-  const iwAng = Math.atan2(iwZ - innerVerts[0][1], iwX - innerVerts[0][0]);
-  const ieAng = Math.atan2(ieZ - innerVerts[5][1], ieX - innerVerts[5][0]);
+  // 4 connector routes (Castle NW, Castle NE, InnerW L-viaduct, InnerE L-viaduct) closing the full 360° walkable wall loop + inner citadel links
+  const iwAng = Math.atan2(iwElbow[1] - innerVerts[0][1], iwElbow[0] - innerVerts[0][0]);
+  const ieAng = Math.atan2(ieElbow[1] - innerVerts[5][1], ieElbow[0] - innerVerts[5][0]);
+  const iwFrom = [innerVerts[0][0] + Math.cos(iwAng) * 3.7, innerVerts[0][1] + Math.sin(iwAng) * 3.7];
+  const ieFrom = [innerVerts[5][0] + Math.cos(ieAng) * 3.7, innerVerts[5][1] + Math.sin(ieAng) * 3.7];
+  const wallElbows = [
+    { at: iwElbow, y: iwA.y, from: iwFrom, to: [iwA.x, iwA.z] },
+    { at: ieElbow, y: ieA.y, from: ieFrom, to: [ieA.x, ieA.z] },
+  ];
   const wallLinks = [
     { from: [outerVerts[0][0] + 4.8, outerVerts[0][1]], to: [-41.5, -206], y0: nwDoorY, y1: 68.0, w: 3.0, landClear: 1.6 },
     { from: [outerVerts[outerVerts.length - 1][0] - 4.8, outerVerts[outerVerts.length - 1][1]], to: [57.5, -206], y0: neDoorY, y1: 68.0, w: 3.0, landClear: 1.6 },
-    { from: [innerVerts[0][0] + Math.cos(iwAng) * 3.7, innerVerts[0][1] + Math.sin(iwAng) * 3.7], to: [iwX, iwZ], y0: innerCircuit.tops[0][0], y1: iwY, w: 3.2, landClear: 2.1 },
-    { from: [innerVerts[5][0] + Math.cos(ieAng) * 3.7, innerVerts[5][1] + Math.sin(ieAng) * 3.7], to: [ieX, ieZ], y0: innerCircuit.tops[5][0], y1: ieY, w: 3.2, landClear: 2.1 },
+    { from: iwFrom, to: iwElbow, y0: innerCircuit.tops[0][0], y1: iwA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
+    { from: iwElbow, to: [iwA.x, iwA.z], y0: iwA.y, y1: iwA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
+    { from: ieFrom, to: ieElbow, y0: innerCircuit.tops[5][0], y1: ieA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
+    { from: ieElbow, to: [ieA.x, ieA.z], y0: ieA.y, y1: ieA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
   ];
   {
     const linksSet = newSet('wall-links');
     for (const b of wallLinks) connectWallBridge(linksSet.kit, { ...b, ground });
+    for (const e of wallElbows) connectWallBastion(linksSet.kit, {
+      at: e.at, y: e.y, r: 2.35, w: 3.2, ground,
+      openAngles: [Math.atan2(e.from[1] - e.at[1], e.from[0] - e.at[0]), Math.atan2(e.to[1] - e.at[1], e.to[0] - e.at[0])],
+    });
   }
   seal();
   for (const w of [outerVerts, innerVerts]) for (let i = 0; i + 1 < w.length; i++) bands.push([w[i][0], w[i][1], w[i + 1][0], w[i + 1][1], 11]);
@@ -1029,7 +1109,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
 
   return {
     metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, banks, bankOf, cannons, plaza, guild, inn, smithy, arcane, cathedral, bridge, harbour, castle, castleBridge, ground, townGround,
-    walls: { outer: outerVerts, inner: innerVerts, bridges: wallLinks },
+    walls: { outer: outerVerts, inner: innerVerts, bridges: wallLinks, elbows: wallElbows },
     districtAt: metro.districtAt,
     setBlocks(on) { blocks = !!on; metro.massingGroup.visible = blocks; },
     get blocksVisible() { return blocks; },

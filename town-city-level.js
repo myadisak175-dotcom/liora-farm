@@ -133,7 +133,21 @@ export function createCityLevel({ ground, kindAt = () => 'grass', waterLevel = n
       t.lv.confine(p, from);
       if (!inPlay(p.x, p.z)) { p.x = Math.min(play[1] - 1.2, Math.max(play[0] + 1.2, p.x)); p.z = Math.min(play[3] - 1.2, Math.max(play[2] + 1.2, p.z)); }
     },
-    cameraReach: (ox, oy, oz, dx, dy, dz, far) => T(ox, oz).lv.cameraReach(ox, oy, oz, dx, dy, dz, far),
+    cameraReach: (ox, oy, oz, dx, dy, dz, far) => {
+      let reach = T(ox, oz).lv.cameraReach(ox, oy, oz, dx, dy, dz, far);
+      const c0 = T(ox, oz).lv.ceilAt(ox, oz, oy);
+      if (c0 < 200) {
+        for (let t = 0.45; t < reach; t += 0.2) {
+          const px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
+          const lv = T(px, pz).lv;
+          if (py <= lv.standAt(px, pz, oy) + 0.12 || py >= lv.ceilAt(px, pz, oy) - 0.18) {
+            reach = Math.max(0.7, t - 0.35);
+            break;
+          }
+        }
+      }
+      return reach;
+    },
     focus(x, z) {
       const ci = Math.floor((x - X0) / B), cj = Math.floor((z - Z0) / B);
       if (ci !== fi || cj !== fj) {                              // the colliders of the squares round her

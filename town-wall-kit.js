@@ -744,11 +744,11 @@ export function createWallKit() {
             const ay0 = Math.min(ceilY - 0.04, dr.sp + Math.sqrt(Math.max(0, 1 - u0 * u0)) * dr.hw);
             const ay1 = Math.min(ceilY - 0.04, dr.sp + Math.sqrt(Math.max(0, 1 - u1 * u1)) * dr.hw);
             const Oa = pt(t0, r, ay0), Ob = pt(t1, r, ay1), Oc = pt(t1, r, ceilY), Od = pt(t0, r, ceilY);
-            M.stone.tri(Oa, Ob, Oc, [-t0 * r, ay0], [-t1 * r, ay1], [-t1 * r, ceilY]);
-            M.stone.tri(Oa, Oc, Od, [-t0 * r, ay0], [-t1 * r, ceilY], [-t0 * r, ceilY]);
+            M.stone.tri(Oa, Oc, Ob, [-t0 * r, ay0], [-t1 * r, ceilY], [-t1 * r, ay1]);
+            M.stone.tri(Oa, Od, Oc, [-t0 * r, ay0], [-t0 * r, ceilY], [-t1 * r, ceilY]);
             const Ia = pt(t0, rIn, ay0), Ib = pt(t1, rIn, ay1), Ic = pt(t1, rIn, ceilY), Id = pt(t0, rIn, ceilY);
-            M.inStone.tri(Ia, Ic, Ib, [-t0 * rIn, ay0], [-t1 * rIn, ceilY], [-t1 * rIn, ay1]);
-            M.inStone.tri(Ia, Id, Ic, [-t0 * rIn, ay0], [-t0 * rIn, ceilY], [-t1 * rIn, ceilY]);
+            M.inStone.tri(Ia, Ib, Ic, [-t0 * rIn, ay0], [-t1 * rIn, ay1], [-t1 * rIn, ceilY]);
+            M.inStone.tri(Ia, Ic, Id, [-t0 * rIn, ay0], [-t1 * rIn, ceilY], [-t0 * rIn, ceilY]);
             M.dressing.tri(Ia, Oa, Ob, [-t0 * rIn, 0], [-t0 * r, 1], [-t1 * r, 1]);
             M.dressing.tri(Ia, Ob, Ib, [-t0 * rIn, 0], [-t1 * r, 1], [-t1 * rIn, 0]);
           }

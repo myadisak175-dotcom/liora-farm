@@ -968,6 +968,10 @@ await page.evaluate(async ({ W_WORK, H_WORK, X0, X1, Z0, Z1, d }) => {
   for (const b of wallBridges) {
     drawStroke([b.from, b.to], b.w || 3.2, COL.wall, 'round');
   }
+  for (const e of (d.walls && d.walls.elbows) || []) {
+    drawCircle(e.at[0], e.at[1], 2.8, COL.wall, COL.wallEdge, 0.7 * K);
+    drawCircle(e.at[0], e.at[1], 2.1, COL.pave);
+  }
   drawCityWallTowers(outerVerts, config.outer.tower.r, true);
   drawCityWallTowers(innerVerts, config.inner.tower.r, false);
   for (const g of plan.gates) drawPoly(boxPts(g.x, g.z, g.width + 1.2, 6.5, g.yaw), '#e5dac3', COL.wallEdge, 0.6 * K);
@@ -1035,7 +1039,7 @@ clean.save(out / 'town-city-map.webp', quality=88, method=6)
 
 json_path = out / 'town-city-map.json'
 json_path.write_text(json.dumps({
-    'file': 'town-city-map.webp?v=2',
+    'file': 'town-city-map.webp?v=3',
     'x0': ${X0}, 'z0': ${Z0}, 'x1': ${X1}, 'z1': ${Z1},
     'width': ${W_FINAL}, 'height': ${H_FINAL},
     'play': [-380.0, 380.0, -380.0, 380.0],
