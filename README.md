@@ -1632,6 +1632,19 @@ Asked which of the districts' buildings comes next, she chose the inn, on the sa
 - **Checked** headless: in at the door, through the carriage way into the yard and the stalls, up the stair to the gallery and into the room, up the front and the other walls to the ridges; no faces of different stuff in one plane; 104 draws and 0.27 M triangles at most, every pass; the other town pages byte for byte as before.
 - **Left**: her textures; the front range's rooms; people; the smithy and a noble's house.
 
+## The smithy, on the guild's square (`town-guild.html`, `district-smithy.js`; since 10 Dec 2026)
+
+Asked what district building to build next ("โรงตีเหล็ก"), she chose the blacksmith & forge on the west side of the guild's square (`town-guild.html`), mirroring the inn and keeping the shared `district-inn.js` API for slotting into `town-city.html`.
+
+- **What is there**: four connected walkable zones (`SMITHY`, `16 × 24 m` footprint at `x = -24, z = 2.0`, facing east):
+  - **Open-front forge porch** (`u: 0..7.4, v: 0..10.5`, floor `+0.12 m`): steep `tileBrown` lean-to roof pierced by a `14.2 m` dressed-stone chimney stack, blazing hearth (`glow` coal bed, forged bar, animated `flame`s, iron hood, `LAMPS` #1), double leather bellows with overhead rocking beam, master anvil on an iron-banded oak stump, water quench trough, treadle grindstone wheel, tool rack, ingot stack, wrought-iron hanging anvil sign, and a `2.2 m` round arch into the shop.
+  - **Walk-in weapon & armor shop** (`u: 7.4..16.0, v: 0..10.5`, floor `+0.18 m`): double open oak doors (`1.8 m` arched stone doorway flanked by hanging lanterns), interior oak panelling, hanging lantern (`LAMPS` #2), counter with displayed sword & ledger, weapon racks, two knight armor stands, wall shields, and a `1.4 m` rear doorway into the yard.
+  - **Walkable upper master's room & loft** (`+3.80 m`): 20-step exterior oak staircase rising onto a covered timber gallery (`LAMPS` #3) and through an open `1.45 m` door into the single-jetty half-timbered upper room (bed, blueprint desk with flickering candle, iron-strapped chest, and billet/leather/crate storage shelves) under bull's-eye `roundels` windows and a `tileBrown` gable roof.
+  - **Paved rear coal & cart yard** (`v: 10.5..24.0`): stone yard walls with open `2.8 m` rear gate, covered charcoal & ore shed, spoked delivery cart, wheelbarrow, and spare iron wheel rims; five new viewpoints in `📍 ไปที่…`.
+- **How**: self-contained in `district-smithy.js` (`?v=1`) using `town-wall-kit.js` (`?v=8`), `castle-kit.js` (`?v=3`), and `district-kit.js` (`?v=2`), keeping `LAMPS` within the `16` cap (`7 guild + 6 inn + 3 smithy = 16`). See `docs/town-kit.md`, *The district buildings: the smithy*.
+- **Checked** headless: `node --check` and `check-versions.py` (`0` err); `0` above-ground same-facing coplanar pairs `>= 2 cm²` (`37` meshes, `92,798` tris); all 8 gameplay walks & climbs pass (forge porch, 2.2 m stone arch into shop, front door → rear door → yard, 20-step stair → gallery → upper master room, rear yard gate, South wall climb over single jetty onto `+10.76 m` roof, guild & inn regression walks); heaviest frames `54 → 57` draws / `170,792 → 183,766` tris (`0.18 M`) upright and `55 → 56` draws / `171,209 → 183,386` tris (`0.18 M`) on its side (`26` progs); `town-wall`, `castle`, and `town-city` regressions (`0` err); WebKit `412 × 892 DPR 2` (`0` err); all 8 screenshots inspected.
+- **Left**: her textures; placing into `town-city.html`'s artisan ward; a noble's house; phone check.
+
 ## The arcane spire and academy: a 65 m landmark trial (`town-arcane.html`, `town-arcane-world.js`, `town-arcane-kit.js`; since 10 Dec 2026; a page of its own: nothing of the game is touched)
 
 Asked what modular landmark to build next ("งานอะไรต่อดี"), she chose **🔮 หอคอยเวทมนตร์ & สถาบันเวทย์** (the 64+ m Arcane Spire & Academy landmark from `docs/metropolis-plan.md`, walk-in interior and climbable tiers).

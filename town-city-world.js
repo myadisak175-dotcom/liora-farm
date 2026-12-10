@@ -531,7 +531,7 @@ function buildQuarters({ plan, ground, newSet, keeps, rows, quarters, banks, ban
           for (let q = 0; q <= 4; q++) { const g = ground(a[0] + (b[0] - a[0]) * q / 4, a[1] + (b[1] - a[1]) * q / 4); y = Math.max(y, g); lo = Math.min(lo, g); }
           const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
           if (lo < Q.level[0] - 0.3 || y > Q.level[1] || mx < x0 || mx > x1 || mz < z0 || mz > z1 || banks.fillAt(mx, mz) > -Infinity) continue;      // (a bank's walk is paved with it)
-          kit.run(a, b, y, (L) => kit.M.paving.box(-half, half, -0.3, 0.035 + 0.004 * ((i + k) % 3), -0.02, L + 0.02, 'Y'));
+          kit.run(a, b, y, (L) => kit.M.paving.box(-half, half, -0.3, 0.035 + 0.004 * ((i + k) % 3), -0.02, L + 0.02, 'xXYzZ'));      // (its edges and ends faced: where the next stretch lies lower, no ground shows between)
         }
       }
     };
@@ -595,9 +595,15 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   metro.setBlocks(false);
   metro.massingGroup.visible = true;
 
-  // ---- the sets, each in a kit of its own
+  // ---- the sets, each in a kit of its own (sealed right after building so raw JS vertex arrays don't pile up on iOS)
   const sets = [];
   const newSet = (name) => { const s = { name, kit: createWallKit(), object: null }; sets.push(s); return s; };
+  const seal = () => {
+    for (const s of sets) if (!s.object) {
+      s.object = mergeKit(s.kit, { name: s.name, free: true });
+      for (const mk of Object.values(s.kit.M)) { mk.p = []; mk.n = []; mk.u = []; }
+    }
+  };
   // where a set stands (the metropolis's massing is cut away there): discs [x, z, r] and bands [ax, az, bx, bz, half]
   const discs = [], bands = [];
 
@@ -606,29 +612,36 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   const west = (i) => i >= 3 && i <= 6;                           // the stampede field's side: cannons along it
   const cannons = buildCircuit({ verts: plan.walls.outer, spec: CITY.outer, gates: gatesOf('outer'), ground, newSet, name: 'wall', per: 6, cannonsOn: west });
   buildCircuit({ verts: plan.walls.inner, spec: CITY.inner, gates: gatesOf('inner'), ground, newSet, name: 'citadel', per: 6 });
+  seal();
   for (const w of [plan.walls.outer, plan.walls.inner]) for (let i = 0; i + 1 < w.length; i++) bands.push([w[i][0], w[i][1], w[i + 1][0], w[i + 1][1], 11]);
   for (const g of plan.gates) discs.push([g.x, g.z, 22]);
 
   await onStep('ปราสาทบนผาหิน');
   const [castle, castleBridge] = buildCastleSet({ ground, newSet, frame: CF });
   castle.extra = [castlePatch(castleH, metroH, castleBox)];
+  seal();
   discs.push([0, -232, 80]);
   bands.push([0, CITY.castleBridge.from[1] + 4, 0, CITY.castleBridge.to[1] - 14, 10]);
   await onStep('จัตุรัสกลาง หอระฆัง');
   const plaza = buildPlazaSet({ ground, newSet });
+  seal();
   discs.push([CITY.plaza.x, CITY.plaza.z - 20, 15], [CITY.plaza.x, CITY.plaza.z + 6, 11]);
   await onStep('กิลด์นักผจญภัย');
   const guild = buildGuildSet({ ground, newSet });
   const inn = buildInnSet({ ground, newSet });
+  seal();
   discs.push([-106, 108, 24]);
   await onStep('หอคอยเวทและสถาบัน');
   const arcane = buildArcaneSet({ ground, newSet });
+  seal();
   discs.push([CITY.arcane.x, CITY.arcane.z, 36]);
   await onStep('มหาวิหาร');
   const cathedral = buildCathedralSet({ ground, newSet });
+  seal();
   discs.push([CITY.cathedral.x, CITY.cathedral.z + 5, 46]);
   await onStep('สะพานหิน ท่าเรือ');
   const [bridge, harbour] = buildRiverSet({ ground, newSet });
+  seal();
   bands.push([CITY.bridge.x, CITY.bridge.z0 - 6, CITY.bridge.x, CITY.bridge.z1 + 4, 9], [CITY.harbour.x0 - 4, CITY.harbour.face - 6, CITY.harbour.x1 + 4, CITY.harbour.face - 6, 12], [CITY.harbour.x0 - 4, CITY.harbour.face + 10, CITY.harbour.x1 + 4, CITY.harbour.face + 10, 12]);
 
   await onStep('ย่านต่างๆ: บ้านติดกันเป็นแถว ซอกตรอก');
@@ -652,6 +665,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
     (x, z) => (x - F.arena[0]) * (x - F.arena[0]) + (z - F.arena[1]) * (z - F.arena[1]) < F.arena[2] * F.arena[2],
     (x, z) => inBox(x, z, ...F.academy),
   ] });
+  seal();
   await onStep('บ้านทุกล็อตของผัง');
   // (a lot inside the walls below the citadel is left out: the quarters' rows stand there; so is one a set stands on)
   const DENSE = new Set(['guild_quarter', 'market_rim', 'artisan_ward', 'terraced_alleys_low', 'terraced_alleys_high']);
@@ -745,8 +759,9 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   // (what is flat on a wall or the ground, thin, or inside throws no shadow worth its draw: each mesh not drawn into the
   // sun's map is a draw less a frame)
   const FLAT = /^(paving|inPaving|doorWood|iron|glass|stained|water|shutter\w+|hall\w+|parchment|leather|glow|flame|roundels|steel|pavingDark|fountainWater|clockDial|gold|crystalShell|organBrass|carpetRed|roseGlass)$/;
+  seal();
   for (const s of sets) {
-    s.object = mergeKit(s.kit, { name: s.name }); object.add(s.object);
+    object.add(s.object);
     for (const e of s.extra || []) object.add(e);
     for (const o of [s.object, ...(s.extra || [])]) o.traverse((m) => { if (m.isMesh && FLAT.test(m.name)) m.castShadow = false; });
   }
