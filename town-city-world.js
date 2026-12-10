@@ -449,7 +449,7 @@ function buildHouses({ plan, ground, quarters, skip = () => false }) {
 // ---- the castle's own land (its frame: castle-world.js's plan, the outer ward at its `ward`): the outer ward's top
 // under its walls' feet and towers and a forecourt before the gate, the inner ward's platform; outside them (skirt) rock
 // falling steeply, for where the castle stands past the crag (none when the crag holds all of it: tools/castle_crag.py,
-// since 11 Dec 2026, its rock the land's own). -Infinity: no land of its own there
+// since 10 Dec 2026, its rock the land's own). -Infinity: no land of its own there
 function castleLand(skirt = true) {
   const P = CASTLE, O = P.outer, I = P.innerWard, R = P.ramp, T = P.road.terrace, C = CITY.castle, BERM = 1.6;
   const sdBox = (x, z, x0, x1, z0, z1) => { const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1); return dx > 0 || dz > 0 ? Math.hypot(dx, dz) : -Math.min(x - x0, x1 - x, z - z0, z1 - z); };

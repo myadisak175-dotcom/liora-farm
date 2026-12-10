@@ -18,7 +18,7 @@ after keeps off it) and last of all (town_ground.py included), over whatever the
   THE CLIFFS round it: the land itself turned to rock (her rule), its strata the painted rock's (town-city-ground.js):
   falling from the whole rim at once (a cone off every level of it), each stretch at its own steepness (61°-80°, over
   tens of metres; the south end sheer), the rim pushed out in broad lobes (never in: the castle keeps its ground), slow
-  ribs down the face. No small grain and no steps cut in it (11 Dec: they stood up in fins and read as brickwork). Beside
+  ribs down the face. No small grain and no steps cut in it (10 Dec: they stood up in fins and read as brickwork). Beside
   the face the rock falls straight out from the face's own edge, each level only from its own (so no higher level's rock
   spills over a lower bend: the fins she saw); its south-west corner a slope of rock of its own from the forecourt down to
   the third tier. A scree where the rock meets the land.
@@ -116,7 +116,7 @@ def face_profile(x, z, top, citadel, T):
 
 def sw_rock(x, z):
     """the forecourt's south-west corner, west of T4's end: rock down to T3 and the west bend, not road (the face's
-    width only: until 11 Dec 2026 it ran on west, a shelf at the promenade's height outside the town wall)"""
+    width only: until 10 Dec 2026 it ran on west, a shelf at the promenade's height outside the town wall)"""
     return (x >= -XB - 1e-6) & (x < -XE) & (z > Z['R4'][0]) & (z < Z['T3'][0])
 
 

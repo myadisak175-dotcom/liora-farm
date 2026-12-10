@@ -258,7 +258,7 @@ vec3 townGround() {
   // outside the town: the land's own paved roads, in the same paving as laid (no edge of the town's)
   float Wold = smoothstep(0.25, 0.75, pm.g + (nFine - 0.5) * 0.12) * (1.0 - inner) * gentle;
   vec3 a = mix(mix(under, plain, Wold), pave, W);
-  // the cliffs, as the land had them: their painted rock as big as a cliff is tall (11 Dec 2026: at 7 x 5 m its strata
+  // the cliffs, as the land had them: their painted rock as big as a cliff is tall (10 Dec 2026: at 7 x 5 m its strata
   // read as courses of brick on the castle's crag), the strata waving, broad light and shade over it
   float cliffW = 1.0 - smoothstep(0.56, 0.78, n.y + (nFine - 0.5) * 0.10);
   if (cliffW > 0.001) {
