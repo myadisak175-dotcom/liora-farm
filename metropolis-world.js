@@ -358,8 +358,11 @@ export async function createMetropolisWorld({ onStep = NOOP } = {}) {
 
         vec2 pw = pow(abs(n.xz), vec2(4.0));
         pw /= max(pw.x + pw.y, 1e-4);
-        vec3 cliffCol = texture2D(uCliffPaint, vWP.zy * vec2(0.14, 0.20)).rgb * pw.x
-                      + texture2D(uCliffPaint, vWP.xy * vec2(0.14, 0.20)).rgb * pw.y;
+        // (the cliffs' painted rock as big as a cliff is tall, its strata waving, broad light and shade: as town-city-ground.js)
+        float cy = vWP.y + (noise2(vWP.xz * 0.035) - 0.5) * 7.0 + (noise2(vWP.xz * 0.11 + 3.7) - 0.5) * 2.4;
+        vec3 cliffCol = texture2D(uCliffPaint, vec2(vWP.z, cy) * vec2(0.05, 0.07)).rgb * pw.x
+                      + texture2D(uCliffPaint, vec2(vWP.x, cy) * vec2(0.05, 0.07)).rgb * pw.y;
+        cliffCol *= 0.88 + 0.24 * noise2(vWP.xz * 0.02 + vec2(vWP.y * 0.03, 0.0));
 
         float roadW = smoothstep(0.25, 0.75, pm.r + (nFine - 0.5) * 0.22);
         float paveW = smoothstep(0.25, 0.75, pm.g + (nFine - 0.5) * 0.12);
