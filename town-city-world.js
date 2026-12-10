@@ -702,13 +702,15 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
 
   // ---- the ground as one surface (?ground=1, her "พื้นผืนเดียว"; town-city-ground.js): what is paved painted on the land
   // itself (the plan's roads out to the houses' fronts, every lane, alley and square, the flights' courts, the plaza, the
-  // quay's pad), the houses' feet and the walls' as what the paving meets and where grime gathers; the land's every piece
+  // quay's pad, and each built-up quarter throughout on its own level), the houses' feet and the walls' as what the
+  // paving meets and where grime gathers; the land's every piece
   // drawn by its material (lit as the kit's stone, the sun's shadows on it: no second drawing of it for its shadows)
   let townGround = null;
   if (groundLook) {
     await onStep('พื้นเมืองผืนเดียว');
     const paved = [], walls = [], cut = 5;
-    for (const q of plan.roads) if (q.paved) paved.push({ line: thin(q.pts.map((p) => [p[0], p[1]]), 0.25), r: q.half + 0.8 });
+    const stairs = new Set(CITY.quarters.flatMap((Q) => Q.steps || []));      // (the stairways up the banks are stone steps: nothing painted round them)
+    for (const q of plan.roads) if (q.paved && !stairs.has(q.id)) paved.push({ line: thin(q.pts.map((p) => [p[0], p[1]]), 0.25), r: q.half + 0.8 });
     for (const Q of CITY.quarters) {
       for (const l of Q.lanes) if (!l.again && l.paved !== false) paved.push({ line: l.pts, r: l.half + 0.8 });
       for (const a of Q.alleys) paved.push({ line: a, r: 1.55 });
@@ -718,9 +720,8 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     const PX = CITY.plaza, H = CITY.harbour;
     paved.push({ poly: [[PX.x - 46.6, PX.z - 32.6], [PX.x + 46.6, PX.z - 32.6], [PX.x + 46.6, PX.z + 32.6], [PX.x - 46.6, PX.z + 32.6]] });
     paved.push({ poly: [[H.x0, 211], [H.x1, 211], [H.x1, H.face], [H.x0, H.face]] });
-    // (a house's feet: its frame's front-left corner, L along its front, D in)
-    const foot = (s) => { const c = Math.cos(s.yaw), sn = Math.sin(s.yaw), [ox, oz] = s.at; return [[ox, oz], [ox + c * s.L, oz - sn * s.L], [ox + c * s.L + sn * s.D, oz - sn * s.L + c * s.D], [ox + sn * s.D, oz + c * s.D]]; };
-    for (const s of [...rows.specs, ...houses]) if (s.L && s.D) walls.push({ poly: foot(s) });
+    // (a house's feet: from its frame's corner, L along its front (the frame's x), D in (its z))
+    for (const s of [...rows.specs, ...houses]) if (s.L && s.D) walls.push({ box: [s.at[0], s.at[1], Math.cos(s.yaw), -Math.sin(s.yaw), s.L, s.D] });
     // (the town's walls to the foot of their batter, open where a gate is; the banks' walls along their faces)
     for (const [w, S] of [[plan.walls.outer, CITY.outer], [plan.walls.inner, CITY.inner]]) for (let i = 0; i + 1 < w.length; i++) {
       const [ax, az] = w[i], [bx, bz] = w[i + 1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, gaps = [];
@@ -730,7 +731,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
       if (s < L) walls.push({ line: [[ax + ux * s, az + uz * s], [bx, bz]], r: S.thick / 2 + S.talus });
     }
     for (const b of Object.values(bankOf)) for (const r of b.runs) walls.push({ line: r.face, r: 0.05 });
-    townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, walls, edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material });
+    townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, walls, areas: CITY.quarters.map((Q) => ({ box: Q.box, level: Q.level })), edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material, heightAt: metroH });
     for (const m of metro.terrainGroup.children) if (m.isMesh) m.material = townGround.material;
   }
 

@@ -158,17 +158,20 @@ export function createBanks({ base }) {
         kit.run(r.face[0], r.face[1], r.L, () => kit.M.stone.box(-0.25, Math.max(0.6, D0), kit.DEEP, h, -0.3, 0, 'xz'));
         kit.run(r.face[n - 2], r.face[n - 1], r.L, (len) => kit.M.stone.box(-0.25, Math.max(0.6, D1), kit.DEEP, h, len, len + 0.3, 'xZ'));
         // the fill paved: from behind the parapet back to the upper level (at least a walk's width). strip: one strip
-        // along the run, x by x (as fillAt reads it: its front 0.5 m behind the face, its back where the fill ends or a
-        // walk's width back, whichever is further), every half metre and at each of the face's corners
+        // along the run, x by x as fillAt reads the fill (its front 0.5 m behind the face, its back where the fill ends or
+        // a walk's width back), every half metre and at each of the face's corners; its two ends along the end walls
         if (strip) {
-          const xs = new Set([r.x0, r.x1, ...r.face.map((p) => p[0])]);
-          for (let x = r.x0 + 0.5; x < r.x1; x += 0.5) xs.add(x);
-          const X = [...xs].filter((x) => x >= r.x0 - 1e-6 && x <= r.x1 + 1e-6).sort((p, q) => p - q), y = r.U + 0.035;
-          const front = (x) => zAt(r.face, x) - 0.5, back = (x) => Math.min(zAt(r.face, x) - 5.2, zAt(r.back, x) - 0.4);
-          for (let i = 0; i + 1 < X.length; i++) {
-            const xa = X[i], xb = X[i + 1];
-            if (xb - xa < 1e-4) continue;
-            const fa = [xa, y, front(xa)], fb = [xb, y, front(xb)], ba = [xa, y, back(xa)], bb = [xb, y, back(xb)], uv = (p) => [p[0], -p[2]];
+          const F = r.face, n = F.length, y = r.U + 0.035, line = [];
+          const xs = new Set(F.map((p) => p[0]));
+          for (let x = r.x0 + 0.5; x < r.x1 - 0.25; x += 0.5) xs.add(x);
+          const X = [...xs].filter((x) => x > r.x0 + 1e-6 && x < r.x1 - 1e-6).sort((p, q) => p - q);
+          const end = (A, B, at) => { const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, a = [(B[1] - A[1]) / l, -(B[0] - A[0]) / l], d = Math.max(5.2, zAt(r.face, at[0]) - zAt(r.back, at[0]) + 0.4); return [[at[0] + a[0] * 0.5, y, at[1] + a[1] * 0.5], [at[0] + a[0] * d, y, at[1] + a[1] * d]]; };
+          line.push(end(F[0], F[1], F[0]));
+          for (const x of X) line.push([[x, y, zAt(r.face, x) - 0.5], [x, y, Math.min(zAt(r.face, x) - 5.2, zAt(r.back, x) - 0.4)]]);
+          line.push(end(F[n - 2], F[n - 1], F[n - 1]));
+          const uv = (p) => [p[0], -p[2]];
+          for (let i = 0; i + 1 < line.length; i++) {
+            const [fa, ba] = line[i], [fb, bb] = line[i + 1];
             kit.M.paving.tri(fa, fb, bb, uv(fa), uv(fb), uv(bb));      // (wound to face up: x east, z south)
             kit.M.paving.tri(fa, bb, ba, uv(fa), uv(bb), uv(ba));
           }

@@ -35,6 +35,13 @@ const COURSES = NAMES.map((n) => (n in STONES ? new THREE.Vector4(...STONES[n].c
 const N = NAMES.length;
 
 export const PAVE = { world: { value: 0 } };
+// (paving laid in the world drifts a little, warmer and cooler, lighter and darker, over tens of metres, as a town's
+// paving laid at many times does: the same here and on the ground painted round it, town-city-ground.js; after MASONRY_FN)
+export const PAVE_DRIFT = /* glsl */`
+vec3 paveDrift(vec2 m, vec3 base) {
+  return base * (1.0 + 0.09 * (mNoise(m * 0.035) - 0.5)) * mix(vec3(1.02, 1.0, 0.97), vec3(0.97, 0.99, 1.02), mNoise(m * 0.021 + 7.0));
+}
+`;
 const FRAG = /* glsl */`
 uniform vec3 uTownColor[${N}];
 uniform vec4 uTownCourse[${N}];
@@ -43,6 +50,7 @@ flat varying float vTownMat;
 varying vec3 vTownW;
 varying float vTownUp;
 ${MASONRY_FN}
+${PAVE_DRIFT}
 `;
 const HIDE = /* glsl */`
 attribute float aCell;
@@ -71,8 +79,10 @@ function townMaterial(hide = null) {
     shader.vertexShader = vs;
     shader.fragmentShader = FRAG + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { int i = int(vTownMat + 0.5); vec4 c = uTownCourse[i];
-    vec2 tuv = i == ${INDEX.paving} && uTownPaveWorld > 0.5 && vTownUp > 0.7 ? vec2(vTownW.x, -vTownW.z) : vUv;      // (PAVE.world)
-    diffuseColor.rgb = c.w < 0.0 ? uTownColor[i] : masonryAt(tuv, uTownColor[i], c.xyz, c.w); }`);
+    bool world = i == ${INDEX.paving} && uTownPaveWorld > 0.5 && vTownUp > 0.7;      // (PAVE.world)
+    vec2 tuv = world ? vec2(vTownW.x, -vTownW.z) : vUv;
+    vec3 base = world ? paveDrift(tuv, uTownColor[i]) : uTownColor[i];
+    diffuseColor.rgb = c.w < 0.0 ? base : masonryAt(tuv, base, c.xyz, c.w); }`);
   };
   mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged');
   return mat;
