@@ -735,7 +735,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
     along the end walls; the courts before the flights painted, not boxed. The lanes', alleys' and squares' boxes are not
     laid (the wells stay).
   - Her level is not changed (her walks the same to the centimetre); `kindAt` is `'stone'` on the paving. Heaviest frame,
-    every pass: 299 → 275 draws, 2.90 → 2.76 M triangles on its side; 272 → 250, 2.55 → 2.45 M upright (the land's
+    every pass: 311 → 287 draws, 2.94 → 2.80 M triangles on its side; 275 → 253, 2.57 → 2.47 M upright (the land's
     second drawing for its shadows gone; the boxes gone).
   - **Her textures for it**: one cobbles picture (square, seamless both ways, 1024², colour only) would take the place
     of `masonryAt` in both shaders; the edges, grime and grass stay the map's and the shader's.
