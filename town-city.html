@@ -13,13 +13,14 @@
   Every set of the town made so far (each tried on a page of its own: town-wall.html, castle.html, town-plaza.html,
   town-guild.html, town-arcane.html, town-river.html, town-houses.html) at its place on the metropolis land
   (docs/metropolis-plan.md); the metropolis's own blocks where no real set exists yet. A page of its own: nothing of the
-  game or of those pages is touched. The page is metropolis-map.html's (its sky view, its map, its places), its world
-  town-city-world.js (the sets on the land) and its level town-city-level.js (the land and the sets' solids, baked in
-  tiles round her). Since her "Medieval town มันต้องแน่นไหม" and "ใช่ๆๆ ชอบแบบแน่น แบบนี้", the town is built up
-  quarter by quarter (town-city-rows.js), its houses whole near her and light far off (town-city-quarters.js), every
-  set drawn by one material (town-merged.js). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins
-  in the sky view. ?ground=1 (a trial, her "พื้นผืนเดียว"): the ground as one surface (town-city-ground.js), &edge=grass |
-  kerb | earth where its paving meets grass.
+  game or of those pages is touched. The page uses the building-accurate 2D map (assets/maps/town-city-map.json,
+  town-city-blueprint.webp), top-right minimap (#gmMini) with action buttons stacked below in portrait and beside it in
+  landscape, its world town-city-world.js (the sets on the land) and its level town-city-level.js (the land and the
+  sets' solids, baked in tiles round her). Since her "Medieval town มันต้องแน่นไหม" and "ใช่ๆๆ ชอบแบบแน่น แบบนี้", the
+  town is built up quarter by quarter (town-city-rows.js), its houses whole near her and light far off
+  (town-city-quarters.js), every set drawn by one material (town-merged.js). ?sound=0: no sound; ?dpr=N: the pixel
+  ratio's cap; ?aerial=1: begins in the sky view. ?ground=1 (a trial, her "พื้นผืนเดียว"): the ground as one surface
+  (town-city-ground.js), &edge=grass | kerb | earth where its paving meets grass.
   Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
   while fullscreen on Android, rotation tip on iPhone), and Vivi's วาร์ป blink (blink.js, blink-fx.js, blink-sounds.js,
   blink-stop-anim.js; #blinkBtn beside #jumpBtn, or KeyE/KeyL).
@@ -35,24 +36,21 @@
   #orbitLayer { position: fixed; inset: 0; z-index: 2; display: none; touch-action: none; }
   #orbitLayer.on { display: block; }
 
-  #hudBadge {
-    position: fixed; left: calc(10px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top));
-    z-index: 5; max-width: calc(50vw - 64px); box-sizing: border-box; pointer-events: none;
-    background: rgba(18, 36, 48, 0.78); color: #fffdf2; border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 14px; padding: 5px 10px; backdrop-filter: blur(4px);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  body #gmMini {
+    left: auto; margin-left: 0;
+    right: calc(10px + env(safe-area-inset-right));
+    top: calc(8px + env(safe-area-inset-top));
+    z-index: 6;
   }
-  #hudBadge b { display: block; font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #hudBadge small { display: block; font-size: 11px; opacity: 0.9; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   #topRight {
-    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top));
+    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(116px + env(safe-area-inset-top));
     z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
   }
-  body:has(#gmFull.open) #hudBadge,
   body:has(#gmFull.open) #topRight,
-  body:has(#blueprintModal.open) #hudBadge,
-  body:has(#blueprintModal.open) #topRight { opacity: 0; pointer-events: none; }
+  body:has(#gmFull.open) #gmMini,
+  body:has(#blueprintModal.open) #topRight,
+  body:has(#blueprintModal.open) #gmMini { opacity: 0; pointer-events: none; }
   .pillBtn {
     border: 1px solid rgba(255, 255, 255, 0.65); border-radius: 999px;
     padding: 7px 12px; background: rgba(24, 52, 68, 0.84); color: #fff;
@@ -63,9 +61,9 @@
   .pillBtn[hidden] { display: none; }
 
   #places {
-    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(46px + env(safe-area-inset-top));
+    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(154px + env(safe-area-inset-top));
     z-index: 8; display: none; flex-direction: column; align-items: stretch; gap: 5px;
-    box-sizing: border-box; max-height: calc(100dvh - 150px); max-width: min(290px, 78vw); overflow-y: auto;
+    box-sizing: border-box; max-height: calc(100dvh - 250px); max-width: min(290px, 78vw); overflow-y: auto;
     padding: 8px; border-radius: 14px; background: rgba(18, 36, 48, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   }
@@ -134,13 +132,20 @@
   #hint[hidden] { display: none; }
   @media (max-width: 680px), (max-height: 500px) { #hint { display: none; } }
 
-  @media (max-height: 520px) {
-    #topRight { gap: 4px; top: calc(6px + env(safe-area-inset-top)); }
+  @media (max-height: 540px) {
+    body #gmMini { top: calc(6px + env(safe-area-inset-top)); }
+    #topRight {
+      top: calc(8px + env(safe-area-inset-top));
+      right: calc(118px + env(safe-area-inset-right));
+      display: grid; grid-template-columns: auto auto;
+      justify-items: end; align-items: start; gap: 5px;
+    }
     .pillBtn { padding: 5px 10px; font-size: 11.5px; }
-    #hudBadge { padding: 4px 9px; max-width: calc(44vw - 56px); }
-    #hudBadge b { font-size: 12px; }
-    #hudBadge small { font-size: 10.5px; }
-    #places { top: calc(40px + env(safe-area-inset-top)); max-height: calc(100dvh - 134px); }
+    #places {
+      right: calc(118px + env(safe-area-inset-right));
+      top: calc(74px + env(safe-area-inset-top));
+      max-height: calc(100dvh - 152px);
+    }
     #jumpBtn { width: 60px; height: 60px; bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px)); }
     #blinkBtn { width: 54px; height: 54px; right: calc(max(22px, env(safe-area-inset-right) + 14px) + 72px); bottom: max(15px, calc(env(safe-area-inset-bottom) + 11px)); }
   }
@@ -158,7 +163,7 @@
   #blueprintModal .wrap {
     flex: 1; overflow: auto; display: grid; place-items: center; touch-action: pan-x pan-y pinch-zoom;
   }
-  #blueprintModal img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+  #blueprintModal img { max-width: 100%; max-height: 100%; aspect-ratio: 1 / 1; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
 
   #wait {
     position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; padding: 24px;
@@ -212,7 +217,7 @@
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=8",
+  "./town-city-world.js": "./town-city-world.js?v=9",
   "./town-houses-kit.js": "./town-houses-kit.js?v=3",
   "./town-merged.js": "./town-merged.js?v=3",
   "./town-wall-kit.js": "./town-wall-kit.js?v=8",
@@ -235,7 +240,6 @@
 </head>
 <body>
 <div id="orbitLayer"></div>
-<div id="hudBadge"><b id="hudName">🏛️ จัตุรัสตลาดกลาง</b><small id="hudElev">+7.0 ม. · มหานคร 760×760 ม.</small></div>
 <div id="topRight">
   <button id="placesBtn" class="pillBtn" type="button">📍 วาร์ป</button>
   <button id="aerialBtn" class="pillBtn" type="button">🦅 มุมสูง</button>
@@ -250,10 +254,10 @@
 <div id="stick"><i></i></div>
 <button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
 <button id="blinkBtn" type="button" aria-label="วาร์ป"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><br>วาร์ป</span></button>
-<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · E: วาร์ป · แตะวงกลมแผนที่ด้านบน: เปิดแผนที่เต็ม &amp; ผัง 2D · 🦅 มุมสูง: ดูภาพรวมทั้งเมือง</div>
+<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · E: วาร์ป · แตะวงกลมแผนที่มุมขวาบน: เปิดแผนที่เต็ม &amp; ผัง 2D · 🦅 มุมสูง: ดูภาพรวมทั้งเมือง</div>
 <div id="blueprintModal">
   <header><span>📐 แผนผังภูมิศาสตร์ &amp; เส้นชั้นความสูง (760 × 760 ม.)</span><button id="closeBpBtn" class="pillBtn" type="button">✕ ปิด</button></header>
-  <div class="wrap"><img src="./assets/maps/metropolis-blueprint.webp" alt="Liora Metropolis Blueprint"></div>
+  <div class="wrap"><img src="./assets/maps/town-city-blueprint.webp" alt="Liora Town Blueprint"></div>
 </div>
 <div id="wait">กำลังประกอบเมืองทั้งเมือง…<small id="step">กำลังโหลดโค้ดเมือง…</small></div>
 <script>
@@ -626,23 +630,6 @@ document.getElementById('placesBtn').addEventListener('click', (e) => {
 });
 renderer.domElement.addEventListener('pointerdown', () => { placesEl.classList.remove('open'); });
 
-// ---- HUD District & Elevation Updater
-const hudName = document.getElementById('hudName');
-const hudElev = document.getElementById('hudElev');
-let lastHudKey = '';
-const updateHud = () => {
-  const p = player.position;
-  const dist = world.districtAt(p.x, p.z);
-  const elev = p.y.toFixed(1);
-  const onWall = p.y > 24 && Math.abs(p.x + 205) < 6 && p.z > 80 && p.z < 165;
-  const nameTxt = onWall ? '💣 กำแพงตะวันตก 25 ม.' : `${dist.emoji} ${dist.name}`;
-  const key = nameTxt + '|' + elev + '|' + (aerial ? 1 : 0);
-  if (key === lastHudKey) return;
-  lastHudKey = key;
-  hudName.textContent = aerial ? '🦅 มุมมองภาพรวมมหานคร' : nameTxt;
-  hudElev.textContent = aerial ? 'ลากหมุน · ถ่างซูม · แตะ 🦅 เพื่อกลับตัวละคร' : `+${elev} ม. · น้ำ 0.0 ม.`;
-};
-
 function step(dt) {
   dt = Math.max(0, Math.min(dt, 0.05));
   world.update(dt, aerial ? null : player.position, aerial ? camera.position : player.position);
@@ -658,7 +645,6 @@ function step(dt) {
   blinkFx.update(dt, camera);
   blinkBtn.classList.toggle('wait', !blink.ready);
   gameMap.update();
-  updateHud();
 }
 
 function draw() { renderer.render(scene, camera); }
