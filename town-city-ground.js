@@ -185,7 +185,9 @@ vec3 townGround() {
   // its earth roads and its cliffs
   vec3 base = mix(mix(uGrassDeep, uGrassMid, smoothstep(0.30, 0.62, nBroad)), uGrassSunny, smoothstep(0.62, 0.86, nBroad) * 0.7);
   vec3 grass = mix(townDab(base, uGrassTip, townClump(xz) * 0.45 + townStroke(xz) * 0.55), base, smoothstep(0.08, 0.35, px));
-  float alp = smoothstep(74.0, 118.0, wp.y + (nBroad - 0.5) * 18.0);
+  // (the far mountains' alpine cap, not the castle's crag: its top at 114 m since 10 Dec 2026, tools/castle_crag.py)
+  float crag = (1.0 - smoothstep(100.0, 125.0, abs(wp.x))) * smoothstep(-345.0, -320.0, wp.z) * (1.0 - smoothstep(-125.0, -110.0, wp.z));
+  float alp = smoothstep(74.0, 118.0, wp.y + (nBroad - 0.5) * 18.0) * (1.0 - crag);
   grass = mix(grass, mix(vec3(0.62, 0.70, 0.72), vec3(0.88, 0.93, 0.96), smoothstep(92.0, 128.0, wp.y)), alp * 0.85);
   vec4 pm = texture2D(uPaint, clamp((xz - uLandRect.xy) * uLandRect.zw, 0.0, 1.0));
   vec3 earth = mix(texture2D(uPathPaint, xz / 4.2).rgb, texture2D(uPathPaint, mat2(0.8, -0.6, 0.6, 0.8) * xz / 6.0).rgb, 0.4) * vec3(1.06, 1.02, 0.96);
