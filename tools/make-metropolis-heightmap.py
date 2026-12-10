@@ -116,6 +116,10 @@ def poly_sdf(poly):
 
 
 # ------------------------------------------------------------------ 1. Geometry definitions
+# The Royal Castle Crag's top (the castle's outer ward). 54 m until 10 Dec 2026, when it was raised 60 m so the castle
+# is seen over the terraces, from the market and from outside the walls (the user: "ยก ~60 ม."; at 54 m it showed from
+# almost nowhere: the terraced houses near her stood higher in her view than the castle 300-400 m off).
+CASTLE_Y = 114.0
 # Outer City Wall polygon (clockwise from NW castle tie-in)
 OUTER_WALL_VERTS = [
     (-58.0, -206.0, 54.0),   # 0: NW tie-in at Castle Crag cliff
@@ -255,7 +259,7 @@ DISTRICTS = [
     {
         'id': 'royal_castle', 'num': 14, 'tier': 5, 'emoji': '🏰',
         'name': 'ปราสาทหลวงบนผาหิน', 'en': 'Royal Castle Crag',
-        'x': 0.0, 'z': -228.0, 'w': 114.0, 'd': 88.0, 'y': 54.0, 'flat': True,
+        'x': 0.0, 'z': -228.0, 'w': 114.0, 'd': 88.0, 'y': CASTLE_Y, 'flat': True,
     },
 ]
 
@@ -330,7 +334,7 @@ ROADS = [
     },
     {
         'id': 'castle_approach_north', 'half': 5.2, 'paved': True,
-        'pts': [(0.0, -188.0, 54.0), (0.0, -214.0, 54.0)],
+        'pts': [(0.0, -188.0, CASTLE_Y), (0.0, -214.0, CASTLE_Y)],
     },
     # 8. Pedestrian Alley Shortcuts / Stair Corridors (walkable slopes between tiers)
     {
@@ -423,13 +427,13 @@ chasm_x = sm(72.0, 40.0, np.abs(WX))
 chasm_mask = chasm_z * chasm_x
 H = H * (1.0 - chasm_mask) + (24.5 + n_med * 1.8) * chasm_mask
 
-# Tier 5 (+54.0 m Royal Castle Crag plateau + sheer cliff walls)
+# Tier 5 (CASTLE_Y: the Royal Castle Crag plateau + sheer cliff walls)
 castle_poly = [(-58.0, -186.0), (58.0, -186.0), (66.0, -238.0), (52.0, -278.0), (-52.0, -278.0), (-66.0, -238.0)]
 castle_sdf = poly_sdf(castle_poly)
 castle_mask = sm(-8.5, 2.5, castle_sdf + wx_warp * 0.25)
-H = np.maximum(H, castle_mask * 54.0)
+H = np.maximum(H, castle_mask * CASTLE_Y)
 castle_top = sm(-1.0, 5.0, castle_sdf)
-H = H * (1.0 - castle_top) + 54.0 * castle_top
+H = H * (1.0 - castle_top) + CASTLE_Y * castle_top
 
 # ------------------------------------------------------------------ 4. Wall Footing Benches
 print('[metropolis] grading city wall footing benches...')
@@ -747,7 +751,7 @@ PLACES = [
     {'id': 'royal_library', 'label': '📚 หอสมุดหลวงและประตูชัย (+37 ม.)', 'x': 0.0, 'z': -80.0, 'yaw': math.pi, 'y': 37.0},
     {'id': 'noble_quarter', 'label': '🌳 ย่านขุนนางและสวนลอยฟ้า (+36.5 ม.)', 'x': -84.0, 'z': -82.0, 'yaw': math.pi * 0.85, 'y': 36.5},
     {'id': 'cathedral', 'label': '⛪ มหาวิหารหลวง (+38 ม.)', 'x': 100.0, 'z': -74.0, 'yaw': -math.pi * 0.85, 'y': 38.0},
-    {'id': 'royal_castle', 'label': '🏰 ปราสาทหลวง (+54 / ยอด 120 ม.)', 'x': 0.0, 'z': -204.0, 'yaw': 0.0, 'y': 54.0},
+    {'id': 'royal_castle', 'label': '🏰 ปราสาทหลวง (+%d / ยอด %d ม.)' % (CASTLE_Y, CASTLE_Y + 66), 'x': 0.0, 'z': -204.0, 'yaw': 0.0, 'y': CASTLE_Y},
 ]
 
 for p in PLACES:                                            # (the places on the terraces: on their ground as it is now)
@@ -774,7 +778,7 @@ plan = {
         {'tier': 2, 'name': 'Lower City (Market / Guild / Artisan)', 'elev': [6.5, 7.5]},
         {'tier': 3, 'name': 'Mid Terraced City (Alleys / Arena / Arcane)', 'elev': [16.0, 27.0]},
         {'tier': 4, 'name': 'Upper Citadel (Library / Noble / Cathedral)', 'elev': [36.5, 38.0]},
-        {'tier': 5, 'name': 'Royal Castle Crag', 'elev': [54.0, 54.0]},
+        {'tier': 5, 'name': 'Royal Castle Crag', 'elev': [CASTLE_Y, CASTLE_Y]},
     ],
     'districts': DISTRICTS,
     'walls': {
@@ -784,7 +788,7 @@ plan = {
     'gates': GATES,
     'bridges': [
         {'id': 'grand_bridge', 'x': 21.0, 'z0': 192.0, 'z1': 278.0, 'width': 10.0, 'y0': 6.5, 'y1': 4.0, 'crown': 7.8},
-        {'id': 'castle_bridge', 'x': 0.0, 'z0': -132.0, 'z1': -188.0, 'width': 9.0, 'y0': 37.0, 'y1': 54.0, 'crown': 54.0},
+        {'id': 'castle_bridge', 'x': 0.0, 'z0': -132.0, 'z1': -188.0, 'width': 9.0, 'y0': 37.0, 'y1': CASTLE_Y, 'crown': CASTLE_Y},
     ],
     'roads': road_records,
     'houseBlocks': HOUSE_BLOCKS,

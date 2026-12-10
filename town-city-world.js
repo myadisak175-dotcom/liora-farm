@@ -85,7 +85,7 @@ export const CITY = {
   // the castle on the crag: its gate (the trial's west side) to the south, where the plan's bridge comes up from the
   // citadel; its outer ward on the crag's top. The castle is 108 x 104 m, the crag's top 115 x 82: its north end stands
   // past the crag, on rock of its own (castleLand); so does its inner ward, 8 m over the outer one
-  castle: { x: 8, z: -94, top: 54, skirt: 15, fore: 86 },
+  castle: { x: 8, z: -94, top: 114, skirt: 15, fore: 86 },
   // THE TOWN BUILT UP (her word: a medieval town is dense, its houses joined, alleys cutting through everywhere), quarter
   // by quarter, each on its own level of the land: its streets the plan's roads and lanes of its own between them, each
   // with rows on both sides, back to back with the next street's (depths are set so they meet); alleys across them all
