@@ -406,6 +406,7 @@ const worldData = await page.evaluate(async () => {
   return {
     plan: w.plan,
     config: { ...w.config, quarters: qData },
+    walls: w.walls,
     bankRuns,
     rowHouses: w.rows.specs.map(mapSpec),
     lotHouses: w.houses.map(mapSpec),
@@ -924,11 +925,19 @@ await page.evaluate(async ({ W_WORK, H_WORK, X0, X1, Z0, Z1, d }) => {
   }
   markOcc(8, -242, 68);
 
-  // ---- Layer 8: Outer & Inner City Walls, Bastion Towers & Gate Flanking Towers
-  const drawCityWall = (verts, thickM, towerR, outerGateTowers = false) => {
+  // ---- Layer 8: Outer & Inner City Walls, Connector Bridges, Bastion Towers & Gate Flanking Towers
+  const outerVerts = (d.walls && d.walls.outer) || plan.walls.outer;
+  const innerVerts = (d.walls && d.walls.inner) || plan.walls.inner;
+  const wallBridges = (d.walls && d.walls.bridges) || [];
+  for (const b of wallBridges) {
+    drawStroke([b.from, b.to], (b.w || 3.2) + 1.6, COL.wallEdge, 'butt');
+  }
+  const drawCityWallBody = (verts, thickM) => {
     const pts = verts.map(([x, z]) => [x, z]);
     drawStroke(pts, thickM + 1.6, COL.wallEdge);
     drawStroke(pts, thickM, COL.wall);
+  };
+  const drawCityWallTowers = (verts, towerR, outerGateTowers = false) => {
     if (outerGateTowers) {
       const G = config.gateTower;
       const outerGates = plan.gates.filter((g) => g.wall === 'outer');
@@ -952,8 +961,13 @@ await page.evaluate(async ({ W_WORK, H_WORK, X0, X1, Z0, Z1, d }) => {
       drawCircle(vx, vz, towerR - 1.1, COL.pave);
     }
   };
-  drawCityWall(plan.walls.outer, config.outer.thick, config.outer.tower.r, true);
-  drawCityWall(plan.walls.inner, config.inner.thick, config.inner.tower.r, false);
+  drawCityWallBody(outerVerts, config.outer.thick);
+  drawCityWallBody(innerVerts, config.inner.thick);
+  for (const b of wallBridges) {
+    drawStroke([b.from, b.to], b.w || 3.2, COL.wall, 'round');
+  }
+  drawCityWallTowers(outerVerts, config.outer.tower.r, true);
+  drawCityWallTowers(innerVerts, config.inner.tower.r, false);
   for (const g of plan.gates) drawPoly(boxPts(g.x, g.z, g.width + 1.2, 6.5, g.yaw), '#e5dac3', COL.wallEdge, 0.6 * K);
 
   // ---- Layer 9: Natural Tree Clusters (skipped over buildings/walls/water)
@@ -1019,7 +1033,7 @@ clean.save(out / 'town-city-map.webp', quality=88, method=6)
 
 json_path = out / 'town-city-map.json'
 json_path.write_text(json.dumps({
-    'file': 'town-city-map.webp?v=1',
+    'file': 'town-city-map.webp?v=2',
     'x0': ${X0}, 'z0': ${Z0}, 'x1': ${X1}, 'z1': ${Z1},
     'width': ${W_FINAL}, 'height': ${H_FINAL},
     'play': [-380.0, 380.0, -380.0, 380.0],
