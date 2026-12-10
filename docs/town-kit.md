@@ -774,6 +774,12 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   with the lower town only built up and every house whole, 616 / 3.36 M on its side, 589 / 3.24 M upright). The light
   houses are 0.34 M triangles for the whole town (486 houses); some 10 to 19 squares are whole round her. Made in
   about 5 s headless.
+- **2D map & HUD (`town-city-map-ui`)**: `tools/make-town-city-map.mjs` reads the live `town-city-world.js` layout
+  (all 464 row + 24 lot houses, 20 bridge rooms, lanes/squares, river/harbour/piers/boats, walls/gates, Guild, Inn,
+  Smithy, Plaza, Spire, Cathedral, Library, Arena, Royal Castle) and bakes `assets/maps/town-city-map.webp` (1680x1680),
+  `assets/maps/town-city-map.json`, and `assets/maps/town-city-blueprint.webp` (1800x1800) so the minimap, full map, and
+  blueprint match the 3D town. `town-city.html` moves `#gmMini` to the top-right (action pills below in portrait,
+  2x2 to its left in landscape) and removes the top-left `#hudBadge` while keeping all 28 warp spots.
 - **Not yet**: the hill quarter (above); the citadel's quarter built up (its lots still a house each); props before
   the houses (flower boxes, barrels, pots, vines) and curved lanes, as in her picture; the sets still to come onto it
   (a noble's house, the library, the arena); the trials' own houses changed to the new ones (when she

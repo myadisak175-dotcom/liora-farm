@@ -866,7 +866,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     waterLevel: plan.waterLevel || 0,
     solids, colliders, play: P, spawn: { x: places[0].x, z: places[0].z, yaw: places[0].heading, y: places[0].y }, places, farDrop: 60,
   });
-  level.map = metro.level.map;
+  level.map = new URL('./assets/maps/town-city-map.json', import.meta.url).href;
   let blocks = true;
   const allColliders = colliders;
 
