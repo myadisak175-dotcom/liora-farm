@@ -19,7 +19,9 @@
 //   kit.tower({ x, z, r, top, foot, talus, talusTop, walk, parapet, merlon, phase })    a round tower; phase: the angle
 //                      (from +x toward +z) where its ring of merlons begins (towerRing says where its embrasures fall)
 //   kit.cannon({ x, y, z, yaw })                    a garrison cannon standing at (x, y, z), its muzzle toward yaw
-//   kit.object()       -> THREE.Group, one mesh per material: stone, dressing, paving, iron, wood
+//   kit.object(only)   -> THREE.Group, one mesh per material: stone, dressing, paving, iron, wood (only: those named)
+//   STONES, PLAIN, MASONRY_FN (masonryAt), Maker: its materials' colours and patterns, its maker (town-merged.js draws a
+//                      whole kit by one material from them)
 //   towerRing(r, merlon) -> { k, a, m }: k merlons round it, a radians each with its embrasure, m of them the merlon's
 // All in three.js metres: x east, z south, y up. merlon: { high, low, len, gap } (m over the walk; m along it).
 //
@@ -48,7 +50,7 @@
 import * as THREE from 'three';
 
 // ---- the materials: the town kit's stone (assets/town: stone, dressing), the walk's flags; iron and wood
-const STONES = {
+export const STONES = {
   stone: { color: 0xb2aa9c, course: [0.48, 1.05, 0.09], joint: 0.05 },       // coursed rubble: the walls' and the towers' own
   dressing: { color: 0xcbc2b2, course: [0.36, 1.3, 0.05], joint: 0.035 },    // dressed stone: cordons, copings, quoins, voussoirs
   paving: { color: 0xa29b8f, course: [0.85, 0.95, 0.07], joint: 0.04 },      // flags: the walk, the towers' platforms
@@ -88,26 +90,31 @@ const STONES = {
   boards: { color: 0x84664a, course: [3.0, 0.22, 0.14], joint: 0.014 },
   hay: { color: 0xd1ad5c, course: [0.05, 0.45, 0.2], joint: 0.01 },
 };
-const MASONRY = /* glsl */`
-uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
-uniform float uJoint;            // m a joint is wide
+// (masonryAt: any course and joint, for town-merged.js's one material; masonry: this material's own)
+export const MASONRY_FN = /* glsl */`
 float mHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float mNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mHash(i), mHash(i + vec2(1.0, 0.0)), f.x), mix(mHash(i + vec2(0.0, 1.0)), mHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-vec3 masonry(vec2 m, vec3 base) {
-  float H = uCourse.x, row = floor(m.y / H);
-  float L = uCourse.y * (0.6 + 0.8 * mHash(vec2(row, 1.7)));               // each course its own length of stone
+vec3 masonryAt(vec2 m, vec3 base, vec3 course, float jointW) {
+  float H = course.x, row = floor(m.y / H);
+  float L = course.y * (0.6 + 0.8 * mHash(vec2(row, 1.7)));               // each course its own length of stone
   float u = m.x + mHash(vec2(row, 9.1)) * L;                               // and its own break
   float col = floor(u / L);
   vec2 f = vec2(fract(u / L) * L, fract(m.y / H) * H);
   float e = min(min(f.x, L - f.x), min(f.y, H - f.y));                     // m to the nearest joint
   float px = max(length(fwidth(m)), 1e-4);
-  float joint = (1.0 - smoothstep(uJoint * 0.35, uJoint, e)) * (1.0 - smoothstep(uJoint * 0.5, uJoint * 2.2, px));      // (gone before it is thinner than a pixel)
+  float joint = (1.0 - smoothstep(jointW * 0.35, jointW, e)) * (1.0 - smoothstep(jointW * 0.5, jointW * 2.2, px));      // (gone before it is thinner than a pixel)
   float t = mHash(vec2(col, row) + 0.37);
-  vec3 c = base * (1.0 + uCourse.z * (t - 0.5) * 2.0);                       // a stone, a flat patch of its own shade
+  vec3 c = base * (1.0 + course.z * (t - 0.5) * 2.0);                        // a stone, a flat patch of its own shade
   c *= 0.93 + 0.14 * mNoise(m * 0.3);                                        // broad patches over many stones
   return mix(c, base * 0.74, joint * 0.55);
 }
+`;
+const MASONRY = /* glsl */`
+uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
+uniform float uJoint;            // m a joint is wide
+${MASONRY_FN}
+vec3 masonry(vec2 m, vec3 base) { return masonryAt(m, base, uCourse, uJoint); }
 `;
 function stoneMaterial(name) {
   const S = STONES[name];
@@ -237,16 +244,23 @@ function stainedMaterial() {
   return mat;
 }
 
+// the plain colours (no pattern): one table for kit.object() and town-merged.js
+export const PLAIN = {
+  iron: 0x34363a, wood: 0x7a5a3b, timber: 0x4b3323, glass: 0x2b3747, water: 0x1d2c33, rope: 0xb09a72, steel: 0xb3bbc2,
+  shutterRed: 0x9a1b15, shutterBlue: 0x224b91, shutterGreen: 0x265732, shutterYellow: 0xc97a1b, timberRed: 0x5f2b1d, timberGrey: 0x5e5247,
+};
+
 // ---- making surfaces: every vertex with its normal and its uv in metres (along the surface, up it)
-class Maker {
+export class Maker {
   constructor() { this.p = []; this.n = []; this.u = []; this.f = null; }
   vert(p, n, uv) {
     const e = this.f;                                                        // (the frame it stands in: turned and moved; none: the world's own)
     if (e) {
-      p = [e[0] * p[0] + e[4] * p[1] + e[8] * p[2] + e[12], e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13], e[2] * p[0] + e[6] * p[1] + e[10] * p[2] + e[14]];
-      n = [e[0] * n[0] + e[4] * n[1] + e[8] * n[2], e[1] * n[0] + e[5] * n[1] + e[9] * n[2], e[2] * n[0] + e[6] * n[1] + e[10] * n[2]];
-    }
-    this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.u.push(uv[0], uv[1]);
+      const x = p[0], y = p[1], z = p[2], a = n[0], b = n[1], c = n[2];
+      this.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      this.n.push(e[0] * a + e[4] * b + e[8] * c, e[1] * a + e[5] * b + e[9] * c, e[2] * a + e[6] * b + e[10] * c);
+    } else { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); }
+    this.u.push(uv[0], uv[1]);
   }
   // a flat rectangle from o, lu metres along U and lv along V (unit vectors); its face is U x V; uv from (u0, v0)
   rect(o, U, V, lu, lv, u0 = 0, v0 = 0) {
@@ -601,39 +615,39 @@ export function createWallKit() {
     },
     solidsAt(x, z, out) { for (const q of solids) if (x >= q.box[0] && x <= q.box[1] && z >= q.box[2] && z <= q.box[3]) q.at(x, z, out); return out; },
 
-    object() {
+    object(only = null) {
       const group = new THREE.Group();
       group.name = 'town-wall';
       const mats = {
         stone: stoneMaterial('stone'), dressing: stoneMaterial('dressing'), paving: stoneMaterial('paving'),
-        iron: new THREE.MeshLambertMaterial({ color: 0x34363a }), wood: new THREE.MeshLambertMaterial({ color: 0x7a5a3b }),
+        iron: new THREE.MeshLambertMaterial({ color: PLAIN.iron }), wood: new THREE.MeshLambertMaterial({ color: PLAIN.wood }),
       };
       const extra = {                                                        // (the castle's, made only where a piece uses them)
         ashlar: () => stoneMaterial('ashlar'), slate: () => stoneMaterial('slate'), plaster: () => stoneMaterial('plaster'),
         inStone: () => stoneMaterial('inStone'), inPaving: () => stoneMaterial('inPaving'),
-        timber: () => new THREE.MeshLambertMaterial({ color: 0x4b3323 }),
-        glass: () => new THREE.MeshLambertMaterial({ color: 0x2b3747 }),
+        timber: () => new THREE.MeshLambertMaterial({ color: PLAIN.timber }),
+        glass: () => new THREE.MeshLambertMaterial({ color: PLAIN.glass }),
         stained: () => stainedMaterial(),
-        water: () => new THREE.MeshLambertMaterial({ color: 0x1d2c33 }),
+        water: () => new THREE.MeshLambertMaterial({ color: PLAIN.water }),
         plasterButter: () => stoneMaterial('plasterButter'), plasterPeach: () => stoneMaterial('plasterPeach'), plasterMint: () => stoneMaterial('plasterMint'),
         tileRed: () => stoneMaterial('tileRed'), tileOrange: () => stoneMaterial('tileOrange'), tileOchre: () => stoneMaterial('tileOchre'), tileBrown: () => stoneMaterial('tileBrown'),
-        shutterRed: () => new THREE.MeshLambertMaterial({ color: 0x9a1b15 }), shutterBlue: () => new THREE.MeshLambertMaterial({ color: 0x224b91 }),
-        shutterGreen: () => new THREE.MeshLambertMaterial({ color: 0x265732 }), shutterYellow: () => new THREE.MeshLambertMaterial({ color: 0xc97a1b }),
+        shutterRed: () => new THREE.MeshLambertMaterial({ color: PLAIN.shutterRed }), shutterBlue: () => new THREE.MeshLambertMaterial({ color: PLAIN.shutterBlue }),
+        shutterGreen: () => new THREE.MeshLambertMaterial({ color: PLAIN.shutterGreen }), shutterYellow: () => new THREE.MeshLambertMaterial({ color: PLAIN.shutterYellow }),
         wetStone: () => stoneMaterial('wetStone'), planks: () => stoneMaterial('planks'), hull: () => stoneMaterial('hull'), boatWood: () => stoneMaterial('boatWood'),
-        rope: () => new THREE.MeshLambertMaterial({ color: 0xb09a72 }),
+        rope: () => new THREE.MeshLambertMaterial({ color: PLAIN.rope }),
         hallPlaster: () => stoneMaterial('hallPlaster'), hallPaving: () => stoneMaterial('hallPaving'), hallStone: () => stoneMaterial('hallStone'),
         hallBoards: () => stoneMaterial('hallBoards'), boards: () => stoneMaterial('boards'), hay: () => stoneMaterial('hay'),
         hallTimber: () => lampMaterial('hallTimber', 0x4d3424), hallWood: () => lampMaterial('hallWood', 0x80593a),
         parchment: () => lampMaterial('parchment', 0xeadcb6), leather: () => lampMaterial('leather', 0x6f3b27),
         glow: () => new THREE.MeshBasicMaterial({ color: 0xffc27a }), flame: () => flameMaterial(), roundels: () => roundelsMaterial(),
-        steel: () => new THREE.MeshLambertMaterial({ color: 0xb3bbc2 }),
-        timberRed: () => new THREE.MeshLambertMaterial({ color: 0x5f2b1d }), timberGrey: () => new THREE.MeshLambertMaterial({ color: 0x5e5247 }),
+        steel: () => new THREE.MeshLambertMaterial({ color: PLAIN.steel }),
+        timberRed: () => new THREE.MeshLambertMaterial({ color: PLAIN.timberRed }), timberGrey: () => new THREE.MeshLambertMaterial({ color: PLAIN.timberGrey }),
         plasterWhite: () => stoneMaterial('plasterWhite'), plasterOchre: () => stoneMaterial('plasterOchre'), plasterGrey: () => stoneMaterial('plasterGrey'),
         shingles: () => stoneMaterial('shingles'), doorWood: () => stoneMaterial('doorWood'),
       };
       const LIGHTS = ['stained', 'glass', 'glow', 'flame', 'roundels'];       // (seen through, or giving light: no shadow of their own)
       for (const [name, mk] of Object.entries(M)) {
-        if (!mk.p.length) continue;
+        if (!mk.p.length || (only && !only.includes(name))) continue;
         const mat = mats[name] || (mats[name] = extra[name]());
         mat.name = name;
         const mesh = new THREE.Mesh(mk.geometry(), mat);

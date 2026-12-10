@@ -10,9 +10,11 @@
 // the metropolis's own blocks stay, so what is left to make is seen too. What each set needed to fit, what did not (the
 // hill quarter), and how to add the next: docs/town-kit.md, *The whole town on the metropolis land*.
 // Since her word the same day ("Medieval town มันต้องแน่นไหม อันนี้ dead air เต็มไปหมดเลย", "มันติดกัน เป็นซอกตรอก ลัดไป
-// นู้นนี่นั้นได้หมด", "ขอจุดนำสายตาเด่นๆ"): the lower town, from the west gate to the plaza, is built up (CITY.lower,
-// buildLowerTown; town-city-rows.js): rows wall to wall along its roads and lanes, alleys across them, rooms over
-// alleys' mouths, a well's square, stone steps up the bank. The rest of the town is a house a lot until it is built up too.
+// นู้นนี่นั้นได้หมด", "ขอจุดนำสายตาเด่นๆ"), and of the lower town built so ("ใช่ๆๆ ชอบแบบแน่น แบบนี้"): the whole town
+// inside the walls is built up, quarter by quarter (CITY.quarters, buildQuarters; town-city-rows.js): rows wall to wall
+// along its roads and lanes, alleys across them, rooms over alleys' mouths, wells' squares, stone steps up the banks.
+// Its several hundred houses stand whole near her and light far off (town-city-quarters.js), and every set is drawn by
+// the town's one material (town-merged.js): a set a draw or two.
 //
 //   const world = await createCityWorld({ onStep })
 //   world.level (town-city-level.js: the land and every set's solids, baked in tiles round her), world.object,
@@ -32,7 +34,6 @@ import { createWallKit, towerRing, LAMPS } from './town-wall-kit.js';
 import { createCastleKit } from './castle-kit.js';
 import { PLAN as CASTLE, buildCastle } from './castle-world.js';
 import { createAlleyKit } from './town-alleys-kit.js';
-import { createHouseKit } from './town-houses-kit.js';
 import { createPlazaKit } from './town-plaza-kit.js';
 import { buildPlaza, buildAnimatedDecor as plazaDecor } from './town-plaza-world.js';
 import { createArcaneKit } from './town-arcane-kit.js';
@@ -43,7 +44,9 @@ import { createDistrictKit, GUILD } from './district-kit.js';
 import { createInnKit, INN } from './district-inn.js';
 import { createRiverKit, riverBoat } from './town-river-kit.js';
 import { createCityLevel } from './town-city-level.js';
-import { createRowLayer, thin } from './town-city-rows.js';
+import { createRowLayer, thin, offset, clipX } from './town-city-rows.js';
+import { createQuarters } from './town-city-quarters.js';
+import { mergeKit } from './town-merged.js';
 
 export const CITY = {
   seed: 31,
@@ -73,26 +76,76 @@ export const CITY = {
   // citadel; its outer ward on the crag's top. The castle is 108 x 104 m, the crag's top 115 x 82: its north end stands
   // past the crag, on rock of its own (castleLand); so does its inner ward, 8 m over the outer one
   castle: { x: 8, z: -94, top: 54, skirt: 15, fore: 86 },
-  // THE LOWER TOWN, BUILT UP (her word: a medieval town is dense, its houses joined, alleys cutting through everywhere):
-  // from the west gate to the plaza and down to the south wall. Its streets: the plan's roads; lanes of its own between
-  // them (S1, S2 south of the west road, N1 along the bank's foot), each with rows on both sides, back to back with the
-  // next street's; alleys across them all every thirty metres or so; the plaza's three sides built up. Depths are set so
-  // the rows of two streets meet back to back. A small square with a well where S1 meets an alley; rooms bridging some of
-  // the alleys' mouths on the west road; stone steps on the two stairways up the bank (the hill quarter's kit).
-  lower: {
-    box: [-200, 62, 88, 190], level: [6.3, 7.75], wall: 8,
-    roads: [['west_royal_road', [8.4, 9.6], [8.4, 8.9]], ['harbour_ramp', [7.6, 9], [7.6, 9]], ['south_bridge_city', [7.6, 9], [7.6, 9]]],      // [id, depth on its right, on its left]
-    lanes: [
-      { name: 'S1', pts: [[-196, 153.2], [-150, 154], [-104, 153.2], [-52, 153.8]], half: 1.7, depth: [[7.8, 8.6], [8.4, 9.4]] },
-      { name: 'S2', pts: [[-190, 175.4], [-124, 175.8], [-58, 175.2], [58, 175.6]], half: 1.7, depth: [[7.4, 8.0], [7.8, 8.6]] },
-      { name: 'N1', pts: [[-196, 96.4], [-140, 96.2], [-84, 96.6], [-52, 96.2]], half: 1.5, depth: [[7.4, 8.2], null] },
-    ],
-    edges: [[[-47.3, 160.5], [-47.3, 95.5]], [[47.3, 95.5], [47.3, 160.5]], [[46.5, 161], [-46.5, 161]]],      // the plaza's west, east and south sides: houses on the left going along each
-    alleys: [[[-181, 97], [-181, 176]], [[-152, 97], [-152, 176]], [[-127.5, 131], [-127.5, 176]], [[-112, 96], [-112, 176]], [[-80, 97], [-80, 176]]],
-    well: { x: -127.5, z: 153.6, r: 6.2 },
-    steps: ['market_north_steps', 'west_alley_steps'],
-    bridges: 5,
-  },
+  // THE TOWN BUILT UP (her word: a medieval town is dense, its houses joined, alleys cutting through everywhere), quarter
+  // by quarter, each on its own level of the land: its streets the plan's roads and lanes of its own between them, each
+  // with rows on both sides, back to back with the next street's (depths are set so they meet); alleys across them all
+  // every twenty or thirty metres; a square or two with a well; rooms bridging alleys' mouths; stone steps up the banks.
+  // A lane is a line of its own (pts) or a main street's line moved to its side (line, off: m to its right going east,
+  // x: from, to); depth [its right's, its left's] ([least, most] m; null: no houses that side). Roads: [the plan's id,
+  // depth on its right, on its left] (going the way its points go).
+  quarters: [
+    // the lower town west of the plaza (the first built, 10 Dec 2026): the west road, the harbour ramp, the south road;
+    // lanes S1, S2 south of the west road, N1 along the bank's foot; the plaza's three sides
+    { name: 'lower-west', box: [-200, 60, 80, 192], level: [6.3, 7.75],
+      roads: [['west_royal_road', [8.4, 9.6], [8.4, 8.9]], ['harbour_ramp', [7.6, 9], [7.6, 9]], ['south_bridge_city', [7.6, 9], [7.6, 9]]],
+      lanes: [
+        { name: 'S1', pts: [[-196, 153.2], [-150, 154], [-104, 153.2], [-52, 153.8]], half: 1.7, depth: [[7.8, 8.6], [8.4, 9.4]] },
+        { name: 'S2', pts: [[-190, 175.4], [-124, 175.8], [-58, 175.2], [58, 175.6]], half: 1.7, depth: [[7.4, 8.0], [7.8, 8.6]] },
+        { name: 'S2w', pts: [[-190, 175.4], [-124, 175.8], [-58, 175.2], [58, 175.6]], half: 1.7, depth: [[5.4, 6.2], null], again: true },      // (what is left against the wall: shallower)
+        { name: 'N1', pts: [[-196, 96.4], [-140, 96.2], [-84, 96.6], [-52, 96.2]], half: 1.5, depth: [[7.4, 8.2], null] },
+      ],
+      edges: [[[-47.3, 160.5], [-47.3, 95.5]], [[47.3, 95.5], [47.3, 160.5]], [[46.5, 161], [-46.5, 161]]],      // the plaza's west, east and south sides: houses on the left going along each
+      alleys: [[[-181, 97], [-181, 176]], [[-152, 97], [-152, 176]], [[-127.5, 131], [-127.5, 176]], [[-112, 96], [-112, 176]], [[-80, 97], [-80, 176]]],
+      squares: [{ x: -127.5, z: 153.6, r: 6.2, well: true }],
+      steps: ['market_north_steps', 'west_alley_steps'],
+      bridges: 5 },
+    // the artisans' ward east of the plaza: the east road; NE1 north of it (into the plaza by its north-east corner, the
+    // bell tower at its end), SE1 south of it (into the plaza too), SE2 along the town wall; the forge square
+    { name: 'lower-east', box: [44, 210, 76, 192], level: [6.0, 7.9],
+      roads: [['east_valley_road', [8.6, 9.6], [8.6, 9.6]]],
+      lanes: [
+        { name: 'NE1', line: 'east', off: -25.5, x: [44, 200], half: 1.7, depth: [[7.8, 8.4], [7.8, 8.4]] },
+        { name: 'SE1', line: 'east', off: 25.5, x: [44, 196], half: 1.7, depth: [[7.8, 8.4], [7.8, 8.4]] },
+        { name: 'SE2', line: 'east', off: 47, x: [52, 190], half: 1.7, depth: [[7.4, 8.0], [7.6, 8.2]] },
+        { name: 'SE2w', line: 'east', off: 47, x: [52, 190], half: 1.7, depth: [[5.4, 6.2], null], again: true },
+      ],
+      alleys: [72, 98, 124, 150, 176].map((x) => [[x, 76], [x, 190]]),
+      squares: [{ x: 124, z: 155.7, r: 7, well: true }],
+      bridges: 5 },
+    // the lower terrace (+16): its street the switchback's level leg and on west of it (TW0); TL1 along the foot of the
+    // bank above, TL2 along its edge (its houses' backs to the lower town; the market steps come up into it, and the west
+    // alley's); TL3 from the switchback's bend to the east steps; the viewpoint's square
+    { name: 'terrace-low', box: [-200, 200, 14, 86], level: [15.3, 17.6],
+      roads: [['switchback_leg_a', [8.4, 9.4], [9.6, 11]], ['arena_branch', [7.6, 8.4], [7.6, 8.4]]],
+      lanes: [
+        { name: 'TW0', pts: [[-63, 46.1], [-90, 45.5], [-130, 44.8], [-185, 44.2]], half: 2.6, depth: [[8.4, 9.4], [9.6, 11]] },
+        { name: 'TL1w', line: 'terraceLow', off: -23.6, x: [-185, -112], half: 1.5, depth: [[6.6, 7.2], [5.8, 6.4]] },
+        { name: 'TL1m', line: 'terraceLow', off: -23.6, x: [-98, 8], half: 1.5, depth: [[6.6, 7.2], [5.8, 6.4]] },
+        { name: 'TL1e', line: 'terraceLow', off: -23.6, x: [20, 58], tail: [[71, 32.5]], half: 1.5, depth: [[6.6, 7.2], [5.8, 6.4]] },
+        { name: 'TL2', line: 'terraceLow', off: 18.5, x: [-185, 58], half: 1.5, depth: [[6.0, 6.8], null] },
+        { name: 'TL3', pts: [[62, 49], [68, 40], [72.5, 34]], half: 1.6, depth: [[6.2, 7.0], [6.2, 7.0]] },
+        { name: 'TE', pts: [[186, 22], [187, 76]], half: 1.5, depth: [[6.4, 7.2], [6.4, 7.2]] },
+      ],
+      alleys: [...[-172, -152, -132, -86, -40, -18, 34, 50].map((x) => [[x, 18], [x, 80]]), [[-112, 18], [-112, 64]], [[0, 50], [0, 74]], [[14, 34], [14, 50]]],
+      squares: [{ x: -40, z: 66.8, r: 6, well: true }],
+      steps: ['mid_central_steps', 'east_alley_steps'],
+      bridges: 6 },
+    // the upper terrace (+26): its street the switchbacks' level legs (the spire at its west end); TH1 along the citadel
+    // cliff's foot; east of the climbing road TH3 (the east steps come up into it) and TH4 under the cliff; the square
+    // where the middle steps come up
+    { name: 'terrace-high', box: [-200, 200, -48, 18], level: [25.3, 27.6],
+      roads: [['switchback_leg_b', [9.6, 12], [8.4, 9.4]], ['switchback_leg_c', [9.6, 12], [8.4, 9.4]], ['arcane_branch', [7.6, 8.4], [7.6, 8.4]]],
+      lanes: [
+        { name: 'TH1', line: 'terraceHigh', off: -23.6, x: [-100, 8], half: 1.5, depth: [[6.6, 7.2], [5.8, 6.4]] },
+        { name: 'TH3', pts: [[18, -2.5], [40, -2.5], [56, -4], [72, -8], [100, -18], [135, -25], [190, -25]], half: 1.8, depth: [[7.6, 8.4], [7.6, 8.4]] },
+        { name: 'TH4', pts: [[58, -33], [80, -35.5], [100, -37.5], [120, -39], [140, -40.5], [160, -42.5], [190, -44]], half: 1.6, depth: [[6.2, 6.8], null] },
+      ],
+      alleys: [...[-84, -64, -44, -24, -4].map((x) => [[x, -40], [x, 18]]), [[14, -8], [14, 9]], [[34, -8], [34, 18]], [[74, -40], [74, 3]], ...[92, 112, 132, 152, 172].map((x) => [[x, -46], [x, -12]])],
+      squares: [{ x: 14, z: 3, r: 5.5, well: false }],
+      bridges: 6 },
+  ],
+  // what the quarters leave free: the arena's ring (the metropolis's block until it is made), the academy on its spur
+  free: { arena: [135, 30, 38.5], academy: [-170, -110, -52, 12] },
   castleBridge: { from: [0, -132], to: [-8, -181], W: 8, t: 0.5, spans: [[14.5, 27.5], [30.9, 43.9]] },      // from the road's end on the citadel to before the castle's gate (8 m west of the road's line: between its two towers)
 };
 const frameOf = (f) => { const c = Math.cos(f.yaw || 0), s = Math.sin(f.yaw || 0); return ([u, y, v]) => [f.x + u * c + v * s, (f.y || 0) + y, f.z - u * s + v * c]; };
@@ -169,19 +222,15 @@ function buildCircuit({ verts, spec, gates, ground, newSet, name, per, cannonsOn
   return cannons;
 }
 
-// ---- the plan's lots, each a house of the house system (its front to the nearest road; no two neighbours alike)
-function buildHouses({ plan, ground, newSet, skip = () => false }) {
-  const r = rng(CITY.seed), specs = [], byZone = new Map();
+// ---- the plan's lots left (the citadel's, outside the walls), each a house of the house system, detached (its front to
+// the nearest road; no two neighbours alike), laid by the quarters as the rows' are
+function buildHouses({ plan, ground, quarters, skip = () => false }) {
+  const r = rng(CITY.seed), specs = [];
   const roads = plan.roads.flatMap((q) => q.pts);
-  // (a kit a part of the town, not a zone: a kit is a mesh a material, and the houses use some twenty-five)
-  const PART = { guild_quarter: 'lower', market_rim: 'lower', artisan_ward: 'lower', terraced_alleys_low: 'terraces', terraced_alleys_high: 'terraces', noble_quarter: 'citadel', cathedral_close: 'citadel' };
-  for (const b of plan.houseBlocks) { const k = PART[b.zone] || 'outside'; if (!byZone.has(k)) byZone.set(k, []); byZone.get(k).push(b); }
   const inLot = (b, x, z, m) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = x - b.x, dz = z - b.z, u = dx * c - dz * s, v = dx * s + dz * c; return Math.abs(u) < b.w / 2 + m && Math.abs(v) < b.l / 2 + m; };
-  for (const [zone, lots] of byZone) {
-    const set = newSet(`houses-${zone}`);
-    if (!set.houses) { set.castle = createCastleKit(set.kit); set.houses = createHouseKit(set.kit, set.castle); }
+  {
     let prev = null;
-    for (const b of lots) {
+    for (const b of plan.houseBlocks) {
       if (skip(b)) continue;
       // which of its four sides faces the nearest road
       let near = null, nd = Infinity;
@@ -194,7 +243,7 @@ function buildHouses({ plan, ground, newSet, skip = () => false }) {
       }
       const { n, L, D } = best, yaw = Math.atan2(-n[0], -n[1]), fx = [Math.cos(yaw), -Math.sin(yaw)];
       const ox = b.x + n[0] * D / 2 - fx[0] * L / 2, oz = b.z + n[1] * D / 2 - fx[1] * L / 2;
-      const spec = set.houses.recipe(r, { L, D, detached: true, prev, ends: [true, true] });
+      const spec = quarters.recipe(r, { L, D, detached: true, prev, ends: [true, true] });
       // an outside stair or a lean-to only where no other lot is beside that end
       const clear = (k) => { const sd = k === 0 ? -1 : 1, px = b.x + fx[0] * sd * (L / 2 + 2.4), pz = b.z + fx[1] * sd * (L / 2 + 2.4); return !plan.houseBlocks.some((q) => q !== b && inLot(q, px, pz, 1.2)); };
       if (spec.stairAt >= 0 && !clear(spec.stairAt)) spec.stairAt = -1;
@@ -202,7 +251,7 @@ function buildHouses({ plan, ground, newSet, skip = () => false }) {
       // on the land: the highest of its ground along its front (its door's sill on the street)
       let y = -Infinity;
       for (let q = 0; q <= 4; q++) y = Math.max(y, ground(ox + fx[0] * L * q / 4 + n[0] * 0.6, oz + fx[1] * L * q / 4 + n[1] * 0.6));
-      set.kit.at({ x: ox, y: y + 0.02, z: oz, yaw }, () => { spec.out = set.houses.house(spec); });
+      spec.out = quarters.add(spec, { x: ox, y: y + 0.02, z: oz, yaw });
       specs.push({ ...spec, zone: b.zone, at: [ox, oz], y, yaw, lot: b });
       prev = spec;
     }
@@ -400,54 +449,78 @@ function buildRiverSet({ ground, newSet }) {
   return [set, hs];
 }
 
-// ---- the lower town built up (CITY.lower; town-city-rows.js): rows along its roads, lanes and the plaza's sides, the
-// lanes and alleys paved, the well's square, rooms over alleys' mouths, stone steps up the bank
-function buildLowerTown({ plan, ground, newSet, keeps }) {
-  const Lw = CITY.lower, set = newSet('lower-town'), kit = set.kit, castle = createCastleKit(kit), houses = createHouseKit(kit, castle), alleys = createAlleyKit(kit, castle);
-  const r = rng(CITY.seed + 7), rows = createRowLayer({ kit, houses, ground, rng: r });
-  const road = (id) => plan.roads.find((q) => q.id === id);
-  rows.level(Lw.level[0], Lw.level[1]);
-  rows.keep((x, z) => x < Lw.box[0] || x > Lw.box[1] || z < Lw.box[2] || z > Lw.box[3]);
-  for (const f of keeps) rows.keep(f);
-  rows.keep((x, z) => (x - Lw.well.x) * (x - Lw.well.x) + (z - Lw.well.z) * (z - Lw.well.z) < Lw.well.r * Lw.well.r);
-  // every way first: the plan's roads, the lanes, the alleys
-  for (const q of plan.roads) rows.way(thin(q.pts.map((p) => [p[0], p[1]])), q.half + 0.15);
-  for (const l of Lw.lanes) rows.way(l.pts, l.half);
-  for (const a of Lw.alleys) rows.way(a, 1.2);
-  // then the rows: the plaza's sides, the west road, the other roads, the lanes
-  for (const e of Lw.edges) rows.row(e, { half: 0, sides: [-1], depth: [9, 10.6], setback: 0.6 });
-  for (const [id, dr, dl] of Lw.roads) { const q = road(id), pts = thin(q.pts.map((p) => [p[0], p[1]])); rows.row(pts, { half: q.half, sides: [1], depth: dr }); rows.row(pts, { half: q.half, sides: [-1], depth: dl }); }
-  for (const l of Lw.lanes) { if (l.depth[0]) rows.row(l.pts, { half: l.half, sides: [1], depth: l.depth[0] }); if (l.depth[1]) rows.row(l.pts, { half: l.half, sides: [-1], depth: l.depth[1] }); }
-  // the lanes and alleys paved (each stretch at the land's height under it), the square round the well
-  const pave = (pts, half) => {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(len / 8));
-      for (let k = 0; k < n; k++) {
-        const a = [ax + (bx - ax) * k / n, az + (bz - az) * k / n], b = [ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n];
-        let y = -Infinity; for (let q = 0; q <= 4; q++) y = Math.max(y, ground(a[0] + (b[0] - a[0]) * q / 4, a[1] + (b[1] - a[1]) * q / 4));
-        if (y < Lw.level[0] || y > Lw.level[1]) continue;
-        kit.run(a, b, y, (L) => kit.M.paving.box(-half, half, -0.3, 0.035 + 0.004 * ((i + k) % 3), -0.02, L + 0.02, 'Y'));
-      }
-    }
+// ---- the town built up (CITY.quarters; town-city-rows.js): every quarter's ways first (so the rows of one see the
+// lanes of the next), then its rows: the plaza's sides, its roads, its lanes; each house laid by the quarters (whole
+// near her, light far off). What stands still in a quarter (its lanes and alleys paved, its squares and wells, rooms
+// over alleys' mouths, stone steps) in a set of its own
+function buildQuarters({ plan, ground, newSet, keeps, rows, quarters }) {
+  const road = (id) => plan.roads.find((q) => q.id === id), flat = (q) => thin(q.pts.map((p) => [p[0], p[1]]));
+  // the main streets' lines (going east), for lanes laid beside them
+  const LINES = {
+    east: flat(road('east_valley_road')).filter((p) => p[0] < 212),
+    terraceLow: [[-185, 44.2], [-130, 44.8], [-90, 45.5], [-63, 46.1], ...flat(road('switchback_leg_a')).filter((p) => p[1] < 56 && p[0] < 64).reverse()],
+    terraceHigh: flat(road('switchback_leg_b')).filter((p) => p[1] < 8),
   };
-  for (const l of Lw.lanes) pave(l.pts, l.half + 0.8);          // (out to the houses' fronts: their setback is paved too)
-  for (const a of Lw.alleys) pave(a, 1.2 + 0.35);
-  { const W = Lw.well, y = ground(W.x, W.z); kit.M.paving.box(W.x - W.r, W.x + W.r, y - 0.3, y + 0.05, W.z - W.r, W.z + W.r, 'Y'); kit.at({ x: W.x + 2.2, y: y + 0.05, z: W.z - 1.2 }, () => castle.well()); }
-  // rooms bridging alleys' mouths (the widest streets' first): a round arch over the alley, a storey on it
-  const PL = ['plasterWhite', 'plaster', 'plasterOchre'], RF = ['tileBrown', 'tileOchre', 'slate'];
-  rows.gaps.filter((g) => g.w > 2.0 && g.w < 3.3).slice(0, Lw.bridges).forEach((g, i) => {
-    const y = ground(g.o[0], g.o[1]) + 0.02, y0 = 3.5;
-    kit.at({ x: g.o[0], y, z: g.o[1], yaw: g.yaw }, () => kit.at({ z: 0.6 }, () => alleys.bridgeRoom({ w: g.w, d: 5.4, y0, storeys: [2.7], pitch: 52, plaster: PL[i % PL.length], roof: RF[i % RF.length], spring: y0 - 0.4 - g.w / 2 })));
-  });
-  // stone steps on the stairways up the bank, a face of stone on each side
-  for (const id of Lw.steps) {
-    const q = road(id), a = q.pts[0], b = q.pts[q.pts.length - 1], run = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / run, uz = (b[1] - a[1]) / run, w = q.half * 2;
-    // (the flight's frame: its x up along the way, its z across it from one edge)
-    const yaw = Math.atan2(-uz, ux);
-    kit.at({ x: a[0] - Math.sin(yaw) * w / 2, y: a[2] + 0.1, z: a[1] - Math.cos(yaw) * w / 2, yaw }, () => alleys.stairs({ run, rise: b[2] - a[2], w, landing: 0, left: 'side', right: 'side' }));
+  LINES.terraceHigh.push(...flat(road('switchback_leg_c')).filter((p) => p[0] < 18 && p[1] > -13));
+  const lineOf = (l) => (l.pts ? l.pts : [...(l.head || []), ...clipX(offset(LINES[l.line], l.off), l.x[0], l.x[1]), ...(l.tail || [])]);
+  for (const Q of CITY.quarters) for (const l of Q.lanes) l.line && (l.pts = lineOf(l), l.line = null);
+  // every way first: the plan's roads, every quarter's lanes and alleys; the squares kept
+  for (const q of plan.roads) rows.way(thin(q.pts.map((p) => [p[0], p[1]])), q.half + 0.15);
+  for (const Q of CITY.quarters) {
+    for (const l of Q.lanes) if (!l.again) rows.way(l.pts, l.half);
+    for (const a of Q.alleys) rows.way(a, 1.2);
+    for (const S of Q.squares || []) rows.keep((x, z) => (x - S.x) * (x - S.x) + (z - S.z) * (z - S.z) < S.r * S.r);
   }
-  set.rows = rows;
-  return set;
+  for (const f of keeps) rows.keep(f);
+  const out = [];
+  for (const Q of CITY.quarters) {
+    const set = newSet(Q.name), kit = set.kit, castle = createCastleKit(kit), alleys = createAlleyKit(kit, castle);
+    const [x0, x1, z0, z1] = Q.box;
+    rows.level(Q.level[0], Q.level[1]);
+    rows.within((x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+    const g0 = rows.gaps.length, h0 = rows.specs.length;
+    // the rows: the plaza's sides, the roads, the lanes
+    for (const e of Q.edges || []) rows.row(e, { half: 0, sides: [-1], depth: [9, 10.6], setback: 0.6 });
+    for (const [id, dr, dl] of Q.roads) { const q = road(id), pts = flat(q); if (dr) rows.row(pts, { half: q.half, sides: [1], depth: dr }); if (dl) rows.row(pts, { half: q.half, sides: [-1], depth: dl }); }
+    for (const l of Q.lanes) { if (l.depth[0]) rows.row(l.pts, { half: l.half, sides: [1], depth: l.depth[0] }); if (l.depth[1]) rows.row(l.pts, { half: l.half, sides: [-1], depth: l.depth[1] }); }
+    // the lanes and alleys paved (each stretch at the land's height under it, on this quarter's level), the squares
+    const pave = (pts, half) => {
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(len / 8));
+        for (let k = 0; k < n; k++) {
+          const a = [ax + (bx - ax) * k / n, az + (bz - az) * k / n], b = [ax + (bx - ax) * (k + 1) / n, az + (bz - az) * (k + 1) / n];
+          let y = -Infinity, lo = Infinity;
+          for (let q = 0; q <= 4; q++) { const g = ground(a[0] + (b[0] - a[0]) * q / 4, a[1] + (b[1] - a[1]) * q / 4); y = Math.max(y, g); lo = Math.min(lo, g); }
+          if (lo < Q.level[0] - 0.3 || y > Q.level[1] || (a[0] + b[0]) / 2 < x0 || (a[0] + b[0]) / 2 > x1 || (a[1] + b[1]) / 2 < z0 || (a[1] + b[1]) / 2 > z1) continue;
+          kit.run(a, b, y, (L) => kit.M.paving.box(-half, half, -0.3, 0.035 + 0.004 * ((i + k) % 3), -0.02, L + 0.02, 'Y'));
+        }
+      }
+    };
+    for (const l of Q.lanes) if (!l.again) pave(l.pts, l.half + 0.8);          // (out to the houses' fronts: their setback is paved too)
+    for (const a of Q.alleys) pave(a, 1.2 + 0.35);
+    for (const S of Q.squares || []) {
+      const y = ground(S.x, S.z);
+      kit.M.paving.box(S.x - S.r, S.x + S.r, y - 0.3, y + 0.05, S.z - S.r, S.z + S.r, 'Y');
+      if (S.well) kit.at({ x: S.x + 2.2, y: y + 0.05, z: S.z - 1.2 }, () => castle.well());
+    }
+    // rooms bridging alleys' mouths (the widest streets' first): a round arch over the alley, a storey on it
+    const PL = ['plasterWhite', 'plaster', 'plasterOchre'], RF = ['tileBrown', 'tileOchre', 'slate'];
+    rows.gaps.slice(g0).filter((g) => g.w > 2.0 && g.w < 3.3).slice(0, Q.bridges || 0).forEach((g, i) => {
+      const y = ground(g.o[0], g.o[1]) + 0.02, y0 = 3.5;
+      kit.at({ x: g.o[0], y, z: g.o[1], yaw: g.yaw }, () => kit.at({ z: 0.6 }, () => alleys.bridgeRoom({ w: g.w, d: 5.4, y0, storeys: [2.7], pitch: 52, plaster: PL[i % PL.length], roof: RF[i % RF.length], spring: y0 - 0.4 - g.w / 2 })));
+    });
+    // stone steps on the stairways up the banks, a face of stone on each side
+    for (const id of Q.steps || []) {
+      const q = road(id), a = q.pts[0], b = q.pts[q.pts.length - 1], run = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / run, uz = (b[1] - a[1]) / run, w = q.half * 2;
+      // (the flight's frame: its x up along the way, its z across it from one edge)
+      const yaw = Math.atan2(-uz, ux);
+      kit.at({ x: a[0] - Math.sin(yaw) * w / 2, y: a[2] + 0.1, z: a[1] - Math.cos(yaw) * w / 2, yaw }, () => alleys.stairs({ run, rise: b[2] - a[2], w, landing: 0, left: 'side', right: 'side' }));
+    }
+    set.houses = rows.specs.length - h0;
+    out.push(set);
+  }
+  rows.within(null);
+  return out;
 }
 
 // ---- the metropolis's massing, cut away where a set stands: a mesh's triangles whose middles fall in `gone` left out
@@ -515,25 +588,39 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   const [bridge, harbour] = buildRiverSet({ ground, newSet });
   bands.push([CITY.bridge.x, CITY.bridge.z0 - 6, CITY.bridge.x, CITY.bridge.z1 + 4, 9], [CITY.harbour.x0 - 4, CITY.harbour.face - 6, CITY.harbour.x1 + 4, CITY.harbour.face - 6, 12], [CITY.harbour.x0 - 4, CITY.harbour.face + 10, CITY.harbour.x1 + 4, CITY.harbour.face + 10, 12]);
 
-  await onStep('ย่านล่าง: บ้านติดกันเป็นแถว ซอกตรอก');
-  const LB = CITY.lower.box, inBox = (x, z, x0, x1, z0, z1) => x > x0 && x < x1 && z > z0 && z < z1;
-  const wallNear = (x, z) => { const w = plan.walls.outer; for (let i = 0; i + 1 < w.length; i++) { const vx = w[i + 1][0] - w[i][0], vz = w[i + 1][1] - w[i][1], t = Math.min(1, Math.max(0, ((x - w[i][0]) * vx + (z - w[i][1]) * vz) / (vx * vx + vz * vz))), dx = x - w[i][0] - vx * t, dz = z - w[i][1] - vz * t; if (dx * dx + dz * dz < CITY.lower.wall * CITY.lower.wall) return true; } return false; };
-  const lowerTown = buildLowerTown({ plan, ground, newSet, keeps: [
+  await onStep('ย่านต่างๆ: บ้านติดกันเป็นแถว ซอกตรอก');
+  // (houses stand against the town wall's inner face, as a town's did; its corner towers a little further off)
+  const inBox = (x, z, x0, x1, z0, z1) => x > x0 && x < x1 && z > z0 && z < z1, WALL = CITY.outer.thick / 2 + 1.0, TOWER = CITY.outer.tower.r + 2.2;
+  const wallNear = (x, z) => {
+    const w = plan.walls.outer;
+    for (let i = 0; i + 1 < w.length; i++) { const vx = w[i + 1][0] - w[i][0], vz = w[i + 1][1] - w[i][1], t = Math.min(1, Math.max(0, ((x - w[i][0]) * vx + (z - w[i][1]) * vz) / (vx * vx + vz * vz))), dx = x - w[i][0] - vx * t, dz = z - w[i][1] - vz * t; if (dx * dx + dz * dz < WALL * WALL) return true; }
+    return w.some(([tx, tz]) => (x - tx) * (x - tx) + (z - tz) * (z - tz) < TOWER * TOWER);
+  };
+  // every house of the town: laid light now, whole near her (town-city-quarters.js); the rows of every quarter on one layer
+  const quarters = createQuarters({ box: [-300, 300, -300, 360], cell: 40 });
+  const rows = createRowLayer({ recipe: quarters.recipe, place: quarters.add, ground, rng: rng(CITY.seed + 7) });
+  const F = CITY.free;
+  const quarterSets = buildQuarters({ plan, ground, newSet, rows, quarters, keeps: [
     (x, z) => inBox(x, z, CITY.plaza.x - 46.6, CITY.plaza.x + 46.6, CITY.plaza.z - 32.6, CITY.plaza.z + 32.6),                     // the plaza
     (x, z) => inBox(x, z, CITY.guild.x - GUILD.W / 2 - 1.6, CITY.guild.x + GUILD.W / 2 + 1.6, CITY.guild.front - GUILD.D - 1.5, CITY.guild.front + 2),      // the guild
     (x, z) => inBox(x, z, CITY.inn.x - INN.W / 2 - 1.6, CITY.inn.x + INN.W / 2 + 1.6, CITY.inn.front - INN.lot - 1.5, CITY.inn.front + 2),              // the inn and its yard
     wallNear,
     (x, z) => plan.gates.some((g) => (x - g.x) * (x - g.x) + (z - g.z) * (z - g.z) < 15 * 15),
+    (x, z) => (x - F.arena[0]) * (x - F.arena[0]) + (z - F.arena[1]) * (z - F.arena[1]) < F.arena[2] * F.arena[2],
+    (x, z) => inBox(x, z, ...F.academy),
   ] });
   await onStep('บ้านทุกล็อตของผัง');
-  // (a lot a set stands on is left out; so are the lower town's own: its rows stand there)
-  const taken = (b) => inBox(b.x, b.z, LB[0], LB[1], LB[2], LB[3]) || (Math.abs(b.x - CITY.guild.x) < GUILD.W / 2 + 5 && b.z > CITY.guild.front - GUILD.D - 5 && b.z < CITY.guild.front + 4);
-  const houses = buildHouses({ plan, ground, newSet, skip: taken });
+  // (a lot inside the walls below the citadel is left out: the quarters' rows stand there; so is one a set stands on)
+  const DENSE = new Set(['guild_quarter', 'market_rim', 'artisan_ward', 'terraced_alleys_low', 'terraced_alleys_high']);
+  const taken = (b) => DENSE.has(b.zone) || (Math.abs(b.x - CITY.guild.x) < GUILD.W / 2 + 5 && b.z > CITY.guild.front - GUILD.D - 5 && b.z < CITY.guild.front + 4);
+  const houses = buildHouses({ plan, ground, quarters, skip: taken });
+  quarters.finish();
   for (const b of plan.houseBlocks) discs.push([b.x, b.z, Math.hypot(b.w, b.l) / 2 + 1.2]);
 
   // ---- the massing left: what no set stands on
   await onStep('ผังอาคารที่ยังไม่มีชุดจริง');
   const gone = (x, z) => {
+    if (rows.at(x, z)) return true;
     for (const [cx, cz, r] of discs) if ((x - cx) * (x - cx) + (z - cz) * (z - cz) < r * r) return true;
     for (const [ax, az, bx, bz, h] of bands) {
       const vx = bx - ax, vz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz))), dx = x - ax - vx * t, dz = z - az - vz * t;
@@ -569,6 +656,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   const kindOf = { water: 'sand' };
   const solids = [], colliders = blockColliders.slice();
   for (const s of sets) { solids.push(...s.kit.solids); colliders.push(...s.kit.colliders); if (s.moreSolids) solids.push(...s.moreSolids); }
+  solids.push(...quarters.kit.solids); colliders.push(...quarters.kit.colliders);
   const places = plan.places.map((p) => ({ name: p.label, label: p.label, key: p.id, x: p.x, z: p.z, heading: p.yaw, yaw: p.yaw, y: p.y }));      // (as the metropolis's page has them: its map reads label and key)
   // (the plan's first place stands where the plaza's banner posts now are: a few steps back down the south road, the
   // tower before her)
@@ -582,7 +670,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
     }
   }
   // (and one that falls on a house of the lower town's rows: out before its front, onto its street)
-  for (const q of places) { const h = lowerTown.rows.at(q.x, q.z); if (h) { q.x -= h.n[0] * (h.v + 3.2); q.z -= h.n[1] * (h.v + 3.2); q.y = ground(q.x, q.z); } }
+  for (const q of places) { const h = rows.at(q.x, q.z); if (h) { q.x -= h.n[0] * (h.v + 3.2); q.z -= h.n[1] * (h.v + 3.2); q.y = ground(q.x, q.z); } }
   // and into the sets themselves
   {
     const yawTo = (dx, dz) => Math.atan2(dx, dz);
@@ -615,7 +703,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   // sun's map is a draw less a frame)
   const FLAT = /^(paving|inPaving|doorWood|iron|glass|stained|water|shutter\w+|hall\w+|parchment|leather|glow|flame|roundels|steel|pavingDark|fountainWater|clockDial|gold|crystalShell|organBrass|carpetRed|roseGlass)$/;
   for (const s of sets) {
-    s.object = s.kit.object(); s.object.name = s.name; object.add(s.object);
+    s.object = mergeKit(s.kit, { name: s.name }); object.add(s.object);
     for (const e of s.extra || []) object.add(e);
     for (const o of [s.object, ...(s.extra || [])]) o.traverse((m) => { if (m.isMesh && FLAT.test(m.name)) m.castShadow = false; });
   }
@@ -630,9 +718,12 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
     LAMPS.uLamps.value.forEach((v, i) => { const l = lit.list[i]; if (l) v.set(l[0], l[1], l[2], l[3] * (0.92 + 0.05 * Math.sin(time * 9.1 + i * 1.7) + 0.03 * Math.sin(time * 21.3 + i))); else v.set(0, -999, 0, 0); });
   };
   light({ x: plan.spawn.x, z: plan.spawn.z });
+  // the houses: whole round where she starts, before the first frame (and the shaders' warm-up)
+  object.add(quarters.object);
+  quarters.settle({ x: places[0].x, y: places[0].y + 1.6, z: places[0].z });
 
   return {
-    metro, plan, level, object, places, sets, houses, cannons, plaza, guild, inn, arcane, cathedral, lowerTown, bridge, harbour, castle, castleBridge, ground,
+    metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, cannons, plaza, guild, inn, arcane, cathedral, bridge, harbour, castle, castleBridge, ground,
     districtAt: metro.districtAt,
     setBlocks(on) { blocks = !!on; metro.massingGroup.visible = blocks; },
     get blocksVisible() { return blocks; },
@@ -640,7 +731,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
       time += dt;
       metro.update(dt);
       for (const s of sets) if (s.update) s.update(dt);
-      if (eye) light(eye);
+      if (eye) { light(eye); quarters.update(eye); }
       if (at) level.focus(at.x, at.z);
     },
     counts() { let tris = 0, meshes = 0; object.traverse((o) => { if (o.isMesh && o.geometry.attributes.position) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); return { tris, meshes, sets: sets.length, solids: solids.length, colliders: allColliders.length }; },
