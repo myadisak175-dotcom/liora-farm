@@ -29,12 +29,14 @@ import { createCastleKit } from './castle-kit.js';
 import { createAlleyKit } from './town-alleys-kit.js';
 import { createDistrictKit, GUILD } from './district-kit.js';
 import { createInnKit, INN } from './district-inn.js';
+import { createSmithyKit, SMITHY } from './district-smithy.js';
 
 export const PLAN = {
   cell: 0.4, sky: 300,
   map: { x0: -56, x1: 56, z0: -50, z1: 58 },
   guild: { z: -8 },                                             // its front's line; its middle on x 0
   inn: { x: 24, z: 19.6 }, lane: 1.6,                            // the inn's front's line, its south end; the lanes beside it
+  smithy: { x: -24, z: 2.0 },                                    // the smithy's front's line on the west, its north end
   square: { x0: -24, x1: 24, z0: -8, z1: 30 },
   lanes: { w: [9.6, 14], z0: -32 },                             // either side of the guild: |x| 9.6..14, from the square north
   street: { x: 4, z1: 58 },                                      // through the south row: |x| < 4
@@ -51,6 +53,9 @@ const toWorld = ([u, y, v]) => [GUILD.W / 2 - u, y, P.guild.z - v];
 // the inn's: it faces west, its x runs north, its z east
 const innToWorld = ([u, y, v]) => [P.inn.x + v, y, P.inn.z - u];
 const innRect = ([u0, u1, v0, v1]) => [P.inn.x + v0, P.inn.x + v1, P.inn.z - u1, P.inn.z - u0];
+// the smithy's: it faces east toward the square, its u runs south, its v west
+const smithyToWorld = ([u, y, v]) => [P.smithy.x - v, y, P.smithy.z + u];
+const smithyRect = ([u0, u1, v0, v1]) => [P.smithy.x - v1, P.smithy.x - v0, P.smithy.z + u0, P.smithy.z + u1];
 
 // ---- the square's houses: rows of the town's half-timbered houses on level ground
 function buildHouses(kit, alleys) {
@@ -79,7 +84,9 @@ function buildHouses(kit, alleys) {
     }
   };
   const S = P.square, lane = P.lanes.w[1];
-  row({ x: S.x0, z: S.z0, yaw: -Math.PI / 2 }, S.z1 - S.z0);                  // the west row, south from the guild's line, facing east
+  const smN = P.smithy.z - P.lane, smS = P.smithy.z + SMITHY.W + P.lane;
+  row({ x: S.x0, z: S.z0, yaw: -Math.PI / 2 }, smN - S.z0);                  // the west row, north of the smithy
+  row({ x: S.x0, z: smS, yaw: -Math.PI / 2 }, S.z1 - smS);                    // ... and south of it to the square's foot
   const innS = P.inn.z + P.lane, innN = P.inn.z - INN.W - P.lane;
   row({ x: S.x1, z: S.z1, yaw: Math.PI / 2 }, S.z1 - innS);                   // the east row, north from the square's foot to the inn's lane, facing west
   row({ x: S.x1, z: innN, yaw: Math.PI / 2 }, innN - S.z0);                   // ... and north of the inn to the square's head
@@ -182,14 +189,19 @@ function buildLand() {
 export async function createGuildWorld({ onStep = async () => {} } = {}) {
   await onStep('กิลด์นักผจญภัย');
   const kit = createWallKit(), castle = createCastleKit(kit), alleys = createAlleyKit(kit, castle), district = createDistrictKit(kit, castle);
-  let guild, inn;
+  let guild, inn, smithy;
   kit.at({ x: GUILD.W / 2, y: 0, z: P.guild.z, yaw: Math.PI }, () => { guild = district.guildHall({ plaster: 'plaster', seed: 5 }); });
   await onStep('โรงเตี๊ยม');
   const inns = createInnKit(kit, castle, district);
   kit.at({ x: P.inn.x, y: 0, z: P.inn.z, yaw: Math.PI / 2 }, () => { inn = inns.inn({ seed: 7 }); });
+  await onStep('โรงตีเหล็ก');
+  const smithies = createSmithyKit(kit, castle, district);
+  kit.at({ x: P.smithy.x, y: 0, z: P.smithy.z, yaw: -Math.PI / 2 }, () => { smithy = smithies.smithy({ seed: 9 }); });
   pavedToo.length = 0;
   for (const q of inn.paved) pavedToo.push(innRect(q));
   for (const u of [-P.lane / 2, INN.W + P.lane / 2]) pavedToo.push(innRect([u - P.lane / 2, u + P.lane / 2, 0, INN.lot]));
+  for (const q of smithy.paved) pavedToo.push(smithyRect(q));
+  for (const u of [-P.lane / 2, SMITHY.W + P.lane / 2]) pavedToo.push(smithyRect([u - P.lane / 2, u + P.lane / 2, 0, SMITHY.lot]));
   await onStep('บ้านรอบจัตุรัส');
   buildHouses(kit, alleys);
   // the square, the lanes and the street, paved; the well
@@ -198,12 +210,14 @@ export async function createGuildWorld({ onStep = async () => {} } = {}) {
   for (const sx of [-1, 1]) kit.M.paving.box(Math.min(sx * P.lanes.w[0], sx * P.lanes.w[1]), Math.max(sx * P.lanes.w[0], sx * P.lanes.w[1]), -0.2, 0.03, P.lanes.z0, S.z0, 'Y');
   kit.M.paving.box(-P.street.x, P.street.x, -0.2, 0.03, S.z1, P.street.z1, 'Y');
   for (const u of [-P.lane / 2, INN.W + P.lane / 2]) { const [x0, x1, z0, z1] = innRect([u - P.lane / 2, u + P.lane / 2, 0, INN.lot]); kit.M.paving.box(x0, x1, -0.2, 0.03, z0, z1, 'Y'); }
+  for (const u of [-P.lane / 2, SMITHY.W + P.lane / 2]) { const [x0, x1, z0, z1] = smithyRect([u - P.lane / 2, u + P.lane / 2, 0, SMITHY.lot]); kit.M.paving.box(x0, x1, -0.2, 0.03, z0, z1, 'Y'); }
   kit.at({ x: P.well.x, y: 0.03, z: P.well.z }, () => castle.well());
   await onStep('ทางเดินของ Vivi');
   const floorMap = bakeFloorMap(kit);
-  // the lamps of the guild's hall and the inn, where they hang in the world; the hearths' the ones that flicker
+  // the lamps of the guild's hall, the inn, and the smithy (total 16); the hearths' the ones that flicker
   const lamps = [...guild.lamps.map((l) => { const [x, y, z] = toWorld(l); return [x, y, z, l[3]]; }),
-    ...inn.lamps.map((l) => { const [x, y, z] = innToWorld(l); return [x, y, z, l[3]]; })];
+    ...inn.lamps.map((l) => { const [x, y, z] = innToWorld(l); return [x, y, z, l[3]]; }),
+    ...smithy.lamps.map((l) => { const [x, y, z] = smithyToWorld(l); return [x, y, z, l[3]]; })];
   lamps.forEach(([x, y, z, w], i) => LAMPS.uLamps.value[i].set(x, y, z, w));
   for (let i = lamps.length; i < LAMPS.uLamps.value.length; i++) LAMPS.uLamps.value[i].set(0, -999, 0, 0);
   const hearths = lamps.map((l, i) => (l[3] >= 2 ? i : -1)).filter((i) => i >= 0);
@@ -211,6 +225,7 @@ export async function createGuildWorld({ onStep = async () => {} } = {}) {
   const yaw = (dx, dz) => Math.atan2(dx, dz);
   const sp = (name) => toWorld(guild.spots[name]);
   const ip = (name) => innToWorld(inn.spots[name]);
+  const spS = (name) => smithyToWorld(smithy.spots[name]);
   const place = (name, p, heading, pitch) => ({ name, x: p[0], z: p[2], y: p[1], heading, pitch });
   const places = [
     place('🏛 จัตุรัส มองกิลด์', [-2.6, 0.03, 19], yaw(0.1, -1), -0.22),
@@ -227,6 +242,11 @@ export async function createGuildWorld({ onStep = async () => {} } = {}) {
     place('🔥 เตาผิงโรงเตี๊ยม', ip('hearth'), yaw(0.52, 0.85), 0.06),               // (the fire beside her; the camera clear of the tables and the doors)
     place('🐴 ลานใน คอกม้า ระเบียง', ip('yard'), yaw(0.51, 0.86), 0.12),          // (the gallery and the stable both)
     place('🛏 ห้องพักชั้นบน', ip('room'), yaw(1, 0), 0.1),
+    place('🔨 จัตุรัส มองโรงตีเหล็ก', [-10.5, 0.03, 10.0], yaw(-1, 0), -0.14),
+    place('🔥 หน้าเตาหลอม & ทั่งตีเหล็ก', spS('forge'), yaw(-0.88, -0.48), 0.02),
+    place('⚔️ ร้านขายอาวุธและเกราะ', spS('shop'), yaw(-0.94, 0.34), 0.04),
+    place('🛏 ห้องช่างตีเหล็กชั้นบน', spS('loft'), yaw(0.84, 0.54), 0.08),
+    place('🪵 ลานถ่านหิน & รถเข็นด้านหลัง', spS('yard'), yaw(-0.35, -0.94), 0.10),
   ];
   const level = createCaveLevel({
     floorMap, colliders: kit.colliders.slice(), trunks: [], crowns: [],
@@ -250,5 +270,5 @@ export async function createGuildWorld({ onStep = async () => {} } = {}) {
       LAMPS.uLamps.value[i].w = w * (0.88 + 0.07 * Math.sin(t * 11.3) + 0.05 * Math.sin(t * 23.7 + 1.3) + 0.03 * Math.sin(t * 41.1));
     });
   };
-  return { level, object, places, floorMap, kit, guild, inn, lamps, tick, LAMPS };
+  return { level, object, places, floorMap, kit, guild, inn, smithy, lamps, tick, LAMPS };
 }
