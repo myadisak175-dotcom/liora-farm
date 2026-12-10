@@ -210,21 +210,65 @@ function landGrid(x0, z0, nx, nz, s) {
 }
 
 // ---- the castle: every piece of it, into the kits (what is seen and what she meets)
-export function buildCastle(kit, castle) {      // (exported since town-city-world.js, 10 Dec 2026: the castle on the metropolis's crag)
+export function buildCastle(kit, castle, { towerDoors = false, sideOpenings = null } = {}) {      // (exported since town-city-world.js, 10 Dec 2026: the castle on the metropolis's crag)
   const M = P.merlon, W = O.walk, Y = P.ward;
-  // the outer walls: each side a run from corner to corner (its outside on the right), the gate in the west
+  // the outer walls: each side a run from corner to corner (its outside on the right), the gate in the west.
+  // When towerDoors is set (town-city.html's walkable wall loop), split runs cleanly around outer towers and leave parapet openings where city walls join.
   const runs = [[[O.x0, O.z0], [O.x0, O.z1]], [[O.x0, O.z1], [O.x1, O.z1]], [[O.x1, O.z1], [O.x1, O.z0]], [[O.x1, O.z0], [O.x0, O.z0]]];
-  runs.forEach(([A, B], i) => kit.run(A, B, Y, () => {
-    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), g = P.gate;
-    const gate = i === 0 ? { z0: g.z - A[1] - g.w / 2, z1: g.z - A[1] + g.w / 2, spring: g.spring, mouth: g.mouth } : null;
-    kit.wall({ outer: 0, inner: O.thick, z0: 0, z1: L, walk: W, talus: O.talus, talusTop: O.talusTop, parapet: O.parapet, merlon: M, gate });
-  }));
+  const outerDoorsOf = new Map();
+  if (!towerDoors) {
+    runs.forEach(([A, B], i) => kit.run(A, B, Y, () => {
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]), g = P.gate;
+      const gate = i === 0 ? { z0: g.z - A[1] - g.w / 2, z1: g.z - A[1] + g.w / 2, spring: g.spring, mouth: g.mouth } : null;
+      kit.wall({ outer: 0, inner: O.thick, z0: 0, z1: L, walk: W, talus: O.talus, talusTop: O.talusTop, parapet: O.parapet, merlon: M, gate });
+    }));
+  } else {
+    const allOuter = [...P.cannonTowers, ...P.coneTowers];
+    const openBySide = [sideOpenings && sideOpenings.south, sideOpenings && sideOpenings.east, sideOpenings && sideOpenings.north, sideOpenings && sideOpenings.west];
+    const walkOff = (O.parapet + O.thick) / 2;
+    runs.forEach(([A, B], i) => {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+      const nx = uz, nz = -ux;                                   // inward toward walk (right of run direction)
+      const onRun = [];
+      for (const t of allOuter) {
+        const s = (t.x - A[0]) * ux + (t.z - A[1]) * uz;
+        const off = (t.x - A[0]) * nx + (t.z - A[1]) * nz;
+        if (s > -3 && s < L + 3 && off >= -0.5 && off < O.thick + 0.5) onRun.push({ t, s, off });
+      }
+      onRun.sort((p, q) => p.s - q.s);
+      const segments = [], towerOpenings = openBySide[i] ? openBySide[i].slice() : [];
+      for (let k = 0; k + 1 < onRun.length; k++) {
+        const p = onRun[k], q = onRun[k + 1];
+        const cut = (item) => (item.off < 1 ? Math.max(2.6, item.t.r - 1.55) : Math.sqrt(Math.max(1, item.t.r * item.t.r - 4)) - 0.55);
+        const za = p.s + cut(p), zb = q.s - cut(q);
+        if (zb > za + 1) segments.push([za, zb]);
+        if (p.off < 1) towerOpenings.push([za - 0.05, p.s + p.t.r + 0.15]);
+        if (q.off < 1) towerOpenings.push([q.s - q.t.r - 0.15, zb + 0.05]);
+        const listA = outerDoorsOf.get(p.t) || [], listB = outerDoorsOf.get(q.t) || [];
+        const targetOutX = p.s + Math.max(p.t.r, cut(p) + 0.6), targetInX = q.s - Math.max(q.t.r, cut(q) + 0.6);
+        const wmxA = A[0] + ux * targetOutX + nx * walkOff, wmzA = A[1] + uz * targetOutX + nz * walkOff;
+        const wmxB = A[0] + ux * targetInX + nx * walkOff, wmzB = A[1] + uz * targetInX + nz * walkOff;
+        listA.push({ angle: Math.atan2(wmzA - p.t.z, wmxA - p.t.x), y: W, w: 2.5, spring: 2.4 });
+        listB.push({ angle: Math.atan2(wmzB - q.t.z, wmxB - q.t.x), y: W, w: 2.5, spring: 2.4 });
+        outerDoorsOf.set(p.t, listA); outerDoorsOf.set(q.t, listB);
+      }
+      const openings = towerOpenings.length ? towerOpenings : null;
+      kit.run(A, B, Y, () => {
+        const g = P.gate;
+        for (const [za, zb] of segments) {
+          const gateGz = g.z - A[1];
+          const gate = i === 0 && gateGz > za + 3 && gateGz < zb - 3 ? { z0: gateGz - g.w / 2, z1: gateGz + g.w / 2, spring: g.spring, mouth: g.mouth } : null;
+          kit.wall({ outer: 0, inner: O.thick, z0: za, z1: zb, walk: W, talus: O.talus, talusTop: O.talusTop, parapet: O.parapet, merlon: M, gate, openings, caps: true });
+        }
+      });
+    });
+  }
   // the towers: for cannons on the town's side, roofed on the others
   const cannons = [];
   kit.at({ y: Y }, () => {
     for (const t of P.cannonTowers) {
       const R = towerRing(t.r, M), phase = Math.PI - R.m - (R.a - R.m) / 2;          // (an embrasure facing the town, west)
-      kit.tower({ x: t.x, z: t.z, r: t.r, top: P.towerTop, foot: 0, talus: O.talus, talusTop: O.talusTop, walk: W, parapet: O.parapet, merlon: M, phase });
+      kit.tower({ x: t.x, z: t.z, r: t.r, top: P.towerTop, foot: 0, talus: O.talus, talusTop: O.talusTop, walk: W, parapet: O.parapet, merlon: M, phase, doors: outerDoorsOf.get(t) || null });
       const big = t.r > 5.5, at = t.r - 3.0;
       for (const phi of big ? [Math.PI - 2 * R.a, Math.PI, Math.PI + 2 * R.a] : [Math.PI]) {
         const c = { x: t.x + Math.cos(phi) * at, y: P.towerTop, z: t.z + Math.sin(phi) * at, yaw: Math.atan2(Math.cos(phi), Math.sin(phi)) };
@@ -234,7 +278,7 @@ export function buildCastle(kit, castle) {      // (exported since town-city-wor
     for (const t of P.coneTowers) {
       const drum = t.r - 2.0, R = towerRing(t.r, M);
       kit.tower({ x: t.x, z: t.z, r: t.r, top: P.towerTop, foot: 0, talus: O.talus, talusTop: O.talusTop, walk: W, parapet: O.parapet, merlon: M,
-        phase: R.a * 0.25, roof: { h: (drum + 0.4) * 2.4, over: 0.4, drum, lift: 2.6 } });
+        phase: R.a * 0.25, roof: { h: (drum + 0.4) * 2.4, over: 0.4, drum, lift: 2.6 }, doors: outerDoorsOf.get(t) || null });
     }
   });
   // the inner ward: its walls on their rock (no batter), its towers, its gate tower at the ramp's top

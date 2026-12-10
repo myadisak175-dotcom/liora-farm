@@ -200,7 +200,7 @@
   "./magic-jump.js": "./magic-jump.js?v=16",
   "./metropolis-world.js": "./metropolis-world.js?v=2",
   "./castle-kit.js": "./castle-kit.js?v=3",
-  "./castle-world.js": "./castle-world.js?v=2",
+  "./castle-world.js": "./castle-world.js?v=3",
   "./cave-level.js": "./cave-level.js?v=9",
   "./district-inn.js": "./district-inn.js?v=1",
   "./district-kit.js": "./district-kit.js?v=2",
@@ -218,10 +218,10 @@
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=10",
+  "./town-city-world.js": "./town-city-world.js?v=11",
   "./town-houses-kit.js": "./town-houses-kit.js?v=3",
   "./town-merged.js": "./town-merged.js?v=3",
-  "./town-wall-kit.js": "./town-wall-kit.js?v=8",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=9",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
@@ -233,9 +233,14 @@
   "./player-spells.js": "./player-spells.js?v=7u261203",
   "./player-vault.js": "./player-vault.js?v=2",
   "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
+  "./rift-sounds.js": "./rift-sounds.js?v=1",
+  "./rift-teleport.js": "./rift-teleport.js?v=3",
   "./step-sounds.js": "./step-sounds.js?v=18",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
-  "./vault-anim.js": "./vault-anim.js?v=1"
+  "./vault-anim.js": "./vault-anim.js?v=1",
+  "./vfx-camera-juice.js": "./vfx-camera-juice.js?v=3",
+  "./vfx-rift-door.js": "./vfx-rift-door.js?v=2",
+  "./vfx-shader-chunks.js": "./vfx-shader-chunks.js?v=8"
 } }
 </script>
 </head>
@@ -255,7 +260,7 @@
 <div id="stick"><i></i></div>
 <button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
 <button id="blinkBtn" type="button" aria-label="วาร์ป"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><br>วาร์ป</span></button>
-<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · E: วาร์ป · แตะวงกลมแผนที่มุมขวาบน: เปิดแผนที่เต็ม &amp; ผัง 2D · 🦅 มุมสูง: ดูภาพรวมทั้งเมือง</div>
+<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · E: วาร์ป · 📍 วาร์ป/แผนที่: เปิดประตูมิติ 2 ทาง · แตะวงกลมแผนที่มุมขวาบน: เปิดแผนที่เต็ม &amp; ผัง 2D</div>
 <div id="blueprintModal">
   <header><span>📐 แผนผังภูมิศาสตร์ &amp; เส้นชั้นความสูง (760 × 760 ม.)</span><button id="closeBpBtn" class="pillBtn" type="button">✕ ปิด</button></header>
   <div class="wrap"><img src="./assets/maps/town-city-blueprint.webp" alt="Liora Town Blueprint"></div>
@@ -307,6 +312,7 @@ import { createBlink } from './blink.js';
 import { createBlinkFx } from './blink-fx.js';
 import { createBlinkSounds } from './blink-sounds.js';
 import { BLINK_STOP, CHARACTER_ANIM as BLINK_ANIM } from './blink-stop-anim.js';
+import { createRiftTeleport } from './rift-teleport.js';
 
 window.__cityStarted = true;
 const Q = new URLSearchParams(location.search);
@@ -448,11 +454,14 @@ bpModal.onclick = (e) => { if (e.target === bpModal) openBlueprint(false); };
 
 // ---- Game Minimap & Full Interactive Map
 await onStep('เตรียมแผนที่ 2D');
+let riftTp = null;
+let pickPlace = null;
 const gameMap = await createGameMap({
   url: level.map,
   player,
   places: world.places,
   tools: [blocksBtn, blueprintBtn],
+  onPick(p) { return pickPlace ? pickPlace(p) : false; },
   onGo() { if (aerial) setAerial(false); },
 });
 
@@ -506,6 +515,7 @@ const setAerial = (on) => {
   hintEl.hidden = aerial;
   if (aerial) {
     placesEl.classList.remove('open');
+    if (riftTp) for (const d of riftTp.doors) d.clear();
     if (blink.active) {
       const p = player.position;
       player.teleport(p.x, p.z, player.heading, p.y);
@@ -521,6 +531,18 @@ const setAerial = (on) => {
   }
 };
 aerialBtn.addEventListener('click', (e) => { e.stopPropagation(); setAerial(!aerial); });
+
+// ---- 2-Way Rift Portal Teleport (?rift=0 disables)
+if (Q.get('rift') !== '0') {
+  riftTp = createRiftTeleport({
+    level, player, camera, renderer, scene, sounds,
+    onThrough() {
+      const p = player.position;
+      world.update(0, p, p);
+      setShadowExtent(SHADOW_SPAN, p.x, p.y, p.z);
+    },
+  });
+}
 
 // ---- Fullscreen & Landscape Controls
 const fullscreenBtn = document.getElementById('fullscreenBtn');
@@ -610,18 +632,30 @@ const landscapeBtn = document.getElementById('landscapeBtn');
   syncTurn();
 }
 
-// ---- Warp Menu (📍 วาร์ป)
-const go = (p) => {
+// ---- Warp Menu (📍 วาร์ป -> opens 2-way Rift Portal, falls back to instant teleport if aerial / mid-air)
+const teleportInstant = (p) => {
+  if (!p) return;
+  if (riftTp) for (const d of riftTp.doors) d.clear();
   if (aerial) setAerial(false);
   player.teleport(p.x, p.z, p.heading, p.y);
   player.blob.visible = false;
+  const pos = player.position;
+  world.update(0, pos, pos);
+  setShadowExtent(SHADOW_SPAN, pos.x, pos.y, pos.z);
   placesEl.classList.remove('open');
+};
+pickPlace = (p) => {
+  if (!p) return false;
+  placesEl.classList.remove('open');
+  if (riftTp && !aerial && riftTp.go(p)) return true;
+  teleportInstant(p);
+  return true;
 };
 for (const p of world.places) {
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = p.name;
-  b.addEventListener('click', (e) => { e.stopPropagation(); go(p); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); pickPlace(p); });
   placesEl.append(b);
 }
 document.getElementById('placesBtn').textContent = `📍 วาร์ป (${world.places.length})`;
@@ -639,6 +673,7 @@ function step(dt) {
   } else {
     player.update(dt);
     player.blob.visible = false;
+    if (riftTp) riftTp.update(dt);
     circles.update(dt, camera);
     const p = player.position;
     setShadowExtent(SHADOW_SPAN, p.x, p.y, p.z);
@@ -648,10 +683,15 @@ function step(dt) {
   gameMap.update();
 }
 
-function draw() { renderer.render(scene, camera); }
+function draw() {
+  if (riftTp && !aerial) riftTp.draw();
+  renderer.render(scene, camera);
+  if (riftTp && !aerial) riftTp.drawn();
+}
 
 window.cityTrial = {
-  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap, blink, blinkFx,
+  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap, blink, blinkFx, riftTp,
+  pickPlace,
   run(seconds, { fps = 30, show = true, each = null } = {}) {
     this.held = true;
     for (let u = 0; u < seconds - 1e-6; u += 1 / fps) {
@@ -660,7 +700,7 @@ window.cityTrial = {
     }
     if (show) draw();
   },
-  place(i) { go(world.places[i]); },
+  place(i, { rift = false } = {}) { const p = world.places[i]; if (rift) pickPlace(p); else teleportInstant(p); },
   keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },
   setAerial,
   setBlocks,
@@ -672,9 +712,10 @@ window.cityTrial = {
 // ---- Shader warm-up behind loading overlay (iOS Safari rule)
 await onStep('เตรียมภาพและแสง');
 step(1 / 60);
+if (riftTp) riftTp.warm();
 {
   const saved = [], geos = new Map();
-  blinkFx.object.traverse((o) => {
+  for (const root of [blinkFx.object, ...(riftTp ? riftTp.objects : [])]) root.traverse((o) => {
     saved.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : -1]);
     o.visible = true;
     if ('frustumCulled' in o) o.frustumCulled = false;
