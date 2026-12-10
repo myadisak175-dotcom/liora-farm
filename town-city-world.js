@@ -447,10 +447,9 @@ function buildHouses({ plan, ground, quarters, skip = () => false }) {
 }
 
 // ---- the castle's own land (its frame: castle-world.js's plan, the outer ward at its `ward`): the outer ward's top
-// under its walls' feet and towers and a forecourt before the gate, the inner ward's platform; outside them (skirt) rock
-// falling steeply, for where the castle stands past the crag (none when the crag holds all of it: tools/castle_crag.py,
-// since 10 Dec 2026, its rock the land's own). -Infinity: no land of its own there
-function castleLand(skirt = true) {
+// under its walls' feet and towers and a forecourt before the gate, the inner ward's platform; outside them rock falling
+// steeply, for where the castle stands past the crag. -Infinity: no land of its own there
+function castleLand() {
   const P = CASTLE, O = P.outer, I = P.innerWard, R = P.ramp, T = P.road.terrace, C = CITY.castle, BERM = 1.6;
   const sdBox = (x, z, x0, x1, z0, z1) => { const dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1); return dx > 0 || dz > 0 ? Math.hypot(dx, dz) : -Math.min(x - x0, x1 - x, z - z0, z1 - z); };
   const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -459,7 +458,7 @@ function castleLand(skirt = true) {
     let d = sdBox(x, z, O.x0 - O.talus - BERM, O.x1 + O.talus + BERM, O.z0 - O.talus - BERM, O.z1 + O.talus + BERM);
     for (const t of [...P.cannonTowers, ...P.coneTowers]) d = Math.min(d, Math.hypot(x - t.x, z - t.z) - (t.r + O.talus + BERM));
     d = Math.min(d, sdBox(x, z, C.fore, T.x1, T.z0, T.z1));
-    if (d > (skirt ? C.skirt : 0)) return -Infinity;                    // (on its crag since 10 Dec 2026: the crag's own rock round it)
+    if (d > C.skirt) return -Infinity;
     // (rock in beds: steeper faces and narrow ledges, its edge not a line)
     const e = d > 0.4 ? d + Math.min(1, (d - 0.4) / 2) * (noise(x * 0.2, z * 0.2) - 0.5) * 2.2 : d, fall = Math.max(0, e) * 3.6;
     const plat = P.ward - (fall > 0 ? fall - 0.5 * Math.sin(2 * Math.PI * (fall / 3.1 + noise(x * 0.05, z * 0.05))) : 0);
@@ -759,7 +758,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   const plan = metro.plan, metroH = metro.level.heightAt;
   if (plan.castle) CITY.castle.top = plan.castle.top;            // (the crag's top as the land was made: tools/castle_crag.py)
   // the land: the metropolis's, and the castle's own where that stands higher (its frame: the trial's x to the north)
-  const CF = { x: CITY.castle.x, y: CITY.castle.top - CASTLE.ward, z: CITY.castle.z, yaw: Math.PI / 2 }, ownCastle = castleLand(!plan.castle), CO = CASTLE.outer, sk = CITY.castle.skirt + 9;
+  const CF = { x: CITY.castle.x, y: CITY.castle.top - CASTLE.ward, z: CITY.castle.z, yaw: Math.PI / 2 }, ownCastle = castleLand(), CO = CASTLE.outer, sk = CITY.castle.skirt + 9;
   const castleBox = [CF.x + CO.z0 - sk, CF.x + CO.z1 + sk, CF.z - CO.x1 - sk, CF.z - CITY.castle.fore + sk];
   const castleH = (x, z) => ownCastle(-(z - CF.z), x - CF.x) + CF.y;
   const ground0 = (x, z) => { const g = metroH(x, z); return x > castleBox[0] && x < castleBox[1] && z > castleBox[2] && z < castleBox[3] ? Math.max(g, castleH(x, z)) : g; };
