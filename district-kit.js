@@ -25,6 +25,8 @@
 //     in that frame (the world turns lamps and spots into its own metres)
 // Everything is what she meets too (kit.solid: her floor map; posts and barrels: kit.collider): she walks in through the
 // portal, round the hall, up the stair to the gallery; climbs the walls and the roof outside, into the belfry.
+// The other buildings of the district have files of their own and borrow these pieces (the inn: district-inn.js): stick,
+// put, at, insideFace, shapeFace, storey, jetty, lantern, flame, arms, barrel, table, chandelier.
 
 import * as THREE from 'three';
 
@@ -675,5 +677,5 @@ export function createDistrictKit(kit, castle) {
     return { W, D, floor: F0, ridge, eave: e, gallery: GA, belfry: bf, lamps, spots };
   }
 
-  return { guildHall, stick, lantern, arms, barrel, table, chandelier };
+  return { guildHall, stick, put, at, insideFace, shapeFace, storey, jetty, lantern, flame, arms, barrel, table, chandelier };
 }

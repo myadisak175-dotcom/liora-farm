@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="กิลด์">
+<meta name="apple-mobile-web-app-title" content="ย่านกิลด์">
 <meta name="theme-color" content="#cfe3ee">
-<title>กิลด์นักผจญภัย</title>
+<title>ย่านกิลด์นักผจญภัย</title>
 <!--
   town-guild.html  —  the adventurers' guild's trial (since 10 Dec 2026; a page of its own: nothing of the game is touched).
   The first of the districts' own buildings for her town (she chose "อาคารประจำย่าน", the guild first, and that she can
@@ -16,7 +16,9 @@
   square, its stones, timber, slates and tiles): a stone ground floor with its portal open, two storeys of timber framing
   jettied over it, oriels at its corners, the great gable to the square, a belfry on the ridge; inside, the hall (the
   counter under the gallery, the quest board, tables, the hearth, chandeliers, the stair up to the gallery), lit by its
-  lamps. Vivi plays as in the game (player-moves.js: her run, climbing any wall or roof to its top, the magic jump,
+  lamps. On the square's east side the inn (since 10 Dec 2026, her second choice, "จัตุรัสเดียวกับกิลด์"; district-inn.js):
+  the taproom (the bar and its casks, the hearth, round tables), a carriage way through to its yard, the guests' gallery
+  (one room open), the stable. Vivi plays as in the game (player-moves.js: her run, climbing any wall or roof to its top, the magic jump,
   hopping off an edge, the game's touch screen); the sun's shadows follow her. 📍 ไปที่… (top right) puts her at each
   place. ?sound=0: no sound; ?dpr=N: the picture's sharpness.
   For a test: window.guildTrial (run, place, keys, draw, player, level, world), as town-alleys.html's alleysTrial.
@@ -79,22 +81,23 @@
   "./step-sounds.js": "./step-sounds.js?v=18",
   "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
   "./vault-anim.js": "./vault-anim.js?v=1",
-  "./town-wall-kit.js": "./town-wall-kit.js?v=5",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=6",
   "./castle-kit.js": "./castle-kit.js?v=3",
   "./town-alleys-kit.js": "./town-alleys-kit.js?v=2",
-  "./district-kit.js": "./district-kit.js?v=1",
-  "./town-guild-world.js": "./town-guild-world.js?v=1"
+  "./district-kit.js": "./district-kit.js?v=2",
+  "./district-inn.js": "./district-inn.js?v=1",
+  "./town-guild-world.js": "./town-guild-world.js?v=2"
 } }
 </script>
 </head>
 <body>
-<div id="name">กิลด์นักผจญภัย (ทดลอง)<small>เดินเข้ากิลด์ ขึ้นระเบียง ปีนหลังคาถึงหอระฆัง · 📍 ไปที่… พาไปแต่ละจุด</small></div>
+<div id="name">ย่านกิลด์นักผจญภัย (ทดลอง)<small>เดินเข้ากิลด์และโรงเตี๊ยม ลอดซุ้มประตูเข้าลานใน ขึ้นระเบียงห้องพัก · 📍 ไปที่… พาไปแต่ละจุด</small></div>
 <button id="placesBtn" type="button">📍 ไปที่…</button>
 <div id="places"></div>
 <div id="stick"><i></i></div>
 <button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
 <div id="hint">ซ้าย: เดิน วิ่ง · ขวา: หมุนกล้อง · เดินดันเข้าหากำแพงหรือหน้าผา: ปีน · เดินออกจากขอบ: กระโดดลง · กระโดดซ้ำกลางอากาศ: 4 ชั้น</div>
-<div id="wait">กำลังโหลดกิลด์…<small id="step"></small></div>
+<div id="wait">กำลังโหลดย่านกิลด์…<small id="step"></small></div>
 <script type="module">
 import * as THREE from 'three';
 import { loadPlayable } from './characters.js';
