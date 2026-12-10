@@ -986,7 +986,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     for (const b of Object.values(bankOf)) for (const r of b.runs) {
       const ends = [[r.x0, r.face[0][1], -1]];
       if (r.x1 < 200) ends.push([r.x1, r.face[r.face.length - 1][1], 1]);
-      for (const [xe, fz, sDir] of ends) walls.push({ line: [[xe - sDir * 0.25, fz - Pwalk], [xe - sDir * 0.25, fz]], r: 0.25 });
+      for (const [xe, fz, sDir] of ends) if (!b.joins.some((xj) => Math.abs(xj - xe) < 0.05)) walls.push({ line: [[xe - sDir * 0.25, fz - Pwalk], [xe - sDir * 0.25, fz]], r: 0.25 });      // (none where another run goes on: the walk is one)
     }
     // (the stairways: not their way's own paving, which followed the land's ragged slope beside them, but a border either
     // side paved however the land slopes, flaring out round their top and foot into the ways they meet: her "บางจุด ปิด

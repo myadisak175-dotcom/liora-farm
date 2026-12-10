@@ -654,6 +654,16 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   10.5`), its houses on the wall's side `fit` to the face and `tall` (their eaves 1.6 m under the walk: the roofs reach
   it); where a lane of the plan already runs close (N1, NE1; the plaza's north edge, `edgesFit`), that one. On top, a
   lane along the walk (`off: -2.5`, half 2, not paved: the fill is), its houses on the far side facing it (the view).
+- **The arena's wall** (`arena_edge` in `tools/town_ground.py`; Codex #463: "กำแพงหิน กั้นดิน ทอด ยาวมา ถึง ตรง บันได
+  เหมือน อีกฝั่ง", from the east alley stairs to the arena's west shoulder; then her "แก้", 11 Dec 2026, of the earth
+  mound left before it and its end stopping beside the arena's earth slope): the high terrace held by one wall from the
+  stairs (x 77) round the arena's north, 42 m from its middle (8 m outside its stands, 2 m and more clear of the high
+  terrace's houses), bending into the upper bank's line east of the arena, where it **joins** the upper wall's last run
+  at x 186 (`joins`: no end wall there, nor a collider across the walk; the walk is one). Before it the land is level
+  out to `front` (16 m by x, 6 m from x 184): the arena's floor near the arena, the low terrace beyond (the mound and a
+  small lump by the stairs' foot gone); the upper bank's grass slope no longer shapes the land along it (`extent`). The
+  arena's earth slope is gone with it, and the upper wall's old end at x 177 beside it. Frames: 165 / 1.91 M upright,
+  254 / 2.23 M on its side (every warp place, every pass), +4 k triangles.
 - **The lane along the town wall** (her "ซอยเลียบกำแพง มีบ้าน"): inside the west wall (x −197.5..−189) the land lies on
   each level, the lower town's and the two terraces' planes (`town_ground.py`'s `LANE`; it was a ramp from 6.5 m up to
   26 m); the lane runs along it (`WL0`, `WL1`, `WL2` at x −192.5: `any`, its houses at any height), the two flights by
