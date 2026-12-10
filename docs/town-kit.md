@@ -67,9 +67,10 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-river-kit.js` | The river's pieces: a bridge of many arches, a quay's face with rings and bollards, water stairs, timber piers, mooring lines, boats (rowboat, barge); on the wall and castle kits. |
 | `town-plaza.html`, `town-plaza-world.js` | The market plaza & bell tower's trial (*The market plaza & bell tower's trial*): the page, and its 92 × 64 m square plan, north stair link, animated bell & fountain jets, her multi-floor level. |
 | `town-plaza-kit.js` | The plaza's pieces: 62+ m 4-way open-arch bell/clocktower, tiered fountain, 5-bay walkable guild arcade, merchant shop houses, market stalls, benches, street lamps, heraldic banners; on the wall, castle, and alley kits. |
-| `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild and the inn on their square, the square's houses, her level (her camera kept on her side of a house's wall), the lamps. |
+| `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild, the inn, and the smithy on their square, the square's houses, her level (her camera kept on her side of a house's wall), the lamps (`16`). |
 | `district-kit.js` | The districts' own buildings: the adventurers' guild (its stone hall and timber storeys, oriels, gables, belfry; inside: the hall, gallery, stair, counter, shelves, quest board, hearth, tables, chandeliers); on the wall and castle kits; lends its pieces to the district's other buildings. |
 | `district-inn.js` | The inn: its front range (stone storey, carriage way, jettied timber storeys, wall dormer, tankard sign), the taproom inside, the yard behind (the guests' wing and its gallery, the open room, the stable, the yard wall, trough, cart); `dormerRoof`, a roof with wall dormers; on the wall, castle and guild kits. |
+| `district-smithy.js` | The smithy: open-front forge porch (14.2 m chimney, hearth, bellows, anvil, quench trough, grindstone, anvil sign), walk-in weapon & armor shop, 20-step exterior stair, covered gallery & Master Smith's Room (+3.80 m) under a single-jetty half-timbered upper storey, and paved rear coal & cart yard; on the wall, castle and guild kits. |
 | `town-arcane.html`, `town-arcane-world.js` | The arcane spire & academy's trial (*The arcane spire & academy's trial*): the page, and its spur courtyard plan, rotating golden armillary rings, mana crystal, interior orrery & `LAMPS`, her multi-floor level. |
 | `town-arcane-kit.js` | The arcane spire & academy's pieces: 65+ m octagonal spire (walk-in rotunda hall, octagonal library mezzanine & staircase, 3 climbable tiers, brass telescope, open 8-column celestial sanctum), twin 7-bay cloistered academy wings with corner turrets, ceremonial bridge with crystal pylons, north overlook wall, crystal lamps, benches, banners; on the wall, castle, and alley kits. |
 | `town-houses.html`, `town-houses-world.js` | The house system's trial (*The house system*): the page, and its world: a street with ten houses standing free on one side and a row of houses on the other, her level. |
@@ -434,6 +435,41 @@ square as the guild ("จัตุรัสเดียวกับกิลด�
   town wall, the hill quarter, the river and the plaza are made byte for byte as before.
 - **Not yet**: her textures; the front range's rooms (its storeys are not entered); people (an innkeeper, guests); the
   smithy and a noble's house (ask her which next); the guild and the inn on Gemini's guild quarter (#428) when she wants.
+
+## The district buildings: the smithy (`town-guild.html`, on the guild's square)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-guild.html (10 Dec 2026; after the inn she chose **"โรงตีเหล็ก"**,
+placed opposite the inn on the guild's square while keeping `district-inn.js`'s API so it slots cleanly into
+`town-city.html`).
+
+- **Where** (`town-guild-world.js?v=3`, `PLAN.smithy`): west side of the guild's square at `(x = -24, z = 2.0)` facing east
+  (`yaw = -PI/2`), occupying `16 × 24 m` (`u: 0..16, v: 0..24`), flanked by `1.6 m` paved side lanes (`smN = 0.4`,
+  `smS = 19.6`), with the west row of half-timbered houses split north and south of it.
+- **Zone 1 — Open-front forge porch** (`u: 0..7.4, v: 0..10.5`, floor `+0.12 m`): dressed timber posts on stone plinths and
+  eave braces supporting a steep `tileBrown` lean-to roof pierced by a `14.2 m` ashlar chimney stack. Blazing stone hearth
+  with `glow` coal bed, forged bar, animated `flame`s, splayed iron hood, and `LAMPS` (#1); double leather bellows with
+  tuyere nozzle & rocking overhead lever; master anvil + hammer on an iron-banded oak stump; `water` quench trough; treadle
+  grindstone wheel; tool rack & steel ingot stack; wrought-iron hanging anvil sign; and a `2.2 m` arched passage (`v = 5.8`)
+  into the shop.
+- **Zone 2 — Walk-in weapon & armor shop** (`u: 7.4..16.0, v: 0..10.5`, floor `+0.18 m`): masonry front with open double
+  oak doors (`1.8 m` round-arched portal at `u = 11.7` flanked by lanterns) and cross windows; interior `hallBoards` floor,
+  oak panelling, hanging beam lantern (`LAMPS` #2), counter with broadsword & open ledger, weapon racks, two knight armor
+  stands with shields, wall arms, and a `1.4 m` rear door opening through the gallery bay into the yard.
+- **Zone 3 — Walkable upper master's room & storage loft** (`+3.80 m`): 20-step exterior oak staircase (`u: 1.8..7.6`)
+  using a continuous walkable slope in `floorMap` rises onto a covered timber gallery (balustrade + `LAMPS` #3, twin outer
+  posts framing the doorways at `u = 9.45` and `13.25`), through an open `1.45 m` door into the single-jetty `plasterOchre`
+  half-timbered upper storey (`jetty` lowered to `G - 0.20` so joists stay flush below floorboards): bed, desk with
+  flickering candle & blueprints, chest, and billet/leather/crate shelves under `roundels` windows and a `tileBrown` gable roof.
+- **Zone 4 — Paved rear coal & cart yard** (`v: 10.5..24.0`): stone perimeter walls (`2.50 m`) with open `2.8 m` rear gate,
+  covered charcoal & ore shed (coal heaps, stacked firewood, barrels), spoked iron-rimmed delivery cart, wheelbarrow, and
+  spare iron wheel rims. Five new viewpoints added to `📍 ไปที่…` (`places[14..18]`); `LAMPS` strictly within the `16` cap
+  (`7 guild + 6 inn + 3 smithy = 16`).
+- **What she can do & phone cost**: checked headless across all 8 walks/climbs (forge porch, `2.2 m` stone arch, front →
+  rear door → yard, stair → gallery → upper master room, rear gate, South wall climb over single jetty onto `+10.76 m` roof,
+  guild & inn regression walks); `0` coplanar pairs (`37` meshes, `92,798` tris); heaviest frames `54 → 57` draws /
+  `170,792 → 183,766` tris (`0.18 M`) upright and `55 → 56` draws / `171,209 → 183,386` tris (`0.18 M`) on its side (`26`
+  progs); `town-wall`, `castle`, and `town-city` regressions and WebKit `412 × 892 DPR 2` all `0` err.
+- **Not yet**: her textures; placing into `town-city.html`'s artisan ward; the noble's house; phone check.
 
 ## The market plaza & bell tower's trial (`town-plaza.html`)
 
