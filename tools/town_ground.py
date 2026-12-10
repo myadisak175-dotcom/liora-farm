@@ -54,6 +54,15 @@ BANKS = {
         # (stairway at x 14 and at x 74 east_alley_steps; their end walls against the stairs' sides; east end inside East Wall)
         'runs': [[-190.6, -113.0], [-93.0, 10.7], [17.3, 70.7], [177.0, 210.5]],
     },
+    # East of the arena stairs the high terrace turns around the arena's west shoulder. The old straight
+    # upper-bank line crosses the arena floor, so this short independent run follows the actual curved rim.
+    'arena_edge': {
+        'below': 'low', 'above': 'high',
+        'line': [[77.05, 23.1], [81.0, 21.0], [85.0, 18.0], [89.0, 15.0],
+                 [93.0, 11.5], [96.0, 8.0], [99.0, 5.0]],
+        'runs': [[77.05, 99.0]],
+        'extent': [77.05, 99.0],
+    },
 }
 # the banks are made from x WEST to EAST (outside it, by the town wall, the land the tool made: the bench along the wall)
 WEST, EAST = -197.0, 212.0
@@ -230,6 +239,9 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         back_end = 13.5 if name == 'lower' else P['back']
         w = sm(-P['front'], -P['front'] + P['feather'], d) * (1.0 - sm(P['walk'] + 0.3, back_end, d))
         w *= sm(WEST - 3.0, WEST, x) * (1.0 - sm(212.0, 214.5, x)) * (1.0 - sm(xw_b - 0.2, xw_b + 1.8, x))
+        if 'extent' in bank:
+            a, b = bank['extent']
+            w *= sm(a - 1.0, a + 0.4, x) * (1.0 - sm(b - 0.4, b + 1.0, x))
         if arena and name == 'upper':                          # (the arena's floor where the upper bank's line crosses it)
             w *= sm(arena[2] + ARENA_EDGE - 2.0, arena[2] + ARENA_EDGE + 2.0, np.hypot(x - arena[0], z - arena[1]))
         h[:] = h * (1.0 - w) + prof * w
