@@ -401,7 +401,7 @@ export function createPlazaKit(kit, castle, alleys) {
     // ---- Grand Guild Hall with Walkable 5-Bay Covered Stone Arcade (x 0..L, z 0..D, front at z 0 toward -z)
     guildHall({ L = 28, D = 14, arcadeH = 4.6, arcadeD = 3.6, bays = 5, storeys = [3.6, 3.2], pitch = 54, roof = 'slate', plaster = 'plaster' } = {}) {
       const bW = L / bays, archW = bW - 1.15, spring = arcadeH - 2.35, crown = spring + archW / 2;
-      const wallD = 0.90;
+      const wallD = 0.90, ceilY = Math.min(arcadeH - 0.04, Math.max(arcadeH - 0.28, crown + 0.06));
       const e = arcadeH + storeys.reduce((a, b) => a + b, 0);
 
       // Ground arcade front at z = 0 (out toward -z, reveals back to wallD)
@@ -412,17 +412,18 @@ export function createPlazaKit(kit, castle, alleys) {
         for (const h of holes) surround(h, 0.28, 0.08);
         M.dressing.box(-0.18, 0.0, arcadeH - 0.34, arcadeH - 0.02, 0.02, L - 0.02, 'xyY');
       });
-      // Arcade ends at x = 0 and x = L (open end arch from z wallD..arcadeD)
+      // Arcade ends at x = 0 and x = L (cap front wall thickness + open end arch with inner stone face)
       for (const [ax, nx] of [[0, -1], [L, 1]]) {
+        side([ax, 0], [ax, wallD], [nx, 0], (len) => face({ L: len, y0: DEEP, y1: arcadeH, out: 'ashlar' }));
         side([ax, wallD], [ax, arcadeD], [nx, 0], (len) => {
           const endArch = { z: len / 2, w: len - 0.85, y0: 0, spring: arcadeH - 2.1, kind: 'round', depth: wallD * 0.7, glass: false, sill: false };
-          face({ L: len, y0: DEEP, y1: arcadeH, out: 'ashlar', holes: [endArch], reveal: 'ashlar' });
+          face({ L: len, y0: DEEP, y1: arcadeH, out: 'ashlar', inn: 'inStone', t: wallD * 0.7, holes: [endArch], reveal: 'ashlar' });
           surround(endArch, 0.24, 0.06);
         });
       }
-      // Arcade inner floor (y = 0.04) & ceiling (y = arcadeH - 0.28)
+      // Arcade inner floor (y = 0.04) & ceiling (y = ceilY, above arch crown)
       M.inPaving.box(0, L, -0.15, 0.04, 0, arcadeD, 'Y');
-      poly('inStone', [[0.01, arcadeH - 0.28, wallD], [L - 0.01, arcadeH - 0.28, wallD], [L - 0.01, arcadeH - 0.28, arcadeD], [0.01, arcadeH - 0.28, arcadeD]], [0, -1, 0]);
+      poly('inStone', [[0.01, ceilY, wallD], [L - 0.01, ceilY, wallD], [L - 0.01, ceilY, arcadeD], [0.01, ceilY, arcadeD]], [0, -1, 0]);
       // Inner stone hall wall along z = arcadeD (with grand guild portal & mullioned windows)
       side([0, arcadeD], [L, arcadeD], [0, -1], () => {
         const holes = [{ z: L / 2, w: 2.3, y0: 0, spring: 2.7, kind: 'round', depth: 0.35, glass: false, sill: false }];
@@ -481,7 +482,7 @@ export function createPlazaKit(kit, castle, alleys) {
         M.dressing.box(cx - 0.68, cx + 0.68, top, top + 0.20, D / 2 + 0.47, D / 2 + 1.53);
       }
 
-      const t = TAN(pitch);
+      const t = TAN(pitch), endArchW = arcadeD - wallD - 0.85, endSpring = arcadeH - 2.1, endMidV = (wallD + arcadeD) / 2;
       solid(-0.1, L + 0.1, -0.1, D + 0.1, (u, v, o) => {
         if (u < 0 || u > L || v < 0 || v > D) return;
         let top = e + (D / 2 - Math.abs(v - D / 2)) * t;
@@ -489,14 +490,24 @@ export function createPlazaKit(kit, castle, alleys) {
         if (v < arcadeD) {
           const i = Math.min(bays - 1, Math.max(0, Math.floor(u / bW)));
           const dz = u - (i + 0.5) * bW;
-          if (v < wallD && Math.abs(dz) < archW / 2) {
-            o.push([SD, 0.04, 'paving']);
-            o.push([archTop(archW, spring, 'round', dz), top, 'roof']);
-          } else if (v >= wallD) {
-            o.push([SD, 0.04, 'paving']);
-            o.push([arcadeH - 0.28, top, 'roof']);
+          if (v < wallD) {
+            if (Math.abs(dz) < archW / 2) {
+              o.push([SD, 0.04, 'paving']);
+              o.push([archTop(archW, spring, 'round', dz), top, 'roof']);
+            } else {
+              o.push([SD, top, 'roof']);
+            }
+          } else if (u < wallD * 0.7 || u > L - wallD * 0.7) {
+            const dv = v - endMidV;
+            if (Math.abs(dv) < endArchW / 2) {
+              o.push([SD, 0.04, 'paving']);
+              o.push([archTop(endArchW, endSpring, 'round', dv), top, 'roof']);
+            } else {
+              o.push([SD, top, 'roof']);
+            }
           } else {
-            o.push([SD, top, 'roof']);
+            o.push([SD, 0.04, 'paving']);
+            o.push([ceilY, top, 'roof']);
           }
           return;
         }
