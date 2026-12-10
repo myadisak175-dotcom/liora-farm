@@ -229,8 +229,10 @@ export function createPlazaKit(kit, castle, alleys) {
       ]) M.paving.rect([xa, baseH, zb], [1, 0, 0], [0, 0, -1], xb - xa, zb - za, xa, -zb);
 
       bFaces.forEach(([A, B, n]) => side(A, B, n, (L) => {
-        M.ashlar.box(0, parT, baseH, baseH + 1.00, 0, L, 'xXzZ');
-        M.dressing.box(-0.05, parT + 0.05, baseH + 1.00, baseH + 1.18, 0, L + 0.05, 'xXyYZ');
+        // (each side's parapet and coping stop short of the corner ahead, where the next side's own run starts: the
+        // two used to overlap there, their faces in one plane, and flickered on the iPhone)
+        M.ashlar.box(0, parT, baseH, baseH + 1.00, 0, L - parT, 'xXz');
+        M.dressing.box(-0.05, parT + 0.05, baseH + 1.00, baseH + 1.18, -0.05, L - parT - 0.05, 'xXyYz');
       }));
 
       // 2. Main Clock Shaft (y = baseH..shaftTop, ±shaftHalf, FLUSH climbable vertical walls)
@@ -245,8 +247,8 @@ export function createPlazaKit(kit, castle, alleys) {
         clockFace(L / 2, 33.0, 2.82);
         // Belfry gallery cornice (2 cm below shaftTop) + Flush 1.15 m Climbable Parapet
         M.dressing.box(-0.24, 0.0, shaftTop - 0.45, shaftTop - 0.02, 0, L + 0.24, 'xyYZ');
-        M.ashlar.box(0, parT, shaftTop, shaftTop + 1.00, 0, L, 'xXzZ');
-        M.dressing.box(-0.05, parT + 0.05, shaftTop + 1.00, shaftTop + 1.18, 0, L + 0.05, 'xXyYZ');
+        M.ashlar.box(0, parT, shaftTop, shaftTop + 1.00, 0, L - parT, 'xXz');
+        M.dressing.box(-0.05, parT + 0.05, shaftTop + 1.00, shaftTop + 1.18, -0.05, L - parT - 0.05, 'xXyYz');
       }));
 
       // 3. Sky Gallery & Open Belfry Floor (y = shaftTop, cut cleanly around the 4 piers inside ±belfryHalf)
@@ -271,8 +273,8 @@ export function createPlazaKit(kit, castle, alleys) {
         surround(arch, 0.28, 0.08);
         innerSpandrel(fH - fArchIn, L / 2, fArchW, fSpring, fCrown + 0.05);
         M.dressing.box(-0.20, 0.0, belfryTop - 0.40, belfryTop - 0.02, 0, L + 0.20, 'xyYZ');
-        M.ashlar.box(0, parT, belfryTop, belfryTop + 1.00, 0, L, 'xXzZ');
-        M.dressing.box(-0.05, parT + 0.05, belfryTop + 1.00, belfryTop + 1.18, 0, L + 0.05, 'xXyYZ');
+        M.ashlar.box(0, parT, belfryTop, belfryTop + 1.00, 0, L - parT, 'xXz');
+        M.dressing.box(-0.05, parT + 0.05, belfryTop + 1.00, belfryTop + 1.18, -0.05, L - parT - 0.05, 'xXyYz');
       }));
       // Belfry ceiling (flat stone at crown + 0.05) + heavy timber bell beam
       poly('inStone', [[-fArchIn, fCrown + 0.05, -fArchIn], [fArchIn, fCrown + 0.05, -fArchIn], [fArchIn, fCrown + 0.05, fArchIn], [-fArchIn, fCrown + 0.05, fArchIn]], [0, -1, 0]);
