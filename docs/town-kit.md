@@ -599,6 +599,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   | the plaza, bell tower, fountain (`town-plaza-kit.js`) | the market pad, the tower and fountain where the plan has them | `buildPlaza` with `north`, `flanks`, `roads` false: the land's own roads and lots frame the square (the trial's shop rows stood across the west and harbour roads; its west hall across the west road; its north terrace is 6 m, the land's 9 m and further back) |
   | the guild (`district-kit.js`) | north of the west road, its front to it | moved 12 m east of the plan's block: the alley's steps up to the terrace begin behind it |
   | the inn (`district-inn.js`) | on the same road, west of those steps | as made: its front to the road, its carriage way through to the yard and stable behind; the steps go up between it and the guild |
+  | the smithy (`district-smithy.js`) | north of the east road in the artisan ward, its porch at Alley 124 | as made on `+6.5 m` flat ground (`town-city-world.js?v=7`): open-front forge porch, walk-in shop, upper loft via stair & gallery, rear coal yard; `NE1` split (`NE1w`, `NE1e`) round it with a short rear-gate cart alley north into `NE0`; sealed before house rows so its raw kit arrays free immediately |
   | the cathedral (`town-cathedral-kit.js`) | the citadel's east pad, its front to the south | the cathedral as made; its forecourt paved to the pad's edge (the trial's ran 26 m further, with a terrace's parapets round it: this pad is level land) |
   | the arcane spire and academy (`town-arcane-kit.js`) | the spur | the spire as made, its portal turned east (the road comes from there); the two wings along the spur's north and west edges; no entrance bridge or overlook wall (the trial was entered from the south over a chasm, wings east and west, 76 m across: the spur is 60 x 54 m, entered from the east, drops south, a cliff north) |
   | the stone bridge, the quay, piers, boats (`town-river-kit.js`) | the plan's bridge line from the south gate; the harbour pad's edge | the bridge's four arches over the metropolis's river (its water at 0 m, as the kit was made for); the quay's face along the pad's edge, a strip of paving out to its coping; the river and its water are the metropolis's (flat: the boats lie still) |
@@ -620,8 +621,9 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
 - **Built up: the whole town below the citadel** (the same day: "ใช่ๆๆ ชอบแบบแน่น แบบนี้", "ต่อค่ะแน่นๆ"). Four quarters
   (`CITY.quarters`, `buildQuarters`), each on its own level of the land (`level`: a house only where all its ground is
   on it, never on a bank) and in its own box: **lower-west** (above), **lower-east** (the artisans' ward: the east road;
-  NE1 and SE1 25.5 m either side of it, each running into the plaza through its side's row, NE1 at the bell tower;
-  SE2 along the wall; alleys every 26 m; the forge's square with a well), **terrace-low** (+16: the switchback's level
+  NE1 (`NE1w`, `NE1e` round the smithy) and SE1 25.5 m either side of it, each running into the plaza through its side's
+  row, NE1 at the bell tower; `NE0` along the lower bank's foot linked to the smithy's rear coal gate via a short cart
+  alley; SE2 along the wall; alleys every 26 m; the forge's square with a well), **terrace-low** (+16: the switchback's level
   leg and TW0 west of it; TL1 under the bank above, in three pieces between the stairways; TL2 along the edge, houses
   on its south side only, their backs over the town below, the market and west alley steps arriving in it; TL3 to the
   east steps; TE east of the arena; the viewpoint's square), **terrace-high** (+26: the switchbacks' level legs, the
@@ -751,7 +753,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   about 5 s headless.
 - **Not yet**: the hill quarter (above); the citadel's quarter built up (its lots still a house each); props before
   the houses (flower boxes, barrels, pots, vines) and curved lanes, as in her picture; the sets still to come onto it
-  (the smithy, a noble's house, the library, the arena); the trials' own houses changed to the new ones (when she
+  (a noble's house, the library, the arena); the trials' own houses changed to the new ones (when she
   says); her textures; her phone's own measure (its memory with the whole squares near her).
 ## The grand cathedral's trial (`town-cathedral.html`)
 

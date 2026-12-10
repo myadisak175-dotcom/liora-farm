@@ -20,13 +20,17 @@
   set drawn by one material (town-merged.js). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins
   in the sky view. ?ground=1 (a trial, her "พื้นผืนเดียว"): the ground as one surface (town-city-ground.js), &edge=grass |
   kerb | earth where its paving meets grass.
-  For a test: window.cityTrial (ready, held, player, level, world, hero, camera, renderer, scene, run, place, keys,
-  setAerial, setBlocks, draw, info), as metropolis-map.html's metroTrial.
+  Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
+  while fullscreen on Android, rotation tip on iPhone), and Vivi's วาร์ป blink (blink.js, blink-fx.js, blink-sounds.js,
+  blink-stop-anim.js; #blinkBtn beside #jumpBtn, or KeyE/KeyL).
+  For a test: window.cityTrial (ready, held, player, level, world, hero, camera, renderer, scene, blink, blinkFx, run,
+  place, keys, setAerial, setBlocks, draw, info), as metropolis-map.html's metroTrial.
 -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe4f0;
     font-family: system-ui, -apple-system, "Noto Sans Thai", "Segoe UI", sans-serif;
     touch-action: none; -webkit-user-select: none; user-select: none; }
+  html:fullscreen, html:-webkit-full-screen { width: 100%; height: 100%; }
   canvas { display: block; touch-action: none; }
   #orbitLayer { position: fixed; inset: 0; z-index: 2; display: none; touch-action: none; }
   #orbitLayer.on { display: block; }
@@ -56,17 +60,18 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24); cursor: pointer; white-space: nowrap;
   }
   .pillBtn.on { background: #2f8f5b; border-color: #fff; }
+  .pillBtn[hidden] { display: none; }
 
   #places {
-    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(84px + env(safe-area-inset-top));
-    z-index: 7; display: none; flex-direction: column; align-items: stretch; gap: 5px;
-    max-height: calc(100dvh - 170px); max-width: min(290px, 78vw); overflow-y: auto;
+    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(46px + env(safe-area-inset-top));
+    z-index: 8; display: none; flex-direction: column; align-items: stretch; gap: 5px;
+    box-sizing: border-box; max-height: calc(100dvh - 150px); max-width: min(290px, 78vw); overflow-y: auto;
     padding: 8px; border-radius: 14px; background: rgba(18, 36, 48, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   }
   #places.open { display: flex; }
   #places button {
-    border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 7px 12px;
+    flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 7px 12px;
     background: rgba(32, 68, 86, 0.9); color: #fff; font: 600 12.5px system-ui, "Noto Sans Thai", sans-serif;
     text-align: left; touch-action: manipulation; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
@@ -100,14 +105,45 @@
   #jumpBtn.down { background: rgba(255, 255, 255, 0.5); }
   #jumpBtn[hidden] { display: none; }
 
+  #blinkBtn {
+    position: fixed; z-index: 4;
+    right: calc(max(22px, env(safe-area-inset-right) + 14px) + 78px);
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+    width: 58px; height: 58px; border-radius: 50%;
+    border: 2px solid rgba(214, 252, 255, 0.95);
+    background: rgba(95, 230, 232, 0.30); color: #fff;
+    font: 600 12px system-ui, "Noto Sans Thai", sans-serif;
+    text-shadow: 0 1px 3px rgba(20, 60, 80, 0.7);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    display: grid; place-items: center; padding: 0;
+    box-shadow: 0 0 12px rgba(95, 230, 232, 0.55);
+    transition: opacity 0.1s;
+  }
+  #blinkBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #blinkBtn.down { background: rgba(170, 248, 250, 0.55); }
+  #blinkBtn.wait { opacity: 0.5; box-shadow: none; }
+  #blinkBtn[hidden] { display: none; }
+
   #hint {
     position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom));
-    padding: 0 110px 0 20px; text-align: center; pointer-events: none; z-index: 3;
+    padding: 0 180px 0 20px; text-align: center; pointer-events: none; z-index: 3;
     font: 500 12px system-ui, "Noto Sans Thai", sans-serif; color: #fff; opacity: 0.92;
     text-shadow: 0 1px 4px #000b;
   }
   #hint[hidden] { display: none; }
-  @media (max-width: 680px) { #hint { display: none; } }
+  @media (max-width: 680px), (max-height: 500px) { #hint { display: none; } }
+
+  @media (max-height: 520px) {
+    #topRight { gap: 4px; top: calc(6px + env(safe-area-inset-top)); }
+    .pillBtn { padding: 5px 10px; font-size: 11.5px; }
+    #hudBadge { padding: 4px 9px; max-width: calc(44vw - 56px); }
+    #hudBadge b { font-size: 12px; }
+    #hudBadge small { font-size: 10.5px; }
+    #places { top: calc(40px + env(safe-area-inset-top)); max-height: calc(100dvh - 134px); }
+    #jumpBtn { width: 60px; height: 60px; bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px)); }
+    #blinkBtn { width: 54px; height: 54px; right: calc(max(22px, env(safe-area-inset-right) + 14px) + 72px); bottom: max(15px, calc(env(safe-area-inset-bottom) + 11px)); }
+  }
 
   #blueprintModal {
     position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
@@ -141,6 +177,10 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
   "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+  "./blink-fx.js": "./blink-fx.js?v=2",
+  "./blink-sounds.js": "./blink-sounds.js?v=2",
+  "./blink-stop-anim.js": "./blink-stop-anim.js?v=1",
+  "./blink.js": "./blink.js?v=2",
   "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
   "./character-springs.js": "./character-springs.js?v=2",
   "./characters.js": "./characters.js?v=1",
@@ -158,6 +198,7 @@
   "./cave-level.js": "./cave-level.js?v=9",
   "./district-inn.js": "./district-inn.js?v=1",
   "./district-kit.js": "./district-kit.js?v=2",
+  "./district-smithy.js": "./district-smithy.js?v=1",
   "./town-alleys-kit.js": "./town-alleys-kit.js?v=2",
   "./town-arcane-kit.js": "./town-arcane-kit.js?v=1",
   "./town-arcane-world.js": "./town-arcane-world.js?v=2",
@@ -171,7 +212,7 @@
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=7",
+  "./town-city-world.js": "./town-city-world.js?v=8",
   "./town-houses-kit.js": "./town-houses-kit.js?v=3",
   "./town-merged.js": "./town-merged.js?v=3",
   "./town-wall-kit.js": "./town-wall-kit.js?v=8",
@@ -198,6 +239,8 @@
 <div id="topRight">
   <button id="placesBtn" class="pillBtn" type="button">📍 วาร์ป</button>
   <button id="aerialBtn" class="pillBtn" type="button">🦅 มุมสูง</button>
+  <button id="fullscreenBtn" class="pillBtn" type="button" aria-label="เปิดโหมดเต็มจอ" aria-pressed="false">⛶ เต็มจอ</button>
+  <button id="landscapeBtn" class="pillBtn" type="button" aria-label="หมุนจอเป็นแนวนอน" aria-pressed="false">↔ แนวนอน</button>
 </div>
 <div id="places"></div>
 <div id="aerialBar">
@@ -205,8 +248,9 @@
   <button id="barBlueprintBtn" class="pillBtn" type="button">📐 ผังความสูง 2D</button>
 </div>
 <div id="stick"><i></i></div>
-<button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
-<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · แตะวงกลมแผนที่ด้านบน: เปิดแผนที่เต็ม &amp; ผัง 2D · 🦅 มุมสูง: ดูภาพรวมทั้งเมือง</div>
+<button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
+<button id="blinkBtn" type="button" aria-label="วาร์ป"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="9" cy="12" r="1.6"/><path d="M13 5.5l6.5 6.5-6.5 6.5"/><path d="M19.5 12h-6"/><path d="M15.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z" stroke-width="1.2"/></svg><br>วาร์ป</span></button>
+<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · E: วาร์ป · แตะวงกลมแผนที่ด้านบน: เปิดแผนที่เต็ม &amp; ผัง 2D · 🦅 มุมสูง: ดูภาพรวมทั้งเมือง</div>
 <div id="blueprintModal">
   <header><span>📐 แผนผังภูมิศาสตร์ &amp; เส้นชั้นความสูง (760 × 760 ม.)</span><button id="closeBpBtn" class="pillBtn" type="button">✕ ปิด</button></header>
   <div class="wrap"><img src="./assets/maps/metropolis-blueprint.webp" alt="Liora Metropolis Blueprint"></div>
@@ -254,6 +298,10 @@ import { createMagicCircles } from './magic-circle-fx.js';
 import { createStepSounds } from './step-sounds.js';
 import { createGameMap } from './game-map.js';
 import { createCityWorld } from './town-city-world.js';
+import { createBlink } from './blink.js';
+import { createBlinkFx } from './blink-fx.js';
+import { createBlinkSounds } from './blink-sounds.js';
+import { BLINK_STOP, CHARACTER_ANIM as BLINK_ANIM } from './blink-stop-anim.js';
 
 window.__cityStarted = true;
 const Q = new URLSearchParams(location.search);
@@ -298,6 +346,11 @@ const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
 };
 addEventListener('resize', fit);
+addEventListener('orientationchange', () => {
+  requestAnimationFrame(fit);
+  setTimeout(fit, 120);
+});
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 fit();
 
 scene.add(new THREE.HemisphereLight(0xeef6ff, 0x7d8a6a, 1.15));
@@ -332,19 +385,23 @@ const level = world.level;
 await onStep('ปลุก Vivi');
 const PLAYER_ANIM = {
   ...CHARACTER_ANIM,
-  clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips },
+  clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips, ...BLINK_ANIM.clips },
 };
 const hero = await loadPlayable('vivi', PLAYER_ANIM, { height: 1.75 });
 const circles = createMagicCircles({ seed: 2 });
 scene.add(circles.object);
 const soundVol = Q.has('sound') ? +Q.get('sound') : 1;
 const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol }) : null;
+const blinkFx = createBlinkFx();
+const blinkSounds = sounds ? createBlinkSounds({ context: () => sounds.context, volume: sounds.volume }) : null;
+const blink = createBlink({ fx: blinkFx, heard: blinkSounds, stop: BLINK_STOP });
 const player = createPlayer({
   character: hero, level, camera, dom: renderer.domElement,
-  ui: document.getElementById('stick'), circles, sounds,
+  ui: document.getElementById('stick'), circles, sounds, blink,
   ramp: true, dash: false, roll: false,
 });
-scene.add(player.object);
+scene.add(player.object, blinkFx.object);
+blinkFx.prepare(hero);
 player.blob.visible = false;
 hero.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 
@@ -352,6 +409,11 @@ const jumpBtn = document.getElementById('jumpBtn');
 jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn.classList.add('down'); player.jump(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
   jumpBtn.addEventListener(ev, () => jumpBtn.classList.remove('down'));
+}
+const blinkBtn = document.getElementById('blinkBtn');
+blinkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); blinkBtn.classList.add('down'); player.blink(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  blinkBtn.addEventListener(ev, () => blinkBtn.classList.remove('down'));
 }
 
 // ---- Map Tools & Lightbox
@@ -435,9 +497,15 @@ const setAerial = (on) => {
   aerialBar.classList.toggle('on', aerial);
   orbit.enabled = aerial;
   jumpBtn.hidden = aerial;
+  blinkBtn.hidden = aerial;
   hintEl.hidden = aerial;
   if (aerial) {
     placesEl.classList.remove('open');
+    if (blink.active) {
+      const p = player.position;
+      player.teleport(p.x, p.z, player.heading, p.y);
+      player.blob.visible = false;
+    }
     orbit.target.set(0, 14, -20);
     camera.position.set(-220, 290, 380);
     orbit.update();
@@ -449,10 +517,99 @@ const setAerial = (on) => {
 };
 aerialBtn.addEventListener('click', (e) => { e.stopPropagation(); setAerial(!aerial); });
 
+// ---- Fullscreen & Landscape Controls
+const fullscreenBtn = document.getElementById('fullscreenBtn');
+const landscapeBtn = document.getElementById('landscapeBtn');
+{
+  const fsActive = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const syncFs = () => {
+    const on = !!fsActive();
+    fullscreenBtn.textContent = on ? '⛶ ออกจากเต็มจอ' : '⛶ เต็มจอ';
+    fullscreenBtn.classList.toggle('on', on);
+    fullscreenBtn.setAttribute('aria-pressed', String(on));
+    fullscreenBtn.setAttribute('aria-label', on ? 'ออกจากโหมดเต็มจอ' : 'เปิดโหมดเต็มจอ');
+    fit();
+  };
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) fullscreenBtn.hidden = true;
+  fullscreenBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    placesEl.classList.remove('open');
+    try {
+      if (fsActive()) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) await exit.call(document);
+      } else {
+        const root = document.documentElement;
+        const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (!enter) {
+          alert('บน iPhone/iPad: เปิดหน้านี้ใน Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอน "Liora Town" จะเล่นเต็มจอแบบแอป หมุนจอได้ทั้งแนวตั้งและแนวนอน');
+          return;
+        }
+        await enter.call(root);
+      }
+      syncFs();
+    } catch (err) {
+      fullscreenBtn.textContent = 'แตะเพื่อลองเต็มจออีกครั้ง';
+    }
+  });
+
+  const so = screen.orientation;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let lockedSide = false;
+  const syncTurn = () => {
+    landscapeBtn.textContent = lockedSide ? '↕ แนวตั้ง' : '↔ แนวนอน';
+    landscapeBtn.classList.toggle('on', lockedSide);
+    landscapeBtn.setAttribute('aria-pressed', String(lockedSide));
+    landscapeBtn.setAttribute('aria-label', lockedSide ? 'กลับเป็นจอแนวตั้ง' : 'หมุนจอเป็นแนวนอน');
+  };
+  const byHand = () => alert(apple
+    ? 'บน iPhone หน้าเว็บหมุนจอเองไม่ได้: ปัดเปิดศูนย์ควบคุม ปิดล็อกการหมุนจอ (รูปกุญแจ) แล้วหมุนเครื่องเป็นแนวนอน ปุ่มต่างๆ จะจัดที่ให้เอง'
+    : 'เครื่องนี้ไม่ให้หน้าเว็บหมุนจอเอง: เปิด "หมุนอัตโนมัติ" ในแถบด่วน แล้วหมุนเครื่องเป็นแนวนอน ปุ่มต่างๆ จะจัดที่ให้เอง');
+  landscapeBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    placesEl.classList.remove('open');
+    const want = lockedSide ? 'portrait' : 'landscape';
+    let entered = false;
+    try {
+      const root = document.documentElement;
+      const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!so || !so.lock || !enter) throw new Error('no turning here');
+      if (!fsActive()) { await enter.call(root); entered = true; }
+      await so.lock(want);
+      lockedSide = want === 'landscape';
+    } catch (err) {
+      if (entered) {
+        try {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) await exit.call(document);
+        } catch (_) {}
+      }
+      if (lockedSide) { try { so.unlock(); } catch (_) {} }
+      lockedSide = false;
+      if (want === 'landscape') byHand();
+    }
+    syncTurn();
+    requestAnimationFrame(fit);
+  });
+  const onFsChange = () => {
+    if (!fsActive() && lockedSide) {
+      lockedSide = false;
+      try { if (so && so.unlock) so.unlock(); } catch (_) {}
+      syncTurn();
+    }
+    syncFs();
+  };
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+  syncFs();
+  syncTurn();
+}
+
 // ---- Warp Menu (📍 วาร์ป)
 const go = (p) => {
   if (aerial) setAerial(false);
   player.teleport(p.x, p.z, p.heading, p.y);
+  player.blob.visible = false;
   placesEl.classList.remove('open');
 };
 for (const p of world.places) {
@@ -467,6 +624,7 @@ document.getElementById('placesBtn').addEventListener('click', (e) => {
   e.stopPropagation();
   placesEl.classList.toggle('open');
 });
+renderer.domElement.addEventListener('pointerdown', () => { placesEl.classList.remove('open'); });
 
 // ---- HUD District & Elevation Updater
 const hudName = document.getElementById('hudName');
@@ -486,16 +644,19 @@ const updateHud = () => {
 };
 
 function step(dt) {
-  dt = Math.min(dt, 0.05);
+  dt = Math.max(0, Math.min(dt, 0.05));
   world.update(dt, aerial ? null : player.position, aerial ? camera.position : player.position);
   if (aerial) {
     orbit.update();
   } else {
     player.update(dt);
+    player.blob.visible = false;
     circles.update(dt, camera);
     const p = player.position;
     setShadowExtent(SHADOW_SPAN, p.x, p.y, p.z);
   }
+  blinkFx.update(dt, camera);
+  blinkBtn.classList.toggle('wait', !blink.ready);
   gameMap.update();
   updateHud();
 }
@@ -503,7 +664,7 @@ function step(dt) {
 function draw() { renderer.render(scene, camera); }
 
 window.cityTrial = {
-  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap,
+  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap, blink, blinkFx,
   run(seconds, { fps = 30, show = true, each = null } = {}) {
     this.held = true;
     for (let u = 0; u < seconds - 1e-6; u += 1 / fps) {
@@ -524,7 +685,28 @@ window.cityTrial = {
 // ---- Shader warm-up behind loading overlay (iOS Safari rule)
 await onStep('เตรียมภาพและแสง');
 step(1 / 60);
-try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+{
+  const saved = [], geos = new Map();
+  blinkFx.object.traverse((o) => {
+    saved.push([o, o.visible, o.frustumCulled, o.isInstancedMesh ? o.count : -1]);
+    o.visible = true;
+    if ('frustumCulled' in o) o.frustumCulled = false;
+    if (o.isInstancedMesh) o.count = Math.min(1, o.instanceMatrix ? o.instanceMatrix.count : o.count);
+    const g = o.geometry;
+    if (g && !geos.has(g)) {
+      geos.set(g, [g.drawRange.start, g.drawRange.count, g.isInstancedBufferGeometry ? g.instanceCount : -1]);
+      g.drawRange.start = 0;
+      g.drawRange.count = Math.min(g.drawRange.count, 3);
+      if (g.isInstancedBufferGeometry && g.instanceCount > 1) g.instanceCount = 1;
+    }
+  });
+  try {
+    try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+  } finally {
+    for (const [o, vis, cull, cnt] of saved) { o.visible = vis; o.frustumCulled = cull; if (cnt >= 0) o.count = cnt; }
+    for (const [g, [st, dc, ic]] of geos) { g.drawRange.start = st; g.drawRange.count = dc; if (ic >= 0) g.instanceCount = ic; }
+  }
+}
 if (Q.get('aerial') === '1') setAerial(true);
 draw();
 document.getElementById('wait').remove();
@@ -538,7 +720,7 @@ function tick(now) {
   requestAnimationFrame(tick);
   if (document.hidden || (shown && now - shown < 11.5)) return;
   shown = shown && now - shown < 25 ? shown + 1000 / 60 : now;
-  const dt = (now - then) / 1000;
+  const dt = Math.max(0, (now - then) / 1000);
   then = now;
   if (window.cityTrial.held) return;
   step(dt);
