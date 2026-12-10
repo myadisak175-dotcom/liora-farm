@@ -124,11 +124,16 @@
   #blueprintModal img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
 
   #wait {
-    position: fixed; inset: 0; display: grid; place-items: center;
+    position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; padding: 24px;
     background: #cfe4f0; color: #1d3c4a; font: 700 16px system-ui, "Noto Sans Thai", sans-serif;
     z-index: 50; text-align: center;
   }
-  #wait small { display: block; opacity: 0.75; font-weight: 500; font-size: 13px; margin-top: 6px; }
+  #wait small { display: block; opacity: 0.78; font-weight: 500; font-size: 13px; max-width: 90vw; word-break: break-word; line-height: 1.45; }
+  #wait button {
+    margin-top: 8px; border: 1px solid rgba(29, 60, 74, 0.35); border-radius: 999px;
+    padding: 8px 16px; background: #1d3c4a; color: #fff; font: 600 13px system-ui, "Noto Sans Thai", sans-serif;
+    cursor: pointer; touch-action: manipulation;
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -163,9 +168,9 @@
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=3",
+  "./town-city-world.js": "./town-city-world.js?v=4",
   "./town-houses-kit.js": "./town-houses-kit.js?v=2",
-  "./town-merged.js": "./town-merged.js?v=1",
+  "./town-merged.js": "./town-merged.js?v=2",
   "./town-wall-kit.js": "./town-wall-kit.js?v=8",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
@@ -203,9 +208,34 @@
   <header><span>📐 แผนผังภูมิศาสตร์ &amp; เส้นชั้นความสูง (760 × 760 ม.)</span><button id="closeBpBtn" class="pillBtn" type="button">✕ ปิด</button></header>
   <div class="wrap"><img src="./assets/maps/metropolis-blueprint.webp" alt="Liora Metropolis Blueprint"></div>
 </div>
-<div id="wait">กำลังประกอบเมืองทั้งเมือง…<small id="step"></small></div>
+<div id="wait">กำลังประกอบเมืองทั้งเมือง…<small id="step">กำลังโหลดโค้ดเมือง…</small></div>
+<script>
+(() => {
+  const step = document.getElementById('step');
+  const wait = document.getElementById('wait');
+  const showErr = (msg) => {
+    if (!wait || !wait.isConnected) return;
+    step.textContent = 'โหลดไม่สำเร็จ: ' + (msg || 'ไม่ทราบสาเหตุ');
+    if (!wait.querySelector('button')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = '🔄 โหลดใหม่ (ล้างแคช)';
+      b.onclick = () => {
+        const u = new URL(location.href);
+        u.searchParams.set('r', String(Date.now()));
+        location.replace(u.toString());
+      };
+      wait.append(b);
+    }
+  };
+  window.__cityBootErr = (e) => showErr(e && (e.message || e.reason && e.reason.message || String(e)));
+  addEventListener('error', (e) => { if (!window.cityTrial || !window.cityTrial.ready) showErr(e.message || (e.filename ? 'โหลดไฟล์ไม่สำเร็จ: ' + e.filename.split('/').pop() : 'script error')); }, true);
+  addEventListener('unhandledrejection', (e) => { if (!window.cityTrial || !window.cityTrial.ready) showErr(e.reason && e.reason.message ? e.reason.message : String(e.reason)); });
+  setTimeout(() => { if (!window.__cityStarted && wait && wait.isConnected && !wait.querySelector('button')) showErr('รอโหลดโมดูลนานผิดปกติ (อาจเป็นแคชเก่าหรือเน็ตหลุด)'); }, 25000);
+})();
+</script>
 
-<script type="module">
+<script type="module" onerror="window.__cityBootErr && window.__cityBootErr('โหลดสคริปต์หลักไม่สำเร็จ')">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadPlayable } from './characters.js';
@@ -220,6 +250,7 @@ import { createStepSounds } from './step-sounds.js';
 import { createGameMap } from './game-map.js';
 import { createCityWorld } from './town-city-world.js';
 
+window.__cityStarted = true;
 const Q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({
   antialias: true,

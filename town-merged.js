@@ -164,7 +164,13 @@ export function merger(kit, { name = 'town', free = false } = {}) {
         g++;
         return g >= groups.length && !rest.length ? true : false;
       }
-      if (rest.length) { for (const m of [...kit.object(rest).children]) group.add(m); rest.length = 0; }
+      if (rest.length) {
+        for (const m of [...kit.object(rest).children]) {
+          if (free && m.isMesh && m.geometry) release(m.geometry);
+          group.add(m);
+        }
+        rest.length = 0;
+      }
       return true;
     },
   };
