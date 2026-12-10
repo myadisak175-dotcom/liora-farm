@@ -206,7 +206,7 @@ export function createBanks({ town, land }) {
           }
         };
 
-        const pw = 0.5, ph = 1.0, ov = 0.02, ch = 0.12, cov = 0.05;
+        const pw = 0.5, ph = 1.0, ov = 0.0, ch = 0.12, cov = 0.05;
         let spanStart = 0;
         const isOpenSeg = (i) => { const xm = (xs[i] + xs[i + 1]) / 2; return opens.some(([o0, o1]) => xm > o0 && xm < o1); };
         while (spanStart < N - 1) {
@@ -232,17 +232,21 @@ export function createBanks({ town, land }) {
 
         // the run's exposed ends: a watertight wall closing the walk's side from z0 = f - P.walk to the battered front,
         // with every face closed and sloped dressed coping following r.top (skipped where buried in the East Town Wall)
-        const ends = [[r.x0, -1]];
-        if (r.x1 < 200) ends.push([r.x1, 1]);
-        for (const [xe, sDir] of ends) {
-          const ew = 0.35, xa = sDir < 0 ? xe - ew : xe - 0.02, xb = sDir < 0 ? xe + 0.02 : xe + ew;
-          const f = zAt(r.face, xe), z0 = f - P.walk, z1 = f, zfBot = f + BAT;
+        const ends = [[r.x0, -1, 0]];
+        if (r.x1 < 200) ends.push([r.x1, 1, N - 1]);
+        for (const [xe, sDir, endIdx] of ends) {
+          const ew = 0.35, xa = sDir < 0 ? xe - ew : xe - 0.15, xb = sDir < 0 ? xe + 0.15 : xe + ew;
+          const f = zAt(r.face, xe), z0 = f - P.walk, z1 = f;
+          const [, fbz] = offAt(endIdx, BAT);
+          const zfBot = Math.max(f + BAT, fbz);
           const yb = r.top(xe, z0), yf = r.top(xe, z1);
           const outX = [sDir, 0, 0], inX = [-sDir, 0, 0];
           const [xOut, xIn] = sDir < 0 ? [xa, xb] : [xb, xa];
-          // outer side, inner side facing the walk, back face at z0, battered front face at z1..zfBot
-          quad(kit.M.stone, [xOut, yDeep, z0], [xOut, yDeep, zfBot], [xOut, yf, z1], [xOut, yb, z0], [z0, yDeep], [zfBot, yDeep], [z1, yf], [z0, yb], outX);
-          quad(kit.M.stone, [xIn, yDeep, z0], [xIn, yDeep, zfBot], [xIn, yf, z1], [xIn, yb, z0], [z0, yDeep], [zfBot, yDeep], [z1, yf], [z0, yb], inX);
+          // outer side, inner side facing the walk (split at yBase to match front skirt + batter), back at z0, front skirt + batter
+          quad(kit.M.stone, [xOut, yDeep, z0], [xOut, yDeep, zfBot], [xOut, yBase, zfBot], [xOut, yBase, z0], [z0, yDeep], [zfBot, yDeep], [zfBot, yBase], [z0, yBase], outX);
+          quad(kit.M.stone, [xOut, yBase, z0], [xOut, yBase, zfBot], [xOut, yf, z1], [xOut, yb, z0], [z0, yBase], [zfBot, yBase], [z1, yf], [z0, yb], outX);
+          quad(kit.M.stone, [xIn, yDeep, z0], [xIn, yDeep, zfBot], [xIn, yBase, zfBot], [xIn, yBase, z0], [z0, yDeep], [zfBot, yDeep], [zfBot, yBase], [z0, yBase], inX);
+          quad(kit.M.stone, [xIn, yBase, z0], [xIn, yBase, zfBot], [xIn, yf, z1], [xIn, yb, z0], [z0, yBase], [zfBot, yBase], [z1, yf], [z0, yb], inX);
           quad(kit.M.stone, [xa, yDeep, z0], [xb, yDeep, z0], [xb, yb, z0], [xa, yb, z0], [xa, yDeep], [xb, yDeep], [xb, yb], [xa, yb], [0, 0, -1]);
           quad(kit.M.stone, [xa, yDeep, zfBot], [xb, yDeep, zfBot], [xb, yBase, zfBot], [xa, yBase, zfBot], [xa, yDeep], [xb, yDeep], [xb, yBase], [xa, yBase], [0, 0, 1]);
           quad(kit.M.stone, [xa, yBase, zfBot], [xb, yBase, zfBot], [xb, yf, z1], [xa, yf, z1], [xa, yBase], [xb, yBase], [xb, yf], [xa, yf], [0, BAT, 1]);

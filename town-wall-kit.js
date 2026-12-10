@@ -645,10 +645,8 @@ export function createWallKit() {
           M.dressing.ring(x, z, r, r + 0.16, walk - 0.45, true); M.dressing.ring(x, z, r, r + 0.16, walk - 0.75, false);
         }
       } else {
-        // ---- hollow walk-through chamber: lower solid drum, upper solid drum, wall piers between doorways, vaulted arches & stair
-        const rClip = rIn + 0.04;
-        if (yLo > bodyLow + 0.01) M.stone.round(x, z, r, r, bodyLow, yLo);
-        if (top > ceilY + 0.01) M.stone.round(x, z, r, r, ceilY, top);
+        // ---- hollow walk-through chamber: unified outer shell from drumBot..top per solidArc & doorway slice (no T-junction slits)
+        const rClip = rIn + 0.04, drumBot = Math.min(bodyLow, yLo);
         if (talus > 0) {
           M.dressing.round(x, z, r + 0.24, r + 0.24, talusTop - 0.16, talusTop + 0.16);
           M.dressing.ring(x, z, r, r + 0.24, talusTop + 0.16, true); M.dressing.ring(x, z, r, r + 0.24, talusTop - 0.16, false);
@@ -676,7 +674,7 @@ export function createWallKit() {
         }
         if (cursor < Math.PI * 2 - 1e-4) solidArcs.push([cursor, Math.PI * 2]);
         for (const [sa, sb] of solidArcs) {
-          M.stone.round(x, z, r, r, yLo, ceilY, sa, sb, true);
+          M.stone.round(x, z, r, r, drumBot, top, sa, sb, true);
           M.inStone.round(x, z, rIn, rIn, yLo, ceilY, sa, sb, false);
           if (walk && walk - 0.75 > yLo) {
             // string course below the upper walk level, capped cleanly beside any opening cutting it
@@ -723,12 +721,10 @@ export function createWallKit() {
         }
         // each arched doorway: apron below sill, threshold sill, jamb reveals, spandrels + soffit, curved voussoirs & quoins
         const SLICES = 12, pt = (ang, rr, yy) => [x + Math.cos(ang) * rr, yy, z + Math.sin(ang) * rr];
+        const cylN = (ang) => [Math.cos(ang), 0, Math.sin(ang)];
         for (const dr of openDoors) {
           const a0 = dr.angle - dr.da, a1 = dr.angle + dr.da;
-          if (dr.y > yLo + 0.01) {
-            M.stone.round(x, z, r, r, yLo, dr.y, a0, a1, true);
-            M.inStone.round(x, z, rIn, rIn, yLo, dr.y, a0, a1, false);
-          }
+          if (dr.y > yLo + 0.01) M.inStone.round(x, z, rIn, rIn, yLo, dr.y, a0, a1, false);
           // threshold sill (6 mm below exact walk height to stay flush with zero coplanar overlap)
           const sillTop = dr.y - 0.006, sillBot = Math.min(dr.y - 0.35, yLo - 0.25);
           {
@@ -744,15 +740,21 @@ export function createWallKit() {
             if (flip) { M.dressing.tri(P0, P1, P2, u(P0), u(P1), u(P2)); M.dressing.tri(P0, P2, P3, u(P0), u(P2), u(P3)); }
             else { M.dressing.tri(P0, P2, P1, u(P0), u(P2), u(P1)); M.dressing.tri(P0, P3, P2, u(P0), u(P3), u(P2)); }
           }
-          // vaulted arch spandrels (outer M.stone, inner M.inStone) & curved intrados soffit (M.dressing)
+          // outer apron (drumBot..dr.y) & vaulted arch spandrels (outer M.stone up to top, inner M.inStone) & soffit (M.dressing)
           for (let i = 0; i < SLICES; i++) {
             const t0 = a0 + (a1 - a0) * i / SLICES, t1 = a0 + (a1 - a0) * (i + 1) / SLICES;
+            const n0 = cylN(t0), n1 = cylN(t1);
+            if (dr.y > drumBot + 0.01) {
+              const B0 = pt(t0, r, drumBot), B1 = pt(t1, r, drumBot), T1 = pt(t1, r, dr.y), T0 = pt(t0, r, dr.y);
+              M.stone.vert(B0, n0, [-t0 * r, drumBot]); M.stone.vert(T1, n1, [-t1 * r, dr.y]); M.stone.vert(B1, n1, [-t1 * r, drumBot]);
+              M.stone.vert(B0, n0, [-t0 * r, drumBot]); M.stone.vert(T0, n0, [-t0 * r, dr.y]); M.stone.vert(T1, n1, [-t1 * r, dr.y]);
+            }
             const u0 = -1 + 2 * i / SLICES, u1 = -1 + 2 * (i + 1) / SLICES;
             const ay0 = Math.min(ceilY - 0.04, dr.sp + Math.sqrt(Math.max(0, 1 - u0 * u0)) * dr.hw);
             const ay1 = Math.min(ceilY - 0.04, dr.sp + Math.sqrt(Math.max(0, 1 - u1 * u1)) * dr.hw);
-            const Oa = pt(t0, r, ay0), Ob = pt(t1, r, ay1), Oc = pt(t1, r, ceilY), Od = pt(t0, r, ceilY);
-            M.stone.tri(Oa, Oc, Ob, [-t0 * r, ay0], [-t1 * r, ceilY], [-t1 * r, ay1]);
-            M.stone.tri(Oa, Od, Oc, [-t0 * r, ay0], [-t0 * r, ceilY], [-t1 * r, ceilY]);
+            const Oa = pt(t0, r, ay0), Ob = pt(t1, r, ay1), Oc = pt(t1, r, top), Od = pt(t0, r, top);
+            M.stone.vert(Oa, n0, [-t0 * r, ay0]); M.stone.vert(Oc, n1, [-t1 * r, top]); M.stone.vert(Ob, n1, [-t1 * r, ay1]);
+            M.stone.vert(Oa, n0, [-t0 * r, ay0]); M.stone.vert(Od, n0, [-t0 * r, top]); M.stone.vert(Oc, n1, [-t1 * r, top]);
             const Ia = pt(t0, rIn, ay0), Ib = pt(t1, rIn, ay1), Ic = pt(t1, rIn, ceilY), Id = pt(t0, rIn, ceilY);
             M.inStone.tri(Ia, Ib, Ic, [-t0 * rIn, ay0], [-t1 * rIn, ay1], [-t1 * rIn, ceilY]);
             M.inStone.tri(Ia, Ic, Id, [-t0 * rIn, ay0], [-t1 * rIn, ceilY], [-t0 * rIn, ceilY]);

@@ -401,7 +401,7 @@ export function createPlazaKit(kit, castle, alleys) {
     // ---- Grand Guild Hall with Walkable 5-Bay Covered Stone Arcade (x 0..L, z 0..D, front at z 0 toward -z)
     guildHall({ L = 28, D = 14, arcadeH = 4.6, arcadeD = 3.6, bays = 5, storeys = [3.6, 3.2], pitch = 54, roof = 'slate', plaster = 'plaster' } = {}) {
       const bW = L / bays, archW = bW - 1.15, spring = arcadeH - 2.35, crown = spring + archW / 2;
-      const wallD = 0.90;
+      const wallD = 0.90, ceilY = Math.min(arcadeH - 0.04, Math.max(arcadeH - 0.28, crown + 0.06));
       const e = arcadeH + storeys.reduce((a, b) => a + b, 0);
 
       // Ground arcade front at z = 0 (out toward -z, reveals back to wallD)
@@ -421,9 +421,9 @@ export function createPlazaKit(kit, castle, alleys) {
           surround(endArch, 0.24, 0.06);
         });
       }
-      // Arcade inner floor (y = 0.04) & ceiling (y = arcadeH - 0.28)
+      // Arcade inner floor (y = 0.04) & ceiling (y = ceilY, above arch crown)
       M.inPaving.box(0, L, -0.15, 0.04, 0, arcadeD, 'Y');
-      poly('inStone', [[0.01, arcadeH - 0.28, wallD], [L - 0.01, arcadeH - 0.28, wallD], [L - 0.01, arcadeH - 0.28, arcadeD], [0.01, arcadeH - 0.28, arcadeD]], [0, -1, 0]);
+      poly('inStone', [[0.01, ceilY, wallD], [L - 0.01, ceilY, wallD], [L - 0.01, ceilY, arcadeD], [0.01, ceilY, arcadeD]], [0, -1, 0]);
       // Inner stone hall wall along z = arcadeD (with grand guild portal & mullioned windows)
       side([0, arcadeD], [L, arcadeD], [0, -1], () => {
         const holes = [{ z: L / 2, w: 2.3, y0: 0, spring: 2.7, kind: 'round', depth: 0.35, glass: false, sill: false }];
@@ -507,7 +507,7 @@ export function createPlazaKit(kit, castle, alleys) {
             }
           } else {
             o.push([SD, 0.04, 'paving']);
-            o.push([arcadeH - 0.28, top, 'roof']);
+            o.push([ceilY, top, 'roof']);
           }
           return;
         }
