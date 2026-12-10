@@ -51,17 +51,30 @@ BANKS = {
     'upper': {
         'below': 'low', 'above': 'high',
         'line': [[-204.0, 26.09], [-191.0, 26.03], [-187.0, 25.84], [-183.5, 25.56], [-178.5, 25.0], [-175.5, 24.59], [-159.5, 21.95], [-152.0, 20.9], [-146.0, 20.21], [-140.5, 19.68], [-135.5, 19.34], [-132.0, 19.25], [-129.5, 19.28], [-126.0, 19.47], [-117.0, 20.42], [-113.5, 20.63], [-110.0, 20.6], [-96.0, 20.05], [-91.5, 19.95], [-86.0, 19.98], [-78.0, 20.17], [-70.5, 20.46], [-64.5, 20.81], [-59.5, 21.24], [-49.0, 22.36], [-45.5, 22.65], [-42.5, 22.82], [-36.5, 22.95], [-22.5, 22.84], [-15.5, 23.01], [-10.5, 23.34], [-5.5, 23.88], [-1.0, 24.54], [6.5, 25.8], [9.0, 26.13], [11.5, 26.35], [15.5, 26.53], [19.0, 26.48], [21.5, 26.27], [32.5, 24.76], [36.0, 24.35], [41.5, 23.85], [50.0, 23.36], [59.0, 23.1], [68.0, 23.1], [172.5, 23.96], [180.0, 23.89], [196.5, 23.34], [212.0, 23.3]],
-        # (stairway at x 14 and at x 74 east_alley_steps; their end walls against the stairs' sides; east end inside East Wall)
-        'runs': [[-190.6, -113.0], [-93.0, 10.7], [17.3, 70.7], [177.0, 210.5]],
+        # (stairway at x 14 and at x 74 east_alley_steps; their end walls against the stairs' sides; east end inside East Wall;
+        # its last run goes on from the arena's wall: `arena_edge`, joined at x 186)
+        'runs': [[-190.6, -113.0], [-93.0, 10.7], [17.3, 70.7], [186.0, 210.5]],
+        'joins': [186.0],
     },
-    # East of the arena stairs the high terrace turns around the arena's west shoulder. The old straight
-    # upper-bank line crosses the arena floor, so this short independent run follows the actual curved rim.
+    # East of the arena stairs the high terrace turns round the arena (Codex, #463: from the stairs to the arena's west
+    # shoulder). Her "แก้" (10 Dec 2026), of the earth mound left before it and its end stopping beside the arena's earth
+    # slope: the wall goes on round the arena's north, 42 m from its middle (8 m outside its stands, clear of the high
+    # terrace's houses), and bends into the upper wall's line east of the arena, where it joins the upper wall's run (no
+    # end walls at a join: `joins`). Before it the land is level out to `front` (m, by x): the arena's floor near the
+    # arena, the low terrace beyond; the upper bank's grass slope no longer shapes the land along it (`extent`).
     'arena_edge': {
         'below': 'low', 'above': 'high',
-        'line': [[77.05, 23.1], [81.0, 21.0], [85.0, 18.0], [89.0, 15.0],
-                 [93.0, 11.5], [96.0, 8.0], [99.0, 5.0]],
-        'runs': [[77.05, 99.0]],
-        'extent': [77.05, 99.0],
+        'line': [[77.05, 23.1], [81, 21], [85, 18], [89, 15], [93, 11.5], [96, 8],
+                 [99, 5], [100.47, 3.24], [102.81, 1.24], [105.33, -0.49], [107.82, -2.13], [110.18, -3.88],
+                 [112.61, -5.53], [115.14, -7.01], [117.77, -8.3], [120.48, -9.41], [123.27, -10.33], [126.11, -11.05],
+                 [128.99, -11.57], [131.91, -11.89], [134.84, -12], [137.77, -11.91], [140.68, -11.61], [143.57, -11.12],
+                 [146.42, -10.42], [149.21, -9.52], [151.93, -8.43], [154.57, -7.16], [157.12, -5.7], [159.56, -4.07],
+                 [161.87, -2.28], [164.06, -0.33], [167.17, 3], [168.92, 5.44], [170.76, 8.52], [172.66, 11.96],
+                 [174.59, 15.44], [176.52, 18.67], [178.42, 21.35], [180.26, 23.17], [182, 23.823], [188, 23.623]],
+        'runs': [[77.05, 186.0]],
+        'joins': [186.0],
+        'extent': [77.05, 188.0],
+        'front': [[77.0, 16.0], [178.0, 16.0], [184.0, 6.0]],
     },
 }
 # the banks are made from x WEST to EAST (outside it, by the town wall, the land the tool made: the bench along the wall)
@@ -123,11 +136,20 @@ def in_runs(bank, x):
 def run_weight(bank, x):
     x = np.asarray(x, float)
     out = np.zeros(x.shape, float)
+    joins = BANKS[bank].get('joins', [])
     for x0, x1 in BANKS[bank]['runs']:
-        w0 = sm(x0 - 1.4, x0 + 0.4, x)
-        w1 = np.ones_like(x) if x1 >= 200.0 else (1.0 - sm(x1 - 0.4, x1 + 1.4, x))
+        # (where another bank's run goes on from this one's end, its wall's step held a few metres past the end, over
+        # where the two banks' lands fade into each other: `extent`)
+        w0 = sm(x0 - 4.4, x0 - 3.0, x) if x0 in joins else sm(x0 - 1.4, x0 + 0.4, x)
+        w1 = np.ones_like(x) if x1 >= 200.0 else (1.0 - sm(x1 + 3.0, x1 + 4.4, x)) if x1 in joins else (1.0 - sm(x1 - 0.4, x1 + 1.4, x))
         out = np.maximum(out, w0 * w1)
     return out
+
+
+def extent(bank, x):
+    """0..1: where along x a bank with its own `extent` makes the land (its ends faded over a metre or so)"""
+    a, b = bank['extent']
+    return sm(a - 1.0, a + 0.4, x) * (1.0 - sm(b - 0.4, b + 1.0, x))
 
 
 def sm(a, b, x):
@@ -170,7 +192,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
             flatten_pad(d['x'], d['z'], d['w'], d['d'], d['y'], feather=8.0, circle=d.get('circle', False))
             flatten_pad(d['x'], d['z'], d['w'] * 0.92, d['d'] * 0.92, d['y'], feather=4.5, circle=d.get('circle', False))
             if d.get('circle'):
-                arena = (d['x'], d['z'], d['w'] / 2)
+                arena = (d['x'], d['z'], d['w'] / 2, d['y'])
 
     # ---- 3. the lane along the west town wall on its terraces' planes (it lay across the slope down to the bench: a
     # metre and more from its one side to the other)
@@ -229,6 +251,10 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
             levels[name] = {'below': [[float(a), round(float(b), 3)] for a, b in zip(xs[::4], ref[::4])]}
         else:
             low = plane(bank['below'], x, z)
+            if arena and name == 'arena_edge':                 # (the arena's floor before its wall, as its pad lies: level
+                #                                                to 37 m from its middle, the low terrace from 45 m)
+                ra = np.hypot(x - arena[0], z - arena[1])
+                low = low + (arena[3] - low) * (1.0 - sm(arena[2], arena[2] + 8.0, ra))
         up = plane(bank['above'], x, z)
         rw = run_weight(name, x)
         prof_run = np.where(d < P['level'], low, np.where(d < P['level'] + P['slope'], low + (up - low) * (d - P['level']) / P['slope'], up))
@@ -237,11 +263,15 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         # (made from the line out to `front` before it and `back` behind it, fading gently into the terrace over the area
         # north of the walk so pad edges like the arena never steepen past GROUND.steep; east end held to the wall centreline)
         back_end = 13.5 if name == 'lower' else P['back']
-        w = sm(-P['front'], -P['front'] + P['feather'], d) * (1.0 - sm(P['walk'] + 0.3, back_end, d))
+        front = np.interp(x, *np.asarray(bank['front'], float).T) if 'front' in bank else P['front']
+        w = sm(-front, -front + P['feather'], d) * (1.0 - sm(P['walk'] + 0.3, back_end, d))
         w *= sm(WEST - 3.0, WEST, x) * (1.0 - sm(212.0, 214.5, x)) * (1.0 - sm(xw_b - 0.2, xw_b + 1.8, x))
         if 'extent' in bank:
-            a, b = bank['extent']
-            w *= sm(a - 1.0, a + 0.4, x) * (1.0 - sm(b - 0.4, b + 1.0, x))
+            w *= extent(bank, x)
+        else:                                                  # (another bank's own stretch: not this one's land there)
+            for other in BANKS.values():
+                if other is not bank and 'extent' in other and other['above'] == bank['above'] and other['below'] == bank['below']:
+                    w *= 1.0 - extent(other, x)
         if arena and name == 'upper':                          # (the arena's floor where the upper bank's line crosses it)
             w *= sm(arena[2] + ARENA_EDGE - 2.0, arena[2] + ARENA_EDGE + 2.0, np.hypot(x - arena[0], z - arena[1]))
         h[:] = h * (1.0 - w) + prof * w
@@ -311,7 +341,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
 
     return {
         'tiers': list(TIERS), 'planes': PLANES, 'profile': PROFILE,
-        'banks': {k: {'below': v['below'], 'above': v['above'], 'line': v['line'], 'runs': v['runs'], **levels.get(k, {})} for k, v in BANKS.items()},
+        'banks': {k: {'below': v['below'], 'above': v['above'], 'line': v['line'], 'runs': v['runs'], **({'joins': v['joins']} if 'joins' in v else {}), **levels.get(k, {})} for k, v in BANKS.items()},
         'west': WEST, 'east': EAST, 'flights': flights,
     }
 

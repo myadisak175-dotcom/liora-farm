@@ -1039,7 +1039,7 @@ clean.save(out / 'town-city-map.webp', quality=88, method=6)
 
 json_path = out / 'town-city-map.json'
 json_path.write_text(json.dumps({
-    'file': 'town-city-map.webp?v=8',
+    'file': 'town-city-map.webp?v=9',
     'x0': ${X0}, 'z0': ${Z0}, 'x1': ${X1}, 'z1': ${Z1},
     'width': ${W_FINAL}, 'height': ${H_FINAL},
     'play': [-380.0, 380.0, -380.0, 380.0],

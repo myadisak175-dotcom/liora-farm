@@ -14,7 +14,8 @@
 //   const banks = createBanks({ town, land })   town: the plan's `town`; land(x, z): the land's height
 //   const b = banks.bank('upper' | 'lower')     { name, line (its line going east, the lower side on its right), face (the
 //                     same), runs: [{ x0, x1, face, back (where its walk ends), U, L (the walk's and the foot's height at
-//                     its middle), top(x, z) (the walk's: the terrace's plane), foot(x) (the land before the wall) }] }
+//                     its middle), top(x, z) (the walk's: the terrace's plane), foot(x) (the land before the wall) }],
+//                     joins: [x …] (where one of its runs meets another bank's run going on: no end wall there) }
 //   banks.fillAt(x, z)  the walk's height there (-Infinity: none): from the wall's face back WALK m (her feet on it)
 //   banks.build(kit, alleys, b, { stairs, land })   its walls (each a piece of PIECE m at most: its foot and top follow
 //                     the land), its walks (one strip a run, from just behind the face: under its coping and parapet; a
@@ -60,7 +61,7 @@ export function createBanks({ town, land }) {
         const xm = (x0 + x1) / 2;
         return { x0, x1, face, back, top, foot, U: top(xm, zAt(face, xm)), L: foot(xm) };
       });
-      const b = { name, line, face: line, runs, above: B.above, below: B.below };
+      const b = { name, line, face: line, runs, above: B.above, below: B.below, joins: B.joins || [] };
       all.push(b);
       return b;
     },
@@ -235,6 +236,7 @@ export function createBanks({ town, land }) {
         const ends = [[r.x0, -1, 0]];
         if (r.x1 < 200) ends.push([r.x1, 1, N - 1]);
         for (const [xe, sDir, endIdx] of ends) {
+          if (b.joins.some((xj) => Math.abs(xj - xe) < 0.05)) continue;            // (another run goes on from here: no end)
           const ew = pw;
           const xOut = xe, xIn = xe - sDir * ew;
           const f = zAt(r.face, xe), z0 = f - P.walk, z1 = f;
