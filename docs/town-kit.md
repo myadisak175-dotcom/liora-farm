@@ -67,8 +67,9 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-river-kit.js` | The river's pieces: a bridge of many arches, a quay's face with rings and bollards, water stairs, timber piers, mooring lines, boats (rowboat, barge); on the wall and castle kits. |
 | `town-plaza.html`, `town-plaza-world.js` | The market plaza & bell tower's trial (*The market plaza & bell tower's trial*): the page, and its 92 × 64 m square plan, north stair link, animated bell & fountain jets, her multi-floor level. |
 | `town-plaza-kit.js` | The plaza's pieces: 62+ m 4-way open-arch bell/clocktower, tiered fountain, 5-bay walkable guild arcade, merchant shop houses, market stalls, benches, street lamps, heraldic banners; on the wall, castle, and alley kits. |
-| `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild on its square, the square's houses, her level, the hall's lamps. |
-| `district-kit.js` | The districts' own buildings: the adventurers' guild (its stone hall and timber storeys, oriels, gables, belfry; inside: the hall, gallery, stair, counter, shelves, quest board, hearth, tables, chandeliers); on the wall and castle kits. |
+| `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild and the inn on their square, the square's houses, her level (her camera kept on her side of a house's wall), the lamps. |
+| `district-kit.js` | The districts' own buildings: the adventurers' guild (its stone hall and timber storeys, oriels, gables, belfry; inside: the hall, gallery, stair, counter, shelves, quest board, hearth, tables, chandeliers); on the wall and castle kits; lends its pieces to the district's other buildings. |
+| `district-inn.js` | The inn: its front range (stone storey, carriage way, jettied timber storeys, wall dormer, tankard sign), the taproom inside, the yard behind (the guests' wing and its gallery, the open room, the stable, the yard wall, trough, cart); `dormerRoof`, a roof with wall dormers; on the wall, castle and guild kits. |
 | `town-arcane.html`, `town-arcane-world.js` | The arcane spire & academy's trial (*The arcane spire & academy's trial*): the page, and its spur courtyard plan, rotating golden armillary rings, mana crystal, interior orrery & `LAMPS`, her multi-floor level. |
 | `town-arcane-kit.js` | The arcane spire & academy's pieces: 65+ m octagonal spire (walk-in rotunda hall, octagonal library mezzanine & staircase, 3 climbable tiers, brass telescope, open 8-column celestial sanctum), twin 7-bay cloistered academy wings with corner turrets, ceremonial bridge with crystal pylons, north overlook wall, crystal lamps, benches, banners; on the wall, castle, and alley kits. |
 | `town-houses.html`, `town-houses-world.js` | The house system's trial (*The house system*): the page, and its world: a street with ten houses standing free on one side and a row of houses on the other, her level. |
@@ -374,8 +375,62 @@ guild, the inn, the smithy, a noble's house, one at a time), the guild first, an
 - **What it costs a phone**: every pass of a frame counted, the heaviest of its eight places 96 draws and 0.23 M
   triangles, upright and on its side. The castle, the town wall, the hill quarter, the river and the plaza are made byte for
   byte as before (the wall kit's new makers are empty on their pages).
-- **Not yet**: her textures; the inn, the smithy and a noble's house (ask her which next); the guild on Gemini's guild
-  quarter (#428: its pad inside the West Stampede Gate) when she wants it; its upper floors inside; people in it.
+- **Not yet**: her textures; the smithy and a noble's house (ask her which next; the inn: below); the guild on Gemini's
+  guild quarter (#428: its pad inside the West Stampede Gate) when she wants it; its upper floors inside; people in it.
+
+## The district buildings: the inn (`town-guild.html`, on the guild's square)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-guild.html (10 Dec 2026; the guild's page: nothing of the game is
+touched). Of the districts' buildings left (the inn, the smithy, a noble's house) she chose the inn next, on the same
+square as the guild ("จัตุรัสเดียวกับกิลด์": Gemini's metropolis plan has them in one quarter, `6. guild_quarter`,
+"ย่านกิลด์นักผจญภัย & โรงเตี๊ยม"), walked into as the guild is.
+
+- **After the coaching inns of the time**: a Gasthof on a market, its long front to the square under a roof with a wall
+  dormer, a carriage way through its ground floor into a yard behind; the stable and the guests' rooms round the yard,
+  the rooms reached by an open timber gallery (old inns of Regensburg, Nuremberg's courtyards, England's galleried inns).
+- **Where** (`town-guild-world.js`, `PLAN.inn`): the square's east side, its front on the houses' line (x 24) from z 19.6
+  north to z 1.6; lanes 1.6 m wide either side going east past its lot (to x 50: the stable at its back, on the meadow);
+  the east row of houses split either side of it.
+- **Its sizes** (`district-inn.js`, `INN`; its own frame: x 0..18 along its front, z 0..26 into its lot): the front range
+  18 x 11 m. A stone ground floor 4 m high (walls 0.6 m, quoins at the front corners, a plinth): the taproom's double
+  door (1.7 m, a round arch) between two cross windows, the carriage way's round arch (3.2 m, springing at 2 m, a
+  keystone, guard stones at its feet), the same arch to the yard. Two timber storeys (2.8, 2.6 m) jettied 0.4 m over
+  the square, shutters; eaves at 9.4 m. A wall dormer 5.4 m wide over the door: a storey over the eaves, its gable to
+  the square. Tiles at 55 degrees, the ridge at 17.5 m; the hearth's chimney by it. The sign: a gilded tankard hung from
+  an iron bracket 1.9 m out, its foot at 3.5 m. Lanterns by the door, benches.
+- **The taproom** (x 0.6..13.2, z 0.6..10.4): floorboards; a ceiling of joists on a great beam and two oak posts with
+  braces; panelling as the guild's. The hearth on the end wall (a hood to the ceiling, the fire, a cauldron on its
+  crane). The bar along the back (panelled, a darker top, tankards, a lantern at each end), four casks on a cradle
+  behind it with their taps, two shelves of tankards and jugs. Four round tables and their stools (tankards, candles);
+  two lanterns hung from the great beam. Its lamps: the hearth's (it flickers), the bar's two, the two hung, a candle
+  upstairs: the page has 16 lamps now (`town-wall-kit.js` `?v=6`; the floor's boards are a maker of their own,
+  `hallBoards`; the stable's `boards` and `hay` too).
+- **Behind it, the yard** (paved): the guests' wing along its south side (x 0..4.4, z 11..20): the kitchen's and a
+  store's doors in stone below; the rooms above in timber, along an open gallery 1.4 m deep on posts under the wing's
+  roof (a balustrade of flat balusters); the stair up to it along the front range's back (22 risers, 1.4 m wide, open
+  treads, a rail); one room open (6 x 4 m: two beds, a chest, a wardrobe, a little table under the window with its
+  candle, its door standing open), the other's door shut. The stable across the back (x 6..18, z 20..26): boarded over a
+  stone plinth; a tack room, its door shut; three stalls open to the yard (partitions, mangers with hay, racks over
+  them, straw); the hayloft behind a wall dormer, hay in its door, the hoist over it. The yard wall on the north, its
+  coping; a trough with its pump; a cart; barrels.
+- **What she can do** (checked headless, her own moves stepped): in at the door to the bar and the hearth; through the
+  carriage way into the yard and into the stalls; out of the taproom's back door under the gallery; up the stair onto
+  the gallery and into the open room; climb the front (over the jetty, up the dormer or the roof to the ridge), the
+  back, the wing, the stable, the yard wall from the lane. No page errors; no faces of different stuff in one plane on
+  the whole scene (`coplanar.py`).
+- **Her camera keeps her side of a house's wall** (`town-guild-world.js`, `wallReach`): the level's own camera
+  (`cave-level.js`) takes rock thinner than 2.4 m out of its way (a cave's columns and fangs); a house's walls are thinner
+  and its rooms smaller, so on this page the floor map is also read along the camera's line, and the first solid thing
+  stops it 0.35 m short. In the guild too.
+- **Learned for the next buildings** (her floor map's cells are 0.4 m): a door needs three cells (1.2 m), or her footing
+  reads the walls beside it as a slope ("cliff") and she stops in it; a timber wall thinner than a cell must still fill
+  one (the open room's air is kept a cell inside its walls); two jetties stacked make a face she cannot climb, one is
+  fine (the inn has one; the guild's front has two).
+- **What it costs a phone**: every pass of a frame counted, the heaviest of the page's fourteen places and eight views:
+  103 draws and 0.27 M triangles upright, 104 and 0.27 M on its side (the guild alone: 96 and 0.23 M). The castle, the
+  town wall, the hill quarter, the river and the plaza are made byte for byte as before.
+- **Not yet**: her textures; the front range's rooms (its storeys are not entered); people (an innkeeper, guests); the
+  smithy and a noble's house (ask her which next); the guild and the inn on Gemini's guild quarter (#428) when she wants.
 
 ## The market plaza & bell tower's trial (`town-plaza.html`)
 
@@ -504,6 +559,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   | the new houses (`town-houses-kit.js`) | the plan's 103 lots | each lot one house of the recipe, its front to the nearest road; an outside stair or a lean-to only where no lot is beside it |
   | the plaza, bell tower, fountain (`town-plaza-kit.js`) | the market pad, the tower and fountain where the plan has them | `buildPlaza` with `north`, `flanks`, `roads` false: the land's own roads and lots frame the square (the trial's shop rows stood across the west and harbour roads; its west hall across the west road; its north terrace is 6 m, the land's 9 m and further back) |
   | the guild (`district-kit.js`) | north of the west road, its front to it | moved 12 m east of the plan's block: the alley's steps up to the terrace begin behind it |
+  | the inn (`district-inn.js`) | on the same road, west of those steps | as made: its front to the road, its carriage way through to the yard and stable behind; the steps go up between it and the guild |
   | the arcane spire and academy (`town-arcane-kit.js`) | the spur | the spire as made, its portal turned east (the road comes from there); the two wings along the spur's north and west edges; no entrance bridge or overlook wall (the trial was entered from the south over a chasm, wings east and west, 76 m across: the spur is 60 x 54 m, entered from the east, drops south, a cliff north) |
   | the stone bridge, the quay, piers, boats (`town-river-kit.js`) | the plan's bridge line from the south gate; the harbour pad's edge | the bridge's four arches over the metropolis's river (its water at 0 m, as the kit was made for); the quay's face along the pad's edge, a strip of paving out to its coping; the river and its water are the metropolis's (flat: the boats lie still) |
   | the castle (`castle-kit.js`, `buildCastle`) | the crag, its gate to the south | the castle is 108 x 104 m, the crag's top 115 x 82 m: its north third stands past the crag on rock of its own (`castleLand`, drawn as the trial's rock), as does its inner ward; a stone bridge of two tall arches (the river kit's) climbs from the citadel road's end to before its gate |
@@ -534,12 +590,12 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
   through the west gate; into the guild to its counter; up the castle's bridge, through its gate into the ward, the
   inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;
-  into the spire's rotunda and onto its top; every one of the 24 places (the plan's 16, eight in the sets) puts her
-  where it says. No page errors.
-- **What it costs a phone** (every pass of a frame): the heaviest view, the sky's, 480 draws and 2.49 M triangles
-  upright, 507 and 2.61 M on its side; on foot at most 334 and 2.12 M upright, 418 and 2.32 M on its side. 1.6 M
-  triangles in all, 15 kits. Made in about 5 s headless.
-- **Not yet**: the hill quarter (above); the sets still to come onto it (the inn #438, the cathedral #440); the trials'
+  into the spire's rotunda and onto its top; over the west wall (up its inner face, across the walk, down to the field);
+  every one of the 25 places (the plan's 16, nine in the sets) puts her where it says. No page errors.
+- **What it costs a phone** (every pass of a frame): the heaviest view, the sky's, 519 draws and 2.53 M triangles
+  upright, 546 and 2.65 M on its side; on foot at most 364 and 2.12 M upright, 457 and 2.36 M on its side. 1.65 M
+  triangles in all, 16 kits. Made in about 5 s headless.
+- **Not yet**: the hill quarter (above); the sets still to come onto it (the cathedral #440, the smithy, a noble's house); the trials'
   own houses changed to the new ones (when she says); her textures; a coarser far level for the whole (every set is
   drawn at full detail from the sky); her phone's own measure.
 
