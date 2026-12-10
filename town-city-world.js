@@ -136,6 +136,7 @@ export const CITY = {
         { name: 'WL1', pts: [[-192.5, 72], [-192.5, 40.5]], half: 1.5, depth: [[4.5, 9, { fit: true }], [4.5, 9, { fit: true }]], any: true },
         { name: 'TW0', pts: [[-63, 46.1], [-90, 45.5], [-130, 44.8], [-182, 44.2]], half: 2.6, depth: [[7.2, 8.0], [9.6, 11]] },
         { name: 'TL2e', line: 'lower', off: -2.5, x: [-190.2, -6], half: 2.0, depth: [null, [4.5, 9, { fit: true }]], paved: false },      // (the walk on the lower bank's wall: houses facing it)
+        { name: 'TL2e2', line: 'lower', off: -2.5, x: [5, 59.5], half: 2.0, depth: [null, [4.5, 9, { fit: true }]], paved: false },
         { name: 'TL1w', line: 'upper', off: 10.5, x: [-182, -124], half: 1.5, depth: [[4.5, 9, { fit: true }], [5, 14, { fit: true, tall: 'upper' }]] },
         { name: 'TL1m', line: 'upper', off: 10.5, x: [-86, 3], half: 1.5, depth: [[4.5, 9, { fit: true }], [5, 14, { fit: true, tall: 'upper' }]] },
         { name: 'TL1e', line: 'upper', off: 10.5, x: [27, 62], tail: [[71, 33]], half: 1.5, depth: [[4.5, 9, { fit: true }], [5, 14, { fit: true, tall: 'upper' }]] },
@@ -155,7 +156,7 @@ export const CITY = {
       roads: [['switchback_leg_b', [8.0, 9.0], [8.4, 9.4]], ['switchback_leg_c', [8.0, 9.0], [8.4, 9.4]], ['arcane_branch', [7.6, 8.4], [7.6, 8.4]]],
       lanes: [
         { name: 'WL2', pts: [[-192.5, 17], [-192.5, -28]], half: 1.5, depth: [[4.5, 9, { fit: true }], [4.5, 9, { fit: true }]], any: true },
-        { name: 'TH2e', line: 'upper', off: -2.5, x: [-190.2, 61], half: 2.0, depth: [null, [4.5, 9, { fit: true }]], paved: false },      // (the walk on the upper bank's wall: houses facing it)
+        { name: 'TH2e', line: 'upper', off: -2.5, x: [-190.2, 70], half: 2.0, depth: [null, [4.5, 9, { fit: true }]], paved: false },      // (the walk on the upper bank's wall: houses facing it)
         { name: 'TH2x', line: 'upper', off: -2.5, x: [178, 196], half: 2.0, depth: [null, [4.5, 12, { fit: true }]], paved: false },
         { name: 'TH1', line: 'terraceHigh', off: -23.6, x: [-100, 8], half: 1.5, depth: [[6.6, 7.2], [5.8, 6.4]] },
         { name: 'TH3', pts: [[18, -2.5], [40, -2.5], [56, -4], [72, -8], [100, -18], [135, -25], [190, -25]], half: 1.8, depth: [[7.6, 8.4], [7.6, 8.4]] },
@@ -1006,6 +1007,23 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
         if (hits.length >= 2) {
           const zStart = Math.max(fz - Pwalk - 0.8, hits[0][1] - 0.8), zEnd = hits[hits.length - 1][1];
           sloped.push({ poly: [[xe, zStart], ...hits, [xe, zEnd]] });
+        }
+      }
+      if (b === bankOf.lower) {
+        const faceZ = (x) => {
+          const pts = r.face;
+          if (x <= pts[0][0]) return pts[0][1];
+          for (let i = 0; i + 1 < pts.length; i++) if (x <= pts[i + 1][0]) return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * (x - pts[i][0]) / Math.max(1e-6, pts[i + 1][0] - pts[i][0]);
+          return pts[pts.length - 1][1];
+        };
+        const swA = swRoads.find((q) => q.id === 'switchback_leg_a');
+        if (swA) {
+          const hits = swA.pts.filter(([rx, rz]) => rx >= r.x0 && rx <= r.x1 + 7.2 && rz >= faceZ(r.x1) && rz > faceZ(Math.min(rx, r.x1)) && rz - faceZ(Math.min(rx, r.x1)) < swA.half + 9.0).sort((a, c) => a[0] - c[0]);
+          if (hits.length >= 2) {
+            const wxList = [...new Set(hits.map(([rx]) => Math.min(rx, r.x1)))].sort((a, c) => c - a);
+            const wallPts = wxList.map((wx) => [wx, faceZ(wx) - 0.2]);
+            sloped.push({ poly: [...hits.map(([rx, rz]) => [rx, rz]), ...wallPts] });
+          }
         }
       }
     }
