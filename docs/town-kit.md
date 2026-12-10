@@ -787,41 +787,30 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   castle's own size unchanged: lifting its rock does not change its proportions; enlarging it would, doors and stairs
   too big for her) and "จุดเปิดวิว"; with #454 in first.
   - **The crag** (the land tool's last step): its top at 114 m (`CASTLE_Y`; the castle's frame from `plan.castle.top`,
-    `CITY.castle.top`), widened under the whole castle (its east side out to 71 m beside it): every tower and berm on
-    the land, so none of the castle's own darker rock is drawn (`castleLand(false)` while the plan has a crag: no skirt).
-    Its cliffs are the land turned to rock (her rule): falling from the whole rim at once (a cone off every level of
-    it), each stretch its own steepness (61°–80°, varying over tens of metres), the rim pushed out in broad lobes (never
-    in), slow ribs, a scree at the foot. No small grain, no steps cut in it (they stood up in fins and read as courses
-    of brick). Beside the face each level falls only from its own edge, so no higher level's rock spills over a lower
-    bend (the fins); its south-west corner a rounded slope of rock from the forecourt down to T3. The land shaders'
-    alpine tint (over 74 m) is kept off it (`town-city-ground.js`, `metropolis-world.js`, the map baker).
-  - **The road** (in place of the bridge over the chasm, gone): the crag's south face cut into four tiers, each three
-    of the land's drawn pieces deep (6.1 m) on the pieces' own lines (town-city draws the land in 130 m chunks of 64:
+    `CITY.castle.top`), 126 × 122 m, the castle and a forecourt on it. Its cliffs are the land turned to rock (her
+    rule): falling from the whole rim at once (a cone off every level of it), each spot its own steepness (61°–80°),
+    the rim pushed out in lobes (never in), ribbed, strata at level heights all round, a scree at the foot; on the
+    face's sides the rim's top kept straight for the parapets. The land shaders' alpine tint (over 74 m) is kept off it
+    (`town-city-ground.js`, `metropolis-world.js`, the map baker).
+  - **The road** (in place of the bridge over the chasm, gone): the crag's south face cut into four tiers, each five of
+    the land's drawn pieces deep (10.2 m) on the pieces' own lines (town-city draws the land in 130 m chunks of 64:
     so a tier is drawn as flat as she stands on it, to its edge): T1 a ramp east from the citadel, 37 → 62 m (24%); T2
-    level at 62 m; T3 a ramp east to 92.7 m; T4 a ramp west onto the forecourt at 114 m (29%), its last 9.5 m open onto
-    it; level bends where they turn. Between two tiers a rise of bare rock two pieces deep: a ledge out one piece from
-    the road above, its outer edge 1.4–3.6 m under the road (more and less along it, as rock is), then the rock down to
-    the road below (each drawn line of it as cut: the heightmap holds each a cell past it). So too beside the bends, at
-    T4's west end and along the forecourt's edge. West of T4's end the forecourt's edge is rock, down to T3.
-  - **The road's walls** (`town-city-castle-road.js`, the plan's `bands`; her "ผสมทั้งสองได้ไหม", 10 Dec 2026, of the
-    first walls: great plain slabs of stone up to 42 m from each road down to the next, "ไม่เนียน"): along every edge of
-    the road with a drop beyond it, a low wall of stone standing on the rock: its face on the ledge's outer edge, from
-    under the rock as drawn (`bands_on` measures it on the land's drawn triangles) up to a parapet with a dressed
-    coping; its top paved back to the road (`PAVE.world`: it meets the painted road as one); mitred where it turns. About
-    3 m of stone under the road, 5 m at the corners. The tiers and bends are among the plan's paved roads (painted; on
-    the maps). She walks it from the foot (a warp: `set_castle_road`) to the castle's gate; pushing at a parapet she
-    vaults it, as anywhere.
+    level at 62 m; T3 a ramp east to 92.7 m; T4 a ramp west onto the forecourt at 114 m (29%); level bends where they
+    turn. Each rise between tiers (one drawn piece deep) is the upper road's retaining wall: its face of stone on the
+    lower road's inner edge, its top paved over the rise (`PAVE.world`: it meets the painted road as one), a parapet
+    along its face; parapets on the bends' outer sides and T4's west end. West of T4's end the forecourt's edge is rock.
+    The tiers and bends are among the plan's paved roads (painted; on the maps). She walks it from the foot (a warp:
+    `set_castle_road`) to the castle's gate; pushing at a parapet she vaults it, as anywhere.
   - **The town wall's two ends** (#454's walk round the town): moved from the crag's cliffs at (±58, −206) to the foot
-    of its face, (±68.7, −147.3): their towers' doors open at the walk (62 m) onto the road's level tier T2 at its bends
-    (a stone threshold over the gap; the rock beside the face lies under the walk there, nothing cut under them), so the walk round the town goes on along T2. #454's two bridges to the castle's
+    of its face, (±68.7, −149.3): their towers' doors open at the walk (62 m) onto the road's level tier T2 at its bends
+    (a stone threshold over the gap), so the walk round the town goes on along T2. #454's two bridges to the castle's
     walls (at 68 m) and the castle's parapet openings for them are gone; the wall's warp on the castle's walk is at its
     new height (128 m).
   - **Seen from** (the share of the castle she sees, turned toward it): the wall walks over the four gates 39–47%; the
     plaza (her spot) 22%; the market and middle stair heads 15–19%; the east bank walks 20–32%; the arena 21%; the far
     bank and the stampede field 13–15%. Not from inside the gates, the west stair heads or walks, the lanes: the houses
     there stand higher in her view (a few at each, 2–30 m off).
-  - Heaviest frame, every pass: 290 draws, 2.84 → 2.83 M triangles on its side; 256, 2.55 → 2.49 M upright (the rock
-    and the low walls since: 290 / 2.83 M, 256 / 2.48 M).
+  - Heaviest frame, every pass: 290 draws, 2.84 → 2.83 M triangles on its side; 256, 2.55 → 2.49 M upright.
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
   through the west gate; into the guild to its counter; up the castle's road, through its gate into the ward, the
   inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;

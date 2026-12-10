@@ -122,7 +122,7 @@ def poly_sdf(poly):
 CASTLE_Y = 114.0
 # Outer City Wall polygon (clockwise from NW castle tie-in)
 OUTER_WALL_VERTS = [
-    (-68.67, -147.27, 37.0),  # 0: NW end: its tower against the Castle Crag's face, its door onto the castle road's level tier (tools/castle_crag.py)
+    (-68.67, -149.3, 37.0),  # 0: NW end: its tower against the Castle Crag's face, its door onto the castle road's level tier (tools/castle_crag.py)
     (-148.0, -172.0, 37.0),  # 1: NW Citadel shoulder
     (-196.0, -104.0, 30.0),  # 2: NW upper bastion
     (-205.0, -32.0, 26.0),   # 3: W upper-mid bastion
@@ -139,7 +139,7 @@ OUTER_WALL_VERTS = [
     (+212.0, +12.0, 16.0),   # 14: E arena flank
     (+196.0, -78.0, 27.0),   # 15: E cathedral flank
     (+152.0, -162.0, 37.0),  # 16: NE Citadel shoulder
-    (+68.67, -147.27, 37.0),  # 17: NE end: likewise
+    (+68.67, -149.3, 37.0),  # 17: NE end: likewise
 ]
 
 INNER_WALL_VERTS = [
@@ -334,7 +334,7 @@ ROADS = [
     },
     {
         'id': 'castle_approach_west', 'half': 4.4, 'paved': True,
-        'pts': [(0.0, -126.0, 37.0), (-30.0, -126.0, 37.0), (-57.9, -128.0, 37.0), (-57.9, -137.1, 37.0)],
+        'pts': [(0.0, -126.0, 37.0), (-30.0, -126.0, 37.0), (-57.9, -128.0, 37.0), (-57.9, -134.0, 37.0)],
     },
     {
         'id': 'castle_approach_north', 'half': 5.2, 'paved': True,
@@ -420,7 +420,7 @@ t3b_mask = sm(-5.5, 5.5, city_sdf - 3.0) * sm(24.0 + 4.5 * np.sin(wx_city / 52.0
 H = np.maximum(H, 16.0 * t3a_mask + (26.0 - 16.0) * t3b_mask)
 
 # Tier 4 (+37.0 m Upper Citadel inside Inner Citadel Wall)
-inner_poly_2d = [(x, z) for x, z, _ in INNER_WALL_VERTS] + [(68.67, -147.27), (-68.67, -147.27)]      # (to the outer wall's ends)
+inner_poly_2d = [(x, z) for x, z, _ in INNER_WALL_VERTS] + [(68.67, -149.3), (-68.67, -149.3)]      # (to the outer wall's ends)
 inner_sdf = poly_sdf(inner_poly_2d)
 t4_mask = sm(-5.0, 5.0, inner_sdf + 2.0)
 H = np.maximum(H, t4_mask * 37.0)
