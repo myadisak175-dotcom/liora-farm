@@ -12,7 +12,8 @@ they were):
      climbs through the town (0.5 %: the low terrace toward its west end, where the avenue climbs on, the high one
      toward its east): every height between the town's tiers (6.8, 16, 26, 37 m) moved with them in proportion, so
      the banks, the ramps and the citadel's cliff go with their terraces (remap);
-  2. the arena and the spire's spur level again, each at its middle's new height;
+  2. the arena and the spire's spur level again, each at its middle's new height; the lane along the west town wall
+     on its terraces' planes (it lay across the slope down to the bench by the wall);
   3. each bank between two levels is made along its own line (BANKS: the line its wall's face stands on). Where a wall
      stands (a run) the land in front is the lower level, behind it the lower level still for 2.5 m, then up to the
      terrace in 2.5 m (all under the walk on the wall's top, WALK m deep), the terrace beyond; where no wall stands
@@ -37,7 +38,7 @@ PLANES = {
 }
 # the land across a bank (m behind its line): level for LEVEL, up to the terrace by LEVEL + SLOPE; the walk on the wall
 # covers WALK; a gap's grass slope GAP wide; what is made from a bank's line out to BAND in front and behind
-PROFILE = {'level': 2.5, 'slope': 2.5, 'walk': 7.5, 'gap': 10.0, 'front': 6.0, 'back': 10.0, 'feather': 2.0}
+PROFILE = {'level': 2.5, 'slope': 2.5, 'walk': 7.5, 'gap': 10.0, 'front': 6.0, 'back': 11.5, 'feather': 2.0}
 # the banks: the line each wall's face stands on (going east; the walls' faces as they stood, smoothed, straight
 # across the gaps), the runs where a wall stands (between them the gaps), the level below and the terrace above
 BANKS = {
@@ -56,7 +57,11 @@ BANKS = {
     },
 }
 # the banks are made from x WEST to EAST (outside it, by the town wall, the land the tool made: the bench along the wall)
-WEST, EAST = -194.0, 206.0
+WEST, EAST = -197.0, 206.0
+# the lane along the inside of the west town wall (town-city-world.js: WL1 on the low terrace, WL2 on the high one, x
+# -192.5): its terrace's plane under it and its houses' fronts, out to x LANE[0] (the land falls from there to the
+# bench along the wall, under the houses between the lane and the wall); between the banks, z within each terrace
+LANE = {'x': (-197.5, -189.0), 'fade': 2.0, 'high_north': -30.0}
 # the two flights by the town wall (x; one up each bank): their top beyond the walk on the terrace above, a landing
 # of stone beyond that; built by town-city-banks.js from what is written here
 FLIGHTS = {'x': -192.5, 'w': 2.4, 'landing': 2.0, 'top': 2.4, 'step': (0.18, 0.34)}
@@ -145,7 +150,24 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
             if d.get('circle'):
                 arena = (d['x'], d['z'], d['w'] / 2)
 
-    # ---- 3. each bank along its line
+    # ---- 3. the lane along the west town wall on its terraces' planes (it lay across the slope down to the bench: a
+    # metre and more from its one side to the other)
+    lx0, lx1 = LANE['x']
+    i0l, i1l = int((lx0 - LANE['fade'] - 1 - X0) / CELL), int((lx1 + LANE['fade'] + 1 - X0) / CELL) + 1
+    for terr, zlo, zhi in (('low', None, None), ('high', LANE['high_north'], None)):
+        jz0, jz1 = int((-60 - Z0) / CELL), int((110 - Z0) / CELL)
+        sub2 = (slice(jz0, jz1), slice(i0l, i1l))
+        x, z, h = WX[sub2], WZ[sub2], H[sub2]
+        if terr == 'low':
+            za, zb = line_z('upper', x) + P['front'], line_z('lower', x) - P['back']
+        else:
+            za, zb = np.full(x.shape, LANE['high_north']), line_z('upper', x) - P['back']
+        f = LANE['fade']
+        w = sm(lx0 - f, lx0, x) * (1.0 - sm(lx1, lx1 + f, x)) * sm(za - f, za, z) * (1.0 - sm(zb, zb + f, z))
+        h[:] = h * (1.0 - w) + plane(terr, x, z) * w
+        H[sub2] = h
+
+    # ---- 4. each bank along its line
     zmin = min(min(p[1] for p in b['line']) for b in BANKS.values()) - P['back'] - 2
     zmax = max(max(p[1] for p in b['line']) for b in BANKS.values()) + P['front'] + 2
     j0, j1 = int((zmin - Z0) / CELL), int((zmax - Z0) / CELL) + 1
@@ -178,7 +200,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
         h[:] = h * (1.0 - w) + prof * w
     H[sub] = h
 
-    # ---- 4. the ramps graded again where they cross a bank (their own width; a 3 m shoulder)
+    # ---- 5. the ramps graded again where they cross a bank (their own width; a 3 m shoulder)
     for r in roads:
         if 'steps' in r['id']:
             continue
@@ -200,7 +222,7 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
                 grade_strip(H, WX, WZ, CELL, X0, Z0, dense[max(0, k - 2):e + 3], r['half'], 3.0)
             k = e + 1
 
-    # ---- 5. the stairways on their own line (the land along it, filled where it stood lower, a 3 m shoulder; where
+    # ---- 6. the stairways on their own line (the land along it, filled where it stood lower, a 3 m shoulder; where
     # the land beside rises over it, grass back up at UNDER['slope']), the flights by the town wall over the land
     for r in roads:
         if 'steps' not in r['id']:
@@ -215,8 +237,9 @@ def apply(H, WX, WZ, CELL, X0, Z0, inside, roads, districts, catmull, flatten_pa
     for name in ('upper', 'lower'):
         fx = FLIGHTS['x']
         zl = float(line_z(name, fx))
-        top = zl - P['walk'] + 0.5                             # (its top tread beside the walk on the wall, so its treads
-        #                                                        are under the terrace only where the walk covers it)
+        top = zl - P['walk'] - 0.4                             # (its top tread just past the walk on the wall: its treads
+        #                                                        are under the terrace only beside the walk; its landing
+        #                                                        ends where the bank's slope beside it is up)
         y0 = float(sample(H, [fx], [zl + 6.0])[0])             # (its foot on the level below)
         rise = float(plane(BANKS[name]['above'], fx, top)) - y0
         n, run, under = stair_shape(rise, FLIGHTS['landing'], FLIGHTS['step'])
