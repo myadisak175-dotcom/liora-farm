@@ -638,14 +638,14 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   spot is empty: `world.rows.why(x, z)` ('quarter', 'level', 'way', 'kept N', 'house').
 - **The banks as stone walls** (`CITY.banks`, `town-city-banks.js`; the same day: of the long grass banks between the
   levels seen from the town wall, "ช่องว่างเหล่านี้จัดการยังไงดี"; of the ways offered she chose "กำแพงหินซ้อนชั้น").
-  A bank is found from the land (`banks.find`): along each run (a stretch between stairways, ramps, the arena), x by x
-  every 1.5 m, scanning from the upper level south: its top (the ground falls 0.45 m) and its foot (the ground at the
-  lower level); smoothed (a median of five), the foot thinned to a line: the wall's face 0.25 m before it. `hold` on a
-  run: where the bank widens toward a stairway (its ramp carved in the land) the wall goes on along its line and the
-  fill reaches back to the upper level's edge. Built (`banks.build`): the hill quarter's `retaining` along the face (its
-  height the bank's: about 10 m and 9 m), a parapet on it; the bank behind filled: a height of its own
-  (`banks.fillAt`: the town's ground is the higher of the land and the fills, so the level, the rows and the paving all
-  see it) and paved from behind the parapet back to the upper level (at least 5.2 m: the walk); its two ends walled.
+  Since her "ต้น เหตุ คือพื้น ใช่ไหม" (*The town's own ground*, below) nothing of a bank is found from the land: the
+  plan's `town` (`metropolis.json`, written by `tools/town_ground.py`, which made the land to it) gives each bank's
+  line (going east, the lower side on its right) and its runs (the stretches between stairways, ramps and the arena),
+  and the land already steps there. Built (`banks.build`): the hill quarter's `retaining` along the face in pieces of
+  4 m at most (each its foot from the land 1.2 m before the face, its top the terrace's plane: about 7 to 10 m), a
+  parapet on it; the walk behind it on the terrace's plane (`banks.fillAt`: from 0.1 m behind the face to 7.5 m back;
+  the town's ground is the higher of the land and the walk, so the level, the rows and the paving all see it); its two
+  ends walled along x0 and x1, 10 m deep, capped with dressed stone as the wall's coping.
   Flights along the face (`stairs: [{ x, dir }]`: two flights of the hill quarter's steps with a landing between, against
   the wall, a parapet on the open side; a landing at the top with the parapet open behind it onto the walk; paving
   before it; nothing built there or within 2.2 m of its ends); what she meets of a flight reaches over the wall's face
@@ -654,9 +654,10 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   10.5`), its houses on the wall's side `fit` to the face and `tall` (their eaves 1.6 m under the walk: the roofs reach
   it); where a lane of the plan already runs close (N1, NE1; the plaza's north edge, `edgesFit`), that one. On top, a
   lane along the walk (`off: -2.5`, half 2, not paved: the fill is), its houses on the far side facing it (the view).
-- **The lane along the town wall** (her "ซอยเลียบกำแพง มีบ้าน"): inside the west wall the land is a ramp from the lower
-  town (6.5 m) up to the upper terrace (26 m), 8 m wide; the lane runs on each level's edge beside it (`WL0`, `WL1`,
-  `WL2` at x −192.5: `any`, its houses at any height), the flights up the banks between its parts. Its houses on the
+- **The lane along the town wall** (her "ซอยเลียบกำแพง มีบ้าน"): inside the west wall (x −197.5..−189) the land lies on
+  each level, the lower town's and the two terraces' planes (`town_ground.py`'s `LANE`; it was a ramp from 6.5 m up to
+  26 m); the lane runs along it (`WL0`, `WL1`, `WL2` at x −192.5: `any`, its houses at any height), the two flights by
+  the town wall between its parts. Its houses on the
   wall's side stand over the ramp: a row's houses sit at the street's height before them, their stone storey taken down
   to the land's lowest under them (`spec.base`, the rows: `town-city-rows.js`); on the town's side their row is `fit`
   to the houses behind. The lanes of the levels start east of it (x −182).
@@ -736,32 +737,48 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
     same paving, plain).
   - **The kit's paving held to the world** (`town-merged.js`, `PAVE.world.value = 1`): a vertex of `paving` facing up
     takes its pattern from where it lies, so pieces laid side by side and the painted ground meet as one.
-  - **The banks' walks** (`town-city-banks.js`, `strip`): one strip a run, x by x as `fillAt` reads the fill, from end
-    wall to end wall; the courts before the flights painted, not boxed. The lanes', alleys' and squares' boxes are not
-    laid (the wells stay). Closed all round (her "บางจุด ปิด ไม่ สนิท"): the strip from 0.1 m behind the wall's face (the
-    coping reaches 0.35 m back and its back is open, the parapet 0.5 m: at 0.5 m, as before, a slit showed where the
-    parapet opens for a flight); from its far edge a face of stone down to half a metre under the land a metre round
-    (0.8 m at least; on the upper bank's west end the land lies 0.84 m under the walk for 12 m, a slit under its edge:
-    the picture she sent); its end walls along x0 and x1 (where `fillAt` ends the fill), from 0.25 m before the wall's
-    foot back to the walk's end, capped with dressed stone as the wall's coping (their tops were open: a 0.3 m slit).
-  - **The flights by the town wall** (`banks.flightAt` plans one, `banks.flight` builds it): each was laid on a bank
-    steeper than itself (its top 5 m of treads up to 1.1 m under the land, grass over them: "บันได มันไม่พอดี"). Now
-    the land is dug under it (`below`: 0.3 m under the line of its treads' front edges, none at its foot; 0.9 m flat
-    either side, then grass back up at 0.8 a metre: her "ให้หญ้าขึ้น") and the land's own pieces with it (`digLand`
-    in `town-city-world.js`: a vertex no higher than that, its light from the dug land's slope as the metropolis makes
-    it); a 2.4 m landing of stone at its top (the land's pieces are 2 m a side: dug, a slope ending in level ground sagged
-    0.4 m under the top tread's edge; it ends on the landing, the land 0.12 m under its far edge and rising from there);
-    widened east to stand against the walk's end wall (`east`: a 0.4 m slot lay between them). The rows are laid on
-    the land as it was (`fill0`) and the flights keep the ground they kept: every house where it stood (checked: 464
-    rows, 24 lots the same); where the dug ground lies before a house (four of them, by the landings) its stone storey
-    goes on down (every house's does, 5 m). The treads stand 0.1 m over the land's pieces at least; up each flight she
-    walks onto the landing and on into the lane (before: she climbed the land over the top treads).
-  - Her level is not changed (her walks the same to the centimetre; but up the two flights by the town wall, above);
+  - **The banks' walks** (`town-city-banks.js`, `strip`): one strip a run on the terrace's plane, from end wall to end
+    wall; the courts before the flights painted, not boxed. The lanes', alleys' and squares' boxes are not laid (the
+    wells stay). Closed all round (her "บางจุด ปิด ไม่ สนิท"): the strip from 0.1 m behind the wall's face (the coping
+    reaches 0.35 m back and its back is open, the parapet 0.5 m: at 0.5 m a slit showed where the parapet opens for a
+    flight) to 7.5 m back, where the terrace's land meets it; from its far edge a face of stone down to half a metre
+    under the land; its end walls along x0 and x1 capped with dressed stone as the wall's coping (their tops were open:
+    a 0.3 m slit).
+  - **The flights by the town wall** (the plan's `town.flights`; `banks.flight` builds each): each was laid on a bank
+    steeper than itself (its top 5 m of treads up to 1.1 m under the land, grass over them: "บันได มันไม่พอดี"); then
+    the page dug the land under it (#450); now the land is made with it (`town_ground.py`): its top 0.4 m behind the
+    walk's far edge, where the lane north of it lies level; the land 0.3 m under the line of its treads' front edges
+    (0.9 m flat either side, then grass back up at 0.8 a metre: her "ให้หญ้าขึ้น"), widened east to stand against the
+    walk's end wall; a 2.4 m landing of stone at its top. The treads stand 0.12 m over the land at least; up each flight
+    she walks onto the landing and on along the lane. Where the dug ground lies before a house (by the landings) its
+    stone storey goes on down (every house's does, 5 m).
+  - With #448 her level was not changed (her walks the same to the centimetre; but up the two flights by the town wall);
     `kindAt` is `'stone'` on the paving. Heaviest frame, every pass: 311 → 287 draws, 2.94 → 2.80 M triangles on its
     side; 275 → 253, 2.57 → 2.47 M upright (the land's second drawing for its shadows gone; the boxes gone); with the
     walks closed, the flights' landings and the end walls' copings 287 / 2.81 M and 253 / 2.47 M.
   - **Her textures for it**: one cobbles picture (square, seamless both ways, 1024², colour only) would take the place
     of `masonryAt` in both shaders; the edges, grime and grass stay the map's and the shader's.
+- **The town's own ground** (`tools/town_ground.py`, the last step of `tools/make-metropolis-heightmap.py`; her "มัว แต่
+  ละ แก้ แบบ นี้ ก็ไม่ จบ ต้น เหตุ คือพื้น ใช่ไหม", 10 Dec 2026, then her picks "ปั้นพื้นใหม่จากผัง" and "ลาดเอียงนิดๆ").
+  Before, the land was shaped first (wavy, noisy terrace edges) and every wall, flight and walk was fitted to it a spot
+  at a time, and the drawn land (pieces 2 m a side) lay up to half a metre off the heights she stands on along the
+  banks. Now the land inside the walls is made from the town's plan, and the page builds from the same plan
+  (`metropolis.json` → `plan.town`):
+  - each terrace a plane, gently sloping (1.5 cm a metre down toward the bank below, 0.5 cm a metre across): the low
+    one 16.0 m at (78, 68), the high one 26.0 m at (−84, −4); the land between the tiers (6.8, 16, 26, 37 m) moved with
+    them; the arena's and the spire's pads flat again at their new heights;
+  - each bank a step along its wall's line (`BANKS`: lines drawn from the walls she had, within a metre or so of them,
+    straighter where one kinked): the level below up to 2.5 m behind the line, the terrace from 5 m behind it, the step
+    reaching 6 m before the line and 11.5 m behind it at most; between runs (the stairways, ramps) a plain slope 10 m
+    wide; the step kept out of the arena's ring (8 m round it);
+  - the plan's ramps graded again where they cross a bank, the four stairways to a straight line, the lane by the town
+    wall on the levels, the two flights by it dug into the land (above);
+  - what it made goes into the plan (`town`: tiers, planes, profile, the banks' lines and runs, the flights), and the
+    districts', blocks' and places' heights are read again from the land.
+  After changing it: `python3 tools/make-metropolis-heightmap.py` (about a minute; its checks must pass), then
+  `node tools/make-town-city-map.mjs` (the town's map; it draws the flights from `plan.town.flights`). The rows are
+  laid on the new ground: 452 houses (was 464), 24 on lots. Heaviest frame, every pass: 287 draws, 2.81 → 2.76 M
+  triangles on its side; 253, 2.47 → 2.42 M upright.
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
   through the west gate; into the guild to its counter; up the castle's bridge, through its gate into the ward, the
   inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;

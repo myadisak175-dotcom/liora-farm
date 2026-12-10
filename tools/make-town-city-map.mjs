@@ -630,11 +630,13 @@ await page.evaluate(async ({ W_WORK, H_WORK, X0, X1, Z0, Z1, d }) => {
         const za = zAt(r.face, s.x - runLen / 2) + 1.3, zb = zAt(r.face, s.x + runLen / 2) + 1.3;
         drawStair(s.x - runLen / 2, za, s.x + runLen / 2, zb, 2.4);
       }
-      if (r.x0 < -170) {
+      if (r.x0 < -170 && !plan.town) {
         const X = config.banks.wallLane.x;
         drawStair(X, r.face[0][1] - 0.8, X, r.face[0][1] + 9.0, 2.4);
       }
     }
+    // the flights by the town wall, top to foot as the plan's town ground dug them (tools/town_ground.py)
+    for (const f of plan.town?.flights || []) if (f.bank === k) drawStair(f.x, f.top, f.x, f.bottom, f.w);
   }
 
   // ---- Layer 4: Bridges, Harbour Quay, Piers & Boats
@@ -1019,7 +1021,7 @@ clean.save(out / 'town-city-map.webp', quality=88, method=6)
 
 json_path = out / 'town-city-map.json'
 json_path.write_text(json.dumps({
-    'file': 'town-city-map.webp?v=1',
+    'file': 'town-city-map.webp?v=2',
     'x0': ${X0}, 'z0': ${Z0}, 'x1': ${X1}, 'z1': ${Z1},
     'width': ${W_FINAL}, 'height': ${H_FINAL},
     'play': [-380.0, 380.0, -380.0, 380.0],
