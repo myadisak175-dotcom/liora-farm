@@ -677,6 +677,18 @@ add_block_grid('harbour', -55, -32, 204, 212, 13, 10, floors_range=(1, 2), densi
 add_block_grid('suburbs_sw', -280, -220, 180, 225, 18, 18, floors_range=(1, 2), density=0.75, max_blocks=10)
 add_block_grid('suburbs_south', 18, 86, 292, 342, 18, 18, floors_range=(1, 2), density=0.78, max_blocks=12)
 
+# ------------------------------------------------------------------ 8b. The town's own ground (tools/town_ground.py)
+# (10 Dec 2026, the user, of the town's walls, flights and walks bent to the land a spot at a time: "ต้น เหตุ คือพื้น
+# ใช่ไหม"; she chose "ปั้นพื้นใหม่จากผัง", inside a terrace "ลาดเอียงนิดๆ": the two terraces gently sloping planes, each
+# bank made along the line its wall stands on, the land kept under the stairways and flights. Done last, so the land
+# outside the town and the lots chosen above are as they were; the plan's roads, districts and lots moved with it)
+print("[metropolis] making the town's own ground from its plan...")
+import town_ground as TG
+TOWN = TG.apply(H, WX, WZ, CELL, X0, Z0, sm(-2.0, 2.0, city_sdf), ROADS, DISTRICTS, catmull, flatten_pad, sample_bilinear)
+road_records = [{'id': r['id'], 'half': r['half'], 'paved': r['paved'], 'pts': [[round(p[0], 2), round(p[1], 2), round(p[2], 2)] for p in np.array(catmull(r['pts'], step=1.0))[::3]]} for r in ROADS]
+for hb in HOUSE_BLOCKS:
+    hb['y'] = round(float(sample_bilinear(H, hb['x'], hb['z'])[0]), 2)
+
 # ------------------------------------------------------------------ 9. Automated Geometry Assertions
 print('[metropolis] running geography & walkability checks...')
 assert np.isfinite(H).all(), 'Heightmap contains NaN/Inf'
@@ -738,6 +750,10 @@ PLACES = [
     {'id': 'royal_castle', 'label': '🏰 ปราสาทหลวง (+54 / ยอด 120 ม.)', 'x': 0.0, 'z': -204.0, 'yaw': 0.0, 'y': 54.0},
 ]
 
+for p in PLACES:                                            # (the places on the terraces: on their ground as it is now)
+    if p['id'] in ('terraced_alleys_low', 'arena', 'terraced_alleys_high', 'arcane_spire'):
+        p['y'] = round(float(sample_bilinear(H, p['x'], p['z'])[0]), 2)
+
 riv_sparse = [
     [round(float(Q_riv[i, 0]), 2), round(float(Q_riv[i, 1]), 2), round(float(w_riv[i]), 2), round(float(dep_riv[i]), 2)]
     for i in range(0, len(Q_riv), 20)
@@ -772,6 +788,7 @@ plan = {
     ],
     'roads': road_records,
     'houseBlocks': HOUSE_BLOCKS,
+    'town': TOWN,
     'spawn': {'x': PLACES[0]['x'], 'z': PLACES[0]['z'], 'yaw': PLACES[0]['yaw'], 'y': PLACES[0]['y']},
     'places': PLACES,
 }
