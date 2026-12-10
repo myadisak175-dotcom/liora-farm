@@ -98,7 +98,7 @@ function buildArcane(kit, arcane) {
 }
 
 // ---- Animated Skyline Crown (Gold Armillary Rings + Levitating Crystal) & Interior Orrery
-function buildAnimatedDecor(spireMeta) {
+export function buildAnimatedDecor(spireMeta) {      // (exported since town-city-world.js, 10 Dec 2026: the spire on the metropolis land)
   const decor = new THREE.Group();
   decor.name = 'arcane-animated-decor';
   const goldMat = new THREE.MeshLambertMaterial({ color: 0xe8bc4e });

@@ -210,7 +210,7 @@ function landGrid(x0, z0, nx, nz, s) {
 }
 
 // ---- the castle: every piece of it, into the kits (what is seen and what she meets)
-function buildCastle(kit, castle) {
+export function buildCastle(kit, castle) {      // (exported since town-city-world.js, 10 Dec 2026: the castle on the metropolis's crag)
   const M = P.merlon, W = O.walk, Y = P.ward;
   // the outer walls: each side a run from corner to corner (its outside on the right), the gate in the west
   const runs = [[[O.x0, O.z0], [O.x0, O.z1]], [[O.x0, O.z1], [O.x1, O.z1]], [[O.x1, O.z1], [O.x1, O.z0]], [[O.x1, O.z0], [O.x0, O.z0]]];

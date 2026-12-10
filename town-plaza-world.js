@@ -43,7 +43,10 @@ export function groundAt(x, z) {
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
-function buildPlaza(kit, castle, alleys, plaza) {
+// (exported since town-city-world.js, 10 Dec 2026: the square on the metropolis land. There the land's own roads and lots
+// frame it: `flanks` false leaves out the west hall and the shop rows, `roads` false the two avenues' paving, `north`
+// false the retaining wall, its stair and the terrace's row. All true, as here: the trial, stone for stone)
+export function buildPlaza(kit, castle, alleys, plaza, { north = true, flanks = true, roads = true } = {}) {
   const r = rng(P.seed);
   const PLASTERS = ['plaster', 'plaster', 'plasterButter', 'plasterPeach', 'plasterMint'];
   const ROOFS = ['tileRed', 'tileOrange', 'tileOchre', 'tileBrown', 'slate'];
@@ -59,20 +62,20 @@ function buildPlaza(kit, castle, alleys, plaza) {
     isDark: (cx, cz, i, j) => (Math.abs(cx) < 10 && Math.abs(cx) > 3) || (Math.abs(cz - 6) > 14 && Math.abs(cx) > 10 && (i + j) % 2 === 0) || Math.abs(cz - (-2)) < 2.5,
     skip: (cx, cz) => Math.abs(cx - bt.x) < bt.baseHalf - 0.01 && Math.abs(cz - bt.z) < bt.baseHalf - 0.01,
   });
-  plaza.paving({
+  if (roads) plaza.paving({
     ...P.southRoad, y: 0.03, xCuts: [-10, -4, 4, 10], zCuts: [32, 38, 44, 52],
     isDark: (cx) => Math.abs(cx) > 4,
   });
-  plaza.paving({
+  if (roads) plaza.paving({
     ...P.eastRoad, y: 0.03, xCuts: [46, 54, 64], zCuts: [-5, -2.5, 2.5, 5],
     isDark: (cx, cz) => Math.abs(cz) > 2.5,
   });
   // Upper North Terrace Promenade paving along the retaining wall crest (behind y=+6 wall top)
-  plaza.paving({
+  if (north) plaza.paving({
     x0: -48, x1: -3.2, z0: -36.5, z1: -32, y: P.northRise + 0.03,
     xCuts: [-48, -32, -18, -3.2], zCuts: [-36.5, -32], isDark: (cx, cz, i) => i % 2 === 0,
   });
-  plaza.paving({
+  if (north) plaza.paving({
     x0: 3.2, x1: 48, z0: -36.5, z1: -32, y: P.northRise + 0.03,
     xCuts: [3.2, 18, 32, 48], zCuts: [-36.5, -32], isDark: (cx, cz, i) => i % 2 === 1,
   });
@@ -85,7 +88,7 @@ function buildPlaza(kit, castle, alleys, plaza) {
   kit.at({ x: P.fountain.x, y: 0, z: P.fountain.z }, () => plaza.fountain());
 
   // 4. Grand Guild Hall along West Flank (x = -46, arcade opening East into square)
-  kit.at({ x: P.guildHall.x, y: 0, z: P.guildHall.z0, yaw: -Math.PI / 2 }, () => plaza.guildHall({ L: P.guildHall.L, D: P.guildHall.D }));
+  if (flanks) kit.at({ x: P.guildHall.x, y: 0, z: P.guildHall.z0, yaw: -Math.PI / 2 }, () => plaza.guildHall({ L: P.guildHall.L, D: P.guildHall.D }));
 
   // 5. Flanking Merchant ShopHouses (around West, East, and South sides with 1.0 m medieval eaves-drip lanes)
   const buildRow = (x0, y, z0, yaw, totalL, backInto) => {
@@ -114,26 +117,30 @@ function buildPlaza(kit, castle, alleys, plaza) {
       off += L + gap;
     }
   };
-  // West north/south flanking wings
-  buildRow(-46, 0, -31.5, -Math.PI / 2, 15.0, 0);
-  buildRow(-46, 0, 16.5, -Math.PI / 2, 14.3, 0);
-  // East north/south wings leaving x=+46, z=-5..+5 East Market Avenue open
-  buildRow(46, 0, -5, Math.PI / 2, 26.5, 0);
-  buildRow(46, 0, 30.8, Math.PI / 2, 25.8, 0);
-  // South wings framing South Royal Avenue (x: -10..+10)
-  buildRow(-44.8, 0, 32, 0, 34.8, 0);
-  buildRow(10, 0, 32, 0, 34.8, 0);
+  if (flanks) {
+    // West north/south flanking wings
+    buildRow(-46, 0, -31.5, -Math.PI / 2, 15.0, 0);
+    buildRow(-46, 0, 16.5, -Math.PI / 2, 14.3, 0);
+    // East north/south wings leaving x=+46, z=-5..+5 East Market Avenue open
+    buildRow(46, 0, -5, Math.PI / 2, 26.5, 0);
+    buildRow(46, 0, 30.8, Math.PI / 2, 25.8, 0);
+    // South wings framing South Royal Avenue (x: -10..+10)
+    buildRow(-44.8, 0, 32, 0, 34.8, 0);
+    buildRow(10, 0, 32, 0, 34.8, 0);
+  }
 
   // 6. North Hill-Quarter Retaining Wall (z = -32, +6m), Centered Grand Stairs & North Terrace Row
-  for (const [a, b] of [[-64, -3.1], [3.1, 64]]) {
-    kit.run([a, P.northWallZ], [b, P.northWallZ], 0, (L) => alleys.retaining({ L, h: P.northRise, parapet: true }));
+  if (north) {
+    for (const [a, b] of [[-64, -3.1], [3.1, 64]]) {
+      kit.run([a, P.northWallZ], [b, P.northWallZ], 0, (L) => alleys.retaining({ L, h: P.northRise, parapet: true }));
+    }
+    kit.at({ x: P.northStair.x0, y: 0, z: P.northStair.z0, yaw: Math.PI / 2 }, () => {
+      alleys.stairs({ run: 12, rise: P.northRise, w: P.northStair.x1 - P.northStair.x0, landing: 2, left: 'side', right: 'side' });
+    });
+    // North Terrace Row (at y = +6 m along zFront = -36.5 m, left & right of stairs cutout)
+    buildRow(-6, P.northRise, -36.5, Math.PI, 40, 1);
+    buildRow(46, P.northRise, -36.5, Math.PI, 40, 1);
   }
-  kit.at({ x: P.northStair.x0, y: 0, z: P.northStair.z0, yaw: Math.PI / 2 }, () => {
-    alleys.stairs({ run: 12, rise: P.northRise, w: P.northStair.x1 - P.northStair.x0, landing: 2, left: 'side', right: 'side' });
-  });
-  // North Terrace Row (at y = +6 m along zFront = -36.5 m, left & right of stairs cutout)
-  buildRow(-6, P.northRise, -36.5, Math.PI, 40, 1);
-  buildRow(46, P.northRise, -36.5, Math.PI, 40, 1);
 
   // 7. 8 Tidy Market Stalls (2 orderly market clusters flanking fountain & tower views)
   for (let i = 0; i < 4; i++) {
@@ -168,7 +175,7 @@ function buildPlaza(kit, castle, alleys, plaza) {
 }
 
 // ---- Dynamic Animated Decor (Giant Golden Bell swaying in Belfry + Fountain Water Jets)
-function buildAnimatedDecor(towerMeta) {
+export function buildAnimatedDecor(towerMeta) {
   const decor = new THREE.Group();
   decor.name = 'plaza-animated-decor';
   const goldMat = new THREE.MeshLambertMaterial({ color: 0xdfb143 });

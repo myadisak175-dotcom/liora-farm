@@ -74,7 +74,7 @@ function buildCathedral(kit, cath) {
 }
 
 // ---- Swaying Golden Belfry Bells & Interior Warm LAMPS Lighting
-function buildAnimatedDecor(meta) {
+export function buildAnimatedDecor(meta) {      // (exported since town-city-world.js, 10 Dec 2026: the cathedral on the metropolis land)
   const decor = new THREE.Group();
   decor.name = 'cathedral-animated-decor';
   const brassMat = new THREE.MeshLambertMaterial({ color: 0xdcb458 });

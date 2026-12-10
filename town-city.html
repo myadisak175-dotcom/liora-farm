@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Liora Town">
+<meta name="theme-color" content="#cfe4f0">
+<title>เมืองรวม · ทุกชุดบนผังมหานคร</title>
+<!--
+  town-city.html: the whole town on one land. The user, 10 Dec 2026: "รวมงานที่ทำเข้าด้วยกันก่อนค่ะ จะได้เห็นภาพรวม".
+  Every set of the town made so far (each tried on a page of its own: town-wall.html, castle.html, town-plaza.html,
+  town-guild.html, town-arcane.html, town-river.html, town-houses.html) at its place on the metropolis land
+  (docs/metropolis-plan.md); the metropolis's own blocks where no real set exists yet. A page of its own: nothing of the
+  game or of those pages is touched. The page is metropolis-map.html's (its sky view, its map, its places), its world
+  town-city-world.js (the sets on the land) and its level town-city-level.js (the land and the sets' solids, baked in
+  tiles round her). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins in the sky view.
+  For a test: window.cityTrial (ready, held, player, level, world, hero, camera, renderer, scene, run, place, keys,
+  setAerial, setBlocks, draw, info), as metropolis-map.html's metroTrial.
+-->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe4f0;
+    font-family: system-ui, -apple-system, "Noto Sans Thai", "Segoe UI", sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; touch-action: none; }
+  #orbitLayer { position: fixed; inset: 0; z-index: 2; display: none; touch-action: none; }
+  #orbitLayer.on { display: block; }
+
+  #hudBadge {
+    position: fixed; left: calc(10px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top));
+    z-index: 5; max-width: calc(50vw - 64px); box-sizing: border-box; pointer-events: none;
+    background: rgba(18, 36, 48, 0.78); color: #fffdf2; border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 14px; padding: 5px 10px; backdrop-filter: blur(4px);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  #hudBadge b { display: block; font-size: 12.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hudBadge small { display: block; font-size: 11px; opacity: 0.9; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #topRight {
+    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top));
+    z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  body:has(#gmFull.open) #hudBadge,
+  body:has(#gmFull.open) #topRight,
+  body:has(#blueprintModal.open) #hudBadge,
+  body:has(#blueprintModal.open) #topRight { opacity: 0; pointer-events: none; }
+  .pillBtn {
+    border: 1px solid rgba(255, 255, 255, 0.65); border-radius: 999px;
+    padding: 7px 12px; background: rgba(24, 52, 68, 0.84); color: #fff;
+    font: 700 12.5px system-ui, "Noto Sans Thai", sans-serif; touch-action: manipulation;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24); cursor: pointer; white-space: nowrap;
+  }
+  .pillBtn.on { background: #2f8f5b; border-color: #fff; }
+
+  #places {
+    position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(84px + env(safe-area-inset-top));
+    z-index: 7; display: none; flex-direction: column; align-items: stretch; gap: 5px;
+    max-height: calc(100dvh - 170px); max-width: min(290px, 78vw); overflow-y: auto;
+    padding: 8px; border-radius: 14px; background: rgba(18, 36, 48, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  #places.open { display: flex; }
+  #places button {
+    border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 7px 12px;
+    background: rgba(32, 68, 86, 0.9); color: #fff; font: 600 12.5px system-ui, "Noto Sans Thai", sans-serif;
+    text-align: left; touch-action: manipulation; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  #aerialBar {
+    position: fixed; left: 50%; bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
+    transform: translateX(-50%); z-index: 6; display: none; gap: 8px; align-items: center;
+    padding: 6px 10px; border-radius: 999px; background: rgba(18, 36, 48, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  }
+  #aerialBar.on { display: flex; }
+
+  #stick {
+    position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%;
+    pointer-events: none; opacity: 0; z-index: 3;
+    background: rgba(255, 255, 255, 0.2); border: 2px solid rgba(255, 255, 255, 0.6); transition: opacity 0.12s;
+  }
+  #stick i {
+    position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.82); box-shadow: 0 2px 8px rgba(40, 60, 30, 0.25);
+  }
+  #jumpBtn {
+    position: fixed; right: max(22px, calc(env(safe-area-inset-right) + 14px));
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px)); z-index: 4;
+    width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.26); color: #fff; font: 600 12px system-ui, sans-serif;
+    text-shadow: 0 1px 3px rgba(40, 60, 30, 0.6); touch-action: none;
+    display: grid; place-items: center; padding: 0; -webkit-tap-highlight-color: transparent;
+  }
+  #jumpBtn svg { width: 22px; height: 22px; margin-bottom: -6px; }
+  #jumpBtn.down { background: rgba(255, 255, 255, 0.5); }
+  #jumpBtn[hidden] { display: none; }
+
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 0 110px 0 20px; text-align: center; pointer-events: none; z-index: 3;
+    font: 500 12px system-ui, "Noto Sans Thai", sans-serif; color: #fff; opacity: 0.92;
+    text-shadow: 0 1px 4px #000b;
+  }
+  #hint[hidden] { display: none; }
+  @media (max-width: 680px) { #hint { display: none; } }
+
+  #blueprintModal {
+    position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+    background: rgba(12, 24, 34, 0.94); padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  }
+  #blueprintModal.open { display: flex; }
+  #blueprintModal header {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px; color: #fffdf2;
+    font: 700 13.5px system-ui, "Noto Sans Thai", sans-serif;
+  }
+  #blueprintModal header button { flex-shrink: 0; }
+  #blueprintModal .wrap {
+    flex: 1; overflow: auto; display: grid; place-items: center; touch-action: pan-x pan-y pinch-zoom;
+  }
+  #blueprintModal img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+
+  #wait {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: #cfe4f0; color: #1d3c4a; font: 700 16px system-ui, "Noto Sans Thai", sans-serif;
+    z-index: 50; text-align: center;
+  }
+  #wait small { display: block; opacity: 0.75; font-weight: 500; font-size: 13px; margin-top: 6px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm-springbone": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-springbone@3.5.5/lib/three-vrm-springbone.module.min.js",
+  "./character-anim.js": "./character-anim.js?v=ual2sprint1roll1climb3swim1vault1",
+  "./character-springs.js": "./character-springs.js?v=2",
+  "./characters.js": "./characters.js?v=1",
+  "./climb-top-anim.js": "./climb-top-anim.js?v=1",
+  "./game-map.js": "./game-map.js?v=8",
+  "./magic-circle-fx.js": "./magic-circle-fx.js?v=7",
+  "./magic-combo-game-anim.js": "./magic-combo-game-anim.js?v=1",
+  "./magic-combo.js": "./magic-combo.js?v=8u261203",
+  "./magic-jump-flow-anim.js": "./magic-jump-flow-anim.js?v=2",
+  "./magic-jump-mocap-anim.js": "./magic-jump-mocap-anim.js?v=4",
+  "./magic-jump.js": "./magic-jump.js?v=16",
+  "./metropolis-world.js": "./metropolis-world.js?v=2",
+  "./castle-kit.js": "./castle-kit.js?v=3",
+  "./castle-world.js": "./castle-world.js?v=2",
+  "./cave-level.js": "./cave-level.js?v=9",
+  "./district-inn.js": "./district-inn.js?v=1",
+  "./district-kit.js": "./district-kit.js?v=2",
+  "./town-alleys-kit.js": "./town-alleys-kit.js?v=2",
+  "./town-arcane-kit.js": "./town-arcane-kit.js?v=1",
+  "./town-arcane-world.js": "./town-arcane-world.js?v=2",
+  "./town-cathedral-kit.js": "./town-cathedral-kit.js?v=1",
+  "./town-cathedral-world.js": "./town-cathedral-world.js?v=3",
+  "./town-city-level.js": "./town-city-level.js?v=1",
+  "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
+  "./town-plaza-world.js": "./town-plaza-world.js?v=2",
+  "./town-river-kit.js": "./town-river-kit.js?v=1",
+  "./town-city-world.js": "./town-city-world.js?v=1",
+  "./town-houses-kit.js": "./town-houses-kit.js?v=1",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=7",
+  "./town-wall-world.js": "./town-wall-world.js?v=3",
+  "./player-camera.js": "./player-camera.js?v=6",
+  "./player-climb-top.js": "./player-climb-top.js?v=2",
+  "./player-climb.js": "./player-climb.js?v=2",
+  "./player-footsteps.js": "./player-footsteps.js?v=3",
+  "./player-hurdle.js": "./player-hurdle.js?v=4",
+  "./player-input.js": "./player-input.js?v=5",
+  "./player-moves.js": "./player-moves.js?v=35u261203u261209u261210",
+  "./player-spells.js": "./player-spells.js?v=7u261203",
+  "./player-vault.js": "./player-vault.js?v=2",
+  "./player.js": "./player.js?v=stand1wade1size1edge2jump1spring1swap1view1under2gc1",
+  "./step-sounds.js": "./step-sounds.js?v=18",
+  "./stylized-character.js": "./stylized-character.js?v=wade1size1once1spring1unit1hold1face2u261203u261206",
+  "./vault-anim.js": "./vault-anim.js?v=1"
+} }
+</script>
+</head>
+<body>
+<div id="orbitLayer"></div>
+<div id="hudBadge"><b id="hudName">🏛️ จัตุรัสตลาดกลาง</b><small id="hudElev">+7.0 ม. · มหานคร 760×760 ม.</small></div>
+<div id="topRight">
+  <button id="placesBtn" class="pillBtn" type="button">📍 วาร์ป</button>
+  <button id="aerialBtn" class="pillBtn" type="button">🦅 มุมสูง</button>
+</div>
+<div id="places"></div>
+<div id="aerialBar">
+  <button id="barBlocksBtn" class="pillBtn on" type="button">🧱 ส่วนที่ยังเป็นบล็อก</button>
+  <button id="barBlueprintBtn" class="pillBtn" type="button">📐 ผังความสูง 2D</button>
+</div>
+<div id="stick"><i></i></div>
+<button id="jumpBtn" type="button" aria-label="กระโดด"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><br>กระโดด</span></button>
+<div id="hint">ซ้าย: เดิน/วิ่ง · ขวา: หมุนกล้อง · แตะวงกลมแผนที่ด้านบน: เปิดแผนที่เต็ม &amp; ผัง 2D · 🦅 มุมสูง: ดูภาพรวมทั้งเมือง</div>
+<div id="blueprintModal">
+  <header><span>📐 แผนผังภูมิศาสตร์ &amp; เส้นชั้นความสูง (760 × 760 ม.)</span><button id="closeBpBtn" class="pillBtn" type="button">✕ ปิด</button></header>
+  <div class="wrap"><img src="./assets/maps/metropolis-blueprint.webp" alt="Liora Metropolis Blueprint"></div>
+</div>
+<div id="wait">กำลังประกอบเมืองทั้งเมือง…<small id="step"></small></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadPlayable } from './characters.js';
+import { CHARACTER_ANIM } from './character-anim.js';
+import { VAULT_ANIM } from './vault-anim.js';
+import { CHARACTER_ANIM as MOCAP_ANIM } from './magic-jump-mocap-anim.js';
+import { CHARACTER_ANIM as FLOW_ANIM } from './magic-jump-flow-anim.js';
+import { CLIMB_TOP_ANIM } from './climb-top-anim.js';
+import { createPlayer } from './player-moves.js';
+import { createMagicCircles } from './magic-circle-fx.js';
+import { createStepSounds } from './step-sounds.js';
+import { createGameMap } from './game-map.js';
+import { createCityWorld } from './town-city-world.js';
+
+const Q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: Q.has('shot'),
+});
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, +Q.get('dpr') || 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#3674be'); gr.addColorStop(0.55, '#88bae4'); gr.addColorStop(1, '#cfe4f0');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  scene.background = t;
+}
+scene.fog = new THREE.Fog(0xcfe4f0, 310, 1250);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.3, 2100);
+const fit = () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 68 : 55;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+};
+addEventListener('resize', fit);
+fit();
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x7d8a6a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff0da, 2.05);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const SHADOW_SPAN = 115;
+Object.assign(sun.shadow.camera, {
+  left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 5, far: 480,
+});
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.04;
+const sunDir = new THREE.Vector3(-0.48, 0.72, 0.50).normalize();
+scene.add(sun, sun.target);
+
+const stepEl = document.getElementById('step');
+const onStep = async (t) => {
+  stepEl.textContent = t + '…';
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+};
+
+// ---- Build World
+const world = await createCityWorld({ onStep });
+scene.add(world.object);
+const level = world.level;
+
+// ---- Build Vivi & Player
+await onStep('ปลุก Vivi');
+const PLAYER_ANIM = {
+  ...CHARACTER_ANIM,
+  clips: { ...CHARACTER_ANIM.clips, ...VAULT_ANIM.clips, ...MOCAP_ANIM.clips, ...FLOW_ANIM.clips, ...CLIMB_TOP_ANIM.clips },
+};
+const hero = await loadPlayable('vivi', PLAYER_ANIM, { height: 1.75 });
+const circles = createMagicCircles({ seed: 2 });
+scene.add(circles.object);
+const soundVol = Q.has('sound') ? +Q.get('sound') : 1;
+const sounds = soundVol > 0 ? createStepSounds({ level, volume: soundVol }) : null;
+const player = createPlayer({
+  character: hero, level, camera, dom: renderer.domElement,
+  ui: document.getElementById('stick'), circles, sounds,
+  ramp: true, dash: false, roll: false,
+});
+scene.add(player.object);
+player.blob.visible = false;
+hero.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+const jumpBtn = document.getElementById('jumpBtn');
+jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jumpBtn.classList.add('down'); player.jump(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  jumpBtn.addEventListener(ev, () => jumpBtn.classList.remove('down'));
+}
+
+// ---- Map Tools & Lightbox
+let aerial = false;
+const blocksBtn = document.createElement('button');
+blocksBtn.type = 'button'; blocksBtn.className = 'on'; blocksBtn.textContent = '🧱 ส่วนที่ยังเป็นบล็อก';
+const blueprintBtn = document.createElement('button');
+blueprintBtn.type = 'button'; blueprintBtn.textContent = '📐 ผังความสูง 2D';
+const barBlocksBtn = document.getElementById('barBlocksBtn');
+const barBlueprintBtn = document.getElementById('barBlueprintBtn');
+
+const setBlocks = (on) => {
+  world.setBlocks(on);
+  const v = world.blocksVisible;
+  blocksBtn.classList.toggle('on', v);
+  barBlocksBtn.classList.toggle('on', v);
+};
+blocksBtn.onclick = (e) => { e.stopPropagation(); setBlocks(!world.blocksVisible); };
+barBlocksBtn.onclick = (e) => { e.stopPropagation(); setBlocks(!world.blocksVisible); };
+
+const bpModal = document.getElementById('blueprintModal');
+const openBlueprint = (on) => { bpModal.classList.toggle('open', !!on); };
+blueprintBtn.onclick = (e) => { e.stopPropagation(); gameMap.close(); openBlueprint(true); };
+barBlueprintBtn.onclick = (e) => { e.stopPropagation(); openBlueprint(true); };
+document.getElementById('closeBpBtn').onclick = () => openBlueprint(false);
+bpModal.onclick = (e) => { if (e.target === bpModal) openBlueprint(false); };
+
+// ---- Game Minimap & Full Interactive Map
+await onStep('เตรียมแผนที่ 2D');
+const gameMap = await createGameMap({
+  url: level.map,
+  player,
+  places: world.places,
+  tools: [blocksBtn, blueprintBtn],
+  onGo() { if (aerial) setAerial(false); },
+});
+
+// ---- Bird's-Eye Aerial Sky Cam
+const orbitLayer = document.getElementById('orbitLayer');
+const orbit = new OrbitControls(camera, orbitLayer);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
+orbit.minDistance = 45;
+orbit.maxDistance = 820;
+orbit.maxPolarAngle = Math.PI * 0.47;
+orbit.enabled = false;
+
+const aerialBtn = document.getElementById('aerialBtn');
+const aerialBar = document.getElementById('aerialBar');
+const placesEl = document.getElementById('places');
+
+const setShadowExtent = (span, cx, cy, cz) => {
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 650 });
+  sun.shadow.camera.updateProjectionMatrix();
+  const texel = (span * 2) / 2048;
+  const sx = Math.round(cx / texel) * texel;
+  const sz = Math.round(cz / texel) * texel;
+  sun.target.position.set(sx, cy, sz);
+  sun.position.set(sx + sunDir.x * 260, cy + sunDir.y * 260, sz + sunDir.z * 260);
+};
+
+const hintEl = document.getElementById('hint');
+const setAerial = (on) => {
+  aerial = !!on;
+  aerialBtn.classList.toggle('on', aerial);
+  orbitLayer.classList.toggle('on', aerial);
+  aerialBar.classList.toggle('on', aerial);
+  orbit.enabled = aerial;
+  jumpBtn.hidden = aerial;
+  hintEl.hidden = aerial;
+  if (aerial) {
+    placesEl.classList.remove('open');
+    orbit.target.set(0, 14, -20);
+    camera.position.set(-220, 290, 380);
+    orbit.update();
+    setShadowExtent(340, 0, 10, -20);
+  } else {
+    Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, far: 480 });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+};
+aerialBtn.addEventListener('click', (e) => { e.stopPropagation(); setAerial(!aerial); });
+
+// ---- Warp Menu (📍 วาร์ป)
+const go = (p) => {
+  if (aerial) setAerial(false);
+  player.teleport(p.x, p.z, p.heading, p.y);
+  placesEl.classList.remove('open');
+};
+for (const p of world.places) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = p.name;
+  b.addEventListener('click', (e) => { e.stopPropagation(); go(p); });
+  placesEl.append(b);
+}
+document.getElementById('placesBtn').textContent = `📍 วาร์ป (${world.places.length})`;
+document.getElementById('placesBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  placesEl.classList.toggle('open');
+});
+
+// ---- HUD District & Elevation Updater
+const hudName = document.getElementById('hudName');
+const hudElev = document.getElementById('hudElev');
+let lastHudKey = '';
+const updateHud = () => {
+  const p = player.position;
+  const dist = world.districtAt(p.x, p.z);
+  const elev = p.y.toFixed(1);
+  const onWall = p.y > 24 && Math.abs(p.x + 205) < 6 && p.z > 80 && p.z < 165;
+  const nameTxt = onWall ? '💣 กำแพงตะวันตก 25 ม.' : `${dist.emoji} ${dist.name}`;
+  const key = nameTxt + '|' + elev + '|' + (aerial ? 1 : 0);
+  if (key === lastHudKey) return;
+  lastHudKey = key;
+  hudName.textContent = aerial ? '🦅 มุมมองภาพรวมมหานคร' : nameTxt;
+  hudElev.textContent = aerial ? 'ลากหมุน · ถ่างซูม · แตะ 🦅 เพื่อกลับตัวละคร' : `+${elev} ม. · น้ำ 0.0 ม.`;
+};
+
+function step(dt) {
+  dt = Math.min(dt, 0.05);
+  world.update(dt, aerial ? null : player.position, aerial ? camera.position : player.position);
+  if (aerial) {
+    orbit.update();
+  } else {
+    player.update(dt);
+    circles.update(dt, camera);
+    const p = player.position;
+    setShadowExtent(SHADOW_SPAN, p.x, p.y, p.z);
+  }
+  gameMap.update();
+  updateHud();
+}
+
+function draw() { renderer.render(scene, camera); }
+
+window.cityTrial = {
+  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap,
+  run(seconds, { fps = 30, show = true, each = null } = {}) {
+    this.held = true;
+    for (let u = 0; u < seconds - 1e-6; u += 1 / fps) {
+      step(1 / fps);
+      if (each) each();
+    }
+    if (show) draw();
+  },
+  place(i) { go(world.places[i]); },
+  keys(code, down) { dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); },
+  setAerial,
+  setBlocks,
+  openBlueprint,
+  draw,
+  info() { return renderer.info.render; },
+};
+
+// ---- Shader warm-up behind loading overlay (iOS Safari rule)
+await onStep('เตรียมภาพและแสง');
+step(1 / 60);
+try { await renderer.compileAsync(scene, camera); } catch (e) { renderer.compile(scene, camera); }
+if (Q.get('aerial') === '1') setAerial(true);
+draw();
+document.getElementById('wait').remove();
+window.cityTrial.ready = true;
+
+let then = performance.now(), shown = 0;
+const syncClock = () => { then = performance.now(); shown = 0; };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncClock(); });
+addEventListener('pageshow', syncClock);
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (document.hidden || (shown && now - shown < 11.5)) return;
+  shown = shown && now - shown < 25 ? shown + 1000 / 60 : now;
+  const dt = (now - then) / 1000;
+  then = now;
+  if (window.cityTrial.held) return;
+  step(dt);
+  draw();
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
