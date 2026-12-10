@@ -15,10 +15,13 @@
 //   rows.level(lo, hi)                  the land's heights a house may stand on (a terrace: not its banks)
 //   rows.within(fn)                     fn(x, z) true where the rows laid next may stand (a quarter's ground), till the next
 //   rows.taken(x, z)                    whether a spot is taken (a way, a kept place, a house, off the level or the quarter)
-//   rows.row(pts, { half, sides, depth, setback })   houses along a way's sides: sides [1] its right going along it, [-1]
-//                     its left, [1, -1] both; depth [least, most] m; each front `setback` m from the way's edge (and a
-//                     little more or less, house by house). A frontage is filled between whatever crosses it (a way, a
-//                     kept place, houses already there): the houses' widths are made to fill it exactly
+//   rows.row(pts, { half, sides, depth, setback, fit, tall, level })   houses along a way's sides: sides [1] its right
+//                     going along it, [-1] its left, [1, -1] both; depth [least, most] m; each front `setback` m from the
+//                     way's edge (and a little more or less, house by house). A frontage is filled between whatever
+//                     crosses it (a way, a kept place, houses already there): the houses' widths are made to fill it
+//                     exactly. fit: each house as deep as the ground free behind it (least to most: up to a wall, the
+//                     next street's houses); tall: its eave at least so high (a house against a terrace's wall, its
+//                     roof up to the walk above); level: [lo, hi] for this row only
 //   rows.specs                          every house laid: its recipe, { at, yaw, y, s0, s1, row } (row: its frontage)
 //   rows.at(x, z)                       the house at a spot ({ v: m in from its front, n: the way in from its street }) or null
 //   rows.gaps                           each gap of 1.2 to 4.2 m between two frontages of one side: { a, b (its two ends
@@ -37,13 +40,17 @@ export function offset(pts, d) {
     return [p[0] + mx / l * d / c, p[1] + mz / l * d / c];
   });
 }
-// the part of a line between x a and x b (a line that runs east or west)
+// the part of a line between x a and x b (a line that runs east or west): each of its segments cut to that stretch
 export function clipX(pts, a, b) {
-  const out = [], inside = (p) => p[0] >= a && p[0] <= b;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[i + 1];
-    if (inside(p)) out.push(p);
-    if (q && inside(p) !== inside(q)) { const x = inside(p) ? (q[0] > b || p[0] > b ? b : a) : (p[0] > b || q[0] > b ? b : a), t = (x - p[0]) / (q[0] - p[0]); out.push([x, p[1] + (q[1] - p[1]) * t]); }
+  const out = [], push = (p) => { const q = out[out.length - 1]; if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6) out.push(p); };
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1], dx = q[0] - p[0];
+    if (Math.abs(dx) < 1e-9) { if (p[0] >= a && p[0] <= b) { push(p); push(q); } continue; }
+    let t0 = (a - p[0]) / dx, t1 = (b - p[0]) / dx;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    t0 = Math.max(0, t0); t1 = Math.min(1, t1);
+    if (t0 > t1) continue;
+    push([p[0] + dx * t0, p[1] + (q[1] - p[1]) * t0]); push([p[0] + dx * t1, p[1] + (q[1] - p[1]) * t1]);
   }
   return out;
 }
@@ -85,7 +92,12 @@ export function createRowLayer({ recipe, place, ground, rng }) {
     keep(fn) { kept.push(fn); },
     level(a, b) { lo = a; hi = b; },
     within(fn) { inside = fn || (() => true); },
-    row(pts, { half = 2, sides = [1, -1], depth = [8.6, 11], setback = 0.45 } = {}) {
+    row(pts, { half = 2, sides = [1, -1], depth = [8.6, 11], setback = 0.45, fit = false, tall = 0, level = null } = {}) {
+      const was = [lo, hi];
+      if (level) [lo, hi] = level;
+      try { this.lay(pts, { half, sides, depth, setback, fit, tall }); } finally { [lo, hi] = was; }
+    },
+    lay(pts, { half, sides, depth, setback, fit, tall }) {
       for (let i = 0; i + 1 < pts.length; i++) for (const side of sides) {
         const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az);
         if (len < 6) continue;
@@ -93,7 +105,8 @@ export function createRowLayer({ recipe, place, ground, rng }) {
         const P = (s, d) => [ax + ux * s + nx * (off + d), az + uz * s + nz * (off + d)];
         // the frontage free along it: every 0.25 m, free across the deepest lot a house may take
         const step = 0.25, n = Math.floor(len / step) + 1, free = new Uint8Array(n);
-        for (let k = 0; k < n; k++) { let ok = 1; for (let d = -0.15; d <= depth[1] + 0.3; d += 1.4) { const p = P(k * step, d); if (taken(p[0], p[1])) { ok = 0; break; } } free[k] = ok; }
+        const need = fit ? depth[0] : depth[1];                                   // (fit: only its least depth need be free)
+        for (let k = 0; k < n; k++) { let ok = 1; for (let d = -0.15; d <= need + 0.3; d += fit ? 0.9 : 1.4) { const p = P(k * step, d); if (taken(p[0], p[1])) { ok = 0; break; } } free[k] = ok; }
         const runs = [];
         for (let k = 0; k < n;) { if (!free[k]) { k++; continue; } let e = k; while (e + 1 < n && free[e + 1]) e++; if ((e - k) * step >= 5.6) runs.push([k * step, e * step]); k = e + 1; }
         // each free stretch filled exactly: so many houses, their widths by lot (5.6 to 10 m)
@@ -109,12 +122,24 @@ export function createRowLayer({ recipe, place, ground, rng }) {
           const lot = [];
           for (let j = 0; j < k; j++) { const l = j === k - 1 ? s1 - s : L * w[j] / sum; lot.push([s, s + l]); s += l; }
           lot.forEach(([a, b], j) => {
-            const D = depth[0] + rng() * (depth[1] - depth[0]), back = setback * (rng() - 0.5) * 0.8, o = side > 0 ? P(a, back) : P(b, back), yaw = Math.atan2(nx, nz);
+            const back = setback * (rng() - 0.5) * 0.8;
+            let D = depth[0] + rng() * (depth[1] - depth[0]);
+            if (fit) {                                                            // as deep as is free behind it, across its width
+              let d = depth[0];
+              for (let t = depth[0] + 0.5; t <= depth[1] + 0.35; t += 0.5) { if ([a + 0.3, (a + b) / 2, b - 0.3].some((s) => { const p = P(s, back + t); return taken(p[0], p[1]); })) break; d = t; }
+              D = Math.min(depth[1], d - 0.3);
+              if (D < depth[0] - 0.3) return;
+            }
+            const o = side > 0 ? P(a, back) : P(b, back), yaw = Math.atan2(nx, nz);
             // (its own frame: x along its front, the house's left hand first; on the left of the way that is its far end)
             const ends = side > 0 ? [j === 0, j === k - 1] : [j === k - 1, j === 0];
-            const spec = recipe(rng, { L: b - a, D, detached: false, prev, ends });
-            let y = -Infinity;
-            for (let q = 0; q <= 4; q++) { const p = P(a + (b - a) * q / 4, back - 0.5); y = Math.max(y, ground(p[0], p[1])); }
+            const spec = recipe(rng, { L: b - a, D, detached: false, prev, ends, tall });
+            // on the land: its sill at the street's height before it (a street climbing: each house a step); its stone
+            // storey down to the land's lowest under it (a house over a ramp, a bank)
+            let y = -Infinity, low = Infinity;
+            for (let q = 0; q <= 4; q++) { const s = a + (b - a) * q / 4; for (const d of [back - 0.5, -setback - half * 0.5]) { const p = P(s, d); y = Math.max(y, ground(p[0], p[1])); } }
+            for (const [s, d] of [[a, D], [b, D], [(a + b) / 2, D], [a, D / 2], [b, D / 2]]) { const p = P(s, back + d); low = Math.min(low, ground(p[0], p[1])); }
+            if (low < y - 4.4) spec.base = low - y - 0.6;
             spec.out = place(spec, { x: o[0], y: y + 0.02, z: o[1], yaw });
             const f = P(a, back);
             addRect({ x: f[0], z: f[1], ux, uz, nx, nz, L: b - a, D });

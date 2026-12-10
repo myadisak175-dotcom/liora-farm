@@ -634,6 +634,30 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   towers). Left free: the arena's ring, the academy, the plaza, the guild, the inn, the gates. 412 houses in rows, 24
   on lots; 34 alleys; 4 squares; the four stairways between the levels stone steps. To see what is laid, and why a
   spot is empty: `world.rows.why(x, z)` ('quarter', 'level', 'way', 'kept N', 'house').
+- **The banks as stone walls** (`CITY.banks`, `town-city-banks.js`; the same day: of the long grass banks between the
+  levels seen from the town wall, "ช่องว่างเหล่านี้จัดการยังไงดี"; of the ways offered she chose "กำแพงหินซ้อนชั้น").
+  A bank is found from the land (`banks.find`): along each run (a stretch between stairways, ramps, the arena), x by x
+  every 1.5 m, scanning from the upper level south: its top (the ground falls 0.45 m) and its foot (the ground at the
+  lower level); smoothed (a median of five), the foot thinned to a line: the wall's face 0.25 m before it. `hold` on a
+  run: where the bank widens toward a stairway (its ramp carved in the land) the wall goes on along its line and the
+  fill reaches back to the upper level's edge. Built (`banks.build`): the hill quarter's `retaining` along the face (its
+  height the bank's: about 10 m and 9 m), a parapet on it; the bank behind filled: a height of its own
+  (`banks.fillAt`: the town's ground is the higher of the land and the fills, so the level, the rows and the paving all
+  see it) and paved from behind the parapet back to the upper level (at least 5.2 m: the walk); its two ends walled.
+  Flights along the face (`stairs: [{ x, dir }]`: two flights of the hill quarter's steps with a landing between, against
+  the wall, a parapet on the open side; a landing at the top with the parapet open behind it onto the walk; paving
+  before it; nothing built there or within 2.2 m of its ends); what she meets of a flight reaches over the wall's face
+  (no slot between the treads, the landing and the walk). By the town wall (`wallLane.x`) a flight up each bank
+  (`banks.flight`), both sides faced. Around them: a lane at each wall's foot 10.5 m out (`line: 'upper' | 'lower', off:
+  10.5`), its houses on the wall's side `fit` to the face and `tall` (their eaves 1.6 m under the walk: the roofs reach
+  it); where a lane of the plan already runs close (N1, NE1; the plaza's north edge, `edgesFit`), that one. On top, a
+  lane along the walk (`off: -2.5`, half 2, not paved: the fill is), its houses on the far side facing it (the view).
+- **The lane along the town wall** (her "ซอยเลียบกำแพง มีบ้าน"): inside the west wall the land is a ramp from the lower
+  town (6.5 m) up to the upper terrace (26 m), 8 m wide; the lane runs on each level's edge beside it (`WL0`, `WL1`,
+  `WL2` at x −192.5: `any`, its houses at any height), the flights up the banks between its parts. Its houses on the
+  wall's side stand over the ramp: a row's houses sit at the street's height before them, their stone storey taken down
+  to the land's lowest under them (`spec.base`, the rows: `town-city-rows.js`); on the town's side their row is `fit`
+  to the houses behind. The lanes of the levels start east of it (x −182).
 - **Near and far** (`town-city-quarters.js`). A house of the system is 4 to 6 thousand triangles and takes some 3 to 6
   ms to make; 436 of them whole would be 2.2 M triangles and 200 MB. So every house is laid once, at load, LIGHT
   (`createHouseKit(kit, castle, { mode: 'light' })`: the same recipe and the same calls, but a beam its front face only,
@@ -646,7 +670,9 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   step, and merged in pieces of 12 thousand vertices (`merger`), steps while a house's time is left of 4 ms; done, its
   mesh shows and its square is hidden in the light mesh (a texel a square, `hideTexture`; the shadow map too:
   `customDepthMaterial`). Past 92 m a square's whole houses are let go (their arrays were let go once on the GPU:
-  `release`). `quarters.settle(eye)` builds what is near at once (the first frame; pictures). Walking the town headless:
+  `release`). `quarters.settle(eye)` builds what is near at once (the first frame; pictures). The light houses'
+  vertices are packed as they are laid (typed arrays a chunk at a time: a plain list holds a number in 8 bytes, and a
+  phone's memory at load is short; with #445's sealing of each set, the page's heap after load is about 62 MB). Walking the town headless:
   0.3 ms a frame on average, 2.8 at the 95th, 11.5 at most.
 - **One material for a set** (`town-merged.js`). A kit drew a mesh a material, some twenty-five for a house; every set
   is now `mergeKit(kit)`: one mesh of everything that throws a shadow and one of what does not (paving, glass, doors,
@@ -654,7 +680,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   and pattern from the kit's own tables (`STONES`, `PLAIN`; the masonry is the kit's `masonryAt`, shared). What it
   cannot draw (the lamps' insides, stained glass, glow, flame) stays the kit's own mesh. The pictures are the same to
   the pixel (the wall kit's pages compared before and after).
-- **Not placed: the hill quarter** (`town-alleys-kit.js`; its stairs and bridging rooms are in the lower town now). It is built for a slope in steps of 6 m with a lane on each
+- **Not placed: the hill quarter's houses** (`town-alleys-kit.js`; its stairs, bridging rooms and retaining walls are in the town now: the banks' walls below). It is built for a slope in steps of 6 m with a lane on each
   (a house's top storey level with the lane above); the metropolis's terraces are 9 to 11 m apart, wide and flat, with
   steep banks between and stair-ramps painted on them. Its houses, stairs and retaining walls want either steps of
   their own height made for this land, or the land's banks cut as walls. Hers to choose; the terraces carry the new
@@ -683,11 +709,12 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   into the spire's rotunda and onto its top; into the cathedral up its nave; over the west wall (up its inner face,
   across the walk, down to the field); every one of the 26 places (the plan's 16, ten in the sets) puts her where it
   says. No page errors.
-- **What it costs a phone** (every pass of a frame; the whole town built up, the near squares whole): the heaviest
-  view 300 draws (the sky's) and 2.70 M triangles (in the guild) on its side, 275 and 2.37 M upright; on foot at most
-  271 draws (before: with the lower town only built up and every house whole, 616 / 3.36 M on its side, 589 / 3.24 M
-  upright). The light houses are 0.30 M triangles for the whole town; some 10 to 18 squares are whole round her. Made
-  in about 5 s headless.
+- **What it costs a phone** (every pass of a frame; the whole town built up, the banks walled, the near squares whole):
+  the heaviest view 303 draws (the sky's) and 2.89 M triangles (in the guild) on its side, 278 and 2.55 M upright; on
+  foot at most 272 draws (with the banks still grass: 300 / 2.70 M on its side, 275 / 2.37 M upright; before that,
+  with the lower town only built up and every house whole, 616 / 3.36 M on its side, 589 / 3.24 M upright). The light
+  houses are 0.34 M triangles for the whole town (486 houses); some 10 to 19 squares are whole round her. Made in
+  about 5 s headless.
 - **Not yet**: the hill quarter (above); the citadel's quarter built up (its lots still a house each); props before
   the houses (flower boxes, barrels, pots, vines) and curved lanes, as in her picture; the sets still to come onto it
   (the smithy, a noble's house, the library, the arena); the trials' own houses changed to the new ones (when she
