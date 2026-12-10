@@ -254,7 +254,9 @@ function buildTerrainRGBA(plan, config, castlePlan) {
 
       let col = lerp3(C.grassLow, C.grassMid, sm(2.0, 26.0, h));
       col = lerp3(col, C.grassHigh, sm(26.0, 56.0, h));
-      col = lerp3(col, C.alpine, sm(76.0, 118.0, h));
+      // (the far mountains' alpine tint, not the castle's crag: its top at 114 m since 10 Dec 2026, tools/castle_crag.py)
+      const crag = (1 - sm(100.0, 125.0, Math.abs(x))) * sm(-345.0, -320.0, z) * (1 - sm(-125.0, -110.0, z));
+      col = lerp3(col, C.alpine, sm(76.0, 118.0, h) * (1 - crag));
 
       const drift = cNoise(x * 0.055 + 1.3, z * 0.055 - 2.1);
       const df = 0.94 + 0.11 * drift;
@@ -653,10 +655,13 @@ await page.evaluate(async ({ W_WORK, H_WORK, X0, X1, Z0, Z1, d }) => {
     drawPoly([P(B.x + pw, pz), P(B.x + B.W * 0.5 + 0.7, pz - 1.7), P(B.x + B.W * 0.5 + 0.7, pz + 1.7)], COL.stone, COL.stoneDark, 0.5 * K);
   }
 
-  // Castle Bridge (0, -132) -> (-8, -181)
+  // Castle Bridge (0, -132) -> (-8, -181): only while the town has one (since 10 Dec 2026 the road up the crag's face, its
+  // tiers among the plan's roads)
   const CB = config.castleBridge;
-  drawStroke([CB.from, CB.to], CB.W + 1.8, COL.stoneDark, 'butt');
-  drawStroke([CB.from, CB.to], CB.W, COL.pave, 'butt');
+  if (CB) {
+    drawStroke([CB.from, CB.to], CB.W + 1.8, COL.stoneDark, 'butt');
+    drawStroke([CB.from, CB.to], CB.W, COL.pave, 'butt');
+  }
 
   // Harbour quay coping, water stairs, 4 timber piers & 5 boats
   const H = config.harbour;

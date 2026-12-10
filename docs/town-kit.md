@@ -779,8 +779,40 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   `node tools/make-town-city-map.mjs` (the town's map; it draws the flights from `plan.town.flights`). The rows are
   laid on the new ground: 452 houses (was 464), 24 on lots. Heaviest frame, every pass: 287 draws, 2.81 → 2.76 M
   triangles on its side; 253, 2.47 → 2.42 M upright.
+- **The castle on its high crag** (`tools/castle_crag.py`, `town-city-castle-road.js`; her "เรื่องเส้นนำ สายตา เทอ ว่า
+  ไง ยก ปราสาทให้เห็น จาก ไกลๆ ดีไหม สัดส่วนจะเพี้ยนไหม", 10 Dec 2026). Measured from 21 spots, the castle on its 54 m
+  crag showed from almost nowhere: the terraced houses near her stood higher in her view than the castle 300–400 m off,
+  and outside the 25 m wall hid it. Lifting it 20 m changed little, 40 m showed a tenth from the plaza, 60 m a quarter
+  to a third from the plaza, the stair heads and across the river. Of the ways offered she chose "ยก ~60 ม." (the
+  castle's own size unchanged: lifting its rock does not change its proportions; enlarging it would, doors and stairs
+  too big for her) and "จุดเปิดวิว"; with #454 in first.
+  - **The crag** (the land tool's last step): its top at 114 m (`CASTLE_Y`; the castle's frame from `plan.castle.top`,
+    `CITY.castle.top`), 126 × 122 m, the castle and a forecourt on it. Its cliffs are the land turned to rock (her
+    rule): falling from the whole rim at once (a cone off every level of it), each spot its own steepness (61°–80°),
+    the rim pushed out in lobes (never in), ribbed, strata at level heights all round, a scree at the foot; on the
+    face's sides the rim's top kept straight for the parapets. The land shaders' alpine tint (over 74 m) is kept off it
+    (`town-city-ground.js`, `metropolis-world.js`, the map baker).
+  - **The road** (in place of the bridge over the chasm, gone): the crag's south face cut into four tiers, each five of
+    the land's drawn pieces deep (10.2 m) on the pieces' own lines (town-city draws the land in 130 m chunks of 64:
+    so a tier is drawn as flat as she stands on it, to its edge): T1 a ramp east from the citadel, 37 → 62 m (24%); T2
+    level at 62 m; T3 a ramp east to 92.7 m; T4 a ramp west onto the forecourt at 114 m (29%); level bends where they
+    turn. Each rise between tiers (one drawn piece deep) is the upper road's retaining wall: its face of stone on the
+    lower road's inner edge, its top paved over the rise (`PAVE.world`: it meets the painted road as one), a parapet
+    along its face; parapets on the bends' outer sides and T4's west end. West of T4's end the forecourt's edge is rock.
+    The tiers and bends are among the plan's paved roads (painted; on the maps). She walks it from the foot (a warp:
+    `set_castle_road`) to the castle's gate; pushing at a parapet she vaults it, as anywhere.
+  - **The town wall's two ends** (#454's walk round the town): moved from the crag's cliffs at (±58, −206) to the foot
+    of its face, (±68.7, −149.3): their towers' doors open at the walk (62 m) onto the road's level tier T2 at its bends
+    (a stone threshold over the gap), so the walk round the town goes on along T2. #454's two bridges to the castle's
+    walls (at 68 m) and the castle's parapet openings for them are gone; the wall's warp on the castle's walk is at its
+    new height (128 m).
+  - **Seen from** (the share of the castle she sees, turned toward it): the wall walks over the four gates 39–47%; the
+    plaza (her spot) 22%; the market and middle stair heads 15–19%; the east bank walks 20–32%; the arena 21%; the far
+    bank and the stampede field 13–15%. Not from inside the gates, the west stair heads or walks, the lanes: the houses
+    there stand higher in her view (a few at each, 2–30 m off).
+  - Heaviest frame, every pass: 290 draws, 2.84 → 2.83 M triangles on its side; 256, 2.55 → 2.49 M upright.
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
-  through the west gate; into the guild to its counter; up the castle's bridge, through its gate into the ward, the
+  through the west gate; into the guild to its counter; up the castle's road, through its gate into the ward, the
   inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;
   into the spire's rotunda and onto its top; into the cathedral up its nave; over the west wall (up its inner face,
   across the walk, down to the field); every one of the 26 places (the plan's 16, ten in the sets) puts her where it
