@@ -16,9 +16,13 @@
 //                     its runs' faces joined (a line going east, the lower side on its right), runs: [{ x0, x1, face,
 //                     back, U, L }] }
 //   banks.fillAt(x, z)  the fill's height there (-Infinity: none)
-//   banks.build(kit, alleys, b, { stairs })   its walls, the fill's paving and the flights along its face (stairs: [{ x
-//                     (the flight's middle), dir: 1 rising east, -1 west }]). Returns { keeps: [fn(x, z)] } (where no
-//                     house may stand: each flight, its landing, the ground before it)
+//   banks.build(kit, alleys, b, { stairs, strip })   its walls, the fill's paving and the flights along its face (stairs:
+//                     [{ x (the flight's middle), dir: 1 rising east, -1 west }]). Returns { keeps: [fn(x, z)] (where no
+//                     house may stand: each flight, its landing, the ground before it), courts: [[[x, z] …] …] (the
+//                     ground before each flight, out toward the lane: to be paved) }. strip (town-city-ground.js, her
+//                     "พื้นผืนเดียว", 10 Dec 2026): the fill paved as ONE strip along the whole run (boxes along each piece
+//                     of the face parted into wedges wherever the face turned: 26 of them, some metres wide at the walk's far
+//                     side), its pattern the world's; the courts not laid as boxes (the ground under them is painted)
 //   banks.flight(kit, alleys, { x, top, base, rise, w })   a flight up a bank going north (by the town wall): its top
 //                     tread at z top, rising `rise` from `base`. Returns { bottom (its foot's z), keep }
 // A flight's step is the hill quarter's (STEP); a landing half way.
@@ -88,8 +92,8 @@ export function createBanks({ base }) {
       }
       return -Infinity;
     },
-    build(kit, alleys, b, { stairs = [] } = {}) {
-      const keeps = [];
+    build(kit, alleys, b, { stairs = [], strip = false } = {}) {
+      const keeps = [], courts = [];
       for (const r of b.runs) {
         const h = r.U - r.L, F = (x) => [x, zAt(r.face, x)];
         // the flights along its face: each from its foot to a landing at the top, the parapet open behind the landing
@@ -121,16 +125,21 @@ export function createBanks({ base }) {
             });
             const half = (run - LANDING) / 2;
             kit.solid(0, run, ws[0], ws[1], (u, v, out) => out.push([kit.SOLID_DEEP, u < half ? h / 2 * u / half : u < half + LANDING ? h / 2 : h / 2 + h / 2 * (u - half - LANDING) / half, 'stone']));
-            // the ground before it paved, out to the lane
+            // the ground before it paved, out to the lane (strip: painted on the land instead, as `courts`)
             const c0 = east ? W + PAR : -PAR - COURT, c1 = east ? W + PAR + COURT : -PAR;
-            kit.M.paving.box(-2.0, run + TOP + PAR + 0.6, -0.3, 0.035, c0, c1, 'Y');
-            kit.M.paving.box(-2.0, -0.01, -0.3, 0.035, Math.min(0, c0), Math.max(W, c1), 'Y');      // (and before its foot)
+            if (!strip) {
+              kit.M.paving.box(-2.0, run + TOP + PAR + 0.6, -0.3, 0.035, c0, c1, 'Y');
+              kit.M.paving.box(-2.0, -0.01, -0.3, 0.035, Math.min(0, c0), Math.max(W, c1), 'Y');      // (and before its foot)
+            }
             void zo;
           });
           opens.push(east ? [xb - TOP, xb] : [xa, xa + TOP]);
           // where no house may stand: the flight, its landing, the ground before it
           const reach = off + W + PAR + COURT;
           keeps.push((x, z) => { const dx = x - A[0], dz = z - A[1], along = dx * ux + dz * uz, across = dx * sx + dz * sz; return along > -2.2 && along < l + 2.2 && across > -0.5 && across < reach; });      // (and room to come to its foot)
+          // (that ground, a little further out: it meets the lane's paving 10.5 m from the face)
+          const P = (along, across) => [A[0] + ux * along + sx * across, A[1] + uz * along + sz * across];
+          courts.push([P(-2.2, -0.5), P(l + 2.2, -0.5), P(l + 2.2, reach + 1.8), P(-2.2, reach + 1.8)]);
         }
         // the wall along its face, its parapet open where a flight lands
         for (let i = 0; i + 1 < r.face.length; i++) {
@@ -148,7 +157,23 @@ export function createBanks({ base }) {
         const D0 = zAt(r.face, r.x0) - zAt(r.back, r.x0) + 0.4, D1 = zAt(r.face, r.x1) - zAt(r.back, r.x1) + 0.4, n = r.face.length;
         kit.run(r.face[0], r.face[1], r.L, () => kit.M.stone.box(-0.25, Math.max(0.6, D0), kit.DEEP, h, -0.3, 0, 'xz'));
         kit.run(r.face[n - 2], r.face[n - 1], r.L, (len) => kit.M.stone.box(-0.25, Math.max(0.6, D1), kit.DEEP, h, len, len + 0.3, 'xZ'));
-        // the fill paved: from behind the parapet back to the upper level (at least a walk's width)
+        // the fill paved: from behind the parapet back to the upper level (at least a walk's width). strip: one strip
+        // along the run, x by x (as fillAt reads it: its front 0.5 m behind the face, its back where the fill ends or a
+        // walk's width back, whichever is further), every half metre and at each of the face's corners
+        if (strip) {
+          const xs = new Set([r.x0, r.x1, ...r.face.map((p) => p[0])]);
+          for (let x = r.x0 + 0.5; x < r.x1; x += 0.5) xs.add(x);
+          const X = [...xs].filter((x) => x >= r.x0 - 1e-6 && x <= r.x1 + 1e-6).sort((p, q) => p - q), y = r.U + 0.035;
+          const front = (x) => zAt(r.face, x) - 0.5, back = (x) => Math.min(zAt(r.face, x) - 5.2, zAt(r.back, x) - 0.4);
+          for (let i = 0; i + 1 < X.length; i++) {
+            const xa = X[i], xb = X[i + 1];
+            if (xb - xa < 1e-4) continue;
+            const fa = [xa, y, front(xa)], fb = [xb, y, front(xb)], ba = [xa, y, back(xa)], bb = [xb, y, back(xb)], uv = (p) => [p[0], -p[2]];
+            kit.M.paving.tri(fa, fb, bb, uv(fa), uv(fb), uv(bb));      // (wound to face up: x east, z south)
+            kit.M.paving.tri(fa, bb, ba, uv(fa), uv(bb), uv(ba));
+          }
+          continue;
+        }
         for (let i = 0; i + 1 < r.face.length; i++) {
           const A = r.face[i], B = r.face[i + 1], n = Math.max(1, Math.ceil((B[0] - A[0]) / 6));
           for (let k = 0; k < n; k++) {
@@ -159,7 +184,7 @@ export function createBanks({ base }) {
           }
         }
       }
-      return { keeps };
+      return { keeps, courts };
     },
     // a flight up a bank going north (by the town wall), both sides faced with stone
     flight(kit, alleys, { x, top, base: y0, rise }) {

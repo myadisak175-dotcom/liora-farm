@@ -18,7 +18,8 @@
   tiles round her). Since her "Medieval town มันต้องแน่นไหม" and "ใช่ๆๆ ชอบแบบแน่น แบบนี้", the town is built up
   quarter by quarter (town-city-rows.js), its houses whole near her and light far off (town-city-quarters.js), every
   set drawn by one material (town-merged.js). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins
-  in the sky view.
+  in the sky view. ?ground=1 (a trial, her "พื้นผืนเดียว"): the ground as one surface (town-city-ground.js), &edge=grass |
+  kerb | earth where its paving meets grass.
   For a test: window.cityTrial (ready, held, player, level, world, hero, camera, renderer, scene, run, place, keys,
   setAerial, setBlocks, draw, info), as metropolis-map.html's metroTrial.
 -->
@@ -162,16 +163,17 @@
   "./town-arcane-world.js": "./town-arcane-world.js?v=2",
   "./town-cathedral-kit.js": "./town-cathedral-kit.js?v=1",
   "./town-cathedral-world.js": "./town-cathedral-world.js?v=3",
-  "./town-city-banks.js": "./town-city-banks.js?v=1",
+  "./town-city-banks.js": "./town-city-banks.js?v=2",
+  "./town-city-ground.js": "./town-city-ground.js?v=1",
   "./town-city-level.js": "./town-city-level.js?v=1",
   "./town-city-quarters.js": "./town-city-quarters.js?v=2",
   "./town-city-rows.js": "./town-city-rows.js?v=3",
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=6",
+  "./town-city-world.js": "./town-city-world.js?v=7",
   "./town-houses-kit.js": "./town-houses-kit.js?v=3",
-  "./town-merged.js": "./town-merged.js?v=2",
+  "./town-merged.js": "./town-merged.js?v=3",
   "./town-wall-kit.js": "./town-wall-kit.js?v=8",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
@@ -320,7 +322,9 @@ const onStep = async (t) => {
 };
 
 // ---- Build World
-const world = await createCityWorld({ onStep });
+// (?ground=1: her "พื้นผืนเดียว", the ground as one surface, a trial; &edge=grass | kerb | earth: where paving meets grass)
+const groundLook = Q.has('ground') && Q.get('ground') !== '0' ? { edge: ['grass', 'kerb', 'earth'].includes(Q.get('edge')) ? Q.get('edge') : 'grass' } : null;
+const world = await createCityWorld({ onStep, ground: groundLook });
 scene.add(world.object);
 const level = world.level;
 
