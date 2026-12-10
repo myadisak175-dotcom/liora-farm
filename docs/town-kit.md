@@ -74,6 +74,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-arcane-kit.js` | The arcane spire & academy's pieces: 65+ m octagonal spire (walk-in rotunda hall, octagonal library mezzanine & staircase, 3 climbable tiers, brass telescope, open 8-column celestial sanctum), twin 7-bay cloistered academy wings with corner turrets, ceremonial bridge with crystal pylons, north overlook wall, crystal lamps, benches, banners; on the wall, castle, and alley kits. |
 | `town-houses.html`, `town-houses-world.js` | The house system's trial (*The house system*): the page, and its world: a street with ten houses standing free on one side and a row of houses on the other, her level. |
 | `town-houses-kit.js` | The house system: a house's parts chosen by rules (`recipe`: no two neighbours alike) and the house built from them (`house`): a stone storey, jettied timber storeys in four framing patterns, gables framed in tiers, roofs with half-hips, dormers, cross gables, chimneys; outside stairs, lean-tos; on the wall and castle kits. |
+| `town-cathedral.html`, `town-cathedral-world.js` | The grand cathedral's trial (*The grand cathedral's trial*): the page, and its 74 × 102 m sunlit forecourt citadel plan, animated swinging belfry bells, warm `LAMPS` flicker, her multi-floor level (`level.farDrop = 62`). |
+| `town-cathedral-kit.js` | The cathedral's pieces: 61.8 m Twin-Spire Cruciform Gothic Cathedral (walk-in Grand Nave, glowing radial Rose Window, High Altar & 5-sided stained-glass Apse, flying buttresses & Transepts, interior 28-step staircase to `+6.20 m` Golden Pipe Organ Loft, flush-climbable bell towers to `+34.03 m` 4-arch Belfries & Elevated Skybridge), terrace parapets, lamps, benches, banners; on the wall and castle kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -540,6 +542,40 @@ houses side by side, as in her second picture. Offered too and not chosen yet: w
   `timberGrey`, `plasterWhite`, `plasterOchre`, `plasterGrey`, `shingles`, `doorWood`): empty, and so not drawn, elsewhere.
 - **Not yet**: the new houses in the trials (the hill quarter, the river, the castle, the guild's square) and on Gemini's
   metropolis, when she says; the other fixes offered; her textures; inside the houses.
+
+## The grand cathedral's trial (`town-cathedral.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-cathedral.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Asked what landmark to build next ("มหาวิหารต่อค่ะ"), built the **Grand Twin-Spire Cathedral** (`11. cathedral` in
+`docs/metropolis-plan.md`, monolithic Gothic cream ashlar with blue-slate spires and warm gilded trim).
+
+- **What is there**: a `74 × 102 m` sunlit paved citadel forecourt (`plaza: x -37..+37, z -38..+64`) terraced with ashlar
+  parapets along the North, East, and West perimeter, street lamps, stone benches, and heraldic processional banners;
+  anchored at `(0, 0)` by the South-facing **61.8 m Twin-Spire Cruciform Cathedral**. Eight curated viewpoints in `📍 ไปที่…`.
+- **The kit's rules** (`town-cathedral-kit.js?v=1`): cathedral-only materials (`pavingDark`, `gold`, `organBrass`, `carpetRed`,
+  `roseGlass` radial 12-petal stained-glass shader) live inside `town-cathedral-kit.js` synced to `M.stone.f`; shared kits
+  (`town-wall-kit.js?v=7`, `castle-kit.js?v=3`) stay untouched.
+  - **Walk-in Grand Nave, Transepts & High Altar** (`baseY = 0.54`, vault crown `21.0 m`, crossing flèche spire `48.5 m`): enter
+    through three ceremonial steps and three open pointed Gothic portals into a warm `LAMPS`-lit Nave (`8` flickering `LAMPS`:
+    4 hanging Nave chandeliers, 2 Sanctuary candelabra, 2 Organ Loft lanterns), oak pews, crimson carpet runner, flanking flying
+    buttresses, cruciform East/West Transepts (`x = ±21.5 m`), and a 5-sided stained-glass Apse with a 3-step High Altar dais
+    (`y = 1.08 m`) and Golden Sunburst Cross.
+  - **Walkable `+6.20 m` Organ Loft & Golden Pipe Organ**: climb the interior **28-step West Aisle staircase** (`x = -11.4..-9.4`)
+    up onto the West Tower Landing (`+6.20 m`) and cross through the inner archway onto the Organ Loft (open carved oak
+    balustrade overlooking the Nave, console & bench, 3 golden pipe organ towers framing the luminous **Rose Window** center
+    `y = 17.55 m`, `R = 4.0 m`).
+  - **Climbable Twin 61.8 m Bell Towers & Elevated Skybridge**: flush vertical outer ashlar walls let Vivi climb `0 → +35.21 m`
+    into the **Open 4-Arch Belfry Lanterns (`+34.03 m`, swaying golden bells)** linked by the walkable **Elevated Stone
+    Skybridge**, under 59 m octagonal slate spires and 61.8 m golden finial crosses (`level.farDrop = 62`).
+- **What she can do** (checked headless): enter via the Forecourt steps & Main Portal into the Nave; climb the Sanctuary steps
+  to the High Altar and walk into West & East Transepts; climb the 28-step staircase onto the `+6.20 m` West Landing & Organ
+  Loft; climb the flush outer West Bell Tower face (`0 → +35.21 m` in `21 s`); cross the `+34.03 m` Skybridge into the East
+  Belfry; leap off the West Belfry parapet (`34 m → 0.03 m` Plaza); walk East Tower South Portal through East Aisle into East
+  Transept. Zero coplanar overlap pairs (`0` pairs `>= 2 cm²`); `town-wall`, `castle`, `town-plaza`, `town-guild`,
+  `town-arcane`, and `town-houses` regressions boot cleanly (`0` errors); WebKit `412 × 892` DPR 2 boots cleanly (`0` errors).
+- **What it costs a phone**: heaviest frame **49 draws / 116,193 triangles (`0.12 M`)** upright (`412 × 892`) and **48 draws /
+  116,191 triangles (`0.12 M`)** on its side (`892 × 412`), `28` shader programs (`⛪ จัตุรัสแสงตะวัน มองมหาวิหารคู่`).
+- **Not yet**: her textures; placing onto Gemini's `11. cathedral` pad `(+106, -96)` at `+38.0 m`; phone check.
 
 ## iOS: her iPhone first
 
