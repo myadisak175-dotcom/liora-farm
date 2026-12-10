@@ -18,8 +18,8 @@
   tiles round her). Since her "Medieval town มันต้องแน่นไหม" and "ใช่ๆๆ ชอบแบบแน่น แบบนี้", the town is built up
   quarter by quarter (town-city-rows.js), its houses whole near her and light far off (town-city-quarters.js), every
   set drawn by one material (town-merged.js). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins
-  in the sky view. ?ground=1 (a trial, her "พื้นผืนเดียว"): the ground as one surface (town-city-ground.js), &edge=grass |
-  kerb | earth where its paving meets grass.
+  in the sky view. The ground is one surface (her "พื้นผืนเดียว", town-city-ground.js) with her kerb where its paving
+  meets grass ("ชอบ อันที่ สอง"); ?ground=0: the ground as it was before; &edge=grass | earth: the other two edges.
   Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
   while fullscreen on Android, rotation tip on iPhone), and Vivi's วาร์ป blink (blink.js, blink-fx.js, blink-sounds.js,
   blink-stop-anim.js; #blinkBtn beside #jumpBtn, or KeyE/KeyL).
@@ -375,8 +375,8 @@ const onStep = async (t) => {
 };
 
 // ---- Build World
-// (?ground=1: her "พื้นผืนเดียว", the ground as one surface, a trial; &edge=grass | kerb | earth: where paving meets grass)
-const groundLook = Q.has('ground') && Q.get('ground') !== '0' ? { edge: ['grass', 'kerb', 'earth'].includes(Q.get('edge')) ? Q.get('edge') : 'grass' } : null;
+// (her "พื้นผืนเดียว": the ground as one surface, her kerb where paving meets grass; ?ground=0: as before; &edge=grass | earth)
+const groundLook = Q.get('ground') === '0' ? null : { edge: ['grass', 'kerb', 'earth'].includes(Q.get('edge')) ? Q.get('edge') : 'kerb' };
 const world = await createCityWorld({ onStep, ground: groundLook });
 scene.add(world.object);
 const level = world.level;
