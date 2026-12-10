@@ -24,6 +24,10 @@
 //   kit.at({ x, y, z, yaw }, () => houses.house(spec))      in its own frame: x 0..L along its street, z 0..D into its lot
 //                     (z 0 the stone storey's front, facing -z), y 0 the street. Returns { eave, ridge, front (z of its top
 //                     storey's front), axes }
+//   createHouseKit(kit, castle, { mode: 'light' })   the same houses from the same recipes, light, for far away (a city of
+//                     hundreds: town-city-quarters.js): every face, timber, window and roof where it is, but drawn flat (a
+//                     beam its front only, a window or a door a dark pane on its wall, no reveals, bars, straps or joists'
+//                     ends, a roof's slopes whole); what she meets of it exactly as the whole house's (its solids)
 // Everything is what she meets too (kit.solid: her floor map): she walks under the jetties (a jetty stands out over her as
 // over anyone: a front jettied over the street she does not climb, as the guild hall's, district-kit.js), climbs the rest:
 // the ends, the backs, the roofs, the dormers, the chimneys; up the outside stairs.
@@ -44,9 +48,9 @@ const PLASTERS = ['plasterWhite', 'plaster', 'plasterWhite', 'plasterOchre', 'pl
 const ROOF_MATS = ['tileBrown', 'tileOchre', 'slate', 'tileBrown', 'shingles', 'tileOchre', 'slate', 'tileBrown', 'tileRed'];     // (mostly clay; a town kept its wooden shingles few)
 const SHUTTERS = ['shutterGreen', 'shutterRed', 'shutterBlue', 'shutterYellow'];
 
-export function createHouseKit(kit, castle) {
-  const M = kit.M, { solid, collider } = kit, SD = kit.SOLID_DEEP, DEEP = kit.DEEP;
-  const { face, surround, poly, side } = castle;
+export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
+  const M = kit.M, { solid, collider } = kit, SD = kit.SOLID_DEEP, DEEP = kit.DEEP, LITE = mode === 'light';
+  const { poly, side } = castle, face = LITE ? liteFace : castle.face, surround = LITE ? liteSurround : castle.surround;
 
   // ---- drawing helpers
   // a quad with its own uvs, turned to face `toward`; a triangle the same
@@ -59,6 +63,22 @@ export function createHouseKit(kit, castle) {
     const o = dot(crs(sub(P[1], P[0]), sub(P[2], P[0])), toward) < 0 ? [0, 2, 1] : [0, 1, 2];
     M[mk].tri(P[o[0]], P[o[1]], P[o[2]], UV[o[0]], UV[o[1]], UV[o[2]]);
   }
+  // (light) a convex outline [z, y] flat on a face's plane at x (a run's frame: facing -x); uv its (z, y), or (y, z)
+  function flat(mk, pts, x, swap = false) {
+    for (let i = 1; i + 1 < pts.length; i++) {
+      const P = [pts[0], pts[i], pts[i + 1]];
+      tri(mk, P.map(([z, y]) => [x, y, z]), P.map(([z, y]) => (swap ? [y, z] : [z, y])), [-1, 0, 0]);
+    }
+  }
+  const outlineOf = (h, kind = 'flat') => archOutline(h.w, h.y0, h.spring, h.kind || kind).map(([a, b]) => [a + h.z, b]);
+  // (light) castle-kit.js's face: the wall whole, each glazed opening a dark pane on it; its surround a flat band behind
+  function liteFace({ z0 = 0, L, y0, y1, out, holes = [] }) {
+    flat(out, [[z0, y0], [z0 + L, y0], [z0 + L, y1], [z0, y1]], 0);
+    for (const h of holes) if (h.glass !== false) flat('glass', outlineOf(h, 'pointed'), -0.08);
+  }
+  function liteSurround(h, w = 0.32, p = 0.08, mk = 'dressing') {
+    flat(mk, archOutline(h.w + 2 * w, h.y0 - (h.sill === false ? 0.001 : w), h.spring, h.kind || 'pointed').map(([a, b]) => [a + h.z, b]), -0.04);
+  }
   // a beam of a maker on a face (a run's frame: the face at x 0, outside toward -x), proud by d, from (za, ya) to (zb, yb)
   function beam(mk, za, ya, zb, yb, w = 0.2, d = 0.05) {
     const lz = zb - za, ly = yb - ya, l = Math.hypot(lz, ly);
@@ -67,6 +87,7 @@ export function createHouseKit(kit, castle) {
     const P = [[za + nz, ya + ny], [zb + nz, yb + ny], [zb - nz, yb - ny], [za - nz, ya - ny]];
     const at = (q, x) => [x, q[1], q[0]];
     poly(mk, P.map((q) => at(q, -d)), [-1, 0, 0]);
+    if (LITE) return;
     for (let k = 0; k < 4; k++) {
       const a = P[k], b = P[(k + 1) % 4], mid = [(a[0] + b[0]) / 2 - (za + zb) / 2, (a[1] + b[1]) / 2 - (ya + yb) / 2];
       poly(mk, [at(a, -d), at(b, -d), at(b, 0), at(a, 0)], [0, mid[1], mid[0]]);
@@ -74,6 +95,7 @@ export function createHouseKit(kit, castle) {
   }
   // a brace bowed by `bow` m at its middle (three straight pieces: the period's curved braces, adzed from a bent trunk)
   function curved(mk, za, ya, zb, yb, bow, w = 0.17) {
+    if (LITE) { beam(mk, za, ya, zb, yb, w); return; }                         // (light: its bow too small to see from afar)
     const lz = zb - za, ly = yb - ya, l = Math.hypot(lz, ly), cz = (za + zb) / 2 - ly / l * bow * 2, cy = (ya + yb) / 2 + lz / l * bow * 2;
     let pz = za, py = ya;
     for (let i = 1; i <= 3; i++) {
@@ -84,6 +106,7 @@ export function createHouseKit(kit, castle) {
   }
   // a face of any outline with openings (a run's frame: the face at x 0 facing -x): as castle-kit.js's face, any shape
   function shapeFace({ outline, holes = [], out, reveal, depth = 0.14 }) {
+    if (LITE) { flat(out, outline, 0); for (const h of holes) if (h.glass !== false) flat('glass', outlineOf(h), -0.08); return; }
     const shape = new THREE.Shape(outline.map(V2));
     const lines = holes.map((h) => archOutline(h.w, h.y0, h.spring, h.kind || 'flat').map(([a, b]) => [a + h.z, b]));
     for (const o of lines) shape.holes.push(new THREE.Path(o.map(V2)));
@@ -101,12 +124,14 @@ export function createHouseKit(kit, castle) {
   }
   // the bars of a window: one upright, one across (its small panes), just in front of its glass
   function muntins(mk, h, d = 0.14) {
+    if (LITE) return;
     const x0 = d - 0.07, x1 = d - 0.03, ym = h.y0 + (h.spring - h.y0) * 0.58;
     M[mk].box(x0, x1, h.y0, h.spring, h.z - 0.022, h.z + 0.022, 'xXzZ');
     M[mk].box(x0, x1, ym - 0.022, ym + 0.022, h.z - h.w / 2, h.z + h.w / 2, 'xyY');
   }
   // a plank door in an opening (a run's frame), its boards upright, two iron straps across it
   function door(h, x = 0.3) {
+    if (LITE) { flat('doorWood', outlineOf(h), -0.08, true); return; }
     const g = new THREE.ShapeGeometry(new THREE.Shape(archOutline(h.w, h.y0, h.spring, h.kind || 'flat').map(([a, b]) => V2([a + h.z, b]))));
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) { const u = uv.getX(i); uv.setXY(i, uv.getY(i), u); }      // (the boards upright)
@@ -116,7 +141,7 @@ export function createHouseKit(kit, castle) {
 
   // ---- a storey of timber framing on a face (a run's frame), its pattern one of FRAMES. wins: the windows' middles
   // (local z); door: { z, w } (an upper door: the outside stair's); ends: whether each end of the face is a corner
-  function frameStorey({ len, y0, h, kind, mk, plaster, wins = [], winW = 0.9, door: dr = null, shutters = null }) {
+  function frameStorey({ len, y0, h, kind, mk, plaster, wins = [], winW = 0.9, door: dr = null, shutters = null, bare = false }) {
     const wy0 = y0 + (kind === 'saxon' ? 0.95 : 0.88), wy1 = y0 + h - (kind === 'saxon' ? 0.5 : 0.42);
     const holes = wins.map((z) => ({ z, w: winW, y0: wy0, spring: wy1, kind: 'flat', depth: 0.14 }));
     if (dr) holes.push({ z: dr.z, w: dr.w, y0, spring: y0 + 2.05, kind: 'flat', depth: 0.16, glass: false, door: true });
@@ -126,9 +151,10 @@ export function createHouseKit(kit, castle) {
       muntins(mk, q);
       if (shutters) for (const sd of [-1, 1]) {
         const za = q.z + sd * (q.w / 2 + 0.03), zb = za + sd * (q.w / 2);
-        M[shutters].box(-0.095, -0.055, q.y0, q.spring, Math.min(za, zb), Math.max(za, zb));
+        M[shutters].box(-0.095, -0.055, q.y0, q.spring, Math.min(za, zb), Math.max(za, zb), LITE ? 'x' : 'xXyYzZ');
       }
     }
+    if (LITE && bare) return;                                                    // (light: an end against a neighbour its plaster only)
     // the posts: at the corners, either side of every opening, and enough between to keep each panel to its pattern's width
     let posts = [{ z: 0.15, w: 0.3 }, { z: len - 0.15, w: 0.3 }];
     for (const q of holes) for (const sd of [-1, 1]) posts.push({ z: q.z + sd * (q.w / 2 + 0.09), w: 0.16, open: true });
@@ -275,7 +301,7 @@ export function createHouseKit(kit, castle) {
       if (!quoins[end === 0 ? 0 : 1]) continue;
       for (let i = 0, y = 0; y < h - 0.3; i++, y += 0.34) {
         const l = i % 2 ? 0.34 : 0.62, z0 = end - sd * 0.025, z1 = end + sd * l;
-        M.dressing.box(-0.025, 0, y, Math.min(h - 0.24, y + 0.32), Math.min(z0, z1), Math.max(z0, z1), 'xyYzZ');
+        M.dressing.box(-0.025, 0, y, Math.min(h - 0.24, y + 0.32), Math.min(z0, z1), Math.max(z0, z1), LITE ? 'x' : 'xyYzZ');
       }
     }
     if (course) M.dressing.box(-0.1, 0, h - 0.22, h, 0, len, 'xyY');           // the sill course where the timber begins
@@ -297,8 +323,8 @@ export function createHouseKit(kit, castle) {
     const xr0 = xa + dx[0], xr1 = xb - dx[1];
     const zAt = (y, sd) => Dr / 2 + sd * (ridge - y) / t;
     const ry = (x) => ridge - sag * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - xr0) / Math.max(0.01, xr1 - xr0))));
-    const xs = [xr0];
-    for (let x = xr0 + 1; x < xr1 - 0.2; x += 1) xs.push(x);
+    const xs = [xr0], step = LITE ? (sag > 0.05 ? 3 : Infinity) : 1;      // (light: its slopes whole, a sagging ridge in a few)
+    for (let x = xr0 + step; x < xr1 - 0.2; x += step) xs.push(x);
     if (hole) xs.push(hole.x0, hole.x1);
     xs.push(xr1);
     xs.sort((a, b) => a - b);
@@ -431,7 +457,8 @@ export function createHouseKit(kit, castle) {
   function outsideStair({ xw, sx, z0, rise, mat }) {
     const n = Math.round(rise / 0.19), r = rise / n, go = 0.27, w = 1.0, zl = z0 + n * go, ln = 1.4;
     const xn = xw + sx * 0.1, xo = xn + sx * w, x0 = Math.min(xn, xo), x1 = Math.max(xn, xo);     // (10 cm off the wall: clear of its quoins and sill course)
-    for (let i = 0; i < n; i++) {
+    if (LITE) quad('planks', [[x0, r, z0], [x1, r, z0], [x1, rise + 0.02, zl], [x0, rise + 0.02, zl]], [[x0, z0], [x1, z0], [x1, zl], [x0, zl]], [0, 1, -1]);      // (light: the flight one slope)
+    else for (let i = 0; i < n; i++) {
       const y = (i + 1) * r, za = z0 + i * go;
       M.planks.box(x0, x1, y - 0.03, y + 0.02, za, za + go + 0.02, 'xXyYzZ');
     }
@@ -569,15 +596,18 @@ export function createHouseKit(kit, castle) {
         side([xw, fs], [xw, bs], [sx, 0], (len, zOf) => {
         const wins = shown(k) ? (len > 9 ? [0.28, 0.72] : [0.5]).map((q) => zOf([xw, f + (D - f) * q])) : [];
         const dr = i === 0 && stair && stair.k === k ? { z: zOf([xw, stairDoor]), w: 0.95 } : null;
-        frameStorey({ len, y0, h, kind: shown(k) ? kind : 'plain', mk, plaster, wins: dr ? wins.filter((z) => Math.abs(z - dr.z) > 1.3) : wins, door: dr });
+        frameStorey({ len, y0, h, kind: shown(k) ? kind : 'plain', mk, plaster, wins: dr ? wins.filter((z) => Math.abs(z - dr.z) > 1.3) : wins, door: dr, bare: !shown(k) });
         });
       }
       // the jetty: its soffit and the ends of its joists, out over the face below
       const fb = i ? fz[i - 1] : 0;
       if (f < fb - 0.01) {
-        quad(mk, [[0, y0, f], [L, y0, f], [L, y0, fb], [0, y0, fb]], [[0, f], [L, f], [L, fb], [0, fb]], [0, -1, 0]);
-        const k = Math.max(2, Math.round(L / 0.55));
-        for (let j = 0; j <= k; j++) { const x = 0.12 + (L - 0.24) * j / k; M[mk].box(x - 0.075, x + 0.075, y0 - 0.2, y0, f - 0.05, fb, 'xXyz'); }
+        if (LITE) M[mk].box(0.045, L - 0.045, y0 - 0.2, y0, f - 0.05, fb, 'yz');      // (light: the joists one band under it)
+        else {
+          quad(mk, [[0, y0, f], [L, y0, f], [L, y0, fb], [0, y0, fb]], [[0, f], [L, f], [L, fb], [0, fb]], [0, -1, 0]);
+          const k = Math.max(2, Math.round(L / 0.55));
+          for (let j = 0; j <= k; j++) { const x = 0.12 + (L - 0.24) * j / k; M[mk].box(x - 0.075, x + 0.075, y0 - 0.2, y0, f - 0.05, fb, 'xXyz'); }
+        }
         if (shown(0)) quad(mk, [[0, y0 - 0.2, f - 0.05], [0, y0 - 0.2, fb], [0, y0, fb], [0, y0, f - 0.05]], [[f, 0], [fb, 0], [fb, 0.2], [f, 0.2]], [-1, 0, 0]);
         if (shown(1)) quad(mk, [[L, y0 - 0.2, f - 0.05], [L, y0 - 0.2, fb], [L, y0, fb], [L, y0, f - 0.05]], [[f, 0], [fb, 0], [fb, 0.2], [f, 0.2]], [1, 0, 0]);
       }

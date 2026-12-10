@@ -15,7 +15,10 @@
   (docs/metropolis-plan.md); the metropolis's own blocks where no real set exists yet. A page of its own: nothing of the
   game or of those pages is touched. The page is metropolis-map.html's (its sky view, its map, its places), its world
   town-city-world.js (the sets on the land) and its level town-city-level.js (the land and the sets' solids, baked in
-  tiles round her). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins in the sky view.
+  tiles round her). Since her "Medieval town มันต้องแน่นไหม" and "ใช่ๆๆ ชอบแบบแน่น แบบนี้", the town is built up
+  quarter by quarter (town-city-rows.js), its houses whole near her and light far off (town-city-quarters.js), every
+  set drawn by one material (town-merged.js). ?sound=0: no sound; ?dpr=N: the pixel ratio's cap; ?aerial=1: begins
+  in the sky view.
   For a test: window.cityTrial (ready, held, player, level, world, hero, camera, renderer, scene, run, place, keys,
   setAerial, setBlocks, draw, info), as metropolis-map.html's metroTrial.
 -->
@@ -155,13 +158,15 @@
   "./town-cathedral-kit.js": "./town-cathedral-kit.js?v=1",
   "./town-cathedral-world.js": "./town-cathedral-world.js?v=3",
   "./town-city-level.js": "./town-city-level.js?v=1",
-  "./town-city-rows.js": "./town-city-rows.js?v=1",
+  "./town-city-quarters.js": "./town-city-quarters.js?v=1",
+  "./town-city-rows.js": "./town-city-rows.js?v=2",
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=2",
-  "./town-houses-kit.js": "./town-houses-kit.js?v=1",
-  "./town-wall-kit.js": "./town-wall-kit.js?v=7",
+  "./town-city-world.js": "./town-city-world.js?v=3",
+  "./town-houses-kit.js": "./town-houses-kit.js?v=2",
+  "./town-merged.js": "./town-merged.js?v=1",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=8",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
