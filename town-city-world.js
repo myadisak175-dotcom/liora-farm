@@ -4,8 +4,8 @@
 // of the town made so far, each tried on a page of its own, stands here at its place on the metropolis land
 // (docs/metropolis-plan.md; metropolis-world.js: its heightmap, its river, its plan of walls, gates, lots and districts):
 // the stone wall, its towers and gates along the plan's lines (town-wall-kit.js); the new houses on the plan's lots
-// (town-houses-kit.js); the plaza, its bell tower and fountain (town-plaza-kit.js); the guild and the inn (district-kit.js,
-// district-inn.js); the cathedral (town-cathedral-kit.js); the arcane spire and its academy (town-arcane-kit.js); the stone bridge and the harbour (town-river-kit.js); the castle on
+// (town-houses-kit.js); the plaza, its bell tower and fountain (town-plaza-kit.js); the guild, the inn, and the smithy
+// (district-kit.js, district-inn.js, district-smithy.js); the cathedral (town-cathedral-kit.js); the arcane spire and its academy (town-arcane-kit.js); the stone bridge and the harbour (town-river-kit.js); the castle on
 // its crag and a bridge up to it (castle-kit.js). Where no real set exists yet (the library, the arena, the villas …)
 // the metropolis's own blocks stay, so what is left to make is seen too. What each set needed to fit, what did not (the
 // hill quarter), and how to add the next: docs/town-kit.md, *The whole town on the metropolis land*.
@@ -42,6 +42,7 @@ import { createCathedralKit } from './town-cathedral-kit.js';
 import { buildAnimatedDecor as cathedralDecor } from './town-cathedral-world.js';
 import { createDistrictKit, GUILD } from './district-kit.js';
 import { createInnKit, INN } from './district-inn.js';
+import { createSmithyKit, SMITHY } from './district-smithy.js';
 import { createRiverKit, riverBoat } from './town-river-kit.js';
 import { createCityLevel } from './town-city-level.js';
 import { createRowLayer, thin, offset, clipX } from './town-city-rows.js';
@@ -62,6 +63,8 @@ export const CITY = {
   guild: { x: -96, front: 113 },
   // the inn (district-inn.js) on the same road, west of those steps: its front to the road, its yard behind
   inn: { x: -126, front: 116.5 },
+  // the smithy (district-smithy.js): north of east_valley_road in the artisan ward, its open forge porch at Alley 124
+  smithy: { x: 114.2, front: 125.6 },
   // the arcane spire on its spur, its portal to the east (the road comes from there); the academy's wings along the
   // spur's north and west edges (the trial's stood east and west of a court entered over a bridge from the south: this
   // spur is entered from the east, drops away south and has the citadel's cliff to its north)
@@ -104,7 +107,9 @@ export const CITY = {
     { name: 'lower-east', box: [44, 210, 76, 192], level: [6.0, 7.9],
       roads: [['east_valley_road', [8.6, 9.6], [8.6, 9.6]]],
       lanes: [
-        { name: 'NE1', line: 'east', off: -25.5, x: [44, 200], half: 1.7, depth: [[7.8, 8.4], [7.8, 8.4]] },
+        { name: 'NE1w', line: 'east', off: -25.5, x: [44, 98], half: 1.7, depth: [[7.8, 8.4], [7.8, 8.4]] },
+        { name: 'NE1m', pts: [[98, 99.2], [124, 99.2]], half: 1.7, depth: [[7.8, 8.4], [7.4, 8.2]] },
+        { name: 'NE1e', line: 'east', off: -25.5, x: [124, 200], half: 1.7, depth: [[7.8, 8.4], [7.8, 8.4]] },
         { name: 'SE1', line: 'east', off: 25.5, x: [44, 196], half: 1.7, depth: [[7.8, 8.4], [7.8, 8.4]] },
         { name: 'SE2', line: 'east', off: 47, x: [52, 190], half: 1.7, depth: [[7.4, 8.0], [7.6, 8.2]] },
         { name: 'SE2w', line: 'east', off: 47, x: [52, 190], half: 1.7, depth: [[5.4, 6.2], null], again: true },
@@ -364,6 +369,23 @@ function buildInnSet({ ground, newSet }) {
   return set;
 }
 
+// ---- the smithy (district-smithy.js), walked into: open forge porch, weapon shop, upper loft, rear coal yard; its lamps
+function buildSmithySet({ ground, newSet }) {
+  const set = newSet('smithy'), kit = set.kit, castle = createCastleKit(kit), district = createDistrictKit(kit, castle), smithies = createSmithyKit(kit, castle, district);
+  const S = CITY.smithy;
+  const y = Math.max(ground(S.x, S.front - 8), ground(S.x, S.front - SMITHY.lot)) + 0.03;
+  const f = { x: S.x + SMITHY.W / 2, y, z: S.front, yaw: Math.PI };
+  let smithy;
+  kit.at(f, () => {
+    smithy = smithies.smithy({ seed: 9 });
+    kit.M.paving.box(-0.6, SMITHY.W + 0.6, -0.35, 0.02, -1.8, -0.02, 'xXzZY');
+  });
+  const W = frameOf(f);
+  set.frame = f; set.smithy = smithy; set.toWorld = W;
+  set.lamps = { at: [S.x, S.front - SMITHY.D / 2], reach: 7.0, indoor: 0.25, list: smithy.lamps.map((l) => [...W(l), l[3]]) };
+  return set;
+}
+
 // ---- the arcane spire and its academy (town-arcane-kit.js), laid out for this spur
 function buildArcaneSet({ ground, newSet }) {
   const set = newSet('arcane'), kit = set.kit, castle = createCastleKit(kit), alleys = createAlleyKit(kit, castle), arcane = createArcaneKit(kit, castle, alleys);
@@ -586,8 +608,10 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   await onStep('กิลด์นักผจญภัย');
   const guild = buildGuildSet({ ground, newSet });
   const inn = buildInnSet({ ground, newSet });
+  await onStep('โรงตีเหล็ก');
+  const smithy = buildSmithySet({ ground, newSet });
   seal();
-  discs.push([-106, 108, 24]);
+  discs.push([-106, 108, 24], [CITY.smithy.x, CITY.smithy.front - SMITHY.lot / 2, 16]);
   await onStep('หอคอยเวทและสถาบัน');
   const arcane = buildArcaneSet({ ground, newSet });
   seal();
@@ -617,6 +641,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
     (x, z) => inBox(x, z, CITY.plaza.x - 46.6, CITY.plaza.x + 46.6, CITY.plaza.z - 32.6, CITY.plaza.z + 32.6),                     // the plaza
     (x, z) => inBox(x, z, CITY.guild.x - GUILD.W / 2 - 1.6, CITY.guild.x + GUILD.W / 2 + 1.6, CITY.guild.front - GUILD.D - 1.5, CITY.guild.front + 2),      // the guild
     (x, z) => inBox(x, z, CITY.inn.x - INN.W / 2 - 1.6, CITY.inn.x + INN.W / 2 + 1.6, CITY.inn.front - INN.lot - 1.5, CITY.inn.front + 2),              // the inn and its yard
+    (x, z) => inBox(x, z, CITY.smithy.x - SMITHY.W / 2 - 1.2, CITY.smithy.x + SMITHY.W / 2 + 1.2, CITY.smithy.front - SMITHY.lot - 0.8, CITY.smithy.front + 2),      // the smithy and its coal yard
     wallNear,
     (x, z) => plan.gates.some((g) => (x - g.x) * (x - g.x) + (z - g.z) * (z - g.z) < 15 * 15),
     (x, z) => (x - F.arena[0]) * (x - F.arena[0]) + (z - F.arena[1]) * (z - F.arena[1]) < F.arena[2] * F.arena[2],
@@ -689,10 +714,14 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   {
     const yawTo = (dx, dz) => Math.atan2(dx, dz);
     const add = (key, label, [x, y, z], heading) => places.push({ name: label, label, key, x, z, heading, yaw: heading, y });
+    const art = places.find((p) => p.key === 'artisan_ward');
+    if (art) { art.x = 113.0; art.z = 132.4; art.y = ground(113.0, 132.4); art.heading = art.yaw = yawTo(1.4, -7.2); }
     const pf = frameOf(plaza.frame), gf = guild.toWorld, af = frameOf(arcane.frame), cf = frameOf(CF), CB = CITY.castleBridge, H = CITY.harbour;
     add('set_bell', '🔔 ระเบียงหอระฆัง (+39 ม.)', pf([-0.6, plaza.meta.galleryY + 0.03, -20]), yawTo(0, 1));
     add('set_guild', '🍺 ในกิลด์ หน้าเคาน์เตอร์', gf(guild.guild.spots.counter), yawTo(0, -1));
     add('set_inn', '🍻 ในโรงเตี๊ยม หน้าบาร์', inn.toWorld(inn.inn.spots.bar), yawTo(0, -1));
+    add('set_smithy', '🔥 ในโรงตีเหล็ก หน้าเตาหลอม', smithy.toWorld(smithy.smithy.spots.forge), yawTo(3.5, -3.0));
+    add('set_smithy_shop', '⚔️ ในร้านอาวุธโรงตีเหล็ก', smithy.toWorld(smithy.smithy.spots.shop), yawTo(-2.2, -3.6));
     add('set_spire_in', '🔮 ในหอคอยเวท', af([0, 0.05, 6.5]), yawTo(-1, 0));
     add('set_cathedral', '⛪ ในมหาวิหาร', frameOf(cathedral.frame)([0, 0.2, 9]), yawTo(0, -1));
     add('set_spire_top', '✨ ยอดหอคอยเวท (+45 ม.)', af([0, arcane.meta.crownY, -1.6]), yawTo(1, 0));
@@ -738,7 +767,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   quarters.settle({ x: places[0].x, y: places[0].y + 1.6, z: places[0].z });
 
   return {
-    metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, cannons, plaza, guild, inn, arcane, cathedral, bridge, harbour, castle, castleBridge, ground,
+    metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, cannons, plaza, guild, inn, smithy, arcane, cathedral, bridge, harbour, castle, castleBridge, ground,
     districtAt: metro.districtAt,
     setBlocks(on) { blocks = !!on; metro.massingGroup.visible = blocks; },
     get blocksVisible() { return blocks; },
