@@ -16,8 +16,9 @@
 // Its several hundred houses stand whole near her and light far off (town-city-quarters.js), and every set is drawn by
 // the town's one material (town-merged.js): a set a draw or two. Since her "กำแพงหินซ้อนชั้น" and "ซอยเลียบกำแพง มีบ้าน":
 // the banks between the levels are stone walls, filled and paved behind, tall houses against them (CITY.banks,
-// town-city-banks.js); a lane along the inside of the west wall. Her "พื้นผืนเดียว" (?ground=1, a trial): the ground as
-// one surface, what is paved painted on the land itself, the banks' walks one strip each (town-city-ground.js).
+// town-city-banks.js); a lane along the inside of the west wall. Her "พื้นผืนเดียว" (the page's own since her pick of its
+// edge, the kerb): the ground as one surface, what is paved painted on the land itself, the banks' walks one strip each
+// (town-city-ground.js). Since her "บันได มันไม่พอดี": the land dug under the flights by the town wall (digLand).
 //
 //   const world = await createCityWorld({ onStep, ground })   ground: null (as before) or { edge: 'grass' | 'kerb' | 'earth' }
 //   world.level (town-city-level.js: the land and every set's solids, baked in tiles round her), world.object,
@@ -174,7 +175,7 @@ export const CITY = {
       stairs: [{ x: -150, dir: 1 }, { x: -60, dir: 1 }, { x: 44, dir: 1 }] },
     lower: { runs: [[-190.6, -115.4, 'hold'], [-108.6, -4, 'hold'], [85, 197]], scan: [55, 112], lower: 7.0, tall: 7.4,
       stairs: [{ x: -160, dir: 1 }, { x: -70, dir: -1 }, { x: 140, dir: 1 }] },
-    wallLane: { x: -192.5 },      // (the land along the inside of the west wall is a ramp from the lower town up to the upper terrace: the lane runs on the terraces' edge beside it, its houses over it)
+    wallLane: { x: -192.5 },      // (the land along the inside of the west wall is a ramp from the lower town up to the upper terrace: the lane runs on the terraces' edge beside it, its houses over it; each flight widened east to the end wall of the walk beside it, nothing between)
   },
   castleBridge: { from: [0, -132], to: [-8, -181], W: 8, t: 0.5, spans: [[14.5, 27.5], [30.9, 43.9]] },      // from the road's end on the citadel to before the castle's gate (8 m west of the road's line: between its two towers)
 };
@@ -500,7 +501,7 @@ function buildRiverSet({ ground, newSet }) {
 // lanes of the next), then its rows: the plaza's sides, its roads, its lanes; each house laid by the quarters (whole
 // near her, light far off). What stands still in a quarter (its lanes and alleys paved, its squares and wells, rooms
 // over alleys' mouths, stone steps) in a set of its own
-function buildQuarters({ plan, ground, newSet, keeps, rows, quarters, banks, bankOf, paint = false, courts = [] }) {
+function buildQuarters({ plan, ground, newSet, keeps, rows, quarters, banks, bankOf, flights, land, paint = false, courts = [] }) {
   const road = (id) => plan.roads.find((q) => q.id === id), flat = (q) => thin(q.pts.map((p) => [p[0], p[1]]));
   // the main streets' lines (going east), for lanes laid beside them
   const LINES = {
@@ -512,15 +513,12 @@ function buildQuarters({ plan, ground, newSet, keeps, rows, quarters, banks, ban
   LINES.upper = bankOf.upper.face; LINES.lower = bankOf.lower.face;
   // the banks' walls first (their flights are places no house may stand), and a flight up each bank by the town wall
   {
-    const set = newSet('banks'), kit = set.kit, alleys = createAlleyKit(kit, createCastleKit(kit)), X = CITY.banks.wallLane.x;
+    const set = newSet('banks'), kit = set.kit, alleys = createAlleyKit(kit, createCastleKit(kit));
     for (const [k, b] of Object.entries(bankOf)) {
-      const built = banks.build(kit, alleys, b, { stairs: CITY.banks[k].stairs, strip: paint });
+      const built = banks.build(kit, alleys, b, { stairs: CITY.banks[k].stairs, strip: paint, land });
       keeps.push(...built.keeps); courts.push(...built.courts);
     }
-    for (const b of Object.values(bankOf)) {
-      const r = b.runs.reduce((p, q) => (q.x0 < p.x0 ? q : p)), top = r.back[0][1] - 0.9, base = ground(X, r.face[0][1] + 6), rise = ground(X, top) - base;
-      keeps.push(banks.flight(kit, alleys, { x: X, top, base, rise }).keep);
-    }
+    for (const f of flights) keeps.push(banks.flight(kit, alleys, f).keep);
   }
   const TALL = { upper: CITY.banks.upper.tall, lower: CITY.banks.lower.tall };
   // a side of a lane: [least, most] or [least, most, { fit, tall }]
@@ -589,6 +587,33 @@ function buildQuarters({ plan, ground, newSet, keeps, rows, quarters, banks, ban
   return out;
 }
 
+// ---- the land's pieces dug where a flight asks it (banks.flightAt: below): no point of them higher than it allows, the
+// light on them from the dug land's own slope (as metropolis-world.js lights its land: its height a metre either side)
+function digLand(group, flights, land) {
+  const d = 1.1, boxes = flights.map((f) => [f.x - 16, f.x + 16, f.top - 18, f.bottom + 2]);
+  const near = (x, z) => boxes.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
+  const below = (x, z) => { let y = Infinity; for (const f of flights) y = Math.min(y, f.below(x, z)); return y; };
+  const dug = (x, z) => Math.min(land(x, z), below(x, z)), was = (x, z) => below(x, z) < land(x, z);
+  for (const m of group.children) {
+    if (!m.isMesh || !m.geometry.attributes.normal) continue;
+    const g = m.geometry, p = g.attributes.position.array, nr = g.attributes.normal.array;
+    let moved = false;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i], z = p[i + 2];
+      if (!near(x, z)) continue;
+      if (below(x, z) < p[i + 1]) { p[i + 1] = below(x, z); moved = true; }
+      // (its light: only where the land a metre round it is dug)
+      if (!was(x, z) && !was(x - d, z) && !was(x + d, z) && !was(x, z - d) && !was(x, z + d)) continue;
+      const nx = dug(x - d, z) - dug(x + d, z), nz = dug(x, z - d) - dug(x, z + d), l = Math.hypot(nx, 2 * d, nz) || 1;
+      nr[i] = nx / l; nr[i + 1] = 2 * d / l; nr[i + 2] = nz / l;
+      moved = true;
+    }
+    if (!moved) continue;
+    g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
+    g.computeBoundingBox(); g.computeBoundingSphere();
+  }
+}
+
 // ---- the metropolis's massing, cut away where a set stands: a mesh's triangles whose middles fall in `gone` left out
 function carve(mesh, gone) {
   const g = mesh.geometry, p = g.attributes.position.array, nrm = g.attributes.normal ? g.attributes.normal.array : null;
@@ -607,7 +632,7 @@ function carve(mesh, gone) {
 }
 
 export async function createCityWorld({ onStep = async () => {}, ground: groundLook = null } = {}) {
-  // groundLook (town-city.html?ground=1&edge=…): the ground as one surface (town-city-ground.js), its edge { edge }
+  // groundLook (town-city.html: her kerb, or &edge=…; ?ground=0: none): the ground as one surface (town-city-ground.js)
   PAVE.world.value = groundLook ? 1 : 0;
   const metro = await createMetropolisWorld({ onStep });
   const plan = metro.plan, metroH = metro.level.heightAt;
@@ -619,7 +644,16 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   // the banks between the levels: where each runs, found from the land; their fills are the town's ground too
   const banks = createBanks({ base: ground0 }), BK = CITY.banks;
   const bankOf = { upper: banks.find(BK.upper), lower: banks.find(BK.lower) };
-  const ground = (x, z) => Math.max(ground0(x, z), banks.fillAt(x, z));
+  // the flights up the banks by the town wall (banks.flightAt): the land dug down under each, so every tread stands on it
+  // (her "บันได มันไม่พอดี", 10 Dec 2026), its pieces too (digLand); the town's ground: that land, or the fills where higher
+  const fill0 = (x, z) => Math.max(ground0(x, z), banks.fillAt(x, z)), X = BK.wallLane.x;
+  const flights = Object.values(bankOf).map((b) => {
+    const r = b.runs.reduce((p, q) => (q.x0 < p.x0 ? q : p)), top = r.back[0][1] - 0.9, base = fill0(X, r.face[0][1] + 6);
+    return banks.flightAt({ x: X, top, base, rise: fill0(X, top) - base, east: r.x0 - 0.28 });
+  });
+  const dug = (x, z) => { let g = ground0(x, z); for (const f of flights) g = Math.min(g, f.below(x, z)); return g; };
+  const ground = (x, z) => Math.max(dug(x, z), banks.fillAt(x, z));
+  digLand(metro.terrainGroup, flights, ground0);
   const metroColliders = metro.level.colliders.slice();           // (the massing's: taken before its blocks are switched off its own level)
   metro.setBlocks(false);
   metro.massingGroup.visible = true;
@@ -685,9 +719,11 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   };
   // every house of the town: laid light now, whole near her (town-city-quarters.js); the rows of every quarter on one layer
   const quarters = createQuarters({ box: [-300, 300, -300, 360], cell: 40 });
-  const rows = createRowLayer({ recipe: quarters.recipe, place: quarters.add, ground, rng: rng(CITY.seed + 7) });
+  // (the rows laid on the land as it was before the flights were dug in: every house where it stood, none of them by a
+  // flight's dug ground)
+  const rows = createRowLayer({ recipe: quarters.recipe, place: quarters.add, ground: fill0, rng: rng(CITY.seed + 7) });
   const F = CITY.free, courts = [];
-  const quarterSets = buildQuarters({ plan, ground, newSet, rows, quarters, banks, bankOf, paint: !!groundLook, courts, keeps: [
+  const quarterSets = buildQuarters({ plan, ground, newSet, rows, quarters, banks, bankOf, flights, land: dug, paint: !!groundLook, courts, keeps: [
     (x, z) => inBox(x, z, CITY.plaza.x - 46.6, CITY.plaza.x + 46.6, CITY.plaza.z - 32.6, CITY.plaza.z + 32.6),                     // the plaza
     (x, z) => inBox(x, z, CITY.guild.x - GUILD.W / 2 - 1.6, CITY.guild.x + GUILD.W / 2 + 1.6, CITY.guild.front - GUILD.D - 1.5, CITY.guild.front + 2),      // the guild
     (x, z) => inBox(x, z, CITY.inn.x - INN.W / 2 - 1.6, CITY.inn.x + INN.W / 2 + 1.6, CITY.inn.front - INN.lot - 1.5, CITY.inn.front + 2),              // the inn and its yard
@@ -724,7 +760,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   }
   const blockColliders = metroColliders.filter((c) => !gone(c[0], c[1]));
 
-  // ---- the ground as one surface (?ground=1, her "พื้นผืนเดียว"; town-city-ground.js): what is paved painted on the land
+  // ---- the ground as one surface (her "พื้นผืนเดียว"; town-city-ground.js): what is paved painted on the land
   // itself (the plan's roads out to the houses' fronts, every lane, alley and square, the flights' courts, the plaza, the
   // quay's pad, and each built-up quarter throughout on its own level), the houses' feet and the walls' as what the
   // paving meets and where grime gathers; the land's every piece
@@ -755,7 +791,17 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
       if (s < L) walls.push({ line: [[ax + ux * s, az + uz * s], [bx, bz]], r: S.thick / 2 + S.talus });
     }
     for (const b of Object.values(bankOf)) for (const r of b.runs) walls.push({ line: r.face, r: 0.05 });
-    townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, walls, areas: CITY.quarters.map((Q) => ({ box: Q.box, level: Q.level })), edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material, heightAt: metroH });
+    // (the stairways: not their way's own paving, which followed the land's ragged slope beside them, but a border either
+    // side paved however the land slopes, flaring out round their top and foot into the ways they meet: her "บางจุด ปิด
+    // ไม่ สนิท", a stairway's head with grass right up to it)
+    const sloped = [];
+    for (const id of stairs) {
+      const q = plan.roads.find((r) => r.id === id), a = q.pts[0], b = q.pts[q.pts.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      const at = (o, u, v) => [o[0] + ux * u - uz * v, o[1] + uz * u + ux * v], w0 = q.half + 1.5, w1 = q.half + 4.5;
+      sloped.push({ line: [[a[0], a[1]], [b[0], b[1]]], r: w0 });
+      for (const [o, s] of [[b, 1], [a, -1]]) sloped.push({ poly: [at(o, -s * 7, -w0), at(o, 0, -w1), at(o, s * 2, -w1), at(o, s * 2, w1), at(o, 0, w1), at(o, -s * 7, w0)] });
+    }
+    townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, sloped, walls, areas: CITY.quarters.map((Q) => ({ box: Q.box, level: Q.level })), edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material, heightAt: dug });
     for (const m of metro.terrainGroup.children) if (m.isMesh) m.material = townGround.material;
   }
 
