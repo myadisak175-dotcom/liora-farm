@@ -258,11 +258,14 @@ vec3 townGround() {
   // outside the town: the land's own paved roads, in the same paving as laid (no edge of the town's)
   float Wold = smoothstep(0.25, 0.75, pm.g + (nFine - 0.5) * 0.12) * (1.0 - inner) * gentle;
   vec3 a = mix(mix(under, plain, Wold), pave, W);
-  // the cliffs, as the land had them
+  // the cliffs, as the land had them: their painted rock as big as a cliff is tall (11 Dec 2026: at 7 x 5 m its strata
+  // read as courses of brick on the castle's crag), the strata waving, broad light and shade over it
   float cliffW = 1.0 - smoothstep(0.56, 0.78, n.y + (nFine - 0.5) * 0.10);
   if (cliffW > 0.001) {
     vec2 pw = pow(abs(n.xz), vec2(4.0)); pw /= max(pw.x + pw.y, 1e-4);
-    vec3 cliff = texture2D(uCliffPaint, wp.zy * vec2(0.14, 0.20)).rgb * pw.x + texture2D(uCliffPaint, wp.xy * vec2(0.14, 0.20)).rgb * pw.y;
+    float yy = wp.y + (mNoise(wp.xz * 0.035) - 0.5) * 7.0 + (mNoise(wp.xz * 0.11 + 3.7) - 0.5) * 2.4;
+    vec3 cliff = texture2D(uCliffPaint, vec2(wp.z, yy) * vec2(0.05, 0.07)).rgb * pw.x + texture2D(uCliffPaint, vec2(wp.x, yy) * vec2(0.05, 0.07)).rgb * pw.y;
+    cliff *= 0.88 + 0.24 * mNoise(wp.xz * 0.02 + vec2(wp.y * 0.03, 0.0));
     a = mix(a, townAlbedo(cliff), cliffW);
   }
   // the grime of a wall's foot: the houses stand in the ground, not on it
