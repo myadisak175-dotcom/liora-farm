@@ -163,14 +163,15 @@
   "./town-arcane-world.js": "./town-arcane-world.js?v=2",
   "./town-cathedral-kit.js": "./town-cathedral-kit.js?v=1",
   "./town-cathedral-world.js": "./town-cathedral-world.js?v=3",
+  "./town-city-banks.js": "./town-city-banks.js?v=1",
   "./town-city-level.js": "./town-city-level.js?v=1",
-  "./town-city-quarters.js": "./town-city-quarters.js?v=1",
-  "./town-city-rows.js": "./town-city-rows.js?v=2",
+  "./town-city-quarters.js": "./town-city-quarters.js?v=2",
+  "./town-city-rows.js": "./town-city-rows.js?v=3",
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=1",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=5",
-  "./town-houses-kit.js": "./town-houses-kit.js?v=2",
+  "./town-city-world.js": "./town-city-world.js?v=7",
+  "./town-houses-kit.js": "./town-houses-kit.js?v=3",
   "./town-merged.js": "./town-merged.js?v=2",
   "./town-wall-kit.js": "./town-wall-kit.js?v=8",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
@@ -214,8 +215,10 @@
 (() => {
   const step = document.getElementById('step');
   const wait = document.getElementById('wait');
+  let shown = false;
   const showErr = (msg) => {
-    if (!wait || !wait.isConnected) return;
+    if (shown || !wait || !wait.isConnected) return;
+    shown = true;
     step.textContent = 'โหลดไม่สำเร็จ: ' + (msg || 'ไม่ทราบสาเหตุ');
     if (!wait.querySelector('button')) {
       const b = document.createElement('button');
@@ -253,11 +256,21 @@ import { createCityWorld } from './town-city-world.js';
 
 window.__cityStarted = true;
 const Q = new URLSearchParams(location.search);
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: 'high-performance',
-  preserveDrawingBuffer: Q.has('shot'),
-});
+async function makeRenderer() {
+  const attempts = [
+    { antialias: Q.get('aa') !== '0', powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('shot') },
+    { antialias: false, powerPreference: 'default', preserveDrawingBuffer: Q.has('shot') },
+  ];
+  let lastErr = null;
+  for (let i = 0; i < attempts.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 180));
+    try { return new THREE.WebGLRenderer(attempts[i]); } catch (e) { lastErr = e; }
+  }
+  const msg = 'เบราว์เซอร์ในแอปนี้คืนค่า WebGL ไม่ได้ (แตะไอคอนเข็มทิศ Safari มุมขวาล่าง หรือเปิดใน Chrome ค่ะ) — ' + (lastErr && lastErr.message ? lastErr.message : lastErr);
+  if (window.__cityBootErr) window.__cityBootErr(msg);
+  throw lastErr;
+}
+const renderer = await makeRenderer();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, +Q.get('dpr') || 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -292,11 +305,13 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 const SHADOW_SPAN = 115;
 Object.assign(sun.shadow.camera, {
-  left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 5, far: 480,
+  left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 20, far: 480,
 });
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.04;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.08;
 const sunDir = new THREE.Vector3(-0.48, 0.72, 0.50).normalize();
+const sunRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize();
+const sunUp = new THREE.Vector3().crossVectors(sunDir, sunRight).normalize();
 scene.add(sun, sun.target);
 
 const stepEl = document.getElementById('step');
@@ -385,14 +400,28 @@ const aerialBtn = document.getElementById('aerialBtn');
 const aerialBar = document.getElementById('aerialBar');
 const placesEl = document.getElementById('places');
 
+let lastShadowSpan = 0, lastShadowKey = '';
 const setShadowExtent = (span, cx, cy, cz) => {
-  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 650 });
-  sun.shadow.camera.updateProjectionMatrix();
+  const far = span > 200 ? 680 : 480;
+  if (span !== lastShadowSpan) {
+    lastShadowSpan = span;
+    Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 20, far });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+  // Light-space texel snapping: keep shadow texels locked to world geometry as Vivi walks or climbs
   const texel = (span * 2) / 2048;
-  const sx = Math.round(cx / texel) * texel;
-  const sz = Math.round(cz / texel) * texel;
-  sun.target.position.set(sx, cy, sz);
-  sun.position.set(sx + sunDir.x * 260, cy + sunDir.y * 260, sz + sunDir.z * 260);
+  const u = Math.round((cx * sunRight.x + cy * sunRight.y + cz * sunRight.z) / texel) * texel;
+  const v = Math.round((cx * sunUp.x + cy * sunUp.y + cz * sunUp.z) / texel) * texel;
+  const w = Math.round((cx * sunDir.x + cy * sunDir.y + cz * sunDir.z) / 32) * 32;
+  const key = `${span}|${u}|${v}|${w}`;
+  if (key === lastShadowKey) return;
+  lastShadowKey = key;
+  const dist = span > 200 ? 340 : 260;
+  const tx = sunRight.x * u + sunUp.x * v + sunDir.x * w;
+  const ty = sunRight.y * u + sunUp.y * v + sunDir.y * w;
+  const tz = sunRight.z * u + sunUp.z * v + sunDir.z * w;
+  sun.target.position.set(tx, ty, tz);
+  sun.position.set(tx + sunDir.x * dist, ty + sunDir.y * dist, tz + sunDir.z * dist);
 };
 
 const hintEl = document.getElementById('hint');
@@ -411,8 +440,8 @@ const setAerial = (on) => {
     orbit.update();
     setShadowExtent(340, 0, 10, -20);
   } else {
-    Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, far: 480 });
-    sun.shadow.camera.updateProjectionMatrix();
+    const p = player.position;
+    setShadowExtent(SHADOW_SPAN, p.x, p.y, p.z);
   }
 };
 aerialBtn.addEventListener('click', (e) => { e.stopPropagation(); setAerial(!aerial); });

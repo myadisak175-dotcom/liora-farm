@@ -19,11 +19,11 @@
 //   q.settle(eye)                  every cell near the eye whole now (the first frame; pictures)
 //   q.counts()                     { houses, cells, whole, building, light tris }
 
-import * as THREE from 'three';
 import { createWallKit } from './town-wall-kit.js';
 import { createCastleKit } from './castle-kit.js';
 import { createHouseKit } from './town-houses-kit.js';
-import { merger, geometryOf, farMesh, hideTexture, release, INDEX } from './town-merged.js';
+import * as THREE from 'three';
+import { merger, farMesh, hideTexture, release, INDEX } from './town-merged.js';
 
 export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near = 62, far = 92, budget = 4 } = {}) {
   const [x0, x1, z0, z1] = box, NX = Math.ceil((x1 - x0) / cell), NZ = Math.ceil((z1 - z0) / cell);
@@ -32,6 +32,23 @@ export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near =
   const object = new THREE.Group();
   object.name = 'town-houses';
   let farObj = null, current = null, houses = 0, took = 6;          // (took: ms a whole house has taken lately)
+  // the light houses' vertices, packed as they are laid (a phone's memory: a plain list holds a number in 8 bytes):
+  // per material, chunks of { P, N, U, C } and how many vertices so far
+  const packed = new Map(), FLUSH = 1.2e6;
+  const flush = () => {
+    for (const [n, mk] of Object.entries(kit.M)) {
+      const k = mk.p.length / 3;
+      if (!k || !(n in INDEX)) { mk.p = []; mk.n = []; mk.u = []; continue; }
+      const C = new Uint16Array(k), P = new Float32Array(mk.p), U = new Float32Array(mk.u), N = new Int8Array(k * 3);
+      for (let i = 0; i < k * 3; i++) N[i] = Math.round(mk.n[i] * 127);
+      const pk = packed.get(n) || { chunks: [], count: 0 };
+      for (const [a, b, c] of ranges.get(n) || []) C.fill(c, a - pk.count, b - pk.count);
+      pk.chunks.push({ P, N, U, C }); pk.count += k; packed.set(n, pk);
+      ranges.delete(n);
+      mk.p = []; mk.n = []; mk.u = [];
+    }
+  };
+  let numbers = 0;
   const PIECE = 12000;                                                // (vertices merged a step: a few ms)
 
   const cellAt = (x, z) => {
@@ -87,23 +104,38 @@ export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near =
       let out;
       kit.at(frame, () => { out = light.house(spec); });
       for (const [n, mk] of Object.entries(kit.M)) {
-        const a = before[n], b = mk.p.length / 3;
-        if (b > a) { if (!ranges.has(n)) ranges.set(n, []); ranges.get(n).push([a, b, c.id]); }
+        const a = before[n], b = mk.p.length / 3, o = (packed.get(n) || { count: 0 }).count;      // (ranges: counted from the material's first vertex)
+        if (b > a) { if (!ranges.has(n)) ranges.set(n, []); ranges.get(n).push([o + a, o + b, c.id]); numbers += (b - a) * 8; }
       }
+      if (numbers > FLUSH) { flush(); numbers = 0; }
       c.y = (c.y * c.items.length + (frame.y || 0)) / (c.items.length + 1);
       c.items.push({ spec, frame });
       houses++;
       return out;
     },
     finish() {
-      const list = [];
-      for (const [n, mk] of Object.entries(kit.M)) if (mk.p.length && n in INDEX) list.push([mk, INDEX[n], ranges.get(n)]);
-      const g = geometryOf(list, true);
+      flush();
+      let total = 0;
+      for (const pk of packed.values()) total += pk.count;
+      const P = new Float32Array(total * 3), N = new Int8Array(total * 3), U = new Float32Array(total * 2), A = new Uint8Array(total), C = new Uint16Array(total);
+      let o = 0;
+      for (const [n, pk] of packed) for (const ch of pk.chunks) {
+        const k = ch.C.length;
+        P.set(ch.P, o * 3); N.set(ch.N, o * 3); U.set(ch.U, o * 2); C.set(ch.C, o); A.fill(INDEX[n], o, o + k);
+        o += k;
+      }
+      packed.clear();                                                     // (drawn now; its solids stay)
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));
+      g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+      g.setAttribute('aMat', new THREE.BufferAttribute(A, 1));
+      g.setAttribute('aCell', new THREE.BufferAttribute(C, 1));
+      g.computeBoundingSphere();
       release(g);
       farObj = farMesh(g, hide);
       object.add(farObj);
-      for (const mk of Object.values(kit.M)) { mk.p = []; mk.n = []; mk.u = []; }      // (drawn now; its solids stay)
-      q.lightTris = g.attributes.position.count / 3;
+      q.lightTris = total / 3;
     },
     update(eye, ms = budget) {
       if (!eye) return;
