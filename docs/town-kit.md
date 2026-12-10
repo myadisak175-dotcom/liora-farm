@@ -70,6 +70,10 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-guild.html`, `town-guild-world.js` | The districts' buildings' trial (*The district buildings*): the page, and its world: the guild and the inn on their square, the square's houses, her level (her camera kept on her side of a house's wall), the lamps. |
 | `district-kit.js` | The districts' own buildings: the adventurers' guild (its stone hall and timber storeys, oriels, gables, belfry; inside: the hall, gallery, stair, counter, shelves, quest board, hearth, tables, chandeliers); on the wall and castle kits; lends its pieces to the district's other buildings. |
 | `district-inn.js` | The inn: its front range (stone storey, carriage way, jettied timber storeys, wall dormer, tankard sign), the taproom inside, the yard behind (the guests' wing and its gallery, the open room, the stable, the yard wall, trough, cart); `dormerRoof`, a roof with wall dormers; on the wall, castle and guild kits. |
+| `town-arcane.html`, `town-arcane-world.js` | The arcane spire & academy's trial (*The arcane spire & academy's trial*): the page, and its spur courtyard plan, rotating golden armillary rings, mana crystal, interior orrery & `LAMPS`, her multi-floor level. |
+| `town-arcane-kit.js` | The arcane spire & academy's pieces: 65+ m octagonal spire (walk-in rotunda hall, octagonal library mezzanine & staircase, 3 climbable tiers, brass telescope, open 8-column celestial sanctum), twin 7-bay cloistered academy wings with corner turrets, ceremonial bridge with crystal pylons, north overlook wall, crystal lamps, benches, banners; on the wall, castle, and alley kits. |
+| `town-houses.html`, `town-houses-world.js` | The house system's trial (*The house system*): the page, and its world: a street with ten houses standing free on one side and a row of houses on the other, her level. |
+| `town-houses-kit.js` | The house system: a house's parts chosen by rules (`recipe`: no two neighbours alike) and the house built from them (`house`): a stone storey, jettied timber storeys in four framing patterns, gables framed in tiers, roofs with half-hips, dormers, cross gables, chimneys; outside stairs, lean-tos; on the wall and castle kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -459,6 +463,83 @@ building **"ชุดจัตุรัสกลางเมือง & หอ�
   185,868 triangles (`0.19 M`)** on its side (`892 × 412`), `23` shader programs (`🏛 ลานจัตุรัส มองหอระฆัง`).
 - **Not yet**: her textures; placing the plaza onto Gemini's `+7 m` pad `(0, +128)` and linking `#434`'s walk-in guild
   interior when she is ready; phone check.
+
+## The arcane spire & academy's trial (`town-arcane.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-arcane.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Built on the modular town chain (`town-wall-kit.js` `?v=5` → `castle-kit.js` `?v=3` → `town-alleys-kit.js` `?v=2`)
+matching the Arcane Spire landmark in `docs/metropolis-plan.md` (`10. arcane_spire` at `(-146, -18)`, `+27.0 m`, `~+91 m ASL`).
+
+- **The plan** (`town-arcane-world.js?v=1`, `PLAN`): cliff-spur academy courtyard (`x: -26..+26`, `z: -28.9..+26`) entered
+  across a **24 m Ceremonial Entrance Bridge** (`z: 26..50`) with Twin Crystal Gate Pylons; at `(0, -6)` the **65+ m
+  octagonal Arcane Spire** (`R0 = 11.4 m`); along `x = ±26` twin 30 × 12 m **7-Bay Cloistered Academy Wings**; along
+  `z = -30` a **North Cliff Overlook Wall**; crystal lamps, stone benches, and blue/gold banners. Eight places in `📍 ไปที่…`.
+- **The kit's rules** (`town-arcane-kit.js?v=1`): arcane/gilding/crystal materials (`pavingDark`, `gold`, `velvetBlue`,
+  `crystalShell`, `starSlate`) live inside `town-arcane-kit.js` synced to `M.stone.f` (`town-wall-kit.js?v=5`, `castle-kit.js?v=3`,
+  and `town-alleys-kit.js?v=2` stay untouched).
+  - **Walk-in Rotunda Hall** (`Rin = 10.05`, `hallCeil = 10.60`, open South Gothic Portal): lit by 6 warm `LAMPS` (`5` flame
+    braziers + hanging astrolabe chandelier), central stepped dais + spinning brass/cyan Orrery, recessed oak bookshelves,
+    lecterns, and a 26-step interior stone/oak staircase (`u = -8.4..-6.4`) onto a crisp octagonal **Library Mezzanine**
+    (`+5.20 m`) with inner timber balustrades.
+  - **Climbable exterior tiers**: 4 ordinal diagonal buttresses cap at `y = 10.45 m` so all 4 cardinal ashlar faces stay
+    flush vertical climbable through three `3`-cell walkable decks (`parT = 1.20`): **Lower Observatory Terrace (`+11 m`)**,
+    **Star Observatory Deck (`+31 m` with Brass Astral Telescope)**, and **Open 8-Column Celestial Sanctum (`+45.03 m`, golden
+    star compass ring inlay)** under an open crown (`+54.4 m`), two counter-rotating **Golden Armillary Rings** (`R = 9 m` / `6 m`),
+    and a bobbing cyan crystal (`y = 59.5 m`, apex `~66 m`). `level.farDrop = 58`.
+- **What she can do** (checked headless): walk across the South Bridge and in through the Rotunda portal; climb the 26-step
+  interior staircase onto the `+5.20 m` Mezzanine; climb the flush West face across all 3 tiers (`0 → 11 → 31 → 45 m`) to the
+  Sanctum center; stroll the Observatory Deck and drop across tiers down to the Courtyard (`46.18 → 11.0 → 0.03 m`); walk both
+  West and East 7-bay Cloister arcades. Zero coplanar overlap pairs (`0` pairs `>= 2 cm²`); `town-wall`, `castle`,
+  `town-plaza`, and `town-guild` boot unchanged (`0` errors); WebKit `412 × 892` DPR 2 boots cleanly with `0` errors.
+- **What it costs a phone**: heaviest frame **62 draws / 118,702 triangles (`0.12 M`)** upright (`412 × 892`) and **54 draws /
+  118,644 triangles (`0.12 M`)** on its side (`892 × 412`), `27` shader programs (`🔮 ลานสถาบัน มองหอคอยเวท`).
+- **Not yet**: her textures; placing onto Gemini's `10. arcane_spire` pad `(-146, -18)` at `+27 m`; phone check.
+
+## The house system (`town-houses.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-houses.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Shown the trials' houses, each the same box (one height, one gable roof, one pattern of timbers), with three
+pictures of old half-timbered streets ("ปัญหาเรื่องแพทเทิร์นสิ่งปลูกสร้างทำไงดี"), she chose of the fixes offered
+**"ระบบประกอบบ้านไม่ซ้ำ"**: every house assembled from parts by rules, no two neighbours alike; first a page of the new
+houses side by side, as in her second picture. Offered too and not chosen yet: weathered surfaces, the street's things
+(signs, barrels, flower boxes), a few great houses to a street. **The trials' houses stay as they are until she says.**
+
+- **The recipe** (`town-houses-kit.js`, `recipe(rng, { L, D, detached, prev, ends, shop })`): one to three timber storeys
+  over a stone one (a narrow house more often tall), its eaves or its gable to the street (a narrow house more often its
+  gable); each storey jettied 0.3–0.52 m over the one below, now and then not; the framing in one of the period's four
+  patterns (`FRAMES`: plain; alemannic, wide panels and long braces; franconian, curved braces in pairs and St Andrew's
+  crosses under the windows, often red; saxon, close posts, two rails, short braces at the corners); timber brown, red
+  or grey; plaster mostly white or cream, now and then ochre, grey, butter or peach; roofs 49–62°, mostly clay (brown,
+  ochre, a red now and then), slate, a few wooden shingles; a half-hip at a gable now and then; a ridge sagging a little
+  with age; shutters on about a quarter (no red on red timbers, no yellow on warm plaster). A house with its eaves to the
+  street may have a cross gable rising a storey from its front, or one or two dormers; chimneys. A house standing free
+  may have an outside stair up one end to its first storey (a landing with a pent roof, its door) and a lean-to of boards
+  at the other.
+- **No two neighbours alike**: the next house differs from the one before in its height or its roof's way, and in its
+  framing, its plaster, its roof's stuff and its shutters; a cross gable never stands next to a cross gable.
+- **The parts' rules** (the period's, `docs/world-rules.md`, *Houses and the town*): windows in axes over the openings
+  below; the door's arch and a shop's on the street. A gable is framed in tiers as the storeys are: a rail at each attic
+  floor (2.2 m), posts on it beside its windows and between to its pattern's widths, braces by the pattern, a rail under
+  its windows; its windows over the axes below that fit under the rakes (clear of the rafters), fewer and
+  smaller up the gable, one in the middle where none fits; the rafters 3 cm under the roof (never in its plane). Under
+  every overhang its soffit (the eaves, the verges, a half-hip, the dormers', the cross gables'), so nothing is seen
+  through from below. In a row, a house keeps to its own lot: its end walls at a neighbour 5 cm in (their timbers flush
+  with the line), no sill course there, its verge 1.2 cm out of the wall's plane; a gable-front house's eave stands 12 cm
+  over a neighbour, 45 cm where it is shown.
+- **The page** (`town-houses-world.js`, `PLAN`): a paved street along x; on its north side ten houses standing free with
+  gaps between (each its own recipe: half-hips, outside stairs, lean-tos where it chose them); on its south side a row of
+  houses side by side over 128 m, its two ends shown. `?seed=N` builds another (`PLAN.seed` 23).
+- **What she can do** (checked headless): walk the street end to end and between the free houses to their yards; up an
+  outside stair to its landing (its end rail she vaults); climb a house's back, its ends, a front with no jetty, over
+  the ridge and down its front to the street; along its roofs. A front jettied over the street she does not climb: the
+  jetty stands out over her (as the guild hall's). No page errors; no faces of different stuff in one plane
+  (`coplanar.py`, the whole scene).
+- **What it costs a phone**: the heaviest of its five places and three views from afar 86 draws and 0.33 M triangles,
+  upright and on its side alike (every pass: the shadows and the picture). Made in about 1 s.
+- **On the kits**: `town-wall-kit.js` `?v=6` in every page that maps it gains the houses' materials (`timberRed`,
+  `timberGrey`, `plasterWhite`, `plasterOchre`, `plasterGrey`, `shingles`, `doorWood`): empty, and so not drawn, elsewhere.
+- **Not yet**: the new houses in the trials (the hill quarter, the river, the castle, the guild's square) and on Gemini's
+  metropolis, when she says; the other fixes offered; her textures; inside the houses.
 
 ## iOS: her iPhone first
 
