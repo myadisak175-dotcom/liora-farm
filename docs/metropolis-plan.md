@@ -4,7 +4,7 @@
 
 ## 1. Archetype & World Coordinates
 
-- **Archetype**: **River-Bend Hill City (เมืองเนินอัฒจันทร์ริมแม่น้ำ)** — stepped amphitheatre terraces descending southward from a soaring northern castle crag (`+54 m`) to a central lower-city market plaza (`+7 m`), wrapped on the East and South by a wide curving river (`0.0 m`) and fronted on the West by an open sloping battleground (`+3.0..+3.8 m`) for monster-stampede defense from the 25 m wall-top cannons.
+- **Archetype**: **River-Bend Hill City (เมืองเนินอัฒจันทร์ริมแม่น้ำ)** — stepped amphitheatre terraces descending southward from a soaring northern castle crag (`+114 m` since 10 Dec 2026; `+54 m` before) to a central lower-city market plaza (`+7 m`), wrapped on the East and South by a wide curving river (`0.0 m`) and fronted on the West by an open sloping battleground (`+3.0..+3.8 m`) for monster-stampede defense from the 25 m wall-top cannons.
 - **Coordinate System** (matching `hill-village-level.js` & `town-wall-world.js`):
   - `+x` = East (`-x` = West)
   - `+z` = South (`-z` = North, towards the Royal Castle & mountain backdrop)
@@ -25,7 +25,7 @@
 
 ## 3. Six Elevation Tiers & 14 Locked Landmarks / Districts
 
-Because the Outer City Wall stands **25 m** high (`walk = +31.5 m`, `bastions = +39.5 m`), the 4-Anchor Skyline rises far above the walls so every major district reads from miles away: **60 m Grand Bell/Clocktower** (`+67.5 m` ASL), **Arcane Spire** (`~+91 m` ASL), **Grand Cathedral Twin Spires** (`+95.5 m` ASL), and **Royal Castle Sky-Keep** (`+120 m` ASL).
+Because the Outer City Wall stands **25 m** high (`walk = +31.5 m`, `bastions = +39.5 m`), the 4-Anchor Skyline rises far above the walls so every major district reads from miles away: **60 m Grand Bell/Clocktower** (`+67.5 m` ASL), **Arcane Spire** (`~+91 m` ASL), **Grand Cathedral Twin Spires** (`+95.5 m` ASL), and **Royal Castle** on its crag (its church spire `+180 m` ASL since the crag was raised 60 m, 10 Dec 2026).
 
 | Tier | Elevation (m) | ID | District / Landmark | Center `(x, z)` | Footprint / Notes |
 |---|---|---|---|---|---|
@@ -44,13 +44,13 @@ Because the Outer City Wall stands **25 m** high (`walk = +31.5 m`, `bastions = 
 | **Tier 4** | `+38.0` | `11. cathedral` | ⛪ มหาวิหารหลวง & จัตุรัสแสงตะวัน | `(+106, -96)` | East citadel plaza `74 × 66 m`, rose window + twin spires (`+95.5 m` ASL) |
 | **Tier 4** | `+36.5` | `12. noble_quarter` | 🌳 ย่านคฤหาสน์ขุนนาง & สวนลอยฟ้า | `(-90, -96)` | West citadel villa pads `76 × 66 m` & hanging-garden overlook |
 | **Tier 4** | `+37.0` | `13. royal_library` | 📚 หอสมุดหลวง & หอประชุมสภา | `(0, -100)` | Central upper citadel plaza `68 × 56 m` before Castle Bridge |
-| **Tier 5** | `+54.0` | `14. royal_castle` | 🏰 ปราสาทหลวงบนผาหิน | `(0, -228)` | Sheer rocky crag `114 × 88 m` across `z ≈ -160` saddle, sky-keep soaring to `+120 m` ASL |
+| **Tier 5** | `+114.0` | `14. royal_castle` | 🏰 ปราสาทหลวงบนผาหิน | `(0, -228)` | Crag top `126 × 122 m` (`tools/castle_crag.py`), a road cut in tiers up its south face from the citadel; raised 60 m on 10 Dec 2026 (was `+54`) |
 
 ## 4. Two-Tier Defensive Fortifications (Standard `#426`)
 
-- **Outer City Wall** (`~1,380 m` perimeter, anchoring into the West & East sheer cliffs of the Castle Crag at `(±58, -206)`):
+- **Outer City Wall** (`~1,380 m` perimeter, its two ends at the foot of the Castle Crag's face, `(±68.7, -149.3)`, their towers opening onto the castle road's level tier at `+62 m` (the walk round the town goes on along it; until 10 Dec 2026 they tied into the crag's cliffs at `(±58, -206)`)):
   - **Standard dimensions (`#426`)**: `4.0 m` thick, **`25.0 m` open walk** (`+31.5 m` along lower front), **`33.0 m` round bastion towers** (`+39.5 m`), **`6.8 × 9.0 m` arched gates**, **no stairs** (warp onto the walk deck to inspect cannons/bastions and jump off safely with `level.farDrop`; wall-face climbing belongs to `town-wall.html`), iron cannons along the West Stampede Walk & Bastion Tops.
-  - **North-West & East Curtain**: steps cleanly from bastion to bastion (`+6.5 → +16.0 → +26.0 → +37.0 → +54.0 m`) up the mountain shoulders to the Castle Crag.
+  - **North-West & East Curtain**: steps cleanly from bastion to bastion (`+6.5 → +16.0 → +26.0 → +37.0 m`) up the mountain shoulders to the Castle Crag's face.
   - **Four Outer Gates**: **West Stampede Gate** `(-205, +122)`, **Harbour Water Gate** `(-68, +194)`, **South Bridge Gate** `(+21, +191.5)`, **East Valley Gate** `(+203, +105)`.
 - **Inner Citadel Wall** (enclosing Tier 4 along `z ≈ -48..-56`, tying into the Outer Wall shoulders at `(-162, -138)` and `(+166, -132)`):
   - Stands on the `11 m` cliff drop above Tier 3b (`+26.0 m` below, `+37.0 m` inside, **`14.0 m` wall walk** at `+51.0 m`, **`20.0 m` round towers** at `+57.0 m`).
@@ -68,7 +68,11 @@ Every tier connects continuously by walkable smoothed ramps (`slope < 0.58`, wel
    - **Leg B**: `(-64, +46)` (`+16.0 m`) → sweeps NW around `(-106, +14)` → `(-84, -4)` (`+26.0 m`), branching west to Arcane Spire `(-146, -18)` (`+27.0 m`).
    - **Leg C**: `(-48, -10)` (`+26.0 m`) → `(+18, -12)` (`+26.0 m`) → climbs east-to-north `(+56, -24)` → `(+34, -37)` → Inner Triumphal Gate `(0, -46)` (`+37.0 m`) → Royal Library `(0, -100)` (`+37.0 m`), fanning to Noble Quarter `(-90, -96)` (`+36.5 m`) and Cathedral `(+106, -96)` (`+38.0 m`).
 6. **Pedestrian Alley Shortcuts**: direct walkable stair-ramps linking Tier 2 ↔ Tier 3a (`x = 0` & `x = -112`) and Tier 3a ↔ Tier 3b (`x = +14` & `x = +74`).
-7. **Ceremonial Castle Bridge**: rises smoothly across the `+25 m` castle chasm from `z = -132` (`+37.0 m`) to `z = -188` (`+54.0 m`) (`~30%` walkable grade).
+7. **The Castle Road** (since 10 Dec 2026, in place of the bridge over the chasm): from the citadel's edge `(0, -130)` up the crag's south face in four tiers, each `10.2 m` deep: a ramp east `+37 → +62` (`24%`), a level tier at `+62` (the town wall's walk), a ramp east to `+92.7`, a ramp west onto the forecourt `+114` (`29%`); level bends where they turn; each tier's outer edge a retaining wall of stone with a parapet (`town-city-castle-road.js`).
+
+### 5c. The castle's crag (`tools/castle_crag.py`, 10 Dec 2026)
+
+Measured from 21 spots, the castle on its `+54 m` crag showed from almost nowhere (the terraced houses near her stood higher in her view than the castle 300-400 m off; outside, the 25 m wall hid it). Asked "ยก ปราสาทให้เห็น จาก ไกลๆ ดีไหม สัดส่วนจะเพี้ยนไหม", she chose "ยก ~60 ม.": the crag's top at `+114 m` (`CASTLE_Y`), the castle itself unchanged in size. Made last of the land (after §5b): the plateau under the castle and a forecourt, the road's four tiers on the land's drawn lines (130 m chunks of 64 pieces: what is drawn is as flat as she stands on), its cliffs the land turned to rock, falling from the whole rim with level strata, lobes and ribs, a scree at their foot; the town wall's two ends kept clear of its rock. What it made is in `metropolis.json` (`plan.castle`: tiers, walls, parapets, towers); its tiers and bends are among the plan's paved roads (painted, on the maps; not carved). Seen now from the wall walks over the four gates (about half of the castle), the plaza, two stair heads and the east walks (about a fifth); not from inside the gates or in the lanes.
 
 ### 5b. The town's own ground (`tools/town_ground.py`, 10 Dec 2026)
 

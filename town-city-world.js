@@ -55,6 +55,7 @@ import { createQuarters } from './town-city-quarters.js';
 import { createBanks } from './town-city-banks.js';
 import { mergeKit, PAVE } from './town-merged.js';
 import { createTownGround } from './town-city-ground.js';
+import { buildCastleRoad } from './town-city-castle-road.js';
 
 export const CITY = {
   seed: 31,
@@ -85,7 +86,7 @@ export const CITY = {
   // the castle on the crag: its gate (the trial's west side) to the south, where the plan's bridge comes up from the
   // citadel; its outer ward on the crag's top. The castle is 108 x 104 m, the crag's top 115 x 82: its north end stands
   // past the crag, on rock of its own (castleLand); so does its inner ward, 8 m over the outer one
-  castle: { x: 8, z: -94, top: 54, skirt: 15, fore: 86 },
+  castle: { x: 8, z: -94, top: 114, skirt: 15, fore: 86 },
   // THE TOWN BUILT UP (her word: a medieval town is dense, its houses joined, alleys cutting through everywhere), quarter
   // by quarter, each on its own level of the land: its streets the plan's roads and lanes of its own between them, each
   // with rows on both sides, back to back with the next street's (depths are set so they meet); alleys across them all
@@ -178,7 +179,6 @@ export const CITY = {
     lower: { tall: 7.4, stairs: [{ x: -160, dir: 1 }, { x: -70, dir: -1 }, { x: 140, dir: 1 }] },
     wallLane: { x: -192.5 },
   },
-  castleBridge: { from: [0, -132], to: [-8, -181], W: 8, t: 0.5, spans: [[14.5, 27.5], [30.9, 43.9]] },      // from the road's end on the citadel to before the castle's gate (8 m west of the road's line: between its two towers)
 };
 const frameOf = (f) => { const c = Math.cos(f.yaw || 0), s = Math.sin(f.yaw || 0); return ([u, y, v]) => [f.x + u * c + v * s, (f.y || 0) + y, f.z - u * s + v * c]; };
 
@@ -495,22 +495,13 @@ function castlePatch(own, metroH, box) {
 }
 
 // ---- the castle (castle-world.js, buildCastle: its walls and towers, the keep, the palace, the church, the barracks and
-// stables, the ramp, the well) and the bridge up to it from the citadel over the saddle (town-river-kit.js's bridge)
-function buildCastleSet({ ground, newSet, frame, castleOpts = {} }) {
+// stables, the ramp, the well) on its crag's top. (Until 10 Dec 2026 a bridge went up to it from the citadel over a
+// saddle; since the crag was raised 60 m a road cut into the crag's face goes up: town-city-castle-road.js)
+function buildCastleSet({ newSet, frame, castleOpts = {} }) {
   const set = newSet('castle'), kit = set.kit, castle = createCastleKit(kit);
   kit.at(frame, () => { set.built = buildCastle(kit, castle, castleOpts); });
   set.frame = frame;
-  const bs = newSet('castle-bridge'), bk = bs.kit, river = createRiverKit(bk, createCastleKit(bk)), B = CITY.castleBridge;
-  const [ax, az] = B.from, [bx, bz] = B.to, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
-  const y0 = ground(ax - ux, az - uz), y1 = CITY.castle.top;
-  const ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-  const deck = (x) => y0 + (y1 - y0) * (0.25 * ease((x - 1) / (L - 2)) + 0.75 * Math.min(1, Math.max(0, (x - 1) / (L - 2))));
-  const spans = B.spans.map(([a, b]) => ({ a, b, spring: deck((a + b) / 2) - 1.25 - (b - a) / 2 }));
-  let foot = Infinity;
-  for (let x = 0; x <= L; x += 1) foot = Math.min(foot, ground(ax + ux * x, az + uz * x));
-  bk.at({ x: ax, y: 0, z: az, yaw: Math.atan2(-uz, ux) }, () => { bs.bridge = river.bridge({ L, W: B.W, t: B.t, deck, spans, foot: foot - 3, wet: -60, from: 0.4 }); });      // (its x along the line)
-  bs.deck = deck;
-  return [set, bs];
+  return set;
 }
 
 // ---- the plaza: its paving, the bell tower, the fountain, the stalls, benches, lamps and banners (town-plaza-world.js,
@@ -765,6 +756,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   PAVE.world.value = groundLook ? 1 : 0;
   const metro = await createMetropolisWorld({ onStep });
   const plan = metro.plan, metroH = metro.level.heightAt;
+  if (plan.castle) CITY.castle.top = plan.castle.top;            // (the crag's top as the land was made: tools/castle_crag.py)
   // the land: the metropolis's, and the castle's own where that stands higher (its frame: the trial's x to the north)
   const CF = { x: CITY.castle.x, y: CITY.castle.top - CASTLE.ward, z: CITY.castle.z, yaw: Math.PI / 2 }, ownCastle = castleLand(), CO = CASTLE.outer, sk = CITY.castle.skirt + 9;
   const castleBox = [CF.x + CO.z0 - sk, CF.x + CO.z1 + sk, CF.z - CO.x1 - sk, CF.z - CITY.castle.fore + sk];
@@ -793,7 +785,6 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
 
   await onStep('กำแพงเมือง หอคอย ประตู');
   const outerVerts = plan.walls.outer.map((p) => p.slice());
-  outerVerts[outerVerts.length - 1] = [72, -206, 50];           // clear Castle East Wall (x = 60) cleanly before NE bridge
   const innerVerts = plan.walls.inner.map((p) => p.slice());
   innerVerts[innerVerts.length - 1] = [154, -126, 37];           // clear Outer Seg 15 and Cathedral pad before IE bridge
   const gatesOf = (w) => plan.gates.filter((g) => g.wall === w);
@@ -802,12 +793,14 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   const outerCircuit = buildCircuit({
     verts: outerVerts, spec: CITY.outer, gates: gatesOf('outer'), ground, newSet, name: 'wall', per: 6, cannonsOn: west,
     extraDoors: (i, x, z, base, walk, walks) => {
+      // (the wall's two ends: towers against the castle crag's face, a door at the walk onto the castle road's level
+      // tier, its bend before it: the walk round the town goes on along the road. tools/castle_crag.py)
       if (i === 0) {
-        nwDoorY = Math.min(walks[0], Math.max(69.5, (walks[0] + 68.0) / 2));
+        nwDoorY = walks[0];
         return [{ angle: 0, absY: nwDoorY, w: 2.8, spring: 2.4 }];
       }
       if (i === outerVerts.length - 1) {
-        neDoorY = Math.min(walks[0], Math.max(69.5, (walks[0] + 68.0) / 2));
+        neDoorY = walks[0];
         return [{ angle: Math.PI, absY: neDoorY, w: 2.8, spring: 2.4 }];
       }
       return [];
@@ -838,7 +831,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
       return [];
     },
   });
-  // 4 connector routes (Castle NW, Castle NE, InnerW L-viaduct, InnerE L-viaduct) closing the full 360° walkable wall loop + inner citadel links
+  // the inner citadel's links (InnerW, InnerE L-viaducts); the outer wall's ends open onto the castle road (no bridges to the castle's walls)
   const iwAng = Math.atan2(iwElbow[1] - innerVerts[0][1], iwElbow[0] - innerVerts[0][0]);
   const ieAng = Math.atan2(ieElbow[1] - innerVerts[5][1], ieElbow[0] - innerVerts[5][0]);
   const iwFrom = [innerVerts[0][0] + Math.cos(iwAng) * 3.7, innerVerts[0][1] + Math.sin(iwAng) * 3.7];
@@ -848,8 +841,6 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     { at: ieElbow, y: ieA.y, from: ieFrom, to: [ieA.x, ieA.z] },
   ];
   const wallLinks = [
-    { from: [outerVerts[0][0] + 4.8, outerVerts[0][1]], to: [-41.5, -206], y0: nwDoorY, y1: 68.0, w: 3.0, landClear: 1.6 },
-    { from: [outerVerts[outerVerts.length - 1][0] - 4.8, outerVerts[outerVerts.length - 1][1]], to: [57.5, -206], y0: neDoorY, y1: 68.0, w: 3.0, landClear: 1.6 },
     { from: iwFrom, to: iwElbow, y0: innerCircuit.tops[0][0], y1: iwA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
     { from: iwElbow, to: [iwA.x, iwA.z], y0: iwA.y, y1: iwA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
     { from: ieFrom, to: ieElbow, y0: innerCircuit.tops[5][0], y1: ieA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
@@ -869,12 +860,11 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   for (const g of plan.gates) discs.push([g.x, g.z, 22]);
 
   await onStep('ปราสาทบนผาหิน');
-  const castleOpts = { towerDoors: true, sideOpenings: { east: [[14.0, 18.0]], west: [[90.0, 94.0]] } };
-  const [castle, castleBridge] = buildCastleSet({ ground, newSet, frame: CF, castleOpts });
+  const castle = buildCastleSet({ newSet, frame: CF, castleOpts: { towerDoors: true } });
   castle.extra = [castlePatch(castleH, metroH, castleBox)];
+  const castleRoad = plan.castle ? buildCastleRoad({ castle: plan.castle, newSet }) : null;
   seal();
   discs.push([0, -232, 80]);
-  bands.push([0, CITY.castleBridge.from[1] + 4, 0, CITY.castleBridge.to[1] - 14, 10]);
   await onStep('จัตุรัสกลาง หอระฆัง');
   const plaza = buildPlazaSet({ ground, newSet });
   seal();
@@ -1037,7 +1027,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     if (art) { art.x = 113.0; art.z = 132.4; art.y = ground(113.0, 132.4); art.heading = art.yaw = yawTo(1.4, -7.2); }
     const westW = places.find((p) => p.key === 'west_wall');
     if (westW) { westW.x = -204.5; westW.y = 31.5; }
-    const pf = frameOf(plaza.frame), gf = guild.toWorld, af = frameOf(arcane.frame), cf = frameOf(CF), CB = CITY.castleBridge, H = CITY.harbour;
+    const pf = frameOf(plaza.frame), gf = guild.toWorld, af = frameOf(arcane.frame), cf = frameOf(CF), H = CITY.harbour;
     add('set_bell', '🔔 ระเบียงหอระฆัง (+39 ม.)', pf([-0.6, plaza.meta.galleryY + 0.03, -20]), yawTo(0, 1));
     add('set_guild', '🍺 ในกิลด์ หน้าเคาน์เตอร์', gf(guild.guild.spots.counter), yawTo(0, -1));
     add('set_inn', '🍻 ในโรงเตี๊ยม หน้าบาร์', inn.toWorld(inn.inn.spots.bar), yawTo(0, -1));
@@ -1046,7 +1036,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     add('set_spire_in', '🔮 ในหอคอยเวท', af([0, 0.05, 6.5]), yawTo(-1, 0));
     add('set_cathedral', '⛪ ในมหาวิหาร', frameOf(cathedral.frame)([0, 0.2, 9]), yawTo(0, -1));
     add('set_spire_top', '✨ ยอดหอคอยเวท (+45 ม.)', af([0, arcane.meta.crownY, -1.6]), yawTo(1, 0));
-    add('set_castle_bridge', '🌉 สะพานขึ้นปราสาท', [CB.from[0], ground(CB.from[0], CB.from[1] + 6), CB.from[1] + 6], yawTo(CB.to[0] - CB.from[0], CB.to[1] - CB.from[1]));
+    if (castleRoad) add('set_castle_road', '🏰 ทางขึ้นปราสาท (ตีนผา)', [castleRoad.foot[0], ground(castleRoad.foot[0], castleRoad.foot[2]), castleRoad.foot[2]], yawTo(1, 0));
     add('set_castle_inner', '🏰 ลานปราสาทชั้นใน', cf([166, CASTLE.inner, -6]), yawTo(0, -1));
     add('set_pier', '⚓ ปลายท่าเรือไม้', [H.piers[1], H.top, H.face + 12.5], yawTo(0, 1));
     add('set_wall_gate', '🚪 หน้าประตูเมืองตะวันตก (นอกเมือง)', [-236, ground(-236, 122), 122], yawTo(1, 0));
@@ -1067,7 +1057,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     add('wall_ne', '🛡️ กำแพงอีสาน & ลานประลอง', wNE.pos, wNE.yaw);
     const wIn = wallAt(innerCircuit.segs[2], 50, 1);
     add('wall_inner', '🏛️ กำแพงปราการชั้นใน (+51 ม.)', wIn.pos, wIn.yaw);
-    add('wall_north_castle', '👑 กำแพงหลวงปราสาท (+68 ม.)', [57.5, 68.0, -242], yawTo(0, 1));
+    add('wall_north_castle', `👑 กำแพงหลวงปราสาท (+${Math.round(CITY.castle.top + CASTLE.outer.walk)} ม.)`, [57.5, CITY.castle.top + CASTLE.outer.walk, -242], yawTo(0, 1));
   }
   const level = createCityLevel({
     ground, kindAt: (x, z) => { const k = metro.level.surfaceAt(x, z); return townGround && k === 'grass' && townGround.pavedAt(x, z) < 0 ? 'stone' : kindOf[k] || k; },      // (her steps on the painted paving sound of stone)
@@ -1108,7 +1098,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   quarters.settle({ x: places[0].x, y: places[0].y + 1.6, z: places[0].z });
 
   return {
-    metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, banks, bankOf, cannons, plaza, guild, inn, smithy, arcane, cathedral, bridge, harbour, castle, castleBridge, ground, townGround,
+    metro, plan, config: CITY, level, object, places, sets, houses, rows, quarters, quarterSets, banks, bankOf, cannons, plaza, guild, inn, smithy, arcane, cathedral, bridge, harbour, castle, castleRoad, ground, townGround,
     walls: { outer: outerVerts, inner: innerVerts, bridges: wallLinks, elbows: wallElbows },
     districtAt: metro.districtAt,
     setBlocks(on) { blocks = !!on; metro.massingGroup.visible = blocks; },
