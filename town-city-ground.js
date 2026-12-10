@@ -1,7 +1,7 @@
 // town-city-ground.js
-// The town's ground as ONE surface (town-city.html?ground=1). The user, 10 Dec 2026, of three pictures of the town (a
-// slit across the walk on a bank's wall, grass coming up through a lane's paving, the plaza's grey paving meeting the
-// cream road up the bank at a toothed edge): "มา ไล่เก็บงาน ทางเดิน งาน พื้น ที่มัน ประกอบไม่ เรียบ ดี กว่า ค่ะ อาจจะ ต้อง
+// The town's ground as ONE surface (town-city.html; ?ground=0: as before). The user, 10 Dec 2026, of three pictures of
+// the town (a slit across the walk on a bank's wall, grass coming up through a lane's paving, the plaza's grey paving
+// meeting the cream road up the bank at a toothed edge): "มา ไล่เก็บงาน ทางเดิน งาน พื้น ที่มัน ประกอบไม่ เรียบ ดี กว่า ค่ะ อาจจะ ต้อง
 // ทำ texture สำหรับ พื้น หรือที ไอเดียไหม"; of the ways offered she chose "พื้นผืนเดียว", all three edges to try side by
 // side ("หญ้าแทรกร่องหิน", "คันหินขอบถนน", "ดินเหยียบจางๆ") and the game's brush-stroke grass ("ลายพู่กันแบบหญ้าในเกม").
 //
@@ -19,9 +19,10 @@
 // painterly look: clumpAt, strokeAt, dabColor). Outside the town the land is as it was (its sand, its cliffs, its roads),
 // its grass in the same dabs. The banks' walks are one strip each (town-city-banks.js, strip).
 //
-//   const g = createTownGround({ rect, paved, walls, edge, land })
+//   const g = createTownGround({ rect, paved, sloped, walls, edge, land })
 //     rect   [x0, x1, z0, z1]: the town (m); the map is a texel every GROUND.texel m over it
 //     paved  shapes paved: { line: [[x, z] …], r } (a way, r its half width), { disc: [x, z], r }, { poly: [[x, z] …] }
+//     sloped shapes paved however steep the land under them (the stairways' borders and their ends: stone round stone)
 //     walls  shapes stood on it: houses' feet ({ poly }), walls ({ line, r }: half the thickness at its foot)
 //     areas  [{ box: [x0, x1, z0, z1], level: [lo, hi] }]: the built-up quarters, paved throughout on their level
 //     edge   'grass' | 'kerb' | 'earth': where the paving meets grass (her three to try: ?edge=)
@@ -268,8 +269,9 @@ vec3 townGround() {
 }
 `;
 
-export function createTownGround({ rect, paved, walls, areas = [], edge = 'grass', land, heightAt }) {
+export function createTownGround({ rect, paved, sloped = [], walls, areas = [], edge = 'grass', land, heightAt }) {
   const R = GROUND.range, T = GROUND.texel, P = distanceMap(rect, paved), Wm = distanceMap(rect, walls, GROUND.wallRange);
+  const S = sloped.length ? distanceMap(rect, sloped) : null;
   const { w, h } = P, data = new Uint8Array(w * h * 4);
   // the land's height at every texel (its slope from them: nothing paved up a bank)
   const Hg = new Float32Array(w * h);
@@ -294,7 +296,7 @@ export function createTownGround({ rect, paved, walls, areas = [], edge = 'grass
       // paved: the ways' shapes, and a little apron round every house and wall (the slips between houses, a wall's foot:
       // no grass edge drawn there); never up a bank: past GROUND.steep the paving ends, by the land's own slope (smooth,
       // not the land's triangles)
-      const s = Math.sqrt(gx * gx + gz * gz) / (2 * T), dp = Math.max(Math.min(P.d[k], dw - GROUND.apron), (s - GROUND.steep) * 6);
+      const s = Math.sqrt(gx * gx + gz * gz) / (2 * T), dp = Math.min(Math.max(Math.min(P.d[k], dw - GROUND.apron), (s - GROUND.steep) * 6), S ? S.d[k] : R);
       data[k * 4] = Math.round(Math.min(1, Math.max(0, (dp + R) / (2 * R))) * 255);
       data[k * 4 + 1] = Math.round(Math.min(1, Math.max(0, dw / R)) * 255);
       data[k * 4 + 3] = 255;

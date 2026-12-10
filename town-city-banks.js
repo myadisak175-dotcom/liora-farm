@@ -15,21 +15,39 @@
 //                     the wall goes on along the line it had, the fill back to the upper level's edge). Returns { face:
 //                     its runs' faces joined (a line going east, the lower side on its right), runs: [{ x0, x1, face,
 //                     back, U, L }] }
-//   banks.fillAt(x, z)  the fill's height there (-Infinity: none)
-//   banks.build(kit, alleys, b, { stairs, strip })   its walls, the fill's paving and the flights along its face (stairs:
-//                     [{ x (the flight's middle), dir: 1 rising east, -1 west }]). Returns { keeps: [fn(x, z)] (where no
-//                     house may stand: each flight, its landing, the ground before it), courts: [[[x, z] …] …] (the
-//                     ground before each flight, out toward the lane: to be paved) }. strip (town-city-ground.js, her
+//   banks.fillAt(x, z)  the fill's height there (-Infinity: none): from the wall's face back to where its walk ends
+//   banks.build(kit, alleys, b, { stairs, strip, land })   its walls, the fill's paving and the flights along its face
+//                     (stairs: [{ x (the flight's middle), dir: 1 rising east, -1 west }]). Returns { keeps: [fn(x, z)]
+//                     (where no house may stand: each flight, its landing, the ground before it), courts: [[[x, z] …] …]
+//                     (the ground before each flight, out toward the lane: to be paved) }. strip (town-city-ground.js, her
 //                     "พื้นผืนเดียว", 10 Dec 2026): the fill paved as ONE strip along the whole run (boxes along each piece
 //                     of the face parted into wedges wherever the face turned: 26 of them, some metres wide at the walk's far
-//                     side), its pattern the world's; the courts not laid as boxes (the ground under them is painted)
-//   banks.flight(kit, alleys, { x, top, base, rise, w })   a flight up a bank going north (by the town wall): its top
-//                     tread at z top, rising `rise` from `base`. Returns { bottom (its foot's z), keep }
+//                     side), its pattern the world's; the courts not laid as boxes (the ground under them is painted). And
+//                     since her "บางจุด ปิด ไม่ สนิท" (10 Dec 2026), a walk closed all round: the strip from just behind the
+//                     wall's face (under its coping and parapet: no slit between them), a face of stone down from its far
+//                     edge to below the land behind it (land(x, z): that land; where it lies lower, the walk stands on a
+//                     low wall, nothing seen under its edge), its two end walls along the fill's own ends (x0, x1), as
+//                     deep as the strip, capped with dressed stone as the wall's coping is (a flight can stand against one)
+//   banks.flightAt({ x, top, base, rise, east })   a flight up a bank going north (by the town wall), not built yet: its
+//                     top tread at z top, rising `rise` from `base`, a landing of stone beyond it; east: the x of a wall
+//                     beside it (it is widened to stand against it). Returns its plan { x, top, base, rise, run, bottom, w,
+//                     below(x, z) }: below, the height the land must stay under there for every tread to stand on it
+//                     (Infinity where the flight asks nothing). Since her "บันได มันไม่พอดี" (10 Dec 2026: a flight laid on
+//                     a bank steeper than itself, its upper treads sunk in the land, grass over them) the land is dug down
+//                     under each flight (a hand's breadth under its treads and its landing, none at the foot, a little at
+//                     the landing's far end), the land either side sloping back up to the bank as grass (her "ให้หญ้าขึ้น").
+//                     (The landing: the land's pieces are two metres a side, and a slope dug to end in level ground sagged
+//                     under the top tread's edge; it ends on the landing instead)
+//   banks.flight(kit, alleys, plan)   builds it, both sides faced with stone. Returns { bottom (its foot's z), keep }
 // A flight's step is the hill quarter's (STEP); a landing half way.
 
 import { STEP } from './town-alleys-kit.js';
 
 const W = 2.4, LANDING = 2.0, TOP = 2.4, COURT = 4.0, PAR = 0.45;
+// the land dug under a flight: how far under its treads, how wide flat either side of it, the grass's slope back up
+const DIG = { under: 0.3, ease: 1.5, side: 0.9, slope: 0.8, end: 0.12, past: 0.5 };
+// a walk's strip: from this far behind the wall's face (its coping reaches 0.35 m back, its parapet 0.5 m)
+const FRONT = 0.1;
 
 // along a line of [x, z] points going east: its z at x
 function zAt(pts, x) {
@@ -49,6 +67,8 @@ const thin = (pts, tol) => {
 };
 const median = (a) => { const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
 const flightRun = (rise) => { const n = Math.max(1, Math.round(rise / 2 / STEP.rise)); return { n, run: 2 * n * STEP.going + LANDING }; };
+// where a run's walk ends behind the wall: the fill's back (a walk's width from the face, if that lies further)
+const backAt = (r, x) => Math.min(zAt(r.face, x) - 5.2, zAt(r.back, x));
 
 export function createBanks({ base }) {
   const all = [];
@@ -88,11 +108,11 @@ export function createBanks({ base }) {
     fillAt(x, z) {
       for (const b of all) for (const r of b.runs) {
         if (x < r.x0 - 0.05 || x > r.x1 + 0.05) continue;
-        if (z <= zAt(r.face, x) && z >= zAt(r.back, x) - 0.01) return r.U;
+        if (z <= zAt(r.face, x) && z >= backAt(r, x) - 0.01) return r.U;      // (out to the walk's far edge: she walks where it is drawn)
       }
       return -Infinity;
     },
-    build(kit, alleys, b, { stairs = [], strip = false } = {}) {
+    build(kit, alleys, b, { stairs = [], strip = false, land = base } = {}) {
       const keeps = [], courts = [];
       for (const r of b.runs) {
         const h = r.U - r.L, F = (x) => [x, zAt(r.face, x)];
@@ -153,27 +173,42 @@ export function createBanks({ base }) {
             kit.run(F(c0), F(c1), r.L, (len) => alleys.retaining({ L: len, h, parapet: !open }));
           }
         }
-        // the fill's two ends closed with stone, down from the walk to below the land
+        // the fill's two ends closed with stone, down from the walk to below the land (strip: along x0 and x1 as fillAt
+        // ends the fill, from before the wall's foot back to where the walk ends, a dressed coping on top as the wall's:
+        // nothing open along the walk's end; a flight beside it can stand against it)
         const D0 = zAt(r.face, r.x0) - zAt(r.back, r.x0) + 0.4, D1 = zAt(r.face, r.x1) - zAt(r.back, r.x1) + 0.4, n = r.face.length;
-        kit.run(r.face[0], r.face[1], r.L, () => kit.M.stone.box(-0.25, Math.max(0.6, D0), kit.DEEP, h, -0.3, 0, 'xz'));
-        kit.run(r.face[n - 2], r.face[n - 1], r.L, (len) => kit.M.stone.box(-0.25, Math.max(0.6, D1), kit.DEEP, h, len, len + 0.3, 'xZ'));
-        // the fill paved: from behind the parapet back to the upper level (at least a walk's width). strip: one strip
-        // along the run, x by x as fillAt reads the fill (its front 0.5 m behind the face, its back where the fill ends or
-        // a walk's width back), every half metre and at each of the face's corners; its two ends along the end walls
         if (strip) {
-          const F = r.face, n = F.length, y = r.U + 0.035, line = [];
+          for (const [xa, xb, fc] of [[r.x0 - 0.3, r.x0, 'xzZ'], [r.x1, r.x1 + 0.3, 'XzZ']]) {
+            const xe = xa < r.x0 ? r.x0 : r.x1, z0 = backAt(r, xe), z1 = zAt(r.face, xe) + 0.25;
+            kit.M.stone.box(xa, xb, r.L + kit.DEEP, r.U, z0, z1, fc);
+            kit.M.dressing.box(xa - (xa < r.x0 ? 0.04 : 0), xb + (xa < r.x0 ? 0 : 0.04), r.U - 0.04, r.U + 0.1, z0 - 0.04, z1 + 0.04, 'xXYzZ');
+          }
+        } else {
+          kit.run(r.face[0], r.face[1], r.L, () => kit.M.stone.box(-0.25, Math.max(0.6, D0), kit.DEEP, h, -0.3, 0, 'xz'));
+          kit.run(r.face[n - 2], r.face[n - 1], r.L, (len) => kit.M.stone.box(-0.25, Math.max(0.6, D1), kit.DEEP, h, len, len + 0.3, 'xZ'));
+        }
+        // the fill paved: from behind the parapet back to the upper level (at least a walk's width). strip: one strip
+        // along the run, x by x as fillAt reads the fill (its front just behind the face, under the coping; its back where
+        // the walk ends: backAt), every half metre and at each of the face's corners, from end wall to end wall; from its
+        // far edge a face of stone down to below the land behind it
+        if (strip) {
+          const F = r.face, y = r.U + 0.035, line = [];
           const xs = new Set(F.map((p) => p[0]));
           for (let x = r.x0 + 0.5; x < r.x1 - 0.25; x += 0.5) xs.add(x);
-          const X = [...xs].filter((x) => x > r.x0 + 1e-6 && x < r.x1 - 1e-6).sort((p, q) => p - q);
-          const end = (A, B, at) => { const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, a = [(B[1] - A[1]) / l, -(B[0] - A[0]) / l], d = Math.max(5.2, zAt(r.face, at[0]) - zAt(r.back, at[0]) + 0.4); return [[at[0] + a[0] * 0.5, y, at[1] + a[1] * 0.5], [at[0] + a[0] * d, y, at[1] + a[1] * d]]; };
-          line.push(end(F[0], F[1], F[0]));
-          for (const x of X) line.push([[x, y, zAt(r.face, x) - 0.5], [x, y, Math.min(zAt(r.face, x) - 5.2, zAt(r.back, x) - 0.4)]]);
-          line.push(end(F[n - 2], F[n - 1], F[n - 1]));
+          for (const x of [...xs].filter((x) => x >= r.x0 && x <= r.x1).sort((p, q) => p - q)) line.push([[x, y, zAt(r.face, x) - FRONT], [x, y, backAt(r, x)]]);
           const uv = (p) => [p[0], -p[2]];
           for (let i = 0; i + 1 < line.length; i++) {
             const [fa, ba] = line[i], [fb, bb] = line[i + 1];
             kit.M.paving.tri(fa, fb, bb, uv(fa), uv(fb), uv(bb));      // (wound to face up: x east, z south)
             kit.M.paving.tri(fa, bb, ba, uv(fa), uv(bb), uv(ba));
+          }
+          // (its far edge: down to half a metre under the lowest of the land a metre round each point, 0.8 m at least)
+          const low = (p) => Math.min(y - 0.3, land(p[0], p[2]), land(p[0], p[2] - 1), land(p[0] - 1, p[2]), land(p[0] + 1, p[2])) - 0.5;
+          const bk = line.map(([, q]) => [q[0], q[2], low(q)]);
+          for (let i = 0; i + 1 < bk.length; i++) {
+            const [px, pz, pl] = bk[i], [qx, qz, ql] = bk[i + 1];
+            kit.M.stone.tri([px, pl, pz], [px, y, pz], [qx, y, qz], [-px, pl], [-px, y], [-qx, y]);      // (facing away from the walk: north)
+            kit.M.stone.tri([px, pl, pz], [qx, y, qz], [qx, ql, qz], [-px, pl], [-qx, y], [-qx, ql]);
           }
           continue;
         }
@@ -189,10 +224,35 @@ export function createBanks({ base }) {
       }
       return { keeps, courts };
     },
-    // a flight up a bank going north (by the town wall), both sides faced with stone
-    flight(kit, alleys, { x, top, base: y0, rise }) {
-      const { run } = flightRun(rise), bottom = top + run;
-      kit.at({ x: x - W / 2, y: y0, z: bottom, yaw: Math.PI / 2 }, () => alleys.stairs({ run, rise, w: W, landing: LANDING, left: 'side', right: 'side' }));
+    // a flight up a bank going north (by the town wall), not built yet: its size, and the land it needs dug away
+    flightAt({ x, top, base: y0, rise, east = null }) {
+      const { n, run } = flightRun(rise), bottom = top + run, fr = rise / 2, rs = fr / n, go = (run - LANDING) / 2 / n, end = run + TOP;
+      // (the line under every tread's front edge: each tread stands on or above it; the landings level)
+      const under = (u) => (u < n * go ? rs * u / go : u < n * go + LANDING ? fr : u < run ? fr + rs * (u - n * go - LANDING) / go : rise);
+      // (east: where the wall beside it stands; the flight widened to it, nothing between them)
+      const w = east === null ? W : Math.max(W, east - (x - W / 2)), mid = x - W / 2 + w / 2, inner = w / 2 + DIG.side;
+      return {
+        x, top, base: y0, rise, run, bottom, w,
+        below(px, pz) {
+          const u = bottom - pz, a = Math.abs(px - mid) - inner;
+          if (u < 0 || u > end + 8 || a > 10) return Infinity;
+          // (a hand's breadth under the treads and the landing, none at the foot (nothing shows under the first tread), a
+          // little at the landing's far end, the land rising from it: no grass over its edge)
+          const e = u <= end ? under(u) - Math.min(DIG.under * Math.min(1, u / DIG.ease), DIG.end + (DIG.under - DIG.end) * (end - u) / DIG.ease) : rise - DIG.end + DIG.past * (u - end);
+          return y0 + e + DIG.slope * Math.max(0, a);
+        },
+      };
+    },
+    // a flight up a bank going north (by the town wall), both sides faced with stone, a landing of stone at its top
+    flight(kit, alleys, { x, top, base: y0, rise, run, bottom, w = W }) {
+      kit.at({ x: x - W / 2, y: y0, z: bottom, yaw: Math.PI / 2 }, () => {
+        alleys.stairs({ run, rise, w, landing: LANDING, left: 'side', right: 'side' });
+        kit.M.stone.box(run, run + TOP, kit.DEEP, rise - 0.12, 0, w, 'XzZ');
+        kit.M.dressing.box(run, run + TOP, rise - 0.12, rise, 0, w, 'XYzZ');
+        kit.solid(run - 0.05, run + TOP, 0, w, (u, v, out) => out.push([kit.SOLID_DEEP, rise, 'stone']));
+      });
+      // (where no house may stand: as it was before the flight was widened and given its landing, so the rows round it
+      // are laid as they were; the lane before it keeps them off the landing)
       return { bottom, keep: (px, pz) => px > x - W / 2 - 0.6 && px < x + W / 2 + 0.6 && pz > top - 0.6 && pz < bottom + 1.2 };
     },
   };
