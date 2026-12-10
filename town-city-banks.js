@@ -68,7 +68,7 @@ export function createBanks({ town, land }) {
       for (const b of all) for (const r of b.runs) {
         if (x < r.x0 - 0.05 || x > r.x1 + 0.05) continue;
         const f = zAt(r.face, x);
-        if (z <= f && z >= f - P.walk - 0.01) return r.top(x, z) + 0.035;
+        if (z <= f && z >= f - P.walk - 0.01) return r.top(x, z) + 0.020;
       }
       return -Infinity;
     },
@@ -231,56 +231,86 @@ export function createBanks({ town, land }) {
         }
 
         // the run's exposed ends: a watertight wall closing the walk's side from z0 = f - P.walk to the battered front,
-        // with every face closed and sloped dressed coping following r.top (skipped where buried in the East Town Wall)
+        // flush inside the run with a full return parapet and dressed coping matching the front wall (skipped where buried in the East Town Wall)
         const ends = [[r.x0, -1, 0]];
         if (r.x1 < 200) ends.push([r.x1, 1, N - 1]);
         for (const [xe, sDir, endIdx] of ends) {
-          const ew = 0.35, xa = sDir < 0 ? xe - ew : xe - 0.15, xb = sDir < 0 ? xe + 0.15 : xe + ew;
+          const ew = pw;
+          const xOut = xe, xIn = xe - sDir * ew;
           const f = zAt(r.face, xe), z0 = f - P.walk, z1 = f;
+          const [fxIn, fzIn] = offAt(endIdx, -pw);
           const [, fbz] = offAt(endIdx, BAT);
           const zfBot = Math.max(f + BAT, fbz);
-          const yb = r.top(xe, z0), yf = r.top(xe, z1);
+          const yb = r.top(xOut, z0), yf = r.top(xOut, z1), yfIn = r.top(xOut, fzIn);
           const outX = [sDir, 0, 0], inX = [-sDir, 0, 0];
-          const [xOut, xIn] = sDir < 0 ? [xa, xb] : [xb, xa];
-          // outer side, inner side facing the walk (split at yBase to match front skirt + batter), back at z0, front skirt + batter
+          const xa = Math.min(xOut, xIn), xb = Math.max(xOut, xIn);
+          // single seamless outer face from yBase to top of parapet on [z0, fzIn], plus front triangle/quad on [fzIn, f]
           quad(kit.M.stone, [xOut, yDeep, z0], [xOut, yDeep, zfBot], [xOut, yBase, zfBot], [xOut, yBase, z0], [z0, yDeep], [zfBot, yDeep], [zfBot, yBase], [z0, yBase], outX);
-          quad(kit.M.stone, [xOut, yBase, z0], [xOut, yBase, zfBot], [xOut, yf, z1], [xOut, yb, z0], [z0, yBase], [zfBot, yBase], [z1, yf], [z0, yb], outX);
+          quad(kit.M.stone, [xOut, yBase, z0], [xOut, yBase, fzIn], [xOut, yfIn + ph, fzIn], [xOut, yb + ph, z0], [z0, yBase], [fzIn, yBase], [fzIn, yfIn + ph], [z0, yb + ph], outX);
+          quad(kit.M.stone, [xOut, yBase, fzIn], [xOut, yBase, zfBot], [xOut, yf, z1], [xOut, yfIn, fzIn], [fzIn, yBase], [zfBot, yBase], [z1, yf], [fzIn, yfIn], outX);
+          // inner side facing the walk (single seamless face yBase .. y+ph on [z0, fzIn], plus front [fzIn, f] below yT)
           quad(kit.M.stone, [xIn, yDeep, z0], [xIn, yDeep, zfBot], [xIn, yBase, zfBot], [xIn, yBase, z0], [z0, yDeep], [zfBot, yDeep], [zfBot, yBase], [z0, yBase], inX);
-          quad(kit.M.stone, [xIn, yBase, z0], [xIn, yBase, zfBot], [xIn, yf, z1], [xIn, yb, z0], [z0, yBase], [zfBot, yBase], [z1, yf], [z0, yb], inX);
-          quad(kit.M.stone, [xa, yDeep, z0], [xb, yDeep, z0], [xb, yb, z0], [xa, yb, z0], [xa, yDeep], [xb, yDeep], [xb, yb], [xa, yb], [0, 0, -1]);
-          quad(kit.M.stone, [xa, yDeep, zfBot], [xb, yDeep, zfBot], [xb, yBase, zfBot], [xa, yBase, zfBot], [xa, yDeep], [xb, yDeep], [xb, yBase], [xa, yBase], [0, 0, 1]);
-          quad(kit.M.stone, [xa, yBase, zfBot], [xb, yBase, zfBot], [xb, yf, z1], [xa, yf, z1], [xa, yBase], [xb, yBase], [xb, yf], [xa, yf], [0, BAT, 1]);
-          // sloped dressed coping on top (all visible faces: top, bottom, sides, front, back)
-          const ca = xa - 0.04, cb = xb + 0.04, cz0 = z0 - 0.04, cz1 = z1 + 0.06;
-          const cy0 = yb - 0.04, cy1 = yb + 0.08, fy0 = yf - 0.04, fy1 = yf + 0.08;
-          quad(kit.M.dressing, [ca, cy1, cz0], [cb, cy1, cz0], [cb, fy1, cz1], [ca, fy1, cz1], [ca, -cz0], [cb, -cz0], [cb, -cz1], [ca, -cz1], [0, 1, 0]);
-          quad(kit.M.dressing, [ca, cy0, cz0], [cb, cy0, cz0], [cb, fy0, cz1], [ca, fy0, cz1], [ca, -cz0], [cb, -cz0], [cb, -cz1], [ca, -cz1], [0, -1, 0]);
-          quad(kit.M.dressing, [ca, cy0, cz0], [ca, cy0, cz1], [ca, fy1, cz1], [ca, cy1, cz0], [cz0, cy0], [cz1, fy0], [cz1, fy1], [cz0, cy1], [-1, 0, 0]);
-          quad(kit.M.dressing, [cb, cy0, cz0], [cb, cy0, cz1], [cb, fy1, cz1], [cb, cy1, cz0], [cz0, cy0], [cz1, fy0], [cz1, fy1], [cz0, cy1], [1, 0, 0]);
-          quad(kit.M.dressing, [ca, cy0, cz0], [cb, cy0, cz0], [cb, cy1, cz0], [ca, cy1, cz0], [ca, cy0], [cb, cy0], [cb, cy1], [ca, cy1], [0, 0, -1]);
-          quad(kit.M.dressing, [ca, fy0, cz1], [cb, fy0, cz1], [cb, fy1, cz1], [ca, fy1, cz1], [ca, fy0], [cb, fy0], [cb, fy1], [ca, fy1], [0, 0, 1]);
-          kit.solid(ca, cb, cz0, cz1, (u, v, out) => out.push([kit.SOLID_DEEP, r.top(xe, v) + 0.08, 'stone']));
+          quad(kit.M.stone, [xIn, yBase, z0], [xIn, yBase, fzIn], [xIn, yfIn + ph, fzIn], [xIn, yb + ph, z0], [z0, yBase], [fzIn, yBase], [fzIn, yfIn + ph], [z0, yb + ph], inX);
+          quad(kit.M.stone, [xIn, yBase, fzIn], [xIn, yBase, zfBot], [xIn, r.top(xIn, z1), z1], [xIn, r.top(xIn, fzIn), fzIn], [fzIn, yBase], [zfBot, yBase], [z1, yf], [fzIn, yfIn], inX);
+          // back wall cap at z0, front foot skirt + batter below front wall
+          quad(kit.M.stone, [xa, yDeep, z0], [xb, yDeep, z0], [xb, yb + ph, z0], [xa, yb + ph, z0], [xa, yDeep], [xb, yDeep], [xb, yb + ph], [xa, yb + ph], [0, 0, -1]);
+          quad(kit.M.stone, [xa + 0.002, yDeep, zfBot], [xb - 0.002, yDeep, zfBot], [xb - 0.002, yBase, zfBot], [xa + 0.002, yBase, zfBot], [xa, yDeep], [xb, yDeep], [xb, yBase], [xa, yBase], [0, 0, 1]);
+          quad(kit.M.stone, [xa + 0.002, yBase, zfBot], [xb - 0.002, yBase, zfBot], [xb - 0.002, yf, z1], [xa + 0.002, yf, z1], [xa, yBase], [xb, yBase], [xb, yf], [xa, yf], [0, BAT, 1]);
+          // parapet top & junction cap at fzIn (closing any slight diagonal offset between xOut and fxIn)
+          quad(kit.M.stone, [xOut, yb + ph, z0], [xIn, yb + ph, z0], [xIn, yfIn + ph, fzIn], [xOut, yfIn + ph, fzIn], [xOut, -z0], [xIn, -z0], [xIn, -fzIn], [xOut, -fzIn], [0, 1, 0]);
+          const jOut = sDir < 0 ? Math.min(xOut, fxIn) : Math.max(xOut, fxIn);
+          quad(kit.M.stone, [jOut, yfIn, fzIn], [xIn, yfIn, fzIn], [xIn, yfIn + ph, fzIn], [jOut, yfIn + ph, fzIn], [jOut, yfIn], [xIn, yfIn], [xIn, yfIn + ph], [jOut, yfIn + ph], [0, 0, 1]);
+          if (Math.abs(fxIn - xOut) > 0.003 && (fxIn - xOut) * sDir < 0) {
+            quad(kit.M.stone, [xOut, yfIn, fzIn], [xOut, yf, z1], [xOut, yf + ph, z1], [xOut, yfIn + ph, fzIn], [fzIn, yfIn], [z1, yf], [z1, yf + ph], [fzIn, yfIn + ph], outX);
+          }
+          // sloped dressed coping on top of the return parapet + flush corner cap extending front coping to co0
+          const [fcxOut, fczOut] = offAt(endIdx, cov), [fcxIn, fczIn] = offAt(endIdx, -pw - cov);
+          const co0 = xOut + sDir * cov, ci0 = xIn - sDir * cov;
+          const cz0 = z0 - cov, cz1 = fczIn;
+          const ybC = r.top(co0, cz0), yfC = r.top(co0, cz1);
+          const cy0 = ybC + ph, cy1 = cy0 + ch, fy0 = yfC + ph, fy1 = fy0 + ch;
+          const cxa = Math.min(co0, ci0), cxb = Math.max(co0, ci0);
+          quad(kit.M.dressing, [co0, cy1, cz0], [ci0, cy1, cz0], [ci0, fy1, cz1], [co0, fy1, cz1], [co0, -cz0], [ci0, -cz0], [ci0, -cz1], [co0, -cz1], [0, 1, 0]);
+          quad(kit.M.dressing, [co0, cy0, cz0], [ci0, cy0, cz0], [ci0, fy0, cz1], [co0, fy0, cz1], [co0, -cz0], [ci0, -cz0], [ci0, -cz1], [co0, -cz1], [0, -1, 0]);
+          quad(kit.M.dressing, [co0, cy0, cz0], [co0, fy0, cz1], [co0, fy1, cz1], [co0, cy1, cz0], [cz0, cy0], [cz1, fy0], [cz1, fy1], [cz0, cy1], outX);
+          quad(kit.M.dressing, [ci0, cy0, cz0], [ci0, fy0, cz1], [ci0, fy1, cz1], [ci0, cy1, cz0], [cz0, cy0], [cz1, fy0], [cz1, fy1], [cz0, cy1], inX);
+          quad(kit.M.dressing, [cxa, cy0, cz0], [cxb, cy0, cz0], [cxb, cy1, cz0], [cxa, cy1, cz0], [cxa, cy0], [cxb, cy0], [cxb, cy1], [cxa, cy1], [0, 0, -1]);
+          quad(kit.M.dressing, [cxa, fy0, cz1], [cxb, fy0, cz1], [cxb, fy1, cz1], [cxa, fy1, cz1], [cxa, fy0], [cxb, fy0], [cxb, fy1], [cxa, fy1], [0, 0, 1]);
+          if ((co0 - fcxOut) * sDir > 0.005 && (co0 - fcxIn) * sDir > 0.005) {
+            const fo0 = r.top(fcxOut, fczOut) + ph, fi0 = r.top(fcxIn, fczIn) + ph;
+            const co0f0 = r.top(co0, fczOut) + ph;
+            quad(kit.M.dressing, [fcxOut, fo0 + ch, fczOut], [co0, co0f0 + ch, fczOut], [co0, fy1, fczIn], [fcxIn, fi0 + ch, fczIn], [fcxOut, -fczOut], [co0, -fczOut], [co0, -fczIn], [fcxIn, -fczIn], [0, 1, 0]);
+            quad(kit.M.dressing, [fcxOut, fo0, fczOut], [co0, co0f0, fczOut], [co0, fy0, fczIn], [fcxIn, fi0, fczIn], [fcxOut, -fczOut], [co0, -fczOut], [co0, -fczIn], [fcxIn, -fczIn], [0, -1, 0]);
+            quad(kit.M.dressing, [co0, fy0, fczIn], [co0, co0f0, fczOut], [co0, co0f0 + ch, fczOut], [co0, fy1, fczIn], [fczIn, fy0], [fczOut, co0f0], [fczOut, co0f0 + ch], [fczIn, fy1], outX);
+            quad(kit.M.dressing, [fcxOut, fo0, fczOut], [co0, co0f0, fczOut], [co0, co0f0 + ch, fczOut], [fcxOut, fo0 + ch, fczOut], [fcxOut, fo0], [co0, co0f0], [co0, co0f0 + ch], [fcxOut, fo0 + ch], [0, 0, 1]);
+          }
+          kit.solid(cxa, cxb, cz0, f, (u, v, out) => out.push([kit.SOLID_DEEP, r.top(xe, v) + ph + ch, 'stone']));
         }
-        // the walk: one strip along the run, x by x as fillAt reads it (from just behind the face, under the coping, back
-        // WALK m), every half metre and at each of the face's corners, on the terrace's plane; from its far edge a face of
-        // stone down to half a metre under the lowest of the land a metre round (0.8 m at least)
+        // the walk: one strip along the run, x by x as fillAt reads it (from just behind the face, under the coping, to a
+        // sunlit dressed-stone border + 8 cm bevel sinking beneath the terrace plane at zb = f - P.walk so there is never
+        // a black vertical drop or seam), plus a stone safety skirt beneath zb
         const xw = new Set(r.face.map((p) => p[0]));
         for (let x = r.x0 + 0.5; x < r.x1 - 0.25; x += 0.5) xw.add(x);
         const line = [...xw].filter((x) => x >= r.x0 && x <= r.x1).sort((p, q) => p - q).map((x) => {
-          const f = zAt(r.face, x), zf = f - FRONT, zb = f - P.walk;
-          return [[x, r.top(x, zf) + 0.035, zf], [x, r.top(x, zb) + 0.035, zb]];
+          const f = zAt(r.face, x), zf = f - FRONT, zt = f - P.walk + 0.30, zv = f - P.walk + 0.08, zb = f - P.walk;
+          return [
+            [x, r.top(x, zf) + 0.020, zf],
+            [x, r.top(x, zt) + 0.020, zt],
+            [x, r.top(x, zv) + 0.020, zv],
+            [x, r.top(x, zb) - 0.015, zb],
+          ];
         });
         const uv = (p) => [p[0], -p[2]];
         for (let i = 0; i + 1 < line.length; i++) {
-          const [fa, ba] = line[i], [fb, bb] = line[i + 1];
-          kit.M.paving.tri(fa, fb, bb, uv(fa), uv(fb), uv(bb));      // (wound to face up: x east, z south)
-          kit.M.paving.tri(fa, bb, ba, uv(fa), uv(bb), uv(ba));
+          const [fa, ta, va, ba] = line[i], [fb, tb, vb, bb] = line[i + 1];
+          quad(kit.M.paving, fa, fb, tb, ta, uv(fa), uv(fb), uv(tb), uv(ta), [0, 1, 0]);
+          quad(kit.M.dressing, ta, tb, vb, va, uv(ta), uv(tb), uv(vb), uv(va), [0, 1, 0]);
+          quad(kit.M.dressing, va, vb, bb, ba, uv(va), uv(vb), uv(bb), uv(ba), [0, 1, 0]);
         }
         const low = (p) => Math.min(p[1] - 0.3, ground(p[0], p[2]), ground(p[0], p[2] - 1), ground(p[0] - 1, p[2]), ground(p[0] + 1, p[2])) - 0.5;
         for (let i = 0; i + 1 < line.length; i++) {
-          const p = line[i][1], q = line[i + 1][1], pl = low(p), ql = low(q);
-          kit.M.stone.tri([p[0], pl, p[2]], p, q, [-p[0], pl], [-p[0], p[1]], [-q[0], q[1]]);      // (facing away from the walk: north)
-          kit.M.stone.tri([p[0], pl, p[2]], q, [q[0], ql, q[2]], [-p[0], pl], [-q[0], q[1]], [-q[0], ql]);
+          const p = line[i][3], q = line[i + 1][3], pl = low(p), ql = low(q);
+          quad(kit.M.stone, [p[0], pl, p[2]], p, q, [q[0], ql, q[2]], [-p[0], pl], [-p[0], p[1]], [-q[0], q[1]], [-q[0], ql], [0, 0, -1]);
         }
       }
       return { keeps, courts };

@@ -126,7 +126,7 @@ export function createAlleyKit(kit, castle) {
         let py = 0;
         for (const [u0, u1, yy] of steps) {
           M.stone.box(u0, u1, DEEP, yy + ph, z0, z1, 'zZ');
-          M.dressing.box(u0, u1 + 0.001, yy + ph, yy + ph + 0.12, z0 - 0.04, z1 + 0.04, 'xyYzZ');
+          M.dressing.box(u0, u1 + 0.001, yy + ph, yy + ph + 0.12, z0 - 0.04, z1 + 0.04, 'xXyYzZ');
           M.stone.box(u0 - 0.001, u0, Math.min(py, yy) + ph, yy + ph, z0, z1, 'x');
           py = yy;
         }

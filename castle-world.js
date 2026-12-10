@@ -304,7 +304,7 @@ export function buildCastle(kit, castle, { towerDoors = false, sideOpenings = nu
     const h = IY - Y, b = REV.batter, sl = Math.hypot(b, h);
     kit.M.stone.rect([-b, 0, 0], [0, 0, 1], [b / sl, h / sl, 0], L, sl, 0, 0);
     kit.M.stone.box(-b, 0, kit.DEEP, 0, 0, L, 'x');
-    kit.M.dressing.box(-0.12, REV.berm, h - 0.04, h + 0.12, 0, L, 'xYzZ');
+    kit.M.dressing.box(-0.12, REV.berm, h - 0.04, h + 0.12, 0, L, 'xXyYzZ');
   });
   kit.at({ x: G.x, y: IY, z: G.z }, () => castle.squareTower({ s: G.s, top: G.top, strings: [I.walk - 0.6], passage: { w: 4, spring: 4.2 }, parapet: 1.0, merlon: M,
     windows: [{ face: 0, z: 5, w: 0.9, y0: 8.4, spring: 9.6 }, { face: 2, z: 5, w: 0.9, y0: 8.4, spring: 9.6 }] }));

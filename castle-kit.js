@@ -433,7 +433,7 @@ export function createCastleKit(kit) {
           poly('wood', [[T, ye - th, zE], [X1, ye - th, zE], [X1, eave - th, sd * hw], [T, eave - th, sd * hw]], [0, -1, 0]);
           poly('wood', [[T, ye - th, zE], [X1, ye - th, zE], [X1, ye, zE], [T, ye, zE]], [0, 0, sd]);
         }
-        M.dressing.box(T, X1, ridge - 0.08, ridge + 0.18, -0.18, 0.18, 'yYX');
+        M.dressing.box(T, X1, ridge - 0.08, ridge + 0.18, -0.18, 0.18, 'xXyYzZ');
         const Ro = (hw + o) / Math.cos(step / 2);
         for (let k = 0; k < sides; k++) {
           const a0 = -Math.PI / 2 + k * step, a1 = a0 + step, am = (a0 + a1) / 2;
@@ -564,13 +564,17 @@ export function createCastleKit(kit) {
       poly('stone', [[0, 0, 0], [len, rise, 0], [len, rise + ph, 0], [0, ph, 0]], [0, 0, 1]);
       if (landing) poly('stone', [[len, rise, 0], [L, rise, 0], [L, rise + ph, 0], [len, rise + ph, 0]], [0, 0, 1]);
       poly('stone', [[0, DEEP, -pw], [0, DEEP, 0], [0, ph, 0], [0, ph, -pw]], [-1, 0, 0]);
+      poly('stone', [[L, DEEP, -pw], [L, DEEP, 0], [L, rise + ph, 0], [L, rise + ph, -pw]], [1, 0, 0]);
       // the coping
       const cy = ph + 0.12;
+      M.dressing.box(-0.05, 0, ph, cy, -pw - 0.05, 0.05, 'xyYzZ');
       poly('dressing', [[0, cy, -pw - 0.05], [len, rise + cy, -pw - 0.05], [len, rise + cy, 0.05], [0, cy, 0.05]], [-rise, len, 0]);
-      if (landing) M.dressing.box(len, L + 0.05, rise + ph, rise + cy, -pw - 0.05, 0.05, 'Y');
+      if (landing) M.dressing.box(len, L + 0.05, rise + ph, rise + cy, -pw - 0.05, 0.05, 'XYyzZ');
+      else poly('dressing', [[len, rise + ph, -pw - 0.05], [len, rise + ph, 0.05], [len, rise + cy, 0.05], [len, rise + cy, -pw - 0.05]], [1, 0, 0]);
       poly('dressing', [[0, ph, -pw - 0.05], [len, rise + ph, -pw - 0.05], [len, rise + cy, -pw - 0.05], [0, cy, -pw - 0.05]], [0, 0, -1]);
       poly('dressing', [[0, ph, 0.05], [len, rise + ph, 0.05], [len, rise + cy, 0.05], [0, cy, 0.05]], [0, 0, 1]);
-      poly('dressing', [[-0.05, ph, -pw - 0.05], [-0.05, ph, 0.05], [-0.05, cy, 0.05], [-0.05, cy, -pw - 0.05]], [-1, 0, 0]);
+      poly('dressing', [[0, ph, -pw - 0.05], [len, rise + ph, -pw - 0.05], [len, rise + ph, -pw], [0, ph, -pw]], [rise, -len, 0]);
+      poly('dressing', [[0, ph, 0], [len, rise + ph, 0], [len, rise + ph, 0.05], [0, ph, 0.05]], [rise, -len, 0]);
       solid(-0.1, L, -pw - 0.1, w, (u, v, o) => {
         if (u < 0) return;
         if (v < 0) { o.push([SD, yAt(u) + cy, 'stone']); return; }
