@@ -76,6 +76,8 @@ https://claude.ai/artifact/7EWM2ke1oUrdKKRNjeziDk (the same model as `assets/tow
 | `town-houses-kit.js` | The house system: a house's parts chosen by rules (`recipe`: no two neighbours alike) and the house built from them (`house`): a stone storey, jettied timber storeys in four framing patterns, gables framed in tiers, roofs with half-hips, dormers, cross gables, chimneys; outside stairs, lean-tos; on the wall and castle kits. |
 | `town-city.html`, `town-city-world.js` | The whole town on one land (*The whole town on the metropolis land*): the page (the metropolis page's sky view, map and places), and its world: every set at its place on the metropolis's heightmap, the metropolis's blocks where no set exists yet. |
 | `town-city-level.js` | A level for a whole town: open land with the kits' solids on it, baked as floor maps a tile at a time round her (each read by `cave-level.js`), so 760 m of town fits a phone. |
+| `town-cathedral.html`, `town-cathedral-world.js` | The grand cathedral's trial (*The grand cathedral's trial*): the page, and its 74 × 102 m sunlit forecourt citadel plan, animated swinging belfry bells, warm `LAMPS` flicker, her multi-floor level (`level.farDrop = 62`). |
+| `town-cathedral-kit.js` | The cathedral's pieces: 61.8 m Twin-Spire Cruciform Gothic Cathedral (walk-in Grand Nave, glowing radial Rose Window, High Altar & 5-sided stained-glass Apse, flying buttresses & Transepts, interior 28-step staircase to `+6.20 m` Golden Pipe Organ Loft, flush-climbable bell towers to `+34.03 m` 4-arch Belfries & Elevated Skybridge), terrace parapets, lamps, benches, banners; on the wall and castle kits. |
 
 Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town-kit/tex/` (textures, below).
 
@@ -560,6 +562,7 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   | the plaza, bell tower, fountain (`town-plaza-kit.js`) | the market pad, the tower and fountain where the plan has them | `buildPlaza` with `north`, `flanks`, `roads` false: the land's own roads and lots frame the square (the trial's shop rows stood across the west and harbour roads; its west hall across the west road; its north terrace is 6 m, the land's 9 m and further back) |
   | the guild (`district-kit.js`) | north of the west road, its front to it | moved 12 m east of the plan's block: the alley's steps up to the terrace begin behind it |
   | the inn (`district-inn.js`) | on the same road, west of those steps | as made: its front to the road, its carriage way through to the yard and stable behind; the steps go up between it and the guild |
+  | the cathedral (`town-cathedral-kit.js`) | the citadel's east pad, its front to the south | the cathedral as made; its forecourt paved to the pad's edge (the trial's ran 26 m further, with a terrace's parapets round it: this pad is level land) |
   | the arcane spire and academy (`town-arcane-kit.js`) | the spur | the spire as made, its portal turned east (the road comes from there); the two wings along the spur's north and west edges; no entrance bridge or overlook wall (the trial was entered from the south over a chasm, wings east and west, 76 m across: the spur is 60 x 54 m, entered from the east, drops south, a cliff north) |
   | the stone bridge, the quay, piers, boats (`town-river-kit.js`) | the plan's bridge line from the south gate; the harbour pad's edge | the bridge's four arches over the metropolis's river (its water at 0 m, as the kit was made for); the quay's face along the pad's edge, a strip of paving out to its coping; the river and its water are the metropolis's (flat: the boats lie still) |
   | the castle (`castle-kit.js`, `buildCastle`) | the crag, its gate to the south | the castle is 108 x 104 m, the crag's top 115 x 82 m: its north third stands past the crag on rock of its own (`castleLand`, drawn as the trial's rock), as does its inner ward; a stone bridge of two tall arches (the river kit's) climbs from the citadel road's end to before its gate |
@@ -569,9 +572,9 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
   steep banks between and stair-ramps painted on them. Its houses, stairs and retaining walls want either steps of
   their own height made for this land, or the land's banks cut as walls. Hers to choose; the terraces carry the new
   houses meanwhile.
-- **Still the metropolis's blocks**: the cathedral, the library, the arena, the noble quarter's villas, the artisans'
-  ward, the windmill and caravan yard, the trees. 🧱 in the sky view hides them.
-- **How a set stands here** (for whoever adds the next: the inn, the cathedral …): each set is built into a kit of its
+- **Still the metropolis's blocks**: the library, the arena, the noble quarter's villas, the artisans' ward, the
+  windmill and caravan yard, the trees. 🧱 in the sky view hides them.
+- **How a set stands here** (for whoever adds the next): each set is built into a kit of its
   own (`newSet(name)`: one mesh a material, so a set out of view is not drawn) inside a frame at its place
   (`kit.at({ x, y, z, yaw }, () => build…(kit, …))`: export the set's build function from its world file; flags for
   what the land already has). Its ground goes into `discs` or `bands`: the metropolis's massing is cut away there (its
@@ -590,14 +593,48 @@ never changed), and where no real set exists yet the metropolis's own blocks sta
 - **What she can do** (checked headless): from the plaza through the south gate over the bridge to the far bank; out
   through the west gate; into the guild to its counter; up the castle's bridge, through its gate into the ward, the
   inner ward; through the bell tower's arch, onto its gallery; from the harbour gate along the quay and out on a pier;
-  into the spire's rotunda and onto its top; over the west wall (up its inner face, across the walk, down to the field);
-  every one of the 25 places (the plan's 16, nine in the sets) puts her where it says. No page errors.
-- **What it costs a phone** (every pass of a frame): the heaviest view, the sky's, 519 draws and 2.53 M triangles
-  upright, 546 and 2.65 M on its side; on foot at most 364 and 2.12 M upright, 457 and 2.36 M on its side. 1.65 M
-  triangles in all, 16 kits. Made in about 5 s headless.
-- **Not yet**: the hill quarter (above); the sets still to come onto it (the cathedral #440, the smithy, a noble's house); the trials'
+  into the spire's rotunda and onto its top; into the cathedral up its nave; over the west wall (up its inner face,
+  across the walk, down to the field); every one of the 26 places (the plan's 16, ten in the sets) puts her where it
+  says. No page errors.
+- **What it costs a phone** (every pass of a frame): the heaviest view, the sky's, 551 draws and 2.57 M triangles
+  upright, 578 and 2.69 M on its side; on foot at most 365 and 2.14 M upright, 482 and 2.40 M on its side. 1.67 M
+  triangles in all, 17 kits. Made in about 5 s headless.
+- **Not yet**: the hill quarter (above); the sets still to come onto it (the smithy, a noble's house, the library, the arena); the trials'
   own houses changed to the new ones (when she says); her textures; a coarser far level for the whole (every set is
   drawn at full detail from the sky); her phone's own measure.
+## The grand cathedral's trial (`town-cathedral.html`)
+
+https://myadisak175-dotcom.github.io/liora-farm/town-cathedral.html (10 Dec 2026; a page of its own: nothing of the game is
+touched). Asked what landmark to build next ("มหาวิหารต่อค่ะ"), built the **Grand Twin-Spire Cathedral** (`11. cathedral` in
+`docs/metropolis-plan.md`, monolithic Gothic cream ashlar with blue-slate spires and warm gilded trim).
+
+- **What is there**: a `74 × 102 m` sunlit paved citadel forecourt (`plaza: x -37..+37, z -38..+64`) terraced with ashlar
+  parapets along the North, East, and West perimeter, street lamps, stone benches, and heraldic processional banners;
+  anchored at `(0, 0)` by the South-facing **61.8 m Twin-Spire Cruciform Cathedral**. Eight curated viewpoints in `📍 ไปที่…`.
+- **The kit's rules** (`town-cathedral-kit.js?v=1`): cathedral-only materials (`pavingDark`, `gold`, `organBrass`, `carpetRed`,
+  `roseGlass` radial 12-petal stained-glass shader) live inside `town-cathedral-kit.js` synced to `M.stone.f`; shared kits
+  (`town-wall-kit.js?v=7`, `castle-kit.js?v=3`) stay untouched.
+  - **Walk-in Grand Nave, Transepts & High Altar** (`baseY = 0.54`, vault crown `21.0 m`, crossing flèche spire `48.5 m`): enter
+    through three ceremonial steps and three open pointed Gothic portals into a warm `LAMPS`-lit Nave (`8` flickering `LAMPS`:
+    4 hanging Nave chandeliers, 2 Sanctuary candelabra, 2 Organ Loft lanterns), oak pews, crimson carpet runner, flanking flying
+    buttresses, cruciform East/West Transepts (`x = ±21.5 m`), and a 5-sided stained-glass Apse with a 3-step High Altar dais
+    (`y = 1.08 m`) and Golden Sunburst Cross.
+  - **Walkable `+6.20 m` Organ Loft & Golden Pipe Organ**: climb the interior **28-step West Aisle staircase** (`x = -11.4..-9.4`)
+    up onto the West Tower Landing (`+6.20 m`) and cross through the inner archway onto the Organ Loft (open carved oak
+    balustrade overlooking the Nave, console & bench, 3 golden pipe organ towers framing the luminous **Rose Window** center
+    `y = 17.55 m`, `R = 4.0 m`).
+  - **Climbable Twin 61.8 m Bell Towers & Elevated Skybridge**: flush vertical outer ashlar walls let Vivi climb `0 → +35.21 m`
+    into the **Open 4-Arch Belfry Lanterns (`+34.03 m`, swaying golden bells)** linked by the walkable **Elevated Stone
+    Skybridge**, under 59 m octagonal slate spires and 61.8 m golden finial crosses (`level.farDrop = 62`).
+- **What she can do** (checked headless): enter via the Forecourt steps & Main Portal into the Nave; climb the Sanctuary steps
+  to the High Altar and walk into West & East Transepts; climb the 28-step staircase onto the `+6.20 m` West Landing & Organ
+  Loft; climb the flush outer West Bell Tower face (`0 → +35.21 m` in `21 s`); cross the `+34.03 m` Skybridge into the East
+  Belfry; leap off the West Belfry parapet (`34 m → 0.03 m` Plaza); walk East Tower South Portal through East Aisle into East
+  Transept. Zero coplanar overlap pairs (`0` pairs `>= 2 cm²`); `town-wall`, `castle`, `town-plaza`, `town-guild`,
+  `town-arcane`, and `town-houses` regressions boot cleanly (`0` errors); WebKit `412 × 892` DPR 2 boots cleanly (`0` errors).
+- **What it costs a phone**: heaviest frame **49 draws / 116,193 triangles (`0.12 M`)** upright (`412 × 892`) and **48 draws /
+  116,191 triangles (`0.12 M`)** on its side (`892 × 412`), `28` shader programs (`⛪ จัตุรัสแสงตะวัน มองมหาวิหารคู่`).
+- **Not yet**: her textures; placing onto Gemini's `11. cathedral` pad `(+106, -96)` at `+38.0 m`; phone check.
 
 ## iOS: her iPhone first
 

@@ -5,14 +5,14 @@
 // (docs/metropolis-plan.md; metropolis-world.js: its heightmap, its river, its plan of walls, gates, lots and districts):
 // the stone wall, its towers and gates along the plan's lines (town-wall-kit.js); the new houses on the plan's lots
 // (town-houses-kit.js); the plaza, its bell tower and fountain (town-plaza-kit.js); the guild and the inn (district-kit.js,
-// district-inn.js); the arcane spire and its academy (town-arcane-kit.js); the stone bridge and the harbour (town-river-kit.js); the castle on
-// its crag and a bridge up to it (castle-kit.js). Where no real set exists yet (the cathedral, the library, the arena …)
+// district-inn.js); the cathedral (town-cathedral-kit.js); the arcane spire and its academy (town-arcane-kit.js); the stone bridge and the harbour (town-river-kit.js); the castle on
+// its crag and a bridge up to it (castle-kit.js). Where no real set exists yet (the library, the arena, the villas …)
 // the metropolis's own blocks stay, so what is left to make is seen too. What each set needed to fit, what did not (the
 // hill quarter), and how to add the next: docs/town-kit.md, *The whole town on the metropolis land*.
 //
 //   const world = await createCityWorld({ onStep })
 //   world.level (town-city-level.js: the land and every set's solids, baked in tiles round her), world.object,
-//   world.places (the plan's, and nine in the sets), world.update(dt, at, eye) (at: where she is, null in the sky view;
+//   world.places (the plan's, and ten in the sets), world.update(dt, at, eye) (at: where she is, null in the sky view;
 //   eye: where the lamps inside are chosen from), world.districtAt(x, z), world.setBlocks(on) / world.blocksVisible (the
 //   blocks left of the metropolis's massing), world.sets (each set: { name, kit, object, … }), world.counts()
 //
@@ -33,6 +33,8 @@ import { createPlazaKit } from './town-plaza-kit.js';
 import { buildPlaza, buildAnimatedDecor as plazaDecor } from './town-plaza-world.js';
 import { createArcaneKit } from './town-arcane-kit.js';
 import { buildAnimatedDecor as arcaneDecor } from './town-arcane-world.js';
+import { createCathedralKit } from './town-cathedral-kit.js';
+import { buildAnimatedDecor as cathedralDecor } from './town-cathedral-world.js';
 import { createDistrictKit, GUILD } from './district-kit.js';
 import { createInnKit, INN } from './district-inn.js';
 import { createRiverKit, riverBoat } from './town-river-kit.js';
@@ -56,6 +58,9 @@ export const CITY = {
   // spur's north and west edges (the trial's stood east and west of a court entered over a bridge from the south: this
   // spur is entered from the east, drops away south and has the citadel's cliff to its north)
   arcane: { x: -146, z: -18 },
+  // the cathedral on the citadel's east pad, its twin spires' front to the south (as the plan's block); its forecourt
+  // paved to the pad's edge (the trial's ran 26 m further and had a terrace's parapets round it: this pad is level land)
+  cathedral: { x: 106, z: -101 },
   // the stone bridge from the south gate over the river (the plan's line); the harbour's quay and its piers
   bridge: { x: 21, z0: 196, z1: 280, W: 9, t: 0.5, spans: [12.2, 12.6, 12.6, 12.2], pier: 3.4, spring: 1.0, crown: 7.8 },
   harbour: { x0: -121, x1: -27, face: 226.7, top: 2.5, piers: [-108, -84, -60, -38], stairs: -72 },
@@ -312,6 +317,28 @@ function buildArcaneSet({ ground, newSet }) {
   return set;
 }
 
+// ---- the cathedral (town-cathedral-kit.js), walked into; its bells, its lamps
+function buildCathedralSet({ ground, newSet }) {
+  const set = newSet('cathedral'), kit = set.kit, castle = createCastleKit(kit), cath = createCathedralKit(kit, castle);
+  const C = CITY.cathedral, f = { x: C.x, y: ground(C.x, C.z), z: C.z, yaw: 0 };
+  let meta;
+  kit.at(f, () => {
+    cath.paving({ x0: -37, x1: 37, z0: -33, z1: 38, y: 0.03, xCuts: [-37, -21.5, -16.5, -6.5, 6.5, 16.5, 21.5, 37], zCuts: [-33, -25, -15, 5, 14, 17.8, 28, 38],
+      isDark: (cx, cz, i, j) => (Math.abs(cx) < 6.5 && cz > 17.8) || ((i + j) % 2 === 0 && Math.abs(cx) > 21.5),
+      skip: (cx, cz) => (cz >= -25 && cz <= 17.8 && Math.abs(cx) < 16.45) || (cz >= -25 && cz <= -15 && Math.abs(cx) < 21.45) || (cz < -25 && Math.abs(cx) < 7.65) });
+    meta = cath.cathedral();
+    for (const [lx, lz] of [[-8.5, 24], [8.5, 24], [-25, 22], [25, 22]]) kit.at({ x: lx, y: 0.03, z: lz }, () => cath.cathedralLamp());
+    for (const [bx, bz, yaw] of [[-20.5, 26, Math.PI / 2], [20.5, 26, -Math.PI / 2], [-20.5, 34, Math.PI / 2], [20.5, 34, -Math.PI / 2]]) kit.at({ x: bx, y: 0.03, z: bz, yaw }, () => cath.stoneBench());
+    for (const [fx, fz, yaw] of [[-16.8, 19.8, 0], [16.8, 19.8, Math.PI], [-16.8, 33, 0], [16.8, 33, Math.PI]]) kit.at({ x: fx, y: 0.03, z: fz, yaw }, () => cath.cathedralBanner());
+  });
+  const d = cathedralDecor(meta), moving = new THREE.Group(), W = frameOf(f);
+  moving.position.set(f.x, f.y, f.z); moving.add(d.decor);
+  set.extra = [cath.object(), moving]; set.update = d.update;
+  set.frame = f; set.meta = meta;
+  set.lamps = { at: [C.x, C.z - 4], reach: 14.0, indoor: 0.36, list: meta.lamps.map((l) => [...W(l), l[3]]) };
+  return set;
+}
+
 // ---- the stone bridge over the river from the south gate, and the harbour: the quay's face, water stairs, timber piers,
 // boats moored (town-river-kit.js); the river is the metropolis's own
 function buildRiverSet({ ground, newSet }) {
@@ -406,6 +433,9 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   await onStep('หอคอยเวทและสถาบัน');
   const arcane = buildArcaneSet({ ground, newSet });
   discs.push([CITY.arcane.x, CITY.arcane.z, 36]);
+  await onStep('มหาวิหาร');
+  const cathedral = buildCathedralSet({ ground, newSet });
+  discs.push([CITY.cathedral.x, CITY.cathedral.z + 5, 46]);
   await onStep('สะพานหิน ท่าเรือ');
   const [bridge, harbour] = buildRiverSet({ ground, newSet });
   bands.push([CITY.bridge.x, CITY.bridge.z0 - 6, CITY.bridge.x, CITY.bridge.z1 + 4, 9], [CITY.harbour.x0 - 4, CITY.harbour.face - 6, CITY.harbour.x1 + 4, CITY.harbour.face - 6, 12], [CITY.harbour.x0 - 4, CITY.harbour.face + 10, CITY.harbour.x1 + 4, CITY.harbour.face + 10, 12]);
@@ -475,6 +505,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
     add('set_guild', '🍺 ในกิลด์ หน้าเคาน์เตอร์', gf(guild.guild.spots.counter), yawTo(0, -1));
     add('set_inn', '🍻 ในโรงเตี๊ยม หน้าบาร์', inn.toWorld(inn.inn.spots.bar), yawTo(0, -1));
     add('set_spire_in', '🔮 ในหอคอยเวท', af([0, 0.05, 6.5]), yawTo(-1, 0));
+    add('set_cathedral', '⛪ ในมหาวิหาร', frameOf(cathedral.frame)([0, 0.2, 9]), yawTo(0, -1));
     add('set_spire_top', '✨ ยอดหอคอยเวท (+45 ม.)', af([0, arcane.meta.crownY, -1.6]), yawTo(1, 0));
     add('set_castle_bridge', '🌉 สะพานขึ้นปราสาท', [CB.from[0], ground(CB.from[0], CB.from[1] + 6), CB.from[1] + 6], yawTo(CB.to[0] - CB.from[0], CB.to[1] - CB.from[1]));
     add('set_castle_inner', '🏰 ลานปราสาทชั้นใน', cf([166, CASTLE.inner, -6]), yawTo(0, -1));
@@ -495,7 +526,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   object.add(metro.object, shadows);
   // (what is flat on a wall or the ground, thin, or inside throws no shadow worth its draw: each mesh not drawn into the
   // sun's map is a draw less a frame)
-  const FLAT = /^(paving|inPaving|doorWood|iron|glass|stained|water|shutter\w+|hall\w+|parchment|leather|glow|flame|roundels|steel|pavingDark|fountainWater|clockDial|gold|crystalShell)$/;
+  const FLAT = /^(paving|inPaving|doorWood|iron|glass|stained|water|shutter\w+|hall\w+|parchment|leather|glow|flame|roundels|steel|pavingDark|fountainWater|clockDial|gold|crystalShell|organBrass|carpetRed|roseGlass)$/;
   for (const s of sets) {
     s.object = s.kit.object(); s.object.name = s.name; object.add(s.object);
     for (const e of s.extra || []) object.add(e);
@@ -514,7 +545,7 @@ export async function createCityWorld({ onStep = async () => {} } = {}) {
   light({ x: plan.spawn.x, z: plan.spawn.z });
 
   return {
-    metro, plan, level, object, places, sets, houses, cannons, plaza, guild, inn, arcane, bridge, harbour, castle, castleBridge, ground,
+    metro, plan, level, object, places, sets, houses, cannons, plaza, guild, inn, arcane, cathedral, bridge, harbour, castle, castleBridge, ground,
     districtAt: metro.districtAt,
     setBlocks(on) { blocks = !!on; metro.massingGroup.visible = blocks; },
     get blocksVisible() { return blocks; },
