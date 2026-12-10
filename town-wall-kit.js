@@ -42,6 +42,8 @@
 // Since the districts' buildings (district-kit.js, 10 Dec 2026: the adventurers' guild, walked into), what is inside has
 // makers of its own (hall*, the furniture's timber and wood, parchment, leather; glow, flame, roundels unlit; steel):
 // lit by lamps (LAMPS: the page says where they hang) and by the sky only through the windows; nothing outside uses them.
+// Since the inn (district-inn.js, 10 Dec 2026): a floor of boards inside (hallBoards), a stable's boarding (boards) and
+// hay; sixteen lamps for a page (the guild's and the inn's together).
 
 import * as THREE from 'three';
 
@@ -81,6 +83,10 @@ const STONES = {
   plasterGrey: { color: 0xd6d3ca, course: [2.6, 3.4, 0.025], joint: 0.001 },
   shingles: { color: 0x7d6a55, course: [0.17, 0.21, 0.16], joint: 0.02 },
   doorWood: { color: 0x5c3c26, course: [0.15, 3.0, 0.1], joint: 0.012 },
+  hallBoards: { color: 0x8a6643, course: [0.2, 2.6, 0.12], joint: 0.012, lamps: true },      // a floor of boards (the inn's)
+  // the inn's yard (district-inn.js): a stable's boarding (boards standing side by side, a storey tall), its hay and straw
+  boards: { color: 0x84664a, course: [3.0, 0.22, 0.14], joint: 0.014 },
+  hay: { color: 0xd1ad5c, course: [0.05, 0.45, 0.2], joint: 0.01 },
 };
 const MASONRY = /* glsl */`
 uniform vec3 uCourse;            // m a course is high, m a stone is long, how much one stone's shade differs from the next
@@ -123,21 +129,21 @@ function stoneMaterial(name) {
 // the sun's own light comes in through them as everywhere, its shadows the walls'). One set for the page: the page puts
 // the lamps where they hang (world metres; w: how strong, 0: none) and may flicker one (a hearth)
 export const LAMPS = {
-  uLamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },
+  uLamps: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -999, 0, 0)) },
   uLampColor: { value: new THREE.Color(1.0, 0.6, 0.3) },
   uLampReach: { value: 7.0 },                                    // m: a lamp's light is gone by then
   uIndoor: { value: 0.25 },                                      // how much of the sky's light is left inside
   uTime: { value: 0 },                                           // s: the flames' sway
 };
 const LAMP_FS = /* glsl */`
-uniform vec4 uLamps[8];
+uniform vec4 uLamps[16];
 uniform vec3 uLampColor;
 uniform float uLampReach;
 uniform float uIndoor;
 varying vec3 vLampW;
 vec3 lampLight(vec3 p, vec3 n) {
   float sum = 0.0;
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 16; i++) {
     vec3 d = uLamps[i].xyz - p;
     float l = length(d), f = clamp(1.0 - l / uLampReach, 0.0, 1.0);
     sum += uLamps[i].w * f * f * (0.3 + 0.7 * max(dot(n, d / max(l, 1e-3)), 0.0));
@@ -364,6 +370,7 @@ export function createWallKit() {
   for (const name of ['hallPlaster', 'hallPaving', 'hallStone', 'hallTimber', 'hallWood', 'parchment', 'leather', 'glow', 'flame',
     'roundels', 'steel']) M[name] = new Maker();                                               // (the districts' buildings: district-kit.js)
   for (const name of ['timberRed', 'timberGrey', 'plasterWhite', 'plasterOchre', 'plasterGrey', 'shingles', 'doorWood']) M[name] = new Maker();      // (the town's houses: town-houses-kit.js)
+  for (const name of ['hallBoards', 'boards', 'hay']) M[name] = new Maker();                  // (the inn's: district-inn.js)
   const DEEP = -5;                                                           // m: where what stands in the ground begins
   const SOLID_DEEP = -40;                                                    // m (in its frame): where what she meets of a piece begins
 
@@ -615,6 +622,7 @@ export function createWallKit() {
         wetStone: () => stoneMaterial('wetStone'), planks: () => stoneMaterial('planks'), hull: () => stoneMaterial('hull'), boatWood: () => stoneMaterial('boatWood'),
         rope: () => new THREE.MeshLambertMaterial({ color: 0xb09a72 }),
         hallPlaster: () => stoneMaterial('hallPlaster'), hallPaving: () => stoneMaterial('hallPaving'), hallStone: () => stoneMaterial('hallStone'),
+        hallBoards: () => stoneMaterial('hallBoards'), boards: () => stoneMaterial('boards'), hay: () => stoneMaterial('hay'),
         hallTimber: () => lampMaterial('hallTimber', 0x4d3424), hallWood: () => lampMaterial('hallWood', 0x80593a),
         parchment: () => lampMaterial('parchment', 0xeadcb6), leather: () => lampMaterial('leather', 0x6f3b27),
         glow: () => new THREE.MeshBasicMaterial({ color: 0xffc27a }), flame: () => flameMaterial(), roundels: () => roundelsMaterial(),
