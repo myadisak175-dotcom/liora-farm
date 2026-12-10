@@ -537,9 +537,10 @@ export function createArcaneKit(kit, castle, _alleys) {
         M.dressing.box(-0.18, 0.0, cloisterH - 0.34, cloisterH - 0.02, 0.02, L - 0.02, 'xyY');
       });
       for (const [ax, nx] of [[0, -1], [L, 1]]) {
+        side([ax, 0], [ax, wallD], [nx, 0], (len) => face({ L: len, y0: DEEP, y1: cloisterH, out: 'ashlar' }));
         side([ax, wallD], [ax, cloisterD], [nx, 0], (len) => {
           const endArch = { z: len / 2, w: len - 0.85, y0: 0, spring: cloisterH - 2.35, kind: 'pointed', depth: wallD * 0.7, glass: false, sill: false };
-          face({ L: len, y0: DEEP, y1: cloisterH, out: 'ashlar', holes: [endArch], reveal: 'ashlar' });
+          face({ L: len, y0: DEEP, y1: cloisterH, out: 'ashlar', inn: 'inStone', t: wallD * 0.7, holes: [endArch], reveal: 'ashlar' });
           surround(endArch, 0.22, 0.06);
         });
       }
@@ -579,20 +580,31 @@ export function createArcaneKit(kit, castle, _alleys) {
       M.stone.box(L * 0.25 - 0.55, L * 0.25 + 0.55, e, ridge + 1.4, D / 2 + 0.6, D / 2 + 1.4, 'xXzZ');
       M.dressing.box(L * 0.25 - 0.68, L * 0.25 + 0.68, ridge + 1.4, ridge + 1.6, D / 2 + 0.47, D / 2 + 1.53);
 
+      const endArchW = cloisterD - wallD - 0.85, endSpring = cloisterH - 2.35, endMidV = (wallD + cloisterD) / 2;
       solid(-0.1, L + 0.1, -0.1, D + 0.1, (u, v, o) => {
         if (u < 0 || u > L || v < 0 || v > D) return;
         const top = e + Math.max(0, (D / 2 - Math.abs(v - D / 2)) * t);
         if (v < cloisterD) {
           const i = Math.min(bays - 1, Math.max(0, Math.floor(u / bW)));
           const dz = u - (i + 0.5) * bW;
-          if (v < wallD && Math.abs(dz) < archW / 2) {
-            o.push([SD, 0.04, 'paving']);
-            o.push([archTop(archW, spring, 'pointed', dz), top, 'roof']);
-          } else if (v >= wallD) {
+          if (v < wallD) {
+            if (Math.abs(dz) < archW / 2) {
+              o.push([SD, 0.04, 'paving']);
+              o.push([archTop(archW, spring, 'pointed', dz), top, 'roof']);
+            } else {
+              o.push([SD, top, 'roof']);
+            }
+          } else if (u < wallD * 0.7 || u > L - wallD * 0.7) {
+            const dv = v - endMidV;
+            if (Math.abs(dv) < endArchW / 2) {
+              o.push([SD, 0.04, 'paving']);
+              o.push([archTop(endArchW, endSpring, 'pointed', dv), top, 'roof']);
+            } else {
+              o.push([SD, top, 'roof']);
+            }
+          } else {
             o.push([SD, 0.04, 'paving']);
             o.push([cloisterH - 0.28, top, 'roof']);
-          } else {
-            o.push([SD, top, 'roof']);
           }
           return;
         }

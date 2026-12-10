@@ -131,7 +131,7 @@ export const CITY = {
     // the lower terrace (+16): its street the switchback's level leg and on west of it (TW0); TL1 along the foot of the
     // bank above, TL2 along its edge (its houses' backs to the lower town; the market steps come up into it, and the west
     // alley's); TL3 from the switchback's bend to the east steps; the viewpoint's square
-    { name: 'terrace-low', box: [-200, 200, 14, 86], level: [15.0, 18.4],
+    { name: 'terrace-low', box: [-200, 212, 14, 86], level: [15.0, 18.4],
       roads: [['switchback_leg_a', [7.2, 8.0], [9.6, 11]], ['arena_branch', [7.6, 8.4], [7.6, 8.4]]],
       lanes: [
         { name: 'WL1', pts: [[-192.5, 72], [-192.5, 40.5]], half: 1.5, depth: [[4.5, 9, { fit: true }], [4.5, 9, { fit: true }]], any: true },
@@ -152,7 +152,7 @@ export const CITY = {
     // the upper terrace (+26): its street the switchbacks' level legs (the spire at its west end); TH1 along the citadel
     // cliff's foot; east of the climbing road TH3 (the east steps come up into it) and TH4 under the cliff; the square
     // where the middle steps come up
-    { name: 'terrace-high', box: [-200, 200, -48, 26], level: [24.8, 28.4],
+    { name: 'terrace-high', box: [-200, 212, -48, 26], level: [24.8, 28.4],
       roads: [['switchback_leg_b', [8.0, 9.0], [8.4, 9.4]], ['switchback_leg_c', [8.0, 9.0], [8.4, 9.4]], ['arcane_branch', [7.6, 8.4], [7.6, 8.4]]],
       lanes: [
         { name: 'WL2', pts: [[-192.5, 17], [-192.5, -28]], half: 1.5, depth: [[4.5, 9, { fit: true }], [4.5, 9, { fit: true }]], any: true },
@@ -843,9 +843,9 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
   ];
   const wallLinks = [
     { from: iwFrom, to: iwElbow, y0: innerCircuit.tops[0][0], y1: iwA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
-    { from: iwElbow, to: [iwA.x, iwA.z], y0: iwA.y, y1: iwA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
+    { from: iwElbow, to: [iwA.x, iwA.z], y0: iwA.y, y1: iwA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -0.35, deckBias: -0.008 },
     { from: ieFrom, to: ieElbow, y0: innerCircuit.tops[5][0], y1: ieA.y, w: 3.2, landClear: 2.30, endStop: -1.4 },
-    { from: ieElbow, to: [ieA.x, ieA.z], y0: ieA.y, y1: ieA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -1.2, deckBias: -0.008 },
+    { from: ieElbow, to: [ieA.x, ieA.z], y0: ieA.y, y1: ieA.y, w: 3.2, parStart: 2.30, startCut: 1.4, landClear: 1.5, endStop: -0.35, deckBias: -0.008 },
   ];
   {
     const linksSet = newSet('wall-links');

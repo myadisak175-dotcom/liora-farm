@@ -114,7 +114,7 @@ export function createAlleyKit(kit, castle) {
         poly('dressing', [[u0, yy, 0], [u1, yy, 0], [u1, yy, w], [u0, yy, w]], [0, 1, 0]);                     // the tread
         poly('stone', [[u0, prev, 0], [u0, prev, w], [u0, yy, w], [u0, yy, 0]], [-1, 0, 0]);                  // the riser
         for (const [zz, sd, kind] of [[0, -1, left], [w, 1, right]]) {                                        // an open side
-          if (!kind) continue;
+          if (kind !== 'side') continue;
           poly('stone', [[u0, DEEP, zz], [u1, DEEP, zz], [u1, yy, zz], [u0, yy, zz]], [0, 0, sd]);
         }
         prev = yy;
@@ -125,12 +125,12 @@ export function createAlleyKit(kit, castle) {
         if (kind !== 'parapet') continue;
         let py = 0;
         for (const [u0, u1, yy] of steps) {
-          M.stone.box(u0, u1, py === 0 ? DEEP : py, yy + ph, z0, z1, sd < 0 ? 'zZ' : 'zZ');
+          M.stone.box(u0, u1, DEEP, yy + ph, z0, z1, 'zZ');
           M.dressing.box(u0, u1 + 0.001, yy + ph, yy + ph + 0.12, z0 - 0.04, z1 + 0.04, 'xyYzZ');
           M.stone.box(u0 - 0.001, u0, Math.min(py, yy) + ph, yy + ph, z0, z1, 'x');
           py = yy;
         }
-        M.stone.box(-0.01, 0, DEEP, ph, z0, z1, 'x');
+        M.stone.box(-0.01, 0, DEEP, steps[0][2] + ph, z0, z1, 'x');
       }
       const yAt = (q) => { if (q < 0) return 0; for (const [, u1, yy] of steps) if (q < u1) return yy; return rise; };
       solid(-0.05, run, -pw - 0.05, w + pw + 0.05, (q, v, o) => {
@@ -149,10 +149,10 @@ export function createAlleyKit(kit, castle) {
       M.stone.box(-batter, 0, DEEP, 0, 0, L, 'x');
       if (parapet) {
         const ph = 1.0, pw = 0.5;
-        M.stone.box(-0.02, pw, h, h + ph, 0, L, 'xXzZ');
+        M.stone.box(-0.02, pw, h - 0.02, h + ph, 0, L, 'xXyzZ');
         M.dressing.box(-0.07, pw + 0.05, h + ph, h + ph + 0.12, -0.02, L + 0.02);
         solid(-0.1, pw + 0.1, 0, L, (u, v, o) => { if (u > 0 && u < pw) o.push([SD, h + ph + 0.12, 'stone']); });
-      } else M.dressing.box(-0.12, 0.35, h - 0.04, h + 0.1, 0, L, 'xYzZ');
+      } else M.dressing.box(-0.12, 0.35, h - 0.04, h + 0.1, 0, L, 'xXyYzZ');
     },
 
     // ---- a room over an alley, on a round arch between the houses either side
