@@ -103,6 +103,11 @@ Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town
    path paints are the game's own (`assets/ground/`). So on Pages `tools/town-kit/preview.html` and a page built from
    it have no textures: to show her the town as it looks, use a page private to her (as her artifact); never put the
    stand-ins in git.
+   **Her first, the clay roof (11 Dec 2026)**: on `town-city.html?roof=1` with its tool (🎨 หลังคา), in git as hers
+   (`tools/textures/roof-clay/`, made ready by `tools/make-roof-texture.py` into `assets/town/roof-clay/`; README, *Her
+   clay roof texture*). Her word on size: not 4K ("ไม่ต้อง 4K … เอา เบาๆ แต่ ยังดู สวย พอ"): the colour as she painted it
+   (2048), the relief 1024. A texture she sends may need its rows put right before it repeats well (hers did: two rows
+   sat straight over the ones below); the script does it for a running bond of tiles.
 5. Look: `THREE_DIR=…/three python3 tools/town-kit/views.py OUT.png 2 900 600 'label|tx=0&ty=0&tz=0&dist=90&dx=-0.6&dy=0.9&dz=1'`
    (query in `preview.html`'s header; Playwright, Chrome, and trimesh, numpy, Pillow for the checks); the page:
    `python3 tools/town-kit/shoot_page.py OUT.png 412 860 town`.

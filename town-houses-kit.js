@@ -36,6 +36,11 @@
 import * as THREE from 'three';
 import { archOutline } from './castle-kit.js';
 
+// (town-roof.js, her clay roof texture, sets this: each house's clay roof starts its picture at a place of its own along
+// its eaves, so no two roofs begin on the same tiles; off, the uv are as always)
+export const ROOF_UV = { shift: false };
+const TILE_MATS = new Set(['tileRed', 'tileOrange', 'tileOchre', 'tileBrown']);
+
 const TAN = (deg) => Math.tan(deg * Math.PI / 180);
 const V2 = ([a, b]) => new THREE.Vector2(a, b);
 const ROT_OUT = new THREE.Matrix4().makeRotationY(-Math.PI / 2);          // a shape's (z, y) onto a face at x = 0, facing -x
@@ -55,12 +60,16 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
 
   // ---- drawing helpers
   // a quad with its own uvs, turned to face `toward`; a triangle the same
+  let uShift = 0;                                                       // (ROOF_UV: this house's, m along its eaves)
+  const shifted = (mk, UV) => (uShift && TILE_MATS.has(mk) ? UV.map(([a, b]) => [a + uShift, b]) : UV);
   function quad(mk, P, UV, toward) {
+    UV = shifted(mk, UV);
     const o = dot(crs(sub(P[1], P[0]), sub(P[2], P[0])), toward) < 0 ? [0, 3, 2, 1] : [0, 1, 2, 3];
     M[mk].tri(P[o[0]], P[o[1]], P[o[2]], UV[o[0]], UV[o[1]], UV[o[2]]);
     M[mk].tri(P[o[0]], P[o[2]], P[o[3]], UV[o[0]], UV[o[2]], UV[o[3]]);
   }
   function tri(mk, P, UV, toward) {
+    UV = shifted(mk, UV);
     const o = dot(crs(sub(P[1], P[0]), sub(P[2], P[0])), toward) < 0 ? [0, 2, 1] : [0, 1, 2];
     M[mk].tri(P[o[0]], P[o[1]], P[o[2]], UV[o[0]], UV[o[1]], UV[o[2]]);
   }
@@ -567,6 +576,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   // ---- a house
   function house(s) {
     const { L, D, stone: S, storeys, jetty, frame: kind, timber: mk, plaster, axes, ends } = s;
+    uShift = ROOF_UV.shift ? (Math.abs(Math.sin(L * 12.9898 + D * 78.233 + s.roof.pitch * 3.71) * 43758.5453) % 1) * 24 : 0;
     const n = storeys.length, ys = [], fz = [];
     { let y = S, z = 0; for (let i = 0; i < n; i++) { ys.push(y); z -= jetty[i]; fz.push(z); y += storeys[i]; } }
     const e = S + storeys.reduce((a, b) => a + b, 0), fT = n ? fz[n - 1] : 0;
