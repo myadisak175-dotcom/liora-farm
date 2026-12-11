@@ -16,6 +16,11 @@
 //   geometryOf([[maker, nameIndex, cells?] …])  one geometry of several makers (cells: [[from, to, cell] …] of the
 //                     maker's vertices, for aCell)
 //   INDEX[name]       a material's number in the one material; NAMES
+//   TOWN_COLORS[INDEX[name]]   that material's colour (a THREE.Color, the one the material draws with: set it and the
+//                     town is that colour from the next frame; town-tone.js, her picture's tone, town-city.html?tone=1)
+//   TONE.on = true    (set before the first set is merged: her picture's tone) the sky's light in the shade on paving
+//                     that faces up multiplied by TONE.shade.value (warm: the ground's shade as hers, town-tone.js);
+//                     the same as the ground painted round it has (town-city-ground.js)
 //   (town-roof.js's ROOF.on, set before the first set is merged: her clay roof texture on the clay roofs, in this same
 //   material; town-city.html?roof=1)
 //   PAVE.world.value = 1   every piece of paving that faces up takes its pattern from where it lies in the world, not
@@ -34,10 +39,12 @@ export const INDEX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 const FLAT = new Set(['paving', 'inPaving', 'doorWood', 'iron', 'glass', 'water', 'steel', 'shutterRed', 'shutterBlue', 'shutterGreen', 'shutterYellow']);
 
 const COLORS = NAMES.map((n) => new THREE.Color(n in STONES ? STONES[n].color : PLAIN[n]));
+export const TOWN_COLORS = COLORS;
 const COURSES = NAMES.map((n) => (n in STONES ? new THREE.Vector4(...STONES[n].course, STONES[n].joint) : new THREE.Vector4(1, 1, 0, -1)));      // (w < 0: a plain colour)
 const N = NAMES.length;
 
 export const PAVE = { world: { value: 0 } };
+export const TONE = { on: false, shade: { value: new THREE.Vector3(1, 1, 1) } };
 // (paving laid in the world drifts a little, warmer and cooler, lighter and darker, over tens of metres, as a town's
 // paving laid at many times does: the same here and on the ground painted round it, town-city-ground.js; after MASONRY_FN)
 export const PAVE_DRIFT = /* glsl */`
@@ -87,8 +94,13 @@ function townMaterial(hide = null) {
     vec3 base = world ? paveDrift(tuv, uTownColor[i]) : uTownColor[i];
     diffuseColor.rgb = c.w < 0.0 ? base : masonryAt(tuv, base, c.xyz, c.w); }`);
     if (ROOF.on) roofShader(shader, { INDEX, N });                       // (her clay roof texture: town-roof.js, ?roof=1)
+    if (TONE.on) {                                                       // (her picture's tone: town-tone.js, ?tone=1)
+      shader.uniforms.uTownShade = TONE.shade;
+      shader.fragmentShader = 'uniform vec3 uTownShade;\n' + shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (int(vTownMat + 0.5) == ${INDEX.paving} && vTownUp > 0.7) reflectedLight.indirectDiffuse *= uTownShade;`);
+    }
   };
-  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (ROOF.on ? '-roof' : '');
+  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (ROOF.on ? '-roof' : '') + (TONE.on ? '-tone' : '');
   return mat;
 }
 let shared = null;

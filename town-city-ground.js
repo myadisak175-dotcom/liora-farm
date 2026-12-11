@@ -28,11 +28,17 @@
 //     edge   'grass' | 'kerb' | 'earth': where the paving meets grass (her three to try: ?edge=)
 //     land   the metropolis's land material (metropolis-world.js): its paint, cliff, sand and earth pictures are taken
 //     heightAt(x, z)  the land's height (its slope: nothing paved up a bank)
+//     tone   true: her picture's tone may be laid on (town-tone.js, town-city.html?tone=1): the page's light given to the
+//            ground (g.tone.lit; g.tone.litPaved with the paving's shade warmed by g.tone.shade), and the ways trodden
+//            sand down their middle with the flags only along the houses' fronts (g.tone.ways 0..1, g.tone.sand,
+//            g.tone.band, g.tone.pave, g.tone.kerb); without it nothing changes
+//     open   (with tone) the places flagged throughout, never sand: the squares, the plaza, the flights' courts
 //   g.material        the land's material in their place (MeshLambertMaterial; the land's pieces receive shadows already)
 //   g.pavedAt(x, z)   m to the paving's edge, < 0 on it (a house's foot counts as paved: it is the edge's other side)
 //   g.wallAt(x, z)    m to the nearest wall's foot (0 under one; GROUND.range and more: none near)
 //   g.texture, g.size ([w, h] texels), g.dispose()
-// The map: R the paving's distance (signed, ±range m), G the walls' (0..range m); made in about a tenth of a second.
+// The map: R the paving's distance (signed, ±range m), G the walls' (0..range m), B (with open) inside an open place;
+// made in about a tenth of a second.
 
 import * as THREE from 'three';
 import { MASONRY_FN, STONES } from './town-wall-kit.js';
@@ -161,7 +167,18 @@ varying vec3 vTownN;
 ${MASONRY_FN}
 ${PAVE_DRIFT}
 // colours seen in the sun (sRGB) to what lit in the sun shows them (linear, over the page's sun and sky on level ground)
+#ifdef TOWN_TONE
+uniform vec3 uTownLit;          // (her picture's tone, town-tone.js: the page's light as it is now)
+uniform vec3 uTownLitP;         // the same on the paving and the sand, their shade warmed (uTownShade)
+uniform vec3 uTownShade;        // the sky's light in the shade multiplied by it where paved (1: as before)
+uniform float uWays, uWaysBand; // how much of a way is sand (0: none, as before); m of flags along the houses' fronts
+uniform vec3 uWaysSand;         // the ways' sand as she sees it in the sun (sRGB)
+#define TOWN_LIT uTownLit
+float tPaved = 0.0;             // (how much this pixel is paved: its shade warmed by that much)
+vec3 townAlbedoP(vec3 c) { c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) / uTownLitP; }
+#else
 const vec3 TOWN_LIT = vec3(0.783, 0.746, 0.696);
+#endif
 vec3 townAlbedo(vec3 c) { c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) / TOWN_LIT; }
 // the game's painterly grass (stylized-grassfield.js): a few flat tones, in long dabs that all lean the same way
 float townClump(vec2 xz) { return mNoise(xz * 0.6) * 0.65 + mNoise(xz * 1.7 + 9.0) * 0.35; }
@@ -218,6 +235,24 @@ vec3 townGround() {
   float aa = max(px * 0.7, 0.025);
   float wob = (mNoise(xz * 0.9) - 0.5) * 0.35 + (mNoise(xz * 3.1) - 0.5) * 0.12;      // (an edge laid by hand, not ruled)
   vec3 under = townAlbedo(col);                                  // what lies where there is no paving
+#ifdef TOWN_TONE
+  // her picture's streets (town-tone.js): a way trodden sand down its middle, its flags only along the houses' fronts
+  // (uWaysBand m out from a wall's foot, ragged: a stone laid whole or not at all, by its middle); the open places
+  // (squares, the plaza, the courts: the map's B) flagged throughout
+  if (uWays > 0.0) {
+    vec2 mw = vec2((floor(u / L) + 0.5) * L - mHash(vec2(row, 9.1)) * L, (row + 0.5) * H), xw = vec2(mw.x, -mw.y);
+    vec4 tw = texture2D(uTown, (xw - uTownBox.xy) / (uTownBox.zw - uTownBox.xy));
+    float dw = mix(uTownRange, tw.g * uTownRange, inT);
+    float band = uWaysBand + (cell - 0.5) * 0.6 + (mNoise(xw * 0.35) - 0.5) * 0.4;
+    float flag = max(step(dw, band), step(0.5, tw.b * inT));
+    // the sand: the game's path brush, its strokes kept, in her picture's sand; a little dust where it meets the flags
+    vec3 pm0 = textureLod(uPathPaint, vec2(0.5), 14.0).rgb;
+    float lr = dot(earth, vec3(0.299, 0.587, 0.114)) / max(dot(pm0, vec3(0.299, 0.587, 0.114)), 0.02);
+    vec3 sand = uWaysSand * clamp(mix(1.0, lr, 0.85), 0.55, 1.35) * (1.0 + 0.10 * (nBroad - 0.5));
+    sand *= 1.0 - 0.08 * (1.0 - smoothstep(band, band + 0.9, dW));
+    pave = mix(pave, townAlbedoP(sand), (1.0 - flag) * uWays);
+  }
+#endif
   float W = 0.0;
 #if TOWN_EDGE != 1
   // (the stone this pixel is part of, by its middle: a stone at the edge is laid whole or not at all, so the edge runs
@@ -256,6 +291,9 @@ vec3 townGround() {
   under = mix(under, townAlbedo(tEarth), (1.0 - smoothstep(0.05, 1.1, e + (mNoise(xz * 1.7) - 0.5) * 0.6)) * gentle);
 #endif
   W *= inner;                                                    // (the town's map holds the land's slope already: GROUND.steep)
+#ifdef TOWN_TONE
+  tPaved = W;
+#endif
   // outside the town: the land's own paved roads, in the same paving as laid (no edge of the town's)
   float Wold = smoothstep(0.25, 0.75, pm.g + (nFine - 0.5) * 0.12) * (1.0 - inner) * gentle;
   vec3 a = mix(mix(under, plain, Wold), pave, W);
@@ -272,9 +310,10 @@ vec3 townGround() {
 }
 `;
 
-export function createTownGround({ rect, paved, sloped = [], walls, areas = [], edge = 'grass', land, heightAt }) {
+export function createTownGround({ rect, paved, sloped = [], walls, areas = [], edge = 'grass', land, heightAt, tone = false, open = null }) {
   const R = GROUND.range, T = GROUND.texel, P = distanceMap(rect, paved), Wm = distanceMap(rect, walls, GROUND.wallRange);
   const S = sloped.length ? distanceMap(rect, sloped) : null;
+  const O = tone && open && open.length ? distanceMap(rect, open, 1) : null;      // (her picture's tone: the open places)
   const { w, h } = P, data = new Uint8Array(w * h * 4);
   // the land's height at every texel (its slope from them: nothing paved up a bank)
   const Hg = new Float32Array(w * h);
@@ -302,6 +341,7 @@ export function createTownGround({ rect, paved, sloped = [], walls, areas = [], 
       const s = Math.sqrt(gx * gx + gz * gz) / (2 * T), dp = Math.min(Math.max(Math.min(P.d[k], dw - GROUND.apron), (s - GROUND.steep) * 6), S ? S.d[k] : R);
       data[k * 4] = Math.round(Math.min(1, Math.max(0, (dp + R) / (2 * R))) * 255);
       data[k * 4 + 1] = Math.round(Math.min(1, Math.max(0, dw / R)) * 255);
+      if (O) data[k * 4 + 2] = Math.round(Math.min(1, Math.max(0, 0.5 - O.d[k] / 2)) * 255);
       data[k * 4 + 3] = 255;
     }
   }
@@ -322,6 +362,11 @@ export function createTownGround({ rect, paved, sloped = [], walls, areas = [], 
     uGrassDeep: { value: new THREE.Color().setHex(GROUND.grass.deep, THREE.NoColorSpace) }, uGrassMid: { value: new THREE.Color().setHex(GROUND.grass.mid, THREE.NoColorSpace) },
     uGrassSunny: { value: new THREE.Color().setHex(GROUND.grass.sunny, THREE.NoColorSpace) }, uGrassTip: { value: new THREE.Color().setHex(GROUND.grass.tip, THREE.NoColorSpace) },
   };
+  if (tone) Object.assign(uniforms, {
+    uTownLit: { value: new THREE.Vector3(0.783, 0.746, 0.696) }, uTownLitP: { value: new THREE.Vector3(0.783, 0.746, 0.696) },
+    uTownShade: { value: new THREE.Vector3(1, 1, 1) },
+    uWays: { value: 0 }, uWaysBand: { value: 1.5 }, uWaysSand: { value: new THREE.Color().setHex(0xc7b793, THREE.NoColorSpace) },
+  });
   const EDGE = GROUND.edges[edge] ?? 0;
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
   material.name = 'town-ground';
@@ -332,9 +377,11 @@ export function createTownGround({ rect, paved, sloped = [], walls, areas = [], 
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = 'varying vec3 vTownWP;\nvarying vec3 vTownN;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n  vTownWP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vTownN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = `#define TOWN_EDGE ${EDGE}\n` + GLSL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = townGround();');
+    let fs = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = townGround();');
+    if (tone) fs = fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= mix(vec3(1.0), uTownShade, tPaved);');
+    sh.fragmentShader = `#define TOWN_EDGE ${EDGE}\n` + (tone ? '#define TOWN_TONE\n' : '') + GLSL + fs;
   };
-  material.customProgramCacheKey = () => `town-ground-${EDGE}`;
+  material.customProgramCacheKey = () => `town-ground-${EDGE}${tone ? '-tone' : ''}`;
 
   // (read back from the map itself: nothing else is kept once it is made)
   const at = (x, z, c) => {
@@ -345,6 +392,13 @@ export function createTownGround({ rect, paved, sloped = [], walls, areas = [], 
     material, texture, size: [w, h], rect: [x0, x0 + w * GROUND.texel, z0, z0 + h * GROUND.texel],
     pavedAt: (x, z) => at(x, z, 0) / 255 * 2 * R - R,
     wallAt: (x, z) => at(x, z, 1) / 255 * R,
+    tone: tone ? {
+      lit: uniforms.uTownLit.value, litPaved: uniforms.uTownLitP.value, shade: uniforms.uTownShade.value,
+      ways: uniforms.uWays, band: uniforms.uWaysBand, sand: uniforms.uWaysSand.value,
+      pave: uniforms.uPaveBase.value, kerb: uniforms.uKerb.value,
+    } : null,
+    // (with tone: where a way is sand rather than flags, for her steps' sound; as the map has it, a stone's edge aside)
+    sandAt: (x, z) => !!tone && at(x, z, 0) < 128 && at(x, z, 2) < 128 && at(x, z, 1) / 255 * R > uniforms.uWaysBand.value + 0.25,
     dispose() { texture.dispose(); material.dispose(); },
   };
 }
