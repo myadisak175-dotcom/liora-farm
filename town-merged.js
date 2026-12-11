@@ -16,6 +16,8 @@
 //   geometryOf([[maker, nameIndex, cells?] …])  one geometry of several makers (cells: [[from, to, cell] …] of the
 //                     maker's vertices, for aCell)
 //   INDEX[name]       a material's number in the one material; NAMES
+//   (town-roof.js's ROOF.on, set before the first set is merged: her clay roof texture on the clay roofs, in this same
+//   material; town-city.html?roof=1)
 //   PAVE.world.value = 1   every piece of paving that faces up takes its pattern from where it lies in the world, not
 //                     from its own piece (town-city-ground.js, her "พื้นผืนเดียว", 10 Dec 2026): pieces laid side by side,
 //                     and the ground painted round them in the same paving, meet as one. 0: each piece its own (as before)
@@ -24,6 +26,7 @@
 
 import * as THREE from 'three';
 import { STONES, PLAIN, MASONRY_FN } from './town-wall-kit.js';
+import { ROOF, roofShader } from './town-roof.js';
 
 export const NAMES = [...Object.keys(STONES).filter((n) => !STONES[n].lamps), ...Object.keys(PLAIN)];
 export const INDEX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -83,8 +86,9 @@ function townMaterial(hide = null) {
     vec2 tuv = world ? vec2(vTownW.x, -vTownW.z) : vUv;
     vec3 base = world ? paveDrift(tuv, uTownColor[i]) : uTownColor[i];
     diffuseColor.rgb = c.w < 0.0 ? base : masonryAt(tuv, base, c.xyz, c.w); }`);
+    if (ROOF.on) roofShader(shader, { INDEX, N });                       // (her clay roof texture: town-roof.js, ?roof=1)
   };
-  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged');
+  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (ROOF.on ? '-roof' : '');
   return mat;
 }
 let shared = null;
