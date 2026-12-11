@@ -108,6 +108,9 @@ Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town
    clay roof texture*). Her word on size: not 4K ("ไม่ต้อง 4K … เอา เบาๆ แต่ ยังดู สวย พอ"): the colour as she painted it
    (2048), the relief 1024. A texture she sends may need its rows put right before it repeats well (hers did: two rows
    sat straight over the ones below); the script does it for a running bond of tiles.
+   **Her picture's tone (12 Dec 2026)**: on `town-city.html?tone=1` (README, *Her picture's tone on the town*): its
+   light, the materials' colours (`town-tone.js`: ภาพ grey, อุ่น warmer) and sandy ways. A texture of hers for the town
+   fits that tone when its average sits near the trial's base colour for its material (the card sent to her).
 5. Look: `THREE_DIR=…/three python3 tools/town-kit/views.py OUT.png 2 900 600 'label|tx=0&ty=0&tz=0&dist=90&dx=-0.6&dy=0.9&dz=1'`
    (query in `preview.html`'s header; Playwright, Chrome, and trimesh, numpy, Pillow for the checks); the page:
    `python3 tools/town-kit/shoot_page.py OUT.png 412 860 town`.

@@ -763,7 +763,8 @@ function carve(mesh, gone) {
 }
 
 export async function createCityWorld({ onStep = async () => {}, ground: groundLook = null } = {}) {
-  // groundLook (town-city.html: her kerb, or &edge=…; ?ground=0: none): the ground as one surface (town-city-ground.js)
+  // groundLook (town-city.html: her kerb, or &edge=…; ?ground=0: none): the ground as one surface (town-city-ground.js);
+  // groundLook.tone: her picture's tone may be laid on it (town-tone.js)
   PAVE.world.value = groundLook ? 1 : 0;
   const metro = await createMetropolisWorld({ onStep });
   const plan = metro.plan, metroH = metro.level.heightAt;
@@ -1028,7 +1029,9 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
         }
       }
     }
-    townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, sloped, walls, areas: CITY.quarters.map((Q) => ({ box: Q.box, level: Q.level })), edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material, heightAt: ground0 });
+    townGround = createTownGround({ rect: [-236, 244, -300, 240], paved, sloped, walls, areas: CITY.quarters.map((Q) => ({ box: Q.box, level: Q.level })), edge: groundLook.edge, land: metro.terrainGroup.children.find((m) => m.isMesh).material, heightAt: ground0,
+      // (her picture's tone, town-city.html?tone=: the ways may be sand, the squares, the plaza and the courts flagged throughout)
+      tone: !!groundLook.tone, open: groundLook.tone ? paved.filter((q) => !q.line) : null });
     for (const m of metro.terrainGroup.children) if (m.isMesh) m.material = townGround.material;
   }
 
@@ -1109,7 +1112,7 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
     add('wall_north_castle', '👑 กำแพงหลวงปราสาท (+68 ม.)', [57.5, 68.0, -242], yawTo(0, 1));
   }
   const level = createCityLevel({
-    ground, kindAt: (x, z) => { const k = metro.level.surfaceAt(x, z); return townGround && k === 'grass' && townGround.pavedAt(x, z) < 0 ? 'stone' : kindOf[k] || k; },      // (her steps on the painted paving sound of stone)
+    ground, kindAt: (x, z) => { const k = metro.level.surfaceAt(x, z); return townGround && k === 'grass' && townGround.pavedAt(x, z) < 0 ? (townGround.sandAt(x, z) ? 'earth' : 'stone') : kindOf[k] || k; },      // (her steps on the painted paving sound of stone; with her picture's tone, of earth on the ways' sand)
     waterLevel: plan.waterLevel || 0,
     solids, colliders, play: P, spawn: { x: places[0].x, z: places[0].z, yaw: places[0].heading, y: places[0].y }, places, farDrop: 60,
   });

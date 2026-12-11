@@ -24,6 +24,8 @@
   earth: the other two edges.
   ?roof=1: her clay roof texture (4K) on the clay roofs, with its tool (🎨 หลังคา: sliders, remembered on the device;
   town-roof.js, town-roof-tuner.js; her "ลอง texture หลังคาอันนี้ดู ใส่แบบ 4K เลย แล้วก็ ทำ เครื่องมือให้เรา ปรับได้").
+  ?tone=1: her picture's tone (town-tone.js; her "อยากให้โทน ออก มา แบบ นี้", "ทดลองดูค่ะ"): its light, its grey stone and
+  its sandy ways, ?tone=2 the same a little warmer; the 🎨 โทน button goes round ภาพ → อุ่น → เดิม (the town as before).
   Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
   while fullscreen on Android, rotation tip on iPhone), and Vivi's วาร์ป blink (blink.js, blink-fx.js, blink-sounds.js,
   blink-stop-anim.js; #blinkBtn beside #jumpBtn, or KeyE/KeyL).
@@ -226,18 +228,19 @@
   "./town-cathedral-kit.js": "./town-cathedral-kit.js?v=1",
   "./town-cathedral-world.js": "./town-cathedral-world.js?v=3",
   "./town-city-banks.js": "./town-city-banks.js?v=7",
-  "./town-city-ground.js": "./town-city-ground.js?v=7",
+  "./town-city-ground.js": "./town-city-ground.js?v=8",
   "./town-city-level.js": "./town-city-level.js?v=3",
   "./town-city-quarters.js": "./town-city-quarters.js?v=2",
   "./town-city-rows.js": "./town-city-rows.js?v=3",
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=3",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=19",
+  "./town-city-world.js": "./town-city-world.js?v=20",
   "./town-houses-kit.js": "./town-houses-kit.js?v=4",
-  "./town-merged.js": "./town-merged.js?v=4",
+  "./town-merged.js": "./town-merged.js?v=5",
   "./town-roof.js": "./town-roof.js?v=1",
   "./town-roof-tuner.js": "./town-roof-tuner.js?v=1",
+  "./town-tone.js": "./town-tone.js?v=1",
   "./tuner-panel.js": "./tuner-panel.js?v=foamphysics1",
   "./town-wall-kit.js": "./town-wall-kit.js?v=11",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
@@ -270,6 +273,7 @@
   <button id="fullscreenBtn" class="pillBtn" type="button" aria-label="เปิดโหมดเต็มจอ" aria-pressed="false">⛶ เต็มจอ</button>
   <button id="landscapeBtn" class="pillBtn" type="button" aria-label="หมุนจอเป็นแนวนอน" aria-pressed="false">↔ แนวนอน</button>
   <button id="roofBtn" class="pillBtn" type="button" hidden>🎨 หลังคา</button>
+  <button id="toneBtn" class="pillBtn" type="button" hidden>🎨 โทน</button>
 </div>
 <div id="roofTuner" class="tuner"></div>
 <div id="places"></div>
@@ -335,6 +339,8 @@ import { BLINK_STOP, CHARACTER_ANIM as BLINK_ANIM } from './blink-stop-anim.js';
 import { createRiftTeleport } from './rift-teleport.js';
 import { ROOF, enableRoof } from './town-roof.js';
 import { createRoofTuner } from './town-roof-tuner.js';
+import { createTownTone } from './town-tone.js';
+import { TONE } from './town-merged.js';
 
 window.__cityStarted = true;
 const Q = new URLSearchParams(location.search);
@@ -361,6 +367,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
+const sky = {};      // (its canvas and texture: ?tone= paints it again, town-tone.js)
 {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256;
   const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
@@ -368,6 +375,7 @@ const scene = new THREE.Scene();
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   scene.background = t;
+  sky.canvas = c; sky.texture = t;
 }
 scene.fog = new THREE.Fog(0xcfe4f0, 310, 1250);
 
@@ -386,7 +394,8 @@ addEventListener('orientationchange', () => {
 if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 fit();
 
-scene.add(new THREE.HemisphereLight(0xeef6ff, 0x7d8a6a, 1.15));
+const hemi = new THREE.HemisphereLight(0xeef6ff, 0x7d8a6a, 1.15);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0da, 2.05);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -410,12 +419,18 @@ const onStep = async (t) => {
 // ---- Build World
 // (her "พื้นผืนเดียว": the ground as one surface, her kerb where paving meets grass; ?ground=0: as before; &edge=grass | earth)
 const groundLook = Q.get('ground') === '0' ? null : { edge: ['grass', 'kerb', 'earth'].includes(Q.get('edge')) ? Q.get('edge') : 'kerb' };
+// (?tone=1 | 2: her picture's tone, ภาพ or อุ่น first; the ground made to take it)
+const toneFirst = { 1: 'grey', 2: 'warm', grey: 'grey', warm: 'warm' }[Q.get('tone')] || null;
+if (groundLook && toneFirst) groundLook.tone = true;
+TONE.on = !!toneFirst;
 // (?roof=1: her clay roof texture, 4K, and its tool; ROOF.on is set at once, so the town's material is made with it,
 // and its pictures load while the town is built)
 const roofLoad = Q.get('roof') === '1' ? enableRoof(renderer).catch((e) => { ROOF.tune.on.value = 0; ROOF.apply(); console.warn('roof texture', e); return null; }) : null;
 const world = await createCityWorld({ onStep, ground: groundLook });
 scene.add(world.object);
 const level = world.level;
+const tone = toneFirst ? createTownTone({ scene, sun, sunDir, hemi, sky, ground: world.townGround }) : null;
+if (tone) tone.set(toneFirst);
 
 // ---- Build Vivi & Player
 await onStep('ปลุก Vivi');
@@ -742,6 +757,16 @@ if (roofLoad) {
   roofBtn.hidden = false;
   createRoofTuner({ button: roofBtn, panel: document.getElementById('roofTuner') });
   window.cityTrial.roof = ROOF;
+}
+
+// ---- Her picture's tone (?tone=1 | 2): the button goes round ภาพ → อุ่น → เดิม
+if (tone) {
+  const toneBtn = document.getElementById('toneBtn');
+  const show = () => { toneBtn.textContent = '🎨 โทน: ' + tone.label(tone.name); };
+  toneBtn.hidden = false;
+  show();
+  toneBtn.addEventListener('click', (e) => { e.stopPropagation(); tone.set(tone.next()); show(); });
+  window.cityTrial.tone = tone;
 }
 
 // ---- Shader warm-up behind loading overlay (iOS Safari rule)
