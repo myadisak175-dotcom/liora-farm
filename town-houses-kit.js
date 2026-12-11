@@ -36,9 +36,10 @@
 import * as THREE from 'three';
 import { archOutline } from './castle-kit.js';
 
-// (town-roof.js, her clay roof texture, sets this: each house's clay roof starts its picture at a place of its own along
-// its eaves, so no two roofs begin on the same tiles; off, the uv are as always)
-export const ROOF_UV = { shift: false };
+// What her town textures (town-textures.js) need of the houses, set before any house is built; both off, the houses
+// are as always. roofShift: each house's clay roof starts its picture at a place of its own along its eaves (no two
+// roofs begin on the same tiles). noStraps: a door without its two iron straps (her doors' picture has bands of its own).
+export const HOUSE_TEX = { roofShift: false, noStraps: false };
 const TILE_MATS = new Set(['tileRed', 'tileOrange', 'tileOchre', 'tileBrown']);
 
 const TAN = (deg) => Math.tan(deg * Math.PI / 180);
@@ -60,7 +61,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
 
   // ---- drawing helpers
   // a quad with its own uvs, turned to face `toward`; a triangle the same
-  let uShift = 0;                                                       // (ROOF_UV: this house's, m along its eaves)
+  let uShift = 0;                                                       // (HOUSE_TEX.roofShift: this house's, m along its eaves)
   const shifted = (mk, UV) => (uShift && TILE_MATS.has(mk) ? UV.map(([a, b]) => [a + uShift, b]) : UV);
   function quad(mk, P, UV, toward) {
     UV = shifted(mk, UV);
@@ -146,7 +147,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) { const u = uv.getX(i); uv.setXY(i, uv.getY(i), u); }      // (the boards upright)
     M.doorWood.take(g, ROT_OUT.clone().setPosition(x, 0, 0));
-    for (const y of [h.y0 + 0.45, h.y0 + Math.min(1.5, h.spring - 0.25)]) M.iron.box(x - 0.025, x, y, y + 0.07, h.z - h.w / 2 + 0.08, h.z + h.w / 2 - 0.08, 'xyYzZ');
+    if (!HOUSE_TEX.noStraps) for (const y of [h.y0 + 0.45, h.y0 + Math.min(1.5, h.spring - 0.25)]) M.iron.box(x - 0.025, x, y, y + 0.07, h.z - h.w / 2 + 0.08, h.z + h.w / 2 - 0.08, 'xyYzZ');
   }
 
   // ---- a storey of timber framing on a face (a run's frame), its pattern one of FRAMES. wins: the windows' middles
@@ -576,7 +577,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   // ---- a house
   function house(s) {
     const { L, D, stone: S, storeys, jetty, frame: kind, timber: mk, plaster, axes, ends } = s;
-    uShift = ROOF_UV.shift ? (Math.abs(Math.sin(L * 12.9898 + D * 78.233 + s.roof.pitch * 3.71) * 43758.5453) % 1) * 24 : 0;
+    uShift = HOUSE_TEX.roofShift ? (Math.abs(Math.sin(L * 12.9898 + D * 78.233 + s.roof.pitch * 3.71) * 43758.5453) % 1) * 24 : 0;
     const n = storeys.length, ys = [], fz = [];
     { let y = S, z = 0; for (let i = 0; i < n; i++) { ys.push(y); z -= jetty[i]; fz.push(z); y += storeys[i]; } }
     const e = S + storeys.reduce((a, b) => a + b, 0), fT = n ? fz[n - 1] : 0;

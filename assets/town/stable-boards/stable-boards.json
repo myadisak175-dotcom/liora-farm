@@ -1,0 +1,17 @@
+{
+ "made_by": "tools/make-town-texture.py stable-boards",
+ "rows": null,
+ "across": 12,
+ "mean_linear": [
+  0.07887,
+  0.04995,
+  0.03171
+ ],
+ "colour": "colour-1k.jpg",
+ "relief": "nh-512.jpg",
+ "sizes": {
+  "colour": 1024,
+  "relief": 512
+ },
+ "eave_v0": 0
+}

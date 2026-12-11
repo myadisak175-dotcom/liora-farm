@@ -1,0 +1,17 @@
+{
+ "made_by": "tools/make-town-texture.py door-planks",
+ "rows": null,
+ "across": 16,
+ "mean_linear": [
+  0.09702,
+  0.05996,
+  0.03718
+ ],
+ "colour": "colour-1k.jpg",
+ "relief": "nh-512.jpg",
+ "sizes": {
+  "colour": 1024,
+  "relief": 512
+ },
+ "eave_v0": 0
+}

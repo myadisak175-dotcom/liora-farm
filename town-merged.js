@@ -16,8 +16,10 @@
 //   geometryOf([[maker, nameIndex, cells?] …])  one geometry of several makers (cells: [[from, to, cell] …] of the
 //                     maker's vertices, for aCell)
 //   INDEX[name]       a material's number in the one material; NAMES
-//   (town-roof.js's ROOF.on, set before the first set is merged: her clay roof texture on the clay roofs, in this same
-//   material; town-city.html?roof=1)
+//   kit.drawAs = { maker: material }   a kit's maker drawn as another material of the kit's (the town page's walls,
+//                     towers, banks and bridges draw their `stone` as `wallStone`: the same look, her wall's stone on it)
+//   (town-textures.js's TEX.on, set before the first set is merged: her textures on the town's roofs of clay, its walls'
+//   stone, its dressed stone, its doors and its boarding, in this same material; town-city.html?tex=1)
 //   PAVE.world.value = 1   every piece of paving that faces up takes its pattern from where it lies in the world, not
 //                     from its own piece (town-city-ground.js, her "พื้นผืนเดียว", 10 Dec 2026): pieces laid side by side,
 //                     and the ground painted round them in the same paving, meet as one. 0: each piece its own (as before)
@@ -26,7 +28,7 @@
 
 import * as THREE from 'three';
 import { STONES, PLAIN, MASONRY_FN } from './town-wall-kit.js';
-import { ROOF, roofShader } from './town-roof.js';
+import { TEX, texShader } from './town-textures.js';
 
 export const NAMES = [...Object.keys(STONES).filter((n) => !STONES[n].lamps), ...Object.keys(PLAIN)];
 export const INDEX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -86,9 +88,9 @@ function townMaterial(hide = null) {
     vec2 tuv = world ? vec2(vTownW.x, -vTownW.z) : vUv;
     vec3 base = world ? paveDrift(tuv, uTownColor[i]) : uTownColor[i];
     diffuseColor.rgb = c.w < 0.0 ? base : masonryAt(tuv, base, c.xyz, c.w); }`);
-    if (ROOF.on) roofShader(shader, { INDEX, N });                       // (her clay roof texture: town-roof.js, ?roof=1)
+    if (TEX.on) texShader(shader, { INDEX });                            // (her textures: town-textures.js, ?tex=1)
   };
-  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (ROOF.on ? '-roof' : '');
+  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (TEX.on ? '-tex' : '');
   return mat;
 }
 let shared = null;
@@ -148,7 +150,7 @@ export function merger(kit, { name = 'town', free = false } = {}) {
   const groups = [], rest = [];
   for (const shadow of [true, false]) {
     const list = [];
-    for (const [n, mk] of Object.entries(kit.M)) if (mk.p.length && n in INDEX && FLAT.has(n) !== shadow) list.push([mk, INDEX[n]]);
+    for (const [n, mk] of Object.entries(kit.M)) if (mk.p.length && n in INDEX && FLAT.has(n) !== shadow) list.push([mk, INDEX[(kit.drawAs && kit.drawAs[n]) || n]]);
     if (!list.length) continue;
     const count = list.reduce((a, [mk]) => a + mk.p.length / 3, 0);
     groups.push({ shadow, list, i: 0, from: 0, o: 0, P: new Float32Array(count * 3), N: new Int8Array(count * 3), U: new Float32Array(count * 2), A: new Uint8Array(count) });
