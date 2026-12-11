@@ -40,7 +40,8 @@
 // The town wall's pieces make the same stones as before in the world's own frame (nothing of town-wall.html changes).
 // The town's own colours (town-alleys-kit.js) and the river's materials (town-river-kit.js: wetStone, planks, hull,
 // boatWood, rope) are makers too: empty, and so not drawn, on a page whose pieces do not use them; so are the houses'
-// (town-houses-kit.js: timberRed, timberGrey, plasterWhite, plasterOchre, plasterGrey, shingles, doorWood).
+// (town-houses-kit.js: timberRed, timberGrey, plasterWhite, plasterOchre, plasterGrey, shingles, doorWood). wallStone has
+// no maker: it is `stone` as the town page's walls, towers, banks and bridges draw it (town-merged.js kit.drawAs).
 // Since the districts' buildings (district-kit.js, 10 Dec 2026: the adventurers' guild, walked into), what is inside has
 // makers of its own (hall*, the furniture's timber and wood, parchment, leather; glow, flame, roundels unlit; steel):
 // lit by lamps (LAMPS: the page says where they hang) and by the sky only through the windows; nothing outside uses them.
@@ -90,6 +91,9 @@ export const STONES = {
   boards: { color: 0x84664a, course: [3.0, 0.22, 0.14], joint: 0.014 },
   hay: { color: 0xd1ad5c, course: [0.05, 0.45, 0.2], joint: 0.01 },
 };
+// `stone` as the town page's walls, towers, banks and bridges draw it (town-merged.js kit.drawAs): the same look, a
+// material of its own so her wall's stone (town-textures.js) goes on them and not on the houses' stone storeys
+STONES.wallStone = { ...STONES.stone };
 // (masonryAt: any course and joint, for town-merged.js's one material; masonry: this material's own)
 export const MASONRY_FN = /* glsl */`
 float mHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
