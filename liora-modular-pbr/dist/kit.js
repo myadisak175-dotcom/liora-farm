@@ -1,10 +1,11 @@
+import {street} from './kit-rows.js?v=1';
 // Mobile assembly preview. Redraw on input only. Keep one material library alive.
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=7';
+import {assemble,groups,labels} from './kit-parts.js?v=8';
 import {layout,houses,linkLayout} from './kit-layout.js?v=7';
-import {links} from './kit-links.js?v=1';
+import {links} from './kit-links.js?v=2';
 import {encode,surface} from './kit-export.js?v=2';
 import {zipFiles} from './downloads.js?v=12';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
@@ -19,11 +20,12 @@ for(const [el,options] of [[door,doors],[win,windows],[finish,finishes]]){
  for(const [id,title] of Object.entries(options))el.append(new Option(title,id));
  if(Object.hasOwn(options,q.get(el.id)))el.value=q.get(el.id);
 }
+let rows=q.has('row'),seed=rows?Number(q.get('row'))>>>0:7;
 let dark=q.get('night')==='1';
-let parts=Object.hasOwn(labels,q.get('part'));
+let parts=!rows&&Object.hasOwn(labels,q.get('part'));
 const steps=[...document.querySelectorAll('[data-stage]')];
-let framing=!parts&&steps.some(el=>el.dataset.stage===q.get('stage'));
-let linking=!framing&&!parts&&Object.hasOwn(links,q.get('link')),only=q.get('solo')==='1';
+let framing=!rows&&!parts&&steps.some(el=>el.dataset.stage===q.get('stage'));
+let linking=!rows&&!framing&&!parts&&Object.hasOwn(links,q.get('link')),only=q.get('solo')==='1';
 let lastLink=linking?q.get('link'):'archway';
 let stage=framing?q.get('stage'):'frame';
 const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'merchant',parts?q.get('part'):'oakArch'];
@@ -66,7 +68,14 @@ async function start(){
    const w=canvas.clientWidth,h=canvas.clientHeight;
    if(!w||!h)return;
    r.setPixelRatio(Math.min(1.65,devicePixelRatio));r.setSize(w,h,false);
-   camera.aspect=w/h;camera.updateProjectionMatrix();
+   camera.aspect=w/h;camera.fov=rows?55:34;camera.far=rows?600:240;
+   camera.near=rows?.12:.018;camera.updateProjectionMatrix();
+   if(rows){
+     orbit.minDistance=1;orbit.maxDistance=360;
+     orbit.target.set(-2.5,3.2,-3.25);
+     camera.position.set(camera.aspect<1?-9:-6.6,1.85,2.4);
+     orbit.update();paint();return;
+   }
    const close=parts&&Object.hasOwn(inserts,pick.value);
    const angles={manor:[-.47,1.64,1],inn:[-.15,1.68,1],ridgeEnd:[1.18,.53,1],stepJoin:[.83,.51,1],
      valley:[.23,1.32,1],valleyShort:[.23,1.32,1],valleyLong:[.23,1.32,1],hipCap:[-.32,.27,1]};
@@ -91,26 +100,26 @@ async function start(){
    camera.position.copy(center).addScaledVector(view,dist*1.11);orbit.update();paint();
  }
  function show(){
-   const id=pick.value;if(linking)lastLink=id;else last[+parts]=id;
+   const id=pick.value;if(rows)seed=Number(id);else if(linking)lastLink=id;else last[+parts]=id;
    $('context').hidden=!linking;
    $('pair').setAttribute('aria-pressed',!only);$('solo').setAttribute('aria-pressed',only);
-   finish.parentElement.hidden=linking;
+   finish.parentElement.hidden=linking||rows;
    rail.disabled=framing||parts||id==='cottage';
-   rail.parentElement.hidden=framing||linking;
+   rail.parentElement.hidden=framing||linking||rows;
    $('stages').hidden=!framing;
    $('mood').hidden=framing;
    for(const el of steps)el.setAttribute('aria-pressed',el.dataset.stage===stage);
    lod.disabled=(linking&&only&&id!=='loggia')||(framing&&stage!=='covered')||parts&&![...Object.keys(houses),'galleryRoof','dormer','lean','roofRun','roofEnd'].includes(id);
    const far=!lod.disabled&&lod.value==='far';
-   $('openings').hidden=parts||framing||linking;$('structure').hidden=(framing||parts||linking)&&lod.disabled;
+   $('openings').hidden=rows||parts||framing||linking;$('structure').hidden=(framing||parts||linking)&&lod.disabled;
    swing.hidden=!parts||!Object.hasOwn(doors,id);
    swing.setAttribute('aria-pressed',false);swing.textContent='เปิดบาน';
    finish.disabled=parts?!Object.hasOwn(inserts,id)||id==='sill':!door.value&&!win.value;
    const paint=finish.value;
-   pose=linking?linkLayout(id,only):parts?[finish.disabled?{id}:{id,paint}]:layout(id,rail.value,{door:door.value,window:win.value,paint,stage:framing?stage:undefined});
+   pose=rows?street(seed).parts:linking?linkLayout(id,only):parts?[finish.disabled?{id}:{id,paint}]:layout(id,rail.value,{door:door.value,window:win.value,paint,stage:framing?stage:undefined});
    if(obj){scene.remove(obj);dispose(obj)}
    obj=assemble(pose,far);
-   selected=(linking?(only?'Link-':'Street-'):parts?'':framing?'Frame-'+stage+'-':'House-')+id;
+   selected=(rows?'Row-':linking?(only?'Link-':'Street-'):parts?'':framing?'Frame-'+stage+'-':'House-')+id;
    let tris=0;
    for(const m of obj.children){
      m.material=m.name==='tile'&&id!=='roof'?pans:palette[surface(m.name)];
@@ -123,7 +132,7 @@ async function start(){
    Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.02,far:extent*6});
    sun.shadow.camera.updateProjectionMatrix();r.shadowMap.needsUpdate=true;
    $('stats').textContent=tris.toLocaleString('en-US')+' tris  ·  '+(parts?size.toArray().map(x=>x.toFixed(2)).join(' × ')+' ม.':pose.length+' ชิ้น');
-   const next=new URLSearchParams({[linking?'link':parts?'part':'house']:id,rail:rail.value,lod:lod.value});
+   const next=new URLSearchParams({[rows?'row':linking?'link':parts?'part':'house']:id,rail:rail.value,lod:lod.value});
    if(linking&&only)next.set('solo','1');
    if(framing)next.set('stage',stage);
    for(const el of [door,win,finish])if(el.value)next.set(el.id,el.value);
@@ -151,12 +160,19 @@ async function start(){
    obj.updateMatrixWorld();r.shadowMap.needsUpdate=true;
    box.setFromObject(obj);box.getCenter(center);fit();
  };
- function mode(on,structure=false,connections=false){
+ function mode(on,structure=false,connections=false,streetMode=false){
+   rows=streetMode;
+   $('rows').setAttribute('aria-pressed',rows);
    linking=connections;
    $('links').setAttribute('aria-pressed',linking);
    framing=structure;
    parts=on;pick.replaceChildren();
-   $('frame').setAttribute('aria-pressed',framing);$('whole').setAttribute('aria-pressed',!on&&!framing&&!linking);$('pieces').setAttribute('aria-pressed',on);
+   $('frame').setAttribute('aria-pressed',framing);$('whole').setAttribute('aria-pressed',!on&&!framing&&!linking&&!rows);$('pieces').setAttribute('aria-pressed',on);
+   if(rows){
+     const seeds=new Set([...Array.from({length:100},(_,i)=>i+1),seed]);
+     for(const n of seeds)pick.append(new Option('ถนนสายที่ '+n,n));
+     pick.value=seed;show();return;
+   }
    for(const [label,map] of Object.entries(parts?groups:linking?{'ทางเชื่อม':links}:{'แบบบ้าน':houses})){
      const group=document.createElement('optgroup');group.label=label;
      for(const [key,title] of Object.entries(map))group.append(new Option(title,key));
@@ -176,7 +192,8 @@ async function start(){
  };
  $('reset').onclick=fit;
  new ResizeObserver(fit).observe(canvas);
- mode(parts,framing,linking);state.hidden=true;$('save').disabled=$('pack').disabled=false;
+ $('rows').onclick=()=>mode(false,false,false,true);
+ mode(parts,framing,linking,rows);state.hidden=true;$('save').disabled=$('pack').disabled=false;
  $('save').onclick=()=>download('Liora-'+selected+(lod.value==='far'&&!lod.disabled?'-LOD1':'')+'.glb',encode(obj,source,selected,pose,dark));
  $('pack').onclick=async()=>{
    const btn=$('pack'),title=btn.textContent;btn.disabled=true;
@@ -188,7 +205,7 @@ async function start(){
        if(file==='frames.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id,'none',{stage:'frame'})])),null,2));
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=18');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=19');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);

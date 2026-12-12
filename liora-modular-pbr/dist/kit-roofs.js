@@ -10,12 +10,12 @@ export const plans={
  cottage:{w:3,d:2,slope:.72}, town:{w:2,d:3,front:true}, hip:{w:4,d:3},
  manor:{w:5,d:4,wing:1.5*W}, inn:{w:6,d:4,wing:0}
 };
-export function roof(key,far=false){
+export function roof(key,far=false,row){
  const bld=builder(),{face,beam,box,post,window,finish}=bld;
  const {w,d,slope=pitch,front,wing}=plans[key]||{};
  const a=w*W/2+over,b=d*W/2+over,e=plate-over*slope;
  let serial=0;
- function slopeFace(A,B,C,D,trimLeft=0,trimRight=0){
+ function slopeFace(A,B,C,D,trimLeft=0,trimRight=0,party=false){
    const axis=B.clone().sub(A).normalize(), width=A.distanceTo(B);
    const left=C.clone().sub(A).dot(axis),right=D.clone().sub(A).dot(axis);
    const rise=C.clone().sub(A).addScaledVector(axis,-left);
@@ -24,6 +24,7 @@ export function roof(key,far=false){
    const at=(x,t,y=0)=>A.clone().addScaledVector(axis,x).addScaledVector(rise,t).add(V(0,y,0));
    const deck=[A,B,D,C];if(C.distanceTo(D)<.001)deck.pop();
    face(deck.map(p=>p.clone().add(V(0,-.078,0))),'wood',.49);
+   if(!party){
    for(const [h,r,l] of [[-.145,.205,.72],[-.037,.082,1],[-.26,.052,.91]])
      beam(A.clone().add(V(0,h,0)),B.clone().add(V(0,h,0)),r,.19,l);
    for(let i=0;i<Math.ceil(width/.8);i++){
@@ -34,6 +35,7 @@ export function roof(key,far=false){
      const stop=key==='hip'||key==='manor'?
        Math.min(.83/run,left>0?(x-.085)/left:1,right<width?(width-x-.085)/(width-right):1):.83/run;
      beam(at(x,0,-.26),at(x,stop,-.22),.134,.13,.75);
+   }
    }
    function emit(points,shade){
      // Interpolate the position and UV together at each crossing.
@@ -66,9 +68,9 @@ export function roof(key,far=false){
      if(!j)rings.unshift([.036,-.073,.998]);
      let prev;
      for(const [t,y,f] of rings){
-       const row=[0,.055,.076,.055,0].map((h,k)=>[lo+(i+k/4)*unit,(j+t-.042)/rows,y+h,(u+.026+.948*k/4)/10,(v+f)/7]);
-       if(prev)for(let k=0;k<4;k++)emit([prev[k],prev[k+1],row[k+1],row[k]],shade);
-       prev=row;
+       const ringRow=[0,.055,.076,.055,0].map((h,k)=>[lo+(i+k/4)*unit,(row?j+t*.96:j+t-.042)/rows,y+h,(u+.026+.948*k/4)/10,(v+f)/7]);
+       if(prev)for(let k=0;k<4;k++)emit([prev[k],prev[k+1],ringRow[k+1],ringRow[k]],shade);
+       prev=ringRow;
      }
    }
  }
@@ -80,16 +82,37 @@ export function roof(key,far=false){
        const ang=k*Math.PI/6;
        return A.clone().addScaledVector(dir,(i+t)/n).addScaledVector(side,Math.cos(ang)*r*h).add(V(0,.014+Math.sin(ang)*r*h,0));
      });
-     const a=ring(-.03,1.03),b=ring(.085,1.09),c=ring(1.02,.95);
+     const a=ring(row&&!i?0:-.03,1.03),b=ring(.085,1.09),c=ring(row&&i===n-1?1:1.02,.95);
      for(const [p,q,l] of [[a,b,1],[b,c,.79]])
        for(let k=0;k<6;k++)face([p[k],q[k],q[k+1],p[k+1]],'roof',l+.07*Math.cos(i),[[.05,.04+k*.048],[.42,.04+k*.048],[.42,.088+k*.048],[.05,.088+k*.048]],0xffe6d4);
-     if(!i)face(a,'solid',.9,undefined,0x914e33);
-     if(i===n-1)face(c.reverse(),'solid',.9,undefined,0x914e33);
+     if(!i&&!row?.joinL)face(a,'solid',.9,undefined,0x914e33);
+     if(i===n-1&&!row?.joinR)face(c.reverse(),'solid',.9,undefined,0x914e33);
    }
  }
  function verge(A,B){
    for(const [dy,thick,tone] of [[-.11,.22,.81],[.016,.088,1.13]])
      beam(A.clone().add(V(0,dy,0)),B.clone().add(V(0,dy,0)),thick,.19,tone);
+ }
+ // Row record uses the ridge as local X. Eaves and verges can stop
+ // independently on the boundary. A shared valley has no fascia in it.
+ if(row){
+   const {lo,hi,runs,rise,verges,flush}=row;
+   for(let j=0;j<2;j++){
+     const z=runs[j],y=rise-Math.abs(z)*pitch;
+     const foot=x=>V(x,y,z),top=x=>V(x,rise,0);
+     slopeFace(foot(lo),foot(hi),top(lo),top(hi),0,0,flush[j]);
+     for(const [k,x] of [lo,hi].entries())if(verges[k]){
+       // Trim a bar's bevel to the eave at a shared boundary.
+       verge(foot(x),top(x));
+     }
+   }
+   cap(V(lo,rise,0),V(hi,rise,0));
+   const out=finish();
+   for(const m of out.children){
+     const p=m.geometry.attributes.position;
+     for(let i=0;i<p.count;i++)p.setZ(i,Math.max(runs[0]-(flush[0]?0:.13),Math.min(runs[1]+(flush[1]?0:.13),p.getZ(i))));
+   }
+   return out;
  }
  if(key==='roofRun'||key==='roofEnd'){
    // Butt the pans and fascia exactly at the bay line. Only the ridge

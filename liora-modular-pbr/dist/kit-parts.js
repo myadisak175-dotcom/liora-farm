@@ -1,6 +1,6 @@
 // Snap modules. Pivots are at the foot of the wall, floor or roof plate.
-import {builder,V,W,batch} from './kit-mesh.js?v=1';
-import {roof,plans,pitch,plate} from './kit-roofs.js?v=5';
+import {builder,V,W,batch} from './kit-mesh.js?v=2';
+import {roof,plans,pitch,plate} from './kit-roofs.js?v=6';
 import {additions,marketPiece} from './kit-market.js?v=1';
 import {make} from '../src/walls.mjs';
 import {buildRoof} from '../src/roof.mjs';
@@ -16,7 +16,7 @@ import {doors,windows,trim,inserts,insert} from './kit-joinery.js?v=1';
 import {joints} from './kit-joints.js?v=2';
 const {ridgeL,ridgeT,valley,...market}=additions;
 import {frameParts,framePiece} from './kit-frame.js?v=2';
-import {linkParts,linkPiece} from './kit-links.js?v=1';
+import {linkParts,linkPiece} from './kit-links.js?v=2';
 export const groups={
  'ทางเชื่อมและซุ้ม':linkParts,
  'โครงสร้างบ้าน':frameParts,
@@ -225,7 +225,29 @@ function piece(key,far,paint,backing){
  }
  return finish();
 }
+import {wallBay,rowDetail} from './kit-row-parts.js?v=1';
 const cache=new Map();
+function sourceFor(p,far){
+ const {id,paint,backing,bay,opening,rowRoof,span}=p;
+ // Dimensions and joins vary continuously, never retain them in the cache.
+ if(rowRoof)return roof(id,far,rowRoof);
+ if(span)return linkPiece(id,span);
+ if(p.strip||p.fold||p.ceiling)return rowDetail(p);
+ if(p.trimGable){
+   if(!cache.has('trimGable')){
+     const end=piece('highEnd');
+     for(const m of end.children){
+       const a=m.geometry.attributes.position;
+       for(let i=0;i<a.count;i++)a.setX(i,Math.max(-W,Math.min(W,a.getX(i))));
+     }
+     cache.set('trimGable',end);
+   }
+   return cache.get('trimGable');
+ }
+ const key=[id,far,paint,backing,bay,opening].join('/');
+ if(!cache.has(key))cache.set(key,bay?wallBay(p):piece(id,far,paint,backing));
+ return cache.get(key);
+}
 export function assemble(list,far=false){
  // Standalone doors retain separate pivots. Bake complete houses by surface.
  if(list.length===1&&Object.hasOwn(doors,list[0].id)&&Object.keys(list[0]).every(k=>['id','paint'].includes(k))){
@@ -236,10 +258,34 @@ export function assemble(list,far=false){
    }
    return obj;
  }
- return batch(list.map(({id,x=0,y=0,z=0,turn=0,sx=1,sy=1,sz=1,paint,backing})=>{
-   const key=[id,far,paint,backing].join('/');
-   if(!cache.has(key))cache.set(key,piece(id,far,paint,backing));
+ const model=batch(list.map(p=>{
+   const {x=0,y=0,z=0,turn=0,sx=1,sy=1,sz=1}=p;
    const matrix=new Matrix4().makeRotationY(turn*Math.PI/2).scale(V(sx,sy,sz)).setPosition(x,y,z);
-   return {source:cache.get(key),matrix};
+   return {source:sourceFor(p,!!far),matrix,omit:p.omit};
  }));
+ if(list.some(p=>p.omit))seatJoints(model);
+ return model;
+}
+
+// Inserts made as independent closed solids can share a plane where
+// materials meet (glass edges inside mullions, arch coping inside beams).
+// Give conflicting flat caps a small rebate inside their own solid.
+// Faces use separate vertices in the kit builder. Never move a slope.
+function seatJoints(model){
+ const planes=new Map();
+ for(const m of model.children){
+   const g=m.geometry,p=g.attributes.position,n=g.attributes.normal;
+   for(let i=0;i<p.count;i++){
+     for(let k=0;k<3;k++){
+       const d=n.getComponent(i,k);
+       if(Math.abs(d)<.999999)continue;
+       const v=p.getComponent(i,k),key=Math.round(v*100000)*8+k*2+(d>0?1:0);
+       if(!planes.has(key))planes.set(key,new Map());
+       const plane=planes.get(key);
+       if(!plane.has(m.name))plane.set(m.name,plane.size);
+       const layer=plane.get(m.name);
+       if(layer)p.setComponent(i,k,v-d*layer*.00018);
+     }
+   }
+ }
 }

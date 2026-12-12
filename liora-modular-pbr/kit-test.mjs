@@ -281,3 +281,98 @@ for(const id of Object.keys(links)){
  }
  console.log('Crossing',id,tris,total);
 }
+
+// Each seed generates a row with two joins. Exercise both ends separately
+// as well as the fully attached lot and check the actual rendered vertices.
+import {recipe,house,street,room,bays} from './dist/kit-rows.js';
+const rowSamples=[];
+for(let seed=1;seed<=200;seed++){
+ let state=seed*6959;
+ const rng=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+ const specs=[];
+ for(let j=0;j<3;j++){
+   const prev=specs.at(-1),L=seed===1?4.5:seed===2?14:4.5+rng()*9.5,D=4.5+rng()*4.5;
+   const s=recipe(rng,{L,D,prev,shop:rng()<.33,ends:[j?'party':'shown',j<2?'party':'shown']});
+   if(prev){
+     assert(s.floors!==prev.floors||s.gable!==prev.gable);
+     for(const k of ['door','window','paint'])assert.notEqual(s[k],prev[k]);
+   }
+   for(const len of [L,D+s.front])for(const w of bays(len)){
+     if(w>.2)assert(Math.abs(w/(w>1.9?W:W/2)-1)<.10001);
+   }
+   specs.push(s);
+ }
+ for(const [j,s] of specs.entries()){
+   const {parts}=house(s,{left:specs[j-1],right:specs[j+1]});
+   assert(parts.every(p=>Object.hasOwn(labels,p.id)));
+   for(const zone of ['front','back']){
+     const bays=parts.filter(p=>p.zone===zone&&p.bay==='stone');
+     assert(Math.abs(bays.reduce((sum,p)=>sum+p.sx*W,0)-s.L)<.01);
+     assert(bays.every(p=>Math.abs(p.z+(zone==='front'?0:s.D))<.01));
+   }
+   const box=new T.Box3().setFromObject(assemble(parts,0));
+   if(j)assert(Math.abs(box.min.x)<.001,[seed,j,'left',box.min.x]);
+   if(j<2)assert(Math.abs(box.max.x-s.L)<.001,[seed,j,'right',box.max.x-s.L]);
+   if(j===1)rowSamples.push({s,parts});
+   if(seed<=10){
+     const tris=zone=>count(assemble(parts.filter(p=>p.zone===zone)));
+     assert(tris('front')>=2*tris('back'),[seed,j,'rear budget',tris('front'),tris('back')]);
+   }
+ }
+}
+for(const gable of [false,true]){
+ const s={...rowSamples[0].s,gable};
+ const {parts}=house(s,{left:s,right:s});
+ assert(!parts.some(p=>p.strip));
+ const obj=assemble(parts);
+ for(const m of obj.children){
+   const g=m.geometry,px=i=>g.attributes.position.getX(g.index.getX(i));
+   for(let i=0;i<g.index.count;i+=3){
+     if(px(i)===px(i+1)&&px(i)===px(i+2)&&g.attributes.position.getY(g.index.getX(i))<s.eave-.4)
+       assert(Math.min(Math.abs(px(i)),Math.abs(px(i)-s.L))>.001,'hidden end cap');
+   }
+ }
+}
+for(const L of [1.2,2.4,4.2]){
+ const parts=house(room(L,5.4)).parts;
+ const model=assemble(parts);
+ for(const m of model.children)m.material=new T.MeshBasicMaterial({side:T.DoubleSide});
+ for(const dx of [-.32,0,.32]){
+   const ray=new T.Raycaster(new T.Vector3(L/2+dx,2.6,1),new T.Vector3(0,0,-1));
+   assert(!ray.intersectObject(model).length,'clear under both arches');
+ }
+}
+const road=street(7).parts;
+for(const level of [0,1]){
+ const obj=assemble(road,level);
+ console.log('Street 7',level,count(obj),obj.children.length,'trial',level?201539:302919);
+ checkPlanes(obj);
+}
+// Coplanar visible triangles of different materials. Partition by oriented
+// plane first, then intersect convex triangles on the dominant projection.
+function checkPlanes(obj){
+ const buckets=new Map();
+ for(const m of obj.children){
+   const g=m.geometry,p=g.attributes.position;
+   for(let i=0;i<g.index.count;i+=3){
+     const pts=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(p,g.index.getX(i+k)));
+     const normal=new T.Triangle(...pts).getNormal(new T.Vector3());
+     if(!normal.lengthSq())continue;
+     const key=[...normal,normal.dot(pts[0])].map(x=>Math.round(x*1e5)).join('/');
+     const axis=normal.toArray().map(Math.abs),drop=axis.indexOf(Math.max(...axis));
+     const tri=pts.map(v=>v.toArray().filter((_,k)=>k!==drop));
+     if(!buckets.has(key))buckets.set(key,[]);
+     const bucket=buckets.get(key);
+     for(const other of bucket){
+       if(other.name===m.name)continue;
+       const separated=(t,u)=>t.some(([x,y],j)=>{
+         const [a,b]=t[(j+1)%3],project=([v,w])=>(v-x)*(b-y)-(w-y)*(a-x);
+         const sign=Math.sign(project(t[(j+2)%3]));
+         return u.every(q=>sign*project(q)<1e-6);
+       });
+       if(!separated(tri,other.tri)&&!separated(other.tri,tri))assert.fail([key,other.name,m.name,'coplanar']);
+     }
+     bucket.push({name:m.name,tri});
+   }
+ }
+}
