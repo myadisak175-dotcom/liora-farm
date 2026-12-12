@@ -1,6 +1,6 @@
 // For both Liora houses, metallicFactor=0 frees the blue ORM channel for height.
 // Only the eight dedicated nonmetal materials use this program.
-import {mossUniforms,mossSample,mossNormal} from './moss.js?v=9';
+import {mossUniforms,mossSample,mossNormal} from './moss.js?v=10';
 import {ShaderChunk} from './lib/three.mjs';
 export const reliefGLSL=`
 uniform float lioraDepth;

@@ -105,6 +105,7 @@ const packs = {
     "src/ashlar.mjs",
     "src/build.mjs",
     "src/ceramics.mjs",
+    "src/chimney.mjs",
     "src/clay-maps.mjs",
     "src/finish.mjs",
     "src/forms.mjs",
@@ -183,7 +184,7 @@ export async function archive(pack, progress) {
     while (next < files.length) {
       const name = files[next++];
       const rel = pack === 'liora-source' || name === 'README-TH.txt' ? '../' : './';
-      const res = await fetch(new URL(rel+name+'?v=9',import.meta.url));
+      const res = await fetch(new URL(rel+name+'?v=10',import.meta.url));
       if (!res.ok) throw new Error(name+' '+res.status);
       const data = new Uint8Array(await res.arrayBuffer());
       const key = new TextEncoder().encode(name);

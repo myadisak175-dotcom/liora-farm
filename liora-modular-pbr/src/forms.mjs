@@ -1,3 +1,4 @@
+import { chimney } from './chimney.mjs';
 import { finish } from './finish.mjs';
 // Slopes are defined by a level eave and a level (possibly point) ridge.
 // Row edges interpolate between them, including along hips and valleys.
@@ -130,6 +131,6 @@ export function form(type, tools) {
       beam(p(-.29,b-.1),p(h-.28,.06),.15,.19);
     }
   } else if(type==='chimney'){
-    finish(tools).chimney();
+    chimney(tools);
   } else throw Error('Unknown roof form: '+type);
 }

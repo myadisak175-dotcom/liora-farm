@@ -1,7 +1,7 @@
-import {blend,field} from './moss.js?v=9';
-import {loadLime} from './weather.js?v=9';
+import {blend,field} from './moss.js?v=10';
+import {loadLime} from './weather.js?v=10';
 // A lit sample for browsers where WebGL is unavailable, using the actual embedded GLB maps.
-import {stoneImages,materials} from './stone.js?v=9';
+import {stoneImages,materials} from './stone.js?v=10';
 export async function swatch(buffer,canvas,name){
  const maps=await Promise.all(stoneImages(buffer,name).map(async blob=>{
    const bitmap=await createImageBitmap(blob),temp=document.createElement('canvas');
@@ -11,7 +11,7 @@ export async function swatch(buffer,canvas,name){
  }));
  const [rgb,n,orm]=maps;
  let mask,previous;
- if(name===materials.stone||name===materials.ashlar){
+ if(name===materials.stone||name===materials.ashlar||name===materials.chimney){
    const temp=document.createElement('canvas');temp.width=temp.height=768;
    const c=temp.getContext('2d');c.drawImage(await field(name===materials.stone?'stone':'ashlar'),0,0,768,768);
    mask=c.getImageData(0,0,768,768).data;

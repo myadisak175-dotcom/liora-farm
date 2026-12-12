@@ -8,7 +8,7 @@ const mul=(v,k)=>v.clone().multiplyScalar(k);
 const add=(a,...b)=>b.reduce((p,v)=>p.add(v),a.clone());
 const color=(hex,f=1)=>new T.Color(hex).multiplyScalar(f);
 const W=.42, D=.34, H=.365;
-export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127,type="gable"}={}){
+export function buildRoof(mats,{bays=6,rows=12,detail=false,dormer=true,seed=127,type="gable"}={}){
   if(!Number.isInteger(bays)||bays<4||!Number.isInteger(rows)||rows<10) throw Error('Use at least 4 bays and 10 rows');
   const root=new T.Group(); root.name='Liora_Roof';
   const half=bays*2*W, depth=rows*D, height=rows*H, cx=2*W;
@@ -133,7 +133,7 @@ export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127,type="gable"
   }
   if(type!=='gable'){
     root.name='Liora_'+type;
-    form(type,{vertex,batch,mats,V,X,Y,Z,add,mul,color,group,face,beam,tile:null,cutTile:null,ridge,rand});
+    form(type,{detail,vertex,batch,mats,V,X,Y,Z,add,mul,color,group,face,beam,tile:null,cutTile:null,ridge,rand});
   }else{
     buildGable();
   }
@@ -281,6 +281,19 @@ export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127,type="gable"
       const geo=new T.BufferGeometry();
       for(const [key,data,stride] of [['position',b.positions,3],['uv',b.uv,2],['color',b.colors,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,stride));
       geo.translate(-g.position.x,-g.position.y,-g.position.z);geo.setIndex(b.index);geo.computeVertexNormals();
+      if(type==='chimney'){
+        // Smooth across UV splits at rounded corners, preserving the relief of each course.
+        const {position,normal}=geo.attributes, seams=new Map();
+        for(let i=0;i<position.count;i++){
+          const key=V().fromBufferAttribute(position,i).toArray().map(n=>Math.round(n*1e5)).join(',');
+          if(!seams.has(key))seams.set(key,[]);
+          seams.get(key).push(i);
+        }
+        for(const ids of seams.values())if(ids.length>1){
+          const n=ids.reduce((sum,i)=>sum.add(V().fromBufferAttribute(normal,i)),V()).normalize();
+          for(const i of ids)normal.setXYZ(i,...n);
+        }
+      }
       const mesh=new T.Mesh(geo,material);
       mesh.name=g.name+(material===mats.painted?'_Paint':'_Solid');
       mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);
