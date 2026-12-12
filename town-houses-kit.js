@@ -249,7 +249,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   function gableTimbers({ zl, len, e, ridge, t, top, kind, mk, holes = [] }) {
     const c = zl + len / 2, hw = (y) => (ridge - y) / t, rakeY = (z) => ridge - Math.abs(z - c) * t, MP = MAX_PANEL[kind] || 1.3;
     beam(mk, zl, e + 0.13, zl + len, e + 0.13, 0.26);
-    const yt = top - 0.1, yf = e + 0.26, ri = 0.13 * Math.hypot(1, t) / t;          // (the rafters' middles in from the rake: their edge 3 cm under the roof)
+    const yt = Math.min(top - 0.1, ridge - 0.42), yf = e + 0.26, ri = 0.13 * Math.hypot(1, t) / t;          // (the rafters' middles in from the rake: their edge 3 cm under the roof)
     for (const s of [-1, 1]) beam(mk, c + s * (hw(yf) - ri), yf, c + s * Math.max(0.05, hw(yt) - ri), yt, 0.2, 0.06);
     const half = top < ridge - 0.3;
     if (half) beam(mk, c - hw(top) + 0.05, top - 0.12, c + hw(top) - 0.05, top - 0.12, 0.22);
@@ -317,6 +317,50 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
     if (course) M.dressing.box(-0.1, 0, h - 0.22, h, 0, len, 'xyY');           // the sill course where the timber begins
   }
 
+  // Local u follows the ridge, v points outwards. The bottom course curls
+  // past the fascia. Clip at cross gables without restarting the tile pattern.
+  function clayEdge(mat, a, b, t, point, outward) {
+    const width = 0.32;
+    for (let k = Math.floor(a / width); k < Math.ceil(b / width); k++) {
+      const start = k * width;
+      for (let j = 0; j < 4; j++) {
+        const l = Math.max(a, start + j * width / 4), r = Math.min(b, start + (j + 1) * width / 4);
+        if (r - l < 0.001) continue;
+        const high = u => 0.018 + 0.082 * (1 - (2 * (u - start) / width - 1) ** 2);
+        const lip = (u, d) => point(u, high(u) - 0.075 * t - d, 0.075);
+        const back = u => point(u, 0.14 * t - 0.012, -0.14);
+        quad(mat, [lip(l,0), lip(r,0), back(r), back(l)], [[l,0],[r,0],[r,0.24],[l,0.24]], outward.map((n,i) => i === 1 ? 1 : n));
+        quad(mat, [lip(l,0.035), lip(r,0.035), point(r, -0.045, 0), point(l, -0.045, 0)],
+          [[l,0.1],[r,0.1],[r,0.17],[l,0.17]], [0,-1,0]);
+        quad(mat, [lip(l,0), lip(r,0), lip(r,0.035), lip(l,0.035)], [[l,0.14],[r,0.14],[r,0.18],[l,0.18]], outward);
+      }
+    }
+  }
+
+  // Taper each terracotta cap and close the exposed end of each overlap.
+  function clayRidge(mat, a, b, point, axis, across, radius) {
+    const count = Math.max(1, Math.round((b - a) / 0.52));
+    const ring = (u, r) => Array.from({ length: 7 }, (_, j) => {
+      const angle = (j - 3) * Math.PI / 6;
+      return point(u, r * Math.cos(angle) - 0.035, r * Math.sin(angle));
+    });
+    for (let i = 0; i < count; i++) {
+      const u = a + (b-a)*i/count, v = a + (b-a)*(i+1)/count;
+      const A = ring(u, radius), B = ring(v, radius * 0.86);
+      // Close the underside when looking up past the eaves.
+      quad(mat, [A[0], B[0], B[6], A[6]], [[u,0],[v,0],[v,0.2],[u,0.2]], [0,-1,0]);
+      const inner = i ? ring(u, radius * 0.86) : null;
+      for (let j = 0; j < 6; j++) {
+        const p = j * 0.043, q = p + 0.043;
+        quad(mat, [A[j],B[j],B[j+1],A[j+1]], [[u,p],[v,p],[v,q],[u,q]], across.map((n,k) => k === 1 ? 1 : n*(j-2.5)));
+        const front = axis.map(n => -n);
+        if (inner) quad(mat, [A[j],A[j+1],inner[j+1],inner[j]], [[u,p],[u,q],[u+0.02,q],[u+0.02,p]], front);
+        else tri(mat, [point(u,-0.035,0),A[j],A[j+1]], [[0.16,0.1],[0,p],[0,q]], front);
+        if (i === count-1) tri(mat, [point(v,-0.035,0),B[j],B[j+1]], [[0.16,0.1],[0,p],[0,q]], axis);
+      }
+    }
+  }
+
   // ---- a roof in its own frame: its ridge along x from 0 to Lr, its eaves along z 0 and Dr (the walls' lines) at e.
   // over: m its eaves stand out (one for both, or [z 0's, z Dr's]: a row's gable-front house keeps its eave tight to a
   // neighbour); gable: m out at each end; hip: of each gable's height, how much a half-hip takes off its top; sag: m its
@@ -352,6 +396,18 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
           quad('wood', [[x0, ye - th, zE], [x1, ye - th, zE], [x1, e - th, zW], [x0, e - th, zW]], [[x0, 0], [x1, 0], [x1, o], [x0, o]], [0, -1, 0]);
         }
       }
+      if (!LITE && TILE_MATS.has(mat) && o > 0.2) {
+        const cut = sd < 0 && hole;
+        const runs = cut ? [[xa, cut.x0], [cut.x1, xb]] : [[xa, xb]];
+        for (const [a,b] of runs) {
+          clayEdge(mat, a+0.04, b-0.04, t, (u,h,v) => [u,ye+h,zE+sd*v], [0,0,sd]);
+          const n = Math.floor((b-a)/0.85);
+          for (let j = 0; j < n; j++) {
+            const x = a + (j+0.5)*(b-a)/n;
+            beamLine('wood', [x,ye-th-0.055,zE], [x,e-th-0.055,zW], 0.115, 0.13);
+          }
+        }
+      }
       // a half-hip's slope ends, the eave's ends under them
       for (const [p, q, yk, fwd] of [[xa, xr0, yh[0], true], [xr1, xb, yh[1], false]]) {
         if (q <= p + 1e-4) continue;
@@ -361,8 +417,9 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
         quad('wood', [[p, ye - th, zE], [q, ye - th, zE], [q, e - th, zW], [p, e - th, zW]], [[p, 0], [q, 0], [q, o], [p, o]], [0, -1, 0]);
       }
     }
-    // the ridge's roll of tiles (it sags with the ridge)
-    for (let i = 0; i + 1 < xs.length; i++) {
+    if (!LITE && TILE_MATS.has(mat)) {
+      clayRidge(mat, xr0-0.06, xr1+0.06, (u,h,v) => [u,ry(u)+h,Dr/2+v], [1,0,0], [0,0,1], 0.18);
+    } else for (let i = 0; i + 1 < xs.length; i++) {
       const x0 = xs[i] - (i === 0 ? 0.04 : 0), x1 = xs[i + 1] + (i === xs.length - 2 ? 0.04 : 0);
       if (x1 - x0 < 1e-4) continue;
       for (const sd of [-1, 1]) quad(mat, [[x0, ry(xs[i]) + 0.08, Dr / 2], [x1, ry(xs[i + 1]) + 0.08, Dr / 2], [x1, ry(xs[i + 1]) - 0.02, Dr / 2 + sd * 0.15], [x0, ry(xs[i]) - 0.02, Dr / 2 + sd * 0.15]],
@@ -378,7 +435,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
         tri('wood', [[x, yk - th, zAt(yk, -1)], [x, yk - th, zAt(yk, 1)], [xr, ridge - th, Dr / 2]], [[zAt(yk, -1), 0], [zAt(yk, 1), 0], [Dr / 2, ridge - yk]], [-sx, -1, 0]);
       }
       for (const sd of [-1, 1]) {                                               // the verge up from the eave to the ridge or the hip
-        const si = sd < 0 ? 0 : 1, ye = YE[si], zE = ZE[si], zW = sd < 0 ? 0 : Dr, zt = zAt(yk, sd), U = 0.08, W = 0.045;
+        const si = sd < 0 ? 0 : 1, ye = YE[si], zE = ZE[si], zW = sd < 0 ? 0 : Dr, zt = zAt(yk, sd), U = 0.10, W = 0.085;
         const xv = gable[k] > 0.02 ? x : x + sx * 0.012, xi = xv - sx * W;      // (at a neighbour: just out of the wall's plane)
         quad('wood', [[xv, ye - th, zE], [xv, yk - th, zt], [xv, yk + U, zt], [xv, ye + U, zE]], [[zE, 0], [zt, 0], [zt, 0.3], [zE, 0.3]], [sx, 0, 0]);
         quad('wood', [[xi, ye, zE], [xi, yk, zt], [xi, yk + U, zt], [xi, ye + U, zE]], [[zE, 0], [zt, 0], [zt, U], [zE, U]], [-sx, 0, 0]);
@@ -421,13 +478,25 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
       muntins(mk, hw, 0.12);
       for (const z of [a + 0.08, a + len - 0.08]) beam(mk, z, yd - 0.1, z, ye2 - 0.05, 0.16);
       beam(mk, a, ye2 - 0.08, a + len, ye2 - 0.08, 0.16); beam(mk, a, yd + 0.08, a + len, yd + 0.08, 0.15);
+      if (!LITE && TILE_MATS.has(mat)) {
+        beam(mk, a+len/2, ye2, a+len/2, yr-0.11, 0.11);
+        for (const sign of [-1,1]) {
+          beam(mk, a+len/2+sign*(len/2-0.11), ye2, a+len/2, yr-0.13, 0.11);
+          beam(mk, hw.z+sign*(hw.w/2+0.05), hw.y0, hw.z+sign*(hw.w/2+0.05), hw.spring, 0.10);
+        }
+        beam('wood', a+0.12, hw.y0-0.045, a+len-0.12, hw.y0-0.045, 0.09, 0.14);
+      }
       shapeFace({ outline: [[a, ye2], [a + len, ye2], [a + len / 2, ye2 + (len / 2) * t2]], out: plaster, reveal: mk });
     });
     for (const sd of [-1, 1]) {                                                 // its cheeks, down to the slope
       const xx = x + sd * w / 2;
       tri(plaster, [[xx, yd - 0.25, zd], [xx, ye2, zd], [xx, ye2, zc]], [[zd, yd], [zd, ye2], [zc, ye2]], [sd, 0, 0]);
       const xo = x + sd * (w / 2 + ov), yo = ye2 - ov * t2;                     // its small roof, back into the big one
-      quad(mat, [[xo, yo, zd - 0.25], [x, yr, zd - 0.25], [x, yr, zr], [xo, yo, zr]], [[zd, 0], [zd, (w / 2 + ov) / Math.cos(Math.atan(t2))], [zr, (w / 2 + ov) / Math.cos(Math.atan(t2))], [zr, 0]], [sd, 1, 0]);
+      if (!LITE && TILE_MATS.has(mat)) {
+        clayEdge(mat, zd - 0.25, (yo - e) / t, t2, (u,h,v) => [xo+sd*v,yo+h,u], [sd,0,0]);
+        if (sd < 0) clayRidge(mat, zd - 0.25 - 0.045, zr, (u,h,v) => [x+v,yr+h,u], [0,0,1], [1,0,0], 0.125);
+      }
+      quad(mat, [[xo, yo, zd - 0.25], [x, yr, zd - 0.25], [x, yr, zr], [xo, yo, zr]], [[zd - 0.25, 0], [zd - 0.25, (w / 2 + ov) / Math.cos(Math.atan(t2))], [zr, (w / 2 + ov) / Math.cos(Math.atan(t2))], [zr, 0]], [sd, 1, 0]);
       quad('wood', [[xo, yo - 0.12, zd - 0.25], [x, yr - 0.12, zd - 0.25], [x, yr + 0.05, zd - 0.25], [xo, yo + 0.05, zd - 0.25]], [[0, 0], [1, 0], [1, 0.17], [0, 0.17]], [0, 0, -1]);
       // under its eaves: the front's overhang, the side's back to where it meets the big roof
       quad('wood', [[xo, yo - 0.12, zd - 0.25], [x, yr - 0.12, zd - 0.25], [x, yr - 0.12, zd], [xo, yo - 0.12, zd]], [[0, 0], [w / 2 + ov, 0], [w / 2 + ov, 0.25], [0, 0.25]], [0, -1, 0]);
@@ -452,6 +521,10 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
       const xx = x + sd * w / 2;
       tri(plaster, [[xx, e, 0], [xx, ec, 0], [xx, ec, zc]], [[0, e], [0, ec], [zc, ec]], [sd, 0, 0]);
       const xo = x + sd * (w / 2 + ov), yo = ec - ov * t2, sl = (w / 2 + ov) / Math.cos(Math.atan(t2)), zm = (yo - e) / t, zs = (yo - 0.14 - e) / t;
+      if (!LITE && TILE_MATS.has(mat)) {
+        clayEdge(mat, -0.45, zm, t2, (u,h,v) => [xo+sd*v,yo+h,u], [sd,0,0]);
+        if (sd < 0) clayRidge(mat, -0.45 - 0.045, zr, (u,h,v) => [x+v,yr+h,u], [0,0,1], [1,0,0], 0.125);
+      }
       quad(mat, [[xo, yo, -0.45], [x, yr, -0.45], [x, yr, zr], [xo, yo, zr]], [[-0.45, 0], [-0.45, sl], [zr, sl], [zr, 0]], [sd, 1, 0]);
       quad('wood', [[xo, yo - 0.14, -0.45], [x, yr - 0.14, -0.45], [x, yr + 0.06, -0.45], [xo, yo + 0.06, -0.45]], [[0, 0], [1, 0], [1, 0.2], [0, 0.2]], [0, 0, -1]);
       quad('wood', [[xo, yo - 0.14, -0.45], [xo, yo - 0.14, zm], [xo, yo, zm], [xo, yo, -0.45]], [[0, 0], [1, 0], [1, 0.14], [0, 0.14]], [sd, 0, 0]);
@@ -579,7 +652,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
     uShift = ROOF_UV.shift ? (Math.abs(Math.sin(L * 12.9898 + D * 78.233 + s.roof.pitch * 3.71) * 43758.5453) % 1) * 24 : 0;
     const n = storeys.length, ys = [], fz = [];
     { let y = S, z = 0; for (let i = 0; i < n; i++) { ys.push(y); z -= jetty[i]; fz.push(z); y += storeys[i]; } }
-    const e = S + storeys.reduce((a, b) => a + b, 0), fT = n ? fz[n - 1] : 0;
+    const wallTop = S + storeys.reduce((a, b) => a + b, 0), e = wallTop + (TILE_MATS.has(s.roof.mat) ? 0.18 : 0), fT = n ? fz[n - 1] : 0;
     const shown = (k) => ends[k] || s.detached, base = Math.min(DEEP, s.base || DEEP);      // (base: its stone storey down to the land's lowest under it)
     // the stone storey: its front (door, windows, a shop), its back, its ends
     side([0, 0], [L, 0], [0, -1], (len, zOf) => {
@@ -629,6 +702,8 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
       }
     }
     // the roof, from the top storey's front to the back; its dormers, a cross gable, its chimneys
+    // Seat the sloping roof clear of the projecting top-storey beams.
+    if (e > wallTop) M[mk].box(0, L, wallTop, e, fT, D, 'xXzZ');
     const R = s.roof, Dr = D - fT, gableOv = [shown(0) ? 0.32 : 0, shown(1) ? 0.32 : 0];
     const feats = [];
     let main;

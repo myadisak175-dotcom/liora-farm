@@ -25,7 +25,8 @@
   ?tex=1: the town's textures (town-textures.js), a part at a time after her picture: her clay roof on the clay roofs,
   and the painted rubble on the houses' and buildings' stone (the walls, towers, castle, bridges, quays and banks keep
   their drawn stone for now); with its tool (🎨 Texture: a chip for each, sliders remembered on the device;
-  town-textures-tuner.js; her "ทำ เครื่องมือให้เรา ปรับได้"). ?roof=1, as it first was: her clay roof alone.
+  town-textures-tuner.js; her "ทำ เครื่องมือให้เรา ปรับได้"). ?tex=stone: the stone alone (the roofs as the page has
+  them); ?roof=1, as it first was: her clay roof alone.
   ?tone=1: her picture's tone (town-tone.js; her "อยากให้โทน ออก มา แบบ นี้", "ทดลองดูค่ะ"): its light, its grey stone and
   its sandy ways, ?tone=2 the same a little warmer; the 🎨 โทน button goes round ภาพ → อุ่น → เดิม (the town as before).
   Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
@@ -241,13 +242,13 @@
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
   "./town-city-world.js": "./town-city-world.js?v=21",
-  "./town-houses-kit.js": "./town-houses-kit.js?v=5",
+  "./town-houses-kit.js": "./town-houses-kit.js?v=6",
   "./town-merged.js": "./town-merged.js?v=6",
   "./town-textures.js": "./town-textures.js?v=1",
   "./town-textures-tuner.js": "./town-textures-tuner.js?v=1",
   "./town-tone.js": "./town-tone.js?v=2",
   "./tuner-panel.js": "./tuner-panel.js?v=foamphysics1",
-  "./town-wall-kit.js": "./town-wall-kit.js?v=12",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=13",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
@@ -428,10 +429,12 @@ const groundLook = Q.get('ground') === '0' ? null : { edge: ['grass', 'kerb', 'e
 const toneFirst = { 1: 'grey', 2: 'warm', grey: 'grey', warm: 'warm' }[Q.get('tone')] || null;
 if (groundLook && toneFirst) groundLook.tone = true;
 TONE.on = !!toneFirst;
-// (?tex=1: the town's textures and their tool; ?roof=1: her clay roof alone, as it first was. TEX.on is set at once, so
-// the town's material is made with them, and their pictures load while the town is built)
-const texLoad = Q.get('tex') === '1' || Q.get('roof') === '1'
-  ? enableTextures(renderer, Q.get('tex') === '1' ? null : ['roof']).catch((e) => { for (const s of Object.values(TEX.sets)) s.tune.on.value = 0; TEX.apply(); console.warn('town textures', e); return null; })
+// (?tex=1: the town's textures and their tool; ?tex=stone (or roof, or stone,roof): those sets alone; ?roof=1: her clay
+// roof alone, as it first was. TEX.on is set at once, so the town's material is made with them, and their pictures load
+// while the town is built)
+const texAsk = Q.get('tex') === '1' ? [null] : Q.get('tex') ? [Q.get('tex').split(',')] : Q.get('roof') === '1' ? [['roof']] : null;
+const texLoad = texAsk
+  ? enableTextures(renderer, texAsk[0]).catch((e) => { for (const s of Object.values(TEX.sets)) s.tune.on.value = 0; TEX.apply(); console.warn('town textures', e); return null; })
   : null;
 const world = await createCityWorld({ onStep, ground: groundLook });
 scene.add(world.object);

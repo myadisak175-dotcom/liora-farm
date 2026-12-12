@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liora • หลังคาดินเผา</title>
+<style>
+body { margin:0; background:#adcae8; font:15px system-ui; color:#273243 }
+canvas { display:block; touch-action:none }
+header,nav { position:fixed; left:50%; transform:translateX(-50%); white-space:nowrap; text-align:center }
+header { top:4%; pointer-events:none }
+strong { display:block; font:600 19px Georgia; letter-spacing:.18em; margin-bottom:6px }
+nav { bottom:5%; padding:5px; background:#fff8ebed; border-radius:28px; box-shadow:0 4px 20px #36251626 }
+button { font:inherit; border:0; border-radius:24px; background:none; color:inherit; padding:9px 14px; cursor:pointer }
+button[aria-pressed=true] { background:#74412b; color:white }
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "./town-wall-kit.js":"./town-wall-kit.js?v=13",
+  "./town-houses-kit.js":"./town-houses-kit.js?v=6"
+}}
+</script>
+<header><strong>LIORA</strong>ลากเพื่อหมุน · ใช้สองนิ้วซูม</header>
+<nav><button>ภาพรวม</button><button>ชายคา</button><button>หน้าจั่ว</button></nav>
+<script type="module">
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createWallKit } from './town-wall-kit.js';
+import { createCastleKit } from './castle-kit.js';
+import { createHouseKit } from './town-houses-kit.js';
+import { mergeKit } from './town-merged.js';
+
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(36, 1, 0.1, 140);
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
+scene.background = new T.Color(0xadcae8);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.minDistance = 2;
+controls.maxDistance = 85;
+controls.maxPolarAngle = Math.PI * 0.62;
+
+// A repeatable example made by the same house generator as the city.
+let seed = 75;
+const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const kit = createWallKit(), houses = createHouseKit(kit, createCastleKit(kit));
+const spec = houses.recipe(random, { L: 10, D: 7 });
+spec.kind = 'eaves';
+Object.assign(spec.roof, { hip: [0,0], dormers: [4.4], cross: null, chimneys: [], mat: 'tileOchre', pitch: 52 });
+const { eave } = houses.house(spec);
+const house = mergeKit(kit);
+house.traverse(m => { m.castShadow = m.receiveShadow = true; });
+scene.add(house, new T.HemisphereLight(0xe1efff, 0xf1ceda, 1.45));
+const sun = new T.DirectionalLight(0xffebcd, 2.4);
+sun.position.set(-6, 19, -8);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left:-18, right:18, bottom:-18, top:18 });
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.018;
+scene.add(sun);
+const draw = () => renderer.render(scene, camera);
+const buttons = [...document.querySelectorAll('button')];
+const views = [
+  [[5, eave+1.2, 1.7], [10.6, 4.5, -13.7]],
+  [[4.4, eave+0.5, -0.3], [3.2, -1.4, -6]],
+  [[10, eave+1.7, 3.2], [11, 0.6, -2.5]]
+];
+let current = 0;
+function view(i) {
+  current = i;
+  buttons.forEach((b,j) => b.setAttribute('aria-pressed', String(i === j)));
+  controls.target.fromArray(views[i][0]);
+  camera.position.fromArray(views[i][1]).multiplyScalar(Math.max(1, (i === 1 ? 0.77 : 1.37) / camera.aspect)).add(controls.target);
+  controls.update();
+  draw();
+}
+buttons.forEach((b,i) => b.onclick = () => view(i));
+controls.addEventListener('change', draw);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  view(current);
+}
+window.addEventListener('resize', resize);
+resize();
+</script>
+</html>
