@@ -1,0 +1,10 @@
+{
+  "name": "liora-modular-pbr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "models": "cd src && node build.mjs",
+    "textures": "cd src && node maps.mjs && node clay-maps.mjs && node timber-maps.mjs && node ashlar-maps.mjs && node lime-maps.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}

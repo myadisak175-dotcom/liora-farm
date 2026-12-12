@@ -1,0 +1,6 @@
+src/work/quilt.png
+
+.openai/
+.env
+.env.*
+node_modules/
