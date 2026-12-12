@@ -133,3 +133,6 @@
 จากโฟลเดอร์ liora-modular-pbr ให้รัน `npm run models` เพื่อสร้าง GLB บ้านต้นแบบ จากนั้นรัน `node kit-test.mjs` เพื่อตรวจงาน และ `npm start` เพื่อเปิด `/dist/kit.html` ผ่านเว็บเซิร์ฟเวอร์ ต้องเสิร์ฟทั้ง src และ dist จากโปรเจกต์เดียวกัน
 
 แก้ตำแหน่งบ้านที่ `dist/kit-layout.js` รูปทรงหลังคาที่ `dist/kit-roofs.js` และชิ้นส่วนที่ `dist/kit-parts.js` ใช้ `assemble(layout('inn','rail'),false)` เพื่อรวมเมชตามวัสดุ ตั้งอาร์กิวเมนต์สุดท้ายเป็น true เมื่อใช้แบบระยะไกล
+
+## บ้านแถว
+เปิด [ถนนตัวอย่าง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?row=7) หรือแตะแท็บ **บ้านแถว** ลูกศรเปลี่ยนเลขถนน เปิดเลขเดิมได้บ้านชุดเดิม
