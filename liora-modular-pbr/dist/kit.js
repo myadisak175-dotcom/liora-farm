@@ -2,10 +2,10 @@
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=4';
-import {layout,houses} from './kit-layout.js?v=4';
+import {assemble,groups,labels} from './kit-parts.js?v=5';
+import {layout,houses} from './kit-layout.js?v=5';
 import {encode,surface} from './kit-export.js?v=2';
-import {zipFiles} from './downloads.js?v=9';
+import {zipFiles} from './downloads.js?v=10';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
 import {doors,windows,finishes,inserts} from './kit-joinery.js?v=1';
 const count=Object.keys(labels).length;
@@ -160,7 +160,7 @@ async function start(){
      const data=await zipFiles([...paths,'KIT-TH.md','README-TH.txt','layouts.json'],(i,n)=>btn.textContent=i+' / '+n,async file=>{
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=15');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=16');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);

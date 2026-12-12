@@ -1,6 +1,6 @@
 // Snap modules. Pivots are at the foot of the wall, floor or roof plate.
 import {builder,V,W,batch} from './kit-mesh.js?v=1';
-import {roof,plans,pitch,plate} from './kit-roofs.js?v=3';
+import {roof,plans,pitch,plate} from './kit-roofs.js?v=4';
 import {additions,marketPiece} from './kit-market.js?v=1';
 import {make} from '../src/walls.mjs';
 import {buildRoof} from '../src/roof.mjs';
@@ -13,7 +13,7 @@ import {uv} from '../src/lime-layout.mjs';
 import {Matrix4,Group} from './lib/three.mjs';
 
 import {doors,windows,trim,inserts,insert} from './kit-joinery.js?v=1';
-import {joints} from './kit-joints.js?v=1';
+import {joints} from './kit-joints.js?v=2';
 const {ridgeL,ridgeT,valley,...market}=additions;
 export const groups={
  'ชิ้นต่อหลังคา':{cap:'ครอบสันตรง',ridgeL,ridgeT,valley,...joints},
