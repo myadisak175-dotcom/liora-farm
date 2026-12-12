@@ -2,10 +2,10 @@
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=3';
-import {layout,houses} from './kit-layout.js?v=3';
+import {assemble,groups,labels} from './kit-parts.js?v=4';
+import {layout,houses} from './kit-layout.js?v=4';
 import {encode,surface} from './kit-export.js?v=2';
-import {zipFiles} from './downloads.js?v=8';
+import {zipFiles} from './downloads.js?v=9';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
 import {doors,windows,finishes,inserts} from './kit-joinery.js?v=1';
 const count=Object.keys(labels).length;
@@ -62,7 +62,10 @@ async function start(){
    r.setPixelRatio(Math.min(1.65,devicePixelRatio));r.setSize(w,h,false);
    camera.aspect=w/h;camera.updateProjectionMatrix();
    const close=parts&&Object.hasOwn(inserts,pick.value);
-   const view=close?new T.Vector3(pick.value==='boxBay'?-.76:-.32,.195,1).normalize():
+   const angles={manor:[-.47,1.64,1],inn:[-.15,1.68,1],ridgeEnd:[1.18,.53,1],stepJoin:[.83,.51,1],
+     valley:[.23,1.32,1],valleyShort:[.23,1.32,1],valleyLong:[.23,1.32,1],hipCap:[.16,1.12,1]};
+   const view=parts&&angles[pick.value]?new T.Vector3(...angles[pick.value]).normalize():
+     close?new T.Vector3(pick.value==='boxBay'?-.76:-.32,.195,1).normalize():
      new T.Vector3(-.56,parts ? .48 : (door.value||win.value) ? (pick.value==='cottage' ? .12 : .235) : .395,1).normalize();
    if(!parts&&['inn','manor'].includes(pick.value))center.x=-(box.max.x-box.min.x)*.064;
    const right=new T.Vector3().crossVectors(camera.up,view).normalize(),up=view.clone().cross(right);
@@ -157,7 +160,7 @@ async function start(){
      const data=await zipFiles([...paths,'KIT-TH.md','README-TH.txt','layouts.json'],(i,n)=>btn.textContent=i+' / '+n,async file=>{
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=14');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=15');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);

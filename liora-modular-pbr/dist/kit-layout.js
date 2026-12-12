@@ -1,7 +1,7 @@
 // A perimeter in grid units. Travel right along each facade looking at it
 // from outside. Offset each convex AND re-entrant corner for the stone floor.
 import {W} from './kit-mesh.js?v=1';
-import {pitch,plate,plans} from './kit-roofs.js?v=2';
+import {pitch,plate,plans} from './kit-roofs.js?v=3';
 export const houses={merchant:'บ้านพ่อค้า',town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
 import {doors,windows} from './kit-joinery.js?v=1';
 export function layout(type,style='crossRail',{door,window,paint}={}){

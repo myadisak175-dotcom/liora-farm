@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import * as T from './dist/lib/three.mjs';
 import {GLTFLoader} from './dist/lib/GLTFLoader.js';
 import {W} from './dist/kit-mesh.js';
+import {plans,pitch,plate,over} from './dist/kit-roofs.js';
+import {lengths,joints} from './dist/kit-joints.js';
 import {additions} from './dist/kit-market.js';
 import {labels,assemble,fresh} from './dist/kit-parts.js';
 import {layout,houses} from './dist/kit-layout.js';
@@ -11,7 +13,7 @@ import {encode} from './dist/kit-export.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>{assert(blob.size);return {width:1024,height:1024,close(){}}};
 const src=Uint8Array.from(readFileSync('dist/Liora-House-PBR.glb')).buffer;
-assert.equal(fresh.length,66);assert.equal(Object.keys(labels).length,84);
+assert.equal(fresh.length,73);assert.equal(Object.keys(labels).length,91);
 const loader=new GLTFLoader();
 const count=obj=>obj.children.reduce((s,m)=>s+m.geometry.index.count/3,0);
 async function roundtrip(name,list,far=false){
@@ -35,7 +37,7 @@ async function roundtrip(name,list,far=false){
  return tris;
 }
 for(const id of Object.keys(labels))await roundtrip(id,[{id}]);
-console.log('84 modules, embedded maps and local pivots checked');
+console.log('91 modules, embedded maps and local pivots checked');
 for(const id of Object.keys(houses)){
  for(const rail of ['crossRail','rail','none']){
    const list=layout(id,rail);
@@ -55,9 +57,15 @@ for(const id of Object.keys(houses))for(const far of [true,false]){
  const tile=model.children.find(m=>m.name==='tile');
  tile.material=new T.MeshBasicMaterial({side:T.DoubleSide});
  const down=new T.Vector3(0,-1,0);
+ const metal=model.children.find(m=>m.name==='solid');
+ if(metal)metal.material=tile.material;
+ const wing=plans[id].wing;
  for(const {x,z,turn} of layout(id).filter(p=>p.id==='post')){
    const ray=new T.Raycaster(new T.Vector3(x+.026,8,z+.034),down);
-   assert(ray.intersectObject(tile).length,id+' post '+[x,z,turn]);
+   const inner=wing!==undefined&&z===0&&Math.abs(Math.abs(x-wing)-W)<1e-5;
+   const cover=inner?metal:tile;
+   assert(ray.intersectObject(cover).length,id+' post '+[x,z,turn]);
+   if(inner)assert(!ray.intersectObject(tile).length,'tile crossing channel');
  }
  if(['manor','inn'].includes(id))assert.equal(new T.Raycaster(new T.Vector3(-4,8,3),down).intersectObject(tile).length,0);
 }
@@ -115,3 +123,44 @@ let lit=false;
 night.scene.traverse(o=>{if(o.material?.name==='Glass_PBR')lit=!!o.material.emissiveMap&&o.material.emissiveIntensity>1});
 assert(lit);
 console.log('All door pivots, custom houses and warm glass passed');
+
+// Follow each valley from the saddle to the eave in both LODs.
+// No ridge or ceramic tile may cross the central channel. Check both
+// cut edges for coverage independently of the timber deck underneath.
+assert.equal(Object.keys(joints).length,7);
+for(const id of ['manor','inn'])for(const far of [false,true]){
+ const {wing}=plans[id],reach=W+over;
+ const obj=assemble([{id}],far);
+ for(const m of obj.children)m.material=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const probe=(sign,d,x)=>{
+   const origin=new T.Vector3(wing+sign*(d+x/Math.SQRT2),8,-W+d-x/Math.SQRT2);
+   const ray=new T.Raycaster(origin,new T.Vector3(0,-1,0));
+   return ray.intersectObjects(obj.children).filter(hit=>hit.object.name!=='wood');
+ };
+ for(const sign of id==='manor'?[-1]:[-1,1]){
+   for(let i=0;i<17;i++){
+     const d=.32+i*(reach-.32-.01)/16;
+     const hit=probe(sign,d,0)[0];
+     assert.equal(hit?.object.name,'solid',id+' '+d);
+     assert(Math.abs(hit.point.y-(plate+(W-d)*pitch+.016))<1e-5);
+     for(const x of [-.1,.1])assert.equal(probe(sign,d,x)[0]?.object.name,'solid');
+     if(d<reach-.21)for(const s of [-1,1]){
+       for(const x of [.127,.147,.159,.161,.198,.24])assert(probe(sign,d,s*x).length,id+' gap '+d+' '+x);
+       assert(probe(sign,d,s*.275).some(hit=>hit.object.name==='tile'),id+' missing pan at '+d);
+     }
+   }
+ }
+ if(id==='manor'){
+   const ray=new T.Raycaster(new T.Vector3(wing+1,8,-W-1),new T.Vector3(0,-1,0));
+   assert.equal(ray.intersectObjects(obj.children)[0].object.name,'roof');
+ }
+}
+for(const [id,factor] of Object.entries(lengths)){
+ const geom=assemble([{id}]).children[0].geometry;
+ const p=geom.attributes.position,d=(W+over)*factor;
+ for(const t of [0,d]){
+   const expected=new T.Vector3(t+.038/Math.SQRT2,.016-t*pitch,t-.038/Math.SQRT2);
+   assert(Array.from({length:p.count},(_,i)=>new T.Vector3().fromBufferAttribute(p,i)).some(v=>v.distanceTo(expected)<1e-5));
+ }
+}
+console.log('Metal valley coverage, exposed troughs, convex hip and three lengths passed');
