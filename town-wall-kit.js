@@ -64,10 +64,10 @@ export const STONES = {
   plasterButter: { color: 0xeece7a, course: [2.6, 3.4, 0.025], joint: 0.001 },
   plasterPeach: { color: 0xe3b085, course: [2.6, 3.4, 0.025], joint: 0.001 },
   plasterMint: { color: 0xacceac, course: [2.6, 3.4, 0.025], joint: 0.001 },
-  tileRed: { color: 0xb53213, course: [0.21, 0.3, 0.1], joint: 0.03 },         // rows of clay tiles
-  tileOrange: { color: 0xc9541c, course: [0.21, 0.3, 0.1], joint: 0.03 },
-  tileOchre: { color: 0xb5571b, course: [0.21, 0.3, 0.1], joint: 0.03 },
-  tileBrown: { color: 0x6b3a22, course: [0.21, 0.3, 0.1], joint: 0.03 },
+  tileRed: { color: 0xab5840, course: [0.36, 0.32, -0.16], joint: 0.03 },         // rows of clay tiles
+  tileOrange: { color: 0xc87b48, course: [0.36, 0.32, -0.16], joint: 0.03 },
+  tileOchre: { color: 0xbc8353, course: [0.36, 0.32, -0.16], joint: 0.03 },
+  tileBrown: { color: 0x8f5940, course: [0.36, 0.32, -0.16], joint: 0.03 },
   // the river's (town-river-kit.js): stone the water wets (the courses of `stone`, so they run on across the wet line),
   // a pier's deck of weathered boards (each row a board across it), a boat's tarred planks outside and bare inside
   wetStone: { color: 0x75735f, course: [0.48, 1.05, 0.09], joint: 0.05 },
@@ -96,6 +96,23 @@ float mHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 
 float mNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mHash(i), mHash(i + vec2(1.0, 0.0)), f.x), mix(mHash(i + vec2(0.0, 1.0)), mHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 vec3 masonryAt(vec2 m, vec3 base, vec3 course, float jointW) {
+  // Negative variation marks pantiles. Same 32 cm channels as the near eave mesh.
+  if (course.z < 0.0) {
+    vec2 p = m / course.yx;
+    float fade = 1.0 - smoothstep(0.13, 0.55, length(fwidth(p)));
+    float x = fract(p.x) - 0.5;
+    float arch = 1.0 - 4.0*x*x;
+    p.y += 0.085 * arch + 0.025 * mHash(vec2(floor(p.x), 5.0));
+    float y = fract(p.y);
+    float fired = mHash(floor(p)) - 0.5;
+    float wash = mNoise(m * 0.74) - 0.5;
+    float roll = 0.65 + 0.52 * arch - 0.34 * x * arch;
+    float lap = 1.0 - 0.44 * smoothstep(0.78, 1.0, y) + 0.24 * (1.0 - smoothstep(0.0, 0.09, y));
+    vec3 clay = base * (1.0 + wash * 0.29);
+    vec3 tile = clay * (roll * lap) * (1.0 + fired * vec3(0.28,0.38,0.43));
+    tile += vec3(0.075,0.046,0.025) * arch * smoothstep(0.42,0.85,mNoise(m*vec2(19.0,6.0)));
+    return mix(clay * 0.97, tile, fade);
+  }
   float H = course.x, row = floor(m.y / H);
   float L = course.y * (0.6 + 0.8 * mHash(vec2(row, 1.7)));               // each course its own length of stone
   float u = m.x + mHash(vec2(row, 9.1)) * L;                               // and its own break
