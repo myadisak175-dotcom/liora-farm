@@ -7,7 +7,7 @@ kit="$(mktemp -d)"
 trap 'rm -rf "$kit"' EXIT
 mkdir -p "$kit/dist"
 if command -v convert >/dev/null 2>&1; then
- for f in dist/*.jpg; do case "$f" in dist/LimeFresh.jpg|dist/LimeAbandoned.jpg) cp "$f" "$kit/$f";continue;; esac; convert "$f" -strip -sampling-factor 4:2:0 -quality 82 "$kit/$f"; done
+ for f in dist/*.jpg; do case "$f" in dist/LimeFresh.jpg|dist/LimeAbandoned.jpg|dist/StoneMoss.jpg|dist/CutStoneMoss.jpg) cp "$f" "$kit/$f";continue;; esac; convert "$f" -strip -sampling-factor 4:2:0 -quality 82 "$kit/$f"; done
 else
  cp dist/*.jpg "$kit/dist/"
 fi

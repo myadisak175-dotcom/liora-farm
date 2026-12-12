@@ -1,5 +1,6 @@
 // For both Liora houses, metallicFactor=0 frees the blue ORM channel for height.
 // Only the eight dedicated nonmetal materials use this program.
+import {mossUniforms,mossSample,mossNormal} from './moss.js?v=9';
 import {ShaderChunk} from './lib/three.mjs';
 export const reliefGLSL=`
 uniform float lioraDepth;
@@ -27,10 +28,19 @@ vec2 reliefUV(vec2 uv,vec3 viewPos,vec3 faceNormal,sampler2D field){
   }
   return at;
 }`;
-export function installRelief(mat){
+export function installRelief(mat,moss){
  const depth={value:mat.userData.parallax??0};
  mat.onBeforeCompile=shader=>{
-   if(!mat.roughnessMap||!mat.normalMap)return;
+   const flat=!mat.roughnessMap||!mat.normalMap;
+   if(moss){
+     Object.assign(shader.uniforms,moss.uniforms);
+     shader.fragmentShader=mossUniforms+shader.fragmentShader;
+     if(flat){
+       const setup='vec2 lioraUV=vMapUv,lioraX=dFdx(vMapUv),lioraY=dFdy(vMapUv);';
+       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',setup+ShaderChunk.map_fragment.replace('diffuseColor *=',mossSample+'diffuseColor *='));
+     }
+   }
+   if(flat)return;
    shader.uniforms.lioraDepth=depth;
    // Keep stone and limewash sampling inside their atlas gutters.
    const relief=['CutStone_PBR','Lime_PBR','Door_PBR','Glass_PBR'].includes(mat.name)?reliefGLSL.replace('ray*depth/8.','clamp(ray*depth,vec2(-0.005),vec2(0.005))/8.'):reliefGLSL;
@@ -38,7 +48,12 @@ export function installRelief(mat){
    const setup='vec2 lioraUV=reliefUV(vMapUv,vViewPosition,vNormal,roughnessMap);\nvec2 lioraX=dFdx(vMapUv),lioraY=dFdy(vMapUv);\n';
    for(const [name,sampler,uv] of [['map','map','vMapUv'],['normal_fragment_maps','normalMap','vNormalMapUv'],['aomap','aoMap','vAoMapUv'],['roughnessmap','roughnessMap','vRoughnessMapUv'],['metalnessmap','metalnessMap','vMetalnessMapUv']]){
      const chunk=name==='normal_fragment_maps'?name:name+'_fragment';
-     const rewritten=ShaderChunk[chunk].replaceAll('texture2D( '+sampler+', '+uv+' )','textureGrad('+sampler+',lioraUV,lioraX,lioraY)');
+     let rewritten=ShaderChunk[chunk].replaceAll('texture2D( '+sampler+', '+uv+' )','textureGrad('+sampler+',lioraUV,lioraX,lioraY)');
+     if(moss){
+       if(name==='map')rewritten=rewritten.replace('diffuseColor *=',mossSample+'diffuseColor *=');
+       if(name==='normal_fragment_maps')rewritten=rewritten.replace('mapN.xy *=',mossNormal+'mapN.xy *=');
+       if(name==='roughnessmap')rewritten=rewritten.replace('roughnessFactor *= texelRoughness.g;', 'roughnessFactor *= mix(texelRoughness.g,.96-.54*growth.w,mossCover);');
+     }
      glsl=glsl.replace('#include <'+chunk+'>',(name==='map'?setup:'')+rewritten);
    }
    // A stylized sky lobe on the smooth panes alone. No transparency or extra pass.
@@ -56,7 +71,7 @@ export function installRelief(mat){
    `);
    shader.fragmentShader=glsl;
  };
- mat.customProgramCacheKey=()=>mat.name==='Glass_PBR'&&mat.normalMap?'liora-glazing-v1':['CutStone_PBR','Lime_PBR','Door_PBR','Glass_PBR'].includes(mat.name)&&mat.normalMap?'liora-cut-v1':mat.normalMap?'liora-relief-v1':'liora-base-v1';
+ mat.customProgramCacheKey=()=>moss?'liora-moss-'+mat.name+'-'+!!mat.normalMap:mat.name==='Glass_PBR'&&mat.normalMap?'liora-glazing-v1':['CutStone_PBR','Lime_PBR','Door_PBR','Glass_PBR'].includes(mat.name)&&mat.normalMap?'liora-cut-v1':mat.normalMap?'liora-relief-v1':'liora-base-v1';
  mat.needsUpdate=true;
  return depth;
 }

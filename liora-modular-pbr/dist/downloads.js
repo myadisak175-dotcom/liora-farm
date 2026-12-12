@@ -44,12 +44,14 @@ const packs = {
     "dist/AbandonedBay.jpg",
     "dist/Arch.jpg",
     "dist/Corner.jpg",
+    "dist/CutStoneMoss.jpg",
     "dist/Detail.jpg",
     "dist/DetailArch.jpg",
     "dist/DetailCorner.jpg",
     "dist/DetailEaves.jpg",
     "dist/DetailEntry.jpg",
     "dist/DetailKiln.jpg",
+    "dist/DetailMoss.jpg",
     "dist/DetailPane.jpg",
     "dist/DetailPlaster.jpg",
     "dist/DetailRoof.jpg",
@@ -63,10 +65,12 @@ const packs = {
     "dist/LimeFresh.jpg",
     "dist/Liora-Stone.jpg",
     "dist/LowPoly.jpg",
+    "dist/Moss.jpg",
     "dist/Pane.jpg",
     "dist/Plaster.jpg",
     "dist/PlasterCompare.jpg",
     "dist/Roof.jpg",
+    "dist/StoneMoss.jpg",
     "dist/Wood.jpg",
     "dist/alternate.jpg",
     "dist/close.jpg",
@@ -80,6 +84,7 @@ const packs = {
     "dist/lib/LICENSE-Three.txt",
     "dist/lib/OrbitControls.js",
     "dist/lib/three.mjs",
+    "dist/moss.js",
     "dist/parallax.js",
     "dist/stone.js",
     "dist/style.css",
@@ -109,6 +114,7 @@ const packs = {
     "src/lime-maps.mjs",
     "src/lime.mjs",
     "src/maps.mjs",
+    "src/moss-maps.mjs",
     "src/roof.mjs",
     "src/timber-maps.mjs",
     "src/timber.mjs",
@@ -177,7 +183,7 @@ export async function archive(pack, progress) {
     while (next < files.length) {
       const name = files[next++];
       const rel = pack === 'liora-source' || name === 'README-TH.txt' ? '../' : './';
-      const res = await fetch(new URL(rel+name+'?v=8',import.meta.url));
+      const res = await fetch(new URL(rel+name+'?v=9',import.meta.url));
       if (!res.ok) throw new Error(name+' '+res.status);
       const data = new Uint8Array(await res.arrayBuffer());
       const key = new TextEncoder().encode(name);

@@ -226,3 +226,47 @@ for (const detail of [false,true]){
  }
 }
 console.log('Door and pane materials, fixed UVs and exports passed');
+
+// Moss follows relief on both stone materials. Zero amount preserves the source.
+import {blend,mossDefaults} from './dist/moss.js';
+const mask=Uint8Array.of(255,255,180,255,0,0,60,255);
+for(const k of [0,1,2]){
+ const a=Uint8Array.of(127,127,180,255,70,110,110,255),before=a.slice();
+ blend(a,k,mask,2,{...mossDefaults,amount:0});
+ assert.deepEqual(a,before);
+ blend(a,k,mask,2,mossDefaults);
+ assert.notDeepEqual(a,before);
+ assert.deepEqual(a.slice(3),before.slice(3));
+ if(k===2){
+   assert.equal(a[0],before[0]);
+   assert(a[2]>before[2]);
+   const wet=before.slice();
+   blend(wet,k,mask,2,{...mossDefaults,moisture:1});
+   assert(wet[1]<a[1]);
+ }
+}
+for(const part of ['stone','ashlar']){
+ const mat={name:materials[part],userData:{},normalMap:{},roughnessMap:{}};
+ installRelief(mat,{uniforms:{growth:{value:new T.Vector4()}}});
+ const s={uniforms:{},fragmentShader:T.ShaderLib.standard.fragmentShader};
+ mat.onBeforeCompile(s);
+ assert(s.uniforms.growth);
+ for(const term of ['textureGrad(mossMap,lioraUV','mossCover*growth.z','mix(texelRoughness.g'])assert(s.fragmentShader.includes(term));
+}
+for(const detail of [false,true]){
+ const b=Uint8Array.from(readFileSync('dist/Liora-House-'+(detail?'Detail-':'')+'PBR.glb')).buffer;
+ const opts=settings(detail);opts.lime.age=.8;
+ const [paint,...samples]=await Promise.all(stoneImages(b,materials.lime).map(async blob=>new Uint8Array(await blob.arrayBuffer())));
+ const edits=['stone','ashlar'].flatMap(part=>[0,1,2].map(k=>({part,k,bytes:samples[k%2]})));
+ const out=exportHouse(b,opts,paint,edits,mossDefaults).buffer;
+ const {doc,offset}=info(out);
+ assert.equal(doc.asset.extras.lioraMoss.baked,true);
+ assert.equal(offset+doc.buffers[0].byteLength,out.byteLength);
+ assert.deepEqual(doc.meshes,info(b).doc.meshes);
+ for(const {part,k,bytes} of [...edits,{part:'lime',k:0,bytes:paint}]){
+   const blob=stoneImages(out,materials[part])[k];
+   assert.deepEqual(new Uint8Array(await blob.arrayBuffer()),bytes);
+ }
+ await new GLTFLoader().parseAsync(out,'');
+}
+console.log('Moss placement, relief, moisture and seven-map GLB repacking passed');
