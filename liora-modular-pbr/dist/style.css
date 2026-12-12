@@ -132,3 +132,19 @@ nav.parts{grid-template-columns:repeat(4,minmax(0,1fr))}
 #views button:nth-child(12),#views button:nth-child(13){order:-1}
 .editing #views button:nth-child(n+12){display:none}
 @media(max-width:1250px){#views{flex-wrap:wrap;justify-content:center;max-width:97vw}}
+
+.parts [data-part=moss]{grid-column:1/-1;border:1px solid #98a585;color:#415934}
+.parts [data-part=moss][aria-pressed=true]{color:white;background:#485d39}
+#growth .looks{margin:0 0 10px}
+#growth [aria-pressed=true]{background:#485d39}
+#views button:nth-child(14){order:-2}
+.editing.moss-edit #views button:is(:nth-child(3),:nth-child(9),:nth-child(10),:nth-child(14)){display:block}
+.editing.moss-edit #views button:not(:is(:nth-child(3),:nth-child(9),:nth-child(10),:nth-child(14))){display:none}
+.editing.moss-edit .sliders{--sage:#485d39;gap:5px}
+@media(max-width:820px) and (orientation:portrait){
+ .editing.moss-edit #growth .looks{margin-bottom:4px}
+ .editing.moss-edit .sliders{gap:1px}
+ .editing.moss-edit .parts button{padding-block:4px}
+ .editing.moss-edit .sliders input[type=range]{height:26px}
+ .editing.moss-edit .panelhead small{display:none}
+}

@@ -1,4 +1,4 @@
-import {appearance} from './weather.js?v=8';
+import {appearance} from './weather.js?v=9';
 // Liora's two house files use a dedicated material and separate, unshared UV buffers.
 export const defaults=Object.freeze({normal:0.78,rough:1,ao:0.85,size:1,tint:'#ffffff',depth:.009});
 export function applyStone(material,params,original,flat=false){
@@ -38,7 +38,7 @@ function linear(hex){
  return hex.match(/[a-f0-9]{2}/gi).map(s=>{const c=parseInt(s,16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});
 }
 // Retain embedded images, part pivots, and geometry. Only the selected dedicated UV buffers change.
-export function exportHouse(buffer,p,paint){
+export function exportHouse(buffer,p,paint,baked=[],moss){
  const {doc,offset}=info(buffer);
  let bin=new Uint8Array(buffer.slice(offset-8));
  const v=new DataView(bin.buffer);
@@ -70,18 +70,35 @@ export function exportHouse(buffer,p,paint){
    for(const k of ['min','max'])if(a[k])a[k]=a[k].map((x,j)=>j<firstAxis?x:x/p.size);
  }
  }
- // Replace the JPEG in place in the BIN chunk and relocate subsequent views.
- if(paint){
-   const lime=doc.materials.find(m=>m.name===materials.lime);
-   const t=lime.pbrMetallicRoughness.baseColorTexture.index;
-   const view=doc.bufferViews[doc.images[doc.textures[t].source].bufferView];
-   const start=view.byteOffset+8,prev=(view.byteLength+3)&~3,next=(paint.byteLength+3)&~3;
-   const delta=next-prev;
+ // Repack the changed maps and the limewash without sharing offsets.
+ const replacements=paint?[...baked,{part:'lime',k:0,bytes:paint}]:baked;
+ if(moss)doc.asset.extras={...doc.asset.extras,lioraMoss:{...moss,baked:baked.length>0}};
+ if(replacements.length){
+   // Walk the original views once. Keep all GLB chunks aligned to four bytes.
+   const edits=new Map(),pad=n=>(n+3)&~3;
+   let delta=0;
+   for(const {part,k,bytes} of replacements){
+     const m=doc.materials.find(m=>m.name===materials[part]);
+     const t=[m.pbrMetallicRoughness.baseColorTexture,m.normalTexture,m.occlusionTexture][k].index;
+     const view=doc.bufferViews[doc.images[doc.textures[t].source].bufferView];
+     edits.set(view,bytes);
+     delta+=pad(bytes.byteLength)-pad(view.byteLength);
+   }
    const packed=new Uint8Array(bin.length+delta);
-   packed.set(bin.subarray(0,start));packed.set(paint,start);
-   packed.set(bin.subarray(start+prev),start+next);
-   for(const b of doc.bufferViews)if(b.byteOffset>view.byteOffset)b.byteOffset+=delta;
-   view.byteLength=paint.byteLength;doc.buffers[0].byteLength+=delta;
+   let cursor=0,shift=0;
+   for(const view of [...doc.bufferViews].sort((a,b)=>(a.byteOffset||0)-(b.byteOffset||0))){
+     const start=(view.byteOffset||0)+8;
+     view.byteOffset=start-8+shift;
+     const bytes=edits.get(view);
+     if(!bytes)continue;
+     packed.set(bin.subarray(cursor,start),cursor+shift);
+     packed.set(bytes,start+shift);
+     cursor=start+pad(view.byteLength);
+     shift+=pad(bytes.byteLength)-pad(view.byteLength);
+     view.byteLength=bytes.byteLength;
+   }
+   packed.set(bin.subarray(cursor),cursor+shift);
+   doc.buffers[0].byteLength+=delta;
    new DataView(packed.buffer).setUint32(0,packed.length-8,true);bin=packed;
  }
  const json=new TextEncoder().encode(JSON.stringify(doc)),len=(json.length+3)&~3;

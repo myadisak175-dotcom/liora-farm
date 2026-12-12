@@ -1,15 +1,16 @@
-import {appearance,loadLime,mixedLime} from './weather.js?v=8';
-import {editor} from './editor.js?v=8';
-import {installRelief} from './parallax.js?v=8';
-import {applyStone,materials} from './stone.js?v=8';
-import {swatch} from './swatch.js?v=8';
+import {appearance,loadLime,mixedLime} from './weather.js?v=9';
+import {mossLayer} from './moss.js?v=9';
+import {editor} from './editor.js?v=9';
+import {installRelief} from './parallax.js?v=9';
+import {applyStone,materials} from './stone.js?v=9';
+import {swatch} from './swatch.js?v=9';
 import * as T from './lib/three.mjs';
 import { OrbitControls } from './lib/OrbitControls.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 const detailed=new URLSearchParams(location.search).get('model')==='detail';
 const requested=new URLSearchParams(location.search).get('view');
-const initialView=requested==='door'?11:requested==='window'||requested==='glass'?12:requested==='plaster'?10:requested==='arch'?8:requested==='corner'?9:requested==='wood'?7:requested==='eaves'?6:0;
-const viewPart={2:'stone',4:'roof',5:'chimney',6:'roof',7:'wood',8:'ashlar',9:'ashlar',10:'lime',11:'door',12:'glass'};
+const initialView=requested==='moss'?13:requested==='stone'?2:requested==='door'?11:requested==='window'||requested==='glass'?12:requested==='plaster'?10:requested==='arch'?8:requested==='corner'?9:requested==='wood'?7:requested==='eaves'?6:0;
+const viewPart={2:'stone',4:'roof',5:'chimney',6:'roof',7:'wood',8:'ashlar',9:'ashlar',10:'lime',11:'door',12:'glass',13:'moss'};
 const uri=detailed?'./Liora-House-Detail-PBR.glb':'./Liora-House-PBR.glb';
 
 const $=s=>document.querySelector(s), msg=$('#msg');
@@ -19,8 +20,8 @@ if(!detailed)toggleParams.set('model','detail');
 if(initialView)toggleParams.set('view',requested);
 $('#change').href='./?'+toggleParams;
 $('#change').textContent=detailed?'ดู Low Poly':'ดูแบบละเอียด';
-$('#download').href=uri+'?v=8';
-const modelData=fetch(uri+'?v=8').then(res=>{
+$('#download').href=uri+'?v=9';
+const modelData=fetch(uri+'?v=9').then(res=>{
  if(!res.ok)throw Error('GLB '+res.status);
  return res.arrayBuffer();
 });
@@ -52,17 +53,20 @@ let mat,tri=0,meshes=0;model.traverse(o=>{if(!o.isMesh)return;meshes++;o.castSha
 for(const k of ['map','normalMap','aoMap','roughnessMap','metalnessMap'])if(o.material[k])o.material[k].anisotropy=4;
 if(o.material.name==='Limestone_PBR')mat=o.material});
 if(!mat||!mat.normalMap||!mat.aoMap||!mat.roughnessMap)throw Error('Stone PBR not loaded');
+const layers={};
+await Promise.all(['stone','ashlar'].map(async part=>{layers[part]=await mossLayer(part)}));
 const stones=new Map();
 model.traverse(o=>{
   const m=o.material;
   const part=Object.keys(materials).find(k=>materials[k]===m?.name);
   if(part&&!stones.has(m))
-    stones.set(m,{part,depth:installRelief(m),normalMap:m.normalMap,aoMap:m.aoMap,roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,ySign:Math.sign(m.normalScale.y)||1});
+    stones.set(m,{part,depth:installRelief(m,layers[part]),normalMap:m.normalMap,aoMap:m.aoMap,roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,ySign:Math.sign(m.normalScale.y)||1});
 });
 let flat=false,tool,previous=0,lastAngle=null;
 r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;
 let lastAge=.5,waiting=false;
 function update(p,angle){
+ for(const layer of Object.values(layers))layer.set(p.moss);
  const age=p.lime.age;
  if(age!==lastAge){
    const canvas=mixedLime(age);
@@ -111,6 +115,9 @@ function view(i){
  let t=Math.max(.93,1.38/a);setCamera(4.48*t,1.55+.55*t,3+6.8*t,.3,1.95,3,39)
  }else if(i===4){
  const t=Math.max(.85,1.04/a);setCamera(-.65-4.2*t,8.8+4.15*t,2+6.6*t,-.65,8.80,2,42)
+ }else if(i===13){
+   const t=Math.max(.96,.94/a);
+   setCamera(-2.24-.87*t,1.65,3+2.85*t,-.95,1.27,3.04,Math.min(52,Math.max(38,48/a)));
  }else if(i===11||i===12){
    const door=i===11, x=door?0:1.68, y=door?1.22:1.67;
    const d=door?Math.max(3.15,2.22/a):Math.max(1.95,1.73/a);
@@ -138,7 +145,7 @@ function view(i){
 }
 views.forEach((b,i)=>b.onclick=()=>{
  const part=viewPart[i];
- if(part&&tool?.open&&tool.part!==part)tool.select(part);
+ if(part&&tool?.open&&tool.part!==part&&!(tool.part==='moss'&&[2,8,9].includes(i)))tool.select(part);
  view(i)
 });
 function mode(i){
@@ -156,7 +163,7 @@ controls.addEventListener('change',paint);
 window.addEventListener('resize',size);
 size();
 tool=editor({buffer,detail:detailed,update,currentPart:()=>viewPart[active],layout(on,part,switching){
- if(on){if(!switching)previous=active;active={roof:previous===6?6:4,chimney:5,stone:2,wood:7,lime:10,ashlar:previous===9?9:8,door:11,glass:12}[part];mode(0)}else active=previous;
+ if(on){if(!switching)previous=active;active={roof:previous===6?6:4,chimney:5,stone:2,wood:7,lime:10,ashlar:previous===9?9:8,door:11,glass:12,moss:[2,8,9].includes(previous)?previous:13}[part];mode(0)}else active=previous;
  size();
 }});
 $('#count').textContent=tri.toLocaleString('en-US')+' tris · '+meshes+' meshes';msg.hidden=true;
@@ -167,12 +174,12 @@ async function gallery(){
   $('#count').textContent=detailed?'90,473 tris · 201 meshes':'10,675 tris · 11 meshes';
   const nav=[...document.querySelectorAll('#views button')];
   const modes=[...document.querySelectorAll('#mat button')];
-  const photos=detailed?['Detail','door',null,null,'DetailRoof','DetailKiln','DetailEaves','DetailWood','DetailArch','DetailCorner','DetailPlaster','DetailEntry','DetailPane']:['LowPoly','Liora-Stone','close','alternate','Roof','Kiln','Eaves','Wood','Arch','Corner','Plaster','Entry','Pane'];
+  const photos=detailed?['Detail','door',null,null,'DetailRoof','DetailKiln','DetailEaves','DetailWood','DetailArch','DetailCorner','DetailPlaster','DetailEntry','DetailPane','DetailMoss']:['LowPoly','Liora-Stone','close','alternate','Roof','Kiln','Eaves','Wood','Arch','Corner','Plaster','Entry','Pane','Moss'];
   let active=initialView,color=false,flipped=false,look=.5,preview=false;
   const ageShot=a=>a<.25?'FreshBay':a>.75?'AbandonedBay':photos[10];
   function show(){
     const name=active===10?ageShot(look):active===2?(color?'flat':flipped?'alternate':'close'):photos[active];
-    $('#photo').src='./'+name+'.jpg?v=8';
+    $('#photo').src='./'+name+'.jpg?v=9';
     nav.forEach((button,i)=>{
       button.hidden=(detailed&&[2,3].includes(i))||(i===3&&(active!==2||color));
       button.setAttribute('aria-pressed',i===3?flipped:active===i);
@@ -200,16 +207,17 @@ async function gallery(){
       const photo=preview&&part==='lime';
       document.body.classList.toggle('look-photo',photo);
       if(photo){
-        $('#photo').src='./'+ageShot(look)+'.jpg?v=8';
+        $('#photo').src='./'+ageShot(look)+'.jpg?v=9';
         $('#surface').textContent='ภาพเรนเดอร์ใกล้เคียง 3 ระดับ · สีปูนตั้งต้น';
         return;
       }
       $('#surface').textContent='ตัวอย่าง 2D · ลากบนผิวเพื่อดูมุมเฉียง';
       const seq=++request;
       try{
-       cache[part]??=swatch(buffer,canvas,materials[part]);
-       const draw=await cache[part];
-       if(seq===request&&!canvas.hidden)draw(appearance(part,p[part],look),angle,tilt);
+       const target=part==='moss'?'stone':part;
+       cache[target]??=swatch(buffer,canvas,materials[target]);
+       const draw=await cache[target];
+       if(seq===request&&!canvas.hidden)draw(appearance(target,p[target],look),angle,tilt,p.moss);
       }catch(e){console.error(e);$('#surface').textContent='เปิดภาพผิวไม่สำเร็จ กรุณาโหลดอีกครั้ง'}
     }
     const tool=editor({buffer,detail:detailed,update,currentPart:()=>viewPart[active],layout(on){

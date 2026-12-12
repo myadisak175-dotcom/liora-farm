@@ -1,6 +1,7 @@
-import {loadLime} from './weather.js?v=8';
+import {blend,field} from './moss.js?v=9';
+import {loadLime} from './weather.js?v=9';
 // A lit sample for browsers where WebGL is unavailable, using the actual embedded GLB maps.
-import {stoneImages,materials} from './stone.js?v=8';
+import {stoneImages,materials} from './stone.js?v=9';
 export async function swatch(buffer,canvas,name){
  const maps=await Promise.all(stoneImages(buffer,name).map(async blob=>{
    const bitmap=await createImageBitmap(blob),temp=document.createElement('canvas');
@@ -8,14 +9,25 @@ export async function swatch(buffer,canvas,name){
    const ctx=temp.getContext('2d');ctx.drawImage(bitmap,0,0,768,768);bitmap.close();
    return ctx.getImageData(0,0,768,768).data;
  }));
- const [rgb,n,orm]=maps,ctx=canvas.getContext('2d');
+ const [rgb,n,orm]=maps;
+ let mask,previous;
+ if(name===materials.stone||name===materials.ashlar){
+   const temp=document.createElement('canvas');temp.width=temp.height=768;
+   const c=temp.getContext('2d');c.drawImage(await field(name===materials.stone?'stone':'ashlar'),0,0,768,768);
+   mask=c.getImageData(0,0,768,768).data;
+ }
+ const source=mask?maps.map(a=>a.slice()):null; const ctx=canvas.getContext('2d');
  const worn=name===materials.lime?(await loadLime()).map(img=>{
    const c=document.createElement('canvas');c.width=c.height=768;
    const t=c.getContext('2d');t.drawImage(img,0,0,768,768);return t.getImageData(0,0,768,768).data;
  }):null;
  const lut=Array.from({length:256},(_,i)=>(i/255)**2.2);
  const gamma=Uint8Array.from({length:4096},(_,i)=>Math.round(255*(i/4095)**(1/2.2)));
- return (p,angle,tilt)=>{
+ return (p,angle,tilt,moss)=>{
+   if(mask&&previous!==JSON.stringify(moss)){
+     maps.forEach((a,k)=>{a.set(source[k]);blend(a,k,mask,768,moss)});
+     previous=JSON.stringify(moss);
+   }
    const w=canvas.clientWidth,h=canvas.clientHeight;
    if(!w||!h)return;
    const res=Math.min(1.4,800/Math.max(w,h)),W=canvas.width=Math.round(w*res),H=canvas.height=Math.round(h*res);
