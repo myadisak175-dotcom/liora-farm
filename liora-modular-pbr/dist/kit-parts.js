@@ -1,6 +1,7 @@
+import {distant} from './kit-distant.js?v=1';
 // Snap modules. Pivots are at the foot of the wall, floor or roof plate.
 import {builder,V,W,batch} from './kit-mesh.js?v=2';
-import {roof,plans,pitch,plate} from './kit-roofs.js?v=6';
+import {roof,plans,pitch,plate} from './kit-roofs.js?v=7';
 import {additions,marketPiece} from './kit-market.js?v=1';
 import {make} from '../src/walls.mjs';
 import {buildRoof} from '../src/roof.mjs';
@@ -249,6 +250,7 @@ function sourceFor(p,far){
  return cache.get(key);
 }
 export function assemble(list,far=false){
+ if(far===2)return distant(list);
  // Standalone doors retain separate pivots. Bake complete houses by surface.
  if(list.length===1&&Object.hasOwn(doors,list[0].id)&&Object.keys(list[0]).every(k=>['id','paint'].includes(k))){
    const obj=insert(list[0].id,list[0].paint);

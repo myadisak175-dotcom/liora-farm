@@ -2,7 +2,7 @@
 // Keep hinge translations for standalone doors, bake placements in house exports.
 import {info,materials} from './stone.js?v=10';
 export const surface=k=>k==='tile'?materials.roof:k==='roof'?'roof':materials[k]||k;
-export function encode(model,source,name,placements,night=false){
+export function encode(model,source,name,placements,night=false,atlas){
  const {doc,offset}=info(source);
  const out={asset:{version:'2.0',generator:'Liora Farm • V2'},scene:0,scenes:[{nodes:[0]}],
    nodes:[{name,mesh:0,extras:{placements}}],meshes:[{name,primitives:[]}],
@@ -54,6 +54,21 @@ export function encode(model,source,name,placements,night=false){
    const g=mesh.geometry,attrs={};
    for(const [key,id] of Object.entries({position:'POSITION',normal:'NORMAL',uv:'TEXCOORD_0',color:'COLOR_0',tangent:'TANGENT'}))
      if(g.attributes[key])attrs[id]=attribute(g.attributes[key],key==='position');
+   if(mesh.name==='atlas'){
+     const embed=data=>{
+       const source=out.images.push({mimeType:'image/png',bufferView:view(data)})-1;
+       return {index:out.textures.push({source})-1};
+     };
+     const mat={name:'Distant',doubleSided:true,pbrMetallicRoughness:{
+       baseColorTexture:embed(atlas.color),metallicFactor:0,roughnessFactor:.83}};
+     if(night&&atlas.glow){
+       out.extensionsUsed=['KHR_materials_emissive_strength'];
+       mat.emissiveTexture=embed(atlas.glow);mat.emissiveFactor=[1,2.8/12,.44/12];
+       mat.extensions={KHR_materials_emissive_strength:{emissiveStrength:12}};
+     }
+     out.meshes[target].primitives.push({attributes:attrs,indices:attribute(g.index),material:out.materials.push(mat)-1});
+     continue;
+   }
    const m=structuredClone(doc.materials.find(m=>m.name===surface(mesh.name)));
    if(mesh.name==='tile'&&name!=='roof'){m.normalTexture.scale=.42;m.extras.parallax=.006}
    const p=m.pbrMetallicRoughness;

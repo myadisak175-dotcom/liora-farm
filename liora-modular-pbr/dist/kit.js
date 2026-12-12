@@ -1,12 +1,13 @@
-import {street} from './kit-rows.js?v=1';
+import {atlasMaterial,atlasImages} from './kit-atlas-material.js?v=1';
+import {street} from './kit-rows.js?v=2';
 // Mobile assembly preview. Redraw on input only. Keep one material library alive.
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=8';
+import {assemble,groups,labels} from './kit-parts.js?v=9';
 import {layout,houses,linkLayout} from './kit-layout.js?v=7';
 import {links} from './kit-links.js?v=2';
-import {encode,surface} from './kit-export.js?v=2';
+import {encode,surface} from './kit-export.js?v=3';
 import {zipFiles} from './downloads.js?v=12';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
 import {doors,windows,finishes,inserts} from './kit-joinery.js?v=1';
@@ -30,7 +31,7 @@ let lastLink=linking?q.get('link'):'archway';
 let stage=framing?q.get('stage'):'frame';
 const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'merchant',parts?q.get('part'):'oakArch'];
 if(['crossRail','rail','none'].includes(q.get('rail')))rail.value=q.get('rail');
-if(q.get('lod')==='far')lod.value='far';
+if(['far','distant','auto'].includes(q.get('lod')))lod.value=q.get('lod');
 function download(file,blob){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file;
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),90000);
@@ -60,8 +61,26 @@ async function start(){
    m.geometry.dispose();
  });
  const pans=palette.Pantile_PBR.clone();pans.normalScale.multiplyScalar(.42/.87);
- let obj,box,center,extent,selected,pose;
- function paint(){r.render(scene,camera)}
+ const atlas=await atlasMaterial();
+ let obj,box,center,extent,selected,pose,level=0;
+ function wanted(){
+   if(lod.disabled)return 0;
+   if(lod.value==='auto'){
+     const d=camera.position.distanceTo(orbit.target);
+     return d<30?0:d<70?1:2;
+   }
+   return ['near','far','distant'].indexOf(lod.value);
+ }
+ function paint(){
+   if(rows){
+     // A pavement view looks up. As the user pinches out, keep
+     // the eye above ground and lift over the opposite row.
+     const d=orbit.getDistance();
+     orbit.maxPolarAngle=Math.PI*.54-.8*T.MathUtils.smoothstep(d,7,40);
+   }
+   if(obj&&level!==wanted())build(wanted());
+   r.render(scene,camera);
+ }
  orbit.addEventListener('change',paint);
  function fit(){
    if(!obj)return;
@@ -72,10 +91,17 @@ async function start(){
    camera.near=rows?.12:.018;camera.updateProjectionMatrix();
    if(rows){
      orbit.minDistance=1;orbit.maxDistance=360;
+     orbit.maxPolarAngle=Math.PI*.54;
+     if(lod.value==='auto'||lod.value==='distant'){
+       orbit.target.set(0,4,0);
+       camera.position.set(-17.2,26.8,Math.sqrt(1600-17.2**2-22.8**2));
+       orbit.update();paint();return;
+     }
      orbit.target.set(-2.5,3.2,-3.25);
      camera.position.set(camera.aspect<1?-9:-6.6,1.85,2.4);
      orbit.update();paint();return;
    }
+   orbit.maxPolarAngle=Math.PI*.54;
    const close=parts&&Object.hasOwn(inserts,pick.value);
    const angles={manor:[-.47,1.64,1],inn:[-.15,1.68,1],ridgeEnd:[1.18,.53,1],stepJoin:[.83,.51,1],
      valley:[.23,1.32,1],valleyShort:[.23,1.32,1],valleyLong:[.23,1.32,1],hipCap:[-.32,.27,1]};
@@ -96,10 +122,29 @@ async function start(){
        dist=Math.max(dist,v.dot(view)+Math.max(Math.abs(v.dot(right))/camera.aspect,Math.abs(v.dot(up)))/f);
      }
    }
-   orbit.target.copy(center);orbit.minDistance=.22;orbit.maxDistance=dist*3;
+   orbit.target.copy(center);orbit.minDistance=.22;orbit.maxDistance=Math.max(180,dist*3);
    camera.position.copy(center).addScaledVector(view,dist*1.11);orbit.update();paint();
  }
- function show(){
+ function build(n){
+   const id=pick.value;
+   if(obj){scene.remove(obj);dispose(obj)}
+   level=n;
+   obj=assemble(pose,level);
+   selected=(rows?'Row-':linking?(only?'Link-':'Street-'):parts?'':framing?'Frame-'+stage+'-':'House-')+id;
+   let tris=0;
+   for(const m of obj.children){
+     m.material=m.name==='atlas'?atlas:m.name==='tile'&&id!=='roof'?pans:palette[surface(m.name)];
+     m.castShadow=m.receiveShadow=true;tris+=m.geometry.index.count/3;
+   }
+   scene.add(obj);box=new T.Box3().setFromObject(obj);center=box.getCenter(new T.Vector3());
+   const size=box.getSize(new T.Vector3());extent=size.length()*.65;
+   plane.position.y=(linking&&id==='stream'&&!only?0:box.min.y)-.005;
+   sun.target.position.copy(center);sun.position.copy(center).addScaledVector(new T.Vector3(-1,1.39,.82),extent*1.55);
+   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.02,far:extent*6});
+   sun.shadow.camera.updateProjectionMatrix();r.shadowMap.needsUpdate=true;
+   $('stats').textContent=tris.toLocaleString('en-US')+' tris  ·  '+(parts?size.toArray().map(x=>x.toFixed(2)).join(' × ')+' ม.':pose.length+' ชิ้น')+(lod.value==='auto'&&!lod.disabled?' · '+['ใกล้','ไกล','ไกลมาก'][level]:'');
+ }
+ function show(keepCamera=false){
    const id=pick.value;if(rows)seed=Number(id);else if(linking)lastLink=id;else last[+parts]=id;
    $('context').hidden=!linking;
    $('pair').setAttribute('aria-pressed',!only);$('solo').setAttribute('aria-pressed',only);
@@ -110,36 +155,22 @@ async function start(){
    $('mood').hidden=framing;
    for(const el of steps)el.setAttribute('aria-pressed',el.dataset.stage===stage);
    lod.disabled=(linking&&only&&id!=='loggia')||(framing&&stage!=='covered')||parts&&![...Object.keys(houses),'galleryRoof','dormer','lean','roofRun','roofEnd'].includes(id);
-   const far=!lod.disabled&&lod.value==='far';
    $('openings').hidden=rows||parts||framing||linking;$('structure').hidden=(framing||parts||linking)&&lod.disabled;
    swing.hidden=!parts||!Object.hasOwn(doors,id);
    swing.setAttribute('aria-pressed',false);swing.textContent='เปิดบาน';
    finish.disabled=parts?!Object.hasOwn(inserts,id)||id==='sill':!door.value&&!win.value;
-   const paint=finish.value;
-   pose=rows?street(seed).parts:linking?linkLayout(id,only):parts?[finish.disabled?{id}:{id,paint}]:layout(id,rail.value,{door:door.value,window:win.value,paint,stage:framing?stage:undefined});
-   if(obj){scene.remove(obj);dispose(obj)}
-   obj=assemble(pose,far);
-   selected=(rows?'Row-':linking?(only?'Link-':'Street-'):parts?'':framing?'Frame-'+stage+'-':'House-')+id;
-   let tris=0;
-   for(const m of obj.children){
-     m.material=m.name==='tile'&&id!=='roof'?pans:palette[surface(m.name)];
-     m.castShadow=m.receiveShadow=true;tris+=m.geometry.index.count/3;
-   }
-   scene.add(obj);box=new T.Box3().setFromObject(obj);center=box.getCenter(new T.Vector3());
-   const size=box.getSize(new T.Vector3());extent=size.length()*.65;
-   plane.position.y=(linking&&id==='stream'&&!only?0:box.min.y)-.005;
-   sun.target.position.copy(center);sun.position.copy(center).addScaledVector(new T.Vector3(-1,1.39,.82),extent*1.55);
-   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.02,far:extent*6});
-   sun.shadow.camera.updateProjectionMatrix();r.shadowMap.needsUpdate=true;
-   $('stats').textContent=tris.toLocaleString('en-US')+' tris  ·  '+(parts?size.toArray().map(x=>x.toFixed(2)).join(' × ')+' ม.':pose.length+' ชิ้น');
+   const finishId=finish.value;
+   pose=rows?street(seed).parts:linking?linkLayout(id,only):parts?[finish.disabled?{id}:{id,paint:finishId}]:layout(id,rail.value,{door:door.value,window:win.value,paint:finishId,stage:framing?stage:undefined});
+   build(wanted());
    const next=new URLSearchParams({[rows?'row':linking?'link':parts?'part':'house']:id,rail:rail.value,lod:lod.value});
    if(linking&&only)next.set('solo','1');
    if(framing)next.set('stage',stage);
    for(const el of [door,win,finish])if(el.value)next.set(el.id,el.value);
-   history.replaceState(null,'','?'+next);lighting();fit();
+   history.replaceState(null,'','?'+next);lighting();if(keepCamera===true)paint();else fit();
  }
  function lighting(){
    const lit=dark&&!framing;
+   atlas.userData.night.value=Number(lit);
    night.setAttribute('aria-pressed',lit);
    canvas.parentElement.classList.toggle('dark',lit);
    sun.intensity=lit?1.12:3.65;sun.color.set(lit?0xb6c9ff:0xfff0d8);
@@ -180,7 +211,8 @@ async function start(){
    }
    pick.value=linking?lastLink:last[+parts];show();
  }
- for(const el of [pick,rail,lod,door,win,finish])el.onchange=show;
+ for(const el of [pick,rail,door,win,finish])el.onchange=show;
+ lod.onchange=()=>show(true);
  for(const el of steps)el.onclick=()=>{stage=el.dataset.stage;show()};
  $('links').onclick=()=>mode(false,false,true);
  $('pair').onclick=()=>{only=false;show()};
@@ -194,7 +226,14 @@ async function start(){
  new ResizeObserver(fit).observe(canvas);
  $('rows').onclick=()=>mode(false,false,false,true);
  mode(parts,framing,linking,rows);state.hidden=true;$('save').disabled=$('pack').disabled=false;
- $('save').onclick=()=>download('Liora-'+selected+(lod.value==='far'&&!lod.disabled?'-LOD1':'')+'.glb',encode(obj,source,selected,pose,dark));
+ $('save').onclick=async()=>{
+   const model=obj,list=pose,lit=dark,name=selected,n=level;
+   $('save').disabled=true;
+   try{
+     const images=n===2?await atlasImages(atlas,lit):undefined;
+     download('Liora-'+name+(n?'-LOD'+n:'')+'.glb',encode(model,source,name,list,lit,images));
+   }finally{$('save').disabled=false}
+ };
  $('pack').onclick=async()=>{
    const btn=$('pack'),title=btn.textContent;btn.disabled=true;
    try{
@@ -205,7 +244,7 @@ async function start(){
        if(file==='frames.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id,'none',{stage:'frame'})])),null,2));
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=19');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=20');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);
