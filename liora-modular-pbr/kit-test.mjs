@@ -13,7 +13,7 @@ import {encode} from './dist/kit-export.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>{assert(blob.size);return {width:1024,height:1024,close(){}}};
 const src=Uint8Array.from(readFileSync('dist/Liora-House-PBR.glb')).buffer;
-assert.equal(fresh.length,73);assert.equal(Object.keys(labels).length,91);
+assert.equal(fresh.length,89);assert.equal(Object.keys(labels).length,107);
 const loader=new GLTFLoader();
 const count=obj=>obj.children.reduce((s,m)=>s+m.geometry.index.count/3,0);
 async function roundtrip(name,list,far=false){
@@ -37,7 +37,7 @@ async function roundtrip(name,list,far=false){
  return tris;
 }
 for(const id of Object.keys(labels))await roundtrip(id,[{id}]);
-console.log('91 modules, embedded maps and local pivots checked');
+console.log('107 modules, embedded maps and local pivots checked');
 for(const id of Object.keys(houses)){
  for(const rail of ['crossRail','rail','none']){
    const list=layout(id,rail);
@@ -203,3 +203,41 @@ for(const far of [true,false])for(const id of ['hip','manor']){
  }
 }
 console.log('Closed hip cap, swept tip and five hip lines checked in both LODs');
+
+// The frame view shares the house footprint, without replacing finished walls.
+import {frameParts} from './dist/kit-frame.js';
+const usedParts=new Set();
+for(const [id,n] of Object.entries({merchant:8,town:6,cottage:6,hip:12,manor:14,inn:16})){
+ const at=stage=>layout(id,'none',{stage});
+ const base=at('base'),joists=at('joists'),frame=at('frame'),covered=at('covered');
+ assert.equal(joists.filter(p=>p.id==='joists').length,n);
+ assert.deepEqual(base.filter(p=>!p.id.endsWith('Deck')),joists);
+ assert.deepEqual(covered.slice(0,frame.length),frame);
+ const piers=base.filter(p=>p.id==='stonePier');
+ const pos=p=>[p.x,p.z].join();
+ assert.equal(new Set(piers.map(pos)).size,piers.length);
+ assert.deepEqual(frame.filter(p=>['oakPost','hutPost'].includes(p.id)).map(pos),piers.map(pos));
+ for(const p of frame){
+   assert(Object.hasOwn(frameParts,p.id));
+   usedParts.add(p.id);
+   for(const k of ['sx','sy','sz'])assert((p[k]??1)>0);
+ }
+ const expected=id==='cottage'?[.42]:[.42,3.15];
+ for(const y of expected){
+   const floors=frame.filter(p=>p.id.endsWith('Deck')&&p.y===y);
+   assert.equal(floors.reduce((a,p)=>a+(p.id==='oakDeck'?1:.5),0),n);
+   for(const p of floors){
+     if(id==='manor'&&p.z>0)assert(p.x>W/2);
+     if(id==='inn'&&p.z>0)assert(Math.abs(p.x)<W);
+   }
+ }
+ assert.equal(frame.filter(p=>p.id==='hipRafter').length,({hip:4,manor:2,inn:2}[id]||0));
+ const counts=[];
+ for(const [key,list] of Object.entries({joists,base,frame,covered})){
+   counts.push(await roundtrip(id+'-'+key,list));
+ }
+ assert(await roundtrip(id+'-far',covered,true)<counts[3]);
+ console.log('Structure',id,...counts);
+}
+assert.equal(usedParts.size,16);
+console.log('All structural pieces used. Four assembly stages passed on six footprints.');

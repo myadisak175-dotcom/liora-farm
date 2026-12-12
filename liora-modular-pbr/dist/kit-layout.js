@@ -4,7 +4,17 @@ import {W} from './kit-mesh.js?v=1';
 import {pitch,plate,plans} from './kit-roofs.js?v=4';
 export const houses={merchant:'บ้านพ่อค้า',town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
 import {doors,windows} from './kit-joinery.js?v=1';
-export function layout(type,style='crossRail',{door,window,paint}={}){
+import {frameLayout} from './kit-frame.js?v=1';
+export function layout(type,style='crossRail',{door,window,paint,stage}={}){
+ if(stage==='joists'||stage==='base'||stage==='frame'||stage==='covered'){
+   if(stage==='joists')return frameLayout(type,'base').filter(p=>!['oakDeck','halfDeck'].includes(p.id));
+   const frame=frameLayout(type,stage);
+   if(stage==='covered'){
+     const roofIds=type==='merchant'?['roofRun','roofEnd']:[type];
+     frame.push(...layout(type,'none').filter(p=>roofIds.includes(p.id)));
+   }
+   return frame;
+ }
  const customDoor=Object.hasOwn(doors,door),customWindow=Object.hasOwn(windows,window);
  const {w,d,wing}=plans[type],a=w/2,b=d/2;
  const merchant=type==='merchant';

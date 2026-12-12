@@ -68,3 +68,9 @@ section{align-content:safe center}
 section{gap:7px;padding-block:6px}
 #night,#swing{padding-inline:4px}
 }
+.tabs button{padding-inline:4px;min-width:0}
+#stages{background:#e7eee6}
+#stages [aria-pressed=true]{background:var(--green);color:white}
+@media(max-width:365px),(orientation:landscape) and (max-height:645px){
+.tabs button{font-size:13px}
+}
