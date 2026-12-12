@@ -61,11 +61,23 @@ export function builder(){
 // Merge placed copies only. Original modules retain their snap pivots.
 export function batch(parts){
  const groups=new Map();
- for(const {source,matrix} of parts){
+ for(const {source,matrix,omit} of parts){
    source.updateMatrixWorld(true);
    source.traverse(o=>{
      if(!o.isMesh)return;
-     const g=o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(matrix);
+     const g=o.geometry.clone().applyMatrix4(o.matrixWorld);
+     if(omit?.cuts.length){
+       const pos=g.attributes.position,a=g.index.array;
+       const value=omit.axis==='x'?i=>pos.getX(a[i]):i=>pos.getZ(a[i]);
+       const keep=[];
+       for(let i=0;i<a.length;i+=3){
+         const x=value(i);
+         if(x===value(i+1)&&x===value(i+2)&&omit.cuts.some(t=>Math.abs(t-x)<1e-5))continue;
+         keep.push(a[i],a[i+1],a[i+2]);
+       }
+       g.setIndex(keep);
+     }
+     g.applyMatrix4(matrix);
      if(!groups.has(o.material))groups.set(o.material,[]);
      groups.get(o.material).push(g);
    });

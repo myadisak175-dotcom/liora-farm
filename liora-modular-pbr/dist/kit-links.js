@@ -16,7 +16,7 @@ export const links={
 };
 
 const sides=[-1,1],iron=[1,0x423739,'solid'],brass=[1,0xc49351,'solid'];
-export function linkPiece(id){
+export function linkPiece(id,span){
  const b=builder(),{box,post,beam,face,finish}=b;
  let index=0;
  // Quarried stone blocks. Use a fresh atlas island for each course.
@@ -222,6 +222,12 @@ export function linkPiece(id){
    }
    post(0,2.518,3.28,.041,.12,.152);
    for(const y of [2.536,3.245])box(0,y,.052,W,.19,.193,.985);
+ }
+ // A high spring keeps even a narrow residential passage walkable.
+ if(span){
+   arch(span,0,3.08,.46,.26,.10,true);
+   coping(span,3.15,.59);
+   return finish();
  }
  switch(id){
  case 'cityArch':arch(2*W,0,3.47,.65,1.34,.32,false);break;
