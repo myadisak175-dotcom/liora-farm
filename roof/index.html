@@ -12,7 +12,7 @@
 <script type=module>
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildRoof, materials } from './kit.js';
+import { buildRoof, materials } from './kit.js?v=2';
 const el=id=>document.getElementById(id);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,150);
 const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
@@ -29,10 +29,10 @@ let current=0,model,bays=6,dormer=true,walls=true;
 const mat=await materials();
 function view(i){
   current=i;
-  const views=[[[0,1.64,1.6],[-9,3.9,15.7]], [[-1.38,1.55,2.77],[-2,1.67,3.1]], [[.5,.43,3.65],[2.1,-2.1,5.4]], [[-1,4.32,0],[-5,2.1,2.7]]];
+  const views=[[[0,1.64,1.6],[-9,3.9,15.7]], [[-1.38,1.55,2.77],[-2,1.67,3.1]], [[-(bays*1.68/2-.52)/2,-.53,3.79],[-2.42,-.73,3.6]], [[-bays*.84,4.14,0],[-2.55,.31,.43]]];
   const [target,eye]=views[i];
   orbit.target.fromArray(target);
-  cam.position.fromArray(eye).multiplyScalar(Math.max(1,(i===0?1.25:.72)/cam.aspect)*(i===0?bays/6:1)).add(orbit.target);
+  cam.position.fromArray(eye).multiplyScalar(Math.max(1,(i===0?1.25:.72)/cam.aspect)*(i===0?Math.max(.8,bays/6):1)).add(orbit.target);
   buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
   orbit.update();draw();
 }

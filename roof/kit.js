@@ -89,15 +89,74 @@ export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127}={}){
   function ridge(x,y,z,axis,across,len,w){
     const count=Math.ceil(len/.56), step=len/count;
     for(let i=0;i<count;i++) tile(add(V(x,y,z),mul(axis,i*step)),across,mul(axis,step),Y,w,.89,true);
-    // A timber batten seals the narrow gap below the caps.
-    beam(V(x,y-.05,z),add(V(x,y-.05,z),mul(axis,len)),w*.76,.14,0x68412f,false);
-    for(const end of [0,len]){
-      const o=add(V(x,y,z),mul(axis,end===0?-.038:len+.008));
-      for(let i=0;i<12;i++){
-        const at=j=>add(o,mul(across,Math.cos(j*Math.PI/12)*w*.5),mul(Y,Math.sin(j*Math.PI/12)*w*.49));
-        face([add(o,mul(Y,-.065)),at(i),at(i+1)],color(0xaf744c,.74));
+    // Keep the ridge batten inside the gable. Turn a stepped fired-clay
+    // end over the last tile, with a recessed face and a worn bevel.
+    const origin=V(x,y,z);
+    beam(add(origin,mul(axis,.12),mul(Y,-.045)),add(origin,mul(axis,len-.12),mul(Y,-.045)),w*.54,.115,0x804c33);
+    const buf=batch(mats.painted);
+    for(const sign of [-1,1]){
+      const o=add(origin,mul(axis,sign<0?0:len),mul(Y,-w*.025));
+      const rings=[[.535,-.065,.64],[.556,.028,.87],[.51,.057,1],[.422,.057,.82],[.393,.044,.49],[.365,.045,.78],[0,.045,.66]];
+      let prev;
+      for(const [radius,offset,light] of rings){
+        const ring=[];
+        for(let j=0;j<24;j++){
+          const angle=j*Math.PI/12, u=Math.cos(angle)*radius,v=Math.sin(angle)*radius;
+          const p=add(o,mul(axis,offset*sign),mul(across,w*u),mul(Y,w*v));
+          ring.push(vertex(buf,p,.45+u*.3,.31-v*.3,color(0xffe9cd,light)));
+        }
+        if(prev)for(let j=0;j<24;j++){
+          const k=(j+1)%24;
+          buf.index.push(prev[j],prev[k],ring[k]);
+          if(radius)buf.index.push(prev[j],ring[k],ring[j]);
+        }
+        prev=ring;
       }
     }
+  }
+  // A curved oak knee follows a continuous grain from the post to the
+  // underside of the seat. Narrow bevels catch light on the two cheeks.
+  function knee(x,s){
+    const pt=(u,y,d)=>V(x+u,y,s*(depth-.77+d));
+    beam(pt(0,-1.49,.09),pt(0,-.31,.09),.205,.232,0xe1c9ae);
+    beam(pt(0,-.386,.015),pt(0,-.386,.737),.267,.155,0xf3d7b6);
+    beam(pt(0,-1.42,.005),pt(0,-1.42,.235),.255,.092,0xffdfad);
+    const buf=batch(mats.painted);
+    const profile=[[-.098,0,.61],[.098,0,.61],[.118,.04,.95],[.118,.94,.86],[.098,1,1],[-.098,1,1],[-.118,.94,.88],[-.118,.04,.98]];
+    let last;
+    for(let i=0;i<=12;i++){
+      const t=i*Math.PI/24;
+      const ring=profile.map(([u,f,shade],j)=>{
+        const y=-1.4+(.78+.205*f)*Math.sin(t);
+        const d=.68-(.492+.154*f)*Math.cos(t);
+        return vertex(buf,pt(u,y,d),.08+i*.059,.702+j*.033,color(0xffe2bf,shade));
+      });
+      if(last)for(let j=0;j<8;j++){
+        const k=(j+1)%8;
+        buf.index.push(last[j],last[k],ring[k],last[j],ring[k],ring[j]);
+      }
+      if(i===0||i===12){
+        for(let j=1;j<7;j++)buf.index.push(ring[0],ring[j],ring[j+1]);
+      }
+      last=ring;
+    }
+  }
+  // Both halves meet on a vertical plumb cut. Each strip runs the full
+  // length of the rake so the grain remains parallel to the tiles.
+  function rake(s,t){
+    const buf=batch(mats.painted);
+    const section=[[-.07,.069,.64],[.125,.069,.88],[.151,.034,1],[.151,-.043,.89],
+      [.124,-.069,.68],[.124,-.248,.76],[.099,-.286,.98],[-.07,-.286,.56]];
+    const ends=[depth+.023,0].map((d,i)=>section.map(([u,h,k],j)=>{
+      const p=V(s*(half+u),height-d*H/D+h,t*d);
+      return vertex(buf,p,i?.96:.03,.689+j*.039,color(0xffe4bf,k));
+    }));
+    const [a,b]=ends;
+    for(let j=0;j<a.length;j++){
+      const k=(j+1)%a.length;
+      buf.index.push(a[j],b[j],b[k],a[j],b[k],a[k]);
+    }
+    for(let j=1;j<a.length-1;j++)buf.index.push(a[0],a[j],a[j+1]);
   }
   for(const s of [1,-1]){
     const front=s===1&&dormer;
@@ -117,19 +176,19 @@ export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127}={}){
     for(let i=0;i<2*bays;i++){
       const x=-half+(i+.5)*2*W;
       beam(V(x,-.39,z-s*.05),V(x,.44,z-s*.9),.17,.18,0xc9aa98);
-      if(i%3===1)beam(V(x,-.38,z-s*.25),V(x,-1.06,z-s*.79),.18,.18,0xccb399);
     }
+    const savedSeed=seed, xw=half-.52;
+    for(const i of [-2,0,2])knee(i*xw/4,s);
+    beam(V(-half,-.27,z-s*.025),V(half,-.27,z-s*.025),.075,.061,0xffddaf);
+    // Keep the tile colours independent of how many brackets are drawn.
+    seed=savedSeed;
     // Dark decking under the pantiles.
     face([V(-half,-.082,z),V(half,-.082,z),V(half,height-.082,0),V(-half,height-.082,0)],color(0x553526));
   }
   group('Ridge_Caps');
   ridge(-half-.16,height-.055,0,X,Z,2*half+.32,.47);
   group('Oak_Verges');
-  for(const s of [-1,1]) for(const t of [-1,1]){
-    const x=s*(half+.034);
-    beam(V(x,-.19,t*(depth+.05)),V(x,height-.107,0),.26,.24,0xc7ae9b);
-    beam(V(x+s*.072,-.042,t*(depth+.04)),V(x+s*.072,height+.024,0),.125,.097,0xffe3b9);
-  }
+  for(const s of [-1,1]) for(const t of [-1,1])rake(s,t);
   if(dormer){
     const z=depth-3*D, y=3*H, e=y+1.44, top=e+1.55, end=depth-top*D/H;
     group('Dormer_Oak');
@@ -201,7 +260,7 @@ export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127}={}){
       const xx=xw*i/4;
       beam(V(xx,-3,z),V(xx,.55,z),.19,.17);
       if(i%2===1||i%2===-1){
-        const p=(u,v)=>V(xx+u,v,z+s*.066);
+        const p=(u,v)=>V(xx+u*Math.min(1,(xw/4-.105)/.91),v,z+s*.066);
         face([p(-.81,-2.68),p(.81,-2.68),p(.81,-.9),p(-.81,-.9)],color(0x354052));
         for(const u of [-.82,0,.82])beam(p(u,-2.67),p(u,-.92),.16,.11);
         for(const v of [-2.67,-1.57,-.93])beam(p(-.91,v),p(.91,v),.17,.12);
