@@ -15,7 +15,9 @@ import {Matrix4,Group} from './lib/three.mjs';
 import {doors,windows,trim,inserts,insert} from './kit-joinery.js?v=1';
 import {joints} from './kit-joints.js?v=2';
 const {ridgeL,ridgeT,valley,...market}=additions;
+import {frameParts,framePiece} from './kit-frame.js?v=1';
 export const groups={
+ 'โครงสร้างบ้าน':frameParts,
  'ชิ้นต่อหลังคา':{cap:'ครอบสันตรง',ridgeL,ridgeT,valley,...joints},
  'ประตู':doors,'หน้าต่าง':windows,'ของแต่งช่องเปิด':trim,
  'ชุดบ้านพ่อค้า':market,
@@ -39,6 +41,7 @@ function oldPiece(key){
 }
 const sides=[-1,1];
 function piece(key,far,paint,backing){
+ if(Object.hasOwn(frameParts,key))return framePiece(key);
  if(Object.hasOwn(inserts,key)){
    const obj=insert(key,paint,backing);
    if(key==='hangingBox')obj.add(piece('flowers',far));
@@ -229,10 +232,10 @@ export function assemble(list,far=false){
    }
    return obj;
  }
- return batch(list.map(({id,x=0,y=0,z=0,turn=0,sx=1,sz=1,paint,backing})=>{
+ return batch(list.map(({id,x=0,y=0,z=0,turn=0,sx=1,sy=1,sz=1,paint,backing})=>{
    const key=[id,far,paint,backing].join('/');
    if(!cache.has(key))cache.set(key,piece(id,far,paint,backing));
-   const matrix=new Matrix4().makeRotationY(turn*Math.PI/2).scale(V(sx,1,sz)).setPosition(x,y,z);
+   const matrix=new Matrix4().makeRotationY(turn*Math.PI/2).scale(V(sx,sy,sz)).setPosition(x,y,z);
    return {source:cache.get(key),matrix};
  }));
 }

@@ -123,6 +123,8 @@ const packs = {
     "dist/kit-mesh.js",
     "dist/kit-export.js",
     "dist/kit-parts.js",
+    "dist/kit-frame.js",
+    "dist/KitFrame.jpg",
     "kit-test.mjs",
     "src/ceramics.mjs",
     "src/chimney.mjs",
@@ -199,7 +201,7 @@ function record(...fields) {
 export async function archive(pack, progress) {
   return zipFiles(packs[pack],progress,async name=>{
     const rel = pack === 'liora-source' || name === 'README-TH.txt' ? '../' : './';
-    const res = await fetch(new URL(rel+name+'?v=16',import.meta.url));
+    const res = await fetch(new URL(rel+name+'?v=17',import.meta.url));
     if (!res.ok) throw new Error(name+' '+res.status);
     return res.arrayBuffer();
   });
