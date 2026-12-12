@@ -108,6 +108,10 @@ Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town
    clay roof texture*). Her word on size: not 4K ("ไม่ต้อง 4K … เอา เบาๆ แต่ ยังดู สวย พอ"): the colour as she painted it
    (2048), the relief 1024. A texture she sends may need its rows put right before it repeats well (hers did: two rows
    sat straight over the ones below); the script does it for a running bond of tiles.
+   **The roof kit's tiles (12 Dec 2026)**: on `town-city.html?kitroof=1` (README, *The roof kit's tiles on the town's clay
+   roofs*): Codex's `roof/` tile modelled on the clay roofs within 30 m of her, every clay roof's pantiles at the kit's
+   size and colour (`town-roof-tiles.js`; the house kit's `ROOF_TILES`). The kit whole (`roof/`) stays a page of its own:
+   some 58,000 triangles a roof, fixed sizes; close-up pieces only.
    **Her picture's tone (12 Dec 2026)**: on `town-city.html?tone=1` (README, *Her picture's tone on the town*): its
    light, the materials' colours (`town-tone.js`: ภาพ grey, อุ่น warmer) and sandy ways. A texture of hers for the town
    fits that tone when its average sits near the trial's base colour for its material (the card sent to her).

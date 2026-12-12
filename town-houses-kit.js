@@ -356,10 +356,18 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   }
 
   // Taper each terracotta cap and close the exposed end of each overlap.
-  function clayRidge(mat, a, b, point, axis, across, radius) {
+  // (the kit's tiles under it, ROOF_TILES.on: a wider cap, its sides brought down onto the tiles' crests on a slope of
+  // tan `pitchTan`, so nothing shows under its rim)
+  function clayRidge(mat, a, b, point, axis, across, radius, pitchTan = 0) {
     const count = Math.max(1, Math.round((b - a) / 0.52));
+    let spread = Math.PI / 2;
+    if (ROOF_TILES.on && pitchTan > 0) {
+      radius *= 1.3;
+      const crest = 0.15 * Math.hypot(1, pitchTan);
+      while (spread < Math.PI * 0.8 && -0.035 + radius * Math.cos(spread) > crest - pitchTan * radius * Math.sin(spread)) spread += 0.02;
+    }
     const ring = (u, r) => Array.from({ length: 7 }, (_, j) => {
-      const angle = (j - 3) * Math.PI / 6;
+      const angle = (j - 3) * spread / 3;
       return point(u, r * Math.cos(angle) - 0.035, r * Math.sin(angle));
     });
     for (let i = 0; i < count; i++) {
@@ -439,7 +447,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
       }
     }
     if (!LITE && TILE_MATS.has(mat)) {
-      clayRidge(mat, xr0-0.06, xr1+0.06, (u,h,v) => [u,ry(u)+h,Dr/2+v], [1,0,0], [0,0,1], 0.18);
+      clayRidge(mat, xr0-0.06, xr1+0.06, (u,h,v) => [u,ry(u)+h,Dr/2+v], [1,0,0], [0,0,1], 0.18, t);
     } else for (let i = 0; i + 1 < xs.length; i++) {
       const x0 = xs[i] - (i === 0 ? 0.04 : 0), x1 = xs[i + 1] + (i === xs.length - 2 ? 0.04 : 0);
       if (x1 - x0 < 1e-4) continue;
@@ -493,12 +501,15 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
   function dormer({ x, w, zd, h, e, t, mat, mk, plaster, pitch = 50 }) {
     const yd = e + zd * t, ye2 = yd + h, t2 = TAN(pitch), ov = 0.2, yr = ye2 + (w / 2 + ov) * t2 - ov * t2;
     const zr = (yr - e) / t + 0.2, zc = (ye2 - e) / t + 0.12;
+    const clear = ROOF_TILES.on && !LITE && TILE_MATS.has(mat) ? 0.12 : 0;   // (the kit's tiles before it: its sill and foot clear of their tops)
     side([x - w / 2, zd], [x + w / 2, zd], [0, -1], (len, zOf) => {
-      const a = Math.min(zOf([x - w / 2, zd]), zOf([x + w / 2, zd])), hw = { z: a + len / 2, w: Math.min(0.85, len - 0.5), y0: yd + 0.22, spring: ye2 - 0.14, kind: 'flat', depth: 0.12 };
+      const a = Math.min(zOf([x - w / 2, zd]), zOf([x + w / 2, zd])), hw = { z: a + len / 2, w: Math.min(0.85, len - 0.5), y0: yd + 0.22 + clear, spring: ye2 - 0.14, kind: 'flat', depth: 0.12 };
       face({ L: len, y0: yd - 0.25, y1: ye2, out: plaster, holes: [hw], reveal: mk });
       muntins(mk, hw, 0.12);
       for (const z of [a + 0.08, a + len - 0.08]) beam(mk, z, yd - 0.1, z, ye2 - 0.05, 0.16);
-      beam(mk, a, ye2 - 0.08, a + len, ye2 - 0.08, 0.16); beam(mk, a, yd + 0.08, a + len, yd + 0.08, 0.15);
+      beam(mk, a, ye2 - 0.08, a + len, ye2 - 0.08, 0.16);
+      if (clear) beam(mk, a, yd + 0.1, a + len, yd + 0.1, 0.36);              // (its foot a deep sill: the tiles' crests before timber)
+      else beam(mk, a, yd + 0.08, a + len, yd + 0.08, 0.15);
       if (!LITE && TILE_MATS.has(mat)) {
         beam(mk, a+len/2, ye2, a+len/2, yr-0.11, 0.11);
         for (const sign of [-1,1]) {
@@ -515,7 +526,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
       const xo = x + sd * (w / 2 + ov), yo = ye2 - ov * t2;                     // its small roof, back into the big one
       if (!LITE && TILE_MATS.has(mat)) {
         if (!ROOF_TILES.on) clayEdge(mat, zd - 0.25, (yo - e) / t, t2, (u,h,v) => [xo+sd*v,yo+h,u], [sd,0,0]);
-        if (sd < 0) clayRidge(mat, zd - 0.25 - 0.045, zr, (u,h,v) => [x+v,yr+h,u], [0,0,1], [1,0,0], 0.125);
+        if (sd < 0) clayRidge(mat, zd - 0.25 - 0.045, zr, (u,h,v) => [x+v,yr+h,u], [0,0,1], [1,0,0], 0.125, t2);
       }
       slope(mat, [[xo, yo, zd - 0.25], [x, yr, zd - 0.25], [x, yr, zr], [xo, yo, zr]], [[zd - 0.25, 0], [zd - 0.25, (w / 2 + ov) / Math.cos(Math.atan(t2))], [zr, (w / 2 + ov) / Math.cos(Math.atan(t2))], [zr, 0]], [sd, 1, 0],
         [zd - 0.23, Infinity], 100 + Math.round(x * 10) * 2 + (sd < 0 ? 0 : 1));
@@ -545,7 +556,7 @@ export function createHouseKit(kit, castle, { mode = 'full' } = {}) {
       const xo = x + sd * (w / 2 + ov), yo = ec - ov * t2, sl = (w / 2 + ov) / Math.cos(Math.atan(t2)), zm = (yo - e) / t, zs = (yo - 0.14 - e) / t;
       if (!LITE && TILE_MATS.has(mat)) {
         if (!ROOF_TILES.on) clayEdge(mat, -0.45, zm, t2, (u,h,v) => [xo+sd*v,yo+h,u], [sd,0,0]);
-        if (sd < 0) clayRidge(mat, -0.45 - 0.045, zr, (u,h,v) => [x+v,yr+h,u], [0,0,1], [1,0,0], 0.125);
+        if (sd < 0) clayRidge(mat, -0.45 - 0.045, zr, (u,h,v) => [x+v,yr+h,u], [0,0,1], [1,0,0], 0.125, t2);
       }
       slope(mat, [[xo, yo, -0.45], [x, yr, -0.45], [x, yr, zr], [xo, yo, zr]], [[-0.45, 0], [-0.45, sl], [zr, sl], [zr, 0]], [sd, 1, 0], [-0.43, Infinity], 50 + (sd < 0 ? 0 : 1));
       quad('wood', [[xo, yo - 0.14, -0.45], [x, yr - 0.14, -0.45], [x, yr + 0.06, -0.45], [xo, yo + 0.06, -0.45]], [[0, 0], [1, 0], [1, 0.2], [0, 0.2]], [0, 0, -1]);
