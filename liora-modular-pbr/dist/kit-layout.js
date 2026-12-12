@@ -1,10 +1,11 @@
 // A perimeter in grid units. Travel right along each facade looking at it
 // from outside. Offset each convex AND re-entrant corner for the stone floor.
 import {W} from './kit-mesh.js?v=1';
-import {pitch,plate,plans} from './kit-roofs.js?v=1';
-export const houses={town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
+import {pitch,plate,plans} from './kit-roofs.js?v=2';
+export const houses={merchant:'บ้านพ่อค้า',town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
 export function layout(type,style='crossRail'){
  const {w,d,wing}=plans[type],a=w/2,b=d/2;
+ const merchant=type==='merchant';
  const cottage=type==='cottage',h=cottage?3:6.49;
  const nodes=[],add=(id,x,y,z,turn=0,sx=1,sz=1)=>nodes.push({id,x,y,z,turn,sx,sz});
  const outline=wing===undefined?[[-a,b],[a,b],[a,-b],[-a,-b]]:
@@ -30,6 +31,14 @@ export function layout(type,style='crossRail'){
        stone('door',0);stone('doorTop',2.62);
        if(cottage)wall('lean',u,2.91,.087);
        if(!cottage)wall('sign',u+width/2+.018,2.68,.01);
+       if(merchant){
+         wall('porch',u,0,-inset+.039);
+         wall('lantern',u-width/2-.036,2.45,-inset+.041);
+       }
+     }else if(merchant&&front&&(j===0||j===bays-1)){
+       wall('storefront',u,0,-inset,0,width/W);
+       wall('awning',u,2.51,-inset+.097,0,width/W);
+       for(const side of [-1,1])wall('knee',u+side*width*.331,2.052,-inset+.101,0,1,.99);
      }else if(market&&j===bays-2){
        wall('shop',u,0,-inset,0,width/W);wall('awning',u,2.539,-inset+.11,0,width/W);
      }else{
@@ -39,19 +48,20 @@ export function layout(type,style='crossRail'){
    }
    if(end>0)wall('corner',r,0,-inset);
    // Gable infills sit on the ends of the main hall and projecting wing.
+   if(merchant&&turn%2===1)wall('highEnd',W,h);
    if(cottage&&turn%2===1)wall('lowEnd',W,h);
    if((type==='town'&&turn%2===0)||(type==='manor'&&[0,3].includes(i))||(type==='inn'&&[0,3,5].includes(i)))wall('highEnd',W,h);
    wall('plate',n*W/2,h,0,0,n);if(cottage)continue;
    const terrace=front&&style!=='none';
-   const length=type==='hip'?2:n,first=(n-length)/2;
+   const length=type==='hip'||merchant?2:n,first=(n-length)/2;
    for(let j=0;j<n;j++){
      const u=(j+.5)*W,on=terrace&&j>=first&&j<first+length;
      wall('overhang',u,3.15);
      const feature=!on&&turn===0&&type!=='town'&&start>0;
-     const panel=on&&j===first?'french':on?'pair':feature&&j===0?'bay':(j+i)%3===1?'cross':'window';
+     const panel=merchant&&front&&!on?'window':on&&j===first?'french':on?'pair':feature&&j===0?'bay':(j+i)%3===1?'cross':'window';
      wall(panel,u,3.15);
      if(panel==='window'&&j%2===0)wall('shutters',u,3.15);
-     if(panel==='window'&&turn!==2)wall('planter',u,3.825,.067);
+     if(panel==='window'&&turn!==2)wall(merchant?'flowers':'planter',u,3.825,.067);
      if(on){
        wall('deck',u,3.15);wall(style,u,3.15,1.196);
        for(const s of [-1,1])wall('bracket',u+s*.84,3.055);
@@ -62,7 +72,11 @@ export function layout(type,style='crossRail'){
    if(terrace&&type==='inn')for(const u of [.22,n*W-.22])wall('pillar',u,0,1.03);
    wall('post',n*W,3.15);
  }
- add(type,0,h,0);
+ if(merchant){
+   for(let j=0;j<w;j++)add('roofRun',(j-(w-1)/2)*W,h,0);
+   add('roofEnd',a*W,h,0);add('roofEnd',-a*W,h,0,2);
+   add('dormer',.34,h+plate+.106*pitch,W-.106);
+ }else add(type,0,h,0);
  if(!cottage){
    const z0=wing===undefined?0:-W,run=type==='hip'?1.5*W:W;
    if(type==='town')add('chimney',-.92,h+plate+(run-.92)*pitch,-1.91,3);

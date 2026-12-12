@@ -2,17 +2,18 @@
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=1';
-import {layout,houses} from './kit-layout.js?v=1';
+import {assemble,groups,labels} from './kit-parts.js?v=2';
+import {layout,houses} from './kit-layout.js?v=2';
 import {encode,surface} from './kit-export.js?v=1';
-import {zipFiles} from './downloads.js?v=6';
+import {zipFiles} from './downloads.js?v=7';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
 const count=Object.keys(labels).length;
+$('whole').textContent='บ้าน '+Object.keys(houses).length+' ทรง';
 $('pieces').textContent='ชิ้นส่วน '+count+' แบบ';
 $('pack').textContent='โหลด '+count+' ชิ้น · ZIP';
 const q=new URLSearchParams(location.search);
 let parts=Object.hasOwn(labels,q.get('part'));
-const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'inn',parts?q.get('part'):'town'];
+const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'merchant',parts?q.get('part'):'lantern'];
 if(['crossRail','rail','none'].includes(q.get('rail')))rail.value=q.get('rail');
 if(q.get('lod')==='far')lod.value='far';
 function download(file,blob){
@@ -71,7 +72,7 @@ async function start(){
  function show(){
    const id=pick.value;last[+parts]=id;
    rail.disabled=parts||id==='cottage';
-   lod.disabled=parts&&![...Object.keys(houses),'dormer','lean'].includes(id);
+   lod.disabled=parts&&![...Object.keys(houses),'dormer','lean','roofRun','roofEnd'].includes(id);
    const far=!lod.disabled&&lod.value==='far';
    pose=parts?[{id}]:layout(id,rail.value);
    if(obj){scene.remove(obj);dispose(obj)}
@@ -119,7 +120,7 @@ async function start(){
      const data=await zipFiles([...paths,'KIT-TH.md','README-TH.txt','layouts.json'],(i,n)=>btn.textContent=i+' / '+n,async file=>{
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=12');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=13');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);

@@ -1,6 +1,8 @@
 # Liora Farm · Modular PBR
 
-[ชุดต่อบ้าน V2 · 50 ชิ้นและบ้าน 5 ทรง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html) · [คู่มือจุดต่อและขนาด](KIT-TH.md)
+[ชุดต่อบ้าน V2 · 60 ชิ้นและบ้าน 6 ทรง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html) · [คู่มือจุดต่อและขนาด](KIT-TH.md)
+
+![บ้านพ่อค้าพร้อมหลังคาจั่วต่อช่วง](dist/KitMerchant.jpg)
 
 ![โรงเตี๊ยมตัว T จากชุดบ้าน V2](dist/KitInn.jpg)
 

@@ -1,6 +1,7 @@
 // Snap modules. Pivots are at the foot of the wall, floor or roof plate.
 import {builder,V,W,batch} from './kit-mesh.js?v=1';
-import {roof,plans,pitch,plate} from './kit-roofs.js?v=1';
+import {roof,plans,pitch,plate} from './kit-roofs.js?v=2';
+import {additions,marketPiece} from './kit-market.js?v=1';
 import {make} from '../src/walls.mjs';
 import {buildRoof} from '../src/roof.mjs';
 import {decorate} from '../src/ceramics.mjs';
@@ -9,9 +10,10 @@ import {dressStone} from '../src/ashlar.mjs';
 import {limewash} from '../src/lime.mjs';
 import {joinery} from '../src/joinery.mjs';
 import {uv} from '../src/lime-layout.mjs';
-import {Matrix4} from './lib/three.mjs';
+import {Matrix4,Group} from './lib/three.mjs';
 
 export const groups={
+ 'ชุดบ้านพ่อค้า':additions,
  'หลังคา':{cottage:'จั่วเตี้ย',town:'จั่วสูงหันหน้า',hip:'ปั้นหยา',manor:'จั่วตัว L',inn:'จั่วตัว T',lean:'เพิงหมาแหงน',dormer:'หน้าต่างหลังคา',cap:'ครอบสันหลังคา',highEnd:'หน้าจั่วสูง',lowEnd:'หน้าจั่วเตี้ย'},
  'ระเบียงและชั้นยื่น':{plate:'คานรับหลังคา',overhang:'พื้นชั้นยื่นพร้อมคาน',deck:'พื้นระเบียง',crossRail:'ราวกากบาท',rail:'ราวซี่ตั้ง',endRail:'ราวปิดด้านข้าง',pillar:'เสารับระเบียง',bracket:'ค้ำยันโค้ง',stairs:'บันไดภายนอก',bridge:'สะพานเชื่อมบ้าน'},
  'ผนังและหน้าร้าน':{french:'ประตูออกระเบียง',pair:'หน้าต่างคู่',half:'ผนังครึ่งช่อง',diagonal:'ผนังตัดมุม 45°',bay:'หน้าต่างยื่น',shop:'ช่องขายของ',shutters:'บานเกล็ดคู่',awning:'กันสาดผ้า',sign:'ป้ายแขวน',planter:'กระบะไม้',shortStack:'ปล่องสั้น',tallStack:'ปล่องสูง'},
@@ -33,7 +35,12 @@ function oldPiece(key){
 const sides=[-1,1];
 function piece(key,far){
  if(Object.hasOwn(groups['ชุดเดิม'],key))return oldPiece(key);
- if(Object.hasOwn(plans,key)||['lean','dormer','cap'].includes(key))return roof(key,far);
+ if(Object.hasOwn(plans,key)||['lean','dormer','cap','roofRun','roofEnd','valley','ridgeT','ridgeL'].includes(key))return roof(key,far);
+ if(key==='flowers'){
+   const full=new Group();
+   full.add(piece('planter',far),marketPiece(key));return full;
+ }
+ if(Object.hasOwn(additions,key))return marketPiece(key);
  if(key.endsWith('Stack')){
    const obj=oldPiece('chimney'), factor=key==='shortStack'?.67:1.39;
    obj.traverse(o=>{

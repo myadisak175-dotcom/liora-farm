@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from './dist/lib/three.mjs';
 import {GLTFLoader} from './dist/lib/GLTFLoader.js';
+import {W} from './dist/kit-mesh.js';
+import {additions} from './dist/kit-market.js';
 import {labels,assemble,fresh} from './dist/kit-parts.js';
 import {layout,houses} from './dist/kit-layout.js';
 import {encode} from './dist/kit-export.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>{assert(blob.size);return {width:1024,height:1024,close(){}}};
 const src=Uint8Array.from(readFileSync('dist/Liora-House-PBR.glb')).buffer;
-assert.equal(fresh.length,32);assert.equal(Object.keys(labels).length,50);
+assert.equal(fresh.length,42);assert.equal(Object.keys(labels).length,60);
 const loader=new GLTFLoader();
 const count=obj=>obj.children.reduce((s,m)=>s+m.geometry.index.count/3,0);
 async function roundtrip(name,list,far=false){
@@ -33,7 +35,7 @@ async function roundtrip(name,list,far=false){
  return tris;
 }
 for(const id of Object.keys(labels))await roundtrip(id,[{id}]);
-console.log('50 modules, embedded maps and local pivots checked');
+console.log('60 modules, embedded maps and local pivots checked');
 for(const id of Object.keys(houses)){
  for(const rail of ['crossRail','rail','none']){
    const list=layout(id,rail);
@@ -46,10 +48,10 @@ for(const id of Object.keys(houses)){
    assert(far<near);console.log(id,rail,near,far);
  }
 }
-// Probe all roof interiors at grid centres. Every roof covers its own plan,
+// Probe near perimeter posts. Every roof covers its own plan,
 // including the offset L and T wings, with no geometry across the courtyard.
 for(const id of Object.keys(houses))for(const far of [true,false]){
- const model=assemble([{id}],far);
+ const model=assemble(id==='merchant'?layout(id).filter(p=>p.id.startsWith('roof')).map(p=>({...p,y:0})):[{id}],far);
  const tile=model.children.find(m=>m.name==='tile');
  tile.material=new T.MeshBasicMaterial({side:T.DoubleSide});
  const down=new T.Vector3(0,-1,0);
@@ -60,3 +62,22 @@ for(const id of Object.keys(houses))for(const far of [true,false]){
  if(['manor','inn'].includes(id))assert.equal(new T.Raycaster(new T.Vector3(-4,8,3),down).intersectObject(tile).length,0);
 }
 console.log('Roof coverage checked');
+
+// On both sides of every merchant roof joint, samples must hit actual
+// tiles rather than the timber underneath. Also test a two-bay extension.
+assert.equal(Object.keys(additions).length,10);
+const merchant=layout('merchant');
+for(const id of ['roofRun','roofEnd','lantern','porch','knee','storefront','flowers'])
+ assert(merchant.some(p=>p.id===id),id);
+for(const n of [2,4,6])for(const far of [false,true]){
+ const row=Array.from({length:n},(_,i)=>({id:'roofRun',x:W*(i-(n-1)/2)}));
+ row.push({id:'roofEnd',x:n*W/2},{id:'roofEnd',x:-n*W/2,turn:2});
+ const tile=assemble(row,far).children.find(m=>m.name==='tile');
+ tile.material=new T.MeshBasicMaterial({side:T.DoubleSide});
+ for(let i=0;i<=n;i++)for(const dx of [-.002,.002])
+   for(const z of [-2.71,-1.45,-.22,.2,1.71,2.71]){
+     const ray=new T.Raycaster(new T.Vector3((i-n/2)*W+dx,6,z),new T.Vector3(0,-1,0));
+     assert(ray.intersectObject(tile).length,'open tile joint '+[n,i,dx,z,far]);
+   }
+}
+console.log('2, 4 and 6-bay roof seams and end returns checked at both LODs');

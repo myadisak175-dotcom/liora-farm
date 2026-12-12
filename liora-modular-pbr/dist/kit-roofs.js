@@ -5,6 +5,7 @@ import {builder,V,W} from './kit-mesh.js?v=1';
 import {uv} from '../src/lime-layout.mjs';
 export const pitch=.365/.34, over=.52, plate=.19;
 export const plans={
+ merchant:{w:4,d:2},
  cottage:{w:3,d:2,slope:.72}, town:{w:2,d:3,front:true}, hip:{w:4,d:3},
  manor:{w:5,d:4,wing:1.5*W}, inn:{w:6,d:4,wing:0}
 };
@@ -83,6 +84,50 @@ export function roof(key,far=false){
  function verge(A,B){
    for(const [dy,thick,tone] of [[-.11,.22,.81],[.016,.088,1.13]])
      beam(A.clone().add(V(0,dy,0)),B.clone().add(V(0,dy,0)),thick,.19,tone);
+ }
+ if(key==='roofRun'||key==='roofEnd'){
+   // Butt the pans and fascia exactly at the bay line. Only the ridge
+   // overlaps. End modules face +X, mirrored by a half turn on the left.
+   const end=key==='roofEnd',l=end?0:-W/2,r=end?over:W/2;
+   const h=plate+pitch*W;
+   for(const s of [-1,1]){
+     const eave=x=>V(x,e,s*(W+over)),top=x=>V(x,h,0);
+     slopeFace(eave(l),eave(r),top(l),top(r));
+     if(end)verge(eave(r),top(r));
+   }
+   cap(V(l,h,0),V(r+(end?.091:0),h,0));
+   return finish();
+ }
+ if(key==='ridgeT'||key==='ridgeL'){
+   // Centre on the ridge intersection. A raised ceramic saddle covers
+   // the seam, not a separate cap hovering above the arms.
+   cap(V(-.59,0,0),V(0,0,0));
+   cap(V(0,0,0),V(0,0,.59));
+   if(key==='ridgeT')cap(V(0,0,0),V(.59,0,0));
+   let last;
+   for(const [y,r] of [[-.032,.298],[.067,.31],[.182,.256],[.254,.155],[.267,.115]]){
+     const ring=Array.from({length:10},(_,i)=>V(r*Math.sin(i*Math.PI/5),y,r*Math.cos(i*Math.PI/5)));
+     if(last)for(let i=0;i<10;i++){
+       const j=(i+1)%10;
+       face([last[i],last[j],ring[j],ring[i]],'roof',.96,[[.03,.05],[.18,.05],[.18,.18],[.03,.18]],0xffe5cf);
+     }
+     last=ring;
+   }
+   face(last,'solid',1,undefined,0xbe6948);
+   return finish();
+ }
+ if(key==='valley'){
+   // One whole inside diagonal from the ridge down to the +X,+Z eave.
+   const reach=W+over,tint=0x61716b;
+   const at=(d,x,y)=>V(d+x/Math.SQRT2,-d*pitch+y,d-x/Math.SQRT2);
+   const fold=[[-.217,.161],[-.205,.202],[-.18,.184],[-.042,.054],[.042,.054],[.18,.184],[.205,.202],[.217,.161]];
+   for(let i=1;i<fold.length;i++){
+     const strip=fold.slice(i-1,i+1);
+     face([at(0,...strip[0]),at(reach,...strip[0]),at(reach,...strip[1]),at(0,...strip[1])],
+       'solid',i===4?.55:(i%2?.83:1),undefined,tint);
+   }
+   for(const [x,y] of [fold[1],fold[6]])beam(at(0,x,y),at(reach,x,y),.031,.033,1,0x94704e,'solid');
+   return finish();
  }
  if(key==='cap'){cap(V(-.84,0,0),V(.84,0,0));return finish()}
  if(key==='lean'){
