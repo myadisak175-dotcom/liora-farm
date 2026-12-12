@@ -34,12 +34,13 @@ let high=importOld(meta.scenes[0].nodes[0]);console.log('OG retained',kept,'rema
 import {decorate} from './ceramics.mjs';
 // Shared panels are cloned before the two passes so neither material pass edits the other.
 decorate(low,false);decorate(high,true);
+import {joinery} from './joinery.mjs';
 import {timber} from './timber.mjs';
 import {dressStone} from './ashlar.mjs';
 import {limewash} from './lime.mjs';
 high.getObjectByName('Liora_Roof').add(low.getObjectByName('Wall_Plates').clone());
 function glb(root,file,split=false){
- timber(root,split);dressStone(root);limewash(root);
+ timber(root,split);dressStone(root);limewash(root);joinery(root,split);
  const g={asset:{version:'2.0',generator:'Liora | Old Quarter • modular PBR'},scene:0,scenes:[{nodes:[]}],nodes:[],meshes:[],materials:[],textures:[],images:[],samplers:[{minFilter:9987,magFilter:9729,wrapS:10497,wrapT:10497}],buffers:[],bufferViews:[],accessors:[]};
  const blocks=[];let size=0,total=0;
  function view(bin,target){
@@ -68,14 +69,14 @@ function glb(root,file,split=false){
   if(materials[k]!==undefined)return materials[k];
   let p={metallicFactor:k==='metal'?.28:0,roughnessFactor:k==='solid'?.7:k==='metal'?.43:.88};
   let m={name:k==='stone'?'Limestone_PBR':k,pbrMetallicRoughness:p,doubleSided:true};
-  if(['stone','tile','brick','wood','ashlar','lime'].includes(k)){
-   const prefix={stone:'',tile:'Tile',brick:'Brick',wood:'Timber',ashlar:'CutStone',lime:'Lime'}[k];
-   m.name={stone:'Limestone_PBR',tile:'Pantile_PBR',brick:'Chimney_PBR',wood:'Timber_PBR',ashlar:'CutStone_PBR',lime:'Lime_PBR'}[k];
+  if(['stone','tile','brick','wood','ashlar','lime','glass','door'].includes(k)){
+   const prefix={stone:'',tile:'Tile',brick:'Brick',wood:'Timber',ashlar:'CutStone',lime:'Lime',door:'Door',glass:split?'ClearGlass':'Glass'}[k];
+   m.name={stone:'Limestone_PBR',tile:'Pantile_PBR',brick:'Chimney_PBR',wood:'Timber_PBR',ashlar:'CutStone_PBR',lime:'Lime_PBR',door:'Door_PBR',glass:'Glass_PBR'}[k];
    p.baseColorTexture=texture(prefix+'BaseColor');p.metallicFactor=0;p.roughnessFactor=1;
    p.metallicRoughnessTexture=texture((prefix||'Stone')+'ORH');
    m.occlusionTexture={...p.metallicRoughnessTexture,strength:.85};
-   m.normalTexture={...texture(prefix+'Normal_GL'),scale:k==='lime'?.46:k==='ashlar'?.68:k==='wood'?.72:k==='stone'?.78:k==='tile'?(split?.42:.87):.68};
-   m.extras={heightChannel:'metallicRoughnessTexture.b',parallax:k==='lime'?.001:k==='ashlar'?.002:k==='wood'?.003:k==='tile'?(split?.006:.022):k==='stone'?.009:split?.004:.011};
+   m.normalTexture={...texture(prefix+'Normal_GL'),scale:k==='door'?.76:k==='glass'?.54:k==='lime'?.46:k==='ashlar'?.68:k==='wood'?.72:k==='stone'?.78:k==='tile'?(split?.42:.87):.68};
+   m.extras={heightChannel:'metallicRoughnessTexture.b',parallax:k==='door'?.003:k==='glass'?(split?0:.0015):k==='lime'?.001:k==='ashlar'?.002:k==='wood'?.003:k==='tile'?(split?.006:.022):k==='stone'?.009:split?.004:.011};
    if(k==='lime')m.extras.weathering=.5;
   }else if(!['solid','plain'].includes(k)){
     const name={trim:'0',roof:'1',clay:'2',metal:'2'}[k];
@@ -110,7 +111,7 @@ function glb(root,file,split=false){
  }
  for(let [name,z] of groups){
    const a={POSITION:acc(z.p,3),NORMAL:acc(z.n,3),COLOR_0:acc(z.c,3),TEXCOORD_0:acc(z.u,2)};
-   if(z.k==='lime'||z.k==='ashlar'||z.k==='wood'||z.k==='stone'||(!split&&['tile','brick'].includes(z.k))){
+   if(z.k==='door'||z.k==='glass'||z.k==='lime'||z.k==='ashlar'||z.k==='wood'||z.k==='stone'||(!split&&['tile','brick'].includes(z.k))){
      const geo=new T.BufferGeometry();geo.setIndex(z.i);
      for(let [key,v,n] of [['position','p',3],['normal','n',3],['uv','u',2]])geo.setAttribute(key,new T.Float32BufferAttribute(z[v],n));
      geo.computeTangents();a.TANGENT=acc(geo.attributes.tangent.array,4)

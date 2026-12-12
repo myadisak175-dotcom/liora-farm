@@ -124,3 +124,11 @@ nav.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 @media(max-width:1060px){#views{max-width:97vw;flex-wrap:wrap;justify-content:center}}
 #views button:nth-child(11){order:-1}
 .editing.lime-edit #views button:is(:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(10)){display:none}
+
+/* Two rows of material controls fit the phone sheet. */
+nav.parts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.parts button{padding-inline:1px;font-size:clamp(.74rem,3.5vw,.88rem)}
+@media(max-height:520px) and (orientation:landscape){.parts button{font-size:.76rem}}
+#views button:nth-child(12),#views button:nth-child(13){order:-1}
+.editing #views button:nth-child(n+12){display:none}
+@media(max-width:1250px){#views{flex-wrap:wrap;justify-content:center;max-width:97vw}}

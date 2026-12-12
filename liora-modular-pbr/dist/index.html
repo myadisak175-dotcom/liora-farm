@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#dce8ef">
 <title>Liora Farm · บ้านโครงไม้</title>
-<link rel="stylesheet" href="./style.css?v=7">
-<script type="module" src="./viewer.js?v=7"></script>
-<script type="module" src="./downloads.js?v=1"></script>
+<link rel="stylesheet" href="./style.css?v=8">
+<script type="module" src="./viewer.js?v=8"></script>
+<script type="module" src="./downloads.js?v=2"></script>
 </head>
 <body>
-<img id="photo" alt="บ้านโครงไม้และผนังหิน" src="./LowPoly.jpg?v=7">
+<img id="photo" alt="บ้านโครงไม้และผนังหิน" src="./LowPoly.jpg?v=8">
 <canvas aria-label="โมเดลสามมิติของบ้านโครงไม้"></canvas>
 <header>
  <div class="title"><h1>LIORA FARM</h1><div id="variant">Low Poly</div><small id="count"></small></div>
@@ -23,7 +23,7 @@
 <div id="msg" role="status">กำลังโหลดบ้าน…</div>
 <footer>
  <small>ลากเพื่อหมุน · จีบเพื่อซูม · เลื่อนด้วยสองนิ้ว</small>
- <nav id="views" aria-label="มุมกล้องและแสง"><button>ทั้งหลัง</button><button>หน้าบ้าน</button><button>ผิวหิน</button><button aria-pressed="false">สลับแสง</button><button>หลังคา</button><button>ปล่องไฟ</button><button>ชายคา</button><button>โครงไม้</button><button>ซุ้มประตู</button><button>เสามุม</button><button>ผนังปูน</button></nav>
+ <nav id="views" aria-label="มุมกล้องและแสง"><button>ทั้งหลัง</button><button>หน้าบ้าน</button><button>ผิวหิน</button><button aria-pressed="false">สลับแสง</button><button>หลังคา</button><button>ปล่องไฟ</button><button>ชายคา</button><button>โครงไม้</button><button>ซุ้มประตู</button><button>เสามุม</button><button>ผนังปูน</button><button>ประตู</button><button>หน้าต่าง</button></nav>
  <div class="files"><a download id="download" href="./Liora-House-PBR.glb">ดาวน์โหลด GLB</a><a href="#liora-modules" data-pack="liora-modules">18 โมดูล</a><a href="#liora-source" data-pack="liora-source">ซอร์สโปรเจกต์</a></div>
 </footer>
 <canvas id="sample" hidden aria-label="ตัวอย่างแสงบนพื้นผิว"></canvas>
@@ -33,7 +33,7 @@
    <div><h2>ปรับวัสดุ <span>PBR</span></h2><small id="surface">หมุนมุมเฉียงเพื่อดูความลึกของลาย</small></div>
    <button id="close" aria-label="ปิดแผงปรับผิว">×</button>
   </div>
-  <nav class="parts" aria-label="ชิ้นส่วน"><button data-part="roof">หลังคา</button><button data-part="chimney">ปล่องไฟ</button><button data-part="stone">ผนังหิน</button><button data-part="wood">ไม้</button><button data-part="ashlar">หินตกแต่ง</button><button data-part="lime">ปูนฉาบ</button></nav>
+  <nav class="parts" aria-label="ชิ้นส่วน"><button data-part="roof">หลังคา</button><button data-part="chimney">ปล่องไฟ</button><button data-part="stone">ผนังหิน</button><button data-part="wood">ไม้</button><button data-part="ashlar">หินตกแต่ง</button><button data-part="lime">ปูนฉาบ</button><button data-part="door">ประตู</button><button data-part="glass">กระจก</button></nav>
   <section id="weather" hidden>
    <div class="sliders"><label>ความเก่าทั้งหลัง <span>Weathering</span><output></output><input type="range" aria-label="ความเก่าทั้งหลัง" name="age" min="0" max="1" step="0.01" value="0.5"></label></div>
    <div class="looks"><button data-age="0">บ้านใหม่</button><button data-age="0.5">บ้านเก่า</button><button data-age="1">บ้านร้าง</button></div>

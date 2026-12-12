@@ -1,8 +1,8 @@
-import {limeJpeg} from './weather.js';
-import {settings,exportHouse} from './stone.js?v=7';
+import {limeJpeg} from './weather.js?v=8';
+import {settings,exportHouse} from './stone.js?v=8';
 const $=s=>document.querySelector(s);
 const ranges={age:[0,1],normal:[0,3.5],rough:[0,1],ao:[0,1],size:[.4,2.5],depth:[0,.045]};
-const names={roof:'หลังคา',chimney:'ปล่องไฟ',stone:'ผนังหิน',wood:'ไม้',ashlar:'หินตกแต่ง',lime:'ปูนฉาบ'};
+const names={roof:'หลังคา',chimney:'ปล่องไฟ',stone:'ผนังหิน',wood:'ไม้',ashlar:'หินตกแต่ง',lime:'ปูนฉาบ',door:'ประตู',glass:'กระจก'};
 const key=(k,hi)=>k==='stone'?'liora.stone.v1':'liora.'+k+(hi?'.detail':'.low')+'.v1';
 function read(detail){
  const values=settings(detail);
@@ -12,8 +12,8 @@ function read(detail){
     for(const [k,[min,max]] of Object.entries(ranges))if(k in p&&Number.isFinite(saved[k])&&saved[k]>=min&&saved[k]<=max)p[k]=saved[k];
     if(/^#[a-f0-9]{6}$/i.test(saved.tint))p.tint=saved.tint;
    }catch{}
-   if(['ashlar','lime'].includes(part)||detail&&['roof','chimney'].includes(part))p.size=1;
-   if(['ashlar','lime'].includes(part))p.depth=Math.min(.004,p.depth);
+   if(['ashlar','lime','door','glass'].includes(part)||detail&&['roof','chimney'].includes(part))p.size=1;
+   if(['ashlar','lime','door','glass'].includes(part))p.depth=Math.min(.004,p.depth);
  }
  return values;
 }
@@ -33,16 +33,16 @@ export function editor({update,layout,buffer,detail,currentPart}){
    for(const el of inputs){
      const k=el.name,v=p[k];
      if(k==='depth'){
-       el.max=['ashlar','lime'].includes(part)?.004:.045;
-       el.step=['ashlar','lime'].includes(part)?.0001:.001;
+       el.max=['ashlar','lime','door','glass'].includes(part)?.004:.045;
+       el.step=['ashlar','lime','door','glass'].includes(part)?.0001:.001;
      }
      el.value=v;
      const out=el.closest('label').querySelector('output');
-     out.value=k==='tint'?v.toUpperCase():k==='angle'?v+'°':k==='depth'?(v*100).toFixed(['ashlar','lime'].includes(part)?2:1)+'%':['rough','ao','age'].includes(k)?Math.round(v*100)+'%':v.toFixed(2)+'×';
+     out.value=k==='tint'?v.toUpperCase():k==='angle'?v+'°':k==='depth'?(v*100).toFixed(['ashlar','lime','door','glass'].includes(part)?2:1)+'%':['rough','ao','age'].includes(k)?Math.round(v*100)+'%':v.toFixed(2)+'×';
      if(el.type==='range')el.style.setProperty('--progress',100*(v-Number(el.min))/(Number(el.max)-Number(el.min))+'%');
      if(k==='size'){
        const label=el.closest('label'),text=part==='roof'?'ความยาวลาย':'ขนาดลาย';
-       label.hidden=['ashlar','lime'].includes(part)||detail&&['roof','chimney'].includes(part);
+       label.hidden=['ashlar','lime','door','glass'].includes(part)||detail&&['roof','chimney'].includes(part);
        label.firstChild.textContent=text+' ';
        label.querySelector('span').textContent=part==='roof'?'Length':'Scale';
        el.setAttribute('aria-label',text);
@@ -91,7 +91,7 @@ export function editor({update,layout,buffer,detail,currentPart}){
  $('#compare').onclick=()=>{compare=!compare;sync()};
  $('#reset').onclick=()=>{values[part]={...start[part]};angle=-55;compare=false;status.textContent='คืนค่า'+names[part]+'แล้ว';sync()};
  $('#save').onclick=()=>{
-   try{for(const k in values)localStorage.setItem(key(k,detail),JSON.stringify(values[k]));status.textContent='บันทึก 6 วัสดุและความเก่าในเครื่องแล้ว'}
+   try{for(const k in values)localStorage.setItem(key(k,detail),JSON.stringify(values[k]));status.textContent='บันทึก 8 วัสดุและความเก่าในเครื่องแล้ว'}
    catch{status.textContent='บันทึกไม่ได้ ลองดาวน์โหลด GLB แทน'}
    compare=false;sync();
  };

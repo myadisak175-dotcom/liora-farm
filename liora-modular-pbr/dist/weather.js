@@ -1,6 +1,6 @@
-// Weathering is a nondestructive layer over the user's six material settings.
+// Weathering is a nondestructive layer over the user's eight material settings.
 // Limewash is blended in sRGB, secondary materials use subtle patina tints.
-const patina={wood:[.72,.77,.82],stone:[.77,.81,.75],roof:[.77,.79,.85],chimney:[.76,.8,.82],ashlar:[.75,.81,.78]};
+const patina={door:[.77,.81,.83],glass:[.73,.78,.85],wood:[.72,.77,.82],stone:[.77,.81,.75],roof:[.77,.79,.85],chimney:[.76,.8,.82],ashlar:[.75,.81,.78]};
 export function appearance(part,p,age=.5){
  if(age===.5)return p;
  const worn=Math.max(0,2*age-1),fresh=Math.max(0,1-2*age);

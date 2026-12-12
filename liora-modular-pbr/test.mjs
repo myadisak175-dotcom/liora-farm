@@ -88,8 +88,8 @@ for(const detail of [false,true]){
   }
  });
  checkJoints(scene,detail);
- assert.equal(n,detail?186:10);assert.equal(seen.size,6);assert.equal(tri,detail?90473:10675);
- console.log(detail?'detail':'low',n,tri,'verified 6 independent height channels and materials');
+ assert.equal(n,detail?201:11);assert.equal(seen.size,8);assert.equal(tri,detail?90473:10675);
+ console.log(detail?'detail':'low',n,tri,'verified 8 independent height channels and materials');
 }
 
 // Scan the wood itself, excluding plaster, tiles and backing planes that
@@ -139,7 +139,9 @@ for(const file of files){
      for(let i=0;i<t.count;i++)assert(Math.hypot(t.getX(i),t.getY(i),t.getZ(i))>.99,file+' tangent');
    }
  });
- if(!/^(baseB?|corner|stoneB?|doorTop|chimney)\.glb$/.test(file))assert(set.has(materials.wood),file);
+ if(!/^(baseB?|corner|stoneB?|door|doorTop|chimney)\.glb$/.test(file))assert(set.has(materials.wood),file);
+ assert.equal(set.has(materials.door),file==='door.glb',file);
+ assert.equal(set.has(materials.glass),/^(light|window|gable|roof)\.glb$/.test(file),file);
  assert.equal(set.has(materials.ashlar),/^(baseB?|corner|light|door)\.glb$/.test(file),file);
  assert.equal(set.has(materials.lime),/^(plaster|cross|window|gable|roof)\.glb$/.test(file),file);
  if(file==='roof.glb')assert(set.has(materials.roof)&&!set.has(materials.chimney));
@@ -198,3 +200,29 @@ for(const detail of [false,true]){
  }
  console.log(detail?'detail':'low','new, aged and abandoned GLB reimports passed');
 }
+
+// The new surfaces must keep the UV islands aligned and export independently.
+for (const detail of [false,true]){
+ const b=Uint8Array.from(readFileSync('dist/Liora-House-'+(detail?'Detail-':'')+'PBR.glb')).buffer;
+ const p=settings(detail);
+ Object.assign(p.glass,{rough:.32,depth:.002,tint:'#a2c4ee',size:1.8});
+ Object.assign(p.door,{normal:1.43,tint:'#cc8654',size:.65});
+ const out=exportHouse(b,p).buffer;
+ for(const key of ['door','glass']){
+  const {doc,index,material,offset}=info(out,materials[key]);
+  assert.equal(material.normalTexture.scale,p[key].normal);
+  assert.equal(material.extras.parallax,p[key].depth);
+  assert.equal(material.pbrMetallicRoughness.roughnessFactor,p[key].rough);
+  const map=doc.images[doc.textures[material.pbrMetallicRoughness.baseColorTexture.index].source].name;
+  assert.equal(map,(key==='door'?'Door':detail?'ClearGlass':'Glass')+'BaseColor');
+  const prims=doc.meshes.flatMap(m=>m.primitives.filter(q=>q.material===index));
+  assert.equal(prims.length,detail&&key==='glass'?15:1);
+  for(const q of prims){
+   const a=doc.accessors[q.attributes.TEXCOORD_0],start=doc.bufferViews[a.bufferView].byteOffset;
+   const uv=new Float32Array(out,offset+start,a.count*2);
+   assert(uv.every(x=>x>.005&&x<.995));
+   assert.deepEqual(uv,new Float32Array(b,info(b).offset+start,a.count*2));
+  }
+ }
+}
+console.log('Door and pane materials, fixed UVs and exports passed');
