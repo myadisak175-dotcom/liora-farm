@@ -8,12 +8,13 @@ import {plans,pitch,plate,over} from './dist/kit-roofs.js';
 import {lengths,joints} from './dist/kit-joints.js';
 import {additions} from './dist/kit-market.js';
 import {labels,assemble,fresh} from './dist/kit-parts.js';
-import {layout,houses} from './dist/kit-layout.js';
+import {links,linkParts} from './dist/kit-links.js';
+import {layout,houses,linkLayout} from './dist/kit-layout.js';
 import {encode} from './dist/kit-export.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>{assert(blob.size);return {width:1024,height:1024,close(){}}};
 const src=Uint8Array.from(readFileSync('dist/Liora-House-PBR.glb')).buffer;
-assert.equal(fresh.length,89);assert.equal(Object.keys(labels).length,107);
+assert.equal(fresh.length,105);assert.equal(Object.keys(labels).length,123);
 const loader=new GLTFLoader();
 const count=obj=>obj.children.reduce((s,m)=>s+m.geometry.index.count/3,0);
 async function roundtrip(name,list,far=false){
@@ -37,7 +38,7 @@ async function roundtrip(name,list,far=false){
  return tris;
 }
 for(const id of Object.keys(labels))await roundtrip(id,[{id}]);
-console.log('107 modules, embedded maps and local pivots checked');
+console.log('123 modules, embedded maps and local pivots checked');
 for(const id of Object.keys(houses)){
  for(const rail of ['crossRail','rail','none']){
    const list=layout(id,rail);
@@ -241,3 +242,42 @@ for(const [id,n] of Object.entries({merchant:8,town:6,cottage:6,hip:12,manor:14,
 }
 assert.equal(usedParts.size,16);
 console.log('All structural pieces used. Four assembly stages passed on six footprints.');
+
+// Check the walk line independently of the scene bounds and triangle totals.
+assert.equal(Object.keys(linkParts).length,16);
+assert.equal(Object.keys(links).length,6);
+for(const id of Object.keys(links)){
+ const solo=linkLayout(id,true),street=linkLayout(id);
+ const stream=id==='stream',front=id==='balcony';
+ assert(street.every(p=>Object.hasOwn(labels,p.id)));
+ assert.equal(street.filter(p=>p.id==='town').length,2);
+ assert.equal(street.filter(p=>p.id==='passage').length,stream||front?0:2);
+ if(front)assert.equal(street.filter(p=>p.id==='endRail').length,2);
+ const tris=await roundtrip(id,solo);
+ const total=await roundtrip(id+'-pair',street);
+ assert(await roundtrip(id+'-far',street,true)<total);
+ const model=assemble(street),testMat=new T.MeshBasicMaterial({side:T.DoubleSide});
+ for(const m of model.children)m.material=testMat;
+ model.updateMatrixWorld(true);
+ const z=stream?2.5*W+.56:front?1.5*W+.63:W;
+ const H=stream?0:3.15;
+ for(const offset of [-.359,0,.359]){
+   // Probe each side of the join. Float32 rounding can place a face a few nm off zero.
+   for(let i=-32.5;i<=32.5;i++){
+     const t=Math.abs(i)===.5?Math.sign(i)*1e-6:i/32.5*.999,x=stream?offset:W*t;
+     const y=H+(stream?.46*(1-t*t):0);
+     const pt=new T.Vector3(x,y+.24,z+(stream?W*t:offset));
+     const hit=new T.Raycaster(pt,new T.Vector3(0,-1,0),0,.32).intersectObject(model)[0];
+     assert(hit&&Math.abs(hit.point.y-y)<.018,[id,t,hit?.point.y,y]);
+   }
+   if(!stream){
+     const from=new T.Vector3(-W-.105,H,z+offset);
+     for(const h of [.09,.87,1.83]){
+       from.y=H+h;
+       const hits=new T.Raycaster(from,new T.Vector3(1,0,0),0,2*W+.21).intersectObject(model);
+       assert.equal(hits.length,0,[id,h,hits[0]?.point.x]);
+     }
+   }
+ }
+ console.log('Crossing',id,tris,total);
+}

@@ -130,6 +130,12 @@ export function roof(key,far=false){
    connector(key,bld,cap,pitch,over);return finish();
  }
  if(key==='cap'){cap(V(-.84,0,0),V(.84,0,0));return finish()}
+ if(key==='galleryRoof'){
+   const ridge=x=>V(x,2.414,0);
+   for(const s of [-1,1])slopeFace(V(-W/2,2.09,s*1.115),V(W/2,2.09,s*1.115),ridge(-W/2),ridge(W/2));
+   cap(ridge(-W/2),ridge(W/2),.152);
+   return finish();
+ }
  if(key==='lean'){
    const end=x=>V(x,-.71,1.38),back=x=>V(x,0,0);
    slopeFace(end(-1.13),end(1.13),back(-1.13),back(1.13));

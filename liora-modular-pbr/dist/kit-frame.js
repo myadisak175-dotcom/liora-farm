@@ -1,7 +1,7 @@
 // Independent timber frame pieces on the same grid as the six house roofs.
 // Dimensions in metres. Post pivots sit on their base, beam pivots at midspan.
 import {builder,V,W} from './kit-mesh.js?v=1';
-import {pitch,plate,plans} from './kit-roofs.js?v=4';
+import {pitch,plate,plans} from './kit-roofs.js?v=5';
 import {sample} from '../src/ashlar-layout.mjs';
 
 export const frameParts={

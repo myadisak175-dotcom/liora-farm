@@ -1,10 +1,10 @@
 // A perimeter in grid units. Travel right along each facade looking at it
 // from outside. Offset each convex AND re-entrant corner for the stone floor.
 import {W} from './kit-mesh.js?v=1';
-import {pitch,plate,plans} from './kit-roofs.js?v=4';
+import {pitch,plate,plans} from './kit-roofs.js?v=5';
 export const houses={merchant:'บ้านพ่อค้า',town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
 import {doors,windows} from './kit-joinery.js?v=1';
-import {frameLayout} from './kit-frame.js?v=1';
+import {frameLayout} from './kit-frame.js?v=2';
 export function layout(type,style='crossRail',{door,window,paint,stage}={}){
  if(stage==='joists'||stage==='base'||stage==='frame'||stage==='covered'){
    if(stage==='joists')return frameLayout(type,'base').filter(p=>!['oakDeck','halfDeck'].includes(p.id));
@@ -105,4 +105,54 @@ export function layout(type,style='crossRail',{door,window,paint,stage}={}){
    if(type==='hip')add('dormer',.46,h+plate+1.01*pitch,run-1.01);
  }
  return nodes;
+}
+
+// Bridge recipes use local floor coordinates when exported on their own.
+// In context, edit only the facing bay of each independent townhouse.
+export function linkLayout(id,only=false){
+ const pair=[],H=3.15,front=id==='balcony',ground=id==='stream';
+ const origin=ground?1.5*W+.56+W:front?1.5*W+.63:W;
+ if(!only)for(const s of [-1,1]){
+   const inner=s<0?1:3;
+   const style=front||ground||s<0?'crossRail':'none';
+   for(const p of layout('town',style,s<0?{}:{door:'cafeDoor',paint:'sage'})){
+     if(p.turn===inner){
+       if(front&&p.id==='endRail')continue;
+       if(!ground&&!front&&Math.abs(p.z-W)<.08){
+         if(['shutters','planter','light'].includes(p.id))continue;
+         if(['cross','window'].includes(p.id))p.id='passage';
+       }
+     }
+     pair.push({...p,x:p.x+s*2*W});
+   }
+ }
+ const add=(id,x=0,y=0,z=0,turn=0,sx=1)=>pair.push({id,x,y:y+(only||ground?0:H),z:z+(only?0:origin),turn,sx,sz:1});
+ const sides=[-1,1];
+ if(ground){
+   add('brook',0,0,0,1);
+   add('cityArch',0,0,-W-.393);
+   for(const s of sides)add('lampPost',s*.82,.792,W-.143);
+ }else if(id==='skyway'){
+   add('oakSpan');
+   add('flowers',0,.437,.859,0,.94);
+ }else if(id==='archway'||id==='arcades'){
+   const high=id==='archway';
+   if(high)add('viaduct');
+   for(const s of sides){
+     if(!high)add('arcade',s*W/2,-H);
+     for(const t of sides)add(high?'parapet':'verandaRail',s*W/2,0,t*(high?.76:.58));
+     if(high&&s===1)add('lampPost',0,1.043,.76);
+   }
+ }else if(id==='loggia'||front){
+   add('galleryBrace');
+   for(const s of sides){
+     add('plankBay',s*W/2);
+     if(front)pair.at(-1).sz=1.26/1.8;
+     else add('galleryRoof',s*W/2);
+     for(const t of sides)add('verandaRail',s*W/2,0,t*(front?.56:.78));
+   }
+   if(!front)for(const x of [-W+.083,0,W-.083])add('galleryBent',x);
+   for(const s of sides)add('flowers',s*W/2,.376,front?.616:.836,0,.915);
+ }else throw Error(id);
+ return pair;
 }

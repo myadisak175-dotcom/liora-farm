@@ -1,6 +1,6 @@
 // Snap modules. Pivots are at the foot of the wall, floor or roof plate.
 import {builder,V,W,batch} from './kit-mesh.js?v=1';
-import {roof,plans,pitch,plate} from './kit-roofs.js?v=4';
+import {roof,plans,pitch,plate} from './kit-roofs.js?v=5';
 import {additions,marketPiece} from './kit-market.js?v=1';
 import {make} from '../src/walls.mjs';
 import {buildRoof} from '../src/roof.mjs';
@@ -15,8 +15,10 @@ import {Matrix4,Group} from './lib/three.mjs';
 import {doors,windows,trim,inserts,insert} from './kit-joinery.js?v=1';
 import {joints} from './kit-joints.js?v=2';
 const {ridgeL,ridgeT,valley,...market}=additions;
-import {frameParts,framePiece} from './kit-frame.js?v=1';
+import {frameParts,framePiece} from './kit-frame.js?v=2';
+import {linkParts,linkPiece} from './kit-links.js?v=1';
 export const groups={
+ 'ทางเชื่อมและซุ้ม':linkParts,
  'โครงสร้างบ้าน':frameParts,
  'ชิ้นต่อหลังคา':{cap:'ครอบสันตรง',ridgeL,ridgeT,valley,...joints},
  'ประตู':doors,'หน้าต่าง':windows,'ของแต่งช่องเปิด':trim,
@@ -41,6 +43,8 @@ function oldPiece(key){
 }
 const sides=[-1,1];
 function piece(key,far,paint,backing){
+ if(key==='galleryRoof')return roof(key,far);
+ if(Object.hasOwn(linkParts,key))return linkPiece(key);
  if(Object.hasOwn(frameParts,key))return framePiece(key);
  if(Object.hasOwn(inserts,key)){
    const obj=insert(key,paint,backing);

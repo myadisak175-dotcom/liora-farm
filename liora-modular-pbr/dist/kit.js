@@ -2,15 +2,16 @@
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=6';
-import {layout,houses} from './kit-layout.js?v=6';
+import {assemble,groups,labels} from './kit-parts.js?v=7';
+import {layout,houses,linkLayout} from './kit-layout.js?v=7';
+import {links} from './kit-links.js?v=1';
 import {encode,surface} from './kit-export.js?v=2';
-import {zipFiles} from './downloads.js?v=11';
+import {zipFiles} from './downloads.js?v=12';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
 import {doors,windows,finishes,inserts} from './kit-joinery.js?v=1';
 const count=Object.keys(labels).length;
 $('whole').textContent='บ้าน '+Object.keys(houses).length+' ทรง';
-$('pieces').textContent='ชิ้นส่วน '+count+' แบบ';
+$('pieces').textContent=count+' ชิ้น';
 $('pack').textContent='โหลด '+count+' ชิ้น · ZIP';
 const q=new URLSearchParams(location.search);
 const door=$('door'),win=$('window'),finish=$('finish'),swing=$('swing'),night=$('night');
@@ -22,6 +23,8 @@ let dark=q.get('night')==='1';
 let parts=Object.hasOwn(labels,q.get('part'));
 const steps=[...document.querySelectorAll('[data-stage]')];
 let framing=!parts&&steps.some(el=>el.dataset.stage===q.get('stage'));
+let linking=!framing&&!parts&&Object.hasOwn(links,q.get('link')),only=q.get('solo')==='1';
+let lastLink=linking?q.get('link'):'archway';
 let stage=framing?q.get('stage'):'frame';
 const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'merchant',parts?q.get('part'):'oakArch'];
 if(['crossRail','rail','none'].includes(q.get('rail')))rail.value=q.get('rail');
@@ -67,7 +70,8 @@ async function start(){
    const close=parts&&Object.hasOwn(inserts,pick.value);
    const angles={manor:[-.47,1.64,1],inn:[-.15,1.68,1],ridgeEnd:[1.18,.53,1],stepJoin:[.83,.51,1],
      valley:[.23,1.32,1],valleyShort:[.23,1.32,1],valleyLong:[.23,1.32,1],hipCap:[-.32,.27,1]};
-   const view=framing&&['joists','base'].includes(stage)?new T.Vector3(-.52,1.31,1).normalize():
+   const view=linking?new T.Vector3(...(pick.value==='stream'?[-.65,.57,1]:only?[-.47,.374,1]:[-.22,.237,1])).normalize():
+     framing&&['joists','base'].includes(stage)?new T.Vector3(-.52,1.31,1).normalize():
      parts&&angles[pick.value]?new T.Vector3(...angles[pick.value]).normalize():
      close?new T.Vector3(pick.value==='boxBay'?-.76:-.32,.195,1).normalize():
      new T.Vector3(-.56,parts ? .48 : (door.value||win.value) ? (pick.value==='cottage' ? .12 : .235) : .395,1).normalize();
@@ -87,23 +91,26 @@ async function start(){
    camera.position.copy(center).addScaledVector(view,dist*1.11);orbit.update();paint();
  }
  function show(){
-   const id=pick.value;last[+parts]=id;
+   const id=pick.value;if(linking)lastLink=id;else last[+parts]=id;
+   $('context').hidden=!linking;
+   $('pair').setAttribute('aria-pressed',!only);$('solo').setAttribute('aria-pressed',only);
+   finish.parentElement.hidden=linking;
    rail.disabled=framing||parts||id==='cottage';
-   rail.parentElement.hidden=framing;
+   rail.parentElement.hidden=framing||linking;
    $('stages').hidden=!framing;
    $('mood').hidden=framing;
    for(const el of steps)el.setAttribute('aria-pressed',el.dataset.stage===stage);
-   lod.disabled=(framing&&stage!=='covered')||parts&&![...Object.keys(houses),'dormer','lean','roofRun','roofEnd'].includes(id);
+   lod.disabled=(linking&&only&&id!=='loggia')||(framing&&stage!=='covered')||parts&&![...Object.keys(houses),'galleryRoof','dormer','lean','roofRun','roofEnd'].includes(id);
    const far=!lod.disabled&&lod.value==='far';
-   $('openings').hidden=parts||framing;$('structure').hidden=(framing||parts)&&lod.disabled;
+   $('openings').hidden=parts||framing||linking;$('structure').hidden=(framing||parts||linking)&&lod.disabled;
    swing.hidden=!parts||!Object.hasOwn(doors,id);
    swing.setAttribute('aria-pressed',false);swing.textContent='เปิดบาน';
    finish.disabled=parts?!Object.hasOwn(inserts,id)||id==='sill':!door.value&&!win.value;
    const paint=finish.value;
-   pose=parts?[finish.disabled?{id}:{id,paint}]:layout(id,rail.value,{door:door.value,window:win.value,paint,stage:framing?stage:undefined});
+   pose=linking?linkLayout(id,only):parts?[finish.disabled?{id}:{id,paint}]:layout(id,rail.value,{door:door.value,window:win.value,paint,stage:framing?stage:undefined});
    if(obj){scene.remove(obj);dispose(obj)}
    obj=assemble(pose,far);
-   selected=(parts?'':framing?'Frame-'+stage+'-':'House-')+id;
+   selected=(linking?(only?'Link-':'Street-'):parts?'':framing?'Frame-'+stage+'-':'House-')+id;
    let tris=0;
    for(const m of obj.children){
      m.material=m.name==='tile'&&id!=='roof'?pans:palette[surface(m.name)];
@@ -111,12 +118,13 @@ async function start(){
    }
    scene.add(obj);box=new T.Box3().setFromObject(obj);center=box.getCenter(new T.Vector3());
    const size=box.getSize(new T.Vector3());extent=size.length()*.65;
-   plane.position.y=box.min.y-.005;
+   plane.position.y=(linking&&id==='stream'&&!only?0:box.min.y)-.005;
    sun.target.position.copy(center);sun.position.copy(center).addScaledVector(new T.Vector3(-1,1.39,.82),extent*1.55);
    Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.02,far:extent*6});
    sun.shadow.camera.updateProjectionMatrix();r.shadowMap.needsUpdate=true;
    $('stats').textContent=tris.toLocaleString('en-US')+' tris  ·  '+(parts?size.toArray().map(x=>x.toFixed(2)).join(' × ')+' ม.':pose.length+' ชิ้น');
-   const next=new URLSearchParams({[parts?'part':'house']:id,rail:rail.value,lod:lod.value});
+   const next=new URLSearchParams({[linking?'link':parts?'part':'house']:id,rail:rail.value,lod:lod.value});
+   if(linking&&only)next.set('solo','1');
    if(framing)next.set('stage',stage);
    for(const el of [door,win,finish])if(el.value)next.set(el.id,el.value);
    history.replaceState(null,'','?'+next);lighting();fit();
@@ -143,19 +151,24 @@ async function start(){
    obj.updateMatrixWorld();r.shadowMap.needsUpdate=true;
    box.setFromObject(obj);box.getCenter(center);fit();
  };
- function mode(on,structure=false){
+ function mode(on,structure=false,connections=false){
+   linking=connections;
+   $('links').setAttribute('aria-pressed',linking);
    framing=structure;
    parts=on;pick.replaceChildren();
-   $('frame').setAttribute('aria-pressed',framing);$('whole').setAttribute('aria-pressed',!on&&!framing);$('pieces').setAttribute('aria-pressed',on);
-   for(const [label,map] of Object.entries(parts?groups:{'แบบบ้าน':houses})){
+   $('frame').setAttribute('aria-pressed',framing);$('whole').setAttribute('aria-pressed',!on&&!framing&&!linking);$('pieces').setAttribute('aria-pressed',on);
+   for(const [label,map] of Object.entries(parts?groups:linking?{'ทางเชื่อม':links}:{'แบบบ้าน':houses})){
      const group=document.createElement('optgroup');group.label=label;
      for(const [key,title] of Object.entries(map))group.append(new Option(title,key));
      pick.append(group);
    }
-   pick.value=last[+parts];show();
+   pick.value=linking?lastLink:last[+parts];show();
  }
  for(const el of [pick,rail,lod,door,win,finish])el.onchange=show;
  for(const el of steps)el.onclick=()=>{stage=el.dataset.stage;show()};
+ $('links').onclick=()=>mode(false,false,true);
+ $('pair').onclick=()=>{only=false;show()};
+ $('solo').onclick=()=>{only=true;show()};
  $('frame').onclick=()=>mode(false,true);
  $('whole').onclick=()=>mode(false);$('pieces').onclick=()=>mode(true);
  for(const [id,n] of [['prev',-1],['next',1]])$(id).onclick=()=>{
@@ -163,18 +176,19 @@ async function start(){
  };
  $('reset').onclick=fit;
  new ResizeObserver(fit).observe(canvas);
- mode(parts,framing);state.hidden=true;$('save').disabled=$('pack').disabled=false;
+ mode(parts,framing,linking);state.hidden=true;$('save').disabled=$('pack').disabled=false;
  $('save').onclick=()=>download('Liora-'+selected+(lod.value==='far'&&!lod.disabled?'-LOD1':'')+'.glb',encode(obj,source,selected,pose,dark));
  $('pack').onclick=async()=>{
    const btn=$('pack'),title=btn.textContent;btn.disabled=true;
    try{
      const paths=Object.keys(labels).map(id=>'Modules/'+id+'.glb');
      const text=new TextEncoder();
-     const data=await zipFiles([...paths,'KIT-TH.md','README-TH.txt','layouts.json','frames.json'],(i,n)=>btn.textContent=i+' / '+n,async file=>{
+     const data=await zipFiles([...paths,'KIT-TH.md','README-TH.txt','layouts.json','frames.json','links.json'],(i,n)=>btn.textContent=i+' / '+n,async file=>{
+       if(file==='links.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(links).map(id=>[id,{solo:linkLayout(id,true),street:linkLayout(id)}])),null,2));
        if(file==='frames.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id,'none',{stage:'frame'})])),null,2));
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=17');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=18');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);
