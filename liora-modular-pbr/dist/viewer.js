@@ -20,8 +20,8 @@ if(!detailed)toggleParams.set('model','detail');
 if(initialView)toggleParams.set('view',requested);
 $('#change').href='./?'+toggleParams;
 $('#change').textContent=detailed?'ดู Low Poly':'ดูแบบละเอียด';
-$('#download').href=uri+'?v=10';
-const modelData=fetch(uri+'?v=10').then(res=>{
+$('#download').href=uri+'?v=11';
+const modelData=fetch(uri+'?v=11').then(res=>{
  if(!res.ok)throw Error('GLB '+res.status);
  return res.arrayBuffer();
 });
@@ -139,7 +139,7 @@ function view(i){
  setCamera(-1.2-4.4*t,1.65,3.6+4.9*t,-1.2,5.79,3.6,Math.min(56,Math.max(28,47/a)))
  }else if(i===5){
  const wide=a>1.5&&r.domElement.clientHeight<550;
- const t=Math.max(wide?1.2:1,.75/a),y=wide?9.86:a<.6?10.34:10.46;
+ const t=Math.max(wide?1.3:1,.75/a),y=wide?9.74:a<.6?10.34:10.46;
  setCamera(-2.9-2.18*t,y+2.24*t,.85+3.62*t,-2.9,y,.85,44)
  }else{
  let t=Math.max(.84,1.05/a);setCamera(2.75+1.43*t,1.53,3+1.95*t,2.53,1.64,3,44)
@@ -173,7 +173,7 @@ $('#count').textContent=tri.toLocaleString('en-US')+' tris · '+meshes+' meshes'
 
 async function gallery(){
   document.body.classList.add('unsupported');
-  $('#count').textContent=detailed?'77,177 tris · 197 meshes':'10,871 tris · 10 meshes';
+  $('#count').textContent=detailed?'77,193 tris · 197 meshes':'11,079 tris · 10 meshes';
   const nav=[...document.querySelectorAll('#views button')];
   const modes=[...document.querySelectorAll('#mat button')];
   const photos=detailed?['Detail','door',null,null,'DetailRoof','DetailKiln','DetailEaves','DetailWood','DetailArch','DetailCorner','DetailPlaster','DetailEntry','DetailPane','DetailMoss']:['LowPoly','Liora-Stone','close','alternate','Roof','Kiln','Eaves','Wood','Arch','Corner','Plaster','Entry','Pane','Moss'];
@@ -181,7 +181,7 @@ async function gallery(){
   const ageShot=a=>a<.25?'FreshBay':a>.75?'AbandonedBay':photos[10];
   function show(){
     const name=active===10?ageShot(look):active===2?(color?'flat':flipped?'alternate':'close'):photos[active];
-    $('#photo').src='./'+name+'.jpg?v=10';
+    $('#photo').src='./'+name+'.jpg?v=11';
     nav.forEach((button,i)=>{
       button.hidden=(detailed&&[2,3].includes(i))||(i===3&&(active!==2||color));
       button.setAttribute('aria-pressed',i===3?flipped:active===i);
@@ -209,7 +209,7 @@ async function gallery(){
       const photo=preview&&part==='lime';
       document.body.classList.toggle('look-photo',photo);
       if(photo){
-        $('#photo').src='./'+ageShot(look)+'.jpg?v=10';
+        $('#photo').src='./'+ageShot(look)+'.jpg?v=11';
         $('#surface').textContent='ภาพเรนเดอร์ใกล้เคียง 3 ระดับ · สีปูนตั้งต้น';
         return;
       }

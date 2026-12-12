@@ -91,7 +91,7 @@ for(const detail of [false,true]){
  checkStack(scene,-2.9,9.55,.85);
  const stack=info(original,materials.chimney).material;
  assert.equal(stack.pbrMetallicRoughness.baseColorTexture.index,info(original,materials.ashlar).material.pbrMetallicRoughness.baseColorTexture.index);
- assert.equal(n,detail?197:10);assert.equal(seen.size,8);assert.equal(tri,detail?77177:10871);
+ assert.equal(n,detail?197:10);assert.equal(seen.size,8);assert.equal(tri,detail?77193:11079);
  console.log(detail?'detail':'low',n,tri,'verified 8 independent height channels and materials');
 }
 
@@ -149,7 +149,7 @@ for(const file of files){
  assert.equal(set.has(materials.lime),/^(plaster|cross|window|gable|roof)\.glb$/.test(file),file);
  if(file==='roof.glb')assert(set.has(materials.roof)&&!set.has(materials.chimney));
  if(file==='chimney.glb'){
-   assert(set.has(materials.chimney)&&!set.has(materials.roof));
+   assert.deepEqual([...set],[materials.chimney], 'the plinth shares the shaft stone');
    checkStack(scene,0,0,0);
  }
 }
@@ -278,13 +278,13 @@ for(const detail of [false,true]){
 console.log('Moss placement, relief, moisture and seven-map GLB repacking passed');
 
 // Read the exported geometry. Probe through the aperture and around the
-// rounded lip, then check all four flashing returns at the pitched datum.
+// rounded lip, then verify the stepped masonry beds against the tile surface.
 function checkStack(scene,x,y,z){
  scene.updateMatrixWorld(true);
- const stone=[],metal=[];
+ const stone=[],tiles=[];
  scene.traverse(o=>{
    if(o.material?.name===materials.chimney)stone.push(o);
-   if(o.material?.name==='solid')metal.push(o);
+   if(o.material?.name===materials.roof)tiles.push(o);
  });
  const down=new T.Vector3(0,-1,0);
  function height(meshes,u,v){
@@ -296,9 +296,22 @@ function checkStack(scene,x,y,z){
  }
  for(const s of [-1,1])for(const t of [-.25,0,.25]){
    for(const [u,v] of [[s*.4,t],[t,s*.4]])assert(height(stone,u,v)>2,'stone lip');
-   for(const [u,v] of [[s*.56,t],[t,s*.56]]){
-     const h=height(metal,u,v)+v*.365/.34;
-     assert(h>-.08&&h<.12,'flashing follows tile pitch');
+ }
+ function checkBed(u,v,level){
+   const ray=new T.Raycaster(new T.Vector3(x+u,y+1.3,z+v),down);
+   const hits=ray.intersectObjects(stone,false);
+   const top=hits[0].point.y-y,bottom=hits.at(-1).point.y-y;
+   assert(top<=level+.001&&top>=level-.019,'course including 18 mm bevel at '+[u,v]);
+   assert(Math.abs(bottom+.365/.34*v+.218)<.001,'pitched underside');
+   if(tiles.length){
+     const surface=height(tiles,u,v);
+     assert(bottom<surface&&surface<top,'closed tile joint at '+[u,v]);
    }
+ }
+ for(const s of [-1,1]){
+   for(const [v,level] of [[.415,-.258],[.19,.075],[-.146,.412],[-.413,.745]]){
+     checkBed(.501*s,v,level);
+   }
+   for(let k=-8;k<=8;k++)checkBed(k*.05,.508*s,s>0?-.258:.745);
  }
 }
