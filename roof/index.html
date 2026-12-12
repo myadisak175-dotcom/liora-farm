@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liora • หลังคาดินเผา</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#93b3dd,#f1e9d8);font:14px system-ui;color:#263345}canvas{display:block;touch-action:none}header,footer{position:fixed;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:15px;gap:6px}header{top:0}footer{bottom:1%;flex-direction:column}strong{font:600 21px Georgia;letter-spacing:.16em}nav{display:flex;padding:4px;border-radius:25px;background:#fffaf1f2;box-shadow:0 4px 20px #2b211a26}button,a{font:inherit;border:none;border-radius:24px;padding:9px 13px;background:none;color:inherit;cursor:pointer;text-decoration:none}button[aria-pressed=true],#save{background:#743c29;color:white}#status{margin:auto;position:fixed;inset:45% 10% auto;text-align:center;pointer-events:none}small{display:block} 
+</style>
+<script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<header><div><strong>LIORA</strong><small>หลังคาดินเผา · ชุดโมดูลาร์</small></div><button id="save" disabled>ดาวน์โหลด GLB</button></header>
+<div id="status">กำลังประกอบหลังคา…</div>
+<footer><nav><button id="size">6 แผง</button><button id="window">หน้าต่าง ✓</button><button id="walls">ผนัง ✓</button></nav>
+<nav id="views"><button>ภาพรวม</button><button>ผิวกระเบื้อง</button><button>ชายคา</button><button>สันหลังคา</button></nav></footer>
+<script type=module>
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildRoof, materials } from './kit.js';
+const el=id=>document.getElementById(id);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,150);
+const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
+r.setPixelRatio(Math.min(1.6,devicePixelRatio));document.body.append(r.domElement);
+r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false;
+const sun=new T.DirectionalLight(0xffeedc,2.33);
+sun.position.set(-6,10,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10});sun.shadow.normalBias=.009;sun.shadow.bias=-.00014;
+scene.add(sun,new T.HemisphereLight(0xe2eaff,0xf1dce5,1.45));
+const orbit=new OrbitControls(cam,r.domElement);orbit.minDistance=1;orbit.maxDistance=80;
+const draw=()=>r.render(scene,cam);
+const buttons=[...el('views').children];
+let current=0,model,bays=6,dormer=true,walls=true;
+const mat=await materials();
+function view(i){
+  current=i;
+  const views=[[[0,1.64,1.6],[-9,3.9,15.7]], [[-1.38,1.55,2.77],[-2,1.67,3.1]], [[.5,.43,3.65],[2.1,-2.1,5.4]], [[-1,4.32,0],[-5,2.1,2.7]]];
+  const [target,eye]=views[i];
+  orbit.target.fromArray(target);
+  cam.position.fromArray(eye).multiplyScalar(Math.max(1,(i===0?1.25:.72)/cam.aspect)*(i===0?bays/6:1)).add(orbit.target);
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  orbit.update();draw();
+}
+function rebuild(){
+  if(model){scene.remove(model);model.traverse(m=>m.geometry?.dispose())}
+  model=buildRoof(mat,{bays,dormer});model.getObjectByName('Facade').visible=walls;
+  scene.add(model);r.shadowMap.needsUpdate=true;view(current);
+}
+function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(model)view(current)}
+resize();rebuild();orbit.addEventListener('change',draw);addEventListener('resize',resize);
+buttons.forEach((b,i)=>b.onclick=()=>view(i));
+el('size').onclick=e=>{bays=bays===8?4:bays+2;e.target.textContent=bays+' แผง';rebuild()};
+el('window').onclick=e=>{dormer=!dormer;e.target.textContent='หน้าต่าง '+(dormer?'✓':'–');rebuild()};
+el('walls').onclick=e=>{walls=!walls;e.target.textContent='ผนัง '+(walls?'✓':'–');model.getObjectByName('Facade').visible=walls;r.shadowMap.needsUpdate=true;draw()};
+el('status').textContent='';el('save').disabled=false;
+el('save').onclick=async()=>{
+  el('save').disabled=true;el('status').textContent='กำลังจัดไฟล์ GLB…';
+  try{
+    const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
+    const data=await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:true});
+    const link=document.createElement('a');link.download='Liora-Roof-'+bays+'.glb';
+    link.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);el('status').textContent='';
+  }catch(e){el('status').textContent='ส่งออกไม่สำเร็จ ลองอีกครั้ง';console.error(e)}
+  finally{el('save').disabled=false}
+};
+</script></html>
