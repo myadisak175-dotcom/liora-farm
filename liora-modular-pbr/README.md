@@ -1,6 +1,10 @@
 # Liora Farm · Modular PBR
 
-[ชุดต่อบ้าน V2 · 84 ชิ้นและบ้าน 6 ทรง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html) · [คู่มือจุดต่อและขนาด](KIT-TH.md)
+[ชุดต่อบ้าน V2 · 91 ชิ้นและบ้าน 6 ทรง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html) · [คู่มือจุดต่อและขนาด](KIT-TH.md)
+
+[หลังคาตัว L](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=manor) · [หลังคาตัว T](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=inn) · [ชิ้นต่อหลังคา 11 แบบ](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=cap)
+
+![รางตะเข้ด้านในตัว L และ T](dist/KitValleys.jpg)
 
 [ลองสลับประตูและหน้าต่าง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?house=inn&door=dutchDoor&window=boxBay&finish=sage&night=1)
 

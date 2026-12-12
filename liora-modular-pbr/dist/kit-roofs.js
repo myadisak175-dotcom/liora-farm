@@ -2,6 +2,7 @@
 // Each slope runs from an eave AB to a ridge CD. Clip the curved pans
 // against both rakes before capping a hip or a valley.
 import {builder,V,W} from './kit-mesh.js?v=1';
+import {cut,channel,connector,joints} from './kit-joints.js?v=1';
 import {uv} from '../src/lime-layout.mjs';
 export const pitch=.365/.34, over=.52, plate=.19;
 export const plans={
@@ -10,11 +11,11 @@ export const plans={
  manor:{w:5,d:4,wing:1.5*W}, inn:{w:6,d:4,wing:0}
 };
 export function roof(key,far=false){
- const {face,beam,box,post,window,finish}=builder();
+ const bld=builder(),{face,beam,box,post,window,finish}=bld;
  const {w,d,slope=pitch,front,wing}=plans[key]||{};
  const a=w*W/2+over,b=d*W/2+over,e=plate-over*slope;
  let serial=0;
- function slopeFace(A,B,C,D){
+ function slopeFace(A,B,C,D,trimLeft=0,trimRight=0){
    const axis=B.clone().sub(A).normalize(), width=A.distanceTo(B);
    const left=C.clone().sub(A).dot(axis),right=D.clone().sub(A).dot(axis);
    const rise=C.clone().sub(A).addScaledVector(axis,-left);
@@ -31,7 +32,7 @@ export function roof(key,far=false){
    }
    function emit(points,shade){
      // Interpolate the position and UV together at each crossing.
-     for(const f of [p=>p[0]-left*p[1],p=>width+(right-width)*p[1]-p[0]]){
+     for(const f of [p=>p[0]-left*p[1]-trimLeft,p=>width+(right-width)*p[1]-p[0]-trimRight]){
        const out=[];
        for(let i=0;i<points.length;i++){
          const p=points[i],q=points[(i+1)%points.length],u=f(p),v=f(q);
@@ -98,15 +99,10 @@ export function roof(key,far=false){
    cap(V(l,h,0),V(r+(end?.091:0),h,0));
    return finish();
  }
- if(key==='ridgeT'||key==='ridgeL'){
-   // Centre on the ridge intersection. A raised ceramic saddle covers
-   // the seam, not a separate cap hovering above the arms.
-   cap(V(-.59,0,0),V(0,0,0));
-   cap(V(0,0,0),V(0,0,.59));
-   if(key==='ridgeT')cap(V(0,0,0),V(.59,0,0));
+ function saddle(origin){
    let last;
    for(const [y,r] of [[-.032,.298],[.067,.31],[.182,.256],[.254,.155],[.267,.115]]){
-     const ring=Array.from({length:10},(_,i)=>V(r*Math.sin(i*Math.PI/5),y,r*Math.cos(i*Math.PI/5)));
+     const ring=Array.from({length:10},(_,i)=>origin.clone().add(V(r*Math.sin(i*Math.PI/5),y,r*Math.cos(i*Math.PI/5))));
      if(last)for(let i=0;i<10;i++){
        const j=(i+1)%10;
        face([last[i],last[j],ring[j],ring[i]],'roof',.96,[[.03,.05],[.18,.05],[.18,.18],[.03,.18]],0xffe5cf);
@@ -114,20 +110,19 @@ export function roof(key,far=false){
      last=ring;
    }
    face(last,'solid',1,undefined,0xbe6948);
+ }
+ if(['ridgeT','ridgeL','ridgeX'].includes(key)){
+   // Centre on the ridge intersection. A raised ceramic saddle covers
+   // the seam, not a separate cap hovering above the arms.
+   cap(V(-.59,0,0),V(0,0,0));
+   cap(V(0,0,0),V(0,0,.59));
+   if(key!=='ridgeL')cap(V(0,0,0),V(.59,0,0));
+   if(key==='ridgeX')cap(V(0,0,-.59),V(0,0,0));
+   saddle(V(0,0,0));
    return finish();
  }
- if(key==='valley'){
-   // One whole inside diagonal from the ridge down to the +X,+Z eave.
-   const reach=W+over,tint=0x61716b;
-   const at=(d,x,y)=>V(d+x/Math.SQRT2,-d*pitch+y,d-x/Math.SQRT2);
-   const fold=[[-.217,.161],[-.205,.202],[-.18,.184],[-.042,.054],[.042,.054],[.18,.184],[.205,.202],[.217,.161]];
-   for(let i=1;i<fold.length;i++){
-     const strip=fold.slice(i-1,i+1);
-     face([at(0,...strip[0]),at(reach,...strip[0]),at(reach,...strip[1]),at(0,...strip[1])],
-       'solid',i===4?.55:(i%2?.83:1),undefined,tint);
-   }
-   for(const [x,y] of [fold[1],fold[6]])beam(at(0,x,y),at(reach,x,y),.031,.033,1,0x94704e,'solid');
-   return finish();
+ if(key==='valley'||Object.hasOwn(joints,key)){
+   connector(key,bld,cap,pitch,over);return finish();
  }
  if(key==='cap'){cap(V(-.84,0,0),V(.84,0,0));return finish()}
  if(key==='lean'){
@@ -170,11 +165,15 @@ export function roof(key,far=false){
    const L=V(wing-l,e,z+l),R=V(wing+l,e,z+l),P=V(-a,e,-b),Q=V(-a,e,z+l);
    const U=V(wing-l,e,b),F=V(wing+l,e,b),G=V(a,e,-b);
    const corner=key==='manor';
-   slopeFace(P,G,A,corner?B:C);slopeFace(Q,L,A,B);
-   if(!corner){slopeFace(R,V(a,e,z+l),B,C);verge(G,C);verge(V(a,e,z+l),C)}
-   slopeFace(L,U,B,D);slopeFace(corner?G:R,F,B,D);
+   slopeFace(P,G,A,corner?B:C);slopeFace(Q,L,A,B,0,cut);
+   if(!corner){slopeFace(R,V(a,e,z+l),B,C,cut);verge(G,C);verge(V(a,e,z+l),C)}
+   slopeFace(L,U,B,D,cut);slopeFace(corner?G:R,F,B,D,corner?0:cut);
    for(const [p,q] of [[P,A],[Q,A],[U,D],[F,D]])verge(p,q);
-   cap(A,corner?B:C);cap(B,D);cap(L,B,.18);cap(corner?G:R,B,.18);
+   // Keep clay only on convex hips. Seat each channel under both cut slopes.
+   cap(A,corner?B:C);cap(B,D);saddle(B);
+   channel(bld,B,-1,l,slope,true);
+   if(corner)cap(G,B,.18);
+   else channel(bld,B,1,l,slope,true);
  }else{
    const x=front?b:a,z=front?a:b,h=e+slope*z;
    for(const s of [-1,1]){
