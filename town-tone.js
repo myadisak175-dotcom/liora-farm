@@ -23,6 +23,7 @@
 
 import * as THREE from 'three';
 import { TOWN_COLORS, INDEX, TONE } from './town-merged.js';
+import { TEX } from './town-textures.js';
 
 // the light of her picture (measured from it: the sunlit sand #c7b793, the same sand in the shade #5a4c3b, warm brown;
 // her stone lavender grey, darkest in the shade; the far off paler and bluer)
@@ -101,6 +102,8 @@ export function createTownTone({ scene, sun, sunDir, hemi, sky, ground }) {
       }
       TOWN_COLORS.forEach((c, i) => c.copy(was.colors[i]));
       if (L.colors) for (const [n, hex] of Object.entries(L.colors)) if (n in INDEX) TOWN_COLORS[INDEX[n]].setHex(hex);
+      if ('wallStone' in INDEX) TOWN_COLORS[INDEX.wallStone].copy(TOWN_COLORS[INDEX.stone]);     // (the walls' stone is `stone`, drawn apart)
+      if (TEX.on) TEX.apply();                                  // (a textured stone takes the town's colour: town-textures.js)
       const shade = L.light ? L.light.shade : [1, 1, 1];
       TONE.shade.value.set(...shade);
       if (G) {

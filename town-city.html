@@ -22,8 +22,10 @@
   ratio's cap; ?aerial=1: begins in the sky view. The ground is one surface (her "พื้นผืนเดียว", town-city-ground.js)
   with her kerb where its paving meets grass ("ชอบ อันที่ สอง"); ?ground=0: the ground as it was before; &edge=grass |
   earth: the other two edges.
-  ?roof=1: her clay roof texture (4K) on the clay roofs, with its tool (🎨 หลังคา: sliders, remembered on the device;
-  town-roof.js, town-roof-tuner.js; her "ลอง texture หลังคาอันนี้ดู ใส่แบบ 4K เลย แล้วก็ ทำ เครื่องมือให้เรา ปรับได้").
+  ?tex=1: the town's textures (town-textures.js), a part at a time after her picture: her clay roof on the clay roofs,
+  and the painted rubble on the houses' and buildings' stone (the walls, towers, castle, bridges, quays and banks keep
+  their drawn stone for now); with its tool (🎨 Texture: a chip for each, sliders remembered on the device;
+  town-textures-tuner.js; her "ทำ เครื่องมือให้เรา ปรับได้"). ?roof=1, as it first was: her clay roof alone.
   ?tone=1: her picture's tone (town-tone.js; her "อยากให้โทน ออก มา แบบ นี้", "ทดลองดูค่ะ"): its light, its grey stone and
   its sandy ways, ?tone=2 the same a little warmer; the 🎨 โทน button goes round ภาพ → อุ่น → เดิม (the town as before).
   Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
@@ -165,6 +167,9 @@
   .tuner input[type=range] { grid-column: 1 / 3; width: 100%; height: 26px; margin: 0; accent-color: #2f8fbe; }
   .tuner .bar { display: flex; gap: 8px; margin: 10px 0 6px; }
   .tuner .bar button { flex: 1; font: inherit; font-size: 12px; padding: 9px 6px; border: 0; border-radius: 10px; background: #1e567a; color: #fff; }
+  .tuner .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+  .tuner .chips button { font: inherit; font-size: 12px; padding: 7px 11px; border: 1px solid #b9d2e0; border-radius: 999px; background: #fff; color: #1e567a; }
+  .tuner .chips button.on { background: #1e567a; border-color: #1e567a; color: #fff; }
   .tuner textarea { width: 100%; box-sizing: border-box; font: 11px/1.4 ui-monospace, monospace; border: 1px solid #b9d2e0; border-radius: 8px; padding: 6px; }
   @media (orientation: landscape) and (max-height: 540px) { .tuner { right: auto; width: min(360px, 44vw); max-height: 100dvh; border-radius: 0 16px 0 0; } }
 
@@ -235,14 +240,14 @@
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=3",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
-  "./town-city-world.js": "./town-city-world.js?v=20",
-  "./town-houses-kit.js": "./town-houses-kit.js?v=4",
-  "./town-merged.js": "./town-merged.js?v=5",
-  "./town-roof.js": "./town-roof.js?v=1",
-  "./town-roof-tuner.js": "./town-roof-tuner.js?v=1",
-  "./town-tone.js": "./town-tone.js?v=1",
+  "./town-city-world.js": "./town-city-world.js?v=21",
+  "./town-houses-kit.js": "./town-houses-kit.js?v=5",
+  "./town-merged.js": "./town-merged.js?v=6",
+  "./town-textures.js": "./town-textures.js?v=1",
+  "./town-textures-tuner.js": "./town-textures-tuner.js?v=1",
+  "./town-tone.js": "./town-tone.js?v=2",
   "./tuner-panel.js": "./tuner-panel.js?v=foamphysics1",
-  "./town-wall-kit.js": "./town-wall-kit.js?v=11",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=12",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
@@ -272,10 +277,10 @@
   <button id="aerialBtn" class="pillBtn" type="button">🦅 มุมสูง</button>
   <button id="fullscreenBtn" class="pillBtn" type="button" aria-label="เปิดโหมดเต็มจอ" aria-pressed="false">⛶ เต็มจอ</button>
   <button id="landscapeBtn" class="pillBtn" type="button" aria-label="หมุนจอเป็นแนวนอน" aria-pressed="false">↔ แนวนอน</button>
-  <button id="roofBtn" class="pillBtn" type="button" hidden>🎨 หลังคา</button>
+  <button id="texBtn" class="pillBtn" type="button" hidden>🎨 Texture</button>
   <button id="toneBtn" class="pillBtn" type="button" hidden>🎨 โทน</button>
 </div>
-<div id="roofTuner" class="tuner"></div>
+<div id="texTuners"></div>
 <div id="places"></div>
 <div id="aerialBar">
   <button id="barBlocksBtn" class="pillBtn on" type="button">🧱 ส่วนที่ยังเป็นบล็อก</button>
@@ -337,8 +342,8 @@ import { createBlinkFx } from './blink-fx.js';
 import { createBlinkSounds } from './blink-sounds.js';
 import { BLINK_STOP, CHARACTER_ANIM as BLINK_ANIM } from './blink-stop-anim.js';
 import { createRiftTeleport } from './rift-teleport.js';
-import { ROOF, enableRoof } from './town-roof.js';
-import { createRoofTuner } from './town-roof-tuner.js';
+import { TEX, enableTextures } from './town-textures.js';
+import { createTextureTuner } from './town-textures-tuner.js';
 import { createTownTone } from './town-tone.js';
 import { TONE } from './town-merged.js';
 
@@ -423,9 +428,11 @@ const groundLook = Q.get('ground') === '0' ? null : { edge: ['grass', 'kerb', 'e
 const toneFirst = { 1: 'grey', 2: 'warm', grey: 'grey', warm: 'warm' }[Q.get('tone')] || null;
 if (groundLook && toneFirst) groundLook.tone = true;
 TONE.on = !!toneFirst;
-// (?roof=1: her clay roof texture, 4K, and its tool; ROOF.on is set at once, so the town's material is made with it,
-// and its pictures load while the town is built)
-const roofLoad = Q.get('roof') === '1' ? enableRoof(renderer).catch((e) => { ROOF.tune.on.value = 0; ROOF.apply(); console.warn('roof texture', e); return null; }) : null;
+// (?tex=1: the town's textures and their tool; ?roof=1: her clay roof alone, as it first was. TEX.on is set at once, so
+// the town's material is made with them, and their pictures load while the town is built)
+const texLoad = Q.get('tex') === '1' || Q.get('roof') === '1'
+  ? enableTextures(renderer, Q.get('tex') === '1' ? null : ['roof']).catch((e) => { for (const s of Object.values(TEX.sets)) s.tune.on.value = 0; TEX.apply(); console.warn('town textures', e); return null; })
+  : null;
 const world = await createCityWorld({ onStep, ground: groundLook });
 scene.add(world.object);
 const level = world.level;
@@ -749,14 +756,14 @@ window.cityTrial = {
   info() { return renderer.info.render; },
 };
 
-// ---- Her roof texture's tool (?roof=1)
-if (roofLoad) {
-  await onStep('โหลดลายหลังคา 4K');
-  await roofLoad;
-  const roofBtn = document.getElementById('roofBtn');
-  roofBtn.hidden = false;
-  createRoofTuner({ button: roofBtn, panel: document.getElementById('roofTuner') });
-  window.cityTrial.roof = ROOF;
+// ---- Her textures' tool (?tex=1)
+if (texLoad) {
+  await onStep('โหลดลาย texture');
+  await texLoad;
+  const texBtn = document.getElementById('texBtn');
+  texBtn.hidden = false;
+  createTextureTuner({ button: texBtn, host: document.getElementById('texTuners') });
+  window.cityTrial.tex = TEX;
 }
 
 // ---- Her picture's tone (?tone=1 | 2): the button goes round ภาพ → อุ่น → เดิม
@@ -771,7 +778,7 @@ if (tone) {
 
 // ---- Shader warm-up behind loading overlay (iOS Safari rule)
 await onStep('เตรียมภาพและแสง');
-for (const t of ROOF.textures) renderer.initTexture(t);
+for (const t of TEX.textures) renderer.initTexture(t);
 step(1 / 60);
 if (riftTp) riftTp.warm();
 {
