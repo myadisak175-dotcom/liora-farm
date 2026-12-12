@@ -18,12 +18,24 @@
 //                                  (ms a frame at most, at least a house), cells past `far` let go
 //   q.settle(eye)                  every cell near the eye whole now (the first frame; pictures)
 //   q.counts()                     { houses, cells, whole, building, light tris }
+//   q.eachWhole(fn)                (town-roof-tiles.js, ROOF_TILES.on) each house standing whole, with its clay slopes as
+//                                  the house kit gave them (it.slopes) and where its roof is (it.roof: [x, y, z, radius])
 
 import { createWallKit } from './town-wall-kit.js';
 import { createCastleKit } from './castle-kit.js';
-import { createHouseKit } from './town-houses-kit.js';
+import { createHouseKit, ROOF_TILES } from './town-houses-kit.js';
 import * as THREE from 'three';
 import { merger, farMesh, hideTexture, release, INDEX } from './town-merged.js';
+
+// where a house's clay roof is: the middle of its slopes' corners, and how far from it the farthest is
+function roofOf(slopes) {
+  let x = 0, y = 0, z = 0, n = 0, r = 0;
+  for (const s of slopes) for (const p of s.P) { x += p[0]; y += p[1]; z += p[2]; n++; }
+  if (!n) return null;
+  x /= n; y /= n; z /= n;
+  for (const s of slopes) for (const p of s.P) r = Math.max(r, Math.hypot(p[0] - x, p[1] - y, p[2] - z));
+  return [x, y, z, r];
+}
 
 export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near = 62, far = 92, budget = 4 } = {}) {
   const [x0, x1, z0, z1] = box, NX = Math.ceil((x1 - x0) / cell), NZ = Math.ceil((z1 - z0) / cell);
@@ -80,7 +92,9 @@ export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near =
     const { c } = current;
     if (current.n < c.items.length) {
       const it = c.items[current.n++], t0 = performance.now();
-      current.kit.at(it.frame, () => current.houses.house(it.spec));
+      const cap = ROOF_TILES.on ? (ROOF_TILES.capture = []) : null;          // (the kit's tiles: its clay slopes kept)
+      try { current.kit.at(it.frame, () => current.houses.house(it.spec)); } finally { ROOF_TILES.capture = null; }
+      if (cap) { it.slopes = cap; it.roof = roofOf(cap); }
       took = took * 0.8 + (performance.now() - t0) * 0.2;
       return true;
     }
@@ -109,7 +123,7 @@ export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near =
       }
       if (numbers > FLUSH) { flush(); numbers = 0; }
       c.y = (c.y * c.items.length + (frame.y || 0)) / (c.items.length + 1);
-      c.items.push({ spec, frame });
+      c.items.push({ spec, frame, cell: c });
       houses++;
       return out;
     },
@@ -150,6 +164,7 @@ export function createQuarters({ box = [-300, 300, -300, 360], cell = 40, near =
       do { if (!step()) break; } while (performance.now() - t0 + (current && current.n < current.c.items.length ? took : 2) < ms);
     },
     settle(eye) { q.update(eye, 0); while (step()); },
+    eachWhole(fn) { for (const c of cells) if (c && c.state === 'whole') for (const it of c.items) if (it.slopes && it.slopes.length) fn(it); },
     get took() { return took; },
     counts() {
       let whole = 0, building = 0, n = 0;
