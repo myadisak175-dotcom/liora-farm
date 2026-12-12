@@ -1,15 +1,15 @@
-import {appearance,loadLime,mixedLime} from './weather.js';
-import {editor} from './editor.js?v=7';
-import {installRelief} from './parallax.js?v=7';
-import {applyStone,materials} from './stone.js?v=7';
-import {swatch} from './swatch.js?v=7';
+import {appearance,loadLime,mixedLime} from './weather.js?v=8';
+import {editor} from './editor.js?v=8';
+import {installRelief} from './parallax.js?v=8';
+import {applyStone,materials} from './stone.js?v=8';
+import {swatch} from './swatch.js?v=8';
 import * as T from './lib/three.mjs';
 import { OrbitControls } from './lib/OrbitControls.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 const detailed=new URLSearchParams(location.search).get('model')==='detail';
 const requested=new URLSearchParams(location.search).get('view');
-const initialView=requested==='plaster'?10:requested==='arch'?8:requested==='corner'?9:requested==='wood'?7:requested==='eaves'?6:0;
-const viewPart={2:'stone',4:'roof',5:'chimney',6:'roof',7:'wood',8:'ashlar',9:'ashlar',10:'lime'};
+const initialView=requested==='door'?11:requested==='window'||requested==='glass'?12:requested==='plaster'?10:requested==='arch'?8:requested==='corner'?9:requested==='wood'?7:requested==='eaves'?6:0;
+const viewPart={2:'stone',4:'roof',5:'chimney',6:'roof',7:'wood',8:'ashlar',9:'ashlar',10:'lime',11:'door',12:'glass'};
 const uri=detailed?'./Liora-House-Detail-PBR.glb':'./Liora-House-PBR.glb';
 
 const $=s=>document.querySelector(s), msg=$('#msg');
@@ -19,8 +19,8 @@ if(!detailed)toggleParams.set('model','detail');
 if(initialView)toggleParams.set('view',requested);
 $('#change').href='./?'+toggleParams;
 $('#change').textContent=detailed?'ดู Low Poly':'ดูแบบละเอียด';
-$('#download').href=uri+'?v=7';
-const modelData=fetch(uri+'?v=7').then(res=>{
+$('#download').href=uri+'?v=8';
+const modelData=fetch(uri+'?v=8').then(res=>{
  if(!res.ok)throw Error('GLB '+res.status);
  return res.arrayBuffer();
 });
@@ -111,6 +111,10 @@ function view(i){
  let t=Math.max(.93,1.38/a);setCamera(4.48*t,1.55+.55*t,3+6.8*t,.3,1.95,3,39)
  }else if(i===4){
  const t=Math.max(.85,1.04/a);setCamera(-.65-4.2*t,8.8+4.15*t,2+6.6*t,-.65,8.80,2,42)
+ }else if(i===11||i===12){
+   const door=i===11, x=door?0:1.68, y=door?1.22:1.67;
+   const d=door?Math.max(3.15,2.22/a):Math.max(1.95,1.73/a);
+   setCamera(x+(door?.14:-.23)*d,y+.12*d,3+d,x,y-(a>1.7?.14:0),3.1,door?48:46);
  }else if(i===8){
  const t=Math.max(1,.86/a);
  setCamera(-.03-1.1*t,1.90,3+2.47*t,-.03,1.96,3,Math.min(56,Math.max(31,47/a)))
@@ -152,7 +156,7 @@ controls.addEventListener('change',paint);
 window.addEventListener('resize',size);
 size();
 tool=editor({buffer,detail:detailed,update,currentPart:()=>viewPart[active],layout(on,part,switching){
- if(on){if(!switching)previous=active;active={roof:previous===6?6:4,chimney:5,stone:2,wood:7,lime:10,ashlar:previous===9?9:8}[part];mode(0)}else active=previous;
+ if(on){if(!switching)previous=active;active={roof:previous===6?6:4,chimney:5,stone:2,wood:7,lime:10,ashlar:previous===9?9:8,door:11,glass:12}[part];mode(0)}else active=previous;
  size();
 }});
 $('#count').textContent=tri.toLocaleString('en-US')+' tris · '+meshes+' meshes';msg.hidden=true;
@@ -160,15 +164,15 @@ $('#count').textContent=tri.toLocaleString('en-US')+' tris · '+meshes+' meshes'
 
 async function gallery(){
   document.body.classList.add('unsupported');
-  $('#count').textContent=detailed?'90,473 tris · 186 meshes':'10,675 tris · 10 meshes';
+  $('#count').textContent=detailed?'90,473 tris · 201 meshes':'10,675 tris · 11 meshes';
   const nav=[...document.querySelectorAll('#views button')];
   const modes=[...document.querySelectorAll('#mat button')];
-  const photos=detailed?['Detail','door',null,null,'DetailRoof','DetailKiln','DetailEaves','DetailWood','DetailArch','DetailCorner','DetailPlaster']:['LowPoly','Liora-Stone','close','alternate','Roof','Kiln','Eaves','Wood','Arch','Corner','Plaster'];
+  const photos=detailed?['Detail','door',null,null,'DetailRoof','DetailKiln','DetailEaves','DetailWood','DetailArch','DetailCorner','DetailPlaster','DetailEntry','DetailPane']:['LowPoly','Liora-Stone','close','alternate','Roof','Kiln','Eaves','Wood','Arch','Corner','Plaster','Entry','Pane'];
   let active=initialView,color=false,flipped=false,look=.5,preview=false;
   const ageShot=a=>a<.25?'FreshBay':a>.75?'AbandonedBay':photos[10];
   function show(){
     const name=active===10?ageShot(look):active===2?(color?'flat':flipped?'alternate':'close'):photos[active];
-    $('#photo').src='./'+name+'.jpg?v=7';
+    $('#photo').src='./'+name+'.jpg?v=8';
     nav.forEach((button,i)=>{
       button.hidden=(detailed&&[2,3].includes(i))||(i===3&&(active!==2||color));
       button.setAttribute('aria-pressed',i===3?flipped:active===i);
@@ -196,7 +200,7 @@ async function gallery(){
       const photo=preview&&part==='lime';
       document.body.classList.toggle('look-photo',photo);
       if(photo){
-        $('#photo').src='./'+ageShot(look)+'.jpg?v=7';
+        $('#photo').src='./'+ageShot(look)+'.jpg?v=8';
         $('#surface').textContent='ภาพเรนเดอร์ใกล้เคียง 3 ระดับ · สีปูนตั้งต้น';
         return;
       }

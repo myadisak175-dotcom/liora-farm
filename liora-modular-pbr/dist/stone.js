@@ -1,4 +1,4 @@
-import {appearance} from './weather.js';
+import {appearance} from './weather.js?v=8';
 // Liora's two house files use a dedicated material and separate, unshared UV buffers.
 export const defaults=Object.freeze({normal:0.78,rough:1,ao:0.85,size:1,tint:'#ffffff',depth:.009});
 export function applyStone(material,params,original,flat=false){
@@ -12,11 +12,11 @@ export function applyStone(material,params,original,flat=false){
  material.roughness=flat?.9:rough;
  material.metalness=0;
  material.aoMapIntensity=ao;
- for(const map of new Set([material.map,original.normalMap,original.roughnessMap,original.metalnessMap,original.aoMap]))map.repeat.set([materials.lime,materials.ashlar,materials.roof].includes(material.name)?1:1/size,[materials.ashlar,materials.lime].includes(material.name)?1:1/size);
+ for(const map of new Set([material.map,original.normalMap,original.roughnessMap,original.metalnessMap,original.aoMap]))map.repeat.set([materials.glass,materials.door,materials.lime,materials.ashlar,materials.roof].includes(material.name)?1:1/size,[materials.door,materials.glass,materials.ashlar,materials.lime].includes(material.name)?1:1/size);
 }
-export const materials={roof:'Pantile_PBR',chimney:'Chimney_PBR',stone:'Limestone_PBR',wood:'Timber_PBR',ashlar:'CutStone_PBR',lime:'Lime_PBR'};
+export const materials={roof:'Pantile_PBR',chimney:'Chimney_PBR',stone:'Limestone_PBR',wood:'Timber_PBR',ashlar:'CutStone_PBR',lime:'Lime_PBR',door:'Door_PBR',glass:'Glass_PBR'};
 export function settings(detail=false){
- return {roof:{...defaults,normal:detail?.42:.87,depth:detail?.006:.022},chimney:{...defaults,normal:.68,depth:detail?.004:.011},stone:{...defaults},wood:{...defaults,normal:.72,depth:.003},ashlar:{...defaults,normal:.68,depth:.002},lime:{...defaults,normal:.46,depth:.001,age:.5}};
+ return {door:{...defaults,normal:.76,depth:.003},glass:{...defaults,normal:.54,depth:detail?0:.0015},roof:{...defaults,normal:detail?.42:.87,depth:detail?.006:.022},chimney:{...defaults,normal:.68,depth:detail?.004:.011},stone:{...defaults},wood:{...defaults,normal:.72,depth:.003},ashlar:{...defaults,normal:.68,depth:.002},lime:{...defaults,normal:.46,depth:.001,age:.5}};
 }
 export function info(buffer,name='Limestone_PBR'){
  const view=new DataView(buffer);
@@ -24,7 +24,7 @@ export function info(buffer,name='Limestone_PBR'){
  const n=view.getUint32(12,true);
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,n)));
  const index=doc.materials.findIndex(m=>m.name===name);
- if(index<0)throw Error('Missing limestone');
+ if(index<0)throw Error('Missing material '+name);
  return {doc,index,material:doc.materials[index],offset:28+n};
 }
 export function stoneImages(buffer,name){
@@ -55,7 +55,7 @@ export function exportHouse(buffer,p,paint){
  material.pbrMetallicRoughness.roughnessFactor=p.rough;
  material.pbrMetallicRoughness.baseColorFactor=[...linear(p.tint),1];
  if(part==='lime')material.extras.weathering=age;
- if(part==='ashlar'||part==='lime')continue; // fixed UV islands for cut stone
+ if(['ashlar','lime','door','glass'].includes(part))continue; // fixed UV islands
  const ids=new Set(doc.meshes.flatMap(m=>m.primitives.filter(x=>x.material===index).map(x=>x.attributes.TEXCOORD_0)));
  for(const id of ids){
    const a=doc.accessors[id],b=doc.bufferViews[a.bufferView];

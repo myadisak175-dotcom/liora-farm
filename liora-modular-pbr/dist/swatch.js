@@ -1,6 +1,6 @@
-import {loadLime} from './weather.js';
+import {loadLime} from './weather.js?v=8';
 // A lit sample for browsers where WebGL is unavailable, using the actual embedded GLB maps.
-import {stoneImages,materials} from './stone.js?v=7';
+import {stoneImages,materials} from './stone.js?v=8';
 export async function swatch(buffer,canvas,name){
  const maps=await Promise.all(stoneImages(buffer,name).map(async blob=>{
    const bitmap=await createImageBitmap(blob),temp=document.createElement('canvas');

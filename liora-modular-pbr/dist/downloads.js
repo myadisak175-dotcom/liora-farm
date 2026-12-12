@@ -48,18 +48,22 @@ const packs = {
     "dist/DetailArch.jpg",
     "dist/DetailCorner.jpg",
     "dist/DetailEaves.jpg",
+    "dist/DetailEntry.jpg",
     "dist/DetailKiln.jpg",
+    "dist/DetailPane.jpg",
     "dist/DetailPlaster.jpg",
     "dist/DetailRoof.jpg",
     "dist/DetailWood.jpg",
     "dist/Eaves.jpg",
     "dist/EavesCompare.jpg",
+    "dist/Entry.jpg",
     "dist/FreshBay.jpg",
     "dist/Kiln.jpg",
     "dist/LimeAbandoned.jpg",
     "dist/LimeFresh.jpg",
     "dist/Liora-Stone.jpg",
     "dist/LowPoly.jpg",
+    "dist/Pane.jpg",
     "dist/Plaster.jpg",
     "dist/PlasterCompare.jpg",
     "dist/Roof.jpg",
@@ -67,6 +71,7 @@ const packs = {
     "dist/alternate.jpg",
     "dist/close.jpg",
     "dist/door.jpg",
+    "dist/downloads.js",
     "dist/editor.js",
     "dist/flat.jpg",
     "dist/index.html",
@@ -82,6 +87,7 @@ const packs = {
     "dist/viewer.js",
     "dist/weather.js",
     "export.sh",
+    "index.html",
     "package.json",
     "src/art/infill.png",
     "src/art/limestone-cut.jpg",
@@ -97,6 +103,8 @@ const packs = {
     "src/clay-maps.mjs",
     "src/finish.mjs",
     "src/forms.mjs",
+    "src/joinery-maps.mjs",
+    "src/joinery.mjs",
     "src/lime-layout.mjs",
     "src/lime-maps.mjs",
     "src/lime.mjs",
@@ -109,9 +117,18 @@ const packs = {
     "src/work/BrickBaseColor.jpg",
     "src/work/BrickNormal_GL.jpg",
     "src/work/BrickORH.jpg",
+    "src/work/ClearGlassBaseColor.jpg",
+    "src/work/ClearGlassNormal_GL.jpg",
+    "src/work/ClearGlassORH.jpg",
     "src/work/CutStoneBaseColor.jpg",
     "src/work/CutStoneNormal_GL.jpg",
     "src/work/CutStoneORH.jpg",
+    "src/work/DoorBaseColor.jpg",
+    "src/work/DoorNormal_GL.jpg",
+    "src/work/DoorORH.jpg",
+    "src/work/GlassBaseColor.jpg",
+    "src/work/GlassNormal_GL.jpg",
+    "src/work/GlassORH.jpg",
     "src/work/LimeBaseColor.jpg",
     "src/work/LimeNormal_GL.jpg",
     "src/work/LimeORH.jpg",
@@ -129,9 +146,7 @@ const packs = {
     "src/work/old.glb",
     "src/work/src1.jpg",
     "src/work/src2.jpg",
-    "test.mjs",
-    "dist/downloads.js",
-    "index.html"
+    "test.mjs"
   ]
 };
 const table = Uint32Array.from({length:256}, (_, i) => {
@@ -162,7 +177,7 @@ export async function archive(pack, progress) {
     while (next < files.length) {
       const name = files[next++];
       const rel = pack === 'liora-source' || name === 'README-TH.txt' ? '../' : './';
-      const res = await fetch(new URL(rel+name+'?v=7',import.meta.url));
+      const res = await fetch(new URL(rel+name+'?v=8',import.meta.url));
       if (!res.ok) throw new Error(name+' '+res.status);
       const data = new Uint8Array(await res.arrayBuffer());
       const key = new TextEncoder().encode(name);

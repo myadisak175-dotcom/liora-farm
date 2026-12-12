@@ -1,5 +1,5 @@
 // For both Liora houses, metallicFactor=0 frees the blue ORM channel for height.
-// Only the six dedicated nonmetal materials use this program.
+// Only the eight dedicated nonmetal materials use this program.
 import {ShaderChunk} from './lib/three.mjs';
 export const reliefGLSL=`
 uniform float lioraDepth;
@@ -33,7 +33,7 @@ export function installRelief(mat){
    if(!mat.roughnessMap||!mat.normalMap)return;
    shader.uniforms.lioraDepth=depth;
    // Keep stone and limewash sampling inside their atlas gutters.
-   const relief=['CutStone_PBR','Lime_PBR'].includes(mat.name)?reliefGLSL.replace('ray*depth/8.','clamp(ray*depth,vec2(-0.005),vec2(0.005))/8.'):reliefGLSL;
+   const relief=['CutStone_PBR','Lime_PBR','Door_PBR','Glass_PBR'].includes(mat.name)?reliefGLSL.replace('ray*depth/8.','clamp(ray*depth,vec2(-0.005),vec2(0.005))/8.'):reliefGLSL;
    let glsl=shader.fragmentShader.replace('void main() {',relief+'\nvoid main() {');
    const setup='vec2 lioraUV=reliefUV(vMapUv,vViewPosition,vNormal,roughnessMap);\nvec2 lioraX=dFdx(vMapUv),lioraY=dFdy(vMapUv);\n';
    for(const [name,sampler,uv] of [['map','map','vMapUv'],['normal_fragment_maps','normalMap','vNormalMapUv'],['aomap','aoMap','vAoMapUv'],['roughnessmap','roughnessMap','vRoughnessMapUv'],['metalnessmap','metalnessMap','vMetalnessMapUv']]){
@@ -41,9 +41,22 @@ export function installRelief(mat){
      const rewritten=ShaderChunk[chunk].replaceAll('texture2D( '+sampler+', '+uv+' )','textureGrad('+sampler+',lioraUV,lioraX,lioraY)');
      glsl=glsl.replace('#include <'+chunk+'>',(name==='map'?setup:'')+rewritten);
    }
+   // A stylized sky lobe on the smooth panes alone. No transparency or extra pass.
+   if(mat.name==='Glass_PBR')glsl=glsl.replace('#include <opaque_fragment>',`
+     vec3 reflected=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+     float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+     float edge=pow(1.-facing,3.);
+     float pane=1.-smoothstep(.49,.69,textureGrad(roughnessMap,lioraUV,lioraX,lioraY).g);
+     float sky=smoothstep(-.24,.43,reflected.y);
+     float stripe=reflected.y+.44*reflected.x+.05*sin(7.*reflected.x);
+     float gleam=1.-smoothstep(.04,.1,abs(stripe-.13));
+     vec3 blue=mix(vec3(.035,.048,.078),vec3(.28,.50,.76),sky);
+     outgoingLight+=pane*(1.-.82*roughnessFactor)*(.17+.48*edge)*(blue+gleam*vec3(.22,.25,.26));
+     #include <opaque_fragment>
+   `);
    shader.fragmentShader=glsl;
  };
- mat.customProgramCacheKey=()=>['CutStone_PBR','Lime_PBR'].includes(mat.name)&&mat.normalMap?'liora-cut-v1':mat.normalMap?'liora-relief-v1':'liora-base-v1';
+ mat.customProgramCacheKey=()=>mat.name==='Glass_PBR'&&mat.normalMap?'liora-glazing-v1':['CutStone_PBR','Lime_PBR','Door_PBR','Glass_PBR'].includes(mat.name)&&mat.normalMap?'liora-cut-v1':mat.normalMap?'liora-relief-v1':'liora-base-v1';
  mat.needsUpdate=true;
  return depth;
 }
