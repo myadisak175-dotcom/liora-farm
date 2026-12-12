@@ -3,9 +3,9 @@
  "rows": 12,
  "across": null,
  "mean_linear": [
-  0.29495,
-  0.29475,
-  0.33954
+  0.29795,
+  0.29785,
+  0.34211
  ],
  "colour": "colour-2k.jpg",
  "relief": "nh-1k.jpg",
@@ -15,6 +15,6 @@
   "tile_means": 512
  },
  "tile_means": "tiles-512.png",
- "pieces_found": 90,
+ "pieces_found": 99,
  "eave_v0": 0
 }
