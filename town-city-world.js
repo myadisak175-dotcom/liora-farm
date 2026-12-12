@@ -56,6 +56,11 @@ import { createBanks } from './town-city-banks.js';
 import { mergeKit, PAVE } from './town-merged.js';
 import { createTownGround } from './town-city-ground.js';
 
+// the sets whose plain stone is the town's walls' own (`wallStone`, town-merged.js kit.drawAs): the wall and the
+// citadel's, their towers and gates, the castle, the bridges, the harbour's quays, the banks' walls. The painted rubble
+// of the houses' stone storeys (town-textures.js) is not on them: the walls' stone is a part of its own, to come
+const WALL_SETS = /^(wall|citadel|castle|bridge|harbour|banks)(-|$)/;
+
 export const CITY = {
   seed: 31,
   // the outer wall as the wall's trial has it (town-wall.html): 25 m to its walk, towers 33 m; the citadel's 14 m and 20 m
@@ -784,7 +789,11 @@ export async function createCityWorld({ onStep = async () => {}, ground: groundL
 
   // ---- the sets, each in a kit of its own (sealed right after building so raw JS vertex arrays don't pile up on iOS)
   const sets = [];
-  const newSet = (name) => { const s = { name, kit: createWallKit(), object: null }; sets.push(s); return s; };
+  const newSet = (name) => {
+    const s = { name, kit: createWallKit(), object: null };
+    if (WALL_SETS.test(name)) s.kit.drawAs = { stone: 'wallStone' };          // (the same look, a material of its own: town-textures.js)
+    sets.push(s); return s;
+  };
   const seal = () => {
     for (const s of sets) if (!s.object) {
       s.object = mergeKit(s.kit, { name: s.name, free: true });

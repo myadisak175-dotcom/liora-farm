@@ -36,7 +36,7 @@
 import * as THREE from 'three';
 import { archOutline } from './castle-kit.js';
 
-// (town-roof.js, her clay roof texture, sets this: each house's clay roof starts its picture at a place of its own along
+// (town-textures.js, for her clay roof texture, sets this: each house's clay roof starts its picture at a place of its own along
 // its eaves, so no two roofs begin on the same tiles; off, the uv are as always)
 export const ROOF_UV = { shift: false };
 const TILE_MATS = new Set(['tileRed', 'tileOrange', 'tileOchre', 'tileBrown']);

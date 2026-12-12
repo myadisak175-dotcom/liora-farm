@@ -21,8 +21,10 @@
 //   TONE.on = true    (set before the first set is merged: her picture's tone) the sky's light in the shade on paving
 //                     that faces up multiplied by TONE.shade.value (warm: the ground's shade as hers, town-tone.js);
 //                     the same as the ground painted round it has (town-city-ground.js)
-//   (town-roof.js's ROOF.on, set before the first set is merged: her clay roof texture on the clay roofs, in this same
-//   material; town-city.html?roof=1)
+//   kit.drawAs = { maker: material }   a kit's maker drawn as another material of the kit's (the town page's walls,
+//                     towers, banks and bridges draw their `stone` as `wallStone`: the same look, a material of its own)
+//   (town-textures.js's TEX.on, set before the first set is merged: the town's textures, her clay roof on the roofs of
+//   clay and the painted rubble on the buildings' stone, in this same material; town-city.html?tex=1)
 //   PAVE.world.value = 1   every piece of paving that faces up takes its pattern from where it lies in the world, not
 //                     from its own piece (town-city-ground.js, her "พื้นผืนเดียว", 10 Dec 2026): pieces laid side by side,
 //                     and the ground painted round them in the same paving, meet as one. 0: each piece its own (as before)
@@ -31,7 +33,7 @@
 
 import * as THREE from 'three';
 import { STONES, PLAIN, MASONRY_FN } from './town-wall-kit.js';
-import { ROOF, roofShader } from './town-roof.js';
+import { TEX, texShader } from './town-textures.js';
 
 export const NAMES = [...Object.keys(STONES).filter((n) => !STONES[n].lamps), ...Object.keys(PLAIN)];
 export const INDEX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -40,6 +42,7 @@ const FLAT = new Set(['paving', 'inPaving', 'doorWood', 'iron', 'glass', 'water'
 
 const COLORS = NAMES.map((n) => new THREE.Color(n in STONES ? STONES[n].color : PLAIN[n]));
 export const TOWN_COLORS = COLORS;
+TEX.colourOf = (name) => COLORS[INDEX[name]];                           // (a textured stone takes the town's colour as it is now: town-textures.js)
 const COURSES = NAMES.map((n) => (n in STONES ? new THREE.Vector4(...STONES[n].course, STONES[n].joint) : new THREE.Vector4(1, 1, 0, -1)));      // (w < 0: a plain colour)
 const N = NAMES.length;
 
@@ -93,14 +96,14 @@ function townMaterial(hide = null) {
     vec2 tuv = world ? vec2(vTownW.x, -vTownW.z) : vUv;
     vec3 base = world ? paveDrift(tuv, uTownColor[i]) : uTownColor[i];
     diffuseColor.rgb = c.w < 0.0 ? base : masonryAt(tuv, base, c.xyz, c.w); }`);
-    if (ROOF.on) roofShader(shader, { INDEX, N });                       // (her clay roof texture: town-roof.js, ?roof=1)
+    if (TEX.on) texShader(shader, { INDEX });                            // (the town's textures: town-textures.js, ?tex=1)
     if (TONE.on) {                                                       // (her picture's tone: town-tone.js, ?tone=1)
       shader.uniforms.uTownShade = TONE.shade;
       shader.fragmentShader = 'uniform vec3 uTownShade;\n' + shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (int(vTownMat + 0.5) == ${INDEX.paving} && vTownUp > 0.7) reflectedLight.indirectDiffuse *= uTownShade;`);
     }
   };
-  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (ROOF.on ? '-roof' : '') + (TONE.on ? '-tone' : '');
+  mat.customProgramCacheKey = () => (hide ? 'town-merged-far' : 'town-merged') + (TEX.on ? '-tex' : '') + (TONE.on ? '-tone' : '');
   return mat;
 }
 let shared = null;
@@ -160,7 +163,7 @@ export function merger(kit, { name = 'town', free = false } = {}) {
   const groups = [], rest = [];
   for (const shadow of [true, false]) {
     const list = [];
-    for (const [n, mk] of Object.entries(kit.M)) if (mk.p.length && n in INDEX && FLAT.has(n) !== shadow) list.push([mk, INDEX[n]]);
+    for (const [n, mk] of Object.entries(kit.M)) if (mk.p.length && n in INDEX && FLAT.has(n) !== shadow) list.push([mk, INDEX[(kit.drawAs && kit.drawAs[n]) || n]]);
     if (!list.length) continue;
     const count = list.reduce((a, [mk]) => a + mk.p.length / 3, 0);
     groups.push({ shadow, list, i: 0, from: 0, o: 0, P: new Float32Array(count * 3), N: new Int8Array(count * 3), U: new Float32Array(count * 2), A: new Uint8Array(count) });

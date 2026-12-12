@@ -104,10 +104,16 @@ Not in git: `tools/town-kit/out/` (everything `build.sh` writes) and `tools/town
    it have no textures: to show her the town as it looks, use a page private to her (as her artifact); never put the
    stand-ins in git.
    **Her first, the clay roof (11 Dec 2026)**: on `town-city.html?roof=1` with its tool (🎨 หลังคา), in git as hers
-   (`tools/textures/roof-clay/`, made ready by `tools/make-roof-texture.py` into `assets/town/roof-clay/`; README, *Her
-   clay roof texture*). Her word on size: not 4K ("ไม่ต้อง 4K … เอา เบาๆ แต่ ยังดู สวย พอ"): the colour as she painted it
+   (`tools/textures/roof-clay/`, made ready by `tools/make-town-texture.py roof-clay` into `assets/town/roof-clay/`;
+   README, *Her clay roof texture*). Her word on size: not 4K ("ไม่ต้อง 4K … เอา เบาๆ แต่ ยังดู สวย พอ"): the colour as she painted it
    (2048), the relief 1024. A texture she sends may need its rows put right before it repeats well (hers did: two rows
    sat straight over the ones below); the script does it for a running bond of tiles.
+   **A part at a time, and the stone painted here (12 Dec 2026)**: "ทำ texture ที่ละส่วนดีไหม อันนี้ref"; of who makes
+   each part's, first that she would, then of the stone "วาด ให้เลย จ้า ขอ สวยๆๆๆ". One module draws every set
+   (`town-textures.js`, `?tex=1`; `?roof=1` her roof alone); the houses' stone storeys have the painted rubble
+   (`tools/paint-town-stone.py`; README, *The town's textures, a part at a time*). To add a part: its maps into
+   `tools/make-town-texture.py`'s `SETS`, its set into `town-textures.js`'s `SETS` (the kit's materials it goes on),
+   shown to her before and after from a street like her picture's, the next only when she says.
    **Her picture's tone (12 Dec 2026)**: on `town-city.html?tone=1` (README, *Her picture's tone on the town*): its
    light, the materials' colours (`town-tone.js`: ภาพ grey, อุ่น warmer) and sandy ways. A texture of hers for the town
    fits that tone when its average sits near the trial's base colour for its material (the card sent to her).

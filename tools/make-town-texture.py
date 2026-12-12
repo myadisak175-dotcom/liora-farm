@@ -1,36 +1,38 @@
 #!/usr/bin/env python3
-"""make-roof-texture.py: her clay roof texture made ready for the town's roofs: light, and still beautiful.
+"""make-town-texture.py: the town's textures made ready: light, and still beautiful.
 
-    python3 tools/make-roof-texture.py [SRC_DIR] [OUT_DIR]
-        SRC_DIR  default tools/textures/roof-clay   (her maps, 2048 x 2048, 11 Dec 2026)
-        OUT_DIR  default assets/town/roof-clay
+    python3 tools/make-town-texture.py SET [SRC_DIR] [OUT_DIR]
+        SET      roof-clay | house-stone   (SETS below)
+        SRC_DIR  default tools/textures/SET   (the maps, 2048 x 2048: hers as she sent them; house-stone's, painted here,
+                 are not in git: python3 tools/paint-town-stone.py makes them again)
+        OUT_DIR  default assets/town/SET
 
-Sizes (11 Dec 2026: she first asked for 4K, then "ไม่ต้อง 4K ก็ได้ … เอา เบาๆ แต่ ยังดู สวย พอ"): the colour as she
-painted it, 2048 (RT_COLOUR=N for another size: larger is a Lanczos upscale, lightly sharpened); the relief 1024
-(RT_RELIEF=N); each tile's colour 512.
+Her maps, each set: colour.jpg; normal.jpg (OpenGL: green is up the picture); height.jpg (light = high); and a grey
+"roughness.jpg", kept but not used (her roof's was the colour in grey, correlation 0.98; the town is lit without shine).
 
-In (hers, as she sent them): colour.jpg; normal.jpg (OpenGL: green is up the picture); height.jpg (light = high);
-roughness.jpg, which is the colour map in grey (their correlation is 0.98), so it brings nothing and is not used
-(the town's houses are lit without shine anyway: Lambert).
+Sizes (11 Dec 2026: "ไม่ต้อง 4K ก็ได้ … เอา เบาๆ แต่ ยังดู สวย พอ"), by how near and how big each is seen: the roofs and the
+wall's stone, seen close and over much of the view, keep her colour at 2048 and their relief at 1024; dressed stone, doors
+and the stable's boards, small pieces, their colour at 1024 and relief at 512; each piece's own colour 512. RT_COLOUR=N / RT_RELIEF=N for others (larger
+than hers: a Lanczos upscale, lightly sharpened).
 
-Out:
-  colour-2k.jpg   the colour, sRGB
-  nh-1k.jpg       the relief in one picture: red = the normal's x, green = its y (128 = flat), blue = the height;
-                  a JPEG with no chroma subsampling (4:4:4: red, green and blue each kept sharp)
-  tiles-512.png   each tile's own average colour (sRGB): the roof shader's "tile to tile" slider evens the tiles out with
-                  it, or makes them differ more
-  roof-clay.json  for the shader: tiles across and down, the average colour (linear), where the eave starts, the files
+Out (OUT_DIR):
+  colour-2k.jpg / colour-1k.jpg   the colour, sRGB
+  nh-1k.jpg / nh-512.jpg          the relief in one picture: red = the normal's x, green = its y (128 = flat), blue = the
+                                  height; a JPEG with no chroma subsampling (4:4:4: red, green and blue each kept sharp)
+  tiles-512.png                   (sets with pieces) each piece's own average colour (sRGB): the shader's "piece to
+                                  piece" slider evens them out with it, or makes them differ more
+  SET.json                        for the shader: the average colour (linear), where a roof's eave starts, the files
   (RT_PREVIEW=DIR: pictures to check by eye there; RT_BLOCK=short: move the shorter run of rows instead)
 
 Steps:
-  1. The rows. Her picture has 12 rows of 12 tiles in a running bond (each row half a tile over the next), but in two
-     places a row sits straight over the one below it (row 4 under row 3, and row 0 under row 11 where the picture
-     wraps from its bottom to its top). On a roof, where the picture repeats, those show as seams. So the rows from
-     one of those places to the other are moved half a tile sideways (the picture wraps sideways seamlessly), cut out
-     along the gaps' darkest line by a minimum-error cut (the same cut for every map). After it every row sits half a
-     tile over the next, all the way round, both ways.
+  1. The bond (sets laid in a running bond: her roof's tiles, the dressed stone). Each row should sit half a piece over
+     the next, but in her pictures two places had a row straight over the one below it (seams on a wall or a roof where
+     the picture repeats). The rows from one such place to the other are moved half a piece sideways (the picture wraps
+     sideways seamlessly), cut out along the gaps' darkest line by a minimum-error cut (the same for every map). After
+     it every row sits half a piece over the next, all the way round, both ways.
   2. Sizes. Each map to its size, wrapped first so the edges stay seamless (smaller: averaged; the normal renormalised).
-  3. The tiles. A watershed of the height map from a seed over every tile's middle; each tile's average colour.
+  3. The pieces (sets with tiles): a watershed of the height map (the dark gaps are its ridges), seeded over every
+     piece's middle (a bonded grid) or from each stone's core (the wall's rubble); each piece's average colour.
 """
 import json
 import os
@@ -40,12 +42,23 @@ import cv2
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'tools', 'textures', 'roof-clay')
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'assets', 'town', 'roof-clay')
-SIZE_COL = int(os.environ.get('RT_COLOUR', 2048))
-SIZE_REL = int(os.environ.get('RT_RELIEF', 1024))
+# each set: rows down her picture and pieces across a row (a bonded set: put right, pieces found on its grid); pieces:
+# 'grid' | 'blobs' | None (no piece colours); the sizes it is made at; eave: a roof (its eave starts on an outline)
+SETS = {
+    'roof-clay':     dict(rows=12, cols=12, bond=True,  pieces='grid',  colour=2048, relief=1024, eave=True),
+    'house-stone':   dict(rows=12, cols=None, bond=False, pieces='blobs', colour=2048, relief=1024, eave=False),
+}
+if len(sys.argv) < 2 or sys.argv[1] not in SETS:
+    sys.exit('which set? ' + ' | '.join(SETS))
+NAME = sys.argv[1]
+CFG = SETS[NAME]
+SRC = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'tools', 'textures', NAME)
+OUT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, 'assets', 'town', NAME)
+SIZE_COL = int(os.environ.get('RT_COLOUR', CFG['colour']))
+SIZE_REL = int(os.environ.get('RT_RELIEF', CFG['relief']))
 SIZE_TILES = 512
-TILES = 12                                   # tiles across the picture (and rows down it)
+ROWS = CFG['rows'] or 12                     # rows down the picture
+COLS = CFG['cols'] or 12                     # pieces across a row
 BLOCK = os.environ.get('RT_BLOCK', 'long')   # which rows are moved: the longer run between the two breaks, or the shorter
 
 
@@ -70,11 +83,11 @@ def linear_to_srgb(c):
 def gap_rows(height):
     """y of each horizontal gap (the darkest line between two rows), one per row, in order (wrapping)."""
     prof = height.astype(np.float32).mean(1)
-    n, pitch = len(prof), len(prof) / TILES
+    n, pitch = len(prof), len(prof) / ROWS
     found = []
     # the first gap: the darkest row of the profile's first pitch; then the darkest near each pitch after it
     y0 = int(np.argmin(prof[:int(pitch)]))
-    for k in range(TILES):
+    for k in range(ROWS):
         c = y0 + k * pitch
         lo, hi = int(c - pitch * 0.25), int(c + pitch * 0.25)
         ys = np.arange(lo, hi)
@@ -87,16 +100,16 @@ def row_phases(height, gaps):
     """each row's vertical gaps, as a phase in px (0 .. a tile): where its tiles' joints fall across the picture."""
     n = height.shape[0]
     w = height.shape[1]
-    pitch = w / TILES
+    pitch = w / COLS
     h2 = np.vstack([height, height]).astype(np.float32)
     out = []
-    for i in range(TILES):
+    for i in range(ROWS):
         y0 = gaps[i]
-        y1 = gaps[(i + 1) % TILES] + (n if i == TILES - 1 else 0)
+        y1 = gaps[(i + 1) % ROWS] + (n if i == ROWS - 1 else 0)
         band = h2[y0 + 30: y1 - 30].mean(0)          # the row's middle, away from the gaps above and below it
-        # the joints: the darkest columns, one a tile
+        # the joints: the darkest columns, one a piece
         ph = []
-        for k in range(TILES):
+        for k in range(COLS):
             lo = int(k * pitch)
             seg = np.arange(lo, lo + int(pitch))
             ph.append(seg[np.argmin(band[seg % w])] - k * pitch)
@@ -142,7 +155,7 @@ def min_error_cut(err):
 def fix_rows(maps, height):
     """maps: dict of float32 pictures (same size). Returns them with the rows' bond put right (and a report)."""
     n, w = height.shape
-    pitch = w / TILES
+    pitch = w / COLS
     gaps = gap_rows(height)
     phases = row_phases(height, gaps)
     half = pitch / 2
@@ -150,7 +163,7 @@ def fix_rows(maps, height):
     kind = [0 if abs(((p - phases[0] + half) % pitch) - half) < pitch / 4 else 1 for p in phases]
     report = {'gaps': gaps, 'phases': [round(p, 1) for p in phases], 'kind': kind}
     # runs of rows that alternate; a break where a row is the same kind as the row above it (wrapping)
-    breaks = [i for i in range(TILES) if kind[i] == kind[i - 1]]
+    breaks = [i for i in range(ROWS) if kind[i] == kind[i - 1]]
     report['breaks'] = breaks
     if not breaks:
         return maps, report
@@ -158,11 +171,11 @@ def fix_rows(maps, height):
         sys.exit(f'rows: {len(breaks)} breaks in the bond ({breaks}); this script puts right two. kinds: {kind}')
     # the block of rows from one break to the other (the shorter way round) is moved half a tile sideways
     a, b = breaks
-    block = list(range(a, b)) if ((b - a) <= TILES / 2) == (BLOCK == 'short') else list(range(b, a + TILES))
-    block = [r % TILES for r in block]
+    block = list(range(a, b)) if ((b - a) <= ROWS / 2) == (BLOCK == 'short') else list(range(b, a + ROWS))
+    block = [r % ROWS for r in block]
     first, last = block[0], block[-1]
     # how far: so the block's joints land half a tile from those of the rows beside it
-    others = [i for i in range(TILES) if i not in block]
+    others = [i for i in range(ROWS) if i not in block]
     target = np.array([phases[i] for i in others if kind[i] == kind[first]])      # rows the block's first kind should not match
     shift = (np.mean(target) + half) - phases[first]
     shift = int(round(((shift + pitch / 2) % pitch) - pitch / 2))
@@ -171,9 +184,9 @@ def fix_rows(maps, height):
     report['block'] = block
     report['shift'] = shift
     # the cuts: near the gap above the block's first row and the gap above the row after its last
-    cuts = [gaps[first], gaps[(last + 1) % TILES]]
+    cuts = [gaps[first], gaps[(last + 1) % ROWS]]
     # work with the picture rolled so the block lies away from its top and bottom edges
-    roll = n // 2 - (gaps[first] + ((gaps[(last + 1) % TILES] - gaps[first]) % n) // 2)
+    roll = n // 2 - (gaps[first] + ((gaps[(last + 1) % ROWS] - gaps[first]) % n) // 2)
     R = {k: np.roll(v, roll, 0) for k, v in maps.items()}
     S = {k: np.roll(v, shift, 1) for k, v in R.items()}                       # the block's rows, moved
     c0 = (cuts[0] + roll) % n
@@ -233,24 +246,25 @@ def tiles_mean(colour_lin, height):
     picture wrapped round so a tile over an edge is one tile. Every pixel belongs to a tile, the gaps included."""
     from skimage.segmentation import watershed
     n, w = height.shape
-    pitch = w / TILES
+    pitch = w / COLS
     gaps = gap_rows(height)
     phases = row_phases(height, gaps)
     P = 220
     elev = cv2.copyMakeBorder(255 - cv2.GaussianBlur(height.astype(np.float32), (0, 0), 1.2), P, P, P, P, cv2.BORDER_WRAP)
     markers = np.zeros(elev.shape, np.int32)
-    for r in range(TILES):
-        y = (gaps[r] + ((gaps[(r + 1) % TILES] - gaps[r]) % n) / 2) % n
-        for k in range(TILES):
+    for r in range(ROWS):
+        y = (gaps[r] + ((gaps[(r + 1) % ROWS] - gaps[r]) % n) / 2) % n
+        for k in range(COLS):
             x = (phases[r] + (k + 0.5) * pitch) % w
             for dy in (-n, 0, n):
                 for dx in (-w, 0, w):
                     cy, cx = int(round(y + dy + P)), int(round(x + dx + P))
                     if 0 <= cy < elev.shape[0] and 0 <= cx < elev.shape[1]:
-                        cv2.rectangle(markers, (cx - 50, cy - 50), (cx + 50, cy + 50), r * TILES + k + 1, -1)     # (broad: a crack in a tile does not split it)
+                        hx, hy = round(pitch * 0.293), round(n / ROWS * 0.293)
+                        cv2.rectangle(markers, (cx - hx, cy - hy), (cx + hx, cy + hy), r * COLS + k + 1, -1)     # (broad: a crack in a piece does not split it)
     lab = watershed(elev, markers)[P:-P, P:-P]
     # each tile's colour: the average of its inside, away from its outline (each tile's own region, eroded)
-    m = TILES * TILES + 1
+    m = ROWS * COLS + 1
     core = np.zeros_like(lab)
     for t in range(1, m):
         reg = (lab == t).astype(np.uint8)
@@ -265,6 +279,51 @@ def tiles_mean(colour_lin, height):
     return means[lab].astype(np.float32), found, lab
 
 
+def blobs_mean(colour_lin, height):
+    """each stone's average colour (linear), as a picture, for a set laid at random (the wall's rubble): a stone's core
+    is where the height map stands well above its mortar, cores joined round the wrap; a watershed of the height map
+    grows each core out to the mortar's middle (the picture wrapped round, the cores' numbers the same in the copies)."""
+    from skimage.segmentation import watershed
+    n, w = height.shape
+    h = cv2.GaussianBlur(height.astype(np.float32), (0, 0), 1.5)
+    thr, _ = cv2.threshold(np.clip(h, 0, 255).astype(np.uint8), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    core = cv2.erode((h > thr).astype(np.uint8), np.ones((9, 9), np.uint8))
+    count, lab = cv2.connectedComponents(core, connectivity=4)
+    parent = np.arange(count)
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    pairs = np.concatenate([np.stack([lab[:, 0], lab[:, -1]], 1), np.stack([lab[0], lab[-1]], 1)])
+    pairs = np.unique(pairs[(pairs[:, 0] > 0) & (pairs[:, 1] > 0)], axis=0)
+    for p, q in pairs:
+        rp, rq = find(p), find(q)
+        if rp != rq:
+            parent[max(rp, rq)] = min(rp, rq)
+    lab = np.array([find(i) for i in range(count)])[lab].astype(np.int32)
+    ids, counts = np.unique(lab[lab > 0], return_counts=True)
+    lab[np.isin(lab, ids[counts < 150])] = 0                   # (specks)
+    P = 96
+    elev = cv2.copyMakeBorder(255 - h, P, P, P, P, cv2.BORDER_WRAP)
+    mk = cv2.copyMakeBorder(lab, P, P, P, P, cv2.BORDER_WRAP)
+    full = watershed(elev, mk)[P:-P, P:-P]
+    m = int(full.max()) + 1
+    inner = np.zeros_like(full)
+    for t in np.unique(full):
+        reg = cv2.erode((full == t).astype(np.uint8), np.ones((7, 7), np.uint8))
+        inner[reg > 0] = t
+    L = inner.ravel()
+    cnt = np.bincount(L, minlength=m).astype(np.float64)
+    means = np.zeros((m, 3))
+    for ch in range(3):
+        means[:, ch] = np.bincount(L, weights=colour_lin[..., ch].ravel(), minlength=m) / np.maximum(cnt, 1)
+    for t in np.unique(full):
+        if cnt[t] < 50:
+            means[t] = colour_lin[full == t].mean(0)
+    return means[full].astype(np.float32), len(np.unique(full)), full
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     col = load('colour.jpg').astype(np.float32)[..., ::-1]          # RGB
@@ -273,12 +332,14 @@ def main():
     if col.shape[:2] != hgt.shape or nor.shape[:2] != hgt.shape:
         sys.exit('the maps are not the same size')
 
-    fixed, rep = fix_rows({'col': col, 'nor': nor, 'hgt': hgt}, hgt)
-    print('rows:', json.dumps(rep))
-    col, nor, hgt = fixed['col'], fixed['nor'], fixed['hgt']
-    gaps2 = gap_rows(hgt)
-    rep2 = row_phases(hgt, gaps2)
-    print('gaps after:', gaps2, 'phases after:', [round(float(p), 1) for p in rep2])
+    rep, gaps2 = None, None
+    if CFG['bond']:
+        fixed, rep = fix_rows({'col': col, 'nor': nor, 'hgt': hgt}, hgt)
+        print('rows:', json.dumps(rep))
+        col, nor, hgt = fixed['col'], fixed['nor'], fixed['hgt']
+        gaps2 = gap_rows(hgt)
+        rep2 = row_phases(hgt, gaps2)
+        print('gaps after:', gaps2, 'phases after:', [round(float(p), 1) for p in rep2])
 
     # 2. sizes
     name = lambda what, n, ext: f'{what}-{n // 1024}k.{ext}' if n >= 1024 else f'{what}-{n}.{ext}'
@@ -289,41 +350,50 @@ def main():
     n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
     hh = np.clip(resize(hgt, SIZE_REL), 0, 255)
     nh = np.dstack([(n[..., 0] * 0.5 + 0.5) * 255, (n[..., 1] * 0.5 + 0.5) * 255, hh])
-    f_col, f_rel, f_til = name('colour', SIZE_COL, 'jpg'), name('nh', SIZE_REL, 'jpg'), name('tiles', SIZE_TILES, 'png')
+    f_col, f_rel = name('colour', SIZE_COL, 'jpg'), name('nh', SIZE_REL, 'jpg')
     cv2.imwrite(os.path.join(OUT, f_col), np.round(np.clip(c, 0, 255)[..., ::-1]).astype(np.uint8),
                 [cv2.IMWRITE_JPEG_QUALITY, 87, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_420])
     cv2.imwrite(os.path.join(OUT, f_rel), np.round(np.clip(nh, 0, 255)[..., ::-1]).astype(np.uint8),
                 [cv2.IMWRITE_JPEG_QUALITY, 92, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
 
-    # 3. the tiles (at 2K: enough; written at 1K)
+    # 3. the pieces (found at her size; written at 512)
     lin = srgb_to_linear(col)
-    pic, count, labels = tiles_mean(lin, hgt)
-    print('tiles found:', count)
-    small = cv2.resize(pic, (SIZE_TILES, SIZE_TILES), interpolation=cv2.INTER_AREA)
-    cv2.imwrite(os.path.join(OUT, f_til), np.round(linear_to_srgb(small)[..., ::-1]).astype(np.uint8))
     mean = lin.reshape(-1, 3).mean(0)
     meta = {
-        'made_by': 'tools/make-roof-texture.py',
-        'tiles': [TILES, TILES],
+        'made_by': 'tools/make-town-texture.py ' + NAME,
+        'rows': CFG['rows'], 'across': CFG['cols'],              # (null: not counted, the shader is told its own)
         'mean_linear': [round(float(v), 5) for v in mean],
-        'colour': f_col, 'relief': f_rel, 'tile_means': f_til,
-        'sizes': {'colour': SIZE_COL, 'relief': SIZE_REL, 'tile_means': SIZE_TILES}, 'tiles_found': count, 'rows': rep,
-        # (after the fix: each row's gap line, px of the 2048 picture from its top; the shader starts a roof's eave
-        # 3 px above the first, on the outline under a row of lips)
-        'gaps_after': [int(g) for g in gaps2],
-        'eave_v0': round((gaps2[0] - 3) / hgt.shape[0], 6),
+        'colour': f_col, 'relief': f_rel,
+        'sizes': {'colour': SIZE_COL, 'relief': SIZE_REL},
     }
-    with open(os.path.join(OUT, 'roof-clay.json'), 'w') as f:
+    if CFG['pieces']:
+        pic, count, labels = tiles_mean(lin, hgt) if CFG['pieces'] == 'grid' else blobs_mean(lin, hgt)
+        print('pieces found:', count)
+        f_til = name('tiles', SIZE_TILES, 'png')
+        small = cv2.resize(pic, (SIZE_TILES, SIZE_TILES), interpolation=cv2.INTER_AREA)
+        cv2.imwrite(os.path.join(OUT, f_til), np.round(linear_to_srgb(small)[..., ::-1]).astype(np.uint8))
+        meta.update({'tile_means': f_til, 'pieces_found': count})
+        meta['sizes']['tile_means'] = SIZE_TILES
+    if rep:
+        meta['bond'] = rep
+        # (after the fix: each row's gap line, px of her picture from its top)
+        meta['gaps_after'] = [int(g) for g in gaps2]
+    # a roof's eave starts 3 px above the first gap line, on the outline under a row of lips
+    meta['eave_v0'] = round((gaps2[0] - 3) / hgt.shape[0], 6) if CFG['eave'] else 0
+    with open(os.path.join(OUT, NAME + '.json'), 'w') as f:
         json.dump(meta, f, indent=1)
 
-    # pictures to check (RT_PREVIEW=DIR): the colour after the rows' fix, and 2 x 2 of it round the wrap
+    # pictures to check (RT_PREVIEW=DIR): the colour after the bond's fix, 2 x 2 of it round the wrap, the pieces
     pv = os.environ.get('RT_PREVIEW')
     if pv:
         os.makedirs(pv, exist_ok=True)
-        cv2.imwrite(os.path.join(pv, 'colour-2k-fixed.png'), np.round(np.clip(col, 0, 255)[..., ::-1]).astype(np.uint8))
+        cv2.imwrite(os.path.join(pv, NAME + '-fixed.png'), np.round(np.clip(col, 0, 255)[..., ::-1]).astype(np.uint8))
         t = np.tile(col, (2, 2, 1))
-        c = t[2048 - 600: 2048 + 600, 2048 - 600: 2048 + 600]
-        cv2.imwrite(os.path.join(pv, 'colour-wrap.png'), np.round(c[..., ::-1]).astype(np.uint8))
+        k = col.shape[0]
+        c = t[k - 600: k + 600, k - 600: k + 600]
+        cv2.imwrite(os.path.join(pv, NAME + '-wrap.png'), np.round(c[..., ::-1]).astype(np.uint8))
+        if CFG['pieces']:
+            cv2.imwrite(os.path.join(pv, NAME + '-pieces.png'), np.round(linear_to_srgb(pic)[..., ::-1]).astype(np.uint8))
     print('done ->', OUT)
 
 

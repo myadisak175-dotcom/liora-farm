@@ -10,3 +10,6 @@ assets/animations/packs/
 # but their licence forbids handing the files on through another site): docs/town-kit.md says which and where from.
 tools/town-kit/out/
 tools/town-kit/tex/
+# The town's painted stone as its painter leaves it (tools/paint-town-stone.py makes it again): only what
+# tools/make-town-texture.py makes of it (assets/town/house-stone/) is committed
+tools/textures/house-stone/

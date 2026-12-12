@@ -1,9 +1,7 @@
 {
- "made_by": "tools/make-roof-texture.py",
- "tiles": [
-  12,
-  12
- ],
+ "made_by": "tools/make-town-texture.py roof-clay",
+ "rows": 12,
+ "across": 12,
  "mean_linear": [
   0.28518,
   0.142,
@@ -11,14 +9,14 @@
  ],
  "colour": "colour-2k.jpg",
  "relief": "nh-1k.jpg",
- "tile_means": "tiles-512.png",
  "sizes": {
   "colour": 2048,
   "relief": 1024,
   "tile_means": 512
  },
- "tiles_found": 144,
- "rows": {
+ "tile_means": "tiles-512.png",
+ "pieces_found": 144,
+ "bond": {
   "gaps": [
    9,
    184,

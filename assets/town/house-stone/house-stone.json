@@ -1,0 +1,20 @@
+{
+ "made_by": "tools/make-town-texture.py house-stone",
+ "rows": 12,
+ "across": null,
+ "mean_linear": [
+  0.29795,
+  0.29785,
+  0.34211
+ ],
+ "colour": "colour-2k.jpg",
+ "relief": "nh-1k.jpg",
+ "sizes": {
+  "colour": 2048,
+  "relief": 1024,
+  "tile_means": 512
+ },
+ "tile_means": "tiles-512.png",
+ "pieces_found": 99,
+ "eave_v0": 0
+}
