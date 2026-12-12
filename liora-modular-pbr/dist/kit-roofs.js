@@ -1,0 +1,144 @@
+// Roof origin is the centre of the full plan, on the wall plate.
+// Each slope runs from an eave AB to a ridge CD. Clip the curved pans
+// against both rakes before capping a hip or a valley.
+import {builder,V,W} from './kit-mesh.js?v=1';
+import {uv} from '../src/lime-layout.mjs';
+export const pitch=.365/.34, over=.52, plate=.19;
+export const plans={
+ cottage:{w:3,d:2,slope:.72}, town:{w:2,d:3,front:true}, hip:{w:4,d:3},
+ manor:{w:5,d:4,wing:1.5*W}, inn:{w:6,d:4,wing:0}
+};
+export function roof(key,far=false){
+ const {face,beam,box,post,window,finish}=builder();
+ const {w,d,slope=pitch,front,wing}=plans[key]||{};
+ const a=w*W/2+over,b=d*W/2+over,e=plate-over*slope;
+ let serial=0;
+ function slopeFace(A,B,C,D){
+   const axis=B.clone().sub(A).normalize(), width=A.distanceTo(B);
+   const left=C.clone().sub(A).dot(axis),right=D.clone().sub(A).dot(axis);
+   const rise=C.clone().sub(A).addScaledVector(axis,-left);
+   const lo=Math.min(0,left),hi=Math.max(width,right);
+   const rows=Math.max(1,Math.round(Math.hypot(rise.x,rise.z)/.34)),cols=Math.round((hi-lo)/.42);
+   const at=(x,t,y=0)=>A.clone().addScaledVector(axis,x).addScaledVector(rise,t).add(V(0,y,0));
+   const deck=[A,B,D,C];if(C.distanceTo(D)<.001)deck.pop();
+   face(deck.map(p=>p.clone().add(V(0,-.078,0))),'wood',.49);
+   for(const [h,r,l] of [[-.145,.205,.72],[-.037,.082,1],[-.26,.052,.91]])
+     beam(A.clone().add(V(0,h,0)),B.clone().add(V(0,h,0)),r,.19,l);
+   for(let i=0;i<Math.ceil(width/.8);i++){
+     const x=(i+.5)*width/Math.ceil(width/.8);
+     beam(at(x,0,-.26),at(x,.83/Math.hypot(rise.x,rise.z),-.22),.134,.13,.75);
+   }
+   function emit(points,shade){
+     // Interpolate the position and UV together at each crossing.
+     for(const f of [p=>p[0]-left*p[1],p=>width+(right-width)*p[1]-p[0]]){
+       const out=[];
+       for(let i=0;i<points.length;i++){
+         const p=points[i],q=points[(i+1)%points.length],u=f(p),v=f(q);
+         if(u>=-1e-7)out.push(p);
+         if((u>1e-7&&v< -1e-7)||(v>1e-7&&u< -1e-7))out.push(p.map((n,k)=>n+(q[k]-n)*u/(u-v)));
+       }
+       points=out;
+     }
+     if(points.length<3)return;
+     const pos=points.map(p=>at(...p));
+     const n=pos[1].clone().sub(pos[0]).cross(pos[2].clone().sub(pos[0]));
+     if(n.lengthSq()<1e-15)return;
+     if(n.y<0){points.reverse();pos.reverse()}
+     face(pos,'tile',shade,points.map(p=>p.slice(3)));
+   }
+   if(far){
+     emit([[lo,0,.047,0,0],[hi,0,.047,cols/10,0],[hi,1,.047,cols/10,-rows/7],[lo,1,.047,0,-rows/7]],.92);
+     return;
+   }
+   const unit=(hi-lo)/cols;
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+     const n=serial++,u=(n*7+3)%10,v=(Math.floor(n/9)+j*3+i*2)%7;
+     const shade=.89+.09*Math.sin(14.8*n);
+     // Five points per arch. Two strips per pan and one extra at the eave.
+     const rings=[[0,-.049,.985],[.018,.023,.923],[1.04,-.005,.014]];
+     if(!j)rings.unshift([.036,-.073,.998]);
+     let prev;
+     for(const [t,y,f] of rings){
+       const row=[0,.055,.076,.055,0].map((h,k)=>[lo+(i+k/4)*unit,(j+t-.042)/rows,y+h,(u+.026+.948*k/4)/10,(v+f)/7]);
+       if(prev)for(let k=0;k<4;k++)emit([prev[k],prev[k+1],row[k+1],row[k]],shade);
+       prev=row;
+     }
+   }
+ }
+ function cap(A,B,r=.21){
+   const dir=B.clone().sub(A),side=V(-dir.z,0,dir.x).normalize(),n=Math.ceil(dir.length()/.53);
+   beam(A,B,.14,.22,.42);
+   for(let i=0;i<n;i++){
+     const ring=(t,h)=>Array.from({length:7},(_,k)=>{
+       const ang=k*Math.PI/6;
+       return A.clone().addScaledVector(dir,(i+t)/n).addScaledVector(side,Math.cos(ang)*r*h).add(V(0,.014+Math.sin(ang)*r*h,0));
+     });
+     const a=ring(-.03,1.03),b=ring(.085,1.09),c=ring(1.02,.95);
+     for(const [p,q,l] of [[a,b,1],[b,c,.79]])
+       for(let k=0;k<6;k++)face([p[k],q[k],q[k+1],p[k+1]],'roof',l+.07*Math.cos(i),[[.05,.04+k*.048],[.42,.04+k*.048],[.42,.088+k*.048],[.05,.088+k*.048]],0xffe6d4);
+     if(!i)face(a,'solid',.9,undefined,0x914e33);
+     if(i===n-1)face(c.reverse(),'solid',.9,undefined,0x914e33);
+   }
+ }
+ function verge(A,B){
+   for(const [dy,thick,tone] of [[-.11,.22,.81],[.016,.088,1.13]])
+     beam(A.clone().add(V(0,dy,0)),B.clone().add(V(0,dy,0)),thick,.19,tone);
+ }
+ if(key==='cap'){cap(V(-.84,0,0),V(.84,0,0));return finish()}
+ if(key==='lean'){
+   const end=x=>V(x,-.71,1.38),back=x=>V(x,0,0);
+   slopeFace(end(-1.13),end(1.13),back(-1.13),back(1.13));
+   for(const s of [-1,1]){
+     const x=s*.91;verge(end(s*1.13),back(s*1.13));
+     post(x,-1.49,.06,.07,.14);beam(V(x,-.9,1.32),V(x,-.9,0),.14);
+     beam(V(x,-1.43,.07),V(x,-.88,1.04),.12);
+   }
+   return finish();
+ }
+ if(key==='dormer'){
+   // Base centred at the intersection with a standard 36.5:34 roof.
+   const h=1.34;
+   for(const s of [-1,1]){
+     const A=V(s*.98,1.24,.36),B=V(s*.98,1.24,-1.25);
+     const C=V(0,2.18,.36),D=V(0,2.18,-2.18/pitch);
+     slopeFace(A,B,C,D);verge(A,C);
+     face([V(s*.8,-.08,.12),V(s*.8,h,.12),V(s*.8,h,-1.31)],'wood',.75,[[0,0],[0,.8],[.6,.8]]);
+     post(s*.74,-.11,h,.15,.135);
+     beam(V(s*.81,1.28,.16),V(0,2.08,.16),.13);
+   }
+   face([V(-.8,-.07,.1),V(.8,-.07,.1),V(.8,h,.1),V(0,2.12,.1),V(-.8,h,.1)],'lime',1,[[0,0],[1,0],[1,.65],[.5,1],[0,.65]].map(p=>uv(4,...p)));
+   window(0,.69,.16,1.15,1.01);box(0,.02,.2,1.78,.18,.34);box(0,1.34,.17,1.69,.12,.18);
+   post(0,h,2.06,.16);cap(V(0,2.18,.44),V(0,2.18,-2.05),.16);
+   return finish();
+ }
+ if(key==='hip'){
+   const top=s=>V(s*(a-b),e+slope*b,0);
+   for(const s of [-1,1]){
+     slopeFace(V(-a,e,s*b),V(a,e,s*b),top(-1),top(1));
+     slopeFace(V(s*a,e,-b),V(s*a,e,b),top(s),top(s));
+     for(const t of [-1,1])cap(V(s*a,e,t*b),top(s));
+   }
+   cap(top(-1),top(1));
+ }else if(wing!==undefined){
+   const l=W+over,z=-b+l,h=e+slope*l;
+   const A=V(-a,h,z),B=V(wing,h,z),C=V(a,h,z),D=V(wing,h,b);
+   const L=V(wing-l,e,z+l),R=V(wing+l,e,z+l),P=V(-a,e,-b),Q=V(-a,e,z+l);
+   const U=V(wing-l,e,b),F=V(wing+l,e,b),G=V(a,e,-b);
+   const corner=key==='manor';
+   slopeFace(P,G,A,corner?B:C);slopeFace(Q,L,A,B);
+   if(!corner){slopeFace(R,V(a,e,z+l),B,C);verge(G,C);verge(V(a,e,z+l),C)}
+   slopeFace(L,U,B,D);slopeFace(corner?G:R,F,B,D);
+   for(const [p,q] of [[P,A],[Q,A],[U,D],[F,D]])verge(p,q);
+   cap(A,corner?B:C);cap(B,D);cap(L,B,.18);cap(corner?G:R,B,.18);
+ }else{
+   const x=front?b:a,z=front?a:b,h=e+slope*z;
+   for(const s of [-1,1]){
+     slopeFace(V(-x,e,s*z),V(x,e,s*z),V(-x,h,0),V(x,h,0));
+     for(const t of [-1,1])verge(V(t*x,e,s*z),V(t*x,h,0));
+   }
+   cap(V(-x-.09,h,0),V(x+.09,h,0));
+ }
+ const out=finish();
+ if(front)out.rotation.y=Math.PI/2;
+ return out;
+}

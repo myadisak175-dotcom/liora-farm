@@ -1,5 +1,9 @@
 # Liora Farm · Modular PBR
 
+[ชุดต่อบ้าน V2 · 50 ชิ้นและบ้าน 5 ทรง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html) · [คู่มือจุดต่อและขนาด](KIT-TH.md)
+
+![โรงเตี๊ยมตัว T จากชุดบ้าน V2](dist/KitInn.jpg)
+
 [เปิดโมเดลบ้านบนมือถือ](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/) · [ปรับผิว PBR](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/?edit=1&view=plaster) · [ดูซุ้มหิน](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/?view=arch)
 
 หากดาวน์โหลดชุดซอร์ส ZIP ให้รัน `npm run models` ก่อนเปิดเว็บเพื่อสร้างไฟล์ GLB และใช้ `npm run textures` หากต้องการไฟล์ PNG แยก

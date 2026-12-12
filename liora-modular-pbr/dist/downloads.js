@@ -104,6 +104,17 @@ const packs = {
     "src/ashlar-maps.mjs",
     "src/ashlar.mjs",
     "src/build.mjs",
+    "KIT-TH.md",
+    "dist/kit.html",
+    "dist/KitInn.jpg",
+    "dist/kit.css",
+    "dist/kit.js",
+    "dist/kit-layout.js",
+    "dist/kit-roofs.js",
+    "dist/kit-mesh.js",
+    "dist/kit-export.js",
+    "dist/kit-parts.js",
+    "kit-test.mjs",
     "src/ceramics.mjs",
     "src/chimney.mjs",
     "src/clay-maps.mjs",
@@ -177,16 +188,20 @@ function record(...fields) {
   return bytes;
 }
 export async function archive(pack, progress) {
-  const files = packs[pack];
+  return zipFiles(packs[pack],progress,async name=>{
+    const rel = pack === 'liora-source' || name === 'README-TH.txt' ? '../' : './';
+    const res = await fetch(new URL(rel+name+'?v=12',import.meta.url));
+    if (!res.ok) throw new Error(name+' '+res.status);
+    return res.arrayBuffer();
+  });
+}
+export async function zipFiles(files,progress,load) {
   const parts = [], directory = [];
   let offset = 0, dirSize = 0, next = 0, completed = 0;
   async function appendFiles() {
     while (next < files.length) {
       const name = files[next++];
-      const rel = pack === 'liora-source' || name === 'README-TH.txt' ? '../' : './';
-      const res = await fetch(new URL(rel+name+'?v=11',import.meta.url));
-      if (!res.ok) throw new Error(name+' '+res.status);
-      const data = new Uint8Array(await res.arrayBuffer());
+      const data = new Uint8Array(await load(name));
       const key = new TextEncoder().encode(name);
       const fields = [20, 0x800, 0, 0, 0x5d8c, [crc32(data)], [data.length], [data.length], key.length, 0];
       const header = record([0x04034b50],...fields);
