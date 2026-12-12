@@ -63,7 +63,7 @@ async function start(){
    camera.aspect=w/h;camera.updateProjectionMatrix();
    const close=parts&&Object.hasOwn(inserts,pick.value);
    const angles={manor:[-.47,1.64,1],inn:[-.15,1.68,1],ridgeEnd:[1.18,.53,1],stepJoin:[.83,.51,1],
-     valley:[.23,1.32,1],valleyShort:[.23,1.32,1],valleyLong:[.23,1.32,1],hipCap:[.16,1.12,1]};
+     valley:[.23,1.32,1],valleyShort:[.23,1.32,1],valleyLong:[.23,1.32,1],hipCap:[-.32,.27,1]};
    const view=parts&&angles[pick.value]?new T.Vector3(...angles[pick.value]).normalize():
      close?new T.Vector3(pick.value==='boxBay'?-.76:-.32,.195,1).normalize():
      new T.Vector3(-.56,parts ? .48 : (door.value||win.value) ? (pick.value==='cottage' ? .12 : .235) : .395,1).normalize();
