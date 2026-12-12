@@ -80,6 +80,7 @@ export function house(s,{left=null,right=null}={}){
  const shown=s.ends.map(k=>k==='shown');
  const span=gable?L:D+front,rise=plate+pitch*span/2;
  function facade(turn,len,plain){
+   const first=parts.length;
    const widths=bays(len),full=widths.findIndex(w=>w>1.9);
    const door=full+Math.max(0,Math.floor((widths.filter(w=>w>1.9).length-1)/2));
    let start=0;
@@ -111,6 +112,32 @@ export function house(s,{left=null,right=null}={}){
          wall('deck',y,v);wall(s.rail,y,v+1.196,{sx:w/W*.97});
          for(const k of [-1,1])wall('endRail',y,v+.618,{turn:k<0?3:1,sx:1},k*(w/2-.099));
        }else if(!plain&&s.flowers&&j===1&&i===full&&s.window!=='boxBay')wall('flowers',y+.64,v+.13,{sx:.92});
+     }
+   }
+   // At distance one continuous jetty edge and one uninterrupted
+   // stretch of blank masonry need only one quad each. Fold the extra
+   // edge stiles (under 6 cm) into their adjacent bay's baked posts.
+   const section=parts.slice(first);
+   function combine(group){
+     if(group.length<2)return;
+     const target=group.find(p=>p.sx>.1)||group[0];
+     const width=group.reduce((n,p)=>n+p.sx,0);
+     const shift=(width-group[0].sx)/2;
+     target.run={sx:width,offset:shift-(target===group[0]?0:(group[0].sx+target.sx)/2)};
+     for(const p of group)if(p!==target)p.run=false;
+   }
+   combine(section.filter(p=>p.id==='overhang'));
+   for(const floor of [0,H,H+T]){
+     const line=section.filter(p=>p.bay&&p.y===floor);
+     if(line.length>2&&line[0].sx<.1){
+       combine(line.slice(0,2));combine(line.slice(-2));
+     }else if(floor===0){
+       let blank=[];
+       for(const p of line){
+         if(!p.opening)blank.push(p);
+         else{combine(blank);blank=[]}
+       }
+       combine(blank);
      }
    }
  }

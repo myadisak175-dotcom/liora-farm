@@ -350,7 +350,7 @@ for(const level of [0,1]){
 }
 // Coplanar visible triangles of different materials. Partition by oriented
 // plane first, then intersect convex triangles on the dominant projection.
-function checkPlanes(obj){
+function checkPlanes(obj,all=false){
  const buckets=new Map();
  for(const m of obj.children){
    const g=m.geometry,p=g.attributes.position;
@@ -364,7 +364,7 @@ function checkPlanes(obj){
      if(!buckets.has(key))buckets.set(key,[]);
      const bucket=buckets.get(key);
      for(const other of bucket){
-       if(other.name===m.name)continue;
+       if(!all&&other.name===m.name)continue;
        const separated=(t,u)=>t.some(([x,y],j)=>{
          const [a,b]=t[(j+1)%3],project=([v,w])=>(v-x)*(b-y)-(w-y)*(a-x);
          const sign=Math.sign(project(t[(j+2)%3]));
@@ -376,3 +376,77 @@ function checkPlanes(obj){
    }
  }
 }
+
+// Level 2 uses only one opaque atlas and the original repeating tile map.
+function auditLOD(list,cap){
+ const model=assemble(list,2);
+ assert(model.children.length<=2);
+ for(const m of model.children){
+   assert(['atlas','tile'].includes(m.name));
+   assert(m.geometry.attributes.color);
+   for(const a of Object.values(m.geometry.attributes))assert(a.array.every(Number.isFinite),m.name);
+ }
+ assert(count(model)<=cap,[list[0].id,count(model),cap]);
+ return model;
+}
+for(const id of Object.keys(labels))auditLOD([{id}],400);
+function compareRoof(p){
+ const near=assemble([p],true),far=assemble([p],2);
+ const box=obj=>new T.Box3().setFromObject(obj);
+ const a=box(near),b=box(far);
+ for(const key of ['min','max'])for(const axis of ['x','y','z']){
+   assert(Math.abs(a[key][axis]-b[key][axis])<.0301,[p.id,key,axis,a[key][axis],b[key][axis]]);
+ }
+ const tile=obj=>obj.children.find(m=>m.name==='tile')?.geometry;
+ if(!tile(near))return;
+ const source=tile(near),proxy=tile(far);
+ // All original pan vertices keep both their position and their UV.
+ for(let i=0;i<source.attributes.position.count;i++){
+   const matches=Array.from({length:proxy.attributes.position.count},(_,j)=>j).some(j=>
+     ['position','uv'].every(k=>{
+       const attr=source.attributes[k],other=proxy.attributes[k];
+       for(let c=0;c<attr.itemSize;c++)if(Math.abs(attr.getComponent(i,c)-other.getComponent(j,c))>.0001)return false;
+       return true;
+     }));
+   assert(matches,p.id+' pan UV moved');
+ }
+}
+for(const id of Object.keys(houses)){
+ const list=layout(id),model=auditLOD(list,400);
+ checkPlanes(model,true);
+ console.log(id,'distant',count(model));
+ for(const p of list)if([id,'roofRun','roofEnd','dormer','chimney','tallStack'].includes(p.id))compareRoof(p);
+ for(const p of list.filter(p=>['window','pair','french','cross','bay','stone','stoneB'].includes(p.id))){
+   const near=assemble([p],true),far=assemble([p],2);
+   const surface=near.children.find(m=>m.name===(p.id.startsWith('stone')?'stone':'lime'));
+   const a=new T.Box3().setFromObject(surface),b=new T.Box3().setFromObject(far);
+   const key=p.turn>1?'min':'max',axis=p.turn%2?'x':'z';
+   assert(Math.abs(a[key][axis]-b[key][axis])<.03,p.id);
+ }
+}
+let largest=0;
+for(const {s,parts} of rowSamples){
+ const model=auditLOD(parts,s.L<=3*W?150:400);
+ largest=Math.max(largest,count(model));
+ compareRoof(parts.find(p=>p.rowRoof));
+ const bounds=new T.Box3().setFromObject(model);
+ assert(Math.abs(bounds.min.x)<.001&&Math.abs(bounds.max.x-s.L)<.001);
+ for(const zone of ['front','back']){
+   const list=parts.filter(p=>p.zone===zone&&p.bay);
+   for(const bay of ['stone','timber']){
+     const floor=list.filter(p=>(p.bay==='stone')===(bay==='stone'));
+     if(!floor.length)continue;
+     const box=new T.Box3().setFromObject(assemble(floor,2));
+     assert(Math.abs(box.min.x)<.001&&Math.abs(box.max.x-s.L)<.001);
+     const z=zone==='back'?-s.D:bay==='stone'?0:s.front;
+     assert(Math.abs(box.min.z-z)<.03&&Math.abs(box.max.z-z)<.03);
+   }
+ }
+}
+for(const L of [4.5,5.01,5.09,5.65,6.78])for(const D of [4.5,5.01,7.2,9]){
+ const heavy={...recipe(()=>.3,{L,D}),gable:false,floors:3,eave:9.83,rail:'rail',chimney:true,dormer:true};
+ auditLOD(house(heavy).parts,150);
+}
+const scene2=auditLOD(road,Math.floor(count(assemble(road))*.01));
+checkPlanes(scene2,true);
+console.log('200 rows passed, largest interior proxy',largest,'Street 7 distant',count(scene2),scene2.children.length);
