@@ -1,6 +1,8 @@
+import { finish } from './finish.js?v=4';
 // Slopes are defined by a level eave and a level (possibly point) ridge.
 // Row edges interpolate between them, including along hips and valleys.
-export function form(type, {V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,ridge,rand}) {
+export function form(type, tools) {
+  const {V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,ridge,rand}=tools;
   const offset=(p,y)=>add(p,mul(Y,y));
   function slope(name,a,b,c,d,rows) {
     group(name);
@@ -23,10 +25,10 @@ export function form(type, {V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,r
     const cols=Math.round((max-min)/.42),w=(max-min)/cols;
     for(let r=0;r<rows;r++){
       if(type==='tower'){
-        const count=Math.max(1,Math.round(a.distanceTo(b)*(1-r/rows)/.42));
+        const count=Math.max(1,Math.round(a.distanceTo(b)*(1-.78*r/rows)/.42));
         for(let j=0;j<count;j++){
           const u=(j+.5)/count, o=at(u,r/rows), span=a.distanceTo(b)/count;
-          tile(o,across,at(u,(r+1)/rows).sub(o),normal,span*(1-r/rows),1,false,span*(1-(r+1)/rows));
+          tile(o,across,at(u,(r+1)/rows).sub(o),normal,span*(1-.78*r/rows),1,false,span*(1-.78*(r+1)/rows));
         }
         continue;
       }
@@ -61,7 +63,7 @@ export function form(type, {V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,r
     }
     for(let i=0;i<count;i++){
       const p=a.clone().lerp(b,i/count);
-      tile(offset(p,valley?.19:.02),side,mul(dir,length/count),n,valley?.34:.44,valley?.55:.94,true);
+      tile(offset(p,valley?.19:(type==='tower'?.06:.02)),side,mul(dir,length/count),n,valley?.34:(type==='tower'?(i===count-1?.34:.425):.44),valley?.55:.94,true);
     }
   }
   function verge(a,b){
@@ -106,14 +108,14 @@ export function form(type, {V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,r
     }
     group('Ridge');beam(V(b-a,h-.068,0),V(a-b,h-.068,0),.38,.2,0x71452e,false);ridge(b-a-.06,h-.015,0,X,Z,2*(a-b)+.12,.47);
   } else if(type==='tower'){
-    const apex=V(0,5.5,0), corner=i=>V(3*Math.sin(i*Math.PI/4),0,3*Math.cos(i*Math.PI/4));
+    // Truncate each roof plane and roll before the copper collar.
+    const corner=i=>V(3*Math.sin(i*Math.PI/4),0,3*Math.cos(i*Math.PI/4));
+    const neck=i=>corner(i).multiplyScalar(.22).setY(4.29);
     for(let i=0;i<8;i++){
-      slope('Spire_'+i,corner(i),corner(i+1),apex,apex,14);
-      group('Spire_Roll_'+i);join(corner(i),apex);
+      slope('Spire_'+i,corner(i),corner(i+1),neck(i),neck(i+1),12);
+      group('Spire_Roll_'+i);join(corner(i),offset(neck(i),-.11));
     }
-    group('Finial');
-    lathe(apex,[[-.52,0],[-.52,.43],[-.43,.46],[-.37,.37],[.12,.17],[.18,.22],[.23,.12],[.25,0]],0x456160);
-    lathe(apex,[[.22,0],[.22,.115],[.33,.19],[.44,.15],[.50,.065],[.96,0]],0xd3a152);
+    finish(tools).spire();
   } else if(type==='awning'){
     const a=2.52,b=1.7,h=1.18;
     slope('Canopy',V(-a,0,b),V(a,0,b),V(-a,h,0),V(a,h,0),5);
@@ -128,34 +130,6 @@ export function form(type, {V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,r
       beam(p(-.29,b-.1),p(h-.28,.06),.15,.19);
     }
   } else if(type==='chimney'){
-    group('Flashing');
-    const box=(x,z,y,w,h,d,tint)=>beam(V(x-w/2,y,z),V(x+w/2,y,z),d,h,tint,false);
-    const plane=(x,z,y)=>V(x,y-z*.365/.34,z);
-    for(const s of [-1,1]){
-      face([plane(-.76,s*.63,0),plane(.76,s*.63,0),plane(.58,s*.465,.23),plane(-.58,s*.465,.23)],color(0x526267));
-      face([plane(s*.76,-.63,0),plane(s*.76,.63,0),plane(s*.58,.465,.23),plane(s*.58,-.465,.23)],color(0x465458));
-    }
-    group('Masonry');box(0,0,.56,1.09,2.8,.87,0x826957);
-    const shades=[0xb78a67,0xb67251,0xc99774,0x9c6046,0xba8060,0xb98d73];
-    const brick=()=>shades[Math.floor(rand()*shades.length)];
-    for(let i=0;i<14;i++){
-      const y=-.74+.2*i;
-      for(const s of [-1,1]){
-        const widths=i%2?[.19,.38,.38,.19]:[.38,.38,.38];
-        let x=-.57;
-        for(const w of widths){box(x+w/2,s*.424,y,w-.013,.186,.092,brick());x+=w}
-        let z=-.375;
-        const sides=i%2?[.375,.375]:[.19,.37,.19];
-        for(const w of sides){box(s*.531,z+w/2,y,.09,.186,w-.012,brick());z+=w}
-      }
-    }
-    group('Crown');box(0,0,1.78,1.26,.116,1.05,0x8a6250);
-    box(0,0,2.02,1.35,.17,1.13,0xb29579);
-    for(const s of [-1,1]){
-      group('Clay_Pot_'+s);
-      const o=V(s*.315,2.1,0);
-      lathe(o,[[0,0],[0,.267],[.085,.267],[.13,.215],[.53,.19],[.55,.236],[.66,.236],[.66,.157],[.36,.157]],0xb96843);
-      lathe(o,[[.37,.16],[.37,0]],0x281f20);
-    }
+    finish(tools).chimney();
   } else throw Error('Unknown roof form: '+type);
 }

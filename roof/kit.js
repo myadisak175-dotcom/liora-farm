@@ -1,4 +1,4 @@
-import { form } from './forms.js?v=3';
+import { form } from './forms.js?v=4';
 import * as T from 'three';
 
 // All dimensions in metres. X follows the ridge, +Z faces the street.
@@ -22,7 +22,12 @@ export async function materials() {
   map.colorSpace=T.SRGBColorSpace; map.anisotropy=4; map.flipY=false;
   const painted=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.84,side:T.DoubleSide});
   const plain=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,side:T.DoubleSide});
-  return {painted,plain};
+  const fired=await new T.TextureLoader().loadAsync(new URL('./fired.jpg',import.meta.url).href);
+  fired.colorSpace=T.SRGBColorSpace; fired.anisotropy=4; fired.flipY=false;
+  fired.userData.mimeType='image/jpeg';
+  const earth=new T.MeshStandardMaterial({map:fired,side:T.DoubleSide,vertexColors:true,roughness:.87});
+  const metal=new T.MeshStandardMaterial({map:fired,side:T.DoubleSide,vertexColors:true,roughness:.42,metalness:.28});
+  return {painted,plain,earth,metal};
 }
 
 const V=(...a)=>new T.Vector3(...a);
@@ -190,7 +195,7 @@ export function buildRoof(mats,{bays=6,rows=12,dormer=true,seed=127,type="gable"
   }
   if(type!=='gable'){
     root.name='Liora_'+type;
-    form(type,{V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,ridge,rand});
+    form(type,{vertex,batch,mats,V,X,Y,Z,add,mul,color,group,face,beam,tile,cutTile,ridge,rand});
   }else{
     buildGable();
   }

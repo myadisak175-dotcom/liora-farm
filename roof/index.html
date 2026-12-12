@@ -24,7 +24,7 @@ select{border:none;background:transparent;font:inherit;font-weight:600;color:#44
 <script type=module>
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildRoof, materials } from './kit.js?v=3';
+import { buildRoof, materials } from './kit.js?v=4';
 const el=id=>document.getElementById(id);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,150);
 const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
@@ -43,7 +43,7 @@ const picker=el('shape'), types=[...picker.options].map(o=>o.value);
 let type=types.includes(location.hash.slice(1))?location.hash.slice(1):'L', attached=false;
 const fit={
   L:[0,1,0,6.6],T:[0,1,0,6.8],hip:[0,1.35,0,5.65],
-  tower:[0,2.9,0,5.1],awning:[0,.08,.8,2.95],chimney:[0,.93,0,2.75]
+  tower:[0,3.14,0,5.18],awning:[0,.08,.8,2.95],chimney:[0,1.08,0,2.85]
 };
 const labels=['ภาพรวม','มุมบน','ด้านหน้า','ด้านข้าง'];
 const original=buttons.map(b=>b.textContent);
@@ -59,11 +59,17 @@ function view(i){
     const [x,y,z,radius]=attached?[0,.6,1,7.8]:fit[type];
     const high=type==='T'||type==='L';
     const angles=[high?[-.46,1.45,1]:[-.65,.58,1],[0,1,.0001],[0,.05,1],[-1,.08,0]];
-    const scale=Math.max(1,1.09/cam.aspect);
+    const scale=!attached&&['tower','chimney'].includes(type)?Math.max(1,.72/cam.aspect):Math.max(1,1.09/cam.aspect);
     orbit.target.set(x,y,z);
     cam.position.fromArray(angles[i]).normalize().multiplyScalar(radius*3.92*scale).add(orbit.target);
   }
-  buttons.forEach((b,j)=>{b.textContent=(type==='gable'?original:labels)[j];b.setAttribute('aria-pressed',String(i===j))});
+  const closeup=!attached && (type==='chimney'||type==='tower');
+  if(closeup && i===1){
+    const tower=type==='tower';
+    orbit.target.set(0,tower?5.54:2.38,0);
+    cam.position.set(-.31,tower?.19:.66,1).normalize().multiplyScalar(Math.max(tower?6.95:3.85,(tower?4.6:2.7)/cam.aspect)).add(orbit.target);
+  }
+  buttons.forEach((b,j)=>{b.textContent=closeup&&j===1?(type==='tower'?'ยอดหอคอย':'ปากปล่อง'):(type==='gable'?original:labels)[j];b.setAttribute('aria-pressed',String(i===j))});
   orbit.update();draw();
 }
 function rebuild(){
