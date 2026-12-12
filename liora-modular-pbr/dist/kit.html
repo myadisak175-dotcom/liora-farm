@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f5eb">
 <title>Liora Farm · ชุดต่อบ้าน V2</title>
-<link href="./kit.css?v=1" rel="stylesheet">
+<link href="./kit.css?v=2" rel="stylesheet">
 <body>
 <header><div><strong>LIORA FARM</strong><small>ชุดต่อบ้าน &nbsp; / &nbsp; V2</small></div>
 <a href="./?view=roof">บ้านต้นแบบ</a></header>
@@ -14,11 +14,17 @@
 <div id="stats"></div><button id="reset" aria-label="กลับมุมเริ่มต้น">⟲</button>
 </main>
 <section>
-<div class="tabs"><button id="whole" aria-pressed="true">บ้าน 6 ทรง</button><button id="pieces" aria-pressed="false">ชิ้นส่วน 60 แบบ</button></div>
+<div class="tabs"><button id="whole" aria-pressed="true">บ้าน 6 ทรง</button><button id="pieces" aria-pressed="false">ชิ้นส่วน 84 แบบ</button></div>
 <div class="pick"><button id="prev" aria-label="ก่อนหน้า">‹</button><select aria-label="เลือกแบบบ้านหรือชิ้นส่วน" id="pick"></select><button id="next" aria-label="ถัดไป">›</button></div>
-<div class="options"><label>ระเบียง <select id="rail"><option value="crossRail">ราวไขว้</option><option value="rail">ราวซี่ตั้ง</option><option value="none">ไม่ใส่</option></select></label>
+<div class="options" id="structure"><label>ระเบียง <select id="rail"><option value="crossRail">ราวไขว้</option><option value="rail">ราวซี่ตั้ง</option><option value="none">ไม่ใส่</option></select></label>
 <label>หลังคา <select id="lod"><option value="near">กระเบื้องเบา</option><option value="far">ระยะไกล</option></select></label></div>
-<div class="files"><button id="save" disabled>โหลด GLB</button><button id="pack" disabled>โหลด 60 ชิ้น · ZIP</button></div>
+<div class="options" id="openings">
+<label>ประตู <select id="door"><option value="">แบบเดิม</option></select></label>
+<label>หน้าต่าง <select id="window"><option value="">แบบเดิม</option></select></label></div>
+<div class="options" id="mood"><label>สีไม้ <select id="finish"></select></label>
+<button id="swing" hidden aria-pressed="false">เปิดบาน</button>
+<button id="night" aria-pressed="false">กลางคืน</button></div>
+<div class="files"><button id="save" disabled>โหลด GLB</button><button id="pack" disabled>โหลด 84 ชิ้น · ZIP</button></div>
 </section>
-<script type="module" src="./kit.js?v=2"></script>
+<script type="module" src="./kit.js?v=3"></script>
 </body></html>

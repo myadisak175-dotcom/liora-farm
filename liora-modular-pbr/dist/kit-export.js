@@ -1,8 +1,8 @@
 // Reuse the embedded JPEG data without canvas recompression or extra network requests.
-// All transforms are baked relative to the selected module's original snap pivot.
+// Keep hinge translations for standalone doors, bake placements in house exports.
 import {info,materials} from './stone.js?v=10';
 export const surface=k=>k==='tile'?materials.roof:k==='roof'?'roof':materials[k]||k;
-export function encode(model,source,name,placements){
+export function encode(model,source,name,placements,night=false){
  const {doc,offset}=info(source);
  const out={asset:{version:'2.0',generator:'Liora Farm • V2'},scene:0,scenes:[{nodes:[0]}],
    nodes:[{name,mesh:0,extras:{placements}}],meshes:[{name,primitives:[]}],
@@ -34,7 +34,23 @@ export function encode(model,source,name,placements){
    }
    return out.accessors.push(a)-1;
  }
+ const articulated=model.children.some(m=>m.userData.hinge);
+ const nodes=new Map();
+ if(articulated){
+   delete out.nodes[0].mesh;out.nodes[0].children=[];out.meshes=[];
+ }
  for(const mesh of model.children){
+   let target=0;
+   if(articulated){
+     const key=mesh.userData.hinge||'Frame';
+     if(!nodes.has(key)){
+       const index=out.meshes.push({name:key,primitives:[]})-1;
+       const node={name:key,mesh:index,translation:mesh.position.toArray()};
+       if(mesh.userData.hinge)node.extras={openY:-mesh.userData.sign*Math.PI/2};
+       out.nodes[0].children.push(out.nodes.push(node)-1);nodes.set(key,index);
+     }
+     target=nodes.get(key);
+   }
    const g=mesh.geometry,attrs={};
    for(const [key,id] of Object.entries({position:'POSITION',normal:'NORMAL',uv:'TEXCOORD_0',color:'COLOR_0',tangent:'TANGENT'}))
      if(g.attributes[key])attrs[id]=attribute(g.attributes[key],key==='position');
@@ -42,7 +58,12 @@ export function encode(model,source,name,placements){
    if(mesh.name==='tile'&&name!=='roof'){m.normalTexture.scale=.42;m.extras.parallax=.006}
    const p=m.pbrMetallicRoughness;
    for(const t of [p.baseColorTexture,p.metallicRoughnessTexture,m.normalTexture,m.occlusionTexture])texture(t);
-   out.meshes[0].primitives.push({attributes:attrs,indices:attribute(g.index),material:out.materials.push(m)-1});
+   if(night&&mesh.name==='glass'){
+     out.extensionsUsed=['KHR_materials_emissive_strength'];
+     m.emissiveFactor=[1,2.8/12,.44/12];m.emissiveTexture={...p.baseColorTexture};
+     m.extensions={...m.extensions,KHR_materials_emissive_strength:{emissiveStrength:12}};
+   }
+   out.meshes[target].primitives.push({attributes:attrs,indices:attribute(g.index),material:out.materials.push(m)-1});
  }
  for(const k of ['images','textures','samplers'])if(!out.images?.length)delete out[k];
  out.buffers=[{byteLength:size}];

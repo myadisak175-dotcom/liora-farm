@@ -44,3 +44,27 @@ section{gap:8px;padding-block:7px}header{padding-block:7px}
 }
 @media(max-width:365px){section{padding-inline:7px;gap:4px}.options,.options select{font-size:12px}}
 @media(max-height:340px){section{align-content:start}}
+
+[hidden]{display:none!important}
+main.dark{background:linear-gradient(#16233d,#475571 60%,#343d4c)}
+#night,#swing{background:#f0ecdf;flex:1}
+#night[aria-pressed=true],#swing[aria-pressed=true]{background:#234b58;color:white}
+#openings label,#structure label,#mood label{min-width:0;display:flex;align-items:center;gap:4px;flex:1}
+.options select{min-width:0;flex:1}
+#mood{flex-direction:row;gap:6px}
+#mood label{flex:1.6}
+@media(min-width:850px),(orientation:landscape) and (max-height:600px){
+body{grid-template-rows:auto minmax(0,1fr)}
+section{align-content:safe center}
+.options label{flex:auto!important}
+#openings label,#structure label{justify-content:space-between}
+.options select{flex:0 1 70%}
+#mood label{max-width:50%}
+}
+@media(orientation:landscape) and (max-height:645px){
+.options{flex-direction:row;gap:5px}
+.options label{font-size:12px;flex:1!important}
+.options select{font-size:13px;flex:1}
+section{gap:7px;padding-block:6px}
+#night,#swing{padding-inline:4px}
+}
