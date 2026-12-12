@@ -6,31 +6,31 @@ export function chimney({V,group,batch,vertex,color,detail}){
   const pitch=.365/.34, cuts=detail?3:1;
   // Each quarter runs from the centre of a rounded corner to the next.
   // Avoid a UV break on the flat face and keep the corner tangent to it.
-  function side(i,r,round,y,slope){
+  function side(i,r,round,y){
     const points=[], c=[1,0,-1,0][i],s=[0,1,0,-1][i];
     for(const sign of [-1,1])for(let k=0;k<=cuts;k++){
       const a=(sign<0?k/cuts-1:k/cuts)*Math.PI/4;
       const x=sign*(r-round)+round*Math.sin(a),z=r-round+round*Math.cos(a);
       const Z=c*z-s*x;
-      points.push(V(c*x+s*z,y-slope*Z,Z));
+      points.push(V(c*x+s*z,y,Z));
     }
     return points;
   }
   // [height, half width, corner radius, light, v]. UVs on the coping
   // follow the outside, roll over the lip, then descend inside the throat.
-  function sweep(profile,seed,metal=false){
-    const b=batch(metal?'solid':'chimney');
+  function sweep(profile,seed){
+    const b=batch('chimney');
     for(let i=0;i<4;i++){
       const island=(seed+5*i)%6;
       let previous;
       for(const [y,r,round,light,v] of profile){
-        const path=side(i,r,round,y,metal?pitch:0);
+        const path=side(i,r,round,y);
         const lengths=[0];
         for(let j=1;j<path.length;j++)lengths.push(lengths[j-1]+path[j].distanceTo(path[j-1]));
         const row=path.map((p,j)=>{
           const u=lengths[j]/lengths.at(-1);
           const uv=sample(island,.03+.94*u,v);
-          const tint=color(metal?0x59605d:0xfff9ef,light);
+          const tint=color(0xfff9ef,light);
           return vertex(b,p,...uv,tint);
         });
         if(previous)for(let j=1;j<row.length;j++){
@@ -67,15 +67,59 @@ export function chimney({V,group,batch,vertex,color,detail}){
     const point=p=>vertex(b,p,...sample(8,.5+p.x,.5+p.z),color(0x090705));
     const centre=point(V(0,y,0));
     for(let i=0;i<4;i++){
-      const ids=side(i,r,round,y,0).map(point);
+      const ids=side(i,r,round,y).map(point);
       if(reverse)ids.reverse();
       for(let j=1;j<ids.length;j++)b.index.push(centre,ids[j-1],ids[j]);
     }
   }
-  group('Folded_Flashing');
-  // Fold down through the deepest pan, with an upstand tucked into the stone.
-  const h=detail?.062:-.052, edge=detail?.658:.612;
-  sweep([[-.24,edge,.15,.42,1],[h,edge,.15,.78,.9],[h+.017,edge-.018,.14,1,.8],
-         [h+.039,.512,.118,.84,.6],[h+.062,.5,.112,.69,.45],
-         [h+.162,.499,.108,.79,.24],[h+.179,.456,.089,.94,.08]],0,true);
+  group('Stepped_Foot');
+  // Four courses turn up each rake. Only the end stones span the full
+  // width. The middle pairs return into the shaft, clear of the flue.
+  const edge=.542, bed=z=>-pitch*z;
+  function block(x0,x1,z0,z1,top,id,outer=0){
+    const b=batch('chimney'),island=6+id, tone=[.9,.8,.85,.92,.82,.88,.88,.8][id];
+    const bevel=.018, corner=.074;
+    // Inset the upper arris. Clip the two outside corners of the footprint.
+    function outline(inset){
+      const l=x0+inset,r=x1-inset,a=z0+inset,d=z1-inset;
+      const loop=[];
+      for(const [x,z,s,t] of [[l,d,1,-1],[r,d,-1,-1],[r,a,-1,1],[l,a,1,1]]){
+        if(-t===outer||(!outer&&Math.abs(x)>.49)){
+          const k=outer&&Math.abs(x)>.49?corner-.58*inset:.011;
+          const u=[x+s*k,z],v=[x,z+t*k];
+          loop.push(...(s*t<0?[v,u]:[u,v]));
+        }else loop.push([x,z]);
+      }
+      return loop;
+    }
+    const ring=outline(0),lip=outline(bevel);
+    const put=([x,z],y,u,v,shade)=>vertex(b,V(x,y,z),...sample(island,u,v),color(0xfff9ef,tone*shade));
+    // Each bed follows the tile pitch far enough into the pans that
+    // neither the low roof nor its individually curved tiles leave a slit.
+    for(let i=0;i<ring.length;i++){
+      const j=(i+1)%ring.length,A=ring[i],B=ring[j];
+      const width=Math.hypot(B[0]-A[0],B[1]-A[1]);
+      const strip=(p,q,u)=>{
+        const y=bed(p[1]), shade=detail?-.055:-.083;
+        return [put(p,y-.218,u,.97,.39),put(p,y+shade,u,.72,.71),
+                put(p,top-bevel,u,.125,width<.025?.63:1),put(q,top,u,.05,1.08)];
+      };
+      const a=strip(A,lip[i],.04),c=strip(B,lip[j],Math.min(.96,.04+width*1.4));
+      for(let k=0;k<3;k++)b.index.push(a[k],c[k],c[k+1],a[k],c[k+1],a[k+1]);
+    }
+    for(const upper of [false,true]){
+      const row=(upper?lip:ring).map(([x,z])=>put([x,z],upper?top:bed(z)-.218,
+        .05+.9*(x-x0)/(x1-x0),.05+.9*(z-z0)/(z1-z0),upper?.93:.32));
+      if(!upper)row.reverse();
+      for(let j=2;j<row.length;j++)b.index.push(row[0],row[j-1],row[j]);
+    }
+  }
+  block(-edge,.077,.343,edge,-.258,0,1);
+  block(.077,edge,.343,edge,-.258,1,1);
+  for(const [x0,x1,i] of [[-edge,-.396,2],[.396,edge,4]]){
+    block(x0,x1,.026,.343,.075,i);
+    block(x0,x1,-.307,.026,.412,i+1);
+  }
+  block(-edge,-.114,-edge,-.307,.745,6,-1);
+  block(-.114,edge,-edge,-.307,.745,7,-1);
 }

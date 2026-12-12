@@ -281,7 +281,7 @@ export function buildRoof(mats,{bays=6,rows=12,detail=false,dormer=true,seed=127
       const geo=new T.BufferGeometry();
       for(const [key,data,stride] of [['position',b.positions,3],['uv',b.uv,2],['color',b.colors,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,stride));
       geo.translate(-g.position.x,-g.position.y,-g.position.z);geo.setIndex(b.index);geo.computeVertexNormals();
-      if(type==='chimney'){
+      if(type==='chimney'&&g.name!=='Stepped_Foot'){
         // Smooth across UV splits at rounded corners, preserving the relief of each course.
         const {position,normal}=geo.attributes, seams=new Map();
         for(let i=0;i<position.count;i++){
