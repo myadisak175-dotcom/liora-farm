@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dce8ef">
+<title>Liora Farm · บ้านโครงไม้</title>
+<link rel="stylesheet" href="./style.css?v=7">
+<script type="module" src="./viewer.js?v=7"></script>
+<script type="module" src="./downloads.js?v=1"></script>
+</head>
+<body>
+<img id="photo" alt="บ้านโครงไม้และผนังหิน" src="./LowPoly.jpg?v=7">
+<canvas aria-label="โมเดลสามมิติของบ้านโครงไม้"></canvas>
+<header>
+ <div class="title"><h1>LIORA FARM</h1><div id="variant">Low Poly</div><small id="count"></small></div>
+ <div class="tools">
+  <button id="edit" disabled aria-expanded="false" aria-controls="panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>ปรับผิว PBR</button>
+  <nav id="mat" aria-label="วัสดุบ้าน"><button aria-pressed="true">เปิด PBR</button><button aria-pressed="false">สีอย่างเดียว</button></nav>
+  <a id="change" href="?model=detail">ดูแบบละเอียด</a>
+ </div>
+</header>
+<div id="msg" role="status">กำลังโหลดบ้าน…</div>
+<footer>
+ <small>ลากเพื่อหมุน · จีบเพื่อซูม · เลื่อนด้วยสองนิ้ว</small>
+ <nav id="views" aria-label="มุมกล้องและแสง"><button>ทั้งหลัง</button><button>หน้าบ้าน</button><button>ผิวหิน</button><button aria-pressed="false">สลับแสง</button><button>หลังคา</button><button>ปล่องไฟ</button><button>ชายคา</button><button>โครงไม้</button><button>ซุ้มประตู</button><button>เสามุม</button><button>ผนังปูน</button></nav>
+ <div class="files"><a download id="download" href="./Liora-House-PBR.glb">ดาวน์โหลด GLB</a><a href="#liora-modules" data-pack="liora-modules">18 โมดูล</a><a href="#liora-source" data-pack="liora-source">ซอร์สโปรเจกต์</a></div>
+</footer>
+<canvas id="sample" hidden aria-label="ตัวอย่างแสงบนพื้นผิว"></canvas>
+<div id="comparing" hidden>กำลังดูค่าเดิม</div>
+<aside id="panel" hidden aria-label="ปรับวัสดุ">
+  <div class="panelhead">
+   <div><h2>ปรับวัสดุ <span>PBR</span></h2><small id="surface">หมุนมุมเฉียงเพื่อดูความลึกของลาย</small></div>
+   <button id="close" aria-label="ปิดแผงปรับผิว">×</button>
+  </div>
+  <nav class="parts" aria-label="ชิ้นส่วน"><button data-part="roof">หลังคา</button><button data-part="chimney">ปล่องไฟ</button><button data-part="stone">ผนังหิน</button><button data-part="wood">ไม้</button><button data-part="ashlar">หินตกแต่ง</button><button data-part="lime">ปูนฉาบ</button></nav>
+  <section id="weather" hidden>
+   <div class="sliders"><label>ความเก่าทั้งหลัง <span>Weathering</span><output></output><input type="range" aria-label="ความเก่าทั้งหลัง" name="age" min="0" max="1" step="0.01" value="0.5"></label></div>
+   <div class="looks"><button data-age="0">บ้านใหม่</button><button data-age="0.5">บ้านเก่า</button><button data-age="1">บ้านร้าง</button></div>
+   <div class="hues">สีปูน<button data-hue="#ffffff" aria-label="ครีมธรรมชาติ"></button><button data-hue="#ffceaf" aria-label="ดินเผาอ่อน"></button><button data-hue="#c1ddc8" aria-label="เขียวเสจ"></button><button data-hue="#bcd9ff" aria-label="ฟ้าหม่น"></button><button data-hue="#e0d2e8" aria-label="ม่วงหมอก"></button></div>
+   <button id="renderToggle" type="button" aria-pressed="false">ดูภาพบ้านตามระดับความเก่า</button>
+  </section>
+  <div class="sliders">
+   <label>ความลึก <span>Parallax</span><output></output><input aria-label="ความลึก Parallax" type="range" name="depth" min="0" max="0.045" step="0.001" value="0.022"></label>
+   <label>ความนูน <span>Normal</span><output></output><input aria-label="ความนูน" type="range" name="normal" min="0" max="3.5" step="0.01" value="0.78"></label>
+   <label>ความหยาบ <span>Roughness</span><output></output><input aria-label="ความหยาบ" type="range" name="rough" min="0" max="1" step="0.01" value="1"></label>
+   <label>เงาตามร่อง <span>AO</span><output></output><input aria-label="เงาตามร่อง" type="range" name="ao" min="0" max="1" step="0.01" value="0.85"></label>
+   <label>ขนาดลาย <span>Scale</span><output></output><input aria-label="ขนาดลาย" type="range" name="size" min="0.4" max="2.5" step="0.01" value="1"></label>
+   <label class="tint">สีเคลือบ <span>Tint</span><output></output><input aria-label="สีเคลือบ" type="color" name="tint" value="#ffffff"></label>
+   <label>ทิศแสง <span>Preview</span><output></output><input aria-label="ทิศแสง" type="range" name="angle" min="-80" max="80" step="1" value="-55"></label>
+  </div>
+  <div class="actions">
+   <button id="compare" aria-pressed="false">ดูค่าเดิม</button><button id="reset">คืนค่าเริ่มต้น</button>
+   <button id="save">บันทึกในเครื่อง</button><button id="export">ดาวน์โหลด GLB</button>
+  </div>
+  <a class="lime-download" href="#Lime-Plaster" data-pack="Lime-Plaster">ดาวน์โหลดแผนที่ปูนฉาบ · PNG</a>
+  <a class="cut-download" href="#CutStone-2K" data-pack="CutStone-2K">ดาวน์โหลดแผนที่หิน 2K · PNG</a>
+  <div id="note" role="status"></div>
+</aside>
+</body></html>
