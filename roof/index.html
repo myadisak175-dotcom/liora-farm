@@ -3,16 +3,28 @@
 <title>Liora • หลังคาดินเผา</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(#93b3dd,#f1e9d8);font:14px system-ui;color:#263345}canvas{display:block;touch-action:none}header,footer{position:fixed;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:15px;gap:6px}header{top:0}footer{bottom:1%;flex-direction:column}strong{font:600 21px Georgia;letter-spacing:.16em}nav{display:flex;padding:4px;border-radius:25px;background:#fffaf1f2;box-shadow:0 4px 20px #2b211a26}button,a{font:inherit;border:none;border-radius:24px;padding:9px 13px;background:none;color:inherit;cursor:pointer;text-decoration:none}button[aria-pressed=true],#save{background:#743c29;color:white}#status{margin:auto;position:fixed;inset:45% 10% auto;text-align:center;pointer-events:none}small{display:block} 
+[hidden]{display:none!important}
+#picker{position:fixed;top:73px;left:50%;transform:translateX(-50%);align-items:center}
+select{border:none;background:transparent;font:inherit;font-weight:600;color:#442e21;text-align:center;min-width:134px}
+#picker button{font:22px Georgia;padding:2px 14px}
+#extras button{padding:7px 11px}
+@media(max-height:530px){#picker{top:12px}header{pointer-events:none}#save{pointer-events:auto}footer{flex-direction:row;justify-content:center;padding:5px}footer nav{font-size:12px}footer button{padding:6px 8px}header small{display:none}}
+@media(max-width:360px){button{padding:7px 8px}}
 </style>
 <script type=importmap>{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <header><div><strong>LIORA</strong><small>หลังคาดินเผา · ชุดโมดูลาร์</small></div><button id="save" disabled>ดาวน์โหลด GLB</button></header>
 <div id="status">กำลังประกอบหลังคา…</div>
-<footer><nav><button id="size">6 แผง</button><button id="window">หน้าต่าง ✓</button><button id="walls">ผนัง ✓</button></nav>
+<nav id="picker"><button id="prev" aria-label="ก่อนหน้า">‹</button>
+<select id="shape" aria-label="แบบหลังคา">
+<option value="gable">จั่วเดิม</option><option value="L">หลังคาตัว L</option><option value="T">หลังคาตัว T</option>
+<option value="hip">ปั้นหยา</option><option value="tower">หอคอย</option><option value="awning">กันสาด</option><option value="chimney">ปล่องไฟ</option></select>
+<button id="next" aria-label="ถัดไป">›</button></nav>
+<footer><nav id="extras" hidden><button id="props">ใส่กับบ้าน</button></nav><nav id="options"><button id="size">6 แผง</button><button id="window">หน้าต่าง ✓</button><button id="walls">ผนัง ✓</button></nav>
 <nav id="views"><button>ภาพรวม</button><button>ผิวกระเบื้อง</button><button>ชายคา</button><button>สันหลังคา</button></nav></footer>
 <script type=module>
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildRoof, materials } from './kit.js?v=2';
+import { buildRoof, materials } from './kit.js?v=3';
 const el=id=>document.getElementById(id);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.05,150);
 const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
@@ -27,20 +39,57 @@ const draw=()=>r.render(scene,cam);
 const buttons=[...el('views').children];
 let current=0,model,bays=6,dormer=true,walls=true;
 const mat=await materials();
+const picker=el('shape'), types=[...picker.options].map(o=>o.value);
+let type=types.includes(location.hash.slice(1))?location.hash.slice(1):'L', attached=false;
+const fit={
+  L:[0,1,0,6.6],T:[0,1,0,6.8],hip:[0,1.35,0,5.65],
+  tower:[0,2.9,0,5.1],awning:[0,.08,.8,2.95],chimney:[0,.93,0,2.75]
+};
+const labels=['ภาพรวม','มุมบน','ด้านหน้า','ด้านข้าง'];
+const original=buttons.map(b=>b.textContent);
+
 function view(i){
   current=i;
   const views=[[[0,1.64,1.6],[-9,3.9,15.7]], [[-1.38,1.55,2.77],[-2,1.67,3.1]], [[-(bays*1.68/2-.52)/2,-.53,3.79],[-2.42,-.73,3.6]], [[-bays*.84,4.14,0],[-2.55,.31,.43]]];
-  const [target,eye]=views[i];
-  orbit.target.fromArray(target);
-  cam.position.fromArray(eye).multiplyScalar(Math.max(1,(i===0?1.25:.72)/cam.aspect)*(i===0?Math.max(.8,bays/6):1)).add(orbit.target);
-  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  if(type==='gable'){
+    const [target,eye]=views[i];
+    orbit.target.fromArray(target);
+    cam.position.fromArray(eye).multiplyScalar(Math.max(1,(i===0?1.25:.72)/cam.aspect)*(i===0?Math.max(.8,bays/6):1)).add(orbit.target);
+  }else{
+    const [x,y,z,radius]=attached?[0,.6,1,7.8]:fit[type];
+    const high=type==='T'||type==='L';
+    const angles=[high?[-.46,1.45,1]:[-.65,.58,1],[0,1,.0001],[0,.05,1],[-1,.08,0]];
+    const scale=Math.max(1,1.09/cam.aspect);
+    orbit.target.set(x,y,z);
+    cam.position.fromArray(angles[i]).normalize().multiplyScalar(radius*3.92*scale).add(orbit.target);
+  }
+  buttons.forEach((b,j)=>{b.textContent=(type==='gable'?original:labels)[j];b.setAttribute('aria-pressed',String(i===j))});
   orbit.update();draw();
 }
 function rebuild(){
   if(model){scene.remove(model);model.traverse(m=>m.geometry?.dispose())}
-  model=buildRoof(mat,{bays,dormer});model.getObjectByName('Facade').visible=walls;
+  picker.value=type;
+  el('options').hidden=type!=='gable';
+  el('extras').hidden=!['awning','chimney'].includes(type);
+  el('props').textContent=attached?'แยกชิ้น':'ใส่กับบ้าน';
+  model=buildRoof(mat,{type,bays,dormer});
+  if(type==='gable')model.getObjectByName('Facade').visible=walls;
+  if(attached){
+    const house=buildRoof(mat);
+    if(type==='chimney')model.position.set(-2.9,3.61,.85);
+    else model.position.set(0,-2.09,3.42);
+    house.add(model);model=house;
+  }
   scene.add(model);r.shadowMap.needsUpdate=true;view(current);
 }
+function choose(value){
+  type=value;current=0;attached=false;
+  history.replaceState(null,'','#'+type);rebuild();
+}
+picker.onchange=()=>choose(picker.value);
+el('next').onclick=()=>choose(types[(picker.selectedIndex+1)%types.length]);
+el('prev').onclick=()=>choose(types[(picker.selectedIndex+types.length-1)%types.length]);
+el('props').onclick=()=>{attached=!attached;view(0);rebuild()};
 function resize(){r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(model)view(current)}
 resize();rebuild();orbit.addEventListener('change',draw);addEventListener('resize',resize);
 buttons.forEach((b,i)=>b.onclick=()=>view(i));
@@ -53,7 +102,7 @@ el('save').onclick=async()=>{
   try{
     const {GLTFExporter}=await import('three/addons/exporters/GLTFExporter.js');
     const data=await new GLTFExporter().parseAsync(model,{binary:true,onlyVisible:true});
-    const link=document.createElement('a');link.download='Liora-Roof-'+bays+'.glb';
+    const link=document.createElement('a');link.download='Liora-'+(type==='gable'?'Roof-'+bays:type)+(attached?'-house':'')+'.glb';
     link.href=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);el('status').textContent='';
   }catch(e){el('status').textContent='ส่งออกไม่สำเร็จ ลองอีกครั้ง';console.error(e)}
