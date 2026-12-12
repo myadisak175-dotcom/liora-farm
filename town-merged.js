@@ -16,6 +16,9 @@
 //   geometryOf([[maker, nameIndex, cells?] …])  one geometry of several makers (cells: [[from, to, cell] …] of the
 //                     maker's vertices, for aCell)
 //   INDEX[name]       a material's number in the one material; NAMES
+//   TOWN_COURSES[INDEX[name]]  that material's courses (a THREE.Vector4: the kit's course and joint, as STONES has them;
+//                     set it and the town draws them so from the next frame: town-roof-tiles.js, the roof kit's tiles'
+//                     size on the clay roofs, town-city.html?kitroof=1)
 //   TOWN_COLORS[INDEX[name]]   that material's colour (a THREE.Color, the one the material draws with: set it and the
 //                     town is that colour from the next frame; town-tone.js, her picture's tone, town-city.html?tone=1)
 //   TONE.on = true    (set before the first set is merged: her picture's tone) the sky's light in the shade on paving
@@ -41,6 +44,7 @@ const FLAT = new Set(['paving', 'inPaving', 'doorWood', 'iron', 'glass', 'water'
 const COLORS = NAMES.map((n) => new THREE.Color(n in STONES ? STONES[n].color : PLAIN[n]));
 export const TOWN_COLORS = COLORS;
 const COURSES = NAMES.map((n) => (n in STONES ? new THREE.Vector4(...STONES[n].course, STONES[n].joint) : new THREE.Vector4(1, 1, 0, -1)));      // (w < 0: a plain colour)
+export const TOWN_COURSES = COURSES;
 const N = NAMES.length;
 
 export const PAVE = { world: { value: 0 } };

@@ -24,6 +24,9 @@
   earth: the other two edges.
   ?roof=1: her clay roof texture (4K) on the clay roofs, with its tool (🎨 หลังคา: sliders, remembered on the device;
   town-roof.js, town-roof-tuner.js; her "ลอง texture หลังคาอันนี้ดู ใส่แบบ 4K เลย แล้วก็ ทำ เครื่องมือให้เรา ปรับได้").
+  ?kitroof=1: the roof kit's tiles (Codex's roof/, her "สวย มาก"; her "ไหน ทด สอบ ดู ก่อน" of the light way): the kit's tile
+  modelled on the clay roofs near her, every clay roof's pantiles drawn at the kit's size and in its colour
+  (town-roof-tiles.js).
   ?tone=1: her picture's tone (town-tone.js; her "อยากให้โทน ออก มา แบบ นี้", "ทดลองดูค่ะ"): its light, its grey stone and
   its sandy ways, ?tone=2 the same a little warmer; the 🎨 โทน button goes round ภาพ → อุ่น → เดิม (the town as before).
   Screen & Blink: ⛶ เต็มจอ (Fullscreen API on Android/iPad, home-screen tip on iPhone), ↔ แนวนอน (screen.orientation.lock
@@ -230,19 +233,20 @@
   "./town-city-banks.js": "./town-city-banks.js?v=7",
   "./town-city-ground.js": "./town-city-ground.js?v=8",
   "./town-city-level.js": "./town-city-level.js?v=3",
-  "./town-city-quarters.js": "./town-city-quarters.js?v=2",
+  "./town-city-quarters.js": "./town-city-quarters.js?v=3",
   "./town-city-rows.js": "./town-city-rows.js?v=3",
   "./town-plaza-kit.js": "./town-plaza-kit.js?v=3",
   "./town-plaza-world.js": "./town-plaza-world.js?v=2",
   "./town-river-kit.js": "./town-river-kit.js?v=1",
   "./town-city-world.js": "./town-city-world.js?v=20",
-  "./town-houses-kit.js": "./town-houses-kit.js?v=5",
-  "./town-merged.js": "./town-merged.js?v=5",
+  "./town-houses-kit.js": "./town-houses-kit.js?v=6",
+  "./town-merged.js": "./town-merged.js?v=6",
   "./town-roof.js": "./town-roof.js?v=1",
   "./town-roof-tuner.js": "./town-roof-tuner.js?v=1",
+  "./town-roof-tiles.js": "./town-roof-tiles.js?v=1",
   "./town-tone.js": "./town-tone.js?v=1",
   "./tuner-panel.js": "./tuner-panel.js?v=foamphysics1",
-  "./town-wall-kit.js": "./town-wall-kit.js?v=12",
+  "./town-wall-kit.js": "./town-wall-kit.js?v=13",
   "./town-wall-world.js": "./town-wall-world.js?v=3",
   "./player-camera.js": "./player-camera.js?v=6",
   "./player-climb-top.js": "./player-climb-top.js?v=2",
@@ -338,6 +342,7 @@ import { createBlinkSounds } from './blink-sounds.js';
 import { BLINK_STOP, CHARACTER_ANIM as BLINK_ANIM } from './blink-stop-anim.js';
 import { createRiftTeleport } from './rift-teleport.js';
 import { ROOF, enableRoof } from './town-roof.js';
+import { enableRoofTiles, createRoofTiles } from './town-roof-tiles.js';
 import { createRoofTuner } from './town-roof-tuner.js';
 import { createTownTone } from './town-tone.js';
 import { TONE } from './town-merged.js';
@@ -426,8 +431,17 @@ TONE.on = !!toneFirst;
 // (?roof=1: her clay roof texture, 4K, and its tool; ROOF.on is set at once, so the town's material is made with it,
 // and its pictures load while the town is built)
 const roofLoad = Q.get('roof') === '1' ? enableRoof(renderer).catch((e) => { ROOF.tune.on.value = 0; ROOF.apply(); console.warn('roof texture', e); return null; }) : null;
+// (?kitroof=1: the roof kit's tiles; set at once, so the town's houses are built for them)
+const kitRoofLoad = Q.get('kitroof') === '1' ? enableRoofTiles().catch((e) => { console.warn('kit roof tiles', e); return null; }) : null;
 const world = await createCityWorld({ onStep, ground: groundLook });
 scene.add(world.object);
+let roofTiles = null;
+if (kitRoofLoad && await kitRoofLoad) {
+  roofTiles = createRoofTiles({ quarters: world.quarters });
+  scene.add(roofTiles.object);
+  const p0 = world.places[0];
+  roofTiles.settle({ x: p0.x, y: p0.y + 1.6, z: p0.z });
+}
 const level = world.level;
 const tone = toneFirst ? createTownTone({ scene, sun, sunDir, hemi, sky, ground: world.townGround }) : null;
 if (tone) tone.set(toneFirst);
@@ -708,6 +722,7 @@ renderer.domElement.addEventListener('pointerdown', () => { placesEl.classList.r
 function step(dt) {
   dt = Math.max(0, Math.min(dt, 0.05));
   world.update(dt, aerial ? null : player.position, aerial ? camera.position : player.position);
+  if (roofTiles) roofTiles.update(aerial ? camera.position : player.position);
   if (aerial) {
     orbit.update();
   } else {
@@ -730,7 +745,7 @@ function draw() {
 }
 
 window.cityTrial = {
-  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap, blink, blinkFx, riftTp,
+  ready: false, held: false, player, level, world, hero, camera, renderer, scene, sounds, gameMap, blink, blinkFx, riftTp, roofTiles,
   pickPlace,
   run(seconds, { fps = 30, show = true, each = null } = {}) {
     this.held = true;
