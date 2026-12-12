@@ -11,7 +11,7 @@ if command -v convert >/dev/null 2>&1; then
 else
  cp dist/*.jpg "$kit/dist/"
 fi
-zip -q -r "$kit/source.zip" index.html README.md README-TH.txt package.json test.mjs src dist/lib dist/index.html dist/style.css dist/*.js export.sh -x 'src/work/quilt.png' 'src/work/m0.jpg' 'src/work/src0.jpg' 'src/work/ORM.jpg'
+zip -q -r "$kit/source.zip" index.html README.md README-TH.txt KIT-TH.md package.json test.mjs kit-test.mjs src dist/lib dist/index.html dist/kit.html dist/kit.css dist/style.css dist/*.js export.sh -x 'src/work/quilt.png' 'src/work/m0.jpg' 'src/work/src0.jpg' 'src/work/ORM.jpg'
 (cd "$kit" && zip -q source.zip dist/*.jpg)
 mv "$kit/source.zip" "$base/dist/liora-source.zip"
 (cd dist && zip -q -r "$kit/modules.zip" Modules && zip -q -j "$kit/modules.zip" ../README-TH.txt)

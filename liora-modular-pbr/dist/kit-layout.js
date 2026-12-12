@@ -1,0 +1,73 @@
+// A perimeter in grid units. Travel right along each facade looking at it
+// from outside. Offset each convex AND re-entrant corner for the stone floor.
+import {W} from './kit-mesh.js?v=1';
+import {pitch,plate,plans} from './kit-roofs.js?v=1';
+export const houses={town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
+export function layout(type,style='crossRail'){
+ const {w,d,wing}=plans[type],a=w/2,b=d/2;
+ const cottage=type==='cottage',h=cottage?3:6.49;
+ const nodes=[],add=(id,x,y,z,turn=0,sx=1,sz=1)=>nodes.push({id,x,y,z,turn,sx,sz});
+ const outline=wing===undefined?[[-a,b],[a,b],[a,-b],[-a,-b]]:
+   type==='manor'?[[a-2,b],[a,b],[a,-b],[-a,-b],[-a,0],[a-2,0]]:
+   [[-1,b],[1,b],[1,0],[a,0],[a,-b],[-a,-b],[-a,0],[-1,0]];
+ const count=outline.length;
+ const edges=outline.map(([x,z],i)=>{
+   const [u,v]=outline[(i+1)%count],n=Math.abs(u-x)+Math.abs(v-z);
+   return {x:x*W,z:z*W,n,dx:(u-x)/n,dz:(v-z)/n};
+ });
+ for(const [i,{x,z,n,dx,dz}] of edges.entries()){
+   const turn=dx===1?0:dz===-1?1:dx===-1?2:3;
+   const wall=(id,u,y,v=0,delta=0,sx=1,sz=1)=>add(id,x+dx*u-dz*v,y,z+dz*u+dx*v,(turn+delta+4)%4,sx,sz);
+   const before=edges[(i+count-1)%count],after=edges[(i+1)%count];
+   const start=dx*before.dz-dz*before.dx,end=after.dx*dz-after.dz*dx;
+   const inset=cottage?0:.32,l=start*inset,r=n*W-end*inset;
+   const bays=Math.max(2,Math.round((r-l)/1.68)),width=(r-l)/bays;
+   const front=i===0,market=(type==='inn'&&i===6)||(type==='hip'&&i===0);
+   for(let j=0;j<bays;j++){
+     const u=l+width*(j+.5),scale=width/1.68;
+     const stone=(name,y)=>wall(name,u,y,-inset,0,scale);
+     if(front&&j===Math.floor((bays-1)/2)){
+       stone('door',0);stone('doorTop',2.62);
+       if(cottage)wall('lean',u,2.91,.087);
+       if(!cottage)wall('sign',u+width/2+.018,2.68,.01);
+     }else if(market&&j===bays-2){
+       wall('shop',u,0,-inset,0,width/W);wall('awning',u,2.539,-inset+.11,0,width/W);
+     }else{
+       stone(j%2?'baseB':'base',0);stone(j%2?'stoneB':'stone',.42);
+       if((j%2===0||front)&&!(j===0&&start<0)&&!(j===bays-1&&end<0))wall('light',u,0,-inset);
+     }
+   }
+   if(end>0)wall('corner',r,0,-inset);
+   // Gable infills sit on the ends of the main hall and projecting wing.
+   if(cottage&&turn%2===1)wall('lowEnd',W,h);
+   if((type==='town'&&turn%2===0)||(type==='manor'&&[0,3].includes(i))||(type==='inn'&&[0,3,5].includes(i)))wall('highEnd',W,h);
+   wall('plate',n*W/2,h,0,0,n);if(cottage)continue;
+   const terrace=front&&style!=='none';
+   const length=type==='hip'?2:n,first=(n-length)/2;
+   for(let j=0;j<n;j++){
+     const u=(j+.5)*W,on=terrace&&j>=first&&j<first+length;
+     wall('overhang',u,3.15);
+     const feature=!on&&turn===0&&type!=='town'&&start>0;
+     const panel=on&&j===first?'french':on?'pair':feature&&j===0?'bay':(j+i)%3===1?'cross':'window';
+     wall(panel,u,3.15);
+     if(panel==='window'&&j%2===0)wall('shutters',u,3.15);
+     if(panel==='window'&&turn!==2)wall('planter',u,3.825,.067);
+     if(on){
+       wall('deck',u,3.15);wall(style,u,3.15,1.196);
+       for(const s of [-1,1])wall('bracket',u+s*.84,3.055);
+       if(j===first)wall('endRail',u-W/2+.039,3.15,.618,-1);
+       if(j===first+length-1)wall('endRail',u+W/2-.039,3.15,.618,1);
+     }
+   }
+   if(terrace&&type==='inn')for(const u of [.22,n*W-.22])wall('pillar',u,0,1.03);
+   wall('post',n*W,3.15);
+ }
+ add(type,0,h,0);
+ if(!cottage){
+   const z0=wing===undefined?0:-W,run=type==='hip'?1.5*W:W;
+   if(type==='town')add('chimney',-.92,h+plate+(run-.92)*pitch,-1.91,3);
+   else add(type==='manor'?'tallStack':'chimney',type==='hip'?-1.435:-2.86,h+plate+(run-.89)*pitch,z0+.89);
+   if(type==='hip')add('dormer',.46,h+plate+1.01*pitch,run-1.01);
+ }
+ return nodes;
+}

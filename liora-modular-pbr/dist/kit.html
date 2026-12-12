@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f5eb">
+<title>Liora Farm · ชุดต่อบ้าน V2</title>
+<link href="./kit.css?v=1" rel="stylesheet">
+<body>
+<header><div><strong>LIORA FARM</strong><small>ชุดต่อบ้าน &nbsp; / &nbsp; V2</small></div>
+<a href="./?view=roof">บ้านต้นแบบ</a></header>
+<main>
+<canvas aria-label="หมุนโมเดลด้วยนิ้วเดียว จีบเพื่อซูม"></canvas>
+<output id="state">กำลังเตรียมชิ้นส่วน…</output>
+<div id="stats"></div><button id="reset" aria-label="กลับมุมเริ่มต้น">⟲</button>
+</main>
+<section>
+<div class="tabs"><button id="whole" aria-pressed="true">บ้าน 5 ทรง</button><button id="pieces" aria-pressed="false">ชิ้นส่วน 50 แบบ</button></div>
+<div class="pick"><button id="prev" aria-label="ก่อนหน้า">‹</button><select aria-label="เลือกแบบบ้านหรือชิ้นส่วน" id="pick"></select><button id="next" aria-label="ถัดไป">›</button></div>
+<div class="options"><label>ระเบียง <select id="rail"><option value="crossRail">ราวไขว้</option><option value="rail">ราวซี่ตั้ง</option><option value="none">ไม่ใส่</option></select></label>
+<label>หลังคา <select id="lod"><option value="near">กระเบื้องเบา</option><option value="far">ระยะไกล</option></select></label></div>
+<div class="files"><button id="save" disabled>โหลด GLB</button><button id="pack" disabled>โหลด 50 ชิ้น · ZIP</button></div>
+</section>
+<script type="module" src="./kit.js?v=1"></script>
+</body></html>
