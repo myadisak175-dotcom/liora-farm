@@ -1,10 +1,10 @@
-import {mossDefaults,mossBake} from './moss.js?v=9';
-import {limeJpeg} from './weather.js?v=9';
-import {settings,exportHouse} from './stone.js?v=9';
+import {mossDefaults,mossBake} from './moss.js?v=10';
+import {limeJpeg} from './weather.js?v=10';
+import {settings,exportHouse} from './stone.js?v=10';
 const $=s=>document.querySelector(s);
 const ranges={amount:[0,1],spread:[0,1],thickness:[0,1],moisture:[0,1],age:[0,1],normal:[0,3.5],rough:[0,1],ao:[0,1],size:[.4,2.5],depth:[0,.045]};
 const names={roof:'หลังคา',chimney:'ปล่องไฟ',stone:'ผนังหิน',wood:'ไม้',ashlar:'หินตกแต่ง',lime:'ปูนฉาบ',door:'ประตู',glass:'กระจก',moss:'มอสบนหิน'};
-const key=(k,hi)=>k==='stone'?'liora.stone.v1':'liora.'+k+(hi?'.detail':'.low')+'.v1';
+const key=(k,hi)=>k==='stone'?'liora.stone.v1':'liora.'+k+(hi?'.detail':'.low')+(k==='chimney'?'.v2':'.v1');
 function read(detail){
  const values={...settings(detail),moss:{...mossDefaults}};
  for(const [part,p] of Object.entries(values)){
@@ -13,8 +13,8 @@ function read(detail){
     for(const [k,[min,max]] of Object.entries(ranges))if(k in p&&Number.isFinite(saved[k])&&saved[k]>=min&&saved[k]<=max)p[k]=saved[k];
     if(/^#[a-f0-9]{6}$/i.test(saved.tint))p.tint=saved.tint;
    }catch{}
-   if(['ashlar','lime','door','glass'].includes(part)||detail&&['roof','chimney'].includes(part))p.size=1;
-   if(['ashlar','lime','door','glass'].includes(part))p.depth=Math.min(.004,p.depth);
+   if(['ashlar','lime','door','glass','chimney'].includes(part)||detail&&part==='roof')p.size=1;
+   if(['ashlar','lime','door','glass','chimney'].includes(part))p.depth=Math.min(.004,p.depth);
  }
  return values;
 }
@@ -47,16 +47,16 @@ export function editor({update,layout,buffer,detail,currentPart}){
      if(Boolean(el.closest('#growth'))!==moss)continue;
      const k=el.name,v=p[k];
      if(k==='depth'){
-       el.max=['ashlar','lime','door','glass'].includes(part)?.004:.045;
-       el.step=['ashlar','lime','door','glass'].includes(part)?.0001:.001;
+       el.max=['ashlar','lime','door','glass','chimney'].includes(part)?.004:.045;
+       el.step=['ashlar','lime','door','glass','chimney'].includes(part)?.0001:.001;
      }
      el.value=v;
      const out=el.closest('label').querySelector('output');
-     out.value=k==='tint'?v.toUpperCase():k==='angle'?v+'°':k==='depth'?(v*100).toFixed(['ashlar','lime','door','glass'].includes(part)?2:1)+'%':['rough','ao','age','amount','spread','thickness','moisture'].includes(k)?Math.round(v*100)+'%':v.toFixed(2)+'×';
+     out.value=k==='tint'?v.toUpperCase():k==='angle'?v+'°':k==='depth'?(v*100).toFixed(['ashlar','lime','door','glass','chimney'].includes(part)?2:1)+'%':['rough','ao','age','amount','spread','thickness','moisture'].includes(k)?Math.round(v*100)+'%':v.toFixed(2)+'×';
      if(el.type==='range')el.style.setProperty('--progress',100*(v-Number(el.min))/(Number(el.max)-Number(el.min))+'%');
      if(k==='size'){
        const label=el.closest('label'),text=part==='roof'?'ความยาวลาย':'ขนาดลาย';
-       label.hidden=['ashlar','lime','door','glass'].includes(part)||detail&&['roof','chimney'].includes(part);
+       label.hidden=['ashlar','lime','door','glass','chimney'].includes(part)||detail&&part==='roof';
        label.firstChild.textContent=text+' ';
        label.querySelector('span').textContent=part==='roof'?'Length':'Scale';
        el.setAttribute('aria-label',text);

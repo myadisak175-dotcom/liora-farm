@@ -1,5 +1,6 @@
 import {mkdirSync} from "node:fs";
 mkdirSync("../dist/Modules",{recursive:true});
+import {buildRoof} from './roof.mjs';
 import {make,names} from './walls.mjs';
 import * as T from '../dist/lib/three.mjs';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
@@ -14,6 +15,11 @@ function readAcc(i){
 let kept=0,changed=0;
 function importOld(i){
  const n=meta.nodes[i];
+ if(n.name==='Liora_chimney'){
+   const stack=buildRoof(mats.roof,{type:'chimney',detail:true});
+   stack.applyMatrix4(new T.Matrix4().fromArray(n.matrix));
+   return stack;
+ }
  if(/_(Stone_\d|Base_\d|Lintel)$/.test(n.name)){
    changed++;
    return low.getObjectByName(n.name).clone();
@@ -69,14 +75,14 @@ function glb(root,file,split=false){
   if(materials[k]!==undefined)return materials[k];
   let p={metallicFactor:k==='metal'?.28:0,roughnessFactor:k==='solid'?.7:k==='metal'?.43:.88};
   let m={name:k==='stone'?'Limestone_PBR':k,pbrMetallicRoughness:p,doubleSided:true};
-  if(['stone','tile','brick','wood','ashlar','lime','glass','door'].includes(k)){
-   const prefix={stone:'',tile:'Tile',brick:'Brick',wood:'Timber',ashlar:'CutStone',lime:'Lime',door:'Door',glass:split?'ClearGlass':'Glass'}[k];
-   m.name={stone:'Limestone_PBR',tile:'Pantile_PBR',brick:'Chimney_PBR',wood:'Timber_PBR',ashlar:'CutStone_PBR',lime:'Lime_PBR',door:'Door_PBR',glass:'Glass_PBR'}[k];
+  if(['stone','tile','chimney','wood','ashlar','lime','glass','door'].includes(k)){
+   const prefix={stone:'',tile:'Tile',chimney:'CutStone',wood:'Timber',ashlar:'CutStone',lime:'Lime',door:'Door',glass:split?'ClearGlass':'Glass'}[k];
+   m.name={stone:'Limestone_PBR',tile:'Pantile_PBR',chimney:'Chimney_PBR',wood:'Timber_PBR',ashlar:'CutStone_PBR',lime:'Lime_PBR',door:'Door_PBR',glass:'Glass_PBR'}[k];
    p.baseColorTexture=texture(prefix+'BaseColor');p.metallicFactor=0;p.roughnessFactor=1;
    p.metallicRoughnessTexture=texture((prefix||'Stone')+'ORH');
    m.occlusionTexture={...p.metallicRoughnessTexture,strength:.85};
    m.normalTexture={...texture(prefix+'Normal_GL'),scale:k==='door'?.76:k==='glass'?.54:k==='lime'?.46:k==='ashlar'?.68:k==='wood'?.72:k==='stone'?.78:k==='tile'?(split?.42:.87):.68};
-   m.extras={heightChannel:'metallicRoughnessTexture.b',parallax:k==='door'?.003:k==='glass'?(split?0:.0015):k==='lime'?.001:k==='ashlar'?.002:k==='wood'?.003:k==='tile'?(split?.006:.022):k==='stone'?.009:split?.004:.011};
+   m.extras={heightChannel:'metallicRoughnessTexture.b',parallax:k==='door'?.003:k==='glass'?(split?0:.0015):k==='lime'?.001:['ashlar','chimney'].includes(k)?.002:k==='wood'?.003:k==='tile'?(split?.006:.022):k==='stone'?.009:split?.004:.011};
    if(k==='lime')m.extras.weathering=.5;
   }else if(!['solid','plain'].includes(k)){
     const name={trim:'0',roof:'1',clay:'2',metal:'2'}[k];
@@ -111,7 +117,7 @@ function glb(root,file,split=false){
  }
  for(let [name,z] of groups){
    const a={POSITION:acc(z.p,3),NORMAL:acc(z.n,3),COLOR_0:acc(z.c,3),TEXCOORD_0:acc(z.u,2)};
-   if(z.k==='door'||z.k==='glass'||z.k==='lime'||z.k==='ashlar'||z.k==='wood'||z.k==='stone'||(!split&&['tile','brick'].includes(z.k))){
+   if(z.k==='door'||z.k==='glass'||z.k==='lime'||z.k==='ashlar'||z.k==='chimney'||z.k==='wood'||z.k==='stone'||(!split&&z.k==='tile')){
      const geo=new T.BufferGeometry();geo.setIndex(z.i);
      for(let [key,v,n] of [['position','p',3],['normal','n',3],['uv','u',2]])geo.setAttribute(key,new T.Float32BufferAttribute(z[v],n));
      geo.computeTangents();a.TANGENT=acc(geo.attributes.tangent.array,4)

@@ -1,7 +1,7 @@
 // Use the parallax-adjusted stone UVs for every moss sample. The two fields
 // are shared by all instances, including the individual detailed arch blocks.
 import * as T from './lib/three.mjs';
-import {stoneImages,materials} from './stone.js?v=9';
+import {stoneImages,materials} from './stone.js?v=10';
 export const mossDefaults=Object.freeze({amount:.42,spread:.45,thickness:.53,moisture:.38,tint:'#798848'});
 const images={};
 export function field(part){

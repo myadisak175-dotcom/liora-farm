@@ -1,6 +1,6 @@
 // UV islands in fired.jpg: clay, cut stone, weathered copper, brass.
 export function finish({V,add,mul,X,Y,Z,color,group,batch,vertex,mats,rand}){
-  const clay=0,stone=1,copper=2,gold=3;
+  const copper=2,gold=3;
   const tau=2*Math.PI;
   const radial=(a,r,y)=>V(Math.sin(a)*r,y,Math.cos(a)*r);
   function patch(points,kind,light=1,uv=null){
@@ -13,14 +13,6 @@ export function finish({V,add,mul,X,Y,Z,color,group,batch,vertex,mats,rand}){
     });
     b.index.push(ids[0],ids[1],ids[2]);
     if(ids.length===4)b.index.push(ids[0],ids[2],ids[3]);
-  }
-  // Octagonal cuts on the corners, a separate bevel on the top and foot.
-  function block(x,y,z,w,h,d,kind,light=1,e=.016){
-    const at=(i,t)=>V(x+([-1,1,1,-1][i])*w/2,y+t*h/2,z+([-1,-1,1,1][i])*d/2);
-    for(const t of [-1,1])patch([0,1,2,3].map(i=>at(i,t)),kind,light);
-    for(let i=0;i<4;i++){
-      let j=(i+1)%4;patch([at(i,-1),at(j,-1),at(j,1),at(i,1)],kind,light);
-    }
   }
   function turn(o,rings,kind,n=8){
     rings=rings.filter((v,i)=>rings.length<10||[0,1,4,6,8,12,14,16,18,19].includes(i)); const dist=[0];
@@ -46,41 +38,6 @@ export function finish({V,add,mul,X,Y,Z,color,group,batch,vertex,mats,rand}){
   }
   function knob(p,r,kind,n=10){
     turn(p,[[-r,0,.28],[-r*.68,r*.74,.53],[0,r,.86],[r*.7,r*.72,1],[r,0,.9]],kind,n);
-  }
-  function chimney(){
-    group('Lime_Mortar');
-    block(0,.56,0,1.105,2.8,.89,stone,.52);
-    group('Kiln_Brick');
-    block(0,.44,0,1.17,2.24,.96,clay,.54);
-    group('Copper_Flashing');
-    const foot=(x,z,h)=>V(x,h-z*.365/.34,z);
-    for(const s of [-1,1]){
-      const profiles=[[.589,.498,.266],[.596,.506,.225],[.6,.51,.128],[.76,.64,0],[.79,.67,-.008],[.79,.67,-.043]];
-      for(let j=1;j<profiles.length;j++){
-        const [a,b,c]=profiles[j-1],[x,z,y]=profiles[j];
-        patch([foot(-a,s*b,c),foot(a,s*b,c),foot(x,s*z,y),foot(-x,s*z,y)],copper,.67);
-        patch([foot(s*a,-b,c),foot(s*a,b,c),foot(s*x,z,y),foot(s*x,-z,y)],copper,.67);
-      }
-    }
-    group('Corbel_Crown');
-    block(0,1.58,0,1.213,.087,1.01,clay,.72);
-    for(const s of [-1,1]){
-      for(const x of [-.5,-.25,0,.25,.5])block(x,1.69,s*.478,.145,.154,.146,clay,.66);
-      for(const z of [-.26,0,.26])block(s*.58,1.69,z,.146,.154,.145,clay,.74);
-    }
-    block(0,1.805,0,1.35,.122,1.145,clay,.73);
-    block(0,1.896,0,1.287,.074,1.077,stone,.45);
-    block(0,1.958,0,1.37,.064,1.138,stone,.69);
-    block(0,2.066,0,1.46,.164,1.21,stone,.81,.035);
-    for(const s of [-1,1]){
-      group(s<0?'Tall_Flue':'Short_Flue');
-      const p=V(s*.327,2.14,0),h=s<0?.86:.71;
-      turn(p,[[0,0,.21],[0,.304,.33],[.035,.313,.53],[.067,.289,.78],[.073,.268,.5],[.13,.255,.78],[.154,.22,.85],
-        [.19,.209,.62],[h-.21,.176,.65],[h-.19,.191,.83],[h-.164,.196,.63],[h-.15,.18,.42],
-        [h-.126,.229,.46],[h-.083,.24,.83],[h-.023,.239,.63],[h,.219,.4],[h+.005,.169,.19],[h-.035,.148,.046],[h-.42,.14,.012],[h-.43,0,.006]],clay);
-      turn(p,[[.185,.207,.33],[.194,.221,.46],[.226,.219,.66],[.24,.208,.44]],copper);
-      for(let j=0;j<0;j++)knob(add(p,radial(j*tau/10,.22,.21)),.012,gold,6);
-    }
   }
   function spire(){
     group('Copper_Skirt');
@@ -121,5 +78,5 @@ export function finish({V,add,mul,X,Y,Z,color,group,batch,vertex,mats,rand}){
     }
     knob(at(0,0),.102,gold,16);
   }
-  return {chimney,spire};
+  return {spire};
 }

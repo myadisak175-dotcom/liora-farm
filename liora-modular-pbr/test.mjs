@@ -88,7 +88,10 @@ for(const detail of [false,true]){
   }
  });
  checkJoints(scene,detail);
- assert.equal(n,detail?201:11);assert.equal(seen.size,8);assert.equal(tri,detail?90473:10675);
+ checkStack(scene,-2.9,9.55,.85);
+ const stack=info(original,materials.chimney).material;
+ assert.equal(stack.pbrMetallicRoughness.baseColorTexture.index,info(original,materials.ashlar).material.pbrMetallicRoughness.baseColorTexture.index);
+ assert.equal(n,detail?197:10);assert.equal(seen.size,8);assert.equal(tri,detail?77177:10871);
  console.log(detail?'detail':'low',n,tri,'verified 8 independent height channels and materials');
 }
 
@@ -145,7 +148,10 @@ for(const file of files){
  assert.equal(set.has(materials.ashlar),/^(baseB?|corner|light|door)\.glb$/.test(file),file);
  assert.equal(set.has(materials.lime),/^(plaster|cross|window|gable|roof)\.glb$/.test(file),file);
  if(file==='roof.glb')assert(set.has(materials.roof)&&!set.has(materials.chimney));
- if(file==='chimney.glb')assert(set.has(materials.chimney)&&!set.has(materials.roof));
+ if(file==='chimney.glb'){
+   assert(set.has(materials.chimney)&&!set.has(materials.roof));
+   checkStack(scene,0,0,0);
+ }
 }
 console.log(files.length,'GLB modules checked');
 
@@ -270,3 +276,29 @@ for(const detail of [false,true]){
  await new GLTFLoader().parseAsync(out,'');
 }
 console.log('Moss placement, relief, moisture and seven-map GLB repacking passed');
+
+// Read the exported geometry. Probe through the aperture and around the
+// rounded lip, then check all four flashing returns at the pitched datum.
+function checkStack(scene,x,y,z){
+ scene.updateMatrixWorld(true);
+ const stone=[],metal=[];
+ scene.traverse(o=>{
+   if(o.material?.name===materials.chimney)stone.push(o);
+   if(o.material?.name==='solid')metal.push(o);
+ });
+ const down=new T.Vector3(0,-1,0);
+ function height(meshes,u,v){
+   const ray=new T.Raycaster(new T.Vector3(x+u,y+3,z+v),down);
+   return ray.intersectObjects(meshes,false)[0]?.point.y-y;
+ }
+ for(const dx of [-.15,0,.15])for(const dz of [-.15,0,.15]){
+   assert(Math.abs(height(stone,dx,dz)-.46)<.001,'single open throat');
+ }
+ for(const s of [-1,1])for(const t of [-.25,0,.25]){
+   for(const [u,v] of [[s*.4,t],[t,s*.4]])assert(height(stone,u,v)>2,'stone lip');
+   for(const [u,v] of [[s*.56,t],[t,s*.56]]){
+     const h=height(metal,u,v)+v*.365/.34;
+     assert(h>-.08&&h<.12,'flashing follows tile pitch');
+   }
+ }
+}
