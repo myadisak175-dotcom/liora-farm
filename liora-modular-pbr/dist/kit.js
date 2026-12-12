@@ -2,18 +2,25 @@
 import * as T from './lib/three.mjs';
 import {GLTFLoader} from './lib/GLTFLoader.js';
 import {OrbitControls} from './lib/OrbitControls.js';
-import {assemble,groups,labels} from './kit-parts.js?v=2';
-import {layout,houses} from './kit-layout.js?v=2';
-import {encode,surface} from './kit-export.js?v=1';
-import {zipFiles} from './downloads.js?v=7';
+import {assemble,groups,labels} from './kit-parts.js?v=3';
+import {layout,houses} from './kit-layout.js?v=3';
+import {encode,surface} from './kit-export.js?v=2';
+import {zipFiles} from './downloads.js?v=8';
 const $=id=>document.getElementById(id),pick=$('pick'),rail=$('rail'),lod=$('lod'),state=$('state');
+import {doors,windows,finishes,inserts} from './kit-joinery.js?v=1';
 const count=Object.keys(labels).length;
 $('whole').textContent='บ้าน '+Object.keys(houses).length+' ทรง';
 $('pieces').textContent='ชิ้นส่วน '+count+' แบบ';
 $('pack').textContent='โหลด '+count+' ชิ้น · ZIP';
 const q=new URLSearchParams(location.search);
+const door=$('door'),win=$('window'),finish=$('finish'),swing=$('swing'),night=$('night');
+for(const [el,options] of [[door,doors],[win,windows],[finish,finishes]]){
+ for(const [id,title] of Object.entries(options))el.append(new Option(title,id));
+ if(Object.hasOwn(options,q.get(el.id)))el.value=q.get(el.id);
+}
+let dark=q.get('night')==='1';
 let parts=Object.hasOwn(labels,q.get('part'));
-const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'merchant',parts?q.get('part'):'lantern'];
+const last=[Object.hasOwn(houses,q.get('house'))?q.get('house'):'merchant',parts?q.get('part'):'oakArch'];
 if(['crossRail','rail','none'].includes(q.get('rail')))rail.value=q.get('rail');
 if(q.get('lod')==='far')lod.value='far';
 function download(file,blob){
@@ -29,7 +36,8 @@ async function start(){
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false;
  const sun=new T.DirectionalLight(0xfff0d8,3.65);
  sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.bias=-.00019;sun.shadow.normalBias=.009;
- scene.add(sun,sun.target,new T.HemisphereLight(0xcadfff,0xffddcc,1.39));
+ const sky=new T.HemisphereLight(0xcadfff,0xffddcc,1.39);
+ scene.add(sun,sun.target,sky);
  const plane=new T.Mesh(new T.PlaneGeometry(300,300),new T.ShadowMaterial({opacity:.25,color:0x48382b}));
  plane.rotation.x=-Math.PI/2;plane.receiveShadow=true;scene.add(plane);
  const resp=await fetch('./Liora-House-PBR.glb?v=11');
@@ -53,7 +61,9 @@ async function start(){
    if(!w||!h)return;
    r.setPixelRatio(Math.min(1.65,devicePixelRatio));r.setSize(w,h,false);
    camera.aspect=w/h;camera.updateProjectionMatrix();
-   const view=new T.Vector3(-.56,parts?.48:.395,1).normalize();
+   const close=parts&&Object.hasOwn(inserts,pick.value);
+   const view=close?new T.Vector3(pick.value==='boxBay'?-.76:-.32,.195,1).normalize():
+     new T.Vector3(-.56,parts ? .48 : (door.value||win.value) ? (pick.value==='cottage' ? .12 : .235) : .395,1).normalize();
    if(!parts&&['inn','manor'].includes(pick.value))center.x=-(box.max.x-box.min.x)*.064;
    const right=new T.Vector3().crossVectors(camera.up,view).normalize(),up=view.clone().cross(right);
    const f=Math.tan(camera.fov*Math.PI/360);
@@ -62,7 +72,7 @@ async function start(){
    for(const m of obj.children){
      const p=m.geometry.attributes.position,v=new T.Vector3();
      for(let i=0;i<p.count;i++){
-       v.fromBufferAttribute(p,i).sub(center);
+       v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).sub(center);
        dist=Math.max(dist,v.dot(view)+Math.max(Math.abs(v.dot(right))/camera.aspect,Math.abs(v.dot(up)))/f);
      }
    }
@@ -74,7 +84,12 @@ async function start(){
    rail.disabled=parts||id==='cottage';
    lod.disabled=parts&&![...Object.keys(houses),'dormer','lean','roofRun','roofEnd'].includes(id);
    const far=!lod.disabled&&lod.value==='far';
-   pose=parts?[{id}]:layout(id,rail.value);
+   $('openings').hidden=parts;$('structure').hidden=parts&&lod.disabled;
+   swing.hidden=!parts||!Object.hasOwn(doors,id);
+   swing.setAttribute('aria-pressed',false);swing.textContent='เปิดบาน';
+   finish.disabled=parts?!Object.hasOwn(inserts,id)||id==='sill':!door.value&&!win.value;
+   const paint=finish.value;
+   pose=parts?[finish.disabled?{id}:{id,paint}]:layout(id,rail.value,{door:door.value,window:win.value,paint});
    if(obj){scene.remove(obj);dispose(obj)}
    obj=assemble(pose,far);
    selected=(parts?'':'House-')+id;
@@ -91,8 +106,30 @@ async function start(){
    sun.shadow.camera.updateProjectionMatrix();r.shadowMap.needsUpdate=true;
    $('stats').textContent=tris.toLocaleString('en-US')+' tris  ·  '+(parts?size.toArray().map(x=>x.toFixed(2)).join(' × ')+' ม.':pose.length+' ชิ้น');
    const next=new URLSearchParams({[parts?'part':'house']:id,rail:rail.value,lod:lod.value});
-   history.replaceState(null,'','?'+next);fit();
+   for(const el of [door,win,finish])if(el.value)next.set(el.id,el.value);
+   history.replaceState(null,'','?'+next);lighting();fit();
  }
+ function lighting(){
+   night.setAttribute('aria-pressed',dark);
+   canvas.parentElement.classList.toggle('dark',dark);
+   sun.intensity=dark?1.12:3.65;sun.color.set(dark?0xb6c9ff:0xfff0d8);
+   sky.intensity=dark?.75:1.39;sky.color.set(dark?0x8fafff:0xcadfff);
+   const glass=palette[surface('glass')];
+   glass.emissiveMap=glass.map;
+   glass.emissive.setRGB(...(dark?[12,2.8,.44]:[0,0,0]));
+   const url=new URL(location.href);
+   if(dark)url.searchParams.set('night','1');else url.searchParams.delete('night');
+   history.replaceState(null,'',url);
+ }
+ night.onclick=()=>{dark=!dark;lighting();paint()};
+ swing.onclick=()=>{
+   const on=swing.getAttribute('aria-pressed')!=='true';
+   swing.setAttribute('aria-pressed',on);swing.textContent=on?'ปิดบาน':'เปิดบาน';
+   for(const m of obj.children)if(m.userData.hinge&&m.userData.hinge!=='Lower')
+     m.rotation.y=on?-m.userData.sign*1.16:0;
+   obj.updateMatrixWorld();r.shadowMap.needsUpdate=true;
+   box.setFromObject(obj);box.getCenter(center);fit();
+ };
  function mode(on){
    parts=on;pick.replaceChildren();
    $('whole').setAttribute('aria-pressed',!on);$('pieces').setAttribute('aria-pressed',on);
@@ -103,7 +140,7 @@ async function start(){
    }
    pick.value=last[+parts];show();
  }
- for(const el of [pick,rail,lod])el.onchange=show;
+ for(const el of [pick,rail,lod,door,win,finish])el.onchange=show;
  $('whole').onclick=()=>mode(false);$('pieces').onclick=()=>mode(true);
  for(const [id,n] of [['prev',-1],['next',1]])$(id).onclick=()=>{
    pick.selectedIndex=(pick.selectedIndex+n+pick.length)%pick.length;show();
@@ -111,7 +148,7 @@ async function start(){
  $('reset').onclick=fit;
  new ResizeObserver(fit).observe(canvas);
  mode(parts);state.hidden=true;$('save').disabled=$('pack').disabled=false;
- $('save').onclick=()=>download('Liora-'+selected+(lod.value==='far'&&!lod.disabled?'-LOD1':'')+'.glb',encode(obj,source,selected,pose));
+ $('save').onclick=()=>download('Liora-'+selected+(lod.value==='far'&&!lod.disabled?'-LOD1':'')+'.glb',encode(obj,source,selected,pose,dark));
  $('pack').onclick=async()=>{
    const btn=$('pack'),title=btn.textContent;btn.disabled=true;
    try{
@@ -120,7 +157,7 @@ async function start(){
      const data=await zipFiles([...paths,'KIT-TH.md','README-TH.txt','layouts.json'],(i,n)=>btn.textContent=i+' / '+n,async file=>{
        if(file==='layouts.json')return text.encode(JSON.stringify(Object.fromEntries(Object.keys(houses).map(id=>[id,layout(id)])),null,2));
        if(!file.startsWith('Modules/')){
-         const res=await fetch('../'+file+'?v=13');if(!res.ok)throw Error(file);return res.arrayBuffer();
+         const res=await fetch('../'+file+'?v=14');if(!res.ok)throw Error(file);return res.arrayBuffer();
        }
        const id=file.slice(8,-4),list=[{id}],m=assemble(list);
        const blob=encode(m,source,id,list);dispose(m);

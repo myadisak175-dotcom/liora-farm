@@ -3,7 +3,9 @@
 import {W} from './kit-mesh.js?v=1';
 import {pitch,plate,plans} from './kit-roofs.js?v=2';
 export const houses={merchant:'บ้านพ่อค้า',town:'บ้านหน้าแคบ',hip:'บ้านปั้นหยา',cottage:'กระท่อม',manor:'คฤหาสน์ตัว L',inn:'โรงเตี๊ยมตัว T'};
-export function layout(type,style='crossRail'){
+import {doors,windows} from './kit-joinery.js?v=1';
+export function layout(type,style='crossRail',{door,window,paint}={}){
+ const customDoor=Object.hasOwn(doors,door),customWindow=Object.hasOwn(windows,window);
  const {w,d,wing}=plans[type],a=w/2,b=d/2;
  const merchant=type==='merchant';
  const cottage=type==='cottage',h=cottage?3:6.49;
@@ -28,7 +30,9 @@ export function layout(type,style='crossRail'){
      const u=l+width*(j+.5),scale=width/1.68;
      const stone=(name,y)=>wall(name,u,y,-inset,0,scale);
      if(front&&j===Math.floor((bays-1)/2)){
-       stone('door',0);stone('doorTop',2.62);
+       if(customDoor){
+         wall(door,u,0,.044-inset,0,scale);Object.assign(nodes.at(-1),{backing:true,paint});
+       }else{stone('door',0);stone('doorTop',2.62)}
        if(cottage)wall('lean',u,2.91,.087);
        if(!cottage)wall('sign',u+width/2+.018,2.68,.01);
        if(merchant){
@@ -43,7 +47,14 @@ export function layout(type,style='crossRail'){
        wall('shop',u,0,-inset,0,width/W);wall('awning',u,2.539,-inset+.11,0,width/W);
      }else{
        stone(j%2?'baseB':'base',0);stone(j%2?'stoneB':'stone',.42);
-       if((j%2===0||front)&&!(j===0&&start<0)&&!(j===bays-1&&end<0))wall('light',u,0,-inset);
+       if((j%2===0||front)&&!(j===0&&start<0)&&!(j===bays-1&&end<0)){
+         if(customWindow){
+           const full={display:2.14,boxBay:1.7,twinLight:1.58}[window]||1.31;
+           const sill=window==='lancet'?.588:window==='porthole'?1.023:.871;
+           wall(window,u,sill,.051-inset,0,Math.min(1,(width-.15)/full));
+           nodes.at(-1).paint=paint;
+         }else wall('light',u,0,-inset);
+       }
      }
    }
    if(end>0)wall('corner',r,0,-inset);

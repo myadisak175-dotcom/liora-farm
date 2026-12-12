@@ -11,7 +11,7 @@ import {encode} from './dist/kit-export.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>{assert(blob.size);return {width:1024,height:1024,close(){}}};
 const src=Uint8Array.from(readFileSync('dist/Liora-House-PBR.glb')).buffer;
-assert.equal(fresh.length,42);assert.equal(Object.keys(labels).length,60);
+assert.equal(fresh.length,66);assert.equal(Object.keys(labels).length,84);
 const loader=new GLTFLoader();
 const count=obj=>obj.children.reduce((s,m)=>s+m.geometry.index.count/3,0);
 async function roundtrip(name,list,far=false){
@@ -35,7 +35,7 @@ async function roundtrip(name,list,far=false){
  return tris;
 }
 for(const id of Object.keys(labels))await roundtrip(id,[{id}]);
-console.log('60 modules, embedded maps and local pivots checked');
+console.log('84 modules, embedded maps and local pivots checked');
 for(const id of Object.keys(houses)){
  for(const rail of ['crossRail','rail','none']){
    const list=layout(id,rail);
@@ -81,3 +81,37 @@ for(const n of [2,4,6])for(const far of [false,true]){
    }
 }
 console.log('2, 4 and 6-bay roof seams and end returns checked at both LODs');
+
+// Export real leaf pivots. Rotate in the imported scene and check the static casing.
+import {doors,windows,trim} from './dist/kit-joinery.js';
+for(const set of [doors,windows,trim])assert.equal(Object.keys(set).length,8);
+for(const id of Object.keys(doors)){
+ const list=[{id,paint:'sage'}];
+ const {scene}=await loader.parseAsync(await encode(assemble(list),src,id,list).arrayBuffer(),'');
+ const frame=scene.getObjectByName('Frame'),bounds=o=>new T.Box3().setFromObject(o);
+ const before=bounds(frame);
+ for(const key of id==='twinDoor'?['Leaf_L','Leaf_R']:id==='dutchDoor'?['Upper','Lower']:['Leaf_L']){
+   const leaf=scene.getObjectByName(key);
+   assert(Math.abs(leaf.position.x)>.49);
+   leaf.rotation.y=leaf.userData.openY;
+   scene.updateMatrixWorld(true);
+   assert(bounds(leaf).max.z>.7);
+   assert(bounds(frame).equals(before));
+ }
+}
+const byCost=group=>Object.keys(group).sort((a,b)=>count(assemble([{id:b}]))-count(assemble([{id:a}])))[0];
+const heavy={door:byCost(doors),window:byCost(windows),paint:'sea'};
+console.log('Largest pair',heavy);
+for(const id of Object.keys(houses)){
+ const list=layout(id,'rail',heavy);
+ assert.equal(list.filter(p=>p.id===heavy.door&&p.backing).length,1);
+ assert(list.some(p=>p.id===heavy.window));
+ assert(!list.some(p=>['light','door','doorTop'].includes(p.id)));
+ console.log(id,'custom tris',await roundtrip(id,list));
+}
+const nightList=[{id:'lancet',paint:'berry'}];
+const night=await loader.parseAsync(await encode(assemble(nightList),src,'night',nightList,true).arrayBuffer(),'');
+let lit=false;
+night.scene.traverse(o=>{if(o.material?.name==='Glass_PBR')lit=!!o.material.emissiveMap&&o.material.emissiveIntensity>1});
+assert(lit);
+console.log('All door pivots, custom houses and warm glass passed');

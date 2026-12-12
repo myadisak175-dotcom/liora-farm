@@ -12,7 +12,9 @@ import {joinery} from '../src/joinery.mjs';
 import {uv} from '../src/lime-layout.mjs';
 import {Matrix4,Group} from './lib/three.mjs';
 
+import {doors,windows,trim,inserts,insert} from './kit-joinery.js?v=1';
 export const groups={
+ 'ประตู':doors,'หน้าต่าง':windows,'ของแต่งช่องเปิด':trim,
  'ชุดบ้านพ่อค้า':additions,
  'หลังคา':{cottage:'จั่วเตี้ย',town:'จั่วสูงหันหน้า',hip:'ปั้นหยา',manor:'จั่วตัว L',inn:'จั่วตัว T',lean:'เพิงหมาแหงน',dormer:'หน้าต่างหลังคา',cap:'ครอบสันหลังคา',highEnd:'หน้าจั่วสูง',lowEnd:'หน้าจั่วเตี้ย'},
  'ระเบียงและชั้นยื่น':{plate:'คานรับหลังคา',overhang:'พื้นชั้นยื่นพร้อมคาน',deck:'พื้นระเบียง',crossRail:'ราวกากบาท',rail:'ราวซี่ตั้ง',endRail:'ราวปิดด้านข้าง',pillar:'เสารับระเบียง',bracket:'ค้ำยันโค้ง',stairs:'บันไดภายนอก',bridge:'สะพานเชื่อมบ้าน'},
@@ -33,7 +35,12 @@ function oldPiece(key){
  return root;
 }
 const sides=[-1,1];
-function piece(key,far){
+function piece(key,far,paint,backing){
+ if(Object.hasOwn(inserts,key)){
+   const obj=insert(key,paint,backing);
+   if(key==='hangingBox')obj.add(piece('flowers',far));
+   return obj;
+ }
  if(Object.hasOwn(groups['ชุดเดิม'],key))return oldPiece(key);
  if(Object.hasOwn(plans,key)||['lean','dormer','cap','roofRun','roofEnd','valley','ridgeT','ridgeL'].includes(key))return roof(key,far);
  if(key==='flowers'){
@@ -210,9 +217,18 @@ function piece(key,far){
 }
 const cache=new Map();
 export function assemble(list,far=false){
- return batch(list.map(({id,x=0,y=0,z=0,turn=0,sx=1,sz=1})=>{
-   const key=id+(far?'Far':'');
-   if(!cache.has(key))cache.set(key,piece(id,far));
+ // Standalone doors retain separate pivots. Bake complete houses by surface.
+ if(list.length===1&&Object.hasOwn(doors,list[0].id)&&Object.keys(list[0]).every(k=>['id','paint'].includes(k))){
+   const obj=insert(list[0].id,list[0].paint);
+   for(const m of obj.children){
+     m.name=m.material;
+     if(m.name!=='solid')m.geometry.computeTangents();
+   }
+   return obj;
+ }
+ return batch(list.map(({id,x=0,y=0,z=0,turn=0,sx=1,sz=1,paint,backing})=>{
+   const key=[id,far,paint,backing].join('/');
+   if(!cache.has(key))cache.set(key,piece(id,far,paint,backing));
    const matrix=new Matrix4().makeRotationY(turn*Math.PI/2).scale(V(sx,1,sz)).setPosition(x,y,z);
    return {source:cache.get(key),matrix};
  }));
