@@ -4,6 +4,10 @@
 
 [หลังคาตัว L](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=manor) · [หลังคาตัว T](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=inn) · [ชิ้นต่อหลังคา 11 แบบ](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=cap)
 
+[ครอบตะเข้สันเฉียงปลายเชิด](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?part=hipCap) · [ลองดูบนบ้านปั้นหยา](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?house=hip)
+
+![ครอบสันเฉียงดินเผาปลายเชิด](dist/KitHipCap.jpg)
+
 ![รางตะเข้ด้านในตัว L และ T](dist/KitValleys.jpg)
 
 [ลองสลับประตูและหน้าต่าง](https://myadisak175-dotcom.github.io/liora-farm/liora-modular-pbr/dist/kit.html?house=inn&door=dutchDoor&window=boxBay&finish=sage&night=1)

@@ -2,7 +2,7 @@
 // Each slope runs from an eave AB to a ridge CD. Clip the curved pans
 // against both rakes before capping a hip or a valley.
 import {builder,V,W} from './kit-mesh.js?v=1';
-import {cut,channel,connector,joints} from './kit-joints.js?v=1';
+import {cut,channel,connector,joints,hipCover} from './kit-joints.js?v=2';
 import {uv} from '../src/lime-layout.mjs';
 export const pitch=.365/.34, over=.52, plate=.19;
 export const plans={
@@ -28,7 +28,12 @@ export function roof(key,far=false){
      beam(A.clone().add(V(0,h,0)),B.clone().add(V(0,h,0)),r,.19,l);
    for(let i=0;i<Math.ceil(width/.8);i++){
      const x=(i+.5)*width/Math.ceil(width/.8);
-     beam(at(x,0,-.26),at(x,.83/Math.hypot(rise.x,rise.z),-.22),.134,.13,.75);
+     // Stop the two nearest rafters just inside a convex hip. Otherwise
+     // their tips emerge through the adjacent slope.
+     const run=Math.hypot(rise.x,rise.z);
+     const stop=key==='hip'||key==='manor'?
+       Math.min(.83/run,left>0?(x-.085)/left:1,right<width?(width-x-.085)/(width-right):1):.83/run;
+     beam(at(x,0,-.26),at(x,stop,-.22),.134,.13,.75);
    }
    function emit(points,shade){
      // Interpolate the position and UV together at each crossing.
@@ -156,7 +161,7 @@ export function roof(key,far=false){
    for(const s of [-1,1]){
      slopeFace(V(-a,e,s*b),V(a,e,s*b),top(-1),top(1));
      slopeFace(V(s*a,e,-b),V(s*a,e,b),top(s),top(s));
-     for(const t of [-1,1])cap(V(s*a,e,t*b),top(s));
+     for(const t of [-1,1])hipCover(bld,top(s),V(s*a,e,t*b),far);
    }
    cap(top(-1),top(1));
  }else if(wing!==undefined){
@@ -172,7 +177,7 @@ export function roof(key,far=false){
    // Keep clay only on convex hips. Seat each channel under both cut slopes.
    cap(A,corner?B:C);cap(B,D);saddle(B);
    channel(bld,B,-1,l,slope,true);
-   if(corner)cap(G,B,.18);
+   if(corner)hipCover(bld,B,G,far);
    else channel(bld,B,1,l,slope,true);
  }else{
    const x=front?b:a,z=front?a:b,h=e+slope*z;

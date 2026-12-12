@@ -87,7 +87,7 @@ export function connector(key,b,cap,pitch,over){
  if(Object.hasOwn(lengths,key))channel(b,V(0,0,0),1,(W+over)*lengths[key],pitch);
  else if(key==='hipCap'){
    const d=W+over;
-   cap(V(d,-d*pitch,d),V(0,0,0),.18);
+   hipCover(b,V(0,0,0),V(d,-d*pitch,d));
  }else if(key==='ridgeEnd'){
    cap(V(-.52,0,0),V(-.058,0,0));endPlug(b,0,0);
  }else if(key==='pitchJoin')transition(b,pitch);
@@ -104,4 +104,77 @@ export function connector(key,b,cap,pitch,over){
    box(.089,.303,0,.041,.022,.484,1,bronze,'solid');
    endPlug(b,.086,h);
  }else throw Error(key);
+}
+// A hollow clay shell. Each course widens towards the eave and folds
+// back to a recessed seam. The last pan curves out into a lifted lip.
+export function hipCover({face},high,low,far=false){
+ const axis=low.clone().sub(high),length=axis.length();
+ axis.normalize();
+ const across=V(axis.z,0,-axis.x).normalize();
+ const out=V(axis.x,0,axis.z).normalize();
+ const count=Math.round(length/(far ? .93 : .5)),step=length/count;
+ const profile=[[-.224,-.149],[-.197,-.004],[-.158,.084],[-.089,.146],
+   [0,.168],[.089,.146],[.158,.084],[.197,-.004],[.224,-.149]];
+ function ring(center,width,lift,bow=0,crest=0){
+   return profile.map(([x,y])=>{
+     const f=1-(x/.224)**2;
+     return center.clone().addScaledVector(across,x*width)
+       .addScaledVector(out,bow*f).add(V(0,y*width+lift+crest*f*f,0));
+   });
+ }
+ const body=(t,w,y)=>ring(high.clone().addScaledVector(axis,t),w,y);
+ const tip=(d,w,y,bow,crest)=>ring(low.clone().addScaledVector(out,d),w,y,bow,crest);
+ function strip(a,b,tone,seed=0,tint=0xf9d1bf,begin=0,end=1,lo=0,hi=8){
+   const u=.025+(.47*seed)%.54,v=.02+(.21*seed)%.25;
+   for(let i=lo;i<hi;i++){
+     const l=u+.34*begin,r=u+.34*end;
+     const tex=[[l,v+i*.044],[r,v+i*.044],[r,v+(i+1)*.044],[l,v+(i+1)*.044]];
+     face([a[i],b[i],b[i+1],a[i+1]],'roof',tone,tex,tint);
+   }
+ }
+ let top=body(0,.94,-.014),lining=body(0,.825,-.048);
+ strip(lining,top,.64);
+ const back=lining;
+ function course(outer,inner,tone,seed,begin=0,end=1){
+   const prev=top;
+   for(const [row,light,tint] of outer){
+     strip(top,row,light,seed,tint,begin,end);
+     top=row;
+   }
+   if(outer.length===2){
+     // Share the six central underside strips along the entire straight run.
+     for(const k of [0,8]){
+       const j=k?7:1;
+       const tri=[lining[k],inner[k],back[j]];
+       face(k?tri:tri.reverse(),'roof',.4,[[0,.01],[.14,.01],[0,.08]],0xf9d1bf);
+     }
+   }else strip(inner,lining,tone*.54,seed,undefined,end,begin);
+   // Stitch the folded edge to the simpler underside, including the skirt
+   // at each step. No timber, floating lip or open seams at the corners.
+   for(const k of [0,8]){
+     const points=[lining[k],inner[k],...outer.map(([row])=>row[k]).reverse(),prev[k]];
+     const uv=points.map((_,i)=>[[.07,.11],[.37,.11],[.37,.06],[.39,.056],[.07,.06]][i]);
+     face(k?points.reverse():points,'roof',tone*.72,k?uv.reverse():uv,0xffcfb8);
+   }
+   lining=inner;
+ }
+ for(let i=0;i<count-1;i++){
+   const end=(i+1)*step,shade=.725+.09*Math.sin(4.4*i);
+   const lip=body(end+.007,1.066,.012);
+   const next=body(end,.94,-.014);
+   course([[lip,shade],[next,.44]],body(end,.825,-.048),shade,i);
+ }
+ strip(lining,back,.41,1,undefined,0,1,1,7);
+ for(const k of [0,8]){
+   const j=k?7:1,tri=[back[j],lining[k],lining[j]];
+   face(k?tri:tri.reverse(),'roof',.4,[[0,.02],[.36,.08],[.36,.02]],0xf9d1bf);
+ }
+ // The high anchor and eave still match the plan. Only the ceramic tip
+ // projects past the eave. The side edges sit lower than the centre.
+ course([[body(length-.1,1.02,.009),.8]],body(length-.1,.88,-.034),.8,3,0,.48);
+ course([[tip(.042,1.04,-.017,.008,.009),.86]],tip(.042,.9,-.054,.008,.009),.81,3,.48,.65);
+ course([[tip(.151,1.02,-.018,.035,.037),.89]],tip(.151,.881,-.055,.035,.037),.81,3,.65,.80);
+ course([[tip(.229,1.018,.009,.07,.071),.91]],tip(.229,.88,-.035,.07,.071),.87,3,.80,.94);
+ course([[tip(.257,1.05,.033,.08,.086),1.08,0xffe7bd]],tip(.257,.895,-.017,.08,.086),.9,3,.94,1);
+ strip(top,lining,.82,4,0xffdbac);
 }

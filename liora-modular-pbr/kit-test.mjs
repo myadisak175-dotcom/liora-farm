@@ -164,3 +164,42 @@ for(const [id,factor] of Object.entries(lengths)){
  }
 }
 console.log('Metal valley coverage, exposed troughs, convex hip and three lengths passed');
+
+// The swept clay shell has a continuous inside and outside, no exposed
+// wooden core, a lifted end and a high anchor compatible with the kit.
+const hipCover=assemble([{id:'hipCap'}]);
+assert.deepEqual(hipCover.children.map(m=>m.name),['roof']);
+const shell=hipCover.children[0].geometry,positions=shell.attributes.position;
+const edges=new Map();
+function vertex(i){return new T.Vector3().fromBufferAttribute(positions,shell.index.getX(i))}
+for(let i=0;i<shell.index.count;i+=3){
+ const v=[vertex(i),vertex(i+1),vertex(i+2)];
+ assert(new T.Triangle(...v).getArea()>1e-10);
+ const keys=v.map(p=>p.toArray().join(','));
+ for(let j=0;j<3;j++){
+   const a=keys[j],b=keys[(j+1)%3],key=[a,b].sort().join('/');
+   const [n,w]=edges.get(key)||[0,0];
+   edges.set(key,[n+1,w+(a<b?1:-1)]);
+ }
+}
+for(const pair of edges.values())assert.deepEqual(pair,[2,0]);
+const reach=W+over,points=Array.from({length:positions.count},(_,i)=>new T.Vector3().fromBufferAttribute(positions,i));
+const projection=p=>(p.x+p.z)/2;
+assert(Math.abs(Math.min(...points.map(projection)))<1e-5);
+const tip=points.filter(p=>projection(p)>reach+.15).reduce((a,b)=>a.y>b.y?a:b);
+assert(projection(tip)>reach+.15&&tip.y>-pitch*reach+.24);
+for(const far of [true,false])for(const id of ['hip','manor']){
+ const obj=assemble([{id}],far);
+ for(const m of obj.children)m.material=new T.MeshBasicMaterial({side:T.DoubleSide});
+ for(const sx of id==='hip'?[-1,1]:[1])for(const sz of id==='hip'?[-1,1]:[-1]){
+   const x=sx*(plans[id].w*W/2+over),z=sz*(plans[id].d*W/2+over);
+   for(const d of [.24,.42,.62,.83,1.05])for(const offset of [-.35,-.15,0,.15,.35]){
+     const origin=new T.Vector3(x-sx*(d+offset/2),7,z-sz*(d-offset/2));
+     const ray=new T.Raycaster(origin,new T.Vector3(0,-1,0));
+     const hit=ray.intersectObjects(obj.children)[0];
+     assert(hit&&['roof','tile'].includes(hit.object.name),id+' exposed rafter '+[x,z,d,offset]);
+     if(!offset)assert.equal(hit.object.name,'roof');
+   }
+ }
+}
+console.log('Closed hip cap, swept tip and five hip lines checked in both LODs');
